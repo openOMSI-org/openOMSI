@@ -559,6 +559,46 @@ fn a_car_overtakes_on_a_road_built_of_short_pieces() {
 }
 
 #[test]
+fn a_car_kept_from_swinging_back_indicates_as_long_before_it_moves() {
+    // the car moved over the other way a moment ago: it may not swing back yet, and the
+    // time it wanted to meanwhile does not count as indicating once it may
+    let f = Fixture::new();
+    let lanes = vec![
+        street(-3.5, 0.0, 0.0, 1500.0),
+        street(0.0, 0.0, 0.0, 1500.0),
+    ];
+    let mut t = traffic(&f, net_of(lanes, &[(0, 1)]));
+    let slow = add_car(&mut t, &f, 1, 60.0, 0x505, Some(4.0));
+    let me = add_car(&mut t, &f, 1, 25.0, 0x606, Some(12.0));
+    car_mut(&mut t, slow).state.max_speed_kmh = 15.0;
+    car_mut(&mut t, me).state.change_cooldown = 0.0;
+    car_mut(&mut t, me).sideways.last = Some((-1, 4.0 - lateral::NO_SWING_BACK));
+    let (mut blinks, mut sideways, mut dark) = (None, None, false);
+    for _ in 0..(20.0 / DT) as usize {
+        t.tick(DT, None);
+        let c = car(&t, me).unwrap();
+        if blinks.is_none() && c.state.blinker == 1 {
+            blinks = Some(t.time);
+        }
+        if sideways.is_none() && c.state.change.is_some_and(|x| x.t > 0.0) {
+            sideways = Some(t.time);
+        }
+        dark |= blinks.is_some() && sideways.is_none() && c.state.blinker != 1;
+    }
+    let (b, s) = (blinks.expect("it indicates"), sideways.expect("it moves"));
+    assert!(
+        b >= 4.0 - 0.05,
+        "it indicated at {b:.2} s, while it could not move over"
+    );
+    assert!(
+        s - b >= 3.0,
+        "it indicated {:.2} s before it moved sideways",
+        s - b
+    );
+    assert!(!dark, "the indicator went off before the move");
+}
+
+#[test]
 fn cars_on_a_two_lane_road_do_not_swing_from_lane_to_lane() {
     // a dozen cars of all speeds on a long two-lane road: no car changes back within
     // `NO_SWING_BACK` of a change, and no two cars begin a change into one lane near each

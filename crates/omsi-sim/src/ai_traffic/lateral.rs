@@ -667,23 +667,26 @@ impl TrafficSim {
             car.sideways.wish = None;
             return false;
         };
+        let swing_back = car
+            .sideways
+            .last
+            .is_some_and(|(d, t)| d != dir && now - t < NO_SWING_BACK);
+        if swing_back {
+            // not indicating yet, so the hold starts once it may (else the change came
+            // `SIGNAL_BEFORE_CHANGE` after the indicator instead of `WISH_HOLD` more)
+            car.sideways.wish = None;
+            return false;
+        }
         let fresh = !matches!(car.sideways.wish, Some((w, _)) if w == to);
         if fresh {
             car.sideways.wish = Some((to, now));
         }
         let since = car.sideways.wish.map(|w| w.1).unwrap_or(now);
-        let swing_back = car
-            .sideways
-            .last
-            .is_some_and(|(d, t)| d != dir && now - t < NO_SWING_BACK);
-        if swing_back || now < car.sideways.retry {
-            return false;
-        }
-        // the indicator goes on while the driver makes sure of the gap (refreshed every
-        // step the wish holds: gone, it goes off a moment later)
+        // the indicator goes on while the driver makes sure of the gap, also while waiting
+        // for one (refreshed every step the wish holds: gone, it goes off a moment later)
         car.state.signal = dir;
         car.state.signal_time = car.state.signal_time.max(0.2);
-        if fresh || now - since < WISH_HOLD - 1e-3 {
+        if fresh || now < car.sideways.retry || now - since < WISH_HOLD - 1e-3 {
             return false;
         }
         if !self.try_change(i, to, dir, ChangeKind::Choice, ts, None) {
