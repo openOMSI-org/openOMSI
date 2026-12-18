@@ -330,12 +330,38 @@ fn a_stop_on_a_light_past_the_last_is_a_stop_on_light_zero() {
 /// A car on the eastbound outer lane (red), sent into the right turn, `s` m along its lane at
 /// `v` m/s; the map's laws those of `country`. Returns the traffic, the car and its turn.
 fn on_red(country: &str, s: f32, v: f32) -> (Fixture, TrafficSim, u64, usize) {
+    on_red_at(Build::default(), country, s, v)
+}
+
+/// `on_red` at the crossroads `b`.
+fn on_red_at(b: Build, country: &str, s: f32, v: f32) -> (Fixture, TrafficSim, u64, usize) {
     let f = Fixture::new();
-    let (net, ins) = crossroads(Build::default());
+    let (mut net, ins) = crossroads(b);
+    // (the stub crossroads' turns end short of the road they turn into: each led on to the
+    // lane that starts nearest its end)
+    for k in 0..net.lanes.len() {
+        if net.lanes[k].turn != 0 && net.lanes[k].next.is_empty() {
+            let end = net.lanes[k].end();
+            let near = (0..net.lanes.len())
+                .filter(|&n| n != k && net.lanes[n].turn == 0)
+                .min_by(|&a, &c| {
+                    let d = |n: usize| net.lanes[n].start().distance(end);
+                    d(a).total_cmp(&d(c))
+                });
+            net.lanes[k].next.extend(near);
+        }
+    }
     let mut t = traffic(&f, net);
     t.laws = laws::TrafficLaws::of_country(country).unwrap();
     let lane = ins[1][1];
-    let turn = t.net.lanes[lane]
+    // (behind a stop line the junction's paths share, when it has one)
+    let line = t.net.lanes[lane]
+        .next
+        .iter()
+        .copied()
+        .find(|&n| t.net.lanes[n].turn == 0 && t.net.lanes[n].length() < 3.0);
+    let from = line.unwrap_or(lane);
+    let turn = t.net.lanes[from]
         .next
         .iter()
         .copied()
@@ -343,8 +369,14 @@ fn on_red(country: &str, s: f32, v: f32) -> (Fixture, TrafficSim, u64, usize) {
         .unwrap();
     let id = add_car(&mut t, &f, lane, s, 0x51, Some(v));
     let i = t.cars.iter().position(|c| c.id == id).unwrap();
-    let exit = t.net.lanes[turn].next[0];
-    t.cars[i].state.route = vec![lane, turn, exit];
+    // (the stub crossroads' turns lead nowhere: the car's route ends with its turn)
+    let exit = t.net.lanes[turn].next.first().copied();
+    t.cars[i].state.route = [lane]
+        .into_iter()
+        .chain(line)
+        .chain([turn])
+        .chain(exit)
+        .collect();
     t.cars[i].state.route_index = 0;
     t.cars[i].state.planned_next = None;
     t.cars[i].state.plan_next(&t.net);
@@ -378,6 +410,29 @@ fn a_car_turns_right_on_red_only_where_the_law_allows_it_and_after_a_halt() {
             "{country}: turned at {turned_at:?}"
         );
         assert!(halted, "{country}: it came to a halt before the turn");
+    }
+}
+
+/// Greptile on #4943: where the light stands on a short stop line the junction's paths share
+/// (its own turn: none) and the right turn is the path after it, a car still turns on red
+/// after its halt: the movement it takes is judged, not the path the light is on.
+#[test]
+fn a_car_turns_right_on_red_behind_a_shared_stop_line() {
+    let b = Build {
+        stub: true,
+        ..Default::default()
+    };
+    for (country, turns) in [("us", true), ("de", false)] {
+        let (_f, mut t, id, turn) = on_red_at(b, country, 100.0, 8.0);
+        let mut turned = false;
+        for _ in 0..(30.0 / super::fixed_step::SIM_DT) as usize {
+            t.tick(super::fixed_step::SIM_DT, None);
+            let Some(c) = t.cars.iter().find(|c| c.id == id) else {
+                break;
+            };
+            turned |= c.state.lane == turn;
+        }
+        assert_eq!(turned, turns, "{country}");
     }
 }
 
