@@ -457,6 +457,48 @@ fn a_car_turns_right_on_red_behind_a_shared_stop_line() {
     }
 }
 
+/// Thibaut on #4943: the stop-line path the junction's paths share can carry a crosswalk of
+/// its own: somebody on it keeps the car from turning on red, gone it turns.
+#[test]
+fn a_car_turning_on_red_waits_for_somebody_on_the_stop_line_crosswalk() {
+    let b = Build {
+        stub: true,
+        ..Default::default()
+    };
+    let (_f, mut t, id, turn) = on_red_at(b, "us", 100.0, 8.0);
+    let i = t.cars.iter().position(|c| c.id == id).unwrap();
+    let line = t.cars[i].state.route[1];
+    assert!(t.net.lanes[line].length() < 3.0, "a shared stop line");
+    let walk = t.net.lanes.len();
+    t.net.walks[line].push((walk, 1.0, 5.0));
+    let mut turned = false;
+    for k in 0..(40.0 / super::fixed_step::SIM_DT) as usize {
+        let secs = k as f32 * super::fixed_step::SIM_DT;
+        t.walkers = if secs < 25.0 {
+            vec![(walk, 5.0)]
+        } else {
+            Vec::new()
+        };
+        t.tick(super::fixed_step::SIM_DT, None);
+        let Some(c) = t.cars.iter().find(|c| c.id == id) else {
+            break;
+        };
+        if secs > 15.0 && secs < 25.0 {
+            // (the red still holds it: no permission to turn while the walk is in use, not
+            // only the walker's right of way afterwards)
+            assert!(c.light_hold, "the red let it go at {secs:.1} s");
+        }
+        if c.state.lane == turn {
+            assert!(
+                secs >= 25.0,
+                "it turned at {secs:.1} s with somebody on the crosswalk"
+            );
+            turned = true;
+        }
+    }
+    assert!(turned, "it turned once the crosswalk was clear");
+}
+
 /// Turning on red, a car waits for the traffic that has green to go by: one coming on the
 /// road it turns into (southbound, straight on) close enough to arrive within the gap. The
 /// red keeps holding it meanwhile: not only the right of way of the junction behind it.
