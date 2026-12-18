@@ -810,7 +810,40 @@ impl TrafficSim {
         let st = &self.cars[i].state;
         let comfortable = st.speed * st.speed / (2.0 * st.decel.max(1.0));
         let mut best = lead;
-        for &(j, s, _, foreign) in by_lane.get(&st.lane).map(Vec::as_slice).unwrap_or(&[]) {
+        // along its planned lanes, the lengths added up (from where it is: `way_lanes`, with
+        // nothing collected): a bus pulling out just past the joint with the next lane piece
+        // is seen while the car can still stop for it
+        let (first, from, rest): (usize, f32, &mut dyn Iterator<Item = usize>) = match st.change {
+            Some(c) => (c.to, c.s_to, &mut st.change_plan.iter().copied()),
+            None => (st.lane, st.s, &mut st.upcoming()),
+        };
+        let (mut lane, mut off) = (first, -from);
+        loop {
+            self.let_bus_out_on(i, lane, off, comfortable, by_lane, &mut best);
+            off += self.net.lanes[lane].length();
+            if off - st.front >= LET_BUS_OUT_LOOK {
+                break;
+            }
+            match rest.next() {
+                Some(l) => lane = l,
+                None => break,
+            }
+        }
+        best
+    }
+
+    /// `let_ai_bus_out` on `lane`, which begins `off` m from car `i`'s origin.
+    fn let_bus_out_on(
+        &self,
+        i: usize,
+        lane: usize,
+        off: f32,
+        comfortable: f32,
+        by_lane: &ByLane,
+        best: &mut LeadOf,
+    ) {
+        let st = &self.cars[i].state;
+        for &(j, s, _, foreign) in by_lane.get(&lane).map(Vec::as_slice).unwrap_or(&[]) {
             let o = &self.cars[j];
             let leaving = o.bus.as_ref().is_some_and(|b| {
                 b.phase_t < LET_BUS_OUT_FOR
@@ -824,7 +857,7 @@ impl TrafficSim {
             if j == i || foreign || !leaving || o.state.lateral.abs() <= bus_service::ALIGNED {
                 continue;
             }
-            let gap = s - o.state.rear - (st.s + st.front);
+            let gap = off + s - o.state.rear - st.front;
             if !(0.5..LET_BUS_OUT_LOOK).contains(&gap) || gap < comfortable {
                 continue;
             }
@@ -834,10 +867,9 @@ impl TrafficSim {
                     speed: o.state.speed.max(0.0),
                     acc: 0.0,
                 };
-                best = Some((l, Some(j)));
+                *best = Some((l, Some(j)));
             }
         }
-        best
     }
 }
 

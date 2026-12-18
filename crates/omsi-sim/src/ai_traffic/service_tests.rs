@@ -42,7 +42,20 @@ const STOP_ID: i64 = 77;
 
 /// One straight road north, 1.5 km long (lane 0), and the road back beside it (lane 1).
 pub(crate) fn road(f: &Fixture) -> TrafficSim {
-    let north = LaneBuilder::arc(DVec3::ZERO, 0.0, 1500.0, 0.0, 0.0, LaneKind::Street, 3.0);
+    road_after(f, 0.0)
+}
+
+/// `road`, its lane north beginning `approach` m on, the piece of road before it lane 2.
+fn road_after(f: &Fixture, approach: f64) -> TrafficSim {
+    let north = LaneBuilder::arc(
+        DVec3::new(0.0, approach, 0.0),
+        0.0,
+        1500.0 - approach,
+        0.0,
+        0.0,
+        LaneKind::Street,
+        3.0,
+    );
     let south = LaneBuilder::arc(
         DVec3::new(-3.5, 1500.0, 0.0),
         180.0,
@@ -52,8 +65,20 @@ pub(crate) fn road(f: &Fixture) -> TrafficSim {
         LaneKind::Street,
         3.0,
     );
+    let mut lanes = vec![north, south];
+    if approach > 0.0 {
+        lanes.push(LaneBuilder::arc(
+            DVec3::ZERO,
+            0.0,
+            approach,
+            0.0,
+            0.0,
+            LaneKind::Street,
+            3.0,
+        ));
+    }
     let mut net = Network {
-        lanes: vec![north, south],
+        lanes,
         ..Default::default()
     };
     net.link(1.5);
@@ -786,6 +811,65 @@ fn a_car_keeps_behind_a_bus_until_it_is_back_in_its_lane() {
     );
     assert!(merged.is_some(), "the bus got back into its lane");
     assert!(moved_on.is_some(), "the car drove on after it");
+}
+
+/// Greptile on #4943: a bus pulling out of its bay just past the joint with the next lane
+/// piece is let out by a car still on the piece before, as far off as on the same piece:
+/// looked for only on its own piece, the car came on at its speed and, once on the bus's
+/// piece, was too close to stop and drove up beside the bus still in its bay.
+#[test]
+fn a_car_on_the_piece_before_lets_a_bus_out_of_its_bay() {
+    const BAY: f32 = 4.0;
+    let f = Fixture::new();
+    let mut t = road_after(&f, 200.0);
+    t.laws = laws::TrafficLaws::of_country("de").unwrap();
+    let bus = add_bus(&mut t, &f, 1, 0.0, 6.0, 0.0);
+    let b = t.cars[0].bus.as_mut().unwrap();
+    b.stops[0].s = 40.0;
+    b.stops[0].bay = BAY;
+    let (mut coming, mut pulled_out) = (None, false);
+    run(&mut t, &[bus], 60.0, |t, at| {
+        let phase = car(t, bus).bus.as_ref().unwrap().phase;
+        if phase == bus_service::Phase::Closing && coming.is_none() {
+            // 45 m behind the bus, on the piece before (13 m/s: 28 m to stop comfortably)
+            let s = 200.0 - (45.0 - (car(t, bus).state.s - car(t, bus).state.rear));
+            let vehicle = VehicleInstance::new(
+                f.ty.clone(),
+                crate::VehicleHost::new(crate::SimClock::default()),
+            );
+            let ty = f.ty.clone();
+            coming = Some(t.place_car(
+                vehicle,
+                LaneKind::Street,
+                2,
+                s,
+                ty,
+                9 * 0x77,
+                None,
+                Some(9),
+                Some(13.0),
+                None,
+            ));
+        }
+        let Some(id) = coming else {
+            return;
+        };
+        let (b, o) = (car(t, bus), car(t, id));
+        if phase == bus_service::Phase::Running && b.state.lateral.abs() > bus_service::ALIGNED {
+            pulled_out = true;
+            let front = o.state.s + o.state.front - if o.state.lane == 2 { 200.0 } else { 0.0 };
+            assert!(
+                front < b.state.s - b.state.rear,
+                "{at:.1} s: the car came up beside the bus still {:.2} m out in its bay",
+                b.state.lateral
+            );
+        }
+    });
+    assert!(coming.is_some(), "the bus got ready to leave");
+    assert!(
+        pulled_out,
+        "the bus pulled out of its bay with the car behind it"
+    );
 }
 
 /// Something comes to stand in the berth after the bus was handed it (a car stopping there,
