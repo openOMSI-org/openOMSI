@@ -49,9 +49,9 @@ pub struct CouplingHandover {
     /// front's, so what would roll it rolls the front (Omsi.exe hands it over as the
     /// coupling's torsion).
     pub twist: f32,
-    /// The rear section's share of the train's stand in the frame's last substep, for the
-    /// front's first substep of the next (`PartnerPush::held`).
-    pub(crate) rear_share: Option<super::StandShare>,
+    /// The rear section's stand inputs from the frame's last substep, for the front's first
+    /// substep of the next (`PartnerPush::rear_stand`).
+    pub(crate) rear_stand: Option<super::StandInputs>,
 }
 
 /// The front and the rear body through one step of `dt`, the joint holding them together.
@@ -93,7 +93,7 @@ pub fn step_train(
         force: handover.force,
         at: joint.front_point - front.cog,
         twist: handover.twist,
-        held: handover.rear_share,
+        rear_stand: handover.rear_stand,
     });
     front.step_with_partner(
         dt,
@@ -104,14 +104,15 @@ pub fn step_train(
         ground,
         &mut |front: &mut RigidBody, substep: f32| {
             let roll_rate_before = rear.omega.y;
-            // OMSI 2: the rear section stands with the front (`RigidBody::lead_stands`), and
-            // what it pushes with and bears goes to the front's next substep
+            // OMSI 2: the front's stand test decides for the train, on the rear section's
+            // inputs from its slice before; the rear section stands as it decided
+            // (`RigidBody::front_stands`) and hands its inputs to the front's next slice
             if !rear.realistic {
-                rear.lead_stands = Some(front.stood);
+                rear.front_stands = Some(front.stood);
             }
             let pending = rear.step_slice(substep, rear_drive, &rear_brake, probe, ground);
             if let Some(push) = front.partner_push.as_mut() {
-                push.held = rear.stand_share.take();
+                push.rear_stand = rear.stand_inputs.take();
             }
             if !rear.realistic && substep > 0.0 {
                 // OMSI 2: the rear section's roll is the front's; the moment that would roll
@@ -142,9 +143,9 @@ pub fn step_train(
             rear.move_by(pending, substep);
         },
     );
-    handover.rear_share = front.partner_push.and_then(|push| push.held);
+    handover.rear_stand = front.partner_push.and_then(|push| push.rear_stand);
     front.partner_push = None;
-    rear.lead_stands = None;
+    rear.front_stands = None;
     rear.accel_body = accel_sum / substeps.max(1) as f32;
     rear.keep_upright();
     // OMSI 2: the rear section is set at the coupling after both sections met what stands in

@@ -41,22 +41,25 @@ impl RigidBody {
             return false;
         }
         self.wheels.iter_mut().for_each(|w| w.anchor = None);
-        let mut share = StandShare {
+        let mut inputs = StandInputs {
             push: outer,
             ..Default::default()
         };
         for c in contacts {
             let mu_n = c.mu * c.grip;
-            share.brakes += if c.braked { c.brake.min(mu_n) } else { 0.0 };
-            share.across += if c.lateral { mu_n } else { 0.0 };
-            share.grip += mu_n;
+            inputs.brakes += if c.braked { c.brake.min(mu_n) } else { 0.0 };
+            inputs.across += if c.lateral { mu_n } else { 0.0 };
+            inputs.grip += mu_n;
         }
         // a rear section stands with the front and never on its own; what it pushes with and
-        // what it bears go to the front's stand in every substep, standing or not, so that
-        // the train stands and starts as one
-        if let Some(lead) = self.lead_stands {
-            self.stand_share = Some(share);
-            return lead && !self.wheels.is_empty();
+        // what it bears go to the front's stand test in every substep, standing or not: that
+        // test decides for the train, so that it stands and starts as one
+        if let Some(front) = self.front_stands {
+            inputs.wheels_stand = !self.wheels.is_empty()
+                && self.wheels.iter().all(|w| w.on_ground)
+                && standing.len() == contacts.len();
+            self.stand_inputs = Some(inputs);
+            return front && !self.wheels.is_empty();
         }
         let omega = rot.mul_vec3(self.omega);
         let across = |c: &Contact| (self.velocity + omega.cross(c.r)).dot(c.right).abs();
@@ -74,18 +77,25 @@ impl RigidBody {
         // pusher until its own brakes gave)
         if let Some((coupling, rear)) = self
             .partner_push
-            .and_then(|push| push.held.map(|rear| (push.force, rear)))
+            .and_then(|push| push.rear_stand.map(|rear| (push.force, rear)))
         {
-            share.push += rear.push - coupling;
-            share.brakes += rear.brakes;
-            share.across += rear.across;
-            share.grip += rear.grip;
+            // (a rear section still rolling keeps the train from standing, as a rolling wheel
+            // keeps a single body from it)
+            if !rear.wheels_stand {
+                return false;
+            }
+            inputs.push += rear.push - coupling;
+            inputs.brakes += rear.brakes;
+            inputs.across += rear.across;
+            inputs.grip += rear.grip;
         }
         let push = Vec2::new(
-            share.push.dot(rot.mul_vec3(Vec3::Y)),
-            share.push.dot(rot.mul_vec3(Vec3::X)),
+            inputs.push.dot(rot.mul_vec3(Vec3::Y)),
+            inputs.push.dot(rot.mul_vec3(Vec3::X)),
         );
-        push.x.abs() <= share.brakes && push.y.abs() <= share.across && push.length() <= share.grip
+        push.x.abs() <= inputs.brakes
+            && push.y.abs() <= inputs.across
+            && push.length() <= inputs.grip
     }
 
     /// Turn the body over the substep `h` from `rot`, after its speeds are integrated and

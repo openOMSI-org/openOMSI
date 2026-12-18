@@ -1182,64 +1182,134 @@ fn a_pusher_whose_brakes_release_against_its_drive_drives_off_without_turning() 
     );
 }
 
+/// A pusher in OMSI 2's model whose spring brakes release as a stock bus's do (time constant
+/// 0.9 s from 25 kN) while its drive at the rear section's axle builds up from 0.5 s to
+/// 16 000 N·m over 0.6 s, on a road of `friction`: the frame it breaks away in, and how far its
+/// rear section turned about the joint while it stood (°). It must drive on once it rolls: the
+/// train may not stand again.
+fn pusher_breaking_away(body: bool, friction: f32) -> (usize, f64) {
+    let mut bus = VehicleInstance::new(
+        Arc::new(front_section(true)),
+        VehicleHost::new(Default::default()),
+    );
+    bus.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
+        below: Some(0.0),
+        above: None,
+    }));
+    bus.rear_section_body = body;
+    bus.attach_trailer(Arc::new(rear_section(true)));
+    bus.enable_rigid_body();
+    bus.rigid.as_mut().unwrap().realistic = false;
+    let step = |bus: &mut VehicleInstance, t: f32| {
+        let brake = 25_000.0 * (-t / 0.9).exp();
+        let drive = 16_000.0 * ((t - 0.5) / 0.6).clamp(0.0, 1.0);
+        bus.set_var("Brakeforce", brake);
+        frame(bus, friction, 0.0, drive, brake);
+    };
+    for _ in 0..(3 * 60) {
+        step(&mut bus, 0.0);
+    }
+    let start = bus.trailers[0].heading - bus.heading;
+    let mut turned = 0.0f64;
+    for frame_index in 0..(6 * 60) {
+        step(&mut bus, frame_index as f32 / 60.0);
+        if bus.rigid.as_ref().unwrap().velocity.length() > 0.05 {
+            for after in 1..=120 {
+                step(&mut bus, (frame_index + after) as f32 / 60.0);
+                let speed = bus.rigid.as_ref().unwrap().velocity.length();
+                assert!(
+                    speed > 0.05,
+                    "the bus (body: {body}, friction {friction}) stood again {after} frames after it broke away"
+                );
+            }
+            return (frame_index, turned);
+        }
+        let across =
+            (bus.trailers[0].heading - bus.heading - start + 540.0).rem_euclid(360.0) - 180.0;
+        turned = turned.max(across.abs());
+    }
+    panic!("the bus did not break away (body: {body}, friction {friction})");
+}
+
 /// OMSI 2's model: a pusher whose spring brakes release as a stock bus's do, while its drive
-/// builds up, breaks away when the follower does, which stands and starts as one body. The
-/// front tested its stand on its own in the first substep of each frame, and in any after the
-/// rear section had not stood with it, against the coupling's force of the frame before; and
-/// the train's push counted that force, the train's own, on top of the rear section's: the
-/// front held a pusher until its own brakes gave, here 4 frames after the follower broke away
-/// (a stock pusher in the game 0.55 s, and at walking pace 0.25 s late).
+/// builds up, breaks away when the follower does, which stands and starts as one body, and its
+/// rear section does not turn while it stands. The front tested its stand on its own in the
+/// first substep of each frame, and in any after the rear section had not stood with it,
+/// against the coupling's force of the frame before; and the train's push counted that force,
+/// the train's own, on top of the rear section's: the front held a pusher until its own brakes
+/// gave, here 4 frames after the follower broke away (a stock pusher in the game 0.55 s, and at
+/// walking pace 0.25 s late).
 #[test]
 fn a_pusher_breaks_away_when_its_releasing_brakes_no_longer_bear_its_rising_drive() {
-    let break_away = |body: bool| -> usize {
-        let mut bus = VehicleInstance::new(
-            Arc::new(front_section(true)),
-            VehicleHost::new(Default::default()),
-        );
-        bus.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
-            below: Some(0.0),
-            above: None,
-        }));
-        bus.rear_section_body = body;
-        bus.attach_trailer(Arc::new(rear_section(true)));
-        bus.enable_rigid_body();
-        bus.rigid.as_mut().unwrap().realistic = false;
-        let step = |bus: &mut VehicleInstance, brake: f32, drive: f32| {
-            bus.set_var("Brakeforce", brake);
-            frame(bus, 0.85, 0.0, drive, brake);
-        };
-        for _ in 0..(3 * 60) {
-            step(&mut bus, 25_000.0, 0.0);
-        }
-        // the brakes release with a time constant of 0.9 s; the drive at the rear section's
-        // axle builds up from 0.5 s to 16 000 N·m over 0.6 s
-        for frame_index in 0..(6 * 60) {
-            let t = frame_index as f32 / 60.0;
-            let brake = 25_000.0 * (-t / 0.9).exp();
-            let drive = 16_000.0 * ((t - 0.5) / 0.6).clamp(0.0, 1.0);
-            step(&mut bus, brake, drive);
-            if bus.rigid.as_ref().unwrap().velocity.length() > 0.05 {
-                return frame_index;
-            }
-        }
-        panic!("the bus did not break away (body: {body})");
-    };
-    let follower = break_away(false);
-    let body = break_away(true);
+    let (follower, follower_turned) = pusher_breaking_away(false, 0.85);
+    let (body, turned) = pusher_breaking_away(true, 0.85);
     assert!(
         body.abs_diff(follower) <= 2,
         "the rear section body broke away in frame {body}, the follower in frame {follower}"
     );
+    assert!(
+        turned <= follower_turned + 0.02,
+        "the rear section turned {turned}° about the joint while the bus stood, the follower {follower_turned}°"
+    );
+}
+
+/// OMSI 2's model: a pusher creeping off against brakes that still hold drives on: its train
+/// does not stand again while its rear section rolls. Once the rear section's wheels rolled
+/// faster than the stand's threshold, ahead of the front's, its push had its brakes already in
+/// it, the front's stand test counted those brakes once more and held the rolling train still
+/// (a stock pusher in the game was stopped again at 0.37 km/h, and on snow its last speed was
+/// snapped away at 8 m/s²).
+#[test]
+fn a_pusher_creeping_off_is_not_stood_still_again() {
+    let mut bus = VehicleInstance::new(
+        Arc::new(front_section(true)),
+        VehicleHost::new(Default::default()),
+    );
+    bus.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
+        below: Some(0.0),
+        above: None,
+    }));
+    bus.rear_section_body = true;
+    bus.attach_trailer(Arc::new(rear_section(true)));
+    bus.enable_rigid_body();
+    bus.rigid.as_mut().unwrap().realistic = false;
+    let step = |bus: &mut VehicleInstance, drive: f32| {
+        bus.set_var("Brakeforce", 8_000.0);
+        frame(bus, 0.85, 0.0, drive, 8_000.0);
+    };
+    for _ in 0..(3 * 60) {
+        step(&mut bus, 0.0);
+    }
+    // the drive at the rear section's axle builds up slowly against brakes that hold on
+    let mut rolled = false;
+    for frame_index in 0..(20 * 60) {
+        step(&mut bus, 1_500.0 * frame_index as f32 / 60.0);
+        let speed = bus.rigid.as_ref().unwrap().velocity.length();
+        if speed > 0.05 {
+            rolled = true;
+        } else {
+            assert!(
+                !rolled,
+                "the train stood again in frame {frame_index} after it rolled"
+            );
+        }
+        if speed > 1.0 {
+            return;
+        }
+    }
+    panic!("the bus did not drive off");
 }
 
 /// OMSI 2's model: a bus braked harder at its front than at its rear section comes to rest on
 /// snow without a kick forward, as the follower does. The front stood a frame before the rear
 /// section, the coupling's speed match against the standing front handed it a push of some
 /// 40 kN, and the front's acceleration took that push though its stand held it: the scripts
-/// felt the standing bus jump forward at 2-3 m/s² (a stock pusher at 3 m/s²).
+/// felt the standing bus jump forward at 2-3 m/s² (a stock pusher at 3 m/s²). Nor do the
+/// scripts feel its last speed snapped away (`A_Trans_Y`): a stand that caught the train still
+/// rolling did that at 8 m/s² on a stock pusher.
 #[test]
 fn a_bus_braked_harder_at_its_front_stops_without_a_kick_forward() {
-    let kick = |body: bool| -> f32 {
+    let kick = |body: bool| -> (f32, f32) {
         let mut bus = VehicleInstance::new(
             Arc::new(front_section(true)),
             VehicleHost::new(Default::default()),
@@ -1258,10 +1328,11 @@ fn a_bus_braked_harder_at_its_front_stops_without_a_kick_forward() {
         // the front's axles braked hard, the rear section's lightly, on snow: the front
         // comes to rest first
         let mut stopped_at = None;
-        let mut forward = 0.0f32;
+        let (mut forward, mut snapped) = (0.0f32, 0.0f32);
         for frame_index in 0..(15 * 60) {
             bus.set_var("Brakeforce", 40_000.0);
             frame(&mut bus, 0.3, 0.0, 0.0, 2_000.0);
+            snapped = snapped.min(bus.physics.a_trans.y);
             let front = bus.rigid.as_ref().unwrap();
             if stopped_at.is_none() && front.velocity.length() < 0.05 {
                 stopped_at = Some(frame_index);
@@ -1271,12 +1342,16 @@ fn a_bus_braked_harder_at_its_front_stops_without_a_kick_forward() {
             }
         }
         assert!(stopped_at.is_some(), "the bus must come to rest");
-        forward
+        (forward, snapped)
     };
-    let follower = kick(false);
-    let body = kick(true);
+    let (follower, follower_snapped) = kick(false);
+    let (body, snapped) = kick(true);
     assert!(
         body <= follower + 0.5,
         "at rest the bus was kicked forward at {body} m/s², the follower at {follower} m/s²"
+    );
+    assert!(
+        snapped >= follower_snapped - 1.0,
+        "coming to rest the scripts felt {snapped} m/s² (A_Trans_Y), with the follower {follower_snapped} m/s²"
     );
 }

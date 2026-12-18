@@ -31,7 +31,7 @@ impl VehicleInstance {
         body.velocity = front.velocity;
         part.body = Some(body);
         // (a share of the train's stand from a body before this one is no share of this one)
-        part.coupling.rear_share = None;
+        part.coupling.rear_stand = None;
     }
 
     /// The front and the rear section through one step, the joint holding them together:
