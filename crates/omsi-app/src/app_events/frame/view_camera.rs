@@ -6,12 +6,16 @@ use super::*;
 impl App {
     /// The camera of the bus's views (the field of view only for the free camera and on
     /// foot).
-    pub(super) fn frame_view_camera(&mut self, dt: f32) {
-        // (the F4 map camera belongs to the outside view: whatever left it for another view
-        // - a key, a menu, the view editor - leaves F4, and the next outside view is F3)
+    /// The F4 map camera belongs to the outside view: whatever left it for another view (a
+    /// key, a menu, the view editor) leaves F4, and the next outside view is F3.
+    fn drop_map_camera_off_outside(&mut self) {
         if self.view != "outside" {
             self.cam.map_camera = None;
         }
+    }
+
+    pub(super) fn frame_view_camera(&mut self, dt: f32) {
+        self.drop_map_camera_off_outside();
         if matches!(self.view.as_str(), "free" | "foot") || self.player.is_none() {
             self.input.touch.clear_camera_arrows();
         }
