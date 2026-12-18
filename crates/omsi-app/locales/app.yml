@@ -9742,6 +9742,10 @@ _version: 2
   en: "Driver's body in the cab view"
 "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head":
   en: "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head"
+"Ticket inspectors boarded.":
+  en: "Ticket inspectors boarded."
+"Ticket inspectors boarded. A passenger was asked to leave.":
+  en: "Ticket inspectors boarded. A passenger was asked to leave."
 "Clock -1 second":
   en: "Clock -1 second"
 "Clock +1 second":

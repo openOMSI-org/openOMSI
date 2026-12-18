@@ -44,7 +44,7 @@ file 2097 crates/omsi-render/src/tests.rs
 file 1876 crates/omsi-scene/src/props.rs
 file 1540 crates/omsi-scene/src/road_snow.rs
 file 2075 crates/omsi-scene/src/tests.rs
-file 1534 crates/omsi-scene/src/window_wipers.rs
+file 1709 crates/omsi-scene/src/window_wipers.rs
 file 1625 crates/omsi-sim/src/ai_traffic/junctions.rs
 file 1530 crates/omsi-sim/src/ai_traffic/junction_tests.rs
 file 1514 crates/omsi-sim/src/ai_traffic/planning.rs
@@ -107,7 +107,7 @@ fn 612 crates/omsi-navigator::city crates/omsi-navigator/src/city_map.rs
 fn 535 crates/omsi-navigator::lines_panel crates/omsi-navigator/src/lines_panel.rs
 fn 318 crates/omsi-scene::export_glb crates/omsi-scene/src/export.rs
 fn 407 crates/omsi-scene::texture_budget_pass crates/omsi-scene/src/props.rs
-fn 373 crates/omsi-scene::update crates/omsi-scene/src/tiles.rs
+fn 444 crates/omsi-scene::update crates/omsi-scene/src/window_wipers.rs
 fn 327 crates/omsi-sim::bones crates/omsi-sim/src/human/bones.rs
 fn 371 crates/omsi-sim::learn crates/omsi-sim/src/ibis.rs
 fn 359 crates/omsi-sim::load_with crates/omsi-sim/src/vehicle/types.rs

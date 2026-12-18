@@ -33,6 +33,10 @@ pub fn cab_wheel_rotation(v: f32) -> u32 {
     }
 }
 
+/// `wheel_lock` for "as the bus" (#4154): the player's wheel turns lock to lock as far as
+/// the cab's steering wheel of the bus being driven (`VehicleInstance::cab_wheel_lock_to_lock`).
+pub const WHEEL_LOCK_BUS: f32 = 1.0;
+
 /// The setting `pad_type`: `xbox`, `ps4`, `ps5`, else `auto`.
 #[rustfmt::skip]
 pub fn pad_type(v: &str) -> &'static str {
