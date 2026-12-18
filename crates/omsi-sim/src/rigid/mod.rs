@@ -555,6 +555,23 @@ pub(crate) struct PartnerPush {
     pub at: Vec3,
     /// The roll moment about the body's length (N·m).
     pub twist: f32,
+    /// The rear section while it stands with the front: what pushes it (N, world) and what
+    /// its brakes, its tyres across and its tyres in all bear (N), for the front's stand, so
+    /// that the train stands as one (see `RigidBody::stands`).
+    pub held: Option<StandShare>,
+}
+
+/// What a body that stands pushes with and what its wheels bear (see `RigidBody::stands`).
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct StandShare {
+    /// What pushes the body (N, world): its drive, the slope, its rolling wheels.
+    pub push: Vec3,
+    /// What its brakes bear along it (N).
+    pub brakes: f32,
+    /// What its tyres grip across it (N).
+    pub across: f32,
+    /// What all its tyres grip (N).
+    pub grip: f32,
 }
 
 /// A wheel on the ground in one substep, before its tyre forces are settled.
@@ -783,6 +800,14 @@ pub struct RigidBody {
     /// gravity), taken in every slice of the step with the body's own forces, so that its stand
     /// sees them (`rigid::joint::CouplingHandover`).
     pub(crate) partner_push: Option<PartnerPush>,
+    /// OMSI 2's model, a rear section body: whether the front it is coupled to stands. It
+    /// stands with it and never on its own, as Omsi.exe's coupled part takes its leader's
+    /// stand and is otherwise kept from standing. `None` for a body that decides its stand
+    /// itself.
+    pub(crate) lead_stands: Option<bool>,
+    /// What the body pushed with and what its wheels bore while it stood with its lead, in
+    /// its last substep (for the front's stand: `PartnerPush::held`).
+    pub(crate) stood_with_lead: Option<StandShare>,
     /// Obstacles (by id) the body was put down inside: left alone until it is out of them
     /// (a bus spawned in a shelter's or a depot hall's box was held there for good - every
     /// move towards the nearest side pushed it back in). `None` until the first collision

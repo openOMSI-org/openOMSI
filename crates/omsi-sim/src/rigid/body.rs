@@ -164,6 +164,8 @@ impl RigidBody {
             wheel_impacts: Vec::new(),
             coupled: Vec::new(),
             partner_push: None,
+            lead_stands: None,
+            stood_with_lead: None,
             spawned_inside: None,
             wheel_walls: true,
             aero: realism::Aero::of(def.bounding_box.map(|b| [b[0], b[1], b[2]]), mass),
@@ -724,7 +726,16 @@ impl RigidBody {
         let along = force.dot(train_axis);
         let acc =
             (force - train_axis * along) / self.mass + train_axis * (along / (self.mass + towed));
-        let accel_body = rot.inverse().mul_vec3(acc - Vec3::new(0.0, 0.0, -9.81));
+        // (a body that stands holds what the rear section pushes it with across the road: it
+        // does not move with it, so it does not feel it either; the joint's load up and down
+        // it carries)
+        let held = match self.partner_push {
+            Some(push) if stands => Vec3::new(push.force.x, push.force.y, 0.0) / self.mass,
+            _ => Vec3::ZERO,
+        };
+        let accel_body = rot
+            .inverse()
+            .mul_vec3(acc - held - Vec3::new(0.0, 0.0, -9.81));
         self.velocity += acc * h;
         let iw = self.inertia * self.omega;
         let omega_dot = (torque - self.omega.cross(iw)) / self.inertia;
