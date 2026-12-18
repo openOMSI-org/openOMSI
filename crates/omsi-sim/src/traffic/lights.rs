@@ -578,54 +578,42 @@ impl TrafficLightController {
         let x = self.time.rem_euclid(self.cycle_len()) as f32;
         let n = phases.len();
 
-        let phase_end = |j: usize| -> f32 {
-            let mut start = 0.0f32;
-            for (m, (_, dur)) in phases.iter().enumerate().take(j + 1) {
-                let end = if m + 1 == n {
-                    cycle.max(start + *dur as f32)
-                } else {
-                    start + *dur as f32
-                };
-                if m == j {
-                    return end;
-                }
-                start = end;
+        // One pass over the phases: the one showing now and where it began, the last
+        // phase's length (it runs to the cycle's end) and whether the light is always red
+        // (a permanently red light never "turned red").
+        let (mut start, mut current, mut last_len, mut all_red) = (0.0f32, None, 0.0f32, true);
+        for (m, (state, dur)) in phases.iter().enumerate() {
+            let end = if m + 1 == n {
+                cycle.max(start + *dur as f32)
+            } else {
+                start + *dur as f32
+            };
+            if m + 1 == n {
+                last_len = end - start;
             }
-            0.0
-        };
-
-        // Find current phase index
-        let mut current = None;
-        for (k, (_, _)) in phases.iter().enumerate() {
-            if x < phase_end(k) {
-                current = Some(k);
-                break;
+            if current.is_none() && x < end {
+                current = Some((m, start));
             }
+            all_red &= Self::aspect(*state) == Aspect::Red;
+            start = end;
         }
-        // Whether all phases are red (a permanently red light never "turned red")
-        let all_red = phases
-            .iter()
-            .all(|(state, _)| Self::aspect(*state) == Aspect::Red);
-
-        let Some(k) = current.or(Some(n - 1)) else {
+        let (k, k_start) = current.unwrap_or((n - 1, start - last_len));
+        if Self::aspect(phases[k].0) != Aspect::Red || all_red {
             return false;
+        }
+        let len = |j: usize| {
+            if j + 1 == n {
+                last_len
+            } else {
+                phases[j].1 as f32
+            }
         };
-        if Self::aspect(phases[k].0) != Aspect::Red {
-            return false;
-        }
-        if all_red {
-            return false;
-        }
-
-        let phase_start_k = if k == 0 { 0.0 } else { phase_end(k - 1) };
 
         // Walk back through red phases (wrapping round) to where the red began
-        let mut since = f64::from(x - phase_start_k);
+        let mut since = f64::from(x - k_start);
         let mut j = (k + n - 1) % n;
         while j != k && Self::aspect(phases[j].0) == Aspect::Red {
-            let s = if j == 0 { 0.0 } else { phase_end(j - 1) };
-            let e = phase_end(j);
-            since += f64::from(e - s);
+            since += f64::from(len(j));
             j = (j + n - 1) % n;
         }
         since <= secs + 1e-9
