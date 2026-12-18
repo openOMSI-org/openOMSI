@@ -1146,3 +1146,58 @@ fn at_the_terminus_nobody_boards_before_the_display_is_changed() {
     assert_eq!(fit_for("Lincoln"), Some(Fit::Duty));
     assert_eq!(fit_for("100 Lincoln Bus Station"), Some(Fit::Duty));
 }
+
+/// The last trip's sign keeps the people off only while the bus waits at the terminus:
+/// driven on with the sign left unchanged, the people at the next stops board by the duty
+/// as before (#4407).
+#[test]
+fn past_the_terminus_an_unchanged_sign_no_longer_keeps_people_off() {
+    let trip = Arc::new(DutyTrip {
+        name: "100".into(),
+        departure: 0.0,
+        terminus: "Lincoln Bus Station".into(),
+        public: true,
+        stops: vec![
+            (1, "Scunthorpe Bus Station".into(), true),
+            (2, "Ashby".into(), true),
+            (3, "Lincoln Bus Station".into(), true),
+        ],
+        previous_terminus: Some("Scunthorpe Bus Station".into()),
+    });
+    let waiting: HashSet<String> = ["Gainsborough".to_string()].into_iter().collect();
+    // left the terminus: the duty is due at Ashby now
+    let takes = Takes::Duty {
+        trip: trip.clone(),
+        next: 1,
+        done: false,
+    };
+    let ashby = test_stop("Ashby", "");
+    assert_eq!(
+        fit(
+            2,
+            &ashby,
+            Some("Lincoln Bus Station"),
+            &waiting,
+            "Scunthorpe",
+            &takes
+        ),
+        Some(Fit::Duty)
+    );
+    // still at the terminus, but at another stop than the trip's first: not held back
+    let takes = Takes::Duty {
+        trip,
+        next: 0,
+        done: false,
+    };
+    assert_eq!(
+        fit(
+            2,
+            &ashby,
+            Some("Lincoln Bus Station"),
+            &waiting,
+            "Scunthorpe",
+            &takes
+        ),
+        Some(Fit::Duty)
+    );
+}

@@ -758,6 +758,17 @@ fn shows_last_trip(trip: &DutyTrip, terminus: &str) -> bool {
     alike(terminus, last) && !alike(terminus, &trip.terminus)
 }
 
+/// Whether the bus stands at the terminus its last trip ended at, the new trip's first stop
+/// not yet left behind (`next` still at it): the only place where the last trip's sign
+/// keeps the people off. Once the bus has gone on, a sign left unchanged no longer does.
+fn waits_at_terminus(trip: &DutyTrip, next: usize, id: i64, stop: &PaxStop) -> bool {
+    next == 0
+        && trip
+            .stops
+            .first()
+            .is_some_and(|(sid, name, _)| *sid == id || stop.is_named(name))
+}
+
 /// Only known, disjoint stop records contradict the duty; unknown spellings still work.
 fn sign_is_other_service(stop: &PaxStop, trip: &DutyTrip, terminus: &str) -> bool {
     if terminus.trim() == trip.terminus.trim()
@@ -834,7 +845,7 @@ pub fn fit(
     };
     if !trip.public
         || sign_is_other_service(stop, trip, terminus)
-        || shows_last_trip(trip, terminus)
+        || (waits_at_terminus(trip, *next, id, stop) && shows_last_trip(trip, terminus))
     {
         return None;
     }
