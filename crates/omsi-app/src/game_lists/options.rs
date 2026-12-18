@@ -364,7 +364,13 @@ pub(super) fn option_set(
             Some(("wheel_range", app.settings.wheel_range.to_string()))
         }
         "wheel_lock" => {
-            app.settings.wheel_lock = if v < 45.0 { 0.0 } else { v.round() };
+            app.settings.wheel_lock = if v == crate::settings::WHEEL_LOCK_BUS {
+                v
+            } else if v < 45.0 {
+                0.0
+            } else {
+                v.round()
+            };
             Some(("wheel_lock", app.settings.wheel_lock.to_string()))
         }
         "cab_wheel_rotation" => Some(set_cab_wheel_rotation(app, v)),

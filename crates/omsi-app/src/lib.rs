@@ -983,6 +983,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             cursor_hidden: None,
             cursor_stale: false,
             last_ctl_steer: None,
+            cab_wheel_lock: None,
             mouse_pedals: (0.0, 0.0),
             mouse_kmh: 0.0,
             wheel_zoomed_at: None,

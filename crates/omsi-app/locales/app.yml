@@ -491,6 +491,20 @@ _version: 2
   en: "Good"
 "Random traffic":
   en: "Random traffic"
+"Traffic by time of day":
+  en: "Traffic by time of day"
+"Traffic at 00:00":
+  en: "Traffic at 00:00"
+"Traffic at 06:00":
+  en: "Traffic at 06:00"
+"Traffic at 09:00":
+  en: "Traffic at 09:00"
+"Traffic at 15:00":
+  en: "Traffic at 15:00"
+"Traffic at 18:00":
+  en: "Traffic at 18:00"
+"Multiplies the map traffic curve, with linear transitions between these times. 100% keeps the map unchanged.":
+  en: "Multiplies the map traffic curve, with linear transitions between these times. 100% keeps the map unchanged."
 "AI reaction time":
   en: "AI reaction time"
 "Navigator":
@@ -9734,6 +9748,10 @@ _version: 2
   en: "Driver's body in the cab view"
 "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head":
   en: "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head"
+"Ticket inspectors boarded.":
+  en: "Ticket inspectors boarded."
+"Ticket inspectors boarded. A passenger was asked to leave.":
+  en: "Ticket inspectors boarded. A passenger was asked to leave."
 "Clock -1 second":
   en: "Clock -1 second"
 "Clock +1 second":

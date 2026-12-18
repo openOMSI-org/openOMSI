@@ -626,7 +626,7 @@ pub struct Settings {
     /// The steering wheel's own rotation, lock to lock (degrees; a G29 turns 900).
     pub wheel_range: f32,
     /// How far the wheel is turned, lock to lock, for the bus's full lock (degrees); 0 = the
-    /// whole of the wheel's rotation, as OMSI.
+    /// whole of the wheel's rotation, as OMSI; `WHEEL_LOCK_BUS` = as far as the cab's wheel.
     pub wheel_lock: f32,
     /// How far the steering wheel in the cab turns, lock to lock (degrees, 180..=1800; 0 = as
     /// the bus's model.cfg turns it - the SD200 1450 x its lock, about 2200°). Set to the
@@ -843,6 +843,45 @@ impl Settings {
         log::info!("settings from {}: msaa {} af {} ssao {} shadows {} ({}) navigator {} graphics {} post aa {} vsync {} render scale {} boarding {} min object size {} max object distance {} max fps {}", p.display(), s.msaa, s.anisotropy, s.ssao, s.shadows, s.shadow_size, s.navigator, s.graphics, s.post_aa, s.vsync, s.render_scale_text(), s.boarding, s.min_obj_size, s.object_distance(), s.max_fps);
         *LAST.lock() = Some((p, text, s.clone()));
         s
+    }
+
+    /// The player's random-traffic schedule, applied on top of each map's own curve.
+    pub fn traffic_density_curve() -> Vec<(f32, f32)> {
+        let text = Self::path()
+            .and_then(|path| std::fs::read_to_string(path).ok())
+            .unwrap_or_default();
+        Self::traffic_density_curve_from_text(&text)
+    }
+
+    fn traffic_density_curve_from_text(text: &str) -> Vec<(f32, f32)> {
+        const KEYS: [&str; 5] = [
+            "ai_traffic_00",
+            "ai_traffic_06",
+            "ai_traffic_09",
+            "ai_traffic_15",
+            "ai_traffic_18",
+        ];
+        const HOURS: [f32; 5] = [0.0, 6.0, 9.0, 15.0, 18.0];
+        let mut values = [1.0; 5];
+        for line in text.lines() {
+            let Some((key, value)) = line.split_once('=') else {
+                continue;
+            };
+            if let Some(i) = KEYS.iter().position(|k| key.trim().eq_ignore_ascii_case(k)) {
+                if let Some(value) = value
+                    .trim()
+                    .trim_end_matches('%')
+                    .parse::<f32>()
+                    .ok()
+                    .filter(|x| x.is_finite())
+                {
+                    values[i] = value.clamp(0.0, 300.0) / 100.0;
+                }
+            }
+        }
+        let mut curve: Vec<_> = HOURS.into_iter().zip(values).collect();
+        curve.push((24.0, values[0]));
+        curve
     }
 
     /// One of the Tobii head-tracking lines, the pause menu's shortcuts or the interface theme of the settings file (`from_text`).
@@ -1137,7 +1176,7 @@ impl Settings {
                 "look_smoothing_ms" => s.look_smoothing_ms = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 200.0)).unwrap_or(s.look_smoothing_ms),
                 "wheel_range" => s.wheel_range = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(90.0, 2880.0)).unwrap_or(s.wheel_range),
                 "cab_wheel_rotation" => s.cab_wheel_rotation = cab_wheel_rotation(v.parse::<f32>().unwrap_or(0.0)),
-                "wheel_lock" => s.wheel_lock = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| if x < 45.0 { 0.0 } else { x.min(2880.0) }).unwrap_or(s.wheel_lock),
+                "wheel_lock" => s.wheel_lock = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| if x == WHEEL_LOCK_BUS { x } else if x < 45.0 { 0.0 } else { x.min(2880.0) }).unwrap_or(s.wheel_lock),
                 "camera_collision" => s.camera_collision = b(v),
                 "steer_look" => s.steer_look = b(v),
                 "steer_look_angle" => s.steer_look_angle = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 60.0)).unwrap_or(s.steer_look_angle),
@@ -1542,8 +1581,8 @@ impl Settings {
 #[path = "settings/values.rs"]
 mod values;
 pub use values::{
-    cab_wheel_rotation, cloud_quality, gpu_texture_compression, graphics_mode, light_shadows,
-    pad_type, rain_quality, street_light, view_distance,
+    WHEEL_LOCK_BUS, cab_wheel_rotation, cloud_quality, gpu_texture_compression, graphics_mode,
+    light_shadows, pad_type, rain_quality, street_light, view_distance,
 };
 
 #[cfg(test)]
