@@ -199,6 +199,65 @@ fn a_bus_of_a_restricted_pack_sent_anyway_is_not_kept() {
     let _ = std::fs::remove_dir_all(&store_dir);
 }
 
+/// Greptile on #4942: the files of a bus being sent are not served before the bus passed the
+/// check at DONE - a game that sends a protected bus's files and asks for them back by their
+/// SHA-256 (BLOB, PIECE, packed or not), without DONE or before it, gets none of them; refused
+/// at DONE, still none.
+#[test]
+fn nothing_sent_is_served_before_the_bus_passed_its_check() {
+    let _turn = super::super::vehicles::TEST_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let store_dir = temp("unchecked-store");
+    super::super::vehicles::open_for_test(&store_dir);
+    let dir = temp("unchecked-files");
+    let pay = write(
+        &dir,
+        &[
+            ("Vehicles/Sent/s.bus", b"[model]\nmodel\\model.cfg\nsent\n"),
+            ("Vehicles/Sent/model/body.o3d", PROTECTED),
+        ],
+    );
+    let m = manifest_of("Vehicles/Sent/s.bus", &pay);
+    let none = format!("ERR {}", says::NO_SUCH_FILE);
+    let unserved = |why: &str| {
+        for e in &m.entries {
+            let sha = Sha256::parse(&e.sha256).unwrap();
+            assert!(
+                super::super::vehicles::blob(&e.sha256).is_none(),
+                "{why}: {}",
+                e.path
+            );
+            assert_eq!(answer(|o| send_blob(o, &sha)), none, "{why}: {}", e.path);
+            assert_eq!(
+                answer(|o| send_piece(o, &sha, 0, false)),
+                none,
+                "{why}: {}",
+                e.path
+            );
+            assert_eq!(
+                answer(|o| send_piece(o, &sha, 0, true)),
+                none,
+                "{why}: {}",
+                e.path
+            );
+        }
+    };
+    // PUT, file by file, as the server takes them
+    for e in &m.entries {
+        let (_, p) = pay.iter().find(|(rel, _)| *rel == e.path).unwrap();
+        super::super::vehicles::put_sent(e, &std::fs::read(p).unwrap()).unwrap();
+    }
+    unserved("sent, no DONE");
+    assert!(
+        super::super::vehicles::commit(m.clone()).is_err(),
+        "refused at DONE"
+    );
+    unserved("refused at DONE");
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&store_dir);
+}
+
 /// A protected bus a server kept before this rule is removed at its start, list and files;
 /// the free buses it kept stay.
 #[test]

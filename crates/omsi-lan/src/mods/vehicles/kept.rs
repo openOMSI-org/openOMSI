@@ -347,10 +347,18 @@ impl Buses {
         // the whole write. The write goes to a file of its own and is renamed into place.)
         let store = self.lock().as_ref().ok_or("no store")?.store.clone();
         store.put(e, data).map_err(|x| x.to_string())?;
+        // (not served by its SHA-256 yet: a file comes into `sizes` only with a bus that
+        // passed `guard` (`commit`) - a protected file sent without DONE, or before it, was
+        // fetched back with BLOB or PIECE)
+        Ok(())
+    }
+
+    /// A test's file served by its SHA-256 as `commit` serves those of a bus that was kept.
+    #[cfg(test)]
+    pub(super) fn serve_for_test(&self, e: &Entry) {
         if let Some(v) = self.lock().as_mut() {
             v.sizes.insert(e.sha256.to_ascii_lowercase(), e.size);
         }
-        Ok(())
     }
 
     /// The file with that SHA-256, if it is kept here.
