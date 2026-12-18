@@ -196,17 +196,18 @@ impl TrafficSim {
         } else if self.cars[i].red_halted != Some(lane) {
             return light;
         }
-        // (the gap is looked for from the movement on: a stop line of its own crosses nothing,
-        // and the look ends at the first path that crosses nothing)
-        if self.on_red_clear(i, way, turn, ts) {
+        // (the look runs from the path with the light, which may carry a crosswalk of its
+        // own, through the movement: it ends at the first path past the turn that crosses
+        // nothing, not at a stop line that crosses nothing before it)
+        if self.on_red_clear(i, way, k, turn, ts) {
             None
         } else {
             light
         }
     }
 
-    /// Nothing comes across car `i`'s way through the junction that begins at `way[k]`
-    /// within `ON_RED_GAP`, and no one is on foot on it: a car a red light holds short of
+    /// Nothing comes across car `i`'s way through the junction from `way[k]` through the
+    /// turn `way[turn]` and on within `ON_RED_GAP`, and no one is on foot on it: a car a red light holds short of
     /// the meeting place is not coming. The player's bus and the LAN players' count as the
     /// cars do: the right of way checked after the light follows the lanes' priority and
     /// who came first, not the red or this gap.
@@ -215,11 +216,12 @@ impl TrafficSim {
         i: usize,
         way: &[(usize, f32)],
         k: usize,
+        turn: usize,
         ts: &super::tick::TickScene,
     ) -> bool {
         let front = self.cars[i].state.front;
-        for &(l, dl) in way.iter().skip(k) {
-            if self.net.crossings[l].is_empty() && self.net.walks[l].is_empty() {
+        for (m, &(l, dl)) in way.iter().enumerate().skip(k) {
+            if m >= turn && self.net.crossings[l].is_empty() && self.net.walks[l].is_empty() {
                 break;
             }
             if self.net.lanes[l].kind == LaneKind::Air {
