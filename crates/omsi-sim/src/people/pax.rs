@@ -518,6 +518,9 @@ pub struct DutyTrip {
     /// Its stops in order: the object, its timetable name (what the destinations of the
     /// people waiting are made of) and whether the bus stops there.
     pub stops: Vec<(i64, String, bool)>,
+    /// The terminus of the duty's trip before it (with a line): what the destination display
+    /// still shows at the terminus until the driver, or the IBIS, sets the new one.
+    pub previous_terminus: Option<String>,
 }
 
 impl DutyTrip {
@@ -542,6 +545,7 @@ impl DutyTrip {
                 .iter()
                 .map(|s| (s.object_id, name(s), s.stops))
                 .collect(),
+            previous_terminus: None,
         }
     }
 }
@@ -731,6 +735,29 @@ fn without_route(terminus: &str) -> Option<&str> {
     Some(rest.trim()).filter(|r| route && !r.is_empty())
 }
 
+/// Whether the bus still shows its last trip's terminus, not this trip's (#4407): at the
+/// terminus the duty goes on to the next trip as soon as the bus has served it, but the
+/// people waiting there take it only once its display says where it goes now - in OMSI 2
+/// they board by the display alone. Spelled as the depot file likes (`Scunthorpe` for the
+/// timetable's `Scunthorpe Bus Station`, a route in front); a sign that could be either
+/// trip's is taken for the new one.
+fn shows_last_trip(trip: &DutyTrip, terminus: &str) -> bool {
+    let Some(last) = trip.previous_terminus.as_deref() else {
+        return false;
+    };
+    let alike = |sign: &str, name: &str| {
+        let sign = without_route(sign).unwrap_or(sign).trim().to_lowercase();
+        let full = name.trim().to_lowercase();
+        let bare = without_route(name).unwrap_or(name).trim().to_lowercase();
+        [full, bare].iter().any(|n| {
+            !n.is_empty()
+                && !sign.is_empty()
+                && (sign.contains(n.as_str()) || n.contains(sign.as_str()))
+        })
+    };
+    alike(terminus, last) && !alike(terminus, &trip.terminus)
+}
+
 /// Only known, disjoint stop records contradict the duty; unknown spellings still work.
 fn sign_is_other_service(stop: &PaxStop, trip: &DutyTrip, terminus: &str) -> bool {
     if terminus.trim() == trip.terminus.trim()
@@ -805,7 +832,10 @@ pub fn fit(
     else {
         return None;
     };
-    if !trip.public || sign_is_other_service(stop, trip, terminus) {
+    if !trip.public
+        || sign_is_other_service(stop, trip, terminus)
+        || shows_last_trip(trip, terminus)
+    {
         return None;
     }
     if termini.contains(&trip.terminus) {

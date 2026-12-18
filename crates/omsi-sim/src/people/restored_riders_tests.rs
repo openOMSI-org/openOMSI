@@ -77,6 +77,7 @@ fn trip() -> Arc<DutyTrip> {
             (3, "Scunthorpe Bus Station Arrivals".into(), true),
             (4, "Scunthorpe Bus Station".into(), true),
         ],
+        previous_terminus: None,
     })
 }
 

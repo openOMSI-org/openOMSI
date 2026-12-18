@@ -1111,3 +1111,38 @@ fn a_player_standing_at_a_stop_has_the_buses_stop() {
     h.people[0].puppet = None;
     assert!(!h.stop_wishes().1.contains(&4));
 }
+
+/// At the terminus the duty is on the next trip as soon as the bus has served it, but
+/// the people waiting there get on only once the display shows where it goes now (#4407):
+/// in OMSI 2 they board by the display alone.
+#[test]
+fn at_the_terminus_nobody_boards_before_the_display_is_changed() {
+    let trip = Arc::new(DutyTrip {
+        name: "100".into(),
+        departure: 0.0,
+        terminus: "Lincoln Bus Station".into(),
+        public: true,
+        stops: vec![
+            (1, "Scunthorpe Bus Station".into(), true),
+            (2, "Ashby".into(), true),
+            (3, "Lincoln Bus Station".into(), true),
+        ],
+        previous_terminus: Some("Scunthorpe Bus Station".into()),
+    });
+    let takes = Takes::Duty {
+        trip,
+        next: 0,
+        done: false,
+    };
+    let here = test_stop("Scunthorpe Bus Station", "");
+    let waiting: HashSet<String> = ["Gainsborough".to_string()].into_iter().collect();
+    let fit_for = |shown: &str| fit(1, &here, Some("Ashby"), &waiting, shown, &takes);
+
+    // the depot file's sign of the last trip, however it spells it
+    assert_eq!(fit_for("Scunthorpe"), None);
+    assert_eq!(fit_for("100 Scunthorpe"), None);
+    assert_eq!(fit_for("Scunthorpe Bus Station"), None);
+    // set for this trip: on they get, the depot file's spelling as before
+    assert_eq!(fit_for("Lincoln"), Some(Fit::Duty));
+    assert_eq!(fit_for("100 Lincoln Bus Station"), Some(Fit::Duty));
+}

@@ -208,7 +208,25 @@ impl Humans {
         let done = std::ptr::eq(t, d.trip()) && d.trip_done();
         let trip = match self.sim.duty.take() {
             Some((trip, ..)) if trip.name == t.name && trip.departure == t.departure => trip,
-            _ => Arc::new(DutyTrip::of(&trip_plan(t), self.sim.stop_names.as_ref())),
+            _ => {
+                let mut trip = DutyTrip::of(&trip_plan(t), self.sim.stop_names.as_ref());
+                // (what the display shows at the terminus until it is set for this trip: the
+                // terminus of the trip with a line before it, #4407)
+                let at = if std::ptr::eq(t, d.trip()) {
+                    d.trip_index
+                } else {
+                    d.trips
+                        .iter()
+                        .position(|x| std::ptr::eq(x, t))
+                        .unwrap_or(d.trip_index)
+                };
+                trip.previous_terminus = d.trips[..at]
+                    .iter()
+                    .rev()
+                    .find(|x| !x.line.trim().is_empty())
+                    .map(|x| x.terminus.trim().to_string());
+                Arc::new(trip)
+            }
         };
         self.sim.duty = Some((trip, next, done));
     }
