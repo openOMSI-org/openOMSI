@@ -99,6 +99,9 @@ pub struct TrailerPart {
     pub(super) rest: Vec<(f32, f32, f32)>,
     /// The share of its weight the part hangs on its coupling with (N; see `joint_load`).
     pub(super) joint_load: f32,
+    /// What the part's swing on its springs adds to that this frame (N, down; see
+    /// `joint_jolt`): a bump under its axle reaches the part in front through the joint.
+    pub(super) joint_jolt: f32,
     /// The weight of the people aboard this part (kg, the `passenger_mass` setting; see
     /// `VehicleInstance::set_passenger_load`).
     pub load_kg: f32,
@@ -251,6 +254,38 @@ pub(super) fn joint_load(def: &omsi_vehicle::Vehicle, coupling_y: f32) -> f32 {
     let weight = def.mass_kg().max(0.0) * 9.81;
     let cog_y = def.cog.map(|c| c[1]).unwrap_or(0.0);
     (weight * (cog_y - axle.long) / (coupling_y - axle.long)).clamp(0.0, weight * 0.5)
+}
+
+/// How much more (N, down; less when negative) a road part on a single axle presses on its
+/// coupling while its axle's height swings at `axle_accel` (m/s², up) over a bump: the part
+/// turns about the joint, its axle `arm` behind it, and what its springs push it up with at
+/// the axle turns it through its inertia about the joint, while the joint carries the rest
+/// of what its centre of gravity accelerates with. Omsi.exe joins the sections with a ball
+/// joint between bodies of their own, so the rear section's jolts reach the front through it
+/// (its scripts read the front's `A_Trans_*` for the rattle and the force feedback, #3745).
+/// Zero for a part that stands on more axles or on rails.
+pub(super) fn joint_jolt(def: &omsi_vehicle::Vehicle, coupling_y: f32, axle_accel: f32) -> f32 {
+    let [axle] = def.axles.as_slice() else {
+        return 0.0;
+    };
+    let arm = coupling_y - axle.long;
+    if def.is_rail() || arm <= 0.5 || !axle_accel.is_finite() {
+        return 0.0;
+    }
+    let mass = def.mass_kg().max(500.0);
+    let cog = (coupling_y - def.cog.map(|c| c[1]).unwrap_or(0.0)).clamp(0.0, arm);
+    // (pitch: the first value of `[momentofintertia]`, in tonnes times m², as the front's
+    // body reads it)
+    let moi = def.moment_of_inertia[0];
+    let inertia_cg = if moi > 0.0 {
+        moi * if moi < 5000.0 { 1000.0 } else { 1.0 }
+    } else {
+        mass * arm * arm / 12.0
+    };
+    let inertia = inertia_cg + mass * cog * cog;
+    let jolt = axle_accel / arm * (mass * cog - inertia / arm);
+    let most = mass * 9.81 * 0.5;
+    jolt.clamp(-most, most)
 }
 
 /// A road part's turning about its coupling, replicating how OMSI joins the sections of an
@@ -537,6 +572,7 @@ impl TrailerPart {
             bank: 0.0,
             axle_z: None,
             axle_vz: 0.0,
+            joint_jolt: 0.0,
             drive_spin: 0.0,
             drive_slipping: false,
             rail_bogies: None,
@@ -743,6 +779,7 @@ impl TrailerPart {
         self.axle_z = None;
         self.track = None;
         self.kappa = 0.0;
+        self.joint_jolt = 0.0;
         (self.drive_spin, self.drive_slipping) = (0.0, false);
     }
 
@@ -876,6 +913,7 @@ impl TrailerPart {
         self.track = Some(back);
         self.axle_z = Some(back.z);
         self.axle_vz = 0.0;
+        self.joint_jolt = 0.0;
         self.ground_lift = self.rest_springs(main) as f32;
         self.update_visuals_only(main, dt, lead);
     }
@@ -895,6 +933,7 @@ impl TrailerPart {
             // its pose and our copy of the front moved its axle every frame: its wheels
             // turned on a bus that stood still (#1177). Its wheels roll with the bus.
             self.odometer += main.physics.speed * dt;
+            self.joint_jolt = 0.0;
             self.update_visuals_only(main, dt, lead);
             return;
         }
@@ -1050,6 +1089,7 @@ impl TrailerPart {
                 (z + lift - level).abs() < 1.5
             }
         });
+        let mut jolt = 0.0;
         let axle_z = if let Some(z) = on_track {
             // Rail vehicles (vehtype == 3) bypass terrain raycasts and suspension height relaxation
             // entirely: vertical coordinate z is locked rigidly to the rail track spline geometry.
@@ -1070,7 +1110,13 @@ impl TrailerPart {
                         let (w, zeta) = (2.0 * std::f64::consts::PI * 1.6, 0.35);
                         let h = (dt as f64).min(0.05);
                         let acc = w * w * (z - from) - 2.0 * zeta * w * self.axle_vz;
-                        self.axle_vz = (self.axle_vz + acc * h).clamp(-3.0, 3.0);
+                        let vz = (self.axle_vz + acc * h).clamp(-3.0, 3.0);
+                        // (what the axle's swing does to the coupling, for the part in front)
+                        if self.joint_load > 0.0 {
+                            let accel = ((vz - self.axle_vz) / h) as f32;
+                            jolt = joint_jolt(&self.ty.def, self.coupling_front.y, accel);
+                        }
+                        self.axle_vz = vz;
                         from + self.axle_vz * h
                     }
                 }
@@ -1087,6 +1133,7 @@ impl TrailerPart {
             }
         };
         self.axle_z = Some(axle_z);
+        self.joint_jolt = jolt;
         // The part hangs at the coupling in front and stands on its axle behind: its pitch is
         // the slope between them.
         let dz = c.z - (axle_z + self.coupling_front.z as f64);
