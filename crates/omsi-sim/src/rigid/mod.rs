@@ -555,15 +555,15 @@ pub(crate) struct PartnerPush {
     pub at: Vec3,
     /// The roll moment about the body's length (N·m).
     pub twist: f32,
-    /// The rear section's share of the train's stand in its last substep: what pushes it (N,
-    /// world) and what its brakes, its tyres across and its tyres in all bear (N), for the
-    /// front's stand, so that the train stands and starts as one (see `RigidBody::stands`).
-    pub held: Option<StandShare>,
+    /// The rear section's stand inputs from its last substep, for the front's stand test,
+    /// which decides for the whole train (see `RigidBody::stands`).
+    pub rear_stand: Option<StandInputs>,
 }
 
-/// What a body pushes with and what its wheels bear when it stands (see `RigidBody::stands`).
+/// What a body pushes with and what its wheels bear, for a stand test (see
+/// `RigidBody::stands`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub(crate) struct StandShare {
+pub(crate) struct StandInputs {
     /// What pushes the body (N, world): its drive, the slope, its rolling wheels.
     pub push: Vec3,
     /// What its brakes bear along it (N).
@@ -572,6 +572,9 @@ pub(crate) struct StandShare {
     pub across: f32,
     /// What all its tyres grip (N).
     pub grip: f32,
+    /// Whether all its wheels are on the ground and none rolls or slips: one that rolls has
+    /// its brakes already in what pushes it, and keeps the train from standing.
+    pub wheels_stand: bool,
 }
 
 /// A wheel on the ground in one substep, before its tyre forces are settled.
@@ -800,14 +803,14 @@ pub struct RigidBody {
     /// gravity), taken in every slice of the step with the body's own forces, so that its stand
     /// sees them (`rigid::joint::CouplingHandover`).
     pub(crate) partner_push: Option<PartnerPush>,
-    /// OMSI 2's model, a rear section body: whether the front it is coupled to stands. It
-    /// stands with it and never on its own, as Omsi.exe's coupled part takes its leader's
-    /// stand and is otherwise kept from standing. `None` for a body that decides its stand
-    /// itself.
-    pub(crate) lead_stands: Option<bool>,
-    /// What the body pushed with and what its wheels bore in its last substep, as a rear
-    /// section with a lead, standing or not (for the front's stand: `PartnerPush::held`).
-    pub(crate) stand_share: Option<StandShare>,
+    /// OMSI 2's model, a rear section body: whether the front it is coupled to stands, as
+    /// the front's stand test decided for the train in this substep. It stands with the
+    /// front and never on its own, as Omsi.exe's coupled part takes its leader's stand and
+    /// is otherwise kept from standing. `None` for a body that decides its stand itself.
+    pub(crate) front_stands: Option<bool>,
+    /// A rear section's stand inputs from its last substep, standing or not, for the
+    /// front's stand test (`PartnerPush::rear_stand`).
+    pub(crate) stand_inputs: Option<StandInputs>,
     /// Obstacles (by id) the body was put down inside: left alone until it is out of them
     /// (a bus spawned in a shelter's or a depot hall's box was held there for good - every
     /// move towards the nearest side pushed it back in). `None` until the first collision
