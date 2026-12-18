@@ -440,27 +440,108 @@ impl RigidWheel {
     }
 }
 
-/// The static load on each wheel of each axle (N): the weight shared so that the axle loads
-/// balance the centre of gravity (a least-squares split when there are more than two axles).
+/// The static load on each wheel of each axle (N): the springs share the weight and balance
+/// the centre of gravity. Where more than two axles make the split indeterminate, their
+/// spring rates determine the loads. An axle that would have to pull the body down carries
+/// nothing and the others share the weight again; a centre of gravity beyond the outermost
+/// axle so leaves that axle alone carrying it all (the wheels of the unloaded ones stay at
+/// zero load, never negative).
 pub fn wheel_rest_loads(def: &Vehicle) -> Vec<f32> {
     let mass = def.mass_kg().max(500.0);
     let cog_y = def.cog.map(|c| c[1]).unwrap_or(0.0);
-    let g = 9.81;
-    let n = (def.axles.len() * 2).max(1) as f32;
-    let sy: f32 = def.axles.iter().map(|a| 2.0 * a.long).sum();
-    let syy: f32 = def.axles.iter().map(|a| 2.0 * a.long * a.long).sum();
-    let det = n * syy - sy * sy;
-    let (a, b) = if det.abs() > 1e-6 {
-        let rhs1 = mass * g;
-        let rhs2 = mass * g * cog_y;
-        ((rhs1 * syy - sy * rhs2) / det, (n * rhs2 - sy * rhs1) / det)
-    } else {
-        (mass * g / n, 0.0)
-    };
-    def.axles
+    let weight = mass * 9.81;
+    if def.axles.len() <= 2 {
+        let n = (def.axles.len() * 2).max(1) as f32;
+        let sy: f32 = def.axles.iter().map(|a| 2.0 * a.long).sum();
+        let syy: f32 = def.axles.iter().map(|a| 2.0 * a.long * a.long).sum();
+        let det = n * syy - sy * sy;
+        let (a, b) = if det.abs() > 1e-6 {
+            let rhs2 = weight * cog_y;
+            (
+                (weight * syy - sy * rhs2) / det,
+                (n * rhs2 - sy * weight) / det,
+            )
+        } else {
+            (weight / n, 0.0)
+        };
+        return def
+            .axles
+            .iter()
+            .map(|x| (a + b * x.long).max(weight / n * 0.2))
+            .collect();
+    }
+
+    // (in f64: with springs of very different rates or axles close together the sums below
+    // are large and nearly cancel, and f32 lost a part of the weight)
+    let weight = weight as f64;
+    let stiffness: Vec<f64> = def
+        .axles
         .iter()
-        .map(|x| (a + b * x.long).max(mass * g / n * 0.2))
-        .collect()
+        .map(|axle| {
+            let spring = if axle.spring > 0.0 {
+                axle.spring
+            } else {
+                150.0
+            };
+            2.0 * spring as f64 * 1000.0
+        })
+        .collect();
+    let positions: Vec<f64> = def
+        .axles
+        .iter()
+        .map(|axle| (axle.long - cog_y) as f64)
+        .collect();
+    let mut loads = vec![0.0f64; def.axles.len()];
+    let mut active: Vec<usize> = (0..def.axles.len()).collect();
+
+    while !active.is_empty() {
+        let total_stiffness: f64 = active.iter().map(|&i| stiffness[i]).sum();
+        let weighted_position: f64 = active.iter().map(|&i| stiffness[i] * positions[i]).sum();
+        let mean_position = weighted_position / total_stiffness;
+        let spread: f64 = active
+            .iter()
+            .map(|&i| stiffness[i] * (positions[i] - mean_position).powi(2))
+            .sum();
+
+        if active.len() == 1 || spread <= 1e-6 {
+            for &i in &active {
+                loads[i] = weight * stiffness[i] / total_stiffness * 0.5;
+            }
+            break;
+        }
+
+        let weighted_position_squared: f64 = active
+            .iter()
+            .map(|&i| stiffness[i] * positions[i].powi(2))
+            .sum();
+        // (Σk·Σkx² − (Σkx)² is Σk times the spread about the mean: the same number without
+        // taking two nearly equal large ones from each other)
+        let determinant = total_stiffness * spread;
+        let sag = weight * weighted_position_squared / determinant;
+        let pitch = -weight * weighted_position / determinant;
+        let axle_loads: Vec<f64> = active
+            .iter()
+            .map(|&i| stiffness[i] * (sag + pitch * positions[i]))
+            .collect();
+
+        let mut most_negative: Option<(usize, f64)> = None;
+        for (position, &load) in axle_loads.iter().enumerate() {
+            if load < 0.0 && most_negative.map_or(true, |(_, lowest)| load < lowest) {
+                most_negative = Some((position, load));
+            }
+        }
+        if let Some((position, _)) = most_negative {
+            active.remove(position);
+            continue;
+        }
+
+        for (&i, axle_load) in active.iter().zip(axle_loads) {
+            loads[i] = axle_load * 0.5;
+        }
+        break;
+    }
+
+    loads.into_iter().map(|l| l as f32).collect()
 }
 
 /// A wheel on the ground in one substep, before its tyre forces are settled.

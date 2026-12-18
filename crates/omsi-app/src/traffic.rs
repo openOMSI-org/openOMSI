@@ -20,6 +20,7 @@ use hashbrown::HashMap;
 use omsi_sim::ai_motion::{AiBody, MotionKind};
 use omsi_sim::ai_traffic::TrafficSim;
 use omsi_sim::ai_traffic::bus_service::BusService;
+use omsi_sim::ai_traffic::lateral::{PARK_IN_LOOK_AHEAD, park_approach_distance};
 use omsi_sim::ai_traffic::setup::RandomTypes;
 use omsi_sim::traffic::{AiState, LaneKind, Network};
 use omsi_sim::{VehicleInstance, VehicleType};

@@ -311,6 +311,7 @@ fn check_rain_eye(
         projection: Some(projection),
         second_eye,
         main_view: false,
+        cull_candidates: None,
     };
     let mut frame = s
         .renderer

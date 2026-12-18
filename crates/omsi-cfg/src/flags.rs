@@ -245,7 +245,6 @@ flags! {
     OMSI_DEBUG_LIGHTS: Text, Debug, Use, "-", "all, near or controller names: log every light change of those traffic light programs.";
     OMSI_DEBUG_LIGHT_GRID: Bool, Debug, Use, "off", "Log lights left out of a full light-grid cell.";
     OMSI_DEBUG_MESHES: Text, Debug, Use, "off", "Log per material slot which part of its texture a mesh shows (display texts).";
-    OMSI_DEBUG_MIRRORS: Bool, Debug, Use, "off", "Log each mirror's eye, angles and field of view.";
     OMSI_DEBUG_MISSING: Bool, Debug, Use, "off", "Log where missing textures were looked for.";
     OMSI_DEBUG_NAN: Bool, Debug, Once, "off", "Warn at every write of a NaN or infinity into a script variable.";
     OMSI_DEBUG_NAV: Bool, Debug, Use, "off", "Log navigation details (e.g. stops whose tiles are not loaded).";
@@ -567,6 +566,7 @@ flags! {
     OMSI_TROLLEY_FILE: Text, Setup, Use, "-", "The overhead wire description (trolley.txt) to use instead of the map's own.";
     OMSI_TROLLEY_HANDS: Text, Test, Use, "-", "Offscreen: scripted hands on the poles' ropes, \"from-to:raise|pull:poles\" separated by \";\" (seconds; poles 0, 1 or 01): the player aims at the wire behind the bus.";
     OMSI_TROLLEY_UP: Bool, Test, Use, "off", "Start with the trolleybus's poles put on the wire by themselves (tests and demos).";
+    OMSI_TUNNEL_URL: Text, Setup, Use, "built-in", "Base URL of the service that opens a backup tunnel when the quick tunnel does not answer.";
     OMSI_TYRE_SUSPENSION: Bool, Switch, Once, "off", "The old suspension with wheel mass, tyre and bump stops (A/B).";
     OMSI_UI_PREVIEW: Text, Test, Use, "target/ui-preview.png", "Plugin UI preview test: the picture's path.";
     OMSI_UPDATE_KEY: Text, Test, Use, "-", "With OMSI_UPDATE_URL: one more Ed25519 public key (hex) the signed manifests of those releases may be signed with (scripts/guard-e2e.sh).";

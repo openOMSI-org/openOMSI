@@ -182,7 +182,7 @@ Admins change it while the server runs with `passengers <factor>`. Nobody alread
 | `port` | `27015` | UDP port of the session. The same number on TCP carries the mods and players' buses. |
 | `web_port` | `27025` | TCP port of the web gateway: status, icon, WebSocket players, web panel. If it is taken, the server picks another and logs which. |
 | `max_players` | `16` | Player limit, 1 to 64. |
-| `tunnel` | `1` | Start a free Cloudflare quick tunnel in front of the web port and print its `https://….trycloudflare.com` address. The game downloads `cloudflared` if needed. |
+| `tunnel` | `1` | Start a free Cloudflare quick tunnel in front of the web port and print its `https://….trycloudflare.com` address. The game downloads `cloudflared` if needed. If the address does not answer, the server prints a backup one (`https://p-….openomsi.net`), where the web panel does not work. |
 | `public_address` | empty | Where players reach the web port without the tunnel ([below](#public-address)). |
 | `gateway_proxy_header` | `x-forwarded-for` | How a reverse proxy on this machine names a WebSocket player's address: `x-forwarded-for` or `cf-connecting-ip` ([below](#behind-a-reverse-proxy)). |
 

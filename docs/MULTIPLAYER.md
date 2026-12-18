@@ -248,7 +248,7 @@ Over the internet, no VPN and no port forwarding is needed:
 
 1. The host asks its router to forward the port (UPnP).
 2. Both games learn their public address (STUN) and meet through a public message relay that passes only the addresses (UDP hole punching).
-3. If that fails, the joining game uses the host's free Cloudflare quick tunnel. The game downloads `cloudflared` itself the first time it hosts.
+3. If that fails, the joining game uses the host's free Cloudflare quick tunnel. The game downloads `cloudflared` itself the first time it hosts. If the quick tunnel does not answer within about a minute, the host gets a backup address (`https://p-….openomsi.net`) instead.
 
 If nothing answers within 10 seconds, the joining game gives up and says why that may be.
 

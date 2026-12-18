@@ -9,10 +9,34 @@
 use glam::DVec2;
 use omsi_trolley::WireNet;
 use std::collections::{BTreeMap, HashMap};
+use std::fs;
 use std::path::{Path, PathBuf};
+
+/// Words in a texture's file name that mark a strip as a wire (English, German, Polish).
+const WIRE_TEXTURE_WORDS: [&str; 7] = [
+    "wire",
+    "trolley",
+    "catenary",
+    "draht",
+    "oberleitung",
+    "fahrleitung",
+    "trakcj",
+];
+
+/// Is the profile's texture a wire's? Some maps lay the wire spline itself at the wire's height,
+/// so its strips sit at 0 m over the line: only the texture tells them from road paint.
+fn wire_texture(def: &omsi_scenery::sli::Spline, p: &omsi_scenery::sli::SplineProfile) -> bool {
+    def.textures.get(p.texture).is_some_and(|t| {
+        let name = t.file.to_ascii_lowercase();
+        WIRE_TEXTURE_WORDS.iter().any(|w| name.contains(w))
+    })
+}
 
 /// What a spline type's profile says of it: `Some((centre, spacing, height))` for a pair of
 /// wires (lateral centre of the pair, distance between them, height over the spline).
+///
+/// A strip is a wire when it is thin and either high over the line (some 5 m) or low with a
+/// wire's texture: then the map lays the spline at the wire's height (#4809).
 pub fn wire_profile(def: &omsi_scenery::sli::Spline) -> Option<(f64, f64, f64)> {
     let mut strips: Vec<(f64, f64)> = Vec::new();
     for p in &def.profiles {
@@ -26,7 +50,14 @@ pub fn wire_profile(def: &omsi_scenery::sli::Spline) -> Option<(f64, f64, f64)> 
         let zmin = pts.iter().fold(f32::MAX, |a, q| a.min(q.z));
         let zmax = pts.iter().fold(f32::MIN, |a, q| a.max(q.z));
         // (thin, high over the road, and thin in height too: a wire, not a mast or a fence)
-        if x1 - x0 <= 0.2 && zmin >= 3.0 && zmax - zmin <= 0.25 {
+        // (a low strip must still have a wire's thickness: paint is flat)
+        let high = zmin >= 3.0;
+        // (near the line itself: a fence's rails sit higher, and are not wires however named)
+        let low = (-0.1..=0.25).contains(&zmin)
+            && x1 - x0 <= 0.05
+            && zmax - zmin >= 0.005
+            && wire_texture(def, p);
+        if x1 - x0 <= 0.2 && zmax - zmin <= 0.25 && (high || low) {
             strips.push((((x0 + x1) * 0.5) as f64, ((zmin + zmax) * 0.5) as f64));
         }
     }
@@ -392,14 +423,72 @@ mod tests {
         s
     }
 
+    /// `profile` with every strip drawn with texture `file`.
+    fn textured(strips: &[(f32, f32)], file: &str) -> omsi_scenery::sli::Spline {
+        let mut s = profile(strips);
+        s.textures.push(omsi_scenery::sli::SplineTexture {
+            file: file.into(),
+            ..Default::default()
+        });
+        s
+    }
+
+    #[test]
+    fn low_strips_with_a_wire_texture_are_a_pair_of_wires() {
+        // #4809: the spline laid at the wire's height, its strips at 0 to 2 cm over it
+        let (c, s, h) = wire_profile(&textured(
+            &[(-0.3125, 0.0), (0.3125, 0.0)],
+            "trolley_wire.png",
+        ))
+        .unwrap();
+        assert!(c.abs() < 1e-6 && (s - 0.625).abs() < 1e-6 && (h - 0.01).abs() < 1e-6);
+        // rails and other low pairs are not, nor strips without a texture
+        assert!(wire_profile(&textured(&[(-0.5, 0.0), (0.5, 0.0)], "rail.png")).is_none());
+        assert!(wire_profile(&profile(&[(-0.3, 0.0), (0.3, 0.0)])).is_none());
+        // flat strips are road paint, whatever their texture
+        let mut flat = textured(&[(-0.3, 0.0), (0.3, 0.0)], "trolley_wire.png");
+        for p in &mut flat.profiles {
+            for q in &mut p.points {
+                q.z = 0.0;
+            }
+        }
+        assert!(wire_profile(&flat).is_none());
+    }
+
     #[test]
     fn two_thin_strips_high_up_are_a_pair_of_wires() {
         let (c, s, h) = wire_profile(&profile(&[(-0.26, 5.04), (0.26, 5.04)])).unwrap();
         assert!(c.abs() < 1e-6 && (s - 0.52).abs() < 1e-6 && (h - 5.05).abs() < 0.02);
+        // (a trolleybus pair runs some 5 m up, half a metre apart: outside that, no wire)
+        assert!(
+            (4.5..=6.5).contains(&h) && (0.2..=1.2).contains(&s),
+            "{s} {h}"
+        );
         // one strip is a tram's wire, strips on the ground are road paint, a wide strip a roof
         assert!(wire_profile(&profile(&[(0.0, 5.04)])).is_none());
         assert!(wire_profile(&profile(&[(-0.26, 0.0), (0.26, 0.0)])).is_none());
         assert!(wire_profile(&profile(&[(-1.0, 5.0), (1.0, 5.0)])).is_none());
+        assert!(wire_profile(&profile(&[(-0.8, 5.04), (0.8, 5.04)])).is_none());
+    }
+
+    /// A wire exactly at the 3 m `high` threshold is still detected; just below it is not.
+    #[test]
+    fn wire_at_three_metres_is_still_a_wire() {
+        let (c, s, h) = wire_profile(&profile(&[(-0.26, 3.0), (0.26, 3.0)])).unwrap();
+        assert!(c.abs() < 1e-6 && (s - 0.52).abs() < 1e-6 && (h - 3.01).abs() < 0.02);
+        assert!(wire_profile(&profile(&[(-0.26, 2.9), (0.26, 2.9)])).is_none());
+    }
+
+    /// Ground-level fencework is not a wire pair: a fence's cross-section is one
+    /// tall thin strip, and its rails sit above the line a low wire lies on -
+    /// however a wire fence's texture may be named.
+    #[test]
+    fn ground_level_fence_strips_are_not_a_pair_of_wires() {
+        let mut fence = textured(&[(0.0, 0.0)], "wire_fence.png");
+        fence.profiles[0].points[1].z = 1.1;
+        assert!(wire_profile(&fence).is_none());
+        assert!(wire_profile(&textured(&[(-0.3, 0.4), (0.3, 0.4)], "wire_fence.png")).is_none());
+        assert!(wire_profile(&textured(&[(-0.3, 0.4), (0.3, 0.4)], "fence.png")).is_none());
     }
 
     #[test]
@@ -512,5 +601,100 @@ mod tests {
         for _ in 0..5 {
             assert_eq!(make(), first);
         }
+    }
+
+    /// Real map fixture: an elevated wire pair is detected at ~5 m, ground-level fence
+    /// is not (false positive suppression).
+    #[test]
+    fn wire_spans_detects_elevated_wire_not_ground_fence() {
+        let root = std::env::temp_dir().join(format!(
+            "openomsi-trolley-wire-fixture-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos(),
+        ));
+        fs::create_dir_all(root.join("Splines")).unwrap();
+        fs::create_dir_all(root.join("tiles").join("sector")).unwrap();
+
+        fs::write(
+            root.join("global.cfg"),
+            "[name]\nWire fixture map\n[map]\n0\n0\ntiles\\sector\\tile_wire.map\n",
+        )
+        .unwrap();
+
+        // Elevated wire spline: two thin strips at ~5 m, 0.52 m apart → detected
+        fs::write(
+            root.join("Splines").join("wire.sli"),
+            "[length]\n100\n[texture]\ntrolley_wire.png\n[profile]\n0\n[profilepnt]\n-0.27\n5.04\n0\n1\n[profilepnt]\n-0.25\n5.06\n0\n1\n[profile]\n1\n[profilepnt]\n0.25\n5.04\n0\n1\n[profilepnt]\n0.27\n5.06\n0\n1\n",
+        )
+        .unwrap();
+
+        // Ground-level fence spline: two strips at 0 m, non-wire texture → not detected
+        fs::write(
+            root.join("Splines").join("fence.sli"),
+            "[length]\n100\n[texture]\nfence.png\n[profile]\n0\n[profilepnt]\n-0.27\n0.0\n0\n1\n[profilepnt]\n-0.25\n0.02\n0\n1\n[profile]\n1\n[profilepnt]\n0.25\n0.0\n0\n1\n[profilepnt]\n0.27\n0.02\n0\n1\n",
+        )
+        .unwrap();
+
+        let wire_tile =
+            "[version]\n14\n\n[spline]\n0\nSplines/wire.sli\n1\n0\n0\n0\n0\n0\n0\n100\n0\n0\n0\n\n";
+        fs::write(
+            root.join("tiles").join("sector").join("tile_wire.map"),
+            wire_tile,
+        )
+        .unwrap();
+
+        let fence_tile = "[version]\n14\n\n[spline]\n0\nSplines/fence.sli\n2\n0\n0\n0\n0\n0\n0\n100\n0\n0\n0\n\n";
+        fs::write(
+            root.join("tiles").join("sector").join("tile_fence.map"),
+            fence_tile,
+        )
+        .unwrap();
+
+        let tiles = vec![
+            (
+                0,
+                0,
+                root.join("tiles").join("sector").join("tile_wire.map"),
+            ),
+            (
+                0,
+                0,
+                root.join("tiles").join("sector").join("tile_fence.map"),
+            ),
+        ];
+
+        let spans = wire_spans(&root, &tiles, &[]);
+
+        // Wire spline: one span with spacing ~0.52 and height ~5 m
+        let wire_spans: Vec<_> = spans
+            .iter()
+            .filter(|(spacing, _)| (spacing - 0.52).abs() < 0.05)
+            .collect();
+        assert!(
+            !wire_spans.is_empty(),
+            "no wire span detected from elevated wire spline"
+        );
+        let (spacing, pts) = wire_spans[0];
+        assert!(
+            (spacing - 0.52).abs() < 0.05,
+            "wire spacing {spacing}, expected ~0.52"
+        );
+        assert!(
+            pts.iter().any(|p| (p[2] - 5.0).abs() < 0.1),
+            "wire not at ~5 m height: {pts:?}"
+        );
+
+        // Fence spline: no spans at ground level
+        let ground_spans: Vec<_> = spans
+            .iter()
+            .filter(|(_, pts)| pts.iter().any(|p| p[2].abs() < 0.5))
+            .collect();
+        assert!(
+            ground_spans.is_empty(),
+            "ground-level fence should not produce wire spans: {ground_spans:?}"
+        );
     }
 }
