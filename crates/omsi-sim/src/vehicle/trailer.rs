@@ -779,7 +779,10 @@ impl TrailerPart {
         self.axle_z = None;
         self.track = None;
         self.kappa = 0.0;
+        // (its springs at rest again: a swing kept from where it stood would jolt the joint
+        // on level road at the new place)
         self.joint_jolt = 0.0;
+        self.axle_vz = 0.0;
         (self.drive_spin, self.drive_slipping) = (0.0, false);
     }
 
