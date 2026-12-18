@@ -220,11 +220,20 @@ impl Humans {
                         .position(|x| std::ptr::eq(x, t))
                         .unwrap_or(d.trip_index)
                 };
-                trip.previous_terminus = d.trips[..at]
+                let last = d.trips[..at]
                     .iter()
                     .rev()
-                    .find(|x| !x.line.trim().is_empty())
-                    .map(|x| x.terminus.trim().to_string());
+                    .find(|x| !x.line.trim().is_empty());
+                trip.previous_terminus = last.map(|x| x.terminus.trim().to_string());
+                // (and where it ended: the arrival stand, named as this trip's stops are)
+                trip.previous_end = last.and_then(|x| {
+                    let plan = DutyTrip::of(&trip_plan(x), self.sim.stop_names.as_ref());
+                    plan.stops
+                        .into_iter()
+                        .rev()
+                        .find(|(_, _, stops)| *stops)
+                        .map(|(id, name, _)| (id, name))
+                });
                 Arc::new(trip)
             }
         };

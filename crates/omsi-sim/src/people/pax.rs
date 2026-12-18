@@ -524,6 +524,9 @@ pub struct DutyTrip {
     /// The terminus of the duty's trip before it (with a line): what the destination display
     /// still shows at the terminus until the driver, or the IBIS, sets the new one.
     pub previous_terminus: Option<String>,
+    /// The stop that trip ended at (its last stop, the object and its name), where the bus
+    /// may stand before it moves on to this trip's first: its arrival stand.
+    pub previous_end: Option<(i64, String)>,
 }
 
 impl DutyTrip {
@@ -549,6 +552,7 @@ impl DutyTrip {
                 .map(|s| (s.object_id, name(s), s.stops))
                 .collect(),
             previous_terminus: None,
+            previous_end: None,
         }
     }
 }
@@ -762,14 +766,21 @@ fn shows_last_trip(trip: &DutyTrip, terminus: &str) -> bool {
 }
 
 /// Whether the bus stands at the terminus its last trip ended at, the new trip's first stop
-/// not yet left behind (`next` still at it): the only place where the last trip's sign
-/// keeps the people off. Once the bus has gone on, a sign left unchanged no longer does.
+/// not yet left behind (`next` still at it): at the stop the last trip ended at (its
+/// arrival stand, where one is apart from the departure stand) or at the new trip's first.
+/// Only there the last trip's sign keeps the people off; once the bus has gone on, a sign
+/// left unchanged no longer does.
 fn waits_at_terminus(trip: &DutyTrip, next: usize, id: i64, stop: &PaxStop) -> bool {
+    let at = |(sid, name): (i64, &str)| sid == id || stop.is_named(name);
     next == 0
-        && trip
+        && (trip
             .stops
             .first()
-            .is_some_and(|(sid, name, _)| *sid == id || stop.is_named(name))
+            .is_some_and(|(sid, name, _)| at((*sid, name)))
+            || trip
+                .previous_end
+                .as_ref()
+                .is_some_and(|(sid, name)| at((*sid, name))))
 }
 
 /// Only known, disjoint stop records contradict the duty; unknown spellings still work.

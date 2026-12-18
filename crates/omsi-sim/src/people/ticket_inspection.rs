@@ -253,6 +253,7 @@ mod tests {
                 (5, "End".into(), true),
             ],
             previous_terminus: None,
+            previous_end: None,
         }
     }
 

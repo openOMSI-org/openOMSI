@@ -1128,6 +1128,7 @@ fn at_the_terminus_nobody_boards_before_the_display_is_changed() {
             (3, "Lincoln Bus Station".into(), true),
         ],
         previous_terminus: Some("Scunthorpe Bus Station".into()),
+        previous_end: None,
     });
     let takes = Takes::Duty {
         trip,
@@ -1163,6 +1164,7 @@ fn past_the_terminus_an_unchanged_sign_no_longer_keeps_people_off() {
             (3, "Lincoln Bus Station".into(), true),
         ],
         previous_terminus: Some("Scunthorpe Bus Station".into()),
+        previous_end: None,
     });
     let waiting: HashSet<String> = ["Gainsborough".to_string()].into_iter().collect();
     // left the terminus: the duty is due at Ashby now
@@ -1200,4 +1202,100 @@ fn past_the_terminus_an_unchanged_sign_no_longer_keeps_people_off() {
         ),
         Some(Fit::Duty)
     );
+}
+
+/// The duty's trips of #4407 with the bus arriving at a stand of its own (object 9) before
+/// it moves on to the departure stand (object 1), `previous` the last trip's terminus.
+fn trip_after(previous: &str, terminus: &str) -> Arc<DutyTrip> {
+    Arc::new(DutyTrip {
+        name: "100".into(),
+        departure: 0.0,
+        terminus: terminus.into(),
+        public: true,
+        stops: vec![
+            (1, "Scunthorpe Bus Station".into(), true),
+            (2, "Ashby".into(), true),
+            (3, terminus.into(), true),
+        ],
+        previous_terminus: Some(previous.into()),
+        previous_end: Some((9, "Scunthorpe Arrivals".into())),
+    })
+}
+
+/// Where the last trip ended at an arrival stand apart from the departure stand, the people
+/// there whose lines go to the new trip's terminus wait for the display too, and board by
+/// the duty once the bus has left (#4407).
+#[test]
+fn at_a_separate_arrival_stand_the_old_sign_keeps_people_off_too() {
+    let trip = trip_after("Scunthorpe Bus Station", "Lincoln Bus Station");
+    let arrivals = test_stop("Scunthorpe Arrivals", "");
+    let lines: HashSet<String> = ["Lincoln Bus Station".to_string()].into_iter().collect();
+    let at = |next: usize, shown: &str| {
+        let takes = Takes::Duty {
+            trip: trip.clone(),
+            next,
+            done: false,
+        };
+        fit(9, &arrivals, None, &lines, shown, &takes)
+    };
+    assert_eq!(
+        at(0, "Scunthorpe"),
+        None,
+        "the last trip's sign at the arrival stand"
+    );
+    assert_eq!(at(0, "Lincoln Bus Station"), Some(Fit::Terminus));
+    // gone on with the sign left: the hold is over
+    assert_eq!(at(1, "Scunthorpe"), Some(Fit::Duty));
+}
+
+/// Two trips in a row to the same terminus (a loop back to where it started): the sign is
+/// right for both, so nobody is kept off.
+#[test]
+fn consecutive_trips_to_the_same_terminus_keep_nobody_off() {
+    let trip = trip_after("Scunthorpe Bus Station", "Scunthorpe Bus Station");
+    let takes = Takes::Duty {
+        trip,
+        next: 0,
+        done: false,
+    };
+    let here = test_stop("Scunthorpe Bus Station", "");
+    let waiting: HashSet<String> = ["Gainsborough".to_string()].into_iter().collect();
+    assert_eq!(
+        fit(1, &here, Some("Ashby"), &waiting, "Scunthorpe", &takes),
+        Some(Fit::Duty)
+    );
+}
+
+/// On the way, a sign set to something else altogether is weighed as it was before the
+/// hold: the last trip's terminus changes nothing there.
+#[test]
+fn a_different_sign_on_the_way_is_weighed_as_before() {
+    let with = trip_after("Scunthorpe Bus Station", "Lincoln Bus Station");
+    let mut plain = (*with).clone();
+    plain.previous_terminus = None;
+    plain.previous_end = None;
+    let ashby = test_stop("Ashby", "");
+    let waiting: HashSet<String> = ["Gainsborough".to_string()].into_iter().collect();
+    for shown in ["Gainsborough", "Brigg", "Scunthorpe"] {
+        let fit_with = |trip: Arc<DutyTrip>| {
+            let takes = Takes::Duty {
+                trip,
+                next: 1,
+                done: false,
+            };
+            fit(
+                2,
+                &ashby,
+                Some("Lincoln Bus Station"),
+                &waiting,
+                shown,
+                &takes,
+            )
+        };
+        assert_eq!(
+            fit_with(with.clone()),
+            fit_with(Arc::new(plain.clone())),
+            "{shown}"
+        );
+    }
 }
