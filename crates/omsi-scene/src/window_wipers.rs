@@ -58,6 +58,13 @@ struct Film {
     pending: Option<std::sync::mpsc::Receiver<(Canvas, bool)>>,
     runoff_time: f32,
     points: Vec<Vec3>,
+    /// Contiguous finite-point spans per row (`y, x0, x1`), built once from `points`
+    /// (which never move): the advance and encode loops walk these instead of testing
+    /// every cell's finiteness. Cells outside the spans are never read from `wet`.
+    spans: Vec<(u16, u16, u16)>,
+    /// Min/max pane depth over the finite points: lets `blade_reaches` dismiss a blade
+    /// that passes nowhere near the pane in depth without scanning cells.
+    depth_range: (f32, f32),
     // Negative is a recent wipe's residual film; 0..1 droplets; 1..2 the pushed ridge.
     wet: Vec<f32>,
     unwiped: f32,
@@ -66,6 +73,10 @@ struct Film {
     /// every window of the bus, #1884).
     swept: bool,
     image: omsi_texture::Image,
+    /// The `(unwiped, encoded)` bytes the `image` currently holds for a uniform
+    /// (not `local`) pane: while both are unchanged the encode loop and its upload
+    /// are skipped, as they would rewrite the same bytes.
+    enc_key: Option<(u8, u8)>,
     bounds: [f32; 4],
     /// Another film's glass lies over this one (`under_layers`): it shows no snow.
     under: bool,
@@ -248,6 +259,28 @@ impl WindowWipers {
                             true,
                         )
                         .unwrap();
+                    // Finite row spans, depth range and any initial ridge, from the
+                    // points (fixed for the film's life).
+                    let mut spans = Vec::new();
+                    let mut depth_lo = f32::INFINITY;
+                    let mut depth_hi = f32::NEG_INFINITY;
+                    for y in 0..SIZE {
+                        let mut x = 0usize;
+                        while x < SIZE {
+                            if points[y * SIZE + x].is_finite() {
+                                let x0 = x;
+                                while x < SIZE && points[y * SIZE + x].is_finite() {
+                                    let d = pane_depth(points[y * SIZE + x], bounds);
+                                    depth_lo = depth_lo.min(d);
+                                    depth_hi = depth_hi.max(d);
+                                    x += 1;
+                                }
+                                spans.push((y as u16, x0 as u16, x as u16));
+                            } else {
+                                x += 1;
+                            }
+                        }
+                    }
                     films.push(Film {
                         mesh,
                         slot,
@@ -262,11 +295,14 @@ impl WindowWipers {
                         pending: None,
                         runoff_time: 0.0,
                         points,
+                        spans,
+                        depth_range: (depth_lo, depth_hi),
                         wet: vec![wetness; SIZE * SIZE],
                         unwiped: wetness,
                         local: false,
                         swept: false,
                         image,
+                        enc_key: Some(((wetness * 255.0).round() as u8, encode_wetness(wetness))),
                         bounds,
                         under: false,
                     });
@@ -365,6 +401,7 @@ impl WindowWipers {
             film.drops.drops.clear();
             film.drops.canvas.reset();
             film.local = false;
+            film.enc_key = None;
         }
     }
 
@@ -438,17 +475,35 @@ impl WindowWipers {
                 .ends
                 .map(|p| vehicle.mesh_transforms[blade.mesh].transform_point3(p));
         }
+        // One mesh can carry several films (its inner and outer face): its inverse world
+        // matrix, the relative airflow and gravity in its frame are the same for all of
+        // them, so they are worked out once a frame per mesh, not once per film.
+        let mut mesh_cache: Vec<Option<(glam::Mat4, Vec3, Vec3)>> =
+            vec![None; vehicle.mesh_transforms.len()];
         for film in &mut self.films {
             let liquid = vehicle.host.precip_type != 2.0 || vehicle.host.temperature > 0.0;
             let previous_wetness = film.unwiped;
             let pane_washer = if film.swept { washer } else { 0.0 };
+            // A pane whose mesh is not drawn now (a door-glass variant the script has
+            // switched away, a face turned off) still gets its scalar wetness below, but
+            // the per-pixel work — draining, drops, wiping, encoding, slot params — is
+            // skipped until it is shown again; its state resumes where it left off.
+            let film_visible = vehicle.mesh_props[film.mesh].visible
+                && scene.instances[instances[film.mesh]].visible;
             if dt > 0.0 {
+                let entry = mesh_cache[film.mesh].get_or_insert_with(|| {
+                    let inverse_world = scene.instances[instances[film.mesh]].transform.inverse();
+                    let air = inverse_world.transform_vector3(
+                        vehicle.host.wind - crate::lights::vehicle_velocity(vehicle),
+                    );
+                    let gravity = inverse_world.transform_vector3(-Vec3::Z);
+                    (vehicle.mesh_transforms[film.mesh].inverse(), air, gravity)
+                });
                 // Gravity follows the pane's actual inclination. Relative airflow can
                 // carry mobile water sideways/upwards; small pinned beads stay put.
-                let inverse_world = scene.instances[instances[film.mesh]].transform.inverse();
-                let mut air = inverse_world.transform_vector3(
-                    vehicle.host.wind - crate::lights::vehicle_velocity(vehicle),
-                );
+                let inverse = entry.0;
+                let mut air = entry.1;
+                let gravity = entry.2;
                 let normal_air = pane_depth(air, film.bounds).abs();
                 let falling = vehicle.host.falling_precip();
                 let rain = falling * (1.0 + normal_air * 0.035).min(2.0);
@@ -465,8 +520,16 @@ impl WindowWipers {
                 // An untouched pane has uniform wetness. Once it is saturated,
                 // only its moving drops need updates, not every mask pixel.
                 if film.local {
-                    for wet in &mut film.wet {
-                        *wet = advance_wetness(*wet, rate, dt);
+                    // Only finite cells are ever read back (every reader guards on
+                    // finiteness), so the rest of the grid keeps its stale values here:
+                    // the uniform fill below rewrites them if the pane re-uniformizes.
+                    for si in 0..film.spans.len() {
+                        let (y, x0, x1) = film.spans[si];
+                        let a = y as usize * SIZE + x0 as usize;
+                        let b = y as usize * SIZE + x1 as usize;
+                        for wet in &mut film.wet[a..b] {
+                            *wet = advance_wetness(*wet, rate, dt);
+                        }
                     }
                 } else if previous_wetness != film.unwiped {
                     film.wet.fill(film.unwiped);
@@ -475,10 +538,9 @@ impl WindowWipers {
                 let tangent = pane_project(air, film.bounds[2] < 0.0);
                 let air_force =
                     tangent.normalize_or_zero() * (tangent.length_squared() / 130.0).min(9.0);
-                let gravity = inverse_world.transform_vector3(-Vec3::Z);
                 let force =
                     gravity + air.normalize_or_zero() * (air.length_squared() / 130.0).min(3.0);
-                if liquid {
+                if liquid && film_visible {
                     if film.local {
                         drain_water(
                             &mut film.wet,
@@ -512,25 +574,25 @@ impl WindowWipers {
                         },
                     );
                 }
-                let inverse = vehicle.mesh_transforms[film.mesh].inverse();
                 // (a dry pane with no drop on it has nothing to wipe: a blade sweeping it in
                 // the sun cost a quarter of a millisecond a frame)
                 let dry = !film.local && film.unwiped <= 0.004;
                 let drops = liquid && !film.drops.drops.is_empty();
                 for blade in &self.blades {
+                    let current = blade.current.map(|p| inverse.transform_point3(p));
                     // (a dry pane is not wiped, so whether the blade reaches it at all is
                     // looked at here, while the washer runs)
-                    if !film.swept && washer > 0.0 && vehicle.mesh_props[blade.mesh].visible {
-                        film.swept = blade_reaches(
-                            &film.points,
-                            blade.current.map(|p| inverse.transform_point3(p)),
-                        );
+                    if !film.swept
+                        && washer > 0.0
+                        && vehicle.mesh_props[blade.mesh].visible
+                        && blade_reaches(&film.points, film.bounds, film.depth_range, current)
+                    {
+                        film.swept = true;
                     }
-                    if !vehicle.mesh_props[blade.mesh].visible || (dry && !drops) {
+                    if !vehicle.mesh_props[blade.mesh].visible || !film_visible || (dry && !drops) {
                         continue;
                     }
                     let previous = blade.previous.map(|p| inverse.transform_point3(p));
-                    let current = blade.current.map(|p| inverse.transform_point3(p));
                     // A blade that moved far since the last update (a hitch, or a render that
                     // runs only now and then) is swept in short steps: one long step pushed
                     // its whole load to where the blade happened to stand and left a bank of
@@ -539,8 +601,14 @@ impl WindowWipers {
                         .distance(current[0])
                         .max(previous[1].distance(current[1]));
                     // (steps narrower than the blade, so the water it pushes up at its ends
-                    // stays one ridge and does not settle as a comb of separate blobs)
-                    let steps = (travel / 0.015).ceil().clamp(1.0, 96.0) as usize;
+                    // stays one ridge and does not settle as a comb of separate blobs; but
+                    // no narrower than a cell of this pane's grid — a finer step cannot be
+                    // told apart in the mask, yet the washer's fast blade used to pay up to
+                    // 96 of them per pane per frame)
+                    let cell = (1.0 / (SIZE as f32 * film.bounds[2].abs()))
+                        .hypot(1.0 / (SIZE as f32 * film.bounds[3].abs()))
+                        .max(0.015);
+                    let steps = (travel / cell).ceil().clamp(1.0, 96.0) as usize;
                     let at = |k: usize| {
                         let t = k as f32 / steps as f32;
                         [
@@ -548,22 +616,44 @@ impl WindowWipers {
                             previous[1].lerp(current[1], t),
                         ]
                     };
-                    for k in 0..steps {
-                        let (from, to) = (at(k), at(k + 1));
+                    if steps <= 4 {
+                        // One full-frame sweep quad instead of `steps` substeps: the quad is
+                        // the union of the substep wedges, so the same trajectory is covered
+                        // and the collected water is pushed to the final leading edge in a
+                        // single `push_water`. A short step's intermediate ridges would be
+                        // re-wiped by the next substep anyway; only the long travel below
+                        // needs them along the path (the bank-of-snow hitch above).
                         if !dry {
-                            let wiped = wipe(&mut film.wet, &film.points, film.bounds, from, to);
+                            let wiped =
+                                wipe(&mut film.wet, &film.points, film.bounds, previous, current);
                             film.local |= wiped;
                             film.swept |= wiped;
                         }
                         if drops {
-                            wipe_drops(film, from, to);
+                            wipe_drops(film, previous, current);
+                        }
+                    } else if !sweep_misses(previous, current, film.bounds) {
+                        // Every substep lies inside the frame's sweep, so a miss for the
+                        // whole frame is a miss for each substep: test once here instead
+                        // of paying the projection test per substep on a hitch.
+                        for k in 0..steps {
+                            let (from, to) = (at(k), at(k + 1));
+                            if !dry {
+                                let wiped =
+                                    wipe(&mut film.wet, &film.points, film.bounds, from, to);
+                                film.local |= wiped;
+                                film.swept |= wiped;
+                            }
+                            if drops {
+                                wipe_drops(film, from, to);
+                            }
                         }
                     }
                 }
                 // The ridge lets a runner go now and then, at uneven times: at a fixed
                 // interval a moving blade left its runners' trails evenly spaced, a fence.
                 film.runoff_time -= dt;
-                if liquid && film.local && film.runoff_time <= 0.0 {
+                if liquid && film_visible && film.local && film.runoff_time <= 0.0 {
                     film.runoff_time = 0.08 + film.drops.random() * 0.3;
                     release_runoff(
                         &mut film.wet,
@@ -590,37 +680,88 @@ impl WindowWipers {
                 film.paint_due = true;
             }
             let mut changed = false;
-            if film.local || previous_wetness != film.unwiped {
-                film.local = false;
-                let unwiped = (film.unwiped * 255.0).round() as u8;
-                for (i, (&point, wet)) in film.points.iter().zip(&film.wet).enumerate() {
-                    film.local |= point.is_finite() && *wet != film.unwiped;
-                    let alpha = encode_wetness(if point.is_finite() {
-                        *wet
-                    } else {
-                        film.unwiped
-                    });
-                    let pixel = &mut film.image.rgba[i * 4..i * 4 + 4];
-                    changed |= pixel[3] != alpha || pixel[2] != unwiped;
-                    pixel[2] = unwiped;
-                    pixel[3] = alpha;
+            // A uniform pane encodes to the same byte everywhere, so while its
+            // `(unwiped, encoded)` key is unchanged the image already holds it:
+            // neither the 16384-pixel loop nor the upload runs. The key mismatch is
+            // part of the trigger, not just of the skip below: a pane hidden while
+            // its wetness advanced has a stale key on re-show, and may then sit at a
+            // constant wetness for the rest of the drive — `previous_wetness` alone
+            // would never re-encode it.
+            let uniform_key = (!film.local).then_some((
+                (film.unwiped * 255.0).round() as u8,
+                encode_wetness(film.unwiped),
+            ));
+            if film_visible
+                && (film.local || previous_wetness != film.unwiped || film.enc_key != uniform_key)
+            {
+                let key = if film.local { None } else { uniform_key };
+                if !(key.is_some() && film.enc_key == key) {
+                    let was_local = film.local;
+                    film.local = false;
+                    let unwiped = (film.unwiped * 255.0).round() as u8;
+                    // Walk the finite spans (contiguous slices); the gaps between them
+                    // encode the uniform wetness exactly as the old per-cell loop did.
+                    let uniform_alpha = encode_wetness(film.unwiped);
+                    let mut span_idx = 0usize;
+                    for y in 0..SIZE {
+                        let mut x = 0usize;
+                        while span_idx < film.spans.len() && film.spans[span_idx].0 as usize == y {
+                            let (_, sx0, sx1) = film.spans[span_idx];
+                            span_idx += 1;
+                            let (sx0, sx1) = (sx0 as usize, sx1 as usize);
+                            for px in film.image.rgba[(y * SIZE + x) * 4..(y * SIZE + sx0) * 4]
+                                .chunks_exact_mut(4)
+                            {
+                                changed |= px[3] != uniform_alpha || px[2] != unwiped;
+                                px[2] = unwiped;
+                                px[3] = uniform_alpha;
+                            }
+                            let a = y * SIZE + sx0;
+                            let b = y * SIZE + sx1;
+                            for (wet, px) in film.wet[a..b]
+                                .iter()
+                                .zip(film.image.rgba[a * 4..b * 4].chunks_exact_mut(4))
+                            {
+                                film.local |= *wet != film.unwiped;
+                                let alpha = encode_wetness(*wet);
+                                changed |= px[3] != alpha || px[2] != unwiped;
+                                px[2] = unwiped;
+                                px[3] = alpha;
+                            }
+                            x = sx1;
+                        }
+                        for px in film.image.rgba[(y * SIZE + x) * 4..(y * SIZE + SIZE) * 4]
+                            .chunks_exact_mut(4)
+                        {
+                            changed |= px[3] != uniform_alpha || px[2] != unwiped;
+                            px[2] = unwiped;
+                            px[3] = uniform_alpha;
+                        }
+                    }
+                    film.enc_key = if was_local { None } else { key };
                 }
             }
             if changed {
                 renderer.update_texture(scene, film.texture, &film.image);
             }
+            if !film_visible {
+                // The encode above was skipped: drop the key so the re-show trigger
+                // (the `enc_key` mismatch) re-encodes the advanced uniform wetness
+                // even if it has stopped changing by then.
+                if previous_wetness != film.unwiped {
+                    film.enc_key = None;
+                }
+                continue;
+            }
             let inst = instances[film.mesh];
-            renderer.set_material(
-                scene,
-                inst,
-                film.slot,
-                if liquid {
-                    film.material
-                } else {
-                    film.snow_material
-                },
-            );
-            let mut alpha = scene.instances[inst].slot_alpha.clone();
+            let wanted_material = if liquid {
+                film.material
+            } else {
+                film.snow_material
+            };
+            if scene.instances[inst].materials.get(film.slot) != Some(&wanted_material) {
+                renderer.set_material(scene, inst, film.slot, wanted_material);
+            }
             // the mask owns wetness; scripts still own visibility. A pane that shows nothing
             // (dry, no drop on it, nothing wiped) keeps its alpha at 0, as its script had it on
             // a dry day: the frame leaves such a layer out (`passes/batch.rs`), drawn it ran
@@ -630,17 +771,45 @@ impl WindowWipers {
             // (a slot the drawn mesh has no triangles of has no alpha of its own: the
             // instance's list ends at the last slot it draws, while the film's slot comes from
             // the model's materials - indexing past it ended the game on Android)
-            if let Some(a) = alpha.get_mut(film.slot) {
-                *a = if shows { 1.0 } else { 0.0 };
-            }
+            // Skip the call when the slot already carries the alpha this film would set (after
+            // `set_params`' own clamping for the slot's material): the call would only re-clamp
+            // the same values into place, at a clone of the whole alpha list per film per frame.
             let visible = scene.instances[inst].visible;
-            renderer.set_params(
-                scene,
-                inst,
-                &alpha,
-                visible,
-                &vehicle.mesh_props[film.mesh].slot_uv,
-            );
+            let slot_uv = &vehicle.mesh_props[film.mesh].slot_uv;
+            let unchanged = {
+                let i = &scene.instances[inst];
+                // Verify every slot, not just this film's: `set_params` re-clamps all
+                // of them, and after a material swap another slot's clamped alpha may
+                // no longer match its stored one — the unconditional call used to
+                // repair that as a side effect this skip must not lose.
+                let clamped = |k: usize, a: f32| {
+                    i.materials
+                        .get(k)
+                        .and_then(|id| scene.materials.get(*id))
+                        .map_or(a, |m| {
+                            Renderer::clamp_slot_alpha(a, m.alpha, m.transmap_declared())
+                        })
+                };
+                i.slot_alpha.iter().enumerate().all(|(k, &a)| {
+                    let requested = if k == film.slot {
+                        if shows { 1.0 } else { 0.0 }
+                    } else {
+                        a
+                    };
+                    a == clamped(k, requested)
+                }) && i
+                    .slot_uv
+                    .iter()
+                    .enumerate()
+                    .all(|(k, &u)| u == slot_uv.get(k).copied().unwrap_or([0.0; 2]))
+            };
+            if !unchanged {
+                let mut alpha = scene.instances[inst].slot_alpha.clone();
+                if let Some(a) = alpha.get_mut(film.slot) {
+                    *a = if shows { 1.0 } else { 0.0 };
+                }
+                renderer.set_params(scene, inst, &alpha, visible, slot_uv);
+            }
         }
         let pool = drops_pool();
         for film in &mut self.films {
@@ -805,7 +974,41 @@ fn wipe_drops(film: &mut Film, previous: [Vec3; 2], current: [Vec3; 2]) {
     if length2 < 1e-8 {
         return;
     }
+    // Most drops are nowhere near this blade's sweep. `crosses` works in barycentric
+    // coordinates of the depth-projected segment against the projected triangles, so
+    // a drop whose pane-plane segment lies wholly outside the sweep quad's pane-plane
+    // box cannot cross either triangle and is skipped before any 3D work. (Guarded by
+    // the projection being non-degenerate: where a triangle is nearly edge-on to the
+    // pane the projected area collapses and the box test is not trusted.)
+    let side = film.bounds[2] < 0.0;
+    let quad = [previous[0], previous[1], current[1], current[0]].map(|p| pane_project(p, side));
+    let projected_ok = |a: Vec3, b: Vec3, c: Vec3| {
+        let (pa, pb, pc) = (
+            pane_project(a, side),
+            pane_project(b, side),
+            pane_project(c, side),
+        );
+        let area2 = (pb - pa).x * (pc - pa).y - (pb - pa).y * (pc - pa).x;
+        let area3 = (b - a).cross(c - a).length();
+        area3 <= 1e-12 || area2.abs() >= 0.25 * area3
+    };
+    let use_box = projected_ok(previous[0], previous[1], current[1])
+        && projected_ok(previous[0], current[1], current[0]);
+    let (q_lo, q_hi) = (
+        quad.iter().fold(Vec2::splat(f32::MAX), |m, p| m.min(*p)),
+        quad.iter().fold(Vec2::splat(f32::MIN), |m, p| m.max(*p)),
+    );
     for drop in &mut film.drops.drops {
+        if use_box {
+            // Drop endpoints in the same pane-plane metres (`pos`/`previous` are
+            // relative to the pane origin, the quad is absolute: shift by it).
+            let origin = Vec2::new(film.bounds[0], film.bounds[1]);
+            let seg_lo = drop.pos.min(drop.previous) + origin;
+            let seg_hi = drop.pos.max(drop.previous) + origin;
+            if seg_hi.x < q_lo.x || seg_lo.x > q_hi.x || seg_hi.y < q_lo.y || seg_lo.y > q_hi.y {
+                continue;
+            }
+        }
         let mut p = film.points[drop_pixel(drop.pos, film.bounds)];
         if film.bounds[2] < 0.0 {
             p.y = drop.pos.x + film.bounds[0];
@@ -987,14 +1190,73 @@ fn film_points_in_cab(
 }
 
 /// Whether a blade standing at `blade` (its two ends, in the pane's frame) lies on the pane:
-/// some point of the pane within ten centimetres of it.
-fn blade_reaches(points: &[Vec3], blade: [Vec3; 2]) -> bool {
+/// some point of the pane within ten centimetres of it. Only the cells inside the blade's
+/// bounding box (grown by those ten centimetres, plus a cell) are looked at: a point closer
+/// than that to the blade lies inside that box, so the answer is the one a scan of the whole
+/// grid gives — but a blade nowhere near this pane (most blades of most films) costs a cell
+/// or two instead of the grid's 16384 points, which the washer paid tens of times a frame.
+fn blade_reaches(
+    points: &[Vec3],
+    bounds: [f32; 4],
+    depth_range: (f32, f32),
+    blade: [Vec3; 2],
+) -> bool {
     let [a, b] = blade;
+    // O(1) dismissal before any cell scan: a pane point is at least as far from the
+    // blade segment as its pane-plane or depth coordinate gaps, so a blade whose
+    // plane box (expanded by the 0.1 m reach) misses the pane rectangle, or whose
+    // depth interval misses the pane's depth range by the same, reaches nothing.
+    // (`depth_range` is empty — lo > hi — for a pane with no finite point.)
+    {
+        let side = bounds[2] < 0.0;
+        let (pa, pb) = (pane_project(a, side), pane_project(b, side));
+        let rect_lo = Vec2::new(bounds[0], bounds[1] + (1.0 / bounds[3]).min(0.0));
+        let rect_hi = Vec2::new(
+            bounds[0] + 1.0 / bounds[2].abs(),
+            bounds[1] + (1.0 / bounds[3]).max(0.0),
+        );
+        if pa.x.max(pb.x) < rect_lo.x - 0.1
+            || pa.x.min(pb.x) > rect_hi.x + 0.1
+            || pa.y.max(pb.y) < rect_lo.y - 0.1
+            || pa.y.min(pb.y) > rect_hi.y + 0.1
+        {
+            return false;
+        }
+        let (da, db) = (pane_depth(a, bounds), pane_depth(b, bounds));
+        if da.max(db) < depth_range.0 - 0.1 || da.min(db) > depth_range.1 + 0.1 {
+            return false;
+        }
+    }
     let len2 = a.distance_squared(b).max(1e-6);
-    points.iter().filter(|p| p.is_finite()).any(|p| {
-        let t = ((*p - a).dot(b - a) / len2).clamp(0.0, 1.0);
-        p.distance_squared(a.lerp(b, t)) < 0.1 * 0.1
-    })
+    let pixel = |p: Vec3| pane_pixel(p, bounds);
+    let lo = pixel(a.min(b) - Vec3::splat(0.1)).floor() - 1.0;
+    let hi = pixel(a.max(b) + Vec3::splat(0.1)).ceil() + 1.0;
+    let lo = lo.clamp(Vec2::ZERO, Vec2::splat((SIZE - 1) as f32));
+    let hi = hi.clamp(Vec2::ZERO, Vec2::splat((SIZE - 1) as f32));
+    for y in lo.y as usize..=hi.y as usize {
+        for x in lo.x as usize..=hi.x as usize {
+            let p = points[y * SIZE + x];
+            if !p.is_finite() {
+                continue;
+            }
+            let t = ((p - a).dot(b - a) / len2).clamp(0.0, 1.0);
+            if p.distance_squared(a.lerp(b, t)) < 0.1 * 0.1 {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Whether the sweep quad (expanded by the same 0.1 m the scan box uses) lies wholly
+/// outside the pane's grid: every substep's quad is inside it, so this also dismisses
+/// all of them at once. (Coverage itself reaches only ~half a cell past the quad, far
+/// inside the 0.1 m expansion, so a miss here is a miss for every cell.)
+fn sweep_misses(previous: [Vec3; 2], current: [Vec3; 2], bounds: [f32; 4]) -> bool {
+    let lo = previous[0].min(previous[1]).min(current[0]).min(current[1]) - Vec3::splat(0.1);
+    let hi = previous[0].max(previous[1]).max(current[0]).max(current[1]) + Vec3::splat(0.1);
+    let (lo_px, hi_px) = (pane_pixel(lo, bounds), pane_pixel(hi, bounds));
+    hi_px.x < 0.0 || hi_px.y < 0.0 || lo_px.x > (SIZE - 1) as f32 || lo_px.y > (SIZE - 1) as f32
 }
 
 /// Only visit the small rectangle crossed this frame; stationary blades cost no scan.
@@ -1015,6 +1277,11 @@ fn wipe(
     let lo = previous[0].min(previous[1]).min(current[0]).min(current[1]) - Vec3::splat(0.1);
     let hi = previous[0].max(previous[1]).max(current[0]).max(current[1]) + Vec3::splat(0.1);
     let pixel = |p: Vec3| pane_pixel(p, bounds);
+    // (a sweep that misses the pane altogether wipes nothing there: the clamped box below
+    // would still visit the edge cell at every substep)
+    if sweep_misses(previous, current, bounds) {
+        return false;
+    }
     let lo = pixel(lo)
         .floor()
         .clamp(Vec2::ZERO, Vec2::splat((SIZE - 1) as f32));
@@ -1031,24 +1298,125 @@ fn wipe(
         .each_ref()
         .map(|t| t.as_ref().map(|t| t.edge_filter(cell)));
     let mut water = 0.0;
-    for y in lo.y as usize..=hi.y as usize {
-        for x in lo.x as usize..=hi.x as usize {
-            let i = y * SIZE + x;
-            if points[i].is_finite() {
+    // The scan box above is the quad's axis-aligned box (±0.1 m), which for a diagonal
+    // blade is mostly corners the sweep never reaches: in rain those cells all pass the
+    // wet test below and pay a full coverage computation for a zero. Instead the cells
+    // visited are clipped per row to where coverage can be non-zero at all. Coverage
+    // is positive only where every barycentric coordinate exceeds `-0.5 / filter`
+    // (its `+ 0.5` before the clamp), and those coordinates are affine in the pane
+    // plane — hence in pixel coordinates too, with gradients from the pixel-space
+    // corners — so each triangle gives three half-planes whose intersection with the
+    // row is an exact x-interval (padded by one cell for the strictness of the edge).
+    // The row is evaluated at `y + 0.5`: film points are cell centres
+    // (`film_points_in_cab` samples at `(index + 0.5) / SIZE`), so `pane_pixel` of a
+    // point in row `y` has pixel-y `y + 0.5` — evaluating at `y` instead would shift
+    // the interval along shallow edges by half a row's slope and lose the fringe
+    // cells there. A triangle degenerate in pixel space (a sliver far thinner than
+    // a cell) falls back to the box scan.
+    let corners = [previous[0], previous[1], current[1], current[0]].map(|p| pixel(p));
+    struct TriClip {
+        grad: [Vec2; 3],
+        rhs: [f32; 3],
+    }
+    let mut clips: [Option<TriClip>; 2] = [None, None];
+    let mut clip_fallback = false;
+    for (slot, &(ia, ib, ic)) in [(0usize, 1usize, 2usize), (0, 2, 3)].iter().enumerate() {
+        let (Some(_), Some(filter)) = (triangles[slot].as_ref(), filters[slot]) else {
+            continue;
+        };
+        let (q0, q1, q2) = (corners[ia], corners[ib], corners[ic]);
+        let d = (q1.y - q2.y) * (q0.x - q2.x) + (q2.x - q1.x) * (q0.y - q2.y);
+        if d.abs() < 0.01 {
+            clip_fallback = true;
+            break;
+        }
+        let ga = Vec2::new((q1.y - q2.y) / d, (q2.x - q1.x) / d);
+        let gb = Vec2::new((q2.y - q0.y) / d, (q0.x - q2.x) / d);
+        let gc = -ga - gb;
+        let grad = [ga, gb, gc];
+        // Filter components order is (weight of b, weight of c, weight of a).
+        let margins = [0.5 / filter.z, 0.5 / filter.x, 0.5 / filter.y];
+        let mut rhs = [0.0f32; 3];
+        for i in 0..3 {
+            let b = -grad[i].dot(q2) + if i == 2 { 1.0 } else { 0.0 };
+            rhs[i] = -margins[i] - b;
+        }
+        clips[slot] = Some(TriClip { grad, rhs });
+    }
+    {
+        let mut wipe_cell = |i: usize| {
+            // A cell at or below the wiped threshold contributes no water and is not
+            // changed whatever its coverage, so its coverage is not computed: on a
+            // multi-substep sweep most of the box is already-wiped cells like this.
+            if points[i].is_finite() && wet[i] > 0.004 {
                 // Sum the two disjoint triangles so their shared diagonal leaves no seam.
-                let coverage = triangles
-                    .iter()
-                    .zip(&filters)
-                    .filter_map(|(t, f)| Some(t.as_ref()?.coverage(points[i], (*f)?)))
-                    .sum::<f32>()
-                    .min(1.0);
-                water += (wet[i] - 0.004).max(0.0) * coverage;
-                if wet[i] > 0.004 {
-                    wet[i] = if coverage >= 1.0 {
-                        WIPED_FILM
-                    } else {
-                        wet[i] + (WIPED_FILM - wet[i]) * coverage
-                    };
+                // Coverage is never negative, so once the sum reaches 1 the second
+                // triangle cannot change the clamped result and is not evaluated: most
+                // cells in the box are fully inside the sweep after the first triangle.
+                let mut coverage = 0.0;
+                for (t, f) in triangles.iter().zip(&filters) {
+                    if let (Some(t), Some(f)) = (t, f) {
+                        coverage += t.coverage(points[i], *f);
+                        if coverage >= 1.0 {
+                            break;
+                        }
+                    }
+                }
+                let coverage = coverage.min(1.0);
+                water += (wet[i] - 0.004) * coverage;
+                wet[i] = if coverage >= 1.0 {
+                    WIPED_FILM
+                } else {
+                    wet[i] + (WIPED_FILM - wet[i]) * coverage
+                };
+            }
+        };
+        if clip_fallback {
+            for y in lo.y as usize..=hi.y as usize {
+                for x in lo.x as usize..=hi.x as usize {
+                    wipe_cell(y * SIZE + x);
+                }
+            }
+        } else {
+            let (x_bound_lo, x_bound_hi) = (lo.x as i32, hi.x as i32);
+            for y in lo.y as usize..=hi.y as usize {
+                let yf = y as f32 + 0.5;
+                let mut intervals = [(0.0f32, 0.0f32); 2];
+                let mut n = 0usize;
+                for clip in clips.iter().flatten() {
+                    let (mut lo_x, mut hi_x) = (f32::NEG_INFINITY, f32::INFINITY);
+                    let mut ok = true;
+                    for (grad, rhs) in clip.grad.iter().zip(&clip.rhs) {
+                        let rem = rhs - grad.y * yf;
+                        if grad.x > 1e-12 {
+                            lo_x = lo_x.max(rem / grad.x);
+                        } else if grad.x < -1e-12 {
+                            hi_x = hi_x.min(rem / grad.x);
+                        } else if rem > 0.0 {
+                            ok = false;
+                            break;
+                        }
+                    }
+                    if ok && lo_x <= hi_x {
+                        intervals[n] = (lo_x, hi_x);
+                        n += 1;
+                    }
+                }
+                if n == 2 && intervals[1].0 < intervals[0].0 {
+                    intervals.swap(0, 1);
+                }
+                // Merge with the one-cell padding about to be applied included, or
+                // cells between two near-touching intervals would be wiped twice.
+                if n == 2 && intervals[1].0 <= intervals[0].1 + 2.0 {
+                    intervals[0].1 = intervals[0].1.max(intervals[1].1);
+                    n = 1;
+                }
+                for &(ix0, ix1) in &intervals[..n] {
+                    let xs = ((ix0 - 1.0).ceil() as i32).max(x_bound_lo);
+                    let xe = ((ix1 + 1.0).floor() as i32).min(x_bound_hi);
+                    for x in xs..=xe {
+                        wipe_cell(y * SIZE + x as usize);
+                    }
                 }
             }
         }
@@ -1093,6 +1461,10 @@ fn push_water(
     let hi = pixel(current[0].max(current[1]) + Vec3::splat(WIDTH))
         .ceil()
         .clamp(Vec2::ZERO, Vec2::splat((SIZE - 1) as f32));
+    // The blade ends' own motion: the per-cell motion below is its lerp by the cell's
+    // position along the blade, so the end differences are worked out once, not per cell.
+    let motion0 = current[0] - previous[0];
+    let motion1 = current[1] - previous[1];
     for y in lo.y as usize..=hi.y as usize {
         for x in lo.x as usize..=hi.x as usize {
             let i = y * SIZE + x;
@@ -1104,11 +1476,22 @@ fn push_water(
             if !(0.0..=1.0).contains(&t) {
                 continue;
             }
-            let motion = (current[0] - previous[0]).lerp(current[1] - previous[1], t);
-            let across = (motion - edge * (motion.dot(edge) / length2)).normalize_or_zero();
             let d = p - current[0] - edge * t;
-            let distance = d.dot(across);
-            if d.dot(normal).abs() <= 0.1 && distance > clear && distance < WIDTH {
+            // The cheap plane test first: most cells in the box lie off the sweep plane,
+            // and only cells on it can be in the ridge band at all.
+            if d.dot(normal).abs() > 0.1 {
+                continue;
+            }
+            let motion = motion0.lerp(motion1, t);
+            let across = motion - edge * (motion.dot(edge) / length2);
+            // The ridge is ahead of the blade: the signed distance to it must be
+            // positive (`clear` is never negative), which the un-normalized direction
+            // already decides — cells behind the blade need no normalization at all.
+            if d.dot(across) <= 0.0 {
+                continue;
+            }
+            let distance = d.dot(across.normalize_or_zero());
+            if distance > clear && distance < WIDTH {
                 // Values above one mark mobile water, even when the wiped
                 // pane carried only a few newly landed drops.
                 wet[i] = (wet[i].max(1.0) + amount * (1.0 - (distance - clear) / (WIDTH - clear)))

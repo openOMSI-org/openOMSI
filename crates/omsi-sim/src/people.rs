@@ -102,6 +102,7 @@ pub mod runners;
 pub mod door_complaints;
 #[rustfmt::skip]
 pub mod ticket_hook;
+pub(crate) mod ticket_inspection;
 // What the renderer has to follow, the money on the desk and what the people need of the map.
 #[rustfmt::skip]
 pub mod bodies;

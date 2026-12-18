@@ -39,7 +39,7 @@ home="$(mktemp -d "${TMPDIR:-/tmp}/bench-home.XXXXXX")"
 trap 'rm -rf "$home"' EXIT
 mkdir -p "$home/.openomsi"
 # (the swaying trees move with the wall clock)
-printf 'windy_trees=0\nvolume=0\nvol_ai=0\nvol_ambient=0\nambient=0\n' >"$home/.openomsi/settings.cfg"
+printf 'windy_trees=0\nvolume=0\nvol_ai=0\nvol_ambient=0\nambient=0\nvsync=0' >"$home/.openomsi/settings.cfg"
 drive="t=44 key .; t=45 keydown W"
 [ "${BENCH_STILL:-0}" = 1 ] && drive="t=99999 key ."
 env HOME="$home" OMSI_SEED=1 OMSI_HIDDEN_WINDOW=1 OMSI_NO_UPDATE=1 OMSI_MAX_FPS="${BENCH_FPS:-1000}" \
