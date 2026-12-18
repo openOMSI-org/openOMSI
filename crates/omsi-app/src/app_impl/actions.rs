@@ -275,7 +275,11 @@ impl App {
             }
             "view_set_driver" => self.view = "driver".into(),
             "view_set_passenger" => self.view = "pax".into(),
-            "view_set_outside" => self.view = "outside".into(),
+            // (F3: the plain outside view, so no map camera; F4 sets one)
+            "view_set_outside" => {
+                self.view = "outside".into();
+                self.cam.map_camera = None;
+            }
             // the cabin (the driver's or the passenger's) and the outside, one press apart:
             // what a single button on a controller wants. `view_toggle_viewpoint` is the
             // four-mode cycle, with the map in it, and stays where it is.
@@ -286,6 +290,7 @@ impl App {
                     } else {
                         "outside".into()
                     };
+                    self.cam.map_camera = None;
                 }
             }
             "view_set_map" => {
@@ -392,7 +397,8 @@ impl App {
                 let mode = match self.view.as_str() {
                     "driver" => 0,
                     "pax" => 1,
-                    "outside" => 2,
+                    // (the map, F4, is the outside view with a map camera)
+                    "outside" if self.cam.map_camera.is_none() => 2,
                     _ => 3,
                 };
                 let next = if name == "view_toggle_viewpoint" {
