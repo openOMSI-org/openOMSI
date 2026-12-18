@@ -110,3 +110,171 @@ fn a_moved_bus_does_not_carry_the_rear_sections_swing_along() {
         "the moved bus's joint jolted by {jolt} N on level road"
     );
 }
+
+/// The front section of `an_articulated_bus_on_its_body_runs_steady_at_any_frame_rate`
+/// (11 t, its joint 5.2 m behind its middle), for a whole articulated bus on its body.
+fn articulated_front() -> Arc<VehicleType> {
+    let mut front = (*coupling_test_type(None)).clone();
+    front.def.mass = 11.0;
+    front.def.moment_of_inertia = [600.0, 90.0, 400.0];
+    front.def.cog_height = 1.2;
+    front.def.rot_pnt_long = -2.7;
+    front.def.coupling_back = Some(omsi_vehicle::vehicle::Coupling {
+        pos: [0.0, -5.2, 0.5],
+    });
+    front.def.axles = [(3.2, false), (-2.6, true)]
+        .map(|(long, driven)| omsi_vehicle::Axle {
+            long,
+            max_width: 2.4,
+            min_width: 1.76,
+            wheel_diameter: 0.94,
+            spring: 260.0,
+            max_force: 100.0,
+            damper: 20.0,
+            driven,
+            ..Default::default()
+        })
+        .to_vec();
+    Arc::new(front)
+}
+
+/// What the front body's vertical acceleration does while the rear section's axle crosses a
+/// 5 cm cushion at 8 m/s, `fps` frames a second, `load_kg` aboard the rear section: its
+/// largest rise and fall from the mean of a quiet stretch before (m/s²), how far it strays
+/// on that quiet stretch, and (`move_mid_swing`) the joint's largest jolt after the bus
+/// is moved elsewhere mid-swing. The cushion
+/// comes up only once the front's own wheels are past it, so the front feels it only
+/// through the joint.
+fn front_over_rear_bump(fps: f32, load_kg: f32, move_mid_swing: bool) -> (f32, f32, f32, f32) {
+    use std::sync::Arc as A;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let raised = A::new(AtomicBool::new(false));
+    let up = raised.clone();
+    let mut v = VehicleInstance::new(articulated_front(), VehicleHost::new(Default::default()));
+    v.contact = Some(Arc::new(move |_x, y: f64, _top| {
+        crate::rigid::GroundProbe {
+            below: Some(if up.load(Ordering::Relaxed) && (40.0..40.5).contains(&y) {
+                0.05
+            } else {
+                0.0
+            }),
+            above: None,
+        }
+    }));
+    v.attach_trailer(Arc::new(swinging_rear()));
+    v.trailers[0].load_kg = load_kg;
+    v.enable_rigid_body();
+    let dt = 1.0 / fps;
+    let accel = |v: &VehicleInstance| v.rigid.as_ref().unwrap().accel_body.z;
+    let (mut quiet, mut rise, mut fall, mut moved) = (Vec::new(), 0.0f32, 0.0f32, 0.0f32);
+    let mut mean = 9.81f32;
+    for i in 0..(14.0 * fps) as usize {
+        let t = i as f32 * dt;
+        if let Some(rb) = v.rigid.as_mut() {
+            rb.friction = 0.85;
+            rb.velocity = rb.velocity.normalize_or(Vec3::Y) * 8.0;
+        }
+        v.set_controls(crate::Controls::default());
+        v.update(dt);
+        // the front's last wheels 2.6 m behind its middle, the rear axle 9.8 m behind it
+        let y = v.position.y;
+        if y - 2.6 > 41.5 && y - 9.8 < 39.0 {
+            raised.store(true, Ordering::Relaxed);
+        }
+        let a = accel(&v);
+        if (2.0..4.0).contains(&t) {
+            quiet.push(a);
+            mean = quiet.iter().sum::<f32>() / quiet.len() as f32;
+        }
+        if moved == 0.0 && (38.0..43.0).contains(&(y - 9.8)) {
+            rise = rise.max(a - mean);
+            fall = fall.max(mean - a);
+        }
+        // past the cushion and swinging: the bus moved to level road elsewhere
+        if move_mid_swing && (y - 9.8) > 40.6 && moved == 0.0 && v.trailers[0].axle_vz.abs() > 0.02
+        {
+            raised.store(false, Ordering::Relaxed);
+            let at = v.position + DVec3::new(500.0, 0.0, 0.0);
+            let heading = v.heading;
+            v.position = at;
+            if let Some(rb) = v.rigid.as_mut() {
+                rb.place(at, heading);
+            }
+            for t in &mut v.trailers {
+                t.realign();
+            }
+            moved = f32::MIN_POSITIVE;
+        } else if moved > 0.0 && t < 13.0 {
+            moved = moved.max(v.trailers[0].joint_jolt.abs());
+        }
+    }
+    let stray = quiet
+        .iter()
+        .map(|a| (a - mean).abs())
+        .fold(0.0f32, f32::max);
+    (rise, fall, stray, moved)
+}
+
+/// The front body feels the rear section's bump through the joint, lifted as well as
+/// pressed down, more so with people aboard, alike at 30, 60 and 144 frames a second, and
+/// a bus moved elsewhere mid-swing starts quiet (#3745).
+#[test]
+fn the_front_body_feels_the_rear_bump_both_ways_at_any_frame_rate() {
+    let mut empties = Vec::new();
+    for fps in [30.0, 60.0, 144.0] {
+        let (rise, fall, stray, _) = front_over_rear_bump(fps, 0.0, false);
+        let (_, _, _, moved) = front_over_rear_bump(fps, 0.0, true);
+        let floor = (3.0 * stray).max(0.05);
+        assert!(
+            rise > floor && fall > floor,
+            "{fps} fps: rise {rise}, fall {fall}, quiet {stray}"
+        );
+        assert!(
+            moved < 1.0,
+            "{fps} fps: the moved bus's joint jolted by {moved} N"
+        );
+        let (lrise, lfall, _, _) = front_over_rear_bump(fps, 3000.0, false);
+        assert!(
+            lrise.max(lfall) > rise.max(fall),
+            "{fps} fps: loaded {lrise}/{lfall} against empty {rise}/{fall}"
+        );
+        empties.push(rise.max(fall));
+    }
+    let (lo, hi) = empties
+        .iter()
+        .fold((f32::MAX, 0.0f32), |(lo, hi), x| (lo.min(*x), hi.max(*x)));
+    assert!(
+        hi < 2.0 * lo,
+        "the jolt depends on the frame rate: {empties:?}"
+    );
+}
+
+/// A rear section whose centre of gravity stands over its axle lays no weight on the joint,
+/// but its swing still reaches the front through it.
+#[test]
+fn a_rear_section_balanced_on_its_axle_still_jolts_the_joint() {
+    let mut rear = swinging_rear();
+    rear.def.cog = Some([0.0, 0.4, 1.2]);
+    let mut v = VehicleInstance::new(
+        coupling_test_type(None),
+        VehicleHost::new(Default::default()),
+    );
+    v.attach_trailer(Arc::new(rear));
+    assert_eq!(v.trailers[0].joint_load, 0.0);
+    v.contact = Some(Arc::new(|_x, y: f64, _top| crate::rigid::GroundProbe {
+        below: Some(if (30.0..30.5).contains(&y) { 0.05 } else { 0.0 }),
+        above: None,
+    }));
+    let dt = 1.0 / 60.0;
+    let mut most = 0.0f32;
+    for i in 0..(8.0 / dt) as usize {
+        v.position = DVec3::new(0.0, 8.0 * i as f64 * dt as f64, 0.0);
+        v.heading = 0.0;
+        v.update_trailers(dt);
+        most = most.max(v.trailers[0].joint_jolt.abs());
+    }
+    assert!(
+        most > 1000.0,
+        "the balanced rear section passed on only {most} N"
+    );
+}
