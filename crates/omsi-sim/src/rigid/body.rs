@@ -163,6 +163,7 @@ impl RigidBody {
             friction: 0.85,
             wheel_impacts: Vec::new(),
             coupled: Vec::new(),
+            partner_push: None,
             spawned_inside: None,
             wheel_walls: true,
             aero: realism::Aero::of(def.bounding_box.map(|b| [b[0], b[1], b[2]]), mass),
@@ -356,6 +357,13 @@ impl RigidBody {
         let (air_force, air_torque) = self.air_and_road(rot, h);
         force += air_force;
         let mut torque = air_torque; // body frame
+        // what a rear section body pushes it with at the joint, with its own forces: its
+        // stand sees it as it sees its own wheels' drive (OMSI 2's model)
+        if let Some(push) = self.partner_push {
+            force += push.force;
+            torque += push.at.cross(rot.inverse().mul_vec3(push.force));
+            torque.y += push.twist;
+        }
         // Every driven wheel of the train takes its share of `M_Wheel`. A body without
         // driven wheels of its own (a pusher's front section) was pushed by nothing: the
         // count was clamped to one and the torque went to wheels that do not drive.
