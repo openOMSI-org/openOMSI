@@ -252,6 +252,7 @@ mod tests {
                 (4, "Middle 2".into(), true),
                 (5, "End".into(), true),
             ],
+            previous_terminus: None,
         }
     }
 
