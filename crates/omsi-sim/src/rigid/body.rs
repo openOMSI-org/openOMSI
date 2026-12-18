@@ -774,7 +774,7 @@ impl RigidBody {
                 })
                 .collect();
             // (OMSI 2's model holds a braked body that stands as a whole: see `stand`)
-            let stands = self.stands(&contacts, &standing, outer, rot);
+            let stands = self.stands(&contacts, &standing, outer, rot, (self.mass + towed) / h);
             let hold = |axis: Vec3, mass: f32, cap: &dyn Fn(&Contact) -> f32| -> Vec<f32> {
                 let need = -outer.dot(axis) - self.velocity.dot(axis) * mass / h;
                 let total: f32 = standing.iter().map(|&k| cap(&contacts[k])).sum();
