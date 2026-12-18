@@ -53,11 +53,11 @@ impl RigidBody {
             share.grip += mu_n;
         }
         // a rear section stands with the front and never on its own; what it pushes with and
-        // what it bears go to the front's stand, so that the train stands as one
+        // what it bears go to the front's stand in every substep, standing or not, so that
+        // the train stands and starts as one
         if let Some(lead) = self.lead_stands {
-            let stands = lead && !self.wheels.is_empty();
-            self.stood_with_lead = stands.then_some(share);
-            return stands;
+            self.stand_share = Some(share);
+            return lead && !self.wheels.is_empty();
         }
         let omega = rot.mul_vec3(self.omega);
         let across = |c: &Contact| (self.velocity + omega.cross(c.r)).dot(c.right).abs();
@@ -69,11 +69,15 @@ impl RigidBody {
         {
             return false;
         }
-        // with a rear section that stands with it, the whole train's push and wheels (OMSI 2's
-        // model; Omsi.exe's front sees the rear section only through the coupling's force,
-        // which is nothing while both stand, so it held a pusher until its own brakes gave)
-        if let Some(rear) = self.partner_push.and_then(|push| push.held) {
-            share.push += rear.push;
+        // with a rear section, the whole train's push and wheels; the coupling's force is the
+        // train's own and drops out (OMSI 2's model; Omsi.exe's front sees the rear section
+        // only through the coupling's force, which is nothing while both stand, so it held a
+        // pusher until its own brakes gave)
+        if let Some((coupling, rear)) = self
+            .partner_push
+            .and_then(|push| push.held.map(|rear| (push.force, rear)))
+        {
+            share.push += rear.push - coupling;
             share.brakes += rear.brakes;
             share.across += rear.across;
             share.grip += rear.grip;
