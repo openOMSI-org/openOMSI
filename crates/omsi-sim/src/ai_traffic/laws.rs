@@ -145,7 +145,14 @@ impl TrafficSim {
         let Some((k, at)) = light
             .filter(|_| self.laws.turn_on_red)
             .and_then(|at| Some((way.iter().position(|w| w.1 == at)?, at)))
-            .filter(|&(k, _)| self.net.lanes[way[k].0].turn == kerb_turn)
+            // (the movement it takes: a stop line a junction's paths share turns nowhere, the
+            // path after it does)
+            .filter(|&(k, _)| match self.net.lanes[way[k].0].turn {
+                0 => way
+                    .get(k + 1)
+                    .is_some_and(|w| self.net.lanes[w.0].turn == kerb_turn),
+                t => t == kerb_turn,
+            })
         else {
             self.cars[i].red_halted = None;
             return light;
