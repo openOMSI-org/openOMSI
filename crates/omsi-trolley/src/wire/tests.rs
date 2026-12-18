@@ -194,7 +194,7 @@ fn power_sensed_switch_follows_the_current() {
     // held while the vehicle passes
     assert!(!n.trigger_switch(0, &amps(0.0)));
     assert!(n.switch_branch(0));
-    n.end_step(3.0);
+    n.step_switch_displays(3.0);
     assert!(n.trigger_switch(0, &amps(0.0)));
     assert!(!n.switch_branch(0));
 }
@@ -280,7 +280,7 @@ fn radio_receivers_change_immediately_and_keep_unknown_route_positions() {
     assert_eq!(net.receive_radio(pos, &left), 1);
     for _ in 0..30 {
         assert_eq!(net.receive_radio(pos, &left), 0);
-        net.end_step(0.1);
+        net.step_switch_displays(0.1);
     }
     assert_eq!(
         net.receive_radio(
@@ -320,7 +320,7 @@ fn a_radio_switch_takes_the_cabs_request_and_keeps_it() {
     );
     assert_eq!(n.receive_radio(DVec3::ZERO, &radio(-1)), 1);
     assert!(n.switch_branch(0));
-    n.end_step(3.0);
+    n.step_switch_displays(3.0);
     // no request: the next vehicle finds it as it was left
     assert_eq!(n.receive_radio(DVec3::ZERO, &radio(0)), 0);
     assert!(n.switch_branch(0));
@@ -361,7 +361,7 @@ fn displays_show_actual_direction_and_time_since_a_change() {
         1
     );
     assert_eq!(net.switch_display(0), Some((1.0, 0.0, 0.0)));
-    net.end_step(1.0);
+    net.end_step();
     assert_eq!(net.switch_display(0), Some((1.0, 0.0, 0.0)));
     net.step_switch_displays(1.0);
     assert_eq!(
@@ -402,14 +402,14 @@ fn route_codes_set_a_radio_switch_and_the_cabs_request_overrides_them() {
     };
     assert_eq!(n.receive_radio(DVec3::ZERO, &code(158)), 1);
     assert!(n.switch_branch(0));
-    n.end_step(3.0);
+    n.step_switch_displays(3.0);
     assert_eq!(n.receive_radio(DVec3::ZERO, &code(160)), 1);
     assert!(!n.switch_branch(0));
-    n.end_step(3.0);
+    n.step_switch_displays(3.0);
     // a code it does not know leaves it alone; right is the straight way here
     assert_eq!(n.receive_radio(DVec3::ZERO, &code(999)), 0);
     assert_eq!(n.receive_radio(DVec3::ZERO, &code(7)), 0);
-    n.end_step(3.0);
+    n.step_switch_displays(3.0);
     assert_eq!(
         n.receive_radio(
             DVec3::ZERO,
@@ -514,4 +514,32 @@ fn voltage_sags_with_the_current_drawn() {
     let v1 = n.section_volts(0, 300.0);
     assert!(v1 < v0 && v0 <= 600.0);
     assert!((v0 - v1 - 300.0 * 0.05).abs() < 1e-3);
+}
+
+/// A hold counts the net's time, not the rigs': every trolleybus on the net calls `end_step` each
+/// step, and the hold has to last its full time however many there are.
+#[test]
+fn a_switch_hold_lasts_its_time_with_many_rigs_on_the_net() {
+    let n = y_net();
+    let amps = |current: f32| SwitchRequest {
+        current,
+        ..Default::default()
+    };
+    let run = |secs: u32| {
+        for _ in 0..secs * 10 {
+            for _ in 0..8 {
+                n.end_step();
+            }
+            n.step_switch_displays(0.1);
+        }
+    };
+    assert!(n.trigger_switch(0, &amps(80.0)));
+    // 2 s of the 2.5 s hold, with eight rigs stepping: still held
+    run(2);
+    assert!(!n.trigger_switch(0, &amps(0.0)));
+    assert!(n.switch_branch(0));
+    // 3 s in all: the hold is over
+    run(1);
+    assert!(n.trigger_switch(0, &amps(0.0)));
+    assert!(!n.switch_branch(0));
 }
