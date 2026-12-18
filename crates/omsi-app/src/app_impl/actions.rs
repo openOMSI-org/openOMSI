@@ -914,7 +914,10 @@ mod map_view_tests {
         assert!(app.cam.map_camera.is_none(), "F3 is the plain outside view");
         app.game_action("view_set_map");
         assert_eq!(app.view, "outside");
-        assert!(app.cam.map_camera.is_some(), "F4 from F3 sets the map camera");
+        assert!(
+            app.cam.map_camera.is_some(),
+            "F4 from F3 sets the map camera"
+        );
         app.game_action("view_set_outside");
         assert_eq!(app.view, "outside");
         assert!(app.cam.map_camera.is_none(), "F3 from F4 drops it");
