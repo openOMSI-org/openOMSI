@@ -83,16 +83,18 @@ impl TrafficSim {
     ) -> Option<f32> {
         let light = self.light_stop(i, way);
         let kerb_turn = if self.net.left_hand { 1 } else { 2 };
-        let Some((k, at)) = light
+        // `k`: the path with the light; `turn`: the movement it takes - a stop line a junction's
+        // paths share turns nowhere, the path after it does
+        let Some((k, turn, at)) = light
             .filter(|_| self.laws.turn_on_red)
             .and_then(|at| Some((way.iter().position(|w| w.1 == at)?, at)))
-            // (the movement it takes: a stop line a junction's paths share turns nowhere, the
-            // path after it does)
-            .filter(|&(k, _)| match self.net.lanes[way[k].0].turn {
-                0 => way
-                    .get(k + 1)
-                    .is_some_and(|w| self.net.lanes[w.0].turn == kerb_turn),
-                t => t == kerb_turn,
+            .map(|(k, at)| match self.net.lanes[way[k].0].turn {
+                0 => (k, k + 1, at),
+                _ => (k, k, at),
+            })
+            .filter(|&(_, m, _)| {
+                way.get(m)
+                    .is_some_and(|w| self.net.lanes[w.0].turn == kerb_turn)
             })
         else {
             self.cars[i].red_halted = None;
@@ -105,7 +107,9 @@ impl TrafficSim {
         } else if self.cars[i].red_halted != Some(lane) {
             return light;
         }
-        if self.on_red_clear(i, way, k, ts) {
+        // (the gap is looked for from the movement on: a stop line of its own crosses nothing,
+        // and the look ends at the first path that crosses nothing)
+        if self.on_red_clear(i, way, turn, ts) {
             None
         } else {
             light

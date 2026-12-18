@@ -349,6 +349,27 @@ fn on_red_at(b: Build, country: &str, s: f32, v: f32) -> (Fixture, TrafficSim, u
                     d(a).total_cmp(&d(c))
                 });
             net.lanes[k].next.extend(near);
+            // (and it merges there with the way straight on into that lane, as the turns of
+            // the plain crossroads do: their geometry meets)
+            let Some(e) = near else { continue };
+            let len = net.lanes[k].length();
+            for o in 0..net.lanes.len() {
+                if o != k && net.lanes[o].turn == 0 && net.lanes[o].next.contains(&e) {
+                    let o_len = net.lanes[o].length();
+                    let meet = |other, at, other_at| crate::traffic::Crossing {
+                        other,
+                        at,
+                        other_at,
+                        merge: true,
+                        before: 3.0,
+                        after: 0.0,
+                        other_before: 3.0,
+                        other_after: 0.0,
+                    };
+                    net.crossings[k].push(meet(o, len, o_len));
+                    net.crossings[o].push(meet(k, o_len, len));
+                }
+            }
         }
     }
     let mut t = traffic(&f, net);
@@ -441,17 +462,46 @@ fn a_car_turns_right_on_red_behind_a_shared_stop_line() {
 /// red keeps holding it meanwhile: not only the right of way of the junction behind it.
 #[test]
 fn a_car_turning_on_red_waits_for_the_traffic_that_has_green() {
-    let (f, mut t, id, turn) = on_red("us", 145.0, 0.0);
-    let (_, ins) = crossroads(Build::default());
+    waits_for_the_traffic_that_has_green(Build::default());
+}
+
+/// Greptile on #4943: behind a stop line the junction's paths share (a path that crosses
+/// nothing itself), the gap is looked for on the turn after it: the car still waits.
+#[test]
+fn a_car_turning_on_red_behind_a_shared_stop_line_waits_for_the_traffic_that_has_green() {
+    waits_for_the_traffic_that_has_green(Build {
+        stub: true,
+        ..Default::default()
+    });
+}
+
+fn waits_for_the_traffic_that_has_green(b: Build) {
+    let (f, mut t, id, turn) = on_red_at(b, "us", 145.0, 0.0);
+    let (_, ins) = crossroads(b);
     let south = ins[2][1];
-    let through = t.net.lanes[south]
-        .next
-        .iter()
-        .copied()
-        .find(|&n| t.net.lanes[n].turn == 0)
-        .unwrap();
+    let straight = |l: usize| {
+        t.net.lanes[l]
+            .next
+            .iter()
+            .copied()
+            .find(|&n| t.net.lanes[n].turn == 0)
+            .unwrap()
+    };
+    // (past the stop line, when it has one)
+    let line = straight(south);
+    let through = if b.stub { straight(line) } else { line };
     let out = t.net.lanes[through].next[0];
     let other = add_car(&mut t, &f, south, 110.0, 0x77, Some(10.0));
+    // (straight on: through the stop line, when it has one)
+    let o = t.cars.iter_mut().find(|c| c.id == other).unwrap();
+    o.state.route = [south]
+        .into_iter()
+        .chain(b.stub.then_some(line))
+        .chain([through, out])
+        .collect();
+    o.state.route_index = 0;
+    o.state.planned_next = None;
+    o.state.plan_next(&t.net);
     let mut passed = None;
     let mut turned = None;
     for k in 0..(30.0 / super::fixed_step::SIM_DT) as usize {
