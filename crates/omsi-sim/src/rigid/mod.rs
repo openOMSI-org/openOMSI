@@ -572,9 +572,11 @@ pub(crate) struct StandInputs {
     pub across: f32,
     /// What all its tyres grip (N).
     pub grip: f32,
-    /// Whether all its wheels are on the ground and none rolls or slips: one that rolls has
-    /// its brakes already in what pushes it, and keeps the train from standing.
+    /// Whether all its wheels are on the ground and none rolls, slips or moves across: one
+    /// that rolls has its brake already in what pushes it, and keeps the train from standing.
     pub wheels_stand: bool,
+    /// Whether one of its wheels is braked.
+    pub braked: bool,
 }
 
 /// A wheel on the ground in one substep, before its tyre forces are settled.
