@@ -533,8 +533,8 @@ async function mobileContinuePrimary() {
   const phone = document.documentElement.classList.contains('phone');
   document.documentElement.classList.add('phone');
   root.style.height = '600px';
-  const slot = { name: 'Quicksave', file: 'q', saved: 1, slot: true };
-  const last = { name: 'Last situation', file: 'laststn.osn', saved: 2, slot: false };
+  const slot = { name: 'Quicksave', file: 'q', saved: 1, slot: true, editable: true };
+  const last = { name: 'Last situation', file: 'laststn.osn', saved: 2, slot: false, editable: true };
   const cases = [
     { name: 'no saves', situations: [], primary: 'Start', rows: [] },
     { name: 'slot-only save', situations: [slot], primary: 'Start', rows: ['Quicksave'] },
@@ -621,9 +621,9 @@ export async function run({ themes = ['dark', 'light'], layouts = LAUNCHER_LAYOU
   report['transport modes'] = transportModes();
   const primaryCases = [
     [[], false],
-    [[{ name: 'Quicksave', file: 'q', saved: 1, slot: false }], false],
-    [[{ name: 'Last situation', file: 'laststn.osn', saved: 2, slot: false }], true],
-    [[{ name: 'Quicksave', file: 'q', saved: 1, slot: false }, { name: 'Last situation', file: 'laststn.osn', saved: 2, slot: false }], true],
+    [[{ name: 'Quicksave', file: 'q', saved: 1, slot: false, editable: true }], false],
+    [[{ name: 'Last situation', file: 'laststn.osn', saved: 2, slot: false, editable: true }], true],
+    [[{ name: 'Quicksave', file: 'q', saved: 1, slot: false, editable: true }, { name: 'Last situation', file: 'laststn.osn', saved: 2, slot: false, editable: true }], true],
   ];
   report['continue is primary for an active duty'] = primaryCases
     .filter(([list, want]) => continueIsPrimary(list) !== want)
