@@ -90,6 +90,7 @@ pub fn step_train(
         force: handover.force,
         at: joint.front_point - front.cog,
         twist: handover.twist,
+        held: None,
     });
     front.step_with_partner(
         dt,
@@ -100,7 +101,15 @@ pub fn step_train(
         ground,
         &mut |front: &mut RigidBody, substep: f32| {
             let roll_rate_before = rear.omega.y;
+            // OMSI 2: the rear section stands with the front (`RigidBody::lead_stands`), and
+            // what it pushes with and bears while it does goes to the front's next substep
+            if !rear.realistic {
+                rear.lead_stands = Some(front.stood);
+            }
             let pending = rear.step_slice(substep, rear_drive, &rear_brake, probe, ground);
+            if let Some(push) = front.partner_push.as_mut() {
+                push.held = rear.stood_with_lead.take();
+            }
             if !rear.realistic && substep > 0.0 {
                 // OMSI 2: the rear section's roll is the front's; the moment that would roll
                 // it goes to the front (`CouplingHandover::twist`)
@@ -131,6 +140,7 @@ pub fn step_train(
         },
     );
     front.partner_push = None;
+    rear.lead_stands = None;
     rear.accel_body = accel_sum / substeps.max(1) as f32;
     rear.keep_upright();
     // OMSI 2: the rear section is set at the coupling after both sections met what stands in

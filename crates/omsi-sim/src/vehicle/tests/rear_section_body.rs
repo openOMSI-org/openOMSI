@@ -1120,10 +1120,11 @@ fn pressed_against_a_post(rear: VehicleType) -> [AgainstAPost; 2] {
 }
 
 /// OMSI 2's model: a pusher whose brakes release slowly against its drive, standing on a 3 %
-/// cross slope, drives off as the follower did, once the brakes no longer bear the push, and
-/// its rear section does not turn while it stands. The front took the rear section's push
-/// only after its own step, so its stand held it until its brakes were all but gone, and the
-/// rear section, pushing against a front held still, turned about the joint.
+/// cross slope, drives off as the follower did, once the train's brakes no longer bear the
+/// push, and its rear section does not turn while it stands. The front took the rear
+/// section's push only after its own step, so its stand held it until its brakes were all but
+/// gone; and the rear section, standing on its own test, pushed against a front held still
+/// and turned about the joint.
 #[test]
 fn a_pusher_whose_brakes_release_against_its_drive_drives_off_without_turning() {
     let run = |body: bool| -> (Option<usize>, f64) {
@@ -1166,7 +1167,7 @@ fn a_pusher_whose_brakes_release_against_its_drive_drives_off_without_turning() 
         }
         (moved, turned)
     };
-    let (follower_off, _) = run(false);
+    let (follower_off, follower_turned) = run(false);
     let (off, turned) = run(true);
     let follower_off = follower_off.expect("the follower must drive off");
     let off = off.expect("the rear section body must drive off");
@@ -1174,8 +1175,58 @@ fn a_pusher_whose_brakes_release_against_its_drive_drives_off_without_turning() 
         off <= follower_off + 6,
         "the rear section body drove off in frame {off}, the follower in frame {follower_off}"
     );
+    // (on the slope the joint settles a little as the brakes release, the follower too)
     assert!(
-        turned < 0.1,
-        "the rear section turned {turned}° about the joint while the bus stood"
+        turned <= follower_turned + 0.02,
+        "the rear section turned {turned}° about the joint while the bus stood, the follower {follower_turned}°"
+    );
+}
+
+/// OMSI 2's model: a bus braked harder at its front than at its rear section comes to rest on
+/// snow without a kick forward, as the follower does. The front stood a frame before the rear
+/// section, the coupling's speed match against the standing front handed it a push of some
+/// 40 kN, and the front's acceleration took that push though its stand held it: the scripts
+/// felt the standing bus jump forward at 2-3 m/s² (a stock pusher at 3 m/s²).
+#[test]
+fn a_bus_braked_harder_at_its_front_stops_without_a_kick_forward() {
+    let kick = |body: bool| -> f32 {
+        let mut bus = VehicleInstance::new(
+            Arc::new(front_section(true)),
+            VehicleHost::new(Default::default()),
+        );
+        bus.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
+            below: Some(0.0),
+            above: None,
+        }));
+        bus.rear_section_body = body;
+        bus.attach_trailer(Arc::new(rear_section(true)));
+        bus.enable_rigid_body();
+        bus.rigid.as_mut().unwrap().realistic = false;
+        for _ in 0..(8 * 60) {
+            frame(&mut bus, 0.3, 0.0, 6000.0, 0.0);
+        }
+        // the front's axles braked hard, the rear section's lightly, on snow: the front
+        // comes to rest first
+        let mut stopped_at = None;
+        let mut forward = 0.0f32;
+        for frame_index in 0..(15 * 60) {
+            bus.set_var("Brakeforce", 40_000.0);
+            frame(&mut bus, 0.3, 0.0, 0.0, 2_000.0);
+            let front = bus.rigid.as_ref().unwrap();
+            if stopped_at.is_none() && front.velocity.length() < 0.05 {
+                stopped_at = Some(frame_index);
+            }
+            if stopped_at.is_some_and(|at| frame_index <= at + 30) {
+                forward = forward.max(front.accel_body.y);
+            }
+        }
+        assert!(stopped_at.is_some(), "the bus must come to rest");
+        forward
+    };
+    let follower = kick(false);
+    let body = kick(true);
+    assert!(
+        body <= follower + 0.5,
+        "at rest the bus was kicked forward at {body} m/s², the follower at {follower} m/s²"
     );
 }

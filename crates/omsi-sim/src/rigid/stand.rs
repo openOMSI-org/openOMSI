@@ -41,6 +41,23 @@ impl RigidBody {
             return false;
         }
         self.wheels.iter_mut().for_each(|w| w.anchor = None);
+        let mut share = StandShare {
+            push: outer,
+            ..Default::default()
+        };
+        for c in contacts {
+            let mu_n = c.mu * c.grip;
+            share.brakes += if c.braked { c.brake.min(mu_n) } else { 0.0 };
+            share.across += if c.lateral { mu_n } else { 0.0 };
+            share.grip += mu_n;
+        }
+        // a rear section stands with the front and never on its own; what it pushes with and
+        // what it bears go to the front's stand, so that the train stands as one
+        if let Some(lead) = self.lead_stands {
+            let stands = lead && !self.wheels.is_empty();
+            self.stood_with_lead = stands.then_some(share);
+            return stands;
+        }
         let omega = rot.mul_vec3(self.omega);
         let across = |c: &Contact| (self.velocity + omega.cross(c.r)).dot(c.right).abs();
         if self.wheels.is_empty()
@@ -51,18 +68,20 @@ impl RigidBody {
         {
             return false;
         }
-        let (mut brakes, mut across, mut grip) = (0.0, 0.0, 0.0);
-        for c in contacts {
-            let mu_n = c.mu * c.grip;
-            brakes += if c.braked { c.brake.min(mu_n) } else { 0.0 };
-            across += if c.lateral { mu_n } else { 0.0 };
-            grip += mu_n;
+        // with a rear section that stands with it, the whole train's push and wheels (OMSI 2's
+        // model; Omsi.exe's front sees the rear section only through the coupling's force,
+        // which is nothing while both stand, so it held a pusher until its own brakes gave)
+        if let Some(rear) = self.partner_push.and_then(|push| push.held) {
+            share.push += rear.push;
+            share.brakes += rear.brakes;
+            share.across += rear.across;
+            share.grip += rear.grip;
         }
         let push = Vec2::new(
-            outer.dot(rot.mul_vec3(Vec3::Y)),
-            outer.dot(rot.mul_vec3(Vec3::X)),
+            share.push.dot(rot.mul_vec3(Vec3::Y)),
+            share.push.dot(rot.mul_vec3(Vec3::X)),
         );
-        push.x.abs() <= brakes && push.y.abs() <= across && push.length() <= grip
+        push.x.abs() <= share.brakes && push.y.abs() <= share.across && push.length() <= share.grip
     }
 
     /// Turn the body over the substep `h` from `rot`, after its speeds are integrated and
