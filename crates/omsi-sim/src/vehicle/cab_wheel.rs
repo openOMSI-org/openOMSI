@@ -50,6 +50,26 @@ impl VehicleInstance {
         self.apply_cab_wheel_rotation();
     }
 
+    /// How far the cab's steering wheel turns lock to lock (degrees): the rotation set with
+    /// `set_cab_wheel_rotation`, else the model's own; `None` for a bus whose model turns no
+    /// steering wheel with the axle. The player's wheel turns as far with "Full lock at: as
+    /// the bus" (#4154).
+    pub fn cab_wheel_lock_to_lock(&self) -> Option<f32> {
+        if self.cab_wheel_rotation != 0 {
+            return Some(self.cab_wheel_rotation as f32);
+        }
+        let factor = self
+            .ty
+            .meshes
+            .iter()
+            .flat_map(|vm| self.ty.model.meshes[vm.def_index].animations.iter())
+            .filter(|a| is_cab_wheel_anim(a))
+            .map(|a| a.factor.abs())
+            .fold(0.0, f32::max);
+        let own = factor * 2.0 * self.physics.max_steer_deg.to_radians();
+        (own.is_finite() && own > 1.0).then_some(own)
+    }
+
     /// The cab wheel's rotation the animations were last set to (`set_cab_wheel_rotation`).
     pub fn cab_wheel_rotation(&self) -> u32 {
         self.cab_wheel_rotation

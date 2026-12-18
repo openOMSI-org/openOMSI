@@ -35,13 +35,16 @@ pub mod plugin_settings;
 pub mod plugins;
 mod settings_text;
 pub mod storage;
+mod traffic_schedule;
 pub use graphics_profile_transfer::{export_graphics_profile, import_graphics_profile};
 pub use graphics_profiles::*;
 mod situations;
+mod trip_paths;
 mod whole_file;
 pub use situations::{
     SavedSituation, delete_situation, last_situation, rename_situation, saved_situations,
 };
+pub use trip_paths::trip_path;
 
 pub use file_dialog::{pick_file, pick_folder, pick_graphics_profile, pick_hofs, pick_mod};
 pub use hof_sync::{MapHofOffer, add_shared_hofs, share_map_hofs};
@@ -2345,72 +2348,6 @@ pub struct RoadPiece {
     pub path: u16,
 }
 
-/// The route of trip `trip` of the map `map` on `date`: its road pieces and its stops.
-/// The trip's own track (`.ttr`) when it names one - trains, ferries, and the type-1 trips
-/// of mod maps - else the station links between its stops, as the game walks them.
-pub fn trip_path(map: &str, date: &str, trip: &str) -> Result<TripPath> {
-    let map_dir = resolve_content(map)?
-        .parent()
-        .map(|p| p.to_path_buf())
-        .context("map folder")?;
-    let date = if date.trim().is_empty() {
-        DEFAULT_DATE
-    } else {
-        date.trim()
-    };
-    let code = omsi_map::date_code(date)
-        .with_context(|| i18n::trf("'{date}' is not a date (YYYY-MM-DD)", &[("date", &date)]))?;
-    let chrono = omsi_map::active_chrono_dirs(&map_dir, code);
-    let off = omsi_map::chrono_deactivated_lines(&chrono);
-    let data = omsi_timetable::TimetableData::load_with_chrono(&map_dir, &chrono, &off);
-    let mut out = TripPath::default();
-    let Some(t) = data.trips.iter().find(|x| x.is_named(trip.trim())) else {
-        return Ok(out);
-    };
-    // a type-1 trip's stations are its own `[station]` records (all of Novi Sad)
-    out.stops = if t.stations.is_empty() {
-        t.stations_legacy
-            .iter()
-            .filter_map(|r| r.first()?.trim().parse::<i64>().ok())
-            .collect()
-    } else {
-        t.stations.clone()
-    };
-    // the tile of a path step is the index of its entry in `[map]`, as the game reads it
-    let tiles = omsi_map::GlobalCfg::load(&map_dir.join("global.cfg"))
-        .map(|g| g.raw_tiles)
-        .unwrap_or_default();
-    let at = |tile_index: f64| tiles.get(tile_index as usize).copied();
-    let track_name = if t.display_name.trim().is_empty() {
-        t.name.trim()
-    } else {
-        t.display_name.trim()
-    };
-    if let Some(track) = data.tracks.iter().find(|x| {
-        x.path
-            .file_stem()
-            .map(|s| s.to_string_lossy().eq_ignore_ascii_case(track_name))
-            .unwrap_or(false)
-    }) {
-        for e in &track.entries {
-            if e.values.len() < 5 {
-                continue;
-            }
-            if let Some(tile) = at(e.values[2]) {
-                out.route.push(RoadPiece {
-                    tile_x: tile.0,
-                    tile_y: tile.1,
-                    spline: e.values[0] as i64,
-                    path: e.values[1] as u16,
-                });
-            }
-        }
-        return Ok(out);
-    }
-    out.route = link_route(&data, &out.stops, &at);
-    Ok(out)
-}
-
 /// The road pieces a run of stops drives by the map's station links (consecutive links
 /// repeat the piece they share).
 fn link_route(
@@ -3712,6 +3649,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     // the arrival half of the stops of a depot file that keeps two recordings per stop
     v["auto_announce"] = json!(false);
     announce_defaults(&mut v);
+    traffic_schedule::insert_defaults(&mut v);
     // OMSI's own options
     for (k, d) in [
         ("maintenance", json!(0)),
@@ -3884,6 +3822,9 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
         };
         let (k, val) = (setting_key(k), val.trim());
         let b = |x: &str| matches!(x.to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes");
+        if traffic_schedule::read_setting(&mut v, &k, val) {
+            continue;
+        }
         match k.as_str() {
             "pause_quick_actions" | "ui_theme_pack" => v[&k] = json!(val),
             "anisotropy" => v[&k] = json!(val.parse::<i64>().unwrap_or(8).clamp(1, 16)),
@@ -4108,16 +4049,6 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
                         .unwrap_or(0)
                 )
             }
-            // (-1: no parked cars at all, #864)
-            "ai_max_parked" => {
-                v[&k] = json!(val.parse::<f64>().map(|x| x.max(-1.0) as i64).unwrap_or(0))
-            }
-            "ai_max_humans" => {
-                v[&k] = json!(val.parse::<f64>().map(|x| x.max(1.0) as i64).unwrap_or(200))
-            }
-            "parked_buses_drawn" => {
-                v[&k] = json!(val.parse::<f64>().map(|x| x.max(-1.0) as i64).unwrap_or(-1))
-            }
             "drive_keys" | "shortcuts" | "navigator_corner" | "boarding" | "render_scale"
             | "pax_voices" => v[&k] = json!(val),
             "touch_door_mode" => {
@@ -4297,7 +4228,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             "wheel_lock" => {
                 v[&k] = json!(
                     val.parse::<f64>()
-                        .map(|x| if x < 45.0 { 0.0 } else { x.min(2880.0) })
+                        .map(|x| x.min(2880.0) * f64::from(x >= 45.0 || x == 1.0))
                         .unwrap_or(0.0)
                 )
             }
@@ -5050,9 +4981,10 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     // OMSI's own options (options.cfg): maintenance ([wear_lifespan]), the AI counts and
     // the share of random traffic, the real clock and calendar, collisions, head movement
     let text = format!(
-        "{text}maintenance={}\nai_unsched_factor={}\nai_reaction={}\nai_honk_factor={}\nai_max_scheduled={}\nai_max_parked={}\nai_max_humans={}\nparked_buses_drawn={}\nuse_real_time={}\nuse_real_date={}\nuse_real_year={}\ncollision_vehicles={}\ncollision_objects={}\ncollision_pedestrians={}\nhead_movement={}\ndriverview_smooth={}\nhands_in_cab={}\nbody_in_cab={}\ndriver_like_omsi={}\nalt_view={}\nprecision_zoom={}\n",
+        "{text}maintenance={}\nai_unsched_factor={}\n{}ai_reaction={}\nai_honk_factor={}\nai_max_scheduled={}\nai_max_parked={}\nai_max_humans={}\nparked_buses_drawn={}\nuse_real_time={}\nuse_real_date={}\nuse_real_year={}\ncollision_vehicles={}\ncollision_objects={}\ncollision_pedestrians={}\nhead_movement={}\ndriverview_smooth={}\nhands_in_cab={}\nbody_in_cab={}\ndriver_like_omsi={}\nalt_view={}\nprecision_zoom={}\n",
         n("maintenance", 0).clamp(0, 4),
         n("ai_unsched_factor", 100).clamp(0, 300),
+        traffic_schedule::format_settings(&n),
         n("ai_reaction", 100).clamp(25, 200),
         n("ai_honk_factor", 100).clamp(25, 400),
         n("ai_max_scheduled", 0).max(0),
