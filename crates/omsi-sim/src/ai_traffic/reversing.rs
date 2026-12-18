@@ -115,6 +115,9 @@ impl TrafficSim {
             && !car.at_stop()
             && !car.gone
             && !car.is_rail()
+            // (a coupled part - an articulated bus's rear, a trailer - is pulled, never pushed:
+            // backing up, the train would fold)
+            && car.vehicle.trailers.is_empty()
             && !state.priority_drive
             && state.change.is_none()
             && state.lateral.abs() < 0.3
@@ -458,6 +461,65 @@ mod tests {
         assert_eq!(
             clear_blocked, 0.0,
             "clearance should be 0 with obstacle in reverse path"
+        );
+    }
+
+    /// A car stuck behind a standing one may back up; the same car with a trailer coupled
+    /// behind it - an articulated bus, a car and caravan - stays where it is.
+    #[test]
+    fn a_car_with_a_trailer_does_not_back_up() {
+        use super::super::body_tests::{Fixture, add_car, traffic};
+        use super::super::foot_grid::Feet;
+        use hashbrown::HashMap;
+
+        let f = Fixture::new();
+        let net = Network {
+            lanes: vec![LaneBuilder::arc(
+                DVec3::ZERO,
+                0.0,
+                300.0,
+                0.0,
+                0.0,
+                LaneKind::Street,
+                3.0,
+            )],
+            ..Default::default()
+        };
+        let mut sim = traffic(&f, net);
+        let id = add_car(&mut sim, &f, 0, 100.0, 42, Some(0.0));
+        let i = sim
+            .cars
+            .iter()
+            .position(|c| c.id == id)
+            .expect("car placed");
+        sim.cars[i].stopped = STUCK_WAIT;
+        let ts = TickScene {
+            dt: 0.02,
+            debug: false,
+            player: None,
+            player_standing: 0.0,
+            others: vec![],
+            feet: Feet::new(vec![]),
+            by_lane: HashMap::new(),
+            coming: HashMap::new(),
+            walkers: HashMap::new(),
+        };
+        let lead = Some((
+            Lead {
+                gap: 5.0,
+                speed: 0.0,
+                acc: 0.0,
+            },
+            None,
+        ));
+        assert!(
+            sim.may_start_reverse(i, &ts, lead, None, ("", 0.0)),
+            "a stuck car alone backs up"
+        );
+        sim.cars[i].vehicle.attach_trailer(f.ty.clone());
+        assert!(
+            !sim.may_start_reverse(i, &ts, lead, None, ("", 0.0)),
+            "a car with a trailer does not"
         );
     }
 
