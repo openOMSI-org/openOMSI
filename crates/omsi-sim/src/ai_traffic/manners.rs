@@ -11,6 +11,8 @@
 //!   requires it (its lane closes, its route moves over), when it can do so comfortably.
 
 use super::TrafficSim;
+use super::junctions::merging_lead;
+use super::model::PlayerBox;
 use super::tick::{ByLane, LeadOf};
 use crate::traffic::LaneKind;
 use crate::traffic::Lead;
@@ -50,6 +52,9 @@ pub const LET_IN_LOOK: f32 = 40.0;
 const LET_IN_DECEL: f32 = 2.5;
 /// A driver this much keener on speed than the limit (`AiState::desire`) does not.
 const LET_IN_HURRY: f32 = 1.15;
+
+/// The length (m) and speed (m/s) of what a car follows (`TrafficSim::lead_body`).
+pub(super) type Body = Option<(f32, f32)>;
 
 impl TrafficSim {
     /// What car `i` keeps behind out of courtesy, if nearer than `lead`: an AI bus pulling
@@ -102,15 +107,51 @@ impl TrafficSim {
         best
     }
 
+    /// `lead` (the car ahead) or, nearer, the player's bus where it overlaps car `i`'s way, a
+    /// car it lets in (`courtesy_lead`), one coming to the joint where its lane runs into
+    /// its own, or a LAN player's bus in its way. Also the player's vehicle that stands for
+    /// "the player's bus" from here on (the nearest in the way), how long it has stood, and
+    /// the length and speed of what a lead of `usize::MAX` is: the local player's bus, a LAN
+    /// player's and one merging in all lead as `usize::MAX`.
+    pub(super) fn players_lead(
+        &self,
+        i: usize,
+        mut lead: LeadOf,
+        ts: &super::tick::TickScene,
+    ) -> (LeadOf, Option<PlayerBox>, f32, Body) {
+        let (mut player, mut standing, mut body) = (ts.player, ts.player_standing, None);
+        let nearer = |l: &Lead, lead: LeadOf| lead.is_none_or(|x| l.gap < x.0.gap);
+        if let Some(p) = ts.player {
+            if let Some(l) = self.player_in_way(i, &p).filter(|l| nearer(l, lead)) {
+                (lead, body) = (Some((l, Some(usize::MAX))), Some((p.2 * 2.0, p.4)));
+            }
+        }
+        lead = self.courtesy_lead(i, lead, &ts.by_lane);
+        let merging = merging_lead(&self.net, &self.cars[i].state, &self.way_users);
+        if let Some((l, len)) = merging.filter(|(l, _)| nearer(l, lead)) {
+            (lead, body) = (Some((l, Some(usize::MAX))), Some((len, l.speed)));
+        }
+        for (id, o) in ts.others.iter() {
+            if let Some(l) = self.player_in_way(i, o).filter(|l| nearer(l, lead)) {
+                (lead, body) = (Some((l, Some(usize::MAX))), Some((o.2 * 2.0, o.4)));
+                player = Some(*o);
+                standing = self.others_still.get(id).copied().unwrap_or(0.0);
+            }
+        }
+        (lead, player, standing, body)
+    }
+
     /// The speed car `i` keeps to this tick: an emergency vehicle's drive and the cars
     /// letting it by (`emergency_speed`), then the habits of this module. `lead`: what it
-    /// follows (`TrafficSim::keep_back`'s), the player's bus too.
+    /// follows (`TrafficSim::keep_back`'s), the player's bus too; `max_body`: the length and
+    /// speed of the vehicle a lead of `usize::MAX` is (`car_lead`'s).
     pub(super) fn speed_this_tick(
         &mut self,
         i: usize,
         way: &[(usize, f32)],
         ts: &super::tick::TickScene,
         lead: LeadOf,
+        max_body: Body,
     ) {
         self.emergency_speed(i, way);
         if self.cars[i].is_rail() || self.net.lanes[self.cars[i].state.lane].kind == LaneKind::Air {
@@ -120,7 +161,7 @@ impl TrafficSim {
             let st = &mut self.cars[i].state;
             st.speed_cap = Some(st.speed_cap.map_or(squeeze, |c| c.min(squeeze)));
         }
-        let body = self.lead_body(lead, ts);
+        let body = self.lead_body(lead, max_body);
         self.keep_back_from_heavy(i, body);
         self.warn_of_jam(i, ts.dt, body);
     }
@@ -128,12 +169,11 @@ impl TrafficSim {
     /// The length (m) and speed (m/s) of what car `i` follows: an AI car's, or the player's
     /// bus's own - `AiCar::lead_info` names AI cars only, and a car behind the player's bus
     /// kept its ordinary gap and never warned of it standing. None without a lead, or one
-    /// that is no vehicle.
-    fn lead_body(&self, lead: LeadOf, ts: &super::tick::TickScene) -> Option<(f32, f32)> {
+    /// that is no vehicle. A lead of `usize::MAX` is the player's bus, a LAN player's or one
+    /// merging in: `max_body`, as `car_lead` found it (not the local player's always).
+    fn lead_body(&self, lead: LeadOf, max_body: Body) -> Body {
         match lead?.1? {
-            usize::MAX => ts
-                .player
-                .map(|(_, _, half_len, _, speed)| (half_len * 2.0, speed)),
+            usize::MAX => max_body,
             j => self
                 .cars
                 .get(j)

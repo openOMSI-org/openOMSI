@@ -696,3 +696,46 @@ fn the_hazards_go_off_once_the_queue_moves_off() {
     );
     assert_ne!(c.state.blinker, 3, "the hazards went off again");
 }
+
+/// Greptile on #4944: a LAN player's bus ahead is judged by its own body, not the local
+/// player's (both lead as `usize::MAX`): standing, the car puts its hazards on with no local
+/// player at all; moving, it keeps the longer gap behind it while the local player is small.
+#[test]
+fn a_car_judges_the_lan_players_bus_it_follows_by_that_bus() {
+    let f = Fixture::new();
+    let mut road = street(DVec3::ZERO, 0.0, 1500.0);
+    road.speed_limit_kmh = 80.0;
+    let mut t = traffic(&f, vec![road]);
+    let me = add_car(&mut t, &f, 0, 20.0, 0x7c5, Some(80.0 / 3.6));
+    let mut on = false;
+    for _ in 0..(60.0 / DT) as usize {
+        // (taken each tick)
+        t.others = vec![(5, player_at(700.0, 0.0, 6.0))];
+        t.tick(DT, None);
+        on |= get(&t, me).unwrap().state.blinker == 3;
+    }
+    assert!(
+        on,
+        "the hazards came on behind the LAN player's standing bus"
+    );
+
+    let gap = |half_len: f32| {
+        let mut t = traffic(&f, vec![street(DVec3::ZERO, 0.0, 1500.0)]);
+        let me = add_car(&mut t, &f, 0, 20.0, 0x6c3, Some(10.0));
+        let mut y = 80.0;
+        for _ in 0..(60.0 / DT) as usize {
+            t.others = vec![(5, player_at(y, 10.0, half_len))];
+            // the local player: a small car standing far behind
+            t.tick(DT, Some(player_at(-400.0, 0.0, 2.3)));
+            y += 10.0 * DT as f64;
+        }
+        let m = get(&t, me).unwrap();
+        assert!((m.state.speed - 10.0).abs() < 0.3, "steady");
+        (y as f32 - half_len) - (m.state.s + m.state.front)
+    };
+    let (car, bus) = (gap(2.3), gap(6.0));
+    assert!(
+        bus > car + 2.5,
+        "{bus:.1} m behind the LAN player's bus, {car:.1} m behind a car-sized one"
+    );
+}

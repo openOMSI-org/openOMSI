@@ -425,11 +425,11 @@ pub fn way_user_on(
 /// joint first goes first (a near tie to the bus), and the car keeps behind the bus as
 /// if it were ahead in its own lane. Before, the car only saw the bus once its box was in
 /// the car's way, and pulled out in front of it.
-pub fn merging_lead(net: &Network, me: &AiState, users: &[WayUser]) -> Option<Lead> {
+pub fn merging_lead(net: &Network, me: &AiState, users: &[WayUser]) -> Option<(Lead, f32)> {
     if users.is_empty() || me.change.is_some() {
         return None;
     }
-    let mut best: Option<Lead> = None;
+    let mut best: Option<(Lead, f32)> = None;
     let mut before = net.lanes[me.lane].length() - me.s;
     let mut from = me.lane;
     for next in me.upcoming().take(2) {
@@ -483,8 +483,8 @@ pub fn merging_lead(net: &Network, me: &AiState, users: &[WayUser]) -> Option<Le
                         acc: 0.0,
                     }
                 };
-                if best.map(|b| l.gap < b.gap).unwrap_or(true) {
-                    best = Some(l);
+                if best.map(|b| l.gap < b.0.gap).unwrap_or(true) {
+                    best = Some((l, u.half_len * 2.0));
                 }
             }
         }
