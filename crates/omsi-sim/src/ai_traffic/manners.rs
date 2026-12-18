@@ -248,9 +248,12 @@ impl TrafficSim {
             && st.speed >= JAM_WARN_SPEED
             && st.acc < JAM_BRAKING
             && lead.is_some_and(|(_, speed)| speed.abs() < JAM_CRAWL);
-        let (rolling, parked) = (st.speed > 2.0, car.double_park.is_some());
+        // (kept on only while it still closes in on what stands: once the queue moves off
+        // the warning runs out, rolling or not)
+        let closing = st.speed > 2.0 && lead.is_some_and(|(_, speed)| speed.abs() < JAM_CRAWL);
+        let parked = car.double_park.is_some();
         let car = &mut self.cars[i];
-        if comes_up || (car.jam_warn > 0.0 && rolling) {
+        if comes_up || (car.jam_warn > 0.0 && closing) {
             car.jam_warn = JAM_WARN_AFTER;
         } else if car.jam_warn > 0.0 {
             car.jam_warn -= dt;

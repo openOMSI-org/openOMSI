@@ -115,7 +115,7 @@ impl TrafficSim {
                 .iter()
                 .any(|&(l, _)| self.net.crossings[l].iter().any(|c| c.other == m))
         };
-        self.cars.iter().enumerate().any(|(j, o)| {
+        let first = self.cars.iter().enumerate().any(|(j, o)| {
             o.sign_halted.is_some_and(|(sign, at)| {
                 j != i
                     && at + FIRST_TO_STOP_MARGIN < mine
@@ -128,7 +128,37 @@ impl TrafficSim {
                         .take_while(|&m| object(m) == here)
                         .any(crosses)
             })
-        })
+        });
+        // (the order of arrival only where every way in that crosses its own has a stop sign:
+        // at a junction with some ways in stop-controlled the right of way decides for all)
+        first && self.all_way_stop_at(jn, here)
+    }
+
+    /// Every way into junction `jn` (of the object `here`) whose paths cross car's way
+    /// through it has a stop sign: each crossing path followed back to where it enters.
+    fn all_way_stop_at(&self, jn: &Junction, here: Option<((i32, i32), i64)>) -> bool {
+        let object = |l: usize| {
+            let lane = &self.net.lanes[l];
+            lane.key
+                .filter(|_| lane.source == 2)
+                .map(|k| (k.tile, k.id))
+        };
+        jn.lanes
+            .iter()
+            .take_while(|&&(l, _)| object(l) == here)
+            .flat_map(|&(l, _)| self.net.crossings[l].iter())
+            .all(|c| {
+                let mut m = c.other;
+                // (a junction's paths run a handful deep)
+                for _ in 0..8 {
+                    match self.net.prev[m].iter().find(|&&p| object(p) == here) {
+                        Some(&p) => m = p,
+                        None => break,
+                    }
+                }
+                let lane = &self.net.lanes[m];
+                lane.stop_sign || lane.kind != LaneKind::Street
+            })
     }
 
     /// Where a light holds car `i` (`light_stop`), unless the map's laws let it turn on red

@@ -666,3 +666,33 @@ fn a_car_coming_fast_up_to_the_players_standing_bus_puts_its_hazards_on() {
     }
     assert!(on, "the hazards came on");
 }
+
+/// Greptile on #4944: the hazards go off again once the queue moves off, even when the car
+/// never came to a stop behind it (it kept rolling above 2 m/s all the while).
+#[test]
+fn the_hazards_go_off_once_the_queue_moves_off() {
+    let f = Fixture::new();
+    let mut road = street(DVec3::ZERO, 0.0, 3000.0);
+    road.speed_limit_kmh = 80.0;
+    let mut t = traffic(&f, vec![road]);
+    let me = add_car(&mut t, &f, 0, 20.0, 0x7c4, Some(80.0 / 3.6));
+    let (mut y, mut v, mut on_at) = (700.0, 0.0f32, None);
+    for k in 0..(90.0 / DT) as usize {
+        t.tick(DT, Some(player_at(y, v, 6.0)));
+        y += (v * DT) as f64;
+        let c = get(&t, me).unwrap();
+        if on_at.is_none() && c.state.blinker == 3 {
+            // the queue moves off before the car is up to it
+            on_at = Some(k);
+            v = 15.0;
+        }
+    }
+    let c = get(&t, me).unwrap();
+    assert!(on_at.is_some(), "the hazards came on");
+    assert!(
+        c.state.speed > 2.0,
+        "it kept rolling: {:.1} m/s",
+        c.state.speed
+    );
+    assert_ne!(c.state.blinker, 3, "the hazards went off again");
+}

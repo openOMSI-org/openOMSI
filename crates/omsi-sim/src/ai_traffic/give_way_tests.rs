@@ -107,9 +107,23 @@ fn a_heavy_vehicle_waits_for_a_bigger_gap_at_a_side_road() {
 /// on, put on the roads in (0..4) at (lane, s). The time each halted at its line and the
 /// time each went in.
 fn all_way(country: &str, cars: &[(usize, f32)], secs: f32) -> Vec<(Option<f32>, Option<f32>)> {
+    stops_on(&[0, 1, 2, 3], country, cars, secs)
+}
+
+/// `all_way` with stop signs on the roads in `signs` only.
+fn stops_on(
+    signs: &[usize],
+    country: &str,
+    cars: &[(usize, f32)],
+    secs: f32,
+) -> Vec<(Option<f32>, Option<f32>)> {
     let f = Fixture::new();
     let mut net = super::scenario_tests::crossroads(150.0);
-    for l in 4..8 {
+    // (roads past 3 in `signs`: that road's way through ranks above the others)
+    for &k in signs.iter().filter(|&&k| k > 3) {
+        net.lanes[k].priority += 1.0;
+    }
+    for l in signs.iter().filter(|&&k| k < 4).map(|k| 4 + k) {
         net.lanes[l].stop_sign = true;
     }
     let mut t = plain(&f, net);
@@ -184,6 +198,26 @@ fn an_all_way_stop_is_taken_by_turns_as_the_cars_came() {
     assert!(
         omsi[2].1 < omsi[1].1,
         "by OMSI's rules the car opposite the first goes with it: {omsi:?}"
+    );
+}
+
+/// Greptile on #4944: where only two crossing ways in have a stop sign (the other two none)
+/// the order of arrival is no rule: the right of way decides, so the car whose way ranks
+/// above goes first though it halted second, as soon as it may.
+#[test]
+fn the_order_of_arrival_is_kept_only_at_an_all_way_stop() {
+    // the way through from road 1 (lane 5) ranks above the one from road 0; road 0's car
+    // halts first, road 1's after it
+    let seen = stops_on(&[0, 1, 5], "us", &[(0, 110.0), (1, 100.0)], 40.0);
+    let (halt, went) = (seen[1].0.expect("it halts"), seen[1].1.expect("it goes in"));
+    assert!(
+        went < seen[0].1.expect("it goes in"),
+        "the car with the right of way went in second: {seen:?}"
+    );
+    assert!(
+        went < halt + 8.0,
+        "{:.1} s after its halt: {seen:?}",
+        went - halt
     );
 }
 
