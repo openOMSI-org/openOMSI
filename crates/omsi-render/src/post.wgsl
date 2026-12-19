@@ -413,7 +413,14 @@ fn grade_scene(c: vec3<f32>) -> vec3<f32> {
     var x = c * p.f.xyz;
     let l = luma(x);
     x = max(vec3<f32>(l) + (x - vec3<f32>(l)) * p.f.w, vec3<f32>(0.0));
-    return x;
+    // (foliage reads neon under a bright sun, and a clear sky needs depth overhead: by day
+    // the greens give up a quarter of their colour and a tenth of their light, the blues a
+    // tenth of their light - the zenith, bluest, goes deeper than the whitish horizon)
+    let day = smoothstep(0.05, 0.3, l * p.e.z);
+    let green = clamp((x.g - max(x.r, x.b)) / max(l, 1e-4), 0.0, 1.0);
+    let blue = clamp((x.b - max(x.r, x.g)) / max(l, 1e-4), 0.0, 1.0);
+    x = mix(x, vec3<f32>(l) + (x - vec3<f32>(l)) * 0.75, green * day);
+    return x * (1.0 - day * (0.1 * green + 0.1 * blue));
 }
 
 // ... and after it, in display terms: the highlights' tint and the shadows' lift (what a
