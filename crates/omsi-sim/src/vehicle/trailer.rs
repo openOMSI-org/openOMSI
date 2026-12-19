@@ -200,6 +200,8 @@ pub(super) struct AxleVarIds {
     pub(super) steering: Vec<[Option<omsi_script::VarId>; 2]>,
     /// `Axle_Springfactor_<n>_L`.
     pub(super) spring_factor: Vec<Option<omsi_script::VarId>>,
+    /// `Axle_SurfaceID_<n>_L/R`: what each tyre rolls on, as the scene tells the scripts.
+    pub(super) surface: Vec<[Option<omsi_script::VarId>; 2]>,
 }
 
 impl AxleVarIds {
@@ -228,6 +230,10 @@ impl AxleVarIds {
         self.steering = n
             .clone()
             .map(|k| sides(&|side| p.var(&format!("Axle_Steering_{k}_{side}"))))
+            .collect();
+        self.surface = n
+            .clone()
+            .map(|k| sides(&|side| p.var(&format!("Axle_SurfaceID_{k}_{side}"))))
             .collect();
         self.spring_factor = n
             .map(|k| {

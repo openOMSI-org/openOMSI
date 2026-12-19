@@ -8,6 +8,15 @@ use super::*;
 impl VehicleInstance {
     /// The player's articulated bus: its one rear section becomes a body of its own once it
     /// stands behind the front (see `rigid::joint`), moving as the front does.
+    /// The rear section, when it runs as a body of its own, and the train's number of its
+    /// first axle (the `<n>` of its axles' script variables): for the scene, which tells
+    /// each of its tyres what it rolls on, as it does the front's.
+    pub fn rear_section_body_mut(&mut self) -> Option<(&mut crate::rigid::RigidBody, usize)> {
+        let part = self.trailers.first_mut()?;
+        let first_axle = part.first_axle;
+        part.body.as_mut().map(|body| (body, first_axle))
+    }
+
     pub(super) fn start_rear_body(&mut self, front: &crate::rigid::RigidBody) {
         if !self.rear_section_body || self.trailers.len() != 1 || self.ty.def.is_rail() {
             return;
@@ -64,13 +73,29 @@ impl VehicleInstance {
         let rear_driven = rear.wheels.iter().filter(|wheel| wheel.driven).count() as f32;
         let all_driven = (front_driven + rear_driven).max(1.0);
         rear.friction = front.friction;
+        // (and the weather its tyres roll in, for OMSI 2's grip under each of them)
+        rear.ground = front.ground;
         rear.wetness = front.wetness;
         rear.air_density = front.air_density;
         rear.wind = front.wind;
         rear.wheel_walls = front.wheel_walls;
         // its springs as the scripts set them, as the follower took them: the
         // front program's `Axle_Springfactor_<n>_L` of each of its axles
+        let axles = rear.wheel_axle.clone();
         for (wheel_index, wheel) in rear.wheels.iter_mut().enumerate() {
+            // what the tyre rolls on: the front program's `Axle_SurfaceID_<n>_L/R` of its
+            // axle, which the scene sets each frame as it does the front's
+            let side = usize::from(wheel.attach.x >= 0.0);
+            let axle = axles.get(wheel_index).copied().unwrap_or(wheel_index / 2);
+            if let Some(value) = part
+                .axle_ids
+                .surface
+                .get(axle)
+                .and_then(|ids| ids[side])
+                .and_then(|id| self.state.vars.get(id as usize))
+            {
+                wheel.surface = value.clamp(0.0, 255.0) as u8;
+            }
             wheel.spring_factor = part
                 .axle_ids
                 .spring_factor
