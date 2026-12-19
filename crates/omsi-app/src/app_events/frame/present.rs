@@ -562,6 +562,22 @@ impl App {
         }
     }
 
+    /// The window's mirror turns a second (see `mirror_turn_rate`).
+    fn desktop_mirror_rate(settings: &crate::settings::Settings, gfx: &GfxState, mirrors: usize) -> f32 {
+        let max_hz = if settings.mirror_refresh == "full" {
+            MIRROR_MAX_HZ_FULL
+        } else {
+            MIRROR_MAX_HZ_ECO
+        };
+        crate::camera_util::mirror_turn_rate(
+            gfx.mirrors_seen,
+            gfx.mirrors_planned,
+            MIRROR_RATE,
+            mirrors as f32 * MIRROR_MIN_HZ,
+            max_hz,
+        )
+    }
+
     /// The bus's mirrors redrawn, in turn, within their budget.
     fn frame_mirrors(&mut self, raw_dt: f32, lighting: &omsi_render::Lighting) {
         // the performance line counts this frame's mirror pictures, panel draws
@@ -752,14 +768,7 @@ impl App {
                         .filter(|rate| rate.is_finite() && *rate >= -1.0)
                         .unwrap_or(self.settings.vr_mirror_rate)
                 } else {
-                    let max_hz = if self.settings.mirror_refresh == "full" {
-                        MIRROR_MAX_HZ_FULL
-                    } else {
-                        MIRROR_MAX_HZ_ECO
-                    };
-                    MIRROR_RATE
-                        .max(mirrors as f32 * MIRROR_MIN_HZ)
-                        .min(max_hz * self.gfx.mirrors_seen.max(1) as f32)
+                    Self::desktop_mirror_rate(&self.settings, &self.gfx, mirrors)
                 }
             };
             // The desktop camera does not follow the headset. Culling by
@@ -822,9 +831,10 @@ impl App {
                     self.gfx.mirror_debt = 0;
                 }
             } else {
-                // A mirror showing others takes their pictures with it. Charge every picture
-                // to the redraw budget: a mirror drawn for another must not also take a turn,
-                // or it refreshes faster than the setting allows (#4341).
+                // A mirror showing others takes their pictures with it. On the desktop a turn
+                // costs one, whatever it brings along (the rate above has fewer turns for
+                // them): charged every picture, a mirror holding another refreshed at half the
+                // setting, two seen at 3 to 10 Hz (the CW Iveco). In VR every picture counts.
                 let allowance = draw_limit.saturating_sub(self.gfx.mirror_debt);
                 let mut drawn = 0;
                 while (self.cam.in_cab || near) && drawn < allowance {
@@ -843,8 +853,9 @@ impl App {
                         on_screen,
                     );
                     self.gfx.mirrors_seen = redraw.seen;
+                    self.gfx.mirrors_planned = redraw.planned;
                     self.gfx.mirrors_drawn += redraw.drawn;
-                    drawn += redraw.drawn.max(1);
+                    drawn += if vr_active { redraw.drawn.max(1) } else { 1 };
                 }
                 self.gfx.mirror_debt = self
                     .gfx

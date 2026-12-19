@@ -159,17 +159,23 @@ pub fn mirror_draw_plan(
 }
 
 /// The mirrors drawn in one turn: the ones of `plan` held by the chosen mirror, then that
-/// mirror. The turn is taken by `seen[k % seen.len()]` - the mirrors in the picture - and not
-/// by the mirrors `mirror_draw_plan` added for them: those are drawn with the mirror that
-/// shows them and must not take a turn of their own as well (#4341).
+/// mirror. The turn is taken by the mirror of `seen` - the mirrors in the picture - drawn the
+/// longest ago (`last`: the turn each mirror was last drawn in), and not by the mirrors
+/// `mirror_draw_plan` added for them: those are drawn with the mirror that shows them and must
+/// not take a turn of their own as well (#4341). Picking `seen[k % seen.len()]` instead starved
+/// a mirror whose glass came in and out of the picture: at the edge of the screen it lost
+/// most of its turns, and one in view every other frame none at all (#4354).
 pub fn mirror_turn_plan(
     seen: &[usize],
     plan: &[usize],
-    k: usize,
+    last: &[usize],
     holds: impl Fn(usize, usize) -> bool,
 ) -> Vec<usize> {
     let mut draw = Vec::new();
-    let Some(&picked) = seen.get(k % seen.len().max(1)) else {
+    let Some(&picked) = seen
+        .iter()
+        .min_by_key(|&&i| last.get(i).copied().unwrap_or(0))
+    else {
         return draw;
     };
     for &i in plan {
@@ -179,6 +185,22 @@ pub fn mirror_turn_plan(
     }
     draw.push(picked);
     draw
+}
+
+/// Mirror turns a second: each mirror in the picture (`seen`) at most `max_hz`, and `pictures`
+/// a second in all with the mirrors they show (`planned` a round), never under `floor`. A turn
+/// costs one: those it brings along are paid for by fewer turns, not by its own.
+pub fn mirror_turn_rate(
+    seen: usize,
+    planned: usize,
+    pictures: f32,
+    floor: f32,
+    max_hz: f32,
+) -> f32 {
+    let seen = seen.max(1) as f32;
+    (pictures * seen / (planned as f32).max(seen))
+        .max(floor)
+        .min(max_hz * seen)
 }
 
 /// A mirror's camera as Omsi.exe aims it, every frame (0x6f6468 -> 0x7ed0e8): the yaw and
@@ -641,9 +663,9 @@ mod tests {
         let seen = [0];
         let plan = super::mirror_draw_plan(&seen, &[], 3, |j, i| j == 0 && (i == 1 || i == 2));
         let holds = |j: usize, i: usize| j == 0 && (i == 1 || i == 2);
-        for k in 0..6 {
+        for last in [[0, 0, 0], [5, 9, 9]] {
             assert_eq!(
-                super::mirror_turn_plan(&seen, &plan, k, holds),
+                super::mirror_turn_plan(&seen, &plan, &last, holds),
                 vec![1, 2, 0]
             );
         }
@@ -651,14 +673,40 @@ mod tests {
         let seen = [0, 3];
         let plan = super::mirror_draw_plan(&seen, &[], 4, |j, i| j == 0 && (i == 1 || i == 2));
         assert_eq!(
-            super::mirror_turn_plan(&seen, &plan, 0, holds),
+            super::mirror_turn_plan(&seen, &plan, &[], holds),
             vec![1, 2, 0]
         );
         assert_eq!(
-            super::mirror_turn_plan(&seen, &plan, 1, |_, _| false),
+            super::mirror_turn_plan(&seen, &plan, &[1, 1, 1, 0], |_, _| false),
             vec![3]
         );
-        assert!(super::mirror_turn_plan(&[], &[], 0, holds).is_empty());
+        assert!(super::mirror_turn_plan(&[], &[], &[], holds).is_empty());
+    }
+
+    /// Two mirrors in the picture, one showing a third (the CW Iveco): 25 turns a second
+    /// each (75 pictures in all), not the 3 to 10 Hz of every picture charged to the turns.
+    #[test]
+    fn a_mirror_showing_another_keeps_its_rate() {
+        assert_eq!(super::mirror_turn_rate(2, 3, 75.0, 48.0, 30.0), 50.0);
+        assert_eq!(super::mirror_turn_rate(2, 2, 75.0, 48.0, 30.0), 60.0);
+        assert_eq!(super::mirror_turn_rate(1, 2, 75.0, 32.0, 30.0), 30.0);
+        assert_eq!(super::mirror_turn_rate(0, 0, 75.0, 16.0, 30.0), 30.0);
+    }
+
+    /// The left mirror at the edge of the screen is in the picture every other frame: it
+    /// still gets every other turn, and the right one is not drawn twice in a row (#4354).
+    #[test]
+    fn a_mirror_coming_in_and_out_of_the_picture_keeps_its_turns() {
+        let mut last = [0usize; 2];
+        let mut drawn = [0; 2];
+        for turn in 1..=40 {
+            let seen: &[usize] = if turn % 2 == 0 { &[0, 1] } else { &[1] };
+            for i in super::mirror_turn_plan(seen, seen, &last, |_, _| false) {
+                last[i] = turn;
+                drawn[i] += 1;
+            }
+        }
+        assert_eq!(drawn, [20, 20]);
     }
 }
 
@@ -682,7 +730,7 @@ mod occluded_roots_tests {
         assert_eq!(roots, vec![0]);
         assert_eq!(plan, vec![1, 0]);
         assert_eq!(
-            mirror_turn_plan(&roots, &plan, 0, |from, to| from == 0 && to == 1),
+            mirror_turn_plan(&roots, &plan, &[], |from, to| from == 0 && to == 1),
             vec![1, 0]
         );
     }

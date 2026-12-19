@@ -29,6 +29,8 @@ pub struct World {
     /// Per mirror: since when its glass has stayed below the next smaller size tier
     /// (the mirrors' dynamic size hysteresis, see `render_mirrors` in the app).
     pub mirror_tier_below: Mutex<Vec<Option<std::time::Instant>>>,
+    /// Per mirror: the turn it was last drawn in, plus one (0: never), see `mirror_turn_plan`.
+    pub mirror_last_turn: Mutex<Vec<usize>>,
     pub(super) object_types: Mutex<HashMap<String, Option<Arc<ObjectType>>>>,
     pub(super) spline_types: Mutex<HashMap<String, Option<Arc<SplineType>>>>,
     /// The types being read right now (see `OnceByKey`).

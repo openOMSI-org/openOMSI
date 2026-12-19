@@ -226,20 +226,23 @@ pub(crate) fn driver_eye(p: &Player) -> DVec3 {
 pub(crate) enum MirrorPick<'a> {
     /// Every mirror `view` sees (all of them with no view) but those in the list.
     All(&'a [usize]),
-    /// Just one, the `k % n`-th of those `view` sees and the list leaves out (round robin, as
-    /// OMSI takes its turns among the mirrors in the picture).
+    /// Just one of those `view` sees and the list leaves out, the one drawn the longest ago
+    /// (turn `k`: a count that goes up by one a turn).
     Turn(usize, &'a [usize]),
     /// These mirrors, seen or not (the mirror panels': they are on the screen wherever the
     /// glass is).
     Only(&'a [usize]),
 }
 
-/// What one redraw chose and drew. The redraw budget counts the mirrors in the picture; a
-/// mirror showing others takes their pictures with it, and all of those cost a draw (#4341).
+/// What one redraw chose and drew. The redraw budget counts the turns of the mirrors in the
+/// picture; a mirror showing others takes their pictures with it, and those are paid for by
+/// fewer turns a second (`planned`), not by the turns of the mirror showing them.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct MirrorDraw {
     /// Mirrors in the picture, the ones the refresh rate is shared between.
     pub(crate) seen: usize,
+    /// Pictures a round of their turns takes: those mirrors and the ones they show.
+    pub(crate) planned: usize,
     /// Mirror pictures actually retaken by this call.
     pub(crate) drawn: usize,
 }
@@ -482,9 +485,17 @@ pub(crate) fn render_mirrors(
     // Only a mirror in the picture takes a turn: one drawn for another is not drawn twice per
     // cycle while the mirror that shows it waits (#4341).
     let draw: Vec<usize> = match pick {
-        MirrorPick::Turn(k, _) => mirror_turn_plan(&seen, &plan, k, |p, i| {
-            in_view(i, &(views[p], MIRROR_ASPECT))
-        }),
+        MirrorPick::Turn(k, _) => {
+            let mut last = world.mirror_last_turn.lock();
+            last.resize(cams.len(), 0);
+            let draw = mirror_turn_plan(&seen, &plan, &last, |p, i| {
+                in_view(i, &(views[p], MIRROR_ASPECT))
+            });
+            for &i in &draw {
+                last[i] = k.wrapping_add(1);
+            }
+            draw
+        }
         _ => plan.clone(),
     };
     // Dynamic mirror sizes: each drawn mirror's texture is sized to its glass's
@@ -521,6 +532,10 @@ pub(crate) fn render_mirrors(
     renderer.render_to_textures(scene, &batch, &lighting, MIRROR_ASPECT);
     MirrorDraw {
         seen: seen.len(),
+        planned: plan
+            .iter()
+            .filter(|&&i| textures.get(i).copied().flatten().is_some())
+            .count(),
         drawn,
     }
 }
