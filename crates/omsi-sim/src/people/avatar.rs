@@ -4,6 +4,10 @@
 
 use super::*;
 
+#[cfg(test)]
+#[path = "avatar_clothing_tests.rs"]
+mod avatar_clothing_tests;
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PuppetMode {
     /// The player on foot (or another player's walker): moved by the game, see `avatar`.
@@ -128,7 +132,8 @@ impl PeopleSim {
         if known.is_none() {
             let state = State::Idle;
             let n = self.types.len().max(1) as u64;
-            let Some(i) = self.spawn_as(world, cmd.pos, cmd.heading, state, Some((kind % n) as usize)) else { return };
+            // (everyday clothes: the weather never re-dresses a player's avatar)
+            let Some(i) = self.spawn_dressed(world, cmd.pos, cmd.heading, state, Some((kind % n) as usize), false) else { return };
             self.people[i].puppet = Some(Puppet { mode: PuppetMode::Avatar });
             self.avatars.insert(key, self.people[i].id);
         }

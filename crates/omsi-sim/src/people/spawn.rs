@@ -569,7 +569,6 @@ impl PeopleSim {
         self.spawn_as(world, position, heading, state, None)
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub fn spawn_as(
         &mut self,
         world: &dyn World,
@@ -577,6 +576,20 @@ impl PeopleSim {
         heading: f64,
         state: State,
         kind: Option<usize>,
+    ) -> Option<usize> {
+        self.spawn_dressed(world, position, heading, state, kind, true)
+    }
+
+    /// `spawn_as`, dressed for the weather (`weather`) or in everyday clothes only: a
+    /// player's avatar keeps the clothes its player chose and never follows the weather.
+    pub(crate) fn spawn_dressed(
+        &mut self,
+        world: &dyn World,
+        position: DVec3,
+        heading: f64,
+        state: State,
+        kind: Option<usize>,
+        weather: bool,
     ) -> Option<usize> {
         self.use_map_humans(world);
         if self.types.is_empty() {
@@ -612,7 +625,11 @@ impl PeopleSim {
                 .filter(|variant| !t.is_weather_variant(*variant))
                 .collect();
             let v0_index = (rand_v % variants.len() as u64) as usize;
-            let weather_variant = t.weather_variant(self.clothing_conditions);
+            let weather_variant = if weather {
+                t.weather_variant(self.clothing_conditions)
+            } else {
+                None
+            };
             let (variant, base_variant, variant_free) =
                 select_spawn_variants(&variants, v0_index, &near, tk, weather_variant);
             // a clothing variant nobody near wears in this figure
