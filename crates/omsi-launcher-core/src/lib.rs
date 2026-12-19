@@ -3277,7 +3277,9 @@ pub fn shadow_distance(x: &str) -> &'static str {
 
 /// The frame rate the game keeps by lowering the picture's quality (`0`: off).
 fn min_fps(x: &str) -> i64 {
-    x.trim().parse::<f64>().map_or(0, |x| (x as i64).clamp(0, 240))
+    x.trim()
+        .parse::<f64>()
+        .map_or(0, |x| (x as i64).clamp(0, 240))
 }
 
 /// The enhanced clouds' quality: `low`, else `high` (as the game's `settings::cloud_quality`).
@@ -5268,10 +5270,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     text.push_str(&resolution_setting_line(v, "resolution"));
     text.push_str(&resolution_setting_line(v, "fullscreen_resolution"));
     text.push_str(&gpu_texture_settings(v));
-    text.push_str(&format!(
-        "min_fps={}\n",
-        n("min_fps", 0).clamp(0, 240)
-    ));
+    text.push_str(&format!("min_fps={}\n", n("min_fps", 0).clamp(0, 240)));
     text.push_str(&format!(
         "cloud_quality={}\n",
         cloud_quality(

@@ -112,8 +112,14 @@ fn label(key: &str) -> &str {
 impl crate::App {
     pub(crate) fn min_fps_frame(&mut self, dt: f32) {
         let aim = self.settings.min_fps;
+        let driving = !self.paused
+            && self.player.is_some()
+            && self.world.is_some()
+            && self.menus.menu.is_none()
+            && self.menus.game_menu.is_none()
+            && self.menus.list_kind.is_none();
         let tuning = self.perf.optimiser.running();
-        if aim == 0 || tuning || self.vr_active() || !self.perf.optimiser.driving() {
+        if aim == 0 || tuning || self.vr_active() || !driving {
             let m = &mut self.perf.min_fps;
             (m.secs, m.frames) = (0.0, 0);
             if (aim == 0 || tuning) && !m.lowered.is_empty() {

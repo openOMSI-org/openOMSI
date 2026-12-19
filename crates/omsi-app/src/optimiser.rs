@@ -14,10 +14,6 @@ impl Optimiser {
     pub(crate) fn running(&self) -> bool {
         self.tuner.is_some()
     }
-
-    pub(crate) fn driving(&self) -> bool {
-        self.driving
-    }
 }
 
 pub(crate) fn recover_cut_short() {
