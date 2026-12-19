@@ -8,6 +8,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Cinematic camera**: `Ctrl+F3` films your bus like a TV crew: static cameras beside the road ahead
+  that pan as the bus passes, low chase shots, and a slow orbit while it stands at a stop, with a
+  cut every few seconds. The cameras keep out of buildings and the ground.
 - **openOMSI V2, a new launcher theme**: *Settings → General → Interface → Launcher theme* now
   offers *openOMSI V2* beside Dark, Light and System. It is a deeper graphite look with the
   orange of the openOMSI wordmark for the main action and the current page, hairline edges round

@@ -146,6 +146,7 @@ reminder at the start of a drive says how many.
 | `F1` | driver's view |
 | `F2` | passenger view |
 | `F3` | outside view |
+| `Ctrl+F3` | cinematic camera: cuts between trackside, chase and orbit shots of your bus (press again, or `F3`, to leave) |
 | `F4` | map view: a free camera that starts where you are looking |
 | `F11` | on foot, from where the camera is |
 | `S` | next viewpoint (`Shift+S` with a W A S D preset) |
