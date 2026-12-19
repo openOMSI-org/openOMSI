@@ -6,8 +6,13 @@ use std::time::Duration;
 
 /// How long after the window left the front, with the controllers kept (background mode),
 /// the force feedback wheels are taken again. Nothing tells the game when Windows turns a
-/// wheel's own centring spring back on: once soon after the change, and once more later.
-const AWAY_RETAKES: [Duration; 2] = [Duration::from_millis(500), Duration::from_millis(2500)];
+/// wheel's own centring spring back on: almost at once, so that the wheel is hardly felt
+/// stiff while driving, and twice more for a spring that comes back later.
+const AWAY_RETAKES: [Duration; 3] = [
+    Duration::from_millis(100),
+    Duration::from_millis(500),
+    Duration::from_millis(2500),
+];
 
 impl Devices {
     /// Release foreground wheel effects when the game loses focus.

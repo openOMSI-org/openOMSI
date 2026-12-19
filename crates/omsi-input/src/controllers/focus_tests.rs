@@ -44,7 +44,9 @@ fn background_focus_loss_takes_the_wheels_again_shortly_after() {
     let left = Instant::now();
     c.focus_left_at(left);
     let at = |ms| left + Duration::from_millis(ms);
-    assert!(!c.away_retake_due(at(100)));
+    assert!(!c.away_retake_due(at(50)));
+    assert!(c.away_retake_due(at(150)));
+    assert!(!c.away_retake_due(at(300)));
     assert!(c.away_retake_due(at(600)));
     assert!(!c.away_retake_due(at(700)));
     assert!(c.away_retake_due(at(2600)));
@@ -89,7 +91,8 @@ fn each_focus_loss_starts_the_waiting_over() {
     c.focus_left_at(start);
     c.focus_returned();
     c.focus_left_at(at(400));
-    assert!(!c.away_retake_due(at(600)));
+    assert!(!c.away_retake_due(at(450)));
+    assert!(c.away_retake_due(at(600)));
     assert!(c.away_retake_due(at(900)));
     assert!(c.away_retake_due(at(2900)));
     assert!(!c.away_retake_due(at(4000)));

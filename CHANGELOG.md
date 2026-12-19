@@ -22,8 +22,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   "Keep driving in the background" on**: Windows gives the wheel its own centring spring back when
   the game's window loses the front, and the game, which keeps the wheel in that mode, never
   switched it off again - a Logitech G29 stayed stiff until the game was restarted. The game now
-  takes the wheel again half a second and two and a half seconds after its window loses the front,
-  and at once when it returns: centring off, its steering force and shaking started again. A
+  takes the wheel again a tenth of a second, half a second and two and a half seconds after its
+  window loses the front, and at once when it returns: centring off, its steering force and
+  shaking started again. A
   steering force stopped because the wheel had to be taken again after a failed read is started
   again as well.
 
