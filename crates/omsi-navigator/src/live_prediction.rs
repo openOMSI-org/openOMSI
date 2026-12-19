@@ -554,12 +554,7 @@ fn initial_active_crossing(
     }
     if let Some(here) = cur_crossing {
         for j in (0..start_k.min(route_lanes.len())).rev() {
-            if net
-                .lanes
-                .get(route_lanes[j])
-                .and_then(lane_crossing_object)
-                != Some(here)
-            {
+            if net.lanes.get(route_lanes[j]).and_then(lane_crossing_object) != Some(here) {
                 break;
             }
             if let Some((ctrl_idx, _)) = route_lights.get(j).copied().flatten() {

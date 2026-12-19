@@ -741,15 +741,6 @@ impl Default for Settings {
 #[rustfmt::skip]
 pub(crate) static SERVER_AI_LIMITS: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
-fn bounded_float(value: &str, min: f32, max: f32, fallback: f32) -> f32 {
-    value
-        .parse::<f32>()
-        .ok()
-        .filter(|v| v.is_finite())
-        .map(|v| v.clamp(min, max))
-        .unwrap_or(fallback)
-}
-
 /// The 16:9 area an opt-in `hud_safe_area` keeps. A wider window gives the 3D view more to show
 /// (its projection keeps the window's own aspect); without the option the HUD stays edge to
 /// edge, as OMSI 2 draws it.
@@ -1048,7 +1039,7 @@ impl Settings {
                 "get_up" => s.get_up = b(v),
                 "trip_summary" => s.trip_summary = b(v),
                 "live_timetable_prediction" => s.live_timetable_prediction = b(v),
-                "live_prediction_max_speed_kmh" => s.live_prediction_max_speed_kmh = v.parse::<f32>().ok().filter(|x| x.is_finite()).unwrap_or(80.0).clamp(40.0, 160.0),
+                "live_prediction_max_speed_kmh" => s.live_prediction_max_speed_kmh = values::live_prediction_max_speed_kmh(v),
                 "sim_thread" => s.sim_thread = b(v),
                 "full_tank" => s.full_tank = b(v),
                 "texture_compression" => s.texture_compression = b(v),
@@ -1249,96 +1240,6 @@ impl Settings {
         (s.nav_dynamic_arrows, s.nav_map_arrows) = omsi_launcher_lib::route_arrows_from_text(text);
         s.settle_after_reading(graphics, version);
         s
-    }
-
-    fn read_triple_setting(&mut self, key: &str, v: &str) {
-        match key {
-            "triple_fov_deg" => {
-                self.triple.fov_deg = v
-                    .parse::<f32>()
-                    .ok()
-                    .filter(|x| x.is_finite())
-                    .map(|x| if x < 20.0 { 0.0 } else { x.min(120.0) })
-                    .unwrap_or(self.triple.fov_deg)
-            }
-            "triple_width_mm" => {
-                self.triple.width_mm = bounded_float(v, 200.0, 2000.0, self.triple.width_mm)
-            }
-            "triple_distance_mm" => {
-                self.triple.distance_mm = bounded_float(v, 200.0, 3000.0, self.triple.distance_mm)
-            }
-            "triple_bezel_mm" => {
-                self.triple.bezel_mm = bounded_float(v, 0.0, 100.0, self.triple.bezel_mm)
-            }
-            "triple_left_angle_deg" => {
-                self.triple.left_angle_deg =
-                    bounded_float(v, 0.0, 90.0, self.triple.left_angle_deg)
-            }
-            "triple_right_angle_deg" => {
-                self.triple.right_angle_deg =
-                    bounded_float(v, 0.0, 90.0, self.triple.right_angle_deg)
-            }
-            "triple_eye_height_mm" => {
-                self.triple.eye_height_mm =
-                    bounded_float(v, -500.0, 500.0, self.triple.eye_height_mm)
-            }
-            _ => {}
-        }
-    }
-
-    /// One of Enhanced's light options as a settings file says it (`ray_tracing`, `light_shadows`,
-    /// `cloud_shadows`, `light_glow`, `volumetric_fog`).
-    fn set_light_option(&mut self, key: &str, v: &str) {
-        let on = matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes");
-        match key {
-            "ray_tracing" | "rt" => self.ray_tracing_on = on,
-            "rt_gi" => self.rt_gi = on,
-            "light_shadows" => self.light_shadows = light_shadows(v).into(),
-            "cloud_shadows" => self.cloud_shadows = on,
-            "volumetric_fog" => self.volumetric_fog = on,
-            _ => self.light_glow = on,
-        }
-    }
-
-    fn settle_after_reading(&mut self, graphics: Option<String>, version: u32) {
-        // `graphics` decides; a file without it (older builds) says only `enhanced`, and
-        // its vanilla renderer is what is now called Vanilla+
-        self.graphics = graphics.unwrap_or_else(|| if self.enhanced { "enhanced" } else { "vanilla_plus" }.to_string());
-        // (a file of the days of Enhanced+ names it as a mode: it is Enhanced with ray tracing on)
-        if self.graphics == "enhanced_plus" {
-            self.graphics = "enhanced".to_string();
-            self.ray_tracing_on = true;
-        }
-        self.enhanced = self.graphics == "enhanced";
-        // Ray tracing traces the ambient occlusion and the reflections: they belong to it and
-        // cannot be switched off apart. Sun shadows stay a separate choice in every mode (#2743).
-        if self.ray_tracing() {
-            self.ssao = true;
-            self.reflections = 1.0;
-        }
-        if self.classic() {
-            self.ssao = false;
-            self.detail_textures = false;
-            self.ground_bump = false;
-        }
-        // Files older than version 2 say `boarding=pay` because that was the launcher's
-        // default, not because anybody chose it: passengers then stood at the cash desk
-        // waiting for a driver who did not know he had to sell them a ticket.
-        if version < 2 && self.boarding == "pay" {
-            log::info!("settings: boarding=pay from an old settings file taken as auto (choose pay again in the launcher to keep it)");
-            self.boarding = "auto".into();
-        }
-        if version == 3 && self.passenger_animation == "enhanced" {
-            log::info!("settings: passenger_animation=enhanced from a version 3 settings file taken as Original OMSI (choose Natural again to keep it)");
-            self.passenger_animation = "original".into();
-        }
-        // Files older than version 5 may carry `graphics=vanilla` with `shadows=1` because that
-        // was the launcher default while Vanilla forced sun shadows off (#2743).
-        if version < 5 && self.classic() && self.shadows {
-            log::info!("settings: shadows=1 with graphics=vanilla from a version < 5 settings file taken as off (turn Sun shadows on again to keep it)");
-            self.shadows = false;
-        }
-        self.passenger_mass_from_old_file(version);
     }
 
     /// The settings as the file holds them. The game only ever reads the file - the

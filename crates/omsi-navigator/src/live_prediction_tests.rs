@@ -879,7 +879,10 @@ fn return_visit_to_same_junction_counts_second_red_light_wait() {
     // Light 1: green 0..30s, red 30..80s, green 80..120s
     // After 25s initial wait + 200m / 12.5 m/s (16s) = +41s => clock=46s (red, 34s wait!)
     let mut c0 = TrafficLightController::new(
-        vec![vec![(0, 30.0), (6, 90.0)], vec![(6, 30.0), (0, 50.0), (6, 40.0)]],
+        vec![
+            vec![(0, 30.0), (6, 90.0)],
+            vec![(6, 30.0), (0, 50.0), (6, 40.0)],
+        ],
         120.0,
     );
     c0.time = 5.0;
@@ -1058,7 +1061,11 @@ fn pausing_does_not_accumulate_stopped_time_or_change_predictions() {
         0.5,
         false,
     );
-    assert!((state.stopped_s - 1.0).abs() < 1e-6, "stopped_s={}", state.stopped_s);
+    assert!(
+        (state.stopped_s - 1.0).abs() < 1e-6,
+        "stopped_s={}",
+        state.stopped_s
+    );
 }
 
 #[test]
