@@ -19,6 +19,9 @@
 //!   127.0.0.1 and gives its address to `LanSession::join`; whatever the game sends there
 //!   goes over the WebSocket and back.
 
+#[path = "ws/badge.rs"]
+pub(crate) mod badge;
+
 #[path = "ws/session.rs"]
 mod session;
 pub use session::query_session;
@@ -71,6 +74,8 @@ pub struct ServerInfo {
     pub date: String,
     /// The address the server's owner gives for reaching it without its tunnel (`public_address`).
     pub direct: String,
+    /// Locally published tunnel URL for badge endpoint authentication (not a status field).
+    pub badge_tunnel_url: String,
     pub time: String,
     pub weather: String,
     pub password: bool,
@@ -819,13 +824,14 @@ fn serve(
     stream: TcpStream,
     slot: Option<SourceSlot>,
     target: SocketAddr,
-    info: &Mutex<ServerInfo>,
+    info: &Arc<Mutex<ServerInfo>>,
     stop: &AtomicBool,
     connected: &AtomicUsize,
     sources: &Arc<Sources>,
     admission: &Admission,
 ) -> Result<(), String> {
     let peer = stream.peer_addr().ok();
+    let listener = stream.local_addr().ok();
     stream.set_nonblocking(false).map_err(|e| e.to_string())?;
     stream
         .set_read_timeout(Some(HEAD_WAIT))
@@ -1010,6 +1016,16 @@ fn serve(
         .map_err(|e| e.to_string())?;
     let udp = UdpSocket::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
     udp.set_nonblocking(true).map_err(|e| e.to_string())?;
+    // Register only the socket owned by this gateway; never use the request's Host header.
+    let _badge = udp.local_addr().ok().zip(listener).map(|(source, listener)| {
+        badge::GatewayBinding::new(
+            source,
+            target,
+            listener,
+            peer.is_some_and(|p| p.ip().is_loopback()),
+            info.clone(),
+        )
+    });
     // the session sees this player at the socket's 127.0.0.1 address ("joined from
     // 127.0.0.1:<port>"): say who that is, for a server's operator
     let _client = udp.local_addr().ok().map(|local| {
@@ -1223,6 +1239,19 @@ impl WsClient {
         Ok(ws)
     }
 
+    fn badge_endpoint(
+        url: &str,
+        ws: &WebSocket<tungstenite::stream::MaybeTlsStream<TcpStream>>,
+    ) -> Option<String> {
+        match ws.get_ref() {
+            tungstenite::stream::MaybeTlsStream::Plain(s) => {
+                s.peer_addr().ok().map(badge::direct_endpoint)
+            }
+            tungstenite::stream::MaybeTlsStream::Rustls(_) => badge::tunnel_endpoint(url),
+            _ => None,
+        }
+    }
+
     /// Connect to `url` (`wss://…/ws`) and give the local address to join. When the
     /// connection breaks later, the bridge opens a new one by itself and keeps the local
     /// address: the game's session finds its way back without a restart (the server knows
@@ -1238,6 +1267,7 @@ impl WsClient {
         let udp = UdpSocket::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
         udp.set_nonblocking(true).map_err(|e| e.to_string())?;
         let local = udp.local_addr().map_err(|e| e.to_string())?;
+        let binding = badge::ClientBinding::new(local, Self::badge_endpoint(url, &ws));
         let stop = Arc::new(AtomicBool::new(false));
         let alive = Arc::new(AtomicBool::new(true));
         let reconnects = Arc::new(AtomicUsize::new(0));
@@ -1308,6 +1338,7 @@ impl WsClient {
                         bridge_close::close(&mut ws, &udp, &mut buf);
                         Ok(())
                     })();
+                    binding.set(None);
                     if st.load(Ordering::Relaxed) {
                         break;
                     }
@@ -1324,6 +1355,7 @@ impl WsClient {
                         match Self::open(&redial.url()) {
                             Ok(w) => {
                                 ws = w;
+                                binding.set(Self::badge_endpoint(&redial.url(), &ws));
                                 redial.connected();
                                 // what the game said while the way was down is stale
                                 while udp.recv_from(&mut buf).is_ok() {}

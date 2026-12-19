@@ -2320,9 +2320,15 @@ impl LanSession {
             msg.push_str("||");
         }
         // (after the rebind proof; a host before the identifier ignores a field it does not know)
-        msg.push_str(&format!("|{hw}|wait-v1|badge-v2"));
+        msg.push_str(&format!("|{hw}|wait-v1"));
         for h in to {
-            self.send(format!("{msg}|{h}").as_bytes(), h);
+            let endpoint = ws::badge::client_endpoint(h).unwrap_or_else(|| Some(h.to_string()));
+            let extended = endpoint.map(|ep| format!("{msg}|badge-v2|{ep}"));
+            let hello = extended
+                .as_deref()
+                .filter(|m| m.len() <= MAX_DATAGRAM)
+                .unwrap_or(&msg);
+            self.send(hello.as_bytes(), h);
         }
     }
 
@@ -3552,9 +3558,7 @@ impl LanSession {
             id,
             from,
             asked != "-" && !asked.is_empty(),
-            (field(parts, 15) == "badge-v2")
-                .then(|| field(parts, 16).parse::<SocketAddr>().ok())
-                .flatten(),
+            (field(parts, 15) == "badge-v2").then(|| field(parts, 16)),
         );
         if let Some(here) = here {
             self.send(

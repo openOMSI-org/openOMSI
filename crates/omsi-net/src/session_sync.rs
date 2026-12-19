@@ -513,7 +513,7 @@ impl LanSession {
         id: u32,
         to: SocketAddr,
         named: bool,
-        badge_endpoint: Option<SocketAddr>,
+        badge_endpoint: Option<&str>,
     ) {
         let session = self.welcome_session(to, named);
         let msg = format!(

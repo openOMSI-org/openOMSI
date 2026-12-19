@@ -48,7 +48,7 @@ fn welcome_message(
     id: u32,
     nonce: u64,
     secret: &[u8; 16],
-    endpoint: SocketAddr,
+    endpoint: impl std::fmt::Display,
 ) -> Vec<u8> {
     let mut msg = session.to_le_bytes().to_vec();
     msg.extend(id.to_le_bytes());
@@ -64,7 +64,7 @@ pub(super) fn welcome_seal(
     id: u32,
     nonce: u64,
     secret: &[u8; 16],
-    endpoint: SocketAddr,
+    endpoint: impl std::fmt::Display,
 ) -> String {
     format!(
         "{}|{}",
@@ -81,7 +81,7 @@ fn welcome_key(
     id: u32,
     nonce: u64,
     secret: &[u8; 16],
-    endpoint: SocketAddr,
+    endpoint: impl std::fmt::Display,
     public: &str,
     signature: &str,
 ) -> Option<HostPublic> {
@@ -149,9 +149,10 @@ pub(super) struct Badges {
     signer: Option<Ed25519KeyPair>,
     requests: std::collections::HashMap<u32, Request>,
     offers: std::collections::HashMap<u32, u64>,
-    advertised: std::collections::HashMap<u32, (u64, Instant)>,
+    advertised: std::collections::HashMap<u32, (u64, Instant, bool)>,
     context: Option<BadgeContext>,
     verified_host: Option<HostPublic>,
+    verified_ws_generation: Option<u64>,
     host_key: Option<hostkey::HostKey>,
     responses: std::collections::VecDeque<(u32, u64, [u8; 16])>,
     next_request: Instant,
@@ -184,6 +185,7 @@ impl Badges {
             advertised: Default::default(),
             context: None,
             verified_host: None,
+            verified_ws_generation: None,
             host_key: if host {
                 hostkey::HostKey::generate()
             } else {
@@ -218,12 +220,18 @@ impl LanSession {
         id: u32,
         nonce: u64,
         secret: &[u8; 16],
-        endpoint: SocketAddr,
+        endpoint: impl std::fmt::Display,
         from: SocketAddr,
     ) -> Option<String> {
-        if !self.badge_owns_endpoint(endpoint)
-            || (endpoint.ip().is_loopback() && !from.ip().is_loopback())
-        {
+        let endpoint = endpoint.to_string();
+        let local = self.local_addr()?;
+        let owns = ws::badge::gateway_owns(from, local, &endpoint).unwrap_or_else(|| {
+            endpoint.parse::<SocketAddr>().ok().is_some_and(|addr| {
+                self.badge_owns_endpoint(addr)
+                    && (!addr.ip().is_loopback() || from.ip().is_loopback())
+            })
+        });
+        if !owns {
             return None;
         }
         Some(welcome_seal(
@@ -255,18 +263,24 @@ impl LanSession {
     }
 
     pub(super) fn badge_welcome(&mut self, parts: &[&str], from: SocketAddr) {
+        let (endpoint, generation) = match ws::badge::client_snapshot(from) {
+            Some((endpoint, generation)) => (endpoint, Some(generation)),
+            None => (Some(from.to_string()), None),
+        };
         self.badges.verified_host = self.rebind_secret.and_then(|secret| {
-            // Verify against our actual remote endpoint, never one supplied by the host.
+            // Verify against our actual transport endpoint, never one supplied by the host.
             welcome_key(
                 self.session,
                 self.my_id,
                 self.nonce,
                 &secret,
-                from,
+                endpoint.as_deref()?,
                 field(parts, 13),
                 field(parts, 14),
             )
         });
+        self.badges.verified_ws_generation =
+            generation.filter(|_| self.badges.verified_host.is_some());
         let context = self.badge_context();
         self.badges.reset_context(context);
     }
@@ -277,7 +291,15 @@ impl LanSession {
         }
         let key = match self.role {
             Role::Host => self.badges.host_key.as_ref()?.public().try_into().ok()?,
-            Role::Client => self.badges.verified_host?,
+            Role::Client => {
+                // A rotated or disconnected bridge must get a fresh signed welcome.
+                if let Some(generation) = self.badges.verified_ws_generation
+                    && ws::badge::client_generation(self.host?) != Some(generation)
+                {
+                    return None;
+                }
+                self.badges.verified_host?
+            }
         };
         Some((self.my_id, key, self.rebind_secret))
     }
@@ -340,7 +362,7 @@ impl LanSession {
             .retain(|id, conn| peers.get(id).is_some_and(|p| p.conn == *conn));
         self.badges
             .advertised
-            .retain(|id, (conn, _)| peers.get(id).is_some_and(|p| p.conn == *conn));
+            .retain(|id, (conn, _, _)| peers.get(id).is_some_and(|p| p.conn == *conn));
         if now < self.badges.next_request {
             return;
         }
@@ -365,12 +387,19 @@ impl LanSession {
                         self.badges
                             .advertised
                             .get(&p.pose.id)
-                            .is_none_or(|(_, at)| now.duration_since(*at) >= RETRY)
+                            .is_none_or(|(_, at, challenged)| {
+                                now.duration_since(*at) >= if *challenged { REFRESH } else { RETRY }
+                            })
                     })
-                    .min_by_key(|p| self.badges.advertised.get(&p.pose.id).map(|(_, at)| *at));
+                    .min_by_key(|p| self.badges.advertised.get(&p.pose.id).map(|(_, at, _)| *at));
                 if let Some(peer) = next {
                     let id = peer.pose.id;
-                    self.badges.advertised.insert(id, (peer.conn, now));
+                    let challenged = self
+                        .badges
+                        .advertised
+                        .get(&id)
+                        .is_some_and(|(_, _, challenged)| *challenged);
+                    self.badges.advertised.insert(id, (peer.conn, now, challenged));
                     self.badges.next_request = now + PACE;
                     self.command(id, OFFER);
                 }
@@ -425,6 +454,9 @@ impl LanSession {
                 && !self.badges.responses.iter().any(|(id, _, _)| *id == sender)
             {
                 self.badges.responses.push_back((sender, peer.conn, nonce));
+                // This viewer has discovered us. Continue occasional offers so a reset
+                // viewer can recover, but back off to the proof-refresh interval.
+                self.badges.advertised.insert(sender, (peer.conn, now, true));
             }
         } else if let Some(sig) = proof.and_then(decode::<64>) {
             if let Some(r) = self
@@ -556,6 +588,12 @@ mod tests {
             assert!(host.badge_command(id, &format!("{CHALLENGE}{}", hex(&[id as u8; 16]))));
         }
         assert_eq!(host.badges.responses.len(), 2);
+        assert!(
+            host.badges
+                .advertised
+                .values()
+                .all(|(_, _, challenged)| *challenged)
+        );
         host.tick_badges();
         assert_eq!(host.badges.responses.len(), 1);
         host.tick_badges();
@@ -567,12 +605,47 @@ mod tests {
 
     #[test]
     fn verified_badge_works_between_clients_through_a_relay_host() {
+        badge_between_clients(false);
+    }
+
+    #[test]
+    fn verified_badge_works_through_websocket_gateway() {
+        badge_between_clients(true);
+    }
+
+    fn badge_between_clients(websocket: bool) {
         let world = WorldInfo::default();
         let mut host = LanSession::host(0, "host", world.clone(), true).unwrap();
         let addr = SocketAddr::from(([127, 0, 0, 1], host.local_addr().unwrap().port()));
-        let mut official =
-            LanSession::join_addr(vec![addr], None, "official", world.clone()).unwrap();
-        let mut viewer = LanSession::join_addr(vec![addr], None, "viewer", world).unwrap();
+        let gateway = websocket.then(|| {
+            ws::WsGateway::start(
+                "127.0.0.1:0".parse().unwrap(),
+                addr,
+                ws::ServerInfo::default(),
+            )
+            .unwrap()
+        });
+        let bridge = || {
+            gateway.as_ref().map(|gateway| {
+                ws::WsClient::connect(&format!("ws://{}/ws", gateway.addr)).unwrap()
+            })
+        };
+        let official_bridge = bridge();
+        let viewer_bridge = bridge();
+        let mut official = LanSession::join_addr(
+            vec![official_bridge.as_ref().map_or(addr, |b| b.local)],
+            None,
+            "official",
+            world.clone(),
+        )
+        .unwrap();
+        let mut viewer = LanSession::join_addr(
+            vec![viewer_bridge.as_ref().map_or(addr, |b| b.local)],
+            None,
+            "viewer",
+            world,
+        )
+        .unwrap();
         let key = pair();
         let public = key.public_key().as_ref().try_into().unwrap();
         host.badges.keys.clear(); // no local credential or badge requests on the host
@@ -582,7 +655,7 @@ mod tests {
         viewer.badges.keys = vec![public];
         viewer.badges.signer = None;
         // Both ends have exchanged INFO before announcing a credential.
-        for _ in 0..200 {
+        for _ in 0..800 {
             host.tick(0.05, &Pose::default());
             official.tick(0.05, &Pose::default());
             viewer.tick(0.05, &Pose::default());

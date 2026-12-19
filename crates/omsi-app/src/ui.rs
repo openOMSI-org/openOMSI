@@ -645,8 +645,14 @@ impl Ui {
                     .push((l.tex, [x0, y0, x0 + l.w as f32, y0 + l.h as f32]));
                 if *verified {
                     // The trusted icon is a separate coloured texture, never part of a nickname.
-                    let fade = (a as f32 / 255.0 * 16.0).round() / 16.0;
-                    if let Some(t) = self.text.icon(r, scene, "check_circle", badge_px, [65, 156, 255, (fade * 255.0) as u8]) {
+                    // Match the name's visibility: both are drawn only while a > 0.
+                    if let Some(t) = self.text.icon(
+                        r,
+                        scene,
+                        "check_circle",
+                        badge_px,
+                        [65, 156, 255, 220],
+                    ) {
                         let bx = x0 + l.w as f32 + 2.0 * s;
                         let by = y0 + (l.h as f32 - badge_px as f32) * 0.5;
                         scene.overlays.push((t, [bx, by, bx + badge_px as f32, by + badge_px as f32]));
