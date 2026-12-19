@@ -1656,14 +1656,7 @@ impl TrafficSim {
         {
             self.first_turner = Some((car.id, self.time));
         }
-        car.state.update_blinker(&self.net);
-        if matches!(
-            car.bus.as_ref().map(|b| b.phase),
-            Some(Phase::Boarding | Phase::Waiting)
-        ) {
-            // waiting at a stop: dark until it is about to pull away
-            car.state.blinker = 0;
-        }
+        super::signals::update_blinker(car, &self.net, self.recklessness);
         if omsi_cfg::flags::OMSI_DEBUG_DOORS.is_set()
             && car.is_bus()
             && (self.time * 2.0).floor() != ((self.time - dt) * 2.0).floor()

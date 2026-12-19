@@ -3198,6 +3198,8 @@
 "Fullscreen resolution": "Resolusi skrin penuh"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "Melukis paparan 3D pada saiz ini dan menyesuaikannya ke skrin tanpa menukar resolusi paparan; digunakan serta-merta"
 "At once": "Serta-merta"
+"AI driver recklessness": "Kecuaian pemandu AI"
+"Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded": "Dimatikan mengekalkan pemanduan AI biasa; nilai yang lebih tinggi menyebabkan sesetengah pemandu memandu laju, melanggar lampu kuning lewat atau merah, tidak menggunakan lampu isyarat, bergerak sedikit berliku dalam lorong atau tidak memberi laluan kepada bas yang bertolak dari hentian. Berkuat kuasa apabila trafik dimuatkan seterusnya"
 "AI horn patience": "Kesabaran hon AI"
 "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Berapa lama pemandu AI menunggu sebelum membunyikan hon kepada kenderaan yang berhenti di hadapan mereka, dan antara hon berikutnya; 100% ialah masa asal"
 "No starred map": "Tiada peta berbintang"

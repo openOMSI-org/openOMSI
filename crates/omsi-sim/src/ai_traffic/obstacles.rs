@@ -597,6 +597,18 @@ impl TrafficSim {
         let car = &self.cars[i];
         let st = &car.state;
         let (centre, heading, half_len, _, speed) = *player;
+        let stop_key = ((centre.x / 25.0).floor() as i64 as u64).rotate_left(17)
+            ^ (centre.y / 25.0).floor() as i64 as u64;
+        if car.bus.is_none()
+            && self.net.lanes[st.lane].kind == LaneKind::Street
+            && random::event(
+                car.seed,
+                0x5949_454c_445f_4f55 ^ stop_key,
+                self.recklessness * 0.2,
+            )
+        {
+            return None;
+        }
         // (a bus that indicates and stays for long is not waited for: it is passed)
         if self.player_signal_age > 1.0
             || speed.abs() > 3.0

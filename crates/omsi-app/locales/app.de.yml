@@ -4657,6 +4657,8 @@
 "Fullscreen resolution": "Vollbildauflösung"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "Zeichnet die 3D-Ansicht in dieser Größe und skaliert sie auf den Bildschirm, ohne die Bildschirmauflösung zu ändern; wird sofort angewendet"
 "At once": "Sofort"
+"AI driver recklessness": "Rücksichtslosigkeit der KI-Fahrer"
+"Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded": "Aus lässt das normale KI-Fahrverhalten unverändert; höhere Werte lassen einige Fahrer schneller fahren, spät bei Gelb oder Rot weiterfahren, nicht blinken, leicht in ihrer Spur pendeln oder einem Bus beim Abfahren von einer Haltestelle nicht Vorfahrt gewähren. Wirkt beim nächsten Laden des Verkehrs"
 "AI horn patience": "Hupgeduld der KI"
 "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Wie lange KI-Fahrer warten, bevor sie ein stehendes Fahrzeug vor ihnen anhupen, und zwischen weiteren Hupen; 100 % ist das ursprüngliche Timing"
 "No starred map": "Keine markierte Karte"

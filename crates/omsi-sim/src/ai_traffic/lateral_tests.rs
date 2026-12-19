@@ -11,6 +11,26 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 const DT: f32 = super::fixed_step::SIM_DT;
 
 #[test]
+fn reckless_weave_keeps_its_target_until_the_lateral_ramp_finishes() {
+    let target = 0.25;
+    let next = -0.18;
+    // (unfinished: more than 0.01 m from the ramp's target)
+    for lateral in [0.0, 0.08, 0.16, 0.23] {
+        assert_eq!(
+            super::lateral::stable_weave_target(lateral, target, next),
+            target
+        );
+    }
+    // (finished: at the target, or within 0.01 m of it)
+    for lateral in [target, 0.245] {
+        assert_eq!(
+            super::lateral::stable_weave_target(lateral, target, next),
+            next
+        );
+    }
+}
+
+#[test]
 fn parking_approach_leaves_room_for_comfortable_braking() {
     assert_eq!(lateral::park_approach_distance(0.0, 3.0), 80.0);
     assert_eq!(lateral::park_approach_distance(15.0, 3.0), 80.0);

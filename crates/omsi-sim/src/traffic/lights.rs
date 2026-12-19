@@ -148,6 +148,10 @@ pub struct TrafficLightController {
     pub request: Vec<bool>,
     /// The clock waits at a stop point.
     pub held: bool,
+    /// Per light: game seconds the clock has stood held while the light showed its
+    /// current red. The red's age is read off the cycle clock, which stops at a stop
+    /// point, so a red held there would otherwise stay "just come on" indefinitely.
+    red_held: Vec<f64>,
     /// Points already let past at this instant. Remember all of them so coincident
     /// inactive points cannot keep making one another eligible again.
     passed: Vec<usize>,
@@ -181,6 +185,7 @@ impl TrafficLightController {
             time: 0.0,
             request: vec![false; n],
             held: false,
+            red_held: vec![0.0; n],
             passed: Vec::new(),
             rewound: None,
             started: false,
@@ -216,6 +221,7 @@ impl TrafficLightController {
         self.passed.clear();
         self.rewound = None;
         self.held = false;
+        self.red_held = vec![0.0; self.lights.len()];
     }
 
     /// Give the crossing the `[traffic_light_time]` programs of its file (in file order).
@@ -366,6 +372,21 @@ impl TrafficLightController {
     /// Run the cycle clock on by `dt` seconds of game time, honouring the stop and jump
     /// points with this frame's requests (`request`, set by the caller before).
     pub fn advance(&mut self, dt: f32) {
+        self.advance_clock(dt);
+        // Date each red by game time as well as by the clock: a frame that ends held
+        // adds its whole step, so a red can only look older, never newer, than it is.
+        self.red_held.resize(self.lights.len(), 0.0);
+        let held_for = if self.held { dt.max(0.0) as f64 } else { 0.0 };
+        for i in 0..self.lights.len() {
+            if Self::aspect(self.state(i)) == Aspect::Red {
+                self.red_held[i] += held_for;
+            } else {
+                self.red_held[i] = 0.0;
+            }
+        }
+    }
+
+    fn advance_clock(&mut self, dt: f32) {
         let cycle = self.cycle_len();
         let mut left = dt.max(0.0) as f64;
         self.held = false;
@@ -562,6 +583,63 @@ impl TrafficLightController {
     /// Current state of light `i` (the `TrafficLightPhase` value of its lamps).
     pub fn state(&self, i: usize) -> i32 {
         self.state_at(i, self.time)
+    }
+
+    /// Whether light `i` shows red and turned red within the last `secs` seconds of its
+    /// cycle clock (a late red, as a driver just too late for the yellow meets it). The
+    /// start of the red is walked back through the phases, so a short intervening phase
+    /// (a blink of green inside the window) or the wrap at the cycle's end cannot hide
+    /// a red that has just come on, and a long-standing red stays outside the window.
+    /// Time the clock stood held during this red counts too: a red kept at a stop point
+    /// is as old as the game time it has shown.
+    pub fn turned_red_within(&self, i: usize, secs: f64) -> bool {
+        let phases = match self.lights.get(i) {
+            Some(p) if !p.is_empty() => p,
+            _ => return false,
+        };
+        let cycle = self.cycle_len() as f32;
+        let x = self.time.rem_euclid(self.cycle_len()) as f32;
+        let n = phases.len();
+
+        // One pass over the phases: the one showing now and where it began, the last
+        // phase's length (it runs to the cycle's end) and whether the light is always red
+        // (a permanently red light never "turned red").
+        let (mut start, mut current, mut last_len, mut all_red) = (0.0f32, None, 0.0f32, true);
+        for (m, (state, dur)) in phases.iter().enumerate() {
+            let end = if m + 1 == n {
+                cycle.max(start + *dur as f32)
+            } else {
+                start + *dur as f32
+            };
+            if m + 1 == n {
+                last_len = end - start;
+            }
+            if current.is_none() && x < end {
+                current = Some((m, start));
+            }
+            all_red &= Self::aspect(*state) == Aspect::Red;
+            start = end;
+        }
+        let (k, k_start) = current.unwrap_or((n - 1, start - last_len));
+        if Self::aspect(phases[k].0) != Aspect::Red || all_red {
+            return false;
+        }
+        let len = |j: usize| {
+            if j + 1 == n {
+                last_len
+            } else {
+                phases[j].1 as f32
+            }
+        };
+
+        // Walk back through red phases (wrapping round) to where the red began
+        let mut since = f64::from(x - k_start) + self.red_held.get(i).copied().unwrap_or(0.0);
+        let mut j = (k + n - 1) % n;
+        while j != k && Self::aspect(phases[j].0) == Aspect::Red {
+            since += f64::from(len(j));
+            j = (j + n - 1) % n;
+        }
+        since <= secs + 1e-9
     }
 
     /// Seconds until light `i` next shows another state, if the clock keeps running (None

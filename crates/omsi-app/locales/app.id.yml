@@ -3198,6 +3198,8 @@
 "Fullscreen resolution": "Resolusi layar penuh"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "Menggambar tampilan 3D dengan ukuran ini dan menskalakannya ke layar tanpa mengubah resolusi tampilan; diterapkan seketika"
 "At once": "Seketika"
+"AI driver recklessness": "Kecerobohan pengemudi AI"
+"Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded": "Nonaktif mempertahankan perilaku berkendara AI yang normal; nilai lebih tinggi membuat beberapa pengemudi melaju lebih cepat, menerobos lampu kuning terlambat atau lampu merah, tidak menggunakan lampu sein, sedikit berkelok di jalurnya, atau tidak memberi jalan kepada bus yang berangkat dari halte. Berlaku saat lalu lintas dimuat berikutnya"
 "AI horn patience": "Kesabaran klakson AI"
 "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Berapa lama pengemudi AI menunggu sebelum membunyikan klakson ke kendaraan yang berhenti di depannya, dan jeda antar klakson berikutnya; 100% adalah waktu asli"
 "No starred map": "Tidak ada peta berbintang"
