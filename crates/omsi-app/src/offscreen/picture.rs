@@ -446,7 +446,7 @@ impl Offscreen<'_> {
                     touch: crate::platform::touch_controls(),
                     players: lan_off
                         .as_ref()
-                        .map(|l| lan::nav_players(remotes_off, l.my_id))
+                        .map(|l| lan::nav_players(remotes_off, l))
                         .unwrap_or_default(),
                     bus: p.vehicle.position,
                     heading: p.vehicle.heading,
