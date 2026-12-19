@@ -399,7 +399,9 @@ impl LanSession {
                         .advertised
                         .get(&id)
                         .is_some_and(|(_, _, challenged)| *challenged);
-                    self.badges.advertised.insert(id, (peer.conn, now, challenged));
+                    self.badges
+                        .advertised
+                        .insert(id, (peer.conn, now, challenged));
                     self.badges.next_request = now + PACE;
                     self.command(id, OFFER);
                 }
@@ -456,7 +458,9 @@ impl LanSession {
                 self.badges.responses.push_back((sender, peer.conn, nonce));
                 // This viewer has discovered us. Continue occasional offers so a reset
                 // viewer can recover, but back off to the proof-refresh interval.
-                self.badges.advertised.insert(sender, (peer.conn, now, true));
+                self.badges
+                    .advertised
+                    .insert(sender, (peer.conn, now, true));
             }
         } else if let Some(sig) = proof.and_then(decode::<64>) {
             if let Some(r) = self
@@ -626,9 +630,9 @@ mod tests {
             .unwrap()
         });
         let bridge = || {
-            gateway.as_ref().map(|gateway| {
-                ws::WsClient::connect(&format!("ws://{}/ws", gateway.addr)).unwrap()
-            })
+            gateway
+                .as_ref()
+                .map(|gateway| ws::WsClient::connect(&format!("ws://{}/ws", gateway.addr)).unwrap())
         };
         let official_bridge = bridge();
         let viewer_bridge = bridge();

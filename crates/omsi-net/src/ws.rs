@@ -1017,15 +1017,19 @@ fn serve(
     let udp = UdpSocket::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
     udp.set_nonblocking(true).map_err(|e| e.to_string())?;
     // Register only the socket owned by this gateway; never use the request's Host header.
-    let _badge = udp.local_addr().ok().zip(listener).map(|(source, listener)| {
-        badge::GatewayBinding::new(
-            source,
-            target,
-            listener,
-            peer.is_some_and(|p| p.ip().is_loopback()),
-            info.clone(),
-        )
-    });
+    let _badge = udp
+        .local_addr()
+        .ok()
+        .zip(listener)
+        .map(|(source, listener)| {
+            badge::GatewayBinding::new(
+                source,
+                target,
+                listener,
+                peer.is_some_and(|p| p.ip().is_loopback()),
+                info.clone(),
+            )
+        });
     // the session sees this player at the socket's 127.0.0.1 address ("joined from
     // 127.0.0.1:<port>"): say who that is, for a server's operator
     let _client = udp.local_addr().ok().map(|local| {
