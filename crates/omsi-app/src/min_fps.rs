@@ -172,20 +172,22 @@ impl crate::App {
             return;
         }
         m.lowered = steps[..level].to_vec();
-        let (step, verb) = match go {
-            Move::Lower => (&steps[level - 1], "lowered"),
-            _ => (&steps[level], "raised again"),
-        };
-        log::info!(
-            "minimum frame rate: {verb} {} = {} ({fps:.0} fps)",
-            step.key,
-            step.to
-        );
         if go == Move::Lower {
+            let step = &steps[level - 1];
+            log::info!(
+                "minimum frame rate: lowered {} = {} ({fps:.0} fps)",
+                step.key,
+                step.to
+            );
             self.service_msg = Some((
                 format!("Under {aim} fps: {} for this drive", label(step.key)),
                 4.0,
             ));
+        } else {
+            log::info!(
+                "minimum frame rate: {} back as saved ({fps:.0} fps)",
+                steps[level].key
+            );
         }
         crate::game_lists::apply_lowered(self);
         self.picture_to_settings(false);
