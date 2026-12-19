@@ -266,7 +266,13 @@ impl App {
                 let Some(p) = self.player.as_mut() else {
                     return;
                 };
-                if self.view == "outside" && self.settings.camera_collision {
+                if let (Some(d), Some(w), "outside") = (
+                    self.cam.cinema.as_mut(),
+                    self.world.as_ref(),
+                    self.view.as_str(),
+                ) {
+                    cam = d.frame(dt, p, w);
+                } else if self.view == "outside" && self.settings.camera_collision {
                     if let Some(w) = self.world.as_ref() {
                         cam = p.camera_clipped(cam, w, self.cam.orbit, dt);
                     }

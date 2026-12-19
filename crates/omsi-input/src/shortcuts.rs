@@ -56,6 +56,7 @@ pub const SHORTCUTS: &[Shortcut] = &[
     Shortcut { id: "view_passenger", label: "Passenger view", default: "F2" },
     Shortcut { id: "view_outside", label: "Outside view", default: "F3" },
     Shortcut { id: "view_free", label: "Free camera", default: "F4" },
+    Shortcut { id: "view_cinematic", label: "Cinematic camera", default: "Ctrl+F3" },
     Shortcut { id: "service", label: "Put the bus into service", default: "Shift+U" },
     Shortcut { id: "pantograph", label: "Pantograph", default: "Shift+P" },
     Shortcut { id: "radio_next", label: "Next radio station", default: "Shift+R" },
