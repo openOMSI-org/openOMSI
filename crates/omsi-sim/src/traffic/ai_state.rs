@@ -87,6 +87,8 @@ pub struct AiState {
     pub headway: f32,
     /// How the road holds them back: 1 dry, less on a wet or snowy road (slower, further back).
     pub caution: f32,
+    /// How far they can see (m): in fog no faster than they can stop within it.
+    pub sight: f32,
     pub min_gap: f32,
     pub accept_gap: f32,
     pub reaction: f32,
@@ -426,6 +428,7 @@ impl AiState {
             desire: 1.0,
             headway: 1.4,
             caution: 1.0,
+            sight: f32::INFINITY,
             min_gap: 2.0,
             accept_gap: 4.0,
             reaction: 0.7,
@@ -1100,7 +1103,8 @@ impl AiState {
             } else {
                 l.speed_limit_kmh * self.desire
             };
-            wanted.min(self.max_speed_kmh).max(3.0) / 3.6 * self.caution
+            (wanted.min(self.max_speed_kmh).max(3.0) / 3.6 * self.caution)
+                .min(Self::stopping_speed(self.sight, self.reaction, self.decel))
         };
         let mut v0 = limit(lane);
         if let Some(cap) = self.speed_cap {
@@ -1190,6 +1194,13 @@ impl AiState {
             out = out.min(a_stop);
         }
         out.clamp(-MAX_BRAKE, a)
+    }
+
+    /// The highest speed (m/s) from which a driver who reacts in `reaction` s and brakes at
+    /// `decel` m/s² stops within `sight` m: v·t + v²/2b = d. In 50 m of fog a car's
+    /// driver (0.8 s, 2.5 m/s²) gets 50 km/h, the limit the German road code sets there.
+    pub fn stopping_speed(sight: f32, reaction: f32, decel: f32) -> f32 {
+        decel * ((reaction * reaction + 2.0 * sight / decel).sqrt() - reaction)
     }
 
     /// The driver's envelope (see `Envelope`).

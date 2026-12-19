@@ -2416,3 +2416,28 @@ fn a_cautious_driver_goes_slower_and_further_back() {
     car.caution = 0.75;
     assert!((car.envelope().headway - dry / 0.75).abs() < 1e-5);
 }
+
+/// In fog a driver goes no faster than they can stop within what they see: 50 km/h in 50 m
+/// for a car's driver, as the German road code has it; a lorry's gentler brakes, slower.
+#[test]
+fn a_driver_in_fog_can_stop_within_sight() {
+    let v = AiState::stopping_speed(50.0, 0.8, 2.5);
+    assert!((v * 0.8 + v * v / (2.0 * 2.5) - 50.0).abs() < 1e-3);
+    assert!((v * 3.6 - 50.0).abs() < 1.0, "{} km/h", v * 3.6);
+    assert!(AiState::stopping_speed(50.0, 0.8, 1.6) < v);
+    assert_eq!(
+        AiState::stopping_speed(f32::INFINITY, 0.8, 2.5),
+        f32::INFINITY
+    );
+    // cruising at 60 km/h on a 100 km/h road: brakes in 50 m of fog, not on a clear day
+    let net = straight_road(&[(900.0, 100.0)]);
+    let accel = |sight: f32| {
+        let mut car = AiState::new(0, 0.0, 7);
+        (car.sight, car.reaction, car.decel, car.max_speed_kmh) = (sight, 0.8, 2.5, 120.0);
+        car.speed = 60.0 / 3.6;
+        car.plan_next(&net);
+        car.desired_accel(&net, None, None)
+    };
+    let (fog, clear) = (accel(50.0), accel(f32::INFINITY));
+    assert!(fog < 0.0 && clear > 0.0, "fog {fog} clear {clear}");
+}

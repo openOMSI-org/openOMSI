@@ -147,7 +147,7 @@ pub(crate) fn set_ai_environment(
         host.snow_on_road = crate::weather_setup::snow_on_road(w);
         host.standing_water = crate::weather_setup::standing_water(wetness);
     }
-    t.set_script_environment(&host);
+    t.set_script_environment(&host, weather.map_or(f32::INFINITY, |w| w.fog.0));
 }
 
 /// The AI's lights (and a bus's saloon lamps, which its scripts switch with them): on while
