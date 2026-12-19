@@ -161,6 +161,7 @@ use omsi_input::diagnostics;
 mod perf_overlay;
 #[rustfmt::skip]
 mod perf_report;
+mod bench_log;
 #[rustfmt::skip]
 pub(crate) use omsi_cfg::profile_keys;
 #[rustfmt::skip]
@@ -445,6 +446,8 @@ pub(crate) fn prepare(mut args: Args, bare: bool) -> Result<Option<(Args, Option
     units::ClockFormat::from_setting(&settings::Settings::load().time_format).set();
     // (a server has no interface to translate)
     mt::enable(settings::Settings::load().machine_translation && args.server.is_none());
+    // whether our bus goes to the servers we join (`share_my_bus`), for every way the game runs
+    omsi_lan::mods::upload::set_sharing(settings::Settings::load().share_my_bus);
     // the dedicated server: server.cfg decides the world, the rest is a host without a window
     let server_cfg = match args.server.clone() {
         // (a start script asking for the maps: server.cfg written when missing, nothing more

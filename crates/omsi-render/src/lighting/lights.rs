@@ -517,6 +517,38 @@ fn cell_strength(intensity: f32, color: [f32; 3], r: f32, d2: f32) -> f32 {
         * (1.0 - d / r.max(0.01)).max(0.0)
 }
 
+/// Maintain the exact number of priority-strength entries in one cell. Insertion
+/// uses zero for the previous value; replacement uses the evicted strength.
+fn update_priority_count(count: &mut u8, old: f32, new: f32) {
+    *count = *count - u8::from(old == f32::MAX) + u8::from(new == f32::MAX);
+}
+
+#[cfg(test)]
+mod priority_count_tests {
+    use super::*;
+
+    #[test]
+    fn counter_matches_full_scan_on_insert_and_replace() {
+        for cap in [VANILLA_CELL_CAP, LIGHT_CELL_CAP] {
+            let mut strengths = vec![0.0; cap];
+            let mut count = 0;
+            for step in 0..cap * 8 {
+                let slot = step % cap;
+                let value = if (step + step / cap) % 3 == 0 {
+                    f32::MAX
+                } else {
+                    step as f32
+                };
+                update_priority_count(&mut count, strengths[slot], value);
+                strengths[slot] = value;
+                let scanned = strengths.iter().filter(|&&s| s == f32::MAX).count();
+                assert_eq!(count as usize, scanned);
+                assert_eq!((count as usize) < cap / 2, scanned < cap / 2);
+            }
+        }
+    }
+}
+
 /// Does this path draw the light? (See `Renderer::prepare_lights`.)
 pub(crate) fn drawn_by(l: &PointLight, enhanced: bool) -> bool {
     l.radius > 0.0
@@ -665,7 +697,9 @@ impl Renderer {
         let mut road_light_end = 0u32;
         let mut replaced_cells: Vec<usize> = Vec::new();
         // A rejected candidate must not scan the entire full cell again.
-        let mut weakest = vec![0u8; cells];
+        let mut rank = std::mem::take(&mut scene.grid_rank);
+        rank.clear();
+        rank.resize(cells, [0; 3]);
         let weakest_of = |strength: &[f32], base: usize| {
             (0..cap)
                 .min_by(|&a, &b| strength[base + a].total_cmp(&strength[base + b]))
@@ -754,14 +788,7 @@ impl Renderer {
                     let base = cell * LIGHT_CELL_CAP;
                     // A vehicle's light keeps its place ahead of the map's lamps: they cannot
                     // push it past the point where the classic shader stops for a road.
-                    let s = if spot
-                        && strength[base..base + n]
-                            .iter()
-                            .filter(|&&x| x == f32::MAX)
-                            .take(cap / 2)
-                            .count()
-                            < cap / 2
-                    {
+                    let s = if spot && (rank[cell][1] as usize) < cap / 2 {
                         f32::MAX
                     } else {
                         cell_strength(l.intensity, l.color, l.radius, d2)
@@ -772,17 +799,22 @@ impl Renderer {
                         }
                         grid[base + n] = idx;
                         strength[base + n] = s;
+                        update_priority_count(&mut rank[cell][1], 0.0, s);
                         counts[cell] += 1;
                         if n + 1 == cap {
-                            weakest[cell] = weakest_of(&strength, base);
+                            rank[cell][0] = weakest_of(&strength, base);
                         }
-                    } else if strength[base + weakest[cell] as usize] < s {
+                    } else if strength[base + rank[cell][0] as usize] < s {
                         // Keep the same light ranking and first-minimum tie breaking.
-                        let k = weakest[cell] as usize;
+                        let k = rank[cell][0] as usize;
                         grid[base + k] = idx;
+                        update_priority_count(&mut rank[cell][1], strength[base + k], s);
                         strength[base + k] = s;
-                        weakest[cell] = weakest_of(&strength, base);
-                        replaced_cells.push(cell);
+                        rank[cell][0] = weakest_of(&strength, base);
+                        if rank[cell][2] == 0 {
+                            rank[cell][2] = 1;
+                            replaced_cells.push(cell);
+                        }
                     } else if omsi_cfg::flags::OMSI_DEBUG_LIGHT_GRID.is_set() {
                         log::info!(
                             "light grid: cell ({x}, {y}) full, light at ({:.1}, {:.1}) radius {:.0} {} left out",
@@ -800,7 +832,6 @@ impl Renderer {
             }
         }
         replaced_cells.sort_unstable();
-        replaced_cells.dedup();
         for cell in replaced_cells {
             let base = cell * LIGHT_CELL_CAP;
             let n = counts[cell] as usize;
@@ -825,6 +856,7 @@ impl Renderer {
         self.lights.cookies.append(&mut gpu_lights);
         scene.grid_counts = counts;
         scene.grid_strength = strength;
+        scene.grid_rank = rank;
         // An empty grid contributes no light. Interior lamps use separate
         // indices, and all grid shaders already treat a zero cell size as off.
         // Still clear and upload the buffers normally to keep reactivation safe.
@@ -1143,8 +1175,18 @@ impl Renderer {
         scene: &mut Scene,
         night: f32,
         cab: Option<&(DVec3, f64, [f32; 6])>,
+        sun_glow: bool,
     ) {
         let ro = scene.render_origin;
+        // the sun's glow as much as the sun is in sight, and only where it is drawn
+        // (sun_glow.rs); drawn after the cab, over the whole picture, as Omsi.exe draws it
+        let seen = self.sun_sight.as_ref().map(|s| s.seen).unwrap_or(0.0);
+        let sun: Vec<Corona> = scene
+            .coronas
+            .iter()
+            .filter(|c| c.flags & SUN_GLOW_FLAG != 0)
+            .filter_map(|c| sun_glow_sprite(c, sun_glow, seen))
+            .collect();
         // (its lamps sit on the skin of its box: half a metre round it is the vehicle's)
         let cab = cab.map(|&(o, h, mut bb)| {
             for v in &mut bb[..3] {
@@ -1153,13 +1195,17 @@ impl Renderer {
             (o, (h as f32).to_radians().sin_cos(), bb)
         });
         let late = |c: &Corona| {
-            cab.as_ref()
-                .is_some_and(|(o, sc, bb)| point_in_turned_box(c.position, *o, *sc, bb))
+            c.flags & SUN_GLOW_FLAG != 0
+                || cab
+                    .as_ref()
+                    .is_some_and(|(o, sc, bb)| point_in_turned_box(c.position, *o, *sc, bb))
         };
         // (the sort key taken once: a rainy day lights some 4 000 of them)
         let mut order: Vec<(u32, &Corona)> = scene
             .coronas
             .iter()
+            .filter(|c| c.flags & SUN_GLOW_FLAG == 0)
+            .chain(sun.iter())
             .filter(|c| c.brightness > 0.001)
             .map(|c| ((late(c) as u32) << 16 | c.texture as u32, c))
             .collect();

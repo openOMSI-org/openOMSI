@@ -16,6 +16,7 @@ use super::store::Store;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
 struct Vehicles {
@@ -81,6 +82,12 @@ pub(in crate::mods) struct Buses {
     /// Files an upload under way holds (by SHA-256, how many uploads): a collection passes
     /// them by (`lease`).
     leases: Mutex<HashMap<String, u32>>,
+    /// The buses the store was opened with are not checked yet (`purge_kept_back`): set before
+    /// an opened store is seen, cleared once the check removed what it keeps back. Nothing
+    /// kept is served meanwhile (`vetted`).
+    unvetted: AtomicBool,
+    /// The check is under way (one at a time).
+    vetting: AtomicBool,
 }
 
 impl Default for Buses {
@@ -97,6 +104,8 @@ impl Default for Buses {
             recompressing: Mutex::default(),
             keep: Mutex::new(KEEP),
             leases: Mutex::default(),
+            unvetted: AtomicBool::new(false),
+            vetting: AtomicBool::new(false),
         }
     }
 }
@@ -172,6 +181,14 @@ pub fn served_files_held() -> (usize, usize) {
 
 #[cfg(test)]
 pub(super) fn open_for_test(dir: &Path) {
+    buses().open_in(dir).unwrap();
+    // (a test's store is as the current version keeps it: checked)
+    buses().unvetted.store(false, Ordering::SeqCst);
+}
+
+/// The store opened as an upgraded server opens it: what it kept before is not checked yet.
+#[cfg(test)]
+pub(super) fn open_unvetted_for_test(dir: &Path) {
     buses().open_in(dir).unwrap();
 }
 
