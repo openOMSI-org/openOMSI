@@ -1320,6 +1320,9 @@ fn an_articulated_bus_on_its_body_runs_steady_at_any_frame_rate() {
     // end in `last`)
     let run = |fps: f32, mu: f32, steer: &dyn Fn(f32) -> f32| -> (f32, f32, f32, DVec3) {
         let mut v = VehicleInstance::new(front.clone(), VehicleHost::new(Default::default()));
+        // (the follower's own test; the rear section as a body of its own has a sibling,
+        // `rear_section_body::the_rear_section_body_runs_steady_at_any_frame_rate`)
+        v.rear_section_body = false;
         v.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
             below: Some(0.0),
             above: None,

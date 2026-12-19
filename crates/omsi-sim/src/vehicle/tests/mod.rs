@@ -11,6 +11,7 @@ mod mesh_identity;
 mod model_variables;
 mod nf6d;
 mod rail_power;
+mod rear_section_body;
 mod scripts_acceleration;
 mod scripts_props;
 mod trams;

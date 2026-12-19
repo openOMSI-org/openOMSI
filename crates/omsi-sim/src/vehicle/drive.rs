@@ -540,6 +540,10 @@ impl VehicleInstance {
         let Some(first) = self.trailers.first() else {
             return Vec::new();
         };
+        // (a rear section that is a body of its own acts through the joint, `rigid::joint`)
+        if first.body.is_some() {
+            return Vec::new();
+        }
         // everything behind comes through the first coupling (the chain passes it on), but
         // each part pulls or holds back along its own heading: the third section of a
         // double articulated bus in a bend does not point where the second does
@@ -601,6 +605,37 @@ impl VehicleInstance {
             .collect()
     }
 
+    /// The driven wheels of the `[scriptshare]` rear sections, (spin, radius, driven) each,
+    /// counted with this vehicle's for `Velocity` and `n_Wheel`.
+    fn scriptshare_driven_wheels(&self, speed: f32) -> Vec<(f32, f32, bool)> {
+        let rails = self.on_rails();
+        self.trailers
+            .iter()
+            .filter(|t| t.ty.def.script_share)
+            .flat_map(|t| -> Vec<(f32, f32, bool)> {
+                // a rear section that is a body of its own turns its wheels itself
+                if let Some(body) = &t.body {
+                    return body
+                        .wheels
+                        .iter()
+                        .filter(|wheel| wheel.driven)
+                        .map(|wheel| (wheel.spin, wheel.radius, true))
+                        .collect();
+                }
+                t.ty.def
+                    .axles
+                    .iter()
+                    .filter(|a| a.driven)
+                    .flat_map(move |a| {
+                        let r = (a.wheel_diameter / 2.0).max(0.15);
+                        let spin = if rails { speed / r } else { t.drive_spin };
+                        [(spin, r, true); 2]
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+
     pub(super) fn step_rigid(&mut self, dt: f32, m_wheel: f32, brakes: &[f32], steer: f32) {
         let mut rb = self.rigid.take().unwrap();
         for (i, w) in rb.wheels.iter_mut().enumerate() {
@@ -619,6 +654,7 @@ impl VehicleInstance {
         rb.wetness = self.host.street_cond;
         rb.air_density = crate::rigid::realism::air_density(self.host.temperature, 0.0);
         rb.wind = self.host.wind;
+        self.start_rear_body(&rb);
         rb.coupled = self.coupled_parts();
         let v0 = rb.forward_speed();
         {
@@ -658,7 +694,16 @@ impl VehicleInstance {
             });
             // (and the steep faces the tyres' sides meet, which OMSI 2's model reads as
             // Omsi.exe does: `rigid::ground_omsi`)
-            rb.step_sided(dt, m_wheel, brakes, steer, probe, self.contact.as_deref());
+            match self.trailers.first_mut().and_then(|t| t.body.take()) {
+                Some(rear) => {
+                    let (rear, coupling, joint_side) =
+                        self.step_with_rear_body(&mut rb, rear, dt, m_wheel, brakes, steer, probe);
+                    let part = &mut self.trailers[0];
+                    (part.body, part.coupling, part.joint_side) =
+                        (Some(rear), coupling, joint_side);
+                }
+                None => rb.step_sided(dt, m_wheel, brakes, steer, probe, self.contact.as_deref()),
+            }
             // (the turning of the rear sections' driven wheels goes on in the next step)
             for (t, d) in self.trailers.iter_mut().zip(&rb.coupled) {
                 (t.drive_spin, t.drive_slipping) = (d.spin, d.slipping);
@@ -682,6 +727,7 @@ impl VehicleInstance {
                 worst = Some(*hit);
             }
         }
+        self.collide_rear_body(dt);
         // Obstacles: the static boxes around the vehicle and the moving ones, answered with
         // impulses. The old answer - put the bus back where it was and take its speed - held
         // it against whatever it touched: it could not slide along a wall or turn away, and
@@ -769,6 +815,7 @@ impl VehicleInstance {
             }
             self.touching = touching;
         }
+        self.couple_rear_body(&mut rb, dt);
         if let Some(hit) = worst {
             if omsi_cfg::flags::OMSI_DEBUG_PHYSICS.is_set() {
                 log::info!(
@@ -808,23 +855,7 @@ impl VehicleInstance {
         // (0x7cffb8 shares the count, 0x7e2574 adds their wheels' turning to `n_Wheel`),
         // two wheels an axle turning as the leading body's step turned them (#1083; on the
         // rails, with the train's speed)
-        let rails = self.on_rails();
-        let rear: Vec<(f32, f32, bool)> = self
-            .trailers
-            .iter()
-            .filter(|t| t.ty.def.script_share)
-            .flat_map(|t| {
-                t.ty.def
-                    .axles
-                    .iter()
-                    .filter(|a| a.driven)
-                    .flat_map(move |a| {
-                        let r = (a.wheel_diameter / 2.0).max(0.15);
-                        let spin = if rails { speed / r } else { t.drive_spin };
-                        [(spin, r, true); 2]
-                    })
-            })
-            .collect();
+        let rear = self.scriptshare_driven_wheels(speed);
         let wheels = rb
             .wheels
             .iter()

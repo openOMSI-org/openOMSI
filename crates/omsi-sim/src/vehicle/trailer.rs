@@ -88,6 +88,9 @@ pub struct TrailerPart {
     /// `articulation_<n>_beta` (about the transverse axis) of this part's joint.
     pub(super) v_alpha: Option<omsi_script::VarId>,
     pub(super) v_beta: Option<omsi_script::VarId>,
+    /// `articulation_<n>_damping`: the joint's damping (N·m·s/rad) the script sets, for a
+    /// rear section that is a body of its own (`rigid::joint::Joint::yaw_damping`).
+    pub(super) v_damping: Option<omsi_script::VarId>,
     pub(super) odometer: f32,
     pub(super) turned_put: f32,
     /// Placed by another game (a LAN player's rear section, `set_remote_pose`): it stays
@@ -102,6 +105,13 @@ pub struct TrailerPart {
     /// The weight of the people aboard this part (kg, the `passenger_mass` setting; see
     /// `VehicleInstance::set_passenger_load`).
     pub load_kg: f32,
+    /// The rear section as a rigid body of its own, held to the front by the joint
+    /// (`rigid::joint`): the player's articulated bus. None for a part that follows the one in
+    /// front (AI, another game's, a train's cars, a second joint).
+    pub(crate) body: Option<crate::rigid::RigidBody>,
+    /// OMSI 2's model: the force and the roll moment the coupling hands the front in its next
+    /// step (see `rigid::joint::Joint::couple_as_omsi`).
+    pub(crate) coupling: crate::rigid::joint::CouplingHandover,
     /// `Axle_Brakeforce_<axle>_L/R` of this part's axles, in the leading vehicle's scripts.
     pub(super) v_brakes: Vec<Option<omsi_script::VarId>>,
     /// How far the part's origin stands above the ground under its axles (m).
@@ -180,6 +190,8 @@ pub(super) struct AxleVarIds {
     pub(super) steering: Vec<[Option<omsi_script::VarId>; 2]>,
     /// `Axle_Springfactor_<n>_L`.
     pub(super) spring_factor: Vec<Option<omsi_script::VarId>>,
+    /// `Axle_SurfaceID_<n>_L/R`: what each tyre rolls on, as the scene tells the scripts.
+    pub(super) surface: Vec<[Option<omsi_script::VarId>; 2]>,
 }
 
 impl AxleVarIds {
@@ -208,6 +220,10 @@ impl AxleVarIds {
         self.steering = n
             .clone()
             .map(|k| sides(&|side| p.var(&format!("Axle_Steering_{k}_{side}"))))
+            .collect();
+        self.surface = n
+            .clone()
+            .map(|k| sides(&|side| p.var(&format!("Axle_SurfaceID_{k}_{side}"))))
             .collect();
         self.spring_factor = n
             .map(|k| {
@@ -544,6 +560,7 @@ impl TrailerPart {
             track: None,
             v_alpha: program.var(&format!("articulation_{joint}_alpha")),
             v_beta: program.var(&format!("articulation_{joint}_beta")),
+            v_damping: program.var(&format!("articulation_{joint}_damping")),
             animators,
             mesh_transforms: vec![Mat4::IDENTITY; n],
             mesh_props: vec![MeshProps::default(); n],
@@ -566,6 +583,8 @@ impl TrailerPart {
             remote: false,
             reversed,
             load_kg: 0.0,
+            body: None,
+            coupling: Default::default(),
             text_textures: Vec::new(),
             axle_ids: AxleVarIds::default(),
             skin_rest: Vec::new(),
@@ -888,6 +907,10 @@ impl TrailerPart {
     ) {
         self.axle_ids
             .refresh(main, self.first_axle, self.axle_count.max(self.rest.len()));
+        if self.body.is_some() {
+            self.update_as_body(main, dt, lead);
+            return;
+        }
         if self.remote {
             // Another game's rear section stands where that game says, leaning onto the
             // coupling (`set_remote_pose`). Walked on behind the coupling here as well, it

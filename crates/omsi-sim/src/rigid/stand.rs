@@ -41,28 +41,60 @@ impl RigidBody {
             return false;
         }
         self.wheels.iter_mut().for_each(|w| w.anchor = None);
+        let mut inputs = StandInputs {
+            push: outer,
+            ..Default::default()
+        };
+        for c in contacts {
+            let mu_n = c.mu * c.grip;
+            inputs.brakes += if c.braked { c.brake.min(mu_n) } else { 0.0 };
+            inputs.across += if c.lateral { mu_n } else { 0.0 };
+            inputs.grip += mu_n;
+        }
+        // the rule every wheel of the train is held to: on the ground, and none rolling,
+        // slipping or moving across
         let omega = rot.mul_vec3(self.omega);
         let across = |c: &Contact| (self.velocity + omega.cross(c.r)).dot(c.right).abs();
-        if self.wheels.is_empty()
-            || !self.wheels.iter().all(|w| w.on_ground)
-            || standing.len() < contacts.len()
-            || contacts.iter().any(|c| c.lateral && across(c) > STANDING)
-            || !contacts.iter().any(|c| c.braked)
+        inputs.wheels_stand = !self.wheels.is_empty()
+            && self.wheels.iter().all(|w| w.on_ground)
+            && standing.len() == contacts.len()
+            && !contacts.iter().any(|c| c.lateral && across(c) > STANDING);
+        inputs.braked = contacts.iter().any(|c| c.braked);
+        // a rear section stands with the front and never on its own; what it pushes with and
+        // what it bears go to the front's stand test in every substep, standing or not: that
+        // test decides for the train, so that it stands and starts as one
+        if let Some(front) = self.front_stands {
+            self.stand_inputs = Some(inputs);
+            return front && !self.wheels.is_empty();
+        }
+        let rear = self
+            .partner_push
+            .and_then(|push| push.rear_stand.map(|rear| (push.force, rear)));
+        // the train stands only when all its wheels stand, the rear section's as the front's
+        // (one still rolling has its brake already in the push), and one of them is braked
+        if !inputs.wheels_stand
+            || rear.is_some_and(|(_, rear)| !rear.wheels_stand)
+            || !(inputs.braked || rear.is_some_and(|(_, rear)| rear.braked))
         {
             return false;
         }
-        let (mut brakes, mut across, mut grip) = (0.0, 0.0, 0.0);
-        for c in contacts {
-            let mu_n = c.mu * c.grip;
-            brakes += if c.braked { c.brake.min(mu_n) } else { 0.0 };
-            across += if c.lateral { mu_n } else { 0.0 };
-            grip += mu_n;
+        // with a rear section, the whole train's push and wheels; the coupling's force is the
+        // train's own and drops out (OMSI 2's model; Omsi.exe's front sees the rear section
+        // only through the coupling's force, which is nothing while both stand, so it held a
+        // pusher until its own brakes gave)
+        if let Some((coupling, rear)) = rear {
+            inputs.push += rear.push - coupling;
+            inputs.brakes += rear.brakes;
+            inputs.across += rear.across;
+            inputs.grip += rear.grip;
         }
         let push = Vec2::new(
-            outer.dot(rot.mul_vec3(Vec3::Y)),
-            outer.dot(rot.mul_vec3(Vec3::X)),
+            inputs.push.dot(rot.mul_vec3(Vec3::Y)),
+            inputs.push.dot(rot.mul_vec3(Vec3::X)),
         );
-        push.x.abs() <= brakes && push.y.abs() <= across && push.length() <= grip
+        push.x.abs() <= inputs.brakes
+            && push.y.abs() <= inputs.across
+            && push.length() <= inputs.grip
     }
 
     /// Turn the body over the substep `h` from `rot`, after its speeds are integrated and
