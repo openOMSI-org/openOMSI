@@ -619,25 +619,42 @@ fn only_one_of_the_waiting_group_raises_a_hand() {
     h.snapshot_into(&mut frame);
     assert!(frame.people[0].hail_signal_enabled);
     let one = frame.people[0].clone();
-    let mut group: Vec<_> = [7, 3, 9]
+    let raised = |group: &mut [crate::view_events::PersonFrame],
+                  leaders: &mut Vec<(BusId, u32)>| {
+        for p in group.iter_mut() {
+            p.hail_signal_enabled = true;
+        }
+        crate::view_events::one_hand_per_bus(group, leaders);
+        group
+            .iter()
+            .filter(|p| p.hail_signal_enabled && p.hail_bus.is_some())
+            .map(|p| p.id)
+            .collect::<Vec<u32>>()
+    };
+    let mut group: Vec<_> = [7, 3, 9, 2]
         .into_iter()
         .map(|id| crate::view_events::PersonFrame { id, ..one.clone() })
         .collect();
+    group[3].facts.activity = crate::human::Activity::Sit;
     let mut other_bus = one.clone();
     other_bus.id = 11;
     other_bus.hail_bus = Some(BusId::Ai(9999));
     assert_ne!(other_bus.hail_bus, one.hail_bus);
     group.push(other_bus);
-    crate::view_events::one_hand_per_bus(&mut group);
-    let raised: Vec<u32> = group
-        .iter()
-        .filter(|p| p.hail_signal_enabled)
-        .map(|p| p.id)
-        .collect();
+    let mut leaders = Vec::new();
     assert_eq!(
-        raised,
+        raised(&mut group, &mut leaders),
         [3, 11],
-        "one hand per bus, the same person each frame"
+        "one hand per bus, never a seated passenger's"
     );
+    // A lower id coming into range later does not take the signal over.
+    group.push(crate::view_events::PersonFrame {
+        id: 1,
+        ..one.clone()
+    });
+    assert_eq!(raised(&mut group, &mut leaders), [3, 11]);
+    // Once the one signalling cannot any more, the lowest id left takes over.
+    group[1].hail_bus = None;
+    assert_eq!(raised(&mut group, &mut leaders), [11, 1]);
     assert!(group.iter().all(|p| p.hail_target.is_some()));
 }
