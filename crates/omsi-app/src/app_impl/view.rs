@@ -42,6 +42,7 @@ impl App {
             // F3 chase orbit: full turn in yaw; pitch stops between near
             // top-down and just below eye level so the camera never swings
             // under the bus (see `chase_orbit_step` for the mouse gain).
+            self.cam.map_camera = None;
             self.cam.look.0 = (self.cam.look.0 + dx).rem_euclid(360.0);
             self.cam.look.1 = (self.cam.look.1 - dy).clamp(-60.0, 25.0);
         } else {
