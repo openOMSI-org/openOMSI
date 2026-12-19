@@ -634,6 +634,10 @@ fn only_one_of_the_waiting_group_raises_a_hand() {
         .filter(|p| p.hail_signal_enabled)
         .map(|p| p.id)
         .collect();
-    assert_eq!(raised, [3, 11], "one hand per bus, the same person each frame");
+    assert_eq!(
+        raised,
+        [3, 11],
+        "one hand per bus, the same person each frame"
+    );
     assert!(group.iter().all(|p| p.hail_target.is_some()));
 }
