@@ -195,6 +195,9 @@ impl App {
                 .map(|p| p.vehicle.physics.controls.throttle.clamp(0.0, 1.0))
                 .unwrap_or(0.0),
             micro: 0.0,
+            tyre: crate::controllers::tyre_state(
+                driving.and_then(|p| p.vehicle.rigid.as_ref()),
+            ),
             dt,
         });
         // (#3555) the same shaking on the cab's wheel, for the eye

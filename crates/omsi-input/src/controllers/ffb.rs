@@ -12,7 +12,7 @@ pub struct FfInput {
     /// Driving (from the driver's seat): the forces are on; else the wheel is let go.
     pub on: bool,
     pub kmh: f32,
-    /// Sideways acceleration in the bus frame (m/s², right positive).
+    /// Sideways acceleration in the bus frame (m/s^2, right positive).
     pub lateral_accel: f32,
     /// Short jolt from wheel suspension travel or an impact, 0..1.
     pub wheel_bump: f32,
@@ -34,7 +34,96 @@ pub struct FfInput {
     /// The trembling of the tarmac and the engine, worked out here from the four above
     /// (see `Micro`); the caller leaves it at 0.
     pub micro: f32,
+    /// The steered axle's tyres as the rigid body sees them (v2): the game's own
+    /// slip-angle state, for the wheel to render instead of the invented tyre.
+    pub tyre: FfTyre,
     pub dt: f32,
+}
+
+/// What the steered axle's tyres are doing this frame, taken from the game's own rigid
+/// body (v2). The game integrates every tyre's contact patch (`lat_defl`) in its
+/// slip-angle model (`rigid::slip_across`): the patch lags behind the wheel and the
+/// tyre pulls back with `C.alpha / sigma x lat_defl` - that force IS the side force the
+/// steering feels, capped by the friction ellipse, gone when the wheel locks or spins.
+/// OMSI's original variables never say any of this; the rigid body always does, when
+/// the "Realistic road physics" setting is on (else it plays OMSI 2's follow-the-wheels
+/// body and `realistic` is false: the caller leaves this at `Default` and the steering
+/// chain keeps its own invented tyre, the v9's).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct FfTyre {
+    /// Whether the numbers are the live game state at all (no rigid body, an AI copy,
+    /// realistic road physics off: all zeros and this false - the chain's fallback).
+    pub live: bool,
+    /// How many of the pairs below are filled: 0, 1 or 2 steered wheels (left, right).
+    pub present: u8,
+    /// Each steered wheel's own steering angle this step (rad, positive right): the
+    /// Ackermann angle the game gave that wheel, not the hand wheel's position.
+    pub steer: [f32; 2],
+    /// How far the contact patch lags behind the wheel across (m, positive right): the
+    /// game's own tyre state, whose spring force is the real side force.
+    pub lat_defl: [f32; 2],
+    /// Load on the tyre this step and at rest (N), and what the tyre is built for
+    /// (`max_force`, N): the load transfer the wheel feels, and the saturation.
+    pub load: [f32; 2],
+    pub rest_load: [f32; 2],
+    pub rated: [f32; 2],
+    /// The wheel's radius (m).
+    pub radius: [f32; 2],
+    /// The road's own grip factor under the wheel: `mu_scale` x the body's friction.
+    pub mu: [f32; 2],
+    /// A wheel in the air carries nothing and steers freely.
+    pub on_ground: [bool; 2],
+    /// Spinning or locked: the friction ellipse has already taken the side's share, and
+    /// the deflection the game holds shows it.
+    pub slipping: [bool; 2],
+    pub locked: [bool; 2],
+    /// The body's yaw rate (rad/s, body frame).
+    pub yaw_rate: f32,
+    /// The curvature the steering asks for this step (1/m, positive right).
+    pub kappa: f32,
+}
+
+/// The steered axle nearest the front out of the rigid body, as `FfTyre`. The front is
+/// where the driver's hands are: the steered wheel with the largest `attach.y` (the
+/// hub's forward offset), then every steered wheel of that axle, left then right.
+pub fn tyre_state(body: Option<&omsi_sim::rigid::RigidBody>) -> FfTyre {
+    let Some(body) = body else { return FfTyre::default() };
+    let mut front: Option<usize> = None;
+    for (i, w) in body.wheels.iter().enumerate() {
+        if !w.steered {
+            continue;
+        }
+        if front.is_none_or(|f| w.attach.y > body.wheels[f].attach.y) {
+            front = Some(i);
+        }
+    }
+    let Some(first) = front else { return FfTyre::default() };
+    let axle = body.wheel_axle[first];
+    let mut t = FfTyre {
+        yaw_rate: body.omega.z,
+        kappa: body.kappa,
+        ..Default::default()
+    };
+    let mut k = 0;
+    for (i, w) in body.wheels.iter().enumerate() {
+        if body.wheel_axle[i] != axle || !w.steered || k >= 2 {
+            continue;
+        }
+        t.steer[k] = w.steer;
+        t.lat_defl[k] = w.lat_defl;
+        t.load[k] = w.load.max(0.0);
+        t.rest_load[k] = w.rest_load.max(0.0);
+        t.rated[k] = w.max_force.max(1.0);
+        t.radius[k] = w.radius.max(0.2);
+        t.mu[k] = w.mu_scale * body.friction;
+        t.on_ground[k] = w.on_ground;
+        t.slipping[k] = w.slipping;
+        t.locked[k] = w.locked;
+        k += 1;
+    }
+    t.present = k as u8;
+    t.live = body.realistic && k > 0;
+    t
 }
 
 pub(super) fn surface_rumble(surface: Option<u8>) -> f32 {
@@ -396,6 +485,9 @@ pub struct FfTune {
     pub min_force: f32,
     /// Seconds 0..0.05: a one-pole low-pass on the steering part only.
     pub smoothing: f32,
+    /// The v9 steering chain (ffb_supric.rs): 0..1 blends it over the stock return
+    /// torque (above 1 stays at 1). 0 = off (bit-for-bit the stock force).
+    pub supric: f32,
 }
 
 impl Default for FfTune {
@@ -406,23 +498,25 @@ impl Default for FfTune {
             parking: 1.0,
             min_force: 0.0,
             smoothing: 0.0,
+            supric: 0.0,
         }
     }
 }
 
 impl FfTune {
     /// Each value's range, in the order of the file's lines.
-    pub const RANGES: [(f32, f32); 5] =
-        [(0.0, 2.0), (0.0, 3.0), (0.0, 2.0), (0.0, 0.2), (0.0, 0.05)];
+    pub const RANGES: [(f32, f32); 6] =
+        [(0.0, 2.0), (0.0, 3.0), (0.0, 2.0), (0.0, 0.2), (0.0, 0.05), (0.0, 2.0)];
 
     /// The values in the order the file keeps them.
-    pub fn values(&self) -> [f32; 5] {
+    pub fn values(&self) -> [f32; 6] {
         [
             self.centring,
             self.damping,
             self.parking,
             self.min_force,
             self.smoothing,
+            self.supric,
         ]
     }
 
@@ -430,7 +524,7 @@ impl FfTune {
     /// at all, or missing, is the default).
     pub fn from_values(values: &[f32]) -> FfTune {
         let d = FfTune::default().values();
-        let v: [f32; 5] = std::array::from_fn(|i| {
+        let v: [f32; 6] = std::array::from_fn(|i| {
             let (lo, hi) = FfTune::RANGES[i];
             // (+ 0.0: a -0 is written "-0.000", which is no default to the file)
             values
@@ -445,6 +539,7 @@ impl FfTune {
             parking: v[2],
             min_force: v[3],
             smoothing: v[4],
+            supric: v[5],
         }
     }
 
@@ -564,16 +659,43 @@ pub(super) fn tuned_wheel_force(
         * 0.46
         * (std::f32::consts::TAU * f.wheel_bump_age * 6.5).cos();
     let tune = tune.clamped();
-    let mut steering = ((spring + road_align) * tune.centring * lock_assist * assist
-        + drag * tune.parking)
-        * moving_steering_gain
-        + damping * tune.damping;
+    // The real tyre (v3, ffb_supric.rs): the game's own front-axle state, when
+    // it is live ("Realistic road physics"), modulates the stock return torque
+    // instead of replacing it. The best sims build the steering force out of the
+    // front tyres' self-aligning moment, and its key message is that the wheel
+    // LIGHTENS as the tyre closes on its friction circle (the pneumatic trail
+    // collapsing), heavier under load transfer, loose with a wheel locked or in
+    // the air. `tyre_gain` carries that onto the stock force as a strictly
+    // positive multiplier in 0.55..1.40: the force keeps the stock's sign and
+    // its dissipation, so the wheel cannot run away from it - the v9 chain,
+    // which replaced the stock force and its signs wholesale, could and did.
+    // `supric` 0..1 blends the modulation (above 1 stays at 1); at 0, or when
+    // the tyre state is not live, the stock branch runs, bit for bit. The
+    // stock drag and damping stay at full strength at every blend: the wheel
+    // keeps its dissipation always.
+    let mut steering = if tune.supric > 0.0 {
+        let k = super::ffb_supric::tyre_gain(f, dt);
+        let w = tune.supric.min(1.0);
+        let k = 1.0 + (k - 1.0) * w;
+        ((spring + road_align) * k * tune.centring * lock_assist * assist + drag * tune.parking)
+            * moving_steering_gain
+            + damping * tune.damping
+    } else {
+        ((spring + road_align) * tune.centring * lock_assist * assist + drag * tune.parking)
+            * moving_steering_gain
+            + damping * tune.damping
+    };
     // A belt- or gear-driven wheel loses the first few per cent of its force in its own
     // friction, so the last degrees of a return and the light pull of a gentle curve never
-    // reach the hands. Lift every force past that by `min_force`, eased in over the first
-    // 2 % so that a wheel held still at the centre is told nothing and does not chatter.
+    // reach the hands. Lift every force past that by `min_force`, eased in over a force
+    // window: the stock's first 2 % of force, widened under the v9 model (0.1 at the full
+    // blend), whose near-flat curve near the centre would otherwise turn the stock's
+    // quick lift into a step of position - the very staircase the model is here to remove.
+    // It is kept at full strength at every blend: it compensates the wheel's own hardware
+    // (the G29's belt), which the chain's software column friction does not replace.
     if tune.min_force > 0.0 {
-        let k = (steering.abs() / 0.02).clamp(0.0, 1.0);
+        let window = 0.02 + tune.supric.min(1.0) * 0.08;
+        let k = (steering.abs() / window).clamp(0.0, 1.0);
         steering += tune.min_force * steering.signum() * k * k * (3.0 - 2.0 * k);
     }
     // A wheel that buzzes on a force changing at the frame rate is handed the steering part
@@ -591,8 +713,14 @@ pub(super) fn tuned_wheel_force(
         steering + curb
     };
     let micro = f.micro.clamp(-1.0, 1.0);
-    (steer * k_springs.clamp(0.0, 2.0) + (shake + bump + micro) * k_effects.clamp(0.0, 2.0))
-        .clamp(-1.0, 1.0)
+    let force = (steer * k_springs.clamp(0.0, 2.0)
+        + (shake + bump + micro) * k_effects.clamp(0.0, 2.0))
+        .clamp(-1.0, 1.0);
+    // FFB v4: with `OMSI_FFB_BRAIN` the external program owns the force. The
+    // game still computes and hands on this value - as its own intent, into
+    // the state file - and the brain's file decides what the wheel feels.
+    super::ffb_shm::export(f, x, x0, force);
+    force
 }
 
 #[cfg(test)]

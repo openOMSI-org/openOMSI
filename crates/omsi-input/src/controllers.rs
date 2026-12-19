@@ -27,12 +27,14 @@ pub(crate) use identity::find_device_cfg;
 pub(crate) use identity::find_device_cfg_for;
 pub use identity::{find_connected, find_connected_for};
 mod ffb;
+mod ffb_supric;
+pub(crate) mod ffb_shm;
 #[cfg(windows)]
 use ffb::VIB_SHARE;
 #[cfg(test)]
 use ffb::wheel_force;
 use ffb::{FF_FADE, Micro, ScriptVib, tuned_wheel_force};
-pub use ffb::{FfInput, FfTune};
+pub use ffb::{FfInput, FfTune, tyre_state};
 
 mod dead_zones;
 pub use dead_zones::{Zones, axis_zone};
