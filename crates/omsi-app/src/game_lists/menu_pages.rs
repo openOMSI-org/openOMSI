@@ -127,8 +127,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         preset_row(&file, "Quality preset", "Sets the graphics mode and most of the options at once, from Low (Vanilla) to Ultra (Enhanced with everything on)"),
         app.can_optimise().then(|| button("Optimise for my PC", "Start", "Measures while you drive and adjusts the graphics for a smooth frame rate; your settings are saved first", "optimise")),
         omsi_launcher_lib::optimise::backup().is_some().then(|| button("Restore my previous settings", "Restore", "The graphics settings as they were before the last optimisation", "optimise_restore")),
-        // (DLSS, FSR 3 and MetalFX take the place of both)
-        pick("msaa", "Anti-aliasing", later).filter(|_| s.temporal_upscaling().is_none()),
+        pick("msaa", "Anti-aliasing", later).filter(|_| s.temporal_upscaling().is_none()), // (DLSS, FSR 3 and MetalFX take the place of both)
         pick("render_scale", "Render scale", if s.upscaler == "fsr1" { "With FSR 1 it changes at once" } else { later }).filter(|_| s.temporal_upscaling().is_none()),
         pick("anisotropy", "Anisotropic", later),
         switch_row(app, "ray_tracing", "Real-Time Ray Tracing", "Enhanced: the sun's shadows, the ambient occlusion and the reflections traced with hardware ray queries, where the card has them; the heaviest option (takes effect when the game starts the next time)").filter(|_| shown("ray_tracing")),
@@ -136,6 +135,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "shadows", "Sun shadows", "All graphics modes: enables/disables the sun's shadows, drawn or ray-traced"),
         pick("shadow_size", "Shadow map", later).filter(|_| s.shadows),
         switch_row(app, "ssao", "Ambient occlusion", later).filter(|_| shown("ssao")),
+        switch_row(app, "ssao_cheap", "Lightweight ambient occlusion (SSAO)", "Takes effect when the game starts the next time").filter(|_| shown("ssao") && s.ssao && !s.ray_tracing()),
         switch_row(app, "auto_lighten", "Lighten the picture when the card is slow", "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate"),
         pick("shadow_casters", "Shadows cast by", later).filter(|_| s.shadows),
         switch_row(app, "detail_textures", "Detail texturing up close", "The ground and large walls get fine grain when close").filter(|_| shown("detail_textures")), switch_row(app, "ground_bump", "Ground bump from texture", "Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass").filter(|_| shown("ground_bump")),
@@ -148,6 +148,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         slider_row(app, "traffic_headlights", "Traffic headlight brightness", "All graphics modes: other vehicles' white headlamp glow and road illumination, not the player bus or street lights", &pct).filter(|_| shown("traffic_headlights")),
         switch_row(app, "clouds", "Clouds", later),
         switch_row(app, "metar_sun_sync", "Sync sunrise and sunset with METAR", "Sync sunrise and sunset with METAR").filter(|_| app.net.lan.is_none()),
+        switch_row(app, "sun_glow", "Sun glow", "Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2").filter(|_| shown("sun_glow")),
         pick("cloud_quality", "Cloud quality", "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier").filter(|_| shown("cloud_quality") && app.settings.clouds),
         pick("street_light", "Street light", "Enhanced: shade over a whole street and light bounced between surfaces; Auto turns it off on a small or shared graphics chip (about half a millisecond a frame)").filter(|_| shown("street_light")),
         pick("light_shadows", "Light has shadows", "Enhanced: which lights cast shadows - the street lamps and the vehicles' headlamps, or every light: spots along their own axis and the lamps that shine every way in cube maps. Cached maps, a few passes a frame").filter(|_| shown("light_shadows")),
@@ -192,6 +193,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         pick("max_fps", "Frame limit", "Frames a second at most"),
         switch_row(app, "fps", "Frame rate", "Show the frames per second in the top right corner"),
         pick("perf_overlay", "Performance details", "Where each frame's time goes, how busy the processor is and what slows the game down, with live graphs"),
+        switch_row(app, "bench_log", "Benchmark recording", "While you play, every ten seconds the frame rate, the slow frames and where the time went are saved to the benchmarks folder in the settings folder"),
         switch_row(app, "sim_thread", "Simulation on its own thread", "The AI traffic, the people and the scenery scripts run beside the drawing, on another processor core (the AI cars one frame later); from the next start"),
         pick("view_distance", "View distance", later),
         pick("max_obj_dist", "Object distance", later),
@@ -206,6 +208,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         pick("video_memory", "Video memory", later),
         switch_row(app, "texture_vram_saver", "Lower texture quality to save video memory", "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality."),
         switch_row(app, "texture_compression", "Compress textures on loading", later),
+        switch_row(app, "gpu_texture_compression", "GPU texture compression (BC/ASTC/ETC2)", "Takes effect when the game starts the next time"),
         (!omsi_launcher_lib::graphics_profiles().is_empty()).then(|| opens("Load graphics profile", "Applies a graphics profile saved in the launcher", "gfxprofile")),
     ])
         .flatten()
@@ -343,6 +346,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "chat", "Chat in online games", "Shows the chat of a LAN session"),
         slider_row(app, "chat_size", "Chat size", "The chat's texts on top of the interface size (also Ctrl + the mouse wheel over the chat)", &pct),
         switch_row(app, "name_tags", "Other players' names above their buses", "Shows the names of the other players"),
+        switch_row(app, "share_my_bus", "Share my bus with other players", "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent"),
         Some(button("Remote cockpit", "Open", &app.remote_description(), "remote_panel")),
         Some(opens("Reset all settings...", "Everything but the language, the key bindings and the game folder goes back to how it came", "reset")),
     ]
@@ -961,6 +965,8 @@ fn shown_in_mode(mode: &str, key: &str) -> bool {
         "street_light" | "road_glare" => matches!(mode, "enhanced" | "enhanced_plus"),
         // (the traced global illumination needs the ray tracing on)
         "rt_gi" => mode == "enhanced_plus",
+        // (OMSI 2's own; the Enhanced sky has a sun of its own)
+        "sun_glow" => !matches!(mode, "enhanced" | "enhanced_plus"),
         "ray_tracing" | "light_shadows" | "cloud_shadows" | "light_glow" | "volumetric_fog" => {
             matches!(mode, "enhanced" | "enhanced_plus")
         }

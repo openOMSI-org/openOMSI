@@ -17,6 +17,12 @@ pub const COURTESY_WAIT: f32 = 20.0;
 /// this (m/s): in a queue, not in flowing traffic.
 pub const COURTESY_SPEED: f32 = 6.0;
 
+mod courtesy;
+use courtesy::{is_long_waiter, long_waiter_may_be_let_in, ring_queue_blocks};
+
+#[cfg(test)]
+mod long_waiter_tests;
+
 /// A driver at `v` m/s, `room` m before a meeting place, who would let a car that has
 /// waited long at its line go first there: slow, and able to stop before it braking
 /// comfortably (`decel`). Both sides judge it from the same speed and distance, so the
@@ -719,8 +725,7 @@ impl TrafficSim {
         let wait = self.cars[i].state.yield_time;
         let patience = 1.0 - (wait / 40.0).min(1.0) / 3.0;
         // (a driver let in keeps counting on it while he holds his claim)
-        let long_waiter =
-            (!jn.inside && !queued && wait > COURTESY_WAIT) || (self.cars[i].courtesy && committed);
+        let long_waiter = is_long_waiter(queued, wait, self.cars[i].courtesy, committed);
         let w = self.weigh_crossings(
             i,
             jn,
@@ -1117,7 +1122,13 @@ impl TrafficSim {
             .flat_map(|&(lane, dl)| {
                 self.net.crossings[lane]
                     .iter()
-                    .filter(|c| !way.iter().any(|w| w.0 == c.other))
+                    .filter(|c| {
+                        !way.iter().any(|w| w.0 == c.other)
+                            && book
+                                .lanes
+                                .get(&c.other)
+                                .is_some_and(|cars| cars.iter().any(|&j| j != i))
+                    })
                     .map(move |c| (dl + c.at - c.before, dl + c.at + c.after))
             })
             .filter(|&(from, to)| from < front_at_stop && to > rear_at_stop)
@@ -1443,11 +1454,11 @@ impl TrafficSim {
                     // that queue letting him: both judge it by `lets_in` of the queue's car.
                     // (between equals as well: the one who waits gave way by coming later)
                     let ring_entry = self.net.lanes[l].ring != self.net.lanes[m].ring;
-                    let other_lets_in = long_waiter
-                        && !ring_entry
-                        && (must_yield || equals)
-                        && !o_prio
-                        && lets_in(o.state.speed, o.state.decel, theirs);
+                    let other_lets_in =
+                        long_waiter_may_be_let_in(long_waiter, ring_entry, jn.inside)
+                            && (must_yield || equals)
+                            && !o_prio
+                            && lets_in(o.state.speed, o.state.decel, theirs);
                     if other_lets_in {
                         let_in = true;
                         continue;
@@ -1534,10 +1545,14 @@ impl TrafficSim {
                     // the meeting place as well: it does not squeeze in ahead of a ring that
                     // queues (one standing farther back is a stalled queue it may go past),
                     // and its long wait does not outrank a ring car briefly stopped.
-                    let ring_queue = self.net.lanes[m].ring
-                        && !self.net.lanes[l].ring
-                        && o.state.speed < 0.3
-                        && theirs < 10.0;
+                    let ring_queue = ring_queue_blocks(
+                        self.net.lanes[m].ring,
+                        self.net.lanes[l].ring,
+                        o.state.speed,
+                        theirs,
+                        jn.inside,
+                        long_waiter,
+                    );
                     // the gap a driver takes in the main road's traffic: the critical gap of
                     // 5 to 7.5 s (by driver), and time enough to be through
                     // (where the two run into one lane the other only has to be able to

@@ -43,6 +43,7 @@ fn compressed_mips_keep_visible_colour_and_fractional_alpha() {
         gpu::GpuOptions {
             bc: true,
             compress: true,
+            ..gpu::GpuOptions::default()
         },
     );
     assert!(info.encoded, "{info:?}");

@@ -22,6 +22,59 @@ fn encode_wetness(wet: f32) -> u8 {
     (wet * (247.0 / 2.0) + 8.0).round() as u8
 }
 
+/// Rewrite the mask's wetness channels and return the range of changed rows.
+/// Depth channels stay untouched; unchanged rows need no GPU upload. Only the finite
+/// `spans` (row, first, end) carry a wetness of their own; the gaps between them encode
+/// the uniform wetness.
+fn update_wetness_pixels(
+    pixels: &mut [u8],
+    spans: &[(u16, u16, u16)],
+    wet: &[f32],
+    unwiped: f32,
+    local: &mut bool,
+) -> Option<[u32; 4]> {
+    *local = false;
+    let uniform = (unwiped * 255.0).round() as u8;
+    let uniform_alpha = encode_wetness(unwiped);
+    let set = |px: &mut [u8], alpha: u8| {
+        let changed = px[3] != alpha || px[2] != uniform;
+        px[2] = uniform;
+        px[3] = alpha;
+        changed
+    };
+    let (mut first, mut last) = (SIZE, 0);
+    let mut span_idx = 0usize;
+    for y in 0..SIZE {
+        let mut row = false;
+        let mut x = 0usize;
+        while span_idx < spans.len() && spans[span_idx].0 as usize == y {
+            let (_, sx0, sx1) = spans[span_idx];
+            span_idx += 1;
+            let (sx0, sx1) = (sx0 as usize, sx1 as usize);
+            for px in pixels[(y * SIZE + x) * 4..(y * SIZE + sx0) * 4].chunks_exact_mut(4) {
+                row |= set(px, uniform_alpha);
+            }
+            let (a, b) = (y * SIZE + sx0, y * SIZE + sx1);
+            for (w, px) in wet[a..b]
+                .iter()
+                .zip(pixels[a * 4..b * 4].chunks_exact_mut(4))
+            {
+                *local |= *w != unwiped;
+                row |= set(px, encode_wetness(*w));
+            }
+            x = sx1;
+        }
+        for px in pixels[(y * SIZE + x) * 4..(y * SIZE + SIZE) * 4].chunks_exact_mut(4) {
+            row |= set(px, uniform_alpha);
+        }
+        if row {
+            first = first.min(y);
+            last = y;
+        }
+    }
+    (first < SIZE).then(|| [0, first as u32, SIZE as u32, (last + 1 - first) as u32])
+}
+
 fn advance_wetness(wet: f32, rate: f32, dt: f32) -> f32 {
     let ridge = (wet - 1.0).max(0.0);
     let mut base = wet.min(1.0);
@@ -130,6 +183,16 @@ fn rain_film_slot(
         })
 }
 
+impl SnowPane {
+    fn material(&self, liquid: bool, cover: f32) -> MaterialId {
+        if liquid || cover < 0.5 {
+            self.rain
+        } else {
+            self.snow
+        }
+    }
+}
+
 pub struct WindowWipers {
     blades: Vec<Blade>,
     films: Vec<Film>,
@@ -140,17 +203,37 @@ pub struct WindowWipers {
     snow_pane_cover: f32,
 }
 
+// Both the material uploader and the wiper initializer must make the same choice.
+// Vanilla and Vanilla+ keep the authored, script-driven texture rain. Enhanced
+// uses procedural films at Medium/High unless the legacy override is set.
+pub(crate) fn procedural_wipers_enabled(
+    plain_graphics: bool,
+    rain_quality: u8,
+    texture_rain: bool,
+) -> bool {
+    !plain_graphics && rain_quality > 0 && !texture_rain
+}
+
 impl WindowWipers {
     pub fn new(
         renderer: &Renderer,
         scene: &mut Scene,
         vehicle: &VehicleInstance,
         render: &crate::VehicleRender,
+        rain_quality: u8,
     ) -> Self {
+        // Only procedural liquid films are optional. Every eligible pane still
+        // needs its snow material and manual snow clearing, even with texture rain.
+        let procedural = procedural_wipers_enabled(
+            renderer.options.no_enhanced || renderer.options.classic_only,
+            rain_quality,
+            omsi_cfg::flags::OMSI_TEXTURE_RAIN.is_set(),
+        );
         let instances = &render.instances;
         // (the blades are found once per type: `omsi_sim::vehicle::wiper_blades`, which the
         // road dirt's wiper fields use too)
-        let blades: Vec<Blade> = omsi_sim::vehicle::wiper_blades::blades(&vehicle.ty)
+        // (found with texture rain too: the panes they sweep get no settled snow then)
+        let mut blades: Vec<Blade> = omsi_sim::vehicle::wiper_blades::blades(&vehicle.ty)
             .iter()
             .map(|b| {
                 let previous = b
@@ -164,6 +247,8 @@ impl WindowWipers {
                 }
             })
             .collect();
+        // Panes the blades sweep, without procedural films: snow on them could not be wiped.
+        let mut swept: Vec<(usize, usize)> = Vec::new();
         let mut films = Vec::new();
         if !blades.is_empty() {
             for (mesh, vm) in vehicle.ty.meshes.iter().enumerate() {
@@ -195,6 +280,10 @@ impl WindowWipers {
                             p.distance_squared(a.lerp(c, t)) < 1.8 * 1.8
                         })
                     }) {
+                        continue;
+                    }
+                    if !procedural {
+                        swept.push((mesh, slot));
                         continue;
                     }
                     // (a mesh left out by OMSI_HIDE_MESH / OMSI_ONLY_MESH keeps an empty
@@ -317,6 +406,7 @@ impl WindowWipers {
             for slot in 0..vm.materials.len() {
                 if !rain_film_slot(vehicle, render, mesh, slot)
                     || films.iter().any(|f| f.mesh == mesh && f.slot == slot)
+                    || swept.contains(&(mesh, slot))
                 {
                     continue;
                 }
@@ -382,12 +472,20 @@ impl WindowWipers {
             films.iter().filter(|f| f.under).count()
                 + snow_panes.iter().filter(|p| p.under).count()
         );
+        if !procedural {
+            blades.clear();
+        }
+        let runoff = if films.is_empty() {
+            Vec::new()
+        } else {
+            vec![0.0; SIZE * SIZE]
+        };
         Self {
             blades,
             films,
             snow_panes,
             time: vehicle.host.clock.run_time,
-            runoff: vec![0.0; SIZE * SIZE],
+            runoff,
             snow_pane_cover: 1.0,
         }
     }
@@ -440,11 +538,7 @@ impl WindowWipers {
         }
         for pane in &self.snow_panes {
             let inst = instances[pane.mesh];
-            let material = if liquid || self.snow_pane_cover < 0.5 {
-                pane.rain
-            } else {
-                pane.snow
-            };
+            let material = pane.material(liquid, self.snow_pane_cover);
             if scene.instances[inst].materials.get(pane.slot) != Some(&material) {
                 renderer.set_material(scene, inst, pane.slot, material);
             }
@@ -679,7 +773,7 @@ impl WindowWipers {
                 }
                 film.paint_due = true;
             }
-            let mut changed = false;
+            let mut rect = None;
             // A uniform pane encodes to the same byte everywhere, so while its
             // `(unwiped, encoded)` key is unchanged the image already holds it:
             // neither the 16384-pixel loop nor the upload runs. The key mismatch is
@@ -697,52 +791,23 @@ impl WindowWipers {
                 let key = if film.local { None } else { uniform_key };
                 if !(key.is_some() && film.enc_key == key) {
                     let was_local = film.local;
-                    film.local = false;
-                    let unwiped = (film.unwiped * 255.0).round() as u8;
-                    // Walk the finite spans (contiguous slices); the gaps between them
-                    // encode the uniform wetness exactly as the old per-cell loop did.
-                    let uniform_alpha = encode_wetness(film.unwiped);
-                    let mut span_idx = 0usize;
-                    for y in 0..SIZE {
-                        let mut x = 0usize;
-                        while span_idx < film.spans.len() && film.spans[span_idx].0 as usize == y {
-                            let (_, sx0, sx1) = film.spans[span_idx];
-                            span_idx += 1;
-                            let (sx0, sx1) = (sx0 as usize, sx1 as usize);
-                            for px in film.image.rgba[(y * SIZE + x) * 4..(y * SIZE + sx0) * 4]
-                                .chunks_exact_mut(4)
-                            {
-                                changed |= px[3] != uniform_alpha || px[2] != unwiped;
-                                px[2] = unwiped;
-                                px[3] = uniform_alpha;
-                            }
-                            let a = y * SIZE + sx0;
-                            let b = y * SIZE + sx1;
-                            for (wet, px) in film.wet[a..b]
-                                .iter()
-                                .zip(film.image.rgba[a * 4..b * 4].chunks_exact_mut(4))
-                            {
-                                film.local |= *wet != film.unwiped;
-                                let alpha = encode_wetness(*wet);
-                                changed |= px[3] != alpha || px[2] != unwiped;
-                                px[2] = unwiped;
-                                px[3] = alpha;
-                            }
-                            x = sx1;
-                        }
-                        for px in film.image.rgba[(y * SIZE + x) * 4..(y * SIZE + SIZE) * 4]
-                            .chunks_exact_mut(4)
-                        {
-                            changed |= px[3] != uniform_alpha || px[2] != unwiped;
-                            px[2] = unwiped;
-                            px[3] = uniform_alpha;
-                        }
-                    }
+                    rect = update_wetness_pixels(
+                        &mut film.image.rgba,
+                        &film.spans,
+                        &film.wet,
+                        film.unwiped,
+                        &mut film.local,
+                    );
                     film.enc_key = if was_local { None } else { key };
                 }
             }
-            if changed {
-                renderer.update_texture(scene, film.texture, &film.image);
+            // (only the rows that changed go up)
+            if let Some(rect) = rect {
+                if rect[3] == SIZE as u32 {
+                    renderer.update_texture(scene, film.texture, &film.image);
+                } else {
+                    renderer.update_texture_rect(scene, film.texture, &film.image, rect);
+                }
             }
             if !film_visible {
                 // The encode above was skipped: drop the key so the re-show trigger
