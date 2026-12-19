@@ -1,6 +1,6 @@
 //! AI driver recklessness (#3722) is off by default, capped at 100 %, and survives saves
 //! from the launcher and from the game.
-use super::Settings;
+use super::super::Settings;
 
 #[test]
 fn ai_recklessness_is_opt_in_and_survives_launcher_and_game_saves() {

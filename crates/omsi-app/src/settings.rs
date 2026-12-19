@@ -199,10 +199,8 @@ pub struct Settings {
     pub ai_never_wait_early: bool,
     /// Timetable bus drivers each wait their own while in a queue for the stop (#4680).
     pub ai_queue_styles: bool,
-    /// How often cars stop in the road with their hazards on, 0-100 (0 never; #2372).
-    pub ai_double_parking: f32,
-    /// Optional AI reckless-driver behavior, 0-100 (% chance to run late lights, etc.; #4901).
-    pub ai_recklessness: f32,
+    /// How often cars stop in the road with their hazards on (#2372), and how often a driver runs a late red (#4901): 0-100, 0 never.
+    pub ai_double_parking: f32, pub ai_recklessness: f32,
     /// `[no_collision_vehToVeh]` off: the player's bus collides with the traffic.
     pub collision_vehicles: bool,
     /// `[no_collision]` off: the player's bus collides with the map's solid objects.
@@ -997,8 +995,7 @@ impl Settings {
                 "pax_entry_doors" => s.pax_entry_doors = omsi_sim::people::entry_doors::EntryDoors::from_setting(v).writing().to_string(),
                 "pax_no_ticket" => s.pax_no_ticket = b(v),
                 "pax_stamp_reject_percent" => s.pax_stamp_reject_percent = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 10.0)).unwrap_or(0.0),
-                "ai_double_parking" => s.ai_double_parking = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 100.0)).unwrap_or(0.0),
-                "ai_recklessness" => s.ai_recklessness = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 100.0)).unwrap_or(0.0),
+                "ai_double_parking" => s.ai_double_parking = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 100.0)).unwrap_or(0.0), "ai_recklessness" => s.ai_recklessness = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 100.0)).unwrap_or(0.0),
                 "pax_late_tolerance_min" => s.pax_late_tolerance_min = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 120.0)).unwrap_or(s.pax_late_tolerance_min),
                 "pax_free_drive" => s.pax_free_drive = omsi_sim::people::free_drive::FreeDriveFill::from_setting(v).setting_name().to_string(),
                 "pax_board_when_stopped" => s.pax_board_when_stopped = b(v), "pax_board_at_standstill" => s.pax_board_at_standstill = b(v),
@@ -1639,9 +1636,6 @@ mod road_snow_tests;
 #[rustfmt::skip]
 pub mod bus_seats;
 
-#[cfg(test)]
-#[path = "settings/ai_recklessness_tests.rs"]
-mod ai_recklessness_tests;
 #[cfg(test)]
 #[path = "settings/body_in_cab_tests.rs"]
 mod body_in_cab_tests;
