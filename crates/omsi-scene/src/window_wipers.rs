@@ -3,12 +3,11 @@
 
 use glam::{Vec2, Vec3};
 use omsi_geometry::MeshData;
-use omsi_render::{MaterialId, Renderer, Scene, TextureId};
+use omsi_render::{DropStamp, MaterialId, Renderer, Scene, TextureId};
 use omsi_sim::VehicleInstance;
 #[cfg(test)]
 use omsi_sim::vehicle::wiper_blades::{blade_ends, combined_blade_ends};
-use omsi_weather::window_drops::{Canvas, Drops};
-use rayon::prelude::*;
+use omsi_weather::window_drops::Drops;
 
 mod pane;
 use pane::PaneStep;
@@ -118,12 +117,8 @@ struct Film {
     texture: TextureId,
     drops: Drops,
     drops_texture: TextureId,
-    paint_phase: f32,
     mask_phase: f32,
     mask_due: bool,
-    paint_due: bool,
-    painted: bool,
-    pending: Option<std::sync::mpsc::Receiver<(Canvas, bool)>>,
     runoff_time: f32,
     points: Vec<Vec3>,
     /// Contiguous finite-point spans per row (`y, x0, x1`), built once from `points`
@@ -335,7 +330,7 @@ impl WindowWipers {
                         wetness,
                         (mesh * 7919 + slot * 104729 + 1) as u32,
                     );
-                    let drops_texture = renderer.add_data_texture(scene, &drops.canvas.image);
+                    let drops_texture = renderer.add_drops_texture(scene);
                     let material = renderer
                         .add_window_wetness_material(
                             scene,
@@ -387,12 +382,8 @@ impl WindowWipers {
                         texture,
                         drops,
                         drops_texture,
-                        paint_phase: 1.0,
                         mask_phase: 1.0,
                         mask_due: false,
-                        paint_due: false,
-                        painted: false,
-                        pending: None,
                         runoff_time: 0.0,
                         points,
                         spans,
@@ -477,10 +468,10 @@ impl WindowWipers {
                 pane.under = under.next().unwrap_or(false);
             }
         }
+        // (stagger the panes' mask encodes over the second, as on main)
         let count = films.len();
         for (k, film) in films.iter_mut().enumerate() {
-            film.paint_phase = first_paint_phase(k, count);
-            film.mask_phase = film.paint_phase;
+            film.mask_phase = first_paint_phase(k, count);
         }
         log::debug!(
             "window wipers: {} blades, {} wetness masks, {} panes without one, {} under another",
@@ -510,7 +501,7 @@ impl WindowWipers {
             film.unwiped = 0.0;
             film.wet.fill(0.0);
             film.drops.drops.clear();
-            film.drops.canvas.reset();
+            // (the GPU canvas clears at this frame's splat: no drops stamp it)
             film.local = false;
             film.enc_key = None;
             // (due at once, paused or not: the cleared pane shows without waiting a repaint)
@@ -529,15 +520,15 @@ impl WindowWipers {
             .chain(self.snow_panes.iter().map(|p| p.snow))
     }
 
-    /// `rain_quality`: the rain's (see `rain::quality_of`): below high the films are drawn
-    /// half as often.
+    /// (kept for the caller's sake: the films are splat every frame whatever the rain's
+    /// quality, `rain::quality_of` - the GPU pass is that cheap)
     pub fn update(
         &mut self,
         renderer: &Renderer,
         scene: &mut Scene,
         vehicle: &VehicleInstance,
         instances: &[usize],
-        rain_quality: u8,
+        _rain_quality: u8,
     ) {
         let now = vehicle.host.clock.run_time;
         let dt = (now - self.time).max(0.0) as f32;
@@ -590,27 +581,45 @@ impl WindowWipers {
                 film.wipe_by(&self.blades, vehicle, &step);
                 film.let_runner_go(&step, force);
             }
-            // (painted and uploaded 30 times a second; 15 at a lower rain quality)
-            let every = if rain_quality >= 2 {
-                1.0 / 30.0
+            // (the canvas is splat on the GPU every frame: a clear and a few
+            // hundred instanced stamps cost less than the CPU upload at 30 Hz
+            // did, and the drops are never a frame stale)
+            if liquid {
+                // Also discard initial seeds which landed outside the mesh's slot.
+                film.drop_strays();
             } else {
-                1.0 / 15.0
-            };
-            if repaint_due(&mut film.paint_phase, dt, every) {
-                if liquid {
-                    // Also discard initial seeds which landed outside the mesh's slot.
-                    film.drop_strays();
-                } else {
-                    film.drops.drops.clear();
-                }
-                film.paint_due = true;
+                film.drops.drops.clear();
             }
             film.encode(renderer, scene, (film_visible, dt), previous_wetness);
             if film_visible {
                 film.show(renderer, scene, vehicle, instances[film.mesh], liquid);
             }
         }
-        self.paint_films(renderer, scene);
+        // (hand each due pane's stamps to the GPU splat: the canvas is drawn
+        // there at 512 and never uploaded from the CPU at all)
+        let mut owned: Vec<(TextureId, Vec2, Vec<DropStamp>)> =
+            Vec::with_capacity(self.films.len());
+        for film in &self.films {
+            owned.push((
+                film.drops_texture,
+                film.drops.size(),
+                film.drops
+                    .stamps()
+                    .into_iter()
+                    .map(|s| DropStamp {
+                        a: s.a,
+                        b: s.b,
+                        radius: s.radius,
+                        trail: s.trail,
+                    })
+                    .collect(),
+            ));
+        }
+        let batch: Vec<(TextureId, Vec2, &[DropStamp])> = owned
+            .iter()
+            .map(|(id, size, stamps)| (*id, *size, stamps.as_slice()))
+            .collect();
+        renderer.splat_drops_batch(scene, &batch);
         for blade in &mut self.blades {
             blade.previous = blade.current;
         }
@@ -652,63 +661,6 @@ impl WindowWipers {
             }
         }
     }
-
-    /// Paint the drops that are due: a film's first picture now, the others on the drops' pool.
-    fn paint_films(&mut self, renderer: &Renderer, scene: &mut Scene) {
-        let pool = drops_pool();
-        for film in &mut self.films {
-            film.take_back(renderer, scene, false);
-        }
-        let first = |film: &Film| film.paint_due && (!film.painted || pool.is_none());
-        if self.films.iter().any(first) {
-            let paint = |films: &mut Vec<Film>| -> Vec<bool> {
-                films
-                    .par_iter_mut()
-                    .map(|film| first(film) && film.drops.paint())
-                    .collect()
-            };
-            let painted = match pool {
-                Some(pool) => pool.install(|| paint(&mut self.films)),
-                None => paint(&mut self.films),
-            };
-            for (film, painted) in self.films.iter_mut().zip(painted) {
-                if first(film) {
-                    film.paint_due = false;
-                    film.painted = true;
-                    if painted {
-                        renderer.update_texture(
-                            scene,
-                            film.drops_texture,
-                            &film.drops.canvas.image,
-                        );
-                    }
-                }
-            }
-        }
-        if let Some(pool) = pool {
-            for film in &mut self.films {
-                if !film.paint_due || film.pending.is_some() {
-                    continue;
-                }
-                film.paint_due = false;
-                film.drop_strays();
-                let mut canvas = film.drops.canvas.take();
-                let drops = film.drops.drops.clone();
-                let (done, receiver) = std::sync::mpsc::channel();
-                film.pending = Some(receiver);
-                pool.spawn(move || {
-                    let changed = canvas.paint(&drops);
-                    let _ = done.send((canvas, changed));
-                });
-            }
-        }
-    }
-
-    pub fn finish_paints(&mut self, renderer: &Renderer, scene: &mut Scene) {
-        for film in &mut self.films {
-            film.take_back(renderer, scene, true);
-        }
-    }
 }
 
 impl Film {
@@ -722,52 +674,6 @@ impl Film {
                 && points[drop_pixel(d.pos, bounds)].is_finite()
         });
     }
-
-    fn take_back(&mut self, renderer: &Renderer, scene: &mut Scene, wait: bool) {
-        let Some(pending) = &self.pending else { return };
-        let got = if wait {
-            pending
-                .recv()
-                .map_err(|_| std::sync::mpsc::TryRecvError::Disconnected)
-        } else {
-            pending.try_recv()
-        };
-        match got {
-            Ok((canvas, changed)) => {
-                self.drops.canvas = canvas;
-                self.pending = None;
-                if changed {
-                    for rect in self.drops.canvas.changed() {
-                        renderer.update_texture_rect(
-                            scene,
-                            self.drops_texture,
-                            &self.drops.canvas.image,
-                            rect,
-                        );
-                    }
-                }
-            }
-            Err(std::sync::mpsc::TryRecvError::Empty) => {}
-            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                self.pending = None;
-                self.drops.canvas.reset();
-                self.painted = false;
-                self.paint_due = true;
-            }
-        }
-    }
-}
-
-fn drops_pool() -> Option<&'static rayon::ThreadPool> {
-    static POOL: std::sync::OnceLock<Option<rayon::ThreadPool>> = std::sync::OnceLock::new();
-    POOL.get_or_init(|| {
-        rayon::ThreadPoolBuilder::new()
-            .num_threads(2)
-            .thread_name(|_| "window drops".into())
-            .build()
-            .ok()
-    })
-    .as_ref()
 }
 
 fn first_paint_phase(k: usize, count: usize) -> f32 {
