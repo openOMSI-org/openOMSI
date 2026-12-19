@@ -909,7 +909,7 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
                 None => out.push((tr("Save under a name..."), "named".into())),
             }
             out.push((tr("A new slot"), "new".into()));
-            for slot in app.save_slots() {
+            for slot in app.save_slots().into_iter().filter(|s| s.editable) {
                 out.push((
                     format!("{} {}", tr("Save over:"), slot.name),
                     format!("over {}", slot.file.to_string_lossy()),

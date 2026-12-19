@@ -1,0 +1,110 @@
+/* openOMSI V2: an extra look over the dark theme. Deeper graphite, the orange of the openOMSI
+   wordmark for the main action and the current choice, hairline edges round every panel and
+   control, a little more room. Only colours, edges and spacing change: every page, dialog and
+   the loading screen keep their layout. Chosen under Settings → Interface → Launcher theme.
+   (the rules below are scoped with :where(), which adds nothing to their weight: each one only
+   replaces the base rule it mirrors, and the base's own variants - .btn.primary over .btn -
+   still win as they do in the other themes) */
+
+:root[data-skin="v2"] {
+  --bg: #101113;
+  --sidebar: #151618;
+  --surface: #1a1b1e;
+  --surface-2: #232528;
+  --surface-3: #2e3034;
+  --control-bg: #3a3c41;
+  --line: rgba(255, 255, 255, 0.07);
+  --line-strong: rgba(255, 255, 255, 0.14);
+  --text: #f4f3f2;
+  --text-2: #c5c6c9;
+  --muted: #a4a5a9;
+  --accent: #f78034;
+  --accent-hover: #ff9b58;
+  --accent-text: #1b1009;
+  --accent-soft: rgba(247, 128, 52, 0.12);
+  --ok: #75c79c;
+  --focus: rgba(247, 128, 52, 0.55);
+  --shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+  --radius: 12px;
+  --radius-sm: 8px;
+  --sidebar-w: 218px;
+  color-scheme: dark;
+}
+/* (a narrow window keeps the menu's icons only, as in the other themes: styles.css sets 72px there) */
+@media (max-width: 1040px) {
+  :root[data-skin="v2"] { --sidebar-w: 72px; }
+}
+
+/* --- the frame ------------------------------------------------------------------------- */
+
+:where(:root[data-skin="v2"]) .sidebar { border-right: 1px solid var(--line); padding: 20px 12px 14px; }
+:where(:root[data-skin="v2"]) .brand { padding: 0 10px 16px; }
+:where(:root[data-skin="v2"]) .brand b { font-size: 20px; font-weight: 900; font-style: italic; letter-spacing: -0.05em; }
+:where(:root[data-skin="v2"]) .brand b em { color: var(--accent); }
+:where(:root[data-skin="v2"]) .brand small { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; }
+:where(:root[data-skin="v2"]) .nav-title { font-size: 10px; font-weight: 750; letter-spacing: 0.12em; text-transform: uppercase; color: #838589; }
+:where(:root[data-skin="v2"]) .nav-item { border-radius: 7px; color: var(--text-2); }
+:where(:root[data-skin="v2"]) .nav-item:hover { background: rgba(255, 255, 255, 0.05); color: var(--text); }
+:where(:root[data-skin="v2"]) .nav-item.active { background: rgba(247, 128, 52, 0.1); color: #ff9b5e; font-weight: 700; box-shadow: inset 3px 0 var(--accent); }
+:where(:root[data-skin="v2"]) .nav-item .label { color: inherit; font-weight: inherit; font-size: 13.5px; }
+:where(:root[data-skin="v2"]) .sidebar.icons .nav-item.active { box-shadow: inset 0 0 0 1px rgba(247, 128, 52, 0.35); }
+:where(:root[data-skin="v2"]) .driver-chip { background: none; border-top: 1px solid var(--line); border-radius: 0; padding: 14px 6px 4px; color: inherit; }
+:where(:root[data-skin="v2"]) .driver-chip:hover { background: rgba(255, 255, 255, 0.04); }
+:where(:root[data-skin="v2"]) .driver-chip.active { box-shadow: inset 3px 0 var(--accent); }
+:where(:root[data-skin="v2"]) .avatar { background: #38312c; color: #ffad76; }
+:where(:root[data-skin="v2"]) .page-head h1 { font-size: 29px; letter-spacing: -0.035em; }
+
+/* --- panels and controls --------------------------------------------------------------- */
+
+:where(:root[data-skin="v2"]) .card,
+:where(:root[data-skin="v2"]) .drive-panel,
+:where(:root[data-skin="v2"]) .bm-float,
+:where(:root[data-skin="v2"]) .dialog,
+:where(:root[data-skin="v2"]) .toast { border: 1px solid var(--line); }
+:where(:root[data-skin="v2"]) .dialog { border-radius: 14px; }
+:where(:root[data-skin="v2"]) .toast { background: #303135; border-color: rgba(255, 255, 255, 0.19); }
+
+:where(:root[data-skin="v2"]) .btn { border: 1px solid var(--line); background: #25272a; }
+:where(:root[data-skin="v2"]) .btn:hover { background: #343539; border-color: rgba(255, 255, 255, 0.27); }
+:where(:root[data-skin="v2"]) .btn.primary { border-color: transparent; font-weight: 800; }
+:where(:root[data-skin="v2"]) .btn.primary:hover:not(:disabled) { border-color: transparent; }
+:where(:root[data-skin="v2"]) .btn.ghost,
+:where(:root[data-skin="v2"]) .btn.ghost:hover { border-color: transparent; }
+:where(:root[data-skin="v2"]) .btn.danger:hover { border-color: rgba(229, 83, 75, 0.35); }
+
+:where(:root[data-skin="v2"]) .input,
+:where(:root[data-skin="v2"]) .select { border: 1px solid var(--line); background-color: #242528; }
+:where(:root[data-skin="v2"]) .input:focus,
+:where(:root[data-skin="v2"]) .select:focus,
+:where(:root[data-skin="v2"]) .dropdown .select.open { border-color: rgba(247, 128, 52, 0.6); box-shadow: 0 0 0 3px var(--accent-soft); background-color: #26282b; }
+:where(:root[data-skin="v2"]) .dropdown-list { border-radius: 10px; }
+:where(:root[data-skin="v2"]) .dropdown-item { border-radius: 6px; }
+:where(:root[data-skin="v2"]) .field > label { color: #b6b8bc; font-weight: 600; }
+
+:where(:root[data-skin="v2"]) .segmented { background: #18191b; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+:where(:root[data-skin="v2"]) .segmented button { border-radius: 6px; }
+:where(:root[data-skin="v2"]) .segmented button.on { background: #353236; }
+:where(:root[data-skin="v2"]) .list-item.on { border-color: rgba(247, 128, 52, 0.45); }
+:where(:root[data-skin="v2"]) .tag { border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 5px; }
+
+/* --- the wordmark and the community photo --------------------------------------------- */
+
+/* (the wordmark only where the menu has its words: a narrow window shows the icon, as the other themes) */
+@media (min-width: 1041px) {
+  :where(:root[data-skin="v2"]) .sidebar:not(.icons) .brand img { display: none; }
+  :where(:root[data-skin="v2"]) .sidebar:not(.icons) .brand .wordmark { display: block; width: 140px; height: auto; margin: 0 0 5px 2px; }
+  :where(:root[data-skin="v2"]) .sidebar:not(.icons) .brand { flex-direction: column; align-items: flex-start; gap: 0; }
+  :where(:root[data-skin="v2"]) .sidebar:not(.icons) .brand b { display: none; }
+  :where(:root[data-skin="v2"]) .sidebar:not(.icons) .brand small { margin: 0 0 0 4px; }
+}
+
+:where(:root[data-skin="v2"]) .main { position: relative; isolation: isolate; }
+:where(:root[data-skin="v2"]) .main > .page,
+:where(:root[data-skin="v2"]) .main > .splash { position: relative; z-index: 1; }
+.backdrop { z-index: 0; }
+.backdrop img { opacity: 0.55; }
+/* (dark on the left where the titles are, fading into the page's colour further down) */
+.backdrop::after { content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgba(16, 17, 19, 0.82), rgba(16, 17, 19, 0.3) 70%, rgba(16, 17, 19, 0.12)),
+    linear-gradient(0deg, var(--bg) 8%, rgba(16, 17, 19, 0.55) 55%, rgba(16, 17, 19, 0.15)); }
+.backdrop-credit { position: absolute; right: 24px; bottom: 1px; z-index: 2; pointer-events: none; font-size: 10.5px; color: rgba(244, 243, 242, 0.55); }

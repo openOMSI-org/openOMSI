@@ -3,7 +3,7 @@ const groups = {
     ['display', 'Display', 'fullscreen fullscreen_resolution resolution vsync max_fps graphics_api sim_thread'],
     ['quality', 'Quality', 'graphics @preset msaa upscaler @nvidia_dlss_install upscale_quality fsr_quality fsr_sharpness dlss_sharpness render_scale anisotropy detail_textures ground_bump led_glow led_mips'],
     ['lighting', 'Lighting', 'ray_tracing shadow_size ssao shadows shadow_casters shadow_distance brightness night_brightness nightmap_glow shadow_blobs reflections road_glare traffic_headlights street_light light_shadows light_glow puddles'],
-    ['weather', 'Weather & effects', 'clouds cloud_quality cloud_shadows rain_quality vehicle_smoke window_frost windy_trees stars_twinkle detailed_trees road_snow'],
+    ['weather', 'Weather & effects', 'clouds sun_glow cloud_quality cloud_shadows rain_quality vehicle_smoke window_frost windy_trees stars_twinkle detailed_trees road_snow'],
     ['mirrors', 'Mirrors', 'mirror_*'],
     ['resources', 'World & memory', '#World_&_memory view_distance max_obj_dist min_obj_size video_memory texture_vram_saver texture_compression gpu_texture_compression @optimise'],
     ['profiles', 'Profiles', '#Profiles @profiles'],
@@ -38,7 +38,7 @@ const groups = {
   general: [
     ['appearance', 'Interface', '@theme @launcher_layout @launcher_size language machine_translation launcher_rest ui_* tooltips'],
     ['hud', 'Information on screen', 'show_fps perf_overlay notes* chat* name_tags photo_mode'],
-    ['online', 'Online', 'discord_* disable_plugins presence hardware_id'],
+    ['online', 'Online', 'discord_* disable_plugins presence hardware_id share_my_bus'],
     ['navigator', 'Navigator', '#Navigator navigator nav_* @corner'],
     ['updates', 'Updates', 'update_* @version'],
     ['support', 'Support & reset', '#Reset #Support @reset @support'],

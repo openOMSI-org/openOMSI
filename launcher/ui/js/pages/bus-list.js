@@ -93,7 +93,7 @@ export function BusList() {
     .filter((v) => show !== 'fav' || s.favourites.includes(favKey(v.file)))
     .filter((v) => show !== 'mods' || v.installed)
     .filter((v) => !ql || `${v.name} ${v.manufacturer} ${v.type_name} ${v.folder}`.toLowerCase().includes(ql));
-  const fams = useMemo(() => families(list), [list.map((x) => x.file).join('|')]);
+  const fams = useMemo(() => families(list, s.favourites), [list.map((x) => x.file).join('|'), s.favourites]);
   const makers = useMemo(() => {
     const by = new Map();
     for (const f of fams) {

@@ -29,6 +29,7 @@ fn slot(file: PathBuf, name: &str, chosen: bool) -> SavedSituation {
         name: name.into(),
         saved: 0,
         slot: true,
+        editable: true,
         chosen,
     }
 }

@@ -84,6 +84,8 @@ fn plugins_hear_of_a_ticket_and_change_it_until_it_is_asked_for() {
                 (80, "Mladá Boleslav".into(), true),
                 (90, "Nový Bor".into(), true),
             ],
+            previous_terminus: None,
+            previous_end: None,
         }),
         1,
         false,

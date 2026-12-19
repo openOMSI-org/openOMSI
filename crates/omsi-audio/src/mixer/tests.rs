@@ -568,3 +568,37 @@ fn commands_beyond_the_ring_arrive_in_order() {
         (RING + 99) as f32
     );
 }
+
+/// The peak of a busy mix (four full voices, twice full scale) at `master`, once the limiter
+/// has settled.
+fn busy_peak(master: f32) -> f32 {
+    let clip = Arc::new(Clip {
+        sample_rate: 48_000,
+        channels: 1,
+        samples: vec![16_384; 5],
+    });
+    let (mut s, _, _) = shared();
+    s.shared.listener.store(&Listener {
+        master,
+        ..Listener::default()
+    });
+    for _ in 0..4 {
+        s.voices.push(voice(clip.clone(), 1.0));
+    }
+    let mut out = vec![0.0f32; 4800];
+    s.render(&mut out);
+    s.render(&mut out);
+    out.iter().fold(0.0f32, |m, x| m.max(x.abs()))
+}
+
+#[test]
+fn the_master_volume_turns_a_busy_street_down_too() {
+    // (the master was put in before the limiter: a mix past full scale, turned down by it,
+    // was turned back up as much as the slider took off, and the slider did nothing)
+    let full = busy_peak(1.0);
+    let half = busy_peak(0.5);
+    let quarter = busy_peak(0.25);
+    assert!((half / full - 0.5).abs() < 0.02, "{full} {half}");
+    assert!((quarter / full - 0.25).abs() < 0.02, "{full} {quarter}");
+    assert_eq!(busy_peak(0.0), 0.0);
+}

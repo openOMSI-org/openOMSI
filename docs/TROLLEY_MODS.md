@@ -78,6 +78,10 @@ the map's splines:
 
 * A spline whose profile is two thin, high strips is a pair of wires. The centre is the middle of
   the strips, the spacing their distance, the height their height.
+* Some maps lay the wire spline itself at the wire's height, so its strips are at 0 m over the
+  line. Such strips count as wires when they are at most 5 cm wide, have some thickness, and
+  their texture's file name contains `wire`, `trolley`, `catenary`, `draht`, `oberleitung`,
+  `fahrleitung` or `trakcj`. Flat road paint never does.
 * Three of them ending at one point are a frog. It works in `power` mode: power on at the plate
   before the frog takes the branch, coasting goes straight.
 * The whole map is one live section.

@@ -345,6 +345,8 @@ pub struct Scene {
     /// How strongly each light of a grid cell lights the cell's middle (parallel to the
     /// grid): a full cell keeps its strongest (see `Renderer::prepare_lights`).
     pub(crate) grid_strength: Vec<f32>,
+    /// Per-cell weakest slot, priority count and replacement mark, reused between views.
+    pub(crate) grid_rank: Vec<[u8; 3]>,
     pub(crate) grid_marks: Vec<bool>,
     /// The smoke's sprites, their order and the sorted list of the last `prepare_smoke`,
     /// kept for the next: every car's exhaust is thousands of sprites, and lists made anew
