@@ -194,6 +194,17 @@ mod tests {
         }
     }
 
+    /// A new trip (or the rest of one) brings Omsi.exe's bays back: its front stop is fitted
+    /// again even with the id and route index of the one fitted last.
+    #[test]
+    fn a_new_trip_fits_its_stops_again() {
+        let stop = Stop::from_tuple((1, 20.0, 3.05, 1200.0, 7, 0.0));
+        let mut b = BusService::new(vec![stop.clone()]);
+        b.kerb_fitted = Some((7, 1));
+        b.restart(vec![stop], false);
+        assert_eq!(b.kerb_fitted, None);
+    }
+
     #[test]
     fn ground_not_all_known_is_asked_again_later() {
         let none = |_x: f64, _y: f64, _top: f64| GroundProbe::default();

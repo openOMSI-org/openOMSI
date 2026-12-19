@@ -553,6 +553,9 @@ impl BusService {
         self.reboard = false;
         self.rest_t = 0.0;
         self.fault = None;
+        // the new stops carry Omsi.exe's bays again: a front stop with the same id and route
+        // index would otherwise keep one unfitted and the bus climb the kerb (`kerb`)
+        self.kerb_fitted = None;
     }
 
     fn set_phase(&mut self, p: Phase) {
