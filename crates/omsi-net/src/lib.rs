@@ -30,7 +30,7 @@
 //!                                                three are empty unless the host challenged the move of
 //!                                                an address; the hardware id is empty until the host's
 //!                                                REALM came, `-` when the player does not send one)
-//! WELCOME|<proto>|<id>|<session>|<host name>|<map>|<date>|<time>|<weather>|<season>|<players>|<secret>|<nonce>
+//! WELCOME|<proto>|<id>|<session>|<host name>|<map>|<date>|<time>|<weather>|<season>|<players>|<secret>|<nonce>|<optional badge host key>|<optional host signature>
 //!                                                host → client
 //! CHALLENGE|<challenge>                          host → client (a known nonce from a new address)
 //! REALM|<realm>                                  host → client (a hello with an empty hardware id): the
@@ -1631,7 +1631,7 @@ impl LanSession {
             realm_answered: false,
             ban_realm: None,
             commands: Vec::new(),
-            badges: player_badge::Badges::new(),
+            badges: player_badge::Badges::new(role == Role::Host),
             clock_speed: 1.0,
         }
     }
@@ -2320,9 +2320,9 @@ impl LanSession {
             msg.push_str("||");
         }
         // (after the rebind proof; a host before the identifier ignores a field it does not know)
-        msg.push_str(&format!("|{hw}|wait-v1"));
+        msg.push_str(&format!("|{hw}|wait-v1|badge-v2"));
         for h in to {
-            self.send(msg.as_bytes(), h);
+            self.send(format!("{msg}|{h}").as_bytes(), h);
         }
     }
 
@@ -3548,7 +3548,14 @@ impl LanSession {
                 p.hwid = hwid;
             }
         }
-        self.send_welcome(id, from, asked != "-" && !asked.is_empty());
+        self.send_welcome(
+            id,
+            from,
+            asked != "-" && !asked.is_empty(),
+            (field(parts, 15) == "badge-v2")
+                .then(|| field(parts, 16).parse::<SocketAddr>().ok())
+                .flatten(),
+        );
         if let Some(here) = here {
             self.send(
                 format!("NOTE|In this session: {}", clean_text(&here, 200)).as_bytes(),
@@ -3625,6 +3632,7 @@ impl LanSession {
         self.answer = None;
         self.session = session;
         self.connected = true;
+        self.badge_welcome(parts, from);
         self.waiting_for_slot = false;
         self.lost_at = None;
         if was_timed_out {

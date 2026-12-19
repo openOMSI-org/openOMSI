@@ -152,40 +152,6 @@ pub(crate) fn name_tags(
             verified,
         ));
     }
-    // The badge belongs to the player, including a verified walker without a bus.
-    if let Some(lan) = session {
-        for peer in lan.peers().filter(|p| {
-            !game.remotes.contains_key(&p.pose.id)
-                && p.has_pose
-                && p.has_info
-                && lan.official_player(p.pose.id, &p.pose.name)
-        }) {
-            let Some(walker) = peer.pose.walker else {
-                continue;
-            };
-            let p = DVec3::new(walker.x, walker.y, walker.z + 2.15);
-            let d = (p - cam.position).length();
-            if d > 450.0 {
-                continue;
-            }
-            let Some((screen_x, y)) = project(p) else {
-                continue;
-            };
-            let alpha = (1.0 - ((d as f32 - 300.0) / 150.0)).clamp(0.0, 1.0);
-            let sub = if d > 25.0 {
-                crate::units::Units::now().distance(d)
-            } else {
-                String::new()
-            };
-            tags.push((
-                (screen_x, (1.0 - y) * 0.5 * height),
-                peer.pose.name.clone(),
-                sub,
-                alpha,
-                true,
-            ));
-        }
-    }
     tags
 }
 

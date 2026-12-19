@@ -7,9 +7,9 @@ use ring::{
     signature::{ED25519, Ed25519KeyPair, KeyPair, UnparsedPublicKey},
 };
 
-const OFFER: &str = "official-player-offer-v1";
-const CHALLENGE: &str = "official-player-challenge-v1 ";
-const PROOF: &str = "official-player-proof-v1 ";
+const OFFER: &str = "official-player-offer-v2";
+const CHALLENGE: &str = "official-player-challenge-v2 ";
+const PROOF: &str = "official-player-proof-v2 ";
 const RETRY: Duration = Duration::from_secs(20);
 const REFRESH: Duration = Duration::from_secs(60);
 const VALID: Duration = Duration::from_secs(90);
@@ -38,9 +38,76 @@ fn public_keys() -> Vec<[u8; 32]> {
         .collect()
 }
 
-fn challenge_text(session: u64, viewer: u32, owner: u32, name: &str, nonce: &[u8; 16]) -> Vec<u8> {
+// The full host key is required, not merely the 48-bit session fingerprint.
+type HostPublic = [u8; 32];
+type BadgeContext = (u32, HostPublic, Option<[u8; 16]>);
+const WELCOME_PURPOSE: &str = "player badge welcome v2";
+
+fn welcome_message(
+    session: u64,
+    id: u32,
+    nonce: u64,
+    secret: &[u8; 16],
+    endpoint: SocketAddr,
+) -> Vec<u8> {
+    let mut msg = session.to_le_bytes().to_vec();
+    msg.extend(id.to_le_bytes());
+    msg.extend(nonce.to_le_bytes());
+    msg.extend(secret);
+    msg.extend(endpoint.to_string().as_bytes());
+    msg
+}
+
+pub(super) fn welcome_seal(
+    key: &hostkey::HostKey,
+    session: u64,
+    id: u32,
+    nonce: u64,
+    secret: &[u8; 16],
+    endpoint: SocketAddr,
+) -> String {
+    format!(
+        "{}|{}",
+        hex(key.public()),
+        hex(&key.sign(
+            WELCOME_PURPOSE,
+            &welcome_message(session, id, nonce, secret, endpoint)
+        ))
+    )
+}
+
+fn welcome_key(
+    session: u64,
+    id: u32,
+    nonce: u64,
+    secret: &[u8; 16],
+    endpoint: SocketAddr,
+    public: &str,
+    signature: &str,
+) -> Option<HostPublic> {
+    let key = decode::<32>(public)?;
+    let sig = decode::<64>(signature)?;
+    hostkey::verify(
+        hostkey::session_of(&key),
+        &key,
+        WELCOME_PURPOSE,
+        &welcome_message(session, id, nonce, secret, endpoint),
+        &sig,
+    )
+    .then_some(key)
+}
+
+fn challenge_text(
+    host: &HostPublic,
+    session: u64,
+    viewer: u32,
+    owner: u32,
+    name: &str,
+    nonce: &[u8; 16],
+) -> Vec<u8> {
     // Domain separation, both player IDs, session and a verifier-generated random nonce.
-    let mut message = b"openOMSI official player proof v1\0".to_vec();
+    let mut message = b"openOMSI official player proof v2\0".to_vec();
+    message.extend(host);
     message.extend(session.to_le_bytes());
     message.extend(viewer.to_le_bytes());
     message.extend(owner.to_le_bytes());
@@ -83,13 +150,16 @@ pub(super) struct Badges {
     requests: std::collections::HashMap<u32, Request>,
     offers: std::collections::HashMap<u32, u64>,
     advertised: std::collections::HashMap<u32, (u64, Instant)>,
-    context: Option<(u64, u32)>,
+    context: Option<BadgeContext>,
+    verified_host: Option<HostPublic>,
+    host_key: Option<hostkey::HostKey>,
+    responses: std::collections::VecDeque<(u32, u64, [u8; 16])>,
     next_request: Instant,
     next_response: Instant,
 }
 
 impl Badges {
-    pub(super) fn new() -> Self {
+    pub(super) fn new(host: bool) -> Self {
         use std::io::Read;
         let keys = public_keys();
         let signer = omsi_cfg::folders::user_dir()
@@ -113,17 +183,25 @@ impl Badges {
             offers: Default::default(),
             advertised: Default::default(),
             context: None,
+            verified_host: None,
+            host_key: if host {
+                hostkey::HostKey::generate()
+            } else {
+                None
+            },
+            responses: Default::default(),
             next_request: Instant::now(),
             next_response: Instant::now(),
         }
     }
 
-    fn reset_context(&mut self, context: Option<(u64, u32)>) {
+    fn reset_context(&mut self, context: Option<BadgeContext>) {
         if self.context != context {
             self.context = context;
             self.requests.clear();
             self.offers.clear();
             self.advertised.clear();
+            self.responses.clear();
             self.next_request = Instant::now();
             self.next_response = Instant::now();
         }
@@ -131,9 +209,77 @@ impl Badges {
 }
 
 impl LanSession {
-    fn badge_context(&self) -> Option<(u64, u32)> {
-        (self.connected && self.my_id != 0 && self.session != 0)
-            .then_some((self.session, self.my_id))
+    // A host never signs a client-supplied address unless it independently
+    // knows the address as one of its own. In particular, a client cannot get
+    // a signed WELCOME for an arbitrary remote server and replay it there.
+    pub(super) fn badge_host_seal(
+        &self,
+        session: u64,
+        id: u32,
+        nonce: u64,
+        secret: &[u8; 16],
+        endpoint: SocketAddr,
+        from: SocketAddr,
+    ) -> Option<String> {
+        if !self.badge_owns_endpoint(endpoint)
+            || (endpoint.ip().is_loopback() && !from.ip().is_loopback())
+        {
+            return None;
+        }
+        Some(welcome_seal(
+            self.badges.host_key.as_ref()?,
+            session,
+            id,
+            nonce,
+            secret,
+            endpoint,
+        ))
+    }
+
+    fn badge_owns_endpoint(&self, endpoint: SocketAddr) -> bool {
+        let Some(local) = self.local_addr() else {
+            return false;
+        };
+        if endpoint.ip().is_unspecified() {
+            return false;
+        }
+        if self.bridge.as_ref().and_then(|b| b.public()) == Some(endpoint) {
+            return true;
+        }
+        endpoint.port() == local.port()
+            && (endpoint == local
+                || endpoint.ip() == std::net::IpAddr::V4(Ipv4Addr::LOCALHOST)
+                || addrs::joinable_addresses()
+                    .iter()
+                    .any(|a| std::net::IpAddr::V4(a.ip) == endpoint.ip()))
+    }
+
+    pub(super) fn badge_welcome(&mut self, parts: &[&str], from: SocketAddr) {
+        self.badges.verified_host = self.rebind_secret.and_then(|secret| {
+            // Verify against our actual remote endpoint, never one supplied by the host.
+            welcome_key(
+                self.session,
+                self.my_id,
+                self.nonce,
+                &secret,
+                from,
+                field(parts, 13),
+                field(parts, 14),
+            )
+        });
+        let context = self.badge_context();
+        self.badges.reset_context(context);
+    }
+
+    fn badge_context(&self) -> Option<BadgeContext> {
+        if !self.connected || self.my_id == 0 {
+            return None;
+        }
+        let key = match self.role {
+            Role::Host => self.badges.host_key.as_ref()?.public().try_into().ok()?,
+            Role::Client => self.badges.verified_host?,
+        };
+        Some((self.my_id, key, self.rebind_secret))
     }
 
     /// Only an independently verified, current peer can get the visual badge.
@@ -162,6 +308,29 @@ impl LanSession {
             return;
         }
         let now = Instant::now();
+        // Keep one queued challenge per current peer, and service them at the
+        // same bounded rate instead of silently dropping concurrent viewers.
+        let peers = &self.peers;
+        self.badges
+            .responses
+            .retain(|(id, conn, _)| peers.get(id).is_some_and(|p| p.conn == *conn));
+        if now >= self.badges.next_response {
+            if let Some((sender, _, nonce)) = self.badges.responses.pop_front() {
+                if let (Some(pair), Some((id, host, _))) = (self.badges.signer.as_ref(), context) {
+                    let message = challenge_text(
+                        &host,
+                        hostkey::session_of(&host),
+                        sender,
+                        id,
+                        &self.my_name,
+                        &nonce,
+                    );
+                    let signature = hex(pair.sign(&message).as_ref());
+                    self.badges.next_response = now + PACE;
+                    self.command(sender, &format!("{PROOF}{signature}"));
+                }
+            }
+        }
         let peers = &self.peers;
         self.badges
             .requests
@@ -229,8 +398,8 @@ impl LanSession {
         self.command(id, &format!("{CHALLENGE}{}", hex(&nonce)));
     }
 
-    /// Recognize only these reserved commands at their destination; old hosts
-    /// already relay them without needing a protocol version change.
+    /// Recognize only these reserved commands at their destination. They use
+    /// the existing relay, but badges require an authenticated host welcome.
     pub(super) fn badge_command(&mut self, sender: u32, text: &str) -> bool {
         let nonce = text.strip_prefix(CHALLENGE);
         let proof = text.strip_prefix(PROOF);
@@ -239,7 +408,10 @@ impl LanSession {
         }
         let context = self.badge_context();
         self.badges.reset_context(context);
-        if self.badges.context.is_none() || sender == self.my_id || is_parked(sender) {
+        let Some((_, host, _)) = context else {
+            return true;
+        };
+        if sender == self.my_id || is_parked(sender) {
             return true;
         }
         let Some(peer) = self.peers.get(&sender) else {
@@ -249,14 +421,10 @@ impl LanSession {
         if text == OFFER {
             self.badges.offers.insert(sender, peer.conn);
         } else if let Some(nonce) = nonce.and_then(decode::<16>) {
-            if now >= self.badges.next_response {
-                if let Some(pair) = self.badges.signer.as_ref() {
-                    let message =
-                        challenge_text(self.session, sender, self.my_id, &self.my_name, &nonce);
-                    let signature = hex(pair.sign(&message).as_ref());
-                    self.badges.next_response = now + PACE;
-                    self.command(sender, &format!("{PROOF}{signature}"));
-                }
+            if self.badges.signer.is_some()
+                && !self.badges.responses.iter().any(|(id, _, _)| *id == sender)
+            {
+                self.badges.responses.push_back((sender, peer.conn, nonce));
             }
         } else if let Some(sig) = proof.and_then(decode::<64>) {
             if let Some(r) = self
@@ -265,7 +433,14 @@ impl LanSession {
                 .get_mut(&sender)
                 .filter(|r| r.pending && r.matches(peer) && now.duration_since(r.sent) <= RETRY)
             {
-                let msg = challenge_text(self.session, self.my_id, sender, &r.name, &r.nonce);
+                let msg = challenge_text(
+                    &host,
+                    hostkey::session_of(&host),
+                    self.my_id,
+                    sender,
+                    &r.name,
+                    &r.nonce,
+                );
                 if verifies(&self.badges.keys, &msg, &sig) {
                     r.verified = Some(now);
                     // A proof is one-shot; duplicates cannot extend its validity.
@@ -292,21 +467,102 @@ mod tests {
         let unrelated = pair();
         let keys = [member.public_key().as_ref().try_into().unwrap()];
         let nonce = [42; 16];
-        let msg = challenge_text(7, 2, 3, "Isaac", &nonce);
+        let msg = challenge_text(&[1; 32], 7, 2, 3, "Isaac", &nonce);
         let sig: [u8; 64] = member.sign(&msg).as_ref().try_into().unwrap();
         assert!(verifies(&keys, &msg, &sig));
         assert!(!verifies(&[], &msg, &sig));
         let other_sig = unrelated.sign(&msg).as_ref().try_into().unwrap();
         assert!(!verifies(&keys, &msg, &other_sig));
         for changed in [
-            challenge_text(8, 2, 3, "Isaac", &nonce),
-            challenge_text(7, 4, 3, "Isaac", &nonce),
-            challenge_text(7, 2, 4, "Isaac", &nonce),
-            challenge_text(7, 2, 3, "Impostor", &nonce),
-            challenge_text(7, 2, 3, "Isaac", &[43; 16]),
+            challenge_text(&[2; 32], 7, 2, 3, "Isaac", &nonce),
+            challenge_text(&[1; 32], 8, 2, 3, "Isaac", &nonce),
+            challenge_text(&[1; 32], 7, 4, 3, "Isaac", &nonce),
+            challenge_text(&[1; 32], 7, 2, 4, "Isaac", &nonce),
+            challenge_text(&[1; 32], 7, 2, 3, "Impostor", &nonce),
+            challenge_text(&[1; 32], 7, 2, 3, "Isaac", &[43; 16]),
         ] {
             assert!(!verifies(&keys, &changed, &sig));
         }
+    }
+
+    #[test]
+    fn a_relayed_or_fabricated_welcome_cannot_authorize_another_endpoint() {
+        let host = LanSession::host(0, "host", WorldInfo::default(), true).unwrap();
+        let key = host.badges.host_key.as_ref().unwrap();
+        let endpoint = SocketAddr::from(([127, 0, 0, 1], host.local_addr().unwrap().port()));
+        let attacker: SocketAddr = "203.0.113.99:9000".parse().unwrap();
+        let secret = [3; 16];
+        assert!(host.badge_owns_endpoint(endpoint));
+        assert!(!host.badge_owns_endpoint(attacker));
+        let session = host.session;
+        assert_ne!(key.public(), host.host_key.as_ref().unwrap().public());
+        let hidden = welcome_seal(key, 0, 3, 123, &secret, endpoint);
+        let (public, sig) = hidden.split_once('|').unwrap();
+        assert_eq!(
+            welcome_key(0, 3, 123, &secret, endpoint, public, sig)
+                .unwrap()
+                .as_slice(),
+            key.public()
+        );
+        let seal = welcome_seal(key, session, 3, 123, &secret, endpoint);
+        let (public, sig) = seal.split_once('|').unwrap();
+        assert!(welcome_key(session, 3, 123, &secret, endpoint, public, sig).is_some());
+        assert!(welcome_key(session, 3, 123, &secret, attacker, public, sig).is_none());
+        assert!(welcome_key(session, 4, 123, &secret, endpoint, public, sig).is_none());
+        assert!(welcome_key(session, 3, 124, &secret, endpoint, public, sig).is_none());
+        assert!(welcome_key(session, 3, 123, &[5; 16], endpoint, public, sig).is_none());
+        assert!(welcome_key(session, 3, 123, &secret, endpoint, public, "").is_none());
+        let other = hostkey::HostKey::generate().unwrap();
+        let forged = welcome_seal(&other, session, 3, 123, &secret, attacker);
+        let (public, sig) = forged.split_once('|').unwrap();
+        let forged_key = welcome_key(session, 3, 123, &secret, attacker, public, sig).unwrap();
+        assert_ne!(forged_key.as_slice(), key.public());
+        assert!(
+            host.badge_host_seal(session, 3, 123, &secret, attacker, endpoint)
+                .is_none()
+        );
+        assert!(
+            host.badge_host_seal(session, 3, 123, &secret, endpoint, attacker)
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn unsigned_welcome_does_not_turn_an_official_into_a_signing_oracle() {
+        let addr: SocketAddr = "127.0.0.1:9999".parse().unwrap();
+        let mut official =
+            LanSession::join_addr(vec![addr], None, "official", WorldInfo::default()).unwrap();
+        official.badges.signer = Some(pair());
+        official
+            .peers
+            .insert(2, Peer::new(None, Pose::placeholder(2, "viewer", "")));
+        official.my_id = 3;
+        official.session = 7;
+        official.connected = true;
+        official.rebind_secret = Some([4; 16]);
+        official.badge_welcome(&[], addr);
+        assert!(official.badge_command(2, &format!("{CHALLENGE}{}", hex(&[8; 16]))));
+        assert!(official.badges.responses.is_empty());
+        assert!(official.badge_context().is_none());
+    }
+
+    #[test]
+    fn simultaneous_challenges_are_queued_and_paced() {
+        let mut host = LanSession::host(0, "official", WorldInfo::default(), true).unwrap();
+        host.badges.signer = Some(pair());
+        for id in [2, 3] {
+            host.peers
+                .insert(id, Peer::new(None, Pose::placeholder(id, "viewer", "")));
+            assert!(host.badge_command(id, &format!("{CHALLENGE}{}", hex(&[id as u8; 16]))));
+        }
+        assert_eq!(host.badges.responses.len(), 2);
+        host.tick_badges();
+        assert_eq!(host.badges.responses.len(), 1);
+        host.tick_badges();
+        assert_eq!(host.badges.responses.len(), 1);
+        host.badges.next_response = Instant::now();
+        host.tick_badges();
+        assert!(host.badges.responses.is_empty());
     }
 
     #[test]
@@ -319,7 +575,7 @@ mod tests {
         let mut viewer = LanSession::join_addr(vec![addr], None, "viewer", world).unwrap();
         let key = pair();
         let public = key.public_key().as_ref().try_into().unwrap();
-        host.badges.keys.clear(); // legacy host: relay only
+        host.badges.keys.clear(); // no local credential or badge requests on the host
         host.badges.signer = None;
         official.badges.keys = vec![public];
         official.badges.signer = None;
