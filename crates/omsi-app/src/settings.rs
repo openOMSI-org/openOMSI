@@ -381,12 +381,7 @@ pub struct Settings {
     /// The Enhanced picture's street-scale light - the sky's occlusion by houses and trees
     /// over 18 m and the light the surfaces send to each other: `off` by default, `on`,
     /// or `auto` (on except on a small or shared graphics chip; see `RenderOptions::street_light`).
-    pub street_light: String,
-    /// Phones: `auto` (light once the governor found the device slow), `on` or `off`. Light
-    /// mode: a smaller smallest render scale, cheaper blended surfaces and upscale, and for
-    /// the drive no sun shadows, objects within 600 m and the sim thread.
-    pub light_mode: String,
-    pub light_auto_found: bool,
+    pub street_light: String, pub light_mode: String, pub light_auto_found: bool,
     /// Enhanced: Real-Time Ray Tracing - the sun's shadows, the ambient occlusion and the
     /// reflections traced with hardware ray queries where the card has them (what Enhanced+ was;
     /// a file that says `graphics=enhanced_plus` is read as `enhanced` with this on).
@@ -1576,19 +1571,11 @@ impl Settings {
         omsi_render::FrameGenerationKind::parse(&self.frame_generation).is_some_and(|k| upscaler.is_some_and(|u| k.takes(u)))
     }
 
-    pub fn light(&self) -> bool {
-        light_decision(&self.light_mode, self.light_auto_found)
-    }
-
     pub fn render_options(&self) -> omsi_render::RenderOptions {
         let fsr1 = self.upscaler == "fsr1";
         let render_scale = self.scene_render_scale();
         omsi_render::RenderOptions { msaa: self.msaa, msaa_fallback: 0, anisotropy: self.anisotropy, shadow_size: self.shadow_size, ssao: self.ssao, ssao_cheap: self.ssao_cheap, render_scale, fsr1, temporal: self.temporal_upscaling(), fsr_sharpness: self.fsr_sharpness, dlss_sharpness: self.dlss_sharpness, xr_scale: 1.0, compress_textures: self.texture_compression, gpu_texture_compression: self.gpu_texture_compression, fxaa: self.post_aa != "off", min_obj_size: self.min_obj_size, max_obj_dist: if self.light() { match self.object_distance() { d if d > 0.0 => d.min(600.0), _ => 600.0 } } else { self.object_distance() }, mirror_enhanced: self.mirror_quality == "enhanced", mirror_shadows: self.mirror_shadows, mirror_particles: self.mirror_particles, omsi_shadow_casters: self.shadow_casters == "omsi", distant_shadows: match self.shadow_distance.as_str() { "far" => 1, "farthest" => 2, _ => 0 }, shadow_blobs: self.shadow_blobs, reflections: self.reflections > 0.0, preview_only: false, classic_only: false, no_enhanced: !matches!(graphics_mode(&self.graphics), "enhanced" | "enhanced_plus"), ray_tracing: self.ray_tracing(), rt_gi: self.ray_tracing() && self.rt_gi, light_shadows: match self.light_shadows.as_str() { "off" => 0, "all" => 2, _ => 1 }, cloud_shadows: self.cloud_shadows, light_glow: self.light_glow, volumetric_fog: self.volumetric_fog, street_light: match self.street_light.as_str() { "on" => Some(true), "off" => Some(false), _ => None }, puddle_reflections: true, max_scene: None, detailed_trees: self.detailed_trees, sun_glow: self.sun_glow, light: self.light() }
     }
-}
-
-fn light_decision(mode: &str, found_slow: bool) -> bool {
-    mode == "on" || (mode == "auto" && found_slow)
 }
 
 #[path = "settings/values.rs"]
@@ -1598,6 +1585,7 @@ pub use values::{
     light_shadows, pad_type, rain_quality, street_light, view_distance,
 };
 
+mod light;
 #[cfg(test)]
 #[rustfmt::skip]
 mod tests;

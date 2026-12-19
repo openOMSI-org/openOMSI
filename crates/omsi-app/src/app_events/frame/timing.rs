@@ -295,12 +295,23 @@ impl App {
                         if self.perf.generation_since.is_none() {
                             self.perf.governor_low += 1;
                         }
-                        if finds_slow(crate::platform::MOBILE, self.settings.light(), self.perf.governor_low, fps, aim.unwrap_or(60.0)) {
-                            log::warn!("frame rate {fps:.0} fps at the smallest render scale: light mode from the next start");
+                        if finds_slow(
+                            crate::platform::MOBILE,
+                            self.settings.light(),
+                            self.perf.governor_low,
+                            fps,
+                            aim.unwrap_or(60.0),
+                        ) {
+                            log::warn!(
+                                "frame rate {fps:.0} fps at the smallest render scale: light mode from the next start"
+                            );
                             // (one line set in the file: a full save from the launcher's defaults put a computer's settings on the phone)
                             let path = omsi_launcher_lib::data_dir().join("settings.cfg");
                             let text = std::fs::read_to_string(&path).unwrap_or_default();
-                            let mut lines: Vec<&str> = text.lines().filter(|l| !l.starts_with("light_auto_found=")).collect();
+                            let mut lines: Vec<&str> = text
+                                .lines()
+                                .filter(|l| !l.starts_with("light_auto_found="))
+                                .collect();
                             lines.push("light_auto_found=1");
                             let _ = std::fs::write(&path, lines.join("\n") + "\n");
                         }

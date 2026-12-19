@@ -4874,6 +4874,18 @@ fn gpu_texture_settings(v: &Value) -> String {
     )
 }
 
+fn push_light_mode(text: &mut String, v: &Value, auto_found: u8) {
+    let mode = v
+        .get("light_mode")
+        .and_then(|x| x.as_str())
+        .unwrap_or("auto");
+    text.push_str(&format!(
+        "light_mode={}\nlight_auto_found={}\n",
+        light_mode(mode),
+        auto_found
+    ));
+}
+
 pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     let b = |k: &str, d: bool| v.get(k).and_then(|x| x.as_bool()).unwrap_or(d) as u8;
     // a number, also as the string a select gives
@@ -5291,15 +5303,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
                 .unwrap_or("off")
         )
     ));
-    text.push_str(&format!(
-        "light_mode={}\nlight_auto_found={}\n",
-        light_mode(
-            v.get("light_mode")
-                .and_then(|x| x.as_str())
-                .unwrap_or("auto")
-        ),
-        b("light_auto_found", false)
-    ));
+    push_light_mode(&mut text, v, b("light_auto_found", false));
     // (experimental: the traced global illumination, with the ray tracing)
     text.push_str(&format!("rt_gi={}\n", b("rt_gi", false)));
     text.push_str(&format!(
