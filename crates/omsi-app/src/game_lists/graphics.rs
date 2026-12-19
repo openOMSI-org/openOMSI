@@ -408,6 +408,7 @@ fn restore_runtime_graphics(
     target.rt_gi = source.rt_gi;
     target.vsync = source.vsync.clone();
     target.max_fps = source.max_fps.clone();
+    target.min_fps = source.min_fps;
     target.max_obj_dist = source.max_obj_dist.clone();
     target.min_obj_size = source.min_obj_size.clone();
     target.mirror_size = source.mirror_size.clone();
