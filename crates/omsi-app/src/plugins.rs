@@ -28,8 +28,11 @@ pub(crate) fn load(disabled: bool, settings: &crate::settings::Settings, map: &s
     if dirs.is_empty() {
         return Plugins::default();
     }
-    let roots: Vec<std::path::PathBuf> =
-        dirs.iter().filter_map(|d| d.parent()).map(|r| r.join("logfile.txt")).collect();
+    let roots: Vec<std::path::PathBuf> = dirs
+        .iter()
+        .filter_map(|d| d.parent())
+        .map(|r| r.join("logfile.txt"))
+        .collect();
     for f in &roots {
         if let Err(e) = std::fs::write(f, LOGFILE_HEADER) {
             log::warn!("{}: {e}", f.display());
@@ -55,7 +58,10 @@ pub(crate) fn load(disabled: bool, settings: &crate::settings::Settings, map: &s
         std::thread::sleep(std::time::Duration::from_secs(3));
         for f in roots {
             use std::io::Write;
-            let done = std::fs::OpenOptions::new().append(true).open(&f).and_then(|mut o| o.write_all(line.as_bytes()));
+            let done = std::fs::OpenOptions::new()
+                .append(true)
+                .open(&f)
+                .and_then(|mut o| o.write_all(line.as_bytes()));
             if let Err(e) = done {
                 log::warn!("{}: {e}", f.display());
             }
@@ -67,7 +73,8 @@ pub(crate) fn load(disabled: bool, settings: &crate::settings::Settings, map: &s
 /// OMSI 2's `logfile.txt`, which plugins such as Grand Paris-Moulon's `GPM.dll` watch:
 /// they read only the lines written after they started, and without the map's "map loaded!"
 /// line GPM.dll keeps its SAE on the login screen (#4293).
-const LOGFILE_HEADER: &str = "====================\r\n    Start logging\r\n====================\r\n\r\n";
+const LOGFILE_HEADER: &str =
+    "====================\r\n    Start logging\r\n====================\r\n\r\n";
 
 fn map_loaded_line(map: &str, time: String) -> String {
     let map = map.replace('/', "\\");

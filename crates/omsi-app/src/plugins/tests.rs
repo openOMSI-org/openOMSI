@@ -8,7 +8,14 @@ fn disabled_session_accepts_cli_flag_and_returns_no_plugins() {
     assert!(!normal.no_plugins);
     let disabled = crate::cli::Args::try_parse_from(["openomsi", "--no-plugins"]).unwrap();
     assert!(disabled.no_plugins);
-    assert!(load(disabled.no_plugins, &crate::settings::Settings::default(), "").is_empty());
+    assert!(
+        load(
+            disabled.no_plugins,
+            &crate::settings::Settings::default(),
+            ""
+        )
+        .is_empty()
+    );
 }
 
 fn snapshot(info: Vec<(&'static str, InfoValue)>) -> Io<'static> {
@@ -192,7 +199,10 @@ fn info_names_the_stops_on_either_side_of_the_bus() {
 #[test]
 fn logfile_says_the_map_loaded_as_omsi_does() {
     // GPM.dll's own test: `.+?(Information: ).+?(...|Grand Paris-Moulon).+?(map loaded!)`
-    for map in ["maps/Grand Paris-Moulon/global.cfg", "maps/Grand Paris-Moulon"] {
+    for map in [
+        "maps/Grand Paris-Moulon/global.cfg",
+        "maps/Grand Paris-Moulon",
+    ] {
         assert_eq!(
             super::map_loaded_line(map, "18:03:35".into()).trim_end(),
             "0 18:03:35 -  -       Information: maps\\Grand Paris-Moulon\\global.cfg map loaded!"
