@@ -1,5 +1,7 @@
 //! The weather of a session: its `.owt` file, the sky and clouds it makes, and how wet the streets are.
 
+use std::io::Write;
+
 use super::*;
 
 // (the cloud kinds, a hand-set weather's text and the METAR airports: omsi_content::weather_choice)
@@ -18,8 +20,117 @@ pub(crate) fn load_weather(args: &Args) -> omsi_content::weather::Weather {
     load_weather_run(args).0
 }
 
-fn load_map_climate(args: &Args) -> Option<ClimateStats> {
-    ClimateStats::for_map(&args.map, &args.root)
+fn load_map_climate(args: &Args) -> (Option<ClimateStats>, Option<[f32; 366]>) {
+    let (stats, cache) = (
+        ClimateStats::for_map(&args.map, &args.root),
+        ClimateStats::cache_for_map(&args.map, &args.root),
+    );
+    if let Some(ref s) = stats
+        && cache.is_none()
+    {
+        // unwrap() cannot fail here since we know that the stats file exists
+        let climate_cfg_path = ClimateStats::climate_file_path(&args.map, &args.root).unwrap();
+        let climate_cfg_timestamp = std::fs::metadata(climate_cfg_path)
+            .map(|md| {
+                md.modified().map(|ts| {
+                    ts.duration_since(std::time::UNIX_EPOCH)
+                        .unwrap_or(std::time::Duration::ZERO)
+                })
+            })
+            .flatten()
+            .unwrap_or(std::time::Duration::ZERO)
+            .as_millis();
+        let clock = omsi_sim::SimClock {
+            year: 2001,
+            day_of_year: 1,
+            timegap: 1.0 / 60.0,
+            ..Default::default()
+        };
+        let cache = omsi_weather::weather_model::WeatherModel::mean_daily_precipitation(&clock, s);
+        // the path the reader looks for the cache at first (ClimateStats::cache_for_map)
+        let Some(cp) = ClimateStats::cache_file_path(&args.map, &args.root) else {
+            log::warn!("openomsi_climate_cache.cfg: the map path has no folder, cache not written");
+            return (stats, Some(cache));
+        };
+        write_climate_cache(&cp, &cache, climate_cfg_timestamp);
+        (stats, Some(cache))
+    } else {
+        (stats, cache)
+    }
+}
+
+/// Writes the precipitation cache to `cp`, through a temporary file next to it and a
+/// rename: `File::create` on the target alone empties the cache already there before a
+/// single byte of the new one lands, so a failure half-way (a crash, a full disk) would
+/// destroy it.
+fn write_climate_cache(cp: &Path, cache: &[f32; 366], climate_cfg_timestamp: u128) {
+    let tmp = cp.with_extension("cfg.tmp");
+    let mut f = match std::fs::File::create(&tmp) {
+        Ok(f) => f,
+        Err(e) => {
+            log::warn!(
+                "writing openomsi_climate_cache.cfg: cannot create {:?}: {e}",
+                cp
+            );
+            return;
+        }
+    };
+    let v = omsi_weather::weather_model::WeatherModel::MODEL_VERSION;
+    let place = omsi_sim::daylight::place();
+    let _ = writeln!(f, "[model_version]").map_err(|e| {
+        log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}")
+    });
+    let _ = writeln!(f, "{}", v).map_err(|e| {
+        log::warn!("writing openomsi_climate_cache.cfg: cannot write the version {v}: {e}")
+    });
+    let _ = writeln!(f, "[map_location]").map_err(|e| {
+        log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}")
+    });
+    let _ = writeln!(f, "{}", place.lat_deg as f32).map_err(|e| {
+        log::warn!(
+            "writing openomsi_climate_cache.cfg: cannot write the latitude {}: {e}",
+            place.lat_deg as f32
+        )
+    });
+    let _ = writeln!(f, "{}", place.lon_deg as f32).map_err(|e| {
+        log::warn!(
+            "writing openomsi_climate_cache.cfg: cannot write the longitude {}: {e}",
+            place.lon_deg as f32
+        )
+    });
+    let _ = writeln!(f, "[climate_cfg_timestamp]").map_err(|e| {
+        log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}")
+    });
+    let _ = writeln!(f, "{}\n", climate_cfg_timestamp).map_err(|e| {
+        log::warn!(
+            "writing openomsi_climate_cache.cfg: cannot write the timestamp {climate_cfg_timestamp}: {e}"
+        )
+    });
+    let _ = writeln!(f, "[daily_precip]").map_err(|e| {
+        log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}")
+    });
+    for &c in cache {
+        let _ = writeln!(f, "{}", c).map_err(|e| {
+            log::warn!("writing openomsi_climate_cache.cfg: cannot write the value {c}: {e}")
+        });
+    }
+    let flushed = f
+        .flush()
+        .map_err(|e| log::warn!("writing openomsi_climate_cache.cfg: cannot flush: {e}"));
+    drop(f);
+    if flushed.is_ok() {
+        // the cache in place only once it is whole
+        if let Err(e) = std::fs::rename(&tmp, cp) {
+            log::warn!(
+                "writing openomsi_climate_cache.cfg: cannot move {:?} to {:?}: {e}",
+                tmp,
+                cp
+            );
+            let _ = std::fs::remove_file(&tmp);
+        }
+    } else {
+        let _ = std::fs::remove_file(&tmp);
+    }
 }
 
 /// [`load_weather`], and the physical model's run when the weather is the model's, for the
@@ -38,9 +149,11 @@ pub(crate) fn load_weather_run(
     }
     // no weather chosen, or `natural`: the physical model (weather_model.rs)
     if crate::weather_model::is_natural(args.weather.as_deref()) {
+        let (climate_stats, climate_cache) = load_map_climate(args);
         let (run, w) = crate::weather_model::ModelRun::start(
             &crate::situation::start_clock(args),
-            &load_map_climate(args),
+            &climate_stats,
+            &climate_cache,
         );
         omsi_sim::host::set_ambient_weather(w.temp.0, w.temp.1);
         crate::weather_setup::publish_page_weather(&w);
