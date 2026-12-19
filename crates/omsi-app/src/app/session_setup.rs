@@ -449,6 +449,7 @@ pub(crate) struct SessionBuild {
     queue: wgpu::Queue,
     format: wgpu::TextureFormat,
     announce_drive: bool,
+    pub(crate) surface_owed: bool,
     native: bool,
 }
 
@@ -542,6 +543,7 @@ impl App {
                     queue,
                     format,
                     announce_drive,
+                    surface_owed: false,
                     native,
                 });
             }
@@ -589,6 +591,9 @@ impl App {
                         {
                             surface.resize(renderer, size.width, size.height);
                         }
+                    }
+                    if build.surface_owed {
+                        self.resumed_impl(event_loop);
                     }
                     self.finish_session_setup(build.announce_drive);
                 }

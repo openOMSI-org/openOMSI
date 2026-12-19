@@ -2,17 +2,25 @@
 // Keep the default for shared renderers and Vanilla+.
 const CLASSIC_PBR_ENABLED: bool = true;
 
-@fragment
-fn fs_main(packed: SceneInput) -> @location(0) vec4<f32> {
+fn main_vanilla(packed: SceneInput) -> vec4<f32> {
     let in = unpack_scene_varyings(packed);
     var unused = 0.0;
     return shade_vanilla(in, &unused, camera.cam_pos.xyz);
 }
 
-// Light mode: the blended no-write kinds with one texture read and the sun alone.
+@fragment
+fn fs_main(packed: SceneInput) -> @location(0) vec4<f32> {
+    return main_vanilla(packed);
+}
+
+// Light mode: roads' and surfaces' blends with one texture read and the sun alone; glass, rain,
+// decals, terrain and night-mapped materials keep `shade_vanilla`.
 @fragment
 fn fs_cheap_blend(packed: SceneInput) -> @location(0) vec4<f32> {
     let in = unpack_scene_varyings(packed);
+    if (!(in.params2.w > 0.5 && in.params2.w < 1.5) || material.extra.x > 0.5 || material.extra.w > 0.5) {
+        return main_vanilla(packed);
+    }
     let duv = tex_address(in.uv);
     let tex = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, camera.lod.x + road_mip_bias(in.params2.w, material.extra.x > 0.5)), duv);
     let n = safe_normal(in.normal);
@@ -20,7 +28,11 @@ fn fs_cheap_blend(packed: SceneInput) -> @location(0) vec4<f32> {
         + camera.sky_color.rgb * (0.5 + 0.5 * n.z) + camera.ambient.xyz;
     let lit = tex.rgb * material.color.rgb * clamp(light, vec3<f32>(0.0), vec3<f32>(1.0));
     let f = clamp(1.0 - exp(-fog_distance(in.world) * camera.fog.w), 0.0, 1.0);
-    var a = tex.a * material.color.a;
+    var a = tex.a;
+    if (material.params.z > 0.5) {
+        a = select(1.0, sample_transmap(tex_address(in.uv - in.params.zw)).a, material.params.w > 0.5);
+    }
+    a = select(a, 0.0, material.params.x > 2.5 && a < ALPHA_REF) * material.color.a;
     if (material.params.x < 0.5) {
         a = 1.0;
     }
