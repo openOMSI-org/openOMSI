@@ -433,7 +433,10 @@ impl App {
                 if self.view == "outside" {
                     let back = name == "view_interiorcam_minus";
                     if let Some(msg) = crate::on_foot::change_driving_end(p, back) {
-                        self.service_msg = Some((msg, 2.5));
+                        // (`notes_camera` off: the end still changes, only its card stays away)
+                        if self.settings.notes_camera {
+                            self.service_msg = Some((msg, 2.5));
+                        }
                         self.sync_view_look();
                     }
                     return true;
@@ -462,11 +465,15 @@ impl App {
                     let n = *c + 1;
                     // (the camera left keeps its look, the one taken finds its own again)
                     self.sync_view_look();
-                    let message = format!(
-                        "{} camera {n} of {count}",
-                        if pax { "Passenger" } else { "Driver" }
-                    );
-                    self.service_msg = Some((omsi_ui::tr(&message).into_owned(), 2.0));
+                    // (a driver who looks round all the time can do without the card, and
+                    // keep the other notes - the change due among them: `notes_camera`)
+                    if self.settings.notes_camera {
+                        let message = format!(
+                            "{} camera {n} of {count}",
+                            if pax { "Passenger" } else { "Driver" }
+                        );
+                        self.service_msg = Some((omsi_ui::tr(&message).into_owned(), 2.0));
+                    }
                 }
             }
             // OMSI's quick menu from a key that is no Shift, Ctrl or Alt (a tap of one of

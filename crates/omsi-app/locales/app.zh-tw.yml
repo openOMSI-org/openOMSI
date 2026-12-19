@@ -2325,6 +2325,8 @@
 "Notes: the bus's own messages": "提示：公車本身的訊息"
 "Notes: the end of a trip": "提示：班次結束"
 "Notes: tickets and change": "提示：車票與找零"
+"Notes: camera switches": "提示：切換視角"
+"Which interior camera or driving end you switched to": "切換到的車內視角或駕駛室"
 "Notes: tickets and change on the right": "Notes: tickets and change on the right"
 "The handbrake, the engine, a door: what keeps the bus standing": "手煞車、引擎、車門：讓公車停住的原因"
 "What the bus's scripts write on the screen, the announcements among them": "公車腳本顯示在畫面上的內容，包括廣播"

@@ -1347,6 +1347,8 @@
 "Notes: the bus's own messages": "บันทึก: ข้อความของรถบัส"
 "Notes: the end of a trip": "บันทึก: จบเที่ยววิ่ง"
 "Notes: tickets and change": "บันทึก: ตั๋วและเงินทอน"
+"Notes: camera switches": "บันทึก: การสลับกล้อง"
+"Which interior camera or driving end you switched to": "กล้องภายในหรือห้องขับที่สลับไป"
 "Notes: tickets and change on the right": "Notes: tickets and change on the right"
 "The handbrake, the engine, a door: what keeps the bus standing": "เบรกมือ เครื่องยนต์ ประตู: สิ่งที่ทำให้รถบัสไม่ขยับ"
 "What the bus's scripts write on the screen, the announcements among them": "สิ่งที่สคริปต์ของรถบัสเขียนบนจอ รวมถึงประกาศ"

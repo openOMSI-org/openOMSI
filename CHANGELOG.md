@@ -60,6 +60,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   such buses they kept before when they start. A new setting, *Share my bus with other players*
   (on by default), lets you keep your own bus to yourself. See
   [Sharing and paid content](docs/MULTIPLAYER.md#sharing-and-paid-content).
+- **The camera cards can be switched off on their own**: *Notes: camera switches*, under *Driving
+  hints* in the game's *Options → Interface* and in the launcher's settings, hides the "Driver
+  camera 3 of 7" and "Driving end 1 of 2" cards that came with every press of the interior camera
+  keys. The other notes stay, the change due to a passenger among them: before, the only way to be
+  rid of the camera cards was to turn all the notes off. The switch is on by default.
 
 ### Fixes
 

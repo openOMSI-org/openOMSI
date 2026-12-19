@@ -1296,29 +1296,6 @@ fn graphics_brightness_defaults_clamp_and_roundtrip() {
     assert!((game.brightness - 1.75).abs() < 0.0001);
 }
 
-#[test]
-fn the_note_kinds_go_round_the_file() {
-    let mut s = Settings::desktop();
-    (
-        s.notes_driving,
-        s.notes_script,
-        s.notes_trip,
-        s.notes_tickets,
-        s.notes_tickets_right,
-    ) = (false, true, false, true, true);
-    let back = Settings::from_text(&s.to_text());
-    assert_eq!(
-        (
-            back.notes_driving,
-            back.notes_script,
-            back.notes_trip,
-            back.notes_tickets,
-            back.notes_tickets_right
-        ),
-        (false, true, false, true, true)
-    );
-}
-
 /// DLSS's sharpening: 25 % unless set (the fixed amount it had before), kept through the
 /// launcher's file and handed to the renderer.
 #[test]
@@ -1490,3 +1467,6 @@ fn the_mirror_panels_following_the_indicators_is_off_at_first_and_kept() {
 mod pack_options;
 
 mod ai_parked;
+
+/// The note kinds (`notes_*`), the camera cards among them.
+mod notes;

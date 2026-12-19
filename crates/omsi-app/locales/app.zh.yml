@@ -2318,6 +2318,8 @@
 "Notes: the bus's own messages": "提示：公交车自身的消息"
 "Notes: the end of a trip": "提示：班次结束"
 "Notes: tickets and change": "提示：车票与找零"
+"Notes: camera switches": "提示：切换视角"
+"Which interior camera or driving end you switched to": "切换到的车内视角或驾驶室"
 "Notes: tickets and change on the right": "Notes: tickets and change on the right"
 "The handbrake, the engine, a door: what keeps the bus standing": "手刹、发动机、车门：让公交车停住的原因"
 "What the bus's scripts write on the screen, the announcements among them": "公交车脚本显示在屏幕上的内容，包括广播"

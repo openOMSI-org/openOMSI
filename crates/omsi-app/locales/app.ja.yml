@@ -1640,6 +1640,8 @@
 "Notes: the bus's own messages": "通知：バス自身のメッセージ"
 "Notes: the end of a trip": "通知：便の終わり"
 "Notes: tickets and change": "通知：乗車券とおつり"
+"Notes: camera switches": "通知：カメラの切り替え"
+"Which interior camera or driving end you switched to": "切り替えた車内カメラや運転台"
 "Notes: tickets and change on the right": "Notes: tickets and change on the right"
 "The handbrake, the engine, a door: what keeps the bus standing": "サイドブレーキ・エンジン・ドア：バスを止めているもの"
 "What the bus's scripts write on the screen, the announcements among them": "バスのスクリプトが画面に表示する内容（アナウンスを含む）"

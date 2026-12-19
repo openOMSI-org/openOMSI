@@ -124,6 +124,7 @@ pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
         "touch_steer_calm" => s.touch_steer_calm,
         "metar_sun_sync" => s.metar_sun_sync,
         "notes_tickets_right" => s.notes_tickets_right,
+        "notes_camera" => s.notes_camera,
         "window_frost" => s.window_frost,
         "hud_safe_area" => s.hud_safe_area,
         "ground_bump" => s.ground_bump,
@@ -180,6 +181,10 @@ pub(super) fn toggle_set_more(
         "notes_tickets_right" => {
             app.settings.notes_tickets_right = on;
             Some(("notes_tickets_right", bit))
+        }
+        "notes_camera" => {
+            app.settings.notes_camera = on;
+            Some(("notes_camera", bit))
         }
         "window_frost" => {
             app.settings.window_frost = on;
