@@ -1044,7 +1044,7 @@ pub fn weather_dimming(e_nat: f32, e_clear: f32, sun_z: f32) -> f32 {
 /// night's own exposure by the end of the twilight (a sun 12° under the horizon), so that
 /// the blue hour reads as dusk and not as a dimmed day. `sun_z` is the sine of the elevation.
 pub fn twilight_dimming(sun_z: f32) -> f32 {
-    let after_sunset = 1.0 - smoothstep(-0.05, 0.035, sun_z);
+    let after_sunset = 1.0 - smoothstep(-0.05, 0.0, sun_z);
     (-2.0 * after_sunset * smoothstep(-0.21, -0.09, sun_z)).exp2()
 }
 
@@ -1186,6 +1186,14 @@ mod tests {
             (0.1..0.6).contains(&lamp) && (0.0004..0.03).contains(&sky),
             "lamp {lamp} sky {sky}"
         );
+    }
+
+    #[test]
+    fn twilight_dims_only_after_the_sun_is_down() {
+        assert_eq!(twilight_dimming(0.0), 1.0);
+        assert_eq!(twilight_dimming(0.5), 1.0);
+        assert!(twilight_dimming(-0.05) < 0.3);
+        assert_eq!(twilight_dimming(-0.5), 1.0);
     }
 
     #[test]
