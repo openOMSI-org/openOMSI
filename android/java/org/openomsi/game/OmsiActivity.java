@@ -183,14 +183,25 @@ public class OmsiActivity extends NativeActivity {
         return dir == null ? "" : dir.getPath();
     }
 
-    /** Its OMSI 2 has at least one map (maps/<name>/global.cfg). */
+    /** Its OMSI 2 has at least one map (maps/<name>/global.cfg, any letter case like the game). */
     static boolean hasMap(File folder) {
-        File[] maps = new File(folder, "OMSI 2/maps").listFiles();
-        if (maps == null) return false;
-        for (File m : maps) {
-            if (new File(m, "global.cfg").isFile()) return true;
+        File maps = child(new File(folder, "OMSI 2"), "maps");
+        File[] all = maps == null ? null : maps.listFiles();
+        if (all == null) return false;
+        for (File m : all) {
+            File cfg = child(m, "global.cfg");
+            if (cfg != null && cfg.isFile()) return true;
         }
         return false;
+    }
+
+    private static File child(File dir, String name) {
+        File[] all = dir.listFiles();
+        if (all == null) return null;
+        for (File f : all) {
+            if (f.getName().equalsIgnoreCase(name)) return f;
+        }
+        return null;
     }
 
     /** Not in the Google Play build (scripts/build-android.sh takes the permission out). */
