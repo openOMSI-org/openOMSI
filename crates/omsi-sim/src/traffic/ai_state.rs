@@ -2,7 +2,6 @@
 //! it wants (curves, leads, lights, stops) and the command it gives its body.
 
 use super::*;
-
 mod reversing;
 
 /// How far ahead (m) a car decides which way it goes: far enough to signal a turn in good
@@ -29,8 +28,7 @@ pub struct AiState {
     pub speed: f32,
     /// Reverse speed target (m/s, positive magnitude); None means normal forward driving.
     pub reverse_target: Option<f32>,
-    /// How far back the car may still go while reversing (m): the step never goes beyond
-    /// it, whatever the speed.
+    /// How far back the car may still go while reversing (m), whatever its speed.
     pub reverse_limit: f32,
     pub max_speed_kmh: f32,
     pub accel: f32,
