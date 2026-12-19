@@ -25,7 +25,10 @@ pub struct World {
     /// Where the glass of the player bus mirror N is and which way the picture's u and v run
     /// over it (middle, position per u, position per v; the bus's frame), from the mesh that
     /// shows it: how the panels that copy the mirrors turn the picture.
-    pub mirror_glass: Mutex<Vec<Option<MirrorGlass>>>,
+    pub mirror_glass: Mutex<Vec<Vec<MirrorGlass>>>,
+    /// Per mirror: since when its glass has stayed below the next smaller size tier
+    /// (the mirrors' dynamic size hysteresis, see `render_mirrors` in the app).
+    pub mirror_tier_below: Mutex<Vec<Option<std::time::Instant>>>,
     pub(super) object_types: Mutex<HashMap<String, Option<Arc<ObjectType>>>>,
     pub(super) spline_types: Mutex<HashMap<String, Option<Arc<SplineType>>>>,
     /// The types being read right now (see `OnceByKey`).
@@ -576,11 +579,12 @@ fn model_lights_into(
             }
             seq += 1;
             // the fading variable: 0 dark, 1 normal, 2 double (times the factor), as far as
-            // the lamp has come on or gone out (`timeconst`)
+            // the lamp has come on or gone out (`timeconst`). A factor of 0 keeps the lamp
+            // dark: St-Servan's lamp posts declare their lamps with one, 8 m above the arms
+            // the map stacks up into masts, and lit they floated in the sky (#3716).
             let b = match fades.get(first_li + k) {
                 Some(f) => *f,
-                None => (value_of(&l.variable) * if l.factor > 0.0 { l.factor } else { 1.0 })
-                    .clamp(0.0, 2.0),
+                None => (value_of(&l.variable) * l.factor).clamp(0.0, 2.0),
             };
             if !(b > 0.0) || !b.is_finite() {
                 continue;
@@ -718,6 +722,7 @@ fn vehicle_coronas_keep_interior_lamps_on_the_original_path() {
                     dir: [0.0, 1.0, 0.0],
                     size: 0.2,
                     variable: "lights_abbl".into(),
+                    factor: 1.0,
                     cone: true,
                     cone_outer: 60.0,
                     ..Default::default()

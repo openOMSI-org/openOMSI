@@ -96,7 +96,14 @@ fn wine_drives() -> Vec<PathBuf> {
 pub fn candidates() -> Vec<PathBuf> {
     let mut tried: Vec<PathBuf> = Vec::new();
     let mut bases: Vec<PathBuf> = Vec::new();
-    // a phone: the shared storage, where a copy of the game is put by cable or file manager
+    // a phone or a tablet: the content folder, where a copy of the game is put by cable or file
+    // manager (on iOS the app's own Documents, which the Files app shows as "openOMSI")
+    if cfg!(any(target_os = "android", target_os = "ios")) {
+        if let Some(c) = crate::flags::OMSI_CONTENT.live_os() {
+            bases.push(PathBuf::from(c));
+        }
+    }
+    // Android: the shared storage, where a copy of the game is put by cable or file manager
     // (openOMSI's own folder first, where the app asks for it)
     if cfg!(target_os = "android") {
         for s in ["/storage/emulated/0", "/sdcard"] {
@@ -105,13 +112,6 @@ pub fn candidates() -> Vec<PathBuf> {
             bases.push(s.join("Download"));
             bases.push(s.join("Games"));
             bases.push(s);
-        }
-    }
-    // an iPhone or an iPad: the app's own Documents (the content folder, which the Files app
-    // shows as "openOMSI"), where a copy of the game is put by the Files app or the Finder
-    if cfg!(target_os = "ios") {
-        if let Some(c) = crate::flags::OMSI_CONTENT.live_os() {
-            bases.push(PathBuf::from(c));
         }
     }
     if let Ok(exe) = std::env::current_exe() {

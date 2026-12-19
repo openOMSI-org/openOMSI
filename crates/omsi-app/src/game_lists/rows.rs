@@ -93,6 +93,17 @@ pub(crate) fn slider_row(
     Some((row(name, 'v', &fmt(now), desc, Some(frac)), id.to_string()))
 }
 
+/// The "Full lock at" slider's value: the whole wheel (OMSI), as the bus (1:1), or degrees.
+pub(crate) fn wheel_lock_label(v: f32) -> String {
+    if v == crate::settings::WHEEL_LOCK_BUS {
+        "1:1".into()
+    } else if v < 45.0 {
+        "OMSI".into()
+    } else {
+        format!("{v:.0}°")
+    }
+}
+
 /// The values a slider's setting runs through.
 pub(super) fn steps_of(verb: &str) -> Option<Vec<f32>> {
     Some(match verb {
@@ -145,7 +156,8 @@ pub(super) fn steps_of(verb: &str) -> Option<Vec<f32>> {
         "cab_wheel_rotation" => std::iter::once(0.0)
             .chain((6..=60).map(|v| v as f32 * 30.0))
             .collect(),
-        "wheel_lock" => std::iter::once(0.0)
+        "wheel_lock" => [0.0, crate::settings::WHEEL_LOCK_BUS]
+            .into_iter()
             .chain((2..=60).map(|v| v as f32 * 30.0))
             .collect(),
         "fov" => std::iter::once(0.0)

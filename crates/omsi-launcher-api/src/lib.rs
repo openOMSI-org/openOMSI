@@ -8,6 +8,7 @@
 mod addons;
 mod folders;
 pub mod i18n;
+mod photos;
 mod plugin_catalog;
 mod steam;
 mod timetable;
@@ -1000,6 +1001,10 @@ fn arg<T: serde::de::DeserializeOwned>(args: &Value, name: &str) -> Result<T, St
 /// nothing there (#2513, #2526, #2567). No path: the shared storage (or the home folder).
 fn list_dir(path: Option<String>, archives: bool) -> Answer {
     let start = || {
+        // (the Google Play build may read nothing but its own folder)
+        if let Some(own) = core::content_dir().filter(|_| omsi_platform::updater::STORE_BUILD) {
+            return own;
+        }
         ["/storage/emulated/0", "/sdcard"]
             .iter()
             .map(std::path::PathBuf::from)
@@ -1370,6 +1375,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
 /// Run a command that answers bytes (the bus preview's pictures).
 pub fn call_bytes(cmd: &str, args: &Value, p: &dyn Platform) -> Result<Vec<u8>, String> {
     match cmd {
+        "backdrop_photo" => photos::backdrop_photo(),
         "content_picture" => {
             content_picture(&arg::<String>(args, "path")?).ok_or_else(|| "not found".to_string())
         }

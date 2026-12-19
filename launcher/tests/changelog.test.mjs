@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { blocks, inline, compareVersions, freshVersions } from '../ui/js/markdown.js';
+import { createReleaseCache } from '../ui/js/home-news.js';
+import { blocks, inline, compareVersions, freshVersions, headlines } from '../ui/js/markdown.js';
 
 test('release notes as the release script writes them', () => {
   const notes = '**openOMSI 0.3.42**\n\n> **Beta, for testing.** Report what breaks\n> in an issue.\n\n### New\n\n- **Remote cockpit**: the game serves a page\n  on your home network.\n  - a nested point\n- `OMSI_NO_SPLINE_HOLES` and [the page](https://github.com/openOMSI-org/openOMSI)\n\n---\n<!-- hidden -->\nLast line\r\ngoes on.';
@@ -114,4 +115,44 @@ test('the changelog adds no interface text the translations lack', () => {
     'Asking GitHub for the releases…', 'The list of versions could not be read.', 'No release to choose from']) {
     assert(yml.includes('\n' + JSON.stringify(key) + ':\n'), key);
   }
+});
+
+test('the Home page shows the bold start of the first items of a release', () => {
+  const notes = '**openOMSI 0.3.59**\n\n### New and improved\n\n- **Settings by topic**: short pages.\n  - **a nested point** is left out\n- `plain` items have no headline\n- **Cruise control on Num0**: holds the speed.\n\n### Fixed\n\n- **Doors**: close again.\n- **Never shown**: three is the most.';
+  assert.deepEqual(headlines(notes), ['Settings by topic', 'Cruise control on Num0', 'Doors']);
+  assert.deepEqual(headlines(notes, 1), ['Settings by topic']);
+  assert.deepEqual(headlines(''), []);
+  assert.deepEqual(headlines(undefined), []);
+});
+
+test('Home can leave and return while its one versions request is pending', async () => {
+  let resolve;
+  let requests = 0;
+  const cache = createReleaseCache(() => {
+    requests++;
+    return new Promise((r) => { resolve = r; });
+  });
+  const old = [], current = [];
+  const leave = cache.subscribe((list) => old.push(list));
+  await Promise.resolve();
+  leave();
+  const updated = new Promise((done) => cache.subscribe((list) => { current.push(list); done(); }));
+  const list = [{ version: '0.3.61', notes: 'news' }];
+  resolve({ list });
+  await updated;
+  assert.equal(requests, 1);
+  assert.deepEqual(old, []);
+  assert.deepEqual(current, [list]);
+  assert.equal(cache.read(), list);
+  const revisited = await new Promise((done) => cache.subscribe(done));
+  assert.equal(revisited, list);
+  assert.equal(requests, 1);
+});
+
+test('Home versions failures settle for every visit without repeated requests', async () => {
+  let requests = 0;
+  const cache = createReleaseCache(() => { requests++; throw new Error('offline'); });
+  assert.deepEqual(await new Promise((done) => cache.subscribe(done)), []);
+  assert.deepEqual(await new Promise((done) => cache.subscribe(done)), []);
+  assert.equal(requests, 1);
 });

@@ -3595,6 +3595,7 @@ dependencies = [
  "objc2 0.6.5",
  "omsi-admin",
  "omsi-audio",
+ "omsi-bench",
  "omsi-career",
  "omsi-cfg",
  "omsi-content",
@@ -3673,6 +3674,15 @@ dependencies = [
  "parking_lot 0.13.0",
  "symphonia",
  "ureq",
+]
+
+[[package]]
+name = "omsi-bench"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "omsi-cfg",
+ "serde_json",
 ]
 
 [[package]]
@@ -3859,6 +3869,7 @@ dependencies = [
  "omsi-cfg",
  "omsi-launcher-core",
  "omsi-net",
+ "omsi-photos",
  "omsi-platform",
  "omsi-serverlist",
  "omsi-steam",
@@ -3925,16 +3936,12 @@ dependencies = [
  "fastrand",
  "image",
  "log",
+ "omsi-photos",
  "omsi-render",
  "omsi-ui",
- "rustls",
  "serde",
  "serde_json",
- "sha2",
  "softbuffer",
- "tempfile",
- "ureq",
- "webpki-roots 1.0.10",
  "wgpu",
  "winit",
 ]
@@ -4080,6 +4087,22 @@ dependencies = [
  "glam",
  "omsi-render",
  "rayon",
+]
+
+[[package]]
+name = "omsi-photos"
+version = "0.1.0"
+dependencies = [
+ "fastrand",
+ "image",
+ "log",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "webpki-roots 1.0.10",
 ]
 
 [[package]]
