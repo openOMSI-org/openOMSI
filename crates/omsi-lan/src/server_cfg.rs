@@ -243,10 +243,13 @@ share_positions = 0
 share_ai = 0
 
 # a player whose bus this server does not have sends it the files that bus uses (the variant
-# and paint driven, not the whole pack); the server keeps them and passes them on to every
-# other player, so nobody sees a stand-in. Taken without asking and kept after a restart
-# (in ~/.openomsi/lan-store). With it on and vehicles empty, the players may choose any bus.
-# 1 = on, 0 = off
+# and paint driven, its sounds and fonts, not the whole pack), unless they turned Share my
+# bus off; the server keeps them (in ~/.openomsi/lan-store, also after a restart) and passes
+# them on to every other player, so nobody sees a stand-in. The files travel encrypted and
+# are kept sealed, but the key is on this machine: the operator can read them. A bus with
+# protected (payware) models, or whose author put a noshare file in its folder, is never sent
+# nor kept; one kept before is removed at the start. With it on and vehicles empty, the
+# players may choose any bus. 1 = on, 0 = off
 accept_uploads = 1
 # days a bus players sent is kept when nobody drives it; when the disk runs short, the buses
 # nobody drives now go first, the least lately used first (no bus is refused for its size)

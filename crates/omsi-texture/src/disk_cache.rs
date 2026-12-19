@@ -321,14 +321,16 @@ fn put_bytes(out: &mut Vec<u8>, b: &[u8]) {
     out.extend_from_slice(b);
 }
 
-fn format_code(f: PixelFormat) -> u8 {
-    match f {
+fn format_code(f: PixelFormat) -> Option<u8> {
+    Some(match f {
         PixelFormat::Rgba8 => 0,
         PixelFormat::Bc1 => 1,
         PixelFormat::Bc2 => 2,
         PixelFormat::Bc3 => 3,
         PixelFormat::Bc7 => 7,
-    }
+        // Native KTX blocks already live in the source file.
+        _ => return None,
+    })
 }
 
 fn format_of(code: u8) -> Option<PixelFormat> {
@@ -340,7 +342,7 @@ fn format_of(code: u8) -> Option<PixelFormat> {
         PixelFormat::Bc7,
     ]
     .into_iter()
-    .find(|&f| format_code(f) == code)
+    .find(|&f| format_code(f) == Some(code))
 }
 
 fn level_size(f: PixelFormat, w: u32, h: u32, l: usize) -> usize {
@@ -379,7 +381,7 @@ fn serialise(key: &Key, t: &TextureData, info: Prepared) -> Option<Vec<u8>> {
     b.extend_from_slice(&t.width.to_le_bytes());
     b.extend_from_slice(&t.height.to_le_bytes());
     if !kept {
-        b.push(format_code(t.format));
+        b.push(format_code(t.format)?);
         b.push(t.has_alpha as u8);
         b.push(t.gpu_mips as u8);
         b.extend_from_slice(&(t.levels.len() as u32).to_le_bytes());
@@ -561,6 +563,8 @@ mod tests {
     const ON: GpuOptions = GpuOptions {
         bc: true,
         compress: true,
+        astc: false,
+        etc2: false,
     };
 
     struct Scratch(PathBuf);
@@ -774,14 +778,17 @@ mod tests {
             GpuOptions {
                 bc: false,
                 compress: false,
+                ..GpuOptions::default()
             },
             GpuOptions {
                 bc: false,
                 compress: true,
+                ..GpuOptions::default()
             },
             GpuOptions {
                 bc: true,
                 compress: false,
+                ..GpuOptions::default()
             },
         ] {
             let fresh = load_gpu_bytes(&bytes, &path, o).unwrap();
@@ -924,6 +931,7 @@ mod tests {
         let other = GpuOptions {
             bc: true,
             compress: false,
+            ..GpuOptions::default()
         };
         let dds = &all[6].1;
         let dpath = write(&s.0, "y.dds", dds);

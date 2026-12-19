@@ -277,6 +277,9 @@ pub(super) struct Mixer {
     pub(super) reverb: Reverb,
     /// The master limiter's gain now (1 = none).
     limiter: f32,
+    /// The master volume now, on its way to the listener's (after the limiter: before it,
+    /// a mix the limiter turns down got back what the slider took off).
+    master: f32,
     cmds: spsc::Consumer<Cmd>,
     back: spsc::Producer<Back>,
     pub(super) shared: Arc<Shared>,
@@ -298,6 +301,7 @@ impl Mixer {
             voices,
             reverb: Reverb::ready(rate, ch),
             limiter: 1.0,
+            master: shared.listener.load().master.max(0.0),
             cmds,
             back,
             shared,
@@ -454,6 +458,25 @@ impl Mixer {
                 }
             }
         }
+        // The master volume, past the limiter so that it turns a loud street down as much as
+        // a quiet one; ramped (as a voice's gain is) so that a pause or a slider does not click.
+        {
+            let target = if listener.master.is_finite() {
+                listener.master.max(0.0)
+            } else {
+                0.0
+            };
+            let m = &mut self.master;
+            for f in 0..frames {
+                *m += (target - *m) * 0.005;
+                if (target - *m).abs() < 1.0e-6 {
+                    *m = target;
+                }
+                for c in 0..ch {
+                    out[f * ch + c] *= *m;
+                }
+            }
+        }
         let muted = self.shared.muted;
         for s in out.iter_mut() {
             *s = if muted { 0.0 } else { s.clamp(-1.0, 1.0) };
@@ -485,7 +508,7 @@ fn mix_voice(
             surround = Some(crate::mixer::surround_gains(listener, d));
         }
     }
-    let target_gain = (v.params.gain * spatial_gain * listener.master).max(0.0);
+    let target_gain = (v.params.gain * spatial_gain).max(0.0);
     if let Some(sb) = v.stream.clone() {
         let lp_alpha = if v.params.lowpass_hz > 0.0 {
             1.0 - (-2.0 * std::f32::consts::PI * v.params.lowpass_hz / dev_rate as f32).exp()

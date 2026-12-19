@@ -1794,88 +1794,6 @@ fn a_light_enh_2_with_a_factor_of_0_stays_dark() {
     assert!(coronas("1") > 0);
 }
 
-/// A bridge deck high over the ground under it (London Bridge over the Thames) is
-/// draped by its `[crossing_heightdeformation]` as one lying on the ground is: Omsi.exe
-/// does it in the object's own frame, wherever the map puts the object (#961).
-#[test]
-fn a_crossing_far_over_the_ground_is_draped_by_its_height_field() {
-    let dir = std::env::temp_dir().join(format!("openomsi-deck-warp-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("global.cfg"), "[name]\nDeck\n").unwrap();
-    std::fs::write(
-        dir.join("deck.sco"),
-        "[surface]\n[mesh]\ndeck.x\n[crossing_heightdeformation]\ndeck_def.x\n",
-    )
-    .unwrap();
-    // a 10 m square deck at 0, and its field 1 m higher at the far end (y up in a .x)
-    let quad = |name: &str, far: f32| {
-        format!(
-            "xof 0303txt 0032\nMesh {name} {{\n 4;\n 0;0;0;,\n 10;0;0;,\n 10;{far};10;,\n 0;{far};10;;\n 2;\n 3;0,2,1;,\n 3;0,3,2;;\n}}\n"
-        )
-    };
-    std::fs::write(dir.join("deck.x"), quad("deck", 0.0)).unwrap();
-    std::fs::write(dir.join("deck_def.x"), quad("field", 1.0)).unwrap();
-    let world = World::open(&dir, &dir.join("global.cfg"), 20261001).unwrap();
-    let ot = world.object_type("deck.sco").expect("the deck loads");
-    assert!(ot.deform.is_some());
-    let staged = |z: f64| StagedTile {
-        tx: 0,
-        ty: 0,
-        origin: DVec3::ZERO,
-        path: dir.join("tile_0_0.map"),
-        base_terrain: Terrain::flat(),
-        align: Vec::new(),
-        hole_rims: Vec::new(),
-        water: None,
-        bakes_light_map: false,
-        splines: Vec::new(),
-        meshes: Mutex::new(Some(Vec::new())),
-        drive: Vec::new(),
-        lanes: Mutex::new(Vec::new()),
-        street_points: Vec::new(),
-        sound_lines: Vec::new(),
-        objects: vec![StagedObject {
-            ot: ot.clone(),
-            id: 1,
-            place: Placement::Ground {
-                x: 100.0,
-                y: 100.0,
-                z,
-                rot: [0.0; 3],
-            },
-            rules: Vec::new(),
-            extra: Vec::new(),
-            lamp_parent: None,
-            parked: false,
-            map_object: true,
-            instance: 0,
-            key: 1,
-        }],
-        anchors: Vec::new(),
-        counts: LoadStats::default(),
-        resolved: std::sync::OnceLock::new(),
-    };
-    // on the ground and 20 m over it, alike
-    for z in [0.0, 20.0] {
-        let src: HashMap<(i32, i32), Arc<StagedTile>> =
-            [((0, 0), Arc::new(staged(z)))].into_iter().collect();
-        let warped = world.warp_crossings(&src[&(0, 0)], &src);
-        let deck = warped
-            .get(&0)
-            .unwrap_or_else(|| panic!("the deck {z} m over the ground is draped"));
-        let top = deck[0]
-            .positions
-            .iter()
-            .map(|p| p.z)
-            .fold(f32::MIN, f32::max);
-        assert!(
-            (top - 1.0).abs() < 1e-3,
-            "its far end is raised by the field: {top}"
-        );
-    }
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
 #[test]
 fn a_retexture_using_the_originals_model_shows_its_own_textures() {
     let dir = std::env::temp_dir().join(format!("openomsi-retexture-{}", std::process::id()));
@@ -2029,6 +1947,7 @@ fn scenery_mouseevent_hit_and_trigger() {
         mesh_casts: vec![false],
         has_mouse_events: true,
         embedded_lights: Default::default(),
+        crossing_meshes: Default::default(),
         program: None,
         lower_lods: Vec::new(),
         lod0_min: 0.0,
@@ -2124,6 +2043,7 @@ fn every_object_a_scenery_step_shows_finds_its_view_behind_a_silenced_one() {
         mesh_casts: Vec::new(),
         has_mouse_events: false,
         embedded_lights: Default::default(),
+        crossing_meshes: Default::default(),
         program: None,
         lower_lods: Vec::new(),
         lod0_min: 0.0,

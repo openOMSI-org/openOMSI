@@ -171,6 +171,9 @@ pub struct BusService {
     moving_up: bool,
     /// The doors closing to pull up onto the berth from behind (`Phase::Closing`).
     pulling_up: bool,
+    /// Left its stop out of the bay and not back in its lane yet (`Phase::Running`): the cars
+    /// behind it go on letting it out until it is (`TrafficSim::let_ai_bus_out`).
+    pub pulling_out: bool,
     /// Pulled up from behind: the doors open again as soon as it stands at the berth.
     reboard: bool,
     /// Seconds it has been at rest on its way to the front stop (`DOCK_SPEED`).
@@ -199,7 +202,7 @@ const UNREACHABLE_AFTER: f32 = 8.0;
 const UNREACHABLE_NEAR: f32 = 12.0;
 /// Pulling out of a bay is held for traffic only when the bus stands this far or more off
 /// the lane's middle (m): one already in line with the lane just drives.
-const ALIGNED: f32 = 0.3;
+pub(super) const ALIGNED: f32 = 0.3;
 /// Where the trip's track runs on more than this past its last stop (m, to a place to stand
 /// on the layover), the trip ends at the end of the track, not at the stop.
 const TRACK_ON: f32 = 30.0;
@@ -418,6 +421,12 @@ impl BusService {
         vehicle.set_var("schedule_active", vehicle.host.schedule_active);
     }
 
+    /// Is the map object `id` a stop this bus still has to serve, or the one it holds the
+    /// berth of (until its rear has left it)?
+    pub fn at_own_stop(&self, id: i64) -> bool {
+        self.stops.iter().any(|s| s.id == id) || self.held.is_some_and(|h| h.0.stop == id)
+    }
+
     pub fn new(stops: Vec<Stop>) -> BusService {
         BusService {
             stops: stops.into(),
@@ -443,6 +452,7 @@ impl BusService {
             put_out: false,
             moving_up: false,
             pulling_up: false,
+            pulling_out: false,
             reboard: false,
             rest_t: 0.0,
             missed: Vec::new(),
@@ -555,6 +565,7 @@ impl BusService {
     fn set_phase(&mut self, p: Phase) {
         self.phase = p;
         self.phase_t = 0.0;
+        self.pulling_out = false;
     }
 
     /// A stop it serves whoever wants it or not: the trip's first (a layover) and last, the
@@ -747,6 +758,7 @@ impl BusService {
         st.signal_time = 2.5;
         // out of the bay, and back in the lane before the next junction
         let lat = st.lateral;
+        self.pulling_out = lat.abs() > ALIGNED;
         if lat.abs() > 0.05 && !ctx.passing {
             let junction = ctx
                 .way
@@ -942,7 +954,11 @@ impl BusService {
                 }
                 here
             }
-            Phase::Running => self.approach(st, vehicle, ctx, berths),
+            Phase::Running => {
+                // (back in its lane: pulled out)
+                self.pulling_out &= st.lateral.abs() > ALIGNED;
+                self.approach(st, vehicle, ctx, berths)
+            }
         }
     }
 

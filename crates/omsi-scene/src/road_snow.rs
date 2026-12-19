@@ -75,8 +75,12 @@ pub fn frame(
     {
         let mut tyres = std::mem::take(&mut snow.tyres);
         tyres.clear();
-        for &(key, v) in vehicles {
-            vehicle_tyres(v, key, &mut tyres);
+        // Wet ruts need the lanes alone. Tyre positions are only consumed when snow is
+        // deep enough to keep tracks; collecting every AI axle in rain was wasted work.
+        if cover > TRACK_MIN_COVER {
+            for &(key, v) in vehicles {
+                vehicle_tyres(v, key, &mut tyres);
+            }
         }
         tracks.update(r, eye, net, &tyres, cover, fallen, wet);
         snow.tyres = tyres;
@@ -281,6 +285,7 @@ pub fn picture_classic(classic: bool) -> bool {
 
 /// A full road cover per second of the heaviest snowfall: ten minutes to close a road.
 const SETTLE_RATE: f32 = 1.0 / 600.0;
+const TRACK_MIN_COVER: f32 = 0.02;
 /// How deep the lanes' ruts show (the traffic of a road that has had any).
 const RUTS: f32 = 0.8;
 
@@ -446,6 +451,12 @@ impl Roofs {
         let now = self.steps;
         let weather = self.weather.unwrap_or(0.0);
         let lying = cover.max(weather);
+        if lying <= 0.0 {
+            // Rain activates the lane-rut field too. With no snow, visiting every AI
+            // roof only created zero-cover entries that the next frame visited again.
+            self.clear();
+            return;
+        }
         for (key, at, speed) in vehicles {
             let r = self.map.entry(key).or_insert_with(|| {
                 RoofSnow::new(
@@ -769,7 +780,7 @@ impl SnowTracks {
             .all(|s| s.drawn || off(s.tile) >= TRACKS_SEEN);
         // the tyres' tracks, from where each touched the road last frame
         let mut now = HashMap::with_capacity(tyres.len());
-        if cover > 0.02 {
+        if cover > TRACK_MIN_COVER {
             let stamp = (fallen.rem_euclid(65536.0)) as u16;
             // the kept tracks the snow has filled since are let go, and the oldest when
             // they would take too much
@@ -1211,6 +1222,9 @@ fn rut_piece(
     }
     work
 }
+
+#[cfg(test)]
+mod regression_tests;
 
 #[cfg(test)]
 mod tests {

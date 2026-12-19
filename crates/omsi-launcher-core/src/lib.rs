@@ -18,6 +18,7 @@ mod graphics_profile_transfer;
 #[cfg(test)]
 mod graphics_profile_transfer_tests;
 pub use game_setting_options::game_setting_options;
+mod ai_settings;
 mod graphics_profiles;
 mod hof_sync;
 pub mod i18n;
@@ -27,6 +28,8 @@ pub mod install;
 pub mod instances;
 pub mod map_uses;
 mod milezero_settings;
+mod setting_defaults;
+use setting_defaults::{added_switch, shared_defaults};
 pub mod mods;
 pub mod optimise;
 pub mod plugin_catalog;
@@ -38,10 +41,12 @@ mod traffic_schedule;
 pub use graphics_profile_transfer::{export_graphics_profile, import_graphics_profile};
 pub use graphics_profiles::*;
 mod situations;
+mod trip_paths;
 mod whole_file;
 pub use situations::{
     SavedSituation, delete_situation, last_situation, rename_situation, saved_situations,
 };
+pub use trip_paths::trip_path;
 
 pub use file_dialog::{pick_file, pick_folder, pick_graphics_profile, pick_hofs, pick_mod};
 pub use hof_sync::{MapHofOffer, add_shared_hofs, share_map_hofs};
@@ -2345,72 +2350,6 @@ pub struct RoadPiece {
     pub path: u16,
 }
 
-/// The route of trip `trip` of the map `map` on `date`: its road pieces and its stops.
-/// The trip's own track (`.ttr`) when it names one - trains, ferries, and the type-1 trips
-/// of mod maps - else the station links between its stops, as the game walks them.
-pub fn trip_path(map: &str, date: &str, trip: &str) -> Result<TripPath> {
-    let map_dir = resolve_content(map)?
-        .parent()
-        .map(|p| p.to_path_buf())
-        .context("map folder")?;
-    let date = if date.trim().is_empty() {
-        DEFAULT_DATE
-    } else {
-        date.trim()
-    };
-    let code = omsi_map::date_code(date)
-        .with_context(|| i18n::trf("'{date}' is not a date (YYYY-MM-DD)", &[("date", &date)]))?;
-    let chrono = omsi_map::active_chrono_dirs(&map_dir, code);
-    let off = omsi_map::chrono_deactivated_lines(&chrono);
-    let data = omsi_timetable::TimetableData::load_with_chrono(&map_dir, &chrono, &off);
-    let mut out = TripPath::default();
-    let Some(t) = data.trips.iter().find(|x| x.is_named(trip.trim())) else {
-        return Ok(out);
-    };
-    // a type-1 trip's stations are its own `[station]` records (all of Novi Sad)
-    out.stops = if t.stations.is_empty() {
-        t.stations_legacy
-            .iter()
-            .filter_map(|r| r.first()?.trim().parse::<i64>().ok())
-            .collect()
-    } else {
-        t.stations.clone()
-    };
-    // the tile of a path step is the index of its entry in `[map]`, as the game reads it
-    let tiles = omsi_map::GlobalCfg::load(&map_dir.join("global.cfg"))
-        .map(|g| g.raw_tiles)
-        .unwrap_or_default();
-    let at = |tile_index: f64| tiles.get(tile_index as usize).copied();
-    let track_name = if t.display_name.trim().is_empty() {
-        t.name.trim()
-    } else {
-        t.display_name.trim()
-    };
-    if let Some(track) = data.tracks.iter().find(|x| {
-        x.path
-            .file_stem()
-            .map(|s| s.to_string_lossy().eq_ignore_ascii_case(track_name))
-            .unwrap_or(false)
-    }) {
-        for e in &track.entries {
-            if e.values.len() < 5 {
-                continue;
-            }
-            if let Some(tile) = at(e.values[2]) {
-                out.route.push(RoadPiece {
-                    tile_x: tile.0,
-                    tile_y: tile.1,
-                    spline: e.values[0] as i64,
-                    path: e.values[1] as u16,
-                });
-            }
-        }
-        return Ok(out);
-    }
-    out.route = link_route(&data, &out.stops, &at);
-    Ok(out)
-}
-
 /// The road pieces a run of stops drives by the map's station links (consecutive links
 /// repeat the piece they share).
 fn link_route(
@@ -3504,36 +3443,6 @@ pub fn settings_from_text(text: Option<&str>) -> Value {
     settings_from_text_on(text, cfg!(any(target_os = "android", target_os = "ios")))
 }
 
-// Voice chat in multiplayer: off until switched on (the microphone is then used with a
-// talk key held, or open).
-fn voice_defaults(v: &mut Value) {
-    v["voice_enabled"] = json!(false);
-    v["voice_mode"] = json!("ptt");
-    v["voice_mic_gain"] = json!(1.0);
-    v["voice_threshold_db"] = json!(-45);
-    v["voice_input_device"] = json!("");
-    v["voice_volume"] = json!(1.0);
-    v["voice_volume_nearby"] = json!(1.0);
-    v["voice_volume_radio"] = json!(1.0);
-    v["voice_range"] = json!(75);
-    v["voice_talker_list"] = json!(true);
-    v["voice_all_off"] = json!(false);
-}
-
-// Keep independent opt-in defaults shared by desktop and phone settings.
-fn passenger_defaults(v: &mut Value) {
-    v["passenger_connections"] = json!(false);
-    v["passenger_transfer_percent"] = json!(20.0);
-    v["passenger_hailing"] = json!(false);
-    v["passenger_full_bus_reaction"] = json!(false);
-    v["pax_short_rides_stand"] = json!(false);
-    // (#4014: the riders' weight on the bus's physics, off by default)
-    v["passenger_mass"] = json!(true);
-    v["passenger_weight_kg"] = json!(75.0);
-    v["passenger_weight_fixed"] = json!(false);
-    v["passenger_weight_spread"] = json!(0.0);
-}
-
 /// Initial values shared by desktop and phone, kept outside the long settings parser.
 fn graphics_and_interface_defaults(v: &mut Value) {
     v["upscaler"] = json!("default");
@@ -3617,7 +3526,7 @@ fn finite_in(val: &str, def: f64, max: f64) -> f64 {
 }
 
 pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
-    let mut v = json!({ "msaa": 2, "anisotropy": 8, "ssao": true, "shadows": true, "shadow_size": 2048, "navigator": true, "ui_opacity": 0.85, "navigator_corner": "bottom-left", "boarding": "auto", "detail_textures": true, "exact_fare": true, "enhanced": false, "graphics": "vanilla_plus", "fullscreen": false, "vsync": true, "volume": 0.6, "drive_keys": "simple", "shortcuts": "", "render_scale": "auto", "view_distance": "auto", "language": "ENG", "video_memory": 0, "texture_compression": true, "gpu_texture_compression": true, "chat": true, "tooltips": true, "name_tags": true, "show_fps": false, "clouds": true, "cloud_quality": "high", "rain_quality": "high", "pax_density": 1.0, "vol_ai": 1.0, "vol_scenery": 1.0, "ambient": true, "vol_ambient": 0.8, "mirror_size": 256, "doppler": true, "driver": true, "max_fps": 0, "min_obj_size": 0.013, "max_obj_dist": "auto" });
+    let mut v = json!({ "msaa": 2, "anisotropy": 8, "ssao": true, "ssao_cheap": false, "shadows": true, "shadow_size": 2048, "navigator": true, "ui_opacity": 0.85, "navigator_corner": "bottom-left", "boarding": "auto", "detail_textures": true, "exact_fare": true, "enhanced": false, "graphics": "vanilla_plus", "fullscreen": false, "vsync": true, "volume": 0.6, "drive_keys": "simple", "shortcuts": "", "render_scale": "auto", "view_distance": "auto", "language": "ENG", "video_memory": 0, "texture_compression": true, "gpu_texture_compression": true, "chat": true, "tooltips": true, "name_tags": true, "show_fps": false, "clouds": true, "cloud_quality": "high", "rain_quality": "high", "pax_density": 1.0, "vol_ai": 1.0, "vol_scenery": 1.0, "ambient": true, "vol_ambient": 0.8, "mirror_size": 256, "doppler": true, "driver": true, "max_fps": 0, "min_obj_size": 0.013, "max_obj_dist": "auto" });
     v["rear_door_boarding"] = json!(false);
     // (#2037: five speakers for the [3d] sounds - set apart, the `json!` above is already as
     // deep as the macro may go)
@@ -3660,7 +3569,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     // system's own (SwiftUI); elsewhere there is only this one
     v["cross_platform_launcher"] = json!(false);
     v["discord_app_id"] = json!("");
-    voice_defaults(&mut v);
+    shared_defaults(&mut v);
     milezero_settings::defaults(&mut v);
     v["remote_cockpit"] = json!(false);
     v["remote_cockpit_port"] = json!(8642);
@@ -3699,12 +3608,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["mirror_shadows"] = json!(false);
     v["mirror_particles"] = json!(false);
     v["mirror_hud"] = json!(0);
-    // an early timetable bus waits only at the stops the timetable times (off: at every
-    // stop, as in OMSI; #1773)
-    v["ai_wait_timed_stops_only"] = json!(false);
-    // nor at those: an early bus waits only at its layover and its last stop (#4557)
-    v["ai_never_wait_early"] = json!(false);
-    v["ai_queue_styles"] = json!(false); // drivers' own patience at a full stop (#4680)
+    ai_settings::defaults(&mut v);
     v["ai_double_parking"] = json!(0.0); // cars stopping with their hazards on (#2372)
     v["ibis_auto_stop"] = json!(false);
     v["pax_bad_driving"] = json!(true);
@@ -3713,7 +3617,6 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["pax_free_drive"] = json!("auto");
     v["pax_board_at_standstill"] = json!(false);
     v["pax_board_when_stopped"] = json!(false);
-    passenger_defaults(&mut v);
     // the arrival half of the stops of a depot file that keeps two recordings per stop
     v["auto_announce"] = json!(false);
     announce_defaults(&mut v);
@@ -3894,6 +3797,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             continue;
         }
         match k.as_str() {
+            s if added_switch(s) => v[&k] = json!(b(val)),
             "pause_quick_actions" | "ui_theme_pack" => v[&k] = json!(val),
             "anisotropy" => v[&k] = json!(val.parse::<i64>().unwrap_or(8).clamp(1, 16)),
             "msaa" | "shadow_size" => v[&k] = json!(val.parse::<i64>().unwrap_or(0)),
@@ -4296,7 +4200,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             "wheel_lock" => {
                 v[&k] = json!(
                     val.parse::<f64>()
-                        .map(|x| if x < 45.0 { 0.0 } else { x.min(2880.0) })
+                        .map(|x| x.min(2880.0) * f64::from(x >= 45.0 || x == 1.0))
                         .unwrap_or(0.0)
                 )
             }
@@ -4638,9 +4542,6 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "mirror_hud_blinkers"
             | "mirror_shadows"
             | "mirror_particles"
-            | "ai_wait_timed_stops_only"
-            | "ai_never_wait_early"
-            | "ai_queue_styles"
             | "ibis_auto_stop"
             | "pax_bad_driving"
             | "pax_no_ticket"
@@ -4656,6 +4557,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "rear_door_boarding"
             | "ambient" => v[&k] = json!(b(val)),
             k if k.starts_with("announce_") => set_announce_setting(&mut v, &k, val),
+            k if ai_settings::SWITCHES.contains(&k) => v[&k] = json!(b(val)),
             "pax_late_tolerance_min" => v[&k] = json!(finite_in(val, 5.0, 120.0)),
             "pax_stamp_reject_percent" => v[&k] = json!(finite_in(val, 0.0, 10.0)),
             "ai_double_parking" => v[&k] = json!(finite_in(val, 0.0, 100.0)),
@@ -4942,6 +4844,15 @@ fn pax_voices(v: &Value) -> &'static str {
         Some("off") => "off",
         _ => "all",
     }
+}
+
+fn gpu_texture_settings(v: &Value) -> String {
+    let b = |k: &str, d: bool| v.get(k).and_then(|x| x.as_bool()).unwrap_or(d) as u8;
+    format!(
+        "gpu_texture_compression={}\nssao_cheap={}\n",
+        b("gpu_texture_compression", true),
+        b("ssao_cheap", false)
+    )
 }
 
 pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
@@ -5295,28 +5206,27 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     ));
     text.push_str(&format!("disable_plugins={}\n", b("disable_plugins", true)));
     // voice chat (the game clamps again when it reads them)
-    {
-        let text_of = |k: &str, d: &str| {
-            v.get(k)
-                .and_then(|x| x.as_str())
-                .map(|x| x.replace(['\n', '\r'], " ").trim().to_string())
-                .unwrap_or_else(|| d.to_string())
-        };
-        text.push_str(&format!(
-            "voice_enabled={}\nvoice_mode={}\nvoice_mic_gain={}\nvoice_threshold_db={}\nvoice_input_device={}\nvoice_volume={}\nvoice_volume_nearby={}\nvoice_volume_radio={}\nvoice_range={}\nvoice_talker_list={}\nvoice_all_off={}\n",
-            b("voice_enabled", false),
-            if text_of("voice_mode", "ptt") == "open" { "open" } else { "ptt" },
-            f("voice_mic_gain", 1.0).clamp(0.0, 4.0),
-            n("voice_threshold_db", -45).clamp(-80, -10),
-            text_of("voice_input_device", ""),
-            f("voice_volume", 1.0).clamp(0.0, 2.0),
-            f("voice_volume_nearby", 1.0).clamp(0.0, 2.0),
-            f("voice_volume_radio", 1.0).clamp(0.0, 2.0),
-            n("voice_range", 75).clamp(5, 1000),
-            b("voice_talker_list", true),
-            b("voice_all_off", false),
-        ));
-    }
+    let text_of = |k: &str, d: &str| {
+        v.get(k)
+            .and_then(|x| x.as_str())
+            .map(|x| x.replace(['\n', '\r'], " ").trim().to_string())
+            .unwrap_or_else(|| d.to_string())
+    };
+    text.push_str(&format!(
+        "voice_enabled={}\nvoice_mode={}\nvoice_mic_gain={}\nvoice_threshold_db={}\nvoice_input_device={}\nvoice_volume={}\nvoice_volume_nearby={}\nvoice_volume_radio={}\nvoice_range={}\nvoice_talker_list={}\nvoice_all_off={}\n",
+        b("voice_enabled", false),
+        if text_of("voice_mode", "ptt") == "open" { "open" } else { "ptt" },
+        f("voice_mic_gain", 1.0).clamp(0.0, 4.0),
+        n("voice_threshold_db", -45).clamp(-80, -10),
+        text_of("voice_input_device", ""),
+        f("voice_volume", 1.0).clamp(0.0, 2.0),
+        f("voice_volume_nearby", 1.0).clamp(0.0, 2.0),
+        f("voice_volume_radio", 1.0).clamp(0.0, 2.0),
+        n("voice_range", 75).clamp(5, 1000),
+        b("voice_talker_list", true),
+        b("voice_all_off", false),
+    ));
+    text.push_str(&format!("share_my_bus={}\n", b("share_my_bus", true)));
     text.push_str(&format!(
         "pause_quick_actions={}\n",
         v.get("pause_quick_actions")
@@ -5345,10 +5255,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     ));
     text.push_str(&resolution_setting_line(v, "resolution"));
     text.push_str(&resolution_setting_line(v, "fullscreen_resolution"));
-    text.push_str(&format!(
-        "gpu_texture_compression={}\n",
-        b("gpu_texture_compression", true)
-    ));
+    text.push_str(&gpu_texture_settings(v));
     text.push_str(&format!(
         "cloud_quality={}\n",
         cloud_quality(
@@ -5468,12 +5375,14 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     text.push_str(&format!("rain_lights={}\n", b("rain_lights", true)));
     text.push_str(&format!("window_frost={}\n", b("window_frost", false)));
     text.push_str(&format!("detailed_trees={}\n", b("detailed_trees", true)));
+    text.push_str(&format!("sun_glow={}\n", b("sun_glow", true)));
     text.push_str(&format!("road_snow={}\n", b("road_snow", false)));
     text.push_str(&format!("procedural_dirt={}\n", b("procedural_dirt", true)));
     text.push_str(&format!(
-        "realistic_damage={}\nsim_thread={}\nrear_door_boarding={}\ntexture_vram_saver={}\n",
+        "realistic_damage={}\nsim_thread={}\nbench_log={}\nrear_door_boarding={}\ntexture_vram_saver={}\n",
         b("realistic_damage", true),
         b("sim_thread", false),
+        b("bench_log", false),
         b("rear_door_boarding", false),
         b("texture_vram_saver", false)
     ));
@@ -5503,11 +5412,9 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         f("radio_hiss", 0.0).clamp(0.0, 1.0),
         f("radio_dropouts", 0.0).clamp(0.0, 1.0)
     ));
+    text.push_str(&ai_settings::to_text(v));
     text.push_str(&format!(
-        "ai_wait_timed_stops_only={}\nai_never_wait_early={}\nai_queue_styles={}\ntrip_summary={}\nfull_tank={}\n",
-        b("ai_wait_timed_stops_only", false),
-        b("ai_never_wait_early", false),
-        b("ai_queue_styles", false),
+        "trip_summary={}\nfull_tank={}\n",
         b("trip_summary", true),
         b("full_tank", true)
     ));

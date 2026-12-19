@@ -1485,3 +1485,8 @@ fn the_mirror_panels_following_the_indicators_is_off_at_first_and_kept() {
     let text = omsi_launcher_lib::settings_to_text(&launcher, None);
     assert!(super::Settings::from_text(&text).mirror_hud_blinkers);
 }
+
+/// The settings this pack adds: sharing our bus, the cheap SSAO.
+mod pack_options;
+
+mod ai_parked;

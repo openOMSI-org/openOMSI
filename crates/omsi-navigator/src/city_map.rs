@@ -940,11 +940,7 @@ impl Navigator {
         // (from far the cars are left out; the map's own timetabled trains always)
         let far = self.city.mpp > 1.6;
         if let Some(t) = f.traffic.filter(|_| self.show_ai) {
-            for car in t
-                .cars
-                .iter()
-                .filter(|c| !c.gone && !c.is_rail() && !in_the_air(c, &t.net))
-            {
+            for car in t.cars.iter().filter(|c| !c.gone && !in_the_air(c, &t.net)) {
                 let (color, line) = traffic_kind(car);
                 let at = self.smoothed_position(car);
                 if color == DOT {
@@ -957,7 +953,7 @@ impl Navigator {
             }
         }
         if self.show_ai && self.show_ai_all {
-            for v in self.live_vehicles().into_iter().filter(|v| !v.rail) {
+            for v in self.live_vehicles() {
                 transit.push((v.pos, v.heading, Some(v.line.clone())));
             }
         }

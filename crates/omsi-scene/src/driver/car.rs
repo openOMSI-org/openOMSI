@@ -20,6 +20,11 @@ pub trait DriverCar {
     fn anim_factor(&self, _i: usize, _anim: usize) -> Option<f32> {
         None
     }
+    /// How far the sprung driver's seat stands above its rest (m): the figure sitting on it
+    /// rides up and down with it, as its mesh does (`VehicleInstance::driver_seat_travel`).
+    fn seat_travel(&self) -> f32 {
+        0.0
+    }
     /// The driver's seat: the vehicle's first `[drivpos]`.
     fn driver_seat(&self) -> Option<omsi_vehicle::cabin::PassPos> {
         super::cabin_of(&self.ty().def)?
@@ -52,6 +57,10 @@ impl DriverCar for VehicleInstance {
 
     fn anim_factor(&self, i: usize, anim: usize) -> Option<f32> {
         self.animators.get(i)?.anims.get(anim).map(|a| a.0.factor)
+    }
+
+    fn seat_travel(&self) -> f32 {
+        self.driver_seat_travel()
     }
 }
 

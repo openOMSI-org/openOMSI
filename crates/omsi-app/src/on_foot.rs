@@ -1893,7 +1893,7 @@ pub(crate) fn tick(cx: &mut OnFootCx, dt: f32) {
 
 /// Other players on foot: their avatars.
 pub(crate) fn remote_walkers(cx: &mut OnFootCx) {
-    let walkers: Vec<(
+    let mut walkers: Vec<(
         u32,
         Option<omsi_net::Walker>,
         String,
@@ -1912,6 +1912,19 @@ pub(crate) fn remote_walkers(cx: &mut OnFootCx) {
             )
         })
         .collect();
+    // A player who deletes their vehicle still has a walker in the session.
+    if let Some(lan) = cx.net.lan.as_ref() {
+        walkers.extend(
+            omsi_lan::game::walkers_without_remote(&cx.net.remotes, lan).map(|pose| {
+                (
+                    pose.id,
+                    pose.walker,
+                    pose.figure.clone(),
+                    cx.gfx.gfx.sim_view.lan.figure_type(pose.id),
+                )
+            }),
+        );
+    }
     if walkers.iter().all(|w| w.1.is_none()) && cx.net.remote_walkers.is_empty() {
         return;
     }

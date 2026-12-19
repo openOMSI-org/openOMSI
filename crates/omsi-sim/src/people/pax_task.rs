@@ -346,6 +346,7 @@ impl PeopleSim {
         // the people, however near or however open they are. AI and remote buses keep
         // their own door choices.
         let is_player = bn.id == BusId::Player;
+        let is_inspector = p.is_inspector;
         let doors = self.entry_doors;
         let entry_count = bn.cabin.entries.len();
         let group_entries = bn.cabin.in_group(bn.cabin.entry_points(), group);
@@ -356,7 +357,7 @@ impl PeopleSim {
                     .entries
                     .get(k)
                     .is_some_and(|door| entry_on_platform(side, door.side))
-                && doors.allows(k, entry_count)
+                && (is_inspector || doors.allows(k, entry_count))
         });
         let list: Vec<_> = group_entries
             .into_iter()
@@ -367,7 +368,7 @@ impl PeopleSim {
                     .entries
                     .get(k)
                     .is_some_and(|door| entry_on_platform(side, door.side))
-                    && (!is_player || !has_allowed || doors.allows(k, entry_count))
+                    && (!is_player || is_inspector || !has_allowed || doors.allows(k, entry_count))
                 {
                     point
                 } else {
@@ -576,21 +577,23 @@ impl PeopleSim {
                         if let Some(k) =
                             place.or_else(|| self.reserve_place(bn.id, &bn.cabin.seats, &off))
                         {
-                            let (tk, id) = self.decide_pax_ticket(i, bn);
-                            let price = self
-                                .tickets
-                                .as_ref()
-                                .and_then(|t| t.tickets.get(id.saturating_sub(1) as usize))
-                                .map(|t| t.value)
-                                .unwrap_or(0.0);
                             self.pax_mut(i).unwrap().seat = Some(k);
-                            self.new_ticket(
-                                i,
-                                tk,
-                                id,
-                                if id > 0 { price } else { 0.0 },
-                                bn.id == BusId::Player,
-                            );
+                            if !self.pax(i).unwrap().is_inspector {
+                                let (tk, id) = self.decide_pax_ticket(i, bn);
+                                let price = self
+                                    .tickets
+                                    .as_ref()
+                                    .and_then(|t| t.tickets.get(id.saturating_sub(1) as usize))
+                                    .map(|t| t.value)
+                                    .unwrap_or(0.0);
+                                self.new_ticket(
+                                    i,
+                                    tk,
+                                    id,
+                                    if id > 0 { price } else { 0.0 },
+                                    bn.id == BusId::Player,
+                                );
+                            }
                             self.set_task(i, Task::WalkingToBus, buses, bus_ix, world);
                         }
                     }
