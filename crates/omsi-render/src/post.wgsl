@@ -335,7 +335,7 @@ fn agx_sigmoid(x: vec3<f32>) -> vec3<f32> {
     let x4 = x2 * x2;
     return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232;
 }
-const AGX_SAT: f32 = 1.08;
+const AGX_SAT: f32 = 1.0;
 const AGX_POWER: f32 = 1.1;
 const AGX_MID: f32 = -2.4739311883;
 const AGX_LO: f32 = -12.47393;
@@ -357,7 +357,7 @@ fn agx_tone(c: vec3<f32>, contrast: f32) -> vec3<f32> {
     v = clamp(v * scale + bias, vec3<f32>(0.0), vec3<f32>(1.0));
     v = agx_sigmoid(v);
     // (the "punchy" look: AgX's base is a neutral, rather flat film; a camera's picture has
-    // more bite in the middle tones and more colour)
+    // more bite in the middle tones; its extra colour stacked with the grade's read as neon)
     let lv = dot(v, vec3<f32>(0.2126, 0.7152, 0.0722));
     v = max(vec3<f32>(lv) + (v - vec3<f32>(lv)) * AGX_SAT, vec3<f32>(0.0));
     v = pow(v, vec3<f32>(AGX_POWER));
