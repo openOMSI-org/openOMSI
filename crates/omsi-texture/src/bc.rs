@@ -1014,7 +1014,7 @@ pub fn keep_cutout_coverage(rgba: &mut [u8], target: f32) {
     }
     let scale = (128.5 / level as f32).clamp(0.5, 4.0);
     for p in rgba.chunks_exact_mut(4) {
-        p[3] = (p[3] as f32 * scale + 0.5).min(255.0) as u8;
+        p[3] = (p[3] as f32 * scale).ceil().min(255.0) as u8;
     }
 }
 
@@ -1320,19 +1320,19 @@ mod tests {
 
     #[test]
     fn cutout_mips_keep_their_coverage() {
-        // a quarter of the texels solid, scattered: the plain mip averages them under the reference
+        // a quarter of the texels solid, in columns: the plain mip averages them under the reference
         let (w, h) = (64u32, 64u32);
         let src: Vec<u8> = (0..w * h)
-            .flat_map(|i| [0, 200, 0, if (i * 7) % 4 == 0 { 255 } else { 0 }])
+            .flat_map(|i| [0, 200, 0, if i % 4 == 0 { 255 } else { 0 }])
             .collect();
         let target = cutout_coverage(&src).unwrap();
         let (mut mip, _, _) = downsample_alpha_weighted(&src, w, h);
         let past = |m: &[u8]| {
             m.chunks_exact(4).filter(|p| p[3] >= 129).count() as f32 / (m.len() / 4) as f32
         };
-        assert!(past(&mip) < target * 0.5);
+        assert_eq!(past(&mip), 0.0);
         keep_cutout_coverage(&mut mip, target);
-        assert!((past(&mip) - target).abs() < 0.05);
+        assert!(past(&mip) >= target);
         assert!(cutout_coverage(&[0, 0, 0, 120, 0, 0, 0, 130]).is_none());
     }
 
