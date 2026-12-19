@@ -45,6 +45,11 @@ fn closing_settings_with_a_new_frame_limit_offers_apply_or_cancel() {
             let mut app =
                 crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
             app.settings.max_fps = 60;
+            app.perf.min_fps.lowered = vec![omsi_launcher_lib::optimise::Step {
+                key: "ssao",
+                to: json!(false),
+                apply: omsi_launcher_lib::optimise::Apply::Now,
+            }];
             app.open_game_menu();
             app.open_list(options.clone());
             dropdown_apply(&mut app, "pick max_fps 45");
@@ -84,6 +89,9 @@ fn closing_settings_with_a_new_frame_limit_offers_apply_or_cancel() {
                 "{route}: no list left over the game"
             );
             assert_eq!(app.settings.max_fps, expected, "{route}: apply={apply}");
+            if !apply {
+                assert_eq!(app.perf.min_fps.lowered.len(), 1, "{route}: the steps stay");
+            }
             if apply {
                 assert!(matches!(
                     app.menus.graphics_apply,

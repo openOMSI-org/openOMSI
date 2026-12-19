@@ -73,6 +73,22 @@ impl Readings {
     }
 }
 
+/// The steps the drive may take down, in order: the optimiser's graphics ones that apply at
+/// once. The render scale is left to the automatic governor when it is on automatic.
+pub fn ladder(
+    file: &serde_json::Value,
+    machine: &crate::optimise::Machine,
+) -> Vec<crate::optimise::Step> {
+    use crate::optimise::{Apply, Limit, lighter_steps};
+    let auto = file["render_scale"].as_f64().is_none_or(|x| x <= 0.0);
+    lighter_steps(file, Limit::Gpu, machine)
+        .into_iter()
+        .filter(|s| {
+            s.apply == Apply::Now && s.key != "shadows" && !(auto && s.key == "render_scale")
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -136,5 +152,15 @@ mod tests {
             Move::Hold,
             "an aim above the cap is not asked for"
         );
+    }
+
+    #[test]
+    fn the_automatic_render_scale_is_not_a_step_but_a_fixed_one_is() {
+        let m = crate::optimise::Machine::default();
+        let mut file = crate::settings_from_text(Some("graphics=enhanced\n"));
+        file["render_scale"] = serde_json::json!("auto");
+        assert!(ladder(&file, &m).iter().all(|s| s.key != "render_scale"));
+        file["render_scale"] = serde_json::json!(1.0);
+        assert!(ladder(&file, &m).iter().any(|s| s.key == "render_scale"));
     }
 }

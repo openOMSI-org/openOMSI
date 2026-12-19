@@ -1,5 +1,5 @@
-use omsi_launcher_lib::min_fps::{Move, Readings};
-use omsi_launcher_lib::optimise::{Apply, Limit, Machine, Step, lighter_steps};
+use omsi_launcher_lib::min_fps::{Move, Readings, ladder};
+use omsi_launcher_lib::optimise::{Machine, Step};
 
 const WINDOW_S: f32 = 5.0;
 
@@ -10,14 +10,6 @@ pub(crate) struct MinFps {
     readings: Readings,
     /// The steps taken down, applied over the saved settings for the drive.
     pub(crate) lowered: Vec<Step>,
-}
-
-fn ladder(machine: &Machine) -> Vec<Step> {
-    let file = crate::game_lists::settings_file();
-    lighter_steps(&file, Limit::Gpu, machine)
-        .into_iter()
-        .filter(|s| s.apply == Apply::Now && s.key != "shadows")
-        .collect()
 }
 
 fn label(key: &str) -> &str {
@@ -79,7 +71,7 @@ impl crate::App {
                 ..Default::default()
             },
         };
-        let steps = ladder(&machine);
+        let steps = ladder(&crate::game_lists::settings_file(), &machine);
         let limit = (1..1000)
             .contains(&self.settings.max_fps)
             .then_some(self.settings.max_fps as f32);
