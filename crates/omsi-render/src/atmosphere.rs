@@ -984,7 +984,7 @@ impl SkyState {
             sh,
             sky_horizontal,
             ground,
-            exposure: exposure_for(e_sun + e_rest) * twilight_dimming(s.z),
+            exposure: exposure_for(e_sun + e_rest),
             e_sun,
             e_rest,
             moon_light,
