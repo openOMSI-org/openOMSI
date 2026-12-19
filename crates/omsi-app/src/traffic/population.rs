@@ -618,14 +618,11 @@ impl Traffic {
                 }
             })
             .collect();
-        let centers: Vec<DVec3> = std::iter::once(center)
-            .chain(self.sim.lan_centers.iter().copied())
-            .collect();
-        let congestion = self.sim.local_congestion(&centers, self.sim.spawn_radius);
+        // (the jam around this player only: each LAN player's share has its own)
         let street_target = (self.sim.target as f32
             * density
             * road_scale(&near_density, self.sim.spawn_radius)
-            * omsi_sim::ai_traffic::TrafficSim::congestion_target_scale(congestion))
+            * self.sim.congestion_scale_at(center, self.sim.spawn_radius))
         .round()
         .max(0.0) as usize;
         // the cars that come into range again, where they have got to
@@ -928,9 +925,7 @@ impl Traffic {
             let center_target = (self.sim.target as f32
                 * self.street_density()
                 * road_scale(&near_density, self.sim.spawn_radius)
-                * omsi_sim::ai_traffic::TrafficSim::congestion_target_scale(
-                    self.sim.local_congestion(&[c], self.sim.spawn_radius),
-                ))
+                * self.sim.congestion_scale_at(c, self.sim.spawn_radius))
             .round()
             .max(0.0) as usize;
             // (those that gave up and still stand on the road count, see `populate_kind`)
@@ -1264,8 +1259,10 @@ impl Traffic {
                 .collect();
             let center_target = (self.sim.target as f32
                 * density
-                * road_scale(&near_density, self.sim.spawn_radius))
-            .round() as usize;
+                * road_scale(&near_density, self.sim.spawn_radius)
+                * self.sim.congestion_scale_at(c, self.sim.spawn_radius))
+            .round()
+            .max(0.0) as usize;
             self.sim.count_near = Some((c, self.sim.spawn_radius));
             self.populate_kind(world, c, LaneKind::Street, center_target);
             self.sim.count_near = None;

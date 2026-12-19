@@ -462,3 +462,23 @@ fn a_dormant_car_is_not_woken_at_the_line_of_a_red_light() {
     t.lights[0].lights[0] = vec![(6, 1000.0)];
     assert_eq!(woken(&t), vec![20, 21, 22], "the light let them go");
 }
+
+/// Each player's street target follows the jam around that player only: a clear host next
+/// to a jammed LAN player keeps its full target while the other's is cut, and the reverse.
+#[test]
+fn congestion_is_scoped_to_each_player() {
+    let f = Fixture::new();
+    let mut t = road(&f);
+    let jammed = add_car(&mut t, &f, 100, 100.0, 0.0);
+    let car = t.cars.iter_mut().find(|car| car.id == jammed).unwrap();
+    car.vehicle.ground = Some(Arc::new(|_x: f64, _y: f64| Some(0.0)));
+    car.stopped = 31.0;
+    let at_jam = DVec3::new(0.0, 0.0, 0.0);
+    let clear = DVec3::new(10_000.0, 10_000.0, 0.0);
+    // host clear, remote player in the jam - then the other way round
+    for (host, remote) in [(clear, at_jam), (at_jam, clear)] {
+        let scales = [host, remote].map(|c| t.congestion_scale_at(c, 400.0));
+        let expected = [host, remote].map(|c| if c == at_jam { 0.25 } else { 1.0 });
+        assert_eq!(scales, expected);
+    }
+}

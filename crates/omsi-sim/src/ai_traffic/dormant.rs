@@ -69,6 +69,12 @@ impl TrafficSim {
             .clamp(FULL_CONGESTION_TARGET_FRACTION, 1.0)
     }
 
+    /// The congestion scale for the street target around one player, from the cars near
+    /// that player alone: a jam around another LAN player must not thin this one's traffic.
+    pub fn congestion_scale_at(&self, center: DVec3, radius: f64) -> f32 {
+        Self::congestion_target_scale(self.local_congestion(&[center], radius))
+    }
+
     /// How many random cars (active and dormant) lane `lane` takes: three quarters of its
     /// jam density, rounded down, and at least one on a short lane (8 m or more). `None`
     /// for a lane random cars do not use.
