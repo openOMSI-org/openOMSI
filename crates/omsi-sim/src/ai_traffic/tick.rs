@@ -674,7 +674,14 @@ impl TrafficSim {
         reservations: &mut ClaimBook,
     ) -> Option<AiFrame> {
         if self.cars[i].body.is_loose() {
+            // knocked loose while backing up: the accident ends the maneuver
+            let car = &mut self.cars[i];
+            car.recovery.active = false;
+            car.state.reverse_target = None;
             return Some(self.stand_loose(i));
+        }
+        if self.cars[i].recovery.active {
+            return self.reverse_car(i, ts);
         }
         let (lead, player, player_standing) = self.car_lead(i, ts);
         let (lead, parked_ahead, parked_box, kerb_swerve) =
@@ -1433,6 +1440,7 @@ impl TrafficSim {
         merge_wait: Option<f32>,
     ) -> Option<AiFrame> {
         let (debug, dt) = (ts.debug, ts.dt);
+        let start_reverse = self.may_start_reverse(i, ts, lead, stop_at, why);
         let lead_id = lead
             .and_then(|l| l.1)
             .filter(|&j| j < self.cars.len())
@@ -1516,22 +1524,8 @@ impl TrafficSim {
             "yield" => car.yield_to,
             _ => None,
         };
-        if car.fresh > 0.0 {
-            car.fresh -= dt;
-            // placed moving before a queue or a red light: arrive slower rather than
-            // start with an emergency stop
-            for _ in 0..16 {
-                if car.state.speed < 0.5
-                    || car.state.desired_accel(&self.net, lead_now, stop_at) >= -car.state.decel
-                {
-                    break;
-                }
-                car.state.speed *= 0.8;
-            }
-            if car.state.speed < 0.5 {
-                car.state.speed = 0.0;
-            }
-        }
+        super::reversing::maybe_begin_reverse(car, start_reverse);
+        super::reversing::ease_fresh_car(&self.net, car, dt, lead_now, stop_at);
         // edging out round something standing close ahead
         car.state.accel_cap = car
             .passing
@@ -1706,7 +1700,7 @@ impl TrafficSim {
         // (`priority_warning`) while it crosses against a red light or has a vehicle in its
         // way close ahead: its script sounds the siren or the horn on it.
         Some(AiFrame {
-            speed: car.state.speed,
+            speed: car.state.signed_speed(),
             odometer: car.state.odometer,
             steer_deg: 0.0,
             blinker: car.state.blinker,
