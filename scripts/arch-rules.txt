@@ -34,6 +34,9 @@ forbid omsi-cfg omsi-*
 # The independent publisher format has no game dependencies; cfg supplies its VFS adapter.
 allow omsi-cfg omsi-pack
 forbid omsi-pack omsi-*
+# (the run's measurements: frame times and their file, on the settings alone)
+forbid omsi-bench omsi-*
+allow omsi-bench omsi-cfg
 forbid omsi-o3d omsi-sim
 forbid omsi-o3d omsi-render
 forbid omsi-texture omsi-sim

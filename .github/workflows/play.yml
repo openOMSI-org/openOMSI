@@ -1,0 +1,127 @@
+# openOMSI for Google Play (scripts/build-android.sh play): the .aab, sent to a test track on
+# request. Started by hand only; pull requests build it with a throwaway key.
+#
+# The upload signs in to Google without a stored key (Workload Identity Federation). Variables of
+# the play-store environment: PLAY_IDENTITY_PROVIDER, PLAY_SERVICE_ACCOUNT (docs/ANDROID.md).
+name: Google Play
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Send the build to Google Play
+        type: boolean
+        default: false
+      track:
+        description: Who gets it (internal = up to 100 testers, alpha = closed test, beta = open test)
+        type: choice
+        options: [internal, alpha, beta]
+        default: internal
+      version:
+        description: Version to stamp on the build (empty = the version of the commit, scripts/version.sh)
+        type: string
+        default: ''
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'crates/omsi-app/src/android.rs'
+      - 'scripts/build-android.sh'
+      - '.github/workflows/play.yml'
+
+concurrency:
+  group: play-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  OPENOMSI_VERSION: ${{ inputs.version }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: '17'
+      - name: Android SDK and bundletool
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses >/dev/null || true
+          for attempt in 1 2 3; do
+            "$sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" >/dev/null && break
+            [ "$attempt" -lt 3 ] || exit 1
+            rm -rf "$ANDROID_HOME/ndk/28.2.13676358" "$ANDROID_HOME/.temp"
+            sleep $((attempt * 10))
+          done
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          jar="$RUNNER_TEMP/bundletool.jar"
+          curl -fsSL --retry 3 -o "$jar" https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $jar" | sha256sum -c
+          echo "BUNDLETOOL=$jar" >> "$GITHUB_ENV"
+      - name: Build
+        env:
+          ANDROID_KEYSTORE_B64: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_B64 || '' }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] && [ -z "$ANDROID_KEYSTORE_B64" ]; then
+            echo "::error::Google Play takes only builds signed with the release key (ANDROID_KEYSTORE_B64)"
+            exit 1
+          fi
+          scripts/build-android.sh play
+      - name: Check what Google Play refuses
+        run: |
+          aab=$(ls dist/android/*.aab)
+          java -jar "$BUNDLETOOL" validate --bundle="$aab" >/dev/null
+          java -jar "$BUNDLETOOL" dump manifest --bundle="$aab" | tee manifest.xml
+          if grep -E 'REQUEST_INSTALL_PACKAGES|EXTERNAL_STORAGE' manifest.xml; then
+            echo "::error::a permission Google Play refuses is in the bundle"
+            exit 1
+          fi
+          grep -q 'targetSdkVersion="36"' manifest.xml
+          for so in android/build/apk/lib/arm64-v8a/*.so; do
+            if "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -lW "$so" | awk '$1 == "LOAD" && $NF != "0x4000" {bad=1} END {exit !bad}'; then
+              echo "::error::$so is not laid out for 16 KB pages"
+              exit 1
+            fi
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: play
+          retention-days: 14
+          path: dist/android/*.aab
+
+  upload:
+    needs: build
+    if: ${{ inputs.upload }}
+    runs-on: ubuntu-latest
+    environment: play-store
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: play
+      - id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ vars.PLAY_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+      - uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJson: ${{ steps.auth.outputs.credentials_file_path }}
+          packageName: org.openomsi.game
+          releaseFiles: '*.aab'
+          tracks: ${{ inputs.track }}

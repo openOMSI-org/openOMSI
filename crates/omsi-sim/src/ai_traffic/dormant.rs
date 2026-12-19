@@ -20,6 +20,11 @@ pub const JAM_DENSITY_FRACTION: f32 = 0.75;
 pub const DORMANT_LIFETIME: f32 = 300.0;
 /// Local population targets are reduced to this fraction when every nearby car is jammed.
 pub const FULL_CONGESTION_TARGET_FRACTION: f32 = 0.25;
+/// A dormant car is not woken this near a light that holds it: the room it needs to stop
+/// from its speed at this deceleration (m/s²), plus this much for its front (m) - the
+/// longest vehicles' front lies well ahead of their origin.
+const WAKE_BRAKE: f32 = 2.0;
+const WAKE_FRONT: f32 = 12.0;
 
 pub fn street_lane_weight(l: &crate::traffic::Lane) -> Option<f64> {
     (l.kind == LaneKind::Street && !l.no_cars && l.density > 0.0 && l.length() >= 8.0)
@@ -375,22 +380,44 @@ impl TrafficSim {
                 let l = self.net.lanes.get(d.lane)?;
                 let s = d.s.clamp(0.0, (l.length() - 0.1).max(0.0));
                 let (p, heading) = l.at(s);
-                centers
+                if !centers
                     .iter()
                     .any(|c| (p - *c).truncate().length() < radius)
-                    .then_some(admission::Request {
-                        ticket: k as u64,
-                        class: admission::Class::Dormant,
-                        lane: d.lane,
-                        s,
-                        pos: p,
-                        heading: heading as f64,
-                        at: self.time,
-                        dormant: Some(d.id),
-                        tries: 0,
-                    })
+                    || self.held_at_a_light(d, s)
+                {
+                    return None;
+                }
+                Some(admission::Request {
+                    ticket: k as u64,
+                    class: admission::Class::Dormant,
+                    lane: d.lane,
+                    s,
+                    pos: p,
+                    heading: heading as f64,
+                    at: self.time,
+                    dormant: Some(d.id),
+                    tries: 0,
+                })
             })
             .collect()
+    }
+
+    /// Would dormant car `d`, woken at `s` of its lane, come to the line of a light that
+    /// holds it with its front too close to stop, or over it? A dormant car drives on past
+    /// the lights; woken with its front over the line, the light no longer held it
+    /// (`light_stop`) and it drove into the junction on red (Grundorf, #4266). It stays
+    /// asleep until it is past the light or the light lets it go.
+    fn held_at_a_light(&self, d: &DormantCar, s: f32) -> bool {
+        let lane = &self.net.lanes[d.lane];
+        let left = lane.length() - s;
+        if left > d.speed * d.speed / (2.0 * WAKE_BRAKE) + WAKE_FRONT {
+            return false;
+        }
+        lane.next.iter().any(|&n| {
+            entry_light(&self.net, &[(d.lane, 0.0), (n, 0.0)], 1)
+                .and_then(|(c, li)| self.lights.get(c).map(|ctl| ctl.state(li)))
+                .is_some_and(|state| !TrafficLightController::allows_go(state))
+        })
     }
 
     /// Dormant car `id` leaves the registry (to wake up), the others keeping their order.

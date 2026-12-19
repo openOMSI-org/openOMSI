@@ -82,6 +82,7 @@ pub enum Outcome {
 struct Registration {
     id: String,
     token: String,
+    address: Option<String>,
 }
 
 pub struct Publisher<T: Transport> {
@@ -132,6 +133,10 @@ impl<T: Transport> Publisher<T> {
     /// Register if needed (`set_challenge` puts the service's challenge on the server's
     /// status page), then send a heartbeat.
     pub fn tick(&mut self, l: &Listing, set_challenge: &mut dyn FnMut(&str)) -> Outcome {
+        // (the tunnel's address comes after the first registration, and changes with the tunnel)
+        if l.address.is_some() && self.reg.as_ref().is_some_and(|r| r.address != l.address) {
+            self.unlist();
+        }
         if self.reg.is_none() {
             let mut body = json!({
                 "name": l.name, "motd": l.motd, "map": l.map, "max_players": l.max_players,
@@ -157,6 +162,7 @@ impl<T: Transport> Publisher<T> {
                     self.reg = Some(Registration {
                         id: id.to_string(),
                         token: token.to_string(),
+                        address: l.address.clone(),
                     });
                 }
                 Ok((429, v)) => return Outcome::Down(error_of(&v, 429)),
@@ -366,6 +372,36 @@ mod tests {
             p.tick(&listing(), &mut |_| {}),
             Outcome::Refused("name not allowed".into())
         );
+    }
+
+    #[test]
+    fn a_new_tunnel_address_is_registered_again() {
+        let beat = || Ok((200, json!({"verified": true})));
+        let gone = || Ok((204, Value::Null));
+        let f = Fake::new(vec![
+            registered(),
+            beat(),
+            gone(),
+            registered(),
+            beat(),
+            beat(),
+            gone(),
+            registered(),
+            beat(),
+        ]);
+        let mut p = Publisher::new(&f);
+        let mut l = listing();
+        for address in [None, Some("https://a"), None, Some("https://b")] {
+            l.address = address.map(Into::into);
+            assert_eq!(p.tick(&l, &mut |_| {}), Outcome::Listed);
+        }
+        let sent = f.sent.borrow();
+        let registered: Vec<_> = sent
+            .iter()
+            .filter(|(p, _)| p == "/v1/register")
+            .map(|(_, b)| b["address"].as_str())
+            .collect();
+        assert_eq!(registered, [None, Some("https://a"), Some("https://b")]);
     }
 
     #[test]
