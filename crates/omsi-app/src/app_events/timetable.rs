@@ -59,10 +59,9 @@ pub(super) fn timetable_rows(
                 });
                 match pred {
                     Some(t) => hm(t.rem_euclid(86400.0)),
-                    None => hm(
-                        (if Some(k) == first { s.dep } else { s.arr } + delay.unwrap_or(0.0))
-                            .rem_euclid(86400.0),
-                    ),
+                    None => hm((if Some(k) == first { s.dep } else { s.arr }
+                        + delay.unwrap_or(0.0))
+                    .rem_euclid(86400.0)),
                 }
             },
             state: if k < d.next_stop {

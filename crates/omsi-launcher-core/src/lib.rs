@@ -4563,7 +4563,9 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "auto_announce"
             | "rear_door_boarding"
             | "ambient" => v[&k] = json!(b(val)),
-            k if settings_text::is_extra_key(&k) => settings_text::set_extra_setting(&mut v, &k, val),
+            k if settings_text::is_extra_key(&k) => {
+                settings_text::set_extra_setting(&mut v, &k, val)
+            }
             "pax_late_tolerance_min" => v[&k] = json!(finite_in(val, 5.0, 120.0)),
             "pax_stamp_reject_percent" => v[&k] = json!(finite_in(val, 0.0, 10.0)),
             "ai_double_parking" => v[&k] = json!(finite_in(val, 0.0, 100.0)),
