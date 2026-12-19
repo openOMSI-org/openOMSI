@@ -163,6 +163,8 @@ pub struct Pax {
     /// A plugin's say in the ticket (`ticket_hook`), boxed: most passengers have none, and a
     /// `Pax` is cloned several times a frame.
     pub plugin: Option<Box<super::ticket_hook::PluginTicket>>,
+    /// A generic passenger temporarily used to represent a ticket inspector.
+    pub is_inspector: bool,
     /// Since when (`time`) the plugins have been told about this passenger's ticket and not
     /// yet had their frame: they wait for it in the doorway and at the desk (`TICKET_HOLD`).
     pub ticket_hold: Option<f64>,
@@ -262,6 +264,7 @@ impl Pax {
             sub: 0,
             taking_ticket: None,
             plugin: None,
+            is_inspector: false,
             ticket_hold: None,
             door: None,
             stamper: None,

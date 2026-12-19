@@ -611,6 +611,7 @@ impl World {
                 camera: Default::default(),
                 collision_shape: Default::default(),
                 embedded_lights: Default::default(),
+                crossing_meshes: Default::default(),
             }))
         })();
         // the other season's look: its own copy of the type (its own textures on the GPU),

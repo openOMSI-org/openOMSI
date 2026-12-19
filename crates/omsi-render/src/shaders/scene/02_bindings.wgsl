@@ -140,7 +140,7 @@ fn bounce_unpack(t: vec4<f32>) -> vec3<f32> {
 //DX     }
 //DX     let size = vec2<i32>(textureDimensions(t_ao));
 //DX     let z = (camera.view_proj * vec4<f32>(world, 1.0)).w;
-//DX     let f = frag * 0.5 - vec2<f32>(0.5);
+//DX     let f = frag / ao_divisor() - vec2<f32>(0.5);
 //DX     let base = vec2<i32>(floor(f));
 //DX     let fr = f - floor(f);
 //DX     let tol = 0.04 + 0.015 * z;
@@ -173,6 +173,11 @@ fn bounce_unpack(t: vec4<f32>) -> vec3<f32> {
 //DX     return vec4<f32>(select(best.r, sum / wsum, wsum > 0.02), bounce_unpack(best));
 //DX }
 
+// 1.25 is quarter-resolution raster AO, below the existing traced-lighting threshold.
+fn ao_divisor() -> f32 {
+    return select(2.0, 4.0, camera.clouds.w > 1.1 && camera.clouds.w < 1.5);
+}
+
 fn ao_traced_at(frag: vec2<f32>, world: vec3<f32>, traced: vec4<f32>) -> f32 {
     if (camera.clouds.w > 1.5) {
         return select(traced.x, 1.0, traced.w < 0.5);
@@ -186,7 +191,7 @@ fn bounce_at(frag: vec2<f32>, world: vec3<f32>) -> vec3<f32> {
     }
     let size = vec2<i32>(textureDimensions(t_ao));
     let z = (camera.view_proj * vec4<f32>(world, 1.0)).w;
-    let base = vec2<i32>(floor(frag * 0.5 - vec2<f32>(0.5)));
+    let base = vec2<i32>(floor(frag / ao_divisor() - vec2<f32>(0.5)));
     var best = vec4<f32>(0.0);
     var best_d = 1e9;
     for (var j = 0; j < 2; j = j + 1) {
@@ -217,7 +222,7 @@ fn ao_at(frag: vec2<f32>, world: vec3<f32>) -> f32 {
 fn ao_upsampled(frag: vec2<f32>, world: vec3<f32>) -> f32 {
     let size = vec2<i32>(textureDimensions(t_ao));
     let z = (camera.view_proj * vec4<f32>(world, 1.0)).w;
-    let f = frag * 0.5 - vec2<f32>(0.5);
+    let f = frag / ao_divisor() - vec2<f32>(0.5);
     let base = vec2<i32>(floor(f));
     let fr = f - floor(f);
     let tol = 0.04 + 0.015 * z;

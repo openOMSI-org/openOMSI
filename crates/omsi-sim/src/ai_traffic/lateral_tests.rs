@@ -10,6 +10,109 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 const DT: f32 = super::fixed_step::SIM_DT;
 
+#[test]
+fn parking_approach_leaves_room_for_comfortable_braking() {
+    assert_eq!(lateral::park_approach_distance(0.0, 3.0), 80.0);
+    assert_eq!(lateral::park_approach_distance(15.0, 3.0), 80.0);
+    assert!((lateral::park_approach_distance(22.0, 3.0) - 100.666_67).abs() < 0.01);
+    assert_eq!(lateral::park_approach_distance(22.0, 0.0), 262.0);
+}
+
+/// A space chosen far ahead on the next lane (235 m, past the old 200 m look): the car
+/// keeps its plan, indicates before it moves over, and stops in the space, not past it.
+#[test]
+fn a_car_parks_in_a_space_far_ahead_on_the_next_lane() {
+    let f = Fixture::new();
+    let net = net_of(
+        vec![street(0.0, 0.0, 0.0, 250.0), street(0.0, 250.0, 0.0, 300.0)],
+        &[],
+    );
+    let mut t = traffic(&f, net);
+    let me = add_car(&mut t, &f, 0, 20.0, 0xb0b, Some(12.0));
+    set_route(&mut t, me, vec![0, 1], 20.0);
+    car_mut(&mut t, me).park = Some(ParkPlan {
+        key: 7,
+        lane: 1,
+        s: 5.0,
+        lat: 2.5,
+        ramped: false,
+        done: false,
+    });
+    let mut signalled = false;
+    let mut parked = false;
+    for _ in 0..(60.0 / DT) as usize {
+        t.tick(DT, None);
+        let c = car(&t, me).expect("the car is still there");
+        let plan = c.park.expect("the car dropped its parking plan");
+        signalled |= c.state.signal == 2;
+        if c.state.lateral > 0.3 {
+            assert!(signalled, "it moved over before indicating");
+        }
+        assert!(
+            c.state.lane == 0 || c.state.s < 9.0,
+            "it drove past the space: lane {} s {}",
+            c.state.lane,
+            c.state.s
+        );
+        if plan.done {
+            parked = true;
+            break;
+        }
+    }
+    assert!(parked, "it did not park in the space");
+}
+
+/// The same space approached faster and with weak brakes: the plan holds, the indicator,
+/// once on, stays on until the car is in the space, and it never passes the space.
+#[test]
+fn a_fast_car_with_weak_brakes_keeps_its_parking_plan_and_signal() {
+    for (speed, decel) in [(16.0, 3.0), (19.0, 1.5), (12.0, 1.0)] {
+        let f = Fixture::new();
+        let net = net_of(
+            vec![street(0.0, 0.0, 0.0, 250.0), street(0.0, 250.0, 0.0, 300.0)],
+            &[],
+        );
+        let mut t = traffic(&f, net);
+        let me = add_car(&mut t, &f, 0, 20.0, 0xb0c, Some(speed));
+        set_route(&mut t, me, vec![0, 1], speed);
+        car_mut(&mut t, me).state.decel = decel;
+        car_mut(&mut t, me).park = Some(ParkPlan {
+            key: 7,
+            lane: 1,
+            s: 5.0,
+            lat: 2.5,
+            ramped: false,
+            done: false,
+        });
+        let mut signalled = false;
+        let mut parked = false;
+        for _ in 0..(90.0 / DT) as usize {
+            t.tick(DT, None);
+            let c = car(&t, me).expect("the car is still there");
+            let plan = c
+                .park
+                .unwrap_or_else(|| panic!("{speed} m/s, {decel} m/s²: the plan was dropped"));
+            if signalled && !plan.done {
+                assert_eq!(
+                    c.state.signal, 2,
+                    "{speed} m/s, {decel} m/s²: the indicator went off"
+                );
+            }
+            signalled |= c.state.signal == 2;
+            assert!(
+                c.state.lane == 0 || c.state.s < 9.0,
+                "{speed} m/s, {decel} m/s²: past the space at s {}",
+                c.state.s
+            );
+            if plan.done {
+                parked = true;
+                break;
+            }
+        }
+        assert!(parked, "{speed} m/s, {decel} m/s²: it did not park");
+    }
+}
+
 /// A vehicle type with no model and no scripts, in a folder of its own.
 struct Fixture {
     dir: std::path::PathBuf,

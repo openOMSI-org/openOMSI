@@ -812,3 +812,109 @@ fn editor_only_surface_with_a_render_mesh_stays_hidden() {
         "an editor-only surface with a render mesh must not be placed"
     );
 }
+
+/// A bridge deck high over the ground under it (London Bridge over the Thames) is
+/// draped by its `[crossing_heightdeformation]` as one lying on the ground is: Omsi.exe
+/// does it in the object's own frame, wherever the map puts the object (#961).
+#[test]
+fn a_crossing_far_over_the_ground_is_draped_by_its_height_field() {
+    let dir = std::env::temp_dir().join(format!("openomsi-deck-warp-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("global.cfg"), "[name]\nDeck\n").unwrap();
+    std::fs::write(
+        dir.join("deck.sco"),
+        "[surface]\n[mesh]\ndeck.x\n[crossing_heightdeformation]\ndeck_def.x\n",
+    )
+    .unwrap();
+    // a 10 m square deck at 0, and its field 1 m higher at the far end (y up in a .x)
+    let quad = |name: &str, far: f32| {
+        format!(
+            "xof 0303txt 0032\nMesh {name} {{\n 4;\n 0;0;0;,\n 10;0;0;,\n 10;{far};10;,\n 0;{far};10;;\n 2;\n 3;0,2,1;,\n 3;0,3,2;;\n}}\n"
+        )
+    };
+    std::fs::write(dir.join("deck.x"), quad("deck", 0.0)).unwrap();
+    std::fs::write(dir.join("deck_def.x"), quad("field", 1.0)).unwrap();
+    let world = World::open(&dir, &dir.join("global.cfg"), 20261001).unwrap();
+    let ot = world.object_type("deck.sco").expect("the deck loads");
+    assert!(ot.deform.is_some());
+    let staged = |z: f64| StagedTile {
+        tx: 0,
+        ty: 0,
+        origin: DVec3::ZERO,
+        path: dir.join("tile_0_0.map"),
+        base_terrain: Terrain::flat(),
+        align: Vec::new(),
+        hole_rims: Vec::new(),
+        water: None,
+        bakes_light_map: false,
+        splines: Vec::new(),
+        meshes: Mutex::new(Some(Vec::new())),
+        drive: Vec::new(),
+        lanes: Mutex::new(Vec::new()),
+        street_points: Vec::new(),
+        sound_lines: Vec::new(),
+        objects: vec![StagedObject {
+            ot: ot.clone(),
+            id: 1,
+            place: Placement::Ground {
+                x: 100.0,
+                y: 100.0,
+                z,
+                rot: [0.0; 3],
+            },
+            rules: Vec::new(),
+            extra: Vec::new(),
+            lamp_parent: None,
+            parked: false,
+            map_object: true,
+            instance: 0,
+            key: 1,
+        }],
+        anchors: Vec::new(),
+        counts: LoadStats::default(),
+        resolved: std::sync::OnceLock::new(),
+    };
+    // On the ground and 20 m over it, alike. A tile loaded again shares the same model
+    // deformation rather than cloning and warping every vertex for every placement.
+    let shared = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..8)
+            .map(|_| scope.spawn(|| ot.deformed_meshes().unwrap()))
+            .collect();
+        workers
+            .into_iter()
+            .map(|w| w.join().unwrap())
+            .collect::<Vec<_>>()
+    });
+    assert!(shared.iter().all(|mesh| Arc::ptr_eq(mesh, &shared[0])));
+    // Deforming a shared copy must leave the original type's mesh unchanged.
+    assert!(ot.meshes[0].0.positions.iter().all(|p| p.z.abs() < 1e-6));
+    for z in [0.0, 20.0] {
+        let src: HashMap<(i32, i32), Arc<StagedTile>> =
+            [((0, 0), Arc::new(staged(z)))].into_iter().collect();
+        let warped = world.warp_crossings(&src[&(0, 0)], &src);
+        let deck = warped
+            .get(&0)
+            .unwrap_or_else(|| panic!("the deck {z} m over the ground is draped"));
+        assert!(Arc::ptr_eq(&shared[0], deck));
+        let top = deck[0]
+            .positions
+            .iter()
+            .map(|p| p.z)
+            .fold(f32::MIN, f32::max);
+        assert!(
+            (top - 1.0).abs() < 1e-3,
+            "its far end is raised by the field: {top}"
+        );
+    }
+    // A flat field does not retain a second copy of an unchanged model.
+    std::fs::write(dir.join("flat_def.x"), quad("flat", 0.0)).unwrap();
+    std::fs::write(
+        dir.join("flat.sco"),
+        "[surface]\n[mesh]\ndeck.x\n[crossing_heightdeformation]\nflat_def.x\n",
+    )
+    .unwrap();
+    let flat = world.object_type("flat.sco").unwrap();
+    assert!(flat.deformed_meshes().is_none());
+    assert!(matches!(flat.crossing_meshes.get(), Some(None)));
+    let _ = std::fs::remove_dir_all(&dir);
+}

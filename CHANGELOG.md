@@ -45,6 +45,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   ones and the ones the map's author placed. It switched the dynamic ones only.
 - ***Driver sits as in OMSI 2* now gives the pose of OMSI 2**: the driver sits straight with the forearms
   forward, in front of the wheel. The hands were down between the legs. The option stays off by default.
+- **Paid add-ons are no longer passed on in multiplayer**: a bus or map with protected (payware)
+  models, with an author's `openomsi-noshare.txt` in its folder, or from a protected publisher
+  pack is no longer sent to the server, kept by it, or passed on to other players. Servers remove
+  such buses they kept before when they start. A new setting, *Share my bus with other players*
+  (on by default), lets you keep your own bus to yourself. See
+  [Sharing and paid content](docs/MULTIPLAYER.md#sharing-and-paid-content).
 
 ### Fixes
 
