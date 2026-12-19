@@ -282,7 +282,7 @@ impl App {
                 }
                 .into();
             }
-            "view_set_cinematic" => {
+            "view_cinema" => {
                 self.cam.cinema = match self.cam.cinema {
                     Some(_) => None,
                     None => Some(crate::cinematic::Director::new()),
