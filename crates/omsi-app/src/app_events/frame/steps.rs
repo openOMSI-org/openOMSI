@@ -367,6 +367,29 @@ pub(crate) fn tick_humans(
     took
 }
 
+/// Keep all pedestrians in the current outside weather, including on the sim-thread path.
+pub(crate) fn set_human_clothing_conditions(
+    h: &mut humans::Humans,
+    world: &World,
+    clock: &omsi_sim::SimClock,
+    weather: Option<&omsi_content::weather::Weather>,
+) {
+    let (temp, rain) = weather.map_or((20.0, false), |weather| {
+        let (kind, rate) = omsi_weather::conditions::precip_of(weather);
+        (weather.temp.0, kind == 1 && rate > 0.0)
+    });
+    let season = world.global.season_kind(clock.day_of_year);
+    let winter = omsi_map::global::Season::folder(season)
+        .is_some_and(|folder| folder.eq_ignore_ascii_case("winter"));
+    // (the margin only once real conditions are known: the default before them is no reading)
+    let conditions = if h.clothing_known {
+        omsi_sim::human::ClothingConditions::after(h.clothing_conditions, temp, rain, winter)
+    } else {
+        omsi_sim::human::ClothingConditions::new(temp, rain, winter)
+    };
+    h.set_clothing_conditions(conditions);
+}
+
 /// What follows the people's step `started` then (here, or on the sim thread with
 /// `OMSI_SIM_THREAD`): the people who came and went drawn, the step closed, the validators'
 /// sound in the buses, and what the people want of the traffic (stops, boarding, doors).

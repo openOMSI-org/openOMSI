@@ -120,6 +120,8 @@ pub struct Person {
     pub ty: Arc<HumanType>,
     /// Clothing variant (`HumanType::variant_texture`).
     pub variant: usize,
+    /// The randomly selected everyday variant to return to when weather clothing no longer applies.
+    pub base_variant: usize,
     pub position: DVec3,
     pub heading: f64,
     /// Heading in the bus frame while inside one.
@@ -256,6 +258,15 @@ pub type WallCell = (f64, Vec<(Block, f64, f64)>);
 pub struct PeopleSim {
     pub types: Vec<Arc<HumanType>>,
     pub people: Vec<Person>,
+    pub clothing_conditions: ClothingConditions,
+    /// Other conditions asked for, and since when (`time`): taken only once they have lasted
+    /// `CLOTHING_SETTLE` seconds, so rain that starts and stops does not dress the crowd
+    /// back and forth.
+    pub clothing_wanted: Option<(ClothingConditions, f64)>,
+    /// People may still wear what the conditions before asked for: changed a few at a time.
+    pub clothing_dirty: bool,
+    /// Whether real conditions have been given yet (the first are taken as they are).
+    pub clothing_known: bool,
     pub rng: u64,
     pub next_id: u32,
     /// Seconds since the start.

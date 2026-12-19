@@ -45,6 +45,7 @@ pub(crate) fn setup(name: &str, trailer: Option<f32>) -> (PeopleSim, BusNow) {
         id: 1,
         ty,
         variant: 0,
+        base_variant: 0,
         position: pax.pos,
         heading: 0.0,
         lheading: 0.0,
