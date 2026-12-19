@@ -1,26 +1,31 @@
-/// Share of texels at or past the alpha-test reference, for a cutout picture (nearly all
-/// texels clear or solid, some of each); `None` for opaque, blended or empty ones.
+/// Share of texels past the alpha-test reference, for a cutout picture (nearly all texels
+/// clear or solid, some of each); `None` for opaque, blended or empty ones.
 pub fn cutout_coverage(rgba: &[u8]) -> Option<f32> {
-    let (mut clear, mut solid) = (0usize, 0usize);
+    let (mut clear, mut solid, mut past) = (0usize, 0usize, 0usize);
     for p in rgba.chunks_exact(4) {
         match p[3] {
             0..=31 => clear += 1,
             224..=255 => solid += 1,
             _ => {}
         }
+        past += (p[3] >= 129) as usize;
     }
     let n = rgba.len() / 4;
-    (clear > 0 && solid > 0 && (clear + solid) * 10 >= n * 9).then(|| solid as f32 / n as f32)
+    (clear > 0 && solid > 0 && (clear + solid) * 10 >= n * 9).then(|| past as f32 / n as f32)
 }
 
-/// Scale the alpha of a mip so the share of texels past the alpha-test reference stays
-/// `target`: averaging thins a leaf card out, and the trees sparkle as they shrink.
+/// Raise the alpha of a mip until the share of texels past the alpha-test reference is
+/// `target` again: averaging thins a leaf card out, and the trees sparkle as they shrink.
+/// A mip that already has its share is left as it is.
 pub fn keep_cutout_coverage(rgba: &mut [u8], target: f32) {
     let mut hist = [0usize; 256];
     for p in rgba.chunks_exact(4) {
         hist[p[3] as usize] += 1;
     }
     let want = (target * (rgba.len() / 4) as f32).ceil() as usize;
+    if hist[129..].iter().sum::<usize>() >= want {
+        return;
+    }
     let (mut seen, mut level) = (0, 255usize);
     while level > 1 {
         seen += hist[level];
@@ -29,7 +34,7 @@ pub fn keep_cutout_coverage(rgba: &mut [u8], target: f32) {
         }
         level -= 1;
     }
-    let scale = (128.5 / level as f32).clamp(0.5, 4.0);
+    let scale = (128.5 / level as f32).min(4.0);
     for p in rgba.chunks_exact_mut(4) {
         p[3] = (p[3] as f32 * scale).ceil().min(255.0) as u8;
     }
@@ -56,5 +61,8 @@ mod tests {
         keep_cutout_coverage(&mut mip, target);
         assert!(past(&mip) >= target);
         assert!(cutout_coverage(&[0, 0, 0, 120, 0, 0, 0, 130]).is_none());
+        let mut kept = vec![0, 0, 0, 255, 0, 0, 0, 0];
+        keep_cutout_coverage(&mut kept, 0.5);
+        assert_eq!(kept[3], 255);
     }
 }
