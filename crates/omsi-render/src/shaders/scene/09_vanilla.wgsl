@@ -2,15 +2,11 @@
 // Keep the default for shared renderers and Vanilla+.
 const CLASSIC_PBR_ENABLED: bool = true;
 
-fn main_vanilla(packed: SceneInput) -> vec4<f32> {
+@fragment
+fn fs_main(packed: SceneInput) -> @location(0) vec4<f32> {
     let in = unpack_scene_varyings(packed);
     var unused = 0.0;
     return shade_vanilla(in, &unused, camera.cam_pos.xyz);
-}
-
-@fragment
-fn fs_main(packed: SceneInput) -> @location(0) vec4<f32> {
-    return main_vanilla(packed);
 }
 
 // Light mode: roads' and surfaces' blends with one texture read and the sun alone; glass, rain,
@@ -19,7 +15,10 @@ fn fs_main(packed: SceneInput) -> @location(0) vec4<f32> {
 fn fs_cheap_blend(packed: SceneInput) -> @location(0) vec4<f32> {
     let in = unpack_scene_varyings(packed);
     if (!(in.params2.w > 0.5 && in.params2.w < 1.5) || material.extra.x > 0.5 || material.extra.w > 0.5) {
-        return main_vanilla(packed);
+        // (not the line dx12_classic_fragments rewrites: light mode is phones only, never DX12)
+        var unused = 0.0;
+        let shaded = shade_vanilla(in, &unused, camera.cam_pos.xyz);
+        return shaded;
     }
     let duv = tex_address(in.uv);
     let tex = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, camera.lod.x + road_mip_bias(in.params2.w, material.extra.x > 0.5)), duv);
