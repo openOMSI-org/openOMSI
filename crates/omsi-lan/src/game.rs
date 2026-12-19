@@ -465,6 +465,13 @@ fn write_status(lan: &LanSession, game: &LanGame, player: Option<&omsi_sim::Vehi
         "port": lan.local_addr().map(|a| a.port()),
         "session": omsi_net::session_hex(lan.session),
         "tunnel": tunnel_url(),
+        // (the way in from the internet as it is: starting, verifying, online, unverified,
+        // recovering, unavailable; the code and LAN work all along)
+        "tunnel_state": crate::gateway::tunnel_state().map(|(phase, _)| phase.as_str()),
+        "tunnel_problem": crate::gateway::tunnel_state().and_then(|(_, problem)| problem),
+        // (friends can join from anywhere: checked from outside and on the relay; not while
+        // the tunnel is unverified, recovering or its post failed)
+        "internet_ready": crate::gateway::internet_ready(),
         "connected": lan.connected,
         "rejected": lan.rejected,
         "warnings": lan.warnings,

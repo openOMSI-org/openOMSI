@@ -491,6 +491,20 @@ _version: 2
   en: "Good"
 "Random traffic":
   en: "Random traffic"
+"Traffic by time of day":
+  en: "Traffic by time of day"
+"Traffic at 00:00":
+  en: "Traffic at 00:00"
+"Traffic at 06:00":
+  en: "Traffic at 06:00"
+"Traffic at 09:00":
+  en: "Traffic at 09:00"
+"Traffic at 15:00":
+  en: "Traffic at 15:00"
+"Traffic at 18:00":
+  en: "Traffic at 18:00"
+"Multiplies the map traffic curve, with linear transitions between these times. 100% keeps the map unchanged.":
+  en: "Multiplies the map traffic curve, with linear transitions between these times. 100% keeps the map unchanged."
 "AI reaction time":
   en: "AI reaction time"
 "Navigator":
@@ -9266,6 +9280,10 @@ _version: 2
   en: "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox."
 "Not in the catalog, so not offered: {list}":
   en: "Not in the catalog, so not offered: {list}"
+"Sun glow":
+  en: "Sun glow"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2":
+  en: "Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2"
 "OMSI 2 from Steam":
   en: "OMSI 2 from Steam"
 "Your own copy, from your Steam account":
@@ -9338,6 +9356,12 @@ _version: 2
   en: "Realistic damage"
 "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2":
   en: "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2"
+"Share my bus with other players":
+  en: "Share my bus with other players"
+"Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent":
+  en: "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent"
+"Your bus is not sent to the other players ({why}): they see a stand-in in its place":
+  en: "Your bus is not sent to the other players ({why}): they see a stand-in in its place"
 "WebSocket host 1":
   en: "WebSocket host 1"
 "WebSocket host 2":
@@ -9716,7 +9740,23 @@ _version: 2
   en: "Delete the map"
 "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.":
   en: "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too."
+"Cars double-parked with their hazards on":
+  en: "Cars double-parked with their hazards on"
+"Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little":
+  en: "Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little"
 "Driver's body in the cab view":
   en: "Driver's body in the cab view"
 "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head":
   en: "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head"
+"Ticket inspectors boarded.":
+  en: "Ticket inspectors boarded."
+"Ticket inspectors boarded. A passenger was asked to leave.":
+  en: "Ticket inspectors boarded. A passenger was asked to leave."
+"Clock -1 second":
+  en: "Clock -1 second"
+"Clock +1 second":
+  en: "Clock +1 second"
+"-1 s":
+  en: "-1 s"
+"+1 s":
+  en: "+1 s"

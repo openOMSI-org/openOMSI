@@ -161,6 +161,7 @@ use omsi_input::diagnostics;
 mod perf_overlay;
 #[rustfmt::skip]
 mod perf_report;
+mod bench_log;
 #[rustfmt::skip]
 pub(crate) use omsi_cfg::profile_keys;
 #[rustfmt::skip]
@@ -445,6 +446,8 @@ pub(crate) fn prepare(mut args: Args, bare: bool) -> Result<Option<(Args, Option
     units::ClockFormat::from_setting(&settings::Settings::load().time_format).set();
     // (a server has no interface to translate)
     mt::enable(settings::Settings::load().machine_translation && args.server.is_none());
+    // whether our bus goes to the servers we join (`share_my_bus`), for every way the game runs
+    omsi_lan::mods::upload::set_sharing(settings::Settings::load().share_my_bus);
     // the dedicated server: server.cfg decides the world, the rest is a host without a window
     let server_cfg = match args.server.clone() {
         // (a start script asking for the maps: server.cfg written when missing, nothing more
@@ -656,14 +659,20 @@ pub(crate) fn make_app(mut args: Args, server_cfg: Option<server::ServerCfg>) ->
         if cfg.tunnel {
             // the address to give the players, as soon as cloudflared says it
             std::thread::spawn(|| {
-                for _ in 0..300 {
-                    if let Some(u) = lan::tunnel_url() {
-                        println!("\n  Server address for the players: {u}\n  (Multiplayer -> Servers -> Add)\n");
-                        return;
+                let start = std::time::Instant::now();
+                let (mut said, mut warned) = (None, false);
+                // (said again when it changes: a tunnel that ended or never answered is replaced)
+                loop {
+                    let now = lan::tunnel_url();
+                    if now.is_some() && now != said {
+                        println!("\n  Server address for the players: {}\n  (Multiplayer -> Servers -> Add)\n", now.as_deref().unwrap_or_default());
+                        said = now;
+                    } else if said.is_none() && !warned && start.elapsed().as_secs() > 60 {
+                        println!("  No tunnel address (is cloudflared installed?): players join at this machine's address and the UDP port");
+                        warned = true;
                     }
-                    std::thread::sleep(std::time::Duration::from_millis(200));
+                    std::thread::sleep(std::time::Duration::from_secs(1));
                 }
-                println!("  No tunnel address (is cloudflared installed?): players join at this machine's address and the UDP port");
             });
         }
     }
@@ -763,6 +772,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             mirror_budget: 1.0,
             mirror_dt: 0.0,
             mirrors_seen: 2,
+            mirrors_drawn: 0,
             mirror_turn: 0,
             mirror_debt: 0,
             mirror_panel_cams: Vec::new(),
@@ -973,6 +983,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             cursor_hidden: None,
             cursor_stale: false,
             last_ctl_steer: None,
+            cab_wheel_lock: None,
             mouse_pedals: (0.0, 0.0),
             mouse_kmh: 0.0,
             wheel_zoomed_at: None,

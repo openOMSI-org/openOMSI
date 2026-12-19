@@ -21,6 +21,7 @@ pub mod control;
 pub mod deadlock;
 pub mod density;
 pub mod dormant;
+pub mod double_park;
 pub mod emergency;
 #[cfg(test)]
 mod emergency_tests;
@@ -59,6 +60,7 @@ pub mod stats;
 #[cfg(test)]
 mod tests;
 pub mod tick;
+pub mod trolley_route;
 pub mod viewer;
 pub mod waving;
 
@@ -93,6 +95,9 @@ use viewer::*;
 /// bus's textures the first time it appears, which used to cost a frame of 100-200 ms
 /// each and a minute of stutter after loading Spandau.
 pub const AI_SCHEMES: usize = 4;
+
+/// The street population's neighbourhood radius at the default target (m).
+pub const BASE_SPAWN_RADIUS: f64 = 400.0;
 
 fn spread_schemes(n: usize, h: u64) -> Vec<usize> {
     let gcd = |mut a: usize, mut b: usize| {
@@ -223,6 +228,9 @@ pub struct TrafficSim {
     pub first_passer: Option<(u64, f32)>,
     /// `[trafficdensity_road]` curve of the map: (hour, factor).
     pub density_curve: Vec<(f32, f32)>,
+    /// The player's multiplier over the map's traffic curve, with both endpoints at midnight.
+    /// Empty means the neutral factor of 1.
+    pub player_density_curve: Vec<(f32, f32)>,
     /// The options' `[AIUnschedFactor]`: the share of the random traffic.
     pub unsched_factor: f32,
     /// The options' `[AIMaxCountScheduled]` (0 = no limit).
@@ -313,9 +321,15 @@ pub struct TrafficSim {
     pub player_signalling: f32,
     pub player_beam_on: f32,
     pub player_waved: f32,
+    /// How often cars stop in the road with their hazards on (0 never, 1 the most;
+    /// `double_park`).
+    pub double_parking: f32,
     /// The horns of the buses people drive, one stream for whoever answers them (the people
-    /// waiting at stops, the double-parked cars; fed by the app each step).
+    /// waiting at stops, the double-parked cars; fed by the app each step), the last press
+    /// the cars have heard, and the presses this step's cars hear (`fixed_step`).
     pub horns: crate::horn_events::HornEvents,
+    pub horn_heard: u64,
+    pub honks_now: Vec<crate::horn_events::HornPress>,
     /// The cars a flash of the player's high beam let go, and how long ago (`waving::Thanks`).
     pub thanks: waving::Thanks,
     /// The player's vehicle and the LAN players' as the junctions see them (`way_user_on`),

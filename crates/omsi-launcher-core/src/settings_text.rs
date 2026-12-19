@@ -7,11 +7,12 @@ fn num(v: &Value, key: &str, default: f64) -> f64 {
     v.get(key).and_then(|x| x.as_f64()).unwrap_or(default)
 }
 
-/// The passengers' late tolerance and stamping rejects.
+/// The passengers' late tolerance and stamping rejects and how often cars double-park (#2372).
 pub(crate) fn pax_rules_text(v: &Value) -> String {
     format!(
-        "pax_late_tolerance_min={}\npax_stamp_reject_percent={}\n",
+        "pax_late_tolerance_min={}\npax_stamp_reject_percent={}\nai_double_parking={}\n",
         num(v, "pax_late_tolerance_min", 5.0).clamp(0.0, 120.0),
-        num(v, "pax_stamp_reject_percent", 0.0).clamp(0.0, 10.0)
+        num(v, "pax_stamp_reject_percent", 0.0).clamp(0.0, 10.0),
+        num(v, "ai_double_parking", 0.0).clamp(0.0, 100.0)
     )
 }

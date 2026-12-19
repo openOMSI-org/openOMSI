@@ -540,8 +540,33 @@ impl App {
         );
     }
 
+    /// How fast the mirrors may be redrawn in turns: uncapped in VR and in
+    /// `every` mode (and whenever the every-frame HUD panels are up), off when
+    /// no mirrors are shown, else the refresh setting's rate.
+    fn mirror_hz(
+        vr_active: bool,
+        mirrors_shown: bool,
+        refresh: &str,
+        hud_every: bool,
+    ) -> Option<f32> {
+        if vr_active {
+            None
+        } else if !mirrors_shown {
+            Some(0.0)
+        } else if refresh == "every" || hud_every {
+            None
+        } else if refresh == "full" {
+            Some(MIRROR_MAX_HZ_FULL)
+        } else {
+            Some(MIRROR_MAX_HZ_ECO)
+        }
+    }
+
     /// The bus's mirrors redrawn, in turn, within their budget.
     fn frame_mirrors(&mut self, raw_dt: f32, lighting: &omsi_render::Lighting) {
+        // the performance line counts this frame's mirror pictures, panel draws
+        // included; every redraw path below adds to it
+        self.gfx.mirrors_drawn = 0;
         let (Some(s), Some(r), Some(scene), Some(cam)) = (
             self.gfx.surface.as_ref(),
             self.renderer.as_mut(),
@@ -580,19 +605,12 @@ impl App {
                     .player
                     .as_ref()
                     .is_some_and(|p| (p.vehicle.position - cam.position).length() < 12.0));
-        self.gfx.sim_view.people.mirror_hz = if vr_active {
-            None
-        } else if !mirrors_shown {
-            Some(0.0)
-        } else if self.settings.mirror_refresh == "every"
-            || (self.settings.mirror_hud_every_frame && self.gfx.mirror_hud.active())
-        {
-            None
-        } else if self.settings.mirror_refresh == "full" {
-            Some(MIRROR_MAX_HZ_FULL)
-        } else {
-            Some(MIRROR_MAX_HZ_ECO)
-        };
+        self.gfx.sim_view.people.mirror_hz = Self::mirror_hz(
+            vr_active,
+            mirrors_shown,
+            &self.settings.mirror_refresh,
+            self.settings.mirror_hud_every_frame && self.gfx.mirror_hud.active(),
+        );
         // With `mirror_hud_every_frame` the mirror panels in the cab (Ctrl+M) are drawn every
         // frame, whatever the refresh setting, seen in the glass or not: a driving aid on the
         // screen, not a small picture far off. The other mirrors take their turns below without
@@ -614,15 +632,27 @@ impl App {
             lighting,
         );
         let every_frame = self.settings.mirror_hud_every_frame;
-        let (skip, on_screen): (&[usize], &[usize]) = if every_frame {
+        let mut panel_px: Vec<(usize, f32)> = Vec::new();
+        if !panel_cams.is_empty() {
+            self.gfx.mirror_hud.sizes_into(
+                s.config.width as f32,
+                s.config.height.max(1) as f32,
+                &mut panel_px,
+            );
+        }
+        let (skip, on_screen): (&[usize], &[(usize, f32)]) = if every_frame {
             (&panel_cams, &[])
         } else {
-            (&[], &panel_cams)
+            (&[], &panel_px)
         };
         if every_frame && !panel_cams.is_empty() {
             if let (Some(w), Some(p)) = (self.world.as_ref(), self.player.as_ref()) {
-                let view = (*cam, s.config.width as f32 / s.config.height.max(1) as f32);
-                render_mirrors(
+                let view = (
+                    *cam,
+                    s.config.width as f32 / s.config.height.max(1) as f32,
+                    (s.config.width, s.config.height),
+                );
+                let panel_redraw = render_mirrors(
                     r,
                     scene,
                     w,
@@ -630,13 +660,15 @@ impl App {
                     lighting,
                     MirrorPick::Only(&panel_cams),
                     Some(view),
-                    &[],
+                    &panel_px,
                 );
+                self.gfx.mirrors_drawn += panel_redraw.drawn;
             }
         }
         if self.settings.mirror_size == 0 {
             self.gfx.mirror_budget = 0.0;
             self.gfx.mirrors_seen = 0;
+            self.gfx.mirrors_drawn = 0;
             self.gfx.mirror_debt = 0;
         } else if self.settings.mirror_refresh == "every" && !vr_active {
             // every mirror in the picture every frame: the street goes by in them as smoothly
@@ -647,7 +679,11 @@ impl App {
             let mirror_view = if self.settings.triple.enabled {
                 None
             } else {
-                Some((*cam, s.config.width as f32 / s.config.height.max(1) as f32))
+                Some((
+                    *cam,
+                    s.config.width as f32 / s.config.height.max(1) as f32,
+                    (s.config.width, s.config.height),
+                ))
             };
             let near = self
                 .player
@@ -666,6 +702,7 @@ impl App {
                         on_screen,
                     );
                     self.gfx.mirrors_seen = redraw.seen;
+                    self.gfx.mirrors_drawn += redraw.drawn;
                 }
             }
         } else if self.settings.mirror_refresh == "off" {
@@ -693,6 +730,7 @@ impl App {
                         on_screen,
                     );
                     self.gfx.mirrors_seen = redraw.seen;
+                    self.gfx.mirrors_drawn += redraw.drawn;
                 }
                 self.gfx.frozen_mirrors = Some(FrozenMirrors {
                     bus: p.uid,
@@ -733,7 +771,11 @@ impl App {
             let mirror_view = if vr_active || self.settings.triple.enabled {
                 None
             } else {
-                Some((*cam, s.config.width as f32 / s.config.height.max(1) as f32))
+                Some((
+                    *cam,
+                    s.config.width as f32 / s.config.height.max(1) as f32,
+                    (s.config.width, s.config.height),
+                ))
             };
             // (in the cab, and from outside too while the bus is near: its
             // mirrors are seen from the pavement and stood frozen)
@@ -776,6 +818,7 @@ impl App {
                         on_screen,
                     );
                     self.gfx.mirrors_seen = redraw.seen;
+                    self.gfx.mirrors_drawn += redraw.drawn;
                     self.gfx.mirror_debt = 0;
                 }
             } else {
@@ -800,6 +843,7 @@ impl App {
                         on_screen,
                     );
                     self.gfx.mirrors_seen = redraw.seen;
+                    self.gfx.mirrors_drawn += redraw.drawn;
                     drawn += redraw.drawn.max(1);
                 }
                 self.gfx.mirror_debt = self

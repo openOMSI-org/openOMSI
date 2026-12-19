@@ -45,6 +45,7 @@ fn the_games_options_survive_a_save() {
         ("remote_cockpit", json!(true)),
         ("remote_cockpit_port", json!(9000)),
         ("voice_enabled", json!(true)),
+        ("share_my_bus", json!(false)),
         ("voice_mode", json!("open")),
         ("voice_range", json!(120)),
         ("voice_mic_gain", json!(2.0)),
@@ -97,6 +98,7 @@ fn the_games_options_survive_a_save() {
         "remote_cockpit",
         "remote_cockpit_port",
         "voice_enabled",
+        "share_my_bus",
         "voice_mode",
         "voice_range",
         "voice_mic_gain",
@@ -139,6 +141,8 @@ fn the_games_options_survive_a_save() {
     assert!(settings_from_text(None)["launcher_rest"].as_bool().unwrap());
     // voice chat is off until switched on
     assert!(!settings_from_text(None)["voice_enabled"].as_bool().unwrap());
+    // our bus is shared unless the player turns it off
+    assert!(settings_from_text(None)["share_my_bus"].as_bool().unwrap());
     assert_eq!(
         settings_from_text(Some("voice_chat=1\n"))["voice_enabled"],
         json!(false)
@@ -167,6 +171,40 @@ fn the_games_options_survive_a_save() {
     assert_eq!(
         settings_from_text(Some(&saved))["discord_app_id"],
         json!("123456")
+    );
+}
+
+#[test]
+fn player_traffic_schedule_settings_round_trip_and_are_bounded() {
+    let mut settings = settings_from_text(None);
+    for (key, value) in [
+        ("ai_traffic_00", 75),
+        ("ai_traffic_06", 150),
+        ("ai_traffic_09", 200),
+        ("ai_traffic_15", 125),
+        ("ai_traffic_18", 50),
+    ] {
+        settings[key] = json!(value);
+    }
+
+    let saved = settings_to_text(&settings, None);
+    let loaded = settings_from_text(Some(&saved));
+    for (key, value) in [
+        ("ai_traffic_00", 75),
+        ("ai_traffic_06", 150),
+        ("ai_traffic_09", 200),
+        ("ai_traffic_15", 125),
+        ("ai_traffic_18", 50),
+    ] {
+        assert_eq!(loaded[key], json!(value));
+    }
+    assert_eq!(
+        settings_from_text(Some("ai_traffic_06=900\n"))["ai_traffic_06"],
+        json!(300)
+    );
+    assert_eq!(
+        settings_from_text(Some("ai_traffic_06=invalid\n"))["ai_traffic_06"],
+        json!(100)
     );
 }
 
@@ -1378,4 +1416,22 @@ fn metar_sun_sync_survives_saving_settings() {
         settings_from_text(Some(&disabled))["metar_sun_sync"],
         json!(false)
     );
+}
+
+#[test]
+fn the_added_switches_keep_their_defaults_and_read_as_switches() {
+    let d = settings_from_text(None);
+    let defaults = [
+        ("ssao_cheap", false),
+        ("share_my_bus", true),
+        ("sun_glow", true),
+        ("bench_log", false),
+    ];
+    for (key, on) in defaults {
+        assert_eq!(d[key], json!(on), "{key} default");
+        let flipped = settings_from_text(Some(&format!("{key}={}\n", if on { 0 } else { 1 })));
+        assert_eq!(flipped[key], json!(!on), "{key} read from the text");
+        let back = settings_from_text(Some(&settings_to_text(&flipped, None)));
+        assert_eq!(back[key], json!(!on), "{key} written and read back");
+    }
 }

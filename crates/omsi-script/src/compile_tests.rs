@@ -273,3 +273,39 @@ fn a_macro_call_resolves_regardless_of_definition_order() {
     assert_eq!(frame[1], Op::Macro(p.macro_block("below").unwrap()));
     assert!(p.errors.is_empty(), "{:?}", p.errors);
 }
+
+#[test]
+fn undeclared_strings_follow_the_existing_variable_fallback_policy() {
+    let dir = std::env::temp_dir().join(format!("omsi-string-fallback-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let osc = dir.join("strings.osc");
+    std::fs::write(
+        &osc,
+        "{init}\n\"destination\" (S.$.Route) (L.$.route) (S.$.Copy)\n{end}\n",
+    )
+    .unwrap();
+    let input = CompileInput {
+        builtin_str_vars: vec!["ident".into()],
+        scripts: vec![osc],
+        ..Default::default()
+    };
+    let strict = compile(&input);
+    assert_eq!(strict.errors.len(), 3);
+    assert!(strict.str_var("route").is_none());
+    let p = compile(&CompileInput {
+        declare_unknown: true,
+        ..input
+    });
+    assert!(p.errors.is_empty(), "{:?}", p.errors);
+    assert_eq!(p.str_var("ident"), Some(0));
+    let route = p.str_var("route").unwrap();
+    assert_eq!(p.str_var("Route"), Some(route));
+    let mut state = crate::State::new(&p);
+    crate::Vm::new().run_init(&p, &mut state, &mut crate::NullHost);
+    assert_eq!(state.str_vars[route as usize], "destination");
+    assert_eq!(
+        state.str_vars[p.str_var("copy").unwrap() as usize],
+        "destination"
+    );
+    std::fs::remove_dir_all(dir).ok();
+}

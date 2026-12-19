@@ -7,7 +7,7 @@ function isWebAddress(address) {
 
 function isTunnel(address) {
   const host = address.split(/[/?#\\]/)[0].split('@').pop().replace(/:[0-9]*$/, '');
-  return /^[a-z0-9-]+(\.[a-z0-9-]+)*\.trycloudflare\.com$/i.test(host);
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)*\.(trycloudflare\.com|openomsi\.net)$/i.test(host);
 }
 
 export function serverJoinProtocol(address, protocol = 'auto', info) {

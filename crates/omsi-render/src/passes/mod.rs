@@ -137,6 +137,9 @@ pub(crate) struct FrameArgs<'a> {
     /// The window's own view (including a triple screen's panels), not a mirror, an off-screen
     /// picture or a headset eye: only such a frame may use the nightmap glow setting.
     pub main_view: bool,
+    /// Instances a mirror batch's cameras could see (see `Renderer::cull_restrict`):
+    /// this view's cull may start from these instead of the whole scene.
+    pub cull_candidates: Option<Vec<usize>>,
 }
 
 /// What every phase of a frame shares: the view drawn, the frame's mode switches and its
@@ -151,6 +154,8 @@ pub(crate) struct FrameCtx<'a> {
     pub projection: Option<Mat4>,
     pub second_eye: bool,
     pub main_view: bool,
+    /// See `FrameArgs::cull_candidates`.
+    pub cull_candidates: Option<Vec<usize>>,
     /// the render origin
     pub ro: DVec3,
     /// the window's width (the HUD is drawn at the window's size)
@@ -176,6 +181,9 @@ pub(crate) struct FrameCtx<'a> {
     pub puddles_wanted: bool,
     pub reflection_frame: bool,
     pub masked_frame: bool,
+    /// The classic pictures' window: the sun's glow drawn, its sight counted
+    /// (lighting/sun_glow.rs).
+    pub sun_glow: bool,
     pub grid: [f32; 4],
     pub lamp_shadows: Vec<LampShadow>,
     pub rt_frame: bool,
@@ -189,6 +197,28 @@ pub(crate) struct FrameCtx<'a> {
 }
 
 impl FrameCtx<'_> {
+    /// The pool this view may use: none for a secondary view (a mirror, of any size).
+    /// A mirror's parts are too little work for a pool wave's barrier - measured on
+    /// Novi Sad, every mirror paid several pool joins a frame (cull, items, bundles,
+    /// finish) and the joins cost more than the work under the sim thread's load; the
+    /// same work inline was several times cheaper. Resolution does not change that
+    /// CPU work (the same draws), so the gate is the view's role, not its size: the
+    /// window and the headset's eyes keep the pool.
+    pub(crate) fn pool<'a>(
+        &self,
+        pool: Option<&'a rayon::ThreadPool>,
+    ) -> Option<&'a rayon::ThreadPool> {
+        if self.secondary() { None } else { pool }
+    }
+
+    /// A secondary view (a mirror or another off-screen picture): drawn by this thread
+    /// alone, one part per wave. The pool-off path still spawns a scoped thread per part
+    /// and joins it per wave, which for a mirror's few hundred draws a wave costs the
+    /// same as the work; one part makes the wave the caller's own loop.
+    pub(crate) fn secondary(&self) -> bool {
+        !self.with_overlays && !self.xr_view
+    }
+
     /// where the 3D picture is drawn: the scaled target, or the window's own
     pub(crate) fn scene_view(&self) -> &wgpu::TextureView {
         self.scene_target
