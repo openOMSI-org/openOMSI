@@ -21,7 +21,9 @@ pub fn save_found() {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(e) => return log::warn!("light mode not saved, {} unreadable: {e}", path.display()),
     };
-    let _ = std::fs::write(&path, with_light_found(&text));
+    if let Err(e) = std::fs::write(&path, with_light_found(&text)) {
+        log::warn!("light mode not saved to {}: {e}", path.display());
+    }
 }
 
 /// The settings file with `light_auto_found=1`, every other line as it was.

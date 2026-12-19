@@ -170,15 +170,27 @@ public class OmsiActivity extends NativeActivity {
     }
 
     /** The app's own folder in Android/data, "" when the storage is not there. */
+    @SuppressWarnings("deprecation")
     public String contentFolder() {
         File dir = getExternalFilesDir(null);
-        if (dir != null && !new File(dir, "OMSI 2").exists()) {
-            // an install from before the move keeps its OMSI 2 in Android/media
+        if (dir != null && !hasMap(dir)) {
+            // an install from before the move keeps its OMSI 2 in Android/media; an empty or
+            // half-copied OMSI 2 in Android/data must not hide it
             for (File old : getExternalMediaDirs()) {
-                if (old != null && new File(old, "OMSI 2").isDirectory()) return old.getPath();
+                if (old != null && hasMap(old)) return old.getPath();
             }
         }
         return dir == null ? "" : dir.getPath();
+    }
+
+    /** Its OMSI 2 has at least one map (maps/<name>/global.cfg). */
+    static boolean hasMap(File folder) {
+        File[] maps = new File(folder, "OMSI 2/maps").listFiles();
+        if (maps == null) return false;
+        for (File m : maps) {
+            if (new File(m, "global.cfg").isFile()) return true;
+        }
+        return false;
     }
 
     /** Not in the Google Play build (scripts/build-android.sh takes the permission out). */
