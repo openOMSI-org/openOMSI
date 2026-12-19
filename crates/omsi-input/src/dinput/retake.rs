@@ -47,8 +47,8 @@ impl DirectInput {
     /// not notice: a G29 stayed stiff until the game was restarted, where in foreground mode
     /// the return took it again and it was light. Take the force feedback devices again the
     /// same way: centring off, the steering force started again, the shaking started anew
-    /// with its next amplitude. Asked for shortly after the window leaves the front and when
-    /// it returns; `change` ("lost" or "regained") names which for the log.
+    /// with its next amplitude. Asked for as the window leaves the front, shortly after
+    /// that and when it returns; `change` ("lost" or "regained") names which for the log.
     pub fn take_again(&mut self, change: &str) {
         if !self.ff || !self.background || !self.focused {
             return;

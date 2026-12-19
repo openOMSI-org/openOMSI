@@ -5,9 +5,10 @@ use super::*;
 use std::time::Duration;
 
 /// How long after the window left the front, with the controllers kept (background mode),
-/// the force feedback wheels are taken again. Nothing tells the game when Windows turns a
-/// wheel's own centring spring back on: almost at once, so that the wheel is hardly felt
-/// stiff while driving, and twice more for a spring that comes back later.
+/// the force feedback wheels are taken again, after the time at once. Nothing tells the game
+/// when Windows turns a wheel's own centring spring back on: a tenth of a second on, so that
+/// the wheel is hardly felt stiff while driving, and twice more for a spring that comes back
+/// later.
 const AWAY_RETAKES: [Duration; 3] = [
     Duration::from_millis(100),
     Duration::from_millis(500),
@@ -48,8 +49,8 @@ impl Controllers {
     /// The game's window came to the front (`front`) or left it; `kept` says whether the
     /// devices stay in use behind another window ("Keep driving in the background"). Kept,
     /// a force feedback wheel gets its own centring spring back with another window in
-    /// front: the wheels are taken again shortly after it left (`poll`, `AWAY_RETAKES`) and
-    /// at once when it returns.
+    /// front: the wheels are taken again at once when it leaves, shortly after that (`poll`,
+    /// `AWAY_RETAKES`) and at once when it returns.
     pub fn window_focus(&mut self, front: bool, kept: bool) {
         self.set_focus(front || kept);
         if front {
@@ -87,8 +88,16 @@ impl Controllers {
         true
     }
 
-    pub(super) fn focus_left_at(&mut self, now: Instant) {
+    /// The game's window left the front. With the controllers kept, the wheels are taken
+    /// again at once, without waiting for a frame, and the delays of `AWAY_RETAKES` start.
+    /// True when they were asked to.
+    pub(super) fn focus_left_at(&mut self, now: Instant) -> bool {
         self.away = (self.background && self.focused).then_some((now, 0));
+        if self.away.is_none() {
+            return false;
+        }
+        self.devices.take_again("lost");
+        true
     }
 
     /// Whether the wheels are to be taken again at `now`, with the window away: once for

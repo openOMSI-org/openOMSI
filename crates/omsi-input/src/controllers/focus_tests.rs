@@ -34,15 +34,15 @@ fn focus_return_while_let_go_asks_for_nothing() {
     assert!(!c.focus_returned());
 }
 
-/// With another window in front in background mode, the wheels are taken again shortly
-/// after, once for each of the delays.
+/// With another window in front in background mode, the wheels are taken again at once,
+/// and then once for each of the delays.
 #[test]
-fn background_focus_loss_takes_the_wheels_again_shortly_after() {
+fn background_focus_loss_takes_the_wheels_again_at_once_and_shortly_after() {
     let mut c = Controllers::with_devices(no_hardware(), Vec::new());
     c.set_background(true);
     c.set_focus(true);
     let left = Instant::now();
-    c.focus_left_at(left);
+    assert!(c.focus_left_at(left));
     let at = |ms| left + Duration::from_millis(ms);
     assert!(!c.away_retake_due(at(50)));
     assert!(c.away_retake_due(at(150)));
@@ -60,7 +60,7 @@ fn foreground_focus_loss_asks_for_nothing() {
     c.set_background(false);
     c.set_focus(false);
     let left = Instant::now();
-    c.focus_left_at(left);
+    assert!(!c.focus_left_at(left));
     assert!(!c.away_retake_due(left + Duration::from_secs(5)));
 }
 
