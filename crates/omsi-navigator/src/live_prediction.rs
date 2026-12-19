@@ -286,6 +286,7 @@ impl LivePredictionState {
         speed_kmh: f32,
         now: f64,
         dt: f32,
+        paused: bool,
     ) {
         if !self.enabled {
             return;
@@ -308,10 +309,12 @@ impl LivePredictionState {
             || self.last_trip_key != trip_key
             || self.last_first_stop != first_stop
             || self.last_path_version != path_version;
-        self.timer -= dt;
+        if !paused {
+            self.timer -= dt;
+            self.observe_dt += dt;
+        }
         let will_recompute = changed || self.timer <= 0.0;
-        self.observe_dt += dt;
-        let will_observe = self.observe_dt >= OBSERVE_INTERVAL_S || will_recompute;
+        let will_observe = !paused && (self.observe_dt >= OBSERVE_INTERVAL_S || will_recompute);
 
         if will_recompute || (will_observe && speed_kmh.abs() < LIGHT_STOP_SPEED_KMH) {
             self.sync_route_lights(
@@ -566,8 +569,17 @@ pub(super) fn simulate_stops_into(
     let mut cur_k = progress.min(route_lanes.len());
     let mut cur_s = s_on_lane.max(0.0);
     let mut entered_lane: Option<usize> = (cur_s > 0.0).then_some(cur_k);
-    let mut last_ctrl: Option<usize> = if state.at_red_light {
+    let mut pending_red_ctrl: Option<usize> = if state.at_red_light {
         state.red_light_ctrl
+    } else {
+        None
+    };
+    let mut active_ctrl: Option<usize> = if cur_s > 0.0 {
+        route_lights
+            .get(cur_k)
+            .copied()
+            .flatten()
+            .map(|(c, _)| c)
     } else {
         None
     };
@@ -606,6 +618,12 @@ pub(super) fn simulate_stops_into(
                     cur_k = rk;
                     cur_s = rs;
                     entered_lane = (rs > 0.0).then_some(rk);
+                    pending_red_ctrl = None;
+                    active_ctrl = if rs > 0.0 {
+                        route_lights.get(rk).copied().flatten().map(|(c, _)| c)
+                    } else {
+                        None
+                    };
                 }
 
                 if stop_k >= cur_k && stop_k < route_lanes.len() {
@@ -615,17 +633,25 @@ pub(super) fn simulate_stops_into(
                         };
                         if entered_lane != Some(k) {
                             entered_lane = Some(k);
+                            if dist_from_bus > LIGHT_PROXIMITY_M as f64 {
+                                pending_red_ctrl = None;
+                            }
                             if let Some((ctrl_idx, light_idx)) =
                                 route_lights.get(k).copied().flatten()
                             {
-                                if last_ctrl != Some(ctrl_idx) {
-                                    last_ctrl = Some(ctrl_idx);
+                                if pending_red_ctrl == Some(ctrl_idx) {
+                                    pending_red_ctrl = None;
+                                    active_ctrl = Some(ctrl_idx);
+                                } else if active_ctrl != Some(ctrl_idx) {
+                                    active_ctrl = Some(ctrl_idx);
                                     let wait = lights
                                         .and_then(|ls| ls.get(ctrl_idx))
                                         .and_then(|c| c.wait_at(light_idx, sim_t))
                                         .unwrap_or(UNLOADED_LIGHT_FALLBACK_WAIT_S);
                                     sim_t += wait;
                                 }
+                            } else {
+                                active_ctrl = None;
                             }
                         }
 
@@ -775,6 +801,7 @@ impl Navigator {
             f.speed_kmh,
             f.time,
             f.dt,
+            f.paused,
         );
     }
 

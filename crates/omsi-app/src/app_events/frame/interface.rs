@@ -571,6 +571,7 @@ impl App {
                     self.settings.ui_scale_window
                 },
                 dt,
+                paused: self.paused,
                 info_rect: self
                     .ui
                     .as_ref()

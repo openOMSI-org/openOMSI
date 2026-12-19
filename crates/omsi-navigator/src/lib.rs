@@ -249,6 +249,7 @@ pub struct NavFrame<'a> {
     /// is held to 480 px, as before.
     pub follow_window: bool,
     pub dt: f32,
+    pub paused: bool,
     /// Where the information bar is (`ui::Ui::info_rect`): a navigator along the top keeps
     /// below it.
     pub info_rect: Option<[f32; 4]>,
@@ -1396,6 +1397,7 @@ impl<'a> NavFrame<'a> {
             ui_scale: self.ui_scale,
             follow_window: self.follow_window,
             dt: self.dt,
+            paused: self.paused,
             stop_requested: self.stop_requested,
             info_rect: self.info_rect,
             touch_gap: self.touch_gap,

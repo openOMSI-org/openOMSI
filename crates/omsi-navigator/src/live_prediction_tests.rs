@@ -255,6 +255,7 @@ fn updates_on_5_second_cadence_and_instantly_on_path_change() {
         0.0,
         1000.0,
         1.0,
+        false,
     );
     let first = state.predictions().unwrap()[0].1;
 
@@ -275,6 +276,7 @@ fn updates_on_5_second_cadence_and_instantly_on_path_change() {
         0.0,
         1002.0,
         2.0,
+        false,
     );
     assert_eq!(state.predictions().unwrap()[0].1, first);
 
@@ -295,6 +297,7 @@ fn updates_on_5_second_cadence_and_instantly_on_path_change() {
         0.0,
         1005.0,
         3.0,
+        false,
     );
     let at_5s = state.predictions().unwrap()[0].1;
     assert!(at_5s > first + 4.0);
@@ -316,6 +319,7 @@ fn updates_on_5_second_cadence_and_instantly_on_path_change() {
         0.0,
         1006.0,
         1.0,
+        false,
     );
     assert!(state.predictions().unwrap()[0].1 > at_5s + 0.5);
 }
@@ -649,6 +653,7 @@ fn destination_navigation_clears_duty_predictions_until_cancelled() {
         ui_scale: 1.0,
         follow_window: false,
         dt: 0.1,
+        paused: false,
         info_rect: None,
         touch_gap: None,
     };
@@ -730,6 +735,7 @@ fn advancing_past_stop_slices_cached_anchors_without_rescan() {
         0.0,
         1000.0,
         1.0,
+        false,
     );
     assert_eq!(state.cached_stop_ids, vec![10, 20, 30]);
     assert_eq!(state.cached_stop_anchors.len(), 3);
@@ -752,6 +758,7 @@ fn advancing_past_stop_slices_cached_anchors_without_rescan() {
         0.0,
         1001.0,
         1.0,
+        false,
     );
     assert_eq!(state.cached_stop_ids, vec![20, 30]);
     assert_eq!(state.cached_stop_anchors.len(), 2);
@@ -800,6 +807,7 @@ fn cancel_destination_after_duty_change_does_not_reuse_old_route_lights() {
         0.0,
         1000.0,
         0.1,
+        false,
     );
     assert_eq!(nav.live_prediction.route_lights, vec![Some((0, 0))]);
     let duty_a_arrival = nav.predicted_stop_times().unwrap()[0].1;
@@ -839,6 +847,7 @@ fn cancel_destination_after_duty_change_does_not_reuse_old_route_lights() {
         0.0,
         1000.0,
         0.1,
+        false,
     );
     assert_eq!(nav.live_prediction.route_lights, vec![None]);
     let duty_b_arrival = nav.predicted_stop_times().unwrap()[0].1;
@@ -846,4 +855,208 @@ fn cancel_destination_after_duty_change_does_not_reuse_old_route_lights() {
         duty_b_arrival < duty_a_arrival - 20.0,
         "duty B ({duty_b_arrival}) should not include duty A's red-light wait ({duty_a_arrival})"
     );
+}
+
+#[test]
+fn return_visit_to_same_junction_counts_second_red_light_wait() {
+    // Lane 0: first arm of ctrl 0 (light 0), 0..25m
+    // Lane 1: continuation of same crossing visit on ctrl 0 (light 0), 25..50m
+    // Lane 2: uncontrolled loop leaving the junction, 50..200m
+    // Lane 3: return visit through another arm of ctrl 0 (light 1), 200..400m
+    let mut l0 = straight_lane(0.0, 25.0, 50.0);
+    l0.traffic_light = Some((0, 0));
+    let mut l1 = straight_lane(25.0, 50.0, 50.0);
+    l1.traffic_light = Some((0, 0));
+    let l2 = straight_lane(50.0, 200.0, 50.0);
+    let mut l3 = straight_lane(200.0, 400.0, 50.0);
+    l3.traffic_light = Some((0, 1));
+    let net = Network {
+        lanes: vec![l0, l1, l2, l3],
+        ..Default::default()
+    };
+
+    // Light 0: red 0..30s, green 30..60s (at t=5s => 25s wait)
+    // Light 1: green 0..30s, red 30..80s, green 80..120s
+    // After 25s initial wait + 200m / 12.5 m/s (16s) = +41s => clock=46s (red, 34s wait!)
+    let mut c0 = TrafficLightController::new(
+        vec![vec![(0, 30.0), (6, 90.0)], vec![(6, 30.0), (0, 50.0), (6, 40.0)]],
+        120.0,
+    );
+    c0.time = 5.0;
+    let lights = vec![c0];
+    let stops = vec![stop(1, 350.0, 0.0)];
+
+    // Case A: starting directly on lane 0 (stopped at light 0).
+    let mut state = LivePredictionState::default();
+    state.set_max_speed_kmh(120.0);
+    state.sync_route_lights(&net, &[0, 1, 2, 3], 1, Some(&net), 1, 1);
+    state.observe(
+        &net,
+        &[0, 1, 2, 3],
+        0,
+        0.0,
+        Some(lights.as_slice()),
+        &HashMap::new(),
+        &stops,
+        DVec3::ZERO,
+        0.0,
+        1.0,
+    );
+    assert!(state.at_red_light);
+    assert_eq!(state.red_light_wait_s, Some(25.0));
+
+    let preds = run_sim(
+        &[0, 1, 2, 3],
+        0,
+        0.0,
+        &net,
+        Some(lights.as_slice()),
+        &HashMap::new(),
+        &stops,
+        DVec3::ZERO,
+        0.0,
+        1000.0,
+        &state,
+    );
+    // Expected: 25s (initial light 0) + 0s (lane 1 same visit) + 200m/12.5 (16s)
+    //         + 34s (return visit light 1 at clock=46s) + 150m/12.5 (12s) + 12.5s decel = 99.5s
+    assert!(
+        (preds[0].1 - 1099.5).abs() < 1.0,
+        "expected ~1099.5 with second crossing wait, got {:?}",
+        preds
+    );
+
+    // Case B: starting stopped on an uncontrolled approach lane before lane 0.
+    // Initial red wait must NOT be double-counted on lane 0, and return visit on lane 3 MUST count.
+    let approach = straight_lane(-10.0, 0.0, 50.0);
+    let mut l0b = straight_lane(0.0, 25.0, 50.0);
+    l0b.traffic_light = Some((0, 0));
+    let mut l1b = straight_lane(25.0, 50.0, 50.0);
+    l1b.traffic_light = Some((0, 0));
+    let l2b = straight_lane(50.0, 200.0, 50.0);
+    let mut l3b = straight_lane(200.0, 400.0, 50.0);
+    l3b.traffic_light = Some((0, 1));
+    let net_b = Network {
+        lanes: vec![approach, l0b, l1b, l2b, l3b],
+        ..Default::default()
+    };
+    let mut state_b = LivePredictionState::default();
+    state_b.set_max_speed_kmh(120.0);
+    state_b.sync_route_lights(&net_b, &[0, 1, 2, 3, 4], 1, Some(&net_b), 1, 1);
+    state_b.observe(
+        &net_b,
+        &[0, 1, 2, 3, 4],
+        0,
+        0.0,
+        Some(lights.as_slice()),
+        &HashMap::new(),
+        &stops,
+        DVec3::new(-10.0, 0.0, 0.0),
+        0.0,
+        1.0,
+    );
+    assert!(state_b.at_red_light);
+    assert_eq!(state_b.red_light_wait_s, Some(25.0));
+
+    let preds_b = run_sim(
+        &[0, 1, 2, 3, 4],
+        0,
+        0.0,
+        &net_b,
+        Some(lights.as_slice()),
+        &HashMap::new(),
+        &stops,
+        DVec3::new(-10.0, 0.0, 0.0),
+        0.0,
+        1000.0,
+        &state_b,
+    );
+    // 25s (initial light 0) + 10m/12.5 (0.8s approach) + 0s (lane 1, pending_red_ctrl matches)
+    // + 0s (lane 2, same visit) + 200m/12.5 (16s) + 33.2s (return visit light 1 at clock=46.8s)
+    // + 150m/12.5 (12s) + 12.5s decel = 99.5s
+    assert!(
+        (preds_b[0].1 - 1099.5).abs() < 1.0,
+        "expected ~1099.5 from approach lane, got {:?}",
+        preds_b
+    );
+}
+
+#[test]
+fn pausing_does_not_accumulate_stopped_time_or_change_predictions() {
+    let net = Network {
+        lanes: vec![straight_lane(0.0, 1000.0, 50.0)],
+        ..Default::default()
+    };
+    let stops = vec![stop(1, 500.0, 0.0)];
+    let mut state = LivePredictionState::default();
+    state.set_enabled(true);
+
+    // Baseline observation while unpaused (stopped away from the stop and with no red light).
+    state.update(
+        &net,
+        "trip_pause",
+        1,
+        &[0],
+        0,
+        0.0,
+        None,
+        0,
+        0,
+        &HashMap::new(),
+        &stops,
+        DVec3::ZERO,
+        0.0,
+        1000.0,
+        0.5,
+        false,
+    );
+    let baseline_preds = state.predictions().unwrap().to_vec();
+    let baseline_stopped = state.stopped_s;
+    assert_eq!(baseline_stopped, 0.5);
+
+    // Pause for 60 seconds of real elapsed frame dt.
+    for _ in 0..60 {
+        state.update(
+            &net,
+            "trip_pause",
+            1,
+            &[0],
+            0,
+            0.0,
+            None,
+            0,
+            0,
+            &HashMap::new(),
+            &stops,
+            DVec3::ZERO,
+            0.0,
+            1000.0,
+            1.0,
+            true,
+        );
+    }
+    assert_eq!(state.stopped_s, baseline_stopped);
+    assert_eq!(state.observe_dt, 0.0);
+    assert_eq!(state.predictions().unwrap(), baseline_preds.as_slice());
+
+    // Unpause with a small dt: paused time must not be flushed into stopped_s.
+    state.update(
+        &net,
+        "trip_pause",
+        1,
+        &[0],
+        0,
+        0.0,
+        None,
+        0,
+        0,
+        &HashMap::new(),
+        &stops,
+        DVec3::ZERO,
+        0.0,
+        1000.5,
+        0.5,
+        false,
+    );
+    assert!((state.stopped_s - 1.0).abs() < 1e-6, "stopped_s={}", state.stopped_s);
 }
