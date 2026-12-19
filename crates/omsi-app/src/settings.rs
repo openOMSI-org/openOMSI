@@ -1632,6 +1632,9 @@ mod full_tank_tests;
 #[cfg(test)]
 #[rustfmt::skip]
 mod road_snow_tests;
+#[cfg(test)]
+#[rustfmt::skip]
+mod min_fps_tests;
 
 /// The driver's seat per bus (`~/.openomsi/seats.cfg`, a line `bus|x|y|z|pitch` each, the
 /// bus by its `.bus` file relative to the installation, lower case). The seat set in the
