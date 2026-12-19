@@ -3677,3 +3677,6 @@
 "Clock +1 second": "घड़ी +1 सेकंड"
 "-1 s": "-1 सेकंड"
 "+1 s": "+1 सेकंड"
+"Minimum frame rate": "न्यूनतम फ़्रेम रेट"
+"Below it, the game lowers the costly graphics for the drive, then raises them again when there is room. Your saved settings stay as they are": "इससे नीचे जाने पर गेम ड्राइव के दौरान भारी ग्राफ़िक्स घटा देता है और जगह मिलने पर उन्हें फिर बढ़ा देता है। आपकी सहेजी गई सेटिंग्स नहीं बदलतीं"
+"50 fps": "50 fps"

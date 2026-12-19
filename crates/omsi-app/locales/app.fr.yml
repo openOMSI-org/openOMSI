@@ -4829,5 +4829,5 @@
 "-1 s": "-1 s"
 "+1 s": "+1 s"
 "Minimum frame rate": "Fréquence d'images minimale"
-"Below it, the game lowers the costly graphics (mirrors, fog, glow, ambient occlusion, clouds, render scale) one step at a time for the drive, and raises them again when there is room. Your saved settings stay as they are": "En dessous, le jeu abaisse les réglages graphiques coûteux (rétroviseurs, brouillard, halos, occlusion ambiante, nuages, échelle de rendu) un par un pendant la conduite, et les remonte quand il y a de la marge. Vos réglages enregistrés ne changent pas"
+"Below it, the game lowers the costly graphics for the drive, then raises them again when there is room. Your saved settings stay as they are": "En dessous, le jeu abaisse les réglages graphiques coûteux pendant la conduite, puis les remonte quand il y a de la marge. Vos réglages enregistrés ne changent pas"
 "50 fps": "50 fps"

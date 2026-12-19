@@ -3692,3 +3692,6 @@
 "Clock +1 second": "Hodiny +1 sekunda"
 "-1 s": "-1 s"
 "+1 s": "+1 s"
+"Minimum frame rate": "Minimální snímková frekvence"
+"Below it, the game lowers the costly graphics for the drive, then raises them again when there is room. Your saved settings stay as they are": "Pod touto hodnotou hra během jízdy sníží náročnou grafiku a když je rezerva, zase ji zvýší. Uložená nastavení zůstanou beze změny"
+"50 fps": "50 fps"

@@ -191,7 +191,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
     let display: Vec<(String, String)> = display.into_iter().chain([
         switch_row(app, "vsync", "V-sync", "Waits for the screen's refresh"),
         pick("max_fps", "Frame limit", "Frames a second at most"),
-        pick("min_fps", "Minimum frame rate", "Below it, the game lowers the costly graphics (mirrors, fog, glow, ambient occlusion, clouds, render scale) one step at a time for the drive, and raises them again when there is room. Your saved settings stay as they are"),
+        pick("min_fps", "Minimum frame rate", "Below it, the game lowers the costly graphics for the drive, then raises them again when there is room. Your saved settings stay as they are"),
         switch_row(app, "fps", "Frame rate", "Show the frames per second in the top right corner"),
         pick("perf_overlay", "Performance details", "Where each frame's time goes, how busy the processor is and what slows the game down, with live graphs"),
         switch_row(app, "bench_log", "Benchmark recording", "While you play, every ten seconds the frame rate, the slow frames and where the time went are saved to the benchmarks folder in the settings folder"),

@@ -4828,3 +4828,6 @@
 "Clock +1 second": "時間 +1 秒"
 "-1 s": "-1 秒"
 "+1 s": "+1 秒"
+"Minimum frame rate": "最低影格率"
+"Below it, the game lowers the costly graphics for the drive, then raises them again when there is room. Your saved settings stay as they are": "低於此值時，遊戲會在駕駛期間降低耗費效能的畫面效果，有餘裕時再恢復。已儲存的設定不會改變"
+"50 fps": "50 fps"

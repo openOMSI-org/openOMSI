@@ -3675,3 +3675,6 @@
 "Clock +1 second": "Сағат +1 секунд"
 "-1 s": "-1 с"
 "+1 s": "+1 с"
+"Minimum frame rate": "Ең төмен кадр жиілігі"
+"Below it, the game lowers the costly graphics for the drive, then raises them again when there is room. Your saved settings stay as they are": "Одан төмен түскенде ойын жүргізу кезінде ауыр графиканы төмендетеді, ал қор болғанда қайта көтереді. Сақталған параметрлер өзгермейді"
+"50 fps": "50 fps"

@@ -3730,3 +3730,6 @@
 "Clock +1 second": "時刻 +1秒"
 "-1 s": "-1秒"
 "+1 s": "+1秒"
+"Minimum frame rate": "最低フレームレート"
+"Below it, the game lowers the costly graphics for the drive, then raises them again when there is room. Your saved settings stay as they are": "これを下回ると、ゲームは運転中だけ負荷の高いグラフィックを下げ、余裕ができると元に戻します。保存した設定は変わりません"
+"50 fps": "50 fps"

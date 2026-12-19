@@ -3386,3 +3386,6 @@
 "Clock +1 second": "Jam +1 saat"
 "-1 s": "-1 saat"
 "+1 s": "+1 saat"
+"Minimum frame rate": "Kadar bingkai minimum"
+"Below it, the game lowers the costly graphics for the drive, then raises them again when there is room. Your saved settings stay as they are": "Di bawah kadar ini, permainan menurunkan grafik yang berat semasa memandu, kemudian menaikkannya semula apabila ada ruang. Tetapan tersimpan anda tidak berubah"
+"50 fps": "50 fps"

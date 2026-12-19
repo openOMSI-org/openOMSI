@@ -3385,3 +3385,6 @@
 "Clock +1 second": "Oras +1 segundo"
 "-1 s": "-1 s"
 "+1 s": "+1 s"
+"Minimum frame rate": "Pinakamababang frame rate"
+"Below it, the game lowers the costly graphics for the drive, then raises them again when there is room. Your saved settings stay as they are": "Kapag bumaba rito, ibinababa ng laro ang mabibigat na graphics habang nagmamaneho at ibinabalik kapag may sapat na espasyo. Hindi nagbabago ang mga naka-save mong setting"
+"50 fps": "50 fps"

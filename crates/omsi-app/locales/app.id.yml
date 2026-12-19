@@ -3386,3 +3386,6 @@
 "Clock +1 second": "Jam +1 detik"
 "-1 s": "-1 dtk"
 "+1 s": "+1 dtk"
+"Minimum frame rate": "Frame rate minimum"
+"Below it, the game lowers the costly graphics for the drive, then raises them again when there is room. Your saved settings stay as they are": "Di bawah angka ini, game menurunkan grafis yang berat selama berkendara, lalu menaikkannya lagi saat ada ruang. Pengaturan tersimpan Anda tidak berubah"
+"50 fps": "50 fps"

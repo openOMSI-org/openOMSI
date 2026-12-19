@@ -3690,3 +3690,6 @@
 "Clock +1 second": "Saat +1 saniye"
 "-1 s": "-1 sn"
 "+1 s": "+1 sn"
+"Minimum frame rate": "Minimum kare hızı"
+"Below it, the game lowers the costly graphics for the drive, then raises them again when there is room. Your saved settings stay as they are": "Bunun altına inince oyun sürüş boyunca ağır grafikleri düşürür, boşluk olunca tekrar yükseltir. Kayıtlı ayarlarınız değişmez"
+"50 fps": "50 fps"

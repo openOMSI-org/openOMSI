@@ -4275,3 +4275,6 @@
 "Clock +1 second": "Klocka +1 sekund"
 "-1 s": "-1 s"
 "+1 s": "+1 s"
+"Minimum frame rate": "Lägsta bildfrekvens"
+"Below it, the game lowers the costly graphics for the drive, then raises them again when there is room. Your saved settings stay as they are": "Under den sänker spelet den tunga grafiken under körningen och höjer den igen när det finns utrymme. Dina sparade inställningar ändras inte"
+"50 fps": "50 bilder/s"

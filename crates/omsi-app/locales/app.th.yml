@@ -3386,3 +3386,6 @@
 "Clock +1 second": "เวลา +1 วินาที"
 "-1 s": "-1 วินาที"
 "+1 s": "+1 วินาที"
+"Minimum frame rate": "เฟรมเรตขั้นต่ำ"
+"Below it, the game lowers the costly graphics for the drive, then raises them again when there is room. Your saved settings stay as they are": "เมื่อต่ำกว่านี้ เกมจะลดกราฟิกที่หนักลงระหว่างการขับ แล้วเพิ่มกลับเมื่อมีกำลังเหลือ การตั้งค่าที่บันทึกไว้ไม่เปลี่ยน"
+"50 fps": "50 fps"

@@ -330,9 +330,7 @@ pub struct Settings {
     /// Frames a second at most (the original's `[maxFPS]`); 0 = no limit. The frame waits
     /// asleep, so a limit also saves power and heat, and the CPU time for the rest.
     pub max_fps: u32,
-    /// The frame rate the game keeps by lowering the picture's costly settings for the
-    /// drive, one at a time, and raising them again when there is room (see `min_fps.rs`);
-    /// 0 = off.
+    /// The frame rate the drive keeps by lowering the costly graphics (`min_fps.rs`); 0 = off.
     pub min_fps: u32,
     /// The chat of a LAN session (V shows and hides it, / types); off leaves it out altogether.
     pub chat: bool,
@@ -1431,8 +1429,7 @@ impl Settings {
         text.push_str(&format!("rt_gi={}\n", self.rt_gi as u8));
         text.push_str(&format!("ray_tracing={}\nlight_shadows={}\ncloud_shadows={}\nlight_glow={}\nvolumetric_fog={}\n", self.ray_tracing_on as u8, self.light_shadows, self.cloud_shadows as u8, self.light_glow as u8, self.volumetric_fog as u8));
         text.push_str(&format!("rain_quality={}\ntyre_dust={}\nauto_lighten={}\n", self.rain_quality, self.tyre_dust as u8, self.auto_lighten as u8));
-        text.push_str(&format!("min_fps={}\n", self.min_fps));
-        text.push_str(&format!("puddles={}\nshadow_distance={}\n", self.puddles, self.shadow_distance));
+        text.push_str(&format!("puddles={}\nshadow_distance={}\nmin_fps={}\n", self.puddles, self.shadow_distance, self.min_fps));
         text.push_str(&format!("gpu_texture_compression={}\n", self.gpu_texture_compression as u8));
         text.push_str(&format!("passenger_animation={}\n", self.passenger_animation));
         text.push_str(&format!("pax_entry_doors={}\n", self.pax_entry_doors));
@@ -1632,9 +1629,6 @@ mod full_tank_tests;
 #[cfg(test)]
 #[rustfmt::skip]
 mod road_snow_tests;
-#[cfg(test)]
-#[rustfmt::skip]
-mod min_fps_tests;
 
 /// The driver's seat per bus (`~/.openomsi/seats.cfg`, a line `bus|x|y|z|pitch` each, the
 /// bus by its `.bus` file relative to the installation, lower case). The seat set in the

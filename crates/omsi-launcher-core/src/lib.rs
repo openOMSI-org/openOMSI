@@ -29,6 +29,7 @@ pub mod map_uses;
 mod milezero_settings;
 mod setting_defaults;
 use setting_defaults::{added_switch, shared_defaults};
+pub mod min_fps;
 pub mod mods;
 pub mod optimise;
 pub mod plugin_catalog;

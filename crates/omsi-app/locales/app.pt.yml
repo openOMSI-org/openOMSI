@@ -4830,3 +4830,6 @@
 "Clock +1 second": "Relógio +1 segundo"
 "-1 s": "-1 s"
 "+1 s": "+1 s"
+"Minimum frame rate": "Taxa de quadros mínima"
+"Below it, the game lowers the costly graphics for the drive, then raises them again when there is room. Your saved settings stay as they are": "Abaixo dela, o jogo reduz os gráficos mais pesados durante a condução e volta a aumentá-los quando há folga. As suas configurações guardadas não mudam"
+"50 fps": "50 fps"

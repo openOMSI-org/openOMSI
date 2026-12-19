@@ -169,7 +169,7 @@ const graphics = {
         { type: 'toggle', key: 'vsync', label: 'V-sync' },
         { type: 'toggle', key: 'sim_thread', label: 'Simulation on its own thread' },
         { type: 'select', key: 'max_fps', label: 'Frame limit', options: [['0', 'Screen refresh rate'], ['30', '30 fps'], ['45', '45 fps'], ['60', '60 fps'], ['120', '120 fps'], ['144', '144 fps'], ['1000', 'Unlimited']] },
-        { type: 'select', key: 'min_fps', label: 'Minimum frame rate', help: 'Below it, the game lowers the costly graphics (mirrors, fog, glow, ambient occlusion, clouds, render scale) one step at a time for the drive, and raises them again when there is room. Your saved settings stay as they are', options: [['0', 'Off'], ['30', '30 fps'], ['45', '45 fps'], ['50', '50 fps'], ['60', '60 fps']] },
+        { type: 'select', key: 'min_fps', label: 'Minimum frame rate', help: 'Below it, the game lowers the costly graphics for the drive, then raises them again when there is room. Your saved settings stay as they are', options: [['0', 'Off'], ['30', '30 fps'], ['45', '45 fps'], ['50', '50 fps'], ['60', '60 fps']] },
         // (a Mac has Metal only; ANGLE is Windows' path for a chip with none of the others)
         { type: 'select', key: 'graphics_api', label: 'Graphics API', options: [['auto', 'Automatic'], ['vulkan', 'Vulkan'], ['dx12', 'DirectX 12'], ['gl', 'OpenGL'], ['angle', 'DirectX 11 (through ANGLE)']], when: windows },
         { type: 'select', key: 'graphics_api', label: 'Graphics API', options: [['auto', 'Automatic'], ['vulkan', 'Vulkan'], ['gl', 'OpenGL']], when: (s, p) => p !== 'windows' && p !== 'macos' },

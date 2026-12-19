@@ -9762,7 +9762,7 @@ _version: 2
   en: "+1 s"
 "Minimum frame rate":
   en: "Minimum frame rate"
-"Below it, the game lowers the costly graphics (mirrors, fog, glow, ambient occlusion, clouds, render scale) one step at a time for the drive, and raises them again when there is room. Your saved settings stay as they are":
-  en: "Below it, the game lowers the costly graphics (mirrors, fog, glow, ambient occlusion, clouds, render scale) one step at a time for the drive, and raises them again when there is room. Your saved settings stay as they are"
+"Below it, the game lowers the costly graphics for the drive, then raises them again when there is room. Your saved settings stay as they are":
+  en: "Below it, the game lowers the costly graphics for the drive, then raises them again when there is room. Your saved settings stay as they are"
 "50 fps":
   en: "50 fps"
