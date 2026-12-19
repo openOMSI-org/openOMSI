@@ -221,7 +221,7 @@ mod tests {
         // heading 90: due east, so ahead is +x and right is -y
         let spots = trackside_candidates(DVec3::ZERO, 90.0, 10.0, 1.0);
         assert!((spots[0].x - 60.0).abs() < 1e-6 && (spots[0].y + 7.0).abs() < 1e-6);
-        assert!(spots[1].x < spots[0].x && spots[1].y == spots[0].y);
+        assert!(spots[1].x < spots[0].x && (spots[1].y - spots[0].y).abs() < 1e-6);
         assert!((spots[2].y - 7.0).abs() < 1e-6);
         let slow = trackside_candidates(DVec3::ZERO, 90.0, 0.0, 1.0);
         assert!((slow[0].x - 30.0).abs() < 1e-6);
