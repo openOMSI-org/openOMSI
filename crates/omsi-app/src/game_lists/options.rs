@@ -38,6 +38,7 @@ pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
         "passenger_transfer_percent" => s.passenger_transfer_percent,
         "passenger_weight_kg" => s.passenger_weight_kg,
         "announce_approach_m" => s.announce_approach_m,
+        "live_prediction_max_speed_kmh" => s.live_prediction_max_speed_kmh,
         "volume" => s.volume,
         "led_glow" => s.led_glow as f32,
         "night_brightness" => s.night_brightness,
@@ -222,6 +223,7 @@ pub(super) fn option_set(
                 app.settings.announce_approach_m.to_string(),
             ))
         }
+        "live_prediction_max_speed_kmh" => super::live_prediction::set_max_speed(app, v),
         "volume" => {
             app.settings.volume = v;
             Some(("volume", v.to_string()))
@@ -654,6 +656,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "bench_log" => s.bench_log,
         "get_up" => s.get_up,
         "trip_summary" => s.trip_summary,
+        "live_timetable_prediction" => s.live_timetable_prediction,
         "sim_thread" => s.sim_thread,
         "full_tank" => s.full_tank,
         "time_sync" => s.time_sync,
@@ -950,6 +953,7 @@ fn toggle_set_gameplay(
             app.settings.trip_summary = on;
             Some(("trip_summary", bit))
         }
+        "live_timetable_prediction" => super::live_prediction::set_enabled(app, on, bit),
         // (taken at the next start: never in the middle of a session)
         "sim_thread" => {
             app.settings.sim_thread = on;

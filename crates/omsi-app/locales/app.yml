@@ -9760,3 +9760,11 @@ _version: 2
   en: "-1 s"
 "+1 s":
   en: "+1 s"
+"Live timetable prediction":
+  en: "Live timetable prediction"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable":
+  en: "Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable"
+"Bus max speed limit":
+  en: "Bus max speed limit"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h":
+  en: "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h"

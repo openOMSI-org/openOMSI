@@ -3386,3 +3386,7 @@
 "Clock +1 second": "Đồng hồ +1 giây"
 "-1 s": "-1 giây"
 "+1 s": "+1 giây"
+"Live timetable prediction": "Dự đoán lịch trình trực tiếp"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Dự đoán thời gian đến dự kiến cho mọi điểm dừng mỗi 5 giây (và khi đổi lộ trình) dựa trên tốc độ hiện tại, giới hạn tốc độ, đèn giao thông và ùn tắc thay cho lịch trình của bản đồ"
+"Bus max speed limit": "Giới hạn tốc độ tối đa của xe buýt"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Tốc độ tối đa xe buýt có thể đạt được trong dự đoán lịch trình trực tiếp (tùy theo mẫu xe và quốc gia); mặc định 80 km/h"

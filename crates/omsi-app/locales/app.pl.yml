@@ -3942,3 +3942,7 @@
 "Clock +1 second": "Zegar +1 sekunda"
 "-1 s": "-1 s"
 "+1 s": "+1 s"
+"Live timetable prediction": "Prognoza rozkładu na żywo"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Przewiduje oczekiwane czasy przyjazdu na wszystkie przystanki co 5 s (oraz przy przeliczeniu trasy) na podstawie aktualnej prędkości, ograniczeń prędkości, sygnalizacji i korków zamiast rozkładu mapy"
+"Bus max speed limit": "Maksymalna prędkość autobusu"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Maksymalna prędkość, jaką autobus może osiągnąć w prognozie rozkładu na żywo (zależna od modelu autobusu i kraju); domyślnie 80 km/h"

@@ -42,6 +42,7 @@ fn destination_card_keeps_speed_limit_indicator_data() {
         ui_scale: 1.0,
         follow_window: false,
         dt: 1.0 / 60.0,
+        paused: false,
         info_rect: None,
         touch_gap: None,
     };
