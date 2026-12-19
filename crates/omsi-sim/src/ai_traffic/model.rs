@@ -69,6 +69,17 @@ pub struct AiCar {
     /// A car it does not take for its lead until the time given: two that had each other
     /// for their lead (see `Traffic::break_lead_pairs`).
     pub ignore_lead: Option<(u64, f64)>,
+    /// It drives on through `ignore_lead` close ahead this step: at walking pace only
+    /// (`IGNORE_CREEP`), as OMSI lets the one of a blockade go first at 5 km/h.
+    pub ignoring: bool,
+    /// The lane beyond a red light it has come to a halt at, to turn on red there
+    /// (`TrafficLaws::turn_on_red`).
+    pub red_halted: Option<usize>,
+    /// Its own time gap to the car ahead (`AiState::headway` as its personality set it),
+    /// kept while the gap behind a bus or a lorry is longer (`manners`).
+    pub headway_own: Option<f32>,
+    /// Seconds its hazards stay on after it came fast up to standing traffic (`manners`).
+    pub jam_warn: f32,
     /// Seconds it has crept along below 1 m/s (a claim of one that crawls in a jam of its
     /// own is no car about to come either).
     pub crawl: f32,
@@ -85,8 +96,9 @@ pub struct AiCar {
     pub yielding: bool,
     /// It waited at its junction's line last frame for room on the exit.
     pub exit_wait: bool,
-    /// The lane of the stop sign it has halted at (#1941): it goes on from there.
-    pub sign_halted: Option<usize>,
+    /// The lane of the stop sign it has halted at (#1941), and when (`TrafficSim::time`):
+    /// it goes on from there.
+    pub sign_halted: Option<(usize, f32)>,
     /// Stopped by a red light this frame.
     pub light_hold: bool,
     pub since_player_at_light: f32,
@@ -103,6 +115,12 @@ pub struct AiCar {
     pub fresh: f32,
     /// The car it lets go first at the next merge (by id).
     pub merge_after: Option<u64>,
+    /// The AI bus it lets out of its bay (by id, `TrafficSim::let_ai_bus_out`): once it has
+    /// begun to, it keeps braking for it though the gap falls below a comfortable stop.
+    pub letting_bus: Option<u64>,
+    /// The car it lets move over into its lane (by id, `TrafficSim::let_merger_in`), kept
+    /// as `letting_bus` is.
+    pub letting_in: Option<u64>,
     /// What holds it (`OMSI_DEBUG_TRAFFIC`, for cars standing for long).
     pub holding: Option<String>,
     /// What held the car back this frame (for OMSI_TRACE_AI): the constraint nearest ahead
@@ -1045,6 +1063,10 @@ impl TrafficSim {
             stopped: 0.0,
             lead_car: None,
             ignore_lead: None,
+            ignoring: false,
+            red_halted: None,
+            headway_own: None,
+            jam_warn: 0.0,
             crawl: 0.0,
             progress: (0.0, 0.0),
             bus: bus.map(|b| Box::new(BusService::new(b.stops))),
@@ -1060,6 +1082,8 @@ impl TrafficSim {
             gone: false,
             fresh: 1.5,
             merge_after: None,
+            letting_bus: None,
+            letting_in: None,
             holding: None,
             why: ("", 0.0),
             held: false,
