@@ -744,6 +744,7 @@ impl TrafficSim {
                 }
             }
         }
+        lead = self.let_ai_bus_out(i, lead, by_lane);
         // (or coming to the joint where this car's lane runs into its own)
         if let Some(l) = merging_lead(&self.net, &self.cars[i].state, &self.way_users) {
             if lead.map(|x| l.gap < x.0.gap).unwrap_or(true) {
@@ -780,12 +781,14 @@ impl TrafficSim {
                 lead = Some((l, Some(j)));
             }
         }
-        if let Some((_, Some(j))) = lead {
+        self.cars[i].ignoring = false;
+        if let Some((l, Some(j))) = lead {
             if j < self.cars.len()
                 && self.cars[i]
                     .ignore_lead
                     .is_some_and(|(id, until)| id == self.cars[j].id && (self.time as f64) < until)
             {
+                self.cars[i].ignoring = l.gap < obstacles::IGNORE_CLOSE;
                 lead = None;
             }
         }
@@ -1060,7 +1063,7 @@ impl TrafficSim {
         let light = if self.net.lanes[self.cars[i].state.lane].kind == LaneKind::Air {
             None
         } else {
-            self.light_stop(i, &way)
+            self.light_stop_by_law(i, &way, ts)
         };
         // (an emergency vehicle crosses against it on the movement kept for it)
         let light = self.emergency_light(i, &way, light);
@@ -1532,11 +1535,7 @@ impl TrafficSim {
                 car.state.speed = 0.0;
             }
         }
-        // edging out round something standing close ahead
-        car.state.accel_cap = car
-            .passing
-            .filter(|p| p.creep && !p.aborted && car.state.odometer < p.block + CREEP_PAST)
-            .map(|_| PULL_OUT_ACCEL);
+        car.state.accel_cap = car.creep_cap();
         let (speed_before, lane_now, s_now) = (car.state.speed, car.state.lane, car.state.s);
         if debug && car.stopped > 30.0 {
             car.holding = Some(format!(

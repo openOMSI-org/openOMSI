@@ -3709,6 +3709,8 @@
 "Timetable buses ahead of time never wait on their way": "早着の時刻表バスは途中で一切待たない"
 "Bus drivers differ in how long they queue for a stop": "バス運転士ごとに停留所の順番待ちの長さが違う"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "運転士はそれぞれ混んだ停留所の列で我慢できるだけ待ち、そのあとバスが止まっている場所で扉を開けます。遅れているバスは待つ時間が短くなります"
+"AI drives through cars parked in its lane": "AIが自車線に駐車している車をすり抜ける"
+"As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "OMSI 2と同じ: 道路の真ん中に車が置かれていて避けられないマップ向け。オフの場合、AIはその車の後ろで止まり、避けて通る"
 "Delete this map?": "このマップを削除しますか？"
 "{name} is deleted from the content folder.": "{name} がコンテンツフォルダーから削除されます。"
 "It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "このマップは Mod {mod} と一緒に入ったもので、その Mod がインストールしたものもすべて一緒に削除されます：{n} 個のフォルダーとファイル。"

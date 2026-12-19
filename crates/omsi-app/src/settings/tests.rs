@@ -1489,3 +1489,5 @@ fn the_mirror_panels_following_the_indicators_is_off_at_first_and_kept() {
 mod ai_recklessness_tests;
 /// The settings this pack adds: sharing our bus, the cheap SSAO.
 mod pack_options;
+
+mod ai_parked;

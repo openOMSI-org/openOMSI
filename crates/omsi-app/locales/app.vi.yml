@@ -3365,6 +3365,8 @@
 "Nothing has been installed since the launcher started.": "Chưa cài đặt gì kể từ khi trình khởi chạy được mở."
 "Bus drivers differ in how long they queue for a stop": "Tài xế xe buýt chờ trong hàng vào trạm lâu khác nhau"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Mỗi tài xế chờ trong hàng vào một trạm đông cho đến khi hết kiên nhẫn, rồi mở cửa ngay chỗ xe đang đứng; xe buýt bị trễ chờ ít hơn"
+"AI drives through cars parked in its lane": "AI chạy xuyên qua xe đỗ trong làn của nó"
+"As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Như trong OMSI 2: dành cho bản đồ có xe bị bỏ lại giữa đường mà không có cách đi vòng. Khi tắt, AI dừng sau xe đó và đi vòng qua"
 "Delete this map?": "Xóa bản đồ này?"
 "{name} is deleted from the content folder.": "{name} sẽ bị xóa khỏi thư mục nội dung."
 "It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "Bản đồ đi kèm mod {mod}, và mọi thứ mod đó đã cài sẽ bị xóa theo: {n} thư mục và tệp."

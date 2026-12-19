@@ -3365,6 +3365,8 @@
 "Nothing has been installed since the launcher started.": "Tiada apa-apa dipasang sejak pelancar dimulakan."
 "Bus drivers differ in how long they queue for a stop": "Pemandu bas menunggu dalam barisan perhentian dengan tempoh berbeza"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Setiap pemandu menunggu dalam barisan perhentian yang sesak selagi dia sabar, kemudian membuka pintu di tempat bas berhenti; bas yang lewat menunggu lebih singkat"
+"AI drives through cars parked in its lane": "AI melalui kereta yang diletakkan di lorongnya"
+"As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Seperti dalam OMSI 2: untuk peta dengan kereta yang ditinggalkan di tengah jalan tanpa jalan untuk mengelak. Jika dimatikan, AI berhenti di belakang kereta itu dan mengelilinginya"
 "Delete this map?": "Padam peta ini?"
 "{name} is deleted from the content folder.": "{name} dipadam daripada folder kandungan."
 "It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "Ia datang bersama mod {mod}, dan semua yang dipasang oleh mod itu turut dipadam: {n} folder dan fail."

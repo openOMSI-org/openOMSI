@@ -3365,6 +3365,8 @@
 "Nothing has been installed since the launcher started.": "ยังไม่มีการติดตั้งอะไรตั้งแต่เปิดตัวเรียกใช้งาน"
 "Bus drivers differ in how long they queue for a stop": "คนขับรถเมล์รอคิวเข้าป้ายนานไม่เท่ากัน"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "คนขับแต่ละคนรอคิวเข้าป้ายที่แออัดได้นานเท่าที่ความอดทนมี แล้วเปิดประตูตรงที่รถจอดอยู่ รถที่ล่าช้าจะรอน้อยกว่า"
+"AI drives through cars parked in its lane": "AI ขับทะลุรถที่จอดอยู่ในเลนของตน"
+"As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "เหมือนใน OMSI 2: สำหรับแผนที่ที่มีรถจอดทิ้งไว้กลางถนนและไม่มีทางอ้อม หากปิด AI จะหยุดหลังรถคันนั้นแล้วขับอ้อมไป"
 "Delete this map?": "ลบแผนที่นี้หรือไม่?"
 "{name} is deleted from the content folder.": "{name} จะถูกลบออกจากโฟลเดอร์เนื้อหา"
 "It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "แผนที่นี้มากับม็อด {mod} และทุกอย่างที่ม็อดนั้นติดตั้งจะถูกลบไปด้วย: {n} โฟลเดอร์และไฟล์"
