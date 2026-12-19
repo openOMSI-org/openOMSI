@@ -147,11 +147,11 @@ export function BusPicker({ onClose, onTake, title = 'Choose a bus', yes = 'Take
         </div>
         <div class="list">
           ${list.length === 0 && html`<${Empty} icon="bus" title=${show === 'fav' ? 'No starred bus' : 'No bus found'} text=${show === 'fav' ? 'Star a bus to find it here.' : null} />`}
-          ${fams.map((f) => {
+          ${fams.flatMap((f) => {
             const one = f.versions.length === 1;
             const shown = one || open.has(f.key) || !!ql;
             const has = f.versions.some((x) => x.v.file === sel);
-            const row = (x, sub, indent) => html`<div class=${'list-item' + (x.file === sel ? ' on' : '')} style=${indent ? 'padding-left:30px' : ''} onClick=${() => (setSel(x.file), setPaint(x.file === s.choice.bus ? s.choice.paint : ''))} onDblClick=${() => take(x.file, x.file === s.choice.bus ? s.choice.paint : '')}>
+            const row = (x, sub, indent) => html`<div key=${x.file} class=${'list-item' + (x.file === sel ? ' on' : '')} style=${indent ? 'padding-left:30px' : ''} onClick=${() => (setSel(x.file), setPaint(x.file === s.choice.bus ? s.choice.paint : ''))} onDblClick=${() => take(x.file, x.file === s.choice.bus ? s.choice.paint : '')}>
               <div class="grow" style="min-width:0">
                 <div class="title" style="overflow-wrap:anywhere" title=${sub}>${sub}</div>
                 <div class="sub ellipsis">${[indent ? null : x.manufacturer, shownModes(x).map(modeLabel).join(', ') || null, x.paints.length ? t('{n} paints', { n: x.paints.length + 1 }) : null].filter(Boolean).join(' - ')}</div>
@@ -164,15 +164,14 @@ export function BusPicker({ onClose, onTake, title = 'Choose a bus', yes = 'Take
               </button>
             </div>`;
             // (the type's name: the maker is on the line under it, #2355)
-            if (one) return row(f.versions[0].v, f.versions[0].v.type_name || f.versions[0].v.name, false);
-            return html`<div class=${'list-item' + (has && !shown ? ' on' : '')} onClick=${() => toggle(f.key)}>
+            if (one) return [row(f.versions[0].v, f.versions[0].v.type_name || f.versions[0].v.name, false)];
+            return [html`<div key=${f.key} class=${'list-item' + (has && !shown ? ' on' : '')} onClick=${() => toggle(f.key)}>
                 <div class="grow" style="min-width:0">
                   <div class="title" style="overflow-wrap:anywhere" title=${f.name}>${f.name}</div>
                   <div class="sub ellipsis">${[f.maker, t('{n} versions', { n: f.versions.length })].filter(Boolean).join(' - ')}</div>
                 </div>
                 <${Icon} name=${shown ? 'down' : 'right'} size=${18} />
-              </div>
-              ${shown && f.versions.map((x) => row(x.v, x.label, true))}`;
+              </div>`, ...(shown ? f.versions.map((x) => row(x.v, x.label, true)) : [])];
           })}
         </div>
       </div>
