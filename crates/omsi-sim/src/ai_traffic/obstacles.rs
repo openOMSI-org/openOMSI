@@ -799,12 +799,31 @@ impl TrafficSim {
     /// (`pull_out_blocked`). Without this, a bus in a bay on a busy road stood indicating
     /// until the traffic happened to leave it a gap. The car keeps behind it until it is back
     /// in the lane (`BusService::pulling_out`), not only until its doors are shut: the bus
-    /// leaves the bay over as much as 30 m, and a car let go at once came up beside it.
+    /// leaves the bay over as much as 30 m, and a car let go at once came up beside it. The
+    /// comfortable stop is asked only when it begins (`AiCar::letting_bus`): braking for the
+    /// bus does not keep the gap above it all the way, and a car that let go of it half way
+    /// sped up again and came up beside it as it pulled out.
     /// `lead` with the bus put in, if nearer.
-    pub(super) fn let_ai_bus_out(&self, i: usize, lead: LeadOf, by_lane: &ByLane) -> LeadOf {
-        if !self.laws.let_bus_out {
-            return lead;
-        }
+    pub(super) fn let_ai_bus_out(&mut self, i: usize, lead: LeadOf, by_lane: &ByLane) -> LeadOf {
+        let mut kept = None;
+        let best = if self.laws.let_bus_out {
+            self.buses_let_out(i, lead, by_lane, &mut kept)
+        } else {
+            lead
+        };
+        self.cars[i].letting_bus = kept.map(|k: (f32, u64)| k.1);
+        best
+    }
+
+    /// `let_ai_bus_out`'s look along car `i`'s lanes; `kept`: the nearest bus it lets out
+    /// (gap, id).
+    fn buses_let_out(
+        &self,
+        i: usize,
+        lead: LeadOf,
+        by_lane: &ByLane,
+        kept: &mut Option<(f32, u64)>,
+    ) -> LeadOf {
         let st = &self.cars[i].state;
         let comfortable = st.speed * st.speed / (2.0 * st.decel.max(1.0));
         let mut best = lead;
@@ -817,7 +836,7 @@ impl TrafficSim {
         };
         let (mut lane, mut off) = (first, -from);
         loop {
-            self.let_bus_out_on(i, lane, off, comfortable, by_lane, &mut best);
+            self.let_bus_out_on(i, (lane, off), comfortable, by_lane, &mut best, kept);
             off += self.net.lanes[lane].length();
             if off - st.front >= LET_BUS_OUT_LOOK {
                 break;
@@ -834,13 +853,14 @@ impl TrafficSim {
     fn let_bus_out_on(
         &self,
         i: usize,
-        lane: usize,
-        off: f32,
+        (lane, off): (usize, f32),
         comfortable: f32,
         by_lane: &ByLane,
         best: &mut LeadOf,
+        kept: &mut Option<(f32, u64)>,
     ) {
         let st = &self.cars[i].state;
+        let letting = self.cars[i].letting_bus;
         for &(j, s, _, foreign) in by_lane.get(&lane).map(Vec::as_slice).unwrap_or(&[]) {
             let o = &self.cars[j];
             let leaving = o.bus.as_ref().is_some_and(|b| {
@@ -856,8 +876,14 @@ impl TrafficSim {
                 continue;
             }
             let gap = off + s - o.state.rear - st.front;
-            if !(0.5..LET_BUS_OUT_LOOK).contains(&gap) || gap < comfortable {
+            // (the comfortable stop asked of a bus it does not let out yet only)
+            if !(0.5..LET_BUS_OUT_LOOK).contains(&gap)
+                || (gap < comfortable && letting != Some(o.id))
+            {
                 continue;
+            }
+            if kept.is_none_or(|k| gap < k.0) {
+                *kept = Some((gap, o.id));
             }
             if best.is_none_or(|x| gap < x.0.gap) {
                 let l = Lead {
@@ -889,7 +915,11 @@ impl AiCar {
         if !self.ignoring {
             return edging;
         }
-        let to_creep = ((IGNORE_CREEP - self.state.speed) / 0.5).min(PULL_OUT_ACCEL);
+        // (down to the creep within its ordinary braking: it may have sped up while the other
+        // was still further than `IGNORE_CLOSE` ahead, and the cap has no floor where it is
+        // applied - `decel`, its comfortable braking, would not slow it in those 12 m)
+        let to_creep = ((IGNORE_CREEP - self.state.speed) / 0.5)
+            .clamp(-self.state.ordinary_brake, PULL_OUT_ACCEL);
         Some(edging.map_or(to_creep, |c| c.min(to_creep)))
     }
 }
