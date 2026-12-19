@@ -76,6 +76,7 @@ impl Renderer {
             grid_sent: Vec::new(),
             grid_counts: Vec::new(),
             grid_strength: Vec::new(),
+            grid_rank: Vec::new(),
             grid_marks: Vec::new(),
             smoke_scratch: Default::default(),
             lamp_slots: Default::default(),

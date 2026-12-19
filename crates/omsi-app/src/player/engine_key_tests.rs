@@ -136,3 +136,50 @@ fn the_brake_and_steering_keys_of_the_stock_file_are_told_every_frame() {
     assert_eq!(p.vehicle.var("lefts"), Some(2.0));
     assert!(p.axes.brake_key && p.axes.left_key);
 }
+
+#[test]
+fn a_quick_driving_tap_is_visible_to_the_next_real_frame() {
+    use omsi_sim::EngineAction;
+    let vehicle = crate::schedule::tests::script_test_vehicle(
+        "{trigger:throttle}\n1 (S.L.flag)\n{end}\n\
+         {trigger:throttle_off}\n0 (S.L.flag)\n{end}\n\
+         {frame}\n(L.L.flag) (S.L.seen)\n{end}\n",
+        "flag\nseen\n",
+        "",
+    );
+    let mut p = crate::spawn::test_player(vehicle, vec![]);
+    p.engine_key(EngineAction::Throttle, true);
+    p.engine_key(EngineAction::Throttle, false);
+    assert!(!p.axes.throttle_key);
+    assert_eq!(p.vehicle.var("flag"), Some(1.0));
+    p.tick(1.0 / 60.0, None, true, false, 0.0, true);
+    assert_eq!(p.vehicle.var("seen"), Some(1.0));
+    assert_eq!(p.vehicle.var("flag"), Some(0.0));
+    p.tick(1.0 / 60.0, None, true, false, 0.0, true);
+    assert_eq!(p.vehicle.var("seen"), Some(0.0));
+}
+
+#[test]
+fn pressing_again_cancels_only_the_previous_queued_off() {
+    use omsi_sim::EngineAction;
+    let mut p = notching_player();
+    p.engine_key(EngineAction::Throttle, true);
+    p.engine_key(EngineAction::Throttle, false);
+    p.engine_key(EngineAction::Throttle, true);
+    p.tick(1.0 / 60.0, None, true, false, 0.0, true);
+    assert_eq!(p.vehicle.var("offs"), Some(0.0));
+    p.engine_key(EngineAction::Throttle, false);
+    assert_eq!(p.vehicle.var("offs"), Some(1.0));
+}
+
+#[test]
+fn focus_loss_flushes_a_queued_driving_release_without_a_frame() {
+    use omsi_sim::EngineAction;
+    let mut p = notching_player();
+    p.engine_key(EngineAction::Throttle, true);
+    p.engine_key(EngineAction::Throttle, false);
+    p.release_engine_keys();
+    assert_eq!(p.vehicle.var("offs"), Some(1.0));
+    p.tick(1.0 / 60.0, None, true, false, 0.0, true);
+    assert_eq!(p.vehicle.var("offs"), Some(1.0));
+}

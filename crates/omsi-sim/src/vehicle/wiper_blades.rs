@@ -4,7 +4,7 @@
 //! `road_dirt`).
 
 use super::VehicleType;
-use glam::Vec3;
+use glam::{Mat4, Vec3};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -33,6 +33,19 @@ pub fn blades(ty: &VehicleType) -> Arc<Vec<Blade>> {
 
 fn find_blades(ty: &VehicleType) -> Vec<Blade> {
     let mut blades = Vec::new();
+    // The same ends in vehicle space, parallel to `blades` (their `ends` are mesh-local),
+    // and the model mesh each kept blade came from.
+    let mut placed: Vec<[Vec3; 2]> = Vec::new();
+    let mut kept_defs: Vec<usize> = Vec::new();
+    let mut kept_pivots: Vec<Mat4> = Vec::new();
+    let mut kept_chains: Vec<Vec<usize>> = Vec::new();
+    // The defs in mesh order, for resolving `[animparent]` chains as `link_parents` does.
+    let defs: Vec<Option<&omsi_model::MeshDef>> = ty
+        .meshes
+        .iter()
+        .map(|m| ty.model.meshes.get(m.def_index))
+        .collect();
+    let linked = !omsi_cfg::flags::OMSI_NO_ANIMPARENT.is_set();
     for (mesh, vm) in ty.meshes.iter().enumerate() {
         let Some(def) = ty.model.meshes.get(vm.def_index) else {
             continue;
@@ -71,9 +84,78 @@ fn find_blades(ty: &VehicleType) -> Vec<Blade> {
         else {
             continue;
         };
-        blades.push(Blade { mesh, ends });
+        // The same rubber exported twice (a far LOD of the blade mesh, a blade listed under
+        // two names) is one blade: every consumer tracks and wipes with each entry, so a
+        // duplicate paid for itself at every step for nothing. Coincidence is judged on the
+        // ends placed in vehicle space by each mesh's pivot: the same `.o3d` reused for the
+        // left and right wipers has identical mesh-local ends but different pivots, and
+        // those are two blades, not one. Copies a script switches or moves independently
+        // are separate blades too: consumers skip a hidden mesh's blade, so only copies
+        // with the same `[visible]` conditions, animations, pivot and resolved
+        // `[animparent]` chain are one blade.
+        let here = ends.map(|e| vm.pivot.transform_point3(e));
+        let chain = parent_chain(&defs, mesh, linked);
+        let duplicate = placed
+            .iter()
+            .zip(&kept_defs)
+            .zip(&kept_pivots)
+            .zip(&kept_chains)
+            .any(|(((b, &kept_def), &kept_pivot), kept_chain)| {
+                let kept = &ty.model.meshes[kept_def];
+                kept.visible_any == def.visible_any
+                    && kept.animations == def.animations
+                    && kept_pivot == vm.pivot
+                    && kept_chain == &chain
+                    && ((b[0].distance_squared(here[0]) < 0.02 * 0.02
+                        && b[1].distance_squared(here[1]) < 0.02 * 0.02)
+                        || (b[0].distance_squared(here[1]) < 0.02 * 0.02
+                            && b[1].distance_squared(here[0]) < 0.02 * 0.02))
+            });
+        if !duplicate {
+            blades.push(Blade { mesh, ends });
+            placed.push(here);
+            kept_defs.push(vm.def_index);
+            kept_pivots.push(vm.pivot);
+            kept_chains.push(chain);
+        }
     }
     blades
+}
+
+/// The mesh `[animparent]` resolution (`anim::link_parents`) picks as `i`'s parent:
+/// the last mesh before it carrying the named `[mesh_ident]`, else the first anywhere.
+fn resolved_parent(defs: &[Option<&omsi_model::MeshDef>], i: usize) -> Option<usize> {
+    let name = defs.get(i)?.as_ref()?.anim_parent.as_deref()?.trim();
+    if name.is_empty() {
+        return None;
+    }
+    let named = |d: &Option<&omsi_model::MeshDef>| {
+        d.as_ref()
+            .and_then(|d| d.mesh_ident.as_deref())
+            .is_some_and(|m| m.trim().eq_ignore_ascii_case(name))
+    };
+    defs[..i]
+        .iter()
+        .rposition(|d| named(d))
+        .or_else(|| defs.iter().position(|d| named(d)))
+        .filter(|&p| p != i)
+}
+
+/// `i`'s resolved parent chain, nearest first, cut where a loop closes.
+fn parent_chain(defs: &[Option<&omsi_model::MeshDef>], i: usize, linked: bool) -> Vec<usize> {
+    let mut chain = Vec::new();
+    let mut cur = i;
+    while linked {
+        let Some(p) = resolved_parent(defs, cur) else {
+            break;
+        };
+        if p == cur || chain.contains(&p) {
+            break;
+        }
+        chain.push(p);
+        cur = p;
+    }
+    chain
 }
 
 /// An arm biases the principal axis of a combined mesh away from the rubber. Find
@@ -202,6 +284,9 @@ pub struct WiperSweep {
     pub clear: f32,
     spacing: f32,
     last: Vec3,
+    /// The segment `learn` last saw: a parked blade presents the very same ends every step,
+    /// and re-learning them only re-walked the kept places to rediscover that.
+    learned: Option<[Vec3; 2]>,
 }
 
 impl Default for WiperSweep {
@@ -212,6 +297,7 @@ impl Default for WiperSweep {
             clear: 0.0,
             spacing: FIRST_SPACING,
             last: Vec3::ZERO,
+            learned: None,
         }
     }
 }
@@ -241,7 +327,10 @@ impl WiperSweep {
         let mid = middle(&now);
         let moving = self.count > 0 && mid.distance(self.last) > MOVING;
         self.last = mid;
-        self.learn(now);
+        if self.learned != Some(now) {
+            self.learned = Some(now);
+            self.learn(now);
+        }
         if dt > 0.0 && settle.is_finite() {
             self.clear *= (-dt * settle.max(0.0)).exp();
         }
