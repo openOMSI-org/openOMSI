@@ -120,3 +120,78 @@ fn consecutive_red_phases_are_dated_from_the_first() {
     c.time = 23.5;
     assert!(c.turned_red_within(0, 1.0));
 }
+
+/// A jump that skips the phases between two reds leaves the lamps red: the red is as old
+/// as the game time it has shown, not as old as the phase the clock lands in.
+#[test]
+fn a_red_kept_across_a_jump_keeps_its_age() {
+    use crate::traffic::TrafficLightController;
+    // red 51.5 s, a bus phase (green) 10 s, red 18.5 s; the clock jumps from 51.5 s to
+    // 61.5 s when no bus asks, so light 0 stays red throughout
+    let mut c = TrafficLightController::from_program(
+        vec![(vec![(0, 51.5), (6, 10.0), (0, 18.5)], None)],
+        Some(80.0),
+        &[],
+        &[[0.0, 51.5, 1.0, 61.5]],
+    );
+    c.time = 40.0;
+    let mut clock = 0.0;
+    while clock < 13.0 {
+        c.advance(0.1);
+        assert_ne!(c.state(0), 6, "the bus phase was skipped");
+        clock += 0.1;
+    }
+    assert!(
+        c.time > 61.5 && c.time < 64.0,
+        "past the jump at {}",
+        c.time
+    );
+    assert!(
+        !c.turned_red_within(0, 2.0),
+        "1.5 s into the phase after the jump, but red for over 60 s"
+    );
+}
+
+/// A change of program dates its reds by the new program's clock: a red the old program
+/// held for long is not carried over onto a red the new one has just begun.
+#[test]
+fn a_new_program_does_not_inherit_the_old_reds_age() {
+    use crate::traffic::{LightProgram, TimedProgram, TrafficLightController};
+    // the old program holds light 0's red at a stop point while it is asked
+    let mut c = TrafficLightController::from_program(
+        vec![(vec![(6, 20.0), (9, 3.0), (0, 17.0)], None)],
+        Some(40.0),
+        &[[0.0, 23.5, 0.0]],
+        &[],
+    );
+    c.time = 22.9;
+    c.request[0] = true;
+    let mut clock = 0.0;
+    while clock < 10.0 {
+        c.advance(0.1);
+        clock += 0.1;
+    }
+    assert!(
+        !c.turned_red_within(0, 1.0),
+        "the old red has shown for 9 s"
+    );
+    // the new program starts with red
+    c.set_time_programs(vec![TimedProgram {
+        from: 0.0,
+        to: 43_200.0,
+        program: LightProgram::from_parts(
+            vec![(vec![(0, 5.0), (6, 25.0)], None)],
+            Some(30.0),
+            &[],
+            &[],
+        ),
+    }]);
+    c.request[0] = false;
+    assert!(c.select_time_program(0.5));
+    c.advance(0.1);
+    assert_eq!(c.state(0), 0);
+    assert!(
+        c.turned_red_within(0, 1.0),
+        "the new program's red has shown 0.6 s"
+    );
+}
