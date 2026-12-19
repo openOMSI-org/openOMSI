@@ -7,7 +7,7 @@ use omsi_script::Host;
 use omsi_script::SysVar;
 
 /// Load every plugin of every content root; a disabled session never scans those folders.
-pub(crate) fn load(disabled: bool, settings: &crate::settings::Settings) -> Plugins {
+pub(crate) fn load(disabled: bool, settings: &crate::settings::Settings, map: &str) -> Plugins {
     if disabled || omsi_cfg::flags::OMSI_NO_PLUGINS.is_set() {
         if disabled {
             log::info!("plugins disabled for this session (--no-plugins)");
@@ -28,6 +28,11 @@ pub(crate) fn load(disabled: bool, settings: &crate::settings::Settings) -> Plug
     if dirs.is_empty() {
         return Plugins::default();
     }
+    for root in dirs.iter().filter_map(|d| d.parent()) {
+        if let Err(e) = std::fs::write(root.join("logfile.txt"), omsi_logfile(map, now_hms())) {
+            log::warn!("logfile.txt for the plugins in {}: {e}", root.display());
+        }
+    }
     let permissions = std::sync::Arc::new(omsi_plugin::api::process::ProcessPermissions::new(
         crate::lan::data_dir().map(|p| p.join("plugin-process-permissions.json")),
     ));
@@ -42,6 +47,25 @@ pub(crate) fn load(disabled: bool, settings: &crate::settings::Settings) -> Plug
         omsi_plugin::api::process::ProcessGrants::from_env(),
         permissions,
     )
+}
+
+/// OMSI 2's `logfile.txt` once the map is loaded: plugins such as Grand Paris-Moulon's
+/// `GPM.dll` read it to know which map runs, and stay off without it (#4293).
+fn omsi_logfile(map: &str, time: String) -> String {
+    let map = map.replace('/', "\\");
+    let map = if map.to_ascii_lowercase().ends_with(".cfg") { map } else { format!("{map}\\global.cfg") };
+    format!(
+        "====================\r\n    Start logging\r\n====================\r\n\r\n\
+         0 {time} -  -       Information: {map} map loaded!\r\n"
+    )
+}
+
+fn now_hms() -> String {
+    let s = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+        % 86_400;
+    format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
 }
 
 /// The game's side of a plugin frame: the whole game (the plugins taken out of it for the
