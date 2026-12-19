@@ -527,15 +527,85 @@ fn diagonal_blade_contact_uses_its_long_axis() {
 }
 
 #[test]
-fn manual_snow_removal_clears_snow_pane_cover() {
+fn manual_snow_removal_works_without_procedural_rain_masks() {
     let mut wipers = WindowWipers {
         blades: Vec::new(),
         films: Vec::new(),
-        snow_panes: Vec::new(),
+        snow_panes: vec![SnowPane {
+            mesh: 0,
+            slot: 0,
+            rain: 1,
+            snow: 2,
+            under: false,
+        }],
         time: 0.0,
         runoff: Vec::new(),
         snow_pane_cover: 1.0,
     };
+    let pane = &wipers.snow_panes[0];
+    assert_eq!(pane.material(false, wipers.snow_pane_cover), 2);
+    assert_eq!(pane.material(true, wipers.snow_pane_cover), 1);
     wipers.clear_snow();
     assert_eq!(wipers.snow_pane_cover, 0.0);
+    assert_eq!(
+        wipers.snow_panes[0].material(false, wipers.snow_pane_cover),
+        1
+    );
+    assert!(wipers.textures().next().is_none());
+    assert_eq!(wipers.materials().collect::<Vec<_>>(), [2]);
+}
+
+#[test]
+fn wetness_mask_uploads_only_changed_rows() {
+    // (every pixel on the pane)
+    let points: Vec<(u16, u16, u16)> = (0..SIZE).map(|y| (y as u16, 0, SIZE as u16)).collect();
+    let mut wet = vec![0.5; SIZE * SIZE];
+    let mut pixels = [7, 9, 128, encode_wetness(0.5)].repeat(SIZE * SIZE);
+    let mut local = false;
+    assert_eq!(
+        update_wetness_pixels(&mut pixels, &points, &wet, 0.5, &mut local),
+        None,
+    );
+    wet[SIZE * 12 + 4] = 0.0;
+    wet[SIZE * 15 + 9] = 1.0;
+    assert_eq!(
+        update_wetness_pixels(&mut pixels, &points, &wet, 0.5, &mut local),
+        Some([0, 12, SIZE as u32, 4]),
+    );
+    assert!(local);
+    assert!(pixels.chunks_exact(4).all(|p| p[0] == 7 && p[1] == 9));
+    assert_eq!(
+        update_wetness_pixels(&mut pixels, &points, &wet, 0.5, &mut local),
+        None,
+    );
+    assert_eq!(
+        update_wetness_pixels(&mut pixels, &points, &wet, 0.75, &mut local),
+        Some([0, 0, SIZE as u32, SIZE as u32]),
+    );
+    // off the pane (no span) a pixel takes the uniform wetness, whatever `wet` holds
+    let half: Vec<(u16, u16, u16)> = (0..SIZE)
+        .map(|y| (y as u16, 0, (SIZE / 2) as u16))
+        .collect();
+    wet[SIZE * 20 + SIZE - 1] = 0.0;
+    assert!(update_wetness_pixels(&mut pixels, &half, &wet, 0.75, &mut local).is_some());
+    let off = (SIZE * 20 + SIZE - 1) * 4;
+    assert_eq!(pixels[off + 3], encode_wetness(0.75));
+    assert_eq!(
+        update_wetness_pixels(&mut pixels, &half, &wet, 0.75, &mut local),
+        None,
+        "nothing changed since"
+    );
+}
+
+#[test]
+fn legacy_texture_rain_does_not_enable_procedural_wipers() {
+    for quality in 0..=2 {
+        for texture_rain in [false, true] {
+            assert!(!procedural_wipers_enabled(true, quality, texture_rain));
+            assert_eq!(
+                procedural_wipers_enabled(false, quality, texture_rain),
+                quality > 0 && !texture_rain
+            );
+        }
+    }
 }
