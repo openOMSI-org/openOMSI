@@ -276,15 +276,23 @@ fn encode_levels(
     mut h: u32,
     format: PixelFormat,
     punch: bool,
+    cutout_mips: bool,
     out: &mut Vec<Vec<u8>>,
 ) {
     let full = mip_count(w, h);
+    let cutout = cutout_mips
+        .then(|| crate::cutout::cutout_coverage(&rgba))
+        .flatten();
     for _ in 1..full {
         let (next, nw, nh) = bc::downsample_alpha_weighted(&rgba, w, h);
+        let mut kept = next.clone();
+        if let Some(target) = cutout {
+            crate::cutout::keep_cutout_coverage(&mut kept, target);
+        }
         let blocks = if format == PixelFormat::Bc7 {
-            crate::bc7::encode(&next, nw, nh)
+            crate::bc7::encode(&kept, nw, nh)
         } else {
-            bc::encode(&next, nw, nh, format.bc(punch)).0
+            bc::encode(&kept, nw, nh, format.bc(punch)).0
         };
         out.push(blocks);
         rgba = next;
@@ -333,7 +341,7 @@ pub(crate) fn at_block_size(img: Image, w: u32, h: u32) -> Option<Image> {
     (block_size(img.width, img.height) == Some((w, h))).then(|| resized(img, w, h))
 }
 
-fn bc7_texture(img: &Image) -> Option<(TextureData, (f64, f64))> {
+fn bc7_texture(img: &Image, cutout_mips: bool) -> Option<(TextureData, (f64, f64))> {
     let (w, h) = (img.width, img.height);
     let blocks = crate::bc7::encode(&img.rgba, w, h);
     let dec = PixelFormat::Bc7.decode_level(&blocks, w, h, false);
@@ -353,7 +361,15 @@ fn bc7_texture(img: &Image) -> Option<(TextureData, (f64, f64))> {
         return None;
     }
     let mut levels = vec![blocks];
-    encode_levels(img.rgba.clone(), w, h, PixelFormat::Bc7, false, &mut levels);
+    encode_levels(
+        img.rgba.clone(),
+        w,
+        h,
+        PixelFormat::Bc7,
+        false,
+        cutout_mips,
+        &mut levels,
+    );
     Some((
         TextureData {
             width: w,
@@ -368,6 +384,11 @@ fn bc7_texture(img: &Image) -> Option<(TextureData, (f64, f64))> {
 }
 
 pub fn prepare_image_with(img: Image, o: GpuOptions) -> (TextureData, Prepared) {
+    prepare_image_mips(img, o, true)
+}
+
+/// `cutout_mips` off for data maps (a height map's alpha is not coverage).
+fn prepare_image_mips(img: Image, o: GpuOptions, cutout_mips: bool) -> (TextureData, Prepared) {
     let mut info = Prepared::default();
     let texels = img.width as u64 * img.height as u64;
     let target = block_size(img.width, img.height);
@@ -410,7 +431,7 @@ pub fn prepare_image_with(img: Image, o: GpuOptions) -> (TextureData, Prepared) 
     }
     let short = info.psnr.0 < MIN_PSNR_COLOUR || info.psnr.1 < MIN_PSNR_ALPHA;
     if shifts || short {
-        if let Some((t, psnr)) = bc7_texture(&img) {
+        if let Some((t, psnr)) = bc7_texture(&img, cutout_mips) {
             info.psnr = psnr;
             info.encoded = true;
             return (t, info);
@@ -423,7 +444,7 @@ pub fn prepare_image_with(img: Image, o: GpuOptions) -> (TextureData, Prepared) 
     info.encoded = true;
     let mut levels = vec![blocks];
     let (w, h, has_alpha) = (img.width, img.height, img.has_alpha);
-    encode_levels(img.rgba, w, h, format, false, &mut levels);
+    encode_levels(img.rgba, w, h, format, false, cutout_mips, &mut levels);
     (
         TextureData {
             width: w,
@@ -465,7 +486,7 @@ pub fn prepare_bump(img: &Image, compress: bool) -> TextureData {
 pub fn prepare_bump_with(img: &Image, o: GpuOptions) -> TextureData {
     let h = img.bump_height_map();
     if o.bc && o.compress {
-        let (data, info) = prepare_image_with(h.clone(), o);
+        let (data, info) = prepare_image_mips(h.clone(), o, false);
         if data.format.is_compressed() && info.psnr.1 >= MIN_PSNR_BUMP {
             return data;
         }
@@ -742,7 +763,7 @@ fn load_gpu_decoded(
                     // compressed again (the top level stays the file's own)
                     if levels.len() == 1 && mip_count(w, h) > 1 {
                         let rgba = bc::decode(&levels[0], w, h, format.bc(has_alpha));
-                        encode_levels(rgba, w, h, format, has_alpha, &mut levels);
+                        encode_levels(rgba, w, h, format, has_alpha, true, &mut levels);
                     }
                     return Ok((
                         TextureData {
