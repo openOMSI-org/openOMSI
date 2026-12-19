@@ -100,6 +100,179 @@ fn a_wipe_leaves_brief_sheen_then_rewets_gradually_without_a_frame_rate_dependen
     assert_eq!(encode_wetness(2.0), 255);
 }
 
+/// The pre-scanline box scan, kept as the reference: `wipe` must agree with it
+/// cell for cell (the scanline clip only skips cells whose coverage is zero).
+/// Oracle for the scanline clip only — it shares `sweep_misses` and the
+/// `wet <= 0.004` skip with `wipe`, so it does not vouch for those.
+fn wipe_box_reference(
+    wet: &mut [f32],
+    points: &[Vec3],
+    bounds: [f32; 4],
+    previous: [Vec3; 2],
+    current: [Vec3; 2],
+) -> bool {
+    if previous[0]
+        .distance_squared(current[0])
+        .max(previous[1].distance_squared(current[1]))
+        < 1e-8
+    {
+        return false;
+    }
+    if sweep_misses(previous, current, bounds) {
+        return false;
+    }
+    let lo3 = previous[0].min(previous[1]).min(current[0]).min(current[1]) - Vec3::splat(0.1);
+    let hi3 = previous[0].max(previous[1]).max(current[0]).max(current[1]) + Vec3::splat(0.1);
+    let lo = pane_pixel(lo3, bounds)
+        .floor()
+        .clamp(Vec2::ZERO, Vec2::splat((SIZE - 1) as f32));
+    let hi = pane_pixel(hi3, bounds)
+        .ceil()
+        .clamp(Vec2::ZERO, Vec2::splat((SIZE - 1) as f32));
+    let triangles = [
+        SweepTriangle::new(previous[0], previous[1], current[1], bounds[2] < 0.0),
+        SweepTriangle::new(previous[0], current[1], current[0], bounds[2] < 0.0),
+    ];
+    let cell = if bounds[2] < 0.0 { Vec3::Y } else { Vec3::X } / (SIZE as f32 * bounds[2].abs())
+        + Vec3::Z / (SIZE as f32 * bounds[3]);
+    let filters = triangles
+        .each_ref()
+        .map(|t| t.as_ref().map(|t| t.edge_filter(cell)));
+    let mut water = 0.0;
+    for y in lo.y as usize..=hi.y as usize {
+        for x in lo.x as usize..=hi.x as usize {
+            let i = y * SIZE + x;
+            if points[i].is_finite() && wet[i] > 0.004 {
+                let coverage = triangles
+                    .iter()
+                    .zip(&filters)
+                    .filter_map(|(t, f)| Some(t.as_ref()?.coverage(points[i], (*f)?)))
+                    .sum::<f32>()
+                    .min(1.0);
+                water += (wet[i] - 0.004) * coverage;
+                wet[i] = if coverage >= 1.0 {
+                    WIPED_FILM
+                } else {
+                    wet[i] + (WIPED_FILM - wet[i]) * coverage
+                };
+            }
+        }
+    }
+    if water > 0.0 {
+        if let Some(plane) = triangles.iter().flatten().next() {
+            push_water(wet, points, bounds, previous, current, plane.normal, water);
+        }
+    }
+    water > 0.0
+}
+
+#[test]
+fn scanline_wipe_matches_the_box_scan() {
+    struct Lcg(u64);
+    impl Lcg {
+        fn next(&mut self) -> f32 {
+            self.0 = self
+                .0
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            ((self.0 >> 40) as f32) / (1u64 << 24) as f32
+        }
+        fn range(&mut self, lo: f32, hi: f32) -> f32 {
+            lo + (hi - lo) * self.next()
+        }
+    }
+    let mut rng = Lcg(0x5eed_1234);
+    for side in [false, true] {
+        let bounds = if side {
+            [0.0, 0.0, -1.0, 1.0]
+        } else {
+            [0.0, 0.0, 1.0, 1.0]
+        };
+        let point = |u: f32, v: f32, depth: f32| {
+            if side {
+                Vec3::new(depth, u, v)
+            } else {
+                Vec3::new(u, depth, v)
+            }
+        };
+        // Production points are cell centres (`film_points_in_cab` samples at
+        // `(index + 0.5) / SIZE`), so the grid here is too: `pane_pixel` of a point
+        // in row `y` is `y + 0.5`, the convention the scanline clip relies on.
+        let points: Vec<Vec3> = (0..SIZE * SIZE)
+            .map(|i| {
+                let (x, y) = ((i % SIZE) as f32, (i / SIZE) as f32);
+                if (x as usize * 7 + y as usize * 13) % 37 == 0 {
+                    Vec3::NAN
+                } else {
+                    point((x + 0.5) / SIZE as f32, (y + 0.5) / SIZE as f32, 0.0)
+                }
+            })
+            .collect();
+        let base_wet: Vec<f32> = (0..SIZE * SIZE).map(|_| rng.range(-0.04, 1.6)).collect();
+        for case in 0..80 {
+            let ends: [Vec3; 4] = std::array::from_fn(|_| {
+                if case % 10 == 9 {
+                    // Near-stationary sliver: the degenerate-clip fallback path.
+                    point(
+                        rng.range(0.2, 0.8),
+                        rng.range(0.2, 0.8),
+                        rng.range(-0.01, 0.01),
+                    )
+                } else {
+                    point(
+                        rng.range(-0.2, 1.2),
+                        rng.range(-0.2, 1.2),
+                        rng.range(-0.05, 0.05),
+                    )
+                }
+            });
+            let (previous, current) = if case % 10 == 9 {
+                // A sub-pixel sliver: a blade a fraction of a cell long moving a
+                // fraction of a cell sideways. Its pixel-space determinant
+                // (length × height ≈ 0.026 × 0.13 px²) is under the clip's 0.01
+                // threshold, so this exercises the box-scan fallback — while the
+                // travel (0.001 m) stays above `wipe`'s 1e-8 early-out.
+                let (u, v, d) = (
+                    rng.range(0.3, 0.7),
+                    rng.range(0.3, 0.7),
+                    rng.range(-0.01, 0.01),
+                );
+                let blade = |du: f32, dv: f32| point(u + du, v + dv, d);
+                (
+                    [blade(0.0, 0.0), blade(0.0, 0.0002)],
+                    [blade(0.001, 0.0), blade(0.001, 0.0002)],
+                )
+            } else {
+                ([ends[0], ends[1]], [ends[2], ends[3]])
+            };
+            let mut scanned = base_wet.clone();
+            let mut boxed = base_wet.clone();
+            let got = wipe(&mut scanned, &points, bounds, previous, current);
+            let want = wipe_box_reference(&mut boxed, &points, bounds, previous, current);
+            assert_eq!(got, want, "side={side} case={case}");
+            if let Some(i) = scanned.iter().zip(&boxed).position(|(a, b)| a != b) {
+                let ndiff = scanned.iter().zip(&boxed).filter(|(a, b)| a != b).count();
+                let maxdiff = scanned
+                    .iter()
+                    .zip(&boxed)
+                    .map(|(a, b)| (a - b).abs())
+                    .fold(0.0f32, f32::max);
+                let first_big = scanned
+                    .iter()
+                    .zip(&boxed)
+                    .position(|(a, b)| (a - b).abs() > 0.01);
+                panic!(
+                    "side={side} case={case} first diff at pixel ({}, {}) scanned={} boxed={} ndiff={ndiff} maxdiff={maxdiff} first_big={first_big:?} prev={previous:?} curr={current:?}",
+                    i % SIZE,
+                    i / SIZE,
+                    scanned[i],
+                    boxed[i]
+                );
+            }
+        }
+    }
+}
+
 #[test]
 fn collected_water_moves_down_or_with_airflow_without_moving_pinned_beads() {
     let points: Vec<_> = (0..SIZE * SIZE)
@@ -223,10 +396,10 @@ fn only_the_blades_traversed_strip_is_cleared_in_both_directions() {
     assert!(points.iter().zip(&wet).any(|(p, w)| p.x < 0.2 && *w > 1.0));
     assert!(wet.iter().all(|w| *w <= 2.0));
     let mut dry = vec![0.0; SIZE * SIZE];
-    assert!(!wipe(&mut dry, &points, bounds, start, end));
+    assert!(!wipe(&mut dry, &points, bounds, start, end,));
     assert!(dry.iter().all(|w| *w == 0.0));
     let mut wet = vec![0.6; SIZE * SIZE];
-    assert!(!wipe(&mut wet, &points, bounds, start, start));
+    assert!(!wipe(&mut wet, &points, bounds, start, start,));
     assert!(wet.iter().all(|w| *w == 0.6));
     let off_glass = start.map(|p| p - Vec3::Y * 0.3);
     wipe(
@@ -354,15 +527,85 @@ fn diagonal_blade_contact_uses_its_long_axis() {
 }
 
 #[test]
-fn manual_snow_removal_clears_snow_pane_cover() {
+fn manual_snow_removal_works_without_procedural_rain_masks() {
     let mut wipers = WindowWipers {
         blades: Vec::new(),
         films: Vec::new(),
-        snow_panes: Vec::new(),
+        snow_panes: vec![SnowPane {
+            mesh: 0,
+            slot: 0,
+            rain: 1,
+            snow: 2,
+            under: false,
+        }],
         time: 0.0,
         runoff: Vec::new(),
         snow_pane_cover: 1.0,
     };
+    let pane = &wipers.snow_panes[0];
+    assert_eq!(pane.material(false, wipers.snow_pane_cover), 2);
+    assert_eq!(pane.material(true, wipers.snow_pane_cover), 1);
     wipers.clear_snow();
     assert_eq!(wipers.snow_pane_cover, 0.0);
+    assert_eq!(
+        wipers.snow_panes[0].material(false, wipers.snow_pane_cover),
+        1
+    );
+    assert!(wipers.textures().next().is_none());
+    assert_eq!(wipers.materials().collect::<Vec<_>>(), [2]);
+}
+
+#[test]
+fn wetness_mask_uploads_only_changed_rows() {
+    // (every pixel on the pane)
+    let points: Vec<(u16, u16, u16)> = (0..SIZE).map(|y| (y as u16, 0, SIZE as u16)).collect();
+    let mut wet = vec![0.5; SIZE * SIZE];
+    let mut pixels = [7, 9, 128, encode_wetness(0.5)].repeat(SIZE * SIZE);
+    let mut local = false;
+    assert_eq!(
+        update_wetness_pixels(&mut pixels, &points, &wet, 0.5, &mut local),
+        None,
+    );
+    wet[SIZE * 12 + 4] = 0.0;
+    wet[SIZE * 15 + 9] = 1.0;
+    assert_eq!(
+        update_wetness_pixels(&mut pixels, &points, &wet, 0.5, &mut local),
+        Some([0, 12, SIZE as u32, 4]),
+    );
+    assert!(local);
+    assert!(pixels.chunks_exact(4).all(|p| p[0] == 7 && p[1] == 9));
+    assert_eq!(
+        update_wetness_pixels(&mut pixels, &points, &wet, 0.5, &mut local),
+        None,
+    );
+    assert_eq!(
+        update_wetness_pixels(&mut pixels, &points, &wet, 0.75, &mut local),
+        Some([0, 0, SIZE as u32, SIZE as u32]),
+    );
+    // off the pane (no span) a pixel takes the uniform wetness, whatever `wet` holds
+    let half: Vec<(u16, u16, u16)> = (0..SIZE)
+        .map(|y| (y as u16, 0, (SIZE / 2) as u16))
+        .collect();
+    wet[SIZE * 20 + SIZE - 1] = 0.0;
+    assert!(update_wetness_pixels(&mut pixels, &half, &wet, 0.75, &mut local).is_some());
+    let off = (SIZE * 20 + SIZE - 1) * 4;
+    assert_eq!(pixels[off + 3], encode_wetness(0.75));
+    assert_eq!(
+        update_wetness_pixels(&mut pixels, &half, &wet, 0.75, &mut local),
+        None,
+        "nothing changed since"
+    );
+}
+
+#[test]
+fn legacy_texture_rain_does_not_enable_procedural_wipers() {
+    for quality in 0..=2 {
+        for texture_rain in [false, true] {
+            assert!(!procedural_wipers_enabled(true, quality, texture_rain));
+            assert_eq!(
+                procedural_wipers_enabled(false, quality, texture_rain),
+                quality > 0 && !texture_rain
+            );
+        }
+    }
 }
