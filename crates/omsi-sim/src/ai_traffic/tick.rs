@@ -1210,14 +1210,13 @@ impl TrafficSim {
         // would brake it in the middle of the move; otherwise it keeps back until the bus is
         // clear.
         let early_out = self.yield_out_lane_change || self.recklessness > 0.0;
-        let let_out =
-            if early_out && self.cars[i].state.change.is_some_and(|c| c.bypass) {
-                None
-            } else {
-                self.player
-                    .and_then(|p| self.letting_out(i, &p))
-                    .map(|g| self.cars[i].state.front + (g - 1.0).max(0.0))
-            };
+        let let_out = if early_out && self.cars[i].state.change.is_some_and(|c| c.bypass) {
+            None
+        } else {
+            self.player
+                .and_then(|p| self.letting_out(i, &p))
+                .map(|g| self.cars[i].state.front + (g - 1.0).max(0.0))
+        };
         let stop_at = [
             light,
             yield_at,

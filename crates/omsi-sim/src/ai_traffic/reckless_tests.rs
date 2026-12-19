@@ -25,7 +25,7 @@ fn reckless_weave_keeps_its_target_until_the_lateral_ramp_finishes() {
 /// without it the car braked for the bus in the middle of the move.
 #[test]
 fn a_reckless_car_moving_over_for_the_players_bus_is_not_held_back_by_it() {
-    use super::lateral_tests::{add_car, car, car_mut, net_of, street, traffic, Fixture};
+    use super::lateral_tests::{Fixture, add_car, car, car_mut, net_of, street, traffic};
     use super::*;
     const DT: f32 = fixed_step::SIM_DT;
     let f = Fixture::new();
@@ -39,7 +39,10 @@ fn a_reckless_car_moving_over_for_the_players_bus_is_not_held_back_by_it() {
     t.player_blinker = 1;
     t.tick(DT, Some(bus));
     let change = car(&t, id).and_then(|c| c.state.change);
-    assert!(change.is_some_and(|c| c.bypass), "it moves over for the bus");
+    assert!(
+        change.is_some_and(|c| c.bypass),
+        "it moves over for the bus"
+    );
     t.tick(DT, Some(bus));
     let c = car(&t, id).expect("still on the road");
     assert!(c.state.change.is_some(), "the move goes on");
