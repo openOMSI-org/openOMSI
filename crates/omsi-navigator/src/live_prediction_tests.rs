@@ -1165,3 +1165,119 @@ fn unlit_lane_inside_same_crossing_does_not_add_second_wait() {
         preds_mid
     );
 }
+
+#[test]
+fn second_distinct_signal_in_same_crossing_adds_wait() {
+    let crossing_lane = |x0, x1, path, tl| {
+        let mut l = straight_lane(x0, x1, 50.0);
+        l.source = 2;
+        l.key = Some(omsi_sim::traffic::LaneKey {
+            tile: (0, 0),
+            id: 42,
+            path,
+        });
+        l.traffic_light = tl;
+        l
+    };
+
+    // Crossing 42: lit (0,0) -> unlit inner path (25m) -> distinct lit (0,1).
+    let net = Network {
+        lanes: vec![
+            crossing_lane(0.0, 25.0, 0, Some((0, 0))),
+            crossing_lane(25.0, 50.0, 1, None),
+            crossing_lane(50.0, 100.0, 2, Some((0, 1))),
+        ],
+        ..Default::default()
+    };
+    // Light 0: red 0..30s, green 30..120s (at t=5s => 25s wait).
+    // Light 1: red 0..60s, green 60..120s.
+    let mut c0 = TrafficLightController::new(
+        vec![vec![(0, 30.0), (6, 90.0)], vec![(0, 60.0), (6, 60.0)]],
+        120.0,
+    );
+    c0.time = 5.0;
+    let lights = vec![c0];
+    let stops = vec![stop(1, 90.0, 0.0)];
+
+    let mut state = LivePredictionState::default();
+    state.set_max_speed_kmh(120.0);
+    state.sync_route_lights(&net, &[0, 1, 2], 1, Some(&net), 1, 1);
+
+    // Case 1: starting at lane 0 hits light 0 (25s) and distinct light 1 (26s at clock=34s).
+    let preds = run_sim(
+        &[0, 1, 2],
+        0,
+        0.0,
+        &net,
+        Some(lights.as_slice()),
+        &HashMap::new(),
+        &stops,
+        DVec3::ZERO,
+        0.0,
+        1000.0,
+        &state,
+    );
+    // 25s (light 0) + 50m/12.5 (4s) + 26s (light 1 at clock=34s) + 40m/12.5 (3.2s) + 12.5s decel = 70.7s.
+    assert!(
+        (preds[0].1 - 1070.7).abs() < 1.0,
+        "expected ~1070.7 with second distinct signal wait, got {:?}",
+        preds
+    );
+
+    // Case 2: starting mid-crossing on unlit lane 1 after (0,0) must still charge (0,1).
+    let preds_mid = run_sim(
+        &[0, 1, 2],
+        1,
+        5.0,
+        &net,
+        Some(lights.as_slice()),
+        &HashMap::new(),
+        &stops,
+        DVec3::new(30.0, 0.0, 0.0),
+        0.0,
+        1000.0,
+        &state,
+    );
+    // 20m/12.5 (1.6s) + 53.4s (light 1 at clock=6.6s) + 40m/12.5 (3.2s) + 12.5s decel = 70.7s.
+    assert!(
+        (preds_mid[0].1 - 1070.7).abs() < 1.0,
+        "expected ~1070.7 starting mid-crossing on unlit lane, got {:?}",
+        preds_mid
+    );
+
+    // Case 3: stopped at red light (0,0) suppresses only (0,0), still charging (0,1).
+    state.observe(
+        &net,
+        &[0, 1, 2],
+        0,
+        0.0,
+        Some(lights.as_slice()),
+        &HashMap::new(),
+        &stops,
+        DVec3::ZERO,
+        0.0,
+        1.0,
+    );
+    assert!(state.at_red_light);
+    assert_eq!(state.red_light_wait_s, Some(25.0));
+    assert_eq!(state.red_light, Some((0, 0)));
+
+    let preds_stopped = run_sim(
+        &[0, 1, 2],
+        0,
+        0.0,
+        &net,
+        Some(lights.as_slice()),
+        &HashMap::new(),
+        &stops,
+        DVec3::ZERO,
+        0.0,
+        1000.0,
+        &state,
+    );
+    assert!(
+        (preds_stopped[0].1 - 1070.7).abs() < 1.0,
+        "expected ~1070.7 stopped at (0,0) with second distinct signal (0,1), got {:?}",
+        preds_stopped
+    );
+}

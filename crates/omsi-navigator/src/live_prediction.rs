@@ -44,7 +44,7 @@ pub(super) struct LivePredictionState {
     stopped_s: f64,
     at_red_light: bool,
     red_light_wait_s: Option<f64>,
-    red_light_ctrl: Option<usize>,
+    red_light: Option<(usize, usize)>,
     predictions: Vec<(i64, f64)>,
 }
 
@@ -68,7 +68,7 @@ impl Default for LivePredictionState {
             stopped_s: 0.0,
             at_red_light: false,
             red_light_wait_s: None,
-            red_light_ctrl: None,
+            red_light: None,
             predictions: Vec::new(),
         }
     }
@@ -85,7 +85,7 @@ impl LivePredictionState {
         self.stopped_s = 0.0;
         self.at_red_light = false;
         self.red_light_wait_s = None;
-        self.red_light_ctrl = None;
+        self.red_light = None;
         self.timer = 0.0;
         self.observe_dt = 0.0;
     }
@@ -188,7 +188,7 @@ impl LivePredictionState {
             let mut ahead_m = -s_on_lane;
             self.at_red_light = false;
             self.red_light_wait_s = None;
-            self.red_light_ctrl = None;
+            self.red_light = None;
             for (step, &l) in route_lanes.iter().skip(progress).enumerate() {
                 // Entry light of the current lane is already behind the bus once past s = 0.
                 if !(step == 0 && s_on_lane > 0.0) {
@@ -202,13 +202,13 @@ impl LivePredictionState {
                             Some(w) if w > 0.0 => {
                                 self.at_red_light = true;
                                 self.red_light_wait_s = Some(w);
-                                self.red_light_ctrl = Some(ctrl_idx);
+                                self.red_light = Some((ctrl_idx, light_idx));
                                 break;
                             }
                             None if self.stopped_s > 2.0 => {
                                 self.at_red_light = true;
                                 self.red_light_wait_s = None;
-                                self.red_light_ctrl = Some(ctrl_idx);
+                                self.red_light = Some((ctrl_idx, light_idx));
                                 break;
                             }
                             _ => {}
@@ -227,7 +227,7 @@ impl LivePredictionState {
             self.stopped_s = 0.0;
             self.at_red_light = false;
             self.red_light_wait_s = None;
-            self.red_light_ctrl = None;
+            self.red_light = None;
         }
 
         let cur_lane = route_lanes.get(progress).copied();
@@ -542,14 +542,14 @@ fn initial_active_crossing(
     route_lights: &[Option<(usize, usize)>],
     start_k: usize,
     start_s: f32,
-) -> (Option<usize>, Option<((i32, i32), i64)>) {
+) -> (Option<(usize, usize)>, Option<((i32, i32), i64)>) {
     let cur_crossing = route_lanes
         .get(start_k)
         .and_then(|&li| net.lanes.get(li))
         .and_then(lane_crossing_object);
     if start_s > 0.0 {
-        if let Some((ctrl_idx, _)) = route_lights.get(start_k).copied().flatten() {
-            return (Some(ctrl_idx), cur_crossing);
+        if let Some(light) = route_lights.get(start_k).copied().flatten() {
+            return (Some(light), cur_crossing);
         }
     }
     if let Some(here) = cur_crossing {
@@ -557,8 +557,8 @@ fn initial_active_crossing(
             if net.lanes.get(route_lanes[j]).and_then(lane_crossing_object) != Some(here) {
                 break;
             }
-            if let Some((ctrl_idx, _)) = route_lights.get(j).copied().flatten() {
-                return (Some(ctrl_idx), Some(here));
+            if let Some(light) = route_lights.get(j).copied().flatten() {
+                return (Some(light), Some(here));
             }
         }
     }
@@ -604,12 +604,12 @@ pub(super) fn simulate_stops_into(
     let mut cur_k = progress.min(route_lanes.len());
     let mut cur_s = s_on_lane.max(0.0);
     let mut entered_lane: Option<usize> = (cur_s > 0.0).then_some(cur_k);
-    let mut pending_red_ctrl: Option<usize> = if state.at_red_light {
-        state.red_light_ctrl
+    let mut pending_red_light: Option<(usize, usize)> = if state.at_red_light {
+        state.red_light
     } else {
         None
     };
-    let (mut active_ctrl, mut active_crossing) =
+    let (mut active_light, mut active_crossing) =
         initial_active_crossing(net, route_lanes, route_lights, cur_k, cur_s);
     let mut off_route_pos: Option<DVec3> = None;
     let mut pending_resume: Option<(usize, f32)> = None;
@@ -646,8 +646,8 @@ pub(super) fn simulate_stops_into(
                     cur_k = rk;
                     cur_s = rs;
                     entered_lane = (rs > 0.0).then_some(rk);
-                    pending_red_ctrl = None;
-                    (active_ctrl, active_crossing) =
+                    pending_red_light = None;
+                    (active_light, active_crossing) =
                         initial_active_crossing(net, route_lanes, route_lights, rk, rs);
                 }
 
@@ -659,30 +659,33 @@ pub(super) fn simulate_stops_into(
                         if entered_lane != Some(k) {
                             entered_lane = Some(k);
                             if dist_from_bus > LIGHT_PROXIMITY_M as f64 {
-                                pending_red_ctrl = None;
+                                pending_red_light = None;
                             }
                             let lane_crossing = lane_crossing_object(lane);
                             if let Some((ctrl_idx, light_idx)) =
                                 route_lights.get(k).copied().flatten()
                             {
-                                if pending_red_ctrl == Some(ctrl_idx) {
-                                    pending_red_ctrl = None;
-                                    active_ctrl = Some(ctrl_idx);
+                                let light = (ctrl_idx, light_idx);
+                                if pending_red_light == Some(light) {
+                                    pending_red_light = None;
+                                    active_light = Some(light);
                                     active_crossing = lane_crossing;
-                                } else if active_ctrl != Some(ctrl_idx) {
-                                    active_ctrl = Some(ctrl_idx);
+                                } else if active_light != Some(light) {
+                                    active_light = Some(light);
                                     active_crossing = lane_crossing;
                                     let wait = lights
                                         .and_then(|ls| ls.get(ctrl_idx))
                                         .and_then(|c| c.wait_at(light_idx, sim_t))
                                         .unwrap_or(UNLOADED_LIGHT_FALLBACK_WAIT_S);
                                     sim_t += wait;
+                                } else {
+                                    active_crossing = lane_crossing;
                                 }
                             } else {
                                 let same_crossing =
                                     active_crossing.is_some() && lane_crossing == active_crossing;
                                 if !same_crossing {
-                                    active_ctrl = None;
+                                    active_light = None;
                                     active_crossing = None;
                                 }
                             }
