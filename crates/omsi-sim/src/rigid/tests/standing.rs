@@ -1,5 +1,34 @@
 use super::*;
 
+/// With a light brake the last 0.15 m/s takes most of a second. Crossing the
+/// tyre's static friction threshold must not stop the whole bus in one substep.
+#[test]
+fn light_braking_rolls_to_rest_in_both_directions() {
+    let g = road(1e9, 0.0);
+    for direction in [-1.0, 1.0] {
+        let mut rb = RigidBody::from_definition(&bus(), &[]);
+        rb.realistic = false;
+        rb.place(DVec3::ZERO, 0.0);
+        run(&mut rb, 3.0, 0.0, 0.0, &g);
+        rb.velocity.y = direction * 0.25;
+        let start = rb.position.y;
+        // 1 kN of braking plus 1 kN rolling resistance on 10.2 t.
+        run(&mut rb, 0.75, 0.0, 250.0, &g);
+        let speed = rb.forward_speed() * direction;
+        assert!(
+            (0.09..0.12).contains(&speed),
+            "still rolling at {speed} m/s"
+        );
+        run(&mut rb, 1.25, 0.0, 250.0, &g);
+        let distance = (rb.position.y - start) * direction as f64;
+        assert!(
+            (0.15..0.17).contains(&distance),
+            "stopped after {distance} m"
+        );
+        assert!(rb.stood);
+    }
+}
+
 /// The bank (degrees) of a body standing on the flat, `brake` newtons on every wheel, frame
 /// by frame for 3 s after a roll kick of 0.02 rad/s, measured from where it stood before;
 /// and how far its centre of gravity has moved sideways 10 s later, the sway over (m).
