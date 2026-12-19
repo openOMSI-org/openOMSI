@@ -20,7 +20,7 @@ fn articulated_program(dir_tag: &str) -> Arc<omsi_script::Program> {
     let vars = dir.join("vars.txt");
     std::fs::write(
         &vars,
-        "M_Wheel\nBrakeforce\nAxle_Brakeforce_2_L\nAxle_Brakeforce_2_R\nWheel_RotationSpeed_2_L\nWheel_RotationSpeed_2_R\narticulation_0_damping\nn_Wheel\nAxle_Springfactor_2_L\nAxle_Suspension_2_L\nAxle_Suspension_2_R\n",
+        "M_Wheel\nBrakeforce\nAxle_Brakeforce_2_L\nAxle_Brakeforce_2_R\nWheel_RotationSpeed_2_L\nWheel_RotationSpeed_2_R\narticulation_0_damping\nn_Wheel\nAxle_Springfactor_2_L\nAxle_Suspension_2_L\nAxle_Suspension_2_R\nAxle_SurfaceID_0_L\nAxle_SurfaceID_0_R\nAxle_SurfaceID_1_L\nAxle_SurfaceID_1_R\nAxle_SurfaceID_2_L\nAxle_SurfaceID_2_R\n",
     )
     .unwrap();
     let program = omsi_script::compile(&omsi_script::CompileInput {
@@ -1354,4 +1354,87 @@ fn a_bus_braked_harder_at_its_front_stops_without_a_kick_forward() {
         snapped >= follower_snapped - 1.0,
         "coming to rest the scripts felt {snapped} m/s² (A_Trans_Y), with the follower {follower_snapped} m/s²"
     );
+}
+
+/// OMSI 2's model: each tyre of the rear section takes the grip of what it rolls on, as the
+/// front's do and as Omsi.exe gives each section's wheels their own surface: the rear axle on
+/// grass grips as grass does while the front stands on asphalt, and on a wet or an icy road
+/// both sections' tyres grip as that road does. The rear section's tyres rolled on the front's
+/// body grip (a wet-able concrete's), whatever lay under them.
+#[test]
+fn the_rear_sections_tyres_take_the_grip_of_what_they_roll_on() {
+    let mut bus = VehicleInstance::new(
+        Arc::new(front_section(true)),
+        VehicleHost::new(Default::default()),
+    );
+    bus.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
+        below: Some(0.0),
+        above: None,
+    }));
+    bus.attach_trailer(Arc::new(rear_section(true)));
+    bus.enable_rigid_body();
+    bus.rigid.as_mut().unwrap().realistic = false;
+    // what each axle rolls on, as the scene tells the scripts: the front's on asphalt (0),
+    // the rear section's on grass (4)
+    let roll_on = |bus: &mut VehicleInstance, front: f32, rear: f32| {
+        for side in ["L", "R"] {
+            bus.set_var(&format!("Axle_SurfaceID_0_{side}"), front);
+            bus.set_var(&format!("Axle_SurfaceID_1_{side}"), front);
+            bus.set_var(&format!("Axle_SurfaceID_2_{side}"), rear);
+        }
+    };
+    let grips = |bus: &mut VehicleInstance| -> (Vec<f32>, Vec<f32>) {
+        let front = bus.rigid.as_ref().unwrap();
+        let front_grips = front
+            .wheels
+            .iter()
+            .map(|w| w.mu_scale * front.friction)
+            .collect();
+        let (rear, _) = bus.rear_section_body_mut().expect("a rear section body");
+        let rear_grips = rear
+            .wheels
+            .iter()
+            .map(|w| w.mu_scale * rear.friction)
+            .collect();
+        (front_grips, rear_grips)
+    };
+    // (the body's grip from the weather alone, as in the game: `frame` would set it)
+    bus.host.street_cond = 0.0;
+    bus.host.temperature = 15.0;
+    roll_on(&mut bus, 0.0, 4.0);
+    for _ in 0..30 {
+        bus.update(1.0 / 60.0);
+    }
+    let (front, rear) = grips(&mut bus);
+    assert!(
+        front.iter().all(|mu| (mu - 0.78).abs() < 0.01),
+        "on dry asphalt the front's tyres grip {front:?}"
+    );
+    assert!(
+        rear.iter().all(|mu| (mu - 0.5).abs() < 0.01),
+        "on grass the rear section's tyres grip {rear:?}"
+    );
+    // a wet and an icy road under both sections (the scene's water flags on every tyre)
+    roll_on(&mut bus, 0.0, 0.0);
+    for wheel in bus.rigid.as_mut().unwrap().wheels.iter_mut() {
+        wheel.surface_flags = crate::vehicle::weather::SURFACE_MOISTURE;
+    }
+    for wheel in bus.rear_section_body_mut().unwrap().0.wheels.iter_mut() {
+        wheel.surface_flags = crate::vehicle::weather::SURFACE_MOISTURE;
+    }
+    for (temperature, road, expected) in [(15.0, "wet", 0.73), (-8.0, "icy", 0.19)] {
+        bus.host.street_cond = 1.0;
+        bus.host.temperature = temperature;
+        for _ in 0..30 {
+            bus.update(1.0 / 60.0);
+        }
+        let (front, rear) = grips(&mut bus);
+        assert!(
+            front
+                .iter()
+                .chain(&rear)
+                .all(|mu| (mu - expected).abs() < 0.01),
+            "on a {road} road the front's tyres grip {front:?}, the rear section's {rear:?}"
+        );
+    }
 }
