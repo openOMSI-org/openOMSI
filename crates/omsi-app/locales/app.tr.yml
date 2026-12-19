@@ -3667,6 +3667,8 @@
 "Timetable buses ahead of time never wait on their way": "Tarifeden önde giden otobüsler yolda asla beklemez"
 "Bus drivers differ in how long they queue for a stop": "Otobüs şoförleri durak kuyruğunda farklı süreler bekler"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Her şoför kalabalık bir durağın kuyruğunda sabrı yettiğince bekler, sonra otobüsün durduğu yerde kapıları açar; geciken otobüs daha az bekler"
+"AI drives through cars parked in its lane": "Yapay zekâ kendi şeridinde park etmiş araçların içinden geçer"
+"As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "OMSI 2'deki gibi: yolun ortasında bırakılmış ve etrafından dolaşılamayan araçların olduğu haritalar için. Kapalıyken yapay zekâ böyle bir aracın arkasında durur ve etrafından dolaşır"
 "Delete this map?": "Bu harita silinsin mi?"
 "{name} is deleted from the content folder.": "{name} içerik klasöründen silinir."
 "It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "{mod} moduyla geldi ve bu modun kurduğu her şey onunla birlikte silinir: {n} klasör ve dosya."

@@ -4805,6 +4805,8 @@
 "Timetable buses ahead of time never wait on their way": "Аутобуси по реду вожње који иду пре времена никад не чекају успут"
 "Bus drivers differ in how long they queue for a stop": "Возачи аутобуса различито дуго чекају у реду за стајалиште"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Сваки возач чека у реду за препуно стајалиште колико му трпљење дозвољава, а онда отвара врата где аутобус стоји; аутобус који касни чека краће"
+"AI drives through cars parked in its lane": "AI prolazi kroz automobile parkirane u svojoj traci"
+"As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Kao u OMSI 2: za mape sa automobilima ostavljenim nasred kolovoza koje nije moguće zaobići. Isključeno: AI staje iza takvog automobila i zaobilazi ga"
 "Delete this map?": "Обрисати ову мапу?"
 "{name} is deleted from the content folder.": "{name} се брише из фасцикле са садржајем."
 "It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "Дошла је са модом {mod}, и све што је тај мод инсталирао брише се са њом: {n} фасцикли и датотека."
