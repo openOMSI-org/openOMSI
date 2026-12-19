@@ -28,9 +28,11 @@ pub(crate) fn load(disabled: bool, settings: &crate::settings::Settings, map: &s
     if dirs.is_empty() {
         return Plugins::default();
     }
-    for root in dirs.iter().filter_map(|d| d.parent()) {
-        if let Err(e) = std::fs::write(root.join("logfile.txt"), omsi_logfile(map, now_hms())) {
-            log::warn!("logfile.txt for the plugins in {}: {e}", root.display());
+    let roots: Vec<std::path::PathBuf> =
+        dirs.iter().filter_map(|d| d.parent()).map(|r| r.join("logfile.txt")).collect();
+    for f in &roots {
+        if let Err(e) = std::fs::write(f, LOGFILE_HEADER) {
+            log::warn!("{}: {e}", f.display());
         }
     }
     let permissions = std::sync::Arc::new(omsi_plugin::api::process::ProcessPermissions::new(
@@ -41,23 +43,40 @@ pub(crate) fn load(disabled: bool, settings: &crate::settings::Settings, map: &s
         settings.ws_host_2.clone(),
         settings.ws_host_3.clone(),
     ]);
-    Plugins::load_with_process_permissions(
+    let plugins = Plugins::load_with_process_permissions(
         &dirs,
         &HostConfig::detect(),
         omsi_plugin::api::process::ProcessGrants::from_env(),
         permissions,
-    )
+    );
+    let line = map_loaded_line(map, now_hms());
+    // shortcut: a fixed wait for the plugins' file watchers to open the file, no handshake exists
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        for f in roots {
+            use std::io::Write;
+            let done = std::fs::OpenOptions::new().append(true).open(&f).and_then(|mut o| o.write_all(line.as_bytes()));
+            if let Err(e) = done {
+                log::warn!("{}: {e}", f.display());
+            }
+        }
+    });
+    plugins
 }
 
-/// OMSI 2's `logfile.txt` once the map is loaded: plugins such as Grand Paris-Moulon's
-/// `GPM.dll` read it to know which map runs, and stay off without it (#4293).
-fn omsi_logfile(map: &str, time: String) -> String {
+/// OMSI 2's `logfile.txt`, which plugins such as Grand Paris-Moulon's `GPM.dll` watch:
+/// they read only the lines written after they started, and without the map's "map loaded!"
+/// line GPM.dll keeps its SAE on the login screen (#4293).
+const LOGFILE_HEADER: &str = "====================\r\n    Start logging\r\n====================\r\n\r\n";
+
+fn map_loaded_line(map: &str, time: String) -> String {
     let map = map.replace('/', "\\");
-    let map = if map.to_ascii_lowercase().ends_with(".cfg") { map } else { format!("{map}\\global.cfg") };
-    format!(
-        "====================\r\n    Start logging\r\n====================\r\n\r\n\
-         0 {time} -  -       Information: {map} map loaded!\r\n"
-    )
+    let map = if map.to_ascii_lowercase().ends_with(".cfg") {
+        map
+    } else {
+        format!("{map}\\global.cfg")
+    };
+    format!("0 {time} -  -       Information: {map} map loaded!\r\n")
 }
 
 fn now_hms() -> String {

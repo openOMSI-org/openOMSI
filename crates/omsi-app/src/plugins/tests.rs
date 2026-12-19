@@ -193,10 +193,8 @@ fn info_names_the_stops_on_either_side_of_the_bus() {
 fn logfile_says_the_map_loaded_as_omsi_does() {
     // GPM.dll's own test: `.+?(Information: ).+?(...|Grand Paris-Moulon).+?(map loaded!)`
     for map in ["maps/Grand Paris-Moulon/global.cfg", "maps/Grand Paris-Moulon"] {
-        let text = super::omsi_logfile(map, "18:03:35".into());
-        let line = text.lines().find(|l| l.contains("Information: ")).unwrap();
         assert_eq!(
-            line,
+            super::map_loaded_line(map, "18:03:35".into()).trim_end(),
             "0 18:03:35 -  -       Information: maps\\Grand Paris-Moulon\\global.cfg map loaded!"
         );
     }
