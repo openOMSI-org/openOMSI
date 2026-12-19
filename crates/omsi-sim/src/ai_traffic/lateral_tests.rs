@@ -532,17 +532,29 @@ fn a_car_overtakes_on_a_road_built_of_short_pieces() {
     // two lanes north made of 40 m spline pieces: the move carries on across the joints,
     // so a car stuck behind a slow one closes up and goes past it (held to the end of each
     // piece, it never found the room)
+    overtakes_on_pieces(40.0, 40, 15.0);
+}
+
+/// Greptile on #4943: on pieces of 10 m the wish to overtake holds across the joints (the
+/// lane beside on the next piece is the same lane): restarted on each piece (behind one at
+/// 30 km/h, a piece every 1.2 s), it never held for `WISH_HOLD` and the car stayed behind.
+#[test]
+fn a_car_overtakes_on_a_road_of_ten_metre_pieces() {
+    overtakes_on_pieces(10.0, 160, 30.0);
+}
+
+fn overtakes_on_pieces(len: f64, n: usize, slow_kmh: f32) {
     let f = Fixture::new();
     let mut lanes = Vec::new();
-    for k in 0..40 {
-        lanes.push(street(-3.5, k as f64 * 40.0, 0.0, 40.0));
-        lanes.push(street(0.0, k as f64 * 40.0, 0.0, 40.0));
+    for k in 0..n {
+        lanes.push(street(-3.5, k as f64 * len, 0.0, len));
+        lanes.push(street(0.0, k as f64 * len, 0.0, len));
     }
-    let pairs: Vec<(usize, usize)> = (0..40).map(|k| (2 * k, 2 * k + 1)).collect();
+    let pairs: Vec<(usize, usize)> = (0..n).map(|k| (2 * k, 2 * k + 1)).collect();
     let mut t = traffic(&f, net_of(lanes, &pairs));
     let slow = add_car(&mut t, &f, 3, 10.0, 0x515, Some(4.0));
     let me = add_car(&mut t, &f, 1, 10.0, 0x616, Some(10.0));
-    car_mut(&mut t, slow).state.max_speed_kmh = 15.0;
+    car_mut(&mut t, slow).state.max_speed_kmh = slow_kmh;
     let mut past = false;
     for _ in 0..(40.0 / DT) as usize {
         t.tick(DT, None);

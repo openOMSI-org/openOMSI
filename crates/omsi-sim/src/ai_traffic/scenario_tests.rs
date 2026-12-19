@@ -856,3 +856,46 @@ fn a_car_let_go_of_a_deadlock_creeps_past_the_other() {
         fastest * 3.6
     );
 }
+
+/// Yazouv on #4943: a car that sped up while the car it ignores stood further ahead than
+/// `IGNORE_CLOSE` slows to the creep within its ordinary braking, not at -13 m/s² as it comes
+/// within it, and still creeps past.
+#[test]
+fn a_car_closing_in_on_the_car_it_ignores_brakes_to_a_creep_within_its_brakes() {
+    let f = Fixture::new();
+    let mut net = Network {
+        lanes: vec![street(DVec3::new(0.0, 0.0, 0.0), 0.0, 300.0)],
+        ..Default::default()
+    };
+    net.link(1.5);
+    let mut t = traffic(&f, net);
+    let other = add_car(&mut t, &f, 0, 80.0, 1, Some(0.0));
+    let me = add_car(&mut t, &f, 0, 40.0, 2, Some(8.0));
+    let idx = |t: &TrafficSim, id: u64| t.cars.iter().position(|c| c.id == id).unwrap();
+    let s_other = t.cars[idx(&t, other)].state.s;
+    let m = idx(&t, me);
+    t.cars[m].ignore_lead = Some((other, t.time as f64 + 30.0));
+    let (mut ignored, mut hardest, mut slowest) = (false, 0.0f32, f32::MAX);
+    for _ in 0..(6.0 / SIM_DT_TEST) as usize {
+        t.advance(SIM_DT_TEST, None);
+        let o = idx(&t, other);
+        t.cars[o].state.s = s_other;
+        t.cars[o].state.speed = 0.0;
+        let c = &t.cars[idx(&t, me)];
+        if c.ignoring {
+            ignored = true;
+            hardest = hardest.min(c.state.acc / c.state.ordinary_brake);
+            slowest = slowest.min(c.state.speed);
+        }
+    }
+    assert!(ignored, "it never came close to the car it ignores");
+    assert!(
+        hardest >= -1.01,
+        "it braked at {hardest:.2} times its ordinary braking"
+    );
+    assert!(
+        slowest < super::obstacles::IGNORE_CREEP + 0.15,
+        "it never slowed to a creep ({:.1} km/h)",
+        slowest * 3.6
+    );
+}

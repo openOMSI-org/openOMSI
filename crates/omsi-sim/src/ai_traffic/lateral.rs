@@ -677,10 +677,15 @@ impl TrafficSim {
             car.sideways.wish = None;
             return false;
         }
-        let fresh = !matches!(car.sideways.wish, Some((w, _)) if w == to);
-        if fresh {
-            car.sideways.wish = Some((to, now));
-        }
+        // (the same wish on the next piece of the lane beside: the lane it wished for runs on
+        // into `to` - restarted at every joint, on pieces of 10 m it never held)
+        let net = &self.net;
+        let held = car
+            .sideways
+            .wish
+            .filter(|&(w, _)| w == to || net.lanes[w].next.contains(&to));
+        let fresh = held.is_none();
+        car.sideways.wish = Some((to, held.map_or(now, |w| w.1)));
         let since = car.sideways.wish.map(|w| w.1).unwrap_or(now);
         // the indicator goes on while the driver makes sure of the gap, also while waiting
         // for one (refreshed every step the wish holds: gone, it goes off a moment later)

@@ -103,6 +103,7 @@ impl Traffic {
             gone: false,
             fresh: 0.0,
             merge_after: None,
+            letting_bus: None,
             holding: None,
             why: ("", 0.0),
             held: false,

@@ -872,6 +872,77 @@ fn a_car_on_the_piece_before_lets_a_bus_out_of_its_bay() {
     );
 }
 
+/// Yazouv on #4943: a car that began to let the bus out just outside a comfortable stop
+/// keeps braking for it though the gap then falls below one: it does not let go of the bus
+/// half way, speed up again and come up beside it as it pulls out.
+#[test]
+fn a_car_that_began_to_let_a_bus_out_keeps_letting_it_out() {
+    let f = Fixture::new();
+    let mut t = road_after(&f, 200.0);
+    t.laws = laws::TrafficLaws::of_country("de").unwrap();
+    let bus = add_bus(&mut t, &f, 1, 0.0, 6.0, 0.0);
+    let b = t.cars[0].bus.as_mut().unwrap();
+    b.stops[0].s = 40.0;
+    b.stops[0].bay = 4.0;
+    let (mut coming, mut pulled_out, mut began) = (None, false, false);
+    run(&mut t, &[bus], 60.0, |t, at| {
+        let phase = car(t, bus).bus.as_ref().unwrap().phase;
+        if phase == bus_service::Phase::Closing && coming.is_none() {
+            // (13 m/s, just outside the room it needs to stop comfortably)
+            let v: f32 = 13.0;
+            let s = 150.0;
+            let vehicle = VehicleInstance::new(
+                f.ty.clone(),
+                crate::VehicleHost::new(crate::SimClock::default()),
+            );
+            let ty = f.ty.clone();
+            let id = t.place_car(
+                vehicle,
+                LaneKind::Street,
+                2,
+                s,
+                ty,
+                9 * 0x79,
+                None,
+                Some(9),
+                Some(v),
+                None,
+            );
+            // (on the piece before, just outside its own comfortable stop)
+            let rear = 200.0 + car(t, bus).state.s - car(t, bus).state.rear;
+            let c = t.cars.iter_mut().find(|c| c.id == id).unwrap();
+            c.state.s = rear - c.state.front - (v * v / (2.0 * c.state.decel.max(1.0)) + 0.3);
+            coming = Some(id);
+        }
+        let Some(id) = coming else {
+            return;
+        };
+        // (once it has begun, it does not let go of the bus while the bus is still out)
+        let letting = car(t, id).letting_bus == Some(bus);
+        let out = car(t, bus).state.lateral.abs() > bus_service::ALIGNED;
+        assert!(
+            !began || letting || !out,
+            "{at:.1} s: it let go of the bus half way"
+        );
+        began |= letting;
+        let (b, o) = (car(t, bus), car(t, id));
+        if phase == bus_service::Phase::Running && b.state.lateral.abs() > bus_service::ALIGNED {
+            pulled_out = true;
+            let front = o.state.s + o.state.front - if o.state.lane == 2 { 200.0 } else { 0.0 };
+            assert!(
+                front < b.state.s - b.state.rear,
+                "{at:.1} s: the car came up beside the bus still {:.2} m out in its bay",
+                b.state.lateral
+            );
+        }
+    });
+    assert!(began, "the car began to let the bus out");
+    assert!(
+        pulled_out,
+        "the bus pulled out of its bay with the car behind it"
+    );
+}
+
 /// Something comes to stand in the berth after the bus was handed it (a car stopping there,
 /// a queue at the lights beyond): the bus waits behind it, and after a long wait serves the
 /// stop where it stands - nobody waits ahead of it - rather than miss it.
