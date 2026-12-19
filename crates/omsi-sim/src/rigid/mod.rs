@@ -217,6 +217,9 @@ pub struct RigidWheel {
     /// axle is turned by its own hydraulics or, self-steering, by the road, not by the steering
     /// linkage, so its kerb hit does not reach the steering wheel.
     pub steered: bool,
+    /// The wheel runs a twin pair of tyres, not a single tyre (`tyre::runs_twin_tyres`): the
+    /// realistic model's cornering stiffness.
+    pub twin_tyres: bool,
     /// The wheel's steering angle this step (rad, positive to the right): every axle points
     /// at the turning centre on the `[rot_pnt_long]` line, atan((long - rot_pnt_long) x
     /// curvature) (Omsi.exe 0x7e3060), so an axle behind that line steers the other way.
