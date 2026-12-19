@@ -1060,3 +1060,101 @@ fn pausing_does_not_accumulate_stopped_time_or_change_predictions() {
     );
     assert!((state.stopped_s - 1.0).abs() < 1e-6, "stopped_s={}", state.stopped_s);
 }
+
+#[test]
+fn unlit_lane_inside_same_crossing_does_not_add_second_wait() {
+    let crossing_lane = |x0, x1, path, tl| {
+        let mut l = straight_lane(x0, x1, 50.0);
+        l.source = 2;
+        l.key = Some(omsi_sim::traffic::LaneKey {
+            tile: (0, 0),
+            id: 42,
+            path,
+        });
+        l.traffic_light = tl;
+        l
+    };
+    let mut street = straight_lane(100.0, 250.0, 50.0);
+    street.source = 1;
+    street.key = Some(omsi_sim::traffic::LaneKey {
+        tile: (0, 0),
+        id: 99,
+        path: 0,
+    });
+
+    // Crossing 42: lit (0,0) -> unlit -> lit (0,0), then unlit street 99, then crossing 42 lit (0,1).
+    let net = Network {
+        lanes: vec![
+            crossing_lane(0.0, 25.0, 0, Some((0, 0))),
+            crossing_lane(25.0, 50.0, 1, None),
+            crossing_lane(50.0, 100.0, 2, Some((0, 0))),
+            street,
+            crossing_lane(250.0, 450.0, 3, Some((0, 1))),
+        ],
+        ..Default::default()
+    };
+    // Light 0: red 0..30s, green 30..32s, red 32..60s, green 60..120s (at t=5s => 25s wait; at t=34s => red!).
+    // Light 1: green 0..70s, red 70..110s, green 110..120s (at t=87.5s => 22.5s wait).
+    let mut c0 = TrafficLightController::new(
+        vec![
+            vec![(0, 30.0), (6, 2.0), (0, 28.0), (6, 60.0)],
+            vec![(6, 70.0), (0, 40.0), (6, 10.0)],
+        ],
+        120.0,
+    );
+    c0.time = 5.0;
+    let lights = vec![c0];
+    let stops = vec![stop(1, 90.0, 0.0), stop(2, 400.0, 0.0)];
+
+    // Case 1: enter crossing at lane 0 -> unlit lane 1 -> lit lane 2 adds only ONE wait;
+    // leaving onto street lane 3 and returning on lane 4 still adds light 1's wait.
+    let mut state = LivePredictionState::default();
+    state.set_max_speed_kmh(120.0);
+    state.sync_route_lights(&net, &[0, 1, 2, 3, 4], 1, Some(&net), 1, 1);
+    let preds = run_sim(
+        &[0, 1, 2, 3, 4],
+        0,
+        0.0,
+        &net,
+        Some(lights.as_slice()),
+        &HashMap::new(),
+        &stops,
+        DVec3::ZERO,
+        0.0,
+        1000.0,
+        &state,
+    );
+    // Stop 1: 25s (lane 0) + 0s (lane 2 same crossing) + 90m/12.5 (7.2s) + 12.5s decel = 44.7s.
+    assert!(
+        (preds[0].1 - 1044.7).abs() < 1.0,
+        "expected ~1044.7 without duplicate crossing wait, got {:?}",
+        preds
+    );
+    // Stop 2: 44.7 + 25s dwell + 160m/12.5 (12.8s) + 22.5s (light 1 at clock=87.5s) + 150m/12.5 (12s) + 12.5s = 129.5s.
+    assert!(
+        (preds[1].1 - 1129.5).abs() < 1.0,
+        "expected ~1129.5 with return-visit crossing wait, got {:?}",
+        preds
+    );
+
+    // Case 2: starting mid-crossing on unlit lane 1 after lit lane 0 skips lane 2's repeated light.
+    let preds_mid = run_sim(
+        &[0, 1, 2, 3, 4],
+        1,
+        5.0,
+        &net,
+        Some(lights.as_slice()),
+        &HashMap::new(),
+        &stops[..1],
+        DVec3::new(30.0, 0.0, 0.0),
+        0.0,
+        1000.0,
+        &state,
+    );
+    // 60m/12.5 (4.8s) + 12.5s decel = 17.3s (no red wait on lane 2 at clock=6.6s).
+    assert!(
+        (preds_mid[0].1 - 1017.3).abs() < 1.0,
+        "expected ~1017.3 starting mid-crossing on unlit lane, got {:?}",
+        preds_mid
+    );
+}

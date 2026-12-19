@@ -530,6 +530,46 @@ pub(super) fn resolve_stop_anchors(
     anchors
 }
 
+fn lane_crossing_object(lane: &omsi_sim::traffic::Lane) -> Option<((i32, i32), i64)> {
+    lane.key
+        .filter(|_| lane.source == 2)
+        .map(|key| (key.tile, key.id))
+}
+
+fn initial_active_crossing(
+    net: &Network,
+    route_lanes: &[usize],
+    route_lights: &[Option<(usize, usize)>],
+    start_k: usize,
+    start_s: f32,
+) -> (Option<usize>, Option<((i32, i32), i64)>) {
+    let cur_crossing = route_lanes
+        .get(start_k)
+        .and_then(|&li| net.lanes.get(li))
+        .and_then(lane_crossing_object);
+    if start_s > 0.0 {
+        if let Some((ctrl_idx, _)) = route_lights.get(start_k).copied().flatten() {
+            return (Some(ctrl_idx), cur_crossing);
+        }
+    }
+    if let Some(here) = cur_crossing {
+        for j in (0..start_k.min(route_lanes.len())).rev() {
+            if net
+                .lanes
+                .get(route_lanes[j])
+                .and_then(lane_crossing_object)
+                != Some(here)
+            {
+                break;
+            }
+            if let Some((ctrl_idx, _)) = route_lights.get(j).copied().flatten() {
+                return (Some(ctrl_idx), Some(here));
+            }
+        }
+    }
+    (None, None)
+}
+
 /// Simulate arrival times for all upcoming stops sequentially along `route_lanes`,
 /// writing into `out`. Does not read or use `stop.arrival` from authored timetables.
 #[allow(clippy::too_many_arguments)]
@@ -574,15 +614,8 @@ pub(super) fn simulate_stops_into(
     } else {
         None
     };
-    let mut active_ctrl: Option<usize> = if cur_s > 0.0 {
-        route_lights
-            .get(cur_k)
-            .copied()
-            .flatten()
-            .map(|(c, _)| c)
-    } else {
-        None
-    };
+    let (mut active_ctrl, mut active_crossing) =
+        initial_active_crossing(net, route_lanes, route_lights, cur_k, cur_s);
     let mut off_route_pos: Option<DVec3> = None;
     let mut pending_resume: Option<(usize, f32)> = None;
 
@@ -619,11 +652,8 @@ pub(super) fn simulate_stops_into(
                     cur_s = rs;
                     entered_lane = (rs > 0.0).then_some(rk);
                     pending_red_ctrl = None;
-                    active_ctrl = if rs > 0.0 {
-                        route_lights.get(rk).copied().flatten().map(|(c, _)| c)
-                    } else {
-                        None
-                    };
+                    (active_ctrl, active_crossing) =
+                        initial_active_crossing(net, route_lanes, route_lights, rk, rs);
                 }
 
                 if stop_k >= cur_k && stop_k < route_lanes.len() {
@@ -636,14 +666,17 @@ pub(super) fn simulate_stops_into(
                             if dist_from_bus > LIGHT_PROXIMITY_M as f64 {
                                 pending_red_ctrl = None;
                             }
+                            let lane_crossing = lane_crossing_object(lane);
                             if let Some((ctrl_idx, light_idx)) =
                                 route_lights.get(k).copied().flatten()
                             {
                                 if pending_red_ctrl == Some(ctrl_idx) {
                                     pending_red_ctrl = None;
                                     active_ctrl = Some(ctrl_idx);
+                                    active_crossing = lane_crossing;
                                 } else if active_ctrl != Some(ctrl_idx) {
                                     active_ctrl = Some(ctrl_idx);
+                                    active_crossing = lane_crossing;
                                     let wait = lights
                                         .and_then(|ls| ls.get(ctrl_idx))
                                         .and_then(|c| c.wait_at(light_idx, sim_t))
@@ -651,7 +684,12 @@ pub(super) fn simulate_stops_into(
                                     sim_t += wait;
                                 }
                             } else {
-                                active_ctrl = None;
+                                let same_crossing =
+                                    active_crossing.is_some() && lane_crossing == active_crossing;
+                                if !same_crossing {
+                                    active_ctrl = None;
+                                    active_crossing = None;
+                                }
                             }
                         }
 
