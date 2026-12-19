@@ -112,10 +112,11 @@ fn label(key: &str) -> &str {
 impl crate::App {
     pub(crate) fn min_fps_frame(&mut self, dt: f32) {
         let aim = self.settings.min_fps;
-        if aim == 0 || self.vr_active() || !self.perf.optimiser.driving() {
+        let tuning = self.perf.optimiser.running();
+        if aim == 0 || tuning || self.vr_active() || !self.perf.optimiser.driving() {
             let m = &mut self.perf.min_fps;
             (m.secs, m.frames) = (0.0, 0);
-            if aim == 0 && !m.lowered.is_empty() {
+            if (aim == 0 || tuning) && !m.lowered.is_empty() {
                 *m = Default::default();
                 crate::game_lists::apply_lowered(self);
                 self.picture_to_settings(false);
@@ -146,15 +147,21 @@ impl crate::App {
             },
         };
         let steps = ladder(&machine);
-        let cap = match self.settings.max_fps {
-            1..1000 => Some(self.settings.max_fps as f32),
-            _ if self.settings.vsync => self
-                .window
-                .as_ref()
-                .and_then(|w| w.current_monitor())
-                .and_then(|mon| mon.refresh_rate_millihertz())
-                .map(|mhz| mhz as f32 / 1000.0),
-            _ => None,
+        let limit = (1..1000)
+            .contains(&self.settings.max_fps)
+            .then_some(self.settings.max_fps as f32);
+        let refresh = (self.settings.vsync || self.settings.max_fps == 0)
+            .then(|| {
+                self.window
+                    .as_ref()
+                    .and_then(|w| w.current_monitor())
+                    .and_then(|mon| mon.refresh_rate_millihertz())
+                    .map(|mhz| mhz as f32 / 1000.0)
+            })
+            .flatten();
+        let cap = match (limit, refresh) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
         };
         let m = &mut self.perf.min_fps;
         let level = m.lowered.len().min(steps.len());

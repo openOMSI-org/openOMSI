@@ -657,7 +657,9 @@ pub(super) fn reload_settings(app: &mut App) {
     flush_settings(true);
     // (the seat is the bus's, see `bus_seats`: it is read again for the bus)
     let previous_drive_keys = app.settings.drive_keys.clone();
-    app.settings = settings_in_mode(session_mode(app), &app.perf.min_fps.lowered);
+    // (a choice made now starts the steps over from it)
+    app.perf.min_fps.lowered.clear();
+    app.settings = settings_in_mode(session_mode(app), &[]);
     sync_driving_keys(app, &previous_drive_keys);
     app.session.seat_bus.clear();
     crate::ui_language(&app.settings.language);

@@ -15,8 +15,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   then the render scale - and raises them again, last step first, once the frame rate has had room
   for three readings in a row (a step that the next reading takes back waits twice as long, up to
   two minutes, so it does not flicker). Your saved settings are never changed; the next start
-  begins from them. It replaces the automatic render scale and the *Lighten the picture* step
-  while it is on.
+  begins from them, and a setting you change in the menu starts the steps over from it. It
+  pauses while *Optimise for my PC* measures.
 - **openOMSI V2, a new launcher theme**: *Settings → General → Interface → Launcher theme* now
   offers *openOMSI V2* beside Dark, Light and System. It is a deeper graphite look with the
   orange of the openOMSI wordmark for the main action and the current page, hairline edges round
