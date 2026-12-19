@@ -1261,6 +1261,7 @@ impl World {
             dirs_ref,
             subst: &subst,
             settings: &self.settings,
+            plain_graphics: renderer.options.no_enhanced || renderer.options.classic_only,
             // (a dedicated server reads no pictures, see `vehicle_texture`)
             alpha_masks: (!omsi_render::no_device(&renderer.device)).then_some(&*self.alpha_masks),
         };
@@ -1771,6 +1772,7 @@ struct SlotCx<'s> {
     /// The paint scheme's `[CTCTexture]` substitution.
     subst: &'s dyn Fn(&str) -> String,
     settings: &'s crate::host::SceneSettings, // (the snow on the panes, the rain's quality)
+    plain_graphics: bool,
 }
 
 /// How a vehicle's material slot is blended and whether it writes depth.
@@ -2109,14 +2111,15 @@ fn slot_extra(
     extra.glass =
         transparent_layer_hint && alpha == AlphaMode::Blend && !dirt_overlay && !rain_layer;
     // (while it snows the film is the snow-crystal texture, drawn as it is)
-    // (all three graphics: OMSI 2's own rain, its texture sliding down the
-    // pane, looked like wet paper next to drops that bend the street)
-    // (rain quality Low: OMSI 2's own texture rain, no drops to simulate and no picture
-    // behind the glass to copy)
+    // Vanilla and Vanilla+ use the bus's authored texture and script alpha.
+    // Enhanced Medium/High retain the procedural, refracting film.
     extra.rain_film = rain_layer
         && !cx.settings.snow()
-        && !omsi_cfg::flags::OMSI_TEXTURE_RAIN.is_set()
-        && cx.settings.rain_quality() > 0;
+        && crate::window_wipers::procedural_wipers_enabled(
+            cx.plain_graphics,
+            cx.settings.rain_quality(),
+            omsi_cfg::flags::OMSI_TEXTURE_RAIN.is_set(),
+        );
     // Some mod buses put [matl_noZcheck] on the complete body mesh.
     // That flag is for decals; on a body it disables depth writing and
     // lets the cabin bleed through the outside shell. Keep it on genuine

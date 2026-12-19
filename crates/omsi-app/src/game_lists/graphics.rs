@@ -71,6 +71,7 @@ fn session_graphics_options(
     options.no_enhanced = active.no_enhanced;
     options.classic_only = active.classic_only;
     options.gpu_texture_compression = active.gpu_texture_compression;
+    options.ssao_cheap = active.ssao_cheap;
     options.compress_textures = active.compress_textures;
     options.xr_scale = active.xr_scale;
     options.max_scene = active.max_scene;
@@ -367,6 +368,7 @@ fn restore_runtime_graphics(
     target.anisotropy = source.anisotropy.clone();
     target.shadow_size = source.shadow_size.clone();
     target.ssao = source.ssao.clone();
+    target.ssao_cheap = source.ssao_cheap;
     target.shadows = source.shadows.clone();
     target.shadow_casters = source.shadow_casters.clone();
     target.shadow_distance = source.shadow_distance.clone();
@@ -395,6 +397,7 @@ fn restore_runtime_graphics(
     target.rain_lights = source.rain_lights;
     target.window_frost = source.window_frost;
     target.detailed_trees = source.detailed_trees;
+    target.sun_glow = source.sun_glow;
     target.road_snow = source.road_snow.clone();
     target.procedural_dirt = source.procedural_dirt;
     target.ray_tracing_on = source.ray_tracing_on.clone();

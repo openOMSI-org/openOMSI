@@ -111,6 +111,7 @@ impl App {
         } else if self.perf.overlay.started() {
             self.perf.overlay.reset();
         }
+        self.bench_frame(raw_dt);
         let profiling = omsi_cfg::flags::OMSI_PROFILE.is_set();
         if profiling
             && self.perf.profile_mark.is_some()
