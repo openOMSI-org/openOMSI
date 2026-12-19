@@ -3669,6 +3669,8 @@
 "Timetable buses ahead of time never wait on their way": "Linkové autobusy v předstihu nikdy nečekají po cestě"
 "Bus drivers differ in how long they queue for a stop": "Řidiči autobusů čekají ve frontě na zastávku různě dlouho"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Každý řidič čeká ve frontě na plnou zastávku, dokud mu vydrží trpělivost, a pak otevře dveře tam, kde autobus stojí; zpožděný autobus čeká kratší dobu"
+"AI drives through cars parked in its lane": "AI projíždí auty zaparkovanými v jejím pruhu"
+"As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Jako v OMSI 2: pro mapy s auty ponechanými uprostřed silnice, kde je nelze objet. Vypnuto: AI zastaví za takovým autem a objede ho"
 "Delete this map?": "Smazat tuto mapu?"
 "{name} is deleted from the content folder.": "{name} bude smazána ze složky s obsahem."
 "It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "Přišla s modem {mod} a vše, co tento mod nainstaloval, bude smazáno s ní: {n} složek a souborů."

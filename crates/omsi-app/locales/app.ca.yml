@@ -4500,6 +4500,8 @@
 "Timetable buses ahead of time never wait on their way": "Els autobusos d'horari avançats no esperen mai pel camí"
 "Bus drivers differ in how long they queue for a stop": "Els conductors d'autobús esperen més o menys a la cua d'una parada"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Cada conductor espera a la cua d'una parada plena el que li duri la paciència i després obre les portes on és l'autobús; un autobús amb retard espera menys"
+"AI drives through cars parked in its lane": "La IA passa a través dels cotxes aparcats al seu carril"
+"As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Com a OMSI 2: per a mapes amb cotxes deixats al mig de la calçada on no es poden esquivar. Desactivat, la IA s'atura darrere d'aquest cotxe i el rodeja"
 "Delete this map?": "Voleu suprimir aquest mapa?"
 "{name} is deleted from the content folder.": "{name} se suprimeix de la carpeta de contingut."
 "It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "Va venir amb el mod {mod}, i tot el que aquest mod va instal·lar se suprimeix amb ell: {n} carpetes i fitxers."
