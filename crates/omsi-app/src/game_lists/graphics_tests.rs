@@ -139,7 +139,11 @@ fn closing_settings_with_a_new_frame_limit_offers_apply_or_cancel() {
     }];
     apply_lowered(&mut app);
     assert!(!app.settings.ssao, "the step is laid over");
-    assert_eq!(app.settings.seat, [0.1, 0.2, 0.3], "the driver's seat stays");
+    assert_eq!(
+        app.settings.seat,
+        [0.1, 0.2, 0.3],
+        "the driver's seat stays"
+    );
 }
 
 #[test]
