@@ -21,7 +21,7 @@ export function MapPicker({ onClose }) {
     .filter((m) => which === 'fav' ? s.favourites.includes(favKey(m.file)) : which === 'all' || (which === 'mods') === !!m.installed)
     .filter((m) => !mode || !m.transport?.length || m.transport.includes(mode))
     .filter((m) => !ql || `${m.friendly} ${m.name} ${m.file}`.toLowerCase().includes(ql))
-    .sort((a, b) => (a.friendly || a.name).localeCompare(b.friendly || b.name));
+    .sort((a, b) => s.favourites.includes(favKey(b.file)) - s.favourites.includes(favKey(a.file)) || (a.friendly || a.name).localeCompare(b.friendly || b.name));
   const mods = (s.maps || []).filter((m) => m.installed).length;
   const modes = MODES.filter((x) => (s.maps || []).some((m) => m.transport?.includes(x)));
   return html`<${Dialog} wide title="Choose a map" onClose=${onClose}>

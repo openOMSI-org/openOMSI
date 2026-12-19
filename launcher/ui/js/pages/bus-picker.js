@@ -16,7 +16,7 @@ export const favKey = (file) => file.replace(/\\/g, '/').toLowerCase();
 const words = (x) => (x || '').replace(/_/g, ' ').split(/\s+/).filter(Boolean);
 
 /** One vehicle folder's buses of a maker as one model, named by what their types share. */
-export function families(list) {
+export function families(list, favourites = []) {
   const by = new Map();
   for (const v of list) {
     const key = `${(v.manufacturer || '').toLowerCase()}|${favKey(v.file).replace(/[^/]*$/, '')}`;
@@ -38,8 +38,10 @@ export function families(list) {
     const versions = vs.map((v, i) => ({ v, label: vs.length > 1 && n > 0 ? rest(types[i]) : v.type_name || v.name }));
     versions.sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
     return { key, name, maker: vs[0].manufacturer || '', versions };
-  }).sort((a, b) => a.maker.localeCompare(b.maker) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+  }).sort((a, b) => starred(b, favourites) - starred(a, favourites) || a.maker.localeCompare(b.maker) || a.name.localeCompare(b.name, undefined, { numeric: true }));
 }
+
+const starred = (fam, favourites) => +fam.versions.some((x) => favourites.includes(favKey(x.v.file)));
 
 /** A random bus of `list` (the buses the picker's filters show) that the map takes and that
  * has all of its parts, with one of its paints, the standard one among them (#3822); null when
@@ -87,7 +89,7 @@ export function BusPicker({ onClose, onTake, title = 'Choose a bus', yes = 'Take
     .sort((a, b) => (a.manufacturer || '').localeCompare(b.manufacturer || '') || a.name.localeCompare(b.name));
   // A refreshed server can change the paints of the same .bus path; do not
   // keep stale family rows just because the filenames did not change.
-  const fams = families(list);
+  const fams = families(list, s.favourites);
   const [open, setOpen] = useState(() => new Set(fams.filter((f) => f.versions.some((x) => x.v.file === s.choice.bus)).map((f) => f.key)));
   const toggle = (key) => setOpen((o) => {
     const n = new Set(o);
