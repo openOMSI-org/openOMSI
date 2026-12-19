@@ -563,7 +563,11 @@ impl App {
     }
 
     /// The window's mirror turns a second (see `mirror_turn_rate`).
-    fn desktop_mirror_rate(settings: &crate::settings::Settings, gfx: &GfxState, mirrors: usize) -> f32 {
+    fn desktop_mirror_rate(
+        settings: &crate::settings::Settings,
+        gfx: &GfxState,
+        mirrors: usize,
+    ) -> f32 {
         let max_hz = if settings.mirror_refresh == "full" {
             MIRROR_MAX_HZ_FULL
         } else {

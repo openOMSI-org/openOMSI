@@ -203,6 +203,23 @@ pub fn mirror_turn_rate(
         .min(max_hz * seen)
 }
 
+/// The pictures one turn of each mirror of `seen` takes, together: as `mirror_turn_plan` draws
+/// them, counting only the mirrors with a picture.
+pub fn mirror_round_pictures(
+    seen: &[usize],
+    plan: &[usize],
+    holds: impl Fn(usize, usize) -> bool,
+    pictured: impl Fn(usize) -> bool,
+) -> usize {
+    seen.iter()
+        .map(|&j| {
+            plan.iter()
+                .filter(|&&i| (i == j || holds(j, i)) && pictured(i))
+                .count()
+        })
+        .sum()
+}
+
 /// A mirror's camera as Omsi.exe aims it, every frame (0x6f6468 -> 0x7ed0e8): the yaw and
 /// pitch of an `[add_camera_reflexion]` are not where it looks but which way the mirror's
 /// face is turned - (cos p sin y, cos p cos y, sin p) in the vehicle's frame (0x7edfd0); the
@@ -691,6 +708,41 @@ mod tests {
         assert_eq!(super::mirror_turn_rate(2, 2, 75.0, 48.0, 30.0), 60.0);
         assert_eq!(super::mirror_turn_rate(1, 2, 75.0, 32.0, 30.0), 30.0);
         assert_eq!(super::mirror_turn_rate(0, 0, 75.0, 16.0, 30.0), 30.0);
+    }
+
+    /// Two mirrors in the picture both showing a third: a round draws it twice, so four
+    /// pictures (75 a second: 37.5 turns), not three (50 turns, 100 pictures).
+    #[test]
+    fn a_mirror_shown_by_two_counts_twice() {
+        let holds = |j: usize, i: usize| (j == 0 || j == 1) && i == 2;
+        let plan = super::mirror_draw_plan(&[0, 1], &[], 3, holds);
+        assert_eq!(
+            super::mirror_round_pictures(&[0, 1], &plan, holds, |_| true),
+            4
+        );
+        assert_eq!(
+            super::mirror_round_pictures(&[0, 1], &plan, holds, |i| i != 2),
+            2
+        );
+        assert_eq!(super::mirror_turn_rate(2, 4, 75.0, 0.0, 30.0), 37.5);
+    }
+
+    /// Mirror 0 shows mirror 1, which shows mirror 2: both in the picture still take turns
+    /// in alternation, so mirror 2 is redrawn too.
+    #[test]
+    fn mirrors_drawn_together_do_not_tie() {
+        let holds = |j: usize, i: usize| (j == 0 && i == 1) || (j == 1 && i == 2);
+        let seen = [0, 1];
+        let plan = super::mirror_draw_plan(&seen, &[], 3, holds);
+        let mut last = [0usize; 3];
+        let mut picked = Vec::new();
+        for turn in 1..=4 {
+            let draw = super::mirror_turn_plan(&seen, &plan, &last, holds);
+            let p = *draw.last().unwrap();
+            last[p] = turn;
+            picked.push(p);
+        }
+        assert_eq!(picked, vec![0, 1, 0, 1]);
     }
 
     /// The left mirror at the edge of the screen is in the picture every other frame: it

@@ -241,7 +241,8 @@ pub(crate) enum MirrorPick<'a> {
 pub(crate) struct MirrorDraw {
     /// Mirrors in the picture, the ones the refresh rate is shared between.
     pub(crate) seen: usize,
-    /// Pictures a round of their turns takes: those mirrors and the ones they show.
+    /// Pictures a round of their turns takes: each of those mirrors and the ones it shows (a
+    /// mirror shown by two counted twice: it is drawn in both turns).
     pub(crate) planned: usize,
     /// Mirror pictures actually retaken by this call.
     pub(crate) drawn: usize,
@@ -491,8 +492,10 @@ pub(crate) fn render_mirrors(
             let draw = mirror_turn_plan(&seen, &plan, &last, |p, i| {
                 in_view(i, &(views[p], MIRROR_ASPECT))
             });
-            for &i in &draw {
-                last[i] = k.wrapping_add(1);
+            // (only the mirror taking the turn: stamped with those it brought along, two
+            // mirrors drawn together tied for good and one never took its turn again)
+            if let Some(&picked) = draw.last() {
+                last[picked] = k.wrapping_add(1);
             }
             draw
         }
@@ -532,10 +535,12 @@ pub(crate) fn render_mirrors(
     renderer.render_to_textures(scene, &batch, &lighting, MIRROR_ASPECT);
     MirrorDraw {
         seen: seen.len(),
-        planned: plan
-            .iter()
-            .filter(|&&i| textures.get(i).copied().flatten().is_some())
-            .count(),
+        planned: mirror_round_pictures(
+            &seen,
+            &plan,
+            |p, i| in_view(i, &(views[p], MIRROR_ASPECT)),
+            |i| textures.get(i).copied().flatten().is_some(),
+        ),
         drawn,
     }
 }
