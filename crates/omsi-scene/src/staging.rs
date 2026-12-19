@@ -37,9 +37,12 @@ pub struct ObjectType {
     pub dynamic_textures: Vec<DynamicTextureGroup>,
     /// `[terrainhole]` meshes of the model: where they lie the ground is taken away.
     pub holes: Vec<MeshData>,
-    /// `[crossing_heightdeformation]`: the mesh a crossing presses the terrain into, so
-    /// the junction plate and the roads that meet it sit on one surface.
+    /// `[crossing_heightdeformation]`: the height field that warps the model in its own
+    /// frame. It does not change the map's stored terrain.
     pub deform: Option<MeshData>,
+    /// Deformation is in the model's frame, shared by all placements of this type.
+    /// Released with the type; a flat field caches `None` without retaining mesh copies.
+    pub crossing_meshes: std::sync::OnceLock<Option<Arc<Vec<MeshData>>>>,
     /// `[collision_mesh]`: what vehicles actually hit (often much plainer than the model).
     pub collision: Option<MeshData>,
     /// Materials of `[collision_mesh]`, in its own order: a meshless `[surface]` object

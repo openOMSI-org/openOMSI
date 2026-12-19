@@ -135,6 +135,9 @@ struct SettingsPage: View {
                 SettingSelect(label: "Shadow map", key: "shadow_size", options: Choices.shadowSize)
                 if !traced {
                     SettingToggle(label: "Ambient occlusion", key: "ssao", fallback: true)
+                    if store.flag("ssao", true) {
+                        SettingToggle(label: "Lightweight ambient occlusion (SSAO)", key: "ssao_cheap", fallback: false, help: "Takes effect when the game starts the next time")
+                    }
                 }
                 SettingSelect(label: "Shadows cast by", key: "shadow_casters", options: [("all", "Every solid mesh"), ("omsi", "[shadow] meshes, as OMSI")])
                 SettingToggle(label: "Detail texturing up close", key: "detail_textures", fallback: true)
@@ -170,6 +173,9 @@ struct SettingsPage: View {
             SettingToggle(label: "Lights on in a downpour", key: "rain_lights", fallback: true, help: "By day in a heavy rain some of the houses' windows are lit, as it gets dark enough to switch the light on")
             SettingToggle(label: "Frosted windows", key: "window_frost", fallback: false, help: "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again")
             SettingToggle(label: "Windy trees", key: "windy_trees", fallback: true)
+            if !enhanced {
+                SettingToggle(label: "Sun glow", key: "sun_glow", fallback: true, help: "Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2")
+            }
             SettingToggle(label: "Detailed trees", key: "detailed_trees", fallback: true, help: "Close up, the trees' leaf pictures no longer show as streaks seen from the side, and their crowns get shade; costs a little graphics time")
             if !classic {
                 SettingToggle(label: "Built-up snow on roads and roofs", key: "road_snow", fallback: false, help: "While it snows, snow builds up on the roads and on the vehicles' roofs, with ruts and tyre tracks, and thaws again; off: the weather's own snow on road, as in OMSI 2")
@@ -202,7 +208,7 @@ struct SettingsPage: View {
             SettingSelect(label: "Video memory", key: "video_memory", options: [("0", "Automatic"), ("1000", "1 GB"), ("1500", "1.5 GB"), ("2000", "2 GB"), ("3000", "3 GB"), ("4000", "4 GB"), ("6000", "6 GB"), ("8000", "8 GB"), ("12000", "12 GB"), ("16000", "16 GB")], help: "Everything the game keeps on the graphics card: textures, models and the picture itself. Automatic is nine tenths of the card.")
             SettingToggle(label: "Lower texture quality to save video memory", key: "texture_vram_saver", fallback: false, help: "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.")
             SettingToggle(label: "Compress textures on loading", key: "texture_compression", fallback: true)
-            SettingToggle(label: "DXT/BC textures stay compressed on the GPU", key: "gpu_texture_compression", fallback: true)
+            SettingToggle(label: "GPU texture compression (BC/ASTC/ETC2)", key: "gpu_texture_compression", fallback: true)
             SectionTitle("Profiles").padding(.top, 8)
             GraphicsProfiles()
         }
@@ -411,6 +417,13 @@ struct SettingsPage: View {
             SettingToggle(label: "Trip summary", key: "trip_summary", fallback: true)
             SectionTitle("Traffic").padding(.top, 8)
             SettingSelect(label: "Random traffic", key: "ai_unsched_factor", options: [("25", "25%"), ("50", "50%"), ("75", "75%"), ("100", "100%"), ("150", "150%"), ("200", "200%")], fallback: "100")
+            SectionTitle("Traffic by time of day").padding(.top, 8)
+            note("Multiplies the map traffic curve, with linear transitions between these times. 100% keeps the map unchanged.")
+            SettingSlider(label: "Traffic at 00:00", key: "ai_traffic_00", range: 0 ... 300, step: 5, fallback: 100) { "\(Int($0))%" }
+            SettingSlider(label: "Traffic at 06:00", key: "ai_traffic_06", range: 0 ... 300, step: 5, fallback: 100) { "\(Int($0))%" }
+            SettingSlider(label: "Traffic at 09:00", key: "ai_traffic_09", range: 0 ... 300, step: 5, fallback: 100) { "\(Int($0))%" }
+            SettingSlider(label: "Traffic at 15:00", key: "ai_traffic_15", range: 0 ... 300, step: 5, fallback: 100) { "\(Int($0))%" }
+            SettingSlider(label: "Traffic at 18:00", key: "ai_traffic_18", range: 0 ... 300, step: 5, fallback: 100) { "\(Int($0))%" }
             SettingSelect(label: "Timetable vehicles", key: "ai_max_scheduled", options: [("0", "All"), ("10", "At most 10"), ("25", "At most 25"), ("50", "At most 50")])
             SettingSelect(label: "Parked cars", key: "ai_max_parked", options: [("-1", "None"), ("0", "Every space"), ("35", "At most 35"), ("100", "At most 100"), ("250", "At most 250")], fallback: "0")
             SettingSelect(label: "People at once", key: "ai_max_humans", options: [("50", "50"), ("100", "100"), ("200", "200"), ("400", "400"), ("720", "720"), ("1000", "1000")], fallback: "200")

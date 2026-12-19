@@ -19,6 +19,7 @@ impl Renderer {
             // Depth-only, temporal and Enhanced views do not always run SSAO.
             // Its uniform is read only by the SSAO/blur passes below.
             if ao_on {
+                let ao = self.targets.ao.as_ref().unwrap();
                 let proj = f.projection.unwrap_or_else(|| {
                     Mat4::perspective_rh(
                         camera.fov_deg.to_radians(),
@@ -32,10 +33,15 @@ impl Renderer {
                     params: [
                         1.0,
                         1.4,
-                        width.div_ceil(2) as f32,
-                        height.div_ceil(2) as f32,
+                        width.div_ceil(ao.divisor) as f32,
+                        height.div_ceil(ao.divisor) as f32,
                     ],
-                    shift: [proj.z_axis.x, proj.z_axis.y, 0.0, 0.0],
+                    shift: [
+                        proj.z_axis.x,
+                        proj.z_axis.y,
+                        ao.divisor as f32,
+                        ao.samples as f32,
+                    ],
                     wide: if f.enhanced_frame {
                         occlusion_tuning(self.street_light())
                     } else {

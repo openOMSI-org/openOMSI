@@ -27,6 +27,7 @@ impl Player {
                 scene,
                 &self.vehicle,
                 &self.render,
+                rain_quality,
             ));
         }
         let wipers = self.render.window_wipers.as_mut().unwrap();

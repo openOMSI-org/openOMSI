@@ -7,18 +7,27 @@
 //! tiles of the start took them all, and a tile that came in while they stood there stayed
 //! empty after the start's tiles had gone again (#4098, #2808). The cap is now turned into
 //! such a chance per space - N over the spaces the loaded area has (the tiles in range
-//! times the spaces a tile has had so far) - and the count stays a last bound.
+//! times the spaces a tile has had so far) - and the count stays a last bound. The spaces
+//! counted are the eligible ones only: the quarter left empty (`space_is_eligible`) never
+//! becomes a parked object, so it is not counted twice.
 
 use std::sync::atomic::Ordering::Relaxed;
 
-/// The chance of a space getting its car when `max` cars may stand in an area of `tiles`
-/// tiles, tiles having had `spaces` spaces in `seen` tiles (1 = every space).
+/// The chance of an eligible space getting its car when `max` cars may stand in an area of
+/// `tiles` tiles, tiles having had `spaces` eligible spaces in `seen` tiles (1 = every
+/// space).
 pub fn space_chance(max: i64, tiles: usize, spaces: u64, seen: u64) -> f64 {
     if max <= 0 || tiles == 0 || seen == 0 || spaces == 0 {
         return 1.0;
     }
     let area = spaces as f64 / seen as f64 * tiles as f64;
     (max as f64 / area).min(1.0)
+}
+
+/// Whether this parking space is among the three quarters OMSI fills by default.
+pub(crate) fn space_is_eligible(key: i64) -> bool {
+    let h = (key as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 33;
+    h % 4 != 0
 }
 
 /// Does space `key` get its car at `chance` (the same draw every time the tile comes in)?
@@ -306,8 +315,9 @@ mod tests {
         assert_eq!(space_chance(0, 50, 1000, 10), 1.0);
         assert_eq!(space_chance(250, 0, 1000, 10), 1.0);
         assert_eq!(space_chance(250, 50, 0, 0), 1.0);
-        // 100 spaces a tile, 50 tiles in range: 250 of 5000
-        assert!((space_chance(250, 50, 1000, 10) - 0.05).abs() < 1e-9);
+        // 75 eligible spaces a tile (a quarter left empty), 50 tiles in range: 250 cars
+        // from 3750 spaces.
+        assert!((space_chance(250, 50, 750, 10) - (250.0 / 3750.0)).abs() < 1e-9);
         // more room than spaces: all of them
         assert_eq!(space_chance(250, 2, 100, 10), 1.0);
     }
@@ -316,15 +326,22 @@ mod tests {
     /// after the first ones get their share instead of nothing.
     #[test]
     fn every_tile_gets_its_share_of_the_parked_cars() {
-        let chance = space_chance(250, 50, 1000, 10);
+        // (a tile of 100 spaces counts its 75 eligible ones)
+        let chance = space_chance(250, 50, 750, 10);
         for tile in 0..50i64 {
             let n = (0..100)
-                .filter(|s| space_taken(tile * 1000 + s, chance))
+                .filter(|s| {
+                    let key = tile * 1000 + s;
+                    space_is_eligible(key) && space_taken(key, chance)
+                })
                 .count();
             assert!(n <= 20, "tile {tile}: {n} of 100");
         }
         let all = (0..50i64 * 100)
-            .filter(|&k| space_taken(k * 7 + 3, chance))
+            .filter(|&k| {
+                let key = k * 7 + 3;
+                space_is_eligible(key) && space_taken(key, chance)
+            })
             .count();
         assert!((180..330).contains(&all), "{all} of a cap of 250");
         // the same spaces every time the tile comes in
