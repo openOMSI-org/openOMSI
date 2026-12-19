@@ -130,6 +130,84 @@ fn the_maps_show_a_player_where_they_are() {
     assert!(nav_player(&pose, "Anna", bus, 2, third).is_none());
 }
 
+/// A client without a RemoteVehicle must still be drawn and mapped from its live
+/// walker pose, even after dropping its bus. A heartbeat is not a walker.
+#[test]
+fn busless_walkers_survive_vehicle_changes_and_leave_with_the_peer() {
+    let world = omsi_net::WorldInfo::default();
+    let mut host = LanSession::host(0, "host", world.clone(), true).unwrap();
+    let addr = std::net::SocketAddr::from(([127, 0, 0, 1], host.local_addr().unwrap().port()));
+    let mut driver = LanSession::join_addr(vec![addr], None, "driver", world.clone()).unwrap();
+    let mut viewer = LanSession::join_addr(vec![addr], None, "viewer", world).unwrap();
+    let game = LanGame::default();
+    let bus = Pose {
+        bus: "Vehicles/test.bus".into(),
+        flags: omsi_net::FLAG_VEHICLE,
+        ..Default::default()
+    };
+    let foot = Pose {
+        walker: Some(omsi_net::Walker {
+            x: 12.0,
+            y: 34.0,
+            z: 5.0,
+            heading: 90.0,
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    for pose in [&foot, &bus, &foot, &bus, &Pose::default(), &foot] {
+        let expected = pose.walker;
+        for _ in 0..200 {
+            host.tick(0.05, &Pose::default());
+            driver.tick(0.05, pose);
+            viewer.tick(0.05, &Pose::default());
+            if viewer.peers().any(|p| {
+                p.has_pose
+                    && p.has_info
+                    && p.pose.id == driver.my_id
+                    && p.pose.walker.is_some() == expected.is_some()
+                    && p.pose.bus == pose.bus
+                    && p.pose.has_vehicle() == pose.has_vehicle()
+            }) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(viewer.peers().any(|p| {
+            p.has_pose
+                && p.has_info
+                && p.pose.id == driver.my_id
+                && p.pose.walker.is_some() == expected.is_some()
+                && p.pose.bus == pose.bus
+                && p.pose.has_vehicle() == pose.has_vehicle()
+        }));
+        assert_eq!(
+            walkers_without_remote(&game, &viewer).count(),
+            usize::from(expected.is_some())
+        );
+        let mapped = nav_players(&game, &viewer);
+        if expected.is_some() {
+            assert_eq!(mapped.len(), 1);
+            assert_eq!(mapped[0].name, "driver");
+            assert!((mapped[0].position - DVec3::new(12.0, 34.0, 5.0)).length() < 0.01);
+        } else {
+            assert!(mapped.is_empty());
+        }
+    }
+    drop(driver);
+    for _ in 0..200 {
+        host.tick(0.05, &Pose::default());
+        viewer.tick(0.05, &Pose::default());
+        if viewer.peers().all(|p| p.pose.name != "driver") {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(viewer.peers().all(|p| p.pose.name != "driver"));
+    assert_eq!(walkers_without_remote(&game, &viewer).count(), 0);
+    assert!(nav_players(&game, &viewer).is_empty());
+}
+
 /// What is seen comes before what is heard in the capped values list: the AA-FR Agora
 /// L's sound variables filled it in name order before its roller blind's scroll.
 #[test]
