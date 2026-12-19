@@ -200,20 +200,9 @@ impl Traffic {
             target,
         );
         sim.player_density_curve = crate::settings::Settings::traffic_density_curve();
-        // (#1773: off, an early timetable bus waits at every stop, as in OMSI)
-        let settings = crate::settings::Settings::load();
-        // (#4557: nor at those, the layover and the last stop apart)
-        // (cars stopping in the road with their hazards on, #2372)
-        sim.double_parking = (settings.ai_double_parking / 100.0).clamp(0.0, 1.0);
-        sim.early_waits = omsi_sim::ai_traffic::bus_service::EarlyWaits {
-            timed_only: settings.ai_wait_timed_stops_only,
-            never: settings.ai_never_wait_early,
-        };
-        sim.queue_styles = settings.ai_queue_styles;
+        apply_settings(&mut sim, &crate::settings::Settings::load());
         sim.laws =
             omsi_sim::ai_traffic::laws::TrafficLaws::for_map(world.global.traffic_rules.as_deref());
-        sim.reaction_factor = settings.ai_reaction;
-        sim.honk_factor = settings.ai_honk_factor;
         sim.extended = extended;
         Ok(Traffic::with_sim(sim, root))
     }
@@ -262,6 +251,23 @@ impl Traffic {
 /// What the tiles placed since the last call handed to the traffic: their lanes, their
 /// parked cars, which tiles they were (see `TrafficArrival::Tile`) and the new light programs.
 #[allow(clippy::type_complexity)]
+/// The player's `ai_*` settings on the traffic, here for every way it is built (a session in a
+/// window, `--offscreen`): the command line can only turn `drive_through_parked` on as well.
+pub(crate) fn apply_settings(sim: &mut TrafficSim, settings: &crate::settings::Settings) {
+    // (#1773: off, an early timetable bus waits at every stop, as in OMSI)
+    // (#4557: nor at those, the layover and the last stop apart)
+    // (cars stopping in the road with their hazards on, #2372)
+    sim.double_parking = (settings.ai_double_parking / 100.0).clamp(0.0, 1.0);
+    sim.early_waits = omsi_sim::ai_traffic::bus_service::EarlyWaits {
+        timed_only: settings.ai_wait_timed_stops_only,
+        never: settings.ai_never_wait_early,
+    };
+    sim.queue_styles = settings.ai_queue_styles;
+    sim.drive_through_parked = settings.ai_drive_through_parked;
+    sim.reaction_factor = settings.ai_reaction;
+    sim.honk_factor = settings.ai_honk_factor;
+}
+
 pub(super) fn take_from_tiles(
     inbox: &Inbox<TrafficArrival>,
 ) -> (

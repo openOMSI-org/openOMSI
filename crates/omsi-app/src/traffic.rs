@@ -11,6 +11,7 @@ mod mirror;
 mod parked;
 mod population;
 mod setup;
+pub(crate) use setup::apply_settings;
 mod table;
 mod trains;
 
