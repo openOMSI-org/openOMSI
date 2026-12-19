@@ -15,6 +15,7 @@ const ORBIT_AFTER_STILL: f32 = 2.0;
 const PAN_RATE: f32 = 3.5;
 const EYE_ABOVE_GROUND: f64 = 1.6;
 const PASSED_BY: f64 = 25.0;
+const TOO_FAR: f64 = 120.0;
 
 /// A stopped bus is orbited; otherwise trackside and chase shots alternate.
 pub(crate) fn pick_kind(prev: Option<Kind>, still: f32) -> Kind {
@@ -116,7 +117,8 @@ impl Director {
         self.t += dt;
         let (s, co) = heading.to_radians().sin_cos();
         let passed = self.kind == Some(Kind::Trackside)
-            && (pivot - self.anchor).dot(DVec3::new(s, co, 0.0)) > PASSED_BY;
+            && ((pivot - self.anchor).dot(DVec3::new(s, co, 0.0)) > PASSED_BY
+                || pivot.distance(self.anchor) > TOO_FAR);
         let stale = match self.kind {
             None => true,
             Some(Kind::Orbit) => self.t >= self.len || self.still == 0.0,
