@@ -201,15 +201,28 @@ pub fn load_in(dir: &Path) -> Vec<Session> {
         .unwrap_or_default()
 }
 
+/// Read, change and replace under a lock other games share, so no record is lost; the new
+/// file is renamed over the old one, so a crash mid-write leaves the previous history.
 pub fn save_in(dir: &Path, s: &Session) -> anyhow::Result<()> {
+    let lock = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(file(dir, &format!("{HISTORY}.lock")))?;
+    lock.lock()?;
     let mut all = load_in(dir);
     match all.iter_mut().find(|o| o.id == s.id) {
         Some(o) => *o = s.clone(),
         None => all.push(s.clone()),
     }
-    let drop = all.len().saturating_sub(KEEP);
-    all.drain(..drop);
-    std::fs::write(file(dir, HISTORY), serde_json::to_string_pretty(&all)?)?;
+    let excess = all.len().saturating_sub(KEEP);
+    all.drain(..excess);
+    let tmp = file(dir, &format!("{HISTORY}.tmp"));
+    let mut f = std::fs::File::create(&tmp)?;
+    std::io::Write::write_all(&mut f, serde_json::to_string_pretty(&all)?.as_bytes())?;
+    f.sync_all()?;
+    drop(f);
+    std::fs::rename(&tmp, file(dir, HISTORY))?;
     Ok(())
 }
 

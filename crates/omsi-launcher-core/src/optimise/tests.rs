@@ -657,6 +657,53 @@ fn the_history_keeps_the_last_ten_sessions() {
 }
 
 #[test]
+fn an_interrupted_history_write_keeps_the_previous_history() {
+    let dir = scratch("history-interrupted");
+    history::save_in(&dir, &session(1, 60, 50.0, &[])).unwrap();
+    let tmp = dir.join(format!("{}.tmp", history::HISTORY));
+    std::fs::write(&tmp, "[{\"id\": 2, \"fps\"").unwrap();
+    assert_eq!(
+        history::load_in(&dir).len(),
+        1,
+        "a half-written file is not read"
+    );
+    std::fs::remove_file(&tmp).unwrap();
+    std::fs::create_dir_all(&tmp).unwrap();
+    assert!(history::save_in(&dir, &session(2, 60, 50.0, &[])).is_err());
+    assert_eq!(
+        history::load_in(&dir)
+            .iter()
+            .map(|s| s.id)
+            .collect::<Vec<_>>(),
+        [1],
+        "a write that fails leaves the history whole"
+    );
+    std::fs::remove_dir_all(&tmp).unwrap();
+    history::save_in(&dir, &session(2, 60, 50.0, &[])).unwrap();
+    assert_eq!(history::load_in(&dir).len(), 2);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn games_saving_at_once_lose_no_session() {
+    let dir = scratch("history-concurrent");
+    std::thread::scope(|t| {
+        for id in 1..=8 {
+            let dir = &dir;
+            t.spawn(move || {
+                for _ in 0..20 {
+                    history::save_in(dir, &session(id, 60, 50.0, &[])).unwrap();
+                }
+            });
+        }
+    });
+    let mut ids: Vec<u64> = history::load_in(&dir).iter().map(|s| s.id).collect();
+    ids.sort();
+    assert_eq!(ids, (1..=8).collect::<Vec<_>>());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn the_history_tells_what_was_slow_and_what_failed() {
     let day = at(history::Weather::Clear, false);
     let rain = at(history::Weather::Rain, true);
