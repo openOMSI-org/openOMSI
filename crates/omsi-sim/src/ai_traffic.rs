@@ -34,8 +34,6 @@ pub mod junctions;
 pub mod lateral;
 #[cfg(test)]
 mod lateral_tests;
-#[cfg(test)]
-mod reckless_tests;
 pub mod laws;
 pub mod light_paths;
 pub mod lights;
@@ -49,6 +47,8 @@ pub mod planning;
 #[cfg(test)]
 mod population_tests;
 pub mod random;
+#[cfg(test)]
+mod reckless_tests;
 #[cfg(test)]
 mod request_tests;
 #[cfg(test)]
