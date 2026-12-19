@@ -279,12 +279,17 @@ fn encode_levels(
     out: &mut Vec<Vec<u8>>,
 ) {
     let full = mip_count(w, h);
+    let cutout = bc::cutout_coverage(&rgba);
     for _ in 1..full {
         let (next, nw, nh) = bc::downsample_alpha_weighted(&rgba, w, h);
+        let mut kept = next.clone();
+        if let Some(target) = cutout {
+            bc::keep_cutout_coverage(&mut kept, target);
+        }
         let blocks = if format == PixelFormat::Bc7 {
-            crate::bc7::encode(&next, nw, nh)
+            crate::bc7::encode(&kept, nw, nh)
         } else {
-            bc::encode(&next, nw, nh, format.bc(punch)).0
+            bc::encode(&kept, nw, nh, format.bc(punch)).0
         };
         out.push(blocks);
         rgba = next;
