@@ -19,6 +19,26 @@ pub(super) fn entry_on_platform(side: Option<f32>, door_side: f32) -> bool {
     side.is_none_or(|wanted| wanted == door_side)
 }
 
+/// Largest height difference between a shared place and its fallback point. A kerb or a
+/// platform edge is well above this; a ramp or slightly uneven paving is below it.
+const FALLBACK_MAX_STEP: f64 = 0.2;
+
+/// A synthetic fallback is usable only when the map confirms same-level ground and a
+/// clearance probe finds no wall. Missing ground or a platform edge means no placement.
+fn verified_fallback_position(
+    base: DVec3,
+    candidate: DVec3,
+    ground: Option<f64>,
+    blocked: impl FnOnce(DVec3) -> bool,
+) -> Option<DVec3> {
+    let z = ground?;
+    if !base.is_finite() || !candidate.is_finite() || !z.is_finite() || (z - base.z).abs() > FALLBACK_MAX_STEP {
+        return None;
+    }
+    let position = DVec3::new(candidate.x, candidate.y, z);
+    (!blocked(position)).then_some(position)
+}
+
 impl PeopleSim {
     pub(crate) fn visual_hail_range(d: DVec3, forward: DVec2) -> bool {
         d.is_finite()
@@ -415,13 +435,45 @@ impl PeopleSim {
     }
 
     pub fn free_spot(&mut self, stop: i64, k: usize) {
-        if let Some(t) = self.stops.get_mut(&stop).and_then(|s| s.taken.get_mut(k)) {
-            *t = false;
+        let original = self.shared_spot_origins.remove(&(stop, k));
+        if let Some(s) = self.stops.get_mut(&stop) {
+            if let Some(original) = original {
+                if let Some(spot) = s.spots.get_mut(k) {
+                    spot.pos = original;
+                }
+            }
+            if let Some(taken) = s.taken.get_mut(k) {
+                *taken = false;
+            }
         }
     }
 
     /// sub_61c8d8: a free waiting place of the stop, at random.
-    pub fn take_spot(&mut self, stop: i64) -> Option<usize> {
+    pub fn take_spot(&mut self, stop: i64, world: &dyn World) -> Option<usize> {
+        let collision = world.collision();
+        self.take_spot_with(stop, |base, candidate| {
+            let ground = world.walk_height_near(candidate.x, candidate.y, base.z);
+            verified_fallback_position(base, candidate, ground, |position| {
+                collision.ray_blocked(
+                    base + DVec3::Z * 0.9,
+                    position + DVec3::Z * 0.9,
+                    0.1,
+                    0.6,
+                ) || collision.ray_blocked(
+                    position + DVec3::Z * 0.15,
+                    position + DVec3::Z * 1.8,
+                    0.1,
+                    1.0,
+                )
+            })
+        })
+    }
+
+    fn take_spot_with(
+        &mut self,
+        stop: i64,
+        mut validate: impl FnMut(DVec3, DVec3) -> Option<DVec3>,
+    ) -> Option<usize> {
         // Stops a few metres apart (both sides of a bus station's platform, a stop and its
         // copy for another line) find the same objects' places, and each kept its own list of
         // who stands where (as Omsi.exe's 0x61c8d8 does), so two or three people stood in
@@ -453,6 +505,40 @@ impl PeopleSim {
             })
             .map(|(k, _)| k)
             .collect();
+        // A bus station's bays share their shelters and benches, so those due first took every
+        // place and the bay of a line leaving now had none: nobody waited there, at the
+        // terminals only. A stop with nobody yet takes one shared place anyway, but stands a
+        // little beside it, off every taken place by the same 0.4 m the others keep (two
+        // people never in one another); with no such spot nearby, nobody waits there.
+        if free.is_empty() && s.taken.iter().all(|t| !*t) {
+            let clear = |q: DVec3| {
+                elsewhere
+                    .iter()
+                    .all(|e| (*e - q).truncate().length() >= 0.4)
+            };
+            let found = (0..s.spots.len()).find_map(|k| {
+                let spot = &s.spots[k];
+                // A seated place's position is its hip, not a walkable floor point.
+                if spot.height != 0.0 {
+                    return None;
+                }
+                let base = spot.pos;
+                (0..8).find_map(|a| {
+                    let ang = a as f64 * std::f64::consts::FRAC_PI_4;
+                    let q = base + DVec3::new(0.5 * ang.cos(), 0.5 * ang.sin(), 0.0);
+                    if !clear(q) {
+                        return None;
+                    }
+                    validate(base, q).map(|position| (k, position))
+                })
+            });
+            let (k, q) = found?;
+            let s = self.stops.get_mut(&stop).unwrap();
+            self.shared_spot_origins.insert((stop, k), s.spots[k].pos);
+            s.spots[k].pos = q;
+            s.taken[k] = true;
+            return Some(k);
+        }
         if free.is_empty() {
             return None;
         }
@@ -469,3 +555,7 @@ pub(crate) mod brt_tests;
 #[cfg(test)]
 #[path = "visual_hail_tests.rs"]
 mod visual_hail_tests;
+
+#[cfg(test)]
+#[path = "shared_spots_tests.rs"]
+mod shared_spots_tests;
