@@ -330,7 +330,6 @@ pub struct Settings {
     /// Frames a second at most (the original's `[maxFPS]`); 0 = no limit. The frame waits
     /// asleep, so a limit also saves power and heat, and the CPU time for the rest.
     pub max_fps: u32,
-    /// The frame rate the drive keeps by lowering the costly graphics (`min_fps.rs`); 0 = off.
     pub min_fps: u32,
     /// The chat of a LAN session (V shows and hides it, / types); off leaves it out altogether.
     pub chat: bool,
@@ -1064,7 +1063,6 @@ impl Settings {
                         };
                     }
                 }
-                "min_fps" => s.min_fps = v.parse::<f32>().map_or(0, |x| x.clamp(0.0, 240.0) as u32),
                 "chat" => s.chat = b(v),
                 "tooltips" | "mouseover" => s.tooltips = b(v),
                 "name_tags" | "nametags" => s.name_tags = b(v),
@@ -1077,7 +1075,7 @@ impl Settings {
                 "rain_quality" => s.rain_quality = rain_quality(v).into(),
                 "vehicle_smoke" => s.vehicle_smoke = omsi_launcher_lib::vehicle_smoke(v).into(),
                 "puddles" => s.puddles = omsi_launcher_lib::puddles(v).into(), "shadow_distance" => s.shadow_distance = omsi_launcher_lib::shadow_distance(v).into(),
-                "tyre_dust" => s.tyre_dust = b(v), "auto_lighten" => s.auto_lighten = b(v), "windy_trees" => s.windy_trees = b(v), "stars_twinkle" => s.stars_twinkle = b(v), "rain_lights" => s.rain_lights = b(v), "window_frost" => s.window_frost = b(v), "detailed_trees" => s.detailed_trees = b(v), "sun_glow" => s.sun_glow = b(v), "road_snow" => s.road_snow = b(v), "procedural_dirt" => s.procedural_dirt = b(v),
+                "tyre_dust" => s.tyre_dust = b(v), "auto_lighten" => s.auto_lighten = b(v), "min_fps" => s.min_fps = v.parse::<f32>().map_or(0, |x| x.clamp(0.0, 240.0) as u32), "windy_trees" => s.windy_trees = b(v), "stars_twinkle" => s.stars_twinkle = b(v), "rain_lights" => s.rain_lights = b(v), "window_frost" => s.window_frost = b(v), "detailed_trees" => s.detailed_trees = b(v), "sun_glow" => s.sun_glow = b(v), "road_snow" => s.road_snow = b(v), "procedural_dirt" => s.procedural_dirt = b(v),
                 "pax_density" | "aipassfactor" => s.pax_density = v.trim_end_matches('%').parse::<f32>().map(|x| if x > 5.0 { x / 100.0 } else { x }).map(|x| x.clamp(0.0, 3.0)).unwrap_or(s.pax_density),
                 "vol_ai" => s.vol_ai = v.parse::<f32>().map(|x| x.clamp(0.0, 1.0)).unwrap_or(s.vol_ai),
                 "vol_scenery" => s.vol_scenery = v.parse::<f32>().map(|x| x.clamp(0.0, 1.0)).unwrap_or(s.vol_scenery),
