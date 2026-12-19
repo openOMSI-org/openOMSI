@@ -1585,7 +1585,7 @@ pub use values::{
     light_shadows, pad_type, rain_quality, street_light, view_distance,
 };
 
-mod light;
+pub mod light;
 #[cfg(test)]
 #[rustfmt::skip]
 mod tests;
