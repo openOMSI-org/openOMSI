@@ -422,6 +422,32 @@ impl crate::people::PeopleSim {
                     }),
                 }
             }));
+        if self.visual_hailing {
+            one_hand_per_bus(&mut out.people);
+        }
+    }
+}
+
+/// At a real stop one person of the waiting group flags the bus down and the others leave
+/// it to them. The lowest id keeps the same person signalling for the whole approach.
+pub(crate) fn one_hand_per_bus(people: &mut [PersonFrame]) {
+    let can_signal = |p: &PersonFrame| {
+        p.hail_bus.is_some()
+            && !p.puppet
+            && p.hidden.is_none()
+            && matches!(p.place, crate::people::Place::Ground)
+    };
+    for i in 0..people.len() {
+        let p = &people[i];
+        if p.hail_bus.is_none() {
+            continue;
+        }
+        let someone_else = people
+            .iter()
+            .any(|q| q.hail_bus == p.hail_bus && q.id < p.id && can_signal(q));
+        if someone_else || !can_signal(p) {
+            people[i].hail_signal_enabled = false;
+        }
     }
 }
 
