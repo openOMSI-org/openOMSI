@@ -2449,6 +2449,68 @@ fn turned_red_within_sees_past_the_wrap_and_short_intervening_phases() {
     assert!(c.turned_red_within(0, 1.0), "half a second of red");
 }
 
+/// A red held at a stop point ages by game time, not by the stopped cycle clock: once
+/// it has shown for longer than the window it is no longer a late red, also after the
+/// clock moves on, and the next red after a green is new again.
+#[test]
+fn a_red_held_at_a_stop_point_does_not_stay_new() {
+    use crate::traffic::TrafficLightController;
+    // green 20 s, yellow 3 s, red 17 s; the clock waits at 23.5 s while light 0 is asked
+    let mut c = TrafficLightController::from_program(
+        vec![(vec![(6, 20.0), (9, 3.0), (0, 17.0)], None)],
+        Some(40.0),
+        &[[0.0, 23.5, 0.0]],
+        &[],
+    );
+    c.time = 22.9;
+    c.request[0] = true;
+    let mut clock = 0.0;
+    while clock < 10.0 {
+        c.advance(0.1);
+        clock += 0.1;
+    }
+    assert!(
+        c.held && (c.time - 23.5).abs() < 1e-3,
+        "holding at {}",
+        c.time
+    );
+    assert!(
+        !c.turned_red_within(0, 1.0),
+        "half a second of red on the clock, but nine seconds of it in the game"
+    );
+    c.request[0] = false;
+    c.advance(0.1);
+    assert!(!c.held);
+    assert!(!c.turned_red_within(0, 1.0), "still the same old red");
+    while c.state(0) != 6 {
+        c.advance(0.1);
+    }
+    c.advance(0.1);
+    c.time = 23.0;
+    c.advance(0.4);
+    assert!(
+        c.turned_red_within(0, 1.0),
+        "the next red, not held, is new"
+    );
+}
+
+/// Two red phases in a row are one red: its age runs from the first of them.
+#[test]
+fn consecutive_red_phases_are_dated_from_the_first() {
+    use crate::traffic::TrafficLightController;
+    // green 20 s, yellow 3 s, red 4 s, red 13 s: the red starts at 23 s
+    let mut c =
+        TrafficLightController::new(vec![vec![(6, 20.0), (9, 3.0), (0, 4.0), (0, 13.0)]], 40.0);
+    c.time = 27.5;
+    assert!(
+        !c.turned_red_within(0, 1.0),
+        "half a second into the second red phase"
+    );
+    assert!(c.turned_red_within(0, 4.5), "4.5 s since the red began");
+    c.time = 23.5;
+    assert!(c.turned_red_within(0, 1.0));
+}
+
 /// On a wet or snowy road a driver wants less speed on a free road and keeps further back.
 #[test]
 fn a_cautious_driver_goes_slower_and_further_back() {
