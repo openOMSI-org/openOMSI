@@ -10,6 +10,9 @@ impl App {
         if matches!(self.view.as_str(), "free" | "foot") || self.player.is_none() {
             self.input.touch.clear_camera_arrows();
         }
+        if self.view != "outside" {
+            self.cam.cinema = None;
+        }
         if self.view != "free" && self.view != "foot" {
             let Some(p) = self.player.as_mut() else {
                 return;

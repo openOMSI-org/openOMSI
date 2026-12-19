@@ -120,10 +120,11 @@ impl Director {
         let stale = match self.kind {
             None => true,
             Some(Kind::Orbit) => self.t >= self.len || self.still == 0.0,
-            Some(_) => self.t >= self.len || passed,
+            Some(_) => self.t >= self.len || passed || self.still >= ORBIT_AFTER_STILL,
         };
         if stale {
             self.cut(pivot, heading, kmh / 3.6, world);
+            p.arm.reset();
         }
         let f = self.t / self.len;
         let kind = self.kind.unwrap_or(Kind::Chase);
