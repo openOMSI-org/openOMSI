@@ -60,7 +60,7 @@ impl TrafficSim {
     /// What car `i` keeps behind out of courtesy, if nearer than `lead`: an AI bus pulling
     /// out of its bay where the map's laws say so (`let_ai_bus_out`), a car waiting to move
     /// over into its lane (`let_merger_in`).
-    pub(super) fn courtesy_lead(&self, i: usize, lead: LeadOf, by_lane: &ByLane) -> LeadOf {
+    pub(super) fn courtesy_lead(&mut self, i: usize, lead: LeadOf, by_lane: &ByLane) -> LeadOf {
         let lead = self.let_ai_bus_out(i, lead, by_lane);
         self.let_merger_in(i, lead, by_lane)
     }
@@ -69,9 +69,26 @@ impl TrafficSim {
     /// into it for its way, ahead of car `i`: car `i` keeps behind it as behind a car in its
     /// own lane, so that the gap opens up in front of it as the traffic ahead drives on (the
     /// nearer of the two is kept behind, so a car alongside it lets it in after itself).
-    /// Only when it can stop for it braking no harder than `LET_IN_DECEL`, and not a driver
-    /// in a hurry.
-    fn let_merger_in(&self, i: usize, lead: LeadOf, by_lane: &ByLane) -> LeadOf {
+    /// Only when it can stop for it braking no harder than `LET_IN_DECEL` as it begins to
+    /// (`AiCar::letting_in`: braking does not keep the gap above that all the way, and a car
+    /// that let go of the merger half way sped up again into the gap it waited for), and not
+    /// a driver in a hurry.
+    fn let_merger_in(&mut self, i: usize, lead: LeadOf, by_lane: &ByLane) -> LeadOf {
+        let mut kept = None;
+        let best = self.mergers_let_in(i, lead, by_lane, &mut kept);
+        self.cars[i].letting_in = kept.map(|k: (f32, u64)| k.1);
+        best
+    }
+
+    /// `let_merger_in`'s look at the lanes beside; `kept`: the nearest car it lets in (gap,
+    /// id).
+    fn mergers_let_in(
+        &self,
+        i: usize,
+        lead: LeadOf,
+        by_lane: &ByLane,
+        kept: &mut Option<(f32, u64)>,
+    ) -> LeadOf {
         let me = &self.cars[i];
         let st = &me.state;
         if me.is_rail() || st.change.is_some() || st.desire > LET_IN_HURRY {
@@ -91,8 +108,14 @@ impl TrafficSim {
                 }
                 let at = self.net.beside_s(side, st.lane, s);
                 let gap = at - o.state.rear - (st.s + st.front);
-                if !(1.0..LET_IN_LOOK).contains(&gap) || gap < comfortable {
+                // (the comfortable stop asked of one it does not let in yet only)
+                if !(1.0..LET_IN_LOOK).contains(&gap)
+                    || (gap < comfortable && me.letting_in != Some(o.id))
+                {
                     continue;
+                }
+                if kept.is_none_or(|k| gap < k.0) {
+                    *kept = Some((gap, o.id));
                 }
                 if best.is_none_or(|(l, _)| gap < l.gap) {
                     let l = Lead {
@@ -114,7 +137,7 @@ impl TrafficSim {
     /// the length and speed of what a lead of `usize::MAX` is: the local player's bus, a LAN
     /// player's and one merging in all lead as `usize::MAX`.
     pub(super) fn players_lead(
-        &self,
+        &mut self,
         i: usize,
         mut lead: LeadOf,
         ts: &super::tick::TickScene,
@@ -239,7 +262,9 @@ impl TrafficSim {
             }
             beside(f.center, f.fwd, f.half_len as f32, f.half_w as f32, f.speed);
         }
-        if let Some((c, heading, half_len, half_w, speed)) = ts.player {
+        // (the player's bus and the LAN players' alike)
+        let players = ts.player.into_iter().chain(ts.others.iter().map(|o| o.1));
+        for (c, heading, half_len, half_w, speed) in players {
             if (c.z - z).abs() < 3.0 {
                 let ph = heading.to_radians();
                 let its_fwd = DVec2::new(ph.sin(), ph.cos());
@@ -290,7 +315,9 @@ impl TrafficSim {
             && lead.is_some_and(|(_, speed)| speed.abs() < JAM_CRAWL);
         // (kept on only while it still closes in on what stands: once the queue moves off
         // the warning runs out, rolling or not)
-        let closing = st.speed > 2.0 && lead.is_some_and(|(_, speed)| speed.abs() < JAM_CRAWL);
+        // (closing in for real: one crawling behind the queue at its speed is not)
+        let closing = st.speed > 2.0
+            && lead.is_some_and(|(_, speed)| speed.abs() < JAM_CRAWL && st.speed > speed + 1.0);
         let parked = car.double_park.is_some();
         let car = &mut self.cars[i];
         if comes_up || (car.jam_warn > 0.0 && closing) {

@@ -118,6 +118,9 @@ pub struct AiCar {
     /// The AI bus it lets out of its bay (by id, `TrafficSim::let_ai_bus_out`): once it has
     /// begun to, it keeps braking for it though the gap falls below a comfortable stop.
     pub letting_bus: Option<u64>,
+    /// The car it lets move over into its lane (by id, `TrafficSim::let_merger_in`), kept
+    /// as `letting_bus` is.
+    pub letting_in: Option<u64>,
     /// What holds it (`OMSI_DEBUG_TRAFFIC`, for cars standing for long).
     pub holding: Option<String>,
     /// What held the car back this frame (for OMSI_TRACE_AI): the constraint nearest ahead
@@ -1080,6 +1083,7 @@ impl TrafficSim {
             fresh: 1.5,
             merge_after: None,
             letting_bus: None,
+            letting_in: None,
             holding: None,
             why: ("", 0.0),
             held: false,

@@ -739,3 +739,120 @@ fn a_car_judges_the_lan_players_bus_it_follows_by_that_bus() {
         "{bus:.1} m behind the LAN player's bus, {car:.1} m behind a car-sized one"
     );
 }
+
+/// Yazouv on #4944: a car that began to let a merging car in just outside a comfortable stop
+/// keeps letting it in though braking takes the gap below one: it does not let go of it half
+/// way and speed up again into the gap the merger waits for.
+#[test]
+fn a_car_that_began_to_let_a_car_in_keeps_letting_it_in() {
+    let f = Fixture::new();
+    // (its lane goes on as a bus lane: it has to move over, as in `move_over_into_queue`)
+    let mut lanes = vec![
+        street(DVec3::ZERO, 0.0, 150.0),
+        street(DVec3::new(3.5, 0.0, 0.0), 0.0, 150.0),
+        street(DVec3::new(0.0, 150.0, 0.0), 0.0, 1500.0),
+        street(DVec3::new(3.5, 150.0, 0.0), 0.0, 300.0),
+    ];
+    lanes[3].no_cars = true;
+    lanes[3].rule_bus = true;
+    lanes[0].right = Some(1);
+    lanes[1].left = Some(0);
+    let mut t = traffic(&f, lanes);
+    let merger = add_car(&mut t, &f, 1, 120.0, 0x9e2, Some(0.0));
+    // (a car standing beside it keeps it waiting, indicating, until the other comes)
+    let beside = add_car(&mut t, &f, 0, 120.0, 0x9e4, Some(0.0));
+    for _ in 0..(3.0 / DT) as usize {
+        t.tick(DT, None);
+        for c in t.cars.iter_mut() {
+            c.state.speed = 0.0;
+        }
+    }
+    let signalled = get(&t, merger).unwrap().sideways.signalled;
+    assert!(signalled >= super::manners::LET_IN_AFTER, "it indicates");
+    t.cars.retain(|c| c.id != beside);
+    let m = get(&t, merger).unwrap().state.clone();
+    let me = add_car(&mut t, &f, 0, m.s - m.rear - 34.5 - 2.3, 0x9e3, Some(13.0));
+    let (mut began, mut moved) = (false, false);
+    for _ in 0..(20.0 / DT) as usize {
+        t.tick(DT, None);
+        let Some(o) = get(&t, merger) else { break };
+        if o.state.lane != 1 || o.state.change.is_some() {
+            moved = true;
+            break;
+        }
+        let c = get(&t, me).unwrap();
+        let letting = c.letting_in == Some(merger);
+        let gap = o.state.s - o.state.rear - (c.state.s + c.state.front);
+        assert!(
+            !began || letting || gap < 1.0,
+            "t={:.1}: it let go of the merger half way ({gap:.1} m)",
+            t.time
+        );
+        began |= letting;
+        let c = t.cars.iter_mut().find(|c| c.id == merger).unwrap();
+        c.state.speed = 0.0;
+    }
+    assert!(began, "it began to let the car in");
+    assert!(moved, "the car moved over");
+}
+
+/// Yazouv on #4944: a car that came fast up to a crawling queue and then crawls behind it at
+/// its speed no longer closes in: its hazards go off `JAM_WARN_AFTER` later, not only when
+/// the queue speeds up.
+#[test]
+fn the_hazards_go_off_while_the_car_crawls_behind_the_queue() {
+    let f = Fixture::new();
+    let mut road = street(DVec3::ZERO, 0.0, 3000.0);
+    road.speed_limit_kmh = 80.0;
+    let mut t = traffic(&f, vec![road]);
+    let me = add_car(&mut t, &f, 0, 20.0, 0x7c6, Some(80.0 / 3.6));
+    let (mut y, v, mut on) = (500.0, 2.5f32, false);
+    for _ in 0..(90.0 / DT) as usize {
+        t.tick(DT, Some(player_at(y, v, 6.0)));
+        y += (v * DT) as f64;
+        on |= get(&t, me).unwrap().state.blinker == 3;
+    }
+    let c = get(&t, me).unwrap();
+    assert!(on, "the hazards came on");
+    assert!(
+        (c.state.speed - v).abs() < 0.5,
+        "it crawls behind: {:.1} m/s",
+        c.state.speed
+    );
+    assert_ne!(c.state.blinker, 3, "the hazards went off again");
+}
+
+/// Greptile on #4944: a car slows to squeeze past a LAN player's bus standing close beside
+/// its lane as it does past the local player's.
+#[test]
+fn a_car_squeezes_slowly_past_a_lan_players_standing_bus() {
+    let f = Fixture::new();
+    let slowest = |lan: bool| {
+        let mut t = traffic(&f, vec![street(DVec3::ZERO, 0.0, 1500.0)]);
+        let me = add_car(&mut t, &f, 0, 20.0, 0x7c7, Some(13.0));
+        let bus: PlayerBox = (DVec3::new(2.6, 200.0, 0.0), 0.0, 6.0, 1.25, 0.0);
+        let mut least = f32::MAX;
+        for _ in 0..(40.0 / DT) as usize {
+            if lan {
+                t.others = vec![(5, bus)];
+                t.tick(DT, None);
+            } else {
+                t.tick(DT, Some(bus));
+            }
+            let c = get(&t, me).unwrap();
+            if (c.vehicle.position.y - 200.0).abs() < 8.0 {
+                least = least.min(c.state.speed);
+            }
+        }
+        least
+    };
+    let (local, lan) = (slowest(false), slowest(true));
+    assert!(
+        local < 10.0,
+        "past the local player's bus at {local:.1} m/s"
+    );
+    assert!(
+        lan < local + 0.5,
+        "past the LAN player's at {lan:.1} m/s, the local's at {local:.1}"
+    );
+}
