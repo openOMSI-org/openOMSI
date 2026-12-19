@@ -295,6 +295,23 @@ impl App {
                         if self.perf.generation_since.is_none() {
                             self.perf.governor_low += 1;
                         }
+                        static FOUND: AtomicBool = AtomicBool::new(false);
+                        if !FOUND.load(Relaxed)
+                            && finds_slow(
+                                crate::platform::MOBILE,
+                                self.settings.light_auto_open(),
+                                self.perf.governor_low,
+                                fps,
+                                aim.unwrap_or(60.0),
+                            )
+                        {
+                            // once a run; the drive keeps its look, the flag counts from the next start
+                            FOUND.store(true, Relaxed);
+                            log::warn!(
+                                "frame rate {fps:.0} fps at the smallest render scale: light mode from the next start"
+                            );
+                            crate::settings::light::save_found();
+                        }
                         if lightens(self.settings.auto_lighten, self.perf.governor_low, fps) {
                             self.perf.governor_low = 0;
                             // (SSAO, for this drive only; the sun's shadows stay as set:
@@ -419,8 +436,29 @@ pub(super) fn lightens(auto_lighten: bool, low_readings: u32, fps: f32) -> bool 
     auto_lighten && low_readings >= 2 && fps < 30.0
 }
 
+/// A phone short of four fifths of its frame limit (48 fps of 60) at the smallest scale.
+pub(super) fn finds_slow(
+    mobile: bool,
+    auto_open: bool,
+    low_readings: u32,
+    fps: f32,
+    aim: f32,
+) -> bool {
+    mobile && auto_open && low_readings >= 2 && fps < aim * 0.8
+}
+
 #[cfg(test)]
 mod lighten_tests {
+    #[test]
+    fn a_slow_phone_is_found_once() {
+        assert!(super::finds_slow(true, true, 2, 40.0, 60.0));
+        assert!(!super::finds_slow(true, true, 1, 40.0, 60.0));
+        assert!(!super::finds_slow(true, false, 2, 40.0, 60.0));
+        assert!(!super::finds_slow(false, true, 2, 40.0, 60.0));
+        assert!(!super::finds_slow(true, true, 2, 50.0, 60.0));
+        assert!(!super::finds_slow(true, true, 2, 26.0, 30.0));
+    }
+
     #[test]
     fn a_slow_card_keeps_the_players_graphics_when_asked() {
         assert!(super::lightens(true, 2, 20.0));

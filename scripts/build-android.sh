@@ -10,6 +10,8 @@
 #   scripts/build-android.sh play       dist/android/openOMSI-<version>.aab for Google Play: no
 #                                       updates of its own, no access to all files. Needs
 #                                       BUNDLETOOL (bundletool's .jar) and the Android 16 platform
+#   OPENOMSI_STORE=1 [OPENOMSI_PR=<n>] scripts/build-android.sh
+#                                       an APK with the Play build's content folder, to test it
 set -eu
 cd "$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 export PATH="$HOME/.cargo/bin:$PATH"

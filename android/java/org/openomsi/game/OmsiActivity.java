@@ -169,11 +169,16 @@ public class OmsiActivity extends NativeActivity {
         return checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
     }
 
-    /** The app's own folder in Android/media, "" when the storage is not there. */
-    @SuppressWarnings("deprecation")
-    public String mediaFolder() {
-        File[] dirs = getExternalMediaDirs();
-        return dirs.length == 0 || dirs[0] == null ? "" : dirs[0].getPath();
+    /** The app's own folder in Android/data, "" when the storage is not there. */
+    public String contentFolder() {
+        File dir = getExternalFilesDir(null);
+        if (dir != null && !new File(dir, "OMSI 2").exists()) {
+            // an install from before the move keeps its OMSI 2 in Android/media
+            for (File old : getExternalMediaDirs()) {
+                if (old != null && new File(old, "OMSI 2").isDirectory()) return old.getPath();
+            }
+        }
+        return dir == null ? "" : dir.getPath();
     }
 
     /** Not in the Google Play build (scripts/build-android.sh takes the permission out). */

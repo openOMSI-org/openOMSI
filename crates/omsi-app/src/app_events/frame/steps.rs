@@ -728,7 +728,7 @@ pub(crate) fn picture_lighting(
             cloud_drift,
             wetness,
             snow_cover,
-            settings.shadows,
+            settings.shadows && !settings.light(),
             settings.brightness,
             sky,
         ),

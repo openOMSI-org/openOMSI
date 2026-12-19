@@ -449,6 +449,7 @@ pub(crate) struct SessionBuild {
     queue: wgpu::Queue,
     format: wgpu::TextureFormat,
     announce_drive: bool,
+    pub(crate) surface_owed: bool,
     native: bool,
 }
 
@@ -469,7 +470,7 @@ impl App {
         let announce_drive = matches!(entry, SessionEntry::Streamed(..));
         let initial = if announce_drive { 0 } else { OPENING_FIXED_MAP };
         show_session_step(&mut self.gfx.loading, initial);
-        let off_thread = !cfg!(any(target_os = "android", target_os = "ios"))
+        let off_thread = !cfg!(target_os = "ios")
             && !self.vr_active()
             && renderer.options.temporal.is_none()
             && renderer.adapter().is_some_and(|adapter| {
@@ -542,6 +543,7 @@ impl App {
                     queue,
                     format,
                     announce_drive,
+                    surface_owed: false,
                     native,
                 });
             }
@@ -589,6 +591,9 @@ impl App {
                         {
                             surface.resize(renderer, size.width, size.height);
                         }
+                    }
+                    if build.surface_owed {
+                        self.resumed_impl(event_loop);
                     }
                     self.finish_session_setup(build.announce_drive);
                 }
