@@ -92,3 +92,11 @@ pub fn view_distance() -> Option<f64> {
     let text = std::fs::read_to_string(Settings::path()?).ok()?;
     text.lines().filter_map(|l| l.trim().split_once('=')).find(|(k, _)| k.trim().eq_ignore_ascii_case("view_distance")).and_then(|(_, v)| v.trim().parse::<f64>().ok()).filter(|v| *v > 0.0)
 }
+
+#[rustfmt::skip]
+impl Settings {
+    /// The player's bus's `wearlifespan` for the maintenance condition (OMSI's table).
+    pub fn wear_lifespan(&self) -> f32 {
+        [1.5e6, 0.01, 0.1, 1.0, 10.0][self.maintenance.min(4) as usize]
+    }
+}

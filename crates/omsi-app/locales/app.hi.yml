@@ -3654,6 +3654,8 @@
 "Timetable buses ahead of time never wait on their way": "समय से आगे चल रही समय-सारिणी बसें रास्ते में कभी इंतज़ार नहीं करतीं"
 "Bus drivers differ in how long they queue for a stop": "बस चालक स्टॉप की कतार में अलग-अलग देर तक रुकते हैं"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "हर चालक भीड़ वाले स्टॉप की कतार में अपने धैर्य जितना इंतज़ार करता है, फिर बस जहाँ खड़ी है वहीं दरवाज़े खोल देता है; देर से चल रही बस कम इंतज़ार करती है"
+"AI drives through cars parked in its lane": "AI अपनी लेन में खड़ी कारों के आर-पार निकल जाती है"
+"As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "OMSI 2 की तरह: उन मैप्स के लिए जहाँ सड़क के बीच कारें खड़ी छोड़ी गई हैं और बगल से निकलने का रास्ता नहीं है। बंद होने पर AI ऐसी कार के पीछे रुकती है और बगल से निकलती है"
 "Delete this map?": "यह मैप हटाएँ?"
 "{name} is deleted from the content folder.": "{name} कंटेंट फ़ोल्डर से हटा दिया जाएगा।"
 "It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "यह मॉड {mod} के साथ आया था, और उस मॉड ने जो कुछ इंस्टॉल किया वह भी साथ में हट जाएगा: {n} फ़ोल्डर और फ़ाइलें।"
