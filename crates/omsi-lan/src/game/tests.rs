@@ -130,6 +130,73 @@ fn the_maps_show_a_player_where_they_are() {
     assert!(nav_player(&pose, "Anna", bus, 2, third).is_none());
 }
 
+/// A real, asset-free RemoteVehicle for testing the already-drawn player path.
+fn walker_remote(game: &mut LanGame, pose: &Pose) -> RemoteVehicle {
+    let ty = Arc::new(omsi_sim::VehicleType {
+        def: omsi_vehicle::Vehicle {
+            axles: [-3.0, 3.0]
+                .map(|long| omsi_vehicle::Axle {
+                    long,
+                    ..Default::default()
+                })
+                .to_vec(),
+            ..Default::default()
+        },
+        model: Default::default(),
+        model_dir: Default::default(),
+        program: Arc::new(omsi_script::compile(&Default::default())),
+        meshes: Vec::new(),
+        lod_meshes: Vec::new(),
+        paint_schemes: Vec::new(),
+        texchanges: Vec::new(),
+        wheel_meshes: Vec::new(),
+        suspension_axles: Vec::new(),
+        missing_packs: Vec::new(),
+        mesh_bounds: Vec::new(),
+        mesh_boxes: Vec::new(),
+    });
+    let vehicle =
+        omsi_sim::VehicleInstance::new(ty, omsi_sim::host::VehicleHost::new(Default::default()));
+    let table = sync_table(game, &vehicle);
+    let animations = animation_sync::Animations::new(table.animations.clone());
+    RemoteVehicle {
+        vehicle,
+        name: pose.name.clone(),
+        table,
+        target: (DVec3::ZERO, 0.0),
+        rear: Vec::new(),
+        pose_seen: (DVec3::ZERO, Instant::now()),
+        doors: Vec::new(),
+        suspension: Vec::new(),
+        values: Vec::new(),
+        odometer: 0.0,
+        horn: false,
+        hof: None,
+        shown: Default::default(),
+        stand_in: false,
+        fallback: false,
+        read_failed: None,
+        made_gen: 0,
+        made_ready: true,
+        made_reading: None,
+        last: pose.clone(),
+        made_as: (pose.bus.clone(), pose.paint.clone(), pose.content.clone()),
+        track: Default::default(),
+        vars: None,
+        local_schema: None,
+        remote_schema: None,
+        synced: Default::default(),
+        synced_strings: Default::default(),
+        cars: Default::default(),
+        car_synced: Default::default(),
+        car_synced_strings: Default::default(),
+        animations,
+        draw_time: None,
+        texture_subscription: None,
+        script_wait: (0, 0.0),
+    }
+}
+
 /// A client without a RemoteVehicle must still be drawn and mapped from its live
 /// walker pose, even after dropping its bus. A heartbeat is not a walker.
 #[test]
@@ -139,7 +206,7 @@ fn busless_walkers_survive_vehicle_changes_and_leave_with_the_peer() {
     let addr = std::net::SocketAddr::from(([127, 0, 0, 1], host.local_addr().unwrap().port()));
     let mut driver = LanSession::join_addr(vec![addr], None, "driver", world.clone()).unwrap();
     let mut viewer = LanSession::join_addr(vec![addr], None, "viewer", world).unwrap();
-    let game = LanGame::default();
+    let mut game = LanGame::default();
     let bus = Pose {
         bus: "Vehicles/test.bus".into(),
         flags: omsi_net::FLAG_VEHICLE,
@@ -155,7 +222,19 @@ fn busless_walkers_survive_vehicle_changes_and_leave_with_the_peer() {
         }),
         ..Default::default()
     };
-    for pose in [&foot, &bus, &foot, &bus, &Pose::default(), &foot] {
+    let beside_bus = Pose {
+        walker: foot.walker,
+        ..bus.clone()
+    };
+    for pose in [
+        &foot,
+        &bus,
+        &beside_bus,
+        &foot,
+        &bus,
+        &Pose::default(),
+        &foot,
+    ] {
         let expected = pose.walker;
         for _ in 0..200 {
             host.tick(0.05, &Pose::default());
@@ -190,6 +269,15 @@ fn busless_walkers_survive_vehicle_changes_and_leave_with_the_peer() {
             assert_eq!(mapped.len(), 1);
             assert_eq!(mapped[0].name, "driver");
             assert!((mapped[0].position - DVec3::new(12.0, 34.0, 5.0)).length() < 0.01);
+            if pose.has_vehicle() {
+                // The peer still owns a bus, and its RemoteVehicle is drawn.
+                let peer = viewer.peers().find(|p| p.pose.id == driver.my_id).unwrap();
+                let remote = walker_remote(&mut game, &peer.pose);
+                game.remotes.insert(driver.my_id, remote);
+                assert_eq!(walkers_without_remote(&game, &viewer).count(), 0);
+                assert_eq!(nav_players(&game, &viewer), mapped);
+                game.remotes.remove(&driver.my_id);
+            }
         } else {
             assert!(mapped.is_empty());
         }

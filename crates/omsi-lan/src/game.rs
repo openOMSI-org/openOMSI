@@ -576,9 +576,10 @@ pub fn nav_players(game: &LanGame, lan: &LanSession) -> Vec<NavPlayer> {
             )
         })
         .collect();
-    out.extend(walkers_without_remote(game, lan).filter_map(|pose| {
-        nav_player(pose, &pose.name, (DVec3::ZERO, 0.0), my_id, bus_of)
-    }));
+    out.extend(
+        walkers_without_remote(game, lan)
+            .filter_map(|pose| nav_player(pose, &pose.name, (DVec3::ZERO, 0.0), my_id, bus_of)),
+    );
     // (always in the same order: the tags of two players close together do not swap)
     out.sort_by(|a, b| a.name.cmp(&b.name));
     out
