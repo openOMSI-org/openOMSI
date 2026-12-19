@@ -704,7 +704,8 @@ pub(super) fn mode_of_session(
 
 /// The settings with the minimum frame rate's steps taken down laid over them, for the drive.
 pub(crate) fn apply_lowered(app: &mut App) {
-    app.settings = settings_in_mode(session_mode(app), &app.perf.min_fps.lowered);
+    let laid = settings_in_mode(session_mode(app), &app.perf.min_fps.lowered);
+    graphics::restore_runtime_graphics(&mut app.settings, &laid);
     sync_live(app);
 }
 

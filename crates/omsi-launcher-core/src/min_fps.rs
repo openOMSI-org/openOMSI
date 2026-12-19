@@ -80,7 +80,11 @@ pub fn ladder(
     machine: &crate::optimise::Machine,
 ) -> Vec<crate::optimise::Step> {
     use crate::optimise::{Apply, Limit, lighter_steps};
-    let auto = file["render_scale"].as_f64().is_none_or(|x| x <= 0.0);
+    let scale = &file["render_scale"];
+    let auto = scale
+        .as_f64()
+        .or_else(|| scale.as_str().and_then(|t| t.trim().parse().ok()))
+        .is_none_or(|x| x <= 0.0);
     lighter_steps(file, Limit::Gpu, machine)
         .into_iter()
         .filter(|s| {
@@ -162,5 +166,7 @@ mod tests {
         assert!(ladder(&file, &m).iter().all(|s| s.key != "render_scale"));
         file["render_scale"] = serde_json::json!(1.0);
         assert!(ladder(&file, &m).iter().any(|s| s.key == "render_scale"));
+        let loaded = crate::settings_from_text(Some("graphics=enhanced\nrender_scale=1\n"));
+        assert!(ladder(&loaded, &m).iter().any(|s| s.key == "render_scale"));
     }
 }

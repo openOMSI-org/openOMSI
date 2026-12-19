@@ -354,7 +354,7 @@ pub(crate) fn cancel_graphics_changes(app: &mut App) {
 
 // Restore only graphical runtime values; optimiser changes made before editing
 // need not have been persisted, and unrelated gameplay changes must survive.
-fn restore_runtime_graphics(
+pub(super) fn restore_runtime_graphics(
     target: &mut crate::settings::Settings,
     source: &crate::settings::Settings,
 ) {

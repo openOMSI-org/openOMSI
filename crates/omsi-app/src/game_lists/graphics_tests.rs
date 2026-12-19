@@ -129,6 +129,17 @@ fn closing_settings_with_a_new_frame_limit_offers_apply_or_cancel() {
     assert!(!app.paused);
     assert_eq!(app.settings.max_fps, 45);
     assert_eq!(omsi_launcher_lib::get_settings().unwrap()["max_fps"], 45);
+
+    app.settings.seat = [0.1, 0.2, 0.3];
+    app.settings.ssao = true;
+    app.perf.min_fps.lowered = vec![omsi_launcher_lib::optimise::Step {
+        key: "ssao",
+        to: json!(false),
+        apply: omsi_launcher_lib::optimise::Apply::Now,
+    }];
+    apply_lowered(&mut app);
+    assert!(!app.settings.ssao, "the step is laid over");
+    assert_eq!(app.settings.seat, [0.1, 0.2, 0.3], "the driver's seat stays");
 }
 
 #[test]
