@@ -24,6 +24,9 @@ mod tests {
         let s = Settings::from_text("light_mode=on\nlight_auto_found=1\n");
         assert_eq!((s.light_mode.as_str(), s.light_auto_found), ("on", true));
         let back = Settings::from_text(&s.to_text());
-        assert_eq!((back.light_mode.as_str(), back.light_auto_found), ("on", true));
+        assert_eq!(
+            (back.light_mode.as_str(), back.light_auto_found),
+            ("on", true)
+        );
     }
 }
