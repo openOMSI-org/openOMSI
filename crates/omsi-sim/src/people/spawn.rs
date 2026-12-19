@@ -25,6 +25,10 @@ fn select_spawn_variants(
     )
 }
 
+#[cfg(test)]
+#[path = "avatar_clothing_tests.rs"]
+mod avatar_clothing_tests;
+
 impl PeopleSim {
     /// LAN uses the room id as the shared source of randomness.  This keeps the
     /// initial pedestrian selection and their generated identities identical on
@@ -566,9 +570,11 @@ impl PeopleSim {
         if !self.pool_room() {
             return None;
         }
-        self.spawn_as(world, position, heading, state, None)
+        self.spawn_dressed(world, position, heading, state, None, true)
     }
 
+    /// In everyday clothes, whatever the weather: a player's avatar (`avatar`) keeps the
+    /// clothes its player chose and never follows the weather.
     pub fn spawn_as(
         &mut self,
         world: &dyn World,
@@ -577,11 +583,10 @@ impl PeopleSim {
         state: State,
         kind: Option<usize>,
     ) -> Option<usize> {
-        self.spawn_dressed(world, position, heading, state, kind, true)
+        self.spawn_dressed(world, position, heading, state, kind, false)
     }
 
-    /// `spawn_as`, dressed for the weather (`weather`) or in everyday clothes only: a
-    /// player's avatar keeps the clothes its player chose and never follows the weather.
+    /// A person dressed for the weather (`weather`) or in everyday clothes only.
     pub(crate) fn spawn_dressed(
         &mut self,
         world: &dyn World,

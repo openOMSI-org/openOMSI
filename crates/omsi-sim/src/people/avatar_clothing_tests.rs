@@ -2,6 +2,7 @@
 //! put on the weather clothes the town's people wear (#4897).
 
 use super::*;
+use crate::people::avatar::AvatarCmd;
 
 #[derive(Default)]
 struct FlatWorld {
@@ -89,7 +90,7 @@ fn an_avatar_made_in_the_cold_wears_everyday_clothes() {
 
     // a pedestrian made now dresses for the cold
     let i = p
-        .spawn_as(&world, DVec3::ZERO, 0.0, State::Idle, Some(0))
+        .spawn_dressed(&world, DVec3::ZERO, 0.0, State::Idle, Some(0), true)
         .unwrap();
     assert_eq!(p.people[i].variant, weather);
 
