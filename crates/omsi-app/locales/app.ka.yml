@@ -4805,6 +4805,8 @@
 "Timetable buses ahead of time never wait on their way": "განრიგის ავტობუსები, რომლებიც უსწრებენ, გზაზე არასდროს ელოდებიან"
 "Bus drivers differ in how long they queue for a stop": "ავტობუსის მძღოლები გაჩერებასთან რიგში სხვადასხვა ხანს ელოდებიან"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "თითოეული მძღოლი გადატვირთულ გაჩერებასთან რიგში იმდენ ხანს ელოდება, რამდენიც მოთმინება ჰყოფნის, შემდეგ კი კარს იქ აღებს, სადაც ავტობუსი დგას; დაგვიანებული ავტობუსი ნაკლებს ელოდება"
+"AI drives through cars parked in its lane": "AI გადის საკუთარ ზოლზე გაჩერებულ მანქანებში"
+"As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "როგორც OMSI 2-ში: რუკებისთვის, სადაც მანქანები გზის შუაშია დატოვებული და მათი გვერდის ავლა შეუძლებელია. გამორთულისას AI ასეთი მანქანის უკან ჩერდება და გვერდს უვლის"
 "Delete this map?": "წავშალოთ ეს რუკა?"
 "{name} is deleted from the content folder.": "{name} წაიშლება შიგთავსის საქაღალდიდან."
 "It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "ის მოვიდა მოდთან {mod} ერთად და ყველაფერი, რაც ამ მოდმა დააყენა, მასთან ერთად წაიშლება: {n} საქაღალდე და ფაილი."
