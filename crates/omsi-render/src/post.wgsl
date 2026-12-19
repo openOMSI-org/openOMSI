@@ -335,7 +335,7 @@ fn agx_sigmoid(x: vec3<f32>) -> vec3<f32> {
     let x4 = x2 * x2;
     return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232;
 }
-const AGX_SAT: f32 = 1.22;
+const AGX_SAT: f32 = 1.08;
 const AGX_POWER: f32 = 1.1;
 const AGX_MID: f32 = -2.4739311883;
 const AGX_LO: f32 = -12.47393;
