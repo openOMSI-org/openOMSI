@@ -1205,11 +1205,13 @@ impl TrafficSim {
         let people = for_people.map(|x| x.0);
         // a car that has just left its parking space waits a moment before pulling out
         let parked_wait = (self.cars[i].pull_out > 0.0).then(|| self.cars[i].state.front + 0.1);
-        // the player's bus indicating out of its stop. Once the optional lane change has
-        // begun, holding the car here would brake it in the middle of the move; otherwise
-        // it keeps back until the bus is clear, as it did before the switch was added.
+        // the player's bus indicating out of its stop. Once the lane change for it has begun
+        // (`OMSI_AI_YIELD_OUT_CHANGE` or recklessness, as in `lateral`), holding the car here
+        // would brake it in the middle of the move; otherwise it keeps back until the bus is
+        // clear.
+        let early_out = self.yield_out_lane_change || self.recklessness > 0.0;
         let let_out =
-            if self.yield_out_lane_change && self.cars[i].state.change.is_some_and(|c| c.bypass) {
+            if early_out && self.cars[i].state.change.is_some_and(|c| c.bypass) {
                 None
             } else {
                 self.player
