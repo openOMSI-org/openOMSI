@@ -1381,7 +1381,14 @@ impl DirectInput {
                 d.vib_at = None;
             }
             let s = match result {
-                Ok(state) => state,
+                Ok(state) => {
+                    // (taking the device again after a failed read stopped its steering
+                    // force, which `set_force` only updates: it is started again)
+                    if let (true, Some(e)) = (attempted.get(), d.ff.as_ref()) {
+                        let _ = unsafe { e.Start(1, 0) };
+                    }
+                    state
+                }
                 Err(_) => {
                     // Release immediately, not after the stale-object threshold. No cached
                     // button, hat, axis or effect may remain active during recovery.
@@ -1631,5 +1638,6 @@ impl Drop for DirectInput {
     }
 }
 
+mod retake;
 #[cfg(test)]
 mod tests;
