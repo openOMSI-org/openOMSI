@@ -15,7 +15,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 const DMABUF: &str = "WEBKIT_DISABLE_DMABUF_RENDERER";
 /// Set on the launcher started again after DMA-BUF drew nothing: its first frame records that.
+/// Read once at the start and taken out of the environment, so the game and a launcher started
+/// later (an update) do not inherit it.
 const DMABUF_FAILED_ENV: &str = "OPENOMSI_WEBVIEW_DMABUF_FAILED";
+/// The `WEBKIT_DISABLE_DMABUF_RENDERER` the launcher itself set: a launcher started later with
+/// the same value (an update, the game starting it again) inherited it, and decides afresh.
+const SET_BY_US_ENV: &str = "OPENOMSI_WEBKIT_DMABUF_SET";
 /// In the launcher's data folder: the version whose page DMA-BUF left empty here.
 const MARKER: &str = "webview-no-dmabuf";
 
@@ -27,6 +32,8 @@ const FIRST_FRAME_WAIT: std::time::Duration = std::time::Duration::from_secs(7);
 /// DMA-BUF is on because the launcher chose it (not the player): a page that draws nothing
 /// tries without it first.
 static DMABUF_OURS: AtomicBool = AtomicBool::new(false);
+/// This launcher was started again because DMA-BUF drew nothing (`DMABUF_FAILED_ENV`).
+static DMABUF_FAILED: AtomicBool = AtomicBool::new(false);
 
 /// How the page is drawn, as `choose` decides.
 #[derive(Debug, PartialEq)]
@@ -68,26 +75,33 @@ fn next(safe: bool, dmabuf_ours: bool) -> Retry {
     }
 }
 
+/// The `WEBKIT_DISABLE_DMABUF_RENDERER` the player set: none when it is the value an earlier
+/// launcher set itself (`SET_BY_US_ENV`).
+fn player_choice<'a>(value: Option<&'a str>, set_by_us: Option<&str>) -> Option<&'a str> {
+    value.filter(|v| Some(*v) != set_by_us)
+}
+
 fn marker() -> std::path::PathBuf {
     omsi_launcher_lib::data_dir().join(MARKER)
 }
 
-/// Before anything else in `main`: the renderer WebKitGTK draws the page with.
+/// Early in `main`, after the data folder is moved to its place and before any other thread
+/// exists: the renderer WebKitGTK draws the page with.
 pub(crate) fn defaults() {
     if !cfg!(target_os = "linux") {
         return;
     }
     let safe = crate::env_on("OPENOMSI_WEBVIEW_SAFE");
-    let player = std::env::var(DMABUF).ok();
+    let failed = crate::env_on(DMABUF_FAILED_ENV);
+    DMABUF_FAILED.store(failed, Ordering::Relaxed);
+    let current = std::env::var(DMABUF).ok();
+    let set_by_us = std::env::var(SET_BY_US_ENV).ok();
+    let player = player_choice(current.as_deref(), set_by_us.as_deref());
     let remembered = std::fs::read_to_string(marker()).ok();
-    let choice = if safe && player.is_none() {
+    let choice = if (safe || failed) && player.is_none() {
         Renderer::SharedMemory
     } else {
-        choose(
-            player.as_deref(),
-            remembered.as_deref(),
-            omsi_platform::VERSION,
-        )
+        choose(player, remembered.as_deref(), omsi_platform::VERSION)
     };
     let value = match choice {
         Renderer::Player => None,
@@ -95,9 +109,13 @@ pub(crate) fn defaults() {
         Renderer::DmaBuf => Some("0"),
         Renderer::SharedMemory => Some("1"),
     };
-    // SAFETY: called first thing in main, before any other thread exists
+    // SAFETY: called early in main, before any other thread exists
+    unsafe { std::env::remove_var(DMABUF_FAILED_ENV) };
     if let Some(v) = value {
-        unsafe { std::env::set_var(DMABUF, v) };
+        unsafe {
+            std::env::set_var(DMABUF, v);
+            std::env::set_var(SET_BY_US_ENV, v);
+        }
     }
     if safe && std::env::var_os("WEBKIT_DISABLE_COMPOSITING_MODE").is_none() {
         unsafe { std::env::set_var("WEBKIT_DISABLE_COMPOSITING_MODE", "1") };
@@ -108,7 +126,7 @@ pub(crate) fn defaults() {
 /// The page drew its first frame: when it is the launcher started again without DMA-BUF,
 /// that DMA-BUF drew nothing here is remembered.
 pub(crate) fn first_frame() {
-    if !crate::env_on(DMABUF_FAILED_ENV) {
+    if !DMABUF_FAILED.load(Ordering::Relaxed) {
         return;
     }
     let file = marker();
@@ -149,9 +167,11 @@ pub(crate) fn watch_first_frame() {
                     "its page drew nothing in {secs} s, with accelerated compositing off as well"
                 ),
             ),
-            Retry::WithoutDmabuf => (
-                &[(DMABUF, "1"), (DMABUF_FAILED_ENV, "1")],
-                "without the DMA-BUF renderer",
+            Retry::WithoutDmabuf => (&[(DMABUF_FAILED_ENV, "1")], "without the DMA-BUF renderer"),
+            // (one started again after DMA-BUF drew nothing passes that on, to be recorded)
+            Retry::Safe if DMABUF_FAILED.load(Ordering::Relaxed) => (
+                &[("OPENOMSI_WEBVIEW_SAFE", "1"), (DMABUF_FAILED_ENV, "1")],
+                "with accelerated compositing off",
             ),
             Retry::Safe => (
                 &[("OPENOMSI_WEBVIEW_SAFE", "1")],
@@ -199,6 +219,17 @@ mod tests {
                 Renderer::Player
             );
         }
+    }
+
+    #[test]
+    fn a_value_the_launcher_set_itself_is_no_players_choice() {
+        // inherited from an earlier launcher (an update): decided afresh
+        assert_eq!(player_choice(Some("1"), Some("1")), None);
+        assert_eq!(player_choice(Some("0"), Some("0")), None);
+        // set by the player, also over one the launcher had set
+        assert_eq!(player_choice(Some("1"), None), Some("1"));
+        assert_eq!(player_choice(Some("1"), Some("0")), Some("1"));
+        assert_eq!(player_choice(None, Some("1")), None);
     }
 
     #[test]

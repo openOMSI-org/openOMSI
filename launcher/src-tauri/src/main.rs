@@ -263,7 +263,6 @@ fn check_webview2() {
 }
 
 fn main() {
-    webkit::defaults();
     // A panic ends the launcher with code 101, and on Windows it has no console to say why:
     // the start guard only saw "ended on an error before its first frames" (#2574). Its
     // message and place go into launcher.log, which the support package carries.
@@ -289,6 +288,8 @@ fn main() {
         default_hook(info);
     }));
     omsi_cfg::migrate_legacy_data_dir();
+    // (after the move: `webkit::defaults` reads the data folder, which makes it)
+    webkit::defaults();
     omsi_launcher_lib::adopt_own_inputs();
     let args: Vec<String> = std::env::args().collect();
     // (the terminal commands of the old launcher binary work here too)
