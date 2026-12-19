@@ -114,6 +114,7 @@ mod discovery;
 mod host_ports;
 pub mod hostkey;
 pub mod official;
+mod player_badge;
 pub mod remote_text;
 pub mod tunnel;
 pub mod ws;
@@ -1497,6 +1498,7 @@ pub struct LanSession {
     ban_realm: Option<String>,
     /// Commands for this game (`command`): (from, text).
     commands: Vec<(u32, String)>,
+    badges: player_badge::Badges,
     /// How fast the session's clock runs (the host's time speed; a client: the host's as
     /// its clock messages say).
     pub clock_speed: f64,
@@ -1629,6 +1631,7 @@ impl LanSession {
             realm_answered: false,
             ban_realm: None,
             commands: Vec::new(),
+            badges: player_badge::Badges::new(),
             clock_speed: 1.0,
         }
     }
@@ -1958,13 +1961,19 @@ impl LanSession {
                     return;
                 }
                 if to == self.my_id {
-                    self.commands.push((sender, text));
+                    if !self.badge_command(sender, &text) {
+                        self.commands.push((sender, text));
+                    }
                 } else if let Some(a) = self.peers.get(&to).and_then(|p| p.addr) {
                     self.send(format!("CMD|{sender}|{to}|{text}").as_bytes(), a);
                 }
             }
             Role::Client => {
-                if Some(from) == self.host && to == self.my_id && self.commands.len() < 64 {
+                if Some(from) == self.host
+                    && to == self.my_id
+                    && !self.badge_command(sender, &text)
+                    && self.commands.len() < 64
+                {
                     self.commands.push((sender, text));
                 }
             }
@@ -2518,6 +2527,7 @@ impl LanSession {
             self.lost_at = Some(now);
         }
         self.check_join_timeout();
+        self.tick_badges();
         self.hide_far_parked(mine);
         gone
     }

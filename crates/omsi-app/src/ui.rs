@@ -409,8 +409,8 @@ pub struct Frame<'a> {
     pub info_room: Option<[f32; 3]>,
     /// A tutorial page: title, text, picture, page number and count.
     pub tutorial: Option<(&'a str, &'a str, Option<&'a std::path::Path>, usize, usize)>,
-    /// Name tags: a screen position (the point above a bus), the name and a second line.
-    pub tags: Vec<((f32, f32), String, String, f32)>,
+    /// Name tags: screen position, name, second line, opacity and verified-player badge.
+    pub tags: Vec<((f32, f32), String, String, f32, bool)>,
     /// The server's notifications, oldest first.
     pub notices: &'a [Notice],
     /// Where the navigator is on the screen (the notifications stand over it, or under it
@@ -630,17 +630,28 @@ impl Ui {
         self.hud = hud::Hud::new(f.light);
         self.grips = [None; 3];
         // --- name tags above the other players' buses
-        for ((x, y), name, sub, alpha) in &f.tags {
+        for ((x, y), name, sub, alpha, verified) in &f.tags {
             let a = (alpha.clamp(0.0, 1.0) * 255.0) as u8;
             let l = self
                 .text
                 .label(r, scene, name, (19.0 * s) as u32, [255, 255, 255, 220]);
-            let x0 = x - l.w as f32 * 0.5;
+            let badge_px = (16.0 * s).round().max(8.0) as u32;
+            let extra = if *verified { badge_px as f32 + 2.0 * s } else { 0.0 };
+            let x0 = x - (l.w as f32 + extra) * 0.5;
             let y0 = y - l.h as f32;
             if a > 0 {
                 scene
                     .overlays
                     .push((l.tex, [x0, y0, x0 + l.w as f32, y0 + l.h as f32]));
+                if *verified {
+                    // The trusted icon is a separate coloured texture, never part of a nickname.
+                    let fade = (a as f32 / 255.0 * 16.0).round() / 16.0;
+                    if let Some(t) = self.text.icon(r, scene, "check_circle", badge_px, [65, 156, 255, (fade * 255.0) as u8]) {
+                        let bx = x0 + l.w as f32 + 2.0 * s;
+                        let by = y0 + (l.h as f32 - badge_px as f32) * 0.5;
+                        scene.overlays.push((t, [bx, by, bx + badge_px as f32, by + badge_px as f32]));
+                    }
+                }
                 if !sub.is_empty() {
                     let m = self
                         .text
