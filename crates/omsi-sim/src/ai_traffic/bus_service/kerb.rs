@@ -83,6 +83,54 @@ fn kerb_samples(s: f32, ty: &crate::VehicleType) -> [f32; 3] {
     [mid + half, mid, mid - half]
 }
 
+/// The place `s` m along the `ri`th lane of `route`, followed onto the lanes after or before
+/// it where `s` runs past its ends: a map's splines are often shorter than a bus, whose front
+/// or rear then stands beside the next or the last one. A lane change (a lane beside) ends
+/// the walk at the lane's end.
+fn route_at(route: &[usize], net: &Network, ri: usize, s: f32) -> Option<(DVec3, f32)> {
+    let (mut k, mut s) = (ri, s);
+    let mut lane = net.lanes.get(*route.get(k)?)?;
+    while s > lane.length() {
+        let Some(next) = route
+            .get(k + 1)
+            .filter(|&&n| !net.parallel(route[k], n))
+            .and_then(|&n| net.lanes.get(n))
+        else {
+            break;
+        };
+        s -= lane.length();
+        k += 1;
+        lane = next;
+    }
+    while s < 0.0 && k > 0 {
+        let Some(last) = Some(route[k - 1])
+            .filter(|&p| !net.parallel(p, route[k]))
+            .and_then(|p| net.lanes.get(p))
+        else {
+            break;
+        };
+        k -= 1;
+        lane = last;
+        s += lane.length();
+    }
+    Some(lane.at(s.clamp(0.0, lane.length())))
+}
+
+/// `stop`'s bay kept within its lane (`route::flank_and_room`): where a bus stands while the
+/// ground of its stop is not all known yet, so it is never put out on a pavement.
+pub(crate) fn bay_in_lane(
+    stop: &Stop,
+    route: &[usize],
+    net: &Network,
+    ty: &crate::VehicleType,
+) -> f32 {
+    let Some(lane) = route.get(stop.ri).and_then(|&l| net.lanes.get(l)) else {
+        return stop.bay;
+    };
+    let room = flank_and_room(stop.bay, ty, lane.width).1;
+    stop.bay.clamp(-room, room)
+}
+
 /// `stop`'s bay fitted to the kerb (see `kerb_bay`), for a bus of type `ty` on `route`: the
 /// narrowest of the three places its body stands over. None until all of that ground is
 /// known.
@@ -100,7 +148,7 @@ pub(crate) fn fit_stop(
     }
     let mut fit = stop.bay;
     for s in kerb_samples(stop.s, ty) {
-        let (at, heading) = lane.at(s.clamp(0.0, lane.length()));
+        let (at, heading) = route_at(route, net, stop.ri, s)?;
         let b = kerb_bay(stop.bay, flank, room, at, heading, ground)?;
         if b.abs() < fit.abs() {
             fit = b;
@@ -192,6 +240,50 @@ mod tests {
             };
             assert_eq!(kerb_bay(3.0, 1.25, 0.05, DVec3::ZERO, 0.0, &g), Some(3.0));
         }
+    }
+
+    /// Two splines along +y, from 0 to 10 m and on to 40 m, the second following the first.
+    fn short_spline_then_long() -> Network {
+        use crate::traffic::{LaneBuilder, LaneKind};
+        let y = |y: f64| DVec3::new(0.0, y, 0.0);
+        let mut first = LaneBuilder::polyline(vec![y(0.0), y(10.0)], LaneKind::Street, 3.0);
+        first.next.push(1);
+        let second = LaneBuilder::polyline(vec![y(10.0), y(40.0)], LaneKind::Street, 3.0);
+        Network {
+            lanes: vec![first, second],
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_place_past_a_spline_s_end_is_on_the_next_or_the_last() {
+        let net = short_spline_then_long();
+        let (at, _) = route_at(&[0, 1], &net, 0, 15.0).unwrap();
+        assert!((at.y - 15.0).abs() < 1e-4, "{at}");
+        let (at, _) = route_at(&[0, 1], &net, 1, -4.0).unwrap();
+        assert!((at.y - 6.0).abs() < 1e-4, "{at}");
+        // the route's own ends hold it
+        let (at, _) = route_at(&[0, 1], &net, 1, 45.0).unwrap();
+        assert!((at.y - 40.0).abs() < 1e-4, "{at}");
+    }
+
+    /// A stop near the end of a short spline: the kerb beside the next one, where the bus's
+    /// front stands, is found (it was looked for at the spline's end, and the bus pulled its
+    /// front onto the pavement).
+    #[test]
+    fn a_kerb_beside_the_next_spline_is_found() {
+        let net = short_spline_then_long();
+        let bus = crate::timetable_run::tests::script_test_vehicle("{frame}\n{end}\n", "", "");
+        let stop = Stop::from_tuple((0, 9.5, 3.05, 0.0, 7, 0.0));
+        let kerb = |x: f64, y: f64, _top: f64| GroundProbe {
+            below: Some(if y > 10.5 && x.abs() > 1.5 { 0.12 } else { 0.0 }),
+            above: None,
+        };
+        let bay = fit_stop(&stop, &[0, 1], &net, &bus.ty, &kerb).unwrap();
+        let room = flank_and_room(3.05, &bus.ty, 3.0).1;
+        assert!((bay - room).abs() < 1e-5, "docked {bay:.2} m across");
+        // ground not all known: put out in its lane, not on the pavement
+        assert!((bay_in_lane(&stop, &[0, 1], &net, &bus.ty) - room).abs() < 1e-5);
     }
 
     /// A new trip (or the rest of one) brings Omsi.exe's bays back: its front stop is fitted

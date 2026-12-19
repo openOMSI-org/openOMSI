@@ -1006,14 +1006,14 @@ impl TrafficSim {
             .filter(|st| st.ri == 0 && (st.s - s).abs() < 1.5);
         if let Some(st) = at_stop {
             state.speed = 0.0;
-            // (short of a kerb, as it would have pulled in: `bus_service::kerb`)
+            // (short of a kerb, as it would have pulled in: `bus_service::kerb`; in its lane
+            // while some of that ground is not loaded, and fitted as it serves the stop)
+            use super::bus_service::kerb;
             let bay = vehicle
                 .contact
                 .as_deref()
-                .and_then(|g| {
-                    super::bus_service::kerb::fit_stop(st, &state.route, &self.net, &ty, g)
-                })
-                .unwrap_or(st.bay);
+                .and_then(|g| kerb::fit_stop(st, &state.route, &self.net, &ty, g))
+                .unwrap_or_else(|| kerb::bay_in_lane(st, &state.route, &self.net, &ty));
             if bay.abs() > 0.01 {
                 state.lateral = bay;
                 state.lateral_target = bay;
