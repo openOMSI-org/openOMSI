@@ -565,7 +565,7 @@ pub(crate) fn make_app(mut args: Args, server_cfg: Option<server::ServerCfg>) ->
     // the window's simulation beside the picture or inline, for the whole session (an
     // offscreen run - a dedicated server, a picture - steps inline and never asks)
     if args.offscreen.is_none() {
-        let sim_thread = omsi_sim::sim_thread::set_enabled(settings::Settings::load().sim_thread);
+        let sim_thread = omsi_sim::sim_thread::set_enabled({ let s = settings::Settings::load(); s.sim_thread || s.light() });
         log::info!("sim thread: {}", if sim_thread { "the AI traffic, the people and the scenery scripts step beside the picture" } else { "off: every step on the main thread" });
     }
     let _lan_status = lan::StatusFileGuard;

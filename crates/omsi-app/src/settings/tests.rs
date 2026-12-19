@@ -1488,3 +1488,16 @@ fn the_mirror_panels_following_the_indicators_is_off_at_first_and_kept() {
 
 /// The settings this pack adds: sharing our bus, the cheap SSAO.
 mod pack_options;
+
+#[test]
+fn light_mode_is_on_or_auto_once_found_slow() {
+    use super::light_decision;
+    assert!(light_decision("on", false));
+    assert!(!light_decision("off", true));
+    assert!(!light_decision("auto", false));
+    assert!(light_decision("auto", true));
+    let s = Settings::from_text("light_mode=on\nlight_auto_found=1\n");
+    assert_eq!((s.light_mode.as_str(), s.light_auto_found), ("on", true));
+    let back = Settings::from_text(&s.to_text());
+    assert_eq!((back.light_mode.as_str(), back.light_auto_found), ("on", true));
+}

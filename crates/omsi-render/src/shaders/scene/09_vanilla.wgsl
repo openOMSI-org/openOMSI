@@ -9,6 +9,24 @@ fn fs_main(packed: SceneInput) -> @location(0) vec4<f32> {
     return shade_vanilla(in, &unused, camera.cam_pos.xyz);
 }
 
+// Light mode: the blended no-write kinds with one texture read and the sun alone.
+@fragment
+fn fs_cheap_blend(packed: SceneInput) -> @location(0) vec4<f32> {
+    let in = unpack_scene_varyings(packed);
+    let duv = tex_address(in.uv);
+    let tex = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, camera.lod.x + road_mip_bias(in.params2.w, material.extra.x > 0.5)), duv);
+    let n = safe_normal(in.normal);
+    let light = camera.sun_color.rgb * camera.sun_dir.w * max(dot(n, camera.sun_dir.xyz), 0.0)
+        + camera.sky_color.rgb * (0.5 + 0.5 * n.z) + camera.ambient.xyz;
+    let lit = tex.rgb * material.color.rgb * clamp(light, vec3<f32>(0.0), vec3<f32>(1.0));
+    let f = clamp(1.0 - exp(-fog_distance(in.world) * camera.fog.w), 0.0, 1.0);
+    var a = tex.a * material.color.a;
+    if (material.params.x < 0.5) {
+        a = 1.0;
+    }
+    return vec4<f32>(mix(lit, camera.fog.xyz, f), a);
+}
+
 // Shared with Enhanced and the wheel splash mask: pools spread as the road soaks.
 fn road_puddle_coverage(world: vec3<f32>, normal: vec3<f32>, wet: f32) -> f32 {
     let xy = world_pattern_xy(world);

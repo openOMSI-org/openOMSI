@@ -199,7 +199,7 @@ Everything can be changed on the launcher's **Settings** page. When the frame ra
 
 Google Play does not allow a game to read all files or to install its own updates. The Play version differs in two ways:
 
-- Its folder is `Android/media/org.openomsi.game/` in the internal storage, instead of `openOMSI/`. Copy OMSI 2 to `Android/media/org.openomsi.game/OMSI 2`. Mods, archives and screenshots are beside it. Android deletes this folder when the app is uninstalled.
+- Its folder is `Android/data/org.openomsi.game/files/` in the internal storage, instead of `openOMSI/`. Copy OMSI 2 to `Android/data/org.openomsi.game/files/OMSI 2` from a computer over USB: the phone's file managers cannot open `Android/data`. Mods, archives and screenshots are beside it. Android deletes this folder when the app is uninstalled.
 - Google Play installs its updates.
 
 ## Updates
