@@ -352,6 +352,10 @@ impl Joint {
         {
             let alpha_max = alpha_max.abs().to_radians();
             at_stop = across.abs() > alpha_max;
+            // (Omsi.exe also holds the angle's change in a frame off the stop to v sin|alpha| / L,
+            // L the coupling's distance from the turning line: a trailer's own turning, but
+            // taken with the frame time in milliseconds and times 1000, 10^6 times that. It
+            // never binds, so it is left out.)
             across = across.clamp(-alpha_max, alpha_max);
             let beta = -rear_up_against_front;
             if beta > beta_max.to_radians() {
@@ -381,14 +385,18 @@ impl Joint {
         // dampers in every step after, and their moment, handed to the front, rolled it on
         // in its own sense: a bus standing still rocked until a wheel lifted
         let (front_arm, _) = arm(front, self.front_point);
-        let mut impulse = Vec3::ZERO;
         let roll_rate = rear.omega.y;
-        for axis in [Vec3::X, Vec3::Y, Vec3::Z] {
-            let gap = (point_velocity(front, front_arm) - point_velocity(rear, rear_arm)).dot(axis);
-            let along = gap / rear.inv_mass_at(rear_arm, axis);
-            rear.apply_impulse(rear_arm, axis * along);
-            impulse += axis * along;
-        }
+        // all three components at once, as Omsi.exe does: the impulse that makes the speed at
+        // the coupling the front's through the point's whole response (its mass and its
+        // inertia), not one axis after the other, each of which disturbed the ones before
+        let gap = point_velocity(front, front_arm) - point_velocity(rear, rear_arm);
+        let impulse = rear.point_response(rear_arm).inverse().mul_vec3(gap);
+        let impulse = if impulse.is_finite() {
+            impulse
+        } else {
+            Vec3::ZERO
+        };
+        rear.apply_impulse(rear_arm, impulse);
         rear.omega.y = roll_rate;
         if dt <= 0.0 {
             return (last_force, at_stop);
