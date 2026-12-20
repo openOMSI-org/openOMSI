@@ -29,6 +29,46 @@ fn light_braking_rolls_to_rest_in_both_directions() {
     }
 }
 
+/// The NG272's 7.2 t rear section pushes downhill even at walking pace. A light
+/// brake on both sections should slow the train through STANDING before it holds.
+#[test]
+fn a_coupled_bus_rolls_to_rest_and_stays_put_downhill() {
+    let g = ramp(-0.02);
+    let mut rb = RigidBody::from_definition(&ng272(), &[]);
+    rb.realistic = false;
+    rb.coupled = vec![ng272_rear(0.0)];
+    rb.place(DVec3::ZERO, 0.0);
+    run(&mut rb, 5.0, 0.0, 20_000.0, &g);
+    run(&mut rb, 2.25, 0.0, 0.0, &g);
+    assert!(rb.forward_speed() > STANDING && !rb.stood);
+
+    rb.coupled[0].brake += 2_000.0;
+    let brake = 1_000.0;
+    run(&mut rb, 0.4, 0.0, brake, &g);
+    let speed = rb.forward_speed();
+    assert!(
+        !rb.stood && (0.05..STANDING).contains(&speed),
+        "rolling at {speed} m/s"
+    );
+
+    // About 4.5 kN left after gravity on 15.2 t takes off 0.0012 m/s per
+    // substep. Counting only the front section would allow nearly twice that.
+    for _ in 0..240 {
+        let before = rb.forward_speed();
+        rb.step(1.0 / 240.0, 0.0, &[brake; 4], 0.0, &g);
+        if rb.stood {
+            assert!(before.abs() < 0.0016, "held from {before} m/s");
+            break;
+        }
+    }
+    assert!(rb.stood, "did not come to rest");
+
+    let stopped = over_the_tyres(&rb);
+    run(&mut rb, 30.0, 0.0, brake, &g);
+    let creep = (over_the_tyres(&rb) - stopped).truncate().length();
+    assert!(rb.stood && creep < 0.001, "crept {creep} m downhill");
+}
+
 /// The bank (degrees) of a body standing on the flat, `brake` newtons on every wheel, frame
 /// by frame for 3 s after a roll kick of 0.02 rad/s, measured from where it stood before;
 /// and how far its centre of gravity has moved sideways 10 s later, the sway over (m).
