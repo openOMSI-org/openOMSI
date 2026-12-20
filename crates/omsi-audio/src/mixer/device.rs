@@ -6,9 +6,14 @@
 use super::render::{MixerCell, Reverb, Shared};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
+
+/// What the callback last saw: frames per call, and how long from the call to the sound
+/// leaving the device (cpal's timestamps), written once to the log.
+static CALL_FRAMES: AtomicU32 = AtomicU32::new(0);
+static OUT_LATENCY_US: AtomicU32 = AtomicU32::new(0);
 
 /// The engine's end of the device thread.
 pub(super) struct DeviceThread {
@@ -69,11 +74,14 @@ fn run(
     let mut watched: Option<String> = None;
     let mut retry = Retry::default();
     let mut next_look = Instant::now() + Duration::from_secs(2);
+    let mut latency_written = false;
     loop {
         match open.recv_timeout(next_look.saturating_duration_since(Instant::now())) {
             Ok(()) => {
                 // (the old stream first: some drivers give a device to one stream at a time)
                 stream = None;
+                CALL_FRAMES.store(0, Ordering::Relaxed);
+                latency_written = false;
                 let name = match open_default(shared, mixer, reopen) {
                     Ok((s, name)) => {
                         let failed = retry.opened();
@@ -108,6 +116,16 @@ fn run(
             }
             Err(mpsc::RecvTimeoutError::Timeout) => {
                 next_look = Instant::now() + Duration::from_secs(2);
+                let frames = CALL_FRAMES.load(Ordering::Relaxed);
+                if !latency_written && frames > 0 {
+                    latency_written = true;
+                    let rate = shared.sample_rate.load(Ordering::Relaxed).max(1);
+                    log::info!(
+                        "audio: {frames} frames per call ({:.1} ms), output latency {:.1} ms",
+                        frames as f64 * 1000.0 / rate as f64,
+                        OUT_LATENCY_US.load(Ordering::Relaxed) as f64 / 1000.0
+                    );
+                }
                 // (the device went away and opening failed: tried again, less and less often)
                 if retry.due(Instant::now()) {
                     reopen.store(true, Ordering::Relaxed);
@@ -159,7 +177,12 @@ fn open_default(
     let mut spare = Reverb::ready(rate, ch);
     let stream = dev.build_output_stream(
         cfg.config(),
-        move |data: &mut [f32], _| {
+        move |data: &mut [f32], info: &cpal::OutputCallbackInfo| {
+            let t = info.timestamp();
+            if let Some(d) = t.playback.checked_duration_since(t.callback) {
+                OUT_LATENCY_US.store(d.as_micros() as u32, Ordering::Relaxed);
+            }
+            CALL_FRAMES.store((data.len() / ch) as u32, Ordering::Relaxed);
             let mixed = cell.try_with(|m| {
                 m.adopt_reverb(&mut spare);
                 m.render(data)
