@@ -16,6 +16,13 @@ const PAN_RATE: f32 = 3.5;
 const EYE_ABOVE_GROUND: f64 = 1.6;
 const PASSED_BY: f64 = 25.0;
 const TOO_FAR: f64 = 120.0;
+const RECHECK: f32 = 0.25;
+const BLOCKED_CUT: f32 = 0.75;
+
+/// How long the view has been blocked: it starts over the moment the line is clear again.
+pub(crate) fn blocked_after(blocked: f32, clear: bool, step: f32) -> f32 {
+    if clear { 0.0 } else { blocked + step }
+}
 
 /// A stopped bus is orbited; otherwise trackside and chase shots alternate.
 pub(crate) fn pick_kind(prev: Option<Kind>, still: f32) -> Kind {
@@ -88,6 +95,8 @@ pub(crate) struct Director {
     yaw: f32,
     pitch: f32,
     spin: f32,
+    recheck: f32,
+    blocked: f32,
 }
 
 impl Director {
@@ -102,6 +111,8 @@ impl Director {
             yaw: 0.0,
             pitch: 0.0,
             spin: 1.0,
+            recheck: 0.0,
+            blocked: 0.0,
         }
     }
 
@@ -119,10 +130,23 @@ impl Director {
         let passed = self.kind == Some(Kind::Trackside)
             && ((pivot - self.anchor).dot(DVec3::new(s, co, 0.0)) > PASSED_BY
                 || pivot.distance(self.anchor) > TOO_FAR);
+        if self.kind == Some(Kind::Trackside) {
+            self.recheck += dt;
+            if self.recheck >= RECHECK {
+                let clear = clear_view(world, self.anchor, pivot);
+                self.blocked = blocked_after(self.blocked, clear, self.recheck);
+                self.recheck = 0.0;
+            }
+        }
         let stale = match self.kind {
             None => true,
             Some(Kind::Orbit) => self.t >= self.len || self.still == 0.0,
-            Some(_) => self.t >= self.len || passed || self.still >= ORBIT_AFTER_STILL,
+            Some(_) => {
+                self.t >= self.len
+                    || passed
+                    || self.still >= ORBIT_AFTER_STILL
+                    || self.blocked >= BLOCKED_CUT
+            }
         };
         if stale {
             self.cut(pivot, heading, kmh / 3.6, world);
@@ -167,6 +191,8 @@ impl Director {
         self.n += 1;
         self.spin = -self.spin;
         self.t = 0.0;
+        self.recheck = 0.0;
+        self.blocked = 0.0;
         let mut kind = pick_kind(self.kind, self.still);
         if kind == Kind::Trackside {
             let spot = trackside_candidates(pivot, heading, speed_ms, self.spin as f64)
@@ -200,6 +226,9 @@ impl Director {
 fn clear_view(world: &scene::World, from: DVec3, to: DVec3) -> bool {
     let d = to - from;
     let dist = d.length();
+    if dist < 0.1 {
+        return true;
+    }
     let dir = d / dist;
     let right = dir.cross(DVec3::Z).normalize_or_zero();
     let up = right.cross(dir);
@@ -209,6 +238,19 @@ fn clear_view(world: &scene::World, from: DVec3, to: DVec3) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_shot_is_cut_only_when_the_view_stays_blocked() {
+        let mut blocked = 0.0;
+        blocked = blocked_after(blocked, false, RECHECK);
+        assert!(blocked < BLOCKED_CUT, "one blocked look is a lamp post");
+        blocked = blocked_after(blocked, true, RECHECK);
+        assert_eq!(blocked, 0.0);
+        for _ in 0..3 {
+            blocked = blocked_after(blocked, false, RECHECK);
+        }
+        assert!(blocked >= BLOCKED_CUT);
+    }
 
     #[test]
     fn stopped_bus_is_orbited_and_moving_shots_alternate() {
