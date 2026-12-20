@@ -436,3 +436,7 @@ Windows: [Virtual reality](VR.md). The settings for both are in
 ### Optional lightweight SSAO
 
 Set `ssao_cheap=1` in `settings.cfg` (with `ssao=1`) to use raster AO at one quarter of each screen dimension with eight samples. Set `ssao_cheap=0` (default) for the existing half-resolution, twelve-sample AO. The launcher and in-game Graphics menu expose **Lightweight ambient occlusion (SSAO)**, and graphics profiles retain the choice. Restart the game after changing the setting. The option does not enable AO by itself or override Vanilla, OpenGL, ray-traced lighting, or weak-GPU restrictions. `OMSI_SSAO_CHEAP=1` remains available for A/B runs. On supported Android devices, compatible complete sRGB ASTC/ETC2 KTX mip chains can remain compressed using the existing GPU texture compression setting; otherwise the RGBA path remains available.
+
+### Enhanced picture controls
+
+Options → Display and memory → Colour grading offers live colour grade strength (0% disables automatic white balance, colour tint and selective foliage/sky grading), saturation (0–200%), and contrast (50–150%). The tone mapping control selects Default (AgX unless overridden by `OMSI_TONEMAP`), Natural, AgX, or PBR Neutral. Defaults retain the Enhanced picture, and Vanilla and Vanilla+ are unaffected. `OMSI_GRADE=0` still forces the automatic grade off; manual saturation and contrast remain independent.

@@ -31,8 +31,7 @@ struct PostParams {
     // the weather): f xyz the white balance's gains on the scene light, w the saturation;
     // g xyz what the shadows are lifted to (display terms: a night's dark keeps a trace of
     // the sky's blue instead of crushing to black), w the tone curve (0 the old natural
-    // curve, 1 AgX, 2 Khronos PBR Neutral); h xyz the highlights' tint, w how much of the
-    // light beyond white keeps its hue (0: it bleaches as on film)
+    // curve, 1 AgX, 2 Khronos PBR Neutral); h xyz the highlights' tint, w grade strength.
     f: vec4<f32>,
     g: vec4<f32>,
     h: vec4<f32>,
@@ -322,7 +321,7 @@ fn natural_tone(color: vec3<f32>, contrast: f32) -> vec3<f32> {
 
 // Enhanced+'s grade: the natural curve, the light a shade warmer.
 fn filmic_grade(c: vec3<f32>) -> vec3<f32> {
-    return tone_curve(c * vec3<f32>(1.015, 1.0, 0.985), max(p.d.w, 1.0));
+    return tone_curve(c * mix(vec3<f32>(1.0), vec3<f32>(1.015, 1.0, 0.985), p.h.w), max(p.d.w, 0.5));
 }
 
 // AgX (Troy Sobotka; the polynomial fit of Benjamin Wrensch, 2023): the scene light is taken
@@ -358,7 +357,7 @@ fn agx_tone(c: vec3<f32>, contrast: f32) -> vec3<f32> {
     // (the "punchy" look: AgX's base is a neutral, rather flat film; a camera's picture has
     // more bite in the middle tones, and at night more colour in what is lit)
     let lv = dot(v, vec3<f32>(0.2126, 0.7152, 0.0722));
-    v = max(vec3<f32>(lv) + (v - vec3<f32>(lv)) * p.e.w, vec3<f32>(0.0));
+    v = max(vec3<f32>(lv) + (v - vec3<f32>(lv)) * mix(1.0, p.e.w, p.h.w), vec3<f32>(0.0));
     v = pow(v, vec3<f32>(AGX_POWER));
     v = outset * v;
     return pow(clamp(v, vec3<f32>(0.0), vec3<f32>(1.0)), vec3<f32>(2.2));
@@ -418,7 +417,7 @@ fn grade_scene(c: vec3<f32>) -> vec3<f32> {
     // tenth of their light - the zenith, bluest, goes deeper than the whitish horizon; `day` is
     // the exposure's own day-to-night fade, read back from AgX's saturation, never a pixel's
     // brightness: a lit sign at night keeps its colour)
-    let day = 1.0 - clamp((p.e.w - 1.0) / 0.22, 0.0, 1.0);
+    let day = (1.0 - clamp((p.e.w - 1.0) / 0.22, 0.0, 1.0)) * p.h.w;
     let green = clamp((x.g - max(x.r, x.b)) / max(l, 1e-4), 0.0, 1.0);
     let blue = clamp((x.b - max(x.r, x.g)) / max(l, 1e-4), 0.0, 1.0);
     x = mix(x, vec3<f32>(l) + (x - vec3<f32>(l)) * 0.75, green * day);

@@ -4847,3 +4847,23 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "Volante na tela mais suave em velocidade"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "O volante na tela e a inclinação viram menos o ônibus quanto mais rápido ele vai"
+
+"Colour grading": "Correção de cores"
+
+"Colour saturation": "Saturação das cores"
+
+"Colour contrast": "Contraste das cores"
+
+"Tone mapping": "Mapeamento de tons"
+
+"Enhanced: strength of the automatic colour filter; 0% turns it off": "Enhanced: intensidade do filtro automático de cores; 0% desativa"
+
+"Enhanced: colour intensity; 100% keeps the original saturation": "Enhanced: intensidade das cores; 100% mantém a saturação original"
+
+"Enhanced: tone curve contrast; 100% keeps the original contrast": "Enhanced: contraste da curva tonal; 100% mantém o contraste original"
+
+"Enhanced: choose the curve used to display bright light": "Enhanced: escolha a curva de exibição das luzes intensas"
+
+"AgX": "AgX"
+
+"PBR Neutral": "PBR neutro"

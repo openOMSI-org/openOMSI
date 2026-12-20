@@ -188,6 +188,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
     if app.settings.triple.enabled {
         display.extend(triple_rows(app));
     }
+    display.extend(display_colour_rows(app, shown("colour_grade")));
     let display: Vec<(String, String)> = display.into_iter().chain([
         switch_row(app, "vsync", "V-sync", "Waits for the screen's refresh"),
         pick("max_fps", "Frame limit", "Frames a second at most"),
@@ -416,6 +417,52 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         *rows = section_option_rows(title, std::mem::take(rows));
     }
     pages
+}
+
+/// The post-processing controls are only relevant to the Enhanced renderer.
+fn display_colour_rows(app: &App, enhanced: bool) -> Vec<Option<(String, String)>> {
+    if !enhanced {
+        return Vec::new();
+    }
+    let pct = |v: f32| format!("{:.0} %", v * 100.0);
+    vec![
+        slider_row(
+            app,
+            "colour_grade",
+            "Colour grading",
+            "Enhanced: strength of the automatic colour filter; 0% turns it off",
+            &pct,
+        ),
+        slider_row(
+            app,
+            "colour_saturation",
+            "Colour saturation",
+            "Enhanced: colour intensity; 100% keeps the original saturation",
+            &pct,
+        ),
+        slider_row(
+            app,
+            "colour_contrast",
+            "Colour contrast",
+            "Enhanced: tone curve contrast; 100% keeps the original contrast",
+            &pct,
+        ),
+        slider_row(
+            app,
+            "tone_mapping",
+            "Tone mapping",
+            "Enhanced: choose the curve used to display bright light",
+            &|v| {
+                omsi_ui::tr(match v.round() as i32 {
+                    1 => "Natural",
+                    2 => "AgX",
+                    3 => "PBR Neutral",
+                    _ => "Default",
+                })
+                .into_owned()
+            },
+        ),
+    ]
 }
 
 /// Splice the upscaler and motion-blur rows in. (Edits confirm via the Resume popup.)
@@ -960,7 +1007,7 @@ fn shown_in_mode(mode: &str, key: &str) -> bool {
         "reflections" => mode != "enhanced_plus",
         // (the road dirt is laid in every picture, Vanilla's too)
         "night_brightness" | "led_glow" | "led_mips" | "mirror_quality" | "cloud_quality"
-        | "ground_bump" | "nightmap_glow" => {
+        | "ground_bump" | "nightmap_glow" | "colour_grade" => {
             matches!(mode, "enhanced" | "enhanced_plus")
         }
         // (the ray-traced picture has its own occlusion)

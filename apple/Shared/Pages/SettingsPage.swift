@@ -196,6 +196,13 @@ struct SettingsPage: View {
             SettingToggle(label: "Simulation on its own thread", key: "sim_thread")
             SettingSelect(label: "Minimum frame rate", key: "min_fps", options: Choices.minFps)
             SettingSelect(label: "Frame limit", key: "max_fps", options: phone ? [("0", "Screen refresh rate"), ("30", "30 fps"), ("45", "45 fps"), ("60", "60 fps"), ("120", "120 fps (ProMotion)")] : Choices.maxFps)
+            if enhanced {
+                SectionTitle("Colour grading").padding(.top, 8)
+                SettingSlider(label: "Colour grading", key: "colour_grade", range: 0 ... 1, step: 0.05, fallback: 1) { pct($0) }
+                SettingSlider(label: "Colour saturation", key: "colour_saturation", range: 0 ... 2, step: 0.05, fallback: 1) { pct($0) }
+                SettingSlider(label: "Colour contrast", key: "colour_contrast", range: 0.5 ... 1.5, step: 0.05, fallback: 1) { pct($0) }
+                SettingSlider(label: "Tone mapping", key: "tone_mapping", range: 0 ... 3, step: 1, fallback: 0) { ["Default", "Natural", "AgX", "PBR Neutral"][max(0, min(3, Int($0.rounded())))] }
+            }
             SectionTitle("World & memory").padding(.top, 8)
             SettingSelect(label: "View distance", key: "view_distance", options: Choices.viewDistance, heavy: { (Double($0) ?? 0) >= 2000 })
             SettingSelect(label: "Object distance", key: "max_obj_dist", options: Choices.objectDistance, heavy: { (Double($0) ?? 0) >= 1500 })
