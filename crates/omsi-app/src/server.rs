@@ -106,4 +106,3 @@ pub(crate) fn tick_status(lan: &omsi_net::LanSession, time: f64, weather: &str) 
         .collect();
     crate::lan::update_server_players(list);
 }
-
