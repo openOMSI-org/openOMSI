@@ -159,7 +159,7 @@ pub fn mirror_draw_plan(
 }
 
 /// Mirror pictures a second: at most `max_hz` for each picture of a round (`planned`, the
-/// mirrors in the picture and those they show), and `pictures` in all, a hard cap.
+/// mirrors in the picture and those they show), and `pictures` in all: a target, which `mirror_updates`' whole pictures a frame can pass.
 pub fn mirror_pictures_rate(seen: usize, planned: usize, pictures: f32, max_hz: f32) -> f32 {
     pictures.min(max_hz * planned.max(seen).max(1) as f32)
 }
@@ -699,7 +699,7 @@ mod pictures_rate_tests {
     }
 
     #[test]
-    fn the_cap_holds_whatever_the_mirrors() {
+    fn the_requested_rate_never_passes_the_target() {
         for seen in 0..10 {
             for planned in 0..16 {
                 assert!(rate(seen, planned, 75.0, 30.0) <= 75.0);
