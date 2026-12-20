@@ -213,13 +213,37 @@ fn logfile_says_the_map_loaded_as_omsi_does() {
 #[test]
 fn stale_session_never_writes_into_the_new_logfile() {
     let f = std::env::temp_dir().join(format!("omsi-logfile-{}.txt", std::process::id()));
-    std::fs::write(&f, "").unwrap();
     let files = [f.clone()];
-    let old = super::LOGFILE_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
-    let new = super::LOGFILE_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
-    super::append_if_current(old, &files, "old map\r\n");
-    assert_eq!(std::fs::read_to_string(&f).unwrap(), "");
-    super::append_if_current(new, &files, "new map\r\n");
-    assert_eq!(std::fs::read_to_string(&f).unwrap(), "new map\r\n");
+    let state = std::sync::Mutex::new(0);
+    let old = super::start_session(&state, &files);
+    let new = super::start_session(&state, &files);
+    let header = std::fs::read_to_string(&f).unwrap();
+    super::append_if_current(&state, old, &files, "old map\r\n");
+    assert_eq!(std::fs::read_to_string(&f).unwrap(), header);
+    super::append_if_current(&state, new, &files, "new map\r\n");
+    assert_eq!(
+        std::fs::read_to_string(&f).unwrap(),
+        format!("{header}new map\r\n")
+    );
+    std::fs::remove_file(&f).unwrap();
+}
+
+#[test]
+fn new_session_starting_while_a_stale_append_waits_wins() {
+    let f = std::env::temp_dir().join(format!("omsi-logfile-race-{}.txt", std::process::id()));
+    let files = vec![f.clone()];
+    let state = std::sync::Mutex::new(0);
+    let old = super::start_session(&state, &files);
+    std::thread::scope(|s| {
+        // the new session holds the lock while the old task, already past its sleep, queues behind it
+        let mut generation = state.lock().unwrap();
+        let stale = s.spawn(|| super::append_if_current(&state, old, &files, "old map\r\n"));
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        *generation += 1;
+        std::fs::write(&f, super::LOGFILE_HEADER).unwrap();
+        drop(generation);
+        stale.join().unwrap();
+    });
+    assert_eq!(std::fs::read_to_string(&f).unwrap(), super::LOGFILE_HEADER);
     std::fs::remove_file(&f).unwrap();
 }

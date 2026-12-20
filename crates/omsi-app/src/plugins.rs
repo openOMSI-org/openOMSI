@@ -5,7 +5,7 @@
 use omsi_plugin::{GameEvent, HostConfig, InfoValue, PluginIo, Plugins};
 use omsi_script::Host;
 use omsi_script::SysVar;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
 
 /// Load every plugin of every content root; a disabled session never scans those folders.
 pub(crate) fn load(disabled: bool, settings: &crate::settings::Settings, map: &str) -> Plugins {
@@ -34,12 +34,7 @@ pub(crate) fn load(disabled: bool, settings: &crate::settings::Settings, map: &s
         .filter_map(|d| d.parent())
         .map(|r| r.join("logfile.txt"))
         .collect();
-    let generation = LOGFILE_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
-    for f in &roots {
-        if let Err(e) = std::fs::write(f, LOGFILE_HEADER) {
-            log::warn!("{}: {e}", f.display());
-        }
-    }
+    let generation = start_session(&LOGFILE, &roots);
     let permissions = std::sync::Arc::new(omsi_plugin::api::process::ProcessPermissions::new(
         crate::lan::data_dir().map(|p| p.join("plugin-process-permissions.json")),
     ));
@@ -58,20 +53,38 @@ pub(crate) fn load(disabled: bool, settings: &crate::settings::Settings, map: &s
     // shortcut: best-effort fixed wait for the plugins' file watchers to open the file (no handshake exists), so a very slow plugin start misses the line
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_secs(3));
-        append_if_current(generation, &roots, &line);
+        append_if_current(&LOGFILE, generation, &roots, &line);
     });
     plugins
 }
 
-static LOGFILE_GENERATION: AtomicU64 = AtomicU64::new(0);
+/// The session generation; held across the header truncation and across each check-and-append.
+static LOGFILE: Mutex<u64> = Mutex::new(0);
 
-/// A newer session has truncated the logfile since `generation`: its stale line is dropped.
-fn append_if_current(generation: u64, files: &[std::path::PathBuf], line: &str) {
-    use std::io::Write;
+fn start_session(state: &Mutex<u64>, files: &[std::path::PathBuf]) -> u64 {
+    let mut generation = state.lock().unwrap_or_else(|e| e.into_inner());
+    *generation += 1;
     for f in files {
-        if LOGFILE_GENERATION.load(Ordering::SeqCst) != generation {
-            return;
+        if let Err(e) = std::fs::write(f, LOGFILE_HEADER) {
+            log::warn!("{}: {e}", f.display());
         }
+    }
+    *generation
+}
+
+/// A newer session has truncated the logfile since `generation`: the stale line is dropped.
+fn append_if_current(
+    state: &Mutex<u64>,
+    generation: u64,
+    files: &[std::path::PathBuf],
+    line: &str,
+) {
+    use std::io::Write;
+    let current = state.lock().unwrap_or_else(|e| e.into_inner());
+    if *current != generation {
+        return;
+    }
+    for f in files {
         let done = std::fs::OpenOptions::new()
             .append(true)
             .open(f)
