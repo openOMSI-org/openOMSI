@@ -4,6 +4,8 @@
 
 use std::path::PathBuf;
 
+mod graphics_values;
+
 /// Version of the settings file (`version=`); files without it are version 1.
 #[cfg(test)]
 #[rustfmt::skip]
@@ -1590,7 +1592,6 @@ pub use mirrors::{mirror_fovs, mirror_offsets, mirror_shifts, save_mirror_state}
 
 #[path = "settings/resolution.rs"]
 mod resolution;
-mod graphics_values;
 pub use resolution::resolution_of;
 use resolution::resolution_value;
 
