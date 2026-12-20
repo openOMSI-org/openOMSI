@@ -710,6 +710,7 @@ impl RigidBody {
                     slide_across: self.realistic.then(|| v_point.dot(right)),
                     lateral: true,
                     wheel: Some(i),
+                    lift: 0.0,
                 });
             }
             // The coupled parts, each a tyre at the joint that pushes and brakes along the
@@ -742,6 +743,7 @@ impl RigidBody {
                     slide_across: None,
                     lateral: false,
                     wheel: None,
+                    lift: d.lever,
                 });
             }
             // Tyre forces as OMSI has them (Omsi.exe 0x7e2dc1..0x7e44ee).
@@ -806,8 +808,11 @@ impl RigidBody {
                 let max_f = c.mu * c.grip;
                 f_long = f_long.clamp(-max_f, max_f);
                 longs[k] = f_long;
-                let f_world = c.base + c.fwd * f_long;
-                long_sum += f_long * c.fwd.dot(body_fwd);
+                let f_world = c.base + c.fwd * f_long + Vec3::Z * (c.lift * f_long);
+                // (a coupled part's wheels turn against its own body, not this one)
+                if c.wheel.is_some() {
+                    long_sum += f_long * c.fwd.dot(body_fwd);
+                }
                 if let Some(i) = c.wheel {
                     let wanted = if standing.contains(&k) {
                         c.drive.signum() * (c.drive.abs() - c.brake).max(0.0)
@@ -832,6 +837,14 @@ impl RigidBody {
             let along = force.dot(train_axis);
             let acc = (force - train_axis * along) / self.mass
                 + train_axis * (along / (self.mass + towed));
+            // (the joint pushes on with what the part's tyres give less what speeds the part
+            // up: its inertia pulls back at the coupling, which the push alone overstated)
+            let back = rot
+                .inverse()
+                .mul_vec3(train_axis * (-along / (self.mass + towed)));
+            for d in &self.coupled {
+                torque += (d.point - self.cog).cross(back * d.mass);
+            }
             accel_sum += rot.inverse().mul_vec3(acc - Vec3::new(0.0, 0.0, -9.81));
             self.velocity += acc * h;
             let iw = self.inertia * self.omega;
