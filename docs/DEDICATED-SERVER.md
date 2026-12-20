@@ -10,19 +10,33 @@ folder.
 
 ## With a window
 
-Start `openomsi-server-launcher` (double-click on Windows). It opens a page in your browser,
-served on this machine only (`127.0.0.1`), where you:
+Start `openomsi-server-launcher` (double-click on Windows, or `run-server.cmd`).
 
-1. choose the OMSI 2 folder and the `server.cfg` to use (written with its defaults when
-   missing);
-2. pick the map and change the main keys: name, message of the day, players, ports, AI
-   traffic, timetable buses, passengers, the tunnel and the admin password (at least 12
-   characters; it is never shown again);
-3. start, stop and restart the server and read its output.
+The first time, it asks in its terminal for:
 
-The launcher remembers the folders in `launcher.cfg` beside it. Keep its terminal open: closing
-it stops the launcher. `--port N` picks the page's port, `--no-browser` only prints its
-address.
+- the folder of your original OMSI 2 (it asks again until the folder is a complete one);
+- the map, from the ones installed there;
+- the server's name, its UDP port, the port of its status page and the most players;
+- the admin password (12 characters or more).
+
+It writes them into `launcher.cfg` and `server.cfg` beside it. `--setup` asks again.
+
+Then it opens the server's panel in your browser, served on this machine only
+(`127.0.0.1`). The panel shows:
+
+- whether the server runs, its version and its UDP port, with start, stop and restart;
+- the map, the players (of the most), the session's time and its weather;
+- the weather and the session's time to change, and the players connected;
+- the settings (the OMSI 2 folder and the main keys of `server.cfg`) to change and save;
+- the server's log, following the newest lines.
+
+The panel reaches the running server through the server's own administration on its web port
+(`admin_web = local`, the default), logged in with the admin password of `server.cfg`.
+Without a password it can still start, stop and configure the server, but not change its
+weather or time.
+
+Keep the launcher's terminal open: closing it stops the launcher. `--port N` picks the panel's
+port, `--no-browser` only prints its address.
 
 ## In a terminal, a service or Docker
 
@@ -38,7 +52,8 @@ fixing. Without a screen (Linux with no display, a container) the launcher takes
 by itself. `OMSI_ROOT` and `OPENOMSI_SERVER_CFG` stand for `--root` and `--config`, and
 `OPENOMSI_SERVER_BIN` for where `openomsi-server` is.
 
-The container in `docker/server` runs the launcher this way.
+The terminal mode never asks anything: the container in `docker/server` runs the launcher
+this way, with the setup in `server.cfg` and the environment.
 
 ## The server alone
 

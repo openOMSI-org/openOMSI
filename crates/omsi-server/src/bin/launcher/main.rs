@@ -1,21 +1,24 @@
 //! `openomsi-server-launcher`: starts the dedicated server (`openomsi-server`) and keeps it
 //! running.
 //!
-//! - With a screen: a window in the browser, on this machine only, to choose the OMSI 2
-//!   folder and the map, change the main keys of server.cfg, start, stop and restart, and
-//!   read the server's output.
+//! - With a screen: the first start asks in the terminal for the OMSI 2 folder, the map,
+//!   the name, the ports, the players and the admin password (`setup`; `--setup` asks
+//!   again). Then the server's one panel in the browser, on this machine only: its state,
+//!   players, clock and weather, its settings, start, stop and restart, and its log.
 //! - `--cli` (also chosen by itself with no screen, and in Docker): no window; the server's
 //!   output on the terminal, the server started again after a crash.
 //!
 //! ```text
-//! openomsi-server-launcher [--cli] [--root DIR] [--config FILE] [--no-restart]
+//! openomsi-server-launcher [--cli] [--setup] [--root DIR] [--config FILE] [--no-restart]
 //!                          [--max-restarts N] [--port N] [--no-browser]
 //! ```
 //! In the terminal mode `OMSI_ROOT` and `OPENOMSI_SERVER_CFG` stand for `--root` and
 //! `--config`.
 
 mod cfg_edit;
+mod server_api;
 mod settings;
+mod setup;
 mod supervisor;
 mod web;
 
@@ -28,6 +31,7 @@ use std::sync::Arc;
 #[derive(Default)]
 struct Args {
     cli: bool,
+    setup: bool,
     root: Option<PathBuf>,
     config: Option<PathBuf>,
     no_restart: bool,
@@ -43,6 +47,7 @@ fn parse() -> Result<Args> {
         let mut value = |name: &str| it.next().with_context(|| format!("{name} needs a value"));
         match flag.as_str() {
             "--cli" | "--terminal" => a.cli = true,
+            "--setup" => a.setup = true,
             "--root" => a.root = Some(value("--root")?.into()),
             "--config" => a.config = Some(value("--config")?.into()),
             "--no-restart" => a.no_restart = true,
@@ -51,7 +56,7 @@ fn parse() -> Result<Args> {
             "--no-browser" => a.no_browser = true,
             "--help" | "-h" => {
                 println!(
-                    "openomsi-server-launcher [--cli] [--root DIR] [--config FILE] [--no-restart] [--max-restarts N] [--port N] [--no-browser]"
+                    "openomsi-server-launcher [--cli] [--setup] [--root DIR] [--config FILE] [--no-restart] [--max-restarts N] [--port N] [--no-browser]"
                 );
                 std::process::exit(0);
             }
@@ -138,6 +143,9 @@ fn main() -> Result<()> {
     if cli {
         terminal(s)
     } else {
+        if setup::due(&s, args.setup) {
+            s = setup::run(s)?;
+        }
         window(s, args.port, args.no_browser)
     }
 }
@@ -193,6 +201,7 @@ fn window(s: Settings, port: u16, no_browser: bool) -> Result<()> {
         sup,
         settings: std::sync::Mutex::new(s),
         token,
+        api: Default::default(),
     });
     web.serve(listener);
     Ok(())

@@ -1,8 +1,11 @@
-//! The launcher's window: a page served on this machine only (127.0.0.1), opened in the
-//! browser. Every call to its API carries the token the page was given, so another site
-//! open in the same browser cannot start, stop or reconfigure the server.
+//! The launcher's window: the server's one panel, served on this machine only (127.0.0.1)
+//! and opened in the browser: its state, players, clock and weather (through the server's
+//! own administration, see `server_api`), its settings and its log. Every call to its API
+//! carries the token the page was given, so another site open in the same browser cannot
+//! start, stop or reconfigure the server.
 
 use crate::cfg_edit;
+use crate::server_api::{self, ServerApi};
 use crate::settings::Settings;
 use crate::supervisor::Supervisor;
 use serde_json::{Value, json};
@@ -18,6 +21,7 @@ pub struct Web {
     pub sup: Supervisor,
     pub settings: std::sync::Mutex<Settings>,
     pub token: String,
+    pub api: std::sync::Mutex<ServerApi>,
 }
 
 impl Web {
@@ -92,6 +96,11 @@ impl Web {
             }
             ("POST", "/api/settings") => self.save_settings(&body),
             ("POST", "/api/server-cfg") => self.save_server_cfg(&body),
+            ("GET", "/api/live") => Ok(self.live()),
+            ("GET", "/api/weathers") => Ok(json!({
+                "weathers": server_api::weathers(&self.settings().root)
+            })),
+            ("POST", "/api/op") => self.op(&body),
             _ => Err("unknown call".to_string()),
         };
         let (code, value) = match out {
@@ -140,8 +149,44 @@ impl Web {
             "server_cfg": cfg,
             "server_cfg_exists": s.config.is_file(),
             "maps": crate::installed_maps(&s.root),
+            "version": option_env!("OPENOMSI_VERSION").unwrap_or(env!("CARGO_PKG_VERSION")),
             "lines": self.sup.lines(),
         })
+    }
+
+    /// The running server's state and players, as its administration tells them.
+    fn live(&self) -> Value {
+        if !self.sup.status().running {
+            return json!({ "running": false });
+        }
+        let text = std::fs::read_to_string(self.settings().config).unwrap_or_default();
+        let reach = server_api::reach_of(&text);
+        let mut api = self.api.lock().unwrap_or_else(|e| e.into_inner());
+        match api.get(&reach, "/api/admin/state").and_then(|state| {
+            let players = api.get(&reach, "/api/admin/players")?;
+            Ok(json!({
+                "running": true,
+                "server": state["server"],
+                "players": players["players"],
+            }))
+        }) {
+            Ok(v) => v,
+            Err(e) => json!({ "running": true, "error": e }),
+        }
+    }
+
+    /// One of the panel's operations (`server_api::PANEL_OPS`) to the running server.
+    fn op(&self, body: &Value) -> Result<Value, String> {
+        let name = body["op"].as_str().unwrap_or_default();
+        if !server_api::PANEL_OPS.contains(&name) {
+            return Err(format!("{name:?} is not sent from here"));
+        }
+        let text = std::fs::read_to_string(self.settings().config).unwrap_or_default();
+        let reach = server_api::reach_of(&text);
+        self.api
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .post(&reach, "/api/admin/ops", body)
     }
 
     fn start(&self) -> Result<Value, String> {
