@@ -263,14 +263,6 @@ pub(super) fn joint_load(def: &omsi_vehicle::Vehicle, coupling_y: f32) -> f32 {
     (weight * (cog_y - axle.long) / (coupling_y - axle.long)).clamp(0.0, weight * 0.5)
 }
 
-/// How much more (N, down; less when negative) a road part on a single axle presses on its
-/// coupling while its axle's height swings at `axle_accel` (m/s², up) over a bump: the part
-/// turns about the joint, its axle `arm` behind it, and what its springs push it up with at
-/// the axle turns it through its inertia about the joint, while the joint carries the rest
-/// of what its centre of gravity accelerates with. Omsi.exe joins the sections with a ball
-/// joint between bodies of their own, so the rear section's jolts reach the front through it
-/// (its scripts read the front's `A_Trans_*` for the rattle and the force feedback, #3745).
-/// Zero for a part that stands on more axles or on rails.
 /// How much the load a road part on a single axle hangs on its coupling lightens (N) for
 /// every newton its tyres push it forward (down for a pull back, its brakes): the push at
 /// the road and the joint's hold above it turn the part about its axle, the joint's height
@@ -288,6 +280,14 @@ pub(super) fn joint_lever(def: &omsi_vehicle::Vehicle, coupling: Vec3) -> f32 {
     (coupling.z / arm).clamp(0.0, 0.5)
 }
 
+/// How much more (N, down; less when negative) a road part on a single axle presses on its
+/// coupling while its axle's height swings at `axle_accel` (m/s², up) over a bump: the part
+/// turns about the joint, its axle `arm` behind it, and what its springs push it up with at
+/// the axle turns it through its inertia about the joint, while the joint carries the rest
+/// of what its centre of gravity accelerates with. Omsi.exe joins the sections with a ball
+/// joint between bodies of their own, so the rear section's jolts reach the front through it
+/// (its scripts read the front's `A_Trans_*` for the rattle and the force feedback, #3745).
+/// Zero for a part that stands on more axles or on rails.
 pub(super) fn joint_jolt(def: &omsi_vehicle::Vehicle, coupling_y: f32, axle_accel: f32) -> f32 {
     let [axle] = def.axles.as_slice() else {
         return 0.0;

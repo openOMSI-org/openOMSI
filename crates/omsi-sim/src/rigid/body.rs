@@ -810,10 +810,8 @@ impl RigidBody {
                 longs[k] = f_long;
                 let f_world = c.base + c.fwd * f_long + Vec3::Z * (c.lift * f_long);
                 // (a coupled part's wheels turn against its own body, not this one)
-                if c.wheel.is_some() {
-                    long_sum += f_long * c.fwd.dot(body_fwd);
-                }
                 if let Some(i) = c.wheel {
+                    long_sum += f_long * c.fwd.dot(body_fwd);
                     let wanted = if standing.contains(&k) {
                         c.drive.signum() * (c.drive.abs() - c.brake).max(0.0)
                     } else {
@@ -832,19 +830,12 @@ impl RigidBody {
                 (force, torque) = self.hold_across(
                     &contacts, &longs, force, torque, rot, body_fwd, train_axis, towed, h,
                 );
+                torque += self.towed_pitch(rot, train_axis, force, towed);
             }
             // integrate
             let along = force.dot(train_axis);
             let acc = (force - train_axis * along) / self.mass
                 + train_axis * (along / (self.mass + towed));
-            // (the joint pushes on with what the part's tyres give less what speeds the part
-            // up: its inertia pulls back at the coupling, which the push alone overstated)
-            let back = rot
-                .inverse()
-                .mul_vec3(train_axis * (-along / (self.mass + towed)));
-            for d in &self.coupled {
-                torque += (d.point - self.cog).cross(back * d.mass);
-            }
             accel_sum += rot.inverse().mul_vec3(acc - Vec3::new(0.0, 0.0, -9.81));
             self.velocity += acc * h;
             let iw = self.inertia * self.omega;
@@ -1051,6 +1042,19 @@ impl RigidBody {
                 }
             }
         }
+    }
+
+    /// What the towed parts' inertia turns the body with (body frame): it pulls back at their
+    /// couplings, so the joint pushes on with what a part's tyres give less what speeds the
+    /// part up, which the push alone overstated. Not while the body stands held by its brakes:
+    /// the force left in it then is a slope's pull the hold takes away, not an acceleration.
+    fn towed_pitch(&self, rot: Quat, train_axis: Vec3, force: Vec3, towed: f32) -> Vec3 {
+        let accel = force.dot(train_axis) / (self.mass + towed);
+        let back = rot.inverse().mul_vec3(train_axis * -accel);
+        self.coupled
+            .iter()
+            .map(|d| (d.point - self.cog).cross(back * d.mass))
+            .sum()
     }
 
     fn drive_pitch(&self, long_sum: f32, body_fwd: Vec3) -> f32 {

@@ -265,7 +265,7 @@ pub(super) fn ng272_rear(brake: f32) -> CoupledPart {
         rolling: 500.0,
         load: weight - joint,
         joint_load: joint,
-        lever: 0.0,
+        lever: 0.315 / 4.556,
         spin: 0.0,
         slipping: false,
         inertia_inv: DEFAULT_INERTIA_INV,
