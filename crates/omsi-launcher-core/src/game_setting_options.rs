@@ -103,6 +103,13 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("144", "144 fps"),
             ("1000", "Unlimited"),
         ],
+        "min_fps" => vec![
+            ("0", "Off"),
+            ("30", "30 fps"),
+            ("45", "45 fps"),
+            ("50", "50 fps"),
+            ("60", "60 fps"),
+        ],
         "view_distance" => vec![
             ("auto", "Default (1200 m)"),
             ("300", "300 m"),

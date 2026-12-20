@@ -4840,3 +4840,8 @@
 "Clock +1 second": "Horloge +1 seconde"
 "-1 s": "-1 s"
 "+1 s": "+1 s"
+"Minimum frame rate": "Fréquence d'images minimale"
+"Below it, the game lowers the costly graphics for the drive, then raises them again when there is room. Your saved settings stay as they are": "En dessous, le jeu abaisse les réglages graphiques coûteux pendant la conduite, puis les remonte quand il y a de la marge. Vos réglages enregistrés ne changent pas"
+"50 fps": "50 fps"
+"Calmer screen wheel at speed": "Volant tactile plus doux en vitesse"
+"The screen wheel and tilt steering turn the bus less the faster it goes": "Le volant à l'écran et l'inclinaison tournent moins le bus à mesure qu'il va vite"

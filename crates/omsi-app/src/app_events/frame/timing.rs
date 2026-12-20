@@ -143,6 +143,7 @@ impl App {
         let wait_this_frame = (waited - self.perf.governor_wait_prev).max(0.0) as f32;
         self.perf.governor_wait_prev = waited;
         self.optimiser_frame(raw_dt, wait_this_frame);
+        self.min_fps_frame(raw_dt);
         if self.perf.total_frames > 60 {
             if raw_dt > 0.05 {
                 self.perf.spikes += 1;

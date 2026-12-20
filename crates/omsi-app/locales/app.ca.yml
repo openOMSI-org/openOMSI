@@ -4535,3 +4535,8 @@
 "Clock +1 second": "Rellotge +1 segon"
 "-1 s": "-1 s"
 "+1 s": "+1 s"
+"Minimum frame rate": "Taxa de fotogrames mínima"
+"Below it, the game lowers the costly graphics for the drive, then raises them again when there is room. Your saved settings stay as they are": "Per sota d'aquest valor, el joc abaixa els gràfics més costosos durant la conducció i els torna a pujar quan hi ha marge. La configuració desada no canvia"
+"50 fps": "50 fps"
+"Calmer screen wheel at speed": "Volant de pantalla més suau a velocitat"
+"The screen wheel and tilt steering turn the bus less the faster it goes": "El volant de pantalla i la inclinació giren menys l'autobús com més ràpid va"
