@@ -4,6 +4,11 @@ use std::path::{Path, PathBuf};
 
 use crate::{GRAPHICS_PROFILE_KEYS, data_dir, effective_mode, get_settings, save_settings};
 
+pub mod history;
+mod plan;
+
+pub use history::{Insight, Situation};
+
 const AUTO_MOST: u32 = 100;
 const SETTLE_S: f32 = 2.0;
 const REBUILD_SETTLE_S: f32 = 4.0;
@@ -373,10 +378,42 @@ impl Reading {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+pub enum Why {
+    Measured { before: f32, after: f32 },
+    Slow { at: Situation, fps: f32 },
+    MsaaFailed(u32),
+    Unstable,
+    Short { fps: f32, target: u32 },
+    Room { fps: f32 },
+    FrameCap,
+}
+
+impl Why {
+    fn to_json(&self) -> Value {
+        match self {
+            Why::Measured { before, after } => {
+                json!({ "kind": "measured", "before": before.round(), "after": after.round() })
+            }
+            Why::Slow { at, fps } => {
+                json!({ "kind": "slow", "situation": at.to_json(), "fps": fps.round() })
+            }
+            Why::MsaaFailed(n) => json!({ "kind": "msaa_failed", "msaa": n }),
+            Why::Unstable => json!({ "kind": "unstable" }),
+            Why::Short { fps, target } => {
+                json!({ "kind": "short", "fps": fps.round(), "target": target })
+            }
+            Why::Room { fps } => json!({ "kind": "room", "fps": fps.round() }),
+            Why::FrameCap => json!({ "kind": "frame_cap" }),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct Change {
     pub key: String,
     pub from: Value,
     pub to: Value,
+    pub why: Why,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -405,7 +442,7 @@ impl Outcome {
             "before_fps": self.before_fps.round(),
             "after_fps": self.after_fps.round(),
             "limit": self.limit.map(Limit::name),
-            "changes": self.changes.iter().map(|c| json!({ "key": c.key, "from": c.from, "to": c.to })).collect::<Vec<_>>(),
+            "changes": self.changes.iter().map(|c| json!({ "key": c.key, "from": c.from, "to": c.to, "why": c.why.to_json() })).collect::<Vec<_>>(),
             "reached": self.reached,
             "restart": self.restart,
             "when": std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0),
@@ -424,12 +461,13 @@ struct Trial {
     step: Step,
     was: Value,
     before: Reading,
+    why: Option<Why>,
 }
 
 pub struct Tuner {
     target: u32,
     machine: Machine,
-    later: Vec<Step>,
+    later: Vec<(Step, Option<Why>)>,
     start: Value,
     settings: Value,
     mode: Mode,
@@ -444,6 +482,8 @@ pub struct Tuner {
     changes: Vec<Change>,
     steps: u32,
     restart: bool,
+    insight: Insight,
+    now: Option<Situation>,
 }
 
 impl Tuner {
@@ -466,7 +506,19 @@ impl Tuner {
             changes: Vec::new(),
             steps: 0,
             restart: false,
+            insight: Insight::default(),
+            now: None,
         }
+    }
+
+    pub fn with_history(mut self, insight: Insight) -> Tuner {
+        self.insight = insight;
+        self
+    }
+
+    /// Where the bus is now: a step for another situation is kept without a measure.
+    pub fn set_situation(&mut self, at: Situation) {
+        self.now = Some(at);
     }
 
     pub fn target(&self) -> u32 {
@@ -537,27 +589,40 @@ impl Tuner {
                 self.settle = Self::settle_for(back.apply);
                 return Action::Apply(vec![back]);
             }
+            let why = trial.why.unwrap_or(match self.mode {
+                Mode::Raise => Why::Room { fps: r.fps },
+                _ => Why::Measured {
+                    before: trial.before.fps,
+                    after: r.fps,
+                },
+            });
             self.changes.push(Change {
                 key: trial.step.key.to_string(),
                 from: trial.was,
                 to: trial.step.to,
+                why,
             });
         }
         self.last = Some(r);
         if self.mode == Mode::Baseline {
-            self.mode = if r.meets(target) && r.fps >= RAISE_FROM * target {
+            self.mode = if r.meets(target)
+                && r.fps >= RAISE_FROM * target
+                && !self.insight.unstable
+                && self.insight.slow.is_empty()
+            {
                 Mode::Raise
             } else {
                 Mode::Lower
             };
         }
-        if self.mode == Mode::Lower && r.meets(target) || self.steps >= MAX_STEPS {
+        if self.steps >= MAX_STEPS {
             return self.finish(Vec::new());
         }
-        self.next(r)
+        self.next(r, self.mode == Mode::Lower && r.meets(target))
     }
 
-    fn next(&mut self, r: Reading) -> Action {
+    /// `history_only`: on target here, only what the past sessions ask for is still done.
+    fn next(&mut self, r: Reading, history_only: bool) -> Action {
         let limit = r.limit();
         let other = if limit == Limit::Gpu {
             Limit::Cpu
@@ -565,37 +630,52 @@ impl Tuner {
             Limit::Gpu
         };
         let candidates = match self.mode {
-            Mode::Raise => heavier_steps(&self.settings, &self.start, &self.machine),
+            Mode::Raise => self.raisable(heavier_steps(&self.settings, &self.start, &self.machine)),
             _ => {
                 let mut c = lighter_steps(&self.settings, limit, &self.machine);
-                c.extend(
-                    lighter_steps(&self.settings, other, &self.machine)
-                        .into_iter()
-                        .filter(|st| st.apply != Apply::NextStart),
-                );
-                c
+                if self.insight.limit.is_none_or(|l| l == other) {
+                    c.extend(
+                        lighter_steps(&self.settings, other, &self.machine)
+                            .into_iter()
+                            .filter(|st| st.apply != Apply::NextStart),
+                    );
+                }
+                self.plan(c, limit)
             }
         };
-        for st in candidates {
+        for (st, why) in candidates {
+            if history_only && !self.unmeasured(&why) {
+                continue;
+            }
             let id = (st.key.to_string(), st.to.to_string());
             if self.tried.contains(&id) {
                 continue;
             }
             self.tried.push(id);
             if st.apply == Apply::NextStart {
-                if !self.later.iter().any(|l| l.key == st.key) {
-                    self.later.push(st);
+                if !self.later.iter().any(|(l, _)| l.key == st.key) {
+                    self.later.push((st, why));
                 }
                 continue;
             }
             let was = self.settings.get(st.key).cloned().unwrap_or(Value::Null);
             self.settings[st.key] = st.to.clone();
-            self.steps += 1;
             self.settle = Self::settle_for(st.apply);
+            if let Some(why) = why.as_ref().filter(|_| self.unmeasured(&why)) {
+                self.changes.push(Change {
+                    key: st.key.to_string(),
+                    from: was,
+                    to: st.to.clone(),
+                    why: why.clone(),
+                });
+                return Action::Apply(vec![st]);
+            }
+            self.steps += 1;
             self.trial = Some(Trial {
                 step: st.clone(),
                 was,
                 before: r,
+                why,
             });
             return Action::Apply(vec![st]);
         }
@@ -607,8 +687,9 @@ impl Tuner {
             .last
             .or(self.first)
             .is_some_and(|r| r.meets(self.target as f32));
+        let fps = self.last.or(self.first).map_or(0.0, |r| r.fps);
         if !reached && self.mode != Mode::Raise {
-            for st in std::mem::take(&mut self.later) {
+            for (st, why) in std::mem::take(&mut self.later) {
                 let was = self.settings.get(st.key).cloned().unwrap_or(Value::Null);
                 if was == st.to {
                     continue;
@@ -618,6 +699,10 @@ impl Tuner {
                     key: st.key.to_string(),
                     from: was,
                     to: st.to.clone(),
+                    why: why.unwrap_or(Why::Short {
+                        fps,
+                        target: self.target,
+                    }),
                 });
                 self.restart = true;
                 apply.push(st);
@@ -630,6 +715,7 @@ impl Tuner {
                 key: "max_fps".into(),
                 from: was,
                 to: json!(0),
+                why: Why::FrameCap,
             });
             apply.push(step("max_fps", json!(0), Apply::Now));
         }
@@ -849,7 +935,29 @@ pub fn chosen_target() -> u32 {
 }
 
 pub fn status() -> Value {
-    json!({ "armed": armed(), "backup": backup().is_some(), "last": last_result() })
+    let last = last_result();
+    let optimised_at = last
+        .as_ref()
+        .and_then(|l| l.get("when"))
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    let suggest = armed()
+        .is_none()
+        .then(|| history::suggestion(&history(), optimised_at))
+        .flatten();
+    json!({ "armed": armed(), "backup": backup().is_some(), "last": last, "suggest": suggest })
+}
+
+pub fn history() -> Vec<history::Session> {
+    history::load_in(&data_dir())
+}
+
+pub fn record(session: &history::Session) -> Result<()> {
+    history::save_in(&data_dir(), session)
+}
+
+pub fn graphics_snapshot(settings: &Value) -> Value {
+    Value::Object(graphics_of(settings))
 }
 
 pub fn target_for(asked: u32, refresh_hz: Option<u32>) -> u32 {
