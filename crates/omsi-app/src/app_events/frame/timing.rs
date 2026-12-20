@@ -200,6 +200,12 @@ impl App {
                 let fps = self.perf.governor.1 as f32 / self.perf.governor.0;
                 let wait_share = self.perf.governor.2 / self.perf.governor.0;
                 self.perf.governor = (0.0, 0, 0.0);
+                // (once two readings fall short of the limit, they stay so for the drive)
+                if self.perf.under_limit < 2 {
+                    let limit = self.settings.max_fps;
+                    let short = (1..1000).contains(&limit) && fps < limit as f32 * 0.95;
+                    self.perf.under_limit = if short { self.perf.under_limit + 1 } else { 0 };
+                }
                 // Frame generation under Apple's 30 drawn frames a second: its generated frames
                 // cost the card more than they bring (an M2 at 2940x1846: 35 a second fell to 13
                 // with it). Off for this drive, as SSAO below.
