@@ -25,13 +25,98 @@ fn it_holds_the_speed_on_the_flat_uphill_and_downhill() {
 #[test]
 fn cresting_a_hill_releases_the_throttle() {
     let mut cruise = Cruise::new(50.0);
+    let mut climbing = (0.0, 0.0);
     for _ in 0..600 {
-        cruise.pedals(40.0, 1.0 / 60.0);
+        climbing = cruise.pedals(40.0, 1.0 / 60.0);
     }
-    assert_eq!(cruise.pedals(51.0, 1.0 / 60.0), (0.0, 0.0));
+    // Just over the target the throttle feathers down instead of being cut:
+    // the bus is still climbing the hill it started over (#5008).
+    let (throttle, brake) = cruise.pedals(51.0, 1.0 / 60.0);
+    assert!(
+        throttle > 0.0 && throttle < climbing.0,
+        "{throttle} after {climbing:?}"
+    );
+    assert_eq!(brake, 0.0);
     let (throttle, brake) = cruise.pedals(55.0, 1.0 / 60.0);
     assert_eq!(throttle, 0.0);
     assert!(brake > 0.0);
+}
+
+fn drive_tracked(target: f32, start: f32, slope: f32, secs: f32) -> (f32, f32, f32) {
+    let mut c = Cruise::new(target);
+    let mut v = start;
+    let dt = 1.0 / 60.0;
+    let mut prev: Option<(f32, f32)> = None;
+    let mut jump = 0.0f32;
+    let mut tail_min = f32::MAX;
+    let mut tail_max = f32::MIN;
+    for i in 0..(secs / dt) as usize {
+        let (t, b) = c.pedals(v, dt);
+        assert!((0.0..=1.0).contains(&t) && (0.0..=0.4).contains(&b) && (t == 0.0 || b == 0.0));
+        if let Some(p) = prev {
+            jump = jump.max((t - p.0).abs() + (b - p.1).abs());
+        }
+        prev = Some((t, b));
+        if i as f32 * dt >= secs - 20.0 {
+            tail_min = tail_min.min(v);
+            tail_max = tail_max.max(v);
+        }
+        let a = t * 6.0 - b * 25.0 - v * 0.02 - slope;
+        v = (v + a * dt).max(0.0);
+    }
+    (v, jump, tail_max - tail_min)
+}
+
+#[test]
+fn it_holds_speed_without_abrupt_pedal_changes() {
+    // No frame may slam a pedal on or off, and the settled speed may not
+    // swing: both were the surging of #5008, where the throttle vanished
+    // the moment the target was reached and came back a moment later.
+    for (target, start, slope) in [
+        (50.0, 50.0, 0.0),
+        (50.0, 50.0, 1.5),
+        (50.0, 50.0, -1.0),
+        (50.0, 40.0, 0.0),
+        (50.0, 55.0, 0.0),
+        (30.0, 30.0, 0.0),
+        (80.0, 80.0, 0.0),
+    ] {
+        let (v, jump, swing) = drive_tracked(target, start, slope, 120.0);
+        assert!(
+            (v - target).abs() < 2.0,
+            "target {target} from {start} slope {slope}: {v}"
+        );
+        assert!(
+            jump < 0.02,
+            "target {target} from {start} slope {slope}: jump {jump}"
+        );
+        assert!(
+            swing < 1.0,
+            "target {target} from {start} slope {slope}: swing {swing}"
+        );
+    }
+}
+
+#[test]
+fn the_throttle_feathers_across_the_target_instead_of_cutting_out() {
+    let mut c = Cruise::new(50.0);
+    let dt = 1.0 / 60.0;
+    let mut v = 50.0;
+    for _ in 0..(30.0 / dt) as usize {
+        let (t, b) = c.pedals(v, dt);
+        let a = t * 6.0 - b * 25.0 - v * 0.02;
+        v = (v + a * dt).max(0.0);
+    }
+    let below = c.pedals(49.9, dt);
+    let above = c.pedals(50.1, dt);
+    assert!(
+        below.0 > 0.05,
+        "holding throttle just under target: {below:?}"
+    );
+    assert!(
+        (below.0 - above.0).abs() + (below.1 - above.1).abs() < 0.02,
+        "pedals jump across the target: {below:?} vs {above:?}"
+    );
 }
 
 #[test]
