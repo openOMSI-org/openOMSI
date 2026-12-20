@@ -745,7 +745,8 @@ impl TrafficSim {
         if lane.length() - st.s < TURN_LANE_LOOK && turn != 0 {
             return None;
         }
-        let limit = (lane.speed_limit_kmh * st.desire).min(st.max_speed_kmh) / 3.6;
+        let limit =
+            st.weather_speed((lane.speed_limit_kmh * st.desire).min(st.max_speed_kmh) / 3.6);
         // (on a left-hand-traffic map overtaking is on the right and the keeping to the left)
         let (pass_side, keep_side, pass_dir, keep_dir) = if self.net.left_hand {
             (lane.right, lane.left, 2, 1)

@@ -20,6 +20,13 @@ pub fn pass_time(dist: f32, creep: f32, st: &AiState, v_cap: f32) -> f32 {
     wait + arrival_time(first, st.speed, a0, v_cap) + arrival_time(dist - first, v1, accel, v_cap)
 }
 
+/// The speed (m/s) a car at `st` gets up to at most going round something on `lane`, in the
+/// weather there is: counted on a clear day's, a pass in fog took longer than it was given.
+fn pass_speed(st: &AiState, lane: &crate::traffic::Lane) -> f32 {
+    let dry = (lane.speed_limit_kmh * st.desire).min(st.max_speed_kmh) / 3.6;
+    st.weather_speed(dry.clamp(4.0, 14.0))
+}
+
 /// Seconds a car stands at a joint where two lanes become one before it takes its turn.
 pub const ZIP_WAIT: f32 = 3.0;
 
@@ -901,8 +908,7 @@ impl TrafficSim {
         // just past the obstacle, no red light close after it. (A car that had passed at speed
         // came back in behind one braking for a red light and braked at 4.5 m/s².)
         let merge_at = st.front + real + obstacle_len;
-        let v_cap =
-            ((lane.speed_limit_kmh * st.desire).min(st.max_speed_kmh) / 3.6).clamp(4.0, 14.0);
+        let v_cap = pass_speed(st, lane);
         let v_back = (st.speed * st.speed + 2.0 * st.accel * 0.85 * until_d)
             .sqrt()
             .min(v_cap);
@@ -1333,8 +1339,7 @@ impl TrafficSim {
             return;
         };
         let lane = &self.net.lanes[st.lane];
-        let v_cap =
-            ((lane.speed_limit_kmh * st.desire).min(st.max_speed_kmh) / 3.6).clamp(4.0, 14.0);
+        let v_cap = pass_speed(st, lane);
         let creep = if p.creep {
             (p.block + CREEP_PAST - st.odometer).max(0.0)
         } else {

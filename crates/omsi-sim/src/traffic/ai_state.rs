@@ -1094,8 +1094,6 @@ impl AiState {
         let v = self.speed;
         // a rail vehicle's pull falls with speed at constant power (and its adhesion with it)
         let a = power_limited(a, self.rail_power, v);
-        // (the brakes hold as much less on a wet or snowy road as the driver is cautious)
-        let in_sight = stopping_speed(self.sight, self.reaction, b * self.caution);
         let limit = |l: &Lane| {
             // (the bonus is the driver's whole margin: his own liking for speed on top of it
             // would take him past it)
@@ -1109,7 +1107,7 @@ impl AiState {
             if l.kind == LaneKind::Air {
                 return v; // (an aircraft flies by its instruments, and on no road)
             }
-            (v * self.caution).min(in_sight).max(3.0 / 3.6)
+            self.weather_speed(v)
         };
         let mut v0 = limit(lane);
         if let Some(cap) = self.speed_cap {

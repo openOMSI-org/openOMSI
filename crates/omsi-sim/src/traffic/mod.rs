@@ -45,6 +45,7 @@ pub use lights::{
     Aspect, DEFAULT_APPROACH, LightProgram, LightStop, PLAYER_SEARCH_RANGE, TimedProgram,
     TrafficLightController, UNLINKED_PHASE, WAITING_AT_LINE,
 };
+#[cfg(test)]
 use sight::stopping_speed;
 pub use walk_path::PathFooting;
 
