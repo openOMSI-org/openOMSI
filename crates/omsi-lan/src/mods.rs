@@ -725,6 +725,7 @@ fn handle(
 ) -> std::io::Result<()> {
     let session = key.session();
     stream.set_read_timeout(Some(Duration::from_secs(120)))?;
+    stream.set_write_timeout(Some(server::WRITE_STALL))?;
     stream.set_nodelay(true).ok();
     let mut out = stream.try_clone()?;
     let mut input = BufReader::new(stream);

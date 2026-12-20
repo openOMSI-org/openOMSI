@@ -5,9 +5,10 @@ use std::net::{TcpListener, UdpSocket};
 use std::os::windows::io::{AsRawSocket, FromRawSocket, OwnedSocket};
 use std::sync::OnceLock;
 use windows::Win32::Networking::WinSock::{
-    AF_INET, IPPROTO_TCP, IPPROTO_UDP, SO_EXCLUSIVEADDRUSE, SOCK_DGRAM, SOCK_STREAM, SOCKADDR_IN,
-    SOCKET, SOCKET_ERROR, SOL_SOCKET, WSA_FLAG_NO_HANDLE_INHERIT, WSA_FLAG_OVERLAPPED, WSADATA,
-    WSAGetLastError, WSASocketW, WSAStartup, bind, listen, setsockopt,
+    AF_INET, IPPROTO_TCP, IPPROTO_UDP, SO_EXCLUSIVEADDRUSE, SO_RCVBUF, SO_SNDBUF, SOCK_DGRAM,
+    SOCK_STREAM, SOCKADDR_IN, SOCKET, SOCKET_ERROR, SOL_SOCKET, WSA_FLAG_NO_HANDLE_INHERIT,
+    WSA_FLAG_OVERLAPPED, WSADATA, WSAGetLastError, WSASocketW, WSAStartup, bind, getsockopt,
+    listen, setsockopt,
 };
 
 fn last_error() -> io::Error {
@@ -68,6 +69,39 @@ pub(super) fn udp_socket(port: u16) -> io::Result<UdpSocket> {
         SOCK_DGRAM.0,
         IPPROTO_UDP.0,
     )?))
+}
+
+/// Ask for both sizes and report what Winsock actually granted.
+pub(super) fn grow_buffers(
+    socket: &UdpSocket,
+    receive: usize,
+    send: usize,
+) -> io::Result<(usize, usize)> {
+    let raw = SOCKET(socket.as_raw_socket() as _);
+    for (option, size) in [(SO_RCVBUF, receive), (SO_SNDBUF, send)] {
+        let value = i32::try_from(size).unwrap_or(i32::MAX).to_ne_bytes();
+        if unsafe { setsockopt(raw, SOL_SOCKET, option, Some(&value)) } == SOCKET_ERROR {
+            return Err(last_error());
+        }
+    }
+    let granted = |option| -> io::Result<usize> {
+        let mut value = [0u8; 4];
+        let mut len = value.len() as i32;
+        if unsafe {
+            getsockopt(
+                raw,
+                SOL_SOCKET,
+                option,
+                windows::core::PSTR(value.as_mut_ptr()),
+                &mut len,
+            )
+        } == SOCKET_ERROR
+        {
+            return Err(last_error());
+        }
+        Ok(i32::from_ne_bytes(value).max(0) as usize)
+    };
+    Ok((granted(SO_RCVBUF)?, granted(SO_SNDBUF)?))
 }
 
 pub(super) fn tcp_listener(port: u16) -> io::Result<TcpListener> {
