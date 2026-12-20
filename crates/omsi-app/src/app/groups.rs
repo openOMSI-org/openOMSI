@@ -165,6 +165,8 @@ pub(crate) struct PerfState {
     /// The limiter's last frame boundary and the time chosen to present that frame.
     pub(crate) frame_deadline: Option<(Instant, std::time::Duration)>,
     pub(crate) present_at: Option<Instant>,
+    /// One bit for each of the last eight capped frames with little time left after present.
+    tight_frames: u8,
     /// What the log has said (see applog.rs).
     pub(crate) log_state: crate::applog::LogState,
     /// Frames longer than 50 ms (stutters) and the worst frame, for the exit summary.
@@ -208,7 +210,43 @@ pub(crate) struct PerfState {
     pub(crate) min_fps: crate::min_fps::MinFps,
 }
 
+#[test]
+fn presentation_slack_recovers_and_resets() {
+    let mut perf = PerfState::new(Vec::new(), Instant::now());
+    let tight = Some(std::time::Duration::from_micros(499));
+    let spare = Some(std::time::Duration::from_micros(500));
+    for i in 1..=8 {
+        perf.record_slack(tight);
+        assert_eq!(perf.short_on_time(), i >= 4);
+    }
+    for i in 1..=5 {
+        perf.record_slack(spare);
+        assert_eq!(perf.short_on_time(), i <= 4);
+    }
+    for _ in 0..4 {
+        perf.record_slack(tight);
+    }
+    assert!(perf.short_on_time());
+    perf.record_slack(None);
+    assert!(!perf.short_on_time());
+}
+
 impl PerfState {
+    /// With less than half of the 1 ms present reserve left on at least
+    /// four of eight frames, keep the CPU and GPU running in parallel.
+    pub(crate) fn short_on_time(&self) -> bool {
+        self.tight_frames.count_ones() >= 4
+    }
+
+    /// Sample the time left *after* present, even when skipping the GPU
+    /// wait. Once spare time returns, resume spacing finished pictures.
+    pub(crate) fn record_slack(&mut self, remaining: Option<std::time::Duration>) {
+        self.tight_frames = match remaining {
+            Some(left) => (self.tight_frames << 1) | u8::from(left.as_micros() < 500),
+            None => 0,
+        };
+    }
+
     /// Nothing measured yet: the `OMSI_INPUT` script to play and when the frame count began.
     pub(crate) fn new(input_script: Vec<(f32, String)>, fps_t: Instant) -> PerfState {
         PerfState {
@@ -225,6 +263,7 @@ impl PerfState {
             fps_t,
             frame_deadline: None,
             present_at: None,
+            tight_frames: 0,
             log_state: Default::default(),
             spikes: 0,
             stutter_logged: None,

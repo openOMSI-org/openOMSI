@@ -175,13 +175,32 @@ impl App {
             if let Some(r) = self.renderer.as_mut() {
                 r.set_driving_motion_blur(blur_amount);
             }
+            let limit = self.frame_limit();
+            let period = self.present_period(limit);
+            // The mirrors only draw to their own textures. When the GPU
+            // falls behind, submit them before waiting for the window so
+            // their CPU work overlaps the previous frame's GPU work.
+            let early = period.is_some()
+                && self.perf.short_on_time()
+                && self.photo.is_none()
+                && self
+                    .perf
+                    .frame_deadline
+                    .is_some_and(|(_, p)| Some(p) == period);
+            if early {
+                self.frame_mirrors(time.raw_dt, lighting);
+            }
             let (frame, view, shown_nothing) = self.frame_acquire(&mut reconfigure);
             let presented = frame.is_some();
-            let limit = self.frame_limit();
             match view {
-                Some(view) => {
-                    self.frame_draw(time.raw_dt, lighting, vr_nav_display, frame, view, limit)
-                }
+                Some(view) => self.frame_draw(
+                    (!early).then_some(time.raw_dt),
+                    lighting,
+                    vr_nav_display,
+                    frame,
+                    view,
+                    period.filter(|_| presented),
+                ),
                 None => {
                     self.perf.present_at = None;
                     self.frame_hidden(time.now);
@@ -380,16 +399,34 @@ impl App {
         (frame, view, shown_nothing)
     }
 
+    fn present_period(&self, limit: u32) -> Option<std::time::Duration> {
+        let s = self.gfx.surface.as_ref()?;
+        let r = self.renderer.as_ref()?;
+        (cfg!(windows)
+            && !self.vr_active()
+            && !self.settings.vsync
+            && (1..1000).contains(&limit)
+            && s.frame_generation_kind().is_none()
+            && matches!(
+                s.config.present_mode,
+                wgpu::PresentMode::AutoNoVsync
+                    | wgpu::PresentMode::Immediate
+                    | wgpu::PresentMode::Mailbox
+            )
+            && r.device.adapter_info().backend == wgpu::Backend::Vulkan)
+            .then(|| std::time::Duration::from_secs_f64(1.0 / limit as f64))
+    }
+
     /// The mirrors, the headset's picture, the mirror panels, the window's picture and the
     /// on-screen controls, and the picture shown.
     fn frame_draw(
         &mut self,
-        raw_dt: f32,
+        mirror_dt: Option<f32>,
         lighting: &omsi_render::Lighting,
         vr_nav_display: Option<crate::vr_navigator::Display>,
         frame: Option<omsi_render::WindowFrame>,
         view: wgpu::TextureView,
-        limit: u32,
+        period: Option<std::time::Duration>,
     ) {
         #[cfg(not(windows))]
         let _ = vr_nav_display;
@@ -399,10 +436,9 @@ impl App {
         // left out and the panel had no photo in it - the window flashed black)
         let photo = self.photo.is_some() && self.shell.opaque;
         let clean = self.clean_screen_shown();
-        if !photo {
-            self.frame_mirrors(raw_dt, lighting);
+        if let Some(dt) = mirror_dt.filter(|_| !photo) {
+            self.frame_mirrors(dt, lighting);
         }
-        let vr_active = self.vr_active();
         let (Some(s), Some(r), Some(scene), Some(cam), Some(win)) = (
             self.gfx.surface.as_ref(),
             self.renderer.as_mut(),
@@ -533,44 +569,36 @@ impl App {
         // mirror draw, then none). Space the finished pictures using the
         // limiter's idle time. Leave synced and generated frames alone.
         let previous = self.perf.present_at.take();
-        if cfg!(windows)
-            && frame.is_some()
-            && !vr_active
-            && !self.settings.vsync
-            && (1..1000).contains(&limit)
-            && s.frame_generation_kind().is_none()
-            && matches!(
-                s.config.present_mode,
-                wgpu::PresentMode::AutoNoVsync
-                    | wgpu::PresentMode::Immediate
-                    | wgpu::PresentMode::Mailbox
-            )
-            && r.device.adapter_info().backend == wgpu::Backend::Vulkan
-        {
+        if let Some(period) = period {
             let submitted = Instant::now();
             let at = present_target(
-                previous,
+                previous.filter(|_| !self.perf.short_on_time()),
                 self.perf.frame_deadline,
                 submitted,
-                std::time::Duration::from_secs_f64(1.0 / limit as f64),
+                period,
                 |timeout| {
-                    r.device
-                        .poll(wgpu::PollType::Wait {
-                            submission_index: None,
-                            timeout: Some(timeout),
-                        })
-                        .ok()
-                        .map(|_| Instant::now())
+                    let start = Instant::now();
+                    let result = r.device.poll(wgpu::PollType::Wait {
+                        submission_index: None,
+                        timeout: Some(timeout),
+                    });
+                    let end = Instant::now();
+                    self.perf.profile.add(
+                        crate::profile_keys::ProfKey::Gpu,
+                        (end - start).as_secs_f64(),
+                    );
+                    result.ok().map(|_| end)
                 },
             );
             self.perf.present_at = Some(at);
-            if at > submitted {
+            let ready = Instant::now();
+            if at > ready {
                 wait_until(at);
+                self.perf.profile.add(
+                    crate::profile_keys::ProfKey::Limiter,
+                    ready.elapsed().as_secs_f64(),
+                );
             }
-            self.perf.profile.add(
-                crate::profile_keys::ProfKey::Limiter,
-                submitted.elapsed().as_secs_f64(),
-            );
         }
         let __t = Instant::now();
         match frame {
@@ -997,6 +1025,10 @@ impl App {
                 next_deadline(self.perf.frame_deadline, now, __t, period),
                 period,
             );
+            let paced = self.perf.present_at.is_some()
+                && self.perf.frame_deadline.is_some_and(|(_, p)| p == period);
+            self.perf
+                .record_slack(paced.then(|| deadline.saturating_duration_since(__t)));
             self.perf.frame_deadline = Some((deadline, period));
             wait_until(deadline);
             self.perf.profile.add(
@@ -1004,6 +1036,7 @@ impl App {
                 __t.elapsed().as_secs_f64(),
             );
         } else {
+            self.perf.record_slack(None);
             self.perf.frame_deadline = None;
         }
     }
