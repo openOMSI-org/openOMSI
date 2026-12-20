@@ -102,6 +102,7 @@ pub mod runners;
 pub mod door_complaints;
 #[rustfmt::skip]
 pub mod ticket_hook;
+pub(crate) mod ticket_inspection;
 // What the renderer has to follow, the money on the desk and what the people need of the map.
 #[rustfmt::skip]
 pub mod bodies;
@@ -113,6 +114,7 @@ pub mod pose_facts;
 pub mod belongings;
 #[rustfmt::skip]
 pub mod money;
+pub mod make_room;
 #[rustfmt::skip]
 pub mod world;
 #[cfg(test)]
@@ -135,6 +137,8 @@ mod desk_ticket_tests;
 #[cfg(test)]
 #[rustfmt::skip]
 mod destination_tests;
+#[cfg(test)]
+mod make_room_tests;
 #[cfg(test)]
 #[rustfmt::skip]
 mod entry_doors_tests;

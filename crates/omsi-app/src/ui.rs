@@ -409,8 +409,8 @@ pub struct Frame<'a> {
     pub info_room: Option<[f32; 3]>,
     /// A tutorial page: title, text, picture, page number and count.
     pub tutorial: Option<(&'a str, &'a str, Option<&'a std::path::Path>, usize, usize)>,
-    /// Name tags: a screen position (the point above a bus), the name and a second line.
-    pub tags: Vec<((f32, f32), String, String, f32)>,
+    /// Name tags: screen position, name, second line, opacity and verified-player badge.
+    pub tags: Vec<((f32, f32), String, String, f32, bool)>,
     /// The server's notifications, oldest first.
     pub notices: &'a [Notice],
     /// Where the navigator is on the screen (the notifications stand over it, or under it
@@ -436,6 +436,18 @@ pub struct Frame<'a> {
     pub menu_kbd: bool,
     /// The drop-down open over a row of the settings window.
     pub dropdown: Option<DropdownView<'a>>,
+    pub graphics_popup: Option<bool>,
+}
+
+/// The popup button under `cursor`: `Some(choice)`, or `None` outside.
+pub fn popup_choice_at(
+    rects: &[([f32; 4], Option<bool>)],
+    cursor: (f32, f32),
+) -> Option<Option<bool>> {
+    rects
+        .iter()
+        .find(|(r, _)| cursor.0 >= r[0] && cursor.0 <= r[2] && cursor.1 >= r[1] && cursor.1 <= r[3])
+        .map(|(_, choice)| *choice)
 }
 
 pub struct Ui {
@@ -455,6 +467,8 @@ pub struct Ui {
     pub menu_ctl: Vec<Option<[f32; 4]>>,
     /// The sidebar of a settings window: one box per page, the way back last.
     pub menu_side: Vec<[f32; 4]>,
+    /// The graphics confirmation popup's buttons this frame (rect, its choice), for the mouse.
+    pub popup_rects: Vec<([f32; 4], Option<bool>)>,
     /// The rows of the timetable beside a line's tours (the stops to start from), the stop the
     /// first of them is, and the button that starts the trip.
     pub menu_pane: Vec<[f32; 4]>,
@@ -529,6 +543,7 @@ impl Ui {
             .chain(self.menu_ctl.iter_mut().flatten())
             .chain(self.menu_scroll_thumb.iter_mut())
             .chain(self.menu_scroll_track.iter_mut())
+            .chain(self.popup_rects.iter_mut().map(|(r, _)| r))
             .chain(self.menu_pane_go.iter_mut())
             .chain(self.menu_pane_box.iter_mut())
             .chain(self.grips.iter_mut().flatten().map(|g| &mut g.0))
@@ -581,6 +596,7 @@ impl Ui {
             dd_rows: 8,
             dd_scroll: None,
             menu_side: Vec::new(),
+            popup_rects: Vec::new(),
             menu_pane: Vec::new(),
             menu_pane_start: 0,
             menu_pane_go: None,
@@ -608,23 +624,45 @@ impl Ui {
 
     /// Draw the frame's interface: its overlays go after the HUD's in `scene.overlays`.
     #[rustfmt::skip]
+    /// The verified-player badge of a name tag, `px` square with its top left at `at`: a
+    /// separate coloured texture, never part of a nickname.
+    fn verified_badge(&mut self, r: &Renderer, scene: &mut Scene, (bx, by): (f32, f32), px: u32) {
+        if let Some(t) = self.text.icon(r, scene, "check_circle", px, [65, 156, 255, 220]) {
+            scene.overlays.push((t, [bx, by, bx + px as f32, by + px as f32]));
+        }
+    }
+
     pub fn draw(&mut self, r: &Renderer, scene: &mut Scene, f: &Frame, dt: f32) {
         let s = f.scale.max(0.5) * f.ui_scale;
         self.text.backdrop = f.opacity;
         self.hud = hud::Hud::new(f.light);
         self.grips = [None; 3];
         // --- name tags above the other players' buses
-        for ((x, y), name, sub, alpha) in &f.tags {
+        for ((x, y), name, sub, alpha, verified) in &f.tags {
             let a = (alpha.clamp(0.0, 1.0) * 255.0) as u8;
             let l = self
                 .text
                 .label(r, scene, name, (19.0 * s) as u32, [255, 255, 255, 220]);
-            let x0 = x - l.w as f32 * 0.5;
+            let badge_px = (16.0 * s).round().max(8.0) as u32;
+            let extra = if *verified {
+                badge_px as f32 + 2.0 * s
+            } else {
+                0.0
+            };
+            let x0 = x - (l.w as f32 + extra) * 0.5;
             let y0 = y - l.h as f32;
             if a > 0 {
                 scene
                     .overlays
                     .push((l.tex, [x0, y0, x0 + l.w as f32, y0 + l.h as f32]));
+                if *verified {
+                    // (drawn only while the name is: a > 0)
+                    let at = (
+                        x0 + l.w as f32 + 2.0 * s,
+                        y0 + (l.h as f32 - badge_px as f32) * 0.5,
+                    );
+                    self.verified_badge(r, scene, at, badge_px);
+                }
                 if !sub.is_empty() {
                     let m = self
                         .text
@@ -966,6 +1004,9 @@ impl Ui {
         self.anim_dt = dt.clamp(0.0, 0.1);
         self.text.flat = true;
         self.draw_menu(r, scene, f);
+        if f.graphics_popup.is_some() {
+            self.draw_graphics_popup(r, scene, f);
+        }
         self.text.flat = false;
         // --- the mouse-over name, right of the cursor
         self.vr_tooltip_overlay = None;

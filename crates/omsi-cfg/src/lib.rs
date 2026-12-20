@@ -33,6 +33,7 @@ pub mod folders;
 pub mod install_search;
 mod keywords;
 pub mod lang;
+mod listings;
 mod mods;
 pub mod number;
 pub mod overrides;
@@ -47,6 +48,12 @@ pub mod upscaler_files;
 pub mod vfs;
 mod walk;
 pub use install_search::find_original_install;
+use listings::dir_listing;
+#[cfg(test)]
+use listings::missing_from_listings;
+pub use listings::{
+    ListingsSeen, content_added_at, content_changed, content_generation, surely_missing,
+};
 pub use mods::{mod_dirs, mount_mod_dirs};
 pub use number::{parse_f32, parse_f64, parse_i32, parse_i64};
 pub use vfs::{add_content_zip, mount_zip};
@@ -529,45 +536,6 @@ pub fn name_key(name: &str) -> String {
     }
 }
 
-/// The entries of one directory by [`name_key`]. A key holds more than one name only on a
-/// case-sensitive file system that has two spellings of it side by side (`maps` and `Maps`,
-/// after an add-on was unpacked next to the original folders) - a name means any of them.
-type Listing = std::sync::Arc<std::collections::HashMap<String, Vec<std::ffi::OsString>>>;
-// (read far more often than added to, by the loaders side by side: a lock for readers)
-static LISTINGS: std::sync::OnceLock<
-    std::sync::RwLock<std::collections::HashMap<PathBuf, Listing>>,
-> = std::sync::OnceLock::new();
-/// Bumped whenever content may have come or gone (a root added or taken away, a mod
-/// installed while the game runs): the caches of what is where start afresh.
-static CONTENT_GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
-/// The content changed: directory listings are read again, and lookups that missed before
-/// (see `content_generation`) are tried again.
-pub fn content_changed() {
-    CONTENT_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-    if let Some(l) = LISTINGS.get() {
-        l.write().unwrap_or_else(|e| e.into_inner()).clear();
-    }
-}
-
-/// Content came at `at` alone (a sealed mount of one bus, see `vfs::mount_sealed`): only the
-/// listings of `at`, of what is inside it and of the folders above it are read again. Unlike
-/// `content_changed`, the caches of lookups elsewhere (textures, depot files) are kept and
-/// the generation stays: every bus fetched from another player emptied them all.
-pub fn content_added_at(at: &Path) {
-    if let Some(l) = LISTINGS.get() {
-        l.write()
-            .unwrap_or_else(|e| e.into_inner())
-            .retain(|dir, _| !(at.starts_with(dir) || dir.starts_with(at)));
-    }
-}
-
-/// How often the content changed so far (a cache of lookups keeps its misses only as
-/// long as this stays the same).
-pub fn content_generation() -> u64 {
-    CONTENT_GENERATION.load(std::sync::atomic::Ordering::SeqCst)
-}
-
 /// Pictures that came with a model of another tool's format (a `.glb`'s packed textures,
 /// the `.png` beside an `.fbx`), by the bare file name its material gives: the texture
 /// lookup takes them when the usual folders have no picture of that name. The material
@@ -592,43 +560,6 @@ pub fn model_texture(name: &str) -> Option<PathBuf> {
         .as_ref()?
         .get(&name.trim().to_lowercase())
         .cloned()
-}
-
-/// The entries of a directory by [`name_key`], listed once.
-fn dir_listing(dir: &Path) -> Listing {
-    let cache = LISTINGS.get_or_init(|| std::sync::RwLock::new(std::collections::HashMap::new()));
-    if let Some(l) = cache.read().unwrap().get(dir) {
-        return l.clone();
-    }
-    let mut map: std::collections::HashMap<String, Vec<std::ffi::OsString>> =
-        std::collections::HashMap::new();
-    let entries = vfs::list_dir(dir).unwrap_or_default();
-    for (name, _) in &entries {
-        // every spelling, not the last one read: one that held the rest of a path used to be
-        // dropped for another differing only in case, and its content went missing
-        let names = map.entry(name_key(&name.to_string_lossy())).or_default();
-        if !names.contains(name) {
-            names.push(name.clone());
-        }
-    }
-    // the file system's own order is no order of ours: sorted, the spelling a lookup
-    // settles on is the same from one run to the next
-    for names in map.values_mut() {
-        if names.len() > 1 {
-            names.sort();
-        }
-    }
-    // the other spellings of names beyond ASCII (see `codepage::name_variants`), behind
-    // every real name
-    for (name, _) in &entries {
-        for v in codepage::name_variants(&name.to_string_lossy()) {
-            map.entry(name_key(&v))
-                .or_insert_with(|| vec![name.clone()]);
-        }
-    }
-    let l = std::sync::Arc::new(map);
-    cache.write().unwrap().insert(dir.to_path_buf(), l.clone());
-    l
 }
 
 /// Every entry of `dir` that `name` can mean, the spelling asked for first: the same name
@@ -851,6 +782,14 @@ fn vehicle_package(base: &Path, owner: &Path, rel: &[&str]) -> Option<String> {
     }
 }
 
+/// Does `rel` name a vehicle definition (`.bus`, `.ovh`, `.zug`)?
+fn is_vehicle_definition(rel: &[&str]) -> bool {
+    rel.last().is_some_and(|n| {
+        let n = name_key(n);
+        n.ends_with(".bus") || n.ends_with(".ovh") || n.ends_with(".zug")
+    })
+}
+
 /// The vehicle definitions (`.bus`, `.ovh`, `.zug`) lying directly in a pack folder.
 fn package_definitions(root: &Path, package: &str) -> std::collections::HashSet<String> {
     let comps: Vec<&str> = package.split('/').collect();
@@ -873,7 +812,8 @@ fn package_definitions(root: &Path, package: &str) -> std::collections::HashSet<
 /// own Citaro Facelift next to the installed one, with scripts that belong together - and
 /// taking single files from it broke the bus they did not come from (the Ahlheim Citaro's
 /// VDV and IBIS scripts ran on the wrong varlists, every display stayed dark). Such a copy
-/// is only asked for files the owner's pack does not have.
+/// is only asked for files the owner's pack does not have. (A vehicle definition it shares
+/// with the owner's pack replaces the owner's all the same: see [`resolve_path`].)
 fn overlays_package(over: &Path, owner: &Path, package: &str) -> bool {
     type Key = (PathBuf, PathBuf, String);
     static CACHE: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<Key, bool>>> =
@@ -964,7 +904,11 @@ pub fn resolve_path(base: &Path, rel: &str) -> PathBuf {
     let floor = owner_root(base, &roots).cloned();
     let owner = floor.clone().filter(|_| roots.len() > 1);
     if let Some(owner) = &owner {
-        let package = vehicle_package(base, owner, rel);
+        // A vehicle definition itself is replaced like any other file (docs/MODS.md), even by
+        // another version of its pack: the vehicle is then that version's, and its files are
+        // looked for there first (#4931). Only a vehicle the other version does not replace
+        // keeps to its own pack.
+        let package = vehicle_package(base, owner, rel).filter(|_| !is_vehicle_definition(rel));
         for r in roots.iter().take_while(|r| *r != owner) {
             // another version of the same vehicle pack does not patch this one (see
             // `overlays_package`); it is only asked below, for what this one lacks

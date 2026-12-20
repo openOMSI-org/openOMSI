@@ -8,6 +8,7 @@
 mod addons;
 mod folders;
 pub mod i18n;
+mod photos;
 mod plugin_catalog;
 mod steam;
 mod timetable;
@@ -471,6 +472,10 @@ fn mod_remove(id: String) -> Answer {
 
 fn mod_remove_preview(id: String) -> Answer {
     to_json(core::mod_remove_preview(&id).map_err(err)?)
+}
+
+fn map_owner(file: String) -> Answer {
+    to_json(core::mods::map_owner::of_file(&file).map_err(err)?)
 }
 
 /// What installing `path` would take (size, room, whether it can be used in place).
@@ -996,6 +1001,10 @@ fn arg<T: serde::de::DeserializeOwned>(args: &Value, name: &str) -> Result<T, St
 /// nothing there (#2513, #2526, #2567). No path: the shared storage (or the home folder).
 fn list_dir(path: Option<String>, archives: bool) -> Answer {
     let start = || {
+        // (the Google Play build may read nothing but its own folder)
+        if let Some(own) = core::content_dir().filter(|_| omsi_platform::updater::STORE_BUILD) {
+            return own;
+        }
         ["/storage/emulated/0", "/sdcard"]
             .iter()
             .map(std::path::PathBuf::from)
@@ -1252,6 +1261,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         "mod_set_enabled" => mod_set_enabled(arg::<String>(args, "id")?, arg::<bool>(args, "on")?),
         "mod_remove" => mod_remove(arg::<String>(args, "id")?),
         "mod_remove_preview" => mod_remove_preview(arg::<String>(args, "id")?),
+        "map_owner" => map_owner(arg::<String>(args, "file")?),
         "mod_inspect" => mod_inspect(arg::<String>(args, "path")?),
         "mod_install" => mod_install(arg::<String>(args, "path")?, arg::<String>(args, "mode")?),
         "mod_cancel" => Ok(json!(core::install::cancel(arg::<u64>(args, "id")?))),
@@ -1365,6 +1375,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
 /// Run a command that answers bytes (the bus preview's pictures).
 pub fn call_bytes(cmd: &str, args: &Value, p: &dyn Platform) -> Result<Vec<u8>, String> {
     match cmd {
+        "backdrop_photo" => photos::backdrop_photo(),
         "content_picture" => {
             content_picture(&arg::<String>(args, "path")?).ok_or_else(|| "not found".to_string())
         }

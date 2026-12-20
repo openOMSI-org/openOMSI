@@ -43,7 +43,9 @@ fn android_main(app: AndroidApp) {
         let text = format!("the game stopped on an error (build {BUILD}): {info}\n{backtrace}");
         log::error!("{text}");
         omsi_platform::diagnostics::panicked(omsi_platform::diagnostics::panic_report(info, &backtrace));
-        for f in &crash_files {
+        // (the content folder, once it is chosen: the Google Play build's is not SHARED)
+        let content = omsi_cfg::flags::OMSI_CONTENT.live_os().map(|d| PathBuf::from(d).join("crash.log"));
+        for f in crash_files.iter().chain(&content) {
             let _ = std::fs::write(f, &text);
         }
     }));
@@ -76,11 +78,13 @@ fn android_main(app: AndroidApp) {
     rescue_update();
     // the content folder (mods, archives, screenshots): on the shared storage when the
     // app may write there, else in the app's own folder on it
-    let shared = PathBuf::from(SHARED);
+    // (Google Play refuses a game access to all files: its build keeps to the app's own folder
+    // in Android/media, which a cable and the file managers reach without a permission)
+    let shared = if omsi_platform::updater::STORE_BUILD { media_folder().unwrap_or_default() } else { PathBuf::from(SHARED) };
     let content = if std::fs::create_dir_all(&shared).is_ok() && is_writable(&shared) {
         shared
     } else {
-        log::warn!("{SHARED} cannot be written (no access to the storage yet): the content folder is the app's own");
+        log::warn!("{} cannot be written (no access to the storage yet): the content folder is the app's own", shared.display());
         app.external_data_path().unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()))
     };
     unsafe { std::env::set_var("OMSI_CONTENT", &content) };
@@ -233,7 +237,7 @@ impl log::Log for TeeLogger {
 
 /// A system property (`ro.product.model` ...), for the log's first lines.
 #[rustfmt::skip]
-fn prop(name: &str) -> String {
+pub(crate) fn prop(name: &str) -> String {
     unsafe extern "C" {
         fn __system_property_get(name: *const std::ffi::c_char, value: *mut std::ffi::c_char) -> i32;
     }
@@ -243,6 +247,44 @@ fn prop(name: &str) -> String {
         return String::new();
     }
     unsafe { std::ffi::CStr::from_ptr(buf.as_ptr()) }.to_string_lossy().into_owned()
+}
+
+/// `AThermal_getCurrentThermalStatus` (Android 11 and later, looked up at run time: the app
+/// runs from Android 8) and whether the battery saver is on.
+#[rustfmt::skip]
+pub(crate) fn thermal() -> (&'static str, bool) {
+    type Acquire = unsafe extern "C" fn() -> *mut std::ffi::c_void;
+    type Status = unsafe extern "C" fn(*mut std::ffi::c_void) -> i32;
+    static MANAGER: std::sync::OnceLock<Option<(usize, Status)>> = std::sync::OnceLock::new();
+    let saver = with_activity(|env, activity| {
+        let service = env.new_string("power")?;
+        let power = env.call_method(activity, "getSystemService", "(Ljava/lang/String;)Ljava/lang/Object;", &[(&service).into()])?.l()?;
+        env.call_method(&power, "isPowerSaveMode", "()Z", &[])?.z()
+    }).unwrap_or(false);
+    let found = MANAGER.get_or_init(|| unsafe {
+        let lib = libc::dlopen(c"libandroid.so".as_ptr(), libc::RTLD_NOW);
+        if lib.is_null() {
+            return None;
+        }
+        let (acquire, status) = (libc::dlsym(lib, c"AThermal_acquireManager".as_ptr()), libc::dlsym(lib, c"AThermal_getCurrentThermalStatus".as_ptr()));
+        if acquire.is_null() || status.is_null() {
+            return None;
+        }
+        let manager = std::mem::transmute::<*mut libc::c_void, Acquire>(acquire)();
+        (!manager.is_null()).then(|| (manager as usize, std::mem::transmute::<*mut libc::c_void, Status>(status)))
+    });
+    let Some((manager, status)) = *found else { return ("unknown", saver) };
+    let name = match unsafe { status(manager as *mut std::ffi::c_void) } {
+        0 => "none",
+        1 => "light",
+        2 => "moderate",
+        3 => "severe",
+        4 => "critical",
+        5 => "emergency",
+        6 => "shutdown",
+        _ => "unknown",
+    };
+    (name, saver)
 }
 
 /// When the app's previous run closed while a drive was going (a game started from the
@@ -377,6 +419,10 @@ impl Shell {
             self.spare = window;
             return;
         }
+        // (an OMSI_AUTOSTART duty waits for the page, which would otherwise come up over it)
+        if omsi_cfg::flags::OMSI_AUTOSTART.is_set() && !crate::android_launcher::page_ready() {
+            return;
+        }
         let Some(line) = omsi_launcher_lib::take_in_process_launch() else { return };
         // the first drive after a run that closed in the middle of one (a graphics driver
         // that took the process down) starts with safer graphics, and on OpenGL when that
@@ -434,6 +480,7 @@ impl Shell {
         let window = self.spare.take();
         app.create_window(event_loop, window);
         self.game = Some(Box::new(app));
+        crate::android_launcher::launched();
     }
 }
 
@@ -723,6 +770,15 @@ fn with_activity<R>(f: impl FnOnce(&mut jni::JNIEnv, &jni::objects::JObject) -> 
     }
     std::mem::forget(activity);
     r.ok()
+}
+
+#[rustfmt::skip]
+fn media_folder() -> Option<PathBuf> {
+    let dir = with_activity(|env, activity| {
+        let s: jni::objects::JString = env.call_method(activity, "mediaFolder", "()Ljava/lang/String;", &[])?.l()?.into();
+        Ok(String::from(env.get_string(&s)?))
+    })?;
+    (!dir.is_empty()).then(|| PathBuf::from(dir))
 }
 
 /// Hand the downloaded APK to the system's package installer (`OmsiActivity.installApk`):

@@ -218,9 +218,11 @@ pub(super) fn view_keys(mut cx: ViewKeysCx, dt: f32) {
         if *cx.view.view == "outside" {
             if zoom_in || pad_in {
                 cx.view.cam.orbit = (cx.view.cam.orbit - 12.0 * dt).max(ORBIT_MIN);
+                cx.view.cam.map_camera = None;
             }
             if zoom_out || pad_out {
                 cx.view.cam.orbit = (cx.view.cam.orbit + 12.0 * dt).min(ORBIT_MAX);
+                cx.view.cam.map_camera = None;
             }
         }
         // Home held recentres the view - unless keyboard.cfg gives it a job (the
@@ -237,12 +239,82 @@ pub(super) fn view_keys(mut cx: ViewKeysCx, dt: f32) {
             cx.view.cam.orbit = ORBIT_DEFAULT;
             cx.view.cam.view_zoom.remove(cx.view.view.as_str());
             cx.view.cam.f1_reset = None;
+            cx.view.cam.map_camera = None;
         }
     }
     if *cx.view.view != "free" {
         cx.view.cam.ego = false;
     }
+    ride_with_the_bus(&mut cx);
     free_camera(&mut cx, dt);
+}
+
+/// While the free camera's keys work the bus (#1779), the camera rides with it (#633): it
+/// keeps its place and its direction relative to the bus, so the player drives from the
+/// view they set up instead of watching the bus leave it. Flying on its own again (the
+/// keys back to the camera, another view) it stays where it is.
+fn ride_with_the_bus(cx: &mut ViewKeysCx) {
+    let riding = *cx.view.view == "free"
+        && cx.input.camera_keys_off
+        && !cx.view.cam.ego
+        && !cx.input.touch.enabled;
+    let sim = cx.player.player.as_ref().map(pose_of);
+    let cam = cx.view.camera.as_mut();
+    let moved = ride_frame(
+        &mut cx.view.cam.free_ride,
+        sim,
+        riding,
+        cam.as_ref().map(|c| (c.position, c.yaw)),
+    );
+    if let (Some(cam), Some(m)) = (cam, moved) {
+        (cam.position, cam.yaw) = m;
+    }
+}
+
+/// One frame of the ride: the camera `cam` carried from the bus of the frame before to
+/// the bus as this frame draws it, between its last two ticks (`ride.drawn`; `sim`, the
+/// simulation's pose, only without one). The simulation's pose moves only when a tick
+/// comes, and a camera following it would stand, then jump, while the bus glides.
+fn ride_frame(
+    ride: &mut crate::app::FreeRide,
+    sim: Option<crate::app::BusPose>,
+    riding: bool,
+    cam: Option<(glam::DVec3, f32)>,
+) -> Option<(glam::DVec3, f32)> {
+    let bus = ride.drawn.take().or(sim).filter(|_| riding);
+    // (another bus - the player switched, or the bus was replaced - starts the ride anew
+    // from where the switch put the camera)
+    let moved = match (bus, ride.last, cam) {
+        (Some(now), Some(before), Some((p, y))) if now.0 == before.0 => {
+            Some(ride_along(p, y, (before.1, before.2), (now.1, now.2)))
+        }
+        _ => None,
+    };
+    ride.last = bus;
+    moved
+}
+
+pub(super) fn pose_of(p: &crate::player::Player) -> crate::app::BusPose {
+    (p.uid, p.vehicle.position, p.vehicle.heading)
+}
+
+/// A camera at `pos` looking along `yaw` (degrees, clockwise from north) carried along
+/// with a bus going from `from` to `to` (place, heading): turned about the bus as the bus
+/// turned, and moved as it moved.
+fn ride_along(
+    pos: glam::DVec3,
+    yaw: f32,
+    from: (glam::DVec3, f64),
+    to: (glam::DVec3, f64),
+) -> (glam::DVec3, f32) {
+    let turn = (to.1 - from.1).to_radians();
+    let (s, c) = turn.sin_cos();
+    let rel = pos - from.0;
+    let turned = glam::DVec3::new(rel.x * c + rel.y * s, -rel.x * s + rel.y * c, rel.z);
+    (
+        to.0 + turned,
+        (yaw as f64 + (to.1 - from.1)).rem_euclid(360.0) as f32,
+    )
 }
 
 fn aim_flashlight(cx: &mut ViewKeysCx, size: Option<(u32, u32)>) {
@@ -597,7 +669,88 @@ fn free_camera(cx: &mut ViewKeysCx, dt: f32) {
 
 #[cfg(test)]
 mod tests {
-    use super::{glance_back, zoom_keys};
+    use super::{glance_back, ride_along, ride_frame, zoom_keys};
+
+    #[test]
+    fn the_free_camera_rides_along_keeping_its_place_by_the_bus() {
+        use glam::DVec3;
+        // a camera 10 m to the left of a bus heading north, looking at it (east)
+        let (pos, yaw) = (DVec3::new(-10.0, 0.0, 3.0), 90.0);
+        // the bus drives 20 m north and turns right to face east
+        let (p, y) = ride_along(
+            pos,
+            yaw,
+            (DVec3::ZERO, 0.0),
+            (DVec3::new(0.0, 20.0, 0.0), 90.0),
+        );
+        // now 10 m to its left is north of it, and the camera looks south at it
+        assert!((p - DVec3::new(0.0, 30.0, 3.0)).length() < 1e-9, "{p:?}");
+        assert!((y - 180.0).abs() < 1e-4, "{y}");
+        // standing still nothing moves
+        let (p, y) = ride_along(pos, yaw, (DVec3::ONE, 45.0), (DVec3::ONE, 45.0));
+        assert!((p - pos).length() < 1e-12 && (y - 90.0).abs() < 1e-4);
+    }
+
+    /// Above the tick rate the camera follows the bus as each frame draws it, between its
+    /// ticks: it keeps its place by the bus every frame instead of standing still and then
+    /// jumping when a tick comes (#633).
+    #[test]
+    fn the_riding_camera_follows_the_drawn_bus_between_ticks() {
+        use glam::DVec3;
+        let mut ride = crate::app::FreeRide::default();
+        let (mut cam, side) = (
+            (DVec3::new(-10.0, 0.0, 3.0), 90.0),
+            DVec3::new(-10.0, 0.0, 3.0),
+        );
+        // a bus going north at 12 m/s, ticked at 50 Hz and drawn at 200 FPS: each tick the
+        // simulation's pose moves 0.24 m, each frame the drawn one 0.06 m
+        for frame in 0..40 {
+            let t = frame as f64 / 200.0;
+            let sim = (
+                1,
+                DVec3::new(0.0, 12.0 * (t * 50.0).floor() / 50.0, 0.0),
+                0.0,
+            );
+            ride.drawn = Some((1, DVec3::new(0.0, 12.0 * t, 0.0), 0.0));
+            if let Some(m) = ride_frame(&mut ride, Some(sim), true, Some(cam)) {
+                cam = m;
+            }
+            let off = cam.0 - DVec3::new(0.0, 12.0 * t, 0.0);
+            assert!((off - side).length() < 1e-9, "frame {frame}: {off:?}");
+        }
+        // without a drawn pose (a paused game) it follows the simulation's
+        let sim = (1, DVec3::new(0.0, 100.0, 0.0), 0.0);
+        let m = ride_frame(&mut ride, Some(sim), true, Some(cam)).unwrap();
+        assert!((m.0 - DVec3::new(-10.0, 100.0, 3.0)).length() < 1e-9);
+        // not riding, it stays and forgets the bus
+        assert!(ride_frame(&mut ride, Some(sim), false, Some(m)).is_none() && ride.last.is_none());
+    }
+
+    /// Switching to another bus while riding: the camera stays where the switch put it,
+    /// beside the new bus, and rides on with that bus from there (#633).
+    #[test]
+    fn switching_buses_starts_the_ride_anew() {
+        use glam::DVec3;
+        let mut ride = crate::app::FreeRide::default();
+        let a = |y: f64| (1, DVec3::new(0.0, y, 0.0), 0.0);
+        // riding with bus 1 going north
+        let cam = (DVec3::new(-10.0, 0.0, 3.0), 90.0);
+        assert!(ride_frame(&mut ride, Some(a(0.0)), true, Some(cam)).is_none());
+        let cam = ride_frame(&mut ride, Some(a(1.0)), true, Some(cam)).unwrap();
+        // the switch puts the camera beside bus 2, 2 km away and heading east
+        let b = |x: f64| (2, DVec3::new(2000.0 + x, 500.0, 0.0), 90.0);
+        let beside = (DVec3::new(2000.0, 510.0, 3.0), 180.0);
+        assert!(ride_frame(&mut ride, Some(b(0.0)), true, Some(beside)).is_none());
+        assert_eq!(ride.last, Some(b(0.0)), "the new bus remembered");
+        // and from there it rides with bus 2 only
+        let m = ride_frame(&mut ride, Some(b(5.0)), true, Some(beside)).unwrap();
+        assert!(
+            (m.0 - DVec3::new(2005.0, 510.0, 3.0)).length() < 1e-9,
+            "{m:?}"
+        );
+        assert!((m.1 - 180.0).abs() < 1e-4);
+        assert!((cam.0 - DVec3::new(-10.0, 1.0, 3.0)).length() < 1e-9);
+    }
 
     /// Let go, the glance comes back to the road; with `arrow_look_stays` it stays (#3007).
     #[test]

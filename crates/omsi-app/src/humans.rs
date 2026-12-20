@@ -85,6 +85,7 @@ impl Humans {
             g.late_tolerance_min(s.pax_late_tolerance_min)
         });
         self.late_tolerance = (late_min.max(0.0) as f64 * 60.0).max(0.0);
+        self.stamp_reject = (s.pax_stamp_reject_percent / 100.0).clamp(0.0, 0.1);
         self.free_drive_fill = FreeDriveFill::from_setting(&s.pax_free_drive);
         self.board_when_stopped = s.pax_board_when_stopped;
         self.board_at_standstill = s.pax_board_at_standstill;
@@ -208,7 +209,34 @@ impl Humans {
         let done = std::ptr::eq(t, d.trip()) && d.trip_done();
         let trip = match self.sim.duty.take() {
             Some((trip, ..)) if trip.name == t.name && trip.departure == t.departure => trip,
-            _ => Arc::new(DutyTrip::of(&trip_plan(t), self.sim.stop_names.as_ref())),
+            _ => {
+                let mut trip = DutyTrip::of(&trip_plan(t), self.sim.stop_names.as_ref());
+                // (what the display shows at the terminus until it is set for this trip: the
+                // terminus of the trip with a line before it, #4407)
+                let at = if std::ptr::eq(t, d.trip()) {
+                    d.trip_index
+                } else {
+                    d.trips
+                        .iter()
+                        .position(|x| std::ptr::eq(x, t))
+                        .unwrap_or(d.trip_index)
+                };
+                let last = d.trips[..at]
+                    .iter()
+                    .rev()
+                    .find(|x| !x.line.trim().is_empty());
+                trip.previous_terminus = last.map(|x| x.terminus.trim().to_string());
+                // (and where it ended: the arrival stand, named as this trip's stops are)
+                trip.previous_end = last.and_then(|x| {
+                    let plan = DutyTrip::of(&trip_plan(x), self.sim.stop_names.as_ref());
+                    plan.stops
+                        .into_iter()
+                        .rev()
+                        .find(|(_, _, stops)| *stops)
+                        .map(|(id, name, _)| (id, name))
+                });
+                Arc::new(trip)
+            }
         };
         self.sim.duty = Some((trip, next, done));
     }

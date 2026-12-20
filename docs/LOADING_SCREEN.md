@@ -32,9 +32,11 @@ The loading worker shuffles the catalog and fetches one WebP at a time over
 HTTPS. It checks the published size and SHA-256 before decoding. A long load can
 show the full catalog without repeats. The next load starts with a fresh shuffle.
 
-The bottom of each photo shows `Foto da Comunidade by: "NICK"`. The credit is
-derived from the filename without its extension or a final `_1`. That makes
-`sarkzin9.webp` and `sarkzin9_1.webp` display the same credit.
+The bottom of each photo shows a localized `Community photo by: "NICK"`, using
+the same selected interface language as the launcher and loading tips. The author
+is derived from the filename without its extension or a final `_1`; the nick is
+never translated. This also applies to bundled, downloaded and cached offline
+photos. `sarkzin9.webp` and `sarkzin9_1.webp` therefore display the same author.
 
 The game keeps three reserved slots for compressed community photos under
 `cache/loading-photos` in the openOMSI user directory. Once those slots are full,
@@ -42,7 +44,14 @@ each new download replaces the oldest cached photo. Offline loads shuffle the
 usable cache slots. First launches and empty or unreadable caches can fall back
 to three bundled photos, then to the solid backdrop. Local PNG, JPEG and WebP in
 `LoadingBackgrounds` take precedence. The local decoder accepts up to 64 files,
-12 MiB per input and 2048 pixels per side. Remote WebPs also have a 1 MB download cap.
+12 MiB per input and 2048 pixels per side.
+
+A map can bring its own pictures (#4813): `loading.png` and any
+`loading_<name>.png` (or `.jpg`, `.jpeg`, `.webp`) in the folder of its
+`global.cfg`. Once the game knows which map is loading, they replace every other
+photo for the rest of that load, shown in random order without an author line.
+The same limits apply. A map without them keeps the photos above. `picture.jpg`,
+the map's preview in the launcher, is not used. Remote WebPs also have a 1 MB download cap.
 
 Background decoding and HTTP requests run off-thread with a bounded queue and
 short request timeouts. Closing an operation drops its decoded photos, canvas,

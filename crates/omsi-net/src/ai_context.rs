@@ -74,31 +74,85 @@ impl Context {
     /// The hash of the paged trip and how many pages it takes; a sender sends all of them
     /// quickly whenever the hash changes.
     pub fn pages(&self) -> Option<(u64, usize)> {
+        Some(self.trip()?.pages())
+    }
+
+    /// The static trip, laid out and hashed once (`Trip`): a host keeps it while the car's
+    /// trip stays the same and sends only the moving values with it (#4019).
+    pub fn trip(&self) -> Option<Trip> {
         let layout = self.layout()?;
-        Some((hash(&layout), layout.len().div_ceil(CHUNK)))
+        Some(Trip {
+            hash: hash(&layout),
+            layout,
+        })
+    }
+
+    /// The values that move while the bus runs, sent in every page's header.
+    pub fn live(&self) -> Live {
+        Live {
+            active: self.active,
+            index: self.index,
+            delay: self.delay,
+            system: self.system,
+        }
     }
 
     pub fn packet(&self, protocol: u8, id: u32, seq: u32, page: usize) -> Option<Vec<u8>> {
+        self.trip()?.packet(&self.live(), protocol, id, seq, page)
+    }
+}
+
+/// A trip's paged part (line, terminus, stops), laid out and hashed (`Context::trip`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Trip {
+    layout: Vec<u8>,
+    hash: u64,
+}
+
+/// The moving part of a context (`Context::live`).
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
+pub struct Live {
+    pub active: f32,
+    pub index: i32,
+    pub delay: f32,
+    pub system: [f32; 25],
+}
+
+impl Trip {
+    /// Its hash and how many pages it takes (`Context::pages`).
+    pub fn pages(&self) -> (u64, usize) {
+        (self.hash, self.layout.len().div_ceil(CHUNK))
+    }
+
+    /// Page `page` of the trip with `live`'s values in its header.
+    pub fn packet(
+        &self,
+        live: &Live,
+        protocol: u8,
+        id: u32,
+        seq: u32,
+        page: usize,
+    ) -> Option<Vec<u8>> {
         if id > crate::world::MAX_ID
-            || !self.active.is_finite()
-            || !self.delay.is_finite()
-            || self.system.iter().any(|x| !x.is_finite())
+            || !live.active.is_finite()
+            || !live.delay.is_finite()
+            || live.system.iter().any(|x| !x.is_finite())
         {
             return None;
         }
-        let layout = self.layout()?;
+        let layout = &self.layout;
         let count = layout.len().div_ceil(CHUNK);
         let part = page % count;
         let mut out = vec![MAGIC, protocol];
         out.extend_from_slice(&id.to_le_bytes());
         out.extend_from_slice(&seq.to_le_bytes());
-        out.extend_from_slice(&hash(&layout).to_le_bytes());
+        out.extend_from_slice(&self.hash.to_le_bytes());
         out.extend_from_slice(&(layout.len() as u32).to_le_bytes());
         out.extend_from_slice(&(part as u16).to_le_bytes());
-        out.extend_from_slice(&self.active.to_le_bytes());
-        out.extend_from_slice(&self.index.to_le_bytes());
-        out.extend_from_slice(&self.delay.to_le_bytes());
-        for v in self.system {
+        out.extend_from_slice(&live.active.to_le_bytes());
+        out.extend_from_slice(&live.index.to_le_bytes());
+        out.extend_from_slice(&live.delay.to_le_bytes());
+        for v in live.system {
             out.extend_from_slice(&v.to_le_bytes());
         }
         debug_assert_eq!(out.len(), HEADER);
@@ -297,6 +351,43 @@ impl Context {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_kept_trip_sends_the_same_pages_as_the_whole_context() {
+        // (#4019: a host lays the trip out once and sends the moving values with it)
+        let mut c = super::Context {
+            active: 1.0,
+            line: "N30".into(),
+            terminus: 2,
+            stops: (0..300)
+                .map(|i| {
+                    (
+                        i,
+                        format!("Stop number {i}"),
+                        i as f32 * 60.0,
+                        i as f32 * 60.0 + 20.0,
+                    )
+                })
+                .collect(),
+            index: 3,
+            delay: -12.5,
+            ..Default::default()
+        };
+        let trip = c.trip().unwrap();
+        assert_eq!(Some(trip.pages()), c.pages());
+        assert!(trip.pages().1 > 1, "a trip of several pages");
+        for page in 0..trip.pages().1 {
+            assert_eq!(
+                trip.packet(&c.live(), 19, 7, 42, page),
+                c.packet(19, 7, 42, page)
+            );
+        }
+        // the bus moves on: the kept trip goes out with the new values, its hash unchanged
+        c.index = 4;
+        c.delay = 30.0;
+        assert_eq!(trip.packet(&c.live(), 19, 7, 43, 0), c.packet(19, 7, 43, 0));
+        assert_eq!(c.trip().unwrap().pages(), trip.pages());
+    }
+
     use super::*;
     fn context() -> Context {
         Context {

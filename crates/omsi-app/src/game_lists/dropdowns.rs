@@ -175,6 +175,7 @@ pub(crate) fn dropdown_apply(app: &mut App, action: &str) {
     }
     match verb {
         "bus_font_fallback" => font_fallback::apply(app, arg),
+        "bus_font_refresh" => font_fallback::refresh(app),
         "wx" => {
             if app
                 .net
@@ -385,7 +386,7 @@ pub(super) fn weather_name(app: &App) -> String {
 
 /// The launcher's settings file as the lists show it: read once (until something is
 /// written), with the keys still waiting to be written on top.
-pub(super) fn settings_file() -> serde_json::Value {
+pub(crate) fn settings_file() -> serde_json::Value {
     let mut v = SETTINGS_CACHE
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -656,7 +657,9 @@ pub(super) fn reload_settings(app: &mut App) {
     flush_settings(true);
     // (the seat is the bus's, see `bus_seats`: it is read again for the bus)
     let previous_drive_keys = app.settings.drive_keys.clone();
-    app.settings = settings_in_mode(session_mode(app));
+    // (a choice made now starts the steps over from it)
+    app.perf.min_fps.lowered.clear();
+    app.settings = settings_in_mode(session_mode(app), &[]);
     sync_driving_keys(app, &previous_drive_keys);
     app.session.seat_bus.clear();
     crate::ui_language(&app.settings.language);
@@ -699,8 +702,21 @@ pub(super) fn mode_of_session(
     }
 }
 
-fn settings_in_mode(mode: &str) -> crate::settings::Settings {
-    let file = settings_file();
+/// The settings with the minimum frame rate's steps taken down laid over them, for the drive.
+pub(crate) fn apply_lowered(app: &mut App) {
+    let laid = settings_in_mode(session_mode(app), &app.perf.min_fps.lowered);
+    graphics::restore_runtime_graphics(&mut app.settings, &laid);
+    sync_live(app);
+}
+
+fn settings_in_mode(
+    mode: &str,
+    lowered: &[omsi_launcher_lib::optimise::Step],
+) -> crate::settings::Settings {
+    let mut file = settings_file();
+    for step in lowered {
+        file[step.key] = step.to.clone();
+    }
     let text = omsi_launcher_lib::settings_to_text(&file, None);
     let mut s = text_in_mode(&text, mode);
     if let Some(n) = omsi_cfg::flags::OMSI_SAFE_GPU

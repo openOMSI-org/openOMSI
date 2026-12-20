@@ -489,13 +489,15 @@ async function mapPickerFavourites() {
     set({ maps: [a, b], favourites: [], choice: { ...S.choice, map: a.file, entry: 0, start_trip: null } });
     render(html`<${MapPicker} onClose=${() => closed++} />`, host);
     await settle();
-    const star = host.querySelectorAll('.tiles .tile-wrap')[1]?.querySelector('.tile-star');
+    const tileOf = (name) => [...host.querySelectorAll('.tiles .tile-wrap')].findIndex((w) => w.querySelector('.cap b')?.textContent.trim() === name);
+    const star = host.querySelectorAll('.tiles .tile-wrap')[tileOf('Test B')]?.querySelector('.tile-star');
     if (!star) issues.push('map picker: a map tile has no star');
     else {
       star.click();
       await settle();
       if (!S.favourites.includes(favKey(b.file))) issues.push('map picker: starring a map did not save it');
-      if (!host.querySelectorAll('.tiles .tile-wrap')[1]?.querySelector('.tile-star.on'))
+      if (tileOf('Test B') !== 0) issues.push('map picker: the starred map did not move first');
+      if (!host.querySelectorAll('.tiles .tile-wrap')[tileOf('Test B')]?.querySelector('.tile-star.on'))
         issues.push('map picker: the starred map is not marked on its tile');
     }
     const starred = [...host.querySelectorAll('.segmented button')].find((el) => el.textContent.trim() === 'Starred');
@@ -533,8 +535,8 @@ async function mobileContinuePrimary() {
   const phone = document.documentElement.classList.contains('phone');
   document.documentElement.classList.add('phone');
   root.style.height = '600px';
-  const slot = { name: 'Quicksave', file: 'q', saved: 1, slot: true };
-  const last = { name: 'Last situation', file: 'laststn.osn', saved: 2, slot: false };
+  const slot = { name: 'Quicksave', file: 'q', saved: 1, slot: true, editable: true };
+  const last = { name: 'Last situation', file: 'laststn.osn', saved: 2, slot: false, editable: true };
   const cases = [
     { name: 'no saves', situations: [], primary: 'Start', rows: [] },
     { name: 'slot-only save', situations: [slot], primary: 'Start', rows: ['Quicksave'] },
@@ -621,9 +623,9 @@ export async function run({ themes = ['dark', 'light'], layouts = LAUNCHER_LAYOU
   report['transport modes'] = transportModes();
   const primaryCases = [
     [[], false],
-    [[{ name: 'Quicksave', file: 'q', saved: 1, slot: false }], false],
-    [[{ name: 'Last situation', file: 'laststn.osn', saved: 2, slot: false }], true],
-    [[{ name: 'Quicksave', file: 'q', saved: 1, slot: false }, { name: 'Last situation', file: 'laststn.osn', saved: 2, slot: false }], true],
+    [[{ name: 'Quicksave', file: 'q', saved: 1, slot: false, editable: true }], false],
+    [[{ name: 'Last situation', file: 'laststn.osn', saved: 2, slot: false, editable: true }], true],
+    [[{ name: 'Quicksave', file: 'q', saved: 1, slot: false, editable: true }, { name: 'Last situation', file: 'laststn.osn', saved: 2, slot: false, editable: true }], true],
   ];
   report['continue is primary for an active duty'] = primaryCases
     .filter(([list, want]) => continueIsPrimary(list) !== want)

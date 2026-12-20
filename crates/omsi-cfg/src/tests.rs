@@ -424,3 +424,143 @@ fn a_mod_folder_with_one_top_level_name_is_its_own_root() {
     );
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// A name the listings of every root lack is missing without a look on the disk, read as
+/// Windows reads it (any case, either separator); a name a higher root's copy of the folder
+/// has, a path with `..` or one outside the roots is left to the disk; a file that came
+/// after the listing was taken is found once the content is marked changed.
+#[test]
+fn a_name_no_listing_holds_is_surely_missing() {
+    let dir = std::env::temp_dir().join(format!("omsi-surely-missing-{}", std::process::id()));
+    let (install, modded) = (dir.join("install"), dir.join("mod"));
+    let w = |f: PathBuf| {
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(f, b"x").unwrap();
+    };
+    let tex = |root: &Path| {
+        root.join("Sceneryobjects")
+            .join("SurelyMissing")
+            .join("Texture")
+    };
+    w(tex(&install).join("Ampel.BMP"));
+    w(tex(&modded).join("Winter").join("b.dds"));
+    let roots = [modded.clone(), install.clone()];
+    let base = tex(&install);
+    let missing =
+        |rel: &str| missing_from_listings(&base, rel, &roots, &mut ListingsSeen::default());
+    // folders made a moment ago: their listings may lack what is still being written
+    assert!(!missing("c.bmp"));
+    age_folders(&dir);
+    content_changed();
+    assert!(!missing("Ampel.BMP"));
+    assert!(!missing("ampel.bmp"));
+    assert!(!missing("winter/B.DDS"));
+    assert!(!missing("Winter\\b.dds"));
+    assert!(missing("Winter/ampel.bmp"));
+    assert!(missing("WinterSnow\\ampel.bmp"));
+    assert!(missing("c.bmp"));
+    assert!(!missing("../Texture/c.bmp"));
+    assert!(!missing_from_listings(
+        &dir.join("elsewhere"),
+        "c.bmp",
+        &roots,
+        &mut ListingsSeen::default()
+    ));
+    // the disk answers the same for every name the listings call missing
+    for rel in ["Winter/ampel.bmp", "c.bmp"] {
+        assert!(!resolve_path(&base, rel).exists(), "{rel}");
+    }
+    // a file that came after the listing, with no `content_changed`: its folder changed, and
+    // the disk is asked
+    w(base.join("c.bmp"));
+    assert!(!missing("C.bmp"));
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+/// Sets every folder under `dir` an hour back, as content installed long before a start.
+fn age_folders(dir: &Path) {
+    let then = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+    for e in std::fs::read_dir(dir).unwrap().flatten() {
+        if e.file_type().unwrap().is_dir() {
+            age_folders(&e.path());
+        }
+    }
+    #[cfg(windows)]
+    let f = {
+        use std::os::windows::fs::OpenOptionsExt;
+        // FILE_FLAG_BACKUP_SEMANTICS: a folder opened as a file
+        std::fs::OpenOptions::new()
+            .write(true)
+            .custom_flags(0x0200_0000)
+            .open(dir)
+    };
+    #[cfg(not(windows))]
+    let f = std::fs::File::open(dir);
+    f.unwrap().set_modified(then).unwrap();
+}
+
+/// A mod that patches an installed pack and adds buses to it (#4931): the bus it replaces is
+/// read from the mod, and so are the files the mod gives that bus, while a bus of the pack the
+/// mod leaves alone keeps the installation's files (another version of the pack, as a map
+/// bundles one, must not lend single files to it).
+#[test]
+fn a_mod_that_adds_buses_to_a_pack_still_replaces_its_files() {
+    let dir = std::env::temp_dir().join(format!("omsi-pack-patch-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let (content, omsi) = (dir.join("content"), dir.join("omsi"));
+    let w = |root: &Path, rel: &str| {
+        let f = root.join(rel);
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(f, b"x").unwrap();
+    };
+    for rel in [
+        "Vehicles/Pack/A.bus",
+        "Vehicles/Pack/B.bus",
+        "Vehicles/Pack/model/a.cfg",
+        "Vehicles/Pack/model/b.cfg",
+        "Vehicles/Pack/sound/a.cfg",
+    ] {
+        w(&omsi, rel);
+    }
+    for rel in [
+        "Vehicles/Pack/A.bus",
+        "Vehicles/Pack/Extra.bus",
+        "Vehicles/Pack/model/a.cfg",
+        "Vehicles/Pack/model/b.cfg",
+    ] {
+        w(&content, rel);
+    }
+    add_content_root(content.clone());
+    add_content_root(omsi.clone());
+
+    // the bus the mod replaces comes from the mod, as `--bus` gives it from the installation
+    let bus = resolve_path(&omsi, "Vehicles/Pack/A.bus");
+    assert_eq!(bus, content.join("Vehicles/Pack/A.bus"));
+    let bus_dir = bus.parent().unwrap();
+    // its files: the mod's where it has them, the installation's where it does not
+    assert_eq!(
+        resolve_path(bus_dir, "model/a.cfg"),
+        content.join("Vehicles/Pack/model/a.cfg")
+    );
+    assert_eq!(
+        resolve_path(bus_dir, "sound/a.cfg"),
+        omsi.join("Vehicles/Pack/sound/a.cfg")
+    );
+    // the mod's own bus is found
+    assert_eq!(
+        resolve_path(&omsi, "Vehicles/Pack/Extra.bus"),
+        content.join("Vehicles/Pack/Extra.bus")
+    );
+    // a bus the mod does not give keeps the installation's files
+    let other = resolve_path(&omsi, "Vehicles/Pack/B.bus");
+    assert_eq!(other, omsi.join("Vehicles/Pack/B.bus"));
+    assert_eq!(
+        resolve_path(other.parent().unwrap(), "model/b.cfg"),
+        omsi.join("Vehicles/Pack/model/b.cfg")
+    );
+
+    remove_content_root(&content);
+    remove_content_root(&omsi);
+    std::fs::remove_dir_all(&dir).ok();
+    content_changed();
+}

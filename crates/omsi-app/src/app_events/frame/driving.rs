@@ -343,6 +343,9 @@ pub(super) fn player_to_scene(cx: PlayerToSceneCx, dt: f32) {
                 || cx.view.camera.as_ref().is_none_or(|c| {
                     (c.position - crate::camera_util::driver_eye(p)).length() < 0.5
                 }));
+    if let Some(d) = p.driver.as_mut() {
+        d.show_body_in_cab = cx.common.settings.body_in_cab;
+    }
     p.sync_driver_hands(
         r,
         scene,

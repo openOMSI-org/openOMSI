@@ -166,6 +166,8 @@ pub(crate) struct PerfState {
     pub(crate) log_state: crate::applog::LogState,
     /// Frames longer than 50 ms (stutters) and the worst frame, for the exit summary.
     pub(crate) spikes: u32,
+    /// When a stutter's stages were last written to the log without profiling.
+    pub(crate) stutter_logged: Option<Instant>,
     pub(crate) worst_ms: f32,
     /// The frame-rate governor's two-second window.
     /// Window seconds, frames, and time waiting on presentation/GPU in that window.
@@ -194,8 +196,11 @@ pub(crate) struct PerfState {
     /// OMSI_PROFILE: the session's summary has been written (`App::log_profile_summary`).
     pub(crate) profile_written: bool,
     pub(crate) overlay: crate::perf_overlay::PerfOverlay,
+    /// The benchmark recording (the `bench_log` setting).
+    pub(crate) bench: omsi_bench::BenchLog,
     pub(crate) texture_cut_at: Option<Instant>,
     pub(crate) optimiser: crate::optimiser::Optimiser,
+    pub(crate) min_fps: crate::min_fps::MinFps,
 }
 
 impl PerfState {
@@ -215,6 +220,7 @@ impl PerfState {
             fps_t,
             log_state: Default::default(),
             spikes: 0,
+            stutter_logged: None,
             worst_ms: 0.0,
             governor: (0.0, 0, 0.0),
             governor_low: 0,
@@ -229,8 +235,13 @@ impl PerfState {
             frame_times: Vec::new(),
             frame_stages: Vec::new(),
             overlay: crate::perf_overlay::new(),
+            bench: omsi_bench::BenchLog::with_cpu_sources(
+                crate::startup::process_cpu_seconds,
+                crate::startup::thread_cpu_seconds,
+            ),
             texture_cut_at: None,
             optimiser: Default::default(),
+            min_fps: Default::default(),
         }
     }
 }
@@ -249,15 +260,13 @@ pub(crate) struct GfxState {
     pub(crate) streamer: Option<tiles::Streamer>,
     /// The window spans the triple screen's three monitors: fullscreen would shrink it to one.
     pub(crate) spanned: bool,
-    /// Mirror pictures due (see `MIRROR_RATE`), and which mirror is next.
+    /// Mirror pictures due (see `MIRROR_RATE`).
     pub(crate) mirror_budget: f32,
     /// The frame time the mirrors' count a frame follows (see `mirror_updates`).
     pub(crate) mirror_dt: f32,
     pub(crate) mirrors_seen: usize,
-    pub(crate) mirror_turn: usize,
-    /// Pictures still owed after a turn drew the mirrors one of them shows (#4341): they count
-    /// against the next frames' redraw budget, not just the mirror that took the turn.
-    pub(crate) mirror_debt: usize,
+    /// Mirror pictures the last redraw took, for the performance details line.
+    pub(crate) mirrors_drawn: usize,
     /// The mirrors the panels show, drawn every frame (kept for its room).
     pub(crate) mirror_panel_cams: Vec<usize>,
     /// With no real-time reflections: the bus whose mirrors are frozen (see
@@ -297,6 +306,9 @@ pub(crate) struct ViewState {
     /// OMSI's pedestrian ("ego") view: the free camera walking at eye height on whatever
     /// people stand on (`view_set_ego`, F11).
     pub(crate) ego: bool,
+    /// The bus as the free camera rides with it (the keys handed to the bus in the free
+    /// view, #633): where it is drawn this frame, and where it was last frame.
+    pub(crate) free_ride: FreeRide,
     /// The player's flashlight is on (Alt+F, `flashlight` in keyboard.cfg's `[game]`): a lamp
     /// held at the eye that shines where the view looks, in every view.
     pub(crate) flashlight: bool,
@@ -335,6 +347,10 @@ pub(crate) struct ViewState {
     /// look), and its field of view there (None: the camera's own or the setting's).
     pub(crate) view_yaw: f32,
     pub(crate) view_fov: Option<f32>,
+    /// The F4 map camera position, kept across frames so it survives the outside-camera
+    /// rebuild in `camera_look`. Set by `view_set_map`, cleared when the player moves the
+    /// outside camera (WASD, mouse, Home).
+    pub(crate) map_camera: Option<Camera>,
     pub(crate) orbit: f32,
 }
 
@@ -423,6 +439,10 @@ pub(crate) struct InputState {
     pub(crate) cursor_stale: bool,
     /// The wheel's place when it last counted as moved.
     pub(crate) last_ctl_steer: Option<f32>,
+    /// The player's bus's cab-wheel lock to lock (`cab_wheel_lock_to_lock`) and what it was
+    /// found for (the vehicle type, the rotation override, the axle lock): read from the
+    /// model's animations once, not every frame (#4154).
+    pub(crate) cab_wheel_lock: Option<((usize, u32, u32), Option<f32>)>,
     /// The mouse's throttle and brake (eased in with the steering).
     pub(crate) mouse_pedals: (f32, f32),
     /// The speed mouse steering divides by, smoothed.
@@ -482,6 +502,8 @@ pub(crate) struct MenuState {
     /// Original graphics values until the player confirms or cancels.
     pub(crate) graphics_before: Option<crate::game_lists::GraphicsBefore>,
     pub(crate) graphics_apply: Option<crate::game_lists::GraphicsApply>,
+    /// The resume-time confirmation popup over the pause menu: `Some(apply)` is its chosen button.
+    pub(crate) graphics_popup: Option<bool>,
     /// The open settings window's page titles, kept for a moment (asked every frame, see
     /// `game_lists::page_titles`).
     pub(crate) page_titles: std::cell::RefCell<crate::game_lists::TitlesCache>,
@@ -679,4 +701,17 @@ pub(crate) struct Pumping {
     pub(crate) from: f32,
     /// Who started it (the `service` event's `by`).
     pub(crate) by: &'static str,
+}
+
+/// A bus's place and heading.
+/// The bus (its `uid`, so a ride never carries over to another one), its place and heading.
+pub(crate) type BusPose = (u64, glam::DVec3, f64);
+
+/// The bus the free camera rides with (#633).
+#[derive(Default, Clone, Copy)]
+pub(crate) struct FreeRide {
+    /// Where the frame draws it (set while it stands at its drawn pose, taken by the ride).
+    pub(crate) drawn: Option<BusPose>,
+    /// Where it was last frame while the camera rode with it; None flying on its own.
+    pub(crate) last: Option<BusPose>,
 }

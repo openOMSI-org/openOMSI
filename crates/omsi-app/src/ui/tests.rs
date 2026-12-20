@@ -365,6 +365,29 @@ fn destinations_split_into_code_and_name() {
 }
 
 #[test]
+fn the_graphics_popup_buttons_answer_under_the_cursor() {
+    let rects: Vec<([f32; 4], Option<bool>)> = vec![
+        ([0.0, 0.0, 100.0, 40.0], None),
+        ([106.0, 0.0, 206.0, 40.0], Some(false)),
+        ([212.0, 0.0, 312.0, 40.0], Some(true)),
+    ];
+    assert_eq!(popup_choice_at(&rects, (50.0, 20.0)), Some(None));
+    assert_eq!(popup_choice_at(&rects, (150.0, 20.0)), Some(Some(false)));
+    assert_eq!(popup_choice_at(&rects, (260.0, 20.0)), Some(Some(true)));
+    assert_eq!(popup_choice_at(&rects, (103.0, 20.0)), None);
+    assert_eq!(popup_choice_at(&rects, (150.0, 60.0)), None);
+    assert_eq!(popup_choice_at(&[], (0.0, 0.0)), None);
+    // (the rects move with the panel, like every other hitbox)
+    let mut ui = Ui::new().unwrap();
+    ui.popup_rects = rects;
+    ui.shift_hitboxes(500.0);
+    assert_eq!(
+        popup_choice_at(&ui.popup_rects, (760.0, 20.0)),
+        Some(Some(true))
+    );
+}
+
+#[test]
 fn chat_filter_stars_out_swearing() {
     assert_ne!(
         filter_chat("you are a fucking idiot"),

@@ -76,8 +76,26 @@ pub(super) fn apply(app: &mut App, name: &str) {
     if p.vehicle.set_font_fallback(fallback.clone()) {
         remember(&p.vehicle.ty.def.path, fallback.as_deref());
         app.menus.list_dirty = true;
+        app.service_msg = Some((
+            "Font replacement applied. Reload this vehicle if its display stays blank.".into(),
+            8.0,
+        ));
     } else {
         log::warn!("bus font replacement not available: {name}");
+    }
+}
+
+pub(super) fn refresh(app: &mut App) {
+    if app.net.lan.is_some() {
+        return;
+    }
+    if let Some(lib) = app
+        .player
+        .as_ref()
+        .and_then(|p| p.vehicle.host.font_lib.as_ref())
+    {
+        lib.lock().refresh_index();
+        app.menus.list_dirty = true;
     }
 }
 

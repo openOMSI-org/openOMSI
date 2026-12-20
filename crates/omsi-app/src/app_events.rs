@@ -71,7 +71,19 @@ fn mirror_updates(
     }
 }
 
-fn render_scale_step(fps: f32, slow_frame_wait_share: f32) -> f32 {
+/// `aim`: a phone's frame rate to hold (its limit, at most 60). A phone's wait for its GPU
+/// hides in the driver's calls, not in the wait measured here (an iPhone in Low Power Mode:
+/// 3 % at 49 fps, and 59 fps at 55 % of the size), so a phone goes by its frame rate alone.
+fn render_scale_step(fps: f32, slow_frame_wait_share: f32, aim: Option<f32>) -> f32 {
+    if let Some(aim) = aim {
+        return if fps < aim * 0.95 {
+            -0.15
+        } else if fps > aim * 0.985 {
+            0.15
+        } else {
+            0.0
+        };
+    }
     // (three levels, far apart, and a wide band between going down and up again: every
     // step makes the picture's targets anew - hundreds of MB with MSAA and HDR - and a
     // scale that went up and down by 5 % every two seconds stuttered at each change and
@@ -657,7 +669,7 @@ impl ApplicationHandler for App {
     /// anything else is torn down (Cmd+Q ends the process without returning from the loop).
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
         // (OMSI_PROFILE: the summary when the player closes the game, not only after --exit-after)
-        self.log_profile_summary();
+        self.finish_reports();
         crate::game_lists::flush_settings(true);
         self.abort_optimiser();
         self.finish_session();
@@ -839,7 +851,6 @@ impl App {
             cam.position += (f * amount * 4.0).as_dvec3();
         }
     }
-
     /// The left mouse button (or a finger's tap) where the cursor is.
     pub(crate) fn left_button(&mut self, event_loop: &ActiveEventLoop, pressed: bool) {
         if self.has_process_permission_prompt() {
@@ -931,7 +942,10 @@ impl App {
                 }
                 return;
             }
-
+            if self.menus.graphics_popup.is_some() {
+                self.graphics_popup_click();
+                return;
+            }
             // an open drop-down takes the click: an entry is chosen, anywhere else closes it
             if self.menus.dropdown.is_some() {
                 let inside = |r: &[f32; 4]| {
@@ -1423,9 +1437,16 @@ mod governor_tests {
 
     #[test]
     fn cpu_stutters_do_not_reduce_picture_quality() {
-        assert!(render_scale_step(35.0, 0.1) > 0.0);
-        assert!(render_scale_step(35.0, 0.6) < 0.0);
-        assert!(render_scale_step(60.0, 0.6) > 0.0);
+        assert!(render_scale_step(35.0, 0.1, None) > 0.0);
+        assert!(render_scale_step(35.0, 0.6, None) < 0.0);
+        assert!(render_scale_step(60.0, 0.6, None) > 0.0);
+    }
+
+    #[test]
+    fn a_phone_holds_its_frame_limit() {
+        assert!(render_scale_step(49.0, 0.03, Some(60.0)) < 0.0);
+        assert_eq!(render_scale_step(59.0, 0.03, Some(60.0)), 0.0);
+        assert!(render_scale_step(59.9, 0.03, Some(60.0)) > 0.0);
     }
 }
 

@@ -11,12 +11,13 @@ impl PeopleSim {
     /// The buses somebody stamped a ticket in since the last call (the app fires their
     /// `ev_Stamper` sound trigger): `None` the player's, else the AI car's id, with the
     /// index of the `[stamper]` used (counted over the whole cabin, from 0).
-    pub fn take_stamped(&mut self) -> Vec<(Option<u64>, Option<usize>)> {
+    /// The last: whether the scan took (false: the validator rejected it, #1435).
+    pub fn take_stamped(&mut self) -> Vec<(Option<u64>, Option<usize>, bool)> {
         std::mem::take(&mut self.stamped)
             .into_iter()
-            .map(|(b, k)| match b {
-                BusId::Ai(id) => (Some(id), k),
-                _ => (None, k),
+            .map(|(b, k, ok)| match b {
+                BusId::Ai(id) => (Some(id), k, ok),
+                _ => (None, k, ok),
             })
             .collect()
     }

@@ -513,22 +513,27 @@ fn refused(was: Duration) -> Duration {
 
 /// Host: tell joining games of `session` the WebSocket address its session is also reached
 /// at (a Cloudflare tunnel, see `ws`): for players whose routers cannot be punched through.
-/// Posted under the session's topic as `W <time> <url>`, signed with the host's key; call again every minute or so.
-pub fn post_tunnel(key: &crate::hostkey::HostKey, url: &str) {
+/// Posted under the session's topic as `W <time> <url>`, signed with the host's key.
+/// Returns whether the relay accepted the announcement; failed posts must be retried.
+pub fn post_tunnel(key: &crate::hostkey::HostKey, url: &str) -> bool {
     if cfg!(test) || omsi_cfg::flags::OMSI_NO_BRIDGE.live_os().is_some() {
-        return;
+        return false;
     }
     let agent = ureq::AgentBuilder::new()
-        .timeout(Duration::from_secs(6))
+        .timeout(crate::tunnel::timing::POST_TIMEOUT)
         .user_agent("openOMSI")
         .build();
     let post = key.seal("relay", &format!("W {} {url}", crate::hostkey::now()));
-    if let Err(e) = agent
+    match agent
         .post(&format!("{RELAY}/{}", topic(key.session())))
         .set("Cache", "yes")
         .send_string(&post)
     {
-        log::warn!("LAN bridge: the tunnel address could not be posted: {e}");
+        Ok(_) => true,
+        Err(e) => {
+            log::warn!("LAN bridge: the tunnel address could not be posted: {e}");
+            false
+        }
     }
 }
 
@@ -539,7 +544,7 @@ pub fn lookup_tunnel(session: u64) -> Option<String> {
         return None;
     }
     let agent = ureq::AgentBuilder::new()
-        .timeout(Duration::from_secs(8))
+        .timeout(crate::tunnel::timing::LOOKUP_TIMEOUT)
         .user_agent("openOMSI")
         .build();
     let body = agent

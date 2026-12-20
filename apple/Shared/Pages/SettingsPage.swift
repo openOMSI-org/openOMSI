@@ -135,6 +135,9 @@ struct SettingsPage: View {
                 SettingSelect(label: "Shadow map", key: "shadow_size", options: Choices.shadowSize)
                 if !traced {
                     SettingToggle(label: "Ambient occlusion", key: "ssao", fallback: true)
+                    if store.flag("ssao", true) {
+                        SettingToggle(label: "Lightweight ambient occlusion (SSAO)", key: "ssao_cheap", fallback: false, help: "Takes effect when the game starts the next time")
+                    }
                 }
                 SettingSelect(label: "Shadows cast by", key: "shadow_casters", options: [("all", "Every solid mesh"), ("omsi", "[shadow] meshes, as OMSI")])
                 SettingToggle(label: "Detail texturing up close", key: "detail_textures", fallback: true)
@@ -170,6 +173,9 @@ struct SettingsPage: View {
             SettingToggle(label: "Lights on in a downpour", key: "rain_lights", fallback: true, help: "By day in a heavy rain some of the houses' windows are lit, as it gets dark enough to switch the light on")
             SettingToggle(label: "Frosted windows", key: "window_frost", fallback: false, help: "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again")
             SettingToggle(label: "Windy trees", key: "windy_trees", fallback: true)
+            if !enhanced {
+                SettingToggle(label: "Sun glow", key: "sun_glow", fallback: true, help: "Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2")
+            }
             SettingToggle(label: "Detailed trees", key: "detailed_trees", fallback: true, help: "Close up, the trees' leaf pictures no longer show as streaks seen from the side, and their crowns get shade; costs a little graphics time")
             if !classic {
                 SettingToggle(label: "Built-up snow on roads and roofs", key: "road_snow", fallback: false, help: "While it snows, snow builds up on the roads and on the vehicles' roofs, with ruts and tyre tracks, and thaws again; off: the weather's own snow on road, as in OMSI 2")
@@ -188,6 +194,7 @@ struct SettingsPage: View {
                 SettingToggle(label: "V-sync", key: "vsync", fallback: true)
             }
             SettingToggle(label: "Simulation on its own thread", key: "sim_thread")
+            SettingSelect(label: "Minimum frame rate", key: "min_fps", options: Choices.minFps)
             SettingSelect(label: "Frame limit", key: "max_fps", options: phone ? [("0", "Screen refresh rate"), ("30", "30 fps"), ("45", "45 fps"), ("60", "60 fps"), ("120", "120 fps (ProMotion)")] : Choices.maxFps)
             SectionTitle("World & memory").padding(.top, 8)
             SettingSelect(label: "View distance", key: "view_distance", options: Choices.viewDistance, heavy: { (Double($0) ?? 0) >= 2000 })
@@ -202,7 +209,7 @@ struct SettingsPage: View {
             SettingSelect(label: "Video memory", key: "video_memory", options: [("0", "Automatic"), ("1000", "1 GB"), ("1500", "1.5 GB"), ("2000", "2 GB"), ("3000", "3 GB"), ("4000", "4 GB"), ("6000", "6 GB"), ("8000", "8 GB"), ("12000", "12 GB"), ("16000", "16 GB")], help: "Everything the game keeps on the graphics card: textures, models and the picture itself. Automatic is nine tenths of the card.")
             SettingToggle(label: "Lower texture quality to save video memory", key: "texture_vram_saver", fallback: false, help: "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.")
             SettingToggle(label: "Compress textures on loading", key: "texture_compression", fallback: true)
-            SettingToggle(label: "DXT/BC textures stay compressed on the GPU", key: "gpu_texture_compression", fallback: true)
+            SettingToggle(label: "GPU texture compression (BC/ASTC/ETC2)", key: "gpu_texture_compression", fallback: true)
             SectionTitle("Profiles").padding(.top, 8)
             GraphicsProfiles()
         }
@@ -253,7 +260,7 @@ struct SettingsPage: View {
             }
             SettingToggle(label: "H-pattern shifter: return to neutral when the gear is released", key: "momentary_gears")
             if !phone {
-                SettingToggle(label: "Arrow keys switch the cameras with a wheel too (no glance)", key: "arrows_switch_cams", fallback: true)
+                SettingToggle(label: "Arrow keys switch the cameras with a wheel too (no glance)", key: "arrows_switch_cams", fallback: false)
                 SettingToggle(label: "Keep driving in the background", key: "ctrl_background")
             }
             SectionTitle("Gamepad").padding(.top, 8)
@@ -411,10 +418,19 @@ struct SettingsPage: View {
             SettingToggle(label: "Trip summary", key: "trip_summary", fallback: true)
             SectionTitle("Traffic").padding(.top, 8)
             SettingSelect(label: "Random traffic", key: "ai_unsched_factor", options: [("25", "25%"), ("50", "50%"), ("75", "75%"), ("100", "100%"), ("150", "150%"), ("200", "200%")], fallback: "100")
+            SectionTitle("Traffic by time of day").padding(.top, 8)
+            note("Multiplies the map traffic curve, with linear transitions between these times. 100% keeps the map unchanged.")
+            SettingSlider(label: "Traffic at 00:00", key: "ai_traffic_00", range: 0 ... 300, step: 5, fallback: 100) { "\(Int($0))%" }
+            SettingSlider(label: "Traffic at 06:00", key: "ai_traffic_06", range: 0 ... 300, step: 5, fallback: 100) { "\(Int($0))%" }
+            SettingSlider(label: "Traffic at 09:00", key: "ai_traffic_09", range: 0 ... 300, step: 5, fallback: 100) { "\(Int($0))%" }
+            SettingSlider(label: "Traffic at 15:00", key: "ai_traffic_15", range: 0 ... 300, step: 5, fallback: 100) { "\(Int($0))%" }
+            SettingSlider(label: "Traffic at 18:00", key: "ai_traffic_18", range: 0 ... 300, step: 5, fallback: 100) { "\(Int($0))%" }
             SettingSelect(label: "Timetable vehicles", key: "ai_max_scheduled", options: [("0", "All"), ("10", "At most 10"), ("25", "At most 25"), ("50", "At most 50")])
             SettingSelect(label: "Parked cars", key: "ai_max_parked", options: [("-1", "None"), ("0", "Every space"), ("35", "At most 35"), ("100", "At most 100"), ("250", "At most 250")], fallback: "0")
             SettingSelect(label: "People at once", key: "ai_max_humans", options: [("50", "50"), ("100", "100"), ("200", "200"), ("400", "400"), ("720", "720"), ("1000", "1000")], fallback: "200")
             SettingToggle(label: "Timetable buses ahead of time wait only at timed stops", key: "ai_wait_timed_stops_only")
+            SettingToggle(label: "Timetable buses ahead of time never wait on their way", key: "ai_never_wait_early")
+            SettingToggle(label: "AI drives through cars parked in its lane", key: "ai_drive_through_parked")
         }
     }
 
@@ -561,6 +577,7 @@ private func pedal(_ v: Double) -> String {
 private func vibration(_ v: Double) -> String { v < 0.01 ? off : abs(v - 1) < 0.01 ? String(localized: "Normal") : pct(v) }
 
 enum Choices {
+    static let minFps = [("0", "Off"), ("30", "30 fps"), ("45", "45 fps"), ("50", "50 fps"), ("60", "60 fps")]
     static let maxFps = [("0", "Screen refresh rate"), ("30", "30 fps"), ("45", "45 fps"), ("60", "60 fps"), ("120", "120 fps"), ("144", "144 fps"), ("1000", "Unlimited")]
     static let msaa = [("1", "Off"), ("2", "2x MSAA"), ("4", "4x MSAA"), ("8", "8x MSAA")]
     static let renderScale = [("auto", "Auto"), ("1", "100%"), ("0.85", "85%"), ("0.75", "75%"), ("0.67", "67%"), ("0.5", "50%")]
@@ -588,7 +605,7 @@ enum Choices {
     static let mirrorRefresh = [("off", "None (frozen picture)"), ("eco", "Economical"), ("full", "Full"), ("every", "Every frame (smoothest)")]
 
     static let rows: [String: (label: String, options: [(String, String)])] = [
-        "max_fps": ("Frame limit", maxFps), "msaa": ("Anti-aliasing", msaa), "render_scale": ("Render scale", renderScale), "shadow_size": ("Shadow map", shadowSize),
+        "max_fps": ("Frame limit", maxFps), "min_fps": ("Minimum frame rate", minFps), "msaa": ("Anti-aliasing", msaa), "render_scale": ("Render scale", renderScale), "shadow_size": ("Shadow map", shadowSize),
         "cloud_quality": ("Cloud quality", cloudQuality), "rain_quality": ("Rain quality", rainQuality), "view_distance": ("View distance", viewDistance),
         "max_obj_dist": ("Object distance", objectDistance), "min_obj_size": ("Small objects", smallObjects), "mirror_size": ("Mirrors", mirrorSize),
         "mirror_refresh": ("Bus mirror refresh", mirrorRefresh), "ssao": ("Ambient occlusion", []), "shadows": ("Sun shadows", []),

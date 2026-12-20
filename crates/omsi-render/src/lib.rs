@@ -137,6 +137,9 @@ struct PassPipelines {
     /// The rainfall (rain.wgsl), as the snowfall; with `basic_pipelines` too (`rainfall_pipeline`).
     rain_fall_pipeline: Option<wgpu::RenderPipeline>,
     sky_pipeline: wgpu::RenderPipeline,
+    /// The sun's sight for its glow (Vanilla and Vanilla+, lighting/sun_glow.rs): the dome
+    /// where no scenery covers it and everywhere, counted by occlusion queries.
+    sun_probe: Option<[wgpu::RenderPipeline; 2]>,
 }
 
 pub struct Renderer {
@@ -266,6 +269,8 @@ pub struct Renderer {
     /// GPU time per pass (OMSI_GPU_TIMERS, when the device has timestamp queries): the
     /// physical mirrors, desktop and each headset eye timed independently.
     gpu_timers: [Option<GpuTimers>; 4],
+    /// Vanilla and Vanilla+: how much of the sun is in sight, for its glow.
+    sun_sight: Option<lighting::SunSight>,
     /// Pictures drawn since start: physical mirrors, desktop, left eye, right eye.
     pictures: std::cell::Cell<[u64; 4]>,
     /// Seconds spent per stage of `render_inner` since start (OMSI_PROFILE).
@@ -280,6 +285,10 @@ pub struct Renderer {
     /// Reuse a small set of encoding workers instead of creating OS threads for each
     /// main/mirror picture. Keep these separate from simulation's worker queue.
     encoding_pool: Option<rayon::ThreadPool>,
+    /// Instances any of the current mirror batch's cameras could see (see
+    /// `Renderer::render_to_textures`): the per-mirror cull then tests only these
+    /// instead of the whole scene, once per mirror.
+    cull_restrict: Option<Vec<usize>>,
     _device_poller: Option<DevicePoller>,
     /// Vertex data of changed meshes (skinned people, the driver) waiting for the next
     /// picture: (mesh, bytes). Written with one staging buffer and a copy each at the start
@@ -334,6 +343,8 @@ pub struct RenderOptions {
     pub shadow_size: u32,
     /// Screen-space ambient occlusion.
     pub ssao: bool,
+    /// Opt-in quarter-resolution raster AO; does not enable AO by itself.
+    pub ssao_cheap: bool,
     /// The 3D picture of the window drawn at this fraction of its size and scaled up
     /// (0.5..1); 0 = automatic: full size up to `AUTO_SCALE_PIXELS`, smaller above.
     pub render_scale: f32,
@@ -438,6 +449,15 @@ pub struct RenderOptions {
     pub puddle_reflections: bool,
     pub max_scene: Option<(u32, u32)>,
     pub detailed_trees: bool,
+    /// Vanilla and Vanilla+: the sun's glow (OMSI 2's *Sun glow*, options.cfg `[sunglow]`;
+    /// the settings' `sun_glow`), see lighting/sun_glow.rs.
+    pub sun_glow: bool,
+}
+
+impl RenderOptions {
+    pub(crate) fn cheap_ao(&self) -> bool {
+        self.ssao_cheap || omsi_cfg::flags::OMSI_SSAO_CHEAP.is_set()
+    }
 }
 
 impl Default for RenderOptions {
@@ -447,6 +467,7 @@ impl Default for RenderOptions {
             anisotropy: 8,
             shadow_size: SHADOW_SIZE,
             ssao: true,
+            ssao_cheap: false,
             render_scale: 0.0,
             fsr1: false,
             temporal: None,
@@ -479,6 +500,7 @@ impl Default for RenderOptions {
             puddle_reflections: true,
             max_scene: None,
             detailed_trees: false,
+            sun_glow: true,
         }
     }
 }

@@ -43,6 +43,7 @@ fn compressed_mips_keep_visible_colour_and_fractional_alpha() {
         gpu::GpuOptions {
             bc: true,
             compress: true,
+            ..gpu::GpuOptions::default()
         },
     );
     assert!(info.encoded, "{info:?}");
@@ -58,7 +59,8 @@ fn compressed_mips_keep_visible_colour_and_fractional_alpha() {
                     .all(|(a, b)| a.abs_diff(b) <= 3),
                 "mip {level}: {px:?}"
             );
-            assert!(px[3].abs_diff(64) <= 1, "mip {level}: {px:?}");
+            // a quarter of the texels solid: the mip lifts alpha just past the cutoff to keep that share
+            assert!(px[3].abs_diff(129) <= 1, "mip {level}: {px:?}");
         }
     }
 }

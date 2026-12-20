@@ -481,7 +481,7 @@ impl TrolleyRig {
             self.hiss_pos = pos / n;
         }
         self.arc = arc;
-        net.end_step(inp.dt);
+        net.end_step();
         &self.out
     }
 
@@ -838,7 +838,7 @@ mod tests {
         input.pos = DVec3::ZERO;
         rig.step(&input);
         assert!(net.switch_branch(0));
-        net.end_step(86400.0);
+        net.step_switch_displays(86400.0);
         assert!(net.switch_branch(0));
         input.pos = DVec3::new(50.0, 10.0, 0.0);
         rig.step(&input);

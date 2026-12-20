@@ -4,41 +4,8 @@ use super::*;
 
 mod environment;
 use environment::{option_set_environment, set_connection_percent};
-
-// Built-in steering profiles. These are gameplay tuning choices, not vehicle-specific
-// factory specifications. Profile 5 is a read-only indication of custom slider values.
-fn tag_preset_value(rb: &omsi_sim::rigid::RigidBody) -> f32 {
-    let Some(tag) = rb.tag_axle_steering else {
-        return 0.0;
-    };
-    let matches = |strength: f32, start: f32, end: f32| {
-        (tag.multiplier - strength).abs() < 0.001
-            && (tag.fade_start_kmh - start).abs() < 0.001
-            && (tag.fade_end_kmh - end).abs() < 0.001
-    };
-    if matches(0.5, 10.0, 30.0) {
-        1.0
-    } else if matches(1.0, 15.0, 40.0) {
-        2.0
-    } else if matches(1.5, 15.0, 40.0) {
-        3.0
-    } else if matches(2.0, 15.0, 40.0) {
-        4.0
-    } else {
-        5.0
-    }
-}
-
-pub(super) fn tag_preset_name(value: f32) -> &'static str {
-    match value.round() as i32 {
-        0 => "Original (off)",
-        1 => "Gentle · 0.5×",
-        2 => "Standard · 1.0×",
-        3 => "Agile · 1.5×",
-        4 => "Tight turns · 2.0×",
-        _ => "Custom",
-    }
-}
+mod tag_preset;
+pub(super) use tag_preset::*;
 
 /// The value of the slider setting `verb` (`arg`: the seat's axis).
 pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
@@ -397,7 +364,13 @@ pub(super) fn option_set(
             Some(("wheel_range", app.settings.wheel_range.to_string()))
         }
         "wheel_lock" => {
-            app.settings.wheel_lock = if v < 45.0 { 0.0 } else { v.round() };
+            app.settings.wheel_lock = if v == crate::settings::WHEEL_LOCK_BUS {
+                v
+            } else if v < 45.0 {
+                0.0
+            } else {
+                v.round()
+            };
             Some(("wheel_lock", app.settings.wheel_lock.to_string()))
         }
         "cab_wheel_rotation" => Some(set_cab_wheel_rotation(app, v)),
@@ -679,6 +652,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "mouse_pedals" => s.mouse_pedals,
         "blinker_cancel" => s.blinker_cancel,
         "fps" => s.show_fps,
+        "bench_log" => s.bench_log,
         "get_up" => s.get_up,
         "trip_summary" => s.trip_summary,
         "sim_thread" => s.sim_thread,
@@ -690,6 +664,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "camcoll" => s.camera_collision,
         "steer_look" => s.steer_look,
         "hands_in_cab" => s.hands_in_cab,
+        "body_in_cab" => s.body_in_cab,
         "driver_like_omsi" => s.driver_like_omsi,
         "ff" => s.ff_enabled,
         "brake_hold" => s.brake_hold,
@@ -715,6 +690,8 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "announce_approach" => s.announce_approach,
         "collision_pedestrians" => s.collision_pedestrians,
         "ssao" => s.ssao,
+        "ssao_cheap" => s.ssao_cheap,
+        "auto_lighten" => s.auto_lighten,
         "detail_textures" => s.detail_textures,
         "clouds" => s.clouds,
         "ray_tracing" => s.ray_tracing_on,
@@ -726,6 +703,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "stars_twinkle" => s.stars_twinkle,
         "rain_lights" => s.rain_lights,
         "detailed_trees" => s.detailed_trees,
+        "sun_glow" => s.sun_glow,
         "road_snow" => s.road_snow,
         "procedural_dirt" => s.procedural_dirt,
         "mirror_hud_every_frame" => s.mirror_hud_every_frame,
@@ -736,6 +714,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "fullscreen" => s.fullscreen,
         "vsync" => s.vsync,
         "texture_compression" => s.texture_compression,
+        "gpu_texture_compression" => s.gpu_texture_compression,
         "texture_vram_saver" => s.texture_vram_saver,
         "driver" => s.driver,
         "alt_view" => s.alt_view,
@@ -776,6 +755,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "voice_enabled" => s.voice_enabled,
         "voice_all_off" => s.voice_all_off,
         "voice_talker_list" => s.voice_talker_list,
+        "share_my_bus" => s.share_my_bus,
         _ => return environment::toggle_now_more(app, id),
     })
 }
@@ -1041,6 +1021,22 @@ fn toggle_set_environment_and_graphics(
             app.settings.show_fps = on;
             Some(("show_fps", bit))
         }
+        "bench_log" => {
+            if !on {
+                app.bench_finish();
+            } else if let Some(dir) = omsi_cfg::folders::user_dir() {
+                app.service_msg = Some((
+                    format!(
+                        "{} {}",
+                        omsi_ui::tr("Benchmark recording into"),
+                        dir.join("benchmarks").display()
+                    ),
+                    6.0,
+                ));
+            }
+            app.settings.bench_log = on;
+            Some(("bench_log", bit))
+        }
         "headtrack" => {
             app.settings.head_tracking = on;
             Some(("head_tracking", bit))
@@ -1063,6 +1059,10 @@ fn toggle_set_environment_and_graphics(
         "hands_in_cab" => {
             app.settings.hands_in_cab = on;
             Some(("hands_in_cab", bit))
+        }
+        "body_in_cab" => {
+            app.settings.body_in_cab = on;
+            Some(("body_in_cab", bit))
         }
         "driver_like_omsi" => {
             app.settings.driver_like_omsi = on;
@@ -1150,6 +1150,14 @@ fn toggle_set_graphics_and_controls(
             app.settings.ssao = on;
             Some(("ssao", bit))
         }
+        "ssao_cheap" => {
+            app.settings.ssao_cheap = on;
+            Some(("ssao_cheap", bit))
+        }
+        "auto_lighten" => {
+            app.settings.auto_lighten = on;
+            Some(("auto_lighten", bit))
+        }
         "detail_textures" => {
             app.settings.detail_textures = on;
             Some(("detail_textures", bit))
@@ -1182,17 +1190,16 @@ fn toggle_set_graphics_and_controls(
             app.settings.volumetric_fog = on;
             Some(("volumetric_fog", bit))
         }
-        "windy_trees" => {
-            app.settings.windy_trees = on;
-            Some(("windy_trees", bit))
-        }
-        "rain_lights" => {
-            app.settings.rain_lights = on;
-            Some(("rain_lights", bit))
-        }
-        "detailed_trees" => {
-            app.settings.detailed_trees = on;
-            Some(("detailed_trees", bit))
+        "windy_trees" | "rain_lights" | "detailed_trees" | "sun_glow" => {
+            let s = &mut app.settings;
+            let (key, setting) = match id {
+                "windy_trees" => ("windy_trees", &mut s.windy_trees),
+                "rain_lights" => ("rain_lights", &mut s.rain_lights),
+                "detailed_trees" => ("detailed_trees", &mut s.detailed_trees),
+                _ => ("sun_glow", &mut s.sun_glow),
+            };
+            *setting = on;
+            Some((key, bit))
         }
         // (the next picture tells the road snow, see `picture_lighting`)
         "procedural_dirt" => {
@@ -1246,6 +1253,14 @@ fn toggle_set_graphics_and_controls(
         "texture_compression" => {
             app.settings.texture_compression = on;
             Some(("texture_compression", bit))
+        }
+        "gpu_texture_compression" => {
+            app.settings.gpu_texture_compression = on;
+            app.service_msg = Some((
+                omsi_ui::tr("Takes effect when the game starts the next time").into_owned(),
+                5.0,
+            ));
+            Some(("gpu_texture_compression", bit))
         }
         "texture_vram_saver" => {
             app.settings.texture_vram_saver = on;
@@ -1413,6 +1428,11 @@ fn toggle_set_graphics_and_controls(
         "voice_talker_list" => {
             app.settings.voice_talker_list = on;
             Some(("voice_talker_list", bit))
+        }
+        "share_my_bus" => {
+            app.settings.share_my_bus = on;
+            omsi_lan::mods::upload::set_sharing(on);
+            Some(("share_my_bus", bit))
         }
         _ => environment::toggle_set_more(app, id, on, bit),
     }

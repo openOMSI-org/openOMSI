@@ -3,6 +3,10 @@
 //! Every text texture is identified by its index in the model's `[texttexture]` list;
 //! materials refer to it with `[useTextTexture] n`.
 
+#[cfg(test)]
+#[path = "texttex/refresh_tests.rs"]
+mod refresh_tests;
+
 use hashbrown::{HashMap, HashSet};
 use omsi_content::font::{Font, FontAtlas};
 use omsi_model::TextTexture;
@@ -91,6 +95,11 @@ impl FontLibrary {
         }
     }
 
+    /// Read the fonts' folders now, so that the first text drawn does not wait for them.
+    pub fn warm(&mut self) {
+        self.index();
+    }
+
     fn index(&mut self) -> &[Font] {
         if self.index.is_none() {
             let mut dirs = if self.only_root {
@@ -111,6 +120,14 @@ impl FontLibrary {
         let mut names: Vec<_> = self.index().iter().map(|f| f.name.clone()).collect();
         names.sort_by_key(|n| n.to_lowercase());
         names
+    }
+
+    /// Explicitly discover newly installed fonts, including ones previously missing.
+    /// Keep decoded working fonts shared by vehicles; never rescan during a frame.
+    pub fn refresh_index(&mut self) {
+        self.index = None;
+        self.atlases.retain(|_, atlas| atlas.is_some());
+        self.images.retain(|_, image| image.is_some());
     }
 
     /// Preserve working originals. Script textures with named cell sizes need the same

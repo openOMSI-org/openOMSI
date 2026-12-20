@@ -111,6 +111,7 @@ impl App {
         } else if self.perf.overlay.started() {
             self.perf.overlay.reset();
         }
+        self.bench_frame(raw_dt);
         let profiling = omsi_cfg::flags::OMSI_PROFILE.is_set();
         if profiling
             && self.perf.profile_mark.is_some()
@@ -142,10 +143,17 @@ impl App {
         let wait_this_frame = (waited - self.perf.governor_wait_prev).max(0.0) as f32;
         self.perf.governor_wait_prev = waited;
         self.optimiser_frame(raw_dt, wait_this_frame);
+        self.min_fps_frame(raw_dt);
         if self.perf.total_frames > 60 {
             if raw_dt > 0.05 {
                 self.perf.spikes += 1;
-                if profiling {
+                // a player's log says where a slow frame went too, at most every 10 s
+                let due = self
+                    .perf
+                    .stutter_logged
+                    .is_none_or(|t| t.elapsed().as_secs() >= 10);
+                if profiling || due {
+                    self.perf.stutter_logged = Some(Instant::now());
                     // where the slow frame went: the stages that took more than 2 ms,
                     // and what no stage accounts for (waiting for the window, the
                     // system, other processes)
@@ -167,11 +175,12 @@ impl App {
                         .map(|(k, v)| format!("{k} {:.0}", v * 1000.0))
                         .collect();
                     log::info!(
-                        "stutter: frame {} took {:.0} ms ({}; outside the stages {:.0} ms)",
+                        "stutter: frame {} took {:.0} ms ({}; outside the stages {:.0} ms; view {})",
                         self.perf.total_frames,
                         raw_dt * 1000.0,
                         list.join(", "),
-                        (raw_dt as f64 - staged).max(0.0) * 1000.0
+                        (raw_dt as f64 - staged).max(0.0) * 1000.0,
+                        self.view
                     );
                 }
             }
@@ -198,7 +207,10 @@ impl App {
                     .perf
                     .generation_since
                     .is_some_and(|t| t.elapsed().as_secs_f32() >= GENERATION_SETTLE);
-                if self.perf.generation_too_slow < GENERATION_SLOW_READINGS && settled {
+                if self.perf.generation_too_slow < GENERATION_SLOW_READINGS
+                    && settled
+                    && self.settings.auto_lighten
+                {
                     self.perf.generation_too_slow = if fps < 30.0 {
                         self.perf.generation_too_slow + 1
                     } else {
@@ -231,7 +243,11 @@ impl App {
                 }
                 if let (Some(r), true) = (self.renderer.as_mut(), free) {
                     let s = r.dynamic_scale();
-                    let mut step = render_scale_step(fps, wait_share);
+                    let aim = crate::platform::MOBILE.then(|| match self.settings.max_fps {
+                        1..=60 => self.settings.max_fps as f32,
+                        _ => 60.0,
+                    });
+                    let mut step = render_scale_step(fps, wait_share, aim);
                     // (up only after two readings in a row ask for it, 10 s: a step down
                     // takes the wait for the card away, and the next reading alone asked
                     // to go up again - a step up and down every 10 s, each one new targets
@@ -280,7 +296,7 @@ impl App {
                         if self.perf.generation_since.is_none() {
                             self.perf.governor_low += 1;
                         }
-                        if self.perf.governor_low >= 2 && fps < 30.0 {
+                        if lightens(self.settings.auto_lighten, self.perf.governor_low, fps) {
                             self.perf.governor_low = 0;
                             // (SSAO, for this drive only; the sun's shadows stay as set:
                             // turned off here, every tree and object stopped casting one
@@ -302,9 +318,8 @@ impl App {
                 }
             }
         }
-        if profiling {
-            self.perf.profile_prev.clone_from(&self.perf.profile);
-        }
+        // every frame: a stutter's stages are this frame's, with or without profiling
+        self.perf.profile_prev.clone_from(&self.perf.profile);
         let dt = raw_dt.min(0.1);
         self.last = now;
         Some(FrameTime { now, raw_dt, dt })
@@ -395,5 +410,29 @@ impl App {
             return false;
         }
         true
+    }
+}
+
+/// Whether a slow card's picture is made lighter now (`Renderer::lighten`): two readings in a
+/// row at the smallest render scale under 30 frames a second, unless the player keeps the
+/// graphics as set (`auto_lighten` off, #4569).
+pub(super) fn lightens(auto_lighten: bool, low_readings: u32, fps: f32) -> bool {
+    auto_lighten && low_readings >= 2 && fps < 30.0
+}
+
+#[cfg(test)]
+mod lighten_tests {
+    #[test]
+    fn a_slow_card_keeps_the_players_graphics_when_asked() {
+        assert!(super::lightens(true, 2, 20.0));
+        assert!(
+            !super::lightens(true, 1, 20.0),
+            "one slow reading is not enough"
+        );
+        assert!(!super::lightens(true, 2, 45.0), "fast enough");
+        assert!(
+            !super::lightens(false, 5, 10.0),
+            "the player keeps the graphics as set"
+        );
     }
 }

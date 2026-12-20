@@ -95,6 +95,29 @@ impl App {
             self.set_mouse_drive(false);
             self.service_msg = Some(("Mouse steering off".into(), 3.0));
         }
+        // Right-click in the F4 map view (before the right button's zoom, which would take
+        // the click when `alt_view` is off): recentre the map camera on the ground under
+        // the cursor, as in OMSI 2's map camera (F4). Only there: the F3 outside view,
+        // which has no map camera, keeps its zoom.
+        if pressed
+            && self.view == "outside"
+            && self.cam.map_camera.is_some()
+            && !self.input.buttons_held.0
+        {
+            if let Some(w) = self.world.as_ref() {
+                if let Some((o, d, _)) = self.cursor_ray_now() {
+                    if let Some(hit) = crate::placing::ground_hit(w, o, glam::DVec3::from(d), 500.0)
+                    {
+                        if let Some(cam) = self.camera.as_mut() {
+                            centre_map_camera(cam, hit);
+                            self.cam.map_camera = Some(cam.clone());
+                        }
+                    }
+                }
+            }
+            self.sync_look_hold();
+            return;
+        }
         if pressed && self.right_zooms() && self.start_both_drag() {
             self.sync_look_hold();
             return;
@@ -403,6 +426,7 @@ impl App {
             if self.view == "outside" {
                 let k = (1.0 + (y0 - y) / 500.0).max(0.05);
                 self.cam.orbit = (v0 * k).clamp(ORBIT_MIN, ORBIT_MAX);
+                self.cam.map_camera = None;
             } else if self.settings.precision_zoom {
                 // precision zoom from the press anchor (drag down zooms in):
                 // the FOV-multiplier curve instead of the linear way, same
@@ -1314,5 +1338,51 @@ mod vr_drag_tests {
         app.input.dragging = false;
         app.on_vr_cursor_moved(506.0, 399.0);
         assert_eq!(app.input.drag_delta, (3.0, -2.0));
+    }
+}
+
+/// The F4 map camera recentred on `hit`: 30 m above it, looking 45 degrees down along its
+/// heading from 30 m back, so that the middle of the picture is the clicked point (30 m
+/// straight above it, the view's centre lay 30 m beyond it on level ground).
+pub(crate) fn centre_map_camera(cam: &mut omsi_render::Camera, hit: glam::DVec3) {
+    const HEIGHT: f64 = 30.0;
+    cam.pitch = -45.0;
+    let fwd = cam.forward().as_dvec3();
+    cam.position = hit - fwd * (HEIGHT / -fwd.z);
+}
+
+#[cfg(test)]
+mod centre_map_camera_tests {
+    use super::centre_map_camera;
+    use glam::DVec3;
+
+    /// After the recentring the centre of the view meets the ground at the clicked point,
+    /// whichever way the camera faces, from 30 m above it.
+    #[test]
+    fn the_view_centre_lands_on_the_clicked_point() {
+        let hit = DVec3::new(1200.5, -340.25, 33.2);
+        for yaw in [0.0f32, 37.0, 90.0, 181.0, 307.0] {
+            let mut cam = omsi_render::Camera {
+                position: DVec3::ZERO,
+                yaw,
+                pitch: -10.0,
+                roll: 0.0,
+                fov_deg: 60.0,
+                near: 0.1,
+                far: 1000.0,
+            };
+            centre_map_camera(&mut cam, hit);
+            assert!(
+                (cam.position.z - hit.z - 30.0).abs() < 1e-6,
+                "{yaw}: {:?}",
+                cam.position
+            );
+            let fwd = cam.forward().as_dvec3();
+            let t = (hit.z - cam.position.z) / fwd.z;
+            let centre = cam.position + fwd * t;
+            assert!((centre - hit).length() < 1e-3, "{yaw}: centre {centre:?}");
+            assert_eq!(cam.pitch, -45.0);
+            assert_eq!(cam.yaw, yaw);
+        }
     }
 }

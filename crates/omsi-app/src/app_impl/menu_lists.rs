@@ -6,9 +6,6 @@ use super::*;
 impl App {
     /// Show one of the menu's lists in the chooser (see `game_lists`).
     pub(crate) fn open_list(&mut self, kind: crate::game_lists::ListKind) {
-        if matches!(kind, crate::game_lists::ListKind::GraphicsConfirm(_)) {
-            crate::game_lists::arm_graphics_confirmation(self);
-        }
         crate::game_lists::forget_page_titles(self);
         // (a search belongs to its list; `chooser_pick` has taken the kind when it goes on)
         if self.menus.list_kind.as_ref().is_some_and(|k| *k != kind) {
@@ -587,6 +584,7 @@ impl App {
                 let t = self.clock.time;
                 let day_start = t - t.rem_euclid(86400.0);
                 self.shift_clock(day_start + (h * 3600 + m * 60 + sec) as f64 - t);
+                crate::admin::waiting_people_for_the_time(self);
                 self.service_msg = Some((
                     omsi_ui::i18n::tr_fill(
                         "Clock: {time}",
@@ -639,6 +637,7 @@ impl App {
     pub(crate) fn close_list(&mut self) {
         self.shell.clear_bus_preview();
         self.shell.ui.dismiss_popups();
+        self.menus.graphics_popup = None;
         // A programmatic close cannot silently keep an unconfirmed graphics preview.
         if self.menus.graphics_before.is_some() {
             crate::game_lists::cancel_graphics_changes(self);
@@ -916,25 +915,7 @@ impl App {
                 }
             }
             KeyCode::Escape if self.menus.graphics_before.is_some() => {
-                let kind = self.menus.list_kind.clone();
-                match kind {
-                    Some(crate::game_lists::ListKind::GraphicsConfirm(tab)) => {
-                        crate::game_lists::cancel_graphics_changes(self);
-                        self.open_list(crate::game_lists::ListKind::Options(tab));
-                    }
-                    Some(crate::game_lists::ListKind::Options(tab)) => {
-                        self.open_list(crate::game_lists::ListKind::GraphicsConfirm(tab));
-                    }
-                    _ => {
-                        self.open_list(crate::game_lists::ListKind::GraphicsConfirm(
-                            crate::game_lists::tab_of(
-                                self,
-                                crate::game_lists::ListKind::Options(0),
-                                "Graphics",
-                            ),
-                        ));
-                    }
-                }
+                crate::game_lists::open_graphics_popup(self);
             }
             KeyCode::Escape => {
                 if self.menus.tours_list() {

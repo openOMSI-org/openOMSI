@@ -30,7 +30,7 @@
 //!                                                three are empty unless the host challenged the move of
 //!                                                an address; the hardware id is empty until the host's
 //!                                                REALM came, `-` when the player does not send one)
-//! WELCOME|<proto>|<id>|<session>|<host name>|<map>|<date>|<time>|<weather>|<season>|<players>|<secret>|<nonce>
+//! WELCOME|<proto>|<id>|<session>|<host name>|<map>|<date>|<time>|<weather>|<season>|<players>|<secret>|<nonce>|<optional badge host key>|<optional host signature>
 //!                                                host → client
 //! CHALLENGE|<challenge>                          host → client (a known nonce from a new address)
 //! REALM|<realm>                                  host → client (a hello with an empty hardware id): the
@@ -114,6 +114,7 @@ mod discovery;
 mod host_ports;
 pub mod hostkey;
 pub mod official;
+mod player_badge;
 pub mod remote_text;
 pub mod tunnel;
 pub mod ws;
@@ -1497,6 +1498,7 @@ pub struct LanSession {
     ban_realm: Option<String>,
     /// Commands for this game (`command`): (from, text).
     commands: Vec<(u32, String)>,
+    badges: player_badge::Badges,
     /// How fast the session's clock runs (the host's time speed; a client: the host's as
     /// its clock messages say).
     pub clock_speed: f64,
@@ -1629,6 +1631,7 @@ impl LanSession {
             realm_answered: false,
             ban_realm: None,
             commands: Vec::new(),
+            badges: player_badge::Badges::new(role == Role::Host),
             clock_speed: 1.0,
         }
     }
@@ -1958,13 +1961,19 @@ impl LanSession {
                     return;
                 }
                 if to == self.my_id {
-                    self.commands.push((sender, text));
+                    if !self.badge_command(sender, &text) {
+                        self.commands.push((sender, text));
+                    }
                 } else if let Some(a) = self.peers.get(&to).and_then(|p| p.addr) {
                     self.send(format!("CMD|{sender}|{to}|{text}").as_bytes(), a);
                 }
             }
             Role::Client => {
-                if Some(from) == self.host && to == self.my_id && self.commands.len() < 64 {
+                if Some(from) == self.host
+                    && to == self.my_id
+                    && !self.badge_command(sender, &text)
+                    && self.commands.len() < 64
+                {
                     self.commands.push((sender, text));
                 }
             }
@@ -2313,7 +2322,13 @@ impl LanSession {
         // (after the rebind proof; a host before the identifier ignores a field it does not know)
         msg.push_str(&format!("|{hw}|wait-v1"));
         for h in to {
-            self.send(msg.as_bytes(), h);
+            let endpoint = ws::badge::client_endpoint(h).unwrap_or_else(|| Some(h.to_string()));
+            let extended = endpoint.map(|ep| format!("{msg}|badge-v2|{ep}"));
+            let hello = extended
+                .as_deref()
+                .filter(|m| m.len() <= MAX_DATAGRAM)
+                .unwrap_or(&msg);
+            self.send(hello.as_bytes(), h);
         }
     }
 
@@ -2518,6 +2533,7 @@ impl LanSession {
             self.lost_at = Some(now);
         }
         self.check_join_timeout();
+        self.tick_badges();
         self.hide_far_parked(mine);
         gone
     }
@@ -3538,7 +3554,12 @@ impl LanSession {
                 p.hwid = hwid;
             }
         }
-        self.send_welcome(id, from, asked != "-" && !asked.is_empty());
+        self.send_welcome(
+            id,
+            from,
+            asked != "-" && !asked.is_empty(),
+            (field(parts, 15) == "badge-v2").then(|| field(parts, 16)),
+        );
         if let Some(here) = here {
             self.send(
                 format!("NOTE|In this session: {}", clean_text(&here, 200)).as_bytes(),
@@ -3599,6 +3620,11 @@ impl LanSession {
             .unwrap_or(1)
             .min(MAX_PEERS + 1);
         let first = !self.connected;
+        // (back after a time out, or under another number: the host's streams of our sounds
+        // start anew, and ours to it with a new epoch, #2858)
+        if first || self.my_id != id {
+            self.sounds = sounds::Sync::default();
+        }
         if self.host != Some(from) {
             self.host = Some(from);
             if self.candidates.len() > 1 {
@@ -3615,6 +3641,7 @@ impl LanSession {
         self.answer = None;
         self.session = session;
         self.connected = true;
+        self.badge_welcome(parts, from);
         self.waiting_for_slot = false;
         self.lost_at = None;
         if was_timed_out {
