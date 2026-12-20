@@ -135,6 +135,7 @@ impl Web {
                 "restart": s.restart,
                 "max_restarts": s.max_restarts,
                 "root_ok": crate::is_omsi_root(&s.root),
+                "root_missing": crate::missing_original(&s.root),
             },
             "server_cfg": cfg,
             "server_cfg_exists": s.config.is_file(),
@@ -146,7 +147,10 @@ impl Web {
     fn start(&self) -> Result<Value, String> {
         let s = self.settings();
         if !crate::is_omsi_root(&s.root) {
-            return Err("choose a complete OMSI 2 folder first".into());
+            return Err(format!(
+                "choose the folder of a complete original OMSI 2 first (missing: {})",
+                crate::missing_original(&s.root).join(", ")
+            ));
         }
         self.sup.set_plan(s.plan(false));
         self.sup.start();

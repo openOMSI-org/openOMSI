@@ -69,7 +69,16 @@ fn main() -> Result<()> {
     }
     let simulation = !free_roam;
     let root = PathBuf::from(root);
-    anyhow::ensure!(root.is_dir(), "OMSI root must be an installed directory");
+    // openOMSI plays on the original game's content, as the game itself does: no server on
+    // anything but a complete installation of OMSI 2 (every player needs the same base)
+    let missing = omsi_cfg::missing_original_essentials(&root);
+    if !missing.is_empty() {
+        bail!(
+            "The original OMSI 2 was not found in {}.\nopenomsi-server needs a complete installation of the original game (any version): the folder with Omsi.exe, maps and Vehicles in it.\nMissing: {}",
+            root.display(),
+            missing.join(", ")
+        );
+    }
     let config = PathBuf::from(config);
     if let Some(dir) = config.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
@@ -109,7 +118,7 @@ fn main() -> Result<()> {
         None,
         omsi_server::population::MAX_EXPERIMENTAL_TRAFFIC,
         env!("CARGO_PKG_VERSION"),
-        &|_, _| String::new(),
+        &|root, map| omsi_map::airports::nearest_airport(&root.to_string_lossy(), map),
     )?;
     if simulation {
         runtime::simulated_roam(&root, &plan, max_ticks)

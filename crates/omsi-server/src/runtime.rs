@@ -142,9 +142,10 @@ pub fn allow_free_roam(cfg: &ServerCfg) -> Result<()> {
     // A headless process has no authoritative parked-vehicle model yet.
     // Maps, approved fleet packages and client uploads are independent,
     // explicit opt-ins validated against the actual configuration file.
+    // (as the game's server: parked buses are the players' uploads)
     ensure!(
-        cfg.parked_buses <= 32 && (cfg.parked_buses == 0 || cfg.accept_uploads),
-        "experimental parked_buses requires accept_uploads=1 and no more than 32 buses"
+        cfg.parked_buses == 0 || cfg.accept_uploads,
+        "parked_buses needs accept_uploads = 1"
     );
     ensure!(
         cfg.vehicles
@@ -156,10 +157,6 @@ pub fn allow_free_roam(cfg: &ServerCfg) -> Result<()> {
     // listing. Both remain explicit operator opt-ins via server.cfg.
     // This host has a real clock and an asynchronous METAR relay; neither
     // feature needs a renderer or native vehicle-script authority.
-    ensure!(
-        !cfg.metar_sync || cfg.metar_station.len() == 4,
-        "native METAR requires a four-letter metar_station in server.cfg"
-    );
     // Voice/radio is transported as validated, rate-limited opaque LAN packets;
     // the native host already applies server.cfg's policy without audio devices.
     // Self-teleport requests use the same authenticated per-player gate as LAN.
@@ -179,8 +176,8 @@ pub fn allow_simulated_roam(cfg: &ServerCfg) -> Result<()> {
         "experimental CPU simulation supports no more than {MAX_EXPERIMENTAL_TRAFFIC} ordinary AI cars"
     );
     ensure!(
-        cfg.ai_limits.max_humans.unwrap_or(64) <= 2_000,
-        "experimental CPU simulation supports no more than 2000 humans"
+        cfg.ai_limits.max_humans.unwrap_or(64) <= 4_096,
+        "ai_max_humans is at most 4096"
     );
     Ok(())
 }
@@ -1053,7 +1050,10 @@ fn run(
     let mut clock = initial_time;
     let mut last_authoritative = initial_time;
     let mut weather_state = crate::weather::NativeWeather::new(
-        cfg.metar_sync.then(|| cfg.metar_station.clone()),
+        // (the station startup chose: server.cfg's, or the airport nearest the map)
+        cfg.metar_sync
+            .then(|| crate::startup::SERVER_METAR.get().cloned().flatten())
+            .flatten(),
         weather.unwrap_or_default(),
     );
     let mut n = 0_u64;
@@ -1205,6 +1205,10 @@ fn run(
         }
         if report.elapsed() >= Duration::from_secs(1) {
             let counts = live_world_counts(&sim, simulated, live_cfg.passengers);
+            // where the AI timetable buses are, for GET /buses when share_ai is on
+            if let Some(timetable) = schedule.as_ref() {
+                omsi_lan::gateway::update_server_ai_buses(&timetable.sim.ai_bus_rows(&sim.traffic));
+            }
             admin::publish_status(
                 net.session_mut(),
                 &mut admin_state,
@@ -1397,7 +1401,7 @@ mod tests {
     }
 
     #[test]
-    fn experimental_simulation_admission_is_explicit_and_still_private() {
+    fn simulation_admission_follows_the_server_cfg_limits() {
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
@@ -1413,9 +1417,9 @@ mod tests {
         cfg.traffic = MAX_EXPERIMENTAL_TRAFFIC + 1;
         assert!(allow_simulated_roam(&cfg).is_err());
         cfg.traffic = 8;
-        cfg.ai_limits.max_humans = Some(2_000);
+        cfg.ai_limits.max_humans = Some(4_096);
         assert!(allow_simulated_roam(&cfg).is_ok());
-        cfg.ai_limits.max_humans = Some(2_001);
+        cfg.ai_limits.max_humans = Some(4_097);
         assert!(allow_simulated_roam(&cfg).is_err());
         cfg.ai_limits.max_humans = Some(64);
         cfg.accept_uploads = true;

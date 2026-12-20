@@ -61,9 +61,17 @@ fn parse() -> Result<Args> {
     Ok(a)
 }
 
-/// Is `dir` an OMSI 2 installation (its maps and vehicles)?
+/// What `dir` lacks of a complete original OMSI 2 (the game's own test); empty when it is one.
+pub fn missing_original(dir: &Path) -> Vec<String> {
+    if dir.as_os_str().is_empty() {
+        return vec!["Omsi.exe".into()];
+    }
+    omsi_cfg::missing_original_essentials(dir)
+}
+
+/// Is `dir` a complete installation of the original OMSI 2?
 pub fn is_omsi_root(dir: &Path) -> bool {
-    !dir.as_os_str().is_empty() && dir.join("maps").is_dir() && dir.join("Vehicles").is_dir()
+    missing_original(dir).is_empty()
 }
 
 /// The maps installed in `root` (and in the content folder), as server.cfg names them.
@@ -137,8 +145,9 @@ fn main() -> Result<()> {
 fn terminal(s: Settings) -> Result<()> {
     if !is_omsi_root(&s.root) {
         bail!(
-            "{:?} is not an OMSI 2 folder: give it with --root (or OMSI_ROOT)",
-            s.root
+            "{:?} is not a complete original OMSI 2 (missing: {}): give its folder with --root (or OMSI_ROOT)",
+            s.root,
+            missing_original(&s.root).join(", ")
         );
     }
     println!(

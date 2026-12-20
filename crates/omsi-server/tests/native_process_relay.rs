@@ -16,6 +16,19 @@ fn write(path: &Path, content: &str) {
     fs::write(path, content).unwrap();
 }
 
+/// The files and folders the server looks for before it starts (a complete original OMSI 2,
+/// `omsi_cfg::ORIGINAL_ESSENTIALS`), made empty: the fixture is synthetic content.
+fn stub_original(root: &Path) {
+    for rel in omsi_cfg::ORIGINAL_ESSENTIALS {
+        let path = root.join(rel);
+        if rel.contains('.') {
+            write(&path, "");
+        } else {
+            fs::create_dir_all(&path).unwrap();
+        }
+    }
+}
+
 fn unused_port() -> u16 {
     TcpListener::bind("127.0.0.1:0")
         .unwrap()
@@ -59,6 +72,7 @@ fn start_fixture_with_chrono(
         "openomsi-native-udp-{}-{nanos}",
         std::process::id()
     ));
+    stub_original(&root);
     let map = root.join("Maps/Fixture");
     write(
         &map.join("global.cfg"),

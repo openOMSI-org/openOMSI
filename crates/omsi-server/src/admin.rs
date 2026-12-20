@@ -210,6 +210,7 @@ pub fn info_of(cfg: &ServerCfg, version: &str) -> omsi_net::ws::ServerInfo {
         fleet_version: 0,
         reached_at: String::new(),
         players_public: cfg.share_positions,
+        ai_buses_public: cfg.share_ai,
         player_list: Vec::new(),
         local_admin_password: cfg.admin_password.clone(),
         direct: Some(cfg.public_address.clone())

@@ -12,6 +12,19 @@ fn write(path: &Path, content: &str) {
     fs::write(path, content).unwrap();
 }
 
+/// The files and folders the server looks for before it starts (a complete original OMSI 2,
+/// `omsi_cfg::ORIGINAL_ESSENTIALS`), made empty: the fixture is synthetic content.
+fn stub_original(root: &Path) {
+    for rel in omsi_cfg::ORIGINAL_ESSENTIALS {
+        let path = root.join(rel);
+        if rel.contains('.') {
+            write(&path, "");
+        } else {
+            fs::create_dir_all(&path).unwrap();
+        }
+    }
+}
+
 /// server.cfg deliberately clamps port=0 to 1. Pick an actual unprivileged
 /// free TCP port for the host and gateway instead.
 fn free_port() -> u16 {
@@ -27,6 +40,7 @@ fn native_server_boots_a_cpu_map_and_stops_after_bounded_ticks() {
         .as_nanos();
     let root =
         std::env::temp_dir().join(format!("openomsi-headless-{}-{nanos}", std::process::id()));
+    stub_original(&root);
     let map = root.join("Maps/Fixture");
     write(
         &map.join("global.cfg"),
@@ -138,4 +152,26 @@ fn native_server_boots_a_cpu_map_and_stops_after_bounded_ticks() {
         "{diagnostic}"
     );
     let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn the_server_refuses_a_folder_that_is_not_the_original_omsi_2() {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let root =
+        std::env::temp_dir().join(format!("openomsi-no-omsi-{}-{nanos}", std::process::id()));
+    fs::create_dir_all(root.join("maps")).unwrap();
+    fs::create_dir_all(root.join("Vehicles")).unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_openomsi-server"))
+        .arg(&root)
+        .arg(root.join("server.cfg"))
+        .output()
+        .unwrap();
+    let _ = fs::remove_dir_all(&root);
+    assert!(!out.status.success());
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(said.contains("original OMSI 2"), "{said}");
+    assert!(said.contains("Omsi.exe"), "{said}");
 }

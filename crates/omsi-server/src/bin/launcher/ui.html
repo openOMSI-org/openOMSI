@@ -150,7 +150,7 @@ const PT = {
   traffic: "Tráfego IA", timetable: "Ônibus de horário", passengers: "Passageiros", tunnel: "Túnel pela internet",
   password: "Senha de admin (mínimo 12 caracteres; vazio mantém)", log: "Saída",
   running: "Rodando", stopped: "Parado", waiting: "Reiniciando em", rootOk: "Pasta do OMSI 2 encontrada.",
-  rootBad: "Isso não parece uma instalação completa do OMSI 2 (falta maps ou Vehicles).", pwSet: "Senha definida.",
+  rootBad: "Não é um OMSI 2 original completo. Falta:", pwSet: "Senha definida.",
   pwUnset: "Sem senha: ninguém administra de longe.", saved: "Salvo.", savedRestart: "Salvo. Reinicie o servidor pra valer.",
   noCfg: "O server.cfg ainda não existe: ele é criado com os padrões ao salvar ou ao iniciar."
 };
@@ -187,7 +187,9 @@ function fill(v) {
   $("led-line").textContent = s.running ? "▶" : "■";
   $("led-text").textContent = (c.name || "openOMSI") + (c.map ? "  ·  " + c.map.replace(/^maps\//, "").replace(/\/global\.cfg$/, "") : "");
   note(s.note || (!v.server_cfg_exists ? T("noCfg", "server.cfg does not exist yet: it is written with its defaults when you save or start.") : ""));
-  $("root-check").textContent = st.root_ok ? T("rootOk", "OMSI 2 folder found.") : T("rootBad", "That does not look like a complete OMSI 2 installation (maps or Vehicles missing).");
+  $("root-check").textContent = st.root_ok ? T("rootOk", "OMSI 2 folder found.")
+    : T("rootBad", "Not a complete original OMSI 2. Missing:") + " " + st.root_missing.join(", ");
+  $("start").disabled = $("start").disabled || !st.root_ok;
   $("pw-state").textContent = c.admin_password_set ? T("pwSet", "Password set.") : T("pwUnset", "No password: nobody administers from afar.");
   const log = $("log"), atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
   log.textContent = v.lines.join("\n");
