@@ -34,6 +34,7 @@ pub mod junctions;
 pub mod lateral;
 #[cfg(test)]
 mod lateral_tests;
+pub mod laws;
 pub mod light_paths;
 pub mod lights;
 #[cfg(test)]
@@ -138,6 +139,9 @@ pub struct TrafficSim {
     /// of a stop changes to a free neighbouring lane at once, instead of stopping and
     /// letting the bus out (OMSI's behaviour). Off by default.
     pub yield_out_lane_change: bool,
+    /// The rules of the map's country that OMSI's traffic does not keep
+    /// (`[openomsi_traffic]`); none by default.
+    pub laws: laws::TrafficLaws,
     /// Tiles whose lanes the network has (lanes stay once they are in).
     pub lane_tiles: hashbrown::HashSet<(i32, i32)>,
     /// Counts the times tiles brought their lanes: whoever resolved something against the

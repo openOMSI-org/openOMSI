@@ -8,6 +8,7 @@ import { call, contentUrl } from '../api.js';
 import { Button, Dialog } from '../ui.js';
 import { tourId, choose, realTime, realDate, launcherLayout } from '../data.js';
 import { DriveMode } from './drive-mode.js';
+import { OptimiseSuggestion } from './optimise.js';
 import { ClassicDrive } from './drive-classic.js';
 import { LayoutDrive } from './drive-layouts.js';
 
@@ -99,7 +100,7 @@ export function chooseTour(x, trip) {
 export function DrivePage() {
   useStore();
   const layout = launcherLayout();
-  return html`<${DriveMode} />${layout === 'classic' ? html`<${ClassicDrive} />` : html`<${LayoutDrive} layout=${layout} />`}`;
+  return html`<${OptimiseSuggestion} /><${DriveMode} />${layout === 'classic' ? html`<${ClassicDrive} />` : html`<${LayoutDrive} layout=${layout} />`}`;
 }
 
 // the player's notes on maps and buses (#1791): read once, saved as they are typed

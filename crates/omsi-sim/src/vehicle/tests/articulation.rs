@@ -1137,7 +1137,7 @@ fn a_two_axle_rear_section_springs_on_both_axles() {
 
 /// A rear section of 7.2 t whose joint is 4.6 m ahead of its axle and 4.2 m ahead of its
 /// centre of gravity (the GN92's), behind the plain coupling test type.
-fn swinging_rear() -> VehicleType {
+pub(super) fn swinging_rear() -> VehicleType {
     let mut rear = (*coupling_test_type(None)).clone();
     rear.def.mass = 7.2;
     rear.def.moment_of_inertia = [300.0, 60.0, 280.0];
