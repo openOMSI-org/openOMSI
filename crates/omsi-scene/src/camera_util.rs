@@ -329,8 +329,10 @@ pub fn mirror_tier(need: f32, ceiling: u32) -> u32 {
     t.min(ceiling).max(64)
 }
 
-/// Desired tier from measured needs, or None: without a primary need (main
-/// view or panel) there is no resize at all. Unknown UV coverage never shrinks.
+/// Desired tier from measured needs, or None. Without a primary need (main
+/// view or panel) nothing shrinks, and a texture shrunk earlier goes back to
+/// the ceiling: shrunk from the outside view, it stayed blurry in the cab (#5022).
+/// Unknown UV coverage never shrinks.
 pub fn mirror_desired_tier(
     primary_need: Option<f32>,
     other_need: f32,
@@ -338,7 +340,10 @@ pub fn mirror_desired_tier(
     ceiling: u32,
     uv_unknown: bool,
 ) -> Option<u32> {
-    let desired = mirror_tier(primary_need?.max(other_need), ceiling);
+    let Some(primary_need) = primary_need else {
+        return (current < ceiling).then_some(ceiling);
+    };
+    let desired = mirror_tier(primary_need.max(other_need), ceiling);
     Some(if uv_unknown {
         desired.max(current)
     } else {
@@ -969,11 +974,14 @@ mod mirror_footprint_tests {
     }
 
     #[test]
-    fn without_a_primary_measurement_a_mirror_never_resizes() {
-        // seen only as 5 px inside another mirror (VR/triple: no primary view):
-        // no shrink to 64, and no grow from a large secondary need either
-        assert_eq!(mirror_desired_tier(None, 5.0, 512, 2048, false), None);
-        assert_eq!(mirror_desired_tier(None, 800.0, 512, 2048, false), None);
+    fn without_a_primary_measurement_a_mirror_never_shrinks() {
+        // seen only as 5 px inside another mirror (VR/triple: no primary view): no shrink
+        assert_eq!(mirror_desired_tier(None, 5.0, 2048, 2048, false), None);
+        assert_eq!(mirror_desired_tier(None, 800.0, 2048, 2048, false), None);
+        // shrunk in another view, then no longer measured: back to the ceiling (#5022)
+        assert_eq!(mirror_desired_tier(None, 5.0, 64, 512, false), Some(512));
+        // a ceiling lowered under the current size is not this path's to apply
+        assert_eq!(mirror_desired_tier(None, 5.0, 1024, 512, false), None);
         // a primary need of 5 px does allow the shrink path
         assert_eq!(
             mirror_desired_tier(Some(5.0), 0.0, 512, 2048, false),
