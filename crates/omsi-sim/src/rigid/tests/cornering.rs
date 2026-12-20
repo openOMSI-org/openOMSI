@@ -208,7 +208,9 @@ fn a_tag_axle_runs_singles_and_a_centre_axle_twins() {
 }
 
 /// A coupled part's front-most axle is no steer axle (the front's steers): an articulated
-/// bus's rear section on its one driven axle runs twins.
+/// bus's rear section on its one driven axle runs twins. Shod as the train runs it, a light
+/// rear section (3.45 t of its own, a stock-sized front of 11 t ahead of it) runs twins too:
+/// its axle carries the train's drive and weight, so the train's empty mass decides.
 #[test]
 fn a_rear_sections_axle_runs_twins() {
     let mut rear = bus();
@@ -219,4 +221,20 @@ fn a_rear_sections_axle_runs_twins() {
     });
     let body = RigidBody::from_definition(&rear, &[]);
     assert!(body.wheels.iter().all(|wheel| wheel.twin_tyres));
+    rear.mass = 3.45;
+    let mut body = RigidBody::from_definition(&rear, &[]);
+    assert!(
+        body.wheels.iter().all(|wheel| !wheel.twin_tyres),
+        "on its own mass, below 5 t"
+    );
+    body.shoe_for_train(&rear, 3_450.0 + 11_000.0);
+    assert!(
+        body.wheels.iter().all(|wheel| wheel.twin_tyres),
+        "as the train runs it"
+    );
+    body.shoe_for_train(&rear, 3_450.0 + 1_000.0);
+    assert!(
+        body.wheels.iter().all(|wheel| !wheel.twin_tyres),
+        "a light train's"
+    );
 }

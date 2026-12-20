@@ -35,16 +35,22 @@ pub(super) const TWIN_TYRE_MASS: f32 = 5_000.0;
 /// twins; a non-driven axle ahead of a driven one (an articulated bus's centre axle), or on a
 /// part driven by another (a pusher's front section, a puller's rear section, a trailer),
 /// twins; one behind every driven axle (a tag axle) single. A vehicle of [`TWIN_TYRE_MASS`]
-/// or less runs single tyres. The fitments: the Mercedes-Benz Citaro G (Technical
+/// or less empty (`empty_kg`: a coupled part's is the whole train's, front and parts, whose
+/// drive and weight its axles carry; a lone vehicle's its own) runs single tyres. The fitments: the Mercedes-Benz Citaro G (Technical
 /// information, p. 4) carries 7245 kg on its front axle, 10 000 kg on its centre axle and
 /// 13 000 kg on its drive axle, all on 275/70 R 22.5; the CapaCity L's trailing axle 6930 kg
 /// (Facts CapaCity). Two single 275/70 R 22.5 (load index 152, 3550 kg each) carry 7100 kg:
 /// the front and the tag axle run singles, the centre and the drive axle need four tyres.
-pub(super) fn runs_twin_tyres(def: &omsi_vehicle::Vehicle, axle: usize, steer_axle: bool) -> bool {
+pub(super) fn runs_twin_tyres(
+    def: &omsi_vehicle::Vehicle,
+    axle: usize,
+    steer_axle: bool,
+    empty_kg: f32,
+) -> bool {
     let Some(this) = def.axles.get(axle) else {
         return false;
     };
-    if def.mass_kg() <= TWIN_TYRE_MASS || steer_axle {
+    if empty_kg <= TWIN_TYRE_MASS || steer_axle {
         return false;
     }
     if this.driven {
