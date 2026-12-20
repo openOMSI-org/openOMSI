@@ -100,15 +100,13 @@ pub(crate) struct Args {
     /// takes its list from server.cfg's `vehicles` instead.
     #[arg(long)]
     pub(crate) session_buses: Option<String>,
-    /// Dedicated server: host a session from this server.cfg (written with the defaults when
-    /// missing), with no window, no sound and no graphics card.
-    #[arg(long)]
+    /// Gone: the dedicated server is `openomsi-server` now (only read to say so).
+    #[arg(long, hide = true)]
     pub(crate) server: Option<PathBuf>,
-    /// Dedicated server: this map instead of server.cfg's `map` (maps/<folder>/global.cfg).
-    #[arg(long)]
+    /// Gone with --server.
+    #[arg(long, hide = true)]
     pub(crate) server_map: Option<String>,
-    /// Print the installed maps (as server.cfg names them), one a line, and end: for a
-    /// server's start script. With --server, a missing server.cfg is written first.
+    /// Print the installed maps (as server.cfg names them), one a line, and end.
     #[arg(long)]
     pub(crate) list_maps: bool,
     /// Your name as the other players see it.

@@ -237,6 +237,9 @@ pub(crate) fn ui_language(code: &str) {
     omsi_sim::vehicle_api::set_locale(iso);
 }
 
+/// What `openomsi --server` says now.
+const SERVER_MOVED: &str = "openomsi --server is gone: the dedicated server is openomsi-server, a program of its own. Start openomsi-server-launcher (a window, or --cli in a terminal or Docker), or openomsi-server <OMSI 2 folder> <server.cfg>. See docs/DEDICATED-SERVER.md.";
+
 #[rustfmt::skip]
 const MISSING_ORIGINAL: &str = "The original OMSI 2 was not found.\n\n\
     openOMSI needs a complete installation of the original game (any version). \
@@ -379,7 +382,7 @@ pub fn run() -> Result<()> {
     // Started by a double click or with no arguments at all: that is the launcher's job.
     // The launcher itself runs the game with a full command line (--no-menu, --map, ...).
     let bare = std::env::args().len() == 1;
-    let Some((args, server_cfg)) = prepare(args, bare)? else { return Ok(()) };
+    let Some(args) = prepare(args, bare)? else { return Ok(()) };
     if bare && !args.menu {
         // the launcher, another program (it starts the game again with a full command
         // line): OMSI_LAUNCHER=<program>, else the desktop launcher beside the game
@@ -393,7 +396,7 @@ pub fn run() -> Result<()> {
         .only_cleanup_when(|| !omsi_launcher_lib::instances::list().iter().any(|game| {
             game.running && game.pid != std::process::id()
         }));
-    let Some(app) = make_app(args, server_cfg)? else { return Ok(()) };
+    let Some(app) = make_app(args)? else { return Ok(()) };
     // a game session's start goes into the start guard's journal (a version whose sessions
     // keep failing before their first frames is healed at the launcher's next start)
     if app.args.server.is_none() {
@@ -441,7 +444,7 @@ fn discover_root(args: &mut Args, find: impl FnOnce() -> Option<PathBuf>) -> boo
 /// installation and the content roots (mods, archives). None when the program has
 /// nothing more to do (a fatal error was shown).
 #[rustfmt::skip]
-pub(crate) fn prepare(mut args: Args, bare: bool) -> Result<Option<(Args, Option<server::ServerCfg>)>> {
+pub(crate) fn prepare(mut args: Args, bare: bool) -> Result<Option<Args>> {
     optimiser::recover_cut_short();
     ui_language(&settings::Settings::load().language);
     units::Units::from_setting(&settings::Settings::load().units).set();
@@ -450,26 +453,12 @@ pub(crate) fn prepare(mut args: Args, bare: bool) -> Result<Option<(Args, Option
     mt::enable(settings::Settings::load().machine_translation && args.server.is_none());
     // whether our bus goes to the servers we join (`share_my_bus`), for every way the game runs
     omsi_lan::mods::upload::set_sharing(settings::Settings::load().share_my_bus);
-    // the dedicated server: server.cfg decides the world, the rest is a host without a window
-    let server_cfg = match args.server.clone() {
-        // (a start script asking for the maps: server.cfg written when missing, nothing more
-        // of a server's start - no METAR report fetched)
-        Some(p) if args.list_maps => {
-            if let Err(e) = server::ServerCfg::load(&p, game_lists::TRAFFIC_MAX) {
-                eprintln!("server: {e:#}");
-                std::process::exit(2);
-            }
-            None
-        }
-        Some(p) => match server::prepare(&mut args, &p) {
-            Ok(c) => Some(c),
-            Err(e) => {
-                eprintln!("server: {e:#}");
-                std::process::exit(2);
-            }
-        },
-        None => None,
-    };
+    // the dedicated server is a program of its own (`openomsi-server`, kept running by
+    // `openomsi-server-launcher`); the game hosts a session from its own menu only
+    if args.server.is_some() {
+        eprintln!("{SERVER_MOVED}");
+        std::process::exit(2);
+    }
     // the scripts' `random` differs from session to session (starting air pressure, part
     // lifetimes ...); OMSI_SEED=n repeats a session's numbers
     let seed = omsi_cfg::flags::OMSI_SEED
@@ -496,7 +485,7 @@ pub(crate) fn prepare(mut args: Args, bare: bool) -> Result<Option<(Args, Option
             // the same base whatever copy of OMSI 2 they own
             let missing = omsi_cfg::missing_original_essentials(&args.root);
             let text = omsi_ui::tr(MISSING_ORIGINAL).replace("{folder}", &args.root.display().to_string()).replace("{missing}", &missing.join(", "));
-            if server_cfg.is_some() || args.list_maps {
+            if args.list_maps {
                 eprintln!("{text}");
             } else {
                 fatal_dialog(&omsi_ui::tr("openOMSI cannot start"), &text);
@@ -508,7 +497,7 @@ pub(crate) fn prepare(mut args: Args, bare: bool) -> Result<Option<(Args, Option
             std::process::exit(1);
         }
     }
-    if let Some(memo) = root_memo().filter(|_| is_omsi_root(&args.root) && server_cfg.is_none() && args.pack_map.is_none()) {
+    if let Some(memo) = root_memo().filter(|_| is_omsi_root(&args.root) && args.pack_map.is_none()) {
         let _ = std::fs::write(memo, args.root.to_string_lossy().as_bytes());
     }
     // content roots: the game's own folder (mods) first, then the original installation
@@ -545,21 +534,13 @@ pub(crate) fn prepare(mut args: Args, bare: bool) -> Result<Option<(Args, Option
         }
         std::process::exit(0);
     }
-    // a server's map must be installed: said now, with the maps there are, rather than as
-    // a file the loading could not read
-    if server_cfg.is_some() {
-        if let Err(e) = server::check_map(&args) {
-            eprintln!("server: {e}");
-            std::process::exit(2);
-        }
-    }
-    Ok(Some((args, server_cfg)))
+    Ok(Some(args))
 }
 
 /// The game for `args`, ready for its window; None when there is no window to open (a
 /// picture or a model was written instead).
 #[rustfmt::skip]
-pub(crate) fn make_app(mut args: Args, server_cfg: Option<server::ServerCfg>) -> Result<Option<App>> {
+pub(crate) fn make_app(mut args: Args) -> Result<Option<App>> {
     if let (Some(map), Some(to)) = (args.pack_map.clone(), args.pack_to.clone()) {
         omsi_lan::map_pack::run(&map, &to)?;
         return Ok(None);
@@ -602,7 +583,7 @@ pub(crate) fn make_app(mut args: Args, server_cfg: Option<server::ServerCfg>) ->
     if args.export_glb.is_none() && args.lan_join.is_none() {
         place_on_duty(&mut args);
     }
-    if server_cfg.is_none() && args.export_glb.is_none() {
+    if args.export_glb.is_none() {
         omsi_platform::diagnostics::game_started();
     }
     let settings = settings::Settings::load();
@@ -623,18 +604,6 @@ pub(crate) fn make_app(mut args: Args, server_cfg: Option<server::ServerCfg>) ->
     } else {
         None
     };
-    // Match the actual session admission limit to the dedicated server configuration.
-    if let (Some(cfg), Some(l)) = (server_cfg.as_ref(), lan.as_mut()) {
-        l.set_peer_limit(cfg.max_players);
-    }
-    // a dedicated server without its session has nobody to serve: why, and the end (it went
-    // on running alone, unreachable, with a warning among the log's lines)
-    if server_cfg.is_some() && lan.is_none() {
-        // Do not pass the password-bearing server configuration to diagnostics.
-        // The failed bind above already reports the candidate port and socket error.
-        eprintln!("server: cannot open the session (the line above says why): another server or program uses the UDP/TCP port, or the system refuses it. Stop the other one, or choose another `port` in the server configuration.");
-        std::process::exit(3);
-    }
     // turned away at the door (banned, full, another version): no game to play there
     if lan.as_ref().and_then(lan::turned_away).is_some() {
         log::info!("game ends");
@@ -653,40 +622,11 @@ pub(crate) fn make_app(mut args: Args, server_cfg: Option<server::ServerCfg>) ->
         lan::take_host_map(&mut c, l);
         args.take_lan_config(&c);
     }
-    if let (Some(cfg), Some(l)) = (server_cfg.as_ref(), lan.as_ref()) {
-        lan::open_public_gateway(l, server::info_of(cfg, &args.root), cfg.web_port, cfg.tunnel);
-        server::announce_fleet(cfg, &args.root);
-        lan::publish_vehicles(args.root.clone(), cfg.vehicles.clone());
-        server::start_public_list(cfg);
-        if cfg.tunnel {
-            // the address to give the players, as soon as cloudflared says it
-            std::thread::spawn(|| {
-                let start = std::time::Instant::now();
-                let (mut said, mut warned) = (None, false);
-                // (said again when it changes: a tunnel that ended or never answered is replaced)
-                loop {
-                    let now = lan::tunnel_url();
-                    if now.is_some() && now != said {
-                        println!("\n  Server address for the players: {}\n  (Multiplayer -> Servers -> Add)\n", now.as_deref().unwrap_or_default());
-                        said = now;
-                    } else if said.is_none() && !warned && start.elapsed().as_secs() > 60 {
-                        println!("  No tunnel address (is cloudflared installed?): players join at this machine's address and the UDP port");
-                        warned = true;
-                    }
-                    std::thread::sleep(std::time::Duration::from_secs(1));
-                }
-            });
-        }
-    }
-    // a host's clock runs at its time speed (a server's: its server.cfg)
-    if let (Some(l), None) = (lan.as_mut(), server_cfg.as_ref()) {
+    // a host's clock runs at its time speed
+    if let Some(l) = lan.as_mut() {
         if l.role == omsi_net::Role::Host {
             l.clock_speed = if settings.time_sync { 1.0 } else { settings.time_speed.clamp(1.0, 30.0) };
         }
-    }
-    // a server's voice chat: what its server.cfg allows (a game that hosts has its own settings)
-    if let (Some(l), Some(c)) = (lan.as_mut(), server_cfg.as_ref()) {
-        l.set_voice_policy(c.voice);
     }
     let mut lan_game = lan::LanGame::default();
     if args.export_glb.is_none() && args.lan_join.is_some() {
