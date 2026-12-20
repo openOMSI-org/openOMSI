@@ -148,44 +148,75 @@ fn the_realistic_bus_answers_a_step_steer_as_a_measured_city_bus_does() {
     assert!(overshoot < 1.10, "overshoot {overshoot:.3}");
 }
 
-/// An axle whose block gives no `achse_minwidth` (or 0) runs single tyres: a sloppy axle block
-/// in a mod does not get a twin pair's stiffness by accident.
+/// Twin tyres by the axle's role, not its width: a city bus's driven axle runs twins whatever
+/// its block's contact width says (a 2.55 / 2.05 m band read as one tyre), its
+/// steer axle singles however wide.
 #[test]
-fn an_axle_without_a_minimum_width_runs_single_tyres() {
-    let mut definition = bus_with_twin_rear();
-    definition.axles[1].min_width = 0.0;
-    let body = RigidBody::from_definition(&definition, &[]);
-    assert!(body.wheels.iter().all(|wheel| !wheel.twin_tyres));
-    let twin = RigidBody::from_definition(&bus_with_twin_rear(), &[]);
-    assert!(twin.wheels[2].twin_tyres && twin.wheels[3].twin_tyres);
-}
-
-/// The steer axle runs single tyres however wide its contact: twin tyres cannot turn on a
-/// kingpin. A coach's front axle 0.42 m wide a side (or a block that gives a front axle twin
-/// widths) corners on its single tyres, not 1.91 times as stiffly.
-#[test]
-fn a_steer_axle_runs_single_tyres_however_wide() {
-    for side in [0.42f32, 0.6] {
-        let mut definition = bus_with_twin_rear();
-        definition.axles[0].min_width = definition.axles[0].max_width - 2.0 * side;
+fn a_city_buss_driven_axle_runs_twins_and_its_steer_axle_singles() {
+    for (max, min) in [(2.55f32, 2.05), (2.4, 1.2)] {
+        let mut definition = bus();
+        definition.axles[1].max_width = max;
+        definition.axles[1].min_width = min;
+        definition.axles[0].min_width = definition.axles[0].max_width - 1.2;
         let body = RigidBody::from_definition(&definition, &[]);
         assert!(
             body.wheels[0].steered && !body.wheels[0].twin_tyres,
-            "front {side} m a side"
+            "front, {max}/{min}"
         );
-        assert!(body.wheels[2].twin_tyres, "rear");
+        assert!(
+            body.wheels[2].twin_tyres && body.wheels[3].twin_tyres,
+            "rear, {max}/{min}"
+        );
     }
 }
 
-/// Behind the steer axle a side counts as a twin pair from between the widest single tyre a
-/// bus runs (a 445/65R22.5, 0.445 m) and the narrowest twin pair (two 245/70R19.5, 0.516 m):
-/// a 0.44 m single stays single, a 0.50 m pair is a pair.
+/// A vehicle of 5 t or less empty (a minibus, a van, a car: not EU category M3) runs single
+/// tyres on every axle.
 #[test]
-fn the_twin_threshold_lies_between_the_widest_single_and_the_narrowest_pair() {
-    for (side, twins) in [(0.44f32, false), (0.50, true)] {
-        let mut definition = bus_with_twin_rear();
-        definition.axles[1].min_width = definition.axles[1].max_width - 2.0 * side;
-        let body = RigidBody::from_definition(&definition, &[]);
-        assert_eq!(body.wheels[2].twin_tyres, twins, "rear {side} m a side");
-    }
+fn a_light_vehicle_runs_single_tyres() {
+    let mut definition = bus_with_twin_rear();
+    definition.mass = 4.8;
+    let body = RigidBody::from_definition(&definition, &[]);
+    assert!(body.wheels.iter().all(|wheel| !wheel.twin_tyres));
+}
+
+/// On three axles: a non-driven axle behind the driven one (a tag axle) runs singles; one
+/// ahead of it (an articulated bus's centre axle) twins; and on a part with no driven axle of
+/// its own (a pusher's front section) the axles behind the steer axle twin.
+#[test]
+fn a_tag_axle_runs_singles_and_a_centre_axle_twins() {
+    let mut tag = bus();
+    let mut third = tag.axles[1].clone();
+    third.long -= 1.4;
+    third.driven = false;
+    tag.axles.push(third);
+    let body = RigidBody::from_definition(&tag, &[]);
+    assert!(body.wheels[2].twin_tyres, "drive axle");
+    assert!(!body.wheels[4].twin_tyres, "tag axle");
+    let mut centre = tag.clone();
+    centre.axles[1].driven = false;
+    centre.axles[2].driven = true;
+    let body = RigidBody::from_definition(&centre, &[]);
+    assert!(
+        body.wheels[2].twin_tyres && body.wheels[4].twin_tyres,
+        "centre and drive axle"
+    );
+    let mut pusher_front = bus();
+    pusher_front.axles[1].driven = false;
+    let body = RigidBody::from_definition(&pusher_front, &[]);
+    assert!(body.wheels[2].twin_tyres, "a pusher front's centre axle");
+}
+
+/// A coupled part's front-most axle is no steer axle (the front's steers): an articulated
+/// bus's rear section on its one driven axle runs twins.
+#[test]
+fn a_rear_sections_axle_runs_twins() {
+    let mut rear = bus();
+    rear.axles.remove(0);
+    rear.mass = 7.2;
+    rear.coupling_front = Some(omsi_vehicle::vehicle::Coupling {
+        pos: [0.0, 5.0, 0.5],
+    });
+    let body = RigidBody::from_definition(&rear, &[]);
+    assert!(body.wheels.iter().all(|wheel| wheel.twin_tyres));
 }

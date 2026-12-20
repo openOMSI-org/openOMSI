@@ -75,7 +75,12 @@ impl RigidBody {
                     radius: r,
                     driven: a.driven,
                     steered: (a.long - front_long).abs() < 0.01,
-                    twin_tyres: tyre::runs_twin_tyres(a, (a.long - front_long).abs() < 0.01),
+                    // (a coupled part's front-most axle is no steer axle: the front's steers)
+                    twin_tyres: tyre::runs_twin_tyres(
+                        def,
+                        ai,
+                        (a.long - front_long).abs() < 0.01 && def.coupling_front.is_none(),
+                    ),
                     steer: 0.0,
                     tyre_k,
                     tyre_c,

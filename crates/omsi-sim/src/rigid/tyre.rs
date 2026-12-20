@@ -22,22 +22,43 @@ pub(super) const OTHER_AXLE_COMPLIANCE: f32 = 0.65;
 /// A twin pair corners 1.91 times as stiffly as one of its tyres at the same load per tyre
 /// (UMTRI truck tyre data compilation, Vol. I, Table 4, p. 233).
 pub(super) const TWIN_PAIR: f32 = 1.91;
-/// One side's contact wider than this (m) is a twin pair: `achse_maxwidth` is "the width of
-/// both tyres' contact" (the stock `.bus` files' own comment), so (maxwidth − minwidth) / 2 is
-/// one side's (the stock NL202: 0.24 m front, 0.6 m rear). The midpoint between the widest
-/// single tyre and the narrowest twin pair a bus runs (Firestone Truck Tire Data Book 2022):
-/// a 445/65R22.5 is 17.5 in (0.445 m) wide (p. 22); a pair of 245/70R19.5, the smallest
-/// bus size, stands 11.0 in apart (p. 55) and is 9.3 in wide (p. 15), 0.516 m in all.
-pub(super) const TWIN_CONTACT_WIDTH: f32 = 0.48;
+/// A vehicle heavier than this when empty (kg, its `[mass]`) runs twin tyres where a city bus
+/// does: the EU's boundary between a minibus and a bus, category M3 being "more than eight
+/// seating positions ... and a maximum mass exceeding 5 tonnes" (Regulation (EU) 2018/858,
+/// Art. 4). The `.bus` file gives the empty mass, which is below the maximum: a vehicle empty
+/// above 5 t is an M3 bus (or a heavy lorry) whatever it carries.
+pub(super) const TWIN_TYRE_MASS: f32 = 5_000.0;
 
-/// Whether an axle (`axle`) runs a twin pair of tyres on each side: its contact is wider than
-/// one tyre's ([`TWIN_CONTACT_WIDTH`]) and it is not the steer axle (`steer_axle`), whose
-/// tyres turn on a kingpin and so are single on every bus. An axle block without
-/// `achse_minwidth` runs single tyres.
-pub(super) fn runs_twin_tyres(axle: &omsi_vehicle::Axle, steer_axle: bool) -> bool {
-    !steer_axle
-        && axle.min_width > 0.0
-        && (axle.max_width - axle.min_width) / 2.0 > TWIN_CONTACT_WIDTH
+/// Whether axle `axle` of `def` runs a twin pair of tyres on each side, by the axle's role
+/// (its `achse_antrieb` and `achse_long`, which drive the physics), as city buses are shod:
+/// the steer axle (`steer_axle`) single - twin tyres cannot turn on a kingpin; a driven axle
+/// twins; a non-driven axle ahead of a driven one (an articulated bus's centre axle), or on a
+/// part driven by another (a pusher's front section, a puller's rear section, a trailer),
+/// twins; one behind every driven axle (a tag axle) single. A vehicle of [`TWIN_TYRE_MASS`]
+/// or less runs single tyres. The fitments: the Mercedes-Benz Citaro G (Technical
+/// information, p. 4) carries 7245 kg on its front axle, 10 000 kg on its centre axle and
+/// 13 000 kg on its drive axle, all on 275/70 R 22.5; the CapaCity L's trailing axle 6930 kg
+/// (Facts CapaCity). Two single 275/70 R 22.5 (load index 152, 3550 kg each) carry 7100 kg:
+/// the front and the tag axle run singles, the centre and the drive axle need four tyres.
+pub(super) fn runs_twin_tyres(def: &omsi_vehicle::Vehicle, axle: usize, steer_axle: bool) -> bool {
+    let Some(this) = def.axles.get(axle) else {
+        return false;
+    };
+    if def.mass_kg() <= TWIN_TYRE_MASS || steer_axle {
+        return false;
+    }
+    if this.driven {
+        return true;
+    }
+    let mut driven = def
+        .axles
+        .iter()
+        .filter(|other| other.driven)
+        .map(|other| other.long);
+    let Some(first) = driven.next() else {
+        return true;
+    };
+    driven.fold(first, f32::min) < this.long
 }
 
 /// One radial bus tyre's cornering stiffness (N/rad) under `tyre_load` (N): the Michelin
