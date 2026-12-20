@@ -1438,3 +1438,26 @@ fn the_rear_sections_tyres_take_the_grip_of_what_they_roll_on() {
         );
     }
 }
+
+/// The rear section's axle is the front-most of its own `.bus`, but the steering wheel turns
+/// the front's alone: as a body of its own, none of its wheels counts as steered (their kerb
+/// hits would kick the steering wheel).
+#[test]
+fn the_rear_section_bodys_axle_is_not_the_steer_axle() {
+    let bus = articulated_bus(0.85);
+    let body = bus.trailers[0]
+        .body
+        .as_ref()
+        .expect("the rear section runs as a body");
+    assert!(!body.wheels.is_empty());
+    assert!(body.wheels.iter().all(|wheel| !wheel.steered));
+    // (the front's own steer axle stays one)
+    assert!(
+        bus.rigid
+            .as_ref()
+            .unwrap()
+            .wheels
+            .iter()
+            .any(|wheel| wheel.steered)
+    );
+}

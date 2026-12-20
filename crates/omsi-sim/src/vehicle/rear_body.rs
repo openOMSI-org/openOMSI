@@ -27,6 +27,12 @@ impl VehicleInstance {
         }
         let mut body =
             crate::rigid::RigidBody::from_definition(&part.ty.def, &part.ty.hub_heights(0));
+        // (its one axle is the front-most of its own `.bus`, which `from_definition` takes for
+        // the steer axle: the steering wheel turns the front's alone, and the rear axle's kerb
+        // hits are no steering kick)
+        for wheel in &mut body.wheels {
+            wheel.steered = false;
+        }
         body.realistic = front.realistic;
         body.place(part.position, part.heading);
         // on the joint from the start, at the follower's angles: placed where the follower
