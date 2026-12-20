@@ -3449,5 +3449,8 @@
 "Clock +1 second": "시간 +1초"
 "-1 s": "-1초"
 "+1 s": "+1초"
+"Minimum frame rate": "최소 프레임 속도"
+"Below it, the game lowers the costly graphics for the drive, then raises them again when there is room. Your saved settings stay as they are": "이보다 낮아지면 게임이 주행 중에만 부담이 큰 그래픽을 낮추고, 여유가 생기면 다시 올립니다. 저장된 설정은 바뀌지 않습니다"
+"50 fps": "50 fps"
 "Calmer screen wheel at speed": "고속에서 화면 핸들을 부드럽게"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "버스가 빠를수록 화면 핸들과 기울기 조향이 버스를 덜 돌립니다"

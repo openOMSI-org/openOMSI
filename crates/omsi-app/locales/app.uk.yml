@@ -3787,5 +3787,8 @@
 "Clock +1 second": "Годинник +1 секунда"
 "-1 s": "-1 с"
 "+1 s": "+1 с"
+"Minimum frame rate": "Мінімальна частота кадрів"
+"Below it, the game lowers the costly graphics for the drive, then raises them again when there is room. Your saved settings stay as they are": "Якщо частота падає нижче, гра на час поїздки знижує важку графіку, а за наявності запасу знову підвищує. Збережені налаштування не змінюються"
+"50 fps": "50 fps"
 "Calmer screen wheel at speed": "Спокійніше екранне кермо на швидкості"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "Екранне кермо й нахил телефона повертають автобус тим менше, чим швидше він їде"

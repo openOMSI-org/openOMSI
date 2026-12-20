@@ -4061,5 +4061,8 @@
 "Clock +1 second": "Klok +1 seconde"
 "-1 s": "-1 s"
 "+1 s": "+1 s"
+"Minimum frame rate": "Minimale framerate"
+"Below it, the game lowers the costly graphics for the drive, then raises them again when there is room. Your saved settings stay as they are": "Eronder verlaagt het spel tijdens de rit de zware graphics en verhoogt ze weer als er ruimte is. Je opgeslagen instellingen blijven ongewijzigd"
+"50 fps": "50 fps"
 "Calmer screen wheel at speed": "Rustiger schermstuur bij snelheid"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "Het schermstuur en kantelsturen draaien de bus minder naarmate hij sneller rijdt"

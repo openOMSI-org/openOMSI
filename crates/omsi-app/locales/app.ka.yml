@@ -4840,5 +4840,8 @@
 "Clock +1 second": "დრო +1 წამი"
 "-1 s": "-1 წმ"
 "+1 s": "+1 წმ"
+"Minimum frame rate": "მინიმალური კადრების სიხშირე"
+"Below it, the game lowers the costly graphics for the drive, then raises them again when there is room. Your saved settings stay as they are": "ამაზე დაბლა ვარდნისას თამაში მგზავრობის დროს ამცირებს ძვირადღირებულ გრაფიკას და სივრცის გამოჩენისას ისევ ზრდის. თქვენი შენახული პარამეტრები არ იცვლება"
+"50 fps": "50 fps"
 "Calmer screen wheel at speed": "უფრო მშვიდი ეკრანის საჭე სიჩქარეზე"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "რაც უფრო სწრაფად მიდის ავტობუსი, მით ნაკლებად აბრუნებს მას ეკრანის საჭე და დახრა"

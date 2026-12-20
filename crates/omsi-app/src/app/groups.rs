@@ -200,6 +200,7 @@ pub(crate) struct PerfState {
     pub(crate) bench: omsi_bench::BenchLog,
     pub(crate) texture_cut_at: Option<Instant>,
     pub(crate) optimiser: crate::optimiser::Optimiser,
+    pub(crate) min_fps: crate::min_fps::MinFps,
 }
 
 impl PerfState {
@@ -240,6 +241,7 @@ impl PerfState {
             ),
             texture_cut_at: None,
             optimiser: Default::default(),
+            min_fps: Default::default(),
         }
     }
 }
