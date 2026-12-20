@@ -349,6 +349,10 @@ pub(crate) struct ViewState {
     /// look), and its field of view there (None: the camera's own or the setting's).
     pub(crate) view_yaw: f32,
     pub(crate) view_fov: Option<f32>,
+    /// The F4 map camera position, kept across frames so it survives the outside-camera
+    /// rebuild in `camera_look`. Set by `view_set_map`, cleared when the player moves the
+    /// outside camera (WASD, mouse, Home).
+    pub(crate) map_camera: Option<Camera>,
     pub(crate) orbit: f32,
 }
 
