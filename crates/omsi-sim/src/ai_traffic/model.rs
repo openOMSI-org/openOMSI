@@ -75,6 +75,11 @@ pub struct AiCar {
     /// The lane beyond a red light it has come to a halt at, to turn on red there
     /// (`TrafficLaws::turn_on_red`).
     pub red_halted: Option<usize>,
+    /// Its own time gap to the car ahead (`AiState::headway` as its personality set it),
+    /// kept while the gap behind a bus or a lorry is longer (`manners`).
+    pub headway_own: Option<f32>,
+    /// Seconds its hazards stay on after it came fast up to standing traffic (`manners`).
+    pub jam_warn: f32,
     /// Seconds it has crept along below 1 m/s (a claim of one that crawls in a jam of its
     /// own is no car about to come either).
     pub crawl: f32,
@@ -91,8 +96,9 @@ pub struct AiCar {
     pub yielding: bool,
     /// It waited at its junction's line last frame for room on the exit.
     pub exit_wait: bool,
-    /// The lane of the stop sign it has halted at (#1941): it goes on from there.
-    pub sign_halted: Option<usize>,
+    /// The lane of the stop sign it has halted at (#1941), and when (`TrafficSim::time`):
+    /// it goes on from there.
+    pub sign_halted: Option<(usize, f32)>,
     /// Stopped by a red light this frame.
     pub light_hold: bool,
     pub since_player_at_light: f32,
@@ -112,6 +118,9 @@ pub struct AiCar {
     /// The AI bus it lets out of its bay (by id, `TrafficSim::let_ai_bus_out`): once it has
     /// begun to, it keeps braking for it though the gap falls below a comfortable stop.
     pub letting_bus: Option<u64>,
+    /// The car it lets move over into its lane (by id, `TrafficSim::let_merger_in`), kept
+    /// as `letting_bus` is.
+    pub letting_in: Option<u64>,
     /// What holds it (`OMSI_DEBUG_TRAFFIC`, for cars standing for long).
     pub holding: Option<String>,
     /// What held the car back this frame (for OMSI_TRACE_AI): the constraint nearest ahead
@@ -921,7 +930,7 @@ impl TrafficSim {
         scheme: Option<usize>,
         id: Option<u64>,
         speed: Option<f32>,
-        bus: Option<BusSetup>,
+        mut bus: Option<BusSetup>,
     ) -> u64 {
         let mut state = AiState::new(lane, s, seed);
         state.veh_type = if bus.is_some() {
@@ -1010,15 +1019,26 @@ impl TrafficSim {
         }
         // a bus put out at a stop stands there (in the bay, if it has one)
         let at_stop = bus
-            .as_ref()
-            .and_then(|b| b.stops.first())
+            .as_mut()
+            .and_then(|b| b.stops.first_mut())
             .filter(|st| st.ri == 0 && (st.s - s).abs() < 1.5);
         if let Some(st) = at_stop {
             state.speed = 0.0;
-            if st.bay.abs() > 0.01 {
-                state.lateral = st.bay;
-                state.lateral_target = st.bay;
-                state.lateral_ramp = (st.bay, st.bay, 0.0, 1.0);
+            // (short of a kerb, as it would have pulled in: `bus_service::kerb`; in its lane
+            // while some of that ground is not loaded)
+            use super::bus_service::kerb;
+            let bay = vehicle
+                .contact
+                .as_deref()
+                .and_then(|g| kerb::fit_stop(st, &state.route, &self.net, &ty, g))
+                .unwrap_or_else(|| kerb::bay_in_lane(st, &state.route, &self.net, &ty));
+            // the stop is served where the bus stands: standing, it cannot move across to
+            // a bay found later, and it gave the stop up after 8 s (`UNREACHABLE_AFTER`)
+            st.bay = bay;
+            if bay.abs() > 0.01 {
+                state.lateral = bay;
+                state.lateral_target = bay;
+                state.lateral_ramp = (bay, bay, 0.0, 1.0);
             }
         }
         let body = place_body(&self.net, &state, &mut vehicle, motion_kind(kind));
@@ -1056,6 +1076,8 @@ impl TrafficSim {
             ignore_lead: None,
             ignoring: false,
             red_halted: None,
+            headway_own: None,
+            jam_warn: 0.0,
             crawl: 0.0,
             progress: (0.0, 0.0),
             bus: bus.map(|b| Box::new(BusService::new(b.stops))),
@@ -1072,6 +1094,7 @@ impl TrafficSim {
             fresh: 1.5,
             merge_after: None,
             letting_bus: None,
+            letting_in: None,
             holding: None,
             why: ("", 0.0),
             held: false,

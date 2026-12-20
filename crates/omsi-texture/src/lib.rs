@@ -15,6 +15,7 @@ use std::sync::Arc;
 pub mod bc;
 pub mod bc7;
 pub mod blocks;
+mod cutout;
 pub mod dds;
 pub mod disk_cache;
 pub mod gpu;

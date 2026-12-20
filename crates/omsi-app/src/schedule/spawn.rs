@@ -382,18 +382,14 @@ impl Schedule {
         }
         let names = self.sim.trip_stop_names(self.sim.trip_index(i));
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
-        let last_stop = trip_stations(&self.sim.trip_of(i)).last().copied();
+        let stations = trip_stations(&self.sim.trip_of(i));
+        let (first_stop, last_stop) = (stations.first().copied(), stations.last().copied());
         let (always, early, holds) = self.sim.special_stops(i);
         let car = &mut traffic.cars[ci];
-        // on its layover only when it stands at its first stop now (the trip's first station
-        // may lie on a part of the track that is not loaded): it waits there for its departure
+        // on its layover while the trip's first station is still ahead of it (it may lie on
+        // a part of the track that is not loaded): it waits there for its departure
         if let Some(b) = car.bus.as_mut() {
-            b.layover = departure > day_time
-                && b.stops
-                    .front()
-                    .map(|st| st.ri == 0 && (st.s - s).abs() < 2.0)
-                    .unwrap_or(false);
-            b.put_out = b.layover;
+            b.put_on_trip(first_stop, departure, day_time, s);
             b.route_open = end < slots.len();
             b.terminus = terminus.clone();
             b.last_stop = last_stop;

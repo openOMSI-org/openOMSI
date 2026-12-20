@@ -3,17 +3,17 @@
 //! country code). Without it, or with a code not known here, the traffic keeps OMSI's
 //! behaviour: none of these rules.
 //!
-//! | code | let a bus out | turn on red |
-//! |------|---------------|-------------|
-//! | `omsi`, `br` | no | no |
-//! | `us` | no | to the kerb side, after a stop |
-//! | `de` | yes (StVO §20(5)) | no |
-//! | `gb` | yes (Highway Code r. 223) | no |
+//! | code | let a bus out | turn on red | all-way stop |
+//! |------|---------------|-------------|--------------|
+//! | `omsi`, `br` | no | no | no |
+//! | `us` | no | to the kerb side, after a stop | in the order of arrival |
+//! | `de` | yes (StVO §20(5)) | no | no |
+//! | `gb` | yes (Highway Code r. 223) | no | no |
 //!
 //! Brazil's CTB matches OMSI on these points: a red light holds every movement (art. 208)
 //! and the law gives a bus leaving its stop no right of way.
 
-use super::junctions::vehicles_toward;
+use super::junctions::{Junction, vehicles_toward};
 use super::{LaneKind, TrafficSim};
 
 /// The rules a map's country adds to OMSI's traffic.
@@ -28,6 +28,12 @@ pub struct TrafficLaws {
     /// against a red light once it has come to a halt at the line, when no traffic and no
     /// one on foot comes across its way (the United States' right turn on red).
     pub turn_on_red: bool,
+    /// Where every way into a junction has a stop sign (an all-way stop), the cars go in
+    /// the order they halted at their lines: one that has halted does not go before a car
+    /// across its way that halted before it and still waits (the United States' "first to
+    /// stop, first to go"). Without it the right of way holds after the halt, as at any
+    /// stop sign.
+    pub all_way_stop: bool,
 }
 
 impl TrafficLaws {
@@ -39,6 +45,7 @@ impl TrafficLaws {
             "" | "omsi" | "br" => Some(none),
             "us" => Some(TrafficLaws {
                 turn_on_red: true,
+                all_way_stop: true,
                 ..none
             }),
             "de" | "gb" | "uk" => Some(TrafficLaws {
@@ -64,6 +71,15 @@ impl TrafficLaws {
     }
 }
 
+/// At an all-way stop a car that halted this much (s) before another goes before it; two
+/// that halted closer together than that are left to the right of way.
+const FIRST_TO_STOP_MARGIN: f32 = 0.3;
+/// (m/s) A car halted at its line that has set off faster than this goes on.
+const FIRST_TO_STOP_ROLLING: f32 = 1.5;
+/// (s) A car that halted this long ago and still stands at its line waits for something
+/// else (a full exit): it is not waited for any more.
+const FIRST_TO_STOP_STUCK: f32 = 15.0;
+
 /// A car turning on red waits for a gap of this many seconds in the traffic it crosses.
 pub const ON_RED_GAP: f32 = 7.0;
 /// It has halted at the line once it stands within this (m) of where the light holds it.
@@ -72,6 +88,79 @@ const ON_RED_HALT_REACH: f32 = 3.0;
 const ON_RED_STANDING: f32 = 0.3;
 
 impl TrafficSim {
+    /// `TrafficLaws::all_way_stop`: does car `i`, halted at the stop sign of junction `jn`,
+    /// still wait at its line for a car that halted at a stop sign of the same junction
+    /// before it, stands there yet and will cross its way (or run into it)? Not once it is
+    /// on its way across (its claim made after the halt is let go of while it waits), nor
+    /// for a car that has stood there `FIRST_TO_STOP_STUCK`.
+    pub(super) fn waits_for_first_to_stop(&self, i: usize, jn: &Junction) -> bool {
+        let Some((_, mine)) = self.cars[i].sign_halted else {
+            return false;
+        };
+        // (an object's paths, as `junction_ahead` takes them: a street of the same id on the
+        // tile is another thing)
+        let object = |l: usize| {
+            let lane = &self.net.lanes[l];
+            lane.key
+                .filter(|_| lane.source == 2)
+                .map(|k| (k.tile, k.id))
+        };
+        let here = object(jn.lanes[0].0);
+        let rolling = self.cars[i].state.speed > FIRST_TO_STOP_ROLLING;
+        if !self.laws.all_way_stop || rolling || jn.inside || here.is_none() {
+            return false;
+        }
+        let crosses = |m: usize| {
+            jn.lanes
+                .iter()
+                .any(|&(l, _)| self.net.crossings[l].iter().any(|c| c.other == m))
+        };
+        let first = self.cars.iter().enumerate().any(|(j, o)| {
+            o.sign_halted.is_some_and(|(sign, at)| {
+                j != i
+                    && at + FIRST_TO_STOP_MARGIN < mine
+                    && self.time - at < FIRST_TO_STOP_STUCK
+                    && o.state.speed < 1.0
+                    && object(sign) == here
+                    && object(o.state.lane) != here
+                    && o.state
+                        .upcoming()
+                        .take_while(|&m| object(m) == here)
+                        .any(crosses)
+            })
+        });
+        // (the order of arrival only where every way in that crosses its own has a stop sign:
+        // at a junction with some ways in stop-controlled the right of way decides for all)
+        first && self.all_way_stop_at(jn, here)
+    }
+
+    /// Every way into junction `jn` (of the object `here`) whose paths cross car's way
+    /// through it has a stop sign: each crossing path followed back to where it enters.
+    fn all_way_stop_at(&self, jn: &Junction, here: Option<((i32, i32), i64)>) -> bool {
+        let object = |l: usize| {
+            let lane = &self.net.lanes[l];
+            lane.key
+                .filter(|_| lane.source == 2)
+                .map(|k| (k.tile, k.id))
+        };
+        jn.lanes
+            .iter()
+            .take_while(|&&(l, _)| object(l) == here)
+            .flat_map(|&(l, _)| self.net.crossings[l].iter())
+            .all(|c| {
+                let mut m = c.other;
+                // (a junction's paths run a handful deep)
+                for _ in 0..8 {
+                    match self.net.prev[m].iter().find(|&&p| object(p) == here) {
+                        Some(&p) => m = p,
+                        None => break,
+                    }
+                }
+                let lane = &self.net.lanes[m];
+                lane.stop_sign || lane.kind != LaneKind::Street
+            })
+    }
+
     /// Where a light holds car `i` (`light_stop`), unless the map's laws let it turn on red
     /// there: it comes to a halt at the line first, and goes on only while nothing comes
     /// across its way through the junction within `ON_RED_GAP` and no one is on foot on it.

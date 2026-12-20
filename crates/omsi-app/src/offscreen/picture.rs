@@ -446,7 +446,7 @@ impl Offscreen<'_> {
                     touch: crate::platform::touch_controls(),
                     players: lan_off
                         .as_ref()
-                        .map(|l| lan::nav_players(remotes_off, l.my_id))
+                        .map(|l| lan::nav_players(remotes_off, l))
                         .unwrap_or_default(),
                     bus: p.vehicle.position,
                     heading: p.vehicle.heading,
@@ -569,7 +569,10 @@ impl Offscreen<'_> {
                         world,
                         p,
                         lighting,
-                        MirrorPick::Turn(k, &[]),
+                        MirrorPick::Turns {
+                            budget: 1,
+                            skip: &[],
+                        },
                         None,
                         &[],
                     );

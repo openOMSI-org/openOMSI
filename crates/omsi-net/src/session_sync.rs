@@ -508,7 +508,13 @@ impl LanSession {
         }
     }
 
-    pub(super) fn send_welcome(&self, id: u32, to: SocketAddr, named: bool) {
+    pub(super) fn send_welcome(
+        &self,
+        id: u32,
+        to: SocketAddr,
+        named: bool,
+        badge_endpoint: Option<&str>,
+    ) {
         let session = self.welcome_session(to, named);
         let msg = format!(
             "WELCOME|{PROTOCOL}|{id}|{}|{}|{}|{}",
@@ -518,11 +524,27 @@ impl LanSession {
             self.peers.len() + 1
         );
         let msg = match self.peers.get(&id) {
-            Some(p) if p.home == Some(to) => format!(
-                "{msg}|{}|{:016x}",
-                admission::secret_hex(&p.secret),
-                p.nonce.unwrap_or(0)
-            ),
+            Some(p) if p.home == Some(to) => {
+                let nonce = p.nonce.unwrap_or(0);
+                let msg = format!("{msg}|{}|{nonce:016x}", admission::secret_hex(&p.secret));
+                // Use an independent, per-session badge key so a private game
+                // session code remains private even on direct address joins.
+                if let Some(endpoint) = badge_endpoint
+                    && let Some(seal) = self.badge_host_seal(
+                        parse_session_hex(&session).unwrap_or(0),
+                        id,
+                        nonce,
+                        &p.secret,
+                        endpoint,
+                        to,
+                    )
+                {
+                    if msg.len() + 1 + seal.len() <= MAX_DATAGRAM {
+                        return self.send(format!("{msg}|{seal}").as_bytes(), to);
+                    }
+                }
+                msg
+            }
             _ => msg,
         };
         self.send(msg.as_bytes(), to);

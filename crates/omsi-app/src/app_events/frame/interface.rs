@@ -15,7 +15,7 @@ impl App {
             None => {}
         }
     }
-    fn frame_name_tags(&self, hud: [f32; 4]) -> Vec<((f32, f32), String, String, f32)> {
+    fn frame_name_tags(&self, hud: [f32; 4]) -> Vec<((f32, f32), String, String, f32, bool)> {
         let Some(s) = self.gfx.surface.as_ref() else {
             return Vec::new();
         };
@@ -39,6 +39,7 @@ impl App {
                 .map(|c| {
                     lan::name_tags(
                         &self.net.remotes,
+                        self.net.lan.as_ref(),
                         c,
                         s.config.width as f32,
                         h,
@@ -51,7 +52,7 @@ impl App {
         } else {
             Vec::new()
         };
-        for (pos, _, _, _) in &mut tags {
+        for (pos, _, _, _, _) in &mut tags {
             pos.0 -= hud[0];
         }
         tags
@@ -533,7 +534,7 @@ impl App {
                     .net
                     .lan
                     .as_ref()
-                    .map(|l| crate::lan::nav_players(&self.net.remotes, l.my_id))
+                    .map(|l| crate::lan::nav_players(&self.net.remotes, l))
                     .unwrap_or_default(),
                 bus: at,
                 heading,
