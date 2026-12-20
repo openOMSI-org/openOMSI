@@ -1261,7 +1261,6 @@ impl World {
             dirs_ref,
             subst: &subst,
             settings: &self.settings,
-            plain_graphics: renderer.options.no_enhanced || renderer.options.classic_only,
             // (a dedicated server reads no pictures, see `vehicle_texture`)
             alpha_masks: (!omsi_render::no_device(&renderer.device)).then_some(&*self.alpha_masks),
         };
@@ -1382,6 +1381,7 @@ impl World {
             (script_slot, script_trans, rain_layer, transmap.is_some()),
             &lm_white,
         );
+        extra.texture_rain = rain_layer && !extra.rain_film && !self.settings.snow();
         extra.roof_hatch = extra.rain_film
             && vm.overrides.iter().filter(of_slot).any(|o| {
                 o.alphascale
@@ -1772,7 +1772,6 @@ struct SlotCx<'s> {
     /// The paint scheme's `[CTCTexture]` substitution.
     subst: &'s dyn Fn(&str) -> String,
     settings: &'s crate::host::SceneSettings, // (the snow on the panes, the rain's quality)
-    plain_graphics: bool,
 }
 
 /// How a vehicle's material slot is blended and whether it writes depth.
@@ -2111,12 +2110,9 @@ fn slot_extra(
     extra.glass =
         transparent_layer_hint && alpha == AlphaMode::Blend && !dirt_overlay && !rain_layer;
     // (while it snows the film is the snow-crystal texture, drawn as it is)
-    // Vanilla and Vanilla+ use the bus's authored texture and script alpha.
-    // Enhanced Medium/High retain the procedural, refracting film.
     extra.rain_film = rain_layer
         && !cx.settings.snow()
         && crate::window_wipers::procedural_wipers_enabled(
-            cx.plain_graphics,
             cx.settings.rain_quality(),
             omsi_cfg::flags::OMSI_TEXTURE_RAIN.is_set(),
         );
