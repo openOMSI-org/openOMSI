@@ -363,6 +363,10 @@ pub struct PeopleSim {
     pub footfalls: Vec<Footfall>,
     /// `[trafficdensity_passenger]` factor for the current hour (set by the app).
     pub density: f32,
+    /// A dedicated server's extra density around the players (1 to 3): its people are all
+    /// placed where a player is, so the streets the players see are as full as a game's.
+    /// Only read with `players_only` (`PeopleSim::focused_density`).
+    pub lan_population_boost: f32,
     /// The clock's time of day in seconds (set by the app): day tickets sell by it.
     pub time_of_day: f64,
     /// How late the player's bus is on its duty (s; set by the app): over `late_tolerance`,
