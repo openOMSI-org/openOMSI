@@ -2,7 +2,7 @@
 
 Every command-line flag of the game program (`openomsi`, `openomsi.exe`), and the developer tools
 inside the game window. You need this for shortcuts that skip the launcher, scripted test runs,
-offscreen screenshots and dedicated servers. For everyday play the launcher does all of it.
+offscreen screenshots and LAN sessions. For everyday play the launcher does all of it.
 
 ## How the game starts
 
