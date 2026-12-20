@@ -163,10 +163,6 @@ pub fn allow_free_roam(cfg: &ServerCfg) -> Result<()> {
     // Voice/radio is transported as validated, rate-limited opaque LAN packets;
     // the native host already applies server.cfg's policy without audio devices.
     // Self-teleport requests use the same authenticated per-player gate as LAN.
-    ensure!(
-        cfg.date.is_some() || cfg.real_time,
-        "experimental relay requires a date or real_time=1"
-    );
     Ok(())
 }
 
@@ -842,7 +838,16 @@ fn load_initial_cpu_world(root: &Path, cfg: &ServerCfg, simulated: bool) -> Resu
         );
         (number, date, now.secs, time)
     } else {
-        let (number, date) = checked_date(cfg.date.as_deref().context("missing date")?)?;
+        // (no date in server.cfg: today's, as the game's server takes it)
+        let today = || {
+            omsi_career::real_time::now()
+                .map(|n| format!("{:04}-{:02}-{:02}", n.year, n.month, n.day))
+        };
+        let wanted = match cfg.date.clone() {
+            Some(d) => d,
+            None => today().context("no date in server.cfg and no local clock")?,
+        };
+        let (number, date) = checked_date(&wanted)?;
         (number, date, checked_clock(&cfg.time)?, cfg.time.clone())
     };
     let global = omsi_cfg::resolve_path(root, &cfg.map);

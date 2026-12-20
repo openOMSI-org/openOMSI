@@ -1,7 +1,7 @@
-//! Native dedicated server command. No renderer, scene, wgpu or audio.
-//!
-//! Full authority is deliberately disabled pending map/vehicle/network parity.
-//! Explicit --experimental-free-roam runs a restricted LAN relay for testing.
+//! `openomsi-server`: the dedicated server, a program of its own. No renderer, scene, wgpu
+//! or audio. It simulates the world (traffic, timetable, people) by default;
+//! `--free-roam` runs a restricted LAN relay with no world, for testing.
+//! (`--experimental-simulation` and `--experimental-free-roam` are still read.)
 use anyhow::{Context, Result, bail};
 use omsi_server::{runtime, startup};
 use std::path::PathBuf;
@@ -42,17 +42,17 @@ fn main() -> Result<()> {
     }
     let Some(root) = args.next() else {
         bail!(
-            "Usage: omsi-server <OMSI2-root> <server.cfg> (--experimental-free-roam | --experimental-simulation) [--ticks N]"
+            "Usage: openomsi-server <OMSI2-root> <server.cfg> [--free-roam] [--ticks N]\n(a missing server.cfg is written with its defaults)"
         );
     };
     let config = args.next().context("missing server.cfg path")?;
-    let mut experimental = false;
-    let mut simulation = false;
+    let mut free_roam = false;
+    let mut simulation_asked = false;
     let mut max_ticks = None;
     while let Some(flag) = args.next() {
         match flag.as_str() {
-            "--experimental-free-roam" if !experimental => experimental = true,
-            "--experimental-simulation" if !simulation => simulation = true,
+            "--free-roam" | "--experimental-free-roam" if !free_roam => free_roam = true,
+            "--experimental-simulation" if !simulation_asked => simulation_asked = true,
             "--ticks" if max_ticks.is_none() => {
                 let ticks: u64 = args
                     .next()
@@ -64,15 +64,16 @@ fn main() -> Result<()> {
             _ => bail!("unsupported or repeated option {flag}"),
         }
     }
-    if experimental == simulation {
-        bail!(
-            "Choose exactly one experimental mode: --experimental-free-roam or --experimental-simulation. Use legacy openomsi --server for production"
-        );
+    if free_roam && simulation_asked {
+        bail!("--free-roam and --experimental-simulation exclude each other");
     }
+    let simulation = !free_roam;
     let root = PathBuf::from(root);
     anyhow::ensure!(root.is_dir(), "OMSI root must be an installed directory");
     let config = PathBuf::from(config);
-    anyhow::ensure!(config.is_file(), "server.cfg must already exist");
+    if let Some(dir) = config.parent().filter(|d| !d.as_os_str().is_empty()) {
+        std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
+    }
     // The graphical server registers its installed content roots before it
     // loads global.cfg. Without this, maps with no [entrypoints] list cannot
     // discover entrypoint .sco definitions via find_in_roots(), and other
