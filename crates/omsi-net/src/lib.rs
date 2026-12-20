@@ -59,6 +59,9 @@
 //! WANT|<id>|p<id>,…                              client → host: descriptions lost on the way
 //! CLAIM|<id>|<person>,…                          client → host: waiting people its bus takes
 //! GRANT|<person>,… / DENY|<person>,…             host → client: handed over, or not
+//! PAXRETURN|<id>|<person>,…                      client → host: return granted people never boarded
+//! PAXBOARD|<id>|<person>,…                       client → host: passenger physically entered its bus
+//! PAXACK|<person>,…                              host → client: return accepted (safe to stop retrying)
 //! ```
 //!
 //! `<footprints>` are the vehicles standing near the place a client's bus was put at
@@ -160,6 +163,10 @@ pub use wire::{
 /// 19: the AI script context carries 25 system values (a 136-byte header under its own magic,
 /// `ai_context::MAGIC`): a game of 18 would drop the whole context, so it is turned away (#4352).
 pub const PROTOCOL: u32 = 19;
+/// A CLAIM or GRANT that ends with this word asks for (or confirms) a host that keeps the
+/// handed-over person until the client says it boarded or gives it back (`pax_protocol`).
+/// Hosts and clients without it keep the older one-way hand-over.
+const PAX_ESCROW_V1: &str = "pax-escrow-v1";
 /// (omsi-plugin's `MULTIPLAYER_PORTS` keeps `omsi.send` off this one and the `PORT_RANGE` after it.)
 pub const DEFAULT_PORT: u16 = 27015;
 /// Ports a host tries after the default one when that is taken (a second session on the
@@ -224,6 +231,7 @@ const MESSAGE_RATE: (f32, f32) = (10.0, 20.0);
 const CHAT_RATE: (f32, f32) = (1.0, 3.0);
 mod join_queue;
 mod parked;
+mod pax_protocol;
 mod receive_budget;
 mod receive_world;
 pub use join_queue::LOADING_ALIVE;
@@ -1457,8 +1465,16 @@ pub struct LanSession {
     own_place: Option<[f64; 3]>,
     descs: Vec<world::Desc>,
     wants: Vec<(u32, Vec<world::EntityRef>)>,
-    claims: Vec<(u32, Vec<u32>)>,
-    grants: Vec<(Vec<u32>, bool)>,
+    /// (player, people, asks for escrow)
+    claims: Vec<(u32, Vec<u32>, bool)>,
+    /// (people, granted, the host keeps them in escrow)
+    grants: Vec<(Vec<u32>, bool, bool)>,
+    /// Client explicitly returns unboarded grants; host validates peer and escrow.
+    pax_returns: Vec<(u32, Vec<u32>)>,
+    /// Client has physically boarded granted people (release host escrow).
+    pax_boarded: Vec<(u32, Vec<u32>)>,
+    /// Returns the host accepted (client).
+    pax_acks: Vec<u32>,
     world_seq: u16,
     /// People on foot of the clients' own (boarding and leaving their buses), as they send
     /// them up (host): (player, when it came, frame); and their descriptions.
@@ -1611,6 +1627,9 @@ impl LanSession {
             wants: Vec::new(),
             claims: Vec::new(),
             grants: Vec::new(),
+            pax_returns: Vec::new(),
+            pax_boarded: Vec::new(),
+            pax_acks: Vec::new(),
             world_seq: 0,
             world_up: Vec::new(),
             descs_up: Vec::new(),
@@ -2215,32 +2234,6 @@ impl LanSession {
         }
     }
 
-    /// Ask the host for the people waiting at a stop who are about to board our bus
-    /// (client): it answers with `GRANT` for those it hands over (they leave its world and
-    /// become ours) and `DENY` for the others (they boarded another bus meanwhile).
-    pub fn claim(&self, people: &[u32]) {
-        if let (Role::Client, Some(h), true) = (self.role, self.host, self.connected) {
-            for chunk in people.chunks(64) {
-                let ids: Vec<String> = chunk.iter().map(|i| i.to_string()).collect();
-                self.send(
-                    format!("CLAIM|{}|{}", self.my_id, ids.join(",")).as_bytes(),
-                    h,
-                );
-            }
-        }
-    }
-
-    /// Answer a player's claim (host).
-    pub fn answer_claim(&self, id: u32, granted: &[u32], denied: &[u32]) {
-        let Some(to) = self.peer_addr(id) else { return };
-        for (word, list) in [("GRANT", granted), ("DENY", denied)] {
-            for chunk in list.chunks(64).filter(|c| !c.is_empty()) {
-                let ids: Vec<String> = chunk.iter().map(|i| i.to_string()).collect();
-                self.send(format!("{word}|{}", ids.join(",")).as_bytes(), to);
-            }
-        }
-    }
-
     /// World frames that came since the last call, with when they came (client).
     pub fn take_world(&mut self) -> Vec<(Instant, world::WorldFrame)> {
         std::mem::take(&mut self.world_in)
@@ -2258,11 +2251,28 @@ impl LanSession {
 
     /// Players claiming waiting passengers (host).
     pub fn take_claims(&mut self) -> Vec<(u32, Vec<u32>)> {
+        self.take_claims_with_escrow()
+            .into_iter()
+            .map(|(id, people, _)| (id, people))
+            .collect()
+    }
+
+    /// Players claiming waiting passengers, and whether each asked for escrow (host).
+    pub fn take_claims_with_escrow(&mut self) -> Vec<(u32, Vec<u32>, bool)> {
         std::mem::take(&mut self.claims)
     }
 
     /// The host's answers to our claims: (people, granted) (client).
     pub fn take_grants(&mut self) -> Vec<(Vec<u32>, bool)> {
+        self.take_grants_with_escrow()
+            .into_iter()
+            .map(|(people, granted, _)| (people, granted))
+            .collect()
+    }
+
+    /// The host's answers to our claims; the last field confirms that this particular
+    /// grant is kept in the host's escrow (client).
+    pub fn take_grants_with_escrow(&mut self) -> Vec<(Vec<u32>, bool, bool)> {
         std::mem::take(&mut self.grants)
     }
 
@@ -2990,7 +3000,8 @@ impl LanSession {
                             .take(64)
                             .collect();
                         if !list.is_empty() && self.claims.len() < 64 {
-                            self.claims.push((id, list));
+                            self.claims
+                                .push((id, list, field(&parts, 3) == PAX_ESCROW_V1));
                         }
                     }
                 }
@@ -3023,16 +3034,11 @@ impl LanSession {
                         }
                     }
                 }
-                ("GRANT", Role::Client) | ("DENY", Role::Client) => {
-                    let list: Vec<u32> = field(&parts, 1)
-                        .split(',')
-                        .filter_map(|x| x.trim().parse().ok())
-                        .take(64)
-                        .collect();
-                    if !list.is_empty() {
-                        self.grants.push((list, parts[0] == "GRANT"));
-                    }
+                ("GRANT", Role::Client) | ("DENY", Role::Client) => self.on_grant(&parts),
+                ("PAXRETURN", Role::Host) | ("PAXBOARD", Role::Host) => {
+                    self.on_pax_message(&parts, from)
                 }
+                ("PAXACK", Role::Client) => self.on_pax_ack(&parts, from),
                 ("SAY", Role::Client) => {
                     let (Some(id), name, text) = (
                         field(&parts, 1).parse::<u32>().ok(),
