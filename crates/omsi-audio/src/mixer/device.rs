@@ -80,6 +80,8 @@ fn run(
             Ok(()) => {
                 // (the old stream first: some drivers give a device to one stream at a time)
                 stream = None;
+                CALL_FRAMES.store(0, Ordering::Relaxed);
+                latency_written = false;
                 let name = match open_default(shared, mixer, reopen) {
                     Ok((s, name)) => {
                         let failed = retry.opened();

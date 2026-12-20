@@ -202,7 +202,14 @@ impl App {
                 self.perf.governor = (0.0, 0, 0.0);
                 // (once two readings fall short of the limit, they stay so for the drive)
                 if self.perf.under_limit < 2 {
-                    let limit = self.settings.max_fps;
+                    // (the limit `frame_pace` keeps to)
+                    let limit = if self.optimiser_holds_frame_rate() {
+                        0
+                    } else {
+                        omsi_cfg::flags::OMSI_MAX_FPS
+                            .parse::<u32>()
+                            .unwrap_or(self.settings.max_fps)
+                    };
                     let short = (1..1000).contains(&limit) && fps < limit as f32 * 0.95;
                     self.perf.under_limit = if short { self.perf.under_limit + 1 } else { 0 };
                 }
