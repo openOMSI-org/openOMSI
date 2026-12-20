@@ -19,6 +19,8 @@ pub struct World {
     pub settings: crate::host::SceneSettings,
     /// Render textures of the player's mirrors (`reflexionN.bmp`), by camera index.
     pub mirror_textures: Mutex<Vec<Option<TextureId>>>,
+    /// Redraw history for the current player bus, kept for the life of this map.
+    pub mirror_refresh: Mutex<crate::camera_util::MirrorRefresh>,
     /// Width / height of the glass of the player bus mirror N (from the mesh that shows its
     /// picture), 0 when not known: the shape of the panels that copy the mirrors to the screen.
     pub mirror_aspect: Mutex<Vec<f32>>,
