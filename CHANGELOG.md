@@ -61,7 +61,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   ([#3160](https://github.com/openOMSI-org/openOMSI/issues/3160)). A pusher's rear section pushes the
   front through the joint, and it stands level on its springs as the front does. Scripts read its
   wheels, springs and spring factor as before; a script may damp the joint with
-  `articulation_<n>_damping`. AI and online players' buses keep the old rear section.
+  `articulation_<n>_damping`. AI and online players' buses keep the old rear section, and so do
+  buses with two joints (double-articulated) and lorries pulling more than one trailer.
 - **openOMSI V2, a new launcher theme**: *Settings → General → Interface → Launcher theme* now
   offers *openOMSI V2* beside Dark, Light and System. It is a deeper graphite look with the
   orange of the openOMSI wordmark for the main action and the current page, hairline edges round

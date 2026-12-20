@@ -58,7 +58,7 @@ pub fn tell_scripts(w: &crate::World, v: &mut omsi_sim::VehicleInstance) {
         v.set_var(&name, id as f32);
     }
     // and a rear section that runs as a body of its own: its tyres and its axles' variables,
-    // numbered on from the front's, as Omsi.exe gives each section's wheels their own
+    // numbered on from the front's, each section's wheels their own
     let rear: Vec<(String, u8)> = match v.rear_section_body_mut() {
         Some((body, first_axle)) => {
             let (position, orientation, cog) = (body.position, body.orientation, body.cog);

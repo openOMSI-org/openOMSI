@@ -1362,7 +1362,7 @@ fn a_bus_braked_harder_at_its_front_stops_without_a_kick_forward() {
 }
 
 /// OMSI 2's model: each tyre of the rear section takes the grip of what it rolls on, as the
-/// front's do and as Omsi.exe gives each section's wheels their own surface: the rear axle on
+/// front's do, each section's wheels on their own surface: the rear axle on
 /// grass grips as grass does while the front stands on asphalt, and on a wet or an icy road
 /// both sections' tyres grip as that road does. The rear section's tyres rolled on the front's
 /// body grip (a wet-able concrete's), whatever lay under them.

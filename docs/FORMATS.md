@@ -664,10 +664,11 @@ first LOD**; the modelled pose is the straight one.
 
 openOMSI reads `articulation_<n>_damping` if the front section's scripts declare it in a varlist and set it: the
 joint's damping of the sections' turning against each other (N·m·s/rad), read once a frame.
-It is 0 by default, as OMSI 2's joint has none. A hydraulic joint damps in the order of 1 to
-10 kN·m at the rates a bus turns at, and more with the rate and less with the angle; a script
-that follows such a curve sets the moment it wants over the joint's rate each frame. It acts
-where the rear section is a body of its own, not on AI or remote buses.
+It is 0 by default, as OMSI 2 has no input for a joint's damping. A real joint's hydraulic
+damping grows with the rate and lessens with the angle; a script that follows such a curve sets
+the moment it wants over the joint's rate each frame (we have no measured figure to give). It
+acts where the rear section is a body of its own - the player's bus with a single joint - not
+on AI or remote buses, nor on buses with two joints or lorries pulling more than one trailer.
 
 ### Passenger cabin
 

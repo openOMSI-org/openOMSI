@@ -6,10 +6,12 @@
 
 use super::*;
 
-/// How strongly a substep closes what the joint has come apart by (of the gap, per substep).
+/// How strongly a substep closes what the joint has come apart by (of the gap, per substep): a
+/// setting of the solver (Baumgarte's position correction), not a property of the bus.
 const CLOSE: f32 = 0.2;
 /// Passes over the joint's conditions per substep (each one adjusts the bodies' velocities
-/// for the ones before it).
+/// for the ones before it): a setting of the solver (sequential impulses), not a property of
+/// the bus.
 const PASSES: usize = 4;
 
 /// The joint: where it sits on each body and what it allows.
