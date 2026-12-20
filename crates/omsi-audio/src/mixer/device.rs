@@ -115,7 +115,8 @@ fn run(
                 if let Some(current) = watched.as_mut() {
                     let name = cpal::default_host()
                         .default_output_device()
-                        .and_then(|d| d.name().ok())
+                        .and_then(|d| d.description().ok())
+                        .map(|d| d.name().to_string())
                         .unwrap_or_default();
                     if name != *current {
                         *current = name;
@@ -140,11 +141,14 @@ fn open_default(
     let Some(dev) = host.default_output_device() else {
         return Err("no output device".into());
     };
-    let name = dev.name().unwrap_or_default();
+    let name = dev
+        .description()
+        .map(|d| d.name().to_string())
+        .unwrap_or_default();
     let cfg = dev
         .default_output_config()
         .map_err(|e| format!("no output config on {name}: {e}"))?;
-    let (rate, ch) = (cfg.sample_rate().0, cfg.channels().max(1) as usize);
+    let (rate, ch) = (cfg.sample_rate(), cfg.channels().max(1) as usize);
     shared.sample_rate.store(rate, Ordering::Relaxed);
     shared.channels.store(ch, Ordering::Relaxed);
     let cell = mixer.clone();
@@ -154,7 +158,7 @@ fn open_default(
     // nothing; the mixer's old ones are let go of with the stream)
     let mut spare = Reverb::ready(rate, ch);
     let stream = dev.build_output_stream(
-        &cfg.config(),
+        cfg.config(),
         move |data: &mut [f32], _| {
             let mixed = cell.try_with(|m| {
                 m.adopt_reverb(&mut spare);
@@ -165,9 +169,15 @@ fn open_default(
             }
         },
         move |e| {
+            // (cpal grows a low-latency stream's buffer after an underrun itself: opening the
+            // stream again would start it small again)
+            if e.kind() == cpal::ErrorKind::Xrun {
+                log::debug!("audio: {e}");
+                return;
+            }
             let step = errors.on(
                 Instant::now(),
-                matches!(e, cpal::StreamError::DeviceNotAvailable),
+                e.kind() == cpal::ErrorKind::DeviceNotAvailable,
             );
             if step.lost {
                 lost.store(true, Ordering::Relaxed);
