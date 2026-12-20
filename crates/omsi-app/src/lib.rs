@@ -928,7 +928,6 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             zoom_hold: Default::default(),
             cam_zooms: Default::default(),
             orbit: ORBIT_DEFAULT,
-            map_camera: None,
         },
         ui,
         perf: PerfState::new(input_script, fps_t),
