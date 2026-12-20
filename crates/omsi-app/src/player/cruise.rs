@@ -27,7 +27,7 @@ impl Cruise {
             return (0.0, 0.0);
         }
         let err = self.kmh - kmh;
-        self.integral = (self.integral + err * dt).clamp(-10.0, 20.0);
+        self.integral = (self.integral + err * dt).clamp(-10.0, 30.0);
         let mut u = 0.08 * err + 0.03 * self.integral;
         // Anti-windup: while the throttle is already saturated, do not pile up more
         // integral, or the bus keeps full throttle well past the target afterwards.

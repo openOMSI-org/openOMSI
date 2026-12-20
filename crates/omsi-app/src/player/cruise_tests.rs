@@ -72,10 +72,14 @@ fn it_holds_speed_without_abrupt_pedal_changes() {
     // No frame may slam a pedal on or off, and the settled speed may not
     // swing: both were the surging of #5008, where the throttle vanished
     // the moment the target was reached and came back a moment later.
+    // The steep uphill needs most of the integral's range to hold the target
+    // (its throttle at 50 km/h is 0.85); the steep downhill needs real
+    // braking, where a gentler slope settles on its own with no pedals.
     for (target, start, slope) in [
         (50.0, 50.0, 0.0),
         (50.0, 50.0, 1.5),
-        (50.0, 50.0, -1.0),
+        (50.0, 50.0, 4.1),
+        (50.0, 50.0, -2.0),
         (50.0, 40.0, 0.0),
         (50.0, 55.0, 0.0),
         (30.0, 30.0, 0.0),
