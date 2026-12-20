@@ -949,3 +949,7 @@ mod map_view_tests {
         assert_eq!(app.view, "free");
     }
 }
+
+#[cfg(test)]
+#[path = "camera_notes_tests.rs"]
+mod camera_notes_tests;
