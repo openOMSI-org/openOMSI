@@ -5,7 +5,7 @@ use super::*;
 use std::time::Duration;
 
 /// How long after the window left the front, with the controllers kept (background mode),
-/// the force feedback wheels are taken again, after the time at once. Nothing tells the game
+/// the force feedback wheels are taken again, besides the take at once. Nothing tells the game
 /// when Windows turns a wheel's own centring spring back on: a tenth of a second on, so that
 /// the wheel is hardly felt stiff while driving, and twice more for a spring that comes back
 /// later.

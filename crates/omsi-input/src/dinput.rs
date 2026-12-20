@@ -125,6 +125,8 @@ pub struct Device {
     /// Consecutive Poll/GetDeviceState failures after the usual reacquire attempt.
     read_failures: u8,
     ff: Option<IDirectInputEffect>,
+    /// `ff` was last given a calibration pulse instead of the steering force.
+    pulsed: bool,
     ff_error_logged: bool,
     /// The periodic effect of the shaking, the magnitude and period last given it, and when
     /// (set at most 100 times a second, as the constant force).
@@ -1254,6 +1256,7 @@ impl DirectInput {
                 valid: false,
                 read_failures: 0,
                 ff,
+                pulsed: false,
                 ff_error_logged: false,
                 vib,
                 vib_last: (0, 0),
@@ -1384,8 +1387,8 @@ impl DirectInput {
                 Ok(state) => {
                     // (taking the device again after a failed read stopped its steering
                     // force, which `set_force` only updates: it is started again)
-                    if let (true, Some(e)) = (attempted.get(), d.ff.as_ref()) {
-                        let _ = unsafe { e.Start(1, 0) };
+                    if attempted.get() {
+                        d.restart_force();
                     }
                     state
                 }
@@ -1475,6 +1478,7 @@ impl DirectInput {
                 log::warn!("{name}: force feedback calibration pulse failed ({error})");
                 return false;
             }
+            device.pulsed = true;
             true
         }
     }

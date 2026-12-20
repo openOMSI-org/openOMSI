@@ -9,8 +9,18 @@ trait TakeAgain {
     fn take(&mut self) -> bool;
     /// The steering force, stopped by taking the device, is started again.
     fn start_force(&mut self);
+    /// The effect holds a calibration pulse instead of the steering force.
+    fn holds_pulse(&self) -> bool;
     /// The shaking stopped with it: its next amplitude starts it anew.
     fn reset_vibration(&mut self);
+}
+
+/// Start the steering force again on a device that was just taken. A calibration pulse is
+/// left stopped: it would push the wheel a second time and spoil the measurement.
+fn restart_steering_force(device: &mut impl TakeAgain) {
+    if !device.holds_pulse() {
+        device.start_force();
+    }
 }
 
 /// Take `device` again for its forces; false when it has to be reopened instead.
@@ -18,9 +28,16 @@ fn take_device_again(device: &mut impl TakeAgain) -> bool {
     if !device.take() {
         return false;
     }
-    device.start_force();
+    restart_steering_force(device);
     device.reset_vibration();
     true
+}
+
+impl Device {
+    /// For `poll`, once a failed read has taken the device again.
+    pub(super) fn restart_force(&mut self) {
+        restart_steering_force(self);
+    }
 }
 
 impl TakeAgain for Device {
@@ -33,6 +50,10 @@ impl TakeAgain for Device {
         if let Some(e) = self.ff.as_ref() {
             let _ = unsafe { e.Start(1, 0) };
         }
+    }
+
+    fn holds_pulse(&self) -> bool {
+        self.pulsed
     }
 
     fn reset_vibration(&mut self) {
@@ -83,6 +104,7 @@ mod tests {
     #[derive(Default)]
     struct FakeWheel {
         refuses: bool,
+        pulsed: bool,
         done: Vec<&'static str>,
     }
 
@@ -96,9 +118,32 @@ mod tests {
             self.done.push("force");
         }
 
+        fn holds_pulse(&self) -> bool {
+            self.pulsed
+        }
+
         fn reset_vibration(&mut self) {
             self.done.push("vibration");
         }
+    }
+
+    #[test]
+    fn the_steering_force_is_started_again_after_a_failed_read() {
+        let mut wheel = FakeWheel::default();
+        restart_steering_force(&mut wheel);
+        assert_eq!(wheel.done, ["force"]);
+    }
+
+    #[test]
+    fn a_calibration_pulse_is_not_started_again() {
+        let mut wheel = FakeWheel {
+            pulsed: true,
+            ..Default::default()
+        };
+        restart_steering_force(&mut wheel);
+        assert!(wheel.done.is_empty());
+        assert!(take_device_again(&mut wheel));
+        assert_eq!(wheel.done, ["take", "vibration"]);
     }
 
     #[test]
