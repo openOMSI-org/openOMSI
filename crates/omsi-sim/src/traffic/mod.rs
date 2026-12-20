@@ -17,6 +17,7 @@ mod lane;
 mod lights;
 mod network;
 mod rail_points;
+mod sight;
 mod stop_signs;
 pub use rail_points::{next_branch, settable_branches};
 pub use stop_signs::{is_stop_sign, mark_stop_signs};
@@ -44,6 +45,7 @@ pub use lights::{
     Aspect, DEFAULT_APPROACH, LightProgram, LightStop, PLAYER_SEARCH_RANGE, TimedProgram,
     TrafficLightController, UNLINKED_PHASE, WAITING_AT_LINE,
 };
+use sight::stopping_speed;
 pub use walk_path::PathFooting;
 
 /// The whole network.

@@ -1094,6 +1094,8 @@ impl AiState {
         let v = self.speed;
         // a rail vehicle's pull falls with speed at constant power (and its adhesion with it)
         let a = power_limited(a, self.rail_power, v);
+        // (the brakes hold as much less on a wet or snowy road as the driver is cautious)
+        let in_sight = stopping_speed(self.sight, self.reaction, b * self.caution);
         let limit = |l: &Lane| {
             // (the bonus is the driver's whole margin: his own liking for speed on top of it
             // would take him past it)
@@ -1103,8 +1105,11 @@ impl AiState {
             } else {
                 l.speed_limit_kmh * self.desire
             };
-            (wanted.min(self.max_speed_kmh).max(3.0) / 3.6 * self.caution)
-                .min(Self::stopping_speed(self.sight, self.reaction, self.decel))
+            let v = wanted.min(self.max_speed_kmh).max(3.0) / 3.6;
+            if l.kind == LaneKind::Air {
+                return v; // (an aircraft flies by its instruments, and on no road)
+            }
+            (v * self.caution).min(in_sight).max(3.0 / 3.6)
         };
         let mut v0 = limit(lane);
         if let Some(cap) = self.speed_cap {
@@ -1194,13 +1199,6 @@ impl AiState {
             out = out.min(a_stop);
         }
         out.clamp(-MAX_BRAKE, a)
-    }
-
-    /// The highest speed (m/s) from which a driver who reacts in `reaction` s and brakes at
-    /// `decel` m/s² stops within `sight` m: v·t + v²/2b = d. In 50 m of fog a car's
-    /// driver (0.8 s, 2.5 m/s²) gets 50 km/h, the limit the German road code sets there.
-    pub fn stopping_speed(sight: f32, reaction: f32, decel: f32) -> f32 {
-        decel * ((reaction * reaction + 2.0 * sight / decel).sqrt() - reaction)
     }
 
     /// The driver's envelope (see `Envelope`).
