@@ -533,7 +533,7 @@ impl App {
                     .net
                     .lan
                     .as_ref()
-                    .map(|l| crate::lan::nav_players(&self.net.remotes, l.my_id))
+                    .map(|l| crate::lan::nav_players(&self.net.remotes, l))
                     .unwrap_or_default(),
                 bus: at,
                 heading,

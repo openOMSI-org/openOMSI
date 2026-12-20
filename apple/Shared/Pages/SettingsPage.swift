@@ -432,6 +432,7 @@ struct SettingsPage: View {
             SettingSelect(label: "People at once", key: "ai_max_humans", options: [("50", "50"), ("100", "100"), ("200", "200"), ("400", "400"), ("720", "720"), ("1000", "1000")], fallback: "200")
             SettingToggle(label: "Timetable buses ahead of time wait only at timed stops", key: "ai_wait_timed_stops_only")
             SettingToggle(label: "Timetable buses ahead of time never wait on their way", key: "ai_never_wait_early")
+            SettingToggle(label: "AI drives through cars parked in its lane", key: "ai_drive_through_parked")
         }
     }
 

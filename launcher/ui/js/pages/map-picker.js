@@ -21,7 +21,7 @@ export function MapPicker({ onClose }) {
     .filter((m) => which === 'fav' ? s.favourites.includes(favKey(m.file)) : which === 'all' || (which === 'mods') === !!m.installed)
     .filter((m) => !mode || !m.transport?.length || m.transport.includes(mode))
     .filter((m) => !ql || `${m.friendly} ${m.name} ${m.file}`.toLowerCase().includes(ql))
-    .sort((a, b) => (a.friendly || a.name).localeCompare(b.friendly || b.name));
+    .sort((a, b) => s.favourites.includes(favKey(b.file)) - s.favourites.includes(favKey(a.file)) || (a.friendly || a.name).localeCompare(b.friendly || b.name));
   const mods = (s.maps || []).filter((m) => m.installed).length;
   const modes = MODES.filter((x) => (s.maps || []).some((m) => m.transport?.includes(x)));
   return html`<${Dialog} wide title="Choose a map" onClose=${onClose}>
@@ -33,7 +33,7 @@ export function MapPicker({ onClose }) {
     </div>
     ${maps.length === 0 && html`<${Empty} icon="map" title=${which === 'fav' ? 'No starred map' : 'No map found'} text=${which === 'fav' ? t('Star a map to find it here.') : null} />`}
     <div class="tiles">
-      ${maps.map((m) => html`<div class="tile-wrap">
+      ${maps.map((m) => html`<div key=${m.file} class="tile-wrap">
         <button class=${'tile' + (m.file === s.choice.map ? ' on' : '')} onClick=${() => (choose({ map: m.file, entry: -1, start_trip: null }), onClose())}>
           <${Picture} src=${mapPicture(m.file)} />
           <div class="cap"><b>${m.friendly || m.name}</b><span>${shownModes(m).length ? `${shownModes(m).map(modeLabel).join(', ')} - ` : ''}${m.installed ? t('Mod') : 'OMSI 2'} - ${t('{n} entry points', { n: m.entry_points.length })}</span></div>
