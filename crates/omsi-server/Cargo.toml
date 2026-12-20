@@ -31,3 +31,7 @@ omsi-vehicle = { path = "../omsi-vehicle" }
 [[bin]]
 name = "openomsi-server"
 path = "src/bin/server.rs"
+
+[[bin]]
+name = "openomsi-server-launcher"
+path = "src/bin/launcher/main.rs"

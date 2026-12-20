@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>openOMSI Server</title>
+<style>
+:root {
+  --primary: #f47f30; --primary-dark: #d9661a; --route: #0091fc; --led: #ffb000;
+  --sign-yellow: #f7d417; --sign-green: #1b8a2e; --stop-green: #2ea043;
+  --surface: #fff; --background: #f7f7f8; --on-surface: #16181c; --secondary-text: #5b616b;
+  --outline: rgba(16, 18, 24, .22); --card-border: rgba(16, 18, 24, .08); --radius: 14px;
+  --danger: #cf222e; --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  --title: "Barlow Condensed", "Arial Narrow", Inter, system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --surface: #16191e; --background: #0d0f12; --on-surface: #e8eaee; --secondary-text: #9aa1ab;
+    --outline: rgba(255, 255, 255, .2); --card-border: rgba(255, 255, 255, .08); --route: #2aa5ff; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.45 Inter, system-ui, sans-serif; background: var(--background); color: var(--on-surface); }
+main { max-width: 1080px; margin: 0 auto; padding: 24px 18px 48px; }
+header { display: flex; flex-direction: column; gap: 10px; margin-bottom: 22px; }
+.brand { font: 800 26px/1 var(--title); text-transform: uppercase; letter-spacing: .02em; }
+.brand b { color: var(--primary); }
+/* the destination sign of a bus: amber LEDs */
+.led-sign { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 16px; background: #050607;
+  border: 1px solid #2b3037; box-shadow: inset 0 0 0 5px #0c0e11, inset 0 3px 14px rgba(0, 0, 0, .9), 0 14px 34px rgba(0, 0, 0, .28); }
+.led-line, .led-text { -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 0 44%, transparent 52%);
+  mask-image: radial-gradient(circle at 50% 50%, #000 0 44%, transparent 52%); -webkit-mask-size: 3px 3px; mask-size: 3px 3px; }
+.led-line { flex: none; padding: 4px 12px; border-radius: 6px; background: var(--led); color: #050607; font: 800 38px/1 var(--title);
+  filter: drop-shadow(0 0 5px rgba(255, 176, 0, .7)); }
+.led-screen { flex: 1; min-width: 0; background: radial-gradient(circle at 50% 50%, rgba(255, 176, 0, .09) 0 36%, transparent 44%) 0 0 / 3px 3px;
+  filter: drop-shadow(0 0 7px rgba(255, 176, 0, .6)); }
+.led-text { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #ffc233; text-transform: uppercase;
+  font: 800 clamp(26px, 4vw, 40px)/1.1 var(--title); letter-spacing: .05em; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+/* a bus ticket: notches at the sides and a perforated line above the buttons */
+.card { --perf: 70px; position: relative; display: flex; flex-direction: column; gap: 8px; padding: 26px 20px 18px;
+  border: 1px solid var(--card-border); border-radius: var(--radius);
+  background: radial-gradient(circle 10px at 0 calc(100% - var(--perf)), var(--background) 9px, transparent 10px),
+    radial-gradient(circle 10px at 100% calc(100% - var(--perf)), var(--background) 9px, transparent 10px),
+    repeating-linear-gradient(90deg, var(--outline) 0 7px, transparent 7px 14px) 18px calc(100% - var(--perf)) / calc(100% - 36px) 2px no-repeat,
+    var(--surface); }
+.card.plain { --perf: -100px; }
+.card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 6px; border-radius: var(--radius) var(--radius) 0 0;
+  background: linear-gradient(90deg, var(--primary), var(--route)); }
+h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font: 800 24px/1.05 var(--title); text-transform: uppercase; }
+/* the green-and-yellow stop sign */
+h2::before { content: "H"; flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--sign-yellow); border: 3px solid var(--sign-green); color: var(--sign-green); font: 800 13px/1 Inter, sans-serif; }
+label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--secondary-text); }
+input, select { font: inherit; color: var(--on-surface); background: var(--background); border: 1px solid var(--outline);
+  border-radius: 9px; padding: 7px 10px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.row > label { flex: 1 1 120px; }
+.check { flex-direction: row; align-items: center; gap: 8px; color: var(--on-surface); }
+.buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 14px; }
+button { font: 700 14px/1 Inter, sans-serif; border: 0; border-radius: 999px; padding: 11px 18px; cursor: pointer;
+  background: var(--primary); color: #fff; }
+button:hover { background: var(--primary-dark); }
+button.ghost { background: transparent; color: var(--on-surface); box-shadow: inset 0 0 0 1px var(--outline); }
+button.danger { background: var(--danger); }
+button:disabled { opacity: .45; cursor: default; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 14px; }
+.facts dt { color: var(--secondary-text); }
+.facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--secondary-text); }
+.dot.on { background: var(--stop-green); box-shadow: 0 0 8px var(--stop-green); }
+.dot.wait { background: var(--led); }
+.note { padding: 8px 12px; border-radius: 9px; background: rgba(244, 127, 48, .12); color: var(--on-surface); font-size: 14px; }
+.note:empty { display: none; }
+pre { margin: 0; height: 320px; overflow: auto; padding: 12px; border-radius: 10px; background: #0b0d10; color: #d6dae0;
+  font: 12.5px/1.5 var(--mono); white-space: pre-wrap; word-break: break-all; }
+.wide { grid-column: 1 / -1; }
+.muted { color: var(--secondary-text); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand">open<b>OMSI</b> Server</div>
+  <div class="led-sign"><span class="led-line" id="led-line">S</span>
+    <div class="led-screen"><span class="led-text" id="led-text">openOMSI</span></div></div>
+</header>
+<div class="note" id="note"></div>
+<div class="grid">
+  <section class="card">
+    <h2 data-t="server">Server</h2>
+    <dl class="facts">
+      <dt data-t="state">State</dt><dd><span class="dot" id="dot"></span><span id="state">-</span></dd>
+      <dt data-t="uptime">Running for</dt><dd id="uptime">-</dd>
+      <dt data-t="restarts">Restarts (1 h)</dt><dd id="restarts">-</dd>
+      <dt data-t="lastExit">Last stop</dt><dd id="last-exit">-</dd>
+    </dl>
+    <div class="buttons">
+      <button id="start" data-t="start">Start</button>
+      <button id="restart" class="ghost" data-t="restart">Restart</button>
+      <button id="stop" class="danger" data-t="stop">Stop</button>
+    </div>
+  </section>
+  <section class="card">
+    <h2 data-t="folders">Folders</h2>
+    <label><span data-t="root">OMSI 2 folder</span><input id="root" spellcheck="false"></label>
+    <span class="muted" id="root-check"></span>
+    <label><span>server.cfg</span><input id="config" spellcheck="false"></label>
+    <div class="row">
+      <label class="check"><input type="checkbox" id="auto"><span data-t="auto">Start again after a crash</span></label>
+      <label><span data-t="maxRestarts">Restarts per hour</span><input type="number" id="max" min="1" max="60"></label>
+    </div>
+    <div class="buttons"><button id="save-folders" data-t="save">Save</button></div>
+  </section>
+  <section class="card wide">
+    <h2 data-t="settings">Settings</h2>
+    <div class="row">
+      <label><span data-t="name">Name</span><input id="cfg-name"></label>
+      <label><span data-t="map">Map</span><select id="cfg-map"></select></label>
+    </div>
+    <label><span data-t="motd">Message of the day</span><input id="cfg-motd"></label>
+    <div class="row">
+      <label><span data-t="players">Max players</span><input type="number" id="cfg-max_players" min="1" max="64"></label>
+      <label><span data-t="port">UDP port</span><input type="number" id="cfg-port" min="1" max="65535"></label>
+      <label><span data-t="webPort">Web port</span><input type="number" id="cfg-web_port" min="1" max="65535"></label>
+      <label><span data-t="traffic">AI traffic</span><input type="number" id="cfg-traffic" min="0" max="500"></label>
+    </div>
+    <div class="row">
+      <label class="check"><input type="checkbox" id="cfg-timetable"><span data-t="timetable">Timetable buses</span></label>
+      <label class="check"><input type="checkbox" id="cfg-passengers"><span data-t="passengers">Passengers</span></label>
+      <label class="check"><input type="checkbox" id="cfg-tunnel"><span data-t="tunnel">Internet tunnel</span></label>
+    </div>
+    <label><span data-t="password">Admin password (at least 12 characters; empty keeps it)</span>
+      <input type="password" id="cfg-admin_password" autocomplete="new-password"></label>
+    <span class="muted" id="pw-state"></span>
+    <div class="buttons"><button id="save-cfg" data-t="save">Save</button><span class="muted" id="cfg-saved"></span></div>
+  </section>
+  <section class="card plain wide">
+    <h2 data-t="log">Output</h2>
+    <pre id="log"></pre>
+  </section>
+</div>
+</main>
+<script>
+"use strict";
+const TOKEN = "__TOKEN__";
+const PT = {
+  server: "Servidor", state: "Estado", uptime: "Rodando há", restarts: "Reinícios (1 h)", lastExit: "Última parada",
+  start: "Iniciar", restart: "Reiniciar", stop: "Parar", folders: "Pastas", root: "Pasta do OMSI 2",
+  auto: "Reiniciar se cair", maxRestarts: "Reinícios por hora", save: "Salvar", settings: "Configuração",
+  name: "Nome", map: "Mapa", motd: "Mensagem do dia", players: "Jogadores", port: "Porta UDP", webPort: "Porta web",
+  traffic: "Tráfego IA", timetable: "Ônibus de horário", passengers: "Passageiros", tunnel: "Túnel pela internet",
+  password: "Senha de admin (mínimo 12 caracteres; vazio mantém)", log: "Saída",
+  running: "Rodando", stopped: "Parado", waiting: "Reiniciando em", rootOk: "Pasta do OMSI 2 encontrada.",
+  rootBad: "Isso não parece uma instalação completa do OMSI 2 (falta maps ou Vehicles).", pwSet: "Senha definida.",
+  pwUnset: "Sem senha: ninguém administra de longe.", saved: "Salvo.", savedRestart: "Salvo. Reinicie o servidor pra valer.",
+  noCfg: "O server.cfg ainda não existe: ele é criado com os padrões ao salvar ou ao iniciar."
+};
+const pt = (navigator.language || "").toLowerCase().startsWith("pt");
+const T = (k, en) => (pt && PT[k]) || en;
+if (pt) document.documentElement.lang = "pt-BR";
+document.querySelectorAll("[data-t]").forEach(e => { e.textContent = T(e.dataset.t, e.textContent); });
+const $ = id => document.getElementById(id);
+async function api(path, body) {
+  const r = await fetch(path, { method: body === undefined ? "GET" : "POST",
+    headers: { "X-Token": TOKEN, "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const v = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(v.error || r.statusText);
+  return v;
+}
+function note(text) { $("note").textContent = text || ""; }
+function dur(s) { if (s == null) return "-"; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${m} min` : `${m} min ${s % 60} s`; }
+function when(stamp) {
+  if (!stamp) return "-";
+  const m = /^@(\d+) (.*)$/.exec(stamp);
+  return m ? `${new Date(+m[1] * 1000).toLocaleTimeString()} · ${m[2]}` : stamp;
+}
+let filled = false;
+function fill(v) {
+  const s = v.status, st = v.settings, c = v.server_cfg;
+  $("dot").className = "dot" + (s.running ? " on" : s.restarting_in_s != null ? " wait" : "");
+  $("state").textContent = s.running ? `${T("running", "Running")} (pid ${s.pid})`
+    : s.restarting_in_s != null ? `${T("waiting", "Restarting in")} ${s.restarting_in_s} s` : T("stopped", "Stopped");
+  $("uptime").textContent = dur(s.uptime_s);
+  $("restarts").textContent = s.restarts_last_hour;
+  $("last-exit").textContent = when(s.last_exit);
+  $("start").disabled = s.running || s.wanted;
+  $("stop").disabled = !s.running && !s.wanted;
+  $("led-line").textContent = s.running ? "▶" : "■";
+  $("led-text").textContent = (c.name || "openOMSI") + (c.map ? "  ·  " + c.map.replace(/^maps\//, "").replace(/\/global\.cfg$/, "") : "");
+  note(s.note || (!v.server_cfg_exists ? T("noCfg", "server.cfg does not exist yet: it is written with its defaults when you save or start.") : ""));
+  $("root-check").textContent = st.root_ok ? T("rootOk", "OMSI 2 folder found.") : T("rootBad", "That does not look like a complete OMSI 2 installation (maps or Vehicles missing).");
+  $("pw-state").textContent = c.admin_password_set ? T("pwSet", "Password set.") : T("pwUnset", "No password: nobody administers from afar.");
+  const log = $("log"), atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
+  log.textContent = v.lines.join("\n");
+  if (atEnd) log.scrollTop = log.scrollHeight;
+  if (filled) return;
+  filled = true;
+  $("root").value = st.root; $("config").value = st.config; $("auto").checked = st.restart; $("max").value = st.max_restarts;
+  const sel = $("cfg-map");
+  sel.innerHTML = "";
+  const maps = v.maps.slice();
+  if (c.map && !maps.includes(c.map)) maps.unshift(c.map);
+  for (const m of maps) { const o = document.createElement("option"); o.value = m; o.textContent = m.replace(/^maps\//, "").replace(/\/global\.cfg$/, ""); sel.append(o); }
+  sel.value = c.map || "";
+  for (const k of ["name", "motd", "max_players", "port", "web_port", "traffic"]) $("cfg-" + k).value = c[k] ?? "";
+  for (const k of ["timetable", "passengers", "tunnel"]) $("cfg-" + k).checked = c[k] == null ? true : !["0", "false", "no", "off"].includes(String(c[k]).toLowerCase());
+}
+async function refresh() { try { fill(await api("/api/state")); } catch (e) { note(e.message); } }
+async function act(path, body) { try { await api(path, body); note(""); await refresh(); } catch (e) { note(e.message); } }
+$("start").onclick = () => act("/api/start", {});
+$("stop").onclick = () => act("/api/stop", {});
+$("restart").onclick = () => act("/api/restart", {});
+$("save-folders").onclick = async () => {
+  filled = false;
+  await act("/api/settings", { root: $("root").value, config: $("config").value, restart: $("auto").checked, max_restarts: +$("max").value || 10 });
+};
+$("save-cfg").onclick = async () => {
+  const b = {};
+  for (const k of ["name", "motd", "max_players", "port", "web_port", "traffic"]) b[k] = $("cfg-" + k).value;
+  b.map = $("cfg-map").value;
+  for (const k of ["timetable", "passengers", "tunnel"]) b[k] = $("cfg-" + k).checked;
+  const pw = $("cfg-admin_password").value;
+  if (pw) b.admin_password = pw;
+  try {
+    const r = await api("/api/server-cfg", b);
+    $("cfg-admin_password").value = "";
+    $("cfg-saved").textContent = r.restart_needed ? T("savedRestart", "Saved. Restart the server for it to apply.") : T("saved", "Saved.");
+    note(""); filled = false; await refresh();
+  } catch (e) { note(e.message); }
+};
+refresh();
+setInterval(refresh, 1500);
+</script>
+</body>
+</html>
