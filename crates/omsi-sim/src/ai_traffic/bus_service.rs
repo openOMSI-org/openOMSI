@@ -181,6 +181,8 @@ pub struct BusService {
     /// The stops it could not serve (overshot, or could not get to): their ids in order.
     pub missed: Vec<i64>,
     pub fault: Option<ServiceFault>,
+    /// The stop (id, route index) whose bay has been fitted to the kerb (`kerb`).
+    kerb_fitted: Option<(i64, usize)>,
 }
 
 /// Docked: the origin within `DOCK_LONG` of its stop point along the lane, the body within
@@ -457,6 +459,7 @@ impl BusService {
             rest_t: 0.0,
             missed: Vec::new(),
             fault: None,
+            kerb_fitted: None,
         }
     }
 
@@ -540,6 +543,29 @@ impl BusService {
         }
     }
 
+    /// Put on the road at `s` along the first lane of its route, for a trip that leaves its
+    /// first station `first` at `departure`: on its layover while that station is still ahead
+    /// of it, as a tour's bus driving up to its next trip is (`TrafficSim::reroute`), so it
+    /// stands there until its time; its doors stay shut until then only when it was put out
+    /// at the stop. (Put out short of the stop, it left after the 20 s of a stop with no time
+    /// of its own, ran its trip minutes early and stood them out at its next timed stop in
+    /// the road, the buses behind queued up: Porto's Casa da Música, #4348.)
+    pub fn put_on_trip(&mut self, first: Option<i64>, departure: f64, day_time: f64, s: f32) {
+        let front = self.stops.front();
+        self.layover =
+            departure > day_time && first.is_some() && front.is_some_and(|st| Some(st.id) == first);
+        self.put_out = self.layover && front.is_some_and(|st| st.ri == 0 && (st.s - s).abs() < 2.0);
+    }
+
+    /// Drops the front stop without serving it (missed, passed, left behind). A layover
+    /// belongs to the stop it was set for: kept, the bus stood out the departure of a trip's
+    /// first stop it never reached at the next stop on its way.
+    fn pass_front_stop(&mut self) -> Option<Stop> {
+        self.layover = false;
+        self.put_out = false;
+        self.stops.pop_front()
+    }
+
     /// A new trip (the tour's next, or the rest of a trip).
     pub fn restart(&mut self, stops: Vec<Stop>, layover: bool) {
         self.near_d = f32::INFINITY;
@@ -560,6 +586,9 @@ impl BusService {
         self.reboard = false;
         self.rest_t = 0.0;
         self.fault = None;
+        // the new stops carry Omsi.exe's bays again: a front stop with the same id and route
+        // index would otherwise keep one unfitted and the bus climb the kerb (`kerb`)
+        self.kerb_fitted = None;
     }
 
     fn set_phase(&mut self, p: Phase) {
@@ -831,6 +860,7 @@ impl BusService {
     ) -> Option<f32> {
         self.phase_t += ctx.dt;
         let here = Some(st.front);
+        self.fit_bay_to_kerb(st, vehicle, ctx);
         self.keep_berth(st, ctx, berths);
         match self.phase {
             Phase::TripDone => here,
@@ -1048,7 +1078,7 @@ impl BusService {
         key: Option<BerthKey>,
         why: &str,
     ) {
-        if let Some(stop) = self.stops.pop_front() {
+        if let Some(stop) = self.pass_front_stop() {
             if ctx.debug || omsi_cfg::flags::OMSI_DEBUG_STOPS.is_set() {
                 log::info!(
                     "t={:.1}: timetable bus {} missed its stop {} ({why})",
@@ -1108,7 +1138,7 @@ impl BusService {
                 if key.is_some() {
                     self.miss(vehicle, ctx, berths, key, "behind it");
                 } else {
-                    self.stops.pop_front();
+                    self.pass_front_stop();
                     self.near_d = f32::INFINITY;
                     self.serve = None;
                 }
@@ -1138,7 +1168,7 @@ impl BusService {
                 if let Some(k) = key {
                     berths.withdraw(k, ctx.id);
                 }
-                self.stops.pop_front();
+                self.pass_front_stop();
                 self.near_d = f32::INFINITY;
                 self.serve = None;
                 super::model::ibis_to_next_stop(vehicle, self.stops.len());
@@ -1190,7 +1220,7 @@ impl BusService {
                             ctx.passing
                         );
                     }
-                    self.stops.pop_front();
+                    self.pass_front_stop();
                     self.near_d = f32::INFINITY;
                     self.serve = None;
                     continue;
@@ -1339,5 +1369,6 @@ pub fn stop_shift(ty: &crate::VehicleType, rail: bool) -> f32 {
     half - hold
 }
 
+pub(crate) mod kerb;
 #[cfg(test)]
 mod tests;

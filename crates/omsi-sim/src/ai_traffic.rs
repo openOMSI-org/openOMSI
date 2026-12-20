@@ -27,6 +27,8 @@ pub mod emergency;
 mod emergency_tests;
 pub mod fixed_step;
 pub mod foot_grid;
+#[cfg(test)]
+mod give_way_tests;
 pub mod horn;
 #[cfg(test)]
 mod junction_tests;
@@ -39,6 +41,9 @@ pub mod light_paths;
 pub mod lights;
 #[cfg(test)]
 mod livery_tests;
+pub mod manners;
+#[cfg(test)]
+mod manners_tests;
 pub mod mirror;
 pub mod model;
 pub mod obstacles;

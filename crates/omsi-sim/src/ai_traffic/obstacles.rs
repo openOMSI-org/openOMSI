@@ -129,8 +129,6 @@ impl TrafficSim {
     /// along its lane (on the same lane; else the lower number) stops taking the other for
     /// its lead for a few seconds and drives off.
     pub fn break_lead_pairs(&mut self) {
-        // (the one let go drives on through the other's place at walking pace,
-        // `AiCar::creep_cap`: at full speed it ran through the other's body)
         let index: HashMap<u64, usize> = self
             .cars
             .iter()

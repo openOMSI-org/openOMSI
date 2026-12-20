@@ -619,6 +619,13 @@ impl World {
         pl: &mut Placing,
         tree_mesh: MeshId,
     ) {
+        // A dedicated server (the no-op device) draws nothing, and nothing it runs reads a
+        // tree's instance: Brasil Viagem Xtreme's two million trees took 2.2 GB of it (an
+        // instance of 512 bytes each and what comes with it), see `omsi_render::no_device`.
+        if omsi_render::no_device(&renderer.device) {
+            pl.next = p.trees.len();
+            return;
+        }
         let images: &HashMap<PathBuf, Arc<TextureData>> = &p.images;
         // trees are cheap: a few dozen at a time
         let end = (pl.next + 64).min(p.trees.len());

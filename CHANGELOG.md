@@ -8,6 +8,15 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Minimum frame rate**: *Settings → Graphics → Display → Minimum frame rate* (Off, 30, 45, 50
+  or 60 fps; Off by default, and then nothing changes). Under the rate you chose, the game lowers
+  the costly graphics one step at a time while you drive - mirrors drawn less often, fewer light
+  shadows, cloud shadows, fog, light glow, street light, ambient occlusion, cloud and rain quality,
+  then the render scale - and raises them again, last step first, once the frame rate has had room
+  for three readings in a row (a step that the next reading takes back waits twice as long, up to
+  two minutes, so it does not flicker). Your saved settings are never changed; the next start
+  begins from them, and a setting you change in the menu starts the steps over from it. It
+  pauses while *Optimise for my PC* measures.
 - **openOMSI V2, a new launcher theme**: *Settings → General → Interface → Launcher theme* now
   offers *openOMSI V2* beside Dark, Light and System. It is a deeper graphite look with the
   orange of the openOMSI wordmark for the main action and the current page, hairline edges round
