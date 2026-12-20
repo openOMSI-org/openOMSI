@@ -67,8 +67,7 @@ pub struct Settings {
     /// Independent opt-in full-bus visual reaction; off by default.
     pub passenger_full_bus_reaction: bool,
     pub pax_short_rides_stand: bool,
-    /// Passengers carry bags and suitcases, push prams, walk with canes and rollators and
-    /// use wheelchairs (`omsi_sim::people::belongings`).
+    /// Passengers carry bags, push prams, use canes, rollators and wheelchairs.
     pub pax_belongings: bool,
     /// The photo mode's panel: "simple" (a few settings, the look) or "advanced" (a camera's
     /// body: the exposure triangle, metering, white balance in kelvin, tilt-shift, ...).
