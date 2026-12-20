@@ -364,6 +364,19 @@ mod tests {
     }
 
     #[test]
+    fn cinematic_camera_gives_way_to_a_players_ctrl_f3() {
+        let scan = |name: &str| keys::scan_code(name).unwrap();
+        let ctrl = chord(false, true, false);
+        assert!(Bindings::parse("").matches("view_cinematic", scan("F3"), ctrl));
+        let b = Bindings::parse("pause=Ctrl+F3");
+        assert!(b.matches("pause", scan("F3"), ctrl));
+        assert!(b.chord("view_cinematic").is_none());
+        let b = Bindings::parse("view_cinematic=Ctrl+F7");
+        assert!(b.matches("view_cinematic", scan("F7"), ctrl));
+        assert!(!b.matches("view_cinematic", scan("F3"), ctrl));
+    }
+
+    #[test]
     fn set_clear_and_text_round_trip() {
         let mut b = Bindings::default();
         let q = Chord::new(keys::scan_code("Q").unwrap(), KEY_CTRL);
