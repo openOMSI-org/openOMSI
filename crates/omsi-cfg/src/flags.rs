@@ -384,6 +384,7 @@ flags! {
     OMSI_NAV_ORIENT: Text, Test, Use, "map", "Offscreen: how the city map is turned: map (as it is drawn), north (real north up, where the package says it lies) or heading (the bus's heading up).";
     OMSI_NAV_PROBE: Text, Test, Use, "-", "x,y[,r]: the network lanes that start or end within r of that point.";
     OMSI_NAV_SCHEDULE: Bool, Test, Use, "off", "Navigation map shows the schedule.";
+    OMSI_NET_STATS: Num, Debug, Use, "-", "LAN host or dedicated server: log what the session sends and receives by kind of message every this many seconds.";
     OMSI_NOZCHECK_BIAS: Bool, Switch, Use, "off", "The old reading of [matl_noZcheck] (A/B).";
     OMSI_NO_ADAPTIVE_GPU_TIMERS: Bool, Debug, Use, "off", "Disable automatic shadow-budget GPU timing (explicit profiling still works).";
     OMSI_NO_ANIMPARENT: Bool, Switch, Use, "off", "Every mesh animated on its own, without [animparent] (A/B).";

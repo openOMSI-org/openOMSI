@@ -760,3 +760,162 @@ fn simulated_native_host_relays_client_owned_passengers_end_to_end() {
     alpha.leave();
     beta.leave();
 }
+
+/// The measure before the relay changes: what the dedicated server sends and receives with
+/// 2, 4, 8 and 16 drivers who move, near one another and far apart (`cargo test -p
+/// omsi-server --test native_process_relay -- --ignored --nocapture relay_traffic`). The
+/// server's own counts come from its log (OMSI_NET_STATS), the clients' from their sessions.
+#[test]
+#[ignore = "a measurement: prints the relay's traffic, takes about a minute"]
+fn relay_traffic_by_player_count() {
+    for spread in [50.0, 5_000.0] {
+        for players in [2usize, 4, 8, 16] {
+            let (mut server, addr) = start_fixture(players);
+            let world = WorldInfo {
+                map: "Maps/Fixture/global.cfg".into(),
+                date: "1989-05-30".into(),
+                time: 9.0 * 3600.0,
+                ..Default::default()
+            };
+            let mut clients: Vec<(LanSession, Pose)> = (0..players)
+                .map(|i| {
+                    let name = format!("p{i}");
+                    let session =
+                        LanSession::join_addr(vec![addr], None, &name, world.clone()).unwrap();
+                    (session, driver(&name, i as f64 * spread))
+                })
+                .collect();
+            // everyone in and seeing everyone else
+            let deadline = Instant::now() + Duration::from_secs(20);
+            while Instant::now() < deadline {
+                for (s, p) in clients.iter_mut() {
+                    s.tick(0.05, p);
+                }
+                let all = clients.iter().all(|(s, _)| {
+                    s.connected
+                        && s.peers().filter(|p| p.has_info && p.has_pose).count() + 1 >= players
+                });
+                if all {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            for (s, _) in &clients {
+                let _ = s.take_traffic_stats();
+            }
+            // ten seconds of driving at 10 m/s, 20 frames a second
+            let start = Instant::now();
+            let mut frame = Instant::now();
+            while start.elapsed() < Duration::from_secs(10) {
+                if let Some(status) = server.process.try_wait().unwrap() {
+                    panic!("native server exited during the measure: {status}");
+                }
+                let dt = frame.elapsed().as_secs_f32();
+                frame = Instant::now();
+                for (s, p) in clients.iter_mut() {
+                    p.x += 10.0 * dt as f64;
+                    s.tick(dt, p);
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            let elapsed = start.elapsed();
+            let mut down = 0u64;
+            let mut up = 0u64;
+            for (s, _) in &clients {
+                let t = s.take_traffic_stats();
+                down += omsi_net::traffic_stats::TrafficStats::total(&t.received).bytes;
+                up += omsi_net::traffic_stats::TrafficStats::total(&t.sent).bytes;
+            }
+            let secs = elapsed.as_secs_f64();
+            println!(
+                "relay {players:2} players {spread:5.0} m apart: each client sends {:.1} KB/s and receives {:.1} KB/s; the server sends {:.1} KB/s in all",
+                up as f64 / players as f64 / secs / 1000.0,
+                down as f64 / players as f64 / secs / 1000.0,
+                down as f64 / secs / 1000.0,
+            );
+            let log = fs::read_to_string(server.root.join("headless.log")).unwrap_or_default();
+            if let Some(line) = log.lines().filter(|l| l.contains("LAN traffic")).last() {
+                println!(
+                    "  server: {}",
+                    line.split("LAN traffic, ").nth(1).unwrap_or(line)
+                );
+            }
+            for (s, _) in clients.iter_mut() {
+                s.leave();
+            }
+        }
+    }
+}
+
+/// The relay by interest (`omsi_net::interest`) on the real server: a driver 5 km away gets
+/// the other two's states a few times a second, the two side by side get each other's at the
+/// rate they come - and everyone still sees everyone.
+#[test]
+fn a_far_driver_gets_fewer_states_and_still_sees_everyone() {
+    let (mut server, addr) = start_fixture(3);
+    let world = WorldInfo {
+        map: "Maps/Fixture/global.cfg".into(),
+        date: "1989-05-30".into(),
+        time: 9.0 * 3600.0,
+        ..Default::default()
+    };
+    let mut clients: Vec<(LanSession, Pose)> = [("near1", 0.0), ("near2", 30.0), ("far", 5_000.0)]
+        .into_iter()
+        .map(|(name, x)| {
+            let s = LanSession::join_addr(vec![addr], None, name, world.clone()).unwrap();
+            (s, driver(name, x))
+        })
+        .collect();
+    let everyone = |clients: &[(LanSession, Pose)]| {
+        clients.iter().all(|(s, _)| {
+            s.connected && s.peers().filter(|p| p.has_info && p.has_pose).count() == 2
+        })
+    };
+    let deadline = Instant::now() + Duration::from_secs(15);
+    while Instant::now() < deadline && !everyone(&clients) {
+        if let Some(status) = server.process.try_wait().unwrap() {
+            panic!("native server exited: {status}");
+        }
+        for (s, p) in clients.iter_mut() {
+            s.tick(0.05, p);
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(everyone(&clients), "all three must see the other two");
+    for (s, _) in &clients {
+        let _ = s.take_traffic_stats();
+    }
+    let start = Instant::now();
+    let mut frame = Instant::now();
+    while start.elapsed() < Duration::from_secs(4) {
+        let dt = frame.elapsed().as_secs_f32();
+        frame = Instant::now();
+        for (s, p) in clients.iter_mut() {
+            p.x += 5.0 * dt as f64;
+            s.tick(dt, p);
+        }
+        std::thread::sleep(Duration::from_millis(30));
+    }
+    let states = |s: &LanSession| {
+        let t = s.take_traffic_stats();
+        t.received
+            .iter()
+            .filter(|(k, _)| k.name() == "state")
+            .map(|(_, c)| c.packets)
+            .sum::<u64>()
+    };
+    let near = states(&clients[0].0);
+    let far = states(&clients[2].0);
+    assert!(
+        near > 40,
+        "the near driver gets the states of the other two ({near})"
+    );
+    assert!(
+        (far as f64) < near as f64 * 0.6,
+        "the far driver gets fewer: far {far}, near {near}"
+    );
+    assert!(everyone(&clients), "and still sees both");
+    for (s, _) in clients.iter_mut() {
+        s.leave();
+    }
+}

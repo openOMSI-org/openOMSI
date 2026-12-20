@@ -125,7 +125,7 @@ pub mod ws_api;
 mod ws_http;
 pub use remote_text::is_fingerprint;
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::net::{Ipv4Addr, SocketAddr, ToSocketAddrs, UdpSocket};
 use std::time::{Duration, Instant};
@@ -229,11 +229,13 @@ const SOUND_ACK_RATE: (f32, f32) = (2048.0, 8192.0);
 use voice_net::VOICE_RATE;
 const MESSAGE_RATE: (f32, f32) = (10.0, 20.0);
 const CHAT_RATE: (f32, f32) = (1.0, 3.0);
+mod interest;
 mod join_queue;
 mod parked;
 mod pax_protocol;
 mod receive_budget;
 mod receive_world;
+pub mod traffic_stats;
 pub use join_queue::LOADING_ALIVE;
 pub use parked::{FIRST_PARKED_ID, is_parked};
 // ---------------------------------------------------------------------------------------
@@ -1271,6 +1273,9 @@ pub struct Peer {
     pub conn: u64,
     /// When the player joined.
     pub joined: Instant,
+    /// When each player far from this one last had a state passed on to it (host side,
+    /// see `interest`).
+    relayed: HashMap<u32, Instant>,
 }
 
 /// The connections counted (`Peer::conn`, from 1).
@@ -1308,6 +1313,7 @@ impl Peer {
             settled: false,
             conn: CONNECTIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1,
             joined: now,
+            relayed: HashMap::new(),
         }
     }
 
@@ -1431,6 +1437,10 @@ pub struct LanSession {
     /// Bytes sent and received so far.
     sent: Cell<u64>,
     pub received: u64,
+    /// The same by kind of message (see `traffic_stats`; logged with OMSI_NET_STATS).
+    stats: RefCell<traffic_stats::TrafficStats>,
+    /// States held back from players far away (see `interest`).
+    relay_held: u64,
     recv_budget_hits: u32,
     recv_budget_last_log: Option<Instant>,
     /// The shared world (see `world`): frames, descriptions and handed-over passengers
@@ -1602,6 +1612,8 @@ impl LanSession {
             received: 0,
             recv_budget_hits: 0,
             recv_budget_last_log: None,
+            stats: Default::default(),
+            relay_held: 0,
             world_in: Vec::new(),
             traffic: Default::default(),
             var_sender: vars::VarSender::default(),
@@ -1821,6 +1833,12 @@ impl LanSession {
     /// Bytes sent so far.
     pub fn sent(&self) -> u64 {
         self.sent.get()
+    }
+
+    /// What was sent and received by kind of message since the last call (see
+    /// `traffic_stats`).
+    pub fn take_traffic_stats(&self) -> traffic_stats::TrafficStats {
+        self.stats.borrow_mut().take()
     }
 
     /// The weather the session runs with.
@@ -2469,6 +2487,7 @@ impl LanSession {
             self.send_own(dt, mine);
         }
         self.receive(&mut gone);
+        self.log_traffic_stats();
         self.traffic_flush();
         let peers: Vec<u32> = self.peers.keys().copied().collect();
         self.script_textures.retain_peers(&peers);
@@ -2810,6 +2829,7 @@ impl LanSession {
             } else if session_sync::session_bound(&data) {
                 continue;
             }
+            self.stats.get_mut().count_received(&data, n);
             if data[0] == 0xEB {
                 self.on_string_ack(&data, from);
                 continue;
@@ -3165,7 +3185,7 @@ impl LanSession {
         peer.history.push_back((now, state.clone()));
         peer.pose.set_state(state);
         if self.role == Role::Host {
-            self.broadcast(data, Some(id));
+            self.relay_state(data, id);
         }
     }
 

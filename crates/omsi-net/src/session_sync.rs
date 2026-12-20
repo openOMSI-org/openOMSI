@@ -492,9 +492,10 @@ impl LanSession {
             framed.extend_from_slice(&secret);
             framed.extend_from_slice(data);
         }
-        let data = if framed.is_empty() { data } else { &framed };
-        if self.socket.send_to(data, to).is_ok() {
-            self.sent.set(self.sent.get() + data.len() as u64);
+        let wire = if framed.is_empty() { data } else { &framed };
+        if self.socket.send_to(wire, to).is_ok() {
+            self.sent.set(self.sent.get() + wire.len() as u64);
+            self.stats.borrow_mut().count_sent(data, wire.len());
         }
     }
 }
