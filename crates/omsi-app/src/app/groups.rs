@@ -162,6 +162,9 @@ pub(crate) struct PerfState {
     pub(crate) shot: Option<(PathBuf, bool)>,
     pub(crate) frames: u32,
     pub(crate) fps_t: Instant,
+    /// The limiter's last frame boundary and the time chosen to present that frame.
+    pub(crate) frame_deadline: Option<(Instant, std::time::Duration)>,
+    pub(crate) present_at: Option<Instant>,
     /// What the log has said (see applog.rs).
     pub(crate) log_state: crate::applog::LogState,
     /// Frames longer than 50 ms (stutters) and the worst frame, for the exit summary.
@@ -220,6 +223,8 @@ impl PerfState {
             shot: None,
             frames: 0,
             fps_t,
+            frame_deadline: None,
+            present_at: None,
             log_state: Default::default(),
             spikes: 0,
             stutter_logged: None,
