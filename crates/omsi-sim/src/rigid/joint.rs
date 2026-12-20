@@ -21,7 +21,8 @@ pub struct Joint {
     pub rear_point: Vec3,
     /// `[coupling_front_character]`: max alpha, min beta, max beta (degrees) and the type
     /// (0 a lorry's coupling, free about every axis; otherwise a bus joint, its roll the
-    /// front's and its angles within the limits).
+    /// front's and its angles within the limits). A part without the keyword couples as
+    /// type 0, as in Omsi.exe, whose objects start zeroed (`Joint::bus_joint`).
     pub character: Option<[f32; 4]>,
     /// The joint's damping of the sections' turning against each other (N·m·s/rad), in both
     /// models. OMSI 2's joint has none, so 0 unless the vehicle's script sets
@@ -118,9 +119,9 @@ pub fn step_train(
             if let Some(push) = front.partner_push.as_mut() {
                 push.rear_stand = rear.stand_inputs.take();
             }
-            if !rear.realistic && substep > 0.0 {
-                // OMSI 2: the rear section's roll is the front's; the moment that would roll
-                // it goes to the front (`CouplingHandover::twist`)
+            if !rear.realistic && substep > 0.0 && joint.bus_joint() {
+                // OMSI 2: a bus joint's rear section's roll is the front's; the moment that
+                // would roll it goes to the front (`CouplingHandover::twist`)
                 roll_moment_sum += (rear.omega.y - roll_rate_before) * rear.inertia.y / substep;
                 rear.omega.y = roll_rate_before;
             }
@@ -194,13 +195,21 @@ pub fn couple_after_contacts(
 }
 
 impl Joint {
+    /// A bus joint (`[coupling_front_character]` of a type other than 0): the rear section's
+    /// roll the front's and its angles within the limits. Type 0, and a part without the
+    /// keyword (Omsi.exe's objects start zeroed, so the type reads 0), is a lorry's coupling,
+    /// free about every axis.
+    pub fn bus_joint(&self) -> bool {
+        self.character.is_some_and(|character| character[3] != 0.0)
+    }
+
     /// Act on both bodies' velocities in a substep of `substep` seconds, after their forces have
     /// set them and before they move: the joint's two points kept together, the rear section's
     /// roll held to the front's and its angles within the joint's limits (a bus joint).
     /// Returns the impulse (N·s, world) the joint's two points put on the front.
     pub fn solve(&self, front: &mut RigidBody, rear: &mut RigidBody, substep: f32) -> Vec3 {
         let mut on_front = Vec3::ZERO;
-        let bus_joint = self.character.is_none_or(|character| character[3] != 0.0);
+        let bus_joint = self.bus_joint();
         // The impulses change only the bodies' velocities: where the joint's points are,
         // how the bodies stand and how easily they give are the same in every pass.
         let (front_arm, front_at) = arm(front, self.front_point);
@@ -285,9 +294,6 @@ impl Joint {
                 continue;
             }
             roll_hold.apply((front, front_turn), (rear, rear_turn), substep);
-            if self.character.is_none() {
-                continue;
-            }
             for stop in [&alpha_stop, &beta_stop].into_iter().flatten() {
                 stop.apply((front, front_turn), (rear, rear_turn), substep);
             }
@@ -352,9 +358,17 @@ impl Joint {
                 rear_up_against_front = -beta_min.to_radians();
             }
         }
+        // (a bus joint holds the rear section's roll to the front's; a lorry's coupling, type
+        // 0, leaves it its own)
+        let own_roll = if self.bus_joint() {
+            0.0
+        } else {
+            -rear_right.dot(front_up).clamp(-1.0, 1.0).asin()
+        };
         rear.orientation = (front.orientation
             * Quat::from_rotation_z(across)
-            * Quat::from_rotation_x(rear_up_against_front))
+            * Quat::from_rotation_x(rear_up_against_front)
+            * Quat::from_rotation_y(own_roll))
         .normalize();
         let (_, coupling) = arm(front, self.front_point);
         let rear_arm = rear.orientation.mul_vec3(self.rear_point - rear.cog);

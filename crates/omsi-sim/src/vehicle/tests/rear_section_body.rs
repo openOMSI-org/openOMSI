@@ -271,6 +271,9 @@ fn steadiness(fps: f32, body: bool) -> Steadiness {
     rear.def.coupling_front = Some(omsi_vehicle::vehicle::Coupling {
         pos: [0.0, 5.0, 0.3],
     });
+    // (a bus joint, as the stock GN92 trail declares it: without the keyword the coupling is
+    // a lorry's, type 0, free about every axis)
+    rear.def.coupling_front_character = Some([52.5, -20.0, 20.0, 1.0]);
     rear.def.axles = vec![omsi_vehicle::Axle {
         long: 0.4,
         ..Default::default()
@@ -1572,4 +1575,46 @@ fn a_rear_section_body_stands_on_its_own_axles_hub_heights() {
     let z = |b: &crate::rigid::RigidBody| b.wheels.iter().map(|w| w.attach.z).collect::<Vec<_>>();
     assert_eq!(z(body), z(&expected));
     assert_ne!(z(&expected), z(&wrong), "the fixture tells the two apart");
+}
+
+/// A coupling of type 0, and one without `[coupling_front_character]` (Omsi.exe's objects
+/// start zeroed: the type reads 0), is a lorry's, free about every axis: OMSI 2's coupling
+/// leaves the part its own roll. A bus joint (type 1) holds it to the front's.
+#[test]
+fn a_lorrys_coupling_leaves_the_part_its_own_roll() {
+    use crate::rigid::joint::Joint;
+    let rear_type = rear_section(false);
+    let front_type = front_section(false);
+    let roll_after = |character: Option<[f32; 4]>| {
+        let mut front = crate::rigid::RigidBody::from_definition(&front_type.def, &[]);
+        let mut rear = crate::rigid::RigidBody::from_definition(&rear_type.def, &[]);
+        front.place(DVec3::ZERO, 0.0);
+        rear.place(DVec3::new(0.0, -10.0, 0.0), 0.0);
+        rear.orientation = (rear.orientation * glam::Quat::from_rotation_y(0.08)).normalize();
+        let joint = Joint {
+            front_point: Vec3::new(0.0, -5.2, 0.5),
+            rear_point: Vec3::new(0.0, 5.0, 0.5),
+            character,
+            yaw_damping: 0.0,
+        };
+        joint.couple_as_omsi(&front, &mut rear, 1.0 / 60.0, Vec3::ZERO);
+        let right = rear.orientation.mul_vec3(Vec3::X);
+        -right.dot(front.orientation.mul_vec3(Vec3::Z)).asin()
+    };
+    assert!(
+        !Joint {
+            front_point: Vec3::ZERO,
+            rear_point: Vec3::ZERO,
+            character: None,
+            yaw_damping: 0.0
+        }
+        .bus_joint()
+    );
+    assert!(
+        (roll_after(None) - 0.08).abs() < 1e-3,
+        "no keyword: {}",
+        roll_after(None)
+    );
+    assert!((roll_after(Some([52.5, -20.0, 20.0, 0.0])) - 0.08).abs() < 1e-3);
+    assert!(roll_after(Some([52.5, -20.0, 20.0, 1.0])).abs() < 1e-3);
 }
