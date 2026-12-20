@@ -1552,3 +1552,24 @@ fn a_rear_section_bodys_right_wheels_take_the_right_spring_factor() {
         );
     }
 }
+
+/// A rear section body takes its model's wheels by the train's axle numbers, as the follower
+/// does (`VehicleType::hub_heights(first_axle)`): its first axle is the train's third here.
+#[test]
+fn a_rear_section_body_stands_on_its_own_axles_hub_heights() {
+    let mut rear = rear_section(true);
+    // (the rear axle shows its own suspension mesh, by the train's number: 2)
+    rear.suspension_axles = vec![2];
+    let bus = articulated_bus_with(rear, true);
+    let part = &bus.trailers[0];
+    assert_eq!(part.first_axle, 2);
+    let expected = crate::rigid::RigidBody::from_definition(
+        &part.ty.def,
+        &part.ty.hub_heights(part.first_axle),
+    );
+    let wrong = crate::rigid::RigidBody::from_definition(&part.ty.def, &part.ty.hub_heights(0));
+    let body = part.body.as_ref().unwrap();
+    let z = |b: &crate::rigid::RigidBody| b.wheels.iter().map(|w| w.attach.z).collect::<Vec<_>>();
+    assert_eq!(z(body), z(&expected));
+    assert_ne!(z(&expected), z(&wrong), "the fixture tells the two apart");
+}

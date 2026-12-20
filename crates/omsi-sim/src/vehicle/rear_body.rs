@@ -25,8 +25,12 @@ impl VehicleInstance {
         if part.body.is_some() || part.remote || part.track.is_some() || part.pivot.is_none() {
             return;
         }
-        let mut body =
-            crate::rigid::RigidBody::from_definition(&part.ty.def, &part.ty.hub_heights(0));
+        // (its model's wheels by the train's axle numbers, as the follower finds them: its
+        // first axle is the train's `first_axle`, not 0)
+        let mut body = crate::rigid::RigidBody::from_definition(
+            &part.ty.def,
+            &part.ty.hub_heights(part.first_axle),
+        );
         // (its one axle is the front-most of its own `.bus`, which `from_definition` takes for
         // the steer axle: the steering wheel turns the front's alone, and the rear axle's kerb
         // hits are no steering kick)
