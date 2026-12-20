@@ -180,13 +180,11 @@ impl Network {
         }
     }
 
-    /// Like [`nearest_lane`](Self::nearest_lane), but only among the lanes in the grid cells
-    /// around `p` (a cell is [`GRID_CELL`]): None when there are none there, never a search
-    /// of the whole network.
-    pub fn nearest_lane_near(&self, p: DVec3, kind: LaneKind) -> Option<(usize, f32, f64)> {
+    /// Visit unique lanes of the requested kind in the nine cells around a point.
+    /// Preserve the existing traversal order, including ties in nearest-lane searches.
+    fn for_each_near_lane(&self, p: DVec3, kind: LaneKind, mut visit: impl FnMut(usize)) {
         let (cx, cy) = Self::grid_cell(p);
-        let mut best: Option<(usize, f32, f64)> = None;
-        let mut seen: Vec<usize> = Vec::new();
+        let mut seen = Vec::new();
         for dx in -1..=1 {
             for dy in -1..=1 {
                 let Some(list) = self.grid.get(&(cx + dx, cy + dy)) else {
@@ -197,18 +195,26 @@ impl Network {
                         continue;
                     }
                     seen.push(i);
-                    let l = &self.lanes[i];
-                    if l.kind != kind {
-                        continue;
-                    }
-                    if let Some((s, d)) = l.nearest_point(p) {
-                        if best.map(|b| d < b.2).unwrap_or(true) {
-                            best = Some((i, s, d));
-                        }
+                    if self.lanes[i].kind == kind {
+                        visit(i);
                     }
                 }
             }
         }
+    }
+
+    /// Like [`nearest_lane`](Self::nearest_lane), but only among the lanes in the grid cells
+    /// around `p` (a cell is [`GRID_CELL`]): None when there are none there, never a search
+    /// of the whole network.
+    pub fn nearest_lane_near(&self, p: DVec3, kind: LaneKind) -> Option<(usize, f32, f64)> {
+        let mut best: Option<(usize, f32, f64)> = None;
+        self.for_each_near_lane(p, kind, |i| {
+            if let Some((s, d)) = self.lanes[i].nearest_point(p) {
+                if best.map(|b| d < b.2).unwrap_or(true) {
+                    best = Some((i, s, d));
+                }
+            }
+        });
         best
     }
 
@@ -223,36 +229,20 @@ impl Network {
         max_dist: f64,
         max_turn: f64,
     ) -> Option<(usize, f32, f64)> {
-        let (cx, cy) = Self::grid_cell(p);
         let mut best: Option<(usize, f32, f64)> = None;
-        let mut seen: Vec<usize> = Vec::new();
-        for dx in -1..=1 {
-            for dy in -1..=1 {
-                let Some(list) = self.grid.get(&(cx + dx, cy + dy)) else {
-                    continue;
-                };
-                for &i in list {
-                    if seen.contains(&i) {
-                        continue;
-                    }
-                    seen.push(i);
-                    let l = &self.lanes[i];
-                    if l.kind != kind {
-                        continue;
-                    }
-                    let Some((s, d)) = l.nearest_point(p) else {
-                        continue;
-                    };
-                    if d > max_dist || best.map(|b| d >= b.2).unwrap_or(false) {
-                        continue;
-                    }
-                    let turn = (l.at(s).1 as f64 - heading + 540.0).rem_euclid(360.0) - 180.0;
-                    if turn.abs() <= max_turn {
-                        best = Some((i, s, d));
-                    }
-                }
+        self.for_each_near_lane(p, kind, |i| {
+            let l = &self.lanes[i];
+            let Some((s, d)) = l.nearest_point(p) else {
+                return;
+            };
+            if d > max_dist || best.map(|b| d >= b.2).unwrap_or(false) {
+                return;
             }
-        }
+            let turn = (l.at(s).1 as f64 - heading + 540.0).rem_euclid(360.0) - 180.0;
+            if turn.abs() <= max_turn {
+                best = Some((i, s, d));
+            }
+        });
         best
     }
 

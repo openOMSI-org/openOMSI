@@ -1337,20 +1337,34 @@ impl Renderer {
         id: TextureId,
         img: &omsi_texture::Image,
     ) -> bool {
-        self.invalidate_texture_visibility(scene, id);
         let Some(old) = scene.textures.get(id) else {
             return false;
         };
+        let need = (img.width as usize)
+            .saturating_mul(img.height as usize)
+            .saturating_mul(4);
+        if img.width == 0 || img.height == 0 || img.rgba.len() < need {
+            return false;
+        }
         let fitted = fit_image(img, self.device.limits().max_texture_dimension_2d);
         let img = fitted.as_ref().unwrap_or(img);
         let levels = (32 - img.width.max(img.height).leading_zeros()).max(1);
-        if old.size != (img.width, img.height) || old.texture.mip_level_count() != levels {
-            scene.textures[id] = self.upload_rgba_mips_with(
+        if old.bytes == 0
+            || old.size != (img.width, img.height)
+            || old.texture.mip_level_count() != levels
+        {
+            let replacement = self.upload_rgba_mips_with(
                 img.width,
                 img.height,
                 &img.rgba,
                 MipAverage::Independent,
             );
+            // A failed allocation must not replace a working display with a stand-in.
+            if replacement.bytes == 0 {
+                return false;
+            }
+            self.invalidate_texture_visibility(scene, id);
+            scene.textures[id] = replacement;
             return true;
         }
         self.update_texture(scene, id, img);
@@ -1358,6 +1372,19 @@ impl Renderer {
             self.generate_mip_chain(&scene.textures[id].texture, levels, MipAverage::Independent);
         }
         false
+    }
+
+    /// Update a dynamic picture and immediately rebind its materials if its allocation changed.
+    /// For multiple updates, use `update_texture_mips` and batch the rebinds instead.
+    pub fn update_texture_mips_rebound(
+        &self,
+        scene: &mut Scene,
+        id: TextureId,
+        img: &omsi_texture::Image,
+    ) {
+        if self.update_texture_mips(scene, id, img) {
+            self.rebind_textures(scene, &[id]);
+        }
     }
 
     /// Put `data` into texture slot `id`. A failed upgrade keeps the working picture;
@@ -1632,6 +1659,37 @@ pub struct LevelDrops {
 #[cfg(test)]
 mod incomplete_mipmap_tests {
     use super::*;
+
+    #[test]
+    fn dynamic_mips_keep_the_previous_texture_on_invalid_update() {
+        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+        descriptor.backends = wgpu::Backends::NOOP;
+        descriptor.backend_options.noop = wgpu::NoopBackendOptions { enable: true };
+        let instance = wgpu::Instance::new(descriptor);
+        let renderer = pollster::block_on(Renderer::new_with(
+            &instance,
+            None,
+            Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+            Default::default(),
+        ))
+        .expect("noop renderer");
+        let mut scene = renderer.new_scene();
+        let id = renderer.add_blank_texture(&mut scene, 4, 4, true);
+        let generation = scene.textures[id].generation;
+        let mut img = omsi_texture::Image {
+            width: 8,
+            height: 8,
+            rgba: vec![255; 8],
+            has_alpha: true,
+        };
+        assert!(!renderer.update_texture_mips(&mut scene, id, &img));
+        assert_eq!(scene.textures[id].size, (4, 4));
+        assert_eq!(scene.textures[id].generation, generation);
+        img.rgba.resize(8 * 8 * 4, 255);
+        renderer.update_texture_mips_rebound(&mut scene, id, &img);
+        assert_eq!(scene.textures[id].size, (8, 8));
+        assert_ne!(scene.textures[id].generation, generation);
+    }
 
     #[test]
     fn rejects_short_rgba_mips_before_upload() {

@@ -621,7 +621,7 @@ impl Traffic {
                             if let Some(rgba) = st.pending.take() {
                                 let (w, h) =
                                     (st.def.width.max(1) as u32, st.def.height.max(1) as u32);
-                                renderer.update_texture_mips(
+                                renderer.update_texture_mips_rebound(
                                     scene,
                                     *tex,
                                     &omsi_texture::Image {
@@ -782,9 +782,6 @@ impl Traffic {
         };
         self.sim
             .snapshot_looks(&mut self.snapshot, &mut self.looks, &limits);
-        // one buffer for the per-mesh alpha of every car: a fresh copy for each mesh of each
-        // car was thousands of small allocations a frame in a busy street
-        let mut alpha: Vec<f32> = Vec::new();
         let snap = &self.snapshot;
         for frame in &snap.cars {
             let Some(r) = view.cars.get_mut(&frame.id) else {
@@ -821,7 +818,6 @@ impl Traffic {
                     part,
                     r,
                     self.ridden == Some(frame.id),
-                    &mut alpha,
                 );
             }
         }
@@ -856,7 +852,7 @@ fn show_looks(
     let text = |renderer: &Renderer, scene: &mut Scene, render: &VehicleRender, part: u32| {
         for (_, i, width, height, rgba) in looks.text_uploads.iter().filter(|u| u.0 == part) {
             if let Some(Some(tex)) = render.text_textures.get(*i) {
-                renderer.update_texture_mips(
+                renderer.update_texture_mips_rebound(
                     scene,
                     *tex,
                     &Image {
@@ -965,7 +961,7 @@ fn show_looks(
 }
 
 /// Bring one vehicle part's instances (`r`) to `part` of the snapshot: their transforms and
-/// per-slot values. `alpha`: a buffer for the slots' alpha, kept by the caller.
+/// per-slot values.
 fn pose_part(
     renderer: &Renderer,
     scene: &mut Scene,
@@ -973,7 +969,6 @@ fn pose_part(
     part: &PartFrame,
     r: &VehicleRender,
     inside: bool,
-    alpha: &mut Vec<f32>,
 ) {
     let meshes = snap.meshes(part);
     // the lower levels of detail stand where the body does; the renderer draws them or the
@@ -984,27 +979,15 @@ fn pose_part(
     }
     for (inst, m) in r.instances.iter().zip(meshes) {
         renderer.set_transform(scene, *inst, part.position, m.local);
-        // AI vehicles do not run every cockpit/material script that the player
-        // vehicle runs.  Some models consequently leave an `[alphascale]`
-        // variable at zero; applying it to an opaque body makes the traffic bus
-        // translucent and reveals the interior through its panels.  Opaque slots
-        // are never allowed to be faded by a dynamic alpha value; windows and
-        // explicitly alpha-tested/blended slots retain their authored behavior.
-        alpha.clear();
-        alpha.extend_from_slice(snap.slot_alpha(m));
-        for (slot, mat) in scene.instances[*inst].materials.iter().enumerate() {
-            if scene
-                .materials
-                .get(*mat)
-                .is_some_and(|m| m.alpha == omsi_render::AlphaMode::Opaque)
-            {
-                if let Some(a) = alpha.get_mut(slot) {
-                    *a = 1.0;
-                }
-            }
-        }
+        // The renderer enforces the alpha rules for every vehicle, without a scratch copy.
         let (shown, mirror) = mesh_shown(m.viewpoint, inside);
-        renderer.set_params(scene, *inst, alpha, m.visible && shown, snap.slot_uv(m));
+        renderer.set_params(
+            scene,
+            *inst,
+            snap.slot_alpha(m),
+            m.visible && shown,
+            snap.slot_uv(m),
+        );
         renderer.set_mirror_only(scene, *inst, mirror);
         renderer.set_slot_light(scene, *inst, snap.slot_light(m));
         renderer.set_slot_night(scene, *inst, snap.slot_night(m));
