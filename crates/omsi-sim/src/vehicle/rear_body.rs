@@ -160,7 +160,7 @@ impl VehicleInstance {
 
     /// The joint between the front and the rear section body: its two points, its limits and
     /// the damping the scripts set (read once a frame, as they set it in theirs).
-    fn rear_joint(&self) -> crate::rigid::joint::Joint {
+    pub(super) fn rear_joint(&self) -> crate::rigid::joint::Joint {
         let part = &self.trailers[0];
         crate::rigid::joint::Joint {
             front_point: part.coupling_back,
@@ -202,7 +202,30 @@ impl VehicleInstance {
         }
     }
 
-    pub(super) fn collide_rear_body(&mut self, dt: f32) {
+    /// The front pushed out of an obstacle (it stood at `stood` before): the realistic model's
+    /// joint closed again by the rear section alone, so what holds the front out pulls the
+    /// rear section along through the joint.
+    pub(super) fn follow_front_off_an_obstacle(
+        &mut self,
+        front: &crate::rigid::RigidBody,
+        stood: (DVec3, glam::Quat),
+    ) {
+        if (front.position, front.orientation) == stood
+            || self.trailers.first().is_none_or(|part| part.body.is_none())
+        {
+            return;
+        }
+        let joint = self.rear_joint();
+        if let Some(rear) = self.trailers[0].body.as_mut().filter(|rear| rear.realistic) {
+            joint.close_onto_front(front, rear);
+        }
+    }
+
+    pub(super) fn collide_rear_body(&mut self, front: &mut crate::rigid::RigidBody, dt: f32) {
+        if self.trailers.first().is_none_or(|part| part.body.is_none()) {
+            return;
+        }
+        let joint = self.rear_joint();
         if let Some(part) = self.trailers.first_mut()
             && let (Some(rear), Some(bounding_box)) = (part.body.as_mut(), part.ty.def.bounding_box)
         {
@@ -215,7 +238,7 @@ impl VehicleInstance {
             }
             obstacles.extend(self.dynamic_boxes.iter().copied());
             let knocked = self.knocked.clone();
-            let pushed_from = rear.position;
+            let (pushed_from, turned_from) = (rear.position, rear.orientation);
             let joint_at = rear.position
                 + rear
                     .orientation
@@ -239,6 +262,11 @@ impl VehicleInstance {
                 let turn = from.perp_dot(to).atan2(from.dot(to)) as f32;
                 rear.orientation =
                     (glam::Quat::from_rotation_z(turn) * rear.orientation).normalize();
+            }
+            // the realistic model's joint closed again by the front alone: what holds the rear
+            // section out of the obstacle (pushed or turned) pushes the front through the joint
+            if rear.realistic && (rear.position != pushed_from || rear.orientation != turned_from) {
+                joint.close_onto_rear(front, rear);
             }
         }
     }

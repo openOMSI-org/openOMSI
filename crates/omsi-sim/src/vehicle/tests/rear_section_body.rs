@@ -1360,3 +1360,118 @@ fn omsis_coupling_matches_the_speed_at_the_coupling_in_all_three_components_at_o
         "{force} N handed over, {handed} N expected"
     );
 }
+
+/// The realistic model's joint stands closed under load: its points a tenth of a millimetre
+/// apart at most, standing and driving through a bend. The velocities' impulses keep the two
+/// points moving together, and what they still come apart by is moved back without touching
+/// the speeds (`Joint::close`). Closed through the speeds instead, by a share of the gap a
+/// substep, the joint stood open by what a substep's weight drifts it over that share, and a
+/// levelling valve reading the rear axle's height held the bellows at another pressure.
+#[test]
+fn the_realistic_joint_stands_closed_under_load() {
+    let mut bus = articulated_bus(0.85);
+    let (body, _) = bus.rear_section_body_mut().unwrap();
+    body.realistic = true;
+    let mut standing = 0.0f64;
+    for _ in 0..240 {
+        frame(&mut bus, 0.85, 0.0, 0.0, 0.0);
+        standing = standing.max(joint_gap(&bus));
+    }
+    let mut driving = 0.0f64;
+    for frame_index in 0..(8 * 60) {
+        let steering = if frame_index > 120 { 0.6 } else { 0.0 };
+        frame(&mut bus, 0.85, steering, 6000.0, 0.0);
+        driving = driving.max(joint_gap(&bus));
+    }
+    assert!(
+        standing < 1e-4,
+        "standing, the joint stood {standing} m open"
+    );
+    assert!(
+        driving < 1e-4,
+        "in the bend, the joint stood {driving} m open"
+    );
+}
+
+/// In the realistic model a post that only the rear section's inner side meets in a bend
+/// pushes the rear section out, and the joint, closed again by moving the front alone
+/// (`Joint::close_onto_rear`), takes that push on to the front: the frame ends with the joint
+/// closed. Moving the bodies back together leaves their speeds alone, so it adds no energy:
+/// coasting on from the first touch, the two sections' kinetic energy never rises.
+#[test]
+fn a_post_that_pushes_the_rear_section_out_reaches_the_front_through_the_joint_without_energy() {
+    let rear_type = rear_section(true);
+    let post = post_where_the_follower_cuts_in(rear_type.clone());
+    let post_box = crate::collision::Obb {
+        center: post.truncate(),
+        half: glam::DVec2::splat(0.1),
+        heading: 0.0,
+        z0: 0.0,
+        z1: 3.0,
+        velocity: glam::DVec2::ZERO,
+        mass: 0.0,
+        pole: None,
+        id: -1,
+    };
+    let mut bus = VehicleInstance::new(
+        Arc::new(tight_front()),
+        VehicleHost::new(Default::default()),
+    );
+    bus.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
+        below: Some(0.0),
+        above: None,
+    }));
+    bus.attach_trailer(Arc::new(rear_type));
+    bus.enable_rigid_body();
+    bus.rigid.as_mut().unwrap().realistic = true;
+    let energy = |body: &crate::rigid::RigidBody| {
+        0.5 * body.mass as f64 * body.velocity.length_squared() as f64
+            + 0.5 * (body.inertia * body.omega * body.omega).element_sum() as f64
+    };
+    let (front_bb, rear_bb) = (
+        bus.ty.def.bounding_box.unwrap(),
+        bus.trailers[0].ty.def.bounding_box.unwrap(),
+    );
+    let mut touched_at: Option<(usize, f64)> = None;
+    let (mut rear_touches, mut front_touches, mut widest, mut highest) = (0, 0, 0.0f64, 0.0f64);
+    for frame_index in 0..(14 * 60) {
+        bus.dynamic_boxes = vec![post_box];
+        let coasting = touched_at.is_some();
+        let steering = if frame_index > 60 { 1.0 } else { 0.0 };
+        let drive = if frame_index > 60 && !coasting {
+            3000.0
+        } else {
+            0.0
+        };
+        frame(&mut bus, 0.85, steering, drive, 0.0);
+        let front = bus.rigid.as_ref().unwrap();
+        let Some(rear) = bus.trailers[0].body.as_ref() else {
+            continue;
+        };
+        if rear.body_box(rear_bb).separation(&post_box) < 0.01 {
+            rear_touches += 1;
+        }
+        if front.body_box(front_bb).separation(&post_box) < 0.01 {
+            front_touches += 1;
+        }
+        let total = energy(front) + energy(rear);
+        match touched_at {
+            None if rear_touches > 0 => touched_at = Some((frame_index, total)),
+            Some((at, start)) if frame_index <= at + 120 => {
+                highest = highest.max(total / start);
+                widest = widest.max(joint_gap(&bus));
+            }
+            _ => {}
+        }
+    }
+    assert!(rear_touches > 0, "the rear section never met the post");
+    assert_eq!(front_touches, 0, "the front section met the post too");
+    assert!(
+        widest <= 0.001,
+        "after the post, the joint stood {widest} m open"
+    );
+    assert!(
+        highest <= 1.0 + 1e-3,
+        "coasting after the post, the sections' kinetic energy rose to {highest} of the touch's"
+    );
+}

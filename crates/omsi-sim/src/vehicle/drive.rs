@@ -736,7 +736,7 @@ impl VehicleInstance {
                 worst = Some(*hit);
             }
         }
-        self.collide_rear_body(dt);
+        self.collide_rear_body(&mut rb, dt);
         // Obstacles: the static boxes around the vehicle and the moving ones, answered with
         // impulses. The old answer - put the bus back where it was and take its speed - held
         // it against whatever it touched: it could not slide along a wall or turn away, and
@@ -755,12 +755,14 @@ impl VehicleInstance {
             }
             obstacles.extend(self.dynamic_boxes.iter().copied());
             let knocked = self.knocked.clone();
+            let stood = (rb.position, rb.orientation);
             let impacts = rb.collide(
                 bb,
                 &obstacles,
                 &|i| obstacles[i].id >= 0 && knocked.contains(&obstacles[i].id),
                 dt,
             );
+            self.follow_front_off_an_obstacle(&rb, stood);
             let touching: Vec<i64> = impacts
                 .iter()
                 .map(|h| &obstacles[h.obstacle])

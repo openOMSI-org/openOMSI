@@ -2,16 +2,16 @@
 //! section is a body of its own. OMSI 2 runs the rear section as a vehicle of its own, with its
 //! own pass over its own axles, and holds it at the front's coupling; here both bodies take
 //! their substep and the joint acts on both of them in between, as impulses on their
-//! velocities (a ball joint, the roll held to the front's, stops at the joint's limits).
+//! velocities (a ball joint, the roll held to the front's, stops at the joint's limits), and
+//! moves them back together where they came apart without touching those velocities (the
+//! split of speed and position that rigid-body solvers such as Box2D's and PhysX's TGS make,
+//! so that a joint standing under load stands closed).
 
 use super::*;
 
-/// How strongly a substep closes what the joint has come apart by (of the gap, per substep): a
-/// setting of the solver (Baumgarte's position correction), not a property of the bus.
-const CLOSE: f32 = 0.2;
-/// Passes over the joint's conditions per substep (each one adjusts the bodies' velocities
-/// for the ones before it): a setting of the solver (sequential impulses), not a property of
-/// the bus.
+/// Passes over the joint's conditions per substep, for the velocities and for closing it
+/// (each one adjusts the bodies for the ones before it): a setting of the solver (sequential
+/// impulses), not a property of the bus.
 const PASSES: usize = 4;
 
 /// The joint: where it sits on each body and what it allows.
@@ -110,6 +110,11 @@ pub fn step_train(
         probe,
         ground,
         &mut |front: &mut RigidBody, substep: f32| {
+            // where the substep before left the two bodies (both have moved by now), the joint
+            // closed again before the rear section's forces are taken there
+            if rear.realistic {
+                joint.close(front, rear);
+            }
             let roll_rate_before = rear.omega.y;
             // OMSI 2: the front's stand test decides for the train, on the rear section's
             // inputs from its slice before; the rear section stands as it decided
@@ -131,7 +136,7 @@ pub fn step_train(
             substeps += 1;
             let before = rear.velocity;
             if rear.realistic {
-                on_front += joint.solve(front, rear, substep);
+                on_front += joint.solve(front, rear);
             } else {
                 // OMSI 2: the front took the coupling's force of the frame before at the
                 // coupling point, and the rear section's roll moment about its own long axis,
@@ -150,6 +155,10 @@ pub fn step_train(
             rear.move_by(pending, substep);
         },
     );
+    // and where the last substep left them: the frame ends with the joint closed
+    if rear.realistic {
+        joint.close(front, rear);
+    }
     handover.rear_stand = front.partner_push.and_then(|push| push.rear_stand);
     front.partner_push = None;
     rear.front_stands = None;
@@ -206,24 +215,88 @@ impl Joint {
     }
 
     /// Act on both bodies' velocities in a substep of `substep` seconds, after their forces have
-    /// set them and before they move: the joint's two points kept together, the rear section's
-    /// roll held to the front's and its angles within the joint's limits (a bus joint).
-    /// Returns the impulse (N·s, world) the joint's two points put on the front.
-    pub fn solve(&self, front: &mut RigidBody, rear: &mut RigidBody, substep: f32) -> Vec3 {
+    /// set them and before they move: the joint's two points moving together, the rear
+    /// section's roll turning with the front's and its angles not opening past the joint's
+    /// limits (a bus joint). Where the joint has come apart is [`Joint::close`]'s, which moves
+    /// the bodies back without touching their speeds. Returns the impulse (N·s, world) the
+    /// joint's two points put on the front.
+    pub fn solve(&self, front: &mut RigidBody, rear: &mut RigidBody) -> Vec3 {
         let mut on_front = Vec3::ZERO;
-        let bus_joint = self.bus_joint();
         // The impulses change only the bodies' velocities: where the joint's points are,
         // how the bodies stand and how easily they give are the same in every pass.
-        let (front_arm, front_at) = arm(front, self.front_point);
-        let (rear_arm, rear_at) = arm(rear, self.rear_point);
-        let apart = (rear_at - front_at).as_vec3();
+        let (front_arm, _) = arm(front, self.front_point);
+        let (rear_arm, _) = arm(rear, self.rear_point);
         let (front_turn, rear_turn) = (front.orientation.inverse(), rear.orientation.inverse());
         let (front_arm_body, rear_arm_body) =
             (front_turn.mul_vec3(front_arm), rear_turn.mul_vec3(rear_arm));
         let axes = [Vec3::X, Vec3::Y, Vec3::Z].map(|axis| {
             let give = front.inv_mass_at(front_arm, axis) + rear.inv_mass_at(rear_arm, axis);
-            (axis, apart.dot(axis), give)
+            (axis, give)
         });
+        let holds = self.angle_holds(front, rear);
+        for _ in 0..PASSES {
+            // the two points together, along each world axis in turn
+            for (axis, give) in axes {
+                let closing =
+                    (point_velocity(rear, rear_arm) - point_velocity(front, front_arm)).dot(axis);
+                let impulse = -closing / give;
+                rear.apply_impulse_turned(rear_turn, rear_arm_body, axis * impulse);
+                front.apply_impulse_turned(front_turn, front_arm_body, -axis * impulse);
+                on_front -= axis * impulse;
+            }
+            for hold in holds.iter().flatten() {
+                hold.apply((front, front_turn), (rear, rear_turn));
+            }
+        }
+        on_front
+    }
+
+    /// Where the joint has come apart, moved back together: the two bodies shifted and turned
+    /// as an impulse at the joint would move them, their speeds left as they are (so the
+    /// joint's own error neither feeds their speeds nor adds energy, and a joint that stands
+    /// under load stands closed). The two points, the roll and the stops of a bus joint, a
+    /// pass at a time as [`Joint::solve`]'s, each pass from where the last one left them.
+    pub fn close(&self, front: &mut RigidBody, rear: &mut RigidBody) {
+        for _ in 0..PASSES {
+            // the angles first, the two points last: a turn about the centres of gravity opens
+            // the points again, and what the pass leaves should be a joint that holds together
+            for hold in self.angle_holds(front, rear).iter().flatten() {
+                hold.close(front, rear);
+            }
+            let (front_arm, front_at) = arm(front, self.front_point);
+            let (rear_arm, rear_at) = arm(rear, self.rear_point);
+            let apart = (rear_at - front_at).as_vec3();
+            let push = -(front.point_response(front_arm) + rear.point_response(rear_arm))
+                .inverse()
+                .mul_vec3(apart);
+            if !push.is_finite() {
+                return;
+            }
+            shift(rear, rear_arm, push);
+            shift(front, front_arm, -push);
+        }
+    }
+
+    /// [`Joint::close`] with the rear body held where it is (an obstacle just pushed it out):
+    /// the front alone moved, its speeds untouched, to bring the joint's points together.
+    pub fn close_onto_rear(&self, front: &mut RigidBody, rear: &RigidBody) {
+        close_one_onto(front, self.front_point, rear, self.rear_point);
+    }
+
+    /// [`Joint::close`] with the front body held where it is (an obstacle just pushed it out):
+    /// the rear alone moved.
+    pub fn close_onto_front(&self, front: &RigidBody, rear: &mut RigidBody) {
+        close_one_onto(rear, self.rear_point, front, self.front_point);
+    }
+
+    /// A bus joint's angles as the two bodies stand: the roll held to the front's, the angle
+    /// across (alpha) at its stop and the one up and down (beta: the front's pitch less the
+    /// rear section's) within the joint's window, those two only past their limits (the
+    /// maximum tested first, as OMSI 2 does). None for a lorry's coupling.
+    fn angle_holds(&self, front: &RigidBody, rear: &RigidBody) -> [Option<AngleHold>; 3] {
+        if !self.bus_joint() {
+            return [None, None, None];
+        }
         let rear_right = rear.orientation.mul_vec3(Vec3::X);
         let rear_forward = rear.orientation.mul_vec3(Vec3::Y);
         let front_up = front.orientation.mul_vec3(Vec3::Z);
@@ -231,9 +304,6 @@ impl Joint {
         // the roll the front's: the rear section's right side level in the front's frame
         let roll = -rear_right.dot(front_up).clamp(-1.0, 1.0).asin();
         let roll_hold = AngleHold::new(front, rear, rear_forward, roll, |impulse| impulse);
-        // the sections' angle across (alpha), stopped at its maximum, and up and down
-        // (beta: the front's pitch less the rear section's) within the joint's window, the
-        // maximum tested first as OMSI 2 does
         let (mut alpha_stop, mut beta_stop) = (None, None);
         if let Some([alpha_max, beta_min, beta_max, _]) = self.character {
             let across = front_forward
@@ -282,25 +352,7 @@ impl Joint {
                 ));
             }
         }
-        for _ in 0..PASSES {
-            // the two points together, along each world axis in turn
-            for (axis, gap, give) in axes {
-                let closing =
-                    (point_velocity(rear, rear_arm) - point_velocity(front, front_arm)).dot(axis);
-                let impulse = -(closing + CLOSE * gap / substep) / give;
-                rear.apply_impulse_turned(rear_turn, rear_arm_body, axis * impulse);
-                front.apply_impulse_turned(front_turn, front_arm_body, -axis * impulse);
-                on_front -= axis * impulse;
-            }
-            if !bus_joint {
-                continue;
-            }
-            roll_hold.apply((front, front_turn), (rear, rear_turn), substep);
-            for stop in [&alpha_stop, &beta_stop].into_iter().flatten() {
-                stop.apply((front, front_turn), (rear, rear_turn), substep);
-            }
-        }
-        on_front
+        [Some(roll_hold), alpha_stop, beta_stop]
     }
 
     /// The joint's damping over a substep of `substep` seconds: a moment against the sections'
@@ -441,16 +493,25 @@ impl AngleHold {
         }
     }
 
+    /// The turning against each other about the axis stopped (a stop: only the part that
+    /// would open it further).
     fn apply(
         &self,
         (front, front_turn): (&mut RigidBody, Quat),
         (rear, rear_turn): (&mut RigidBody, Quat),
-        substep: f32,
     ) {
         let turning = (omega_world(rear) - omega_world(front)).dot(self.axis);
-        let impulse = (self.limit)(-(turning + CLOSE * self.angle / substep) / self.give);
+        let impulse = (self.limit)(-turning / self.give);
         rear.omega += rear_turn.mul_vec3(self.axis * impulse) / rear.inertia;
         front.omega += front_turn.mul_vec3(-self.axis * impulse) / front.inertia;
+    }
+
+    /// The angle brought back to 0, both bodies turned as an angular impulse would turn them,
+    /// their speeds left as they are ([`Joint::close`]).
+    fn close(&self, front: &mut RigidBody, rear: &mut RigidBody) {
+        let push = (self.limit)(-self.angle / self.give);
+        turn(rear, self.axis * push);
+        turn(front, -self.axis * push);
     }
 }
 
@@ -477,4 +538,36 @@ fn inv_inertia_along(body: &RigidBody, axis: Vec3) -> f32 {
 
 fn angular_impulse(body: &mut RigidBody, impulse: Vec3) {
     body.omega += body.orientation.inverse().mul_vec3(impulse) / body.inertia;
+}
+
+/// `moving`'s joint point (`moving_point`, from its model origin) brought to `held`'s
+/// (`held_point`), `moving` alone shifted and turned, its speeds untouched.
+fn close_one_onto(moving: &mut RigidBody, moving_point: Vec3, held: &RigidBody, held_point: Vec3) {
+    for _ in 0..PASSES {
+        let (moving_arm, moving_at) = arm(moving, moving_point);
+        let (_, held_at) = arm(held, held_point);
+        let apart = (held_at - moving_at).as_vec3();
+        let push = moving.point_response(moving_arm).inverse().mul_vec3(apart);
+        if !push.is_finite() {
+            return;
+        }
+        shift(moving, moving_arm, push);
+    }
+}
+
+/// The body moved as a world impulse `push` at world offset `arm` from its centre of gravity
+/// would move it over a second, its speeds untouched: shifted by `push / mass` and turned by
+/// its inertia's share ([`Joint::close`]).
+fn shift(body: &mut RigidBody, arm: Vec3, push: Vec3) {
+    body.position += (push / body.mass).as_dvec3();
+    turn(body, arm.cross(push));
+}
+
+/// The body turned as a world angular impulse `push` would turn it over a second, its speeds
+/// untouched.
+fn turn(body: &mut RigidBody, push: Vec3) {
+    let by = body.orientation.inverse().mul_vec3(push) / body.inertia;
+    if by.is_finite() {
+        body.orientation = (body.orientation * Quat::from_scaled_axis(by)).normalize();
+    }
 }
