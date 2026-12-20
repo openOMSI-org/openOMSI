@@ -258,6 +258,7 @@ impl World {
                 super::host::install_sim_decoder();
                 Arc::new(Mutex::new(omsi_sim::texttex::FontLibrary::new(root)))
             },
+            fonts_warmed: std::sync::Once::new(),
             night_slots: Mutex::new(Vec::new()),
             night_modes: Mutex::new(Vec::new()),
             static_coronas: Mutex::new(Vec::new()),
