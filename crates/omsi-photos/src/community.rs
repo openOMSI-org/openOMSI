@@ -9,14 +9,14 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use image::ImageFormat;
 use rustls::pki_types::{CertificateDer, pem::PemObject};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use super::{Background, MAX_FILES, decode, photo_credit};
+use super::{Format, MAX_FILES, Photo, photo_credit};
 
-const CATALOG: &str = "https://raw.githubusercontent.com/openOMSI-org/GameImages/catalog";
+/// The community catalog: `manifest.json` and `photos/<sha256>.webp`.
+pub const CATALOG: &str = "https://raw.githubusercontent.com/openOMSI-org/GameImages/catalog";
 const MAX_MANIFEST_BYTES: u64 = 128 * 1024;
 const MAX_PHOTO_BYTES: usize = 1_000_000;
 const CACHE_SLOTS: usize = 3;
@@ -45,16 +45,18 @@ impl Entry {
             && (1..=MAX_PHOTO_BYTES).contains(&self.size)
     }
 
-    fn decode(&self, data: &[u8]) -> Option<Background> {
-        let digest: String = Sha256::digest(data)
+    /// The photo, when `data` has the published size and SHA-256.
+    fn verify(&self, data: Vec<u8>) -> Option<Photo> {
+        let digest: String = Sha256::digest(&data)
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect();
         if data.len() != self.size || digest != self.sha256 {
             return None;
         }
-        Some(Background {
-            image: decode(data, ImageFormat::WebP)?,
+        Some(Photo {
+            bytes: data,
+            format: Format::WebP,
             credit: photo_credit(Path::new(&self.name)),
         })
     }
@@ -160,31 +162,37 @@ impl Community {
         }
     }
 
-    pub(super) fn next_image(&mut self, cancelled: &AtomicBool) -> Option<Background> {
+    pub(super) fn next<T>(
+        &mut self,
+        cancelled: &AtomicBool,
+        accept: &mut impl FnMut(&Photo) -> Option<T>,
+    ) -> Option<T> {
         let mut failed = 0;
         while !cancelled.load(Ordering::Relaxed) {
             let Some(entry) = self.online.next() else {
                 break;
             };
-            if let Some((_, photo)) =
-                cache_paths(&self.cache).find_map(|path| load_cached(&path, Some(&entry)))
-            {
+            if let Some(value) = cache_paths(&self.cache).find_map(|path| {
+                let (_, photo) = load_cached(&path, Some(&entry))?;
+                accept(&photo)
+            }) {
                 self.seen.insert(entry.sha256);
-                return Some(photo);
+                return Some(value);
             }
 
             let url = format!("{CATALOG}/photos/{}.webp", entry.sha256);
             if let Some(data) = fetch(self.agent.get(&url), entry.size as u64)
-                && let Some(photo) = entry.decode(&data)
+                && let Some(photo) = entry.verify(data)
+                && let Some(value) = accept(&photo)
             {
                 if cancelled.load(Ordering::Relaxed) {
                     return None;
                 }
-                if let Err(error) = store(&self.cache, &entry, &data) {
-                    log::debug!("loading screen: could not cache community photo: {error}");
+                if let Err(error) = store(&self.cache, &entry, &photo.bytes) {
+                    log::debug!("background photos: could not cache community photo: {error}");
                 }
                 self.seen.insert(entry.sha256);
-                return Some(photo);
+                return Some(value);
             }
             self.use_offline = true;
             failed += 1;
@@ -199,7 +207,8 @@ impl Community {
         }
         self.offline.find_map(|path| {
             let (entry, photo) = load_cached(&path, None)?;
-            self.seen.insert(entry.sha256).then_some(photo)
+            let value = accept(&photo)?;
+            self.seen.insert(entry.sha256).then_some(value)
         })
     }
 }
@@ -225,7 +234,7 @@ fn open_cached(path: &Path) -> Option<(Entry, BufReader<File>)> {
     entry.valid().then_some((entry, file))
 }
 
-fn load_cached(path: &Path, expected: Option<&Entry>) -> Option<(Entry, Background)> {
+fn load_cached(path: &Path, expected: Option<&Entry>) -> Option<(Entry, Photo)> {
     let (cached, file) = open_cached(path)?;
     let entry = expected.unwrap_or(&cached);
     if entry.sha256 != cached.sha256 || entry.size != cached.size {
@@ -235,7 +244,7 @@ fn load_cached(path: &Path, expected: Option<&Entry>) -> Option<(Entry, Backgrou
     file.take(entry.size as u64 + 1)
         .read_to_end(&mut bytes)
         .ok()?;
-    Some((entry.clone(), entry.decode(&bytes)?))
+    Some((entry.clone(), entry.verify(bytes)?))
 }
 
 fn store(cache: &Path, entry: &Entry, bytes: &[u8]) -> io::Result<()> {
@@ -297,7 +306,9 @@ mod tests {
     fn photo(index: u8) -> (Entry, Vec<u8>) {
         let image = image::RgbaImage::from_pixel(2, 2, image::Rgba([index, 0, 0, 255]));
         let mut output = io::Cursor::new(Vec::new());
-        image.write_to(&mut output, ImageFormat::WebP).unwrap();
+        image
+            .write_to(&mut output, image::ImageFormat::WebP)
+            .unwrap();
         let data = output.into_inner();
         let entry = Entry {
             name: format!("author{index}.webp"),
@@ -330,8 +341,9 @@ mod tests {
                 .len(),
             3
         );
+        let (_, newest) = photo(5);
         assert!(cached.iter().any(|(_, photo)| {
-            photo.image.get_pixel(0, 0)[0] == 5 && photo.credit.as_deref() == Some("author5")
+            photo.bytes == newest && photo.credit.as_deref() == Some("author5")
         }));
         assert!(!cache.join(".incoming").exists());
     }
@@ -344,7 +356,7 @@ mod tests {
         let manifest = serde_json::json!({"version":1,"photos":[good.clone(), good, invalid]});
         let photos = photo_order(&serde_json::to_vec(&manifest).unwrap()).unwrap();
         assert_eq!(photos.len(), 1);
-        assert!(photos[0].decode(&data).is_some());
-        assert!(photos[0].decode(&vec![0; data.len()]).is_none());
+        assert!(photos[0].verify(data.clone()).is_some());
+        assert!(photos[0].verify(vec![0; data.len()]).is_none());
     }
 }

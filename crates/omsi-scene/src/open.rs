@@ -195,8 +195,10 @@ impl World {
             parklist: Mutex::new(HashMap::new()),
             settings: Default::default(),
             mirror_textures: Mutex::new(Vec::new()),
+            mirror_refresh: Mutex::default(),
             mirror_aspect: Mutex::new(Vec::new()),
             mirror_glass: Mutex::new(Vec::new()),
+            mirror_tier_below: Mutex::new(Vec::new()),
             ticket_pack,
             object_types: Mutex::new(HashMap::new()),
             spline_types: Mutex::new(HashMap::new()),
@@ -257,6 +259,7 @@ impl World {
                 super::host::install_sim_decoder();
                 Arc::new(Mutex::new(omsi_sim::texttex::FontLibrary::new(root)))
             },
+            fonts_warmed: std::sync::Once::new(),
             night_slots: Mutex::new(Vec::new()),
             night_modes: Mutex::new(Vec::new()),
             static_coronas: Mutex::new(Vec::new()),
@@ -610,6 +613,7 @@ impl World {
                 camera: Default::default(),
                 collision_shape: Default::default(),
                 embedded_lights: Default::default(),
+                crossing_meshes: Default::default(),
             }))
         })();
         // the other season's look: its own copy of the type (its own textures on the GPU),

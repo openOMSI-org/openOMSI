@@ -30,6 +30,7 @@ pub(super) fn option_set_environment(
             };
             let target = (h * 3600 + m * 60) as f64 + t % 60.0;
             app.shift_clock(target - t);
+            crate::admin::waiting_people_for_the_time(app);
             None
         }
         // the weather, made by hand (what the preset was stays as it was but for this)
@@ -120,6 +121,7 @@ pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
         "touch_camera_drag" => s.touch_camera_mode != "arrows",
         "touch_camera_arrows" => s.touch_camera_mode != "drag",
         "touch_camera_return" => s.touch_camera_return,
+        "touch_steer_calm" => s.touch_steer_calm,
         "metar_sun_sync" => s.metar_sun_sync,
         "notes_tickets_right" => s.notes_tickets_right,
         "window_frost" => s.window_frost,
@@ -158,6 +160,10 @@ pub(super) fn toggle_set_more(
         "touch_camera_return" => {
             app.settings.touch_camera_return = on;
             Some(("touch_camera_return", bit))
+        }
+        "touch_steer_calm" => {
+            app.settings.touch_steer_calm = on;
+            Some(("touch_steer_calm", bit))
         }
         "arrow_look_stays" => {
             app.settings.arrow_look_stays = on;

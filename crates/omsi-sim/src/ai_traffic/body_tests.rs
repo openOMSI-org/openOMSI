@@ -520,6 +520,35 @@ fn a_stop_request_fires_the_trigger_on_the_timetable_bus_only() {
     );
 }
 
+/// The bus pulls up with its flank past the middle of its stop's box, where the stop's pole
+/// stands: its own stop is no wall to it. Another stop's pole still is.
+#[test]
+fn a_bus_does_not_stop_for_the_pole_of_its_own_stop() {
+    let f = Fixture::new();
+    let mut t = traffic(&f, turn(15.0));
+    let pole = |y: f64, id: i64| crate::collision::Obb {
+        id,
+        ..block(DVec2::new(0.5, y), DVec2::new(0.25, 0.05), 0.0)
+    };
+    with_scenery(&mut t, &[pole(60.0, 77), pole(70.0, 78)]);
+    let id = add_car(&mut t, &f, 0, 30.0, 0x77, Some(8.0));
+    let i = t.cars.iter().position(|c| c.id == id).unwrap();
+    let seen = |t: &TrafficSim| -> Vec<i64> {
+        let world = t.occluders.clone().unwrap();
+        let mut ids: Vec<i64> = t
+            .scenery_near_way(i, &world, super::scenery::scenery_reach(&t.cars[i].state))
+            .iter()
+            .map(|o| o.id)
+            .collect();
+        ids.sort_unstable();
+        ids
+    };
+    assert_eq!(seen(&t), [77, 78]);
+    let stop = bus_service::Stop::from_tuple((0, 60.0, 0.0, 0.0, 77, 0.0));
+    t.cars[i].bus = Some(Box::new(bus_service::BusService::new(vec![stop])));
+    assert_eq!(seen(&t), [78]);
+}
+
 /// OMSI 2's accident (manual 2.11).
 #[test]
 fn a_car_the_player_hits_stands_with_its_hazards_on_until_the_police_come() {
@@ -822,4 +851,64 @@ fn a_step_to_the_parallel_path_of_the_next_piece_is_a_lane_change() {
     );
     assert!(worst < 12.0, "the body turned {worst:.1}° off the road");
     assert!(slowest > 5.0, "it slowed to {slowest:.1} m/s");
+}
+
+/// A bus put out at its stop while the ground there is not known stands in its lane, and
+/// its stop is served there: standing, it could not move across to the bay, and gave its
+/// first stop up after 8 s (#4911).
+#[test]
+fn a_bus_put_out_at_its_stop_on_unknown_ground_serves_it_from_its_lane() {
+    let f = Fixture::new();
+    let lane = LaneBuilder::polyline(
+        vec![glam::DVec3::ZERO, glam::DVec3::new(0.0, 100.0, 0.0)],
+        LaneKind::Street,
+        3.0,
+    );
+    let mut t = traffic(
+        &f,
+        Network {
+            lanes: vec![lane],
+            ..Default::default()
+        },
+    );
+    let setup = BusSetup {
+        route: vec![0],
+        stops: vec![super::bus_service::Stop::from_tuple((
+            0, 50.0, 3.05, 0.0, 7, 0.0,
+        ))],
+        number: None,
+        hof: None,
+        timetable: super::bus_service::AiTimetable {
+            line: String::new(),
+            terminus: String::new(),
+            stops: Vec::new(),
+        },
+    };
+    let vehicle = VehicleInstance::new(
+        f.ty.clone(),
+        crate::VehicleHost::new(crate::SimClock::default()),
+    );
+    let id = t.place_car(
+        vehicle,
+        LaneKind::Street,
+        0,
+        50.0,
+        f.ty.clone(),
+        1,
+        None,
+        None,
+        None,
+        Some(setup),
+    );
+    let c = car(&t, id);
+    let bay = c.bus.as_ref().unwrap().stops.front().unwrap().bay;
+    assert!(
+        bay < 3.0,
+        "put out in its lane, not on the pavement: {bay:.2}"
+    );
+    assert!(
+        (c.state.lateral - bay).abs() < 1e-5 && (c.state.lateral_target - bay).abs() < 1e-5,
+        "it stands where it serves the stop: at {:.2}, the stop at {bay:.2}",
+        c.state.lateral
+    );
 }

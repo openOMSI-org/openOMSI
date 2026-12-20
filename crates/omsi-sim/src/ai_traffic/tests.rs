@@ -176,16 +176,171 @@ mod mirror_light_tests {
     }
 
     #[test]
-    fn unheld_host_clock_crosses_local_stop_and_jump_points() {
+    fn mirror_waits_for_the_host_at_request_dependent_points() {
         let mut ctl = program();
-        ctl.start(3.5);
         set_mirror_light_clock(&mut ctl, 3.5, false);
         mirror_light_tick(&mut ctl, 1.0, 20_000.0);
-        assert_eq!(ctl.time, 4.5);
-        assert_eq!(ctl.state(0), 6);
-        mirror_light_tick(&mut ctl, 2.0, 20_000.0);
-        assert_eq!(ctl.time, 6.5);
+        assert!(ctl.time < 4.0);
+        assert_eq!(ctl.state(0), 0);
         assert!(!ctl.held);
+
+        set_mirror_light_clock(&mut ctl, 4.5, false);
+        mirror_light_tick(&mut ctl, 2.0, 20_000.0);
+        assert!(ctl.time < 6.0);
+        assert_eq!(ctl.state(0), 6);
+
+        set_mirror_light_clock(&mut ctl, 1.0, false);
+        assert_eq!(ctl.state(0), 0);
+    }
+
+    #[test]
+    fn late_snapshot_cannot_predict_through_a_jump() {
+        let mut ctl = program();
+        set_mirror_light_clock(&mut ctl, 5.75, false);
+        ctl.advance_mirror_clock(0.5);
+        assert!(ctl.time < 6.0);
+        let mut host = program();
+        host.start(5.99);
+        assert!((host.mirror_snapshot_time() / 0.05).round() * 0.05 < 6.0);
+    }
+
+    #[test]
+    fn missing_snapshots_do_not_release_a_conditional_boundary() {
+        let mut ctl = program();
+        set_mirror_light_clock(&mut ctl, 3.75, false);
+        mirror_light_tick(&mut ctl, 0.5, 20_000.0);
+        let waiting_at = ctl.time;
+        assert!(waiting_at < 4.0);
+        for _ in 0..120 {
+            mirror_light_tick(&mut ctl, 0.25, 20_000.0);
+        }
+        assert_eq!(ctl.time, waiting_at);
+        assert_eq!(ctl.state(0), 0);
+
+        set_mirror_light_clock(&mut ctl, 4.5, false);
+        ctl.advance_mirror_clock(0.25);
+        assert_eq!(ctl.time, 4.75);
+        assert_eq!(ctl.state(0), 6);
+    }
+
+    #[test]
+    fn a_snapshot_at_a_decision_point_waits_for_a_follow_up() {
+        let mut ctl = program();
+        set_mirror_light_clock(&mut ctl, 6.0, false);
+        ctl.advance_mirror_clock(2.0);
+        assert_eq!(ctl.time, 6.0);
+        set_mirror_light_clock(&mut ctl, 1.0, false);
+        ctl.advance_mirror_clock(0.25);
+        assert_eq!(ctl.time, 1.25);
+    }
+
+    #[test]
+    fn timed_program_change_drops_the_old_barrier_and_accepts_a_new_snapshot() {
+        let mut ctl = timed_program();
+        set_mirror_light_clock(&mut ctl, 3.75, false);
+        mirror_light_tick(&mut ctl, 1.0, 7.0 * 3600.0);
+        assert!(ctl.time < 4.0);
+        assert_eq!(ctl.state(0), 0);
+
+        mirror_light_tick(&mut ctl, 1.0, 8.0 * 3600.0);
+        assert_eq!(ctl.cycle_len(), 60.0);
+        assert_eq!(ctl.state(0), 6);
+        set_mirror_light_clock(&mut ctl, 42.0, false);
+        ctl.advance_mirror_clock(0.25);
+        assert_eq!(ctl.time, 42.25);
+    }
+
+    #[test]
+    fn a_cycle_end_jump_waits_for_the_host_and_accepts_a_nonzero_target() {
+        let mut host = TrafficLightController::from_program(
+            vec![(vec![(0, 29.0), (6, 55.0)], None); 7],
+            Some(84.0),
+            &[],
+            &[[4.0, 64.0, 1.0, 0.0], [4.0, 84.0, 1.0, 31.0]],
+        );
+        host.start(83.75);
+        let mut client = host.clone();
+        host.advance(0.5);
+        mirror_light_tick(&mut client, 0.5, 0.0);
+        assert_eq!(host.time, 31.25);
+        assert!(client.time < 84.0 && client.time >= 83.75);
+        set_mirror_light_clock(&mut client, host.time, host.held);
+        assert_eq!(client.time, host.time);
+    }
+
+    #[test]
+    fn a_cycle_end_stop_waits_for_the_host_hold_and_release() {
+        let mut host = TrafficLightController::from_program(
+            vec![(vec![(0, 4.0), (6, 4.0)], None)],
+            Some(8.0),
+            &[[0.0, 8.0, 1.0]],
+            &[],
+        );
+        host.start(7.75);
+        let mut client = host.clone();
+        host.advance(0.5);
+        mirror_light_tick(&mut client, 0.5, 0.0);
+        assert!(host.held);
+        assert_eq!(client.state(0), host.state(0));
+        set_mirror_light_clock(&mut client, host.time, host.held);
+        host.request[0] = true;
+        host.advance(0.5);
+        assert!(!host.held);
+        set_mirror_light_clock(&mut client, host.time, host.held);
+        assert!(!client.held);
+        assert_eq!(client.time, host.time);
+    }
+
+    #[test]
+    fn a_zero_time_jump_is_a_decision_at_wrap_and_at_zero() {
+        let mut host = TrafficLightController::from_program(
+            vec![(vec![(0, 4.0), (6, 4.0)], None)],
+            Some(8.0),
+            &[],
+            &[[0.0, 0.0, 1.0, 5.0]],
+        );
+        host.start(7.75);
+        let mut client = host.clone();
+        host.advance(0.5);
+        assert_eq!(host.time, 5.25);
+        mirror_light_tick(&mut client, 0.5, 0.0);
+        assert!(client.time < 8.0 && client.time >= 7.75);
+        set_mirror_light_clock(&mut client, 0.0, false);
+        mirror_light_tick(&mut client, 0.5, 0.0);
+        assert_eq!(client.time, 0.0);
+    }
+
+    #[test]
+    fn conditional_snapshot_stays_before_decision_through_world_codec() {
+        use omsi_net::world::{LightState, WorldFrame, decode, encode};
+
+        let mut host = program();
+        host.start(3.99);
+        let round_trip = |time| {
+            let frame = WorldFrame {
+                lights: vec![LightState {
+                    object: 42,
+                    time,
+                    held: host.held,
+                }],
+                ..WorldFrame::default()
+            };
+            let packets = encode(&frame, 1);
+            assert_eq!(packets.len(), 1);
+            let decoded = decode(&packets[0], 1).unwrap();
+            assert_eq!(decoded.lights.len(), 1);
+            (decoded.lights[0].time, packets[0].len())
+        };
+        let (unprepared, original_size) = round_trip(host.time);
+        let (prepared, prepared_size) = round_trip(host.mirror_snapshot_time());
+        assert_eq!(unprepared, 4.0);
+        assert!(prepared < 4.0);
+        assert_eq!(original_size, prepared_size);
+
+        let mut client = program();
+        set_mirror_light_clock(&mut client, prepared, false);
+        client.advance_mirror_clock(0.5);
+        assert_eq!(client.state(0), 0);
     }
 
     #[test]
@@ -305,10 +460,18 @@ mod road_scale_tests {
 
     #[test]
     fn path_density_scales_the_street_target() {
-        assert!((road_scale(&[1.0; 100]) - 1.0).abs() < 1e-6);
-        assert!((road_scale(&[0.2; 100]) - 0.2).abs() < 1e-6);
-        assert_eq!(road_scale(&[0.0; 100]), 0.0);
-        assert!((road_scale(&[1.0; 500]) - 2.0).abs() < 1e-6);
+        assert!((road_scale(&[1.0; 100], 400.0) - 1.0).abs() < 1e-6);
+        assert!((road_scale(&[0.2; 100], 400.0) - 0.2).abs() < 1e-6);
+        assert_eq!(road_scale(&[0.0; 100], 400.0), 0.0);
+        assert!((road_scale(&[1.0; 500], 400.0) - 2.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn expanding_the_neighbourhood_does_not_inflate_its_road_scale() {
+        let wider_radius = 400.0 * 2.0_f64.sqrt();
+        assert!(
+            (road_scale(&[1.0; 500], 400.0) - road_scale(&[1.0; 1000], wider_radius)).abs() < 1e-6
+        );
     }
 }
 
@@ -903,7 +1066,8 @@ mod way_user_tests {
         me.planned_next = Some(2);
         // the bus 20 m before the joint at 12 m/s, its way on through it: there first
         let bus = user(vec![(0, -30.0), (2, 20.0)], 12.0, 0.0);
-        let l = merging_lead(&net, &me, &[bus]).expect("the bus goes first");
+        let (l, len) = merging_lead(&net, &me, &[bus]).expect("the bus goes first");
+        assert_eq!(len, 12.0, "its own length");
         assert!(l.gap > 0.0 && l.gap < 20.0, "{l:?}");
         // the bus far back, or standing: the car goes
         assert!(merging_lead(&net, &me, &[user(vec![(0, 0.0), (2, 50.0)], 12.0, 0.0)]).is_none());

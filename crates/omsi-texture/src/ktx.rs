@@ -3,6 +3,9 @@
 //! block-compressed one (BC1-BC7, ETC1/ETC2/EAC, ASTC). A KTX 2 file must not be
 //! supercompressed (Basis Universal, zstd).
 
+mod native;
+pub(crate) use native::{has_mobile_colour_format, native_texture};
+
 use crate::Image;
 use crate::blocks::{self, Block};
 

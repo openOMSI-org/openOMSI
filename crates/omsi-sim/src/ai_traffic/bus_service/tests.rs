@@ -156,6 +156,42 @@ fn with_never_wait_early_an_early_bus_waits_only_at_its_layover_and_its_last_sto
     assert!(!s.skips_early_wait(true, false), "the trip's last stop");
 }
 
+/// A bus put out before its trip leaves waits for its time at the trip's first stop, at it
+/// already or still short of it, and drives on at once from a stop past that (#4348).
+#[test]
+fn a_bus_put_out_short_of_its_first_stop_waits_there_for_its_time() {
+    let stop =
+        |ri: usize, s: f32, id: i64, depart: f64| Stop::from_tuple((ri, s, 0.0, depart, id, 0.0));
+    // 80 m short of its first stop, ten minutes before the departure
+    let mut b = BusService::new(vec![stop(1, 20.0, 7, 1200.0), stop(3, 5.0, 8, 1500.0)]);
+    b.last_stop = Some(8);
+    b.put_on_trip(Some(7), 1200.0, 600.0, 40.0);
+    assert!(b.layover && !b.put_out);
+    assert_eq!(b.stop_wait(1200.0, 640.0, false, b.layover, false), 560.0);
+    // at the stop itself: its doors shut until its last minute
+    let mut b = BusService::new(vec![stop(0, 12.0, 7, 1200.0), stop(3, 5.0, 8, 1500.0)]);
+    b.put_on_trip(Some(7), 1200.0, 600.0, 12.5);
+    assert!(b.layover && b.put_out);
+    // past its first stop (the trip under way), or the trip already gone: no layover
+    let mut b = BusService::new(vec![stop(1, 20.0, 8, 1500.0)]);
+    b.put_on_trip(Some(7), 1200.0, 600.0, 40.0);
+    assert!(!b.layover && !b.put_out);
+    let mut b = BusService::new(vec![stop(1, 20.0, 7, 1200.0)]);
+    b.put_on_trip(Some(7), 1200.0, 1300.0, 40.0);
+    assert!(!b.layover);
+    // the first stop missed: its layover goes with it, the next stop is an ordinary one
+    let mut b = BusService::new(vec![
+        stop(1, 20.0, 7, 1200.0),
+        stop(3, 5.0, 8, 1500.0),
+        stop(4, 5.0, 9, 1600.0),
+    ]);
+    b.last_stop = Some(9);
+    b.put_on_trip(Some(7), 1200.0, 600.0, 40.0);
+    b.pass_front_stop();
+    assert!(!b.layover && !b.put_out);
+    assert_eq!(b.stop_wait(1500.0, 700.0, false, b.layover, false), 20.0);
+}
+
 #[test]
 fn interpolated_intermediate_stop_cannot_hold_a_bus_for_many_minutes() {
     let stop = |id: i64| Stop::from_tuple((0, 0.0, 0.0, 1200.0, id, 0.0));

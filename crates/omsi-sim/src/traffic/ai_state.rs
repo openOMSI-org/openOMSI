@@ -894,8 +894,8 @@ impl AiState {
     }
 
     fn bend_lat(&self) -> f32 {
-        // (an emergency vehicle on its drive takes the bends harder)
-        self.lat_accel * if self.priority_drive { 1.5 } else { 1.0 }
+        let grip = self.caution.clamp(0.3, 1.0); // (wet or snow: OMSI scales bends by the grip)
+        self.lat_accel * if self.priority_drive { 1.5 } else { 1.0 } * grip * grip
     }
 
     fn bend_at(net: &Network, q: &LaneSeq, s: f32, d: f32, lat: f32) -> Option<f32> {

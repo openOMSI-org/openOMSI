@@ -8,6 +8,7 @@ impl App {
     /// and the frames the loop still runs before it stops count no more time).
     pub(crate) fn finish_session(&mut self) {
         crate::game_lists::flush_settings(true);
+        self.write_session_log(true);
         self.exiting = true;
         // Free-drive diagnostics also need the GPU summary when the player quits
         // normally. The existing timed-run report alone required --exit-after.
@@ -406,8 +407,13 @@ impl App {
             .map(|d| d.join(SAVES))
             .unwrap_or_default();
         let fallback = crate::startup::save_fallback_dir().map(|f| f.join(&rel_dir));
-        // (only one of this map's own slots is ever written over)
-        let over = over.and_then(|f| self.save_slots().into_iter().find(|s| s.file == f));
+        // (only one of this map's own slots is ever written over, never an original OMSI 2
+        // save, which is listed to load only)
+        let over = over.and_then(|f| {
+            self.save_slots()
+                .into_iter()
+                .find(|s| s.file == f && s.editable)
+        });
         let Some((n, out, named)) = slot_target(&dir, fallback.as_deref(), over, typed) else {
             return;
         };

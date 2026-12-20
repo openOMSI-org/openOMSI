@@ -260,11 +260,12 @@ fn update_relaunch(app: AppHandle) -> Answer {
 }
 
 /// The page drew its first frame (`ui/js/app.js`): the launcher's watch for a window that
-/// stays empty (`watch_first_frame`, #2713) is satisfied.
+/// stays empty (`webkit::watch_first_frame`, #2713) is satisfied.
 #[tauri::command]
 fn page_ready() {
     if !crate::PAGE_READY.swap(true, std::sync::atomic::Ordering::Relaxed) {
         core::log_to_file("webview: the page drew its first frame");
+        crate::webkit::first_frame();
     }
 }
 

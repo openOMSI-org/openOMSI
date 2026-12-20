@@ -3,7 +3,7 @@ import { useStore, remembered, remember } from '../store.js';
 import { t } from '../i18n.js';
 import { Icon } from '../icons.js';
 import { Button, Select, Dialog, Notice, Spinner } from '../ui.js';
-import { choose, curBus, curTour, pickedTrip, weatherName, realTime, realDate, askJoined, noServerBus, depotBusOf, selectableVehicles, canPreviewBus } from '../data.js';
+import { choose, curBus, curTour, mapName, pickedTrip, weatherName, realTime, realDate, askJoined, noServerBus, depotBusOf, selectableVehicles, canPreviewBus } from '../data.js';
 import { BusPreview } from '../preview.js';
 import { RouteMap } from '../routemap.js';
 import { BusList, BusOptions, withoutMaker } from './bus-list.js';
@@ -11,6 +11,7 @@ import { BusPicker } from './bus-picker.js';
 import { DayStep } from './drive-day.js';
 import { DutyStep, Roadbook } from './drive-duty.js';
 import { StartBar, BusStage } from './drive-classic.js';
+import { usePhoto, PhotoLayer, PhotoCredit } from '../backdrop.js';
 import { hms, tripAt, TimeInput, DateInput, localNow, seasonOf, weatherFits } from './drive.js';
 
 export function LayoutDrive({ layout }) {
@@ -20,7 +21,7 @@ export function LayoutDrive({ layout }) {
     askJoined();
   }, [c?.lan_mode, c?.lan_addr]);
   if (!c) return null;
-  const Page = layout === 'control' ? ControlRoom : layout === 'classicplus' ? ClassicPlus : BigMap;
+  const Page = { control: ControlRoom, classicplus: ClassicPlus, v2: V2Drive }[layout] || BigMap;
   return html`<h1 class="sr-only">${t('Drive')}</h1>
     ${s.errors.maps && html`<${Notice} kind="danger">${s.errors.maps}</${Notice}>`}
     <${Page} />`;
@@ -184,5 +185,30 @@ function ClassicPlus() {
       </button>
     </div>
     <${Bar} />
+  </div>`;
+}
+
+/** openOMSI V2: the photo of the moment over the trip (the map and the bus by name), the duty
+ * under it; the map, the roadbook, the bus and the day beside it; the start bar along the foot. */
+function V2Drive() {
+  const c = useStore().choice;
+  const v = curBus();
+  const photo = usePhoto(true);
+  return html`<div class="lay lay-v2">
+    <header class=${'v2-hero' + (photo ? ' has-photo' : '')}>
+      <${PhotoLayer} photo=${photo} />
+      <div class="v2-hero-text">
+        <span class="v2-eyebrow">openOMSI V2</span>
+        <b class="v2-title ellipsis">${c.map ? mapName(c.map) : 'openOMSI'}</b>
+        ${v && html`<span class="v2-sub ellipsis">${withoutMaker(v.name, v.manufacturer)}</span>`}
+      </div>
+      <${PhotoCredit} class="v2-credit" photo=${photo} />
+    </header>
+    <section class="lay-panel drive-panel-body v2-duty"><${DutyStep} /></section>
+    <section class="lay-panel v2-map"><${TripMap} /></section>
+    <section class="lay-panel v2-book"><${Book} /></section>
+    <section class="lay-panel v2-bus"><${BusThumb} /></section>
+    <div class="lay-panel v2-day"><${DayCompact} /></div>
+    <div class="v2-bar"><${Bar} /></div>
   </div>`;
 }
