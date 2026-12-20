@@ -720,6 +720,7 @@ impl VehicleInstance {
                 (w.rotation_deg, w.turned) = (r, t);
             }
         }
+        self.reset_rear_brake_forces();
         // a rail vehicle's speed is the rails', not the road tyres'
         self.rail_override(&mut rb, dt, v0, m_wheel, brakes);
         // what the crashes of this step destroyed, and the worst of them

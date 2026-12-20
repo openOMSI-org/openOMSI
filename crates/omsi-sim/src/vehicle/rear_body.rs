@@ -185,6 +185,17 @@ impl VehicleInstance {
     /// The rear section, a body of its own, meets the same obstacles with its own box (the
     /// front's box is not among them: the sections do not run into each other at the joint).
     /// (Its hits are answered on its body; the crash reports stay the front's for now.)
+    /// Read, the rear section body's brake forces (`Axle_Brakeforce_<n>_L/R` of its axles) go
+    /// back to 0 as the front's do: a script sets them each frame it brakes.
+    pub(super) fn reset_rear_brake_forces(&mut self) {
+        let Some(part) = self.trailers.first().filter(|part| part.body.is_some()) else {
+            return;
+        };
+        for id in part.v_brakes.iter().flatten() {
+            self.state.vars[*id as usize] = 0.0;
+        }
+    }
+
     pub(super) fn collide_rear_body(&mut self, dt: f32) {
         if let Some(part) = self.trailers.first_mut()
             && let (Some(rear), Some(bounding_box)) = (part.body.as_mut(), part.ty.def.bounding_box)

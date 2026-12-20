@@ -385,3 +385,52 @@ fn a_rear_section_body_stands_on_its_own_axles_hub_heights() {
     assert_eq!(z(body), z(&expected));
     assert_ne!(z(&expected), z(&wrong), "the fixture tells the two apart");
 }
+
+/// Read, a rear section body's brake forces (`Axle_Brakeforce_<n>_L/R` of its axles) go back
+/// to 0, as the front's do: a script sets them each frame it brakes. Kept, a script that
+/// brakes the rear axle only inside an `{if}` left it braked for good.
+#[test]
+fn a_rear_section_bodys_brake_force_is_read_once() {
+    let speed = |bus: &VehicleInstance| {
+        bus.rigid
+            .as_ref()
+            .map_or(0.0, |body| body.velocity.length())
+    };
+    let mut runs = Vec::new();
+    for braked_once in [false, true] {
+        let mut bus = articulated_bus(0.85);
+        for _ in 0..(10 * 60) {
+            if speed(&bus) > 5.0 {
+                break;
+            }
+            frame(&mut bus, 0.85, 0.0, 9000.0, 0.0);
+        }
+        if braked_once {
+            frame(&mut bus, 0.85, 0.0, 0.0, 20_000.0);
+            for side in ["L", "R"] {
+                assert_eq!(
+                    bus.var(&format!("Axle_Brakeforce_2_{side}")),
+                    Some(0.0),
+                    "{side}"
+                );
+            }
+        } else {
+            frame(&mut bus, 0.85, 0.0, 0.0, 0.0);
+        }
+        let after_one = speed(&bus);
+        // a second without the script writing the brake force
+        for _ in 0..60 {
+            bus.set_var("M_Wheel", 0.0);
+            bus.set_controls(crate::Controls::default());
+            bus.update(1.0 / 60.0);
+        }
+        runs.push(after_one - speed(&bus));
+    }
+    // over the second after, the bus braked once slows as the one never braked does
+    assert!(
+        (runs[1] - runs[0]).abs() < 0.05,
+        "the speed lost over the second after: {} m/s braked once, {} m/s never",
+        runs[1],
+        runs[0]
+    );
+}
