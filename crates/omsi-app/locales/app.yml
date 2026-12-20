@@ -9808,3 +9808,33 @@ _version: 2
   en: "Drag the OMSI 2 folder into {path}."
 "A file manager on the phone cannot write into {path}: copy it from a computer over the USB cable instead.":
   en: "A file manager on the phone cannot write into {path}: copy it from a computer over the USB cable instead."
+
+"Colour grading":
+  en: "Colour grading"
+
+"Colour saturation":
+  en: "Colour saturation"
+
+"Colour contrast":
+  en: "Colour contrast"
+
+"Tone mapping":
+  en: "Tone mapping"
+
+"Enhanced: strength of the automatic colour filter; 0% turns it off":
+  en: "Enhanced: strength of the automatic colour filter; 0% turns it off"
+
+"Enhanced: colour intensity; 100% keeps the original saturation":
+  en: "Enhanced: colour intensity; 100% keeps the original saturation"
+
+"Enhanced: tone curve contrast; 100% keeps the original contrast":
+  en: "Enhanced: tone curve contrast; 100% keeps the original contrast"
+
+"Enhanced: choose the curve used to display bright light":
+  en: "Enhanced: choose the curve used to display bright light"
+
+"AgX":
+  en: "AgX"
+
+"PBR Neutral":
+  en: "PBR Neutral"

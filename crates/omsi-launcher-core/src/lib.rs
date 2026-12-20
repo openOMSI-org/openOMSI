@@ -3733,6 +3733,10 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
         ("led_glow", json!(6)),
         ("led_mips", json!(1.3)),
         ("night_brightness", json!(0.0)),
+        ("colour_grade", json!(1.0)),
+        ("colour_saturation", json!(1.0)),
+        ("colour_contrast", json!(1.0)),
+        ("tone_mapping", json!(0.0)),
         ("nightmap_glow", json!(0.0)),
         ("ui_scale", json!(1.0)),
         ("ui_scale_window", json!(true)),
@@ -4326,6 +4330,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
                         .unwrap_or(0.0)
                 )
             }
+            "colour_grade" | "colour_saturation" | "colour_contrast" | "tone_mapping" => read_colour_setting(&mut v, &k, val),
             "brightness" => {
                 v[&k] = json!(
                     val.trim()
@@ -4807,8 +4812,39 @@ pub fn save_settings(v: &Value) -> Result<()> {
     Ok(())
 }
 
+fn colour_setting_bounds(key: &str) -> (f64, f64, f64) {
+    match key {
+        "colour_grade" => (0.0, 1.0, 1.0),
+        "colour_contrast" => (0.5, 1.5, 1.0),
+        "tone_mapping" => (0.0, 3.0, 0.0),
+        _ => (0.0, 2.0, 1.0),
+    }
+}
+
+fn colour_setting_value(key: &str, value: Option<f64>) -> f64 {
+    let (lo, hi, default) = colour_setting_bounds(key);
+    let x = value
+        .filter(|x| x.is_finite())
+        .unwrap_or(default)
+        .clamp(lo, hi);
+    if key == "tone_mapping" { x.round() } else { x }
+}
+
+fn read_colour_setting(v: &mut Value, key: &str, val: &str) {
+    v[key] = json!(colour_setting_value(key, val.trim().parse().ok()));
+}
+
 /// Persist the unit and clock preferences alongside the other interface settings.
 fn write_display_settings(text: &mut String, v: &Value) {
+    for key in [
+        "colour_grade",
+        "colour_saturation",
+        "colour_contrast",
+        "tone_mapping",
+    ] {
+        let x = colour_setting_value(key, v.get(key).and_then(Value::as_f64));
+        text.push_str(&format!("{key}={x}\n"));
+    }
     text.push_str(&format!(
         "time_format={}\n",
         if v.get("time_format").and_then(|x| x.as_str()) == Some("12h") {
