@@ -671,55 +671,17 @@ impl Renderer {
                 snow_texture_flag(scene, texture)
             };
         }
-        let slot = |t: Option<TextureId>| {
-            t.and_then(|t| scene.textures.get(t).map(|g| (t, g.generation)))
-                .unwrap_or((usize::MAX, 0))
+        let maps = MaterialMaps {
+            texture,
+            transmap,
+            nightmap,
+            lightmap,
+            envmap,
+            env_mask,
+            bump,
+            pbr: texture.and_then(|id| scene.pbr_maps.get(&id)).copied(),
         };
-        let key = BindKey {
-            textures: [
-                slot(texture),
-                slot(transmap.map(|t| t.0)),
-                slot(nightmap),
-                slot(lightmap),
-                slot(envmap.map(|e| e.0)),
-                slot(env_mask),
-                slot(bump.map(|b| b.0)),
-            ],
-            address,
-            uniform: bytemuck::cast(uniform),
-        };
-        let look = scene.look(&key);
-        let (bind_group, buf) = match scene.bind_groups.get(&key) {
-            Some((bg, b)) => (bg.clone(), b.clone()),
-            None => {
-                let buf = buffer_init(
-                    &self.device,
-                    &self.queue,
-                    None,
-                    bytemuck::bytes_of(&uniform),
-                    wgpu::BufferUsages::UNIFORM,
-                );
-                let bind_group = self.material_bind_group(
-                    &scene.textures,
-                    MaterialMaps {
-                        texture,
-                        transmap,
-                        nightmap,
-                        lightmap,
-                        envmap,
-                        env_mask,
-                        bump,
-                        pbr: texture.and_then(|id| scene.pbr_maps.get(&id)).copied(),
-                    },
-                    address,
-                    &buf,
-                );
-                scene
-                    .bind_groups
-                    .insert(key, (bind_group.clone(), buf.clone()));
-                (bind_group, buf)
-            }
-        };
+        let (look, bind_group, buf) = self.cached_material_binding(scene, maps, address, &uniform);
         scene.materials.push(Material {
             texture,
             alpha,
@@ -1103,55 +1065,17 @@ impl Renderer {
                 .emission
                 .map_or([0.0; 4], |e| e.uniform(lightmap.is_some())),
         };
-        let slot = |t: Option<TextureId>| {
-            t.and_then(|t| scene.textures.get(t).map(|g| (t, g.generation)))
-                .unwrap_or((usize::MAX, 0))
+        let maps = MaterialMaps {
+            texture,
+            transmap,
+            nightmap,
+            lightmap,
+            envmap,
+            env_mask,
+            bump,
+            pbr: texture.and_then(|id| scene.pbr_maps.get(&id)).copied(),
         };
-        let key = BindKey {
-            textures: [
-                slot(texture),
-                slot(transmap.map(|t| t.0)),
-                slot(nightmap),
-                slot(lightmap),
-                slot(envmap.map(|e| e.0)),
-                slot(env_mask),
-                slot(bump.map(|b| b.0)),
-            ],
-            address,
-            uniform: bytemuck::cast(uniform),
-        };
-        let look = scene.look(&key);
-        let (bind_group, buf) = match scene.bind_groups.get(&key) {
-            Some((bg, b)) => (bg.clone(), b.clone()),
-            None => {
-                let buf = buffer_init(
-                    &self.device,
-                    &self.queue,
-                    None,
-                    bytemuck::bytes_of(&uniform),
-                    wgpu::BufferUsages::UNIFORM,
-                );
-                let bind_group = self.material_bind_group(
-                    &scene.textures,
-                    MaterialMaps {
-                        texture,
-                        transmap,
-                        nightmap,
-                        lightmap,
-                        envmap,
-                        env_mask,
-                        bump,
-                        pbr: texture.and_then(|t| scene.pbr_maps.get(&t)).copied(),
-                    },
-                    address,
-                    &buf,
-                );
-                scene
-                    .bind_groups
-                    .insert(key, (bind_group.clone(), buf.clone()));
-                (bind_group, buf)
-            }
-        };
+        let (look, bind_group, buf) = self.cached_material_binding(scene, maps, address, &uniform);
         scene.materials.push(Material {
             texture,
             alpha,
@@ -1175,6 +1099,52 @@ impl Renderer {
             look,
         });
         scene.materials.len() - 1
+    }
+
+    /// Reuse bindings identically for new and copied materials, including texture generations.
+    fn cached_material_binding(
+        &self,
+        scene: &mut Scene,
+        maps: MaterialMaps,
+        address: TexAddressing,
+        uniform: &MaterialUniform,
+    ) -> (u32, wgpu::BindGroup, wgpu::Buffer) {
+        let slot = |t: Option<TextureId>| {
+            t.and_then(|t| scene.textures.get(t).map(|g| (t, g.generation)))
+                .unwrap_or((usize::MAX, 0))
+        };
+        let key = BindKey {
+            textures: [
+                slot(maps.texture),
+                slot(maps.transmap.map(|t| t.0)),
+                slot(maps.nightmap),
+                slot(maps.lightmap),
+                slot(maps.envmap.map(|e| e.0)),
+                slot(maps.env_mask),
+                slot(maps.bump.map(|b| b.0)),
+            ],
+            address,
+            uniform: bytemuck::cast(*uniform),
+        };
+        let look = scene.look(&key);
+        let (bind_group, buf) = match scene.bind_groups.get(&key) {
+            Some((bg, b)) => (bg.clone(), b.clone()),
+            None => {
+                let buf = buffer_init(
+                    &self.device,
+                    &self.queue,
+                    None,
+                    bytemuck::bytes_of(uniform),
+                    wgpu::BufferUsages::UNIFORM,
+                );
+                let bind_group = self.material_bind_group(&scene.textures, maps, address, &buf);
+                scene
+                    .bind_groups
+                    .insert(key, (bind_group.clone(), buf.clone()));
+                (bind_group, buf)
+            }
+        };
+        (look, bind_group, buf)
     }
 
     /// The bind group of a material: its textures (or the plain white/black ones), its

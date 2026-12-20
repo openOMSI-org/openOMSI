@@ -550,8 +550,7 @@ impl LanWorld {
                 };
                 let pose = person_pose(a, b, k);
                 if let Some(local) = up.ids.get(pid).copied() {
-                    if h.has_mirror(local) {
-                        h.mirror_set(local, &pose);
+                    if h.mirror_set(local, &pose) {
                         continue;
                     }
                     up.ids.remove(pid);
@@ -1478,8 +1477,7 @@ impl Mirror {
             };
             let pose = person_pose(a, b, k);
             if m.drawn_people.contains(id) {
-                if h.has_mirror(*id) {
-                    h.mirror_set(*id, &pose);
+                if h.mirror_set(*id, &pose) {
                     continue;
                 }
                 // (taken away here with a bus that went: drawn again once it is back)

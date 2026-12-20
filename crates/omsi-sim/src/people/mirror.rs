@@ -404,10 +404,10 @@ impl PeopleSim {
         true
     }
 
-    /// Where one of the host's people is this frame (client).
-    pub fn mirror_set(&mut self, id: u32, pose: &MirrorPose) {
+    /// Update one of the host's people (client); false if that remote ID isn't present.
+    pub fn mirror_set(&mut self, id: u32, pose: &MirrorPose) -> bool {
         let Some(p) = self.people.iter_mut().find(|p| p.id == id && p.remote) else {
-            return;
+            return false;
         };
         p.position = pose.pos;
         p.heading = pose.heading;
@@ -429,6 +429,7 @@ impl PeopleSim {
             }
             None => p.place = Place::Ground,
         }
+        true
     }
 
     /// One of the host's people has gone (client).

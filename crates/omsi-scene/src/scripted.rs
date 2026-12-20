@@ -936,7 +936,7 @@ impl World {
                                 let _ = img.save(&path);
                             }
                         }
-                        renderer.update_texture_mips(
+                        renderer.update_texture_mips_rebound(
                             scene,
                             *tex,
                             &Image {

@@ -2,11 +2,12 @@
 //! arcs where its current breaks (sparks, the flash they throw on the wire and the roof).
 //! What they do comes from `omsi_trolley`; this only draws it.
 
+use crate::arc_fx::ArcFx;
 use glam::{DVec3, Mat4, Vec2, Vec3};
 use omsi_geometry::MeshData;
 use omsi_render::{AlphaMode, Corona, MaterialId, MeshId, PointLight, Renderer, Scene};
 use omsi_sim::VehicleInstance;
-use omsi_trolley::{PoleMode, Spark, SparkKind, WireNet};
+use omsi_trolley::{PoleMode, Spark, WireNet};
 use std::sync::Arc;
 
 /// Radius of a contact wire as it is drawn (m; the real one is 6 to 7 mm).
@@ -78,21 +79,6 @@ struct PoleDraw {
     rope: usize,
 }
 
-struct Particle {
-    pos: DVec3,
-    vel: Vec3,
-    age: f32,
-    life: f32,
-    size: f32,
-    heat: f32,
-}
-
-struct Flash {
-    pos: DVec3,
-    age: f32,
-    energy: f32,
-}
-
 pub struct TrolleyView {
     net: Arc<WireNet>,
     chunk_count: usize,
@@ -102,9 +88,7 @@ pub struct TrolleyView {
     mat_rope: Option<MaterialId>,
     boom_meshes: Vec<MeshId>,
     unit_rope: Option<MeshId>,
-    particles: Vec<Particle>,
-    flashes: Vec<Flash>,
-    rng: u64,
+    arc_fx: ArcFx,
     /// What this view put in the scene itself (frogs, insulators, poles and ropes): taken out
     /// again by `release`. The wires lie in the scene once for all the buses of a map.
     owned: Vec<usize>,
@@ -284,9 +268,7 @@ impl TrolleyView {
             mat_rope: None,
             boom_meshes: Vec::new(),
             unit_rope: None,
-            particles: Vec::new(),
-            flashes: Vec::new(),
-            rng: 0x2545_f491_4f6c_dd1d,
+            arc_fx: ArcFx::default(),
             owned,
             sparks_seen: 0,
         }
@@ -300,19 +282,11 @@ impl TrolleyView {
         }
         self.poles.clear();
         self.frogs.clear();
-        self.particles.clear();
-        self.flashes.clear();
+        self.arc_fx.clear_particles();
     }
 
     pub fn net(&self) -> &Arc<WireNet> {
         &self.net
-    }
-
-    fn rand(&mut self) -> f32 {
-        self.rng ^= self.rng << 13;
-        self.rng ^= self.rng >> 7;
-        self.rng ^= self.rng << 17;
-        ((self.rng >> 40) as f32) / (1u32 << 24) as f32
     }
 
     fn build_poles(&mut self, renderer: &Renderer, scene: &mut Scene, vehicle: &VehicleInstance) {
@@ -469,7 +443,7 @@ impl TrolleyView {
         for s in sparks {
             self.add_spark(s);
         }
-        self.advance(dt);
+        self.arc_fx.advance(dt);
     }
 
     fn add_spark(&mut self, s: Spark) {
@@ -485,69 +459,17 @@ impl TrolleyView {
                 s.pos.z
             );
         }
-        let n = ((s.energy.sqrt() * 1.1) as usize).clamp(2, 40);
-        let (speed, heat0) = match s.kind {
-            SparkKind::Dewire => (7.0, 1.0),
-            SparkKind::Insulator => (5.5, 1.0),
-            SparkKind::Break => (4.5, 0.9),
-            SparkKind::Frog => (3.5, 0.7),
-            SparkKind::Make => (3.0, 0.6),
-        };
-        for _ in 0..n {
-            let (a, b, c) = (self.rand(), self.rand(), self.rand());
-            let az = a * std::f32::consts::TAU;
-            let up = b * 0.9 - 0.25;
-            let sp = speed * (0.35 + 0.65 * c);
-            let vel = Vec3::new(
-                az.cos() * (1.0 - up.abs() * 0.5),
-                az.sin() * (1.0 - up.abs() * 0.5),
-                up,
-            ) * sp;
-            let life = 0.12 + 0.35 * self.rand();
-            let size = 0.03 + 0.035 * self.rand();
-            self.particles.push(Particle {
-                pos: s.pos,
-                vel,
-                age: 0.0,
-                life,
-                size,
-                heat: heat0,
-            });
-        }
-        if self.particles.len() > 600 {
-            let extra = self.particles.len() - 600;
-            self.particles.drain(0..extra);
-        }
-        self.flashes.push(Flash {
-            pos: s.pos,
-            age: 0.0,
-            energy: s.energy,
-        });
-    }
-
-    fn advance(&mut self, dt: f32) {
-        for p in &mut self.particles {
-            p.age += dt;
-            p.vel.z -= 9.81 * 0.9 * dt;
-            p.vel *= (1.0 - 1.2 * dt).max(0.0);
-            p.pos += (p.vel * dt).as_dvec3();
-        }
-        self.particles.retain(|p| p.age < p.life);
-        for f in &mut self.flashes {
-            f.age += dt;
-        }
-        self.flashes.retain(|f| f.age < 0.18);
+        self.arc_fx.add(s);
     }
 
     /// The arcs' glare and light, into this frame's lists (after the lamps were collected).
     pub fn push_effects(&self, scene: &mut Scene, vehicle: &VehicleInstance) {
-        if omsi_cfg::flags::OMSI_DEBUG_TROLLEY.is_set()
-            && (!self.particles.is_empty() || !self.flashes.is_empty())
-        {
+        let (particles, flashes) = self.arc_fx.counts();
+        if omsi_cfg::flags::OMSI_DEBUG_TROLLEY.is_set() && (particles != 0 || flashes != 0) {
             log::info!(
                 "trolley effects: {} sparks, {} flashes",
-                self.particles.len(),
-                self.flashes.len()
+                particles,
+                flashes
             );
         }
         // the frogs' lamps: green with the tongue straight, amber to the branch
@@ -568,43 +490,7 @@ impl TrolleyView {
                 ..Default::default()
             });
         }
-        for p in &self.particles {
-            let t = p.age / p.life;
-            // white-hot, then orange, fading
-            let heat = p.heat * (1.0 - t);
-            let color = [1.0, 0.55 + 0.4 * heat, 0.25 + 0.65 * heat * heat];
-            scene.coronas.push(Corona {
-                position: p.pos,
-                size: p.size * (1.0 + 2.0 * (1.0 - t)),
-                color,
-                brightness: 2.5 * (1.0 - t * t),
-                direction: Vec3::ZERO,
-                cone_cos: -1.0,
-                ..Default::default()
-            });
-        }
-        for f in &self.flashes {
-            let t = f.age / 0.18;
-            let k = (1.0 - t) * (1.0 - t);
-            let size = 0.12 + f.energy.sqrt() * 0.04;
-            scene.coronas.push(Corona {
-                position: f.pos,
-                size,
-                color: [0.8, 0.88, 1.0],
-                brightness: 3.0 * k,
-                direction: Vec3::ZERO,
-                cone_cos: -1.0,
-                ..Default::default()
-            });
-            scene.lights.push(PointLight {
-                position: f.pos,
-                radius: 6.0 + f.energy.sqrt() * 0.9,
-                color: [0.7, 0.82, 1.0],
-                intensity: (f.energy.sqrt() / 7.0).min(4.0) * k,
-                flash: true,
-                ..Default::default()
-            });
-        }
+        self.arc_fx.push_particles(scene, true);
         // an open contact carrying current burns: a flickering glow at the shoe
         if let Some(g) = vehicle.trolley.as_deref() {
             if g.rig.arc > 0.0 {
@@ -614,7 +500,7 @@ impl TrolleyView {
                     .iter()
                     .filter(|p| p.mode == PoleMode::OnWire && !p.closed)
                 {
-                    let flick = 0.6 + 0.4 * ((self.rng >> 5) as f32 % 1.0);
+                    let flick = 0.6 + 0.4 * ((self.arc_fx.rng() >> 5) as f32 % 1.0);
                     scene.coronas.push(Corona {
                         position: p.tip,
                         size: 0.08 + 0.1 * g.rig.arc,
