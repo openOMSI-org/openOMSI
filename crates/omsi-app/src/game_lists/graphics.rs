@@ -5,6 +5,7 @@ use super::*;
 /// not keyboard or gameplay settings edited in the meantime.
 pub(crate) struct GraphicsBefore {
     runtime: crate::settings::Settings,
+    lowered: Vec<omsi_launcher_lib::optimise::Step>,
     deadline: Option<std::time::Instant>,
 }
 
@@ -15,6 +16,7 @@ pub(crate) fn begin_graphics_change(app: &mut App) {
             *GRAPHICS_DRAFT.lock().unwrap_or_else(|e| e.into_inner()) = Some(saved.clone());
             app.menus.graphics_before = Some(GraphicsBefore {
                 runtime: app.settings.clone(),
+                lowered: app.perf.min_fps.lowered.clone(),
                 deadline: None,
             });
         }
@@ -343,6 +345,7 @@ pub(crate) fn cancel_graphics_changes(app: &mut App) {
     *GRAPHICS_DRAFT.lock().unwrap_or_else(|e| e.into_inner()) = None;
     // Nothing was rebuilt before confirmation: preserve optimiser runtime pipelines.
     reload_settings(app);
+    app.perf.min_fps.lowered = before.lowered;
     restore_runtime_graphics(&mut app.settings, &before.runtime);
     sync_live(app);
     app.menus.list_dirty = true;
@@ -351,7 +354,7 @@ pub(crate) fn cancel_graphics_changes(app: &mut App) {
 
 // Restore only graphical runtime values; optimiser changes made before editing
 // need not have been persisted, and unrelated gameplay changes must survive.
-fn restore_runtime_graphics(
+pub(super) fn restore_runtime_graphics(
     target: &mut crate::settings::Settings,
     source: &crate::settings::Settings,
 ) {
@@ -408,6 +411,7 @@ fn restore_runtime_graphics(
     target.rt_gi = source.rt_gi;
     target.vsync = source.vsync.clone();
     target.max_fps = source.max_fps.clone();
+    target.min_fps = source.min_fps;
     target.max_obj_dist = source.max_obj_dist.clone();
     target.min_obj_size = source.min_obj_size.clone();
     target.mirror_size = source.mirror_size.clone();

@@ -955,13 +955,15 @@ impl App {
             // (F1-F4 where keyboard.cfg has no view keys; a key the player gave to
             // something else, or a view key moved elsewhere, leaves them alone, #701)
             match code {
+                // (the same actions as a controller's or the plugins' view keys: F4 sets the
+                // map camera, the others leave it - `game_action`)
                 _ if bound!("view_driver") && self.input.key_left_free(code, "view_set_driver") => {
-                    self.view = "driver".into()
+                    self.game_action("view_set_driver");
                 }
                 _ if bound!("view_passenger")
                     && self.input.key_left_free(code, "view_set_passenger") =>
                 {
-                    self.view = "pax".into()
+                    self.game_action("view_set_passenger");
                 }
                 _ if bound!("view_outside")
                     && self.input.key_left_free(code, "view_set_outside") =>
@@ -970,9 +972,7 @@ impl App {
                 }
                 _ if bound!("view_cinematic") && free!() => drop(self.game_action("view_cinema")),
                 _ if bound!("view_free") && self.input.key_left_free(code, "view_set_map") => {
-                    // the free camera starts where the current view is looking
-                    self.view = "free".into();
-                    self.cam.ego = false;
+                    self.game_action("view_set_map");
                 }
                 _ if bound!("service") && free!() => {
                     // Shift+U: toggle a bus's service state by itself (start a shut

@@ -218,9 +218,11 @@ pub(super) fn view_keys(mut cx: ViewKeysCx, dt: f32) {
         if *cx.view.view == "outside" {
             if zoom_in || pad_in {
                 cx.view.cam.orbit = (cx.view.cam.orbit - 12.0 * dt).max(ORBIT_MIN);
+                cx.view.cam.map_camera = None;
             }
             if zoom_out || pad_out {
                 cx.view.cam.orbit = (cx.view.cam.orbit + 12.0 * dt).min(ORBIT_MAX);
+                cx.view.cam.map_camera = None;
             }
         }
         // Home held recentres the view - unless keyboard.cfg gives it a job (the
@@ -237,6 +239,7 @@ pub(super) fn view_keys(mut cx: ViewKeysCx, dt: f32) {
             cx.view.cam.orbit = ORBIT_DEFAULT;
             cx.view.cam.view_zoom.remove(cx.view.view.as_str());
             cx.view.cam.f1_reset = None;
+            cx.view.cam.map_camera = None;
         }
     }
     if *cx.view.view != "free" {

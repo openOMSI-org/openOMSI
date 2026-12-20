@@ -116,9 +116,20 @@ pub(crate) fn tone_contrast(log_pre: f32) -> f32 {
             Some((it.next()??, it.next().flatten().unwrap_or(1.0)))
         })
         .unwrap_or((TONE_CONTRAST_DAY, TONE_CONTRAST_NIGHT));
+    day + (night - day) * night_share(log_pre)
+}
+
+/// How far into the night a pre-exposure (its natural log) is, 0 by day, 1 at night.
+fn night_share(log_pre: f32) -> f32 {
     // (the pre-exposure is about 1 by day, 70 in the blue hour and 400-700 at night)
-    let t = atmosphere::smoothstep(2.0, 8.0, log_pre / std::f32::consts::LN_2);
-    day + (night - day) * t
+    atmosphere::smoothstep(2.0, 8.0, log_pre / std::f32::consts::LN_2)
+}
+
+/// AgX's extra saturation (post.wgsl `agx_tone`) for a pre-exposure: none by day, where it
+/// stacked with the grade's into neon greens and skies; at night a lit sign keeps its colour
+/// instead of running to white.
+pub(crate) fn agx_saturation(log_pre: f32) -> f32 {
+    1.0 + 0.22 * night_share(log_pre)
 }
 
 /// How far the exposure follows the light into a cloud's shadow (log terms).
@@ -852,7 +863,8 @@ impl Renderer {
         // the eye does not take all of it back, `atmosphere::weather_dimming`)
         let e_nat = st.e_sun * cloud_t + (st.e_rest - st.e_artificial).max(0.0);
         let dimming = atmosphere::weather_dimming(e_nat, st.e_clear, st.input.sun_dir.z)
-            * atmosphere::rain_gloom(st.input.rain, st.input.sun_dir.z);
+            * atmosphere::rain_gloom(st.input.rain, st.input.sun_dir.z)
+            * atmosphere::twilight_dimming(st.input.sun_dir.z);
         let target = full + (shaded - full) * CLOUD_SHADE_ADAPT + dimming.ln();
         let log_exposure = match self.tone.exposure {
             // (the eye takes to brighter light within a second, to the dark over several:
@@ -1146,7 +1158,7 @@ pub(crate) fn shortfall_adaptation(log2_pre: f32, brighten: f32, gain: f32) -> (
 pub(crate) const ADAPT_TO_DARK_S: f32 = 3.0;
 pub(crate) const ADAPT_TO_LIGHT_S: f32 = 0.9;
 /// The tone curve's contrast about mid grey by day and at night (see `tone_contrast`).
-pub(crate) const TONE_CONTRAST_DAY: f32 = 1.3;
+pub(crate) const TONE_CONTRAST_DAY: f32 = 1.36;
 pub(crate) const TONE_CONTRAST_NIGHT: f32 = 0.94;
 /// How far night vision takes the colour out of a dark scene (post.wgsl `night_vision`).
 pub(crate) const NIGHT_VISION: f32 = 0.3;

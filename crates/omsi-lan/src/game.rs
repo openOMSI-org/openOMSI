@@ -538,8 +538,25 @@ fn relative_position(me: &omsi_sim::VehicleInstance, pose: &Pose) -> serde_json:
     serde_json::json!({ "key": key, "d": d })
 }
 
-/// The other players for the navigator and the city map (#1011, #1080); `my_id` is ours.
-pub fn nav_players(game: &LanGame, my_id: u32) -> Vec<NavPlayer> {
+/// Walkers with a live session pose but no RemoteVehicle to represent them.
+pub fn walkers_without_remote<'a>(
+    game: &'a LanGame,
+    lan: &'a LanSession,
+) -> impl Iterator<Item = &'a Pose> {
+    lan.peers()
+        .filter(|p| {
+            p.has_pose
+                && p.has_info
+                && p.pose.walker.is_some()
+                && !omsi_net::is_parked(p.pose.id)
+                && !game.remotes.contains_key(&p.pose.id)
+        })
+        .map(|p| &p.pose)
+}
+
+/// The other players for the navigator and the city map (#1011, #1080).
+pub fn nav_players(game: &LanGame, lan: &LanSession) -> Vec<NavPlayer> {
+    let my_id = lan.my_id;
     let bus_of = |id: u32| {
         game.remotes
             .get(&id)
@@ -559,6 +576,10 @@ pub fn nav_players(game: &LanGame, my_id: u32) -> Vec<NavPlayer> {
             )
         })
         .collect();
+    out.extend(
+        walkers_without_remote(game, lan)
+            .filter_map(|pose| nav_player(pose, &pose.name, (DVec3::ZERO, 0.0), my_id, bus_of)),
+    );
     // (always in the same order: the tags of two players close together do not swap)
     out.sort_by(|a, b| a.name.cmp(&b.name));
     out

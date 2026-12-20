@@ -1066,7 +1066,8 @@ mod way_user_tests {
         me.planned_next = Some(2);
         // the bus 20 m before the joint at 12 m/s, its way on through it: there first
         let bus = user(vec![(0, -30.0), (2, 20.0)], 12.0, 0.0);
-        let l = merging_lead(&net, &me, &[bus]).expect("the bus goes first");
+        let (l, len) = merging_lead(&net, &me, &[bus]).expect("the bus goes first");
+        assert_eq!(len, 12.0, "its own length");
         assert!(l.gap > 0.0 && l.gap < 20.0, "{l:?}");
         // the bus far back, or standing: the car goes
         assert!(merging_lead(&net, &me, &[user(vec![(0, 0.0), (2, 50.0)], 12.0, 0.0)]).is_none());

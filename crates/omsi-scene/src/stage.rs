@@ -320,6 +320,11 @@ impl World {
     ) -> (Vec<Prepared>, LoadStats) {
         let profile = omsi_cfg::flags::OMSI_PROFILE.is_set();
         let t0 = std::time::Instant::now();
+        // (the first sign with a text reads every font file: 0.4 s on the thread that draws)
+        self.fonts_warmed.call_once(|| {
+            let fonts = self.fonts.clone();
+            rayon::spawn(move || fonts.lock().warm());
+        });
         let index = self.index();
         let layout = self.layout();
         let t1 = std::time::Instant::now();

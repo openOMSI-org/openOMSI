@@ -6,7 +6,16 @@ use super::*;
 impl App {
     /// The camera of the bus's views (the field of view only for the free camera and on
     /// foot).
+    /// The F4 map camera belongs to the outside view: whatever left it for another view (a
+    /// key, a menu, the view editor) leaves F4, and the next outside view is F3.
+    fn drop_map_camera_off_outside(&mut self) {
+        if self.view != "outside" {
+            self.cam.map_camera = None;
+        }
+    }
+
     pub(super) fn frame_view_camera(&mut self, dt: f32) {
+        self.drop_map_camera_off_outside();
         if matches!(self.view.as_str(), "free" | "foot") || self.player.is_none() {
             self.input.touch.clear_camera_arrows();
         }
@@ -261,6 +270,15 @@ impl App {
                 }
                 let mut cam = p.camera_look(&self.view, &base, head_look, self.cam.orbit);
                 finish(&mut cam);
+                // The F4 map camera survives the outside-camera rebuild: use the stored
+                // map camera instead of the freshly built orbit camera.
+                if self.view == "outside" {
+                    if let Some(map_cam) = &self.cam.map_camera {
+                        cam.position = map_cam.position;
+                        cam.yaw = map_cam.yaw;
+                        cam.pitch = map_cam.pitch;
+                    }
+                }
                 // Smooth cockpit camera switch (arrow keys): the camera left comes closer to the one
                 // taken in the bus's own frame each frame, as in Omsi.exe (`cam_approach`); the bus's
                 // motion and the head go on top afterwards, so nothing of the last frame's picture is
@@ -275,7 +293,12 @@ impl App {
                     self.view.as_str(),
                 ) {
                     cam = d.frame(dt, p, w);
-                } else if self.view == "outside" && self.settings.camera_collision {
+                // (not the F4 map camera: the orbit clipping rebuilds the camera round the
+                // bus, and the map camera stands where it was put)
+                } else if self.view == "outside"
+                    && self.settings.camera_collision
+                    && self.cam.map_camera.is_none()
+                {
                     if let Some(w) = self.world.as_ref() {
                         cam = p.camera_clipped(cam, w, self.cam.orbit, dt);
                     }
