@@ -863,7 +863,8 @@ impl Renderer {
         // the eye does not take all of it back, `atmosphere::weather_dimming`)
         let e_nat = st.e_sun * cloud_t + (st.e_rest - st.e_artificial).max(0.0);
         let dimming = atmosphere::weather_dimming(e_nat, st.e_clear, st.input.sun_dir.z)
-            * atmosphere::rain_gloom(st.input.rain, st.input.sun_dir.z);
+            * atmosphere::rain_gloom(st.input.rain, st.input.sun_dir.z)
+            * atmosphere::twilight_dimming(st.input.sun_dir.z);
         let target = full + (shaded - full) * CLOUD_SHADE_ADAPT + dimming.ln();
         let log_exposure = match self.tone.exposure {
             // (the eye takes to brighter light within a second, to the dark over several:
