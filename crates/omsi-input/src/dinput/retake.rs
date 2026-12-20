@@ -9,18 +9,28 @@ trait TakeAgain {
     fn take(&mut self) -> bool;
     /// The steering force, stopped by taking the device, is started again.
     fn start_force(&mut self);
-    /// The effect holds a calibration pulse instead of the steering force.
-    fn holds_pulse(&self) -> bool;
+    /// How long ago the effect was given a calibration pulse; None while it holds the
+    /// steering force.
+    fn pulse_age(&self) -> Option<Duration>;
+    /// The endless steering force in place of a pulse that has run out, with no push until
+    /// the next `set_force`; false when the device refuses.
+    fn restore_steering_force(&mut self) -> bool;
     /// The shaking stopped with it: its next amplitude starts it anew.
     fn reset_vibration(&mut self);
 }
 
-/// Start the steering force again on a device that was just taken. A calibration pulse is
-/// left stopped: it would push the wheel a second time and spoil the measurement.
+/// Start the steering force again on a device that was just taken. A calibration pulse still
+/// running is left alone: started again it would push the wheel a second time and spoil the
+/// measurement. One that has run out gives way to the steering force first, so that the wheel
+/// is not left without it.
 fn restart_steering_force(device: &mut impl TakeAgain) {
-    if !device.holds_pulse() {
-        device.start_force();
+    if let Some(age) = device.pulse_age() {
+        let running = age < Duration::from_millis(u64::from(crate::ffb_calibration::PULSE_MS));
+        if running || !device.restore_steering_force() {
+            return;
+        }
     }
+    device.start_force();
 }
 
 /// Take `device` again for its forces; false when it has to be reopened instead.
@@ -52,8 +62,46 @@ impl TakeAgain for Device {
         }
     }
 
-    fn holds_pulse(&self) -> bool {
-        self.pulsed
+    fn pulse_age(&self) -> Option<Duration> {
+        self.pulsed.map(|given| given.elapsed())
+    }
+
+    fn restore_steering_force(&mut self) -> bool {
+        let Some(e) = self.ff.as_ref() else {
+            return false;
+        };
+        let mut constant = DICONSTANTFORCE { lMagnitude: 0 };
+        let mut axes = [self.ff_axis];
+        let mut direction = [0i32];
+        let mut effect = DIEFFECT {
+            dwSize: std::mem::size_of::<DIEFFECT>() as u32,
+            dwFlags: DIEFF_CARTESIAN | DIEFF_OBJECTOFFSETS,
+            dwDuration: u32::MAX, // (endless, as the effect was made)
+            cAxes: 1,
+            rgdwAxes: axes.as_mut_ptr(),
+            rglDirection: direction.as_mut_ptr(),
+            cbTypeSpecificParams: std::mem::size_of::<DICONSTANTFORCE>() as u32,
+            lpvTypeSpecificParams: &mut constant as *mut _ as *mut core::ffi::c_void,
+            ..Default::default()
+        };
+        // (some drivers only allow a duration change while the effect is stopped)
+        let restored = unsafe {
+            e.Stop()
+                .and_then(|_| e.SetParameters(&mut effect, DIEP_DURATION | DIEP_TYPESPECIFICPARAMS))
+        };
+        match restored {
+            Ok(()) => {
+                self.pulsed = None;
+                true
+            }
+            Err(error) => {
+                log::warn!(
+                    "{}: the steering force could not be put back after the calibration pulse ({error})",
+                    self.name
+                );
+                false
+            }
+        }
     }
 
     fn reset_vibration(&mut self) {
@@ -104,9 +152,13 @@ mod tests {
     #[derive(Default)]
     struct FakeWheel {
         refuses: bool,
-        pulsed: bool,
+        refuses_restore: bool,
+        pulse: Option<Duration>,
         done: Vec<&'static str>,
     }
+
+    /// How long a calibration pulse runs.
+    const PULSE: Duration = Duration::from_millis(crate::ffb_calibration::PULSE_MS as u64);
 
     impl TakeAgain for FakeWheel {
         fn take(&mut self) -> bool {
@@ -118,8 +170,16 @@ mod tests {
             self.done.push("force");
         }
 
-        fn holds_pulse(&self) -> bool {
-            self.pulsed
+        fn pulse_age(&self) -> Option<Duration> {
+            self.pulse
+        }
+
+        fn restore_steering_force(&mut self) -> bool {
+            self.done.push("restore");
+            if !self.refuses_restore {
+                self.pulse = None;
+            }
+            !self.refuses_restore
         }
 
         fn reset_vibration(&mut self) {
@@ -135,15 +195,39 @@ mod tests {
     }
 
     #[test]
-    fn a_calibration_pulse_is_not_started_again() {
+    fn a_running_calibration_pulse_is_not_started_again() {
         let mut wheel = FakeWheel {
-            pulsed: true,
+            pulse: Some(Duration::ZERO),
             ..Default::default()
         };
         restart_steering_force(&mut wheel);
         assert!(wheel.done.is_empty());
         assert!(take_device_again(&mut wheel));
         assert_eq!(wheel.done, ["take", "vibration"]);
+    }
+
+    #[test]
+    fn a_finished_calibration_pulse_gives_way_to_the_steering_force() {
+        let mut wheel = FakeWheel {
+            pulse: Some(PULSE),
+            ..Default::default()
+        };
+        assert!(take_device_again(&mut wheel));
+        assert_eq!(wheel.done, ["take", "restore", "force", "vibration"]);
+        // (once: from then on it is the steering force like any other)
+        restart_steering_force(&mut wheel);
+        assert_eq!(wheel.done[4..], ["force"]);
+    }
+
+    #[test]
+    fn a_pulse_that_cannot_be_replaced_is_not_played_again() {
+        let mut wheel = FakeWheel {
+            pulse: Some(PULSE),
+            refuses_restore: true,
+            ..Default::default()
+        };
+        restart_steering_force(&mut wheel);
+        assert_eq!(wheel.done, ["restore"]);
     }
 
     #[test]
