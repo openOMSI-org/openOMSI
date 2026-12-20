@@ -511,7 +511,7 @@ impl SceneBase {
             cull,
             if surface { self.bias } else { 0 },
             kind == PIPE_ALPHA_TEST,
-            kind == PIPE_TERRAIN_PAINT && fs.starts_with("fs_enhanced"),
+            kind == PIPE_TERRAIN_PAINT && fs != "fs_surface_depth",
             !no_pbr,
             dirt,
             samples,
