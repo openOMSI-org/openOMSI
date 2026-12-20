@@ -172,6 +172,7 @@ pub struct World {
     pub ticket_pack: String,
     /// Fonts for text and script textures, shared by all vehicles.
     pub fonts: Arc<Mutex<omsi_sim::texttex::FontLibrary>>,
+    pub(super) fonts_warmed: std::sync::Once,
     /// Scenery material variants switched by `NightlightA`: (instance, slot, material on, off).
     pub night_slots: Mutex<Vec<(usize, usize, MaterialId, MaterialId)>>,
     /// Objects whose night textures follow a `[NightMapMode]` timetable (see `update_night_modes`).
