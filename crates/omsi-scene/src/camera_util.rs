@@ -188,19 +188,11 @@ pub fn mirror_turn_plan(
 }
 
 /// Mirror turns a second: each mirror in the picture (`seen`) at most `max_hz`, and `pictures`
-/// a second in all with the mirrors they show (`planned` a round), never under `floor`. A turn
+/// a second in all with the mirrors they show (`planned` a round), a cap with no floor. A turn
 /// costs one: those it brings along are paid for by fewer turns, not by its own.
-pub fn mirror_turn_rate(
-    seen: usize,
-    planned: usize,
-    pictures: f32,
-    floor: f32,
-    max_hz: f32,
-) -> f32 {
+pub fn mirror_turn_rate(seen: usize, planned: usize, pictures: f32, max_hz: f32) -> f32 {
     let seen = seen.max(1) as f32;
-    (pictures * seen / (planned as f32).max(seen))
-        .max(floor)
-        .min(max_hz * seen)
+    (pictures * seen / (planned as f32).max(seen)).min(max_hz * seen)
 }
 
 /// The pictures one turn of each mirror of `seen` takes, together: as `mirror_turn_plan` draws
@@ -704,10 +696,10 @@ mod tests {
     /// each (75 pictures in all), not the 3 to 10 Hz of every picture charged to the turns.
     #[test]
     fn a_mirror_showing_another_keeps_its_rate() {
-        assert_eq!(super::mirror_turn_rate(2, 3, 75.0, 48.0, 30.0), 50.0);
-        assert_eq!(super::mirror_turn_rate(2, 2, 75.0, 48.0, 30.0), 60.0);
-        assert_eq!(super::mirror_turn_rate(1, 2, 75.0, 32.0, 30.0), 30.0);
-        assert_eq!(super::mirror_turn_rate(0, 0, 75.0, 16.0, 30.0), 30.0);
+        assert_eq!(super::mirror_turn_rate(2, 3, 75.0, 30.0), 50.0);
+        assert_eq!(super::mirror_turn_rate(2, 2, 75.0, 30.0), 60.0);
+        assert_eq!(super::mirror_turn_rate(1, 2, 75.0, 30.0), 30.0);
+        assert_eq!(super::mirror_turn_rate(0, 0, 75.0, 30.0), 30.0);
     }
 
     /// Two mirrors in the picture both showing a third: a round draws it twice, so four
@@ -724,7 +716,11 @@ mod tests {
             super::mirror_round_pictures(&[0, 1], &plan, holds, |i| i != 2),
             2
         );
-        assert_eq!(super::mirror_turn_rate(2, 4, 75.0, 0.0, 30.0), 37.5);
+        assert_eq!(super::mirror_turn_rate(2, 4, 75.0, 30.0), 37.5);
+        // no floor can lift it over the 75 pictures a second
+        let (seen, planned) = (2, 4);
+        let turns = super::mirror_turn_rate(seen, planned, 75.0, 30.0);
+        assert!(turns / seen as f32 * planned as f32 <= 75.0);
     }
 
     /// Mirror 0 shows mirror 1, which shows mirror 2: both in the picture still take turns

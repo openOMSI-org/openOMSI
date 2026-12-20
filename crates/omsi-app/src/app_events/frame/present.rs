@@ -563,11 +563,7 @@ impl App {
     }
 
     /// The window's mirror turns a second (see `mirror_turn_rate`).
-    fn desktop_mirror_rate(
-        settings: &crate::settings::Settings,
-        gfx: &GfxState,
-        mirrors: usize,
-    ) -> f32 {
+    fn desktop_mirror_rate(settings: &crate::settings::Settings, gfx: &GfxState) -> f32 {
         let max_hz = if settings.mirror_refresh == "full" {
             MIRROR_MAX_HZ_FULL
         } else {
@@ -577,7 +573,6 @@ impl App {
             gfx.mirrors_seen,
             gfx.mirrors_planned,
             MIRROR_RATE,
-            mirrors as f32 * MIRROR_MIN_HZ,
             max_hz,
         )
     }
@@ -600,7 +595,7 @@ impl App {
         // all: a mirror costs half the main picture's CPU time, and at 140 fps
         // five mirrors were each redrawn 28 times a second, a small picture
         // that nobody can tell from 15.
-        // Every mirror at least MIRROR_MIN_HZ, though: with eight of them (the
+        // Every mirror at least MIRROR_MIN_HZ, though (never over the rate): with eight of them (the
         // Procity) at 25 fps each was redrawn three times a second, and the
         // street jerked past in them - up to two a frame then (each costs a
         // few milliseconds of the frame).
@@ -772,7 +767,7 @@ impl App {
                         .filter(|rate| rate.is_finite() && *rate >= -1.0)
                         .unwrap_or(self.settings.vr_mirror_rate)
                 } else {
-                    Self::desktop_mirror_rate(&self.settings, &self.gfx, mirrors)
+                    Self::desktop_mirror_rate(&self.settings, &self.gfx)
                 }
             };
             // The desktop camera does not follow the headset. Culling by
