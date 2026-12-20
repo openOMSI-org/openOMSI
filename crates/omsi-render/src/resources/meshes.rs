@@ -148,7 +148,7 @@ pub(crate) static RT_BUFFERS: crate::AdapterBool = crate::AdapterBool::new(7);
 /// their place in the pages there, but their bytes are not written: that device keeps every
 /// buffer in memory, a second copy of every mesh of the map that nothing ever reads (about
 /// 430 MB of a dedicated server on Brasil Viagem Xtreme). Nor are the vehicles' pictures
-/// read for it (`omsi_scene`): nobody looks at them there.
+/// read for it (`omsi_scene`), nor the map's trees placed: nobody looks at them there.
 pub fn no_device(device: &wgpu::Device) -> bool {
     device.adapter_info().backend == wgpu::Backend::Noop
 }

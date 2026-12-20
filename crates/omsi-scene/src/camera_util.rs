@@ -158,58 +158,61 @@ pub fn mirror_draw_plan(
     order.into_iter().map(|k| plan[k]).collect()
 }
 
-/// The mirrors drawn in one turn: the ones of `plan` held by the chosen mirror, then that
-/// mirror. The turn is taken by the mirror of `seen` - the mirrors in the picture - drawn the
-/// longest ago (`last`: the turn each mirror was last drawn in), and not by the mirrors
-/// `mirror_draw_plan` added for them: those are drawn with the mirror that shows them and must
-/// not take a turn of their own as well (#4341). Picking `seen[k % seen.len()]` instead starved
-/// a mirror whose glass came in and out of the picture: at the edge of the screen it lost
-/// most of its turns, and one in view every other frame none at all (#4354).
-pub fn mirror_turn_plan(
-    seen: &[usize],
-    plan: &[usize],
-    last: &[usize],
-    holds: impl Fn(usize, usize) -> bool,
-) -> Vec<usize> {
-    let mut draw = Vec::new();
-    let Some(&picked) = seen
-        .iter()
-        .min_by_key(|&&i| last.get(i).copied().unwrap_or(0))
-    else {
-        return draw;
-    };
-    for &i in plan {
-        if i != picked && holds(picked, i) {
-            draw.push(i);
+/// Mirror pictures a second: at most `max_hz` for each picture of a round (`planned`, the
+/// mirrors in the picture and those they show), and `pictures` in all, a hard cap.
+pub fn mirror_pictures_rate(seen: usize, planned: usize, pictures: f32, max_hz: f32) -> f32 {
+    pictures.min(max_hz * planned.max(seen).max(1) as f32)
+}
+
+/// Last redraw order by camera index, independent of changes to the visible set.
+#[derive(Default)]
+pub struct MirrorRefresh {
+    bus: Option<u64>,
+    last_drawn: Vec<u64>,
+    order: u64,
+}
+
+impl MirrorRefresh {
+    pub fn prepare(&mut self, bus: u64, cameras: usize) {
+        if self.bus != Some(bus) {
+            self.bus = Some(bus);
+            self.last_drawn.clear();
+            self.order = 0;
+        }
+        self.last_drawn.resize(cameras, 0);
+    }
+
+    /// Oldest pictures get the available slots. Keep dependency order within the chosen
+    /// batch, so that a mirror can use a dependency redrawn in the same frame.
+    pub fn choose(&self, mut plan: Vec<usize>, budget: usize) -> Vec<usize> {
+        if budget >= plan.len() {
+            return plan;
+        }
+        match budget {
+            0 => Vec::new(),
+            1 => plan
+                .into_iter()
+                .min_by_key(|&i| self.last_drawn[i])
+                .into_iter()
+                .collect(),
+            _ => {
+                let mut ranked: Vec<_> = (0..plan.len()).collect();
+                ranked.sort_unstable_by_key(|&i| (self.last_drawn[plan[i]], i));
+                ranked.truncate(budget);
+                ranked.sort_unstable();
+                for (out, input) in ranked.into_iter().enumerate() {
+                    plan[out] = plan[input];
+                }
+                plan.truncate(budget);
+                plan
+            }
         }
     }
-    draw.push(picked);
-    draw
-}
 
-/// Mirror turns a second: each mirror in the picture (`seen`) at most `max_hz`, and `pictures`
-/// a second in all with the mirrors they show (`planned` a round), a cap with no floor. A turn
-/// costs one: those it brings along are paid for by fewer turns, not by its own.
-pub fn mirror_turn_rate(seen: usize, planned: usize, pictures: f32, max_hz: f32) -> f32 {
-    let seen = seen.max(1) as f32;
-    (pictures * seen / (planned as f32).max(seen)).min(max_hz * seen)
-}
-
-/// The pictures one turn of each mirror of `seen` takes, together: as `mirror_turn_plan` draws
-/// them, counting only the mirrors with a picture.
-pub fn mirror_round_pictures(
-    seen: &[usize],
-    plan: &[usize],
-    holds: impl Fn(usize, usize) -> bool,
-    pictured: impl Fn(usize) -> bool,
-) -> usize {
-    seen.iter()
-        .map(|&j| {
-            plan.iter()
-                .filter(|&&i| (i == j || holds(j, i)) && pictured(i))
-                .count()
-        })
-        .sum()
+    pub fn record(&mut self, camera: usize) {
+        self.order += 1;
+        self.last_drawn[camera] = self.order;
+    }
 }
 
 /// A mirror's camera as Omsi.exe aims it, every frame (0x6f6468 -> 0x7ed0e8): the yaw and
@@ -664,97 +667,45 @@ mod tests {
         assert!(super::mirror_draw_plan(&[], &[], 3, shows).is_empty());
     }
 
-    /// The door mirrors (1, 2) are drawn with the interior mirror (0) that shows them. They do
-    /// not take turns of their own as well: that drew some mirrors twice per refresh cycle while
-    /// the interior mirror waited for its turn, and cost the frame rate (#4341).
     #[test]
-    fn a_mirror_drawn_for_another_takes_no_turn_of_its_own() {
-        let seen = [0];
-        let plan = super::mirror_draw_plan(&seen, &[], 3, |j, i| j == 0 && (i == 1 || i == 2));
-        let holds = |j: usize, i: usize| j == 0 && (i == 1 || i == 2);
-        for last in [[0, 0, 0], [5, 9, 9]] {
-            assert_eq!(
-                super::mirror_turn_plan(&seen, &plan, &last, holds),
-                vec![1, 2, 0]
-            );
-        }
-        // (two mirrors in the picture: only they take turns; one shows nothing extra)
-        let seen = [0, 3];
-        let plan = super::mirror_draw_plan(&seen, &[], 4, |j, i| j == 0 && (i == 1 || i == 2));
-        assert_eq!(
-            super::mirror_turn_plan(&seen, &plan, &[], holds),
-            vec![1, 2, 0]
-        );
-        assert_eq!(
-            super::mirror_turn_plan(&seen, &plan, &[1, 1, 1, 0], |_, _| false),
-            vec![3]
-        );
-        assert!(super::mirror_turn_plan(&[], &[], &[], holds).is_empty());
+    fn shared_reflections_take_one_slot_each_and_stay_in_the_cycle() {
+        let plan = super::mirror_draw_plan(&[0, 3], &[], 4, |j, i| {
+            [0, 3].contains(&j) && [1, 2].contains(&i)
+        });
+        let mut refresh = super::MirrorRefresh::default();
+        refresh.prepare(1, 4);
+        assert_eq!(plan, vec![1, 2, 0, 3]);
+        assert_eq!(refresh.choose(plan.clone(), 1), vec![1]);
+        refresh.record(1);
+        assert_eq!(refresh.choose(plan.clone(), 2), vec![2, 0]);
+        refresh.record(2);
+        refresh.record(0);
+        assert_eq!(refresh.choose(plan.clone(), 2), vec![1, 3]);
+        assert_eq!(refresh.choose(plan.clone(), 12), plan);
+        assert!(refresh.choose(plan, 0).is_empty());
+        assert!(refresh.choose(Vec::new(), 1).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod pictures_rate_tests {
+    use super::mirror_pictures_rate as rate;
+
+    #[test]
+    fn a_mirror_showing_another_keeps_its_refresh_rate() {
+        assert_eq!(rate(1, 2, 75.0, 30.0), 60.0);
+        assert_eq!(rate(1, 1, 75.0, 30.0), 30.0);
+        assert_eq!(rate(0, 0, 75.0, 30.0), 30.0);
     }
 
-    /// Two mirrors in the picture, one showing a third (the CW Iveco): 25 turns a second
-    /// each (75 pictures in all), not the 3 to 10 Hz of every picture charged to the turns.
     #[test]
-    fn a_mirror_showing_another_keeps_its_rate() {
-        assert_eq!(super::mirror_turn_rate(2, 3, 75.0, 30.0), 50.0);
-        assert_eq!(super::mirror_turn_rate(2, 2, 75.0, 30.0), 60.0);
-        assert_eq!(super::mirror_turn_rate(1, 2, 75.0, 30.0), 30.0);
-        assert_eq!(super::mirror_turn_rate(0, 0, 75.0, 30.0), 30.0);
-    }
-
-    /// Two mirrors in the picture both showing a third: a round draws it twice, so four
-    /// pictures (75 a second: 37.5 turns), not three (50 turns, 100 pictures).
-    #[test]
-    fn a_mirror_shown_by_two_counts_twice() {
-        let holds = |j: usize, i: usize| (j == 0 || j == 1) && i == 2;
-        let plan = super::mirror_draw_plan(&[0, 1], &[], 3, holds);
-        assert_eq!(
-            super::mirror_round_pictures(&[0, 1], &plan, holds, |_| true),
-            4
-        );
-        assert_eq!(
-            super::mirror_round_pictures(&[0, 1], &plan, holds, |i| i != 2),
-            2
-        );
-        assert_eq!(super::mirror_turn_rate(2, 4, 75.0, 30.0), 37.5);
-        // no floor can lift it over the 75 pictures a second
-        let (seen, planned) = (2, 4);
-        let turns = super::mirror_turn_rate(seen, planned, 75.0, 30.0);
-        assert!(turns / seen as f32 * planned as f32 <= 75.0);
-    }
-
-    /// Mirror 0 shows mirror 1, which shows mirror 2: both in the picture still take turns
-    /// in alternation, so mirror 2 is redrawn too.
-    #[test]
-    fn mirrors_drawn_together_do_not_tie() {
-        let holds = |j: usize, i: usize| (j == 0 && i == 1) || (j == 1 && i == 2);
-        let seen = [0, 1];
-        let plan = super::mirror_draw_plan(&seen, &[], 3, holds);
-        let mut last = [0usize; 3];
-        let mut picked = Vec::new();
-        for turn in 1..=4 {
-            let draw = super::mirror_turn_plan(&seen, &plan, &last, holds);
-            let p = *draw.last().unwrap();
-            last[p] = turn;
-            picked.push(p);
-        }
-        assert_eq!(picked, vec![0, 1, 0, 1]);
-    }
-
-    /// The left mirror at the edge of the screen is in the picture every other frame: it
-    /// still gets every other turn, and the right one is not drawn twice in a row (#4354).
-    #[test]
-    fn a_mirror_coming_in_and_out_of_the_picture_keeps_its_turns() {
-        let mut last = [0usize; 2];
-        let mut drawn = [0; 2];
-        for turn in 1..=40 {
-            let seen: &[usize] = if turn % 2 == 0 { &[0, 1] } else { &[1] };
-            for i in super::mirror_turn_plan(seen, seen, &last, |_, _| false) {
-                last[i] = turn;
-                drawn[i] += 1;
+    fn the_cap_holds_whatever_the_mirrors() {
+        for seen in 0..10 {
+            for planned in 0..16 {
+                assert!(rate(seen, planned, 75.0, 30.0) <= 75.0);
             }
         }
-        assert_eq!(drawn, [20, 20]);
+        assert_eq!(rate(2, 4, 75.0, 30.0), 75.0);
     }
 }
 
@@ -777,10 +728,66 @@ mod occluded_roots_tests {
         let plan = mirror_draw_plan(&roots, &[], 2, |from, to| from == 0 && to == 1);
         assert_eq!(roots, vec![0]);
         assert_eq!(plan, vec![1, 0]);
-        assert_eq!(
-            mirror_turn_plan(&roots, &plan, &[], |from, to| from == 0 && to == 1),
-            vec![1, 0]
-        );
+        let mut refresh = MirrorRefresh::default();
+        refresh.prepare(1, 2);
+        assert_eq!(refresh.choose(plan.clone(), 1), vec![1]);
+        refresh.record(1);
+        assert_eq!(refresh.choose(plan, 1), vec![0]);
+    }
+}
+
+#[cfg(test)]
+mod refresh_tests {
+    use super::*;
+
+    #[test]
+    fn alternating_two_and_four_image_plans_keep_the_driver_mirror_fresh() {
+        let plans = [vec![1, 0], vec![2, 3, 0, 4]];
+        let mut refresh = MirrorRefresh::default();
+        refresh.prepare(1, 5);
+        let mut last = None;
+        for turn in 0..100 {
+            let draw = refresh.choose(plans[turn % 2].clone(), 1);
+            assert_eq!(draw.len(), 1);
+            refresh.record(draw[0]);
+            if draw[0] == 0 {
+                last = Some(turn);
+            }
+            if turn >= 4 {
+                assert!(last.is_some_and(|previous| turn - previous < 5));
+            }
+        }
+    }
+
+    #[test]
+    fn alternating_views_keep_the_common_root_and_nested_mirror_fresh() {
+        let mut refresh = MirrorRefresh::default();
+        refresh.prepare(1, 6);
+        let a = mirror_draw_plan(&[0], &[], 6, |j, i| j == 0 && [1, 5].contains(&i));
+        let b = mirror_draw_plan(&[0, 4], &[], 6, |j, i| j == 0 && [2, 3, 5].contains(&i));
+        let mut last = [None; 6];
+        for turn in 0..100 {
+            let plan = if turn % 2 == 0 { &a } else { &b };
+            let draw = refresh.choose(plan.clone(), 1);
+            assert_eq!(draw.len(), 1);
+            refresh.record(draw[0]);
+            last[draw[0]] = Some(turn);
+            for mirror in [0, 5] {
+                if turn >= 5 {
+                    assert!(last[mirror].is_some_and(|previous| turn - previous < 6));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_new_bus_starts_with_no_redraw_history() {
+        let mut refresh = MirrorRefresh::default();
+        refresh.prepare(1, 2);
+        refresh.record(0);
+        assert_eq!(refresh.choose(vec![0, 1], 1), vec![1]);
+        refresh.prepare(2, 2);
+        assert_eq!(refresh.choose(vec![0, 1], 1), vec![0]);
     }
 }
 

@@ -95,6 +95,11 @@ impl FontLibrary {
         }
     }
 
+    /// Read the fonts' folders now, so that the first text drawn does not wait for them.
+    pub fn warm(&mut self) {
+        self.index();
+    }
+
     fn index(&mut self) -> &[Font] {
         if self.index.is_none() {
             let mut dirs = if self.only_root {

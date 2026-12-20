@@ -19,7 +19,6 @@ impl World {
         self.mirror_aspect.lock().clear();
         self.mirror_glass.lock().clear();
         self.mirror_tier_below.lock().clear();
-        self.mirror_last_turn.lock().clear();
         let set = self.upload_vehicle(renderer, scene, vt, scheme, true, 0);
         self.player_textures.lock().clear();
         let mut render = self.instantiate_vehicle(renderer, scene, vt, &set, None, None, false);

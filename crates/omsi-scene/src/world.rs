@@ -19,6 +19,8 @@ pub struct World {
     pub settings: crate::host::SceneSettings,
     /// Render textures of the player's mirrors (`reflexionN.bmp`), by camera index.
     pub mirror_textures: Mutex<Vec<Option<TextureId>>>,
+    /// Redraw history for the current player bus, kept for the life of this map.
+    pub mirror_refresh: Mutex<crate::camera_util::MirrorRefresh>,
     /// Width / height of the glass of the player bus mirror N (from the mesh that shows its
     /// picture), 0 when not known: the shape of the panels that copy the mirrors to the screen.
     pub mirror_aspect: Mutex<Vec<f32>>,
@@ -29,8 +31,6 @@ pub struct World {
     /// Per mirror: since when its glass has stayed below the next smaller size tier
     /// (the mirrors' dynamic size hysteresis, see `render_mirrors` in the app).
     pub mirror_tier_below: Mutex<Vec<Option<std::time::Instant>>>,
-    /// Per mirror: the turn it was last drawn in, plus one (0: never), see `mirror_turn_plan`.
-    pub mirror_last_turn: Mutex<Vec<usize>>,
     pub(super) object_types: Mutex<HashMap<String, Option<Arc<ObjectType>>>>,
     pub(super) spline_types: Mutex<HashMap<String, Option<Arc<SplineType>>>>,
     /// The types being read right now (see `OnceByKey`).
@@ -174,6 +174,7 @@ pub struct World {
     pub ticket_pack: String,
     /// Fonts for text and script textures, shared by all vehicles.
     pub fonts: Arc<Mutex<omsi_sim::texttex::FontLibrary>>,
+    pub(super) fonts_warmed: std::sync::Once,
     /// Scenery material variants switched by `NightlightA`: (instance, slot, material on, off).
     pub night_slots: Mutex<Vec<(usize, usize, MaterialId, MaterialId)>>,
     /// Objects whose night textures follow a `[NightMapMode]` timetable (see `update_night_modes`).

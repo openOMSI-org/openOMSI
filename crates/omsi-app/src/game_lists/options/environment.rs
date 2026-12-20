@@ -121,6 +121,7 @@ pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
         "touch_camera_drag" => s.touch_camera_mode != "arrows",
         "touch_camera_arrows" => s.touch_camera_mode != "drag",
         "touch_camera_return" => s.touch_camera_return,
+        "touch_steer_calm" => s.touch_steer_calm,
         "metar_sun_sync" => s.metar_sun_sync,
         "notes_tickets_right" => s.notes_tickets_right,
         "window_frost" => s.window_frost,
@@ -159,6 +160,10 @@ pub(super) fn toggle_set_more(
         "touch_camera_return" => {
             app.settings.touch_camera_return = on;
             Some(("touch_camera_return", bit))
+        }
+        "touch_steer_calm" => {
+            app.settings.touch_steer_calm = on;
+            Some(("touch_steer_calm", bit))
         }
         "arrow_look_stays" => {
             app.settings.arrow_look_stays = on;

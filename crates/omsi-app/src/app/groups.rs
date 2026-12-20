@@ -258,19 +258,14 @@ pub(crate) struct GfxState {
     pub(crate) streamer: Option<tiles::Streamer>,
     /// The window spans the triple screen's three monitors: fullscreen would shrink it to one.
     pub(crate) spanned: bool,
-    /// Mirror pictures due (see `MIRROR_RATE`), and which mirror is next.
+    /// Mirror pictures due (see `MIRROR_RATE`).
     pub(crate) mirror_budget: f32,
     /// The frame time the mirrors' count a frame follows (see `mirror_updates`).
     pub(crate) mirror_dt: f32,
     pub(crate) mirrors_seen: usize,
-    /// The pictures a round of their turns took last (see `MirrorDraw::planned`).
     pub(crate) mirrors_planned: usize,
     /// Mirror pictures the last redraw took, for the performance details line.
     pub(crate) mirrors_drawn: usize,
-    pub(crate) mirror_turn: usize,
-    /// Pictures still owed after a turn drew the mirrors one of them shows (#4341): they count
-    /// against the next frames' redraw budget, not just the mirror that took the turn.
-    pub(crate) mirror_debt: usize,
     /// The mirrors the panels show, drawn every frame (kept for its room).
     pub(crate) mirror_panel_cams: Vec<usize>,
     /// With no real-time reflections: the bus whose mirrors are frozen (see
@@ -351,6 +346,10 @@ pub(crate) struct ViewState {
     /// look), and its field of view there (None: the camera's own or the setting's).
     pub(crate) view_yaw: f32,
     pub(crate) view_fov: Option<f32>,
+    /// The F4 map camera position, kept across frames so it survives the outside-camera
+    /// rebuild in `camera_look`. Set by `view_set_map`, cleared when the player moves the
+    /// outside camera (WASD, mouse, Home).
+    pub(crate) map_camera: Option<Camera>,
     pub(crate) orbit: f32,
 }
 
