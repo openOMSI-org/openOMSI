@@ -203,15 +203,9 @@ pub struct WindowWipers {
     snow_pane_cover: f32,
 }
 
-// Both the material uploader and the wiper initializer must make the same choice.
-// Vanilla and Vanilla+ keep the authored, script-driven texture rain. Enhanced
-// uses procedural films at Medium/High unless the legacy override is set.
-pub(crate) fn procedural_wipers_enabled(
-    plain_graphics: bool,
-    rain_quality: u8,
-    texture_rain: bool,
-) -> bool {
-    !plain_graphics && rain_quality > 0 && !texture_rain
+// (one choice for the material uploader and the wipers; a bus's texture rain drew rings, #5018)
+pub(crate) fn procedural_wipers_enabled(rain_quality: u8, texture_rain: bool) -> bool {
+    rain_quality > 0 && !texture_rain
 }
 
 impl WindowWipers {
@@ -224,11 +218,8 @@ impl WindowWipers {
     ) -> Self {
         // Only procedural liquid films are optional. Every eligible pane still
         // needs its snow material and manual snow clearing, even with texture rain.
-        let procedural = procedural_wipers_enabled(
-            renderer.options.no_enhanced || renderer.options.classic_only,
-            rain_quality,
-            omsi_cfg::flags::OMSI_TEXTURE_RAIN.is_set(),
-        );
+        let procedural =
+            procedural_wipers_enabled(rain_quality, omsi_cfg::flags::OMSI_TEXTURE_RAIN.is_set());
         let instances = &render.instances;
         // (the blades are found once per type: `omsi_sim::vehicle::wiper_blades`, which the
         // road dirt's wiper fields use too)

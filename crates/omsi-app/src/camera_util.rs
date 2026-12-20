@@ -547,7 +547,7 @@ fn apply_mirror_tiers(
     on_screen: &[(usize, f32)],
     lighting: &mut omsi_render::Lighting,
 ) {
-    // No primary measurement -> no resize (see `mirror_desired_tier`).
+    // No primary measurement -> no shrink (see `mirror_desired_tier`).
     let ceiling = world.settings.mirror_size().clamp(64, 2048);
     let mut tier_below = world.mirror_tier_below.lock();
     for &i in draw {
