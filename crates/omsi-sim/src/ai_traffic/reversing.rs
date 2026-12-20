@@ -166,7 +166,11 @@ impl TrafficSim {
                 return clear;
             }
             let heading = tangent.x.atan2(tangent.y).to_degrees();
-            let candidate = Obb::from_box(box_def, at, heading);
+            let mut candidate = Obb::from_box(box_def, at, heading);
+            // (from just above the road up, as `Shape::main_box` stands for the forward
+            // scenery checks: a deck or road surface at the wheels' own height is what
+            // the car stands on, not something behind it)
+            candidate.z0 = candidate.z0.max(at.z + super::scenery::ROAD_CLEAR);
             let footprint = Footprint::from_obb(i, &candidate, 0.0);
             let z0 = candidate.z0 - 0.5;
             let z1 = candidate.z1 + 0.5;
@@ -462,6 +466,145 @@ mod tests {
             clear_blocked, 0.0,
             "clearance should be 0 with obstacle in reverse path"
         );
+    }
+
+    /// The same case end to end: a car backing up through `reverse_car` has a parked car
+    /// put into its path mid-maneuver. It covers no more ground than was clear when the
+    /// obstacle appeared, comes to a stop and never reaches the obstacle.
+    #[test]
+    fn an_obstacle_appearing_mid_reverse_stops_the_car_short_of_it() {
+        use super::super::body_tests::{Fixture, add_car, traffic};
+        use super::super::foot_grid::Feet;
+        use hashbrown::HashMap;
+
+        let f = Fixture::new();
+        let net = Network {
+            lanes: vec![LaneBuilder::arc(
+                DVec3::ZERO,
+                0.0,
+                300.0,
+                0.0,
+                0.0,
+                LaneKind::Street,
+                3.0,
+            )],
+            ..Default::default()
+        };
+        let mut sim = traffic(&f, net);
+        let id = add_car(&mut sim, &f, 0, 100.0, 42, Some(0.0));
+        let i = sim
+            .cars
+            .iter()
+            .position(|c| c.id == id)
+            .expect("car placed");
+        let ts = TickScene {
+            dt: 0.02,
+            debug: false,
+            player: None,
+            player_standing: 0.0,
+            others: vec![],
+            feet: Feet::new(vec![]),
+            by_lane: HashMap::new(),
+            coming: HashMap::new(),
+            walkers: HashMap::new(),
+        };
+        let odometer = sim.cars[i].state.odometer;
+        sim.cars[i].recovery.begin(odometer);
+        sim.cars[i].state.reverse_target = Some(REVERSE_SPEED);
+        for _ in 0..30 {
+            assert!(sim.reverse_car(i, &ts).is_some());
+        }
+        let start = sim.cars[i].state.s;
+        assert!(start < 100.0, "the clear reverse did not move: {start}");
+        assert!(sim.cars[i].recovery.active, "the reverse ended early");
+        assert!(sim.cars[i].state.speed > 0.1, "it is not backing up");
+
+        // a parked car (2.3 m half length) appears 0.6 m behind the moving car's tail
+        let rear = sim.cars[i].tail.max(sim.cars[i].state.rear);
+        let parked_front = start - rear - 0.6;
+        sim.parked.insert(0, vec![(parked_front - 2.3, 0.0)]);
+        let clear = sim.reverse_clearance(i, &ts, 10.0);
+        assert!(clear < 0.6, "the obstacle was not seen: {clear} m clear");
+
+        for _ in 0..200 {
+            assert!(sim.reverse_car(i, &ts).is_some());
+            let c = &sim.cars[i];
+            assert!(
+                start - c.state.s <= clear + 1e-3,
+                "it backed {} m with {clear} m clear",
+                start - c.state.s
+            );
+            assert!(
+                c.state.s - rear > parked_front,
+                "its tail reached the parked car: {} m",
+                c.state.s - rear
+            );
+        }
+        let c = &sim.cars[i];
+        assert!(
+            c.state.speed < 0.05,
+            "it did not stop: {} m/s",
+            c.state.speed
+        );
+        assert!(!c.recovery.active, "the reverse is still on");
+    }
+
+    /// A road deck at the wheels' own height (a bridge the car stands on) is not an
+    /// obstacle behind it: only scenery from just above the road up counts.
+    #[test]
+    fn the_road_surface_under_the_car_does_not_block_the_reverse() {
+        use super::super::body_tests::{Fixture, add_car, traffic, with_scenery};
+        use super::super::foot_grid::Feet;
+        use hashbrown::HashMap;
+
+        let f = Fixture::new();
+        let net = Network {
+            lanes: vec![LaneBuilder::arc(
+                DVec3::ZERO,
+                0.0,
+                300.0,
+                0.0,
+                0.0,
+                LaneKind::Street,
+                3.0,
+            )],
+            ..Default::default()
+        };
+        let mut sim = traffic(&f, net);
+        let id = add_car(&mut sim, &f, 0, 100.0, 42, Some(0.0));
+        let i = sim
+            .cars
+            .iter()
+            .position(|c| c.id == id)
+            .expect("car placed");
+        let ts = TickScene {
+            dt: 0.02,
+            debug: false,
+            player: None,
+            player_standing: 0.0,
+            others: vec![],
+            feet: Feet::new(vec![]),
+            by_lane: HashMap::new(),
+            coming: HashMap::new(),
+            walkers: HashMap::new(),
+        };
+        let deck = |z1: f64| Obb {
+            center: DVec2::new(0.0, 90.0),
+            half: DVec2::new(6.0, 30.0),
+            heading: 0.0,
+            z0: z1 - 0.5,
+            z1,
+            ..Obb::point(DVec3::ZERO, 0.0)
+        };
+        with_scenery(&mut sim, &[deck(0.0)]);
+        let clear = sim.reverse_clearance(i, &ts, 6.0);
+        assert!(
+            clear >= 6.0 - 1e-4,
+            "the deck it stands on blocked it: {clear}"
+        );
+        // (a box standing up from the road behind still does)
+        with_scenery(&mut sim, &[deck(1.0)]);
+        assert_eq!(sim.reverse_clearance(i, &ts, 6.0), 0.0);
     }
 
     /// A car stuck behind a standing one may back up; the same car with a trailer coupled
