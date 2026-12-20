@@ -189,6 +189,13 @@ pub fn publish(
 
 /// How the records name a player's game.
 pub(super) fn actor_of(lan: &LanSession, from: u32, role: Role) -> Actor {
+    if from == super::CONSOLE_ADMIN {
+        return Actor {
+            label: "server console".into(),
+            role,
+            origin: Origin::Local,
+        };
+    }
     if from == LOCAL_ADMIN {
         return Actor {
             label: "local tool (POST /admin)".into(),
