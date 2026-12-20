@@ -1381,7 +1381,9 @@ impl World {
             (script_slot, script_trans, rain_layer, transmap.is_some()),
             &lm_white,
         );
-        extra.texture_rain = rain_layer && !extra.rain_film && !self.settings.snow();
+        // (the transmap shares the UVs: a custom mask would repeat with the drops)
+        extra.texture_rain =
+            rain_layer && !extra.rain_film && transmap.is_none() && !self.settings.snow();
         extra.roof_hatch = extra.rain_film
             && vm.overrides.iter().filter(of_slot).any(|o| {
                 o.alphascale
@@ -2109,9 +2111,11 @@ fn slot_extra(
     // must remain overlays and must not reveal the cabin behind themselves.
     extra.glass =
         transparent_layer_hint && alpha == AlphaMode::Blend && !dirt_overlay && !rain_layer;
-    // (while it snows the film is the snow-crystal texture, drawn as it is)
+    // (while it snows the film is the snow-crystal texture, drawn as it is; a custom
+    // transmap's clear areas belong to its script, as `WindowWipers::new` leaves them)
     extra.rain_film = rain_layer
         && !cx.settings.snow()
+        && !has_transmap
         && crate::window_wipers::procedural_wipers_enabled(
             cx.settings.rain_quality(),
             omsi_cfg::flags::OMSI_TEXTURE_RAIN.is_set(),
