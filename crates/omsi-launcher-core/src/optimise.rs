@@ -110,8 +110,21 @@ fn upscaler_takes_over(s: &Value) -> bool {
             .is_none_or(|list| list.iter().any(|u| u.as_str() == Some(&*word)))
 }
 
+/// The saved render scale as a fraction, 0 for automatic; a percentage (75) reads as 0.75, as in the game.
+pub(crate) fn saved_scale(s: &Value) -> f64 {
+    let x = match s.get("render_scale") {
+        Some(Value::String(t)) => t.trim().trim_end_matches('%').parse().unwrap_or(0.0),
+        _ => num(s, "render_scale", 0.0),
+    };
+    match x {
+        x if x > 1.5 => (x / 100.0).clamp(0.5, 1.0),
+        x if x > 0.0 => x.clamp(0.5, 1.0),
+        _ => 0.0,
+    }
+}
+
 fn scale(s: &Value) -> f64 {
-    match num(s, "render_scale", 0.0) {
+    match saved_scale(s) {
         x if x > 0.0 => x,
         _ => 1.0,
     }

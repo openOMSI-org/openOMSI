@@ -80,11 +80,7 @@ pub fn ladder(
     machine: &crate::optimise::Machine,
 ) -> Vec<crate::optimise::Step> {
     use crate::optimise::{Apply, Limit, lighter_steps};
-    let scale = &file["render_scale"];
-    let auto = scale
-        .as_f64()
-        .or_else(|| scale.as_str().and_then(|t| t.trim().parse().ok()))
-        .is_none_or(|x| x <= 0.0);
+    let auto = crate::optimise::saved_scale(file) <= 0.0;
     lighter_steps(file, Limit::Gpu, machine)
         .into_iter()
         .filter(|s| {
@@ -168,5 +164,22 @@ mod tests {
         assert!(ladder(&file, &m).iter().any(|s| s.key == "render_scale"));
         let loaded = crate::settings_from_text(Some("graphics=enhanced\nrender_scale=1\n"));
         assert!(ladder(&loaded, &m).iter().any(|s| s.key == "render_scale"));
+    }
+
+    #[test]
+    fn a_saved_percentage_never_gets_a_step_that_raises_the_resolution() {
+        let m = crate::optimise::Machine::default();
+        for text in ["50", "50%", "75", "0.5"] {
+            let mut file = crate::settings_from_text(Some("graphics=enhanced\n"));
+            file["render_scale"] = serde_json::json!(text);
+            let now = crate::optimise::saved_scale(&file);
+            assert!(now <= 1.0, "{text}");
+            for s in ladder(&file, &m).iter().filter(|s| s.key == "render_scale") {
+                let to: f64 = s.to.as_str().unwrap().parse().unwrap();
+                assert!(to <= now, "{text}: step {to} above {now}");
+            }
+        }
+        let loaded = crate::settings_from_text(Some("graphics=enhanced\nrender_scale=50\n"));
+        assert!(ladder(&loaded, &m).iter().all(|s| s.key != "render_scale"));
     }
 }
