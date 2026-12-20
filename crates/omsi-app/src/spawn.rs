@@ -371,8 +371,7 @@ pub(crate) fn spawn_player_prepared(
             &omsi_sim::collision::Obb::from_box(bb, vehicle.position, vehicle.heading),
         );
     }
-    let mut render = world.add_vehicle(renderer, scene, &vt, scheme);
-    render.prepare_displays(renderer, &vehicle);
+    let render = world.add_vehicle(renderer, scene, &vt, scheme);
     // coupled rear sections / trailers
     let trailer_renders: Vec<scene::VehicleRender> =
         attach_coupled_types(&mut vehicle, prepared.parts)
@@ -570,6 +569,8 @@ pub(crate) fn spawn_player_prepared(
         matches!(args.view.as_str(), "driver" | "pax"),
         world.settings.rain_quality(),
     );
+    // Skip the pictures already chosen by the initial ticks or a restored situation.
+    p.render.prepare_displays(renderer, &p.vehicle);
     // The sounds the scripts asked for while the bus was being set up ({init}, the state it
     // is put in - cold, ready, the situation's) are not played: the first frame played them
     // all, an engine stopping as every session began (#1198). Omsi.exe puts a bus down silent.
