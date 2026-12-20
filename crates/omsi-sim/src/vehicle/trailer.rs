@@ -115,6 +115,10 @@ pub struct TrailerPart {
     /// The weight of the people aboard this part (kg, the `passenger_mass` setting; see
     /// `VehicleInstance::set_passenger_load`).
     pub load_kg: f32,
+    /// Those people one by one: each one's weight (kg) and centre of gravity in this part's own
+    /// model frame (m), as `PeopleSim::loads` gives them. A rear section body carries them where
+    /// they are, as the front's body does its own.
+    pub(super) riders: Vec<(f32, Vec3)>,
     /// The rear section as a rigid body of its own, held to the front by the joint
     /// (`rigid::joint`): the player's articulated bus. None for a part that follows the one in
     /// front (AI, another game's, a train's cars, a second joint).
@@ -651,6 +655,7 @@ impl TrailerPart {
             remote: false,
             reversed,
             load_kg: 0.0,
+            riders: Vec::new(),
             body: None,
             coupling: Default::default(),
             text_textures: Vec::new(),

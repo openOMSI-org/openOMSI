@@ -191,6 +191,46 @@ fn riders_in_the_rear_section_sink_it_on_its_springs() {
     );
 }
 
+/// The realistic model carries the rear section's riders where they sit, as the front's body
+/// carries its own: its centre of gravity moves towards them and their inertia adds to its
+/// own. OMSI 2's model takes their weight alone, in both sections. (The rear section carried
+/// its riders' weight at its centre of gravity in both models.)
+#[test]
+fn a_rear_section_body_carries_its_riders_where_they_sit() {
+    let at = Vec3::new(0.0, -3.0, 1.5);
+    for realistic in [true, false] {
+        let mut bus = articulated_bus(0.85);
+        let (body, _) = bus.rear_section_body_mut().unwrap();
+        body.realistic = realistic;
+        let (mass, cog, inertia) = (body.mass, body.cog, body.inertia);
+        bus.set_passenger_load(&[Vec::new(), vec![(1500.0, at)]]);
+        frame(&mut bus, 0.85, 0.0, 0.0, 0.0);
+        let (body, _) = bus.rear_section_body_mut().unwrap();
+        assert!(
+            (body.mass - (mass + 1500.0)).abs() < 1e-2,
+            "{realistic}: {}",
+            body.mass
+        );
+        if realistic {
+            let expected = (cog * mass + at * 1500.0) / (mass + 1500.0);
+            assert!(
+                (body.cog - expected).length() < 1e-3,
+                "the centre of gravity at {} m, {} m expected",
+                body.cog,
+                expected
+            );
+            assert!(
+                body.inertia.x > inertia.x,
+                "{} {}",
+                body.inertia.x,
+                inertia.x
+            );
+        } else {
+            assert_eq!((body.cog, body.inertia), (cog, inertia));
+        }
+    }
+}
+
 /// Braked hard on ice, the rear section's wheels slip: they turn slower than they roll, so a
 /// script's anti-lock control on that axle sees it (the stock GN92 runs one on axle 2). The
 /// follower's wheels always turned at the rolling speed, under any brake.

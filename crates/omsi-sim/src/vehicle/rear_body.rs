@@ -118,8 +118,14 @@ impl VehicleInstance {
                 .copied()
                 .unwrap_or(1.0);
         }
-        let riders_at = part.ty.def.cog.map_or(rear.cog, Vec3::from);
-        rear.set_load(&[(part.load_kg, riders_at)]);
+        // its riders where they are, as the front's body carries its own (OMSI 2's model takes
+        // their weight alone); a weight set without them sits at the centre of gravity
+        if part.riders.is_empty() {
+            let riders_at = part.ty.def.cog.map_or(rear.cog, Vec3::from);
+            rear.set_load(&[(part.load_kg, riders_at)]);
+        } else {
+            rear.set_load(&part.riders);
+        }
         let joint = self.rear_joint();
         let mut handover = part.coupling;
         // (the rear section's turning line, from the front's steering and the joint's angle as
