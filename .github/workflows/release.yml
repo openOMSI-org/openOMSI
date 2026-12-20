@@ -108,6 +108,11 @@ jobs:
       - name: Build
         shell: cmd
         run: scripts\build-windows.cmd %TARGET%
+      # the dedicated server is a program of its own (crate omsi-server): openomsi-server and
+      # openomsi-server-launcher, which keeps it running (a window in the browser, or --cli)
+      - name: Build the server
+        shell: cmd
+        run: cargo build --locked --release --target %TARGET% -p omsi-server --bin openomsi-server --bin openomsi-server-launcher
       # Microsoft's shader compiler for DirectX 12 (dxcompiler.dll, dxil.dll beside the
       # program): without it wgpu falls back to the old FXC, which is slow and refuses
       # some of the game's shaders. DirectX 12 is the way round a Vulkan driver that fails.
@@ -212,14 +217,13 @@ jobs:
           Copy-Item README.md, LICENSE dist/windows/
           python scripts/stage-notices.py dist/windows
           Compress-Archive -Path dist/windows/* -DestinationPath "out/$name.zip"
-          # the dedicated server for Windows (Server 2016 and later): the same program
-          # started with --server, start.cmd, and run-server.cmd that asks for the folder,
-          # the settings and the map
+          # the dedicated server for Windows (Server 2016 and later): openomsi-server and its
+          # launcher, start.cmd (the terminal) and run-server.cmd (the window), with the Visual
+          # C++ runtime beside them as for the game
           New-Item -ItemType Directory -Force dist/server | Out-Null
-          Copy-Item dist/windows/openomsi.exe, dist/windows/vcruntime140.dll, dist/windows/vcruntime140_1.dll, dist/windows/msvcp140.dll, scripts/server/start.cmd, scripts/server/run-server.cmd, scripts/server/run-server.ps1, LICENSE dist/server/
-          # (Steam's library: the x64 program does not start without it beside it)
-          if (Test-Path dist/windows/steam_api64.dll) { Copy-Item dist/windows/steam_api64.dll dist/server/ }
-          Copy-Item docs/SERVER.md dist/server/README.md
+          Copy-Item "target/$env:TARGET/release/openomsi-server.exe", "target/$env:TARGET/release/openomsi-server-launcher.exe", dist/windows/vcruntime140.dll, dist/windows/vcruntime140_1.dll, dist/windows/msvcp140.dll, scripts/server/start.cmd, scripts/server/run-server.cmd, scripts/server/run-server.ps1, LICENSE dist/server/
+          Copy-Item docs/DEDICATED-SERVER.md dist/server/README.md
+          Copy-Item docs/SERVER.md dist/server/SERVER.md
           python scripts/stage-notices.py dist/server
           New-Item -ItemType File -Force dist/server/.openomsi-content | Out-Null
           Compress-Archive -Path dist/server/* -DestinationPath "out/openOMSI-$env:OPENOMSI_VERSION-server-windows-${{ matrix.arch }}.zip"
