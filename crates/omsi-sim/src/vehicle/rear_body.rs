@@ -33,6 +33,9 @@ impl VehicleInstance {
         for wheel in &mut body.wheels {
             wheel.steered = false;
         }
+        // (its turning line the follower's: `[rot_pnt_long]`, or its axle where the file gives
+        // none - its axles steer about it, `body_curvature`)
+        body.rot_pnt_long = part.axle_long;
         body.realistic = front.realistic;
         body.place(part.position, part.heading);
         // on the joint from the start, at the follower's angles: placed where the follower
@@ -116,6 +119,16 @@ impl VehicleInstance {
         rear.set_load(&[(part.load_kg, riders_at)]);
         let joint = self.rear_joint();
         let mut handover = part.coupling;
+        // (the rear section's turning line, from the front's steering and the joint's angle as
+        // they stand, as the follower took it)
+        let curvature = part.body_curvature(
+            (
+                steer.clamp(-1.0, 1.0) * front.inv_min_turn_radius,
+                front.rot_pnt_long,
+            ),
+            front.heading_pitch_bank().0,
+            rear.heading_pitch_bank().0,
+        );
         let on_front = crate::rigid::joint::step_train(
             front,
             &mut rear,
@@ -127,6 +140,7 @@ impl VehicleInstance {
             &crate::rigid::joint::RearInputs {
                 drive_torque: m_wheel * rear_driven / all_driven,
                 brake: &rear_brake,
+                curvature,
             },
             probe,
             self.contact.as_deref(),
@@ -211,6 +225,20 @@ impl VehicleInstance {
 }
 
 impl TrailerPart {
+    /// The curvature (1/m) a rear section body's turning line runs on: the part in front's
+    /// turn (its curvature and turning line, `lead`) carried through the joint at its angle,
+    /// the two headings in degrees ([`super::trailer::coupled_curvature`], as the follower).
+    pub(super) fn body_curvature(&self, lead: (f32, f32), lead_heading: f64, heading: f64) -> f32 {
+        let alpha =
+            (((lead_heading - heading + 540.0).rem_euclid(360.0) - 180.0) as f32).to_radians();
+        super::trailer::coupled_curvature(
+            lead.0,
+            self.coupling_back.y - lead.1,
+            alpha,
+            self.coupling_front.y - self.axle_long,
+        )
+    }
+
     /// A body of its own: it stands where its step and the joint put it (see
     /// `rigid::joint`), and its wheels turn and spring as its own wheels do.
     pub(super) fn update_as_body(
@@ -225,6 +253,10 @@ impl TrailerPart {
         self.position = body.origin();
         let (heading, pitch, bank) = body.heading_pitch_bank();
         (self.heading, self.pitch, self.bank) = (heading, pitch, bank);
+        // its axles' steering for the scripts (`Axle_Steering_<n>_L/R`, `axle_steer`), the
+        // turn its step steered them on
+        let lead_heading = lead.map_or(main.heading, |l| l.2);
+        self.kappa = self.body_curvature(self.lead_turn, lead_heading, heading);
         self.pivot = Some(self.position);
         self.odometer += body.forward_speed() * dt;
         // how far its origin stands above the ground its wheels stand on (its shadow

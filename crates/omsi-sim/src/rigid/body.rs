@@ -791,7 +791,14 @@ impl RigidBody {
         // `[rot_pnt_long]` line, as OMSI does it. How fast the curvature may change is the
         // input's business (keys, mouse, wheel), not the axle's: the old fixed rate here
         // lagged every mouse and controller movement by up to 0.4 s.
-        let kappa = steer.clamp(-1.0, 1.0) * self.inv_min_turn_radius;
+        self.steer_to_curvature(steer.clamp(-1.0, 1.0) * self.inv_min_turn_radius);
+    }
+
+    /// Every axle pointed at the centre of a turn of curvature `kappa` (1/m, positive to the
+    /// right) on the `[rot_pnt_long]` line, as [`Self::steer_axles`] does for the steering's:
+    /// a rear section body takes its own curvature from the joint (`trailer::coupled_curvature`,
+    /// Omsi.exe 0x7e303d).
+    pub(crate) fn steer_to_curvature(&mut self, kappa: f32) {
         self.kappa = kappa;
         let front = self
             .wheels

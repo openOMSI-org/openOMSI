@@ -35,6 +35,10 @@ pub struct RearInputs<'a> {
     pub drive_torque: f32,
     /// N per wheel.
     pub brake: &'a [f32],
+    /// The curvature (1/m, positive to the right) its turning line runs on, from the front's
+    /// and the joint's angle (`trailer::coupled_curvature`): its axles point at the centre of
+    /// that turn, as Omsi.exe points a coupled part's (0x7e303d).
+    pub curvature: f32,
 }
 
 /// The largest force (N, each world component) OMSI 2's coupling hands the front.
@@ -75,7 +79,7 @@ pub fn step_train(
     let rear_drive = finite(rear_inputs.drive_torque);
     let rear_brake: Vec<f32> = rear_inputs.brake.iter().map(|&b| finite(b)).collect();
     let before = (rear.position, rear.orientation, rear.velocity, rear.omega);
-    rear.steer_axles(0.0);
+    rear.steer_to_curvature(finite(rear_inputs.curvature));
     if omsi_suspension() && !rear.realistic {
         rear.side_rays(&|segment_start, segment_end| {
             ground.and_then(|ground| ground.side_face(segment_start, segment_end))

@@ -20,7 +20,7 @@ fn articulated_program(dir_tag: &str) -> Arc<omsi_script::Program> {
     let vars = dir.join("vars.txt");
     std::fs::write(
         &vars,
-        "M_Wheel\nBrakeforce\nAxle_Brakeforce_2_L\nAxle_Brakeforce_2_R\nWheel_RotationSpeed_2_L\nWheel_RotationSpeed_2_R\narticulation_0_damping\nn_Wheel\nAxle_Springfactor_2_L\nAxle_Suspension_2_L\nAxle_Suspension_2_R\nAxle_SurfaceID_0_L\nAxle_SurfaceID_0_R\nAxle_SurfaceID_1_L\nAxle_SurfaceID_1_R\nAxle_SurfaceID_2_L\nAxle_SurfaceID_2_R\n",
+        "M_Wheel\nBrakeforce\nAxle_Brakeforce_2_L\nAxle_Brakeforce_2_R\nWheel_RotationSpeed_2_L\nWheel_RotationSpeed_2_R\narticulation_0_damping\nn_Wheel\nAxle_Springfactor_2_L\nAxle_Steering_2_L\nAxle_Steering_2_R\nAxle_Steering_3_L\nAxle_Steering_3_R\nAxle_Suspension_2_L\nAxle_Suspension_2_R\nAxle_SurfaceID_0_L\nAxle_SurfaceID_0_R\nAxle_SurfaceID_1_L\nAxle_SurfaceID_1_R\nAxle_SurfaceID_2_L\nAxle_SurfaceID_2_R\n",
     )
     .unwrap();
     let program = omsi_script::compile(&omsi_script::CompileInput {
@@ -1460,4 +1460,74 @@ fn the_rear_section_bodys_axle_is_not_the_steer_axle() {
             .iter()
             .any(|wheel| wheel.steered)
     );
+}
+
+/// [`articulated_bus`] with the rear section `rear` (driven by the front's rear axle), its
+/// rear section a body of its own, in OMSI 2's model or the realistic one.
+fn articulated_bus_with(rear: VehicleType, realistic: bool) -> VehicleInstance {
+    let mut bus = VehicleInstance::new(
+        Arc::new(front_section(false)),
+        VehicleHost::new(Default::default()),
+    );
+    bus.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
+        below: Some(0.0),
+        above: None,
+    }));
+    bus.attach_trailer(Arc::new(rear));
+    bus.enable_rigid_body();
+    if let Some(body) = bus.rigid.as_mut() {
+        body.realistic = realistic;
+    }
+    for _ in 0..120 {
+        frame(&mut bus, 0.85, 0.0, 0.0, 0.0);
+    }
+    bus
+}
+
+/// A rear section on two axles 1.4 m apart, its turning line between them (a tandem's, as
+/// on the double-axled rear sections of some player buses): an axle off that line points at
+/// the centre of its bend.
+fn two_axle_rear() -> VehicleType {
+    let mut rear = rear_section(false);
+    rear.def.axles = [1.1, -0.3]
+        .map(|long| omsi_vehicle::Axle {
+            long,
+            ..rear.def.axles[0].clone()
+        })
+        .to_vec();
+    rear.def.mass = 9.0;
+    rear
+}
+
+/// A rear section body on two axles points them at the centre of the bend its turning line
+/// runs on, from the front's steering and the joint's angle (as Omsi.exe points a coupled
+/// part's, 0x7e303d, and as the follower did): the axle ahead of its turning line against the
+/// bend's centre one way, the one behind the other, in both models, and its scripts read the
+/// angles (`Axle_Steering_<n>`). They stood straight, `steer_axles(0.0)` every step.
+#[test]
+fn a_rear_section_bodys_axles_point_at_its_bend() {
+    for realistic in [false, true] {
+        let mut bus = articulated_bus_with(two_axle_rear(), realistic);
+        for _ in 0..(6 * 60) {
+            frame(&mut bus, 0.85, 0.5, 4000.0, 0.0);
+        }
+        let part = &bus.trailers[0];
+        let body = part.body.as_ref().expect("the rear section runs as a body");
+        let steer = |axle: usize| body.wheels[axle * 2].steer;
+        let (ahead, behind) = (steer(0), steer(1));
+        // (each axle 0.7 m off the turning line: atan(0.7 x the part's curvature))
+        let expected = (0.7 * part.kappa).atan();
+        assert!(
+            part.kappa.abs() > 1e-3
+                && (ahead - expected).abs() < 0.1 * expected.abs()
+                && (behind + expected).abs() < 0.1 * expected.abs(),
+            "realistic {realistic}: the rear axles steer {ahead} and {behind} rad, the curvature {} 1/m",
+            part.kappa
+        );
+        let script = bus.var("Axle_Steering_2_L").unwrap();
+        assert!(
+            (script - ahead).abs() < 0.02,
+            "realistic {realistic}: Axle_Steering_2_L {script}, the wheel {ahead}"
+        );
+    }
 }
