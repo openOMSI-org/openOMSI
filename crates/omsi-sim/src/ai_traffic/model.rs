@@ -930,7 +930,7 @@ impl TrafficSim {
         scheme: Option<usize>,
         id: Option<u64>,
         speed: Option<f32>,
-        bus: Option<BusSetup>,
+        mut bus: Option<BusSetup>,
     ) -> u64 {
         let mut state = AiState::new(lane, s, seed);
         state.veh_type = if bus.is_some() {
@@ -1019,15 +1019,26 @@ impl TrafficSim {
         }
         // a bus put out at a stop stands there (in the bay, if it has one)
         let at_stop = bus
-            .as_ref()
-            .and_then(|b| b.stops.first())
+            .as_mut()
+            .and_then(|b| b.stops.first_mut())
             .filter(|st| st.ri == 0 && (st.s - s).abs() < 1.5);
         if let Some(st) = at_stop {
             state.speed = 0.0;
-            if st.bay.abs() > 0.01 {
-                state.lateral = st.bay;
-                state.lateral_target = st.bay;
-                state.lateral_ramp = (st.bay, st.bay, 0.0, 1.0);
+            // (short of a kerb, as it would have pulled in: `bus_service::kerb`; in its lane
+            // while some of that ground is not loaded)
+            use super::bus_service::kerb;
+            let bay = vehicle
+                .contact
+                .as_deref()
+                .and_then(|g| kerb::fit_stop(st, &state.route, &self.net, &ty, g))
+                .unwrap_or_else(|| kerb::bay_in_lane(st, &state.route, &self.net, &ty));
+            // the stop is served where the bus stands: standing, it cannot move across to
+            // a bay found later, and it gave the stop up after 8 s (`UNREACHABLE_AFTER`)
+            st.bay = bay;
+            if bay.abs() > 0.01 {
+                state.lateral = bay;
+                state.lateral_target = bay;
+                state.lateral_ramp = (bay, bay, 0.0, 1.0);
             }
         }
         let body = place_body(&self.net, &state, &mut vehicle, motion_kind(kind));

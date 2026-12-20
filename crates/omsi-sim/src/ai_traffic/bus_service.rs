@@ -181,6 +181,8 @@ pub struct BusService {
     /// The stops it could not serve (overshot, or could not get to): their ids in order.
     pub missed: Vec<i64>,
     pub fault: Option<ServiceFault>,
+    /// The stop (id, route index) whose bay has been fitted to the kerb (`kerb`).
+    kerb_fitted: Option<(i64, usize)>,
 }
 
 /// Docked: the origin within `DOCK_LONG` of its stop point along the lane, the body within
@@ -457,6 +459,7 @@ impl BusService {
             rest_t: 0.0,
             missed: Vec::new(),
             fault: None,
+            kerb_fitted: None,
         }
     }
 
@@ -560,6 +563,9 @@ impl BusService {
         self.reboard = false;
         self.rest_t = 0.0;
         self.fault = None;
+        // the new stops carry Omsi.exe's bays again: a front stop with the same id and route
+        // index would otherwise keep one unfitted and the bus climb the kerb (`kerb`)
+        self.kerb_fitted = None;
     }
 
     fn set_phase(&mut self, p: Phase) {
@@ -831,6 +837,7 @@ impl BusService {
     ) -> Option<f32> {
         self.phase_t += ctx.dt;
         let here = Some(st.front);
+        self.fit_bay_to_kerb(st, vehicle, ctx);
         self.keep_berth(st, ctx, berths);
         match self.phase {
             Phase::TripDone => here,
@@ -1339,5 +1346,6 @@ pub fn stop_shift(ty: &crate::VehicleType, rail: bool) -> f32 {
     half - hold
 }
 
+pub(crate) mod kerb;
 #[cfg(test)]
 mod tests;
