@@ -209,3 +209,17 @@ fn logfile_says_the_map_loaded_as_omsi_does() {
         );
     }
 }
+
+#[test]
+fn stale_session_never_writes_into_the_new_logfile() {
+    let f = std::env::temp_dir().join(format!("omsi-logfile-{}.txt", std::process::id()));
+    std::fs::write(&f, "").unwrap();
+    let files = [f.clone()];
+    let old = super::LOGFILE_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+    let new = super::LOGFILE_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+    super::append_if_current(old, &files, "old map\r\n");
+    assert_eq!(std::fs::read_to_string(&f).unwrap(), "");
+    super::append_if_current(new, &files, "new map\r\n");
+    assert_eq!(std::fs::read_to_string(&f).unwrap(), "new map\r\n");
+    std::fs::remove_file(&f).unwrap();
+}

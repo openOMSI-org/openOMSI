@@ -4,6 +4,7 @@
 
 use omsi_plugin::{GameEvent, HostConfig, InfoValue, PluginIo, Plugins};
 use omsi_script::Host;
+use std::sync::atomic::{AtomicU64, Ordering};
 use omsi_script::SysVar;
 
 /// Load every plugin of every content root; a disabled session never scans those folders.
@@ -33,6 +34,7 @@ pub(crate) fn load(disabled: bool, settings: &crate::settings::Settings, map: &s
         .filter_map(|d| d.parent())
         .map(|r| r.join("logfile.txt"))
         .collect();
+    let generation = LOGFILE_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
     for f in &roots {
         if let Err(e) = std::fs::write(f, LOGFILE_HEADER) {
             log::warn!("{}: {e}", f.display());
@@ -53,21 +55,31 @@ pub(crate) fn load(disabled: bool, settings: &crate::settings::Settings, map: &s
         permissions,
     );
     let line = map_loaded_line(map, now_hms());
-    // shortcut: a fixed wait for the plugins' file watchers to open the file, no handshake exists
+    // shortcut: best-effort fixed wait for the plugins' file watchers to open the file (no handshake exists), so a very slow plugin start misses the line
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_secs(3));
-        for f in roots {
-            use std::io::Write;
-            let done = std::fs::OpenOptions::new()
-                .append(true)
-                .open(&f)
-                .and_then(|mut o| o.write_all(line.as_bytes()));
-            if let Err(e) = done {
-                log::warn!("{}: {e}", f.display());
-            }
-        }
+        append_if_current(generation, &roots, &line);
     });
     plugins
+}
+
+static LOGFILE_GENERATION: AtomicU64 = AtomicU64::new(0);
+
+/// A newer session has truncated the logfile since `generation`: its stale line is dropped.
+fn append_if_current(generation: u64, files: &[std::path::PathBuf], line: &str) {
+    use std::io::Write;
+    for f in files {
+        if LOGFILE_GENERATION.load(Ordering::SeqCst) != generation {
+            return;
+        }
+        let done = std::fs::OpenOptions::new()
+            .append(true)
+            .open(f)
+            .and_then(|mut o| o.write_all(line.as_bytes()));
+        if let Err(e) = done {
+            log::warn!("{}: {e}", f.display());
+        }
+    }
 }
 
 /// OMSI 2's `logfile.txt`, which plugins such as Grand Paris-Moulon's `GPM.dll` watch:
