@@ -88,8 +88,8 @@ impl VehicleInstance {
         rear.air_density = front.air_density;
         rear.wind = front.wind;
         rear.wheel_walls = front.wheel_walls;
-        // its springs as the scripts set them, as the follower took them: the
-        // front program's `Axle_Springfactor_<n>_L` of each of its axles
+        // its springs as the scripts set them: the front program's
+        // `Axle_Springfactor_<n>_L/R` of each of its axles, each side's for its wheel
         let axles = rear.wheel_axle.clone();
         for (wheel_index, wheel) in rear.wheels.iter_mut().enumerate() {
             // what the tyre rolls on: the front program's `Axle_SurfaceID_<n>_L/R` of its
@@ -108,9 +108,8 @@ impl VehicleInstance {
             wheel.spring_factor = part
                 .axle_ids
                 .spring_factor
-                .get(wheel_index / 2)
-                .copied()
-                .flatten()
+                .get(axle)
+                .and_then(|ids| ids[side])
                 .and_then(|id| self.state.vars.get(id as usize))
                 .copied()
                 .unwrap_or(1.0);

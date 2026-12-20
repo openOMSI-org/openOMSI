@@ -20,7 +20,7 @@ fn articulated_program(dir_tag: &str) -> Arc<omsi_script::Program> {
     let vars = dir.join("vars.txt");
     std::fs::write(
         &vars,
-        "M_Wheel\nBrakeforce\nAxle_Brakeforce_2_L\nAxle_Brakeforce_2_R\nWheel_RotationSpeed_2_L\nWheel_RotationSpeed_2_R\narticulation_0_damping\nn_Wheel\nAxle_Springfactor_2_L\nAxle_Steering_2_L\nAxle_Steering_2_R\nAxle_Steering_3_L\nAxle_Steering_3_R\nAxle_Suspension_2_L\nAxle_Suspension_2_R\nAxle_SurfaceID_0_L\nAxle_SurfaceID_0_R\nAxle_SurfaceID_1_L\nAxle_SurfaceID_1_R\nAxle_SurfaceID_2_L\nAxle_SurfaceID_2_R\n",
+        "M_Wheel\nBrakeforce\nAxle_Brakeforce_2_L\nAxle_Brakeforce_2_R\nWheel_RotationSpeed_2_L\nWheel_RotationSpeed_2_R\narticulation_0_damping\nn_Wheel\nAxle_Springfactor_2_L\nAxle_Springfactor_2_R\nAxle_Steering_2_L\nAxle_Steering_2_R\nAxle_Steering_3_L\nAxle_Steering_3_R\nAxle_Suspension_2_L\nAxle_Suspension_2_R\nAxle_SurfaceID_0_L\nAxle_SurfaceID_0_R\nAxle_SurfaceID_1_L\nAxle_SurfaceID_1_R\nAxle_SurfaceID_2_L\nAxle_SurfaceID_2_R\n",
     )
     .unwrap();
     let program = omsi_script::compile(&omsi_script::CompileInput {
@@ -719,7 +719,9 @@ fn the_rear_sections_springs_answer_the_scripts_and_report_their_travel() {
         bus.rigid.as_mut().unwrap().realistic = realistic;
         let stand = |bus: &mut VehicleInstance, factor: f32| {
             for _ in 0..(3 * 60) {
+                // (both sides, as an axle's air springs are set)
                 bus.set_var("Axle_Springfactor_2_L", factor);
+                bus.set_var("Axle_Springfactor_2_R", factor);
                 frame(bus, 0.85, 0.0, 0.0, 0.0);
             }
             let height = bus.trailers[0].body.as_ref().unwrap().origin().z;
@@ -1528,6 +1530,25 @@ fn a_rear_section_bodys_axles_point_at_its_bend() {
         assert!(
             (script - ahead).abs() < 0.02,
             "realistic {realistic}: Axle_Steering_2_L {script}, the wheel {ahead}"
+        );
+    }
+}
+
+/// Each side of a rear section body's axle springs as the scripts' factor for that side says:
+/// `Axle_Springfactor_<n>_R` for the right wheels (it took `_L` for both).
+#[test]
+fn a_rear_section_bodys_right_wheels_take_the_right_spring_factor() {
+    let mut bus = articulated_bus(0.85);
+    bus.set_var("Axle_Springfactor_2_L", 1.0);
+    bus.set_var("Axle_Springfactor_2_R", 0.5);
+    frame(&mut bus, 0.85, 0.0, 0.0, 0.0);
+    let body = bus.trailers[0].body.as_ref().unwrap();
+    for wheel in &body.wheels {
+        let expected = if wheel.attach.x >= 0.0 { 0.5 } else { 1.0 };
+        assert_eq!(
+            wheel.spring_factor, expected,
+            "the wheel at {}",
+            wheel.attach.x
         );
     }
 }

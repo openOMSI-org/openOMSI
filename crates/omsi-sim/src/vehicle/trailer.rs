@@ -198,8 +198,8 @@ pub(super) struct AxleVarIds {
     pub(super) suspension: Vec<[Option<omsi_script::VarId>; 2]>,
     /// `Axle_Steering_<n>_L/R`.
     pub(super) steering: Vec<[Option<omsi_script::VarId>; 2]>,
-    /// `Axle_Springfactor_<n>_L`.
-    pub(super) spring_factor: Vec<Option<omsi_script::VarId>>,
+    /// `Axle_Springfactor_<n>_L/R` (the follower, whose axle springs as one, takes `_L`).
+    pub(super) spring_factor: Vec<[Option<omsi_script::VarId>; 2]>,
     /// `Axle_SurfaceID_<n>_L/R`: what each tyre rolls on, as the scene tells the scripts.
     pub(super) surface: Vec<[Option<omsi_script::VarId>; 2]>,
 }
@@ -237,8 +237,10 @@ impl AxleVarIds {
             .collect();
         self.spring_factor = n
             .map(|k| {
-                main.var_slot(&format!("Axle_Springfactor_{k}_L"))
-                    .map(|i| i as omsi_script::VarId)
+                ["L", "R"].map(|side| {
+                    main.var_slot(&format!("Axle_Springfactor_{k}_{side}"))
+                        .map(|i| i as omsi_script::VarId)
+                })
             })
             .collect();
         self.made_for = Some(key);
@@ -878,7 +880,7 @@ impl TrailerPart {
                     0.0
                 }
             } else if self.ty.suspension_axles.contains(&axle) {
-                let factor = self.axle_ids.spring_factor[a]
+                let factor = self.axle_ids.spring_factor[a][0]
                     .map(|i| main.state.vars[i as usize])
                     .unwrap_or(1.0)
                     .max(0.05);

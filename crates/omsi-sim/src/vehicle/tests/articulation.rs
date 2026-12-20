@@ -792,9 +792,10 @@ fn cached_variable_ids_answer_as_the_names() {
                 );
                 found += t.axle_ids.rotation[a][s].is_some() as usize;
             }
-            let factor = v
-                .var_slot(&format!("Axle_Springfactor_{k}_L"))
-                .map(|i| i as omsi_script::VarId);
+            let factor = ["L", "R"].map(|side| {
+                v.var_slot(&format!("Axle_Springfactor_{k}_{side}"))
+                    .map(|i| i as omsi_script::VarId)
+            });
             assert_eq!(t.axle_ids.spring_factor[a], factor);
         }
         assert!(
@@ -834,7 +835,7 @@ fn cached_variable_ids_answer_as_the_names() {
             .axle_ids
             .spring_factor
             .iter()
-            .any(|i| i.is_some())
+            .any(|ids| ids[0].is_some())
     );
 }
 
