@@ -193,7 +193,6 @@ mod session_log;
 #[rustfmt::skip]
 use omsi_scene::route_arrows;
 #[rustfmt::skip]
-mod server;
 #[rustfmt::skip]
 mod player;
 mod plugin_io;
@@ -399,9 +398,7 @@ pub fn run() -> Result<()> {
     let Some(app) = make_app(args)? else { return Ok(()) };
     // a game session's start goes into the start guard's journal (a version whose sessions
     // keep failing before their first frames is healed at the launcher's next start)
-    if app.args.server.is_none() {
-        omsi_guard::start(omsi_guard::journal::Kind::Game);
-    }
+    omsi_guard::start(omsi_guard::journal::Kind::Game);
     let event_loop = game_event_loop()?;
     // SIGTERM (the launcher's Stop) and Ctrl+C end the session the way Escape does
     let proxy = event_loop.create_proxy();
@@ -449,8 +446,7 @@ pub(crate) fn prepare(mut args: Args, bare: bool) -> Result<Option<Args>> {
     ui_language(&settings::Settings::load().language);
     units::Units::from_setting(&settings::Settings::load().units).set();
     units::ClockFormat::from_setting(&settings::Settings::load().time_format).set();
-    // (a server has no interface to translate)
-    mt::enable(settings::Settings::load().machine_translation && args.server.is_none());
+    mt::enable(settings::Settings::load().machine_translation);
     // whether our bus goes to the servers we join (`share_my_bus`), for every way the game runs
     omsi_lan::mods::upload::set_sharing(settings::Settings::load().share_my_bus);
     // the dedicated server is a program of its own (`openomsi-server`, kept running by
@@ -529,7 +525,7 @@ pub(crate) fn prepare(mut args: Args, bare: bool) -> Result<Option<Args>> {
     }
     omsi_cfg::add_content_root(args.root.clone());
     if args.list_maps {
-        for m in server::installed_maps() {
+        for m in omsi_lan::server_cfg::installed_maps() {
             println!("{m}");
         }
         std::process::exit(0);
@@ -573,8 +569,8 @@ pub(crate) fn make_app(mut args: Args) -> Result<Option<App>> {
     // player's once the host's world is known (below): it was never placed at all, and
     // "Automatic" put it at the map's first entry point, the depot
     // real-time sync: the game starts at this device's date and time (a joining player's
-    // clock is the host's, a server's is its server.cfg's); a duty does not move it
-    if settings::Settings::load().time_sync && args.lan_join.is_none() && args.server.is_none() && args.offscreen.is_none() {
+    // clock is the host's); a duty does not move it
+    if settings::Settings::load().time_sync && args.lan_join.is_none() && args.offscreen.is_none() {
         real_time::start_at_now(&mut args);
     }
     // a season chosen with its phase moves the date into it (the sun, the weather and the
@@ -669,7 +665,6 @@ pub(crate) fn make_app(mut args: Args) -> Result<Option<App>> {
 fn assemble_app(args: Args, settings: settings::Settings) -> App {
     let view = args.view.clone();
     let clock_note = args.clock_moved.clone();
-    let is_server = args.server.is_some();
     let sky = crate::weather_setup::SkyState { look: args.session_settings, ..Default::default() };
     // What loads, starts or reads the clock, made one after the other in a fixed order before
     // the App and its groups are put together (their logs and threads come in this order).
@@ -677,7 +672,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
     // hook the rendering process before the first surface is created.
     #[cfg(steam)]
     // Fixtures must not create multiple process-global native Steam clients.
-    let steam = if is_server || cfg!(test) {
+    let steam = if cfg!(test) {
         None
     } else {
         crate::steam::Steam::start()
@@ -698,7 +693,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
     let fps_t = Instant::now();
     let update_watch = crate::update_watch::UpdateWatch::new();
     // (a server counts its players by their own games, not itself)
-    let presence = if is_server || cfg!(test) { None } else { crate::presence::Presence::start() };
+    let presence = if cfg!(test) { None } else { crate::presence::Presence::start() };
     let touch = touch::Touch::new();
     App {
         args,

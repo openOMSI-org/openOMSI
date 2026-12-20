@@ -103,9 +103,6 @@ pub(crate) struct Args {
     /// Gone: the dedicated server is `openomsi-server` now (only read to say so).
     #[arg(long, hide = true)]
     pub(crate) server: Option<PathBuf>,
-    /// Gone with --server.
-    #[arg(long, hide = true)]
-    pub(crate) server_map: Option<String>,
     /// Print the installed maps (as server.cfg names them), one a line, and end.
     #[arg(long)]
     pub(crate) list_maps: bool,
@@ -383,12 +380,12 @@ impl Args {
 
     /// Connections are local until passenger ownership handback is synchronized.
     pub(crate) fn passenger_connections_allowed(&self, connected: bool) -> bool {
-        !connected && self.server.is_none() && self.lan_host.is_none() && self.lan_join.is_none()
+        !connected && self.lan_host.is_none() && self.lan_join.is_none()
     }
 
-    /// Serving, hosting or joining an online game.
+    /// Hosting or joining an online game.
     pub(crate) fn online(&self) -> bool {
-        self.server.is_some() || self.lan_host.is_some() || self.lan_join.is_some()
+        self.lan_host.is_some() || self.lan_join.is_some()
     }
 
     pub(crate) fn is_resuming(&self) -> bool {
@@ -425,7 +422,6 @@ mod passenger_connection_authority_tests {
             vec!["--lan-host", "27015"],
             vec!["--lan-join", "127.0.0.1:27015"],
             vec!["--lan-join", "wss://localhost/ws"],
-            vec!["--server", "server.cfg"],
         ] {
             let args = Args::parse_from(std::iter::once("openomsi").chain(flags));
             assert!(!args.passenger_connections_allowed(false));
