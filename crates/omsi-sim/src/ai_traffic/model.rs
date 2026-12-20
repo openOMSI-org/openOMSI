@@ -968,6 +968,7 @@ impl TrafficSim {
             // took 38-47 on every road, crawling along 80 km/h roads, #327)
             80.0 + (seed % 10) as f32
         } else if kind == LaneKind::Street && is_bicycle(&ty.def) {
+            state.is_bicycle = true;
             // Stock bicycles stay at 15-21 km/h (#327), without capping light motorbikes (#2959).
             15.0 + (seed % 7) as f32
         } else {
