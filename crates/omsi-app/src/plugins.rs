@@ -4,8 +4,8 @@
 
 use omsi_plugin::{GameEvent, HostConfig, InfoValue, PluginIo, Plugins};
 use omsi_script::Host;
-use std::sync::atomic::{AtomicU64, Ordering};
 use omsi_script::SysVar;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Load every plugin of every content root; a disabled session never scans those folders.
 pub(crate) fn load(disabled: bool, settings: &crate::settings::Settings, map: &str) -> Plugins {
