@@ -371,7 +371,8 @@ pub(crate) fn spawn_player_prepared(
             &omsi_sim::collision::Obb::from_box(bb, vehicle.position, vehicle.heading),
         );
     }
-    let render = world.add_vehicle(renderer, scene, &vt, scheme);
+    let mut render = world.add_vehicle(renderer, scene, &vt, scheme);
+    render.prepare_displays(renderer, &vehicle);
     // coupled rear sections / trailers
     let trailer_renders: Vec<scene::VehicleRender> =
         attach_coupled_types(&mut vehicle, prepared.parts)

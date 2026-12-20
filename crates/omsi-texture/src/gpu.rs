@@ -680,6 +680,15 @@ pub fn load_gpu_cached(
 /// GPU makes (what the renderer did before). The flag says [`load_gpu`] would give a
 /// compressed texture, worth doing on a worker and swapping in.
 pub fn load_gpu_fast(path: &Path) -> Result<(TextureData, bool), TextureError> {
+    load_fast_with(path, None)
+}
+
+/// The file may have been rewritten by an external display generator.
+/// Only reuse pixels when the source still matches byte for byte.
+pub(crate) fn load_fast_with(
+    path: &Path,
+    ready: Option<(Vec<u8>, Image)>,
+) -> Result<(TextureData, bool), TextureError> {
     let bytes = omsi_cfg::vfs::read(path)
         .map_err(|e| TextureError::Decode(path.to_path_buf(), e.to_string()))?;
     let o = gpu_options();
@@ -694,7 +703,10 @@ pub fn load_gpu_fast(path: &Path) -> Result<(TextureData, bool), TextureError> {
             }
         }
     }
-    let img = crate::decode_bytes(&bytes, path)?;
+    let img = match ready {
+        Some((source, img)) if source == bytes => img,
+        _ => crate::decode_bytes(&bytes, path)?,
+    };
     if mobile_ktx_fallback(&bytes) {
         return Ok((TextureData::from_image(img), false));
     }

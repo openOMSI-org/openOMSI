@@ -1,6 +1,21 @@
 use super::*;
 use glam::{Vec2, Vec3};
 
+#[test]
+fn display_read_ahead_is_bounded_and_rechecks_the_file() {
+    let (fixture, world) = Fixture::world();
+    let path = fixture.picture("display.png", 16);
+    assert!(display_png(&path, 16 * 16 * 4 - 1).is_none());
+    let prepared = display_png(&path, 4096).unwrap();
+    assert_eq!(prepared.1.width, 16);
+    fixture.picture("display.png", 32);
+    let (fresh, _) = world
+        .textures
+        .get_gpu_fast_with(&path, Some(prepared))
+        .unwrap();
+    assert_eq!((fresh.width, fresh.height), (32, 32));
+}
+
 struct Fixture(PathBuf);
 
 impl Fixture {

@@ -3,6 +3,90 @@ use super::*;
 
 const KEEP_PICTURES: usize = 32;
 const KEEP_BYTES: u64 = 16 * 1024 * 1024;
+const DISPLAY_BUDGET: usize = 72 << 20;
+
+/// One small batch per player bus. The slot still chooses its picture at
+/// the usual time. Never wait for a worker or cache a speculative miss.
+pub(super) type DisplayPictures = Mutex<HashMap<PathBuf, (Vec<u8>, Image)>>;
+
+impl VehicleRender {
+    /// Some dashboards switch several large PNGs on the same tick. Read
+    /// direct string assignments to actual display slots on the loading
+    /// pool. Computed names and pictures already in use take the usual path.
+    pub fn prepare_displays(&mut self, renderer: &Renderer, vehicle: &omsi_sim::VehicleInstance) {
+        if !cfg!(windows) || omsi_render::no_device(&renderer.device) {
+            return;
+        }
+        let program = vehicle.ty.program.clone();
+        let ahead = Arc::new(DisplayPictures::default());
+        let mut dirs = HashMap::new();
+        for f in self.variants.iter_mut().flat_map(|v| &mut v.free) {
+            if let Some(id) = program.str_var(&f.var) {
+                dirs.entry(id)
+                    .or_insert_with(|| (f.dirs.clone(), vehicle.str_var(&f.var)));
+                f.ahead = Some(ahead.clone());
+            }
+        }
+        if dirs.is_empty() {
+            return;
+        }
+        let weak = Arc::downgrade(&ahead);
+        crate::threads::background_pool().spawn(move || {
+            use omsi_script::Op;
+            let mut seen = hashbrown::HashSet::new();
+            let mut left = DISPLAY_BUDGET;
+            for pair in program.blocks.iter().flat_map(|b| b.ops.windows(2)) {
+                let [Op::PushStr(i), Op::StoreStr(id)] = pair else {
+                    continue;
+                };
+                let Some((folders, current)) = dirs.get(id) else {
+                    continue;
+                };
+                let name = &program.strings[*i as usize];
+                if !name.to_ascii_lowercase().ends_with(".png")
+                    || name.eq_ignore_ascii_case(current)
+                    || !seen.insert((*id, name))
+                {
+                    continue;
+                }
+                if seen.len() > 24 || weak.strong_count() == 0 {
+                    break;
+                }
+                let refs: Vec<_> = folders.iter().map(PathBuf::as_path).collect();
+                let Some(path) = omsi_texture::find_texture_uncached(name, &refs) else {
+                    continue;
+                };
+                let Some((bytes, img)) = display_png(&path, left) else {
+                    continue;
+                };
+                let Some(ready) = weak.upgrade() else { break };
+                let mut batch = ready.lock();
+                batch.insert(path, (bytes, img));
+                left = DISPLAY_BUDGET
+                    - batch
+                        .values()
+                        .map(|(b, img)| b.len() + img.rgba.len())
+                        .sum::<usize>();
+            }
+        });
+    }
+}
+
+fn display_png(path: &Path, left: usize) -> Option<(Vec<u8>, Image)> {
+    // Only speculate on ordinary files, bounded before both read and decode.
+    if omsi_cfg::vfs::is_virtual(path) {
+        return None;
+    }
+    let bytes = omsi_cfg::vfs::read_bounded(path, left.min(4 << 20) as u64).ok()?;
+    let reader =
+        image::ImageReader::with_format(std::io::Cursor::new(&bytes), image::ImageFormat::Png);
+    let (w, h) = reader.into_dimensions().ok()?;
+    if u64::from(w) * u64::from(h) > (left.checked_sub(bytes.len())? / 4) as u64 {
+        return None;
+    }
+    let img = omsi_texture::decode_bytes(&bytes, path).ok()?;
+    Some((bytes, img))
+}
 
 impl FreeTex {
     pub fn load_picture(
@@ -11,19 +95,23 @@ impl FreeTex {
         scene: &mut Scene,
         path: PathBuf,
     ) -> Option<TextureId> {
+        let ready = self
+            .ahead
+            .as_ref()
+            .and_then(|a| a.try_lock()?.remove(&path));
         let mut player = self.player_textures.lock();
         let mut shared = self.shared.lock();
         let max_dimension = renderer.device.limits().max_texture_dimension_2d;
         let id = if let Some(e) = shared.get_mut(&path) {
             e.1 += 1;
             if self.reloads.snapshot(e.0).is_none() {
-                if let Some((data, _)) = self.textures.get_gpu_fast(&path) {
+                if let Some((data, _)) = self.textures.get_gpu_fast_with(&path, ready) {
                     self.reloads.remember(e.0, data);
                 }
             }
             e.0
         } else {
-            let (img, worth) = self.textures.get_gpu_fast(&path)?;
+            let (img, worth) = self.textures.get_gpu_fast_with(&path, ready)?;
             let id = if let Some(id) = self.spare.pop() {
                 renderer.replace_texture(scene, id, &img);
                 id
@@ -148,6 +236,7 @@ impl World {
         dirs: &[PathBuf],
     ) -> FreeTex {
         FreeTex {
+            ahead: None,
             player_textures: self.player_textures.clone(),
             is_player: false,
             remote: None,
