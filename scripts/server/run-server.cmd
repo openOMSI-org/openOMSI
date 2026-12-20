@@ -1,11 +1,9 @@
 @echo off
-rem The openOMSI dedicated server with questions (a double click): see run-server.ps1.
-rem   run-server.cmd           the map (and the rest the first time)
-rem   run-server.cmd -Setup    the folder and the settings again
-rem (start.cmd stays as it was: start.cmd C:\path\to\OMSI2 [server.cfg])
+rem The openOMSI dedicated server with a window (a double click): openomsi-server-launcher
+rem opens it in the browser, to choose the OMSI 2 folder and the map, change server.cfg and
+rem start or stop the server. See README.md.
 setlocal
-powershell -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0run-server.ps1" %*
+"%~dp0openomsi-server-launcher.exe" %*
 set "CODE=%ERRORLEVEL%"
-rem (a window opened by a double click stays open to show why it stopped)
 if not "%CODE%"=="0" pause
 exit /b %CODE%

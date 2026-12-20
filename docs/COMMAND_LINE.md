@@ -117,8 +117,7 @@ Details in [Playing together](MULTIPLAYER.md) and [Dedicated server](SERVER.md).
 | `--lan-ws-fallback <url>` | a gateway to try when a direct UDP join gets no answer |
 | `--allow-server-fleet` | allow the server's own bus or repaint downloads for this run |
 | `--session-buses <list>` | when hosting: the buses allowed, separated by `;` (folders or `.bus` files). Empty: every bus |
-| `--server <server.cfg>` | dedicated server: no window, no sound, no graphics card. A missing file is written with defaults |
-| `--server-map <map>` | the server's map instead of `server.cfg`'s `map` |
+| `--server <server.cfg>` | gone: the dedicated server is `openomsi-server` ([openomsi-server and its launcher](DEDICATED-SERVER.md)); the game says so and ends |
 | `--list-maps` | print the installed maps, one a line, and end |
 | `--pack-map <map> --pack-to <folder or .zip>` | pack a map with everything it uses for a server, and end |
 

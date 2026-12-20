@@ -4,8 +4,9 @@ A dedicated server hosts an openOMSI multiplayer session that stays on, with no 
 This page is for server owners: setup, every `server.cfg` key, administration, bans and the public server list.
 To join a server as a player, see [Playing together](MULTIPLAYER.md).
 
-The server is the game itself (`openomsi`) started with `--server`. It has no window, no sound and needs no graphics card.
+The server is `openomsi-server`, a program of its own (the game's old `--server` is gone). It has no window, no sound and needs no graphics card.
 It simulates the world, the AI traffic, the timetable buses and the people exactly as a hosting player's game does, and draws nothing.
+`openomsi-server-launcher` starts it and keeps it running: see [openomsi-server and its launcher](DEDICATED-SERVER.md).
 
 ## Quick start
 
@@ -25,31 +26,14 @@ Put the server's mods into the OMSI 2 folder's `Vehicles`, `maps`, `Sceneryobjec
 
 To build the same package yourself on Linux: `scripts/build-server.sh [folder]` (into `dist/server` by default).
 
-### 2. Run the guided start script
+### 2. Start it with the launcher
 
-The easiest way is the script that asks:
+- Windows: double-click `run-server.cmd` (or `openomsi-server-launcher.exe`).
+- Linux with a desktop: run `./run-server.sh`.
 
-- Windows: double-click `run-server.cmd`.
-- Linux: run `./run-server.sh`.
+A page opens in your browser, on this machine only. Choose the OMSI 2 folder (it must be a complete original installation: the launcher and the server refuse anything else), pick the map, change the main settings and press **Start**. The server's output shows on the page and goes to `server.log` beside `server.cfg`.
 
-1. The first time, it asks for the OMSI 2 folder and checks that it is a complete installation.
-2. It asks for the main settings: name, maximum players, UDP port, web port, the tunnel and the admin password (typed hidden, at least 12 characters).
-   The current value is shown in brackets. `Enter` keeps it.
-3. Every time, it lists the installed maps by number. The last one is marked; `Enter` takes it.
-4. It starts the server on that map. Output goes to the window and to `server.log`.
-5. Once per map it offers to create `start-<map>.cmd` (or `.sh`), which starts that map again with no questions.
-
-| Option | Does |
-|---|---|
-| `run-server.cmd -Setup` / `run-server.sh --setup` | Ask for the folder and settings again. |
-| `run-server.cmd -Map maps/<folder>/global.cfg` / `run-server.sh --map …` | Start this map with no questions. |
-
-The script remembers the folder, the last map and its shortcuts in `run-server.conf`.
-It does not change `map` in `server.cfg`. It speaks Portuguese on a Portuguese system and English otherwise.
-It needs no administrator rights. On Windows it runs in the built-in Windows PowerShell.
-When the server stops on an error, the script says what the exit code means.
-
-### 3. Or start it directly
+### 3. Or start it in a terminal
 
 ```bash
 ./start.sh /path/to/OMSI2 [server.cfg]
@@ -59,14 +43,14 @@ When the server stops on an error, the script says what the exit code means.
 start.cmd C:\path\to\OMSI2 [server.cfg]
 ```
 
-Both run:
+Both run the launcher's terminal mode, which starts the server again after a crash:
 
 ```bash
-openomsi --root /path/to/OMSI2 --server /path/to/server.cfg
+openomsi-server-launcher --cli --root /path/to/OMSI2 --config /path/to/server.cfg
 ```
 
+The server alone is `openomsi-server /path/to/OMSI2 /path/to/server.cfg`.
 A missing `server.cfg` is written with its defaults and a comment for every key on the first start.
-`start.sh` writes the output to `server.log` too. `start.cmd` shows it in its window only.
 
 ### 4. Minimal configuration
 
@@ -749,14 +733,14 @@ Other problems:
 
 ### Helper flags
 
-For your own launcher or scripts:
+For your own launcher or scripts (flags of the game, `openomsi`):
 
 | Flag | Does |
 |---|---|
 | `--root <folder> --list-maps` | Print the installed maps, one per line, as `server.cfg` names them (content folder included), and end. Exit code 1 with the missing files when the folder is not a complete OMSI 2. |
-| `--root <folder> --server <server.cfg> --list-maps` | The same, and write a missing `server.cfg` with its defaults. |
-| `--server-map maps/<folder>/global.cfg` | Start on this map instead of `server.cfg`'s. |
 | `--pack-map <map> --pack-to <folder or .zip>` | Pack a map with everything it uses ([above](#sharing-the-map)). |
+
+`openomsi-server-launcher --help` lists the launcher's own options ([openomsi-server and its launcher](DEDICATED-SERVER.md)).
 
 Paths with spaces or accents are passed as they are, quoted. Maps are named relative to the OMSI 2 folder.
 More flags are in [Command line](COMMAND_LINE.md).
