@@ -52,7 +52,9 @@ fn load_map_climate(args: &Args) -> (Option<ClimateStats>, Option<[f32; 366]>) {
             log::warn!("openomsi_climate_cache.cfg: the map path has no folder, cache not written");
             return (stats, Some(cache));
         };
-        write_climate_cache(&cp, &cache, climate_cfg_timestamp);
+        if let Err(e) = write_climate_cache(&cp, &cache, climate_cfg_timestamp) {
+            log::warn!("openomsi_climate_cache.cfg: cannot write the cache: {e}");
+        }
         (stats, Some(cache))
     } else {
         (stats, cache)
@@ -63,8 +65,13 @@ fn load_map_climate(args: &Args) -> (Option<ClimateStats>, Option<[f32; 366]>) {
 /// rename: `File::create` on the target alone empties the cache already there before a
 /// single byte of the new one lands, so a failure half-way (a crash, a full disk) would
 /// destroy it.
-fn write_climate_cache(cp: &Path, cache: &[f32; 366], climate_cfg_timestamp: u128) {
-    let tmp = cp.with_extension("cfg.tmp");
+fn write_climate_cache(
+    cp: &Path,
+    cache: &[f32; 366],
+    climate_cfg_timestamp: u128,
+) -> Result<(), std::io::Error> {
+    let pid = std::process::id();
+    let tmp = cp.with_extension(format!("cfg.{pid}.tmp"));
     let mut f = match std::fs::File::create(&tmp) {
         Ok(f) => f,
         Err(e) => {
@@ -72,64 +79,89 @@ fn write_climate_cache(cp: &Path, cache: &[f32; 366], climate_cfg_timestamp: u12
                 "writing openomsi_climate_cache.cfg: cannot create {:?}: {e}",
                 cp
             );
-            return;
+            return Err(e);
         }
     };
     let v = omsi_weather::weather_model::WeatherModel::MODEL_VERSION;
     let place = omsi_sim::daylight::place();
-    let _ = writeln!(f, "[model_version]").map_err(|e| {
-        log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}")
-    });
-    let _ = writeln!(f, "{}", v).map_err(|e| {
-        log::warn!("writing openomsi_climate_cache.cfg: cannot write the version {v}: {e}")
-    });
-    let _ = writeln!(f, "[map_location]").map_err(|e| {
-        log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}")
-    });
-    let _ = writeln!(f, "{}", place.lat_deg as f32).map_err(|e| {
-        log::warn!(
-            "writing openomsi_climate_cache.cfg: cannot write the latitude {}: {e}",
-            place.lat_deg as f32
-        )
-    });
-    let _ = writeln!(f, "{}", place.lon_deg as f32).map_err(|e| {
-        log::warn!(
-            "writing openomsi_climate_cache.cfg: cannot write the longitude {}: {e}",
-            place.lon_deg as f32
-        )
-    });
-    let _ = writeln!(f, "[climate_cfg_timestamp]").map_err(|e| {
-        log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}")
-    });
-    let _ = writeln!(f, "{}\n", climate_cfg_timestamp).map_err(|e| {
-        log::warn!(
-            "writing openomsi_climate_cache.cfg: cannot write the timestamp {climate_cfg_timestamp}: {e}"
-        )
-    });
-    let _ = writeln!(f, "[daily_precip]").map_err(|e| {
-        log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}")
-    });
-    for &c in cache {
-        let _ = writeln!(f, "{}", c).map_err(|e| {
-            log::warn!("writing openomsi_climate_cache.cfg: cannot write the value {c}: {e}")
-        });
-    }
-    let flushed = f
-        .flush()
-        .map_err(|e| log::warn!("writing openomsi_climate_cache.cfg: cannot flush: {e}"));
-    drop(f);
-    if flushed.is_ok() {
-        // the cache in place only once it is whole
-        if let Err(e) = std::fs::rename(&tmp, cp) {
-            log::warn!(
-                "writing openomsi_climate_cache.cfg: cannot move {:?} to {:?}: {e}",
-                tmp,
-                cp
-            );
+    let mut write_content = || -> Result<(), std::io::Error> {
+        writeln!(f, "[model_version]").map_err(|e| {
+            log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}");
             let _ = std::fs::remove_file(&tmp);
+            e
+        })?;
+        writeln!(f, "{}", v).map_err(|e| {
+            log::warn!("writing openomsi_climate_cache.cfg: cannot write the version {v}: {e}");
+            e
+        })?;
+        writeln!(f, "[map_location]").map_err(|e| {
+            log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}");
+            e
+        })?;
+        writeln!(f, "{}", place.lat_deg as f32).map_err(|e| {
+            log::warn!(
+                "writing openomsi_climate_cache.cfg: cannot write the latitude {}: {e}",
+                place.lat_deg as f32
+            );
+            e
+        })?;
+        writeln!(f, "{}", place.lon_deg as f32).map_err(|e| {
+            log::warn!(
+                "writing openomsi_climate_cache.cfg: cannot write the longitude {}: {e}",
+                place.lon_deg as f32
+            );
+            e
+        })?;
+        writeln!(f, "[climate_cfg_timestamp]").map_err(|e| {
+            log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}");
+            e
+        })?;
+        writeln!(f, "{}\n", climate_cfg_timestamp).map_err(|e| {
+            log::warn!(
+                "writing openomsi_climate_cache.cfg: cannot write the timestamp {climate_cfg_timestamp}: {e}"
+            );
+            e
+        })?;
+        writeln!(f, "[daily_precip]").map_err(|e| {
+            log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}");
+            e
+        })?;
+        for &c in cache {
+            writeln!(f, "{}", c).map_err(|e| {
+                log::warn!("writing openomsi_climate_cache.cfg: cannot write the value {c}: {e}");
+                e
+            })?;
         }
-    } else {
+        Ok(())
+    };
+    if let Err(e) = write_content() {
+        log::warn!("openomsi_climate_cache.cfg: write error occurred, removing the temp file");
+        drop(f);
         let _ = std::fs::remove_file(&tmp);
+        Err(e)
+    } else {
+        let flushed = f.flush().map_err(|e| {
+            log::warn!("writing openomsi_climate_cache.cfg: cannot flush: {e}");
+            e
+        });
+        drop(f);
+        if flushed.is_ok() {
+            // the cache in place only once it is whole
+            if let Err(e) = std::fs::rename(&tmp, cp) {
+                log::warn!(
+                    "writing openomsi_climate_cache.cfg: cannot move {:?} to {:?}: {e}",
+                    tmp,
+                    cp
+                );
+                let _ = std::fs::remove_file(&tmp);
+                Err(e)
+            } else {
+                Ok(())
+            }
+        } else {
+            let _ = std::fs::remove_file(&tmp);
+            flushed
+        }
     }
 }
 
