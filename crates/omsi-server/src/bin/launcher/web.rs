@@ -207,10 +207,10 @@ impl Web {
         if let Some(r) = body.get("root").and_then(Value::as_str) {
             s.root = r.trim().into();
         }
-        if let Some(c) = body.get("config").and_then(Value::as_str) {
-            if !c.trim().is_empty() {
-                s.config = c.trim().into();
-            }
+        if let Some(c) = body.get("config").and_then(Value::as_str)
+            && !c.trim().is_empty()
+        {
+            s.config = c.trim().into();
         }
         if let Some(r) = body.get("restart").and_then(Value::as_bool) {
             s.restart = r;

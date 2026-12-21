@@ -245,9 +245,8 @@ impl Supervisor {
                     let hour = Duration::from_secs(3600);
                     st.restarts.retain(|t| t.elapsed() < hour);
                     if !st.want {
-                    } else if code.success() {
-                        st.want = false;
-                    } else if !st.plan.restart {
+                        // (stopped from here: nothing more to do)
+                    } else if code.success() || !st.plan.restart {
                         st.want = false;
                     } else if st.quick_exits >= QUICK_EXITS_MAX {
                         st.want = false;
