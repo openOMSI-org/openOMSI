@@ -578,16 +578,13 @@ impl App {
                 period,
                 |timeout| {
                     let start = Instant::now();
-                    let result = r.device.poll(wgpu::PollType::Wait {
-                        submission_index: None,
-                        timeout: Some(timeout),
-                    });
+                    let ready = gpu_ready_by(&r.device, submitted + timeout);
                     let end = Instant::now();
                     self.perf.profile.add(
                         crate::profile_keys::ProfKey::Gpu,
                         (end - start).as_secs_f64(),
                     );
-                    result.ok().map(|_| end)
+                    ready
                 },
             );
             self.perf.present_at = Some(at);
@@ -1260,6 +1257,24 @@ impl App {
             }
         }
     }
+}
+
+/// A timed wgpu Wait can assert if another thread retires the last
+/// submission between its fence read and its empty-queue check. Poll
+/// without a wait index and sleep between checks while there's room.
+fn gpu_ready_by(device: &wgpu::Device, deadline: Instant) -> Option<Instant> {
+    let step = std::time::Duration::from_micros(400);
+    while Instant::now() < deadline {
+        if device.poll(wgpu::PollType::Poll).ok()?.is_queue_empty() {
+            let now = Instant::now();
+            return (now <= deadline).then_some(now);
+        }
+        if deadline.saturating_duration_since(Instant::now()) <= step {
+            break;
+        }
+        std::thread::sleep(step);
+    }
+    None
 }
 
 /// On Vulkan a present can sit behind several milliseconds of GPU work.
