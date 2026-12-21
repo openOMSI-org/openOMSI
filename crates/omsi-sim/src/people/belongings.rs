@@ -371,8 +371,9 @@ mod tests {
         use crate::people::pax_stops::brt_tests::setup;
         let (mut h, mut bus) = setup("pram-wall", None);
         let cabin = Arc::get_mut(&mut bus.cabin).unwrap();
-        let place = |cabin: &Cabin, x: f32, y: f32, rot: f32| {
-            let mut s = cabin.seats[0].clone();
+        let template = cabin.seats[0].clone();
+        let place = |x: f32, y: f32, rot: f32| {
+            let mut s = template.clone();
             s.pos = Vec3::new(x, y, 0.49);
             s.floor = s.pos;
             s.rot = rot;
@@ -382,10 +383,10 @@ mod tests {
             s
         };
         cabin.seats = vec![
-            place(cabin, -0.631, 0.378, -90.0),
-            place(cabin, -0.421, -0.364, 90.0),
-            place(cabin, -0.893, 0.784, 90.0),
-            place(cabin, -0.526, 1.083, -120.0),
+            place(-0.631, 0.378, -90.0),
+            place(-0.421, -0.364, 90.0),
+            place(-0.893, 0.784, 90.0),
+            place(-0.526, 1.083, -120.0),
         ];
         for d in cabin.entries.iter_mut().chain(&mut cabin.exits) {
             d.inside = Vec3::new(1.222, 0.007, 0.44);
