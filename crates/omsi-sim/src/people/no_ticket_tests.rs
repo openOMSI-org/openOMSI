@@ -63,6 +63,8 @@ fn player_bus(tag: &str) -> BusNow {
         speed: 0.0,
         entry_open: vec![true],
         exit_open: vec![true],
+        ramp_ready: true,
+        ramp_anchor: None,
         walk_open: None,
         interior: 1.0,
         air: CabinAir::default(),

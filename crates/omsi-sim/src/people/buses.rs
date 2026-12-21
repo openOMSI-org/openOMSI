@@ -537,7 +537,7 @@ impl PeopleSim {
                     places_off: places_off(&c.vehicle, &cabin),
                     served,
                     route: None,
-                    cabin,
+                    cabin: cabin.clone(),
                     pos: c.vehicle.position,
                     rot: c.vehicle.body_rotation(),
                     heading: c.vehicle.heading,

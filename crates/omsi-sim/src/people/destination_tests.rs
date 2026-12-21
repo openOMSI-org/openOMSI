@@ -53,6 +53,8 @@ pub(super) fn setup(tag: &str) -> (PeopleSim, PlayerBusView) {
         cabin: Some(CabinView {
             entry_open: vec![true; bus.cabin.entries.len()],
             exit_open: vec![true; bus.cabin.exits.len()],
+            ramp_ready: true,
+            ramp_anchor: None,
             trailers: Vec::new(),
             places_off: Vec::new(),
         }),

@@ -253,18 +253,25 @@ mod tests {
         let (mut h, mut bus) = setup("accessible", None);
         h.stops.get_mut(&42).unwrap().buses.push((bus.id, true));
         let ix = [(bus.id, 0)].into_iter().collect();
-        let for_bus = |h: &PeopleSim| h.bus_for(0, 42, std::slice::from_ref(&bus), &ix);
+        let for_bus =
+            |h: &PeopleSim, bus: &BusNow| h.bus_for(0, 42, std::slice::from_ref(bus), &ix);
         // the setup bus declares nothing: a wheelchair user lets it go...
         h.people[0].carry = Carry::Wheelchair;
         assert!(!bus.cabin.accessible);
-        assert_eq!(for_bus(&h), None);
+        assert_eq!(for_bus(&h, &bus), None);
         // ...while everybody else still gets in
         h.people[0].carry = Carry::Pram;
-        assert_eq!(for_bus(&h), Some((bus.id, crate::people::pax::Fit::Any)));
+        assert_eq!(
+            for_bus(&h, &bus),
+            Some((bus.id, crate::people::pax::Fit::Any))
+        );
         // declared accessible (`[accessible] 1`): the wheelchair user boards
         std::sync::Arc::get_mut(&mut bus.cabin).unwrap().accessible = true;
         h.people[0].carry = Carry::Wheelchair;
-        assert_eq!(for_bus(&h), Some((bus.id, crate::people::pax::Fit::Any)));
+        assert_eq!(
+            for_bus(&h, &bus),
+            Some((bus.id, crate::people::pax::Fit::Any))
+        );
         // declared not accessible (`[accessible] 0`) resolves to the same refusal
         assert!(!crate::people::cabin::accessible_declared(
             [Some(false)].iter()

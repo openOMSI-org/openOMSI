@@ -604,7 +604,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(
             dir.join("paths.cfg"),
-            "[pathpnt]\n1.1\n4\n0.4\n[pathpnt]\n-1.1\n4\n0.4\n[pathpnt]\n-1.1\n1\n0.4\n             [pathpnt]\n0\n0.5\n0.4\n[pathlink]\n1\n2\n[pathlink]\n2\n3\n",
+            "[pathpnt]\n1.1\n4\n0.4\n[pathpnt]\n-1.1\n4\n0.4\n[pathpnt]\n-1.1\n1\n0.4\n[pathpnt]\n0\n0.5\n0.4\n[pathlink]\n1\n2\n[pathlink]\n2\n3\n",
         )
         .unwrap();
         std::fs::write(dir.join("cabin.cfg"), cabin_cfg).unwrap();
@@ -621,7 +621,7 @@ mod tests {
         cabin
     }
 
-    const BAY_CABIN: &str = "[entry]\n1\n[exit]\n1\n[passpos]\n0\n2\n0.4\n0.45\n180\n        [passpos]\n0\n0\n0.4\n0\n180\n{wheelchair}\n";
+    const BAY_CABIN: &str = "[entry]\n1\n[exit]\n1\n[passpos]\n0\n2\n0.4\n0.45\n180\n[passpos]\n0\n0\n0.4\n0\n180\n{wheelchair}\n";
 
     #[test]
     fn a_declared_bay_and_path_are_put_together() {
