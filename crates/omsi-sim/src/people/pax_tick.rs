@@ -468,13 +468,14 @@ impl PeopleSim {
                 f
             }
         };
+        let wheelchair = self.people[i].carry == Carry::Wheelchair;
         let p = self.pax_mut(i).unwrap();
         // Inside a bus, people going opposite ways along the aisle or the stairs stood face to
         // face for good (the whole upper deck of a double-decker on its way out, the people
         // coming up stopped on the stairs): held up for two seconds, they squeeze past for a
         // second and a half, as the people on the pavements do.
         // (a wheelchair does not squeeze past anybody: it waits, and they make room)
-        if p.inside.is_some() && self.people[i].carry != Carry::Wheelchair {
+        if p.inside.is_some() && !wheelchair {
             if p.squeeze > 0.0 {
                 p.squeeze -= dt;
                 block = 0;
