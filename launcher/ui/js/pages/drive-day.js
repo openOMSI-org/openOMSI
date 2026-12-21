@@ -19,8 +19,9 @@ export function CabinTemperatureOption() {
   const s = useStore();
   const c = s.choice;
   const us = s.settings?.units === 'us';
-  const temperature = us ? '72°F' : '22°C';
   const degrees = (v) => (us ? `${Math.round(v * 1.8 + 32)}°F` : `${v}°C`);
+  // (the help says the temperature chosen with the slider, as the drive uses it)
+  const temperature = degrees(c.start_cabin_temp ?? 22);
   return html`<div class="stack" style="gap:4px">
     <${Toggle} checked=${c.comfortable_cabin_on_start} onChange=${(comfortable_cabin_on_start) => choose({ comfortable_cabin_on_start })} label="Start with a comfortable cabin temperature" />
     <div class="muted small">${t('Sets the cabin to {temperature} when starting a drive.', { temperature })}</div>
