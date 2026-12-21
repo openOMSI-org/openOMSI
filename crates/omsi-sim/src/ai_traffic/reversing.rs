@@ -166,13 +166,16 @@ impl TrafficSim {
                 return clear;
             }
             let heading = tangent.x.atan2(tangent.y).to_degrees();
-            let mut candidate = Obb::from_box(box_def, at, heading);
-            // (from just above the road up, as `Shape::main_box` stands for the forward
-            // scenery checks: a deck or road surface at the wheels' own height is what
-            // the car stands on, not something behind it)
+            // (vehicles and people are checked over the car's full height, down to its
+            // wheels, so one lower on a slope behind it still counts)
+            let vehicle = Obb::from_box(box_def, at, heading);
+            // (scenery from just above the road up, as `Shape::main_box` stands for the
+            // forward scenery checks: a deck or road surface at the wheels' own height is
+            // what the car stands on, not something behind it)
+            let mut candidate = vehicle;
             candidate.z0 = candidate.z0.max(at.z + super::scenery::ROAD_CLEAR);
-            let footprint = Footprint::from_obb(i, &candidate, 0.0);
-            let z0 = candidate.z0 - 0.5;
+            let footprint = Footprint::from_obb(i, &vehicle, 0.0);
+            let z0 = vehicle.z0 - 0.5;
             let z1 = candidate.z1 + 0.5;
             for other in ts.feet.near(at.truncate(), state.length as f64 + 2.0) {
                 if other.car != i
@@ -185,16 +188,20 @@ impl TrafficSim {
             }
             if car.guard.near.iter().any(|o| {
                 candidate.z0 <= o.z1 && o.z0 <= candidate.z1 && candidate.separation(o) < 0.2
-            }) || others.iter().any(|o| {
-                candidate.z0 <= o.z1 && o.z0 <= candidate.z1 && candidate.separation(o) < 0.3
-            }) || self.occluders.as_ref().is_some_and(|world| {
-                let mut chunk = candidate;
-                chunk.z0 = z0;
-                chunk.z1 = z1;
-                world.obstacles_near(&chunk).iter().any(|o| {
-                    candidate.z0 <= o.z1 && o.z0 <= candidate.z1 && candidate.separation(o) < 0.2
+            }) || others
+                .iter()
+                .any(|o| vehicle.z0 <= o.z1 && o.z0 <= vehicle.z1 && vehicle.separation(o) < 0.3)
+                || self.occluders.as_ref().is_some_and(|world| {
+                    let mut chunk = candidate;
+                    chunk.z0 = z0;
+                    chunk.z1 = z1;
+                    world.obstacles_near(&chunk).iter().any(|o| {
+                        candidate.z0 <= o.z1
+                            && o.z0 <= candidate.z1
+                            && candidate.separation(o) < 0.2
+                    })
                 })
-            }) {
+            {
                 return clear;
             }
             clear = d;
@@ -605,6 +612,24 @@ mod tests {
         // (a box standing up from the road behind still does)
         with_scenery(&mut sim, &[deck(1.0)]);
         assert_eq!(sim.reverse_clearance(i, &ts, 6.0), 0.0);
+
+        // (but a bus behind on a slope, standing 0.42 m lower, is still in the way:
+        // the raised floor is for scenery only)
+        with_scenery(&mut sim, &[]);
+        let bus = Obb {
+            center: DVec2::new(0.0, 88.0),
+            half: DVec2::new(1.25, 6.0),
+            heading: 0.0,
+            z0: -0.42,
+            z1: 2.6,
+            ..Obb::point(DVec3::ZERO, 0.0)
+        };
+        let ts = TickScene {
+            feet: Feet::new(vec![Footprint::from_obb(i + 1, &bus, 0.0)]),
+            ..ts
+        };
+        let clear = sim.reverse_clearance(i, &ts, 6.0);
+        assert!(clear < 6.0, "reversed into the lower bus: {clear}");
     }
 
     /// A car stuck behind a standing one may back up; the same car with a trailer coupled
