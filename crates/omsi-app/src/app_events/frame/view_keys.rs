@@ -839,6 +839,46 @@ mod tests {
     }
 
     #[test]
+    fn f4_with_a_bus_keeps_mouse_look_and_movement_in_the_free_camera() {
+        use winit::keyboard::KeyCode;
+
+        let mut app = app();
+        let vehicle = crate::schedule::tests::script_test_vehicle("", "", "");
+        app.player = Some(crate::spawn::test_player(vehicle, vec![]));
+        app.camera = Some(omsi_render::Camera {
+            position: glam::DVec3::ZERO,
+            yaw: 0.0,
+            pitch: 0.0,
+            roll: 0.0,
+            fov_deg: 60.0,
+            near: 0.1,
+            far: 1000.0,
+        });
+        app.game_action("view_set_outside");
+        app.game_action("view_set_map");
+        let before = app.camera.as_ref().unwrap().position;
+
+        // A right drag turns the free camera in place. In F3 it orbits the bus.
+        app.on_right(true);
+        assert!(app.input.mouse_look);
+        app.look_by(30.0, 5.0);
+        app.on_right(false);
+        let cam = app.camera.as_ref().unwrap();
+        assert_eq!(app.view, "free");
+        assert_eq!(cam.position, before);
+        assert_eq!(cam.yaw, 30.0);
+        assert_eq!(cam.pitch, -50.0);
+
+        let forward = cam.forward().as_dvec3();
+        app.input.keys.insert(KeyCode::KeyW);
+        frames(&mut app, 1);
+        let moved = app.camera.as_ref().unwrap().position - before;
+        assert!(moved.dot(forward) > 0.0);
+        app.game_action("view_set_outside");
+        assert_eq!(app.view, "outside");
+    }
+
+    #[test]
     fn the_zoom_key_works_in_the_free_view_without_a_bus() {
         let mut app = app();
         app.view = "free".into();
