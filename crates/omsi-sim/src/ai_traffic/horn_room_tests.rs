@@ -84,7 +84,9 @@ fn show(t: &mut TrafficSim, c: usize, state: i32) {
 }
 
 fn ticks(t: &mut TrafficSim, secs: f32) {
+    // (as `fixed_step` steps it: the horns pressed since the last step, then the step)
     for _ in 0..(secs / super::fixed_step::SIM_DT).round() as usize {
+        t.hear_horns();
         t.tick(super::fixed_step::SIM_DT, None);
     }
 }
@@ -184,9 +186,25 @@ fn where_the_paths_cross_right_after_the_line_it_makes_no_room() {
     let id = waiting_at_red(&mut t, &f);
     let before = get(&t, id).state.s;
     honk(&mut t, id);
-    ticks(&mut t, 8.0);
+    // (it hears the honk and means to answer: the move itself is what it turns down)
+    let mut heard = false;
+    for _ in 0..80 {
+        ticks(&mut t, 0.1);
+        let c = get(&t, id);
+        assert!(
+            c.horn_room.is_none_or(|w| w.moved.is_none()),
+            "it made room: {:?}",
+            c.horn_room
+        );
+        heard |= c.horn_room.is_some();
+    }
+    assert!(heard, "it never heard the honk");
     let c = get(&t, id);
-    assert!(c.horn_room.is_none(), "it made room: {:?}", c.horn_room);
+    assert!(
+        c.horn_room.is_none(),
+        "it is still about to make room: {:?}",
+        c.horn_room
+    );
     assert!(
         c.state.lateral.abs() < 0.05,
         "it moved over ({:.2})",
