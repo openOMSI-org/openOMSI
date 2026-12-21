@@ -41,7 +41,7 @@
 use crate::VehicleInstance;
 use crate::ai_traffic::TrafficSim;
 use crate::crowd::{self, Block, CrowdParams, PathGraph, Walker};
-use crate::human::{Activity, HumanType};
+use crate::human::{Activity, ClothingConditions, HumanType};
 use crate::human_omsi::{AnimInput, OmsiAnim};
 use crate::traffic::{LaneKind, Network};
 use glam::{DVec2, DVec3, Mat4, Vec3};
