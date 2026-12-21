@@ -3311,6 +3311,15 @@ fn street_light(x: &str) -> &'static str {
     }
 }
 
+/// The phones' light mode: `on` or `off`, else `auto`.
+pub fn light_mode(x: &str) -> &'static str {
+    match x.trim().to_ascii_lowercase().as_str() {
+        "on" | "1" | "true" => "on",
+        "off" | "0" | "false" => "off",
+        _ => "auto",
+    }
+}
+
 /// The rain's quality: `medium` or `low`, else `high` (as the game's `settings::rain_quality`).
 fn rain_quality(x: &str) -> &'static str {
     match x.trim().to_ascii_lowercase().as_str() {
@@ -3460,6 +3469,8 @@ fn graphics_and_interface_defaults(v: &mut Value) {
     v["fsr_sharpness"] = json!(0.8);
     v["dlss_sharpness"] = json!(DLSS_SHARPNESS);
     v["street_light"] = json!("off");
+    v["light_mode"] = json!("auto");
+    v["light_auto_found"] = json!(false);
     v["ray_tracing"] = json!(false);
     v["rt_gi"] = json!(false);
     v["light_shadows"] = json!("off");
@@ -3925,6 +3936,8 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             "mirror_quality" => v[&k] = json!(mirror_quality(val)),
             "cloud_quality" => v[&k] = json!(cloud_quality(val)),
             "street_light" => v[&k] = json!(street_light(val)),
+            "light_mode" => v[&k] = json!(light_mode(val)),
+            "light_auto_found" => v[&k] = json!(b(val)),
             "ray_tracing" | "rt" => v["ray_tracing"] = json!(b(val)),
             "rt_gi" => v[&k] = json!(b(val)),
             "light_shadows" => v[&k] = json!(light_shadows(val)),
@@ -4866,6 +4879,18 @@ fn gpu_texture_settings(v: &Value) -> String {
     )
 }
 
+fn push_light_mode(text: &mut String, v: &Value, auto_found: u8) {
+    let mode = v
+        .get("light_mode")
+        .and_then(|x| x.as_str())
+        .unwrap_or("auto");
+    text.push_str(&format!(
+        "light_mode={}\nlight_auto_found={}\n",
+        light_mode(mode),
+        auto_found
+    ));
+}
+
 pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     let b = |k: &str, d: bool| v.get(k).and_then(|x| x.as_bool()).unwrap_or(d) as u8;
     // a number, also as the string a select gives
@@ -5284,6 +5309,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
                 .unwrap_or("off")
         )
     ));
+    push_light_mode(&mut text, v, b("light_auto_found", false));
     // (experimental: the traced global illumination, with the ray tracing)
     text.push_str(&format!("rt_gi={}\n", b("rt_gi", false)));
     text.push_str(&format!(

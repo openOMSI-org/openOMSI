@@ -16,7 +16,12 @@ pub(crate) fn panel_params(w: u32, h: u32, x: u32) -> [f32; 8] {
     [w as f32, h as f32, x as f32, 0.0, 0.0, 0.0, 0.0, 0.0]
 }
 
-pub(crate) fn build(device: &wgpu::Device, format: wgpu::TextureFormat, use_fsr1: bool) -> Upscale {
+pub(crate) fn build(
+    device: &wgpu::Device,
+    format: wgpu::TextureFormat,
+    use_fsr1: bool,
+    light: bool,
+) -> Upscale {
     // --- render scale: the smaller 3D picture scaled up to the window
     log::info!("renderer: compiling the upscaler shaders");
     let upscale_shader = compile_shader(
@@ -45,7 +50,7 @@ pub(crate) fn build(device: &wgpu::Device, format: wgpu::TextureFormat, use_fsr1
     let upscale_pipeline_for = |entry| {
         no_vertex_pipeline("upscale", &upscale_pl, &upscale_shader, entry, &targets).create(device)
     };
-    let upscale_pipeline = upscale_pipeline_for("fs_main");
+    let upscale_pipeline = upscale_pipeline_for(if light { "fs_bilinear" } else { "fs_main" });
     let copy_pipeline = upscale_pipeline_for("fs_copy");
     // Keep the experimental shader off the default code path: some mobile/GL drivers
     // fail during shader compilation, even if a compiled pipeline is never drawn.

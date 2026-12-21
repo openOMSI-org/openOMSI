@@ -4847,3 +4847,5 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "უფრო მშვიდი ეკრანის საჭე სიჩქარეზე"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "რაც უფრო სწრაფად მიდის ავტობუსი, მით ნაკლებად აბრუნებს მას ეკრანის საჭე და დახრა"
+"Drag the OMSI 2 folder into {path}.": "გადაიტანეთ OMSI 2-ის საქაღალდე {path}-ში."
+"A file manager on the phone cannot write into {path}: copy it from a computer over the USB cable instead.": "ტელეფონის ფაილების მმართველს {path}-ში ჩაწერა არ შეუძლია: ამის ნაცვლად დააკოპირეთ კომპიუტერიდან USB კაბელით."

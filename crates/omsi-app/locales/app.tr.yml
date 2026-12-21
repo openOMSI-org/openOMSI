@@ -3709,3 +3709,5 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "Hızda daha sakin ekran direksiyonu"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "Ekran direksiyonu ve eğme ile direksiyon, otobüs hızlandıkça onu daha az döndürür"
+"Drag the OMSI 2 folder into {path}.": "OMSI 2 klasörünü {path} içine sürükleyin."
+"A file manager on the phone cannot write into {path}: copy it from a computer over the USB cable instead.": "Telefondaki bir dosya yöneticisi {path} içine yazamaz: bunun yerine bilgisayardan USB kablosuyla kopyalayın."

@@ -17,7 +17,7 @@ const TRAFFIC_CURVE_OPTIONS: [(&str, &str); 13] = [
 pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
     match key {
         "cloud_quality" => vec![("high", "High"), ("low", "Low")],
-        "street_light" => vec![("auto", "Auto"), ("on", "On"), ("off", "Off")],
+        "street_light" | "light_mode" => vec![("auto", "Auto"), ("on", "On"), ("off", "Off")],
         "rain_quality" => vec![("high", "High"), ("medium", "Medium"), ("low", "Low")],
         "vehicle_smoke" => vec![
             ("all", "All vehicles"),

@@ -160,7 +160,7 @@ pub(super) fn after_humans(cx: AfterHumansCx, dt: f32) {
 crate::app::stage_ctx!(
     /// The people's part of the game.
     HumansCx {
-        reads: [view, clock, net, duty, world],
+        reads: [view, clock, net, duty, world, weather],
         writes: [people, traffic, player, gfx, ui]
     }
 );
@@ -197,6 +197,7 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
             (None, Some(b)) => b,
             (None, None) => DVec3::ZERO,
         };
+        steps::set_human_clothing_conditions(h, w, &cx.clock.clock, cx.weather.weather.as_ref());
         // (the trips due at the stops soon: once a game minute, #1415; where their buses are,
         // which takes them off the stops they have passed, every frame, #3506)
         if let (Some(s), Some(t)) = (cx.traffic.schedule.as_ref(), cx.traffic.traffic.as_ref()) {

@@ -3456,3 +3456,5 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "고속에서 화면 핸들을 부드럽게"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "버스가 빠를수록 화면 핸들과 기울기 조향이 버스를 덜 돌립니다"
+"Drag the OMSI 2 folder into {path}.": "OMSI 2 폴더를 {path}(으)로 끌어다 놓으세요."
+"A file manager on the phone cannot write into {path}: copy it from a computer over the USB cable instead.": "휴대폰의 파일 관리자는 {path}에 쓸 수 없습니다. 대신 컴퓨터에서 USB 케이블로 복사하세요."

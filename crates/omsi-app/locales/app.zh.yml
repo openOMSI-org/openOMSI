@@ -4879,3 +4879,5 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "高速时屏幕方向盘更平稳"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "公交车开得越快，屏幕方向盘和倾斜转向让它转得越少"
+"Drag the OMSI 2 folder into {path}.": "将 OMSI 2 文件夹拖到 {path}。"
+"A file manager on the phone cannot write into {path}: copy it from a computer over the USB cable instead.": "手机上的文件管理器无法写入 {path}：请改用电脑，通过 USB 数据线复制。"

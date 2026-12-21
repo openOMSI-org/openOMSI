@@ -3697,3 +3697,5 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "Nyugodtabb képernyős kormány sebességnél"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "A képernyős kormány és a döntéses kormányzás annál kevésbé fordítja a buszt, minél gyorsabban halad"
+"Drag the OMSI 2 folder into {path}.": "Húzza az OMSI 2 mappát ide: {path}."
+"A file manager on the phone cannot write into {path}: copy it from a computer over the USB cable instead.": "A telefon fájlkezelője nem tud írni ide: {path}. Másolja át inkább számítógépről, USB-kábellel."
