@@ -3311,6 +3311,15 @@ fn street_light(x: &str) -> &'static str {
     }
 }
 
+/// The phones' light mode: `on` or `off`, else `auto`.
+pub fn light_mode(x: &str) -> &'static str {
+    match x.trim().to_ascii_lowercase().as_str() {
+        "on" | "1" | "true" => "on",
+        "off" | "0" | "false" => "off",
+        _ => "auto",
+    }
+}
+
 /// The rain's quality: `medium` or `low`, else `high` (as the game's `settings::rain_quality`).
 fn rain_quality(x: &str) -> &'static str {
     match x.trim().to_ascii_lowercase().as_str() {
@@ -3460,6 +3469,8 @@ fn graphics_and_interface_defaults(v: &mut Value) {
     v["fsr_sharpness"] = json!(0.8);
     v["dlss_sharpness"] = json!(DLSS_SHARPNESS);
     v["street_light"] = json!("off");
+    v["light_mode"] = json!("auto");
+    v["light_auto_found"] = json!(false);
     v["ray_tracing"] = json!(false);
     v["rt_gi"] = json!(false);
     v["light_shadows"] = json!("off");
@@ -3597,8 +3608,6 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["passenger_animation"] = json!("original");
     // Which doors the passengers get in through (#3124): as the vehicle says
     v["pax_entry_doors"] = json!("as_bus");
-    // Passengers carry belongings and mobility aids (#4836); on by default
-    v["pax_belongings"] = json!(true);
     // A fare paid without a ticket (#2742); off, as OMSI has always sold tickets
     v["pax_no_ticket"] = json!(false);
     v["photo_mode"] = json!("simple");
@@ -3926,6 +3935,8 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             "mirror_quality" => v[&k] = json!(mirror_quality(val)),
             "cloud_quality" => v[&k] = json!(cloud_quality(val)),
             "street_light" => v[&k] = json!(street_light(val)),
+            "light_mode" => v[&k] = json!(light_mode(val)),
+            "light_auto_found" => v[&k] = json!(b(val)),
             "ray_tracing" | "rt" => v["ray_tracing"] = json!(b(val)),
             "rt_gi" => v[&k] = json!(b(val)),
             "light_shadows" => v[&k] = json!(light_shadows(val)),
@@ -4564,7 +4575,6 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "passenger_mass"
             | "passenger_weight_fixed"
             | "pax_short_rides_stand"
-            | "pax_belongings"
             | "auto_announce"
             | "rear_door_boarding"
             | "ambient" => v[&k] = json!(b(val)),
@@ -4865,6 +4875,18 @@ fn gpu_texture_settings(v: &Value) -> String {
         b("gpu_texture_compression", true),
         b("ssao_cheap", false)
     )
+}
+
+fn push_light_mode(text: &mut String, v: &Value, auto_found: u8) {
+    let mode = v
+        .get("light_mode")
+        .and_then(|x| x.as_str())
+        .unwrap_or("auto");
+    text.push_str(&format!(
+        "light_mode={}\nlight_auto_found={}\n",
+        light_mode(mode),
+        auto_found
+    ));
 }
 
 pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
@@ -5285,6 +5307,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
                 .unwrap_or("off")
         )
     ));
+    push_light_mode(&mut text, v, b("light_auto_found", false));
     // (experimental: the traced global illumination, with the ray tracing)
     text.push_str(&format!("rt_gi={}\n", b("rt_gi", false)));
     text.push_str(&format!(
@@ -5477,9 +5500,9 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         b("passenger_weight_fixed", false),
         f("passenger_weight_spread", 0.0).clamp(0.0, 50.0)
     ));
-    let (rides, carry) = (b("pax_short_rides_stand", false), b("pax_belongings", true));
     text.push_str(&format!(
-        "pax_short_rides_stand={rides}\npax_belongings={carry}\n"
+        "pax_short_rides_stand={}\n",
+        b("pax_short_rides_stand", false)
     ));
     let ed = entry_doors_setting(v.get("pax_entry_doors").and_then(|x| x.as_str()));
     text.push_str(&format!(
