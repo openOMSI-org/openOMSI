@@ -1504,6 +1504,7 @@ mod embedded_light_tests {
             camera: Default::default(),
             collision_shape: Default::default(),
             embedded_lights: Default::default(),
+            mesh_spheres: Default::default(),
             crossing_meshes: Default::default(),
         }
     }
@@ -1792,6 +1793,7 @@ mod hidden_script_tests {
             camera: Default::default(),
             collision_shape: Default::default(),
             embedded_lights: Default::default(),
+            mesh_spheres: Default::default(),
             crossing_meshes: Default::default(),
         })
     }
@@ -1904,6 +1906,7 @@ mod script_lamp_tests {
             camera: Default::default(),
             collision_shape: Default::default(),
             embedded_lights: Default::default(),
+            mesh_spheres: Default::default(),
             crossing_meshes: Default::default(),
         }
     }

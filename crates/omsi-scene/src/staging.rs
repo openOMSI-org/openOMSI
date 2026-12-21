@@ -57,6 +57,22 @@ pub struct ObjectType {
     /// Per `[maplight]`: whether it is its own pole fixture's bulb (worked out on first
     /// use, see `place::embedded_pole_light`): its lamp's shadow map leaves the fixture out.
     pub embedded_lights: std::sync::OnceLock<Vec<bool>>,
+    /// A sphere round each LOD 0 mesh in its own frame, parallel to `meshes` (worked out on
+    /// first use, see [`ObjectType::mesh_spheres`]).
+    pub mesh_spheres: std::sync::OnceLock<Vec<(glam::Vec3, f32)>>,
+}
+
+impl ObjectType {
+    /// A sphere round each LOD 0 mesh in its own frame: the mouse's rays pass by the meshes
+    /// of a switch they cannot come near without a test of every triangle.
+    pub fn mesh_spheres(&self) -> &[(glam::Vec3, f32)] {
+        self.mesh_spheres.get_or_init(|| {
+            self.meshes
+                .iter()
+                .map(|m| omsi_geometry::bounding_sphere(&m.0.positions))
+                .collect()
+        })
+    }
 }
 
 /// One scenery texture selector and its indexed replacement sets.

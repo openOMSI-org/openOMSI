@@ -125,17 +125,22 @@ impl App {
             {
                 let (o, d, spread) =
                     self.cockpit_cursor_ray(cam, (s.config.width, s.config.height));
-                p.hovered_part(o, d, spread)
+                Some(p.hovered_part(o, d, spread))
             }
             // (in another player's bus nothing is offered: its switches are the driver's)
-            _ => (None, false),
+            _ => None,
         };
-        let (found, hand) = found;
+        // (the bus's nearest opaque part along the same ray, when naming the part found it)
+        let known_opaque = found.as_ref().and_then(|h| h.opaque);
+        let (found, hand) = found.map_or((None, false), |h| (h.part, h.hand));
         let (found, hand) = if let (Some(found), true) = (found.as_ref(), hand) {
             (Some(found.clone()), true)
         } else if let (Some(w), Some((o, d, spread))) = (self.world.as_ref(), self.cursor_ray_now())
         {
-            let blocked = self.player.as_ref().and_then(|p| p.opaque_body_hit(o, d));
+            let blocked = match known_opaque {
+                Some(t) => t,
+                None => self.player.as_ref().and_then(|p| p.opaque_body_hit(o, d)),
+            };
             if let Some(hit) = w
                 .scenery_object_hit(o, d, crate::input_script::SCENERY_OBJECT_REACH, spread)
                 .filter(|h| blocked.map_or(true, |t| t >= h.t))

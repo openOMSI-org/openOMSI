@@ -3,6 +3,17 @@
 
 use super::*;
 
+/// What a hover ray meets on the player's bus ([`Player::hovered_part`]).
+pub(crate) struct BusHover {
+    /// The part under the ray: `(name, operable)`.
+    pub(crate) part: Option<(String, bool)>,
+    /// A `[mouseevent]` mesh is under the ray (the hand cursor).
+    pub(crate) hand: bool,
+    /// How far along the ray the nearest opaque part of the bus is, when the ray met no
+    /// switch and the same pass that named the part found it (None: not looked for).
+    pub(crate) opaque: Option<Option<f32>>,
+}
+
 impl Player {
     /// The switch under a ray, if any: the `[mouseevent]` mesh the cursor points at.
     ///
@@ -18,12 +29,18 @@ impl Player {
     /// From outside, a switch behind another part of the bus cannot be reached through it
     /// ([`Self::reach`]); from the cab nothing hides one, as in Omsi.exe.
     pub(crate) fn pick(&self, origin: DVec3, dir: Vec3, spread: f32) -> Option<usize> {
+        self.pick_within(origin, dir, spread, self.reach(origin, dir))
+    }
+
+    /// [`Self::pick`] with the reach along the ray already known: a hover or a click that
+    /// looks at the bus and its coupled parts works it out once for both.
+    fn pick_within(&self, origin: DVec3, dir: Vec3, spread: f32, reach: Reach) -> Option<usize> {
         let (i, centre) = pick_in(
             &self.vehicle,
             origin,
             dir,
             spread,
-            self.reach(origin, dir),
+            reach,
             self.drawn_outside,
         )?;
         if !centre && self.occlude_controls && self.control_hidden(origin, dir, None, i) {
@@ -97,12 +114,23 @@ impl Player {
         dir: Vec3,
         spread: f32,
     ) -> Option<(usize, usize)> {
+        self.pick_trailer_within(origin, dir, spread, self.reach(origin, dir))
+    }
+
+    /// [`Self::pick_trailer`] with the reach along the ray already known.
+    fn pick_trailer_within(
+        &self,
+        origin: DVec3,
+        dir: Vec3,
+        spread: f32,
+        reach: Reach,
+    ) -> Option<(usize, usize)> {
         let ((ti, i), centre) = pick_trailer_in(
             &self.vehicle,
             origin,
             dir,
             spread,
-            self.reach(origin, dir),
+            reach,
             self.drawn_outside,
         )?;
         if !centre && self.occlude_controls && self.control_hidden(origin, dir, Some(ti), i) {
@@ -127,63 +155,9 @@ impl Player {
         Some(self.nearest_hits(origin, dir).0).filter(|t| t.is_finite())
     }
 
-    /// Whether a mesh of the vehicle is glass / transparent (windows, windshield).
-    pub(crate) fn is_mesh_glass(&self, trailer: Option<usize>, i: usize) -> bool {
-        let (ty, def_idx) = match trailer {
-            None => (&self.vehicle.ty, self.vehicle.ty.meshes[i].def_index),
-            Some(ti) => (
-                &self.vehicle.trailers[ti].ty,
-                self.vehicle.trailers[ti].ty.meshes[i].def_index,
-            ),
-        };
-        let def = &ty.model.meshes[def_idx];
-        let file_low = def.file.to_ascii_lowercase();
-        if file_low.contains("glas")
-            || file_low.contains("scheibe")
-            || file_low.contains("window")
-            || file_low.contains("fenster")
-        {
-            return true;
-        }
-        def.materials.iter().any(|m| m.alpha == 2)
-    }
-
     /// How far along a ray the nearest opaque (non-glass) body part of the vehicle is.
     pub(crate) fn opaque_body_hit(&self, origin: DVec3, dir: Vec3) -> Option<f32> {
-        let mut nearest = f32::INFINITY;
-        let o = (origin - self.vehicle.position).as_vec3();
-        for (i, mesh) in self.vehicle.ty.meshes.iter().enumerate() {
-            if !self.vehicle.mesh_props[i].visible || self.is_mesh_glass(None, i) {
-                continue;
-            }
-            let transform = self.vehicle.mesh_local_transform(i);
-            if !ray_may_hit(&self.vehicle.ty, i, &transform, o, dir, 0.0) {
-                continue;
-            }
-            if let Some(t) = omsi_geometry::ray_mesh(o, dir, &mesh.data, &transform) {
-                if t > 0.02 && t < nearest {
-                    nearest = t;
-                }
-            }
-        }
-        for (ti, trailer) in self.vehicle.trailers.iter().enumerate() {
-            let o = (origin - trailer.position).as_vec3();
-            for (i, mesh) in trailer.ty.meshes.iter().enumerate() {
-                if !trailer.mesh_props[i].visible || self.is_mesh_glass(Some(ti), i) {
-                    continue;
-                }
-                let transform = trailer.mesh_local_transform(i);
-                if !ray_may_hit(&trailer.ty, i, &transform, o, dir, 0.0) {
-                    continue;
-                }
-                if let Some(t) = omsi_geometry::ray_mesh(o, dir, &mesh.data, &transform) {
-                    if t > 0.02 && t < nearest {
-                        nearest = t;
-                    }
-                }
-            }
-        }
-        (nearest.is_finite()).then_some(nearest)
+        opaque_hit(&self.vehicle, origin, dir)
     }
 
     /// Seen from outside: the body of the bus (a wall, a window) is hit before the control
@@ -280,13 +254,14 @@ impl Player {
     /// "this is not a control" from "the cursor is not hitting anything".
     /// The flag beside it: a `[mouseevent]` mesh is under the ray, named or not - Omsi.exe
     /// shows the hand cursor over any of them (0x6f34c0 @0x6f45b4).
-    pub(crate) fn hovered_part(
-        &self,
-        origin: DVec3,
-        dir: Vec3,
-        spread: f32,
-    ) -> (Option<(String, bool)>, bool) {
-        if let Some(i) = self.pick(origin, dir, spread) {
+    pub(crate) fn hovered_part(&self, origin: DVec3, dir: Vec3, spread: f32) -> BusHover {
+        let reach = self.reach(origin, dir);
+        let switch = |part| BusHover {
+            part,
+            hand: true,
+            opaque: None,
+        };
+        if let Some(i) = self.pick_within(origin, dir, spread, reach) {
             let def = &self.vehicle.ty.model.meshes[self.vehicle.ty.meshes[i].def_index];
             if let Some(ev) = def.mouse_event.clone() {
                 // a whole panel that can be dragged into place (the VDV dashboard's
@@ -300,46 +275,24 @@ impl Player {
                     .map(|b| b.1 > 0.45)
                     .unwrap_or(false);
                 if big {
-                    return (None, true);
+                    return switch(None);
                 }
-                return (Some((ev, true)), true);
+                return switch(Some((ev, true)));
             }
         }
-        if let Some((ti, i)) = self.pick_trailer(origin, dir, spread) {
+        if let Some((ti, i)) = self.pick_trailer_within(origin, dir, spread, reach) {
             let trailer = &self.vehicle.trailers[ti];
             let def = &trailer.ty.model.meshes[trailer.ty.meshes[i].def_index];
             if let Some(ev) = def.mouse_event.clone() {
-                return (Some((ev, true)), true);
+                return switch(Some((ev, true)));
             }
         }
-        (self.hovered_body_part(origin, dir), false)
-    }
-
-    /// The mesh of the bus under a ray when it is no switch, by its file's name.
-    fn hovered_body_part(&self, origin: DVec3, dir: Vec3) -> Option<(String, bool)> {
-        let o = (origin - self.vehicle.position).as_vec3();
-        let mut best: Option<(f32, usize)> = None;
-        for (i, vm) in self.vehicle.ty.meshes.iter().enumerate() {
-            if !self.vehicle.mesh_props[i].visible {
-                continue;
-            }
-            let xf = self.vehicle.mesh_local_transform(i);
-            if !ray_may_hit(&self.vehicle.ty, i, &xf, o, dir, 0.0) {
-                continue;
-            }
-            if let Some(t) = omsi_geometry::ray_mesh(o, dir, &vm.data, &xf) {
-                if best.map(|(bt, _)| t < bt).unwrap_or(true) {
-                    best = Some((t, i));
-                }
-            }
+        let (part, opaque) = body_under(&self.vehicle, origin, dir);
+        BusHover {
+            part,
+            hand: false,
+            opaque: Some(opaque),
         }
-        let (_, i) = best?;
-        let def = &self.vehicle.ty.model.meshes[self.vehicle.ty.meshes[i].def_index];
-        let name = std::path::Path::new(&def.file.replace('\\', "/"))
-            .file_stem()
-            .map(|s| s.to_string_lossy().to_string())
-            .unwrap_or_else(|| def.file.clone());
-        Some((name, false))
     }
 
     /// A cab control's trigger as a click fires it; while a click waits for its frame, it
@@ -392,10 +345,11 @@ impl Player {
     }
 
     fn pick_click(&self, origin: DVec3, dir: Vec3, spread: f32) -> Option<ClickTarget> {
-        if let Some(i) = self.pick(origin, dir, spread) {
+        let reach = self.reach(origin, dir);
+        if let Some(i) = self.pick_within(origin, dir, spread, reach) {
             return Some(ClickTarget::Bus(i));
         }
-        let (ti, i) = self.pick_trailer(origin, dir, spread)?;
+        let (ti, i) = self.pick_trailer_within(origin, dir, spread, reach)?;
         Some(ClickTarget::Trailer(ti, i))
     }
 
