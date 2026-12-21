@@ -54,8 +54,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   backpack, a briefcase or a suitcase, and a few walk with a cane or a rollator, push a pram or
   ride a wheelchair, each in one of several colours. They walk slower and do not run for the bus.
   A pram or a wheelchair waits standing at the stop, rides in a standing place by a door, and
-  presses the bus's pram button (`door_kinderwagenwunsch`) to get off; a wheelchair lets a bus
-  with no standing place go by. On by default; the setting sits with the other passenger options.
+  presses the bus's pram button (`door_kinderwagenwunsch`) to get off. A wheelchair user only
+  boards a bus whose mod declares it accessible (`[accessible]` in the `.bus` file, see
+  Modding); an undeclared bus is let go and they wait for the next one. On by default; the
+  setting sits with the other passenger options.
 - **The Alt menu's route arrows tile switches both kinds of arrows**, and so does its key: the dynamic
   ones and the ones the map's author placed. It switched the dynamic ones only.
 - ***Driver sits as in OMSI 2* now gives the pose of OMSI 2**: the driver sits straight with the forearms

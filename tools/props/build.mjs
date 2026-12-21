@@ -20,9 +20,18 @@ fs.mkdirSync(out, { recursive: true });
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 await MeshoptSimplifier.ready;
 
-async function download(piece, uid) {
+async function download(piece, m) {
   const file = path.join(raw, `${piece}.glb`);
   if (fs.existsSync(file)) return file;
+  // A model with a direct `url` (a GLB anyone may download, e.g. a CC0 release asset)
+  // needs no account; Sketchfab models go through the API with the token below.
+  if (m.url) {
+    const r = await fetch(m.url);
+    if (!r.ok) throw new Error(`${piece}: download ${r.status} from ${m.url}`);
+    fs.writeFileSync(file, Buffer.from(await r.arrayBuffer()));
+    return file;
+  }
+  const uid = m.uid;
   const token = process.env.SKETCHFAB_TOKEN;
   if (!token) throw new Error('SKETCHFAB_TOKEN is needed to download the models');
   const r = await fetch(`https://api.sketchfab.com/v3/models/${uid}/download`, { headers: { Authorization: `Token ${token}` } });
@@ -86,7 +95,7 @@ async function level(material) {
 const palettes = {};
 const credits = ['What people carry in openOMSI: models from Sketchfab, reduced, rescaled and retextured.', ''];
 for (const [piece, m] of Object.entries(MODELS)) {
-  const doc = await io.read(await download(piece, m.uid));
+  const doc = await io.read(await download(piece, m));
   const root = doc.getRoot();
   for (const mat of root.listMaterials()) {
     mat.setMetallicRoughnessTexture(null).setOcclusionTexture(null).setEmissiveTexture(null);
@@ -116,7 +125,11 @@ for (const [piece, m] of Object.entries(MODELS)) {
   }
   await io.write(path.join(out, `${piece}.glb`), doc);
   console.log(piece.padEnd(12), 'triangles', before, '->', tris(root));
-  credits.push(`${piece}.glb: "${m.title}" by ${m.author}, https://sketchfab.com/3d-models/${m.uid}, licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); changed: fewer triangles, rescaled, moved, textures resized${m.tint ? ' and greyed for tinting' : ''}.`);
+  const source = m.source ?? `https://sketchfab.com/3d-models/${m.uid}`;
+  const licence = m.licence ?? 'CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)';
+  credits.push(`${piece}.glb: "${m.title}" by ${m.author}, ${source}, licensed ${licence}; changed: fewer triangles, rescaled, moved, textures resized${m.tint ? ' and greyed for tinting' : ''}.`);
 }
+const packBytes = fs.readdirSync(out).reduce((n, f) => n + fs.statSync(path.join(out, f)).size, 0);
+console.log('pack', (packBytes / 1048576).toFixed(2), 'MiB in', out);
 fs.writeFileSync(path.join(out, 'props.json'), JSON.stringify(palettes, null, 1));
 fs.writeFileSync(path.join(out, 'CREDITS.txt'), credits.join('\n') + '\n');

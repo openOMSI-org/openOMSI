@@ -1,12 +1,22 @@
 # Accessibility and passenger props — implementation handoff
 
 ## Branch and synchronization
-Fork PR #484, `feat/accessibility-passengers`, preserves upstream #4836 (Thibaut, 5da07d02bf8ac6ea60ce03de6b62ba6122cb760d). Fork main observed at bc913a5cccfa0cef8330868ac121c4954a64c94a. The branches diverged (6 commits ahead, 111 behind before this handoff), with 46 overlapping changed paths; GitHub reports merge conflicts. Merge the current fork main into the feature branch using a normal git checkout, preserving both histories and resolving conflicts semantically; never replace main or blindly choose one side. Pay particular attention to locales, settings/menu plumbing, people model/spawn/task/tick/report and frame steps. Run the relevant tests before new work.
+Fork PR #484, `feat/accessibility-passengers`, preserves upstream #4836 (Thibaut, 5da07d02bf8ac6ea60ce03de6b62ba6122cb760d).
+
+Status 2026-12-21: synced with fork main `1f35cc97` (merge commit on the branch; the two
+textual conflicts, `crates/omsi-app/src/settings.rs` and
+`crates/omsi-launcher-core/src/lib.rs`, were resolved semantically - main's defaults plus
+`pax_belongings` on by default, the launcher's moved `shared_defaults` kept). The
+`[accessible]` declaration below is implemented and documented in `docs/MODDING.md`
+("Accessible buses"). Still open: replacement prop models (below - needs a Sketchfab token
+or direct-download sources, visual calibration and screenshots), ramp/lift ready state,
+preferential seats, and Isaac's manual validation. The PR stays draft; nothing goes
+upstream until Isaac validates.
 
 ## Mod-provided accessibility (primary design)
 - The vehicle mod owns accessibility hardware, its geometry, animations, controls and script state. The engine provides a documented optional capability contract, passenger pathing, reservations and boarding/exit orchestration. No synthetic lift/ramp, automatic mesh fabrication, or overriding working scripts by default.
 - Support explicit metadata for an accessible door, step-free/level access (no deployable ramp needed), ramp or lift, actual ready/stowed state, platform anchors and wheelchair bay(s), plus preferential seat identifiers. Exact config/API spelling is to be designed with existing OMSI formats and script conventions; preserve existing mod compatibility and consider opt-in interoperability with RotaSim metadata.
-- Unknown/unsupported vehicles are not eligible for wheelchair boarding; passengers remain at the stop. A standing place or a door alone does not prove accessibility. Validate boarding and alighting paths, capacity, door state, stationary vehicle, and a mod-reported ready ramp/lift when required. No stairs, clipping or teleporting. A wheelchair on a lift travels with the mod's moving platform. Never leave a passenger stranded on a moving platform.
+- Unknown/unsupported vehicles are not eligible for wheelchair boarding; passengers remain at the stop. A standing place or a door alone does not prove accessibility. **Implemented 2026-12-21** as `[accessible]` `1`/`0` in the `.bus` file (`Vehicle.accessible: Option<bool>`, resolved to `Cabin.accessible` in `Cabin::load_train`; undeclared = not accessible, one-line default in `ACCESSIBLE_WHEN_UNDECLARED`, `crates/omsi-sim/src/people/cabin.rs`). One section of an articulated bus declaring `1` makes the whole bus accessible. Wheelchair boarding is gated in `PeopleSim::bus_for` and in the place reservation; prams are not gated. No extra multiplayer synchronization: each game reads the declaration from its own copy of the mod, and passengers never board a remote bus locally. Ramp/lift ready state, accessible-door/bay anchors and preferential seats are **not** implemented yet. Validate boarding and alighting paths, capacity, door state, stationary vehicle, and a mod-reported ready ramp/lift when required. No stairs, clipping or teleporting. A wheelchair on a lift travels with the mod's moving platform. Never leave a passenger stranded on a moving platform.
 - Preferential seats: mod declares the relevant cabin positions; reduced mobility passengers get priority, with appropriate reachable ordinary seats as fallback when safe. Do not reserve invented seats. Prams use reachable space and may fold if supported; bags/luggage should not obstruct boarding unrealistically.
 - Reuse the current multiplayer authority and script/vehicle synchronization paths. Replicate only additional authoritative accessibility state that is actually missing; do not create an independent multiplayer subsystem. Verify remote appearance, crew ownership, reconnect/late join, reservations and cancellation, mismatched/missing mod capabilities, and AI/player vehicles. A client must not independently claim a bay or force a lift.
 - Keep accessibility separate from purely visual belongings: an absent props pack must not alter simulation decisions.
@@ -34,8 +44,13 @@ Source pages advertise Creative Commons Attribution; confirm exact license versi
 - Test missing pack/asset fallback, rendering on Vulkan/DX12/GLES, dense pedestrian crowds, VRAM/RAM, p99 and draw calls. Provide screenshots and A/B numbers; no merge or upstream PR until Isaac validates.
 
 ## Handoff order
-1. Sync #484 with fork main and resolve conflicts.
-2. Validate the inherited #4836 behavior and asset pipeline.
-3. Improve props in a dedicated commit; include before/after screenshots.
+1. ~~Sync #484 with fork main and resolve conflicts.~~ Done 2026-12-21.
+2. Validate the inherited #4836 behavior and asset pipeline. (CI on the synced branch;
+   manual validation by Isaac still pending.)
+3. Improve props in a dedicated commit; include before/after screenshots. (Blocked on
+   model downloads/calibration - see above. `tools/props/build.mjs` now also accepts a
+   direct `url` per model in `models.json`, so CC0/CC BY models hosted as plain GLB
+   downloads need no Sketchfab token; credits take each model's `source`/`licence`.)
 4. Implement mod-driven accessibility contract and behavior in isolated commits.
+   (`[accessible]` done 2026-12-21; ramp/lift state, anchors, preferential seats open.)
 5. Validate multiplayer through existing systems, then benchmark and report.
