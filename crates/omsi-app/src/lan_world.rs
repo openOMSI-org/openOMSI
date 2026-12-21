@@ -1433,9 +1433,14 @@ impl Mirror {
                 }
             }
             let (line, destination) = (&meta.line, &meta.destination);
-            if !line.is_empty() && destination.starts_with('#') && destination != "#-1" {
+            // (a random traffic bus's service trip has no line, only its depot: `bus_hof`)
+            if (!line.is_empty() || !meta.hof.is_empty())
+                && destination.starts_with('#')
+                && destination != "#-1"
+            {
                 let hof = mirror_hof(&mut m.hofs, world, &car.vehicle.ty, &meta.hof);
-                if let Some(k) = car.vehicle.ty.program.str_var("Linie") {
+                if let (false, Some(k)) = (line.is_empty(), car.vehicle.ty.program.str_var("Linie"))
+                {
                     car.vehicle.state.str_vars[k as usize] = line.clone();
                 }
                 show_car_destination(&mut car.vehicle, hof.as_deref(), line, destination);
