@@ -9798,3 +9798,19 @@ _version: 2
   en: "Drag the OMSI 2 folder into {path}."
 "A file manager on the phone cannot write into {path}: copy it from a computer over the USB cable instead.":
   en: "A file manager on the phone cannot write into {path}: copy it from a computer over the USB cable instead."
+"Cabin temperature":
+  en: "Cabin temperature"
+"Coolant temperature":
+  en: "Coolant temperature"
+"Air pressure":
+  en: "Air pressure"
+"The air inside the bus; heating and the weather change it again from there":
+  en: "The air inside the bus; heating and the weather change it again from there"
+"The engine's coolant; a running engine warms it, a stopped one cools down":
+  en: "The engine's coolant; a running engine warms it, a stopped one cools down"
+"The air system's reservoirs; the compressor fills them, the brakes and doors use the air":
+  en: "The air system's reservoirs; the compressor fills them, the brakes and doors use the air"
+"Start with the engine warm":
+  en: "Start with the engine warm"
+"Start with the air tanks filled":
+  en: "Start with the air tanks filled"

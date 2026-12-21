@@ -1636,7 +1636,9 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
             Some(kind.clone())
         }
         ListKind::Vehicle(_) => {
-            if verb.starts_with("tag_") && option_do(app, verb, arg, mv) {
+            if (verb.starts_with("tag_") || verb.starts_with("veh_"))
+                && option_do(app, verb, arg, mv)
+            {
                 return Some(kind.clone());
             }
             if matches!(mv, Move::Next) {
@@ -1913,6 +1915,7 @@ pub(crate) fn set_identity_to_player_vehicle(
 }
 
 // the settings windows (options, vehicle, world), one concern a file
+mod bus_state;
 mod clock_lines;
 mod dropdowns;
 mod duty;

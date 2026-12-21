@@ -16,6 +16,9 @@ pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
             None
         };
     }
+    if verb.starts_with("veh_") {
+        return super::bus_state::now(app, verb);
+    }
     if verb.starts_with("tag_") {
         let rb = app.player.as_ref()?.vehicle.rigid.as_ref()?;
         if verb == "tag_preset" {
@@ -135,6 +138,9 @@ pub(super) fn option_set(
     if let Some(field) = verb.strip_prefix("vr_nav_") {
         app.vr_nav_set(field, v);
         return None; // Stored per bus, never in the desktop settings file.
+    }
+    if verb.starts_with("veh_") {
+        return super::bus_state::set(app, verb, v);
     }
     if verb.starts_with("tag_") {
         if !super::menu_pages::tag_axle_available(app) {

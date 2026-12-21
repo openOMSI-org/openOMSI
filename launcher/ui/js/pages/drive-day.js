@@ -18,10 +18,17 @@ function WeatherTile({ on, icon, name, sub, title, onClick }) {
 export function CabinTemperatureOption() {
   const s = useStore();
   const c = s.choice;
-  const temperature = s.settings?.units === 'us' ? '72°F' : '22°C';
+  const us = s.settings?.units === 'us';
+  const temperature = us ? '72°F' : '22°C';
+  const degrees = (v) => (us ? `${Math.round(v * 1.8 + 32)}°F` : `${v}°C`);
   return html`<div class="stack" style="gap:4px">
     <${Toggle} checked=${c.comfortable_cabin_on_start} onChange=${(comfortable_cabin_on_start) => choose({ comfortable_cabin_on_start })} label="Start with a comfortable cabin temperature" />
     <div class="muted small">${t('Sets the cabin to {temperature} when starting a drive.', { temperature })}</div>
+    ${c.comfortable_cabin_on_start && html`<${Slider} label="Cabin temperature" value=${c.start_cabin_temp ?? 22} min=${-10} max=${30} step=${1} format=${degrees} onChange=${(start_cabin_temp) => choose({ start_cabin_temp })} />`}
+    <${Toggle} checked=${c.start_coolant_temp != null} onChange=${(on) => choose({ start_coolant_temp: on ? 80 : null })} label="Start with the engine warm" />
+    ${c.start_coolant_temp != null && html`<${Slider} label="Coolant temperature" value=${c.start_coolant_temp} min=${0} max=${100} step=${5} format=${degrees} onChange=${(start_coolant_temp) => choose({ start_coolant_temp })} />`}
+    <${Toggle} checked=${c.start_air_bar != null} onChange=${(on) => choose({ start_air_bar: on ? 8.5 : null })} label="Start with the air tanks filled" />
+    ${c.start_air_bar != null && html`<${Slider} label="Air pressure" value=${c.start_air_bar} min=${0} max=${12} step=${0.5} format=${(v) => `${v.toFixed(1)} bar`} onChange=${(start_air_bar) => choose({ start_air_bar })} />`}
   </div>`;
 }
 
