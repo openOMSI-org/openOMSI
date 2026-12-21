@@ -971,7 +971,7 @@ impl PeopleSim {
                 }
             } else if self.people[i].carry.needs_space() && cabin.seats[k].seated {
                 // a pram or a wheelchair stands by a door; no such place free, they have neither
-                match self.reserve_room(id, &cabin.seats, &off, &cabin) {
+                match self.reserve_room(self.people[i].carry, id, &cabin.seats, &off, &cabin) {
                     Some(by_door) => {
                         self.free_seat(id, k);
                         k = by_door;
@@ -994,7 +994,7 @@ impl PeopleSim {
                 } else {
                     p.pos = s.pos.as_dvec3();
                 }
-                p.yaw = (s.rot as f64).to_radians();
+                p.yaw = super::belongings::riding_yaw(self.people[i].carry, &s, &cabin);
             }
             self.people[i].place = Place::Bus(id, s.pos);
         }

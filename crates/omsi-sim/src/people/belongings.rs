@@ -151,6 +151,86 @@ impl Carry {
     pub fn for_runner(self) -> Carry {
         if self.hurries() { self } else { Carry::None }
     }
+
+    /// The floor a piece on wheels takes round its rider: how far it reaches in front
+    /// of them and behind them, and half its width (m). The pushed pieces sit in front
+    /// of the hands (the grips are an arm's reach ahead, the body of the piece beyond
+    /// them), a suitcase trails behind, a wheelchair is round its rider. None: carried
+    /// in a hand or on the back, no floor of its own.
+    pub fn floor_reach(self) -> Option<(f32, f32, f32)> {
+        match self {
+            Carry::Pram => Some((1.15, 0.1, 0.3)),
+            Carry::Rollator => Some((0.75, 0.1, 0.32)),
+            Carry::Wheelchair => Some((0.55, 0.45, 0.38)),
+            Carry::Suitcase => Some((0.25, 0.35, 0.25)),
+            _ => None,
+        }
+    }
+}
+
+/// Whether the floor `carry` takes at standing place `seat`, faced the way the place
+/// faces (`yaw`, degrees in the bus frame, 0 forwards), stays inside the cabin: the
+/// side walls are as far out as the farthest place or door threshold, the ends a
+/// little past the farthest place. A standing place can face a wall - the MAN EN92's
+/// pram area has places at rot -90 and -120 against the left wall - and a pram pushed
+/// in front of somebody facing it goes through the side of the bus.
+fn footprint_inside(carry: Carry, seat: &Seat, yaw: f32, cabin: &Cabin) -> bool {
+    let Some((front, back, half)) = carry.floor_reach() else {
+        return true;
+    };
+    let wall = cabin
+        .seats
+        .iter()
+        .map(|s| s.pos.x.abs())
+        .chain(
+            cabin
+                .entries
+                .iter()
+                .chain(&cabin.exits)
+                .map(|d| d.inside.x.abs()),
+        )
+        .fold(0.6f32, f32::max);
+    let (mut lo_y, mut hi_y) = (f32::INFINITY, f32::NEG_INFINITY);
+    for s in &cabin.seats {
+        lo_y = lo_y.min(s.pos.y);
+        hi_y = hi_y.max(s.pos.y);
+    }
+    let (sin, cos) = yaw.to_radians().sin_cos();
+    let fwd = glam::Vec2::new(sin, cos);
+    let right = glam::Vec2::new(cos, -sin);
+    let at = seat.pos.truncate();
+    [front, -back].iter().all(|&along| {
+        [-half, half].iter().all(|&side| {
+            let q = at + fwd * along + right * side;
+            q.x.abs() <= wall && q.y >= lo_y - 0.7 && q.y <= hi_y + 0.7
+        })
+    })
+}
+
+/// Whether `carry` fits at standing place `seat` faced the way the place faces: what
+/// the reservation of a place with room prefers (see `reserve_room`).
+pub fn place_fits(carry: Carry, seat: &Seat, cabin: &Cabin) -> bool {
+    !seat.seated && footprint_inside(carry, seat, seat.rot, cabin)
+}
+
+/// The way (radians, bus frame) somebody riding at `seat` with `carry` faces: the
+/// place's own, unless that puts their pram, rollator or suitcase through the side
+/// of the bus - then turned round, or along or across the saloon, whichever first
+/// keeps it inside. A declared wheelchair bay keeps its facing: the mod put it
+/// there, and the way in and out is declared with it.
+pub fn riding_yaw(carry: Carry, seat: &Seat, cabin: &Cabin) -> f64 {
+    if seat.seated || seat.wheelchair || carry.floor_reach().is_none() {
+        return (seat.rot as f64).to_radians();
+    }
+    if footprint_inside(carry, seat, seat.rot, cabin) {
+        return (seat.rot as f64).to_radians();
+    }
+    for yaw in [seat.rot + 180.0, 90.0, -90.0, 0.0, 180.0] {
+        if footprint_inside(carry, seat, yaw, cabin) {
+            return (yaw as f64).to_radians();
+        }
+    }
+    ((seat.rot + 180.0) as f64).to_radians()
 }
 
 impl PeopleSim {
@@ -280,6 +360,57 @@ mod tests {
         assert!(crate::people::cabin::accessible_declared(
             [Some(false), Some(true)].iter()
         ));
+    }
+
+    #[test]
+    fn a_pram_at_a_place_facing_the_wall_turns_inwards() {
+        // The MAN EN92's standing places by the middle door, as its
+        // passengercabin.cfg gives them: against the left wall, two of them
+        // facing it (rot -90, -120), the others across the saloon (rot 90).
+        // Facing the wall, the pram in front of its rider is outside the bus.
+        use crate::people::pax_stops::brt_tests::setup;
+        let (mut h, mut bus) = setup("pram-wall", None);
+        let cabin = Arc::get_mut(&mut bus.cabin).unwrap();
+        let place = |cabin: &Cabin, x: f32, y: f32, rot: f32| {
+            let mut s = cabin.seats[0].clone();
+            s.pos = Vec3::new(x, y, 0.49);
+            s.floor = s.pos;
+            s.rot = rot;
+            s.seated = false;
+            s.height = 0.0;
+            s.wheelchair = false;
+            s
+        };
+        cabin.seats = vec![
+            place(cabin, -0.631, 0.378, -90.0),
+            place(cabin, -0.421, -0.364, 90.0),
+            place(cabin, -0.893, 0.784, 90.0),
+            place(cabin, -0.526, 1.083, -120.0),
+        ];
+        for d in cabin.entries.iter_mut().chain(&mut cabin.exits) {
+            d.inside = Vec3::new(1.222, 0.007, 0.44);
+        }
+        let cabin = &bus.cabin;
+        assert!(!place_fits(Carry::Pram, &cabin.seats[0], cabin), "facing the wall");
+        assert!(place_fits(Carry::Pram, &cabin.seats[1], cabin));
+        assert!(place_fits(Carry::Pram, &cabin.seats[2], cabin));
+        assert!(!place_fits(Carry::Pram, &cabin.seats[3], cabin));
+        // turned round at the wall places: the pram across the saloon, inside
+        let yaw = riding_yaw(Carry::Pram, &cabin.seats[0], cabin);
+        assert!((yaw - 90f64.to_radians()).abs() < 1e-9, "{yaw}");
+        let yaw = riding_yaw(Carry::Pram, &cabin.seats[3], cabin);
+        assert!((yaw - 60f64.to_radians()).abs() < 1e-9, "{yaw}");
+        // a place that already fits keeps its facing, and so does a bay
+        let yaw = riding_yaw(Carry::Pram, &cabin.seats[1], cabin);
+        assert!((yaw - 90f64.to_radians()).abs() < 1e-9, "{yaw}");
+        // the reservation prefers a place the pram fits in over the nearer
+        // wall-facing one: with the nearest fitting place taken, it takes the
+        // farther fitting one, not the place against the wall
+        h.seats.insert(bus.id, vec![false, true, false, false]);
+        assert_eq!(
+            h.reserve_room(Carry::Pram, bus.id, &cabin.seats, &[], cabin),
+            Some(2)
+        );
     }
 
     #[test]

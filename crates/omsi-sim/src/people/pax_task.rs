@@ -151,7 +151,8 @@ impl PeopleSim {
                     .and_then(|k| bn.cabin.seats.get(k))
                     .and_then(|s| bn.cabin.omsi_nearest(s.pos, &all, false, true, None, None));
                 let entry_door = self.pax(i).unwrap().door;
-                let wheelchair = self.wheelchair(i);
+                let (wheelchair, carry) = (self.wheelchair(i), self.people[i].carry);
+                let yaw = seat.as_ref().map(|s| super::belongings::riding_yaw(carry, s, &bn.cabin));
                 let p = self.pax_mut(i).unwrap();
                 p.pax_state = 1.0;
                 p.km_start = km;
@@ -298,7 +299,7 @@ impl PeopleSim {
                         p.pos = s.pos.as_dvec3();
                         p.pax_state = 0.0;
                     }
-                    p.yaw = (s.rot as f64).to_radians();
+                    p.yaw = yaw.unwrap_or_else(|| (s.rot as f64).to_radians());
                 }
                 p.room = OUTSIDE_ROOM;
                 p.reach = false;
@@ -658,7 +659,8 @@ impl PeopleSim {
                             .collect();
                         let short =
                             self.short_rides_stand && short_ride(p.dest.as_deref(), p.ride_km);
-                        let place = if self.people[i].carry == Carry::Wheelchair {
+                        let carry = self.people[i].carry;
+                        let place = if carry == Carry::Wheelchair {
                             if !bn.cabin.accessible {
                                 None
                             } else if bn.cabin.has_bay() {
@@ -666,10 +668,10 @@ impl PeopleSim {
                                 self.reserve_bay(bn.id, &bn.cabin.seats, &off)
                             } else {
                                 // no bay declared: the old standing place by a door
-                                self.reserve_room(bn.id, &bn.cabin.seats, &off, &bn.cabin)
+                                self.reserve_room(carry, bn.id, &bn.cabin.seats, &off, &bn.cabin)
                             }
-                        } else if self.people[i].carry.needs_space() {
-                            self.reserve_room(bn.id, &bn.cabin.seats, &off, &bn.cabin)
+                        } else if carry.needs_space() {
+                            self.reserve_room(carry, bn.id, &bn.cabin.seats, &off, &bn.cabin)
                         } else if short {
                             self.reserve_by_a_door(bn.id, &bn.cabin.seats, &off, &bn.cabin.exits)
                         } else {
