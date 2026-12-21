@@ -1,5 +1,8 @@
 //! The relay by interest: a host passes each player's state on at the full rate only to
 //! the players near it (`NEAR_M`); a player farther away gets it `FAR_HZ` times a second.
+//! A game that says in its hello that it reads them (`BATCH_V1`) gets the states due to it
+//! in one datagram (`BATCH_MAGIC`) instead of one each: near one another, 16 drivers had
+//! cost the server 4,800 datagrams a second, each with its own 28 bytes of IP and UDP.
 //! Measured on the dedicated server (`relay_traffic_by_player_count`): with 16 drivers it
 //! sent every state to everyone, some 4,800 datagrams a second, whether they drove side by
 //! side or 5 km apart. Nothing changes on the wire: the states are the same, only fewer of
@@ -21,6 +24,55 @@ pub(crate) fn near(from: Option<(f64, f64)>, to: Option<(f64, f64)>) -> bool {
         (Some(a), Some(b)) => (a.0 - b.0).hypot(a.1 - b.1) <= NEAR_M,
         _ => true,
     }
+}
+
+/// The hello's word for a game that reads several states in one datagram.
+pub(crate) const BATCH_V1: &str = "batch-v1";
+/// A datagram of states: this byte, their count, then each as `u16` length (LE) and the
+/// state datagram as it came.
+pub const BATCH_MAGIC: u8 = 0xC8;
+
+/// The states of `queued` in as few datagrams as `MAX_DATAGRAM` allows (a state too big
+/// for a batch goes alone, as it came).
+pub(crate) fn batches(queued: &[Vec<u8>]) -> Vec<Vec<u8>> {
+    let mut out: Vec<Vec<u8>> = Vec::new();
+    let mut cur: Vec<u8> = Vec::new();
+    for state in queued {
+        if 4 + state.len() > MAX_DATAGRAM || state.len() > u16::MAX as usize {
+            out.push(state.clone());
+            continue;
+        }
+        if !cur.is_empty() && (cur.len() + 2 + state.len() > MAX_DATAGRAM || cur[1] == u8::MAX) {
+            out.push(std::mem::take(&mut cur));
+        }
+        if cur.is_empty() {
+            cur = vec![BATCH_MAGIC, 0];
+        }
+        cur[1] += 1;
+        cur.extend_from_slice(&(state.len() as u16).to_le_bytes());
+        cur.extend_from_slice(state);
+    }
+    if !cur.is_empty() {
+        out.push(cur);
+    }
+    out
+}
+
+/// The states a batch holds (None: not a whole batch).
+pub(crate) fn unbatch(data: &[u8]) -> Option<Vec<&[u8]>> {
+    let (&magic, rest) = data.split_first()?;
+    let (&n, mut rest) = rest.split_first()?;
+    if magic != BATCH_MAGIC {
+        return None;
+    }
+    let mut states = Vec::with_capacity(n as usize);
+    for _ in 0..n {
+        let len = u16::from_le_bytes([*rest.first()?, *rest.get(1)?]) as usize;
+        let state = rest.get(2..2 + len)?;
+        states.push(state);
+        rest = &rest[2 + len..];
+    }
+    rest.is_empty().then_some(states)
 }
 
 fn place(peer: &Peer) -> Option<(f64, f64)> {
@@ -57,7 +109,11 @@ impl LanSession {
                 }
                 peer.relayed.insert(id, now);
             }
-            to.push(addr);
+            if peer.batch {
+                peer.outbox.push(data.to_vec());
+            } else {
+                to.push(addr);
+            }
         }
         self.relay_held += held;
         for addr in to {
@@ -65,9 +121,59 @@ impl LanSession {
         }
     }
 
+    /// The states queued for the games that read batches, sent (host; after the datagrams
+    /// that came in were taken).
+    pub(super) fn flush_relayed(&mut self) {
+        let due: Vec<(SocketAddr, Vec<Vec<u8>>)> = self
+            .peers
+            .values_mut()
+            .filter(|p| !p.outbox.is_empty())
+            .filter_map(|p| {
+                let queued = std::mem::take(&mut p.outbox);
+                p.addr.map(|a| (a, queued))
+            })
+            .collect();
+        for (addr, queued) in due {
+            if queued.len() == 1 {
+                self.send(&queued[0], addr);
+                continue;
+            }
+            for datagram in batches(&queued) {
+                self.send(&datagram, addr);
+            }
+        }
+    }
+
+    /// A state, or a batch of them from the host.
+    pub(super) fn on_states(&mut self, data: &[u8], from: SocketAddr) {
+        if data[0] != BATCH_MAGIC {
+            return self.on_state(data, from);
+        }
+        if self.role != Role::Client || Some(from) != self.host {
+            return;
+        }
+        let Some(states) = unbatch(data) else { return };
+        for state in states {
+            if state.first() == Some(&wire::STATE_MAGIC) {
+                self.on_state(state, from);
+            }
+        }
+    }
+
     /// States a host held back from players far away since the session began.
     pub fn relay_held(&self) -> u64 {
         self.relay_held
+    }
+
+    /// The other players' states taken in since the session began.
+    pub fn states_in(&self) -> u64 {
+        self.states_in
+    }
+
+    /// Whether to ask the host for states in batches (on unless OMSI_NO_STATE_BATCH; before
+    /// joining: the hello asks).
+    pub fn set_reads_batches(&mut self, on: bool) {
+        self.reads_batches = on;
     }
 }
 
@@ -81,5 +187,34 @@ mod tests {
         assert!(!near(Some((0.0, 0.0)), Some((1_500.0, 1_500.0))));
         assert!(near(None, Some((9_000.0, 0.0))));
         assert!(near(Some((0.0, 0.0)), None));
+    }
+
+    #[test]
+    fn states_go_in_batches_that_fit_a_datagram_and_come_out_as_they_went() {
+        let states: Vec<Vec<u8>> = (0..100u8)
+            .map(|i| {
+                let mut s = vec![wire::STATE_MAGIC];
+                s.extend(std::iter::repeat_n(i, 40 + i as usize % 7));
+                s
+            })
+            .collect();
+        let out = batches(&states);
+        assert!(out.len() >= 3 && out.len() <= 5, "{} datagrams", out.len());
+        assert!(out.iter().all(|d| d.len() <= MAX_DATAGRAM));
+        let back: Vec<Vec<u8>> = out
+            .iter()
+            .flat_map(|d| unbatch(d).unwrap())
+            .map(|s| s.to_vec())
+            .collect();
+        assert_eq!(back, states);
+        // a cut or padded batch is no batch
+        let one = &out[0];
+        assert!(unbatch(&one[..one.len() - 1]).is_none());
+        let mut longer = one.clone();
+        longer.push(0);
+        assert!(unbatch(&longer).is_none());
+        // a state too big for a batch goes alone
+        let big = vec![wire::STATE_MAGIC; MAX_DATAGRAM - 2];
+        assert_eq!(batches(std::slice::from_ref(&big)), vec![big]);
     }
 }

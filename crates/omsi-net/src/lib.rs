@@ -1276,6 +1276,10 @@ pub struct Peer {
     /// When each player far from this one last had a state passed on to it (host side,
     /// see `interest`).
     relayed: HashMap<u32, Instant>,
+    /// The player's game reads several states in one datagram (its hello said
+    /// `interest::BATCH_V1`), and the states queued for it this frame (host side).
+    batch: bool,
+    outbox: Vec<Vec<u8>>,
 }
 
 /// The connections counted (`Peer::conn`, from 1).
@@ -1314,6 +1318,8 @@ impl Peer {
             conn: CONNECTIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1,
             joined: now,
             relayed: HashMap::new(),
+            batch: false,
+            outbox: Vec::new(),
         }
     }
 
@@ -1441,6 +1447,10 @@ pub struct LanSession {
     stats: RefCell<traffic_stats::TrafficStats>,
     /// States held back from players far away (see `interest`).
     relay_held: u64,
+    /// States taken in (each player's newest, wherever they came from).
+    states_in: u64,
+    /// Whether the hello asks the host for states in batches (`interest::BATCH_V1`).
+    reads_batches: bool,
     recv_budget_hits: u32,
     recv_budget_last_log: Option<Instant>,
     /// The shared world (see `world`): frames, descriptions and handed-over passengers
@@ -1614,6 +1624,8 @@ impl LanSession {
             recv_budget_last_log: None,
             stats: Default::default(),
             relay_held: 0,
+            states_in: 0,
+            reads_batches: !omsi_cfg::flags::OMSI_NO_STATE_BATCH.is_set(),
             world_in: Vec::new(),
             traffic: Default::default(),
             var_sender: vars::VarSender::default(),
@@ -2354,8 +2366,15 @@ impl LanSession {
             let extended = endpoint.map(|ep| format!("{msg}|badge-v2|{ep}"));
             let hello = extended
                 .as_deref()
-                .filter(|m| m.len() <= MAX_DATAGRAM)
+                .filter(|m| m.len() + 9 <= MAX_DATAGRAM)
                 .unwrap_or(&msg);
+            // (last: a host that does not know the word reads the fields before it alone)
+            let batch = if self.reads_batches {
+                interest::BATCH_V1
+            } else {
+                "-"
+            };
+            let hello = format!("{hello}|{batch}");
             self.send(hello.as_bytes(), h);
         }
     }
@@ -2421,6 +2440,7 @@ impl LanSession {
         }
         let mut gone = Vec::new();
         self.receive(&mut gone);
+        self.flush_relayed();
         if self.role == Role::Client {
             self.host_seen = Instant::now();
         }
@@ -2487,6 +2507,7 @@ impl LanSession {
             self.send_own(dt, mine);
         }
         self.receive(&mut gone);
+        self.flush_relayed();
         self.log_traffic_stats();
         self.traffic_flush();
         let peers: Vec<u32> = self.peers.keys().copied().collect();
@@ -2852,8 +2873,8 @@ impl LanSession {
                 self.on_world_datagram(&data, from, n);
                 continue;
             }
-            if data[0] == wire::STATE_MAGIC {
-                self.on_state(&data, from);
+            if data[0] == wire::STATE_MAGIC || data[0] == interest::BATCH_MAGIC {
+                self.on_states(&data, from);
                 continue;
             }
             if data[0] == sounds::MAGIC {
@@ -3184,6 +3205,7 @@ impl LanSession {
         }
         peer.history.push_back((now, state.clone()));
         peer.pose.set_state(state);
+        self.states_in += 1;
         if self.role == Role::Host {
             self.relay_state(data, id);
         }
@@ -3579,6 +3601,7 @@ impl LanSession {
             if p.hwid.is_none() {
                 p.hwid = hwid;
             }
+            p.batch = parts.iter().skip(15).any(|f| *f == interest::BATCH_V1);
         }
         self.send_welcome(
             id,

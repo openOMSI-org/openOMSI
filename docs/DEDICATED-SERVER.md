@@ -68,8 +68,10 @@ openomsi-server <OMSI2 folder> <server.cfg> [--free-roam] [--ticks N]
 The server passes each player's state (position, speed, doors, about 20 times a second) on
 at the full rate only to the players within 2 km of that bus. Players farther away get it 4
 times a second: the city map and the players list still follow it, and a bus coming closer
-is back at the full rate with its next state. The states themselves are unchanged, so every
-game version that can join can still join.
+is back at the full rate with its next state. A game that says in its hello that it reads
+them gets the states due to it packed in one datagram instead of one each; an older game (or
+one started with `OMSI_NO_STATE_BATCH`) gets them one by one as before, so every game version
+that can join can still join.
 
 `OMSI_NET_STATS=<seconds>` has the server (or a game hosting a session) log what it sent and
 received in that time, by kind of message. The relay's own measure, with 2 to 16 moving
@@ -79,6 +81,7 @@ drivers near one another and 5 km apart:
 cargo test -p omsi-server --test native_process_relay -- --ignored --nocapture relay_traffic
 ```
 
-With 16 drivers it gave, before the relay by interest, some 4,800 datagrams (about 196 KB) a
-second from the server whether they drove side by side or 5 km apart; spread out, about
-1,000 (44 KB) a second now. Side by side it is still every state to everyone.
+With 16 drivers the server sent some 4,800 datagrams (about 196 KB) a second, whether they
+drove side by side or 5 km apart. Now it sends about 500 a second side by side and 300 spread
+out; with the 28 bytes of IP and UDP each datagram carries, side by side that is about a third
+less on the wire.

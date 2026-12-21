@@ -882,6 +882,73 @@ fn a_far_driver_gets_fewer_states_and_still_sees_everyone() {
         std::thread::sleep(Duration::from_millis(20));
     }
     assert!(everyone(&clients), "all three must see the other two");
+    let before: Vec<u64> = clients.iter().map(|(s, _)| s.states_in()).collect();
+    let start = Instant::now();
+    let mut frame = Instant::now();
+    while start.elapsed() < Duration::from_secs(4) {
+        let dt = frame.elapsed().as_secs_f32();
+        frame = Instant::now();
+        for (s, p) in clients.iter_mut() {
+            p.x += 5.0 * dt as f64;
+            s.tick(dt, p);
+        }
+        std::thread::sleep(Duration::from_millis(30));
+    }
+    let near = clients[0].0.states_in() - before[0];
+    let far = clients[2].0.states_in() - before[2];
+    assert!(
+        near > 40,
+        "the near driver gets the states of the other two ({near})"
+    );
+    assert!(
+        (far as f64) < near as f64 * 0.6,
+        "the far driver gets fewer: far {far}, near {near}"
+    );
+    assert!(everyone(&clients), "and still sees both");
+    for (s, _) in clients.iter_mut() {
+        s.leave();
+    }
+}
+
+/// Batches (`omsi_net::interest::BATCH_V1`) only for the games that ask for them: a game that
+/// does not (an older version, or OMSI_NO_STATE_BATCH) gets every state on its own and never
+/// a batch, the others get theirs packed - and all eight see all the others move.
+#[test]
+fn batches_go_only_to_the_games_that_ask_and_everyone_keeps_moving() {
+    let players = 8;
+    let (mut server, addr) = start_fixture(players);
+    let world = WorldInfo {
+        map: "Maps/Fixture/global.cfg".into(),
+        date: "1989-05-30".into(),
+        time: 9.0 * 3600.0,
+        ..Default::default()
+    };
+    let mut clients: Vec<(LanSession, Pose)> = (0..players)
+        .map(|i| {
+            let name = format!("p{i}");
+            let mut s = LanSession::join_addr(vec![addr], None, &name, world.clone()).unwrap();
+            // the first plays an older game
+            s.set_reads_batches(i != 0);
+            (s, driver(&name, i as f64 * 20.0))
+        })
+        .collect();
+    let everyone = |clients: &[(LanSession, Pose)]| {
+        clients.iter().all(|(s, _)| {
+            s.connected && s.peers().filter(|p| p.has_info && p.has_pose).count() == players - 1
+        })
+    };
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while Instant::now() < deadline && !everyone(&clients) {
+        if let Some(status) = server.process.try_wait().unwrap() {
+            panic!("native server exited: {status}");
+        }
+        for (s, p) in clients.iter_mut() {
+            s.tick(0.05, p);
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(everyone(&clients), "all eight must see the other seven");
+    let before: Vec<u64> = clients.iter().map(|(s, _)| s.states_in()).collect();
     for (s, _) in &clients {
         let _ = s.take_traffic_stats();
     }
@@ -896,25 +963,27 @@ fn a_far_driver_gets_fewer_states_and_still_sees_everyone() {
         }
         std::thread::sleep(Duration::from_millis(30));
     }
-    let states = |s: &LanSession| {
-        let t = s.take_traffic_stats();
-        t.received
+    let batches = |s: &LanSession| {
+        s.take_traffic_stats()
+            .received
             .iter()
-            .filter(|(k, _)| k.name() == "state")
+            .filter(|(k, _)| k.name() == "state-batch")
             .map(|(_, c)| c.packets)
             .sum::<u64>()
     };
-    let near = states(&clients[0].0);
-    let far = states(&clients[2].0);
-    assert!(
-        near > 40,
-        "the near driver gets the states of the other two ({near})"
+    assert_eq!(
+        batches(&clients[0].0),
+        0,
+        "the older game never gets a batch"
     );
-    assert!(
-        (far as f64) < near as f64 * 0.6,
-        "the far driver gets fewer: far {far}, near {near}"
-    );
-    assert!(everyone(&clients), "and still sees both");
+    let packed: u64 = clients[1..].iter().map(|(s, _)| batches(s)).sum();
+    assert!(packed > 0, "the others get batches");
+    for (i, (s, _)) in clients.iter().enumerate() {
+        let got = s.states_in() - before[i];
+        // seven players at up to 20 states a second for 4 s: well over a hundred each
+        assert!(got > 100, "player {i} took only {got} states");
+    }
+    assert!(everyone(&clients), "and still sees everyone");
     for (s, _) in clients.iter_mut() {
         s.leave();
     }
