@@ -4292,3 +4292,5 @@
 "50 fps": "50 bilder/s"
 "Calmer screen wheel at speed": "Lugnare skärmratt i hög fart"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "Skärmratten och lutningsstyrningen svänger bussen mindre ju fortare den kör"
+"Drag the OMSI 2 folder into {path}.": "Dra mappen OMSI 2 till {path}."
+"A file manager on the phone cannot write into {path}: copy it from a computer over the USB cable instead.": "En filhanterare i telefonen kan inte skriva till {path}: kopiera i stället från en dator med USB-kabeln."
