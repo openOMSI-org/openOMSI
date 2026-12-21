@@ -990,13 +990,12 @@ impl Renderer {
         let hdr_format = wgpu::TextureFormat::Rgba16Float;
         let (shadows, options) = build_shadow_maps(&device, &scene, options, leave_out_enhanced);
         let defaults = defaults::build(&device, &queue, options.anisotropy)?;
-        let (coronas, corona_texture) =
+        let (coronas, _) =
             coronas::Coronas::new(&device, &queue, &scene, &defaults.stand_in_texture);
         let precip = crate::passes::PrecipMap::new(&device);
         let flakes = crate::precip::FlakeAtlas::new(&device, &queue);
         let snow = coronas::Precip::snow(&device, &scene.camera_layout, &precip.view, &flakes);
         let rain = coronas::Precip::rain(&device, &scene.camera_layout, &precip.view, &flakes);
-        drop(corona_texture);
         let sky = sky::SkyBase::new(&device, &queue, &scene.camera_layout, !leave_out_enhanced);
         report(1);
         let sky_pipelines = sky.pipeline_base();
@@ -1058,7 +1057,7 @@ impl Renderer {
         let rt = options.ray_tracing.then(|| rt::RayTracer::new(&device));
         let cookie_atlas = cookies::CookieAtlas::new();
         report(4);
-        let renderer = Renderer {
+        Ok(Renderer {
             mirror_visibility: mirror_occlusion::Visibility::new(&scene),
             sun_sight: crate::lighting::SunSight::new(&device),
             targets: Targets {
@@ -1250,19 +1249,7 @@ impl Renderer {
             frame_draws: (0, 0),
             profiling: omsi_cfg::flags::OMSI_PROFILE.is_set(),
             draw_audit_at: std::time::Instant::now(),
-            encoding_pool: if omsi_cfg::flags::OMSI_NO_RENDER_POOL.is_set() {
-                None
-            } else {
-                let workers = std::thread::available_parallelism()
-                    .map(|n| n.get() / 2)
-                    .unwrap_or(2)
-                    .clamp(2, 8);
-                rayon::ThreadPoolBuilder::new()
-                    .num_threads(workers)
-                    .thread_name(|i| format!("omsi-render-{i}"))
-                    .build()
-                    .ok()
-            },
+            encoding_pool: build_encoding_pool(),
             cull_restrict: None,
             pending_meshes: Default::default(),
             pending_skin: Default::default(),
@@ -1270,9 +1257,23 @@ impl Renderer {
             freed: std::cell::OnceCell::new(),
             rt,
             mesh_pages: false,
-        };
-        Ok(renderer)
+        })
     }
+}
+
+fn build_encoding_pool() -> Option<rayon::ThreadPool> {
+    if omsi_cfg::flags::OMSI_NO_RENDER_POOL.is_set() {
+        return None;
+    }
+    let workers = std::thread::available_parallelism()
+        .map(|n| n.get() / 2)
+        .unwrap_or(2)
+        .clamp(2, 8);
+    rayon::ThreadPoolBuilder::new()
+        .num_threads(workers)
+        .thread_name(|i| format!("omsi-render-{i}"))
+        .build()
+        .ok()
 }
 
 fn build_shadow_maps(
