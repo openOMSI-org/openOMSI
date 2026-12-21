@@ -131,6 +131,20 @@ fn malformed_mips_are_not_mistaken_for_memory_pressure() {
 }
 
 #[test]
+fn exhausted_gpu_reuses_preallocated_stand_in_without_new_allocation() {
+    let renderer = renderer(true);
+    let mut scene = renderer.new_scene();
+    let data = picture(64, 64);
+    let _limit = AllocationLimit::set(0);
+    // Worker prepare_texture declines to allocate an invalid stand-in when OOM.
+    assert!(prepare_texture(&renderer.device, &renderer.queue, &data).is_none());
+    // Main upload path falls back to Renderer's pre-allocated 1x1 stand-in safely.
+    let id = renderer.add_texture_data(&mut scene, &data);
+    assert_eq!(scene.texture_size_of(id), Some((1, 1)));
+    assert_eq!(scene.texture_bytes_of(id), 0);
+}
+
+#[test]
 #[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
 fn memory_pressure_keeps_colour_and_cutout_alpha_on_the_gpu() {
     let mut renderer = renderer(false);

@@ -12,6 +12,7 @@ pub(crate) struct Defaults {
     pub white_texture: GpuTexture,
     pub black_texture: GpuTexture,
     pub flat_normal_texture: GpuTexture,
+    pub stand_in_texture: GpuTexture,
 }
 
 pub(crate) fn build(device: &wgpu::Device, queue: &wgpu::Queue, anisotropy: u16) -> Defaults {
@@ -39,6 +40,7 @@ pub(crate) fn build(device: &wgpu::Device, queue: &wgpu::Queue, anisotropy: u16)
         &omsi_texture::Image::solid([128, 128, 255, 255]),
         false,
     );
+    let stand_in_texture = crate::resources::stand_in_texture(device, queue);
     Defaults {
         sampler,
         clamp_sampler,
@@ -47,5 +49,6 @@ pub(crate) fn build(device: &wgpu::Device, queue: &wgpu::Queue, anisotropy: u16)
         white_texture,
         black_texture,
         flat_normal_texture,
+        stand_in_texture,
     }
 }

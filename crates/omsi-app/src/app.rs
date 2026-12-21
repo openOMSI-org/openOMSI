@@ -770,7 +770,9 @@ impl App {
                     let textures = texture_budget(video);
                     w.set_texture_budget(textures);
                     w.set_video_memory_limit(video);
-                    w.set_texture_memory_saver(self.settings.texture_vram_saver);
+                    w.set_texture_memory_saver(effective_texture_memory_saver(
+                        self.settings.texture_vram_saver,
+                    ));
                     log::info!(
                         "texture budget: {:.0} MB, video memory: {:.0} MB (0 = the driver's budget)",
                         textures as f64 / 1e6,

@@ -1226,6 +1226,7 @@ impl Renderer {
             white_texture: defaults.white_texture,
             black_texture: defaults.black_texture,
             flat_normal_texture: defaults.flat_normal_texture,
+            stand_in_texture: defaults.stand_in_texture,
             format,
             shadow_blobs: options.shadow_blobs,
             options,

@@ -701,6 +701,7 @@ impl Gpu {
     /// with thousands of errors and took the frame rate down with it (#217). A failed one
     /// is None: nothing draws from it, and the next upload tries again.
     fn vertex_buffer(device: &wgpu::Device, size: u64, mapped: bool) -> Option<wgpu::Buffer> {
+        let internal = device.push_error_scope(wgpu::ErrorFilter::Internal);
         let oom = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
         let valid = device.push_error_scope(wgpu::ErrorFilter::Validation);
         let buf = device.create_buffer(&wgpu::BufferDescriptor {
@@ -711,7 +712,8 @@ impl Gpu {
         });
         let invalid = pollster::block_on(valid.pop());
         let out_of_memory = pollster::block_on(oom.pop());
-        match invalid.or(out_of_memory) {
+        let internal_err = pollster::block_on(internal.pop());
+        match invalid.or(out_of_memory).or(internal_err) {
             None => Some(buf),
             Some(e) => {
                 log::warn!("omsi-ui: a vertex buffer of {size} bytes could not be made: {e}");
@@ -727,6 +729,7 @@ impl Gpu {
         (w, h): (u32, u32),
         format: wgpu::TextureFormat,
     ) -> Option<wgpu::TextureView> {
+        let internal = device.push_error_scope(wgpu::ErrorFilter::Internal);
         let oom = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
         let valid = device.push_error_scope(wgpu::ErrorFilter::Validation);
         let t = device.create_texture(&wgpu::TextureDescriptor {
@@ -746,7 +749,8 @@ impl Gpu {
         let view = t.create_view(&Default::default());
         let invalid = pollster::block_on(valid.pop());
         let out_of_memory = pollster::block_on(oom.pop());
-        match invalid.or(out_of_memory) {
+        let internal_err = pollster::block_on(internal.pop());
+        match invalid.or(out_of_memory).or(internal_err) {
             None => {
                 self.failed_target = None;
                 Some(view)
