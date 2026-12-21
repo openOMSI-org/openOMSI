@@ -122,6 +122,8 @@ mod tests;
 #[rustfmt::skip]
 mod population_limit_tests;
 #[cfg(test)]
+mod stop_range_tests;
+#[cfg(test)]
 #[rustfmt::skip]
 mod ticket_hook_tests;
 #[cfg(test)]
