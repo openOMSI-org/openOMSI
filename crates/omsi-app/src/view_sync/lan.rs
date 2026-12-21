@@ -63,6 +63,11 @@ impl LanView {
         self.prefetching = None;
     }
 
+    /// Whether the last frame found the frame rate struggling (`omsi_lan::others::Budget`).
+    pub(crate) fn struggling(&self) -> bool {
+        self.budget.struggling()
+    }
+
     /// The figure player `id` is drawn as: the one at their wheel, which their avatar on
     /// foot wears too (`sync_remote_walkers`).
     pub(crate) fn figure_type(&self, id: u32) -> Option<Arc<omsi_sim::human::HumanType>> {

@@ -86,6 +86,7 @@ impl App {
                 .and_then(|p| p.driver.as_ref())
                 .map(|d| d.human_type().def.path.clone()),
             drawn: self.world.is_some() && self.renderer.is_some() && self.scene.is_some(),
+            struggling: self.gfx.sim_view.lan.struggling(),
         };
         let config = self.args.lan_config();
         if lan.role == omsi_net::Role::Host {
