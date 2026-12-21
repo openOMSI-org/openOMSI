@@ -246,7 +246,10 @@ const STAND_IN_DESC: wgpu::TextureDescriptor<'static> = wgpu::TextureDescriptor 
 
 /// Checked creation of the 1x1 grey stand-in: returns None when the device is already out
 /// of memory or lost so we never call write_texture/create_view on an invalid texture handle.
-fn try_stand_in_texture(device: &wgpu::Device, queue: &wgpu::Queue) -> Option<GpuTexture> {
+pub(crate) fn try_stand_in_texture(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+) -> Option<GpuTexture> {
     let texture = try_create_texture(device, &STAND_IN_DESC)?;
     let info = wgpu::TexelCopyTextureInfo {
         texture: &texture,
@@ -261,13 +264,6 @@ fn try_stand_in_texture(device: &wgpu::Device, queue: &wgpu::Queue) -> Option<Gp
     };
     queue.write_texture(info, &[128, 128, 128, 255], layout, STAND_IN_DESC.size);
     Some(GpuTexture::new(texture, (1, 1), 0))
-}
-
-/// A texture that could not be made, drawn as one plain grey texel (its slot counts no
-/// bytes; the next upload of that picture tries again).
-pub(crate) fn stand_in_texture(device: &wgpu::Device, queue: &wgpu::Queue) -> GpuTexture {
-    try_stand_in_texture(device, queue)
-        .unwrap_or_else(|| GpuTexture::new(device.tracked_texture(&STAND_IN_DESC), (1, 1), 0))
 }
 
 /// Bytes of a texture of `format` with `levels` mip levels.
@@ -395,7 +391,7 @@ pub(crate) fn upload_texture(
     queue: &wgpu::Queue,
     img: &omsi_texture::Image,
     mipmaps: bool,
-) -> GpuTexture {
+) -> Option<GpuTexture> {
     upload_texture_format(
         device,
         queue,
@@ -411,7 +407,7 @@ pub(crate) fn upload_texture_format(
     img: &omsi_texture::Image,
     mipmaps: bool,
     format: wgpu::TextureFormat,
-) -> GpuTexture {
+) -> Option<GpuTexture> {
     let mip_count = if mipmaps {
         (32 - img.width.max(img.height).leading_zeros()).max(1)
     } else {
@@ -422,7 +418,7 @@ pub(crate) fn upload_texture_format(
         height: img.height,
         depth_or_array_layers: 1,
     };
-    let Some(texture) = try_create_texture(
+    let texture = try_create_texture(
         device,
         &wgpu::TextureDescriptor {
             label: None,
@@ -434,9 +430,7 @@ pub(crate) fn upload_texture_format(
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         },
-    ) else {
-        return stand_in_texture(device, queue);
-    };
+    )?;
     // CPU box-filter mip chain
     let mut level: Vec<u8> = img.rgba.clone();
     let (mut w, mut h) = (img.width, img.height);
@@ -493,13 +487,13 @@ pub(crate) fn upload_texture_format(
         h = nh;
     }
     let view = texture.create_view(&Default::default());
-    GpuTexture {
+    Some(GpuTexture {
         texture,
         view,
         size: (img.width, img.height),
         bytes: texture_bytes(format, img.width, img.height, mip_count),
         generation: next_gen(),
-    }
+    })
 }
 
 /// A texture bigger than the graphics chip takes (`max` texels a side - 16384 on most, 2048
@@ -633,7 +627,7 @@ impl Renderer {
         let t = if mipmaps && img.width > 1 && img.height > 1 {
             self.upload_texture_gpu_mips(img)
         } else {
-            upload_texture(&self.device, &self.queue, img, false)
+            self.upload_texture_or_stand_in(img, false)
         };
         scene.textures.push(t);
         scene.textures.len() - 1
@@ -647,7 +641,8 @@ impl Renderer {
             img,
             false,
             wgpu::TextureFormat::Rgba8Unorm,
-        );
+        )
+        .unwrap_or_else(|| self.stand_in());
         scene.textures.push(texture);
         scene.textures.len() - 1
     }
@@ -686,7 +681,7 @@ impl Renderer {
             if mipmaps {
                 self.upload_texture_gpu_mips(&image)
             } else {
-                upload_texture(&self.device, &self.queue, &image, false)
+                self.upload_texture_or_stand_in(&image, false)
             }
         };
         scene.textures.push(texture);
@@ -870,6 +865,15 @@ impl Renderer {
         // RGBA gets its chain on the GPU (a picture with levels of its own was made by
         // `prepare_texture` above); the picture is borrowed, not copied
         self.upload_rgba_gpu_mips(w, h, &data.levels[0])
+    }
+
+    /// Upload an sRGB image or fall back to the shared pre-allocated stand-in on OOM.
+    pub(crate) fn upload_texture_or_stand_in(
+        &self,
+        img: &omsi_texture::Image,
+        mipmaps: bool,
+    ) -> GpuTexture {
+        upload_texture(&self.device, &self.queue, img, mipmaps).unwrap_or_else(|| self.stand_in())
     }
 
     /// Reuse the pre-allocated 1x1 grey stand-in without allocating on an exhausted GPU.

@@ -54,6 +54,7 @@ impl Coronas {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         scene: &SceneBase,
+        stand_in: &GpuTexture,
     ) -> (Coronas, GpuTexture) {
         // corona sprite: soft radial falloff
         let cs = 64u32;
@@ -73,7 +74,10 @@ impl Coronas {
                 corona_img.rgba[o..o + 4].copy_from_slice(&[v as u8, v as u8, v as u8, 255]);
             }
         }
-        let corona_texture = upload_texture(device, queue, &corona_img, false);
+        let fallback =
+            || GpuTexture::showing(stand_in.texture.clone(), stand_in.view.clone(), (1, 1));
+        let corona_texture =
+            upload_texture(device, queue, &corona_img, false).unwrap_or_else(&fallback);
         let corona_sampler = clamped_linear_sampler(device);
         let corona_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("corona"),
@@ -105,7 +109,7 @@ impl Coronas {
                 puff.rgba[o..o + 4].copy_from_slice(&[255, 255, 255, a as u8]);
             }
         }
-        let puff_texture = upload_texture(device, queue, &puff, false);
+        let puff_texture = upload_texture(device, queue, &puff, false).unwrap_or_else(fallback);
         let smoke_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("smoke"),
             layout: &scene.corona_layout,

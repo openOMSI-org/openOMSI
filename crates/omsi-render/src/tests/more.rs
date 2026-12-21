@@ -475,7 +475,8 @@ fn vanilla_gl_build_omits_unused_enhanced_resources() {
             ..Default::default()
         },
         &|_| {},
-    );
+    )
+    .expect("test renderer build");
     assert!(renderer.hdr_pass.is_none());
     assert!(renderer.tone.probe.is_none());
     assert!(renderer.sky.cloud_shape_cpu.is_empty());
@@ -2206,7 +2207,8 @@ fn a_texture_the_card_refuses_is_drawn_plain_without_cutting_the_texture_budget(
     assert!(crate::resources::try_create_texture(&renderer.device, &empty).is_none());
     // the stand-in is a valid texture: a material made with it is no device error
     let mut scene = renderer.new_scene();
-    let t = crate::resources::stand_in_texture(&renderer.device, &renderer.queue);
+    let t = crate::resources::try_stand_in_texture(&renderer.device, &renderer.queue)
+        .expect("stand-in texture");
     assert_eq!((t.size, t.bytes), ((1, 1), 0));
     scene.textures.push(t);
     let id = scene.textures.len() - 1;
