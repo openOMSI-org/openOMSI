@@ -242,3 +242,12 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     }
     return vec4<f32>(motion_blur(in.uv, col), 1.0);
 }
+
+@fragment
+fn fs_bilinear(in: VsOut) -> @location(0) vec4<f32> {
+    let c = max(tap(in.uv), vec3<f32>(0.0));
+    if (p.src.w > 1.5) {
+        return vec4<f32>(select(pow((c + 0.055) / 1.055, vec3<f32>(2.4)), c / 12.92, c <= vec3<f32>(0.04045)), 1.0);
+    }
+    return vec4<f32>(c, 1.0);
+}

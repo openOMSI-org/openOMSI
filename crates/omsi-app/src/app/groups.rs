@@ -268,6 +268,7 @@ pub(crate) struct GfxState {
     /// The frame time the mirrors' count a frame follows (see `mirror_updates`).
     pub(crate) mirror_dt: f32,
     pub(crate) mirrors_seen: usize,
+    pub(crate) mirrors_planned: usize,
     /// Mirror pictures the last redraw took, for the performance details line.
     pub(crate) mirrors_drawn: usize,
     /// The mirrors the panels show, drawn every frame (kept for its room).

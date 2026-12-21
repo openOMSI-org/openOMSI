@@ -238,6 +238,8 @@ pub(crate) enum MirrorPick<'a> {
 pub(crate) struct MirrorDraw {
     /// Mirrors in the picture, the ones the refresh rate is shared between.
     pub(crate) seen: usize,
+    /// Pictures a round of them takes, with the mirrors they show.
+    pub(crate) planned: usize,
     /// Mirror pictures actually retaken by this call.
     pub(crate) drawn: usize,
 }
@@ -521,6 +523,7 @@ pub(crate) fn render_mirrors(
     }
     MirrorDraw {
         seen: seen.len(),
+        planned: plan.len(),
         drawn: batch.len(),
     }
 }
