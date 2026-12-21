@@ -151,8 +151,7 @@ impl PeopleSim {
                     .and_then(|k| bn.cabin.seats.get(k))
                     .and_then(|s| bn.cabin.omsi_nearest(s.pos, &all, false, true, None, None));
                 let entry_door = self.pax(i).unwrap().door;
-                let (wheelchair, carry) = (self.wheelchair(i), self.people[i].carry);
-                let yaw = seat.as_ref().map(|s| super::belongings::riding_yaw(carry, s, &bn.cabin));
+                let wheelchair = self.wheelchair(i);
                 let p = self.pax_mut(i).unwrap();
                 p.pax_state = 1.0;
                 p.km_start = km;
@@ -287,7 +286,8 @@ impl PeopleSim {
                     .seat
                     .and_then(|k| bn.cabin.seats.get(k))
                     .cloned();
-                let wheelchair = self.wheelchair(i);
+                let (wheelchair, carry) = (self.wheelchair(i), self.people[i].carry);
+                let yaw = seat.as_ref().map(|s| super::belongings::riding_yaw(carry, s, &bn.cabin));
                 let p = self.pax_mut(i).unwrap();
                 p.st = 0;
                 if let Some(s) = seat {

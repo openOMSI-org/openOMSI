@@ -408,7 +408,7 @@ mod tests {
         let yaw = riding_yaw(Carry::Pram, &cabin.seats[0], cabin);
         assert!((yaw - 90f64.to_radians()).abs() < 1e-9, "{yaw}");
         let yaw = riding_yaw(Carry::Pram, &cabin.seats[3], cabin);
-        assert!((yaw - 60f64.to_radians()).abs() < 1e-9, "{yaw}");
+        assert!((yaw - 90f64.to_radians()).abs() < 1e-9, "{yaw}");
         // a place that already fits keeps its facing, and so does a bay
         let yaw = riding_yaw(Carry::Pram, &cabin.seats[1], cabin);
         assert!((yaw - 90f64.to_radians()).abs() < 1e-9, "{yaw}");

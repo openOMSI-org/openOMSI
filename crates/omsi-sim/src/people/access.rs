@@ -520,7 +520,10 @@ mod tests {
         h.seats.insert(bus.id, vec![true, false, false]);
         // nobody else takes the bay: not a place, not room for a pram
         assert_eq!(h.reserve_place(bus.id, &places, &[]), Some(2));
-        assert_eq!(h.reserve_room(Carry::Pram, bus.id, &places, &[], &bus.cabin), None);
+        assert_eq!(
+            h.reserve_room(Carry::Pram, bus.id, &places, &[], &bus.cabin),
+            None
+        );
         assert_eq!(
             h.reserve_by_a_door(bus.id, &places, &[], &bus.cabin.exits),
             None
@@ -544,7 +547,13 @@ mod tests {
         cabin.seats.push(standing);
         assert!(!bus.cabin.has_bay());
         assert_eq!(
-            h.reserve_room(Carry::Wheelchair, bus.id, &bus.cabin.seats.clone(), &[], &bus.cabin),
+            h.reserve_room(
+                Carry::Wheelchair,
+                bus.id,
+                &bus.cabin.seats.clone(),
+                &[],
+                &bus.cabin
+            ),
             Some(1),
             "the old behaviour on an accessible bus with no bay"
         );

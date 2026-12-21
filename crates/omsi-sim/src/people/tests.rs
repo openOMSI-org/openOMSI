@@ -1271,15 +1271,15 @@ fn places_follow_their_own_variables() {
     let exits = std::mem::take(&mut cabin.exits);
     let entries = std::mem::replace(&mut cabin.entries, vec![pathless]);
     let cab = &cabin;
-    let a = h.reserve_room(BusId::Player, &cabin.seats, &[false; 4], cab);
-    let b = h.reserve_room(BusId::Player, &cabin.seats, &[false; 4], cab);
+    let a = h.reserve_room(Carry::Pram, BusId::Player, &cabin.seats, &[false; 4], cab);
+    let b = h.reserve_room(Carry::Pram, BusId::Player, &cabin.seats, &[false; 4], cab);
     assert_eq!(
         (a.min(b), a.max(b)),
         (Some(2), Some(3)),
         "a pram stands even with no door reachable"
     );
     assert_eq!(
-        h.reserve_room(BusId::Player, &cabin.seats, &[false; 4], cab),
+        h.reserve_room(Carry::Pram, BusId::Player, &cabin.seats, &[false; 4], cab),
         None,
         "never on a seat"
     );
