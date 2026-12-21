@@ -54,6 +54,7 @@ impl PeopleSim {
             entry.fill(false);
             exit.fill(false);
         }
+        self.check_ticket_inspection(buses, bus_ix, world, remove);
         // (`remove` as a mask, brought up to date with what was added to it before each
         // look: a search of the list per person was quadratic)
         let mut gone = std::mem::take(&mut self.scratch.gone);
@@ -89,6 +90,7 @@ impl PeopleSim {
                 self.scratch.refile_blocker(i, was, now);
             }
         }
+        self.finish_ticket_inspection(buses, bus_ix, world);
         self.merge_manual_door_requests(dt, buses);
         self.scratch.drop_blockers();
         self.scratch.gone = gone;
@@ -482,7 +484,8 @@ impl PeopleSim {
         p.clamp_open = false;
         p.clamp_left = false;
         p.clamp_x = -1e9;
-        p.moved = 0.0;
+        // (stepping back for a horn they walk in place of this: `make_room`)
+        p.moved = p.kerb_room.map_or(0.0, |r| r.walked());
         p.speed_des = 0.0;
         p.block = block;
         p.free_r = free_r;

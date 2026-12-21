@@ -191,6 +191,11 @@ pub struct RemoteVehicle {
 const SERVER_SCRIPT_EVERY: u32 = 4;
 
 impl RemoteVehicle {
+    /// Their horn sounds (as their game sends it, `FLAG_HORN`).
+    pub fn horn_on(&self) -> bool {
+        self.horn
+    }
+
     /// Same bus/schema authorization as scripttex, including compatible name mappings.
     pub fn freetex_subscription_table(&self) -> Option<u32> {
         if self.stand_in || self.fallback || (self.remote_schema.is_some() && self.vars.is_none()) {
@@ -460,6 +465,13 @@ fn write_status(lan: &LanSession, game: &LanGame, player: Option<&omsi_sim::Vehi
         "port": lan.local_addr().map(|a| a.port()),
         "session": omsi_net::session_hex(lan.session),
         "tunnel": tunnel_url(),
+        // (the way in from the internet as it is: starting, verifying, online, unverified,
+        // recovering, unavailable; the code and LAN work all along)
+        "tunnel_state": crate::gateway::tunnel_state().map(|(phase, _)| phase.as_str()),
+        "tunnel_problem": crate::gateway::tunnel_state().and_then(|(_, problem)| problem),
+        // (friends can join from anywhere: checked from outside and on the relay; not while
+        // the tunnel is unverified, recovering or its post failed)
+        "internet_ready": crate::gateway::internet_ready(),
         "connected": lan.connected,
         "rejected": lan.rejected,
         "warnings": lan.warnings,
@@ -526,8 +538,25 @@ fn relative_position(me: &omsi_sim::VehicleInstance, pose: &Pose) -> serde_json:
     serde_json::json!({ "key": key, "d": d })
 }
 
-/// The other players for the navigator and the city map (#1011, #1080); `my_id` is ours.
-pub fn nav_players(game: &LanGame, my_id: u32) -> Vec<NavPlayer> {
+/// Walkers with a live session pose but no RemoteVehicle to represent them.
+pub fn walkers_without_remote<'a>(
+    game: &'a LanGame,
+    lan: &'a LanSession,
+) -> impl Iterator<Item = &'a Pose> {
+    lan.peers()
+        .filter(|p| {
+            p.has_pose
+                && p.has_info
+                && p.pose.walker.is_some()
+                && !omsi_net::is_parked(p.pose.id)
+                && !game.remotes.contains_key(&p.pose.id)
+        })
+        .map(|p| &p.pose)
+}
+
+/// The other players for the navigator and the city map (#1011, #1080).
+pub fn nav_players(game: &LanGame, lan: &LanSession) -> Vec<NavPlayer> {
+    let my_id = lan.my_id;
     let bus_of = |id: u32| {
         game.remotes
             .get(&id)
@@ -547,6 +576,10 @@ pub fn nav_players(game: &LanGame, my_id: u32) -> Vec<NavPlayer> {
             )
         })
         .collect();
+    out.extend(
+        walkers_without_remote(game, lan)
+            .filter_map(|pose| nav_player(pose, &pose.name, (DVec3::ZERO, 0.0), my_id, bus_of)),
+    );
     // (always in the same order: the tags of two players close together do not swap)
     out.sort_by(|a, b| a.name.cmp(&b.name));
     out

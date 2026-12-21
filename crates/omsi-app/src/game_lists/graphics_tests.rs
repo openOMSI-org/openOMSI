@@ -37,29 +37,62 @@ fn closing_settings_with_a_new_frame_limit_offers_apply_or_cancel() {
         }),
     ];
     let options = ListKind::Options(0);
-    let confirm = ListKind::GraphicsConfirm(0);
     for (route, request_close) in routes {
-        for (action, expected) in [("graphics_cancel", 60), ("graphics_confirm", 45)] {
+        for (apply, expected) in [(false, 60), (true, 45)] {
             let mut saved = omsi_launcher_lib::get_settings().unwrap();
             saved["max_fps"] = json!(60);
             omsi_launcher_lib::save_settings(&saved).unwrap();
             let mut app =
                 crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
             app.settings.max_fps = 60;
+            app.perf.min_fps.lowered = vec![omsi_launcher_lib::optimise::Step {
+                key: "ssao",
+                to: json!(false),
+                apply: omsi_launcher_lib::optimise::Apply::Now,
+            }];
             app.open_game_menu();
             app.open_list(options.clone());
             dropdown_apply(&mut app, "pick max_fps 45");
             assert_eq!(app.settings.max_fps, 45, "{route}");
             assert_eq!(omsi_launcher_lib::get_settings().unwrap()["max_fps"], 60);
+            // (no menu row applies or discards any more, on any options tab)
+            for tab in 0..12 {
+                assert!(
+                    items(&app, &ListKind::Options(tab))
+                        .iter()
+                        .all(|(_, a)| a != "graphics_apply" && a != "graphics_discard"),
+                    "{route}"
+                );
+            }
 
             request_close(&mut app);
-            assert_eq!(app.menus.list_kind, Some(confirm.clone()), "{route}");
+            assert_eq!(app.menus.graphics_popup, Some(true), "{route}");
+            assert_eq!(app.menus.list_kind, Some(options.clone()), "{route}");
             assert!(app.menus.game_menu.is_some(), "{route}");
-            assert_eq!(run(&mut app, &confirm, action), Some(options.clone()));
-            app.close_game_menu();
-            assert!(app.menus.game_menu.is_none(), "{route}");
-            assert_eq!(app.settings.max_fps, expected, "{route}: {action}");
-            if action == "graphics_confirm" {
+            // (keep editing: popup gone, the edit still pending)
+            dismiss_graphics_popup(&mut app);
+            assert!(app.menus.graphics_popup.is_none(), "{route}");
+            assert!(app.menus.graphics_before.is_some(), "{route}");
+            assert_eq!(app.settings.max_fps, 45, "{route}");
+
+            request_close(&mut app);
+            assert_eq!(app.menus.graphics_popup, Some(true), "{route}");
+            graphics_popup_choice(&mut app, apply);
+            assert!(app.menus.graphics_popup.is_none(), "{route}");
+            assert!(app.menus.game_menu.is_none(), "{route}: the choice resumes");
+            assert!(
+                app.menus.chooser.is_none(),
+                "{route}: no list left over the game"
+            );
+            assert!(
+                app.menus.list_kind.is_none(),
+                "{route}: no list left over the game"
+            );
+            assert_eq!(app.settings.max_fps, expected, "{route}: apply={apply}");
+            if !apply {
+                assert_eq!(app.perf.min_fps.lowered.len(), 1, "{route}: the steps stay");
+            }
+            if apply {
                 assert!(matches!(
                     app.menus.graphics_apply,
                     Some(GraphicsApply::Queued)
@@ -76,7 +109,7 @@ fn closing_settings_with_a_new_frame_limit_offers_apply_or_cancel() {
             assert_eq!(
                 omsi_launcher_lib::get_settings().unwrap()["max_fps"],
                 expected,
-                "{route}: {action}"
+                "{route}: apply={apply}"
             );
         }
     }
@@ -96,6 +129,21 @@ fn closing_settings_with_a_new_frame_limit_offers_apply_or_cancel() {
     assert!(!app.paused);
     assert_eq!(app.settings.max_fps, 45);
     assert_eq!(omsi_launcher_lib::get_settings().unwrap()["max_fps"], 45);
+
+    app.settings.seat = [0.1, 0.2, 0.3];
+    app.settings.ssao = true;
+    app.perf.min_fps.lowered = vec![omsi_launcher_lib::optimise::Step {
+        key: "ssao",
+        to: json!(false),
+        apply: omsi_launcher_lib::optimise::Apply::Now,
+    }];
+    apply_lowered(&mut app);
+    assert!(!app.settings.ssao, "the step is laid over");
+    assert_eq!(
+        app.settings.seat,
+        [0.1, 0.2, 0.3],
+        "the driver's seat stays"
+    );
 }
 
 #[test]

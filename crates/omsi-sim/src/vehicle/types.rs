@@ -422,6 +422,15 @@ impl VehicleType {
         (hi.y > lo.y).then_some((lo, hi))
     }
 
+    /// Its `[boundingbox]`, else the model's box, as Omsi.exe takes it (most `.ovh` have none).
+    pub fn body_box(&self) -> Option<[f32; 6]> {
+        self.def.bounding_box.or_else(|| {
+            let (lo, hi) = self.model_box()?;
+            let (s, m) = (hi - lo, (hi + lo) * 0.5);
+            Some([s.x, s.y, s.z, m.x, m.y, m.z])
+        })
+    }
+
     /// Half its length as Omsi.exe keeps it (type +0xd4): half the `[boundingbox]`'s
     /// length, else half the model's.
     pub fn half_length(&self) -> Option<f32> {

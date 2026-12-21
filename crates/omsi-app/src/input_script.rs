@@ -1659,7 +1659,14 @@ impl App {
                 }
                 // `shot <file>`: the window's own view into a PNG, drawn from the scene the
                 // window is showing (the only way to see what the window path renders)
-                "shot" => self.perf.shot = Some((PathBuf::from(arg), true)),
+                "shot" => {
+                    // (a phone's relative path, as OMSI_PROFILE_JSON's: in the content folder)
+                    let file = match std::env::var_os("OMSI_CONTENT") {
+                        Some(c) if crate::platform::MOBILE => std::path::Path::new(&c).join(arg),
+                        _ => PathBuf::from(arg),
+                    };
+                    self.perf.shot = Some((file, true))
+                }
                 // `notify <id> <seconds> <kind> <text>`: a notification, as the server's
                 // `notify` sends one (to look at the cards)
                 "notify" => match cmd

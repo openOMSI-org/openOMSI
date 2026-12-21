@@ -4,6 +4,8 @@
 // this is the service's own first line against junk and abuse.
 
 export const TTL_MS = 3 * 60 * 1000; // a listing is forgotten this long after its last heartbeat
+export const MAX_TRIES = 9; // failed checks in a row before a server is told to wait (3 minutes of them)
+export const GIVEN_UP_TTL_MS = 15 * 60 * 1000; // such a server asks again after 10 minutes: its listing is still there
 export const MIN_BEAT_MS = 10 * 1000; // a heartbeat faster than this is refused
 export const REVERIFY_MS = 30 * 60 * 1000; // the status page is read again this often
 export const MAX_LISTINGS = 2000;
@@ -136,6 +138,10 @@ export class ListingStore {
   save(l) { this.map.set(l.id, l); return this.storage.put(LISTING_PREFIX + l.id, l); }
   delete(id) { this.map.delete(id); return this.storage.delete(LISTING_PREFIX + id); }
 }
+
+// A server the service cannot reach: the game waits 10 minutes after a refusal, 20 s otherwise.
+export const givenUp = (l) => !l.verified && (l.tries || 0) >= MAX_TRIES;
+export const expired = (l, now) => l.beat < now - (givenUp(l) ? GIVEN_UP_TTL_MS : TTL_MS);
 
 // A sliding window of events per key, in memory.
 export class Limiter {

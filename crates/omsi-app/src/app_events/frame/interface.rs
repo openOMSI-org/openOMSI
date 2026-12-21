@@ -4,7 +4,18 @@
 use super::*;
 
 impl App {
-    fn frame_name_tags(&self, hud: [f32; 4]) -> Vec<((f32, f32), String, String, f32)> {
+    pub(crate) fn graphics_popup_click(&mut self) {
+        let hit = self
+            .ui
+            .as_ref()
+            .and_then(|u| crate::ui::popup_choice_at(&u.popup_rects, self.input.cursor));
+        match hit {
+            Some(Some(apply)) => crate::game_lists::graphics_popup_choice(self, apply),
+            Some(None) => crate::game_lists::dismiss_graphics_popup(self),
+            None => {}
+        }
+    }
+    fn frame_name_tags(&self, hud: [f32; 4]) -> Vec<((f32, f32), String, String, f32, bool)> {
         let Some(s) = self.gfx.surface.as_ref() else {
             return Vec::new();
         };
@@ -28,6 +39,7 @@ impl App {
                 .map(|c| {
                     lan::name_tags(
                         &self.net.remotes,
+                        self.net.lan.as_ref(),
                         c,
                         s.config.width as f32,
                         h,
@@ -40,7 +52,7 @@ impl App {
         } else {
             Vec::new()
         };
-        for (pos, _, _, _) in &mut tags {
+        for (pos, _, _, _, _) in &mut tags {
             pos.0 -= hud[0];
         }
         tags
@@ -522,7 +534,7 @@ impl App {
                     .net
                     .lan
                     .as_ref()
-                    .map(|l| crate::lan::nav_players(&self.net.remotes, l.my_id))
+                    .map(|l| crate::lan::nav_players(&self.net.remotes, l))
                     .unwrap_or_default(),
                 bus: at,
                 heading,
@@ -887,6 +899,8 @@ impl App {
                     .map(|p| p.1),
                 menu_tabs,
                 dropdown,
+                // (the shell draws the popup itself; the old interface - a headset - here)
+                graphics_popup: (!shell_menu).then_some(self.menus.graphics_popup).flatten(),
                 menu_kbd: self.menus.menu_kbd,
                 menu_top: self.menus.menu_top,
                 // (a seat or view slider held: the view behind is seen changing, #2359)
@@ -944,7 +958,9 @@ impl App {
                 chat_size: self.settings.chat_size,
                 tags,
                 notices: &self.menus.notices,
-                notice_anchor: Self::frame_notice_anchor(notice_rect, h, mz_gap),
+                // (with the on-screen controls in the corners: the top middle, over nothing)
+                notice_anchor: Self::frame_notice_anchor(notice_rect, h, mz_gap)
+                    .filter(|_| !crate::platform::touch_controls()),
                 milezero: mz_view.as_ref(),
                 nav_rect: notice_rect,
             };

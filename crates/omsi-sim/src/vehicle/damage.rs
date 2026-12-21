@@ -264,15 +264,8 @@ impl VehicleInstance {
     /// The box the vehicle's body takes (its `[boundingbox]`, else its model's).
     fn damage_box(&self) -> [f32; 6] {
         self.ty
-            .def
-            .bounding_box
-            .unwrap_or_else(|| match self.ty.model_box() {
-                Some((lo, hi)) => {
-                    let (size, mid) = (hi - lo, (hi + lo) * 0.5);
-                    [size.x, size.y, size.z, mid.x, mid.y, mid.z]
-                }
-                None => [2.5, 12.0, 3.0, 0.0, 0.0, 1.5],
-            })
+            .body_box()
+            .unwrap_or([2.5, 12.0, 3.0, 0.0, 0.0, 1.5])
     }
 
     /// Where the engine is (the vehicle's frame), when that is known and in the body.

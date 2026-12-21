@@ -261,7 +261,8 @@ impl VehicleInstance {
                         Some(src) => src.value(vars, 0.0),
                         None => value(part, &l.variable),
                     };
-                    let target = (v * if l.factor > 0.0 { l.factor } else { 1.0 }).clamp(0.0, 2.0);
+                    // (a factor of 0 keeps the lamp dark, as in OMSI: #3716)
+                    let target = (v * l.factor).clamp(0.0, 2.0);
                     // (a NaN stays NaN through clamp: the lamp's glow was drawn black on Windows)
                     let target = if target.is_finite() { target } else { 0.0 };
                     if fades.len() <= k {

@@ -5,6 +5,7 @@ use super::*;
 /// not keyboard or gameplay settings edited in the meantime.
 pub(crate) struct GraphicsBefore {
     runtime: crate::settings::Settings,
+    lowered: Vec<omsi_launcher_lib::optimise::Step>,
     deadline: Option<std::time::Instant>,
 }
 
@@ -15,6 +16,7 @@ pub(crate) fn begin_graphics_change(app: &mut App) {
             *GRAPHICS_DRAFT.lock().unwrap_or_else(|e| e.into_inner()) = Some(saved.clone());
             app.menus.graphics_before = Some(GraphicsBefore {
                 runtime: app.settings.clone(),
+                lowered: app.perf.min_fps.lowered.clone(),
                 deadline: None,
             });
         }
@@ -26,11 +28,38 @@ pub(crate) fn is_graphics_setting(key: &str) -> bool {
         || matches!(key, "mirror_shadows" | "mirror_particles")
 }
 
-pub(crate) fn frame_limit_has_changed(app: &App) -> bool {
-    app.menus
-        .graphics_before
-        .as_ref()
-        .is_some_and(|before| before.runtime.max_fps != app.settings.max_fps)
+/// Ask on Resume (or another direct dismissal) whether to apply the pending graphics edits.
+pub(crate) fn open_graphics_popup(app: &mut App) -> bool {
+    if app.menus.graphics_before.is_none() {
+        return false;
+    }
+    if app.menus.graphics_popup.is_none() {
+        app.menus.graphics_popup = Some(true);
+        app.menus.dropdown = None;
+        arm_graphics_confirmation(app);
+    }
+    true
+}
+
+/// Back to editing: the edits stay pending and the confirmation window starts afresh next time.
+pub(crate) fn dismiss_graphics_popup(app: &mut App) {
+    app.menus.graphics_popup = None;
+    if let Some(before) = app.menus.graphics_before.as_mut() {
+        before.deadline = None;
+    }
+}
+
+/// The popup's answer: apply or discard, then resume either way.
+pub(crate) fn graphics_popup_choice(app: &mut App, apply: bool) {
+    app.menus.graphics_popup = None;
+    if apply {
+        apply_graphics_changes(app);
+    } else {
+        cancel_graphics_changes(app);
+    }
+    // (not the from-player close, and close the list too: its rows would draw over the game)
+    app.close_list();
+    app.close_game_menu();
 }
 
 /// Rebuild shader pipelines/targets once after confirmation, not for every slider step.
@@ -44,6 +73,7 @@ fn session_graphics_options(
     options.no_enhanced = active.no_enhanced;
     options.classic_only = active.classic_only;
     options.gpu_texture_compression = active.gpu_texture_compression;
+    options.ssao_cheap = active.ssao_cheap;
     options.compress_textures = active.compress_textures;
     options.xr_scale = active.xr_scale;
     options.max_scene = active.max_scene;
@@ -308,12 +338,14 @@ pub(crate) fn cancel_graphics_changes(app: &mut App) {
     if app.menus.graphics_apply.is_some() {
         return;
     }
+    app.menus.graphics_popup = None;
     let Some(before) = app.menus.graphics_before.take() else {
         return;
     };
     *GRAPHICS_DRAFT.lock().unwrap_or_else(|e| e.into_inner()) = None;
     // Nothing was rebuilt before confirmation: preserve optimiser runtime pipelines.
     reload_settings(app);
+    app.perf.min_fps.lowered = before.lowered;
     restore_runtime_graphics(&mut app.settings, &before.runtime);
     sync_live(app);
     app.menus.list_dirty = true;
@@ -322,7 +354,7 @@ pub(crate) fn cancel_graphics_changes(app: &mut App) {
 
 // Restore only graphical runtime values; optimiser changes made before editing
 // need not have been persisted, and unrelated gameplay changes must survive.
-fn restore_runtime_graphics(
+pub(super) fn restore_runtime_graphics(
     target: &mut crate::settings::Settings,
     source: &crate::settings::Settings,
 ) {
@@ -339,6 +371,7 @@ fn restore_runtime_graphics(
     target.anisotropy = source.anisotropy.clone();
     target.shadow_size = source.shadow_size.clone();
     target.ssao = source.ssao.clone();
+    target.ssao_cheap = source.ssao_cheap;
     target.shadows = source.shadows.clone();
     target.shadow_casters = source.shadow_casters.clone();
     target.shadow_distance = source.shadow_distance.clone();
@@ -367,6 +400,7 @@ fn restore_runtime_graphics(
     target.rain_lights = source.rain_lights;
     target.window_frost = source.window_frost;
     target.detailed_trees = source.detailed_trees;
+    target.sun_glow = source.sun_glow;
     target.road_snow = source.road_snow.clone();
     target.procedural_dirt = source.procedural_dirt;
     target.ray_tracing_on = source.ray_tracing_on.clone();
@@ -377,6 +411,7 @@ fn restore_runtime_graphics(
     target.rt_gi = source.rt_gi;
     target.vsync = source.vsync.clone();
     target.max_fps = source.max_fps.clone();
+    target.min_fps = source.min_fps;
     target.max_obj_dist = source.max_obj_dist.clone();
     target.min_obj_size = source.min_obj_size.clone();
     target.mirror_size = source.mirror_size.clone();
@@ -408,10 +443,8 @@ pub(crate) fn tick_graphics_confirmation(app: &mut App) {
         .and_then(|b| b.deadline)
         .is_some_and(|t| std::time::Instant::now() >= t)
     {
+        app.menus.graphics_popup = None;
         cancel_graphics_changes(app);
-        if let Some(ListKind::GraphicsConfirm(tab)) = app.menus.list_kind.clone() {
-            app.open_list(ListKind::Options(tab));
-        }
     }
 }
 

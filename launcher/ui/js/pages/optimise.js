@@ -1,5 +1,5 @@
 import { html, useState, useEffect } from '../../vendor/preact-htm.js';
-import { S, set, toast, useStore } from '../store.js';
+import { S, set, toast, useStore, remembered, remember } from '../store.js';
 import { t } from '../i18n.js';
 import { call } from '../api.js';
 import { Button, Select } from '../ui.js';
@@ -18,6 +18,67 @@ function shown(key, v) {
 function label(key) {
   const row = settingRow(key);
   return row ? t(row.label) : key;
+}
+
+const WEATHER = { clear: 'Dry weather', rain: 'Rain', snow: 'Snow', fog: 'Fog' };
+
+function situation(at) {
+  return at ? `${t(WEATHER[at.weather] || 'Dry weather')}, ${t(at.night ? 'Night' : 'Day')}` : '';
+}
+
+function reason(why) {
+  switch (why?.kind) {
+    case 'measured':
+      return t('measured: {before} → {after} fps', why);
+    case 'slow':
+      return t('{fps} fps ({situation})', { fps: why.fps, situation: situation(why.situation) });
+    case 'msaa_failed':
+      return t('{n}x MSAA failed on this PC', { n: why.msaa });
+    case 'unstable':
+      return t('the graphics card had errors on this PC');
+    case 'short':
+      return t('{fps} fps for {target} aimed at', why);
+    case 'room':
+      return t('room to spare: {fps} fps', why);
+    case 'frame_cap':
+      return t('no more frames than the screen shows');
+    default:
+      return '';
+  }
+}
+
+const DISMISSED = 'optimise-suggestion-dismissed';
+
+/** After two slow drives: an offer to optimise, never a change without the click. */
+export function OptimiseSuggestion() {
+  const [st, setSt] = useState(null);
+  const [gone, setGone] = useState(false);
+  useEffect(() => {
+    call('optimise_status')
+      .then(setSt)
+      .catch(() => {});
+  }, []);
+  const sg = st?.suggest;
+  if (!sg || gone || String(sg.session) === remembered(DISMISSED, '')) return null;
+  const dismiss = () => {
+    remember(DISMISSED, String(sg.session));
+    setGone(true);
+  };
+  const arm = async () => {
+    try {
+      await call('optimise_arm', { target: 0 });
+      toast(t('Waiting for your next drive'), 'ok');
+    } catch (e) {
+      toast(t(e.message), 'error');
+    }
+    setGone(true);
+  };
+  const where = sg.situation ? situation(sg.situation) : '';
+  return html`<div class="optimise-suggestion">
+    <span class="small">${t('The game ran slowly: {fps} fps ({situation}) for {target} aimed at. Optimise the graphics for your PC?', { fps: sg.fps, situation: where, target: sg.target })}</span>
+    <${Button} small kind="primary" icon="sliders" label="Optimise on my next drive" onClick=${arm} />
+    <${Button} small kind="ghost" label="Not now" onClick=${dismiss} />
+  </div>`;
 }
 
 export function OptimiseBlock() {
@@ -68,6 +129,7 @@ export function OptimiseBlock() {
   const armed = st.armed != null;
   return html`<div class="optimise-block">
     <div class="section-title">${t('Optimise for my PC')}</div>
+    ${!armed && html`<${OptimiseSuggestion} />`}
     <p class="muted small" style="margin:0 0 4px">${t('During your next drive the game measures for about a minute and adjusts the graphics to reach the frame rate you aim at. Your settings are saved first.')}</p>
     <div class="setting-row">
       <div class="name">${t('Frame rate aimed at')}<span>${t('Automatic: the screen\'s refresh rate, at most 100 fps')}</span></div>
@@ -86,7 +148,7 @@ export function OptimiseBlock() {
       <div class="small">${t('Last optimisation: {before} → {after} fps', { before: last.before_fps, after: last.after_fps })}</div>
       ${(last.changes || []).length
         ? html`<ul class="muted small">
-            ${last.changes.map((c) => html`<li>${label(c.key)}: ${shown(c.key, c.from)} → ${shown(c.key, c.to)}</li>`)}
+            ${last.changes.map((c) => html`<li>${label(c.key)}: ${shown(c.key, c.from)} → ${shown(c.key, c.to)}${c.why ? html`<span class="muted"> · ${reason(c.why)}</span>` : ''}</li>`)}
           </ul>`
         : html`<div class="muted small">${t('Nothing needed changing')}</div>`}
       ${last.restart && html`<div class="muted small">${t('Takes effect when the game starts the next time')}</div>`}

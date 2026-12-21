@@ -308,23 +308,16 @@ pub(super) fn page(sh: &mut Shell, v: &PauseView, page: Rect, compact: bool) {
     let width = (page.w - pad * 2.0).clamp(0.0, 1400.0);
     let x = page.x + pad;
     let tight = compact && page.h < 420.0;
-    if !tight {
-        let header = Rect::new(x, 28.0, width, 22.0);
-        sh.ui.text_in(
-            &omsi_ui::tr("Pause menu"),
-            header,
-            11.0,
-            Weight::Medium,
-            th().ink_muted,
-            Align::Left,
-        );
+    // (beside the sidebar its own "Pause menu" said it twice, and the right corner is a
+    // phone's close button)
+    if compact && !tight {
         sh.ui.text_in(
             &omsi_ui::tr(if v.paused { "Paused" } else { "Menu" }),
-            header,
+            Rect::new(x, 28.0, width, 22.0),
             11.0,
             Weight::Medium,
             th().accent,
-            Align::Right,
+            Align::Left,
         );
     }
     let short = compact && page.h < 640.0;
@@ -642,14 +635,28 @@ fn action_card(
     );
     ui.text_in(text, content, 18.0, Weight::Bold, ink, Align::Left);
     let hint = omsi_ui::tr(action_hint(id));
-    ui.text_in(
-        &hint,
-        Rect::new(content.x, rect.y + 65.0, content.w, 25.0),
-        14.5,
-        Weight::Regular,
-        th().ink_muted,
-        Align::Left,
-    );
+    // (a narrow card - a phone's - breaks its hint over two lines rather than cutting it)
+    let two_lines = ui.fonts.width(&hint, 14.5, Weight::Regular) > content.w
+        && ui.paragraph_height(&hint, content.w, 13.5, Weight::Regular) <= 13.5 * 1.38 * 2.0;
+    if two_lines {
+        ui.paragraph_as_is(
+            &hint,
+            Vec2::new(content.x, rect.y + 58.0),
+            content.w,
+            13.5,
+            Weight::Regular,
+            th().ink_muted,
+        );
+    } else {
+        ui.text_in(
+            &hint,
+            Rect::new(content.x, rect.y + 65.0, content.w, 25.0),
+            14.5,
+            Weight::Regular,
+            th().ink_muted,
+            Align::Left,
+        );
+    }
     ui.icon(
         "chevron_right",
         Vec2::new(rect.right() - 19.0, rect.center().y),

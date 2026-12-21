@@ -306,6 +306,10 @@ pub struct MaterialExtra {
     /// no runner goes down it by its weight; the airstream alone moves its drops, from
     /// still at a standstill to running back over it at speed. `sway.w` -1 for the shader.
     pub roof_hatch: bool,
+    /// A rain film drawn as the bus's own sliding texture (rain quality Low): its texture
+    /// repeated three times (`scene_vertex`), its drops a third the size - drawn as they
+    /// were, they were rings centimetres across (#5018). `sway.w` -2 for the shader.
+    pub texture_rain: bool,
     /// The map's water (`texture/water.tga`): Enhanced draws it as water - a smooth surface
     /// mirroring the sky more the flatter it is seen, rippled by small waves.
     pub water: bool,
@@ -1067,7 +1071,18 @@ impl Renderer {
                 ]
             },
             sway: extra.sway.map_or(
-                [0.0, 0.0, 0.0, if extra.roof_hatch { -1.0 } else { 0.0 }],
+                [
+                    0.0,
+                    0.0,
+                    0.0,
+                    if extra.roof_hatch {
+                        -1.0
+                    } else if extra.texture_rain {
+                        -2.0
+                    } else {
+                        0.0
+                    },
+                ],
                 |s| [1.0, s[0], s[1], s[2]],
             ),
             // (no mask bound - its file missing - no glow: the slot would shine all over)

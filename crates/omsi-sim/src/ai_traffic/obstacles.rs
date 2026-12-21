@@ -782,3 +782,144 @@ pub fn in_player_box(
     let (x, y) = (rel.dot(right), rel.dot(fwd));
     x.abs() <= wide && y <= ahead && y >= -behind && (p.z - centre.z).abs() < 4.0
 }
+
+/// A timetable bus indicating out of its bay is let out by the cars coming up behind it for
+/// this long (s) at most: one that indicates for longer is passed.
+pub const LET_BUS_OUT_FOR: f32 = 20.0;
+/// How far back a car begins to let it out (m).
+pub const LET_BUS_OUT_LOOK: f32 = 60.0;
+
+impl TrafficSim {
+    /// An AI timetable bus standing in its bay, closing its doors with its indicator out
+    /// towards the traffic: a car coming up behind it in its lane lets it out and keeps
+    /// behind it until it has gone, as the player's bus is let out (`letting_out`) - where
+    /// the map's country makes drivers let a bus leave its stop (`TrafficLaws::let_bus_out`;
+    /// OMSI's traffic does not). Only a car that can still stop comfortably:
+    /// one too close drives on, and the bus waits for the gap after it
+    /// (`pull_out_blocked`). Without this, a bus in a bay on a busy road stood indicating
+    /// until the traffic happened to leave it a gap. The car keeps behind it until it is back
+    /// in the lane (`BusService::pulling_out`), not only until its doors are shut: the bus
+    /// leaves the bay over as much as 30 m, and a car let go at once came up beside it. The
+    /// comfortable stop is asked only when it begins (`AiCar::letting_bus`): braking for the
+    /// bus does not keep the gap above it all the way, and a car that let go of it half way
+    /// sped up again and came up beside it as it pulled out.
+    /// `lead` with the bus put in, if nearer.
+    pub(super) fn let_ai_bus_out(&mut self, i: usize, lead: LeadOf, by_lane: &ByLane) -> LeadOf {
+        let mut kept = None;
+        let best = if self.laws.let_bus_out {
+            self.buses_let_out(i, lead, by_lane, &mut kept)
+        } else {
+            lead
+        };
+        self.cars[i].letting_bus = kept.map(|k: (f32, u64)| k.1);
+        best
+    }
+
+    /// `let_ai_bus_out`'s look along car `i`'s lanes; `kept`: the nearest bus it lets out
+    /// (gap, id).
+    fn buses_let_out(
+        &self,
+        i: usize,
+        lead: LeadOf,
+        by_lane: &ByLane,
+        kept: &mut Option<(f32, u64)>,
+    ) -> LeadOf {
+        let st = &self.cars[i].state;
+        let comfortable = st.speed * st.speed / (2.0 * st.decel.max(1.0));
+        let mut best = lead;
+        // along its planned lanes, the lengths added up (from where it is: `way_lanes`, with
+        // nothing collected): a bus pulling out just past the joint with the next lane piece
+        // is seen while the car can still stop for it
+        let (first, from, rest): (usize, f32, &mut dyn Iterator<Item = usize>) = match st.change {
+            Some(c) => (c.to, c.s_to, &mut st.change_plan.iter().copied()),
+            None => (st.lane, st.s, &mut st.upcoming()),
+        };
+        let (mut lane, mut off) = (first, -from);
+        loop {
+            self.let_bus_out_on(i, (lane, off), comfortable, by_lane, &mut best, kept);
+            off += self.net.lanes[lane].length();
+            if off - st.front >= LET_BUS_OUT_LOOK {
+                break;
+            }
+            match rest.next() {
+                Some(l) => lane = l,
+                None => break,
+            }
+        }
+        best
+    }
+
+    /// `let_ai_bus_out` on `lane`, which begins `off` m from car `i`'s origin.
+    fn let_bus_out_on(
+        &self,
+        i: usize,
+        (lane, off): (usize, f32),
+        comfortable: f32,
+        by_lane: &ByLane,
+        best: &mut LeadOf,
+        kept: &mut Option<(f32, u64)>,
+    ) {
+        let st = &self.cars[i].state;
+        let letting = self.cars[i].letting_bus;
+        for &(j, s, _, foreign) in by_lane.get(&lane).map(Vec::as_slice).unwrap_or(&[]) {
+            let o = &self.cars[j];
+            let leaving = o.bus.as_ref().is_some_and(|b| {
+                b.phase_t < LET_BUS_OUT_FOR
+                    && match b.phase {
+                        Phase::Closing => o.state.signal != 0,
+                        Phase::Running => b.pulling_out,
+                        _ => false,
+                    }
+            });
+            // (back in the lane: an ordinary lead from here on)
+            if j == i || foreign || !leaving || o.state.lateral.abs() <= bus_service::ALIGNED {
+                continue;
+            }
+            let gap = off + s - o.state.rear - st.front;
+            // (the comfortable stop asked of a bus it does not let out yet only)
+            if !(0.5..LET_BUS_OUT_LOOK).contains(&gap)
+                || (gap < comfortable && letting != Some(o.id))
+            {
+                continue;
+            }
+            if kept.is_none_or(|k| gap < k.0) {
+                *kept = Some((gap, o.id));
+            }
+            if best.is_none_or(|x| gap < x.0.gap) {
+                let l = Lead {
+                    gap,
+                    speed: o.state.speed.max(0.0),
+                    acc: 0.0,
+                };
+                *best = Some((l, Some(j)));
+            }
+        }
+    }
+}
+
+/// A car let go of a deadlock (`break_lead_pairs`) drives on through the other's place at
+/// no more than this (m/s, 5 km/h: OMSI lets the one of a blockade go first at 5 km/h) while
+/// the other is still within `IGNORE_CLOSE` (m) ahead.
+pub const IGNORE_CREEP: f32 = 5.0 / 3.6;
+pub const IGNORE_CLOSE: f32 = 12.0;
+
+impl AiCar {
+    /// The most acceleration it may use now: `PULL_OUT_ACCEL` edging out round something
+    /// standing close ahead; up to `IGNORE_CREEP` and no faster, eased in over half a second,
+    /// while it drives on through the car it ignores close ahead.
+    pub(super) fn creep_cap(&self) -> Option<f32> {
+        let edging = self
+            .passing
+            .filter(|p| p.creep && !p.aborted && self.state.odometer < p.block + CREEP_PAST)
+            .map(|_| PULL_OUT_ACCEL);
+        if !self.ignoring {
+            return edging;
+        }
+        // (down to the creep within its ordinary braking: it may have sped up while the other
+        // was still further than `IGNORE_CLOSE` ahead, and the cap has no floor where it is
+        // applied - `decel`, its comfortable braking, would not slow it in those 12 m)
+        let to_creep = ((IGNORE_CREEP - self.state.speed) / 0.5)
+            .clamp(-self.state.ordinary_brake, PULL_OUT_ACCEL);
+        Some(edging.map_or(to_creep, |c| c.min(to_creep)))
+    }
+}

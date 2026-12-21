@@ -65,16 +65,19 @@ fn catmull_rom(uv: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
     let p0 = (t1 - 1.0) / size;
     let p3 = (t1 + 2.0) / size;
     let p12 = (t1 + w2 / w12) / size;
-    var c = tap(vec2<f32>(p0.x, p0.y)) * w0.x * w0.y;
-    c = c + tap(vec2<f32>(p12.x, p0.y)) * w12.x * w0.y;
-    c = c + tap(vec2<f32>(p3.x, p0.y)) * w3.x * w0.y;
-    c = c + tap(vec2<f32>(p0.x, p12.y)) * w0.x * w12.y;
-    c = c + tap(vec2<f32>(p12.x, p12.y)) * w12.x * w12.y;
-    c = c + tap(vec2<f32>(p3.x, p12.y)) * w3.x * w12.y;
-    c = c + tap(vec2<f32>(p0.x, p3.y)) * w0.x * w3.y;
-    c = c + tap(vec2<f32>(p12.x, p3.y)) * w12.x * w3.y;
-    c = c + tap(vec2<f32>(p3.x, p3.y)) * w3.x * w3.y;
-    return c;
+    // five taps: the four corners' weights (at most 0.0055 each) left out and the rest
+    // renormalised - the corners were four of the pass's thirteen reads at the screen's size
+    let wc = w12.x * w12.y;
+    let wn = w12.x * w0.y;
+    let ws = w12.x * w3.y;
+    let ww = w0.x * w12.y;
+    let we = w3.x * w12.y;
+    let c = tap(p12) * wc
+        + tap(vec2<f32>(p12.x, p0.y)) * wn
+        + tap(vec2<f32>(p12.x, p3.y)) * ws
+        + tap(vec2<f32>(p0.x, p12.y)) * ww
+        + tap(vec2<f32>(p3.x, p12.y)) * we;
+    return c / (wc + wn + ws + ww + we);
 }
 
 // FXAA as the Enhanced post pass does it (after Lottes' FXAA 3.11), on a picture with

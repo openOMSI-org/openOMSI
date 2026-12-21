@@ -142,8 +142,9 @@ impl World {
         names.sort();
         names.dedup();
         // find the files without the lock, then keep what the GPU does not have yet
+        // (on the pool: nothing is memoised at a start; serial, a winter first batch took 3.8 s)
         let found: Vec<(PathBuf, (String, Vec<PathBuf>))> = names
-            .into_iter()
+            .into_par_iter()
             .filter_map(|(name, dirs)| {
                 let dirs_ref: Vec<&Path> = dirs.iter().map(|d| d.as_path()).collect();
                 omsi_texture::find_texture(&name, &dirs_ref).map(|path| (path, (name, dirs)))
@@ -323,7 +324,9 @@ impl World {
             terrain_slots: Vec::new(),
             terrain_rest: Vec::new(),
         };
-        for (mesh, o3d_mats, overrides) in &ot.meshes {
+        let deformed = ot.deformed_meshes();
+        for (mi, (original, o3d_mats, overrides)) in ot.meshes.iter().enumerate() {
+            let mesh = deformed.as_ref().map_or(original, |meshes| &meshes[mi]);
             let mut mats: Vec<MaterialId> = Vec::new();
             // (once a mesh: asked again for every slot, the 294 slots of a St-Servan crossing took 30 ms)
             let override_slots: Vec<Option<usize>> = overrides

@@ -68,6 +68,19 @@ pub(super) fn spline_lanes(
             })
             .collect();
         let kind = LaneKind::from_code(p.kind);
+        // a track leans with its spline's cant where the cant lifts it (within the half cant
+        // width; beyond it the profile lies level): the right side lower for a positive cant
+        let x = side * p.start[0] as f64;
+        let banks: Vec<f32> = if kind == LaneKind::Rail && x.abs() < curve.half_cant_width {
+            (0..=n)
+                .map(|i| {
+                    let cant = curve.cant_at(curve.length * i as f64 / n as f64);
+                    (cant / 100.0).atan().to_degrees() as f32
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
         let limit = s
             .rules
             .iter()
@@ -108,6 +121,14 @@ pub(super) fn spline_lanes(
             if kind == LaneKind::Rail {
                 let k = spline_curvature(curve.radius, side * p.start[0] as f64, reversed);
                 l.curvature.iter_mut().for_each(|c| *c = k);
+                // (the other way along, the lower side is on the left)
+                if banks.iter().any(|b| *b != 0.0) {
+                    l.bank = if reversed {
+                        banks.iter().rev().map(|b| -b).collect()
+                    } else {
+                        banks.clone()
+                    };
+                }
             }
             if let Some(v) = priority {
                 l.priority = v;
@@ -388,4 +409,71 @@ pub fn resolve_scenery_freetex_name<'a>(
     };
     let name = name.trim_matches('"');
     if name.is_empty() { None } else { Some(name) }
+}
+
+#[cfg(test)]
+mod cant_tests {
+    use super::*;
+
+    /// A 60 m canted track: 6 % cant, the rails within the half cant width.
+    fn canted(direction: i32) -> Vec<Lane> {
+        let def = Spline {
+            paths: vec![omsi_scenery::PathDef {
+                kind: 2,
+                width: 1.5,
+                direction,
+                ..Default::default()
+            }],
+            half_cant_width: Some(1.5),
+            ..Default::default()
+        };
+        let s = omsi_map::MapSpline {
+            length: 60.0,
+            radius: 200.0,
+            cant_start: 6.0,
+            cant_end: 6.0,
+            ..Default::default()
+        };
+        let curve = SplineCurve::from_map(&s, glam::DVec2::ZERO);
+        spline_lanes(&def, &s, &curve, (0, 0))
+    }
+
+    #[test]
+    fn a_track_leans_with_its_cant_and_the_other_way_along_the_other_way() {
+        let lanes = canted(2);
+        let want = (0.06f64).atan().to_degrees() as f32;
+        let (fwd, back) = (&lanes[0], &lanes[1]);
+        assert!(!fwd.reversed && back.reversed);
+        assert!(
+            (fwd.bank_at(30.0) - want).abs() < 1e-4,
+            "{}",
+            fwd.bank_at(30.0)
+        );
+        assert!(
+            (back.bank_at(30.0) + want).abs() < 1e-4,
+            "{}",
+            back.bank_at(30.0)
+        );
+    }
+
+    #[test]
+    fn a_road_on_a_canted_spline_has_no_track_bank() {
+        let def = Spline {
+            paths: vec![omsi_scenery::PathDef {
+                kind: 0,
+                width: 3.0,
+                ..Default::default()
+            }],
+            half_cant_width: Some(4.0),
+            ..Default::default()
+        };
+        let s = omsi_map::MapSpline {
+            length: 30.0,
+            cant_start: 5.0,
+            cant_end: 5.0,
+            ..Default::default()
+        };
+        let curve = SplineCurve::from_map(&s, glam::DVec2::ZERO);
+        assert!(spline_lanes(&def, &s, &curve, (0, 0))[0].bank.is_empty());
+    }
 }

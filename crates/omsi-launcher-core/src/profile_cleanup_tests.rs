@@ -207,6 +207,8 @@ fn a_phone_starts_from_the_games_phone_defaults() {
         ("max_obj_dist", json!("900")),
         ("pax_density", json!(0.7)),
         ("navigator_corner", json!("top-center")),
+        ("mirror_refresh", json!("eco")),
+        ("detail_textures", json!(false)),
     ] {
         assert_eq!(phone[k], x, "{k}");
         assert_eq!(saved[k], x, "{k}");
@@ -236,6 +238,8 @@ fn a_phone_starts_from_the_games_phone_defaults() {
             "max_obj_dist",
             "pax_density",
             "navigator_corner",
+            "mirror_refresh",
+            "detail_textures",
         ]
         .contains(&k.as_str())
         {

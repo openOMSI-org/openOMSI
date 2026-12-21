@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+pub mod map_owner;
 pub(crate) mod old_copy;
 pub mod replaced;
 

@@ -192,7 +192,7 @@ impl Renderer {
                 ..options
             },
         };
-        let most = gpu_memory::ceiling(&info, vram);
+        let most = gpu_memory::ceiling(&info, vram, options.cheap_ao());
         update_ceiling(|c| {
             *c = Some(if intel_vulkan_safe {
                 gpu_memory::Ceiling {
@@ -259,10 +259,7 @@ impl Renderer {
         });
         let (device, queue) = match made {
             Some(made) => made,
-            None => adapter
-                .request_device(&desc)
-                .await
-                .context("request_device")?,
+            None => request_device(&adapter, desc).await?,
         };
         log::info!("graphics device opened; compiling renderer pipelines");
         if auxiliary_context().is_none() {
@@ -341,7 +338,13 @@ impl Renderer {
             bc && options.compress_textures && !omsi_cfg::flags::OMSI_NO_TEXCOMPRESS.is_set();
         let halve = halves_plain(adapter.features(), &options);
         if auxiliary_context().is_none() {
-            omsi_texture::set_gpu_options(omsi_texture::GpuOptions { bc, compress });
+            let features = device.features();
+            omsi_texture::set_gpu_options(omsi_texture::GpuOptions {
+                bc,
+                compress,
+                astc: features.contains(wgpu::Features::TEXTURE_COMPRESSION_ASTC),
+                etc2: features.contains(wgpu::Features::TEXTURE_COMPRESSION_ETC2),
+            });
             #[cfg(test)]
             ADAPTER_PUBLISHED.with(|n| n.set(n.get() + 1));
             omsi_texture::gpu::set_halve_plain(halve);
@@ -569,11 +572,13 @@ fn device_features(
     {
         required_features |= adapter.features() & wgpu::Features::SHADER_F16;
     }
-    // DXT textures stay compressed on the GPU where it takes them (Apple silicon does);
-    // OMSI_NO_BC=1 uploads everything as RGBA (the old way, for comparisons), and so does
-    // the settings' `gpu_texture_compression` off
+    // DXT stays compressed where supported, as do suitable ASTC/ETC2 KTX files on Android.
+    // Keep the existing force-RGBA override and GPU texture compression setting.
     if !omsi_cfg::flags::OMSI_NO_BC.is_set() && options.gpu_texture_compression {
         required_features |= adapter.features() & wgpu::Features::TEXTURE_COMPRESSION_BC;
+        if cfg!(target_os = "android") {
+            required_features |= adapter.features() & mobile_texture_features();
+        }
     } else if !options.gpu_texture_compression {
         log::info!(
             "GPU texture compression off in the settings: DXT/BC textures are decoded to RGBA"
@@ -618,6 +623,29 @@ fn device_features(
         required_features,
         ray_query,
     )
+}
+
+fn mobile_texture_features() -> wgpu::Features {
+    wgpu::Features::TEXTURE_COMPRESSION_ASTC | wgpu::Features::TEXTURE_COMPRESSION_ETC2
+}
+
+async fn request_device(
+    adapter: &wgpu::Adapter,
+    mut desc: wgpu::DeviceDescriptor<'_>,
+) -> anyhow::Result<(wgpu::Device, wgpu::Queue)> {
+    match adapter.request_device(&desc).await {
+        Err(error) if desc.required_features.intersects(mobile_texture_features()) => {
+            log::warn!(
+                "device rejected ASTC/ETC2; retrying without mobile texture compression: {error}"
+            );
+            desc.required_features.remove(mobile_texture_features());
+            adapter
+                .request_device(&desc)
+                .await
+                .context("request_device")
+        }
+        result => result.context("request_device"),
+    }
 }
 
 /// Only a chip with no BC at all (a phone's), not one whose BC a setting turned off.
@@ -1022,6 +1050,7 @@ impl Renderer {
         report(4);
         Renderer {
             mirror_visibility: mirror_occlusion::Visibility::new(&scene),
+            sun_sight: crate::lighting::SunSight::new(&device),
             targets: Targets {
                 scale_targets: HashMap::new(),
                 triple_targets: None,
@@ -1223,6 +1252,7 @@ impl Renderer {
                     .build()
                     .ok()
             },
+            cull_restrict: None,
             pending_meshes: Default::default(),
             pending_skin: Default::default(),
             skin_pipelines: std::cell::OnceCell::new(),

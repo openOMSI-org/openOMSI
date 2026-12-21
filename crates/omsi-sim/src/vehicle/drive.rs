@@ -226,7 +226,11 @@ impl VehicleInstance {
             .unwrap_or(1.0)
     }
 
-    /// Set the forward speed (m/s), for tests that need a run-up without the road.
+    /// Set the forward speed (m/s): the input script's `cruise` each frame, a run-up without the
+    /// road. The velocity of the last frame's end is left as it was: `A_Trans_*` is the change
+    /// between the ends of two steps, so a speed forced each frame shows what the body does
+    /// (in a bend, v times the yaw rate), not the forcing; only the first frame after a speed
+    /// forced from standstill reads that jump.
     pub fn set_speed(&mut self, v: f32) {
         self.physics.speed = v;
         if let Some(rb) = self.rigid.as_mut() {
@@ -581,7 +585,11 @@ impl VehicleInstance {
                     rolling: def.rolling_resistance.max(0.0),
                     load: (0..def.axles.len()).map(wheel_load).sum(),
                     // (the people in it hang on the coupling in the share its own weight does)
-                    joint_load: t.joint_load * (1.0 + t.load_kg / def.mass_kg().max(500.0)),
+                    // (and its swing over a bump jolts the coupling, #3745: signed, the
+                    // ball joint lifts the front as well as pressing it down, and as much
+                    // heavier with the people aboard as its weight on it)
+                    joint_load: (t.joint_load + t.joint_jolt)
+                        * (1.0 + t.load_kg / def.mass_kg().max(500.0)),
                     spin: t.drive_spin,
                     slipping: t.drive_slipping,
                     inertia_inv: driven
@@ -848,15 +856,16 @@ impl VehicleInstance {
         .or_else(|| rb.wheels.first().map(|w| w.rpm))
         .unwrap_or(0.0);
         self.put(self.v_n_wheel, n_wheel);
-        // `A_Trans_*` as Omsi.exe has them (0x7d5124): the change of the body's velocity
-        // over the frame, turned into the body frame - its acceleration, not what an
-        // accelerometer reads, so 0 standing or cruising. `accel_body` carries gravity's
-        // 9.81 m/s² (the wheels' springs need it), which as `A_Trans_Z` kept checks such
-        // as the NEOMAN ECAS's "|A_Trans_Z| < 3 while driving" from ever passing.
-        // (over OMSI's frames: the rattle scripts take its change from one frame to the next)
+        // `A_Trans_*` as Omsi.exe has them: the change of the body's velocity over the frame
+        // (see `frame_acceleration`). (over OMSI's frames: the rattle scripts take its change
+        // from one frame to the next)
+        let velocity_change = rb
+            .last_frame_velocity
+            .map_or(Vec3::ZERO, |last_velocity| rb.velocity - last_velocity);
+        rb.last_frame_velocity = Some(rb.velocity);
         let a = self
             .a_trans
-            .push(scripts_acceleration(rb.accel_body, rb.orientation), dt);
+            .push(frame_acceleration(velocity_change, dt, rb.orientation), dt);
         self.physics.a_trans = a;
         self.put(self.v_accel[0], a.x);
         self.put(self.v_accel[1], a.y);

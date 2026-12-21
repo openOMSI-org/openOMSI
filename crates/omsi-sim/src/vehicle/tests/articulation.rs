@@ -213,22 +213,26 @@ fn a_jolt_rattles_alike_at_any_frame_rate() {
     );
 }
 
-/// `A_Trans_*` are the body's acceleration without gravity, as in Omsi.exe: 0 for a bus
-/// standing still, on the level or on a grade, and the braking's deceleration alone.
+/// `A_Trans_*` are the change of the body's velocity over the frame in the body frame, as in
+/// Omsi.exe: 0 for a body whose velocity does not change, on the level or nose up on a grade,
+/// and a braking's deceleration along the body.
 #[test]
-fn scripts_acceleration_leaves_gravity_out() {
-    let level = super::scripts_acceleration(Vec3::new(0.0, 0.0, 9.81), Quat::IDENTITY);
-    assert!(level.length() < 1e-4, "{level}");
-    // standing nose up on a 10 % grade: the accelerometer reads gravity's share along it
-    let rot = Quat::from_rotation_x(0.1f32.atan());
-    let reading = rot.inverse().mul_vec3(Vec3::new(0.0, 0.0, 9.81));
-    let grade = super::scripts_acceleration(reading, rot);
-    assert!(grade.length() < 1e-4, "{grade}");
-    // braking at 3 m/s² on the level
-    let braking = super::scripts_acceleration(Vec3::new(0.0, -3.0, 9.81), Quat::IDENTITY);
+fn the_scripts_acceleration_is_the_change_of_velocity_over_the_frame() {
+    let frame = 1.0 / 60.0;
+    let still = super::frame_acceleration(Vec3::ZERO, frame, Quat::IDENTITY);
+    assert_eq!(still, Vec3::ZERO);
+    let grade = super::frame_acceleration(Vec3::ZERO, frame, Quat::from_rotation_x(0.1f32.atan()));
+    assert_eq!(grade, Vec3::ZERO);
+    // braking at 3 m/s² heading east (the body's forward axis turned to world x)
+    let east = Quat::from_rotation_z(-std::f32::consts::FRAC_PI_2);
+    let braking = super::frame_acceleration(Vec3::new(-3.0 * frame, 0.0, 0.0), frame, east);
     assert!(
         (braking - Vec3::new(0.0, -3.0, 0.0)).length() < 1e-4,
         "{braking}"
+    );
+    assert_eq!(
+        super::frame_acceleration(Vec3::ONE, 0.0, Quat::IDENTITY),
+        Vec3::ZERO
     );
 }
 
@@ -1133,7 +1137,7 @@ fn a_two_axle_rear_section_springs_on_both_axles() {
 
 /// A rear section of 7.2 t whose joint is 4.6 m ahead of its axle and 4.2 m ahead of its
 /// centre of gravity (the GN92's), behind the plain coupling test type.
-fn swinging_rear() -> VehicleType {
+pub(super) fn swinging_rear() -> VehicleType {
     let mut rear = (*coupling_test_type(None)).clone();
     rear.def.mass = 7.2;
     rear.def.moment_of_inertia = [300.0, 60.0, 280.0];

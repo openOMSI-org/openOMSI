@@ -22,11 +22,14 @@ use super::*;
 
 /// Seconds a driver has to want a lane change of their own choosing before acting on it:
 /// conditions that flicker (a leader just under the speed that is worth overtaking) do not
-/// make the car twitch.
-pub const WISH_HOLD: f32 = 0.6;
+/// make the car twitch. The indicator is on meanwhile, and the lane has to stay clear the
+/// whole time: with `SIGNAL_BEFORE_CHANGE` after it, about three seconds of indicating
+/// before the car moves over. (It used to come on with the change itself, 1.2 s before.)
+pub const WISH_HOLD: f32 = 2.0;
 /// A change of the driver's own choosing back to the side of their last change is not
-/// started within this many seconds of it (no swinging from lane to lane).
-pub const NO_SWING_BACK: f32 = 8.0;
+/// started within this many seconds of it (no swinging from lane to lane: at 8 s a car
+/// that had overtaken one moved back and out again round the next).
+pub const NO_SWING_BACK: f32 = 15.0;
 /// Of the cars moving over into one lane, at most one starts within this distance of
 /// another in a step (m): the planners read the lanes as they were at the start of the step,
 /// so two that started together each took the gap for their own.
@@ -43,6 +46,13 @@ pub const CHANGE_ROOM: f32 = 13.0;
 /// Seconds a car whose route moves it over a lane waits for its gap before it moves over
 /// even where the two lanes no longer run side by side.
 pub const LATE_CHANGE_AFTER: f32 = 12.0;
+/// How far ahead parking looks for a car's chosen space.
+pub const PARK_IN_LOOK_AHEAD: f32 = 240.0;
+
+/// When to begin indicating and braking for a parking space, with room for a comfortable stop.
+pub fn park_approach_distance(speed: f32, decel: f32) -> f32 {
+    (speed.max(0.0).powi(2) / (2.0 * decel.max(1.0)) + 20.0).max(80.0)
+}
 
 /// Is the box (with its heights) in a scenery object's way? See `TrafficSim::scenery_probe`.
 pub type SceneryProbe = Arc<dyn Fn(&Obb) -> bool + Send + Sync>;
@@ -657,19 +667,31 @@ impl TrafficSim {
             car.sideways.wish = None;
             return false;
         };
-        match car.sideways.wish {
-            Some((w, _)) if w == to => {}
-            _ => {
-                car.sideways.wish = Some((to, now));
-                return false;
-            }
-        }
-        let since = car.sideways.wish.map(|w| w.1).unwrap_or(now);
         let swing_back = car
             .sideways
             .last
             .is_some_and(|(d, t)| d != dir && now - t < NO_SWING_BACK);
-        if now - since < WISH_HOLD - 1e-3 || swing_back || now < car.sideways.retry {
+        if swing_back {
+            // not indicating yet, so the hold starts once it may (else the change came
+            // `SIGNAL_BEFORE_CHANGE` after the indicator instead of `WISH_HOLD` more)
+            car.sideways.wish = None;
+            return false;
+        }
+        // (the same wish on the next piece of the lane beside: the lane it wished for runs on
+        // into `to` - restarted at every joint, on pieces of 10 m it never held)
+        let net = &self.net;
+        let held = car
+            .sideways
+            .wish
+            .filter(|&(w, _)| w == to || net.lanes[w].next.contains(&to));
+        let fresh = held.is_none();
+        car.sideways.wish = Some((to, held.map_or(now, |w| w.1)));
+        let since = car.sideways.wish.map(|w| w.1).unwrap_or(now);
+        // the indicator goes on while the driver makes sure of the gap, also while waiting
+        // for one (refreshed every step the wish holds: gone, it goes off a moment later)
+        car.state.signal = dir;
+        car.state.signal_time = car.state.signal_time.max(0.2);
+        if fresh || now < car.sideways.retry || now - since < WISH_HOLD - 1e-3 {
             return false;
         }
         if !self.try_change(i, to, dir, ChangeKind::Choice, ts, None) {
@@ -834,7 +856,9 @@ impl TrafficSim {
     /// Parking: stop beside the space, move over into it along the last metres and stand
     /// there. Returns where it stops (distance from its origin to its front).
     fn park_step(&mut self, i: usize) -> Option<f32> {
-        let way = self.way_lanes(&self.cars[i].state, 200.0);
+        // (as far as a space is chosen ahead, `Traffic::park_in`: a space on a lane beyond
+        // a shorter look kept no plan)
+        let way = self.way_lanes(&self.cars[i].state, PARK_IN_LOOK_AHEAD + 20.0);
         let car = &mut self.cars[i];
         let mut plan = car.park?;
         let st = &mut car.state;
@@ -847,7 +871,7 @@ impl TrafficSim {
             found => {
                 let dl = found.map(|w| w.1).unwrap_or(-st.s);
                 let d = dl + plan.s; // origin to the space's middle
-                if d < 80.0 {
+                if d < park_approach_distance(st.speed, st.decel) {
                     stop = Some(d + st.front + 0.3);
                     st.signal = 2;
                     st.signal_time = st.signal_time.max(1.0);

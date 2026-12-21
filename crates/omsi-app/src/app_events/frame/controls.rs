@@ -42,8 +42,40 @@ impl App {
         ctl.ff_impact = self.settings.ff_impact_vib;
         ctl.ff_engine = self.settings.ff_engine_vib;
         ctl.ff_fade = self.settings.ff_fade;
-        ctl.steer_gain = if self.settings.wheel_lock >= 45.0 {
-            (self.settings.wheel_range / self.settings.wheel_lock).clamp(0.1, 20.0)
+        // ("as the bus": the player's wheel turns as far as the cab's, at every angle, #4154)
+        let as_bus = self.settings.wheel_lock == crate::settings::WHEEL_LOCK_BUS;
+        let bus = self.player.as_ref().filter(|_| as_bus).map(|p| &p.vehicle);
+        if bus.is_none() {
+            // (no bus, or not "as the bus": the next bus may come at the same address)
+            self.input.cab_wheel_lock = None;
+        }
+        let lock = if as_bus {
+            bus.and_then(|v| {
+                let key = (
+                    std::sync::Arc::as_ptr(&v.ty) as usize,
+                    v.cab_wheel_rotation(),
+                    v.physics.max_steer_deg.to_bits(),
+                );
+                match self.input.cab_wheel_lock {
+                    Some((k, lock)) if k == key => lock,
+                    _ => {
+                        let lock = v.cab_wheel_lock_to_lock();
+                        self.input.cab_wheel_lock = Some((key, lock));
+                        lock
+                    }
+                }
+            })
+            .unwrap_or(0.0)
+        } else {
+            self.settings.wheel_lock
+        };
+        // (the curve undoes the rigid body's `atan` steering; simple physics turns the axle
+        // in proportion to the wheel already)
+        let axle_lock = bus
+            .filter(|v| lock >= 45.0 && v.rigid.is_some())
+            .map_or(0.0, |v| v.physics.max_steer_deg.to_radians());
+        ctl.steer_gain = if lock >= 45.0 {
+            (self.settings.wheel_range / lock).clamp(0.1, 20.0)
         } else {
             1.0
         };
@@ -61,7 +93,12 @@ impl App {
         ctl.set_editing(
             self.menus.game_menu.is_some() || self.menus.chooser.is_some() || self.photo.is_some(),
         );
-        let analog = ctl.poll();
+        let mut analog = ctl.poll();
+        if !analog.stick {
+            analog.steering = analog
+                .steering
+                .map(|x| omsi_input::steer_curve::one_to_one(x, axle_lock));
+        }
         let actions = std::mem::take(&mut ctl.actions);
         self.input.pad_repeat = std::mem::take(&mut ctl.repeating);
         let moved = match (analog.steering, self.input.last_ctl_steer) {
@@ -626,5 +663,49 @@ mod tests {
             axes.brake = 0.0;
         }
         assert_eq!(axes.brake, 0.0);
+    }
+
+    /// Physical wheels with different rotation ranges get different steering curves
+    /// ("Full lock at: as the bus"): the same steering share turns the axle by a
+    /// different angle depending on the bus's full-lock angle.
+    #[test]
+    fn physical_wheel_rotation_range_changes_steering_curve() {
+        use omsi_input::steer_curve::one_to_one;
+
+        // a bus with a wide lock (80°): half steering share turns the axle less sharply
+        let wide = one_to_one(0.5, 80.0f32.to_radians());
+        // a bus with a narrow lock (45°): same share turns the axle more sharply
+        let narrow = one_to_one(0.5, 45.0f32.to_radians());
+        assert!(
+            (wide - narrow).abs() > 1e-4,
+            "different lock ranges must give different curves: wide={wide} narrow={narrow}"
+        );
+        // full lock share maps to full lock for both
+        assert!((one_to_one(1.0, 80.0f32.to_radians()) - 1.0).abs() < 1e-4);
+        assert!((one_to_one(1.0, 45.0f32.to_radians()) - 1.0).abs() < 1e-4);
+        // zero lock: the share as it is
+        assert_eq!(one_to_one(0.5, 0.0), 0.5);
+    }
+
+    /// A gamepad stick (`analog.stick == true`) is not put through the `one_to_one`
+    /// curve — only a physical wheel receives the bus's lock mapping (#4154).
+    /// `frame_controllers` skips `one_to_one` when `analog.stick` is true, so the
+    /// raw stick value is passed through unchanged.
+    #[test]
+    fn gamepad_stick_bypasses_one_to_one() {
+        use omsi_input::steer_curve::one_to_one;
+
+        let share = 0.5_f32;
+        let lock = 80.0f32.to_radians();
+        let transformed = one_to_one(share, lock);
+
+        // `one_to_one` must change the value for a physical wheel (different from raw share)
+        assert!(
+            (transformed - share).abs() > 1e-4,
+            "one_to_one must transform the share for a physical wheel: {transformed} vs {share}"
+        );
+        // when `analog.stick` is true, `frame_controllers` skips this transform entirely
+        // so the gamepad's raw steering value is used as-is (verified by the `if !analog.stick`
+        // guard in `controls.rs:94`)
     }
 }

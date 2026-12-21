@@ -17,6 +17,9 @@ struct Active {
     last: Option<Instant>,
     canvas: Canvas,
     backgrounds: Option<Backgrounds>,
+    /// The loading map's folder and its own pictures, once the map is known (#4813).
+    map_dir: Option<std::path::PathBuf>,
+    map_pictures: Vec<std::path::PathBuf>,
 }
 
 #[derive(Default)]
@@ -79,7 +82,28 @@ impl LoadingScreenController {
             last: None,
             canvas: Canvas::with_tip_translator(self.tip_translator.unwrap_or(str::to_owned)),
             backgrounds: None,
+            map_dir: None,
+            map_pictures: Vec::new(),
         });
+    }
+
+    /// The map being loaded: its own `loading*.png` pictures, if it has any, replace the
+    /// photos from the next frame on (#4813).
+    pub fn set_map_dir(&mut self, map_dir: &std::path::Path) {
+        let Some(active) = &mut self.active else {
+            return;
+        };
+        if active.map_dir.as_deref() == Some(map_dir) {
+            return;
+        }
+        active.map_dir = Some(map_dir.to_path_buf());
+        let pictures = crate::background::map_pictures(map_dir);
+        // (a map without pictures after one with them: the photos again; the same pictures
+        // under another spelling of the folder: no new start)
+        if pictures != active.map_pictures {
+            active.map_pictures = pictures;
+            active.backgrounds = None;
+        }
     }
 
     pub fn needs_backend(&self) -> bool {
@@ -242,7 +266,12 @@ impl Active {
         );
         // The first frame starts with a solid background, then decoding begins off-thread.
         if self.backgrounds.is_none() {
-            self.backgrounds = Some(Backgrounds::new(user_dir.cloned(), cache_dir.cloned(), now));
+            self.backgrounds = Some(Backgrounds::new(
+                user_dir.cloned(),
+                cache_dir.cloned(),
+                self.map_pictures.clone(),
+                now,
+            ));
         }
         Some(pixels)
     }
@@ -253,5 +282,62 @@ fn surface_size(window: &winit::window::Window) -> winit::dpi::PhysicalSize<u32>
         window.outer_size()
     } else {
         window.inner_size()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::background::map_pictures;
+
+    fn temp_map(name: &str, pictures: &[&str]) -> std::path::PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("omsi-loading-test-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for picture in pictures {
+            std::fs::write(dir.join(picture), b"x").unwrap();
+        }
+        dir
+    }
+
+    /// A map without pictures after one with them shows the photos again: the
+    /// picture list resets (and any started backgrounds with it), while the same
+    /// map named again starts nothing anew (#4813).
+    #[test]
+    fn switching_from_a_pictured_map_to_an_empty_one_starts_the_photos_again() {
+        let pictured = temp_map("pictured", &["loading.png"]);
+        let empty = temp_map("empty", &[]);
+        let mut controller = LoadingScreenController::new(None);
+        controller.update(Phase::Map, "Opening map", "", Progress::Indeterminate);
+
+        controller.set_map_dir(&pictured);
+        let active = controller.active.as_ref().unwrap();
+        assert_eq!(active.map_pictures, map_pictures(&pictured));
+        assert_eq!(active.map_pictures.len(), 1);
+
+        // the first frame has started the backgrounds off the map's list
+        controller.active.as_mut().unwrap().backgrounds = Some(Backgrounds::new(
+            None,
+            None,
+            active_pictures(&controller),
+            Instant::now(),
+        ));
+        controller.set_map_dir(&pictured);
+        assert!(controller.active.as_ref().unwrap().backgrounds.is_some());
+
+        controller.set_map_dir(&empty);
+        let active = controller.active.as_ref().unwrap();
+        assert!(active.map_pictures.is_empty(), "stale pictures kept");
+        assert!(active.backgrounds.is_none(), "the photos must start again");
+
+        controller.set_map_dir(&pictured);
+        assert_eq!(controller.active.as_ref().unwrap().map_pictures.len(), 1);
+        let _ = std::fs::remove_dir_all(&pictured);
+        let _ = std::fs::remove_dir_all(&empty);
+    }
+
+    fn active_pictures(controller: &LoadingScreenController) -> Vec<std::path::PathBuf> {
+        controller.active.as_ref().unwrap().map_pictures.clone()
     }
 }

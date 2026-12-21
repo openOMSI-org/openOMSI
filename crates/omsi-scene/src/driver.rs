@@ -38,6 +38,7 @@
 //! the gear lever the lone hand pushes the wheel round as far as it can and then takes it again
 //! further back (palming it), rather than letting the rim slide through it.
 
+use cab_fold::{fold_head, omsi_seat_fold};
 use glam::{DVec3, Mat4, Vec3};
 use omsi_render::{AlphaMode, MeshId, Renderer, Scene};
 use omsi_sim::human::{
@@ -47,6 +48,7 @@ use omsi_sim::human::{
 use omsi_sim::human_omsi::{AnimInput, OmsiAnim};
 use std::sync::Arc;
 
+mod cab_fold;
 mod car;
 mod rig;
 pub use car::{DriverCar, PartCar, SnapshotBus};
@@ -278,8 +280,13 @@ pub struct DriverFigure {
     base_lean: f32,
     /// Whether hands/arms should remain visible in cab (first-person) view behind settings.
     pub show_hands_in_cab: bool,
+    /// The body drawn in the cab view too, only the head folded away (#3893): the camera is
+    /// at the eyes, the rest of the seated figure sits clear of it.
+    pub show_body_in_cab: bool,
     /// Sits as Omsi.exe seats its people, instead of holding the wheel.
     original_pose: bool,
+    /// That seated figure was skinned with its head folded (the cab view with the body).
+    omsi_folded: bool,
     /// The coupled part whose cab the figure sits in (the NF6D's rear cab, see
     /// `VehicleInstance::active_cab`); None at the leading vehicle's wheel.
     pub cab: Option<usize>,
@@ -560,7 +567,9 @@ impl DriverFigure {
             lean: 0.0,
             base_lean: 0.0,
             show_hands_in_cab: false,
+            show_body_in_cab: false,
             original_pose: false,
+            omsi_folded: false,
             shown: false,
             settled: false,
             slide: 0.0,
@@ -690,7 +699,7 @@ impl DriverFigure {
         self.floor + Vec3::new(h.sin(), h.cos(), 0.0) * self.slide
     }
 
-    fn sit_as_omsi(&mut self, renderer: &Renderer, scene: &mut Scene) {
+    fn sit_as_omsi(&mut self, renderer: &Renderer, scene: &mut Scene, fold: bool) {
         let mut anim = OmsiAnim::default();
         anim.advance(
             &self.ty.omsi,
@@ -707,9 +716,13 @@ impl DriverFigure {
         for (k, m) in self.ty.meshes.iter().enumerate() {
             let (pos, nrm) = &mut self.skins[k];
             skin(m, &bones, pos, nrm);
+            if fold {
+                fold_head(m, pos);
+            }
             renderer.update_mesh(scene, self.meshes[k].0, pos, nrm, &m.data.uvs);
         }
         self.settled = true;
+        self.omsi_folded = fold;
     }
 
     /// Turn the hands with the wheel, pose, skin and place the figure; `show` false hides it,
@@ -734,7 +747,7 @@ impl DriverFigure {
 
         // (in the cab with the hands shown: the figure is drawn in the window's picture too,
         // with everything but the hands folded away, see the skinning below)
-        let force_visible_in_cab = mirror_only && self.show_hands_in_cab;
+        let force_visible_in_cab = mirror_only && (self.show_hands_in_cab || self.show_body_in_cab);
         for (_, inst) in &self.meshes {
             renderer.set_mirror_only(
                 scene,
@@ -751,8 +764,9 @@ impl DriverFigure {
             return;
         }
         if self.original_pose {
-            if !self.settled {
-                self.sit_as_omsi(renderer, scene);
+            let want = (mirror_only, self.show_body_in_cab);
+            if let Some(fold) = omsi_seat_fold(self.settled, self.omsi_folded, want) {
+                self.sit_as_omsi(renderer, scene, fold);
             }
             self.place(renderer, scene, v, render);
             return;
@@ -964,7 +978,9 @@ impl DriverFigure {
             // Keep the hands and forearms in the cab. Collapse each upper arm onto its
             // posed elbow so the joining triangles close there instead of stretching back
             // towards the shoulder. Other views use the complete, freshly skinned figure.
-            if mirror_only && self.show_hands_in_cab {
+            if mirror_only && self.show_body_in_cab {
+                fold_head(m, pos);
+            } else if mirror_only && self.show_hands_in_cab {
                 let (hand_of, arm_of) = (&self.hand_of[k], &self.arm_of[k]);
                 let count = pos.len().min(hand_of.len()).min(arm_of.len());
                 for i in 0..count {
@@ -1010,7 +1026,10 @@ impl DriverFigure {
     ) {
         let h = self.heading.to_radians();
         let body = v.body_rotation();
-        let at = v.position() + body.transform_point3(self.anchor()).as_dvec3();
+        // (on the sprung seat: the driver rides up and down with it, as the seat's mesh and
+        // the driver's eye do, as in OMSI 2, #4353)
+        let anchor = self.anchor() + Vec3::Z * v.seat_travel();
+        let at = v.position() + body.transform_point3(anchor).as_dvec3();
         let xf = body * Mat4::from_rotation_z(-h);
         // lit by the seat's four lamps as Omsi.exe lights a seated person (0x62f7b8 enables
         // them as Direct3D lights for the figure): the bus meshes' point lights, coloured,
