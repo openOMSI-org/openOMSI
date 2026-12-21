@@ -612,10 +612,38 @@ mod tests {
         // (a box standing up from the road behind still does)
         with_scenery(&mut sim, &[deck(1.0)]);
         assert_eq!(sim.reverse_clearance(i, &ts, 6.0), 0.0);
+    }
 
-        // (but a bus behind on a slope, standing 0.42 m lower, is still in the way:
-        // the raised floor is for scenery only)
-        with_scenery(&mut sim, &[]);
+    /// Other vehicles are checked down to the wheels: a bus behind, lower on a slope, still
+    /// blocks the reverse.
+    #[test]
+    fn a_bus_lower_on_a_slope_behind_still_blocks_the_reverse() {
+        use super::super::body_tests::{Fixture, add_car, traffic};
+        use super::super::foot_grid::Feet;
+        use hashbrown::HashMap;
+
+        let f = Fixture::new();
+        let net = Network {
+            lanes: vec![LaneBuilder::arc(
+                DVec3::ZERO,
+                0.0,
+                300.0,
+                0.0,
+                0.0,
+                LaneKind::Street,
+                3.0,
+            )],
+            ..Default::default()
+        };
+        let mut sim = traffic(&f, net);
+        let id = add_car(&mut sim, &f, 0, 100.0, 42, Some(0.0));
+        let i = sim
+            .cars
+            .iter()
+            .position(|c| c.id == id)
+            .expect("car placed");
+        // (a bus 7 m behind on a 6 % grade: its origin 0.42 m below the car's, its body
+        // across the path; the raised floor of the scenery check must not skip it)
         let bus = Obb {
             center: DVec2::new(0.0, 88.0),
             half: DVec2::new(1.25, 6.0),
@@ -625,8 +653,15 @@ mod tests {
             ..Obb::point(DVec3::ZERO, 0.0)
         };
         let ts = TickScene {
+            dt: 0.02,
+            debug: false,
+            player: None,
+            player_standing: 0.0,
+            others: vec![],
             feet: Feet::new(vec![Footprint::from_obb(i + 1, &bus, 0.0)]),
-            ..ts
+            by_lane: HashMap::new(),
+            coming: HashMap::new(),
+            walkers: HashMap::new(),
         };
         let clear = sim.reverse_clearance(i, &ts, 6.0);
         assert!(clear < 6.0, "reversed into the lower bus: {clear}");
