@@ -107,6 +107,7 @@ impl TrafficSim {
             || car.passing.is_some()
             || car.park.is_some()
             || car.double_park.is_some()
+            || car.recovery.active
         {
             self.cars[i].horn_room = None;
             return None;
@@ -267,6 +268,7 @@ impl TrafficSim {
             && car.park.is_none()
             && car.make_way.is_none()
             && car.double_park.is_none()
+            && !car.recovery.active
             && car.passing.is_none()
             && !super::emergency::active(car)
             && st.change.is_none()

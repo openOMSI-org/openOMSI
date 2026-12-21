@@ -57,6 +57,7 @@ mod population_tests;
 pub mod random;
 #[cfg(test)]
 mod request_tests;
+pub mod reversing;
 #[cfg(test)]
 mod scenario_tests;
 pub mod scenery;

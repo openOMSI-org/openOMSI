@@ -214,7 +214,7 @@ impl TrafficSim {
                 right,
                 half_len: ((st.front + st.rear) * 0.5) as f64,
                 half_w: c.half_width as f64,
-                speed: st.speed,
+                speed: st.signed_speed(),
                 z: c.vehicle.position.z,
             });
             for t in &c.vehicle.trailers {
@@ -222,7 +222,7 @@ impl TrafficSim {
                     out.push(Footprint::from_obb(
                         i,
                         &crate::collision::Obb::from_box(bb, t.position, t.body_heading()),
-                        st.speed,
+                        st.signed_speed(),
                     ));
                 }
             }
