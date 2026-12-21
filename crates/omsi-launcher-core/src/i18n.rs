@@ -18,7 +18,7 @@ macro_rules! languages {
         pub static LANGUAGES: &[(&str, &str)] = &[$(($lang, include_str!(concat!("../../omsi-app/locales/app.", $lang, ".yml")))),*];
     };
 }
-languages!("be" "ca" "cs" "de" "es" "fr" "hi" "hu" "id" "it" "ja" "ka" "kk" "ko" "ms" "nl" "pl" "pt" "pt-pt" "ru" "sr" "sv" "th" "tl" "tr" "uk" "vi" "zh" "zh-tw");
+languages!("be" "bg" "ca" "cs" "de" "es" "fr" "hi" "hu" "id" "it" "ja" "ka" "kk" "ko" "ms" "nl" "pl" "pt" "pt-pt" "ru" "sr" "sv" "th" "tl" "tr" "uk" "vi" "zh" "zh-tw");
 
 static PINNED: OnceLock<&'static str> = OnceLock::new();
 
