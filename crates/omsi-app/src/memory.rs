@@ -122,9 +122,13 @@ pub(crate) fn safe_video_memory(limit: u64, n: u32) -> u64 {
 const LOW_VRAM_TEXTURE_SAVER_MB: u64 = 2560;
 
 /// Whether the world should keep the texture memory saver enabled at startup.
-/// Low-VRAM discrete GPUs (<= 2.5 GB) and safe-GPU restarts after a lost device keep it on
-/// unless `OMSI_FULL_GPU` explicitly opts out, avoiding out-of-memory launch crashes (#4954).
-/// GPUs with more than 2.5 GB of VRAM keep the user's setting unchanged.
+/// Precedence:
+/// 1. Explicit user setting (`requested == true`) always keeps it on.
+/// 2. Safe-GPU restarts after a lost device (`OMSI_SAFE_GPU > 0`) take precedence over
+///    `OMSI_FULL_GPU=1` and always keep it on for reliable device-loss recovery.
+/// 3. Low-VRAM discrete GPUs (`0 < vram_mb <= 2560 MB`) keep it on unless `OMSI_FULL_GPU=1`
+///    explicitly opts out, avoiding out-of-memory launch crashes (#4954).
+/// 4. GPUs with more than 2.5 GB of VRAM (or unknown/shared VRAM `0`) keep the user's setting.
 pub(crate) fn effective_texture_memory_saver(requested: bool) -> bool {
     let vram_mb = omsi_render::ADAPTER_VRAM_MB.load(std::sync::atomic::Ordering::Relaxed);
     let safe_gpu = omsi_cfg::flags::OMSI_SAFE_GPU.parse::<u32>().unwrap_or(0);
@@ -144,6 +148,9 @@ pub(crate) fn effective_texture_memory_saver(requested: bool) -> bool {
     active
 }
 
+/// Pure helper for [`effective_texture_memory_saver`].
+/// `safe_gpu > 0` intentionally overrides `full_gpu` (`OMSI_FULL_GPU=1`) so safe-GPU restarts
+/// always force `texture_vram_saver` on during device-loss recovery.
 pub(crate) fn effective_texture_memory_saver_for(
     requested: bool,
     vram_mb: u64,

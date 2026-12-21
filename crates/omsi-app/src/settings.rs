@@ -1488,8 +1488,8 @@ impl Settings {
     }
 
     /// Lighter graphics after the graphics device was lost `n` times this session: no
-    /// multisampling, no SSAO, smaller shadow and mirror maps, fewer textures kept; a second
-    /// loss also a smaller picture and no shadows.
+    /// multisampling, no SSAO, forces `texture_vram_saver` on (overriding `OMSI_FULL_GPU=1`),
+    /// smaller shadow and mirror maps, fewer textures kept; a second loss cuts picture/shadows.
     pub fn apply_safe_gpu(&mut self, n: u32) {
         self.msaa = 1;
         self.ssao = false;
