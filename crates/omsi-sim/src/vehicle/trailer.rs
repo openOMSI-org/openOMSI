@@ -851,6 +851,63 @@ impl TrailerPart {
         sag.iter().sum::<f32>() as f64 / sag.len().max(1) as f64
     }
 
+    /// How a road part's height swings on its axles: its natural frequency (rad/s) and damping
+    /// ratio. From the file's `achse_feder` / `achse_daempfer` (kN/m and kNs/m a wheel, the
+    /// spring times the scripts' `Axle_Springfactor`, as the front section's) and the weight
+    /// its axles carry, the people aboard included. A file that gives no spring keeps a bus
+    /// body's 1.6 Hz, one that gives no damper a damping ratio of 0.35.
+    fn heave_response(&self, main: &VehicleInstance) -> (f64, f64) {
+        const W: f64 = 2.0 * std::f64::consts::PI * 1.6;
+        const ZETA: f64 = 0.35;
+        let def = &self.ty.def;
+        // (two wheels an axle; `rest` holds the load and the spring rate of one, the joint's
+        // share already off the load)
+        let riders = 1.0 + (self.load_kg.max(0.0) / def.mass_kg().max(500.0)) as f64;
+        let carried = self
+            .rest
+            .iter()
+            .map(|(_, load, _)| 2.0 * load.max(0.0) as f64 / 9.81)
+            .sum::<f64>()
+            * riders;
+        if def.is_rail() || carried <= 0.0 {
+            return (W, ZETA);
+        }
+        let w = if def.axles.iter().any(|a| a.spring > 0.0) {
+            let springs: f64 = self
+                .rest
+                .iter()
+                .enumerate()
+                .map(|(a, (_, _, k))| {
+                    let factor = self
+                        .axle_ids
+                        .spring_factor
+                        .get(a)
+                        .copied()
+                        .flatten()
+                        .map_or(1.0, |i| main.state.vars[i as usize])
+                        .max(0.05);
+                    2.0 * (*k * factor) as f64
+                })
+                .sum();
+            (springs / carried).sqrt()
+        } else {
+            W
+        };
+        let zeta = if def.axles.iter().any(|a| a.damper > 0.0) {
+            // (an axle without one has the front section's 12 kNs/m a wheel)
+            let dampers: f64 = def
+                .axles
+                .iter()
+                .map(|a| if a.damper > 0.0 { a.damper } else { 12.0 })
+                .map(|c| 2000.0 * c as f64)
+                .sum();
+            dampers / (2.0 * carried * w)
+        } else {
+            ZETA
+        };
+        (w, zeta)
+    }
+
     /// Where the part runs on the track, in the frame of its travel (m forward of its
     /// origin): its two bogies (`[boogies]` is how far each stands from the origin - the
     /// A3's axles at ±2.835 and ±4.735 m are its 3.785), else its first and last axle, else
@@ -1110,23 +1167,31 @@ impl TrailerPart {
                     // Omsi.exe (each section is a body of its own on the same wheel springs): a
                     // bump under its axle is a jolt that swings out, not a height eased into over
                     // a sixth of a second, which smoothed every bump away under the rear of an
-                    // articulated bus. (Sprung at about 1.6 Hz, a little damped, as a bus body.)
+                    // articulated bus. (Its own springs and dampers: see `heave_response`.)
                     let from = prev_z.unwrap_or(z);
                     if (z - from).abs() > 0.5 {
                         self.axle_vz = 0.0;
                         z
                     } else {
-                        let (w, zeta) = (2.0 * std::f64::consts::PI * 1.6, 0.35);
+                        let (w, zeta) = self.heave_response(main);
                         let h = (dt as f64).min(0.05);
-                        let acc = w * w * (z - from) - 2.0 * zeta * w * self.axle_vz;
-                        let vz = (self.axle_vz + acc * h).clamp(-3.0, 3.0);
+                        // (in steps short enough for a stiff or strongly damped file)
+                        let steps = ((w * h).max(2.0 * zeta * w * h) / 0.5)
+                            .ceil()
+                            .clamp(1.0, 32.0);
+                        let (mut at, mut vz) = (from, self.axle_vz);
+                        for _ in 0..steps as usize {
+                            let acc = w * w * (z - at) - 2.0 * zeta * w * vz;
+                            vz = (vz + acc * h / steps).clamp(-3.0, 3.0);
+                            at += vz * h / steps;
+                        }
                         // (what the axle's swing does to the coupling, for the part in front)
                         if self.passes_jolt {
                             let accel = ((vz - self.axle_vz) / h) as f32;
                             jolt = joint_jolt(&self.ty.def, self.coupling_front.y, accel);
                         }
                         self.axle_vz = vz;
-                        from + self.axle_vz * h
+                        at
                     }
                 }
                 Some(z) => {
