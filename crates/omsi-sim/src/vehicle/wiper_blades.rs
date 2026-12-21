@@ -18,7 +18,8 @@ pub struct Blade {
 
 /// The wiper blades of `ty`: the meshes a wiper variable turns, named as a wiper (not its
 /// switch, its motor or the washer), a separate blade before an arm the blade is not part
-/// of. Found once per type.
+/// of; where no mesh is named so, the ones that move as a blade does (`moved_blades`).
+/// Found once per type.
 pub fn blades(ty: &VehicleType) -> Arc<Vec<Blade>> {
     static CACHE: std::sync::OnceLock<parking_lot::Mutex<HashMap<PathBuf, Arc<Vec<Blade>>>>> =
         std::sync::OnceLock::new();
@@ -32,20 +33,17 @@ pub fn blades(ty: &VehicleType) -> Arc<Vec<Blade>> {
 }
 
 fn find_blades(ty: &VehicleType) -> Vec<Blade> {
-    let mut blades = Vec::new();
-    // The same ends in vehicle space, parallel to `blades` (their `ends` are mesh-local),
-    // and the model mesh each kept blade came from.
-    let mut placed: Vec<[Vec3; 2]> = Vec::new();
-    let mut kept_defs: Vec<usize> = Vec::new();
-    let mut kept_pivots: Vec<Mat4> = Vec::new();
-    let mut kept_chains: Vec<Vec<usize>> = Vec::new();
-    // The defs in mesh order, for resolving `[animparent]` chains as `link_parents` does.
-    let defs: Vec<Option<&omsi_model::MeshDef>> = ty
-        .meshes
-        .iter()
-        .map(|m| ty.model.meshes.get(m.def_index))
-        .collect();
-    let linked = !omsi_cfg::flags::OMSI_NO_ANIMPARENT.is_set();
+    let named = keep_blades(ty, &named_blades(ty));
+    if named.is_empty() {
+        keep_blades(ty, &moved_blades(ty))
+    } else {
+        named
+    }
+}
+
+/// The meshes named as a wiper that a wiper variable turns.
+fn named_blades(ty: &VehicleType) -> Vec<usize> {
+    let mut found = Vec::new();
     for (mesh, vm) in ty.meshes.iter().enumerate() {
         let Some(def) = ty.model.meshes.get(vm.def_index) else {
             continue;
@@ -73,15 +71,83 @@ fn find_blades(ty: &VehicleType) -> Vec<Blade> {
         {
             continue;
         }
+        found.push(mesh);
+    }
+    found
+}
+
+/// The blades of a bus whose meshes are named in another language (`wycieraczkaL.o3d`,
+/// `Dvorn_schet_R.o3d`, #4924), told by what moves them: OMSI's `wiperpos…` variables turn
+/// the blades, their arms and the washer's water. The water shows only while washing, and a
+/// blade carried by arms turns with them and against them, so it has more turns than they.
+fn moved_blades(ty: &VehicleType) -> Vec<usize> {
+    let mut found: Vec<(usize, usize, f32)> = Vec::new();
+    for (mesh, vm) in ty.meshes.iter().enumerate() {
+        let Some(def) = ty.model.meshes.get(vm.def_index) else {
+            continue;
+        };
+        let turns = def
+            .animations
+            .iter()
+            .filter(|a| {
+                a.variable
+                    .trim()
+                    .to_ascii_lowercase()
+                    .starts_with("wiperpos")
+            })
+            .count();
+        let water = def
+            .visible_any
+            .iter()
+            .flatten()
+            .any(|c| c.variable.to_ascii_lowercase().contains("wash"));
+        if turns == 0 || water {
+            continue;
+        }
+        if let Some([a, b]) = ty.mesh_data(mesh).and_then(|d| rubber_ends(&d.positions)) {
+            found.push((mesh, turns, a.distance(b)));
+        }
+    }
+    // (a spoiler or a joint that moves with the blade is far shorter)
+    let longest = found.iter().map(|f| f.2).fold(0.0, f32::max);
+    found.retain(|f| f.2 > longest * 0.5);
+    let turns = found.iter().map(|f| f.1).max().unwrap_or(0);
+    found.retain(|f| f.1 == turns);
+    found.into_iter().map(|f| f.0).collect()
+}
+
+/// The two ends of the narrow rubber strip, whatever the mesh is named: a plain principal
+/// axis tilts towards the arm of a combined mesh and clears the glass at that wrong angle.
+/// The axis is kept as a fallback for a mesh made only of rubber.
+fn rubber_ends(points: &[Vec3]) -> Option<[Vec3; 2]> {
+    combined_blade_ends(points).or_else(|| blade_ends(points))
+}
+
+/// The blades among `meshes`, each once.
+fn keep_blades(ty: &VehicleType, meshes: &[usize]) -> Vec<Blade> {
+    let mut blades = Vec::new();
+    // The same ends in vehicle space, parallel to `blades` (their `ends` are mesh-local),
+    // and the model mesh each kept blade came from.
+    let mut placed: Vec<[Vec3; 2]> = Vec::new();
+    let mut kept_defs: Vec<usize> = Vec::new();
+    let mut kept_pivots: Vec<Mat4> = Vec::new();
+    let mut kept_chains: Vec<Vec<usize>> = Vec::new();
+    // The defs in mesh order, for resolving `[animparent]` chains as `link_parents` does.
+    let defs: Vec<Option<&omsi_model::MeshDef>> = ty
+        .meshes
+        .iter()
+        .map(|m| ty.model.meshes.get(m.def_index))
+        .collect();
+    let linked = !omsi_cfg::flags::OMSI_NO_ANIMPARENT.is_set();
+    for &mesh in meshes {
+        let vm = &ty.meshes[mesh];
+        let Some(def) = ty.model.meshes.get(vm.def_index) else {
+            continue;
+        };
         let Some(data) = ty.mesh_data(mesh) else {
             continue;
         };
-        // Otherwise find the narrow rubber strip, whatever the mesh is named: a plain
-        // principal axis tilts towards the arm of a combined mesh and clears the glass at
-        // that wrong angle. Keep the axis as a fallback for a mesh made only of rubber.
-        let Some(ends) =
-            combined_blade_ends(&data.positions).or_else(|| blade_ends(&data.positions))
-        else {
+        let Some(ends) = rubber_ends(&data.positions) else {
             continue;
         };
         // The same rubber exported twice (a far LOD of the blade mesh, a blade listed under
@@ -463,5 +529,127 @@ mod tests {
             s.track(pendulum(0.0, 1.2), 1.0, false, 1.0 / 600.0);
         }
         assert!(s.clear < 0.35, "{}", s.clear);
+    }
+
+    /// A bus of straight strips: each mesh's file, the variables that turn it, its length
+    /// (m) and the variable it is shown by.
+    fn bus(meshes: &[(&str, &[&str], f32, Option<&str>)]) -> VehicleType {
+        let mut ty = VehicleType {
+            def: Default::default(),
+            model: Default::default(),
+            model_dir: PathBuf::new(),
+            program: Default::default(),
+            meshes: Vec::new(),
+            lod_meshes: Vec::new(),
+            paint_schemes: Vec::new(),
+            texchanges: Vec::new(),
+            wheel_meshes: Vec::new(),
+            suspension_axles: Vec::new(),
+            missing_packs: Vec::new(),
+            mesh_bounds: Vec::new(),
+            mesh_boxes: Vec::new(),
+        };
+        for (i, (file, turned_by, length, shown_by)) in meshes.iter().enumerate() {
+            let strip = |k: i32| Vec3::new(i as f32, 5.0, 1.0 + length * k as f32 / 20.0);
+            ty.model.meshes.push(omsi_model::MeshDef {
+                file: file.to_string(),
+                animations: turned_by
+                    .iter()
+                    .map(|v| omsi_model::Animation {
+                        variable: v.to_string(),
+                        ..Default::default()
+                    })
+                    .collect(),
+                visible_any: shown_by
+                    .iter()
+                    .map(|v| {
+                        vec![omsi_model::VisibleCond {
+                            variable: v.to_string(),
+                            ..Default::default()
+                        }]
+                    })
+                    .collect(),
+                ..Default::default()
+            });
+            ty.meshes.push(crate::vehicle::VehicleMesh {
+                def_index: i,
+                data: omsi_geometry::MeshData {
+                    positions: (0..=20).map(strip).collect(),
+                    ..Default::default()
+                },
+                file: PathBuf::new(),
+                stamp: 0,
+                materials: Vec::new(),
+                overrides: Vec::new(),
+                pivot: Mat4::IDENTITY,
+                viewpoint: 0,
+                skin: Vec::new(),
+                keep_winding: false,
+            });
+        }
+        ty
+    }
+
+    fn found(meshes: &[(&str, &[&str], f32, Option<&str>)]) -> Vec<usize> {
+        find_blades(&bus(meshes)).iter().map(|b| b.mesh).collect()
+    }
+
+    /// The meshes of real buses, as their model files list them (#4924).
+    #[test]
+    fn blades_named_in_another_language_are_found_by_what_moves_them() {
+        // Jelcz 120M3: LS and PS are the washer's water.
+        let jelcz = found(&[
+            ("wycieraczkaP.o3d", &["wiperpos_right"], 0.8, None),
+            ("wycieraczkaL.o3d", &["wiperpos_left"], 0.87, None),
+            (
+                "DW.o3d",
+                &["cockpit_wischer_drehschalter", "cockpit_blinkerhebel"],
+                0.3,
+                None,
+            ),
+            ("LS.o3d", &["wiperpos_right"], 0.49, Some("wiper_wash")),
+            ("PS.o3d", &["wiperpos_left"], 0.49, Some("wiper_wash")),
+        ]);
+        assert_eq!(jelcz, [0, 1]);
+        // Urbino III: two arms (ramie) carry each blade (pioro).
+        let urbino = found(&[
+            ("Wycieraczki_Ramie_Lb1.o3d", &["wiperpos"], 0.74, None),
+            ("Wycieraczki_Ramie_Lb2.o3d", &["wiperpos"], 0.74, None),
+            (
+                "Wycieraczki_Pioro_L.o3d",
+                &["wiperpos", "wiperpos"],
+                0.76,
+                None,
+            ),
+        ]);
+        assert_eq!(urbino, [2]);
+        // Sprinter: a spoiler on each blade.
+        let sprinter = found(&[
+            ("dv_l.o3d", &["wiperpos"], 0.62, None),
+            ("extra_spoiler_1.o3d", &["wiperpos"], 0.17, None),
+        ]);
+        assert_eq!(sprinter, [0]);
+    }
+
+    #[test]
+    fn a_blade_named_as_a_wiper_is_still_the_only_one() {
+        let man = found(&[
+            (
+                "N92_Wischerblatt_R.o3d",
+                &["wiperpos", "wiperpos"],
+                0.66,
+                None,
+            ),
+            ("N92_Wischerarm_1R.o3d", &["wiperpos"], 0.7, None),
+            (
+                "other.o3d",
+                &["wiperpos", "wiperpos", "wiperpos"],
+                0.7,
+                None,
+            ),
+        ]);
+        assert_eq!(man, [0]);
+        // (nothing a wiper variable moves: no blade)
+        assert!(found(&[("tuer.o3d", &["door_0"], 0.8, None)]).is_empty());
     }
 }
