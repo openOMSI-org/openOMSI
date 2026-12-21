@@ -287,7 +287,9 @@ impl PeopleSim {
                     .and_then(|k| bn.cabin.seats.get(k))
                     .cloned();
                 let (wheelchair, carry) = (self.wheelchair(i), self.people[i].carry);
-                let yaw = seat.as_ref().map(|s| super::belongings::riding_yaw(carry, s, &bn.cabin));
+                let yaw = seat
+                    .as_ref()
+                    .map(|s| super::belongings::riding_yaw(carry, s, &bn.cabin));
                 let p = self.pax_mut(i).unwrap();
                 p.st = 0;
                 if let Some(s) = seat {
@@ -664,14 +666,27 @@ impl PeopleSim {
                             if !bn.cabin.accessible {
                                 None
                             } else if bn.cabin.has_bay() {
-                                // the bay is the only place: occupied, they wait
-                                self.reserve_bay(bn.id, &bn.cabin.seats, &off)
+                                // the bay is the only place, with priority over a
+                                // pram riding in it: taken by another wheelchair
+                                // (or a pram with nowhere to go), they wait
+                                self.reserve_bay_priority(bn, &off)
                             } else {
                                 // no bay declared: the old standing place by a door
                                 self.reserve_room(carry, bn.id, &bn.cabin.seats, &off, &bn.cabin)
                             }
+                        } else if carry == Carry::Pram && bn.cabin.has_bay() {
+                            // a pram rides in the bay where one is declared, until a
+                            // wheelchair user needs it; taken, the standing place by
+                            // a door as before
+                            self.reserve_bay(bn.id, &bn.cabin.seats, &off).or_else(|| {
+                                self.reserve_room(carry, bn.id, &bn.cabin.seats, &off, &bn.cabin)
+                            })
                         } else if carry.needs_space() {
                             self.reserve_room(carry, bn.id, &bn.cabin.seats, &off, &bn.cabin)
+                        } else if carry == Carry::Rollator {
+                            // a rollator is folded away beside a seat, not walked
+                            // down the aisle: a seat first, never the bay
+                            self.reserve_sitting(bn.id, &bn.cabin.seats, &off)
                         } else if short {
                             self.reserve_by_a_door(bn.id, &bn.cabin.seats, &off, &bn.cabin.exits)
                         } else {

@@ -969,6 +969,37 @@ impl PeopleSim {
                     }
                     None => self.people[i].carry = Carry::None,
                 }
+            } else if self.people[i].carry == Carry::Pram && cabin.has_bay() {
+                // a pram seeded aboard rides in the bay where one is declared, as
+                // boarding does; no bay free, the standing place by a door, and
+                // neither free, they ride without the pram
+                match self
+                    .reserve_bay(id, &cabin.seats, &off)
+                    .or_else(|| self.reserve_room(Carry::Pram, id, &cabin.seats, &off, &cabin))
+                {
+                    Some(by_door) => {
+                        self.free_seat(id, k);
+                        k = by_door;
+                        if let Some(p) = self.pax_mut(i) {
+                            p.seat = Some(k);
+                        }
+                    }
+                    None => self.people[i].carry = Carry::None,
+                }
+            } else if self.people[i].carry == Carry::Rollator && !cabin.seats[k].seated {
+                // a rollator user sits with it folded away where a seat is free,
+                // rather than stand in the aisle with it; never the bay
+                if let Some(sit) = self.reserve_sitting(id, &cabin.seats, &off) {
+                    if cabin.seats[sit].seated {
+                        self.free_seat(id, k);
+                        k = sit;
+                        if let Some(p) = self.pax_mut(i) {
+                            p.seat = Some(k);
+                        }
+                    } else {
+                        self.free_seat(id, sit);
+                    }
+                }
             } else if self.people[i].carry.needs_space() && cabin.seats[k].seated {
                 // a pram or a wheelchair stands by a door; no such place free, they have neither
                 match self.reserve_room(self.people[i].carry, id, &cabin.seats, &off, &cabin) {

@@ -361,7 +361,8 @@ impl PeopleSim {
         if seats.len() < n {
             seats.resize(n, false);
         }
-        // a wheelchair bay is nobody else's place, however full the bus
+        // a wheelchair bay is no ordinary place, however full the bus: only a
+        // wheelchair user, or a pram giving way to one, takes it (see `access`)
         let (sit, stand): (Vec<usize>, Vec<usize>) = (0..n)
             .filter(|k| {
                 !seats[*k] && !places[*k].wheelchair && !off.get(*k).copied().unwrap_or(false)
@@ -458,9 +459,41 @@ impl PeopleSim {
         Some(k)
     }
 
+    /// A place for somebody who sits if they can - a rollator user, who folds it away
+    /// beside them rather than walk the aisle with it: a seat first, a standing place
+    /// only where no seat is free, and never a wheelchair bay or the room by a door a
+    /// pram or a wheelchair needs.
+    pub fn reserve_sitting(&mut self, bus: BusId, places: &[Seat], off: &[bool]) -> Option<usize> {
+        let n = places.len();
+        let seats = self.seats.entry(bus).or_insert_with(|| vec![false; n]);
+        if seats.len() < n {
+            seats.resize(n, false);
+        }
+        let free = |k: usize, seats: &[bool]| {
+            !seats[k] && !places[k].wheelchair && !off.get(k).copied().unwrap_or(false)
+        };
+        let sit: Vec<usize> = (0..n)
+            .filter(|&k| places[k].seated && free(k, seats))
+            .collect();
+        let pool = if sit.is_empty() {
+            (0..n)
+                .filter(|&k| !places[k].seated && free(k, seats))
+                .collect()
+        } else {
+            sit
+        };
+        if pool.is_empty() {
+            return None;
+        }
+        let k = pool[(self.rand() as usize) % pool.len()];
+        self.seats.get_mut(&bus).unwrap()[k] = true;
+        Some(k)
+    }
+
     /// A free wheelchair bay (`{wheelchair}`): the only place a wheelchair user takes
-    /// where the cabin declares any, so the number of bays is how many ride. None
-    /// free (or switched off, #721): they wait for the next accessible bus.
+    /// where the cabin declares any, so the number of bays is how many ride - and
+    /// where a pram rides until a wheelchair user needs it (`access`). None free (or
+    /// switched off, #721): they wait for the next accessible bus.
     pub fn reserve_bay(&mut self, bus: BusId, places: &[Seat], off: &[bool]) -> Option<usize> {
         let taken = self.seats.get(&bus);
         let k = (0..places.len()).find(|&k| {

@@ -72,7 +72,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   `*_pcd_request` request button fired with the ask, and `klappsitz*` tip-up seats folded
   when the bay is reserved; a bus that looks accessible but declares nothing earns a log
   warning suggesting `[accessible] 1`, and still takes no wheelchair user until it does.
-  Wheelchair users, prams and rollators turn up a little more often than they did.
+  Of the mobility aids a wheelchair is the most common (2% of adults, 3% of the
+  over-65s), then a pram (1% of adults), then a rollator (0.3% of adults, 2% of the
+  over-65s); a cane is as before. A pram rides in a declared wheelchair bay until a
+  wheelchair user needs it, then gives way to a standing place by a door (or a seat,
+  pram folded) while the wheelchair user takes the bay; with no bay declared a pram
+  keeps its standing place by a door. A rollator user sits with it folded away where a
+  seat is free and never takes the bay.
   Extra prop models are drop-in: a `<piece>__<variant>.glb` dropped into
   `~/.openomsi/props` (for example `wheelchair__esportiva.glb`) joins that piece's
   rotation at the next start with no configuration, each person keeping the variant

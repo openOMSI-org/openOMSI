@@ -583,8 +583,10 @@ seat_12_taken
 
 Passengers with belongings and mobility aids ride when **Passengers carry things** is on
 (Options, Simulation; on by default): bags, a backpack, a suitcase, a cane, a rollator, a
-pram, a wheelchair. A pram or a wheelchair waits standing at the stop, rides in a standing
-place by a door and presses the pram button (`door_kinderwagenwunsch`) to get off.
+pram, a wheelchair. A pram or a wheelchair waits standing at the stop and presses the
+pram button (`door_kinderwagenwunsch`) to get off; where the bus declares a wheelchair
+bay (below) a pram rides in it until a wheelchair user needs it, and a rollator user
+sits with the rollator folded away beside them rather than walk the aisle with it.
 
 A wheelchair user, though, only boards a bus whose mod **declares it accessible**, and
 where the mod declares how - a bay, the way to it, a ramp or lift - the passenger uses
@@ -696,17 +698,24 @@ stands beside the bay. The rules, checked when the cabin is put together:
   saloon to a machine. They do not squeeze past anybody either; other passengers make
   room as usual.
 
-A declared bay is exclusive, in both directions:
+A declared bay is the wheelchair user's place, with a pram as its guest:
 
-- Nobody else takes it - not a standing passenger, not a pram, not a short ride - however
-  full the bus.
-- A wheelchair user takes a bay and nothing else. Every bay taken, they wait at the stop
-  for the next accessible bus; the capacity is the number of bays. A wheelchair user is
-  likewise never put aboard a non-accessible bus, or one whose bays are all taken, when a
-  bus is seeded with riders.
+- A wheelchair user takes a bay and nothing else, and has priority over a pram riding
+  in it: when they board, the pram gives way - to a free standing place by a door, else
+  to a seat with the pram folded away - and walks there while the wheelchair user takes
+  the bay. Where the bus has nowhere at all for the pram to go, nobody is put off on
+  the street: the wheelchair user waits for the next accessible bus. Every bay taken by
+  another wheelchair user, likewise; the capacity is the number of bays. A wheelchair
+  user is likewise never put aboard a non-accessible bus, or one whose bays are all
+  taken by wheelchairs, when a bus is seeded with riders.
+- A pram rides in a declared bay where one is free, as above; the bays taken, it keeps
+  the standing place by a door. No other passenger takes a bay - not a standing
+  passenger, not a short ride, not a rollator, however full the bus: a rollator user
+  sits with it folded away where a seat is free, else stands in an ordinary standing
+  place, never the bay and never the room by a door a pram or a wheelchair needs.
 - `[accessible] 1` with **no bay declared** keeps the behaviour from before bays existed:
   a standing place by a door of the accessible bus, the ordinary path network, the pram
-  button. Declaring a bay takes over completely.
+  button - for a pram too. Declaring a bay takes over completely.
 
 #### The ramp handshake
 
@@ -766,8 +775,9 @@ first loaded, naming what was found and suggesting `[accessible] 1` with a bay a
 path; wheelchair users still let it go until the declaration exists. A bus declaring
 `[accessible] 0` is taken at its word and not warned about.
 
-Everybody else, prams included, boards as before; the declaration only gates wheelchair
-boarding. In multiplayer the bus's owner simulates its passengers, each game reads the
+Everybody else boards as before, a pram included - it needs no declaration to ride in
+a declared bay, and gives way when a wheelchair user comes; the declaration only gates
+wheelchair boarding. In multiplayer the bus's owner simulates its passengers, each game reads the
 declaration from its own copy of the mod, and the two variables travel with the vehicle's
 script state where both sides have the same mod - no extra channel, and a client never
 claims a bay or forces a lift on another player's bus.

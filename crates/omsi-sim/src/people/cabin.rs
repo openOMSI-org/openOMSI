@@ -75,9 +75,9 @@ pub struct Seat {
     pub taken_var: Option<String>,
     /// The sections it lies in that people walk between (see `Cabin::groups`).
     pub group: usize,
-    /// A wheelchair bay (`{wheelchair}` on a standing `[passpos]`): only a wheelchair
-    /// user takes it, and where the cabin declares any bay a wheelchair user takes
-    /// nothing else.
+    /// A wheelchair bay (`{wheelchair}` on a standing `[passpos]`): a wheelchair
+    /// user's place - where the cabin declares any bay they take nothing else - and
+    /// a pram's until a wheelchair user needs it. Nobody else takes it.
     pub wheelchair: bool,
     /// The section of the cabin it is in (0 the front one, see `Cabin::parts`).
     pub part: usize,
@@ -370,8 +370,7 @@ pub fn ramp_ready_of(v: &VehicleInstance, cabin: &Cabin) -> bool {
         if part > 0 {
             if let Some(car) = v.trailers.get(part - 1) {
                 let p = &car.ty.program;
-                let reports = p.has_script_var(name)
-                    || p.var(name).is_some_and(|id| p.stores(id));
+                let reports = p.has_script_var(name) || p.var(name).is_some_and(|id| p.stores(id));
                 if reports {
                     if let Some(x) = car.run.as_deref().and_then(|run| run.own(name)) {
                         return Some(x);
@@ -380,7 +379,10 @@ pub fn ramp_ready_of(v: &VehicleInstance, cabin: &Cabin) -> bool {
             }
         }
         (super::PeopleSim::script_reports(v, name)
-            || v.ty.program.var(name).is_some_and(|id| v.ty.program.stores(id)))
+            || v.ty
+                .program
+                .var(name)
+                .is_some_and(|id| v.ty.program.stores(id)))
         .then(|| v.var(name))
         .flatten()
     })

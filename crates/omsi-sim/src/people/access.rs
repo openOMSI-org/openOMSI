@@ -116,6 +116,67 @@ impl PeopleSim {
         self.queue_triggers(bn.id, &triggers);
     }
 
+    /// A bay for a wheelchair user boarding `bn`, with priority over a pram: a free
+    /// bay first; where every bay is taken and one of them by a pram, the pram gives
+    /// way - to a free standing place by a door, else to a seat with the pram folded
+    /// away - and the bay is the wheelchair user's. A pram still walking to its place
+    /// inside is left to settle (the boarding is retried while the bus stands at the
+    /// stop), and where the bus has nowhere at all for the pram to go, nobody is put
+    /// off on the street: the wheelchair user waits for the next accessible bus, as
+    /// with a bay taken by another wheelchair. None: no bay for them on this bus.
+    pub(super) fn reserve_bay_priority(&mut self, bn: &BusNow, off: &[bool]) -> Option<usize> {
+        if let Some(k) = self.reserve_bay(bn.id, &bn.cabin.seats, off) {
+            return Some(k);
+        }
+        // who holds a bay with a pram, settled in it or still on the way to the bus
+        let holder = (0..self.people.len()).find(|&j| {
+            self.people[j].carry == Carry::Pram
+                && self.pax(j).is_some_and(|p| {
+                    p.seat
+                        .is_some_and(|k| bn.cabin.seats.get(k).is_some_and(|s| s.wheelchair))
+                        && ((p.inside == Some(bn.id) && p.task == Task::SittingInBus)
+                            || (p.inside.is_none()
+                                && p.bus == Some(bn.id)
+                                && p.task == Task::WalkingToBus))
+                })
+        })?;
+        let bay = self.pax(holder).unwrap().seat.unwrap();
+        // somewhere for the pram to go: standing by a door, else seated, folded away
+        let away = self
+            .reserve_room(Carry::Pram, bn.id, &bn.cabin.seats, off, &bn.cabin)
+            .or_else(|| self.reserve_sitting(bn.id, &bn.cabin.seats, off))?;
+        if !bn.cabin.seats[away].seated && bn.cabin.seats[away].wheelchair {
+            // (reserve_sitting never takes a bay; this is only belt and braces)
+            self.free_seat(bn.id, away);
+            return None;
+        }
+        self.free_seat(bn.id, bay);
+        let inside = self.pax(holder).unwrap().inside == Some(bn.id);
+        {
+            let p = self.pax_mut(holder).unwrap();
+            p.seat = Some(away);
+            if inside {
+                // walk there along the paths, as boarding does: nobody is teleported
+                p.task = Task::InBusToPlace;
+                p.st = 5;
+                p.pax_state = 1.0;
+                p.ticket = TICKET_NONE;
+                p.pt = bn.cabin.omsi_nearest(
+                    p.pos.as_vec3(),
+                    &bn.cabin.all_points(),
+                    false,
+                    false,
+                    None,
+                    None,
+                );
+            }
+        }
+        if inside {
+            self.route_to_place(holder, bn);
+        }
+        self.reserve_bay(bn.id, &bn.cabin.seats, off)
+    }
+
     /// Timetable buses whose rider asked for the ramp or lift, and the trigger each
     /// mod names, for the traffic to fire.
     pub fn take_ai_ramp_requests(&mut self) -> Vec<(u64, String)> {
@@ -518,7 +579,8 @@ mod tests {
         cabin.seats.push(standing);
         let places = bus.cabin.seats.clone();
         h.seats.insert(bus.id, vec![true, false, false]);
-        // nobody else takes the bay: not a place, not room for a pram
+        // no ordinary reservation takes the bay: not a place, not room by a door
+        // (a pram boarding reserves the bay itself, below)
         assert_eq!(h.reserve_place(bus.id, &places, &[]), Some(2));
         assert_eq!(
             h.reserve_room(Carry::Pram, bus.id, &places, &[], &bus.cabin),
@@ -536,6 +598,82 @@ mod tests {
         assert_eq!(h.reserve_bay(bus.id, &places, &[]), Some(1));
     }
 
+    /// The bay bus with a standing place beside the bay (seat 2): seat 0 seated,
+    /// seat 1 the bay, seat 2 standing.
+    fn bay_and_standing(name: &str) -> (PeopleSim, BusNow) {
+        let (h, mut bus) = bay_bus(name);
+        let cabin = Arc::get_mut(&mut bus.cabin).unwrap();
+        let mut standing = cabin.seats[1].clone();
+        standing.wheelchair = false;
+        cabin.seats.push(standing);
+        (h, bus)
+    }
+
+    /// Person 0 riding in the bay with a pram, settled.
+    fn pram_in_the_bay(h: &mut PeopleSim, bus: &BusNow) {
+        h.people[0].carry = Carry::Pram;
+        let p = h.pax_mut(0).unwrap();
+        p.inside = Some(bus.id);
+        p.bus = Some(bus.id);
+        p.seat = Some(1);
+        p.task = Task::SittingInBus;
+    }
+
+    #[test]
+    fn a_pram_rides_in_the_bay_until_a_wheelchair_needs_it() {
+        let (mut h, bus) = bay_and_standing("access-pram-bay");
+        // boarding with a pram reserves the declared bay, as `pax_task` does
+        h.seats.insert(bus.id, vec![true, false, false]);
+        assert_eq!(
+            h.reserve_bay(bus.id, &bus.cabin.seats.clone(), &[]),
+            Some(1),
+            "the pram takes the bay"
+        );
+        pram_in_the_bay(&mut h, &bus);
+        // a wheelchair user boarding has priority: the pram gives way to the
+        // standing place and walks there, the bay is the wheelchair user's
+        assert_eq!(h.reserve_bay_priority(&bus, &[]), Some(1));
+        let p = h.pax(0).unwrap();
+        assert_eq!(p.seat, Some(2), "the pram moved to the standing place");
+        assert_eq!(p.task, Task::InBusToPlace, "and walks there");
+        assert_eq!(h.seats[&bus.id], [true, true, true]);
+        // a second wheelchair user finds the bay taken by the first: no eviction
+        assert_eq!(h.reserve_bay_priority(&bus, &[]), None);
+    }
+
+    #[test]
+    fn a_pram_gives_way_to_a_seat_or_keeps_the_bay_on_a_full_bus() {
+        // no standing place, a seat free: the pram user sits, pram folded away
+        let (mut h, bus) = bay_bus("access-pram-seat");
+        h.seats.insert(bus.id, vec![false, true]);
+        pram_in_the_bay(&mut h, &bus);
+        assert_eq!(h.reserve_bay_priority(&bus, &[]), Some(1));
+        assert_eq!(h.pax(0).unwrap().seat, Some(0));
+        // nowhere at all to go: nobody is put off on the street, the wheelchair
+        // user waits for the next accessible bus and the pram keeps the bay
+        let (mut h, bus) = bay_bus("access-pram-full");
+        h.seats.insert(bus.id, vec![true, true]);
+        pram_in_the_bay(&mut h, &bus);
+        assert_eq!(h.reserve_bay_priority(&bus, &[]), None);
+        let p = h.pax(0).unwrap();
+        assert_eq!(p.seat, Some(1));
+        assert_eq!(p.task, Task::SittingInBus);
+    }
+
+    #[test]
+    fn a_rollator_sits_folded_and_never_takes_the_bay() {
+        let (mut h, bus) = bay_and_standing("access-rollator");
+        let places = bus.cabin.seats.clone();
+        // a seat first, with the rollator folded away beside them...
+        h.seats.insert(bus.id, vec![false, false, false]);
+        assert_eq!(h.reserve_sitting(bus.id, &places, &[]), Some(0));
+        // ...a standing place only where no seat is free...
+        assert_eq!(h.reserve_sitting(bus.id, &places, &[]), Some(2));
+        // ...and never the bay, however free it stands
+        assert_eq!(h.reserve_sitting(bus.id, &places, &[]), None);
+        assert!(!Carry::Rollator.needs_space(), "no room by a door either");
+    }
+
     #[test]
     fn no_bay_declared_keeps_the_standing_place_by_a_door() {
         let (mut h, mut bus) = setup("access-fallback", None);
@@ -546,6 +684,18 @@ mod tests {
         standing.height = 0.0;
         cabin.seats.push(standing);
         assert!(!bus.cabin.has_bay());
+        // a pram likewise keeps the standing place by a door, no bay to ride in
+        assert_eq!(
+            h.reserve_room(
+                Carry::Pram,
+                bus.id,
+                &bus.cabin.seats.clone(),
+                &[],
+                &bus.cabin
+            ),
+            Some(1)
+        );
+        h.free_seat(bus.id, 1);
         assert_eq!(
             h.reserve_room(
                 Carry::Wheelchair,
@@ -614,8 +764,10 @@ mod tests {
     #[test]
     fn the_request_button_the_mod_has_is_pressed_too() {
         let (mut h, mut bus) = at_the_door("access-pcd");
-        Arc::get_mut(&mut bus.cabin).unwrap().access_signals.pcd_triggers =
-            vec!["vip6_pcd_request".to_string()];
+        Arc::get_mut(&mut bus.cabin)
+            .unwrap()
+            .access_signals
+            .pcd_triggers = vec!["vip6_pcd_request".to_string()];
         step(&mut h, &bus);
         assert_eq!(
             h.ai_ramp_requests,
@@ -641,12 +793,17 @@ mod tests {
     #[test]
     fn reserving_the_bay_folds_the_tip_up_seats() {
         let (mut h, mut bus) = bay_bus("access-klappsitz");
-        Arc::get_mut(&mut bus.cabin).unwrap().access_signals.klappsitz_triggers =
-            vec!["klappsitzL1".to_string(), "klappsitzR1".to_string()];
+        Arc::get_mut(&mut bus.cabin)
+            .unwrap()
+            .access_signals
+            .klappsitz_triggers = vec!["klappsitzL1".to_string(), "klappsitzR1".to_string()];
         h.fold_tip_up_seats(&bus);
         assert_eq!(
             h.ai_ramp_requests,
-            [(3, "klappsitzL1".to_string()), (3, "klappsitzR1".to_string())]
+            [
+                (3, "klappsitzL1".to_string()),
+                (3, "klappsitzR1".to_string())
+            ]
         );
         // no such trigger on the bus: nothing queued, boarding unaffected
         let (mut h, bus) = bay_bus("access-no-klappsitz");

@@ -1,8 +1,10 @@
 //! What somebody carries or moves with ("Passengers with luggage and mobility aids"): a
 //! handbag, shopping, a backpack, a briefcase, a suitcase, a cane, a rollator, a pram or a
 //! wheelchair. Drawn by the view (`view_sync::people::belongings`); the simulation only
-//! slows them down, keeps them from running for a bus, gives a pram or a wheelchair a
-//! standing place by a door and has them press the pram button (`door_kinderwagenwunsch`).
+//! slows them down, keeps them from running for a bus, gives a pram the wheelchair bay
+//! where one is declared (a wheelchair user has priority and the pram gives way) or a
+//! standing place by a door, seats a rollator user with it folded away, and has a pram
+//! or a wheelchair press the pram button (`door_kinderwagenwunsch`).
 //! A wheelchair user only boards a bus whose mod declares it accessible (`[accessible]`
 //! in the `.bus` file); an undeclared bus is let go and they wait for the next one.
 
@@ -51,8 +53,8 @@ impl Carry {
         } else if age >= 65.0 {
             &[
                 (0.10, Carry::Cane),
-                (0.07, Carry::Rollator),
-                (0.025, Carry::Wheelchair),
+                (0.02, Carry::Rollator),
+                (0.03, Carry::Wheelchair),
                 (0.12, Carry::Handbag),
                 (0.12, Carry::ShoppingBag),
                 (0.04, Carry::ShoppingBags),
@@ -67,9 +69,9 @@ impl Carry {
                 (0.03, Carry::Briefcase),
                 (0.025, Carry::Suitcase),
                 (0.02, Carry::Cane),
-                (0.008, Carry::Rollator),
-                (0.025, Carry::Pram),
-                (0.012, Carry::Wheelchair),
+                (0.003, Carry::Rollator),
+                (0.01, Carry::Pram),
+                (0.02, Carry::Wheelchair),
             ]
         };
         let mut x = r;
@@ -294,15 +296,16 @@ mod tests {
     #[test]
     fn bags_are_common_and_wheelchairs_rare() {
         assert!((share(40.0, false, Carry::Backpack) - 0.13).abs() < 0.01);
-        assert!((share(40.0, false, Carry::Wheelchair) - 0.012).abs() < 0.002);
-        assert!((share(40.0, false, Carry::Pram) - 0.025).abs() < 0.003);
-        assert!((share(40.0, false, Carry::Rollator) - 0.008).abs() < 0.002);
+        // of the three, a wheelchair is the most common, then a pram, then a rollator
+        assert!((share(40.0, false, Carry::Wheelchair) - 0.02).abs() < 0.003);
+        assert!((share(40.0, false, Carry::Pram) - 0.01).abs() < 0.002);
+        assert!((share(40.0, false, Carry::Rollator) - 0.003).abs() < 0.0015);
         assert!((share(40.0, false, Carry::Cane) - 0.02).abs() < 0.003);
-        assert!((share(40.0, false, Carry::None) - 0.52).abs() < 0.01);
+        assert!((share(40.0, false, Carry::None) - 0.532).abs() < 0.01);
         assert_eq!(share(8.0, true, Carry::Pram), 0.0);
         assert_eq!(share(8.0, true, Carry::Wheelchair), 0.0);
-        assert!((share(75.0, false, Carry::Wheelchair) - 0.025).abs() < 0.003);
-        assert!((share(75.0, false, Carry::Rollator) - 0.07).abs() < 0.005);
+        assert!((share(75.0, false, Carry::Wheelchair) - 0.03).abs() < 0.003);
+        assert!((share(75.0, false, Carry::Rollator) - 0.02).abs() < 0.003);
         assert!(share(75.0, false, Carry::Cane) > 0.08);
         assert_eq!(share(75.0, false, Carry::Pram), 0.0);
     }
