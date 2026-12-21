@@ -491,6 +491,8 @@ impl WindowWipers {
             film.drops.canvas.reset();
             film.local = false;
             film.enc_key = None;
+            // (due at once, paused or not: the cleared pane shows without waiting a repaint)
+            film.paint_phase += 1.0; // (keeps the panes' turns: see `first_paint_phase`)
         }
     }
 
@@ -755,7 +757,8 @@ impl WindowWipers {
             } else {
                 1.0 / 15.0
             };
-            if repaint_due(&mut film.paint_phase, dt, every) {
+            let repaint = repaint_due(&mut film.paint_phase, dt, every);
+            if repaint {
                 if liquid {
                     // Also discard initial seeds which landed outside the mesh's slot.
                     film.drop_strays();
@@ -772,11 +775,16 @@ impl WindowWipers {
             // its wetness advanced has a stale key on re-show, and may then sit at a
             // constant wetness for the rest of the drive — `previous_wetness` alone
             // would never re-encode it.
+            // The mask is encoded and uploaded with the drops, not every frame: at 230 fps
+            // the 16384-pixel encode of each wiped pane was most of what the wipers cost.
+            // Skipped frames lose nothing: `local` stays set and a stale key stays
+            // different, so the next due frame writes all that changed since.
             let uniform_key = (!film.local).then_some((
                 (film.unwiped * 255.0).round() as u8,
                 encode_wetness(film.unwiped),
             ));
             if film_visible
+                && repaint
                 && (film.local || previous_wetness != film.unwiped || film.enc_key != uniform_key)
             {
                 let key = if film.local { None } else { uniform_key };
