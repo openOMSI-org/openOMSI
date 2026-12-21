@@ -460,6 +460,7 @@ mod tests {
     /// And the GLASS and WEATHER_GLASS overrides: no glass code in the opaque pipelines, no
     /// pane rain nor condensation in the dry panes' slot.
     /// And a texture-rain film's texture repeated three times, its drops a third the size (#5018).
+    /// And a pane's own directions as two vectors: the matrix stayed zero on Direct3D 12 (#4924).
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -468,10 +469,26 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (192982, 9284577308780092780));
+        assert_eq!((scene.len(), fnv1a(&scene)), (193379, 4365266408900053628));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
             (164434, 6271803595506618394)
         );
+    }
+
+    /// No struct of the scene shaders holds a matrix of two rows: naga's HLSL writes one into
+    /// a struct through a function that takes the struct by value, so on Direct3D 12 it stayed
+    /// zero and the drops on the bus's own glass could not be seen (#4924).
+    #[test]
+    fn no_struct_holds_a_matrix_of_two_rows() {
+        for src in [super::SCENE, super::ENHANCED] {
+            for body in src.split("struct ").skip(1) {
+                let fields = body.split_once('{').map_or("", |b| b.1);
+                let fields = fields.split_once('}').map_or("", |f| f.0);
+                for column in ["mat2x2", "mat3x2", "mat4x2"] {
+                    assert!(!fields.contains(column), "{column} in: struct {body:.60}");
+                }
+            }
+        }
     }
 }
