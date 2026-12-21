@@ -180,6 +180,10 @@ pub struct RemoteVehicle {
     /// A dedicated server's steps since this bus's scripts last ran, and their time
     /// (`SERVER_SCRIPT_EVERY`).
     script_wait: (u32, f32),
+    /// The string variables its displays and its `[matl_freetex]` read (`display_vars`,
+    /// `freetex_names`): worked out once, the bus and its sections being the same for its
+    /// whole life (another bus is another `RemoteVehicle`).
+    string_names: Option<(Vec<String>, Vec<String>)>,
 }
 
 /// A dedicated server runs a player's bus's scripts once every this many steps (15 times a
@@ -949,6 +953,16 @@ fn freetex_names(ty: &omsi_sim::VehicleType) -> Vec<String> {
     names
 }
 
+/// A remote bus's display and freetex variables (`display_vars`, `freetex_names`), worked out
+/// the first time and kept in `cache`.
+fn string_names<'a>(
+    cache: &'a mut Option<(Vec<String>, Vec<String>)>,
+    v: &omsi_sim::VehicleInstance,
+) -> (&'a [String], &'a [String]) {
+    let names = cache.get_or_insert_with(|| (display_vars(v), freetex_names(&v.ty)));
+    (&names.0, &names.1)
+}
+
 fn freetex_ids(ty: &omsi_sim::VehicleType) -> Vec<u32> {
     freetex_names(ty)
         .iter()
@@ -1228,6 +1242,7 @@ fn new_remote(
         draw_time: None,
         texture_subscription: None,
         script_wait: (0, 0.0),
+        string_names: None,
     })
 }
 
@@ -1472,8 +1487,7 @@ fn drive_remote(rv: &mut RemoteVehicle, pose: &Pose, dt: f32, exact: bool, serve
     }));
     // Pose strings remain a fallback until the full value arrives. Pin them too, so
     // local AI scripts cannot replace a stand-in's display before visual updates.
-    let display_names = display_vars(&rv.vehicle);
-    let free_names = freetex_names(&rv.vehicle.ty);
+    let (display_names, free_names) = string_names(&mut rv.string_names, &rv.vehicle);
     let strings: Vec<_> = display_names
         .iter()
         .zip(&pose.texts)

@@ -194,6 +194,7 @@ fn walker_remote(game: &mut LanGame, pose: &Pose) -> RemoteVehicle {
         draw_time: None,
         texture_subscription: None,
         script_wait: (0, 0.0),
+        string_names: None,
     }
 }
 
@@ -474,4 +475,30 @@ fn a_dedicated_server_runs_a_players_bus_scripts_every_fourth_step_with_their_ti
             assert_eq!(*r, None, "step {i}");
         }
     }
+}
+
+/// A remote bus's display variables are worked out once and kept: the same names as working
+/// them out anew, the second time without looking at the bus again.
+#[test]
+fn a_remote_bus_keeps_its_display_variables_once_worked_out() {
+    let mut game = LanGame::default();
+    let mut rv = walker_remote(&mut game, &Pose::default());
+    let mut ty = (*rv.vehicle.ty).clone();
+    ty.model.text_textures = ["Line", "line", "Destination"]
+        .map(|v| omsi_model::TextTexture {
+            variable: v.into(),
+            ..Default::default()
+        })
+        .to_vec();
+    rv.vehicle.ty = Arc::new(ty);
+    let fresh = (display_vars(&rv.vehicle), freetex_names(&rv.vehicle.ty));
+    assert_eq!(fresh.0, ["Line", "Destination"]);
+    let first = {
+        let (d, f) = string_names(&mut rv.string_names, &rv.vehicle);
+        (d.to_vec(), f.to_vec())
+    };
+    assert_eq!(first, fresh);
+    let kept = rv.string_names.as_ref().map(|n| n.0.as_ptr());
+    let (d, _) = string_names(&mut rv.string_names, &rv.vehicle);
+    assert_eq!(Some(d.as_ptr()), kept, "the second time is the kept list");
 }
