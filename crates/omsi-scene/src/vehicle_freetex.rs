@@ -7,13 +7,23 @@ const DISPLAY_BUDGET: usize = 72 << 20;
 
 /// One small batch per player bus. The slot still chooses its picture at
 /// the usual time. Never wait for a worker or cache a speculative miss.
-pub(super) type DisplayPictures = Mutex<HashMap<PathBuf, (Vec<u8>, Image)>>;
+// Erase the backend types here. Otherwise every worker borrowing World
+// has to prove Send through the whole graphics device and its resources.
+type FinishUpload = Box<dyn FnOnce(&Renderer) -> Option<omsi_render::PreparedTexture> + Send>;
+type DisplayPicture = (Vec<u8>, Image, Option<FinishUpload>);
+pub(super) type DisplayPictures = Mutex<HashMap<PathBuf, DisplayPicture>>;
 
 impl VehicleRender {
     /// Some dashboards switch several large PNGs on the same tick. Read
     /// direct string assignments to actual display slots on the loading
     /// pool. Computed names and pictures already in use take the usual path.
-    pub fn prepare_displays(&mut self, renderer: &Renderer, vehicle: &omsi_sim::VehicleInstance) {
+    pub fn prepare_displays(
+        &mut self,
+        world: &World,
+        renderer: &Renderer,
+        scene: &Scene,
+        vehicle: &omsi_sim::VehicleInstance,
+    ) {
         if !cfg!(windows) || omsi_render::no_device(&renderer.device) {
             return;
         }
@@ -31,6 +41,9 @@ impl VehicleRender {
             return;
         }
         let weak = Arc::downgrade(&ahead);
+        let mut room = world.display_upload_room(renderer, scene);
+        let device = renderer.device.clone();
+        let queue = renderer.queue.clone();
         crate::threads::background_pool().spawn(move || {
             use omsi_script::Op;
             let mut seen = hashbrown::HashSet::new();
@@ -59,13 +72,22 @@ impl VehicleRender {
                 let Some((bytes, img)) = display_png(&path, left) else {
                     continue;
                 };
+                // Keep the CPU pixels for live reload and fallback. No queue
+                // submission or GPU wait here, and never hold the batch lock
+                // while creating or writing a texture.
+                if weak.strong_count() == 0 {
+                    break;
+                }
+                let upload =
+                    omsi_render::PendingMipUpload::try_new(&device, &queue, &img, &mut room)
+                        .map(|pending| -> FinishUpload { Box::new(move |r| pending.finish(r)) });
                 let Some(ready) = weak.upgrade() else { break };
                 let mut batch = ready.lock();
-                batch.insert(path, (bytes, img));
+                batch.insert(path, (bytes, img, upload));
                 left = DISPLAY_BUDGET
                     - batch
                         .values()
-                        .map(|(b, img)| b.len() + img.rgba.len())
+                        .map(|(b, img, _)| b.len() + img.rgba.len())
                         .sum::<usize>();
             }
         });
@@ -105,16 +127,19 @@ impl FreeTex {
         let id = if let Some(e) = shared.get_mut(&path) {
             e.1 += 1;
             if self.reloads.snapshot(e.0).is_none() {
-                if let Some((data, _)) = self.textures.get_gpu_fast_with(&path, ready) {
+                if let Some((data, _, _)) = self.textures.get_gpu_fast_with(&path, ready) {
                     self.reloads.remember(e.0, data);
                 }
             }
             e.0
         } else {
-            let (img, worth) = self.textures.get_gpu_fast_with(&path, ready)?;
+            let (img, worth, upload) = self.textures.get_gpu_fast_with(&path, ready)?;
             let id = if let Some(id) = self.spare.pop() {
                 renderer.replace_texture(scene, id, &img);
                 id
+            } else if let Some(prepared) = upload.and_then(|finish| finish(renderer)) {
+                log::debug!("using queued display upload: {}", path.display());
+                renderer.add_prepared_texture(scene, prepared)
             } else {
                 renderer.add_texture_data(scene, &img)
             };

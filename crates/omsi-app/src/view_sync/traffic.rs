@@ -17,7 +17,6 @@ use omsi_render::{Renderer, Scene};
 use omsi_sim::VehicleType;
 use omsi_sim::traffic::TrafficLightController;
 use omsi_sim::view_events::{CarLooks, FrameSnapshot, LookLimits, PartFrame, TrafficEvent};
-use omsi_texture::Image;
 use std::sync::Arc;
 
 pub(super) const SCRIPT_UPLOAD_BUDGET: usize = 4 << 20;
@@ -838,16 +837,7 @@ fn show_looks(
     let text = |renderer: &Renderer, scene: &mut Scene, render: &VehicleRender, part: u32| {
         for (_, i, width, height, rgba) in looks.text_uploads.iter().filter(|u| u.0 == part) {
             if let Some(Some(tex)) = render.text_textures.get(*i) {
-                renderer.update_texture_mips(
-                    scene,
-                    *tex,
-                    &Image {
-                        width: *width,
-                        height: *height,
-                        rgba: rgba.clone(),
-                        has_alpha: true,
-                    },
-                );
+                renderer.update_display(scene, *tex, (*width, *height), rgba, true);
             }
         }
     };
@@ -869,18 +859,8 @@ fn show_looks(
         let Some(Some(tex)) = render.script_textures.get(u.index) else {
             continue;
         };
-        let img = Image {
-            width: u.width,
-            height: u.height,
-            rgba: u.rgba.clone(),
-            has_alpha: true,
-        };
-        if u.mipmaps {
-            if renderer.update_texture_mips(scene, *tex, &img) {
-                rebound.push(*tex);
-            }
-        } else {
-            renderer.update_texture(scene, *tex, &img);
+        if renderer.update_display(scene, *tex, (u.width, u.height), &u.rgba, u.mipmaps) {
+            rebound.push(*tex);
         }
     }
     renderer.rebind_textures(scene, &rebound);

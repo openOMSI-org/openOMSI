@@ -890,22 +890,24 @@ impl TextureCache {
     /// [`gpu::load_gpu_fast`]): what was read ahead if there is something, else read now.
     /// The flag says compressing it on a worker is worth it.
     pub fn get_gpu_fast(&self, path: &Path) -> Option<(Arc<TextureData>, bool)> {
-        self.get_gpu_fast_with(path, None)
+        self.get_gpu_fast_with::<()>(path, None)
+            .map(|(t, worth, _)| (t, worth))
     }
 
     /// As `get_gpu_fast` with an optional speculative decode and its source bytes.
-    pub fn get_gpu_fast_with(
+    /// Return the optional worker upload only when those exact pixels win.
+    pub fn get_gpu_fast_with<T>(
         &self,
         path: &Path,
-        ready: Option<(Vec<u8>, Image)>,
-    ) -> Option<(Arc<TextureData>, bool)> {
+        ready: Option<(Vec<u8>, Image, Option<T>)>,
+    ) -> Option<(Arc<TextureData>, bool, Option<T>)> {
         if let Some(t) = self.gpu.lock().get(path) {
-            return Some((t.clone(), false));
+            return Some((t.clone(), false, None));
         }
         match gpu::load_fast_with(path, ready) {
-            Ok((t, worth)) => {
+            Ok((t, worth, upload)) => {
                 self.alpha.lock().insert(path.to_path_buf(), t.has_alpha);
-                Some((Arc::new(t), worth))
+                Some((Arc::new(t), worth, upload))
             }
             Err(e) => {
                 let mut m = self.misses.lock();

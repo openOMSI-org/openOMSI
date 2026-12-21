@@ -8,11 +8,18 @@ fn display_read_ahead_is_bounded_and_rechecks_the_file() {
     assert!(display_png(&path, 16 * 16 * 4 - 1).is_none());
     let prepared = display_png(&path, 4096).unwrap();
     assert_eq!(prepared.1.width, 16);
-    fixture.picture("display.png", 32);
-    let (fresh, _) = world
+    let (bytes, img) = display_png(&path, 4096).unwrap();
+    let (_, _, matched) = world
         .textures
-        .get_gpu_fast_with(&path, Some(prepared))
+        .get_gpu_fast_with(&path, Some((bytes, img, Some(7))))
         .unwrap();
+    assert_eq!(matched, Some(7));
+    fixture.picture("display.png", 32);
+    let (fresh, _, stale) = world
+        .textures
+        .get_gpu_fast_with(&path, Some((prepared.0, prepared.1, Some(7))))
+        .unwrap();
+    assert!(stale.is_none());
     assert_eq!((fresh.width, fresh.height), (32, 32));
 }
 
