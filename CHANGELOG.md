@@ -66,7 +66,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   script reports `PAX_Ramp_Ready`, the bus still and the door open - waiting in the bay to
   get off, giving up after 45 seconds rather than crossing without it, and carried in
   height and heading by a declared lift platform mesh. An accessible bus declaring no bay
-  keeps the standing place by a door, as before.
+  keeps the standing place by a door, as before. The ramp vocabulary existing mods already
+  speak is recognised beside the new contract: the stock MAN `ramplift_wunsch` trigger and
+  `ramp_pos` / `lift_pos_x`/`lift_pos_z`, the Brazilian manual ramp's `cp_rampa_open`, a
+  `*_pcd_request` request button fired with the ask, and `klappsitz*` tip-up seats folded
+  when the bay is reserved; a bus that looks accessible but declares nothing earns a log
+  warning suggesting `[accessible] 1`, and still takes no wheelchair user until it does.
 - **The Alt menu's route arrows tile switches both kinds of arrows**, and so does its key: the dynamic
   ones and the ones the map's author placed. It switched the dynamic ones only.
 - ***Driver sits as in OMSI 2* now gives the pose of OMSI 2**: the driver sits straight with the forearms

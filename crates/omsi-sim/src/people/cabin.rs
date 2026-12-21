@@ -348,10 +348,14 @@ fn cabin_seats(places: &[(omsi_vehicle::cabin::PassPos, Vec3, usize, usize, usiz
         .collect()
 }
 
-/// Whether `v`'s ramp or lift is ready to cross: step-free always; else as the script
-/// of the bay's section reports `PAX_Ramp_Ready` where that section runs its own
-/// scripts, else as the leading vehicle's script reports it. A ramp/lift bus whose
-/// script never reports it is never ready: the mod has to say so (see MODDING.md).
+/// Whether `v`'s ramp or lift is ready to cross: step-free always; else by the
+/// first ready signal that reports - `PAX_Ramp_Ready`, then the vocabulary
+/// existing mods already speak (`ramp_pos`, `cp_rampa_open`, `lift_pos_x/z`;
+/// see `access_signals::ramp_ready_signals`) - read from the bay's section
+/// where it runs its own scripts, else from the leading vehicle. A variable
+/// the vehicle does not declare, or declares and never writes, reports
+/// nothing: a ramp/lift bus saying none of it is never ready, and the wait
+/// times out rather than crossing onto a ramp that may not be there.
 pub fn ramp_ready_of(v: &VehicleInstance, cabin: &Cabin) -> bool {
     if !cabin.ramp_mode.needs_ready() {
         return true;
@@ -362,22 +366,24 @@ pub fn ramp_ready_of(v: &VehicleInstance, cabin: &Cabin) -> bool {
         .find(|s| s.wheelchair)
         .map(|s| s.part)
         .unwrap_or(0);
-    if part > 0 {
-        if let Some(car) = v.trailers.get(part - 1) {
-            let p = &car.ty.program;
-            let reports = p.has_script_var("PAX_Ramp_Ready")
-                || p.var("PAX_Ramp_Ready").is_some_and(|id| p.stores(id));
-            if reports {
-                return car
-                    .run
-                    .as_deref()
-                    .and_then(|run| run.own("PAX_Ramp_Ready"))
-                    .is_some_and(|x| x > 0.5);
+    super::access_signals::ramp_ready_signals(|name| {
+        if part > 0 {
+            if let Some(car) = v.trailers.get(part - 1) {
+                let p = &car.ty.program;
+                let reports = p.has_script_var(name)
+                    || p.var(name).is_some_and(|id| p.stores(id));
+                if reports {
+                    if let Some(x) = car.run.as_deref().and_then(|run| run.own(name)) {
+                        return Some(x);
+                    }
+                }
             }
         }
-    }
-    super::PeopleSim::script_reports(v, "PAX_Ramp_Ready")
-        && v.var("PAX_Ramp_Ready").is_some_and(|x| x > 0.5)
+        (super::PeopleSim::script_reports(v, name)
+            || v.ty.program.var(name).is_some_and(|id| v.ty.program.stores(id)))
+        .then(|| v.var(name))
+        .flatten()
+    })
 }
 
 /// The lift platform's transform in the cabin frame: the mesh the mod names with
@@ -439,8 +445,14 @@ pub struct Cabin {
     /// The `[mesh_ident]` of the lift platform (`[accessible_platform]`), where declared.
     pub platform_mesh: Option<String>,
     /// The trigger fired to ask for the ramp or lift (`[accessible_ramp_trigger]`,
-    /// `ramplift_wunsch` where the mod names none).
+    /// else the stock MAN NL/NG `ramplift.osc` trigger `ramplift_wunsch`, so a
+    /// stock bus answers with no declaration beyond `[accessible]`).
     pub ramp_trigger: String,
+    /// The accessibility vocabulary the mod already speaks (`*_pcd_request`,
+    /// `klappsitz*`, stock/Brazilian ramp signals), detected when the cabin is
+    /// put together; see `access_signals`. Empty until then, and on a bus
+    /// showing none of it.
+    pub access_signals: super::access_signals::AccessSignals,
     /// The checked `[wheelchair_path]`s, by the bay each serves. A bay without one is
     /// still reserved for a wheelchair user, who then walks the ordinary path network
     /// to it.
@@ -955,6 +967,7 @@ impl Cabin {
             ramp_mode,
             platform_mesh,
             ramp_trigger,
+            access_signals: Default::default(),
             wheelchair_paths,
             data,
             graph,

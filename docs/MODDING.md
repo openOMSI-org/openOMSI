@@ -616,7 +616,11 @@ In the `.bus` file:
   no script.
 - `[accessible_ramp_trigger]` names the trigger fired when a wheelchair user asks for the
   ramp or lift, boarding and getting off (at most once every 15 seconds per passenger,
-  beside the pram button). Default `ramplift_wunsch`.
+  beside the pram button). Default `ramplift_wunsch` - the trigger of the stock MAN NL/NG
+  `ramplift.osc`, so a stock bus deploys its ramp with no declaration beyond
+  `[accessible]` itself (its own preconditions still apply: parking brake, doors in
+  manual, lift master switch; where they are not met nothing deploys and the passenger
+  gives up after 45 seconds, as below).
 - `[accessible_platform]` names the `[mesh_ident]` of the lift platform mesh (only with
   `[accessible_ramp] 2`): while the passenger crosses the first two points of their way
   in or out, their height and heading follow that mesh, so a platform that rises carries
@@ -725,12 +729,42 @@ boarding or getting off.
 
 Your script deploys on the trigger or on `PAX_Ramp_Req`, sets `PAX_Ramp_Ready` to 1 when
 the ramp or lift is down and safe, and back to 0 when it stows. **A ramp or lift bus
-whose script never reports `PAX_Ramp_Ready` is never ready**: nobody crosses onto a ramp
+whose script never reports ready is never ready**: nobody crosses onto a ramp
 that may not be there. After 45 seconds waiting at the door the passenger gives up
 boarding - the bay is freed and they wait for the next accessible bus - and after 45
 seconds waiting in the bay to get off they stay aboard and try again at the next stop;
 they never get down without the ramp. If the bus moves or the door shuts mid-crossing,
 the passenger stops where they are until it is safe again; nobody is teleported.
+
+#### Signals the game already recognises
+
+Most accessible mods already speak some of this vocabulary, and the game reads and fires
+it beside the contract above - on a bus declared `[accessible] 1`, nothing else needs
+changing for these to work:
+
+- **Ready, in the order believed** (any one is enough): `PAX_Ramp_Ready` at 1;
+  `ramp_pos` at 0.99 or more (the stock ramp fully down); `cp_rampa_open` at 1, or
+  `cp_rampa_l_pos` / `cp_rampa_r_pos` (or their `pos1` forms) at 0.9 or more (the
+  Brazilian manual ramp dragged open); `lift_pos_x` at 0.99 or more with `lift_pos_z`
+  down at its `lift_pos_z_limit` (within 0.03; the stock lift out and at the ground -
+  where the script reports no limit, `lift_pos_z` past 0.2 of travel). A variable your
+  varlist does not declare is never invented, and one declared but never written stays
+  at 0 and reports nothing, so a decorative lift still times out instead of boarding
+  anybody onto it.
+- **Request buttons**: a trigger named `*_pcd_request` (for example
+  `vip6_pcd_request`) is fired with the ramp ask, boarding and getting off, under the
+  same 15-second throttle - your panel LED lights as your script already expects. Where
+  it is also your `[accessible_ramp_trigger]`, it is fired once.
+- **Tip-up seats**: `klappsitz*` triggers are fired when the bay is reserved, to fold
+  the wheelchair area's seats away. Best-effort: your script may keep a seat down (its
+  occupancy guard), and boarding never waits on it.
+
+Detection never makes a bus accessible by itself. A bus with strong signs - the stock
+`ramplift.osc` or its variables, `cp_rampa_*`, a `*_pcd_request` button, ramp or lift
+geometry - but no `[accessible]` declaration earns one warning in the log when it is
+first loaded, naming what was found and suggesting `[accessible] 1` with a bay and
+path; wheelchair users still let it go until the declaration exists. A bus declaring
+`[accessible] 0` is taken at its word and not warned about.
 
 Everybody else, prams included, boards as before; the declaration only gates wheelchair
 boarding. In multiplayer the bus's owner simulates its passengers, each game reads the

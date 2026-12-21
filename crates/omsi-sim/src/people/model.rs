@@ -335,10 +335,12 @@ pub struct PeopleSim {
     /// whose riders did.
     pub pram_request: bool,
     pub ai_pram_requests: Vec<u64>,
-    /// A wheelchair user asked the player's bus for its ramp or lift: the trigger the
-    /// mod names (`[accessible_ramp_trigger]`, else `ramplift_wunsch`), for the app to
-    /// fire. The timetable buses whose riders asked, likewise.
-    pub ramp_request: Option<String>,
+    /// A wheelchair user asked the player's bus for its ramp or lift: the triggers to
+    /// fire - the one the mod names (`[accessible_ramp_trigger]`, else the stock
+    /// `ramplift_wunsch`), any `*_pcd_request` request button it already has, and
+    /// `klappsitz*` tip-up seats when the bay is reserved. The timetable buses whose
+    /// riders asked, likewise.
+    pub ramp_request: Vec<String>,
     pub ai_ramp_requests: Vec<(u64, String)>,
     /// Tickets sold at the cash desk this session and what they were worth.
     pub tickets_sold: u32,

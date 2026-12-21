@@ -63,10 +63,32 @@ impl PeopleSim {
         self.people[i].carry == Carry::Wheelchair
     }
 
-    /// Passenger `i` asks bus `bus` for its ramp or lift: the trigger the mod names,
-    /// fired by the app, at most once every `PRAM_BUTTON_AGAIN` seconds (the pram
-    /// button goes with it, as before, from where it is pressed now).
-    pub(super) fn press_ramp_button(&mut self, i: usize, bus: BusId, trigger: &str) {
+    /// Queue vehicle triggers for bus `bus`, for the app or the traffic to fire.
+    fn queue_triggers(&mut self, bus: BusId, triggers: &[String]) {
+        for trigger in triggers {
+            match bus {
+                BusId::Player => {
+                    if !self.ramp_request.contains(trigger) {
+                        self.ramp_request.push(trigger.clone());
+                    }
+                }
+                BusId::Ai(id) => {
+                    let ask = (id, trigger.clone());
+                    if !self.ai_ramp_requests.contains(&ask) {
+                        self.ai_ramp_requests.push(ask);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Passenger `i` asks bus `bn` for its ramp or lift: the trigger the mod names
+    /// (`[accessible_ramp_trigger]`, else the stock `ramplift_wunsch`) and any
+    /// `*_pcd_request` request button it already has, fired by the app at most
+    /// once every `PRAM_BUTTON_AGAIN` seconds (the pram button goes with it, as
+    /// before, from where it is pressed now). A request button that is also the
+    /// declared trigger is fired once, not twice.
+    pub(super) fn press_ramp_button(&mut self, i: usize, bn: &BusNow) {
         if !self.wheelchair(i) {
             return;
         }
@@ -76,15 +98,22 @@ impl PeopleSim {
             return;
         }
         p.ramp_pressed = now;
-        match bus {
-            BusId::Player => self.ramp_request = Some(trigger.to_string()),
-            BusId::Ai(id) => {
-                let ask = (id, trigger.to_string());
-                if !self.ai_ramp_requests.contains(&ask) {
-                    self.ai_ramp_requests.push(ask);
-                }
+        let mut triggers = vec![bn.cabin.ramp_trigger.clone()];
+        for t in &bn.cabin.access_signals.pcd_triggers {
+            if !triggers.contains(t) {
+                triggers.push(t.clone());
             }
         }
+        self.queue_triggers(bn.id, &triggers);
+    }
+
+    /// The bay is reserved: fold the wheelchair area's tip-up seats away with
+    /// the `klappsitz*` triggers the mod already has. Best-effort - the mod's
+    /// script may keep a seat down (its occupancy guard), and boarding never
+    /// waits on it; a bus with no such trigger is simply left as it is.
+    pub(super) fn fold_tip_up_seats(&mut self, bn: &BusNow) {
+        let triggers = bn.cabin.access_signals.klappsitz_triggers.clone();
+        self.queue_triggers(bn.id, &triggers);
     }
 
     /// Timetable buses whose rider asked for the ramp or lift, and the trigger each
@@ -167,8 +196,17 @@ impl PeopleSim {
             .bus
             .and_then(|b| bus_ix.get(&b).map(|k| &buses[*k]));
         if let Some(bn) = bn {
+            // the bay is reserved by now: fold its tip-up seats away
+            if self
+                .pax(i)
+                .unwrap()
+                .seat
+                .is_some_and(|k| bn.cabin.seats[k].wheelchair)
+            {
+                self.fold_tip_up_seats(bn);
+            }
             if bn.cabin.ramp_mode.needs_ready() {
-                self.press_ramp_button(i, bn.id, &bn.cabin.ramp_trigger);
+                self.press_ramp_button(i, bn);
             }
         }
         let p = self.pax_mut(i).unwrap();
@@ -189,7 +227,7 @@ impl PeopleSim {
             p.access_since = Some(now);
         }
         if bn.cabin.ramp_mode.needs_ready() {
-            self.press_ramp_button(i, bn.id, &bn.cabin.ramp_trigger);
+            self.press_ramp_button(i, bn);
         }
     }
 
@@ -256,7 +294,7 @@ impl PeopleSim {
             self.pax_mut(i).unwrap().access_since = Some(now);
             self.press_pram_button(i, b);
             if bn.cabin.ramp_mode.needs_ready() {
-                self.press_ramp_button(i, b, &bn.cabin.ramp_trigger);
+                self.press_ramp_button(i, bn);
             }
         }
         if p.access_since
@@ -298,7 +336,7 @@ impl PeopleSim {
         if bn.speed.abs() < 1.0 {
             self.press_pram_button(i, b);
             if bn.cabin.ramp_mode.needs_ready() {
-                self.press_ramp_button(i, b, &bn.cabin.ramp_trigger);
+                self.press_ramp_button(i, bn);
             }
         }
         if bn.id == BusId::Player {
@@ -562,6 +600,72 @@ mod tests {
         assert_eq!(p.task, Task::InBusToPlace);
         assert_eq!(p.access_phase, AccessPhase::CrossingBoard);
         assert_eq!(p.access_path, [3, 4], "in along the declared path");
+    }
+
+    #[test]
+    fn the_request_button_the_mod_has_is_pressed_too() {
+        let (mut h, mut bus) = at_the_door("access-pcd");
+        Arc::get_mut(&mut bus.cabin).unwrap().access_signals.pcd_triggers =
+            vec!["vip6_pcd_request".to_string()];
+        step(&mut h, &bus);
+        assert_eq!(
+            h.ai_ramp_requests,
+            [
+                (3, "ramplift_wunsch".to_string()),
+                (3, "vip6_pcd_request".to_string())
+            ],
+            "the declared trigger and the mod's own request button"
+        );
+        // throttled with the ask: asking again inside the window fires neither
+        h.ai_ramp_requests.clear();
+        step(&mut h, &bus);
+        assert!(h.ai_ramp_requests.is_empty());
+        // a request button that is the declared trigger is fired once
+        let (mut h, mut bus) = at_the_door("access-pcd-declared");
+        let cabin = Arc::get_mut(&mut bus.cabin).unwrap();
+        cabin.ramp_trigger = "vip6_pcd_request".to_string();
+        cabin.access_signals.pcd_triggers = vec!["vip6_pcd_request".to_string()];
+        step(&mut h, &bus);
+        assert_eq!(h.ai_ramp_requests, [(3, "vip6_pcd_request".to_string())]);
+    }
+
+    #[test]
+    fn reserving_the_bay_folds_the_tip_up_seats() {
+        let (mut h, mut bus) = bay_bus("access-klappsitz");
+        Arc::get_mut(&mut bus.cabin).unwrap().access_signals.klappsitz_triggers =
+            vec!["klappsitzL1".to_string(), "klappsitzR1".to_string()];
+        h.fold_tip_up_seats(&bus);
+        assert_eq!(
+            h.ai_ramp_requests,
+            [(3, "klappsitzL1".to_string()), (3, "klappsitzR1".to_string())]
+        );
+        // no such trigger on the bus: nothing queued, boarding unaffected
+        let (mut h, bus) = bay_bus("access-no-klappsitz");
+        h.fold_tip_up_seats(&bus);
+        assert!(h.ai_ramp_requests.is_empty());
+    }
+
+    #[test]
+    fn signals_alone_never_board_a_wheelchair() {
+        // every detected sign present, but no [accessible] declared: the bus
+        // is let go, exactly as Isaac decided - detection only warns
+        let (mut h, mut bus) = at_the_door("access-undeclared");
+        let cabin = Arc::get_mut(&mut bus.cabin).unwrap();
+        cabin.accessible = false;
+        cabin.access_signals.pcd_triggers = vec!["vip6_pcd_request".to_string()];
+        cabin.access_signals.klappsitz_triggers = vec!["klappsitzL1".to_string()];
+        cabin.access_signals.strong = vec!["a manual ramp (cp_rampa_*)"];
+        bus.ramp_ready = true;
+        assert!(!bus.cabin.accessible);
+        assert!(bus.cabin.access_signals.warn_undeclared(None));
+        // the eligibility gate in bus_for reads `accessible`, not the signals
+        h.people[0].carry = Carry::Wheelchair;
+        let buses = [bus];
+        let ix = [(buses[0].id, 0)].into_iter().collect();
+        assert!(
+            h.bus_for(0, 42, &buses, &ix).is_none(),
+            "no declaration, no boarding, however accessible it looks"
+        );
     }
 
     #[test]

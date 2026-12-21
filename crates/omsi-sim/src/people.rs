@@ -112,6 +112,7 @@ pub mod entry_doors;
 pub mod pose_facts;
 
 pub mod access;
+pub mod access_signals;
 pub mod belongings;
 pub use access::AccessPhase;
 #[rustfmt::skip]
