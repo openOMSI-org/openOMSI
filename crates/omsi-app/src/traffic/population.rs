@@ -618,9 +618,13 @@ impl Traffic {
                 }
             })
             .collect();
-        let street_target =
-            (self.sim.target as f32 * density * road_scale(&near_density, self.sim.spawn_radius))
-                .round() as usize;
+        // (the jam around this player only: each LAN player's share has its own)
+        let street_target = (self.sim.target as f32
+            * density
+            * road_scale(&near_density, self.sim.spawn_radius)
+            * self.sim.congestion_scale_at(center, self.sim.spawn_radius))
+        .round()
+        .max(0.0) as usize;
         // the cars that come into range again, where they have got to
         self.wake_dormant(world, center, street_target);
         // the whole map's population: as dense as around the player, on every street the
@@ -817,6 +821,12 @@ impl Traffic {
             let initial = self.sim.initial;
             let mut admission = std::mem::take(&mut self.sim.admission);
             let mut types: HashMap<u64, Arc<VehicleType>> = HashMap::new();
+            // (the lanes' cars counted once for the pass, those admitted in it added)
+            let mut occupied = if kind == LaneKind::Street {
+                self.sim.lane_populations()
+            } else {
+                Vec::new()
+            };
             let admitted = admission.pass_for(Some(class), now, host, &mut budgets, |r| {
                 // nobody may see it appear (the first population is the world as it loads)
                 if kind == LaneKind::Street
@@ -825,6 +835,13 @@ impl Traffic {
                     && !self.may_appear(world, r.pos)
                 {
                     return Verdict::Retry(Retry::Visible);
+                }
+                if kind == LaneKind::Street
+                    && !self
+                        .sim
+                        .lane_has_room(r.lane, occupied.get(r.lane).copied().unwrap_or(0))
+                {
+                    return Verdict::Deny(Denial::LaneFull);
                 }
                 // nor where something stands, or drives up so close it would have to brake hard
                 if !self.sim.spawn_gap(r.pos) {
@@ -843,6 +860,9 @@ impl Traffic {
                     return Verdict::Retry(Retry::NoGap);
                 }
                 types.insert(r.ticket, ty);
+                if let Some(n) = occupied.get_mut(r.lane) {
+                    *n += 1;
+                }
                 Verdict::Admit
             });
             self.sim.admission = admission;
@@ -904,8 +924,10 @@ impl Traffic {
                 .collect();
             let center_target = (self.sim.target as f32
                 * self.street_density()
-                * road_scale(&near_density, self.sim.spawn_radius))
-            .round() as usize;
+                * road_scale(&near_density, self.sim.spawn_radius)
+                * self.sim.congestion_scale_at(c, self.sim.spawn_radius))
+            .round()
+            .max(0.0) as usize;
             // (those that gave up and still stand on the road count, see `populate_kind`)
             let active = self
                 .sim
@@ -923,10 +945,19 @@ impl Traffic {
             let requests = self.sim.wake_requests(&[c], self.sim.spawn_radius);
             let mut budgets = Budgets::default();
             budgets.set(Class::Dormant, Some(budget));
+            // (a woken car is counted on its lane already: the lane may be full, not over)
+            let populations = self.sim.lane_populations();
             let verdicts = decide_batch(&requests, &mut budgets, |r| {
                 let p = r.pos;
                 if !world.has_ground(p.x, p.y) {
                     return Verdict::Deny(Denial::NoGround);
+                }
+                if !self
+                    .sim
+                    .lane_capacity(r.lane)
+                    .is_some_and(|cap| populations.get(r.lane).copied().unwrap_or(0) <= cap)
+                {
+                    return Verdict::Deny(Denial::LaneFull);
                 }
                 // (as a new car: never close by, where the mirrors and a turn of the head see
                 // it - woken out of the picture 30-60 m from the bus, a car came into being in
@@ -1228,8 +1259,10 @@ impl Traffic {
                 .collect();
             let center_target = (self.sim.target as f32
                 * density
-                * road_scale(&near_density, self.sim.spawn_radius))
-            .round() as usize;
+                * road_scale(&near_density, self.sim.spawn_radius)
+                * self.sim.congestion_scale_at(c, self.sim.spawn_radius))
+            .round()
+            .max(0.0) as usize;
             self.sim.count_near = Some((c, self.sim.spawn_radius));
             self.populate_kind(world, c, LaneKind::Street, center_target);
             self.sim.count_near = None;

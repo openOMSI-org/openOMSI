@@ -174,6 +174,12 @@ pub struct TrafficSim {
     pub trolley_wires: Option<Arc<omsi_trolley::WireNet>>,
     /// The random cars out of range (see `DormantCar`).
     pub dormant: Vec<DormantCar>,
+    /// Seconds dormant random cars have been away from the populated area. A bounded
+    /// lifetime is applied only to those that were jammed when they went dormant.
+    pub dormant_age: HashMap<u64, f32>,
+    /// Which dormant cars were already jammed when they went out of range. Only these
+    /// cars receive the bounded dormant lifetime.
+    pub dormant_stuck: HashMap<u64, bool>,
     /// `time` when the dormant cars last moved on.
     pub dormant_time: f32,
     /// The street lanes' weights summed in lane order, for placing the map's dormant cars
