@@ -34,6 +34,7 @@ mod contact;
 mod coupling;
 mod drive;
 mod emission;
+mod glazed_box;
 pub mod road_dirt;
 pub use road_dirt::{DirtWeather, RoadDirt};
 pub mod wiper_blades;
