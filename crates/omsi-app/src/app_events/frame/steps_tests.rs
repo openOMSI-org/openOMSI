@@ -5,6 +5,7 @@ use glam::{DVec3, Vec3};
 /// (`inside_a`, `inside_b`, `inside_c` as passes/setup.rs fills them, and `pane_tilt`).
 fn shader_pane_local(l: &omsi_render::Lighting, world: DVec3) -> Vec3 {
     let (o, h, bb) = l.inside.unwrap();
+    let bb = l.inside_glass.unwrap_or(bb);
     let d = (world - o).as_vec3();
     let (sh, ch) = (h as f32).to_radians().sin_cos();
     let v = Vec3::new(d.x * ch - d.y * sh, d.x * sh + d.y * ch, d.z);
@@ -29,10 +30,13 @@ fn tram_of(
             bounding_box,
             ..Default::default()
         },
-        model: Default::default(),
+        model: omsi_model::Model {
+            meshes: vec![Default::default(); mesh_boxes.len()],
+            ..Default::default()
+        },
         model_dir: Default::default(),
         program: Default::default(),
-        meshes: Vec::new(),
+        meshes: mesh_boxes.iter().map(|_| pane()).collect(),
         lod_meshes: Vec::new(),
         paint_schemes: Vec::new(),
         texchanges: Vec::new(),
@@ -48,6 +52,45 @@ fn tram_of(
     v.pitch = 7.0;
     v.bank = -4.0;
     v
+}
+
+/// A mesh of window glass with a rain layer.
+fn pane() -> omsi_sim::vehicle::VehicleMesh {
+    omsi_sim::vehicle::VehicleMesh {
+        def_index: 0,
+        data: Default::default(),
+        file: Default::default(),
+        stamp: 0,
+        materials: Vec::new(),
+        overrides: vec![omsi_model::MaterialDef {
+            alphascale: Some("Rain_Window_Wiped_Wetness".into()),
+            ..Default::default()
+        }],
+        pivot: glam::Mat4::IDENTITY,
+        viewpoint: 0,
+        skin: Vec::new(),
+        keep_winding: false,
+    }
+}
+
+#[test]
+fn a_mirrors_eye_ahead_of_a_short_box_is_not_in_the_cab() {
+    // (the Jelcz 120M3: its box ends 0.43 m behind its windscreen, and its inside mirror's eye
+    // stands between the two. The shaders take the windscreen in, #4924; the eye stays out,
+    // or the mirror's picture was sorted and lit as the cab's, at 0.06 ms a frame)
+    let declared = [2.5, 11.8, 3.0, -0.05, -0.5, 2.28];
+    let windscreen = (Vec3::new(-1.2, 5.6, 1.5), Vec3::new(1.2, 5.83, 2.7));
+    let v = tram_of(None, Some(declared), vec![windscreen]);
+    let mut l = omsi_render::Lighting::default();
+    dress_lighting(
+        &mut l,
+        None,
+        Some(&v),
+        &crate::settings::Settings::default(),
+    );
+    assert_eq!(l.inside.map(|i| i.2), Some(declared));
+    let glass = l.inside_glass.expect("the panes' box");
+    assert!((glass[4] + glass[1] * 0.5 - 5.83).abs() < 1e-4, "{glass:?}");
 }
 
 #[test]
