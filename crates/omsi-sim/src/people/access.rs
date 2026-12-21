@@ -658,14 +658,22 @@ mod tests {
         bus.ramp_ready = true;
         assert!(!bus.cabin.accessible);
         assert!(bus.cabin.access_signals.warn_undeclared(None));
-        // the eligibility gate in bus_for reads `accessible`, not the signals
-        h.people[0].carry = Carry::Wheelchair;
-        let buses = [bus];
-        let ix = [(buses[0].id, 0)].into_iter().collect();
-        assert!(
-            h.bus_for(0, 42, &buses, &ix).is_none(),
+        // the place gate in `pax_task` reads `accessible`, not the signals:
+        // offered this bus, no place is reserved and they do not board
+        h.seats.insert(bus.id, vec![false, false]);
+        {
+            let p = h.pax_mut(0).unwrap();
+            p.task = Task::ToBus;
+            p.seat = None;
+            p.access_phase = AccessPhase::Idle;
+        }
+        step(&mut h, &bus);
+        assert_eq!(
+            h.pax(0).unwrap().seat,
+            None,
             "no declaration, no boarding, however accessible it looks"
         );
+        assert_ne!(h.pax(0).unwrap().task, Task::WalkingToBus);
     }
 
     #[test]
