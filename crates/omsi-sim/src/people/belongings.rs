@@ -221,7 +221,20 @@ pub fn place_fits(carry: Carry, seat: &Seat, cabin: &Cabin) -> bool {
 /// keeps it inside. A declared wheelchair bay keeps its facing: the mod put it
 /// there, and the way in and out is declared with it.
 pub fn riding_yaw(carry: Carry, seat: &Seat, cabin: &Cabin) -> f64 {
-    if seat.seated || seat.wheelchair || carry.floor_reach().is_none() {
+    if seat.seated || carry.floor_reach().is_none() {
+        return (seat.rot as f64).to_radians();
+    }
+    // a wheelchair or pram rides back to the wall, facing the saloon: a
+    // place whose rot faces the nearer side wall is turned round, where
+    // the piece still fits that way. A rot already facing in is the mod's.
+    if matches!(carry, Carry::Wheelchair | Carry::Pram)
+        && seat.pos.x.abs() > 0.3
+        && seat.rot.to_radians().sin() * seat.pos.x.signum() > 0.5
+        && footprint_inside(carry, seat, seat.rot + 180.0, cabin)
+    {
+        return ((seat.rot + 180.0) as f64).to_radians();
+    }
+    if seat.wheelchair {
         return (seat.rot as f64).to_radians();
     }
     if footprint_inside(carry, seat, seat.rot, cabin) {
@@ -411,6 +424,11 @@ mod tests {
         let yaw = riding_yaw(Carry::Pram, &cabin.seats[0], cabin);
         assert!((yaw - 90f64.to_radians()).abs() < 1e-9, "{yaw}");
         let yaw = riding_yaw(Carry::Pram, &cabin.seats[3], cabin);
+        assert!((yaw - 90f64.to_radians()).abs() < 1e-9, "{yaw}");
+        // a wheelchair at a bay facing the wall rides back to it instead
+        let mut bay = cabin.seats[0].clone();
+        bay.wheelchair = true;
+        let yaw = riding_yaw(Carry::Wheelchair, &bay, cabin);
         assert!((yaw - 90f64.to_radians()).abs() < 1e-9, "{yaw}");
         // a place that already fits keeps its facing, and so does a bay
         let yaw = riding_yaw(Carry::Pram, &cabin.seats[1], cabin);

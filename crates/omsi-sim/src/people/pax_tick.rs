@@ -592,21 +592,7 @@ impl PeopleSim {
             };
         }
         p.pos += step;
-        // on the lift platform over the first two points of the way in or out, the
-        // platform carries them: their height and heading are the platform's, while
-        // they still walk its length themselves. Past that they are in the saloon
-        // (or out of it) and walk as anybody does. A platform that travels sideways
-        // as it rises is not followed sideways - see MODDING.md.
-        if p.access_step < 2 {
-            if let (Some(offset), Some(bn)) = (p.access_anchor, bn_in) {
-                if bn.cabin.ramp_mode == RampMode::Lift {
-                    if let Some(anchor) = bn.ramp_anchor {
-                        p.pos.z = anchored_pos(anchor, offset).z as f64;
-                        p.yaw = anchor_yaw(anchor);
-                    }
-                }
-            }
-        }
+        follow_platform(p, bn_in);
         if p.inside.is_none() && p.pax_state != 2.0 && waiting_height.is_none() {
             if let Some(stop) = p.stop {
                 if let Some(s) = self.stops.get(&stop) {

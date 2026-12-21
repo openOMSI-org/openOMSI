@@ -211,9 +211,36 @@ impl PeopleSim {
     pub fn access_alight_ready(&self, i: usize, bn: &BusNow) -> bool {
         let p = self.pax(i).unwrap();
         let door = p.access_door.or(p.door);
+        // a lift is crossed onto at the floor, not at the ground: boarding
+        // waits for it down, alighting for it up, each fully out
+        let ready = match bn.lift_at {
+            Some(at) => at == super::access_signals::LiftAt::Up,
+            None => bn.ramp_ready,
+        };
         bn.speed.abs() < ACCESS_STILL
             && door.is_some_and(|d| bn.exit_open.get(d).copied().unwrap_or(false))
-            && bn.ramp_ready
+            && ready
+    }
+
+    /// The accessible door a wheelchair crossing is using on bus `bn`, while
+    /// it is: nobody else boards or alights through the ramp/lift door then -
+    /// the queue waits or takes another door. Freed the moment the crossing
+    /// ends or times out (the phase leaves the waiting/crossing states).
+    pub fn access_door_busy(&self, bn: &BusNow) -> Option<usize> {
+        self.people.iter().find_map(|p| match &p.state {
+            State::Pax(x)
+                if p.carry == Carry::Wheelchair
+                    && (x.bus == Some(bn.id) || x.inside == Some(bn.id))
+                    && x.access_phase.wants_ramp() =>
+            {
+                bn.cabin
+                    .accessible_entry(x.seat)
+                    .or_else(|| bn.cabin.accessible_exit(x.seat))
+                    .or(x.access_door)
+                    .or(x.door)
+            }
+            _ => None,
+        })
     }
 
     /// Fill passenger `i`'s waypoints from their place's `[wheelchair_path]` - door
@@ -377,9 +404,7 @@ impl PeopleSim {
         }
         if reg.next.is_some() && self.access_alight_ready(i, bn) {
             let on_path = self.fill_access_path(i, bn, true);
-            if on_path {
-                self.capture_platform(i, bn);
-            }
+            self.capture_platform(i, bn);
             let pp = self.pax_mut(i).unwrap();
             pp.access_phase = AccessPhase::CrossingAlight;
             pp.access_since = None;
@@ -446,8 +471,59 @@ pub fn crossing_held(p: &Pax, bn: &BusNow) -> bool {
         AccessPhase::CrossingAlight => &bn.exit_open,
         _ => return false,
     };
-    !p.access_door
+    if !p
+        .access_door
         .is_some_and(|d| open.get(d).copied().unwrap_or(false))
+    {
+        return true;
+    }
+    // On the lift platform: stand on it while it travels. Boarding, the
+    // crossing into the saloon waits for the platform up at the floor;
+    // alighting, the crossing off it waits for it down at the ground.
+    // (Near the door only - walking the saloon to the door is not held.)
+    if let Some(at) = bn.lift_at {
+        let near_door = p
+            .access_door
+            .and_then(|d| bn.cabin.entries.get(d).or_else(|| bn.cabin.exits.get(d)))
+            .is_some_and(|d| p.pos.as_vec3().distance(d.inside) < 1.1);
+        let arrived = match p.access_phase {
+            AccessPhase::CrossingBoard => at == super::access_signals::LiftAt::Up,
+            _ => at == super::access_signals::LiftAt::Down,
+        };
+        if near_door && !arrived {
+            return true;
+        }
+    }
+    false
+}
+
+/// On the lift platform over the first two points of the way in or out (and
+/// the whole crossing), the platform carries them: height and heading are
+/// the platform's, and while it travels they stand on it, carried sideways
+/// with it rather than walking on air. Past that they are in the saloon (or
+/// out of it) and walk as anybody does.
+pub fn follow_platform(p: &mut Pax, bn_in: Option<&BusNow>) {
+    if p.access_step >= 2
+        && !matches!(
+            p.access_phase,
+            AccessPhase::CrossingBoard | AccessPhase::CrossingAlight
+        )
+    {
+        return;
+    }
+    let (Some(offset), Some(bn)) = (p.access_anchor, bn_in) else {
+        return;
+    };
+    if bn.cabin.ramp_mode != RampMode::Lift {
+        return;
+    }
+    let Some(anchor) = bn.ramp_anchor else { return };
+    let carried = anchored_pos(anchor, offset);
+    p.pos.z = carried.z as f64;
+    if crossing_held(p, bn) {
+        p.pos.x = carried.x as f64;
+    }
+    p.yaw = anchor_yaw(anchor);
 }
 
 /// Where somebody stands on the lift platform, in the platform mesh's own frame:
@@ -567,6 +643,63 @@ mod tests {
         bus.speed = 0.0;
         bus.entry_open[1] = false;
         assert!(crossing_held(h.pax(0).unwrap(), &bus), "the door shut");
+    }
+
+    #[test]
+    fn a_lift_crossing_waits_on_the_platform_and_alights_by_its_door() {
+        use super::super::access_signals::LiftAt;
+        let (mut h, mut bus) = bay_bus("access-lift");
+        h.people[0].carry = Carry::Wheelchair;
+        Arc::get_mut(&mut bus.cabin).unwrap().ramp_mode = RampMode::Lift;
+        bus.entry_open[1] = true;
+        bus.exit_open[1] = true;
+        let door_inside = bus.cabin.entries[1].inside;
+        {
+            let p = h.pax_mut(0).unwrap();
+            p.seat = Some(1);
+            p.access_door = Some(1);
+            p.door = Some(1);
+            p.pos = door_inside.as_dvec3();
+            p.access_phase = AccessPhase::CrossingBoard;
+            p.bus = Some(bus.id);
+        }
+        // platform still travelling: held on it, and the door is busy
+        bus.lift_at = Some(LiftAt::Moving);
+        assert!(crossing_held(h.pax(0).unwrap(), &bus), "in transit");
+        assert_eq!(h.access_door_busy(&bus), Some(1));
+        bus.lift_at = Some(LiftAt::Down);
+        assert!(
+            crossing_held(h.pax(0).unwrap(), &bus),
+            "down is not the floor"
+        );
+        bus.lift_at = Some(LiftAt::Up);
+        assert!(!crossing_held(h.pax(0).unwrap(), &bus), "up: cross in");
+        // alighting waits for the platform up, then is held until down
+        h.pax_mut(0).unwrap().access_phase = AccessPhase::WaitingRampAlight;
+        bus.lift_at = Some(LiftAt::Down);
+        assert!(!h.access_alight_ready(0, &bus), "down is for boarding");
+        bus.lift_at = Some(LiftAt::Up);
+        assert!(h.access_alight_ready(0, &bus));
+        h.pax_mut(0).unwrap().access_phase = AccessPhase::CrossingAlight;
+        bus.lift_at = Some(LiftAt::Moving);
+        assert!(crossing_held(h.pax(0).unwrap(), &bus), "carried down");
+        bus.lift_at = Some(LiftAt::Down);
+        assert!(!crossing_held(h.pax(0).unwrap(), &bus), "down: cross off");
+        // done crossing: the door is free again
+        h.pax_mut(0).unwrap().access_phase = AccessPhase::Idle;
+        assert_eq!(h.access_door_busy(&bus), None);
+    }
+
+    #[test]
+    fn without_a_bay_the_lift_door_is_the_exit_not_the_nearest_stairs() {
+        let (_h, mut bus) = bay_bus("access-exit");
+        let cabin = Arc::get_mut(&mut bus.cabin).unwrap();
+        cabin.wheelchair_paths.clear();
+        cabin.access_entry = Some(1);
+        cabin.access_exit = Some(1);
+        assert_eq!(cabin.accessible_entry(None), Some(1));
+        assert_eq!(cabin.accessible_exit(None), Some(1));
+        assert_eq!(cabin.accessible_exit(Some(1)), Some(1));
     }
 
     #[test]
@@ -812,15 +945,19 @@ mod tests {
     }
 
     #[test]
-    fn signals_alone_never_board_a_wheelchair() {
-        // every detected sign present, but no [accessible] declared: the bus
-        // is let go, exactly as Isaac decided - detection only warns
+    fn weak_signals_alone_never_board_a_wheelchair() {
+        // geometry, a request button and tip-up seats, but no complete
+        // system and no [accessible] declared: the bus is let go, and the
+        // signs earn the warning instead
         let (mut h, mut bus) = at_the_door("access-undeclared");
         let cabin = Arc::get_mut(&mut bus.cabin).unwrap();
         cabin.accessible = false;
         cabin.access_signals.pcd_triggers = vec!["vip6_pcd_request".to_string()];
         cabin.access_signals.klappsitz_triggers = vec!["klappsitzL1".to_string()];
-        cabin.access_signals.strong = vec!["a manual ramp (cp_rampa_*)"];
+        cabin.access_signals.strong = vec![
+            "ramp or lift geometry",
+            "a wheelchair request button (*_pcd_request)",
+        ];
         bus.ramp_ready = true;
         assert!(!bus.cabin.accessible);
         assert!(bus.cabin.access_signals.warn_undeclared(None));
@@ -837,9 +974,49 @@ mod tests {
         assert_eq!(
             h.pax(0).unwrap().seat,
             None,
-            "no declaration, no boarding, however accessible it looks"
+            "no declaration and no complete system, no boarding"
         );
         assert_ne!(h.pax(0).unwrap().task, Task::WalkingToBus);
+    }
+
+    #[test]
+    fn a_complete_stock_system_is_recognised_without_a_declaration() {
+        use super::access_signals::{AccessSignals, CompleteSystem};
+        // the stock MAN: ramplift.osc, its trigger, ramp_pos written - no
+        // [accessible] in the .bus, and none needed
+        let (mut h, mut bus) = at_the_door("access-recognised");
+        let cabin = Arc::get_mut(&mut bus.cabin).unwrap();
+        cabin.accessible = false;
+        cabin.ramp_mode = RampMode::StepFree;
+        let signals = AccessSignals {
+            strong: vec!["the stock ramplift.osc"],
+            complete: Some(CompleteSystem::StockRamp),
+            ..Default::default()
+        };
+        cabin.apply_access_signals(signals, None, false, "EN92.bus");
+        assert!(bus.cabin.accessible, "recognised by its working ramp");
+        assert_eq!(bus.cabin.ramp_mode, RampMode::Ramp, "mode inferred");
+        assert!(!bus.cabin.access_signals.warn_undeclared(None));
+        // and they board once the ramp reports ready, as on a declared bus
+        bus.ramp_ready = true;
+        step(&mut h, &bus);
+        assert_eq!(h.pax(0).unwrap().task, Task::InBusToPlace);
+    }
+
+    #[test]
+    fn an_explicit_zero_wins_over_a_complete_system() {
+        use super::access_signals::{AccessSignals, CompleteSystem};
+        let (_h, mut bus) = at_the_door("access-zero-wins");
+        let cabin = Arc::get_mut(&mut bus.cabin).unwrap();
+        cabin.accessible = false;
+        let signals = AccessSignals {
+            strong: vec!["the stock ramplift.osc"],
+            complete: Some(CompleteSystem::StockLift),
+            ..Default::default()
+        };
+        cabin.apply_access_signals(signals, Some(false), false, "EN92.bus");
+        assert!(!bus.cabin.accessible, "[accessible] 0 is the author's word");
+        assert!(!bus.cabin.access_signals.warn_undeclared(Some(false)));
     }
 
     #[test]

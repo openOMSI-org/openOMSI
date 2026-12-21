@@ -27,8 +27,8 @@ use std::sync::Arc;
 
 mod animation;
 mod avatars;
-mod belongings;
 pub(crate) use avatars::{set_hour, speak};
+use omsi_scene::people_props as belongings;
 
 /// About how long one person's pose and skinning takes (s), and the work worth a helper
 /// of the pool (see `omsi_cfg::par`).

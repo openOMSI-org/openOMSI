@@ -131,10 +131,27 @@ pub struct WheelchairPath {
 }
 
 /// Whether a vehicle whose `.bus` file does not declare `[accessible]` counts as
-/// wheelchair-accessible. Decided 2026-12-21: it does not - a wheelchair user lets such
-/// a bus go and waits for one whose mod declares itself accessible. Flip this one line
-/// to change the default for undeclared vehicles.
+/// wheelchair-accessible on the declaration alone. Decided 2026-12-21: it does not -
+/// a wheelchair user lets such a bus go, unless its accessibility system is complete
+/// and working already (the stock `ramplift.osc` chain, a working manual ramp: see
+/// `access_signals`), which is recognised with no declaration. Flip this one line
+/// to change the default for undeclared vehicles with no complete system.
 pub const ACCESSIBLE_WHEN_UNDECLARED: bool = false;
+
+/// The `[accessible]` declaration of a train of sections as one word: any section
+/// declaring `1` makes it accessible, else any declaring `0` is the author's word,
+/// else nothing is declared.
+pub fn declared_accessible<'a>(declared: impl Iterator<Item = &'a Option<bool>>) -> Option<bool> {
+    let mut any_false = false;
+    for d in declared {
+        match d {
+            Some(true) => return Some(true),
+            Some(false) => any_false = true,
+            None => {}
+        }
+    }
+    any_false.then_some(false)
+}
 
 /// The accessibility of a train of sections from their `[accessible]` declarations: one
 /// section declaring itself accessible (the one with the accessible door and bay, on an
@@ -356,17 +373,14 @@ fn cabin_seats(places: &[(omsi_vehicle::cabin::PassPos, Vec3, usize, usize, usiz
 /// the vehicle does not declare, or declares and never writes, reports
 /// nothing: a ramp/lift bus saying none of it is never ready, and the wait
 /// times out rather than crossing onto a ramp that may not be there.
-pub fn ramp_ready_of(v: &VehicleInstance, cabin: &Cabin) -> bool {
-    if !cabin.ramp_mode.needs_ready() {
-        return true;
-    }
+fn access_var(v: &VehicleInstance, cabin: &Cabin, name: &str) -> Option<f32> {
     let part = cabin
         .seats
         .iter()
         .find(|s| s.wheelchair)
         .map(|s| s.part)
         .unwrap_or(0);
-    super::access_signals::ramp_ready_signals(|name| {
+    let read = |name: &str| {
         if part > 0 {
             if let Some(car) = v.trailers.get(part - 1) {
                 let p = &car.ty.program;
@@ -385,7 +399,34 @@ pub fn ramp_ready_of(v: &VehicleInstance, cabin: &Cabin) -> bool {
                 .is_some_and(|id| v.ty.program.stores(id)))
         .then(|| v.var(name))
         .flatten()
+    };
+    read(name)
+}
+
+pub fn ramp_ready_of(v: &VehicleInstance, cabin: &Cabin) -> bool {
+    if !cabin.ramp_mode.needs_ready() {
+        return true;
+    }
+    // the mode's own system only: the stock MAN carries a lift at the front
+    // door and a ramp at the middle one, and the ramp standing open must not
+    // report the lift ready (or the other way round)
+    if cabin.ramp_mode == RampMode::Lift {
+        return access_var(v, cabin, "PAX_Ramp_Ready").is_some_and(|x| x > 0.5)
+            || lift_at_of(v, cabin) == Some(super::access_signals::LiftAt::Down);
+    }
+    super::access_signals::ramp_ready_signals(|name| {
+        (!name.starts_with("lift_pos"))
+            .then(|| access_var(v, cabin, name))
+            .flatten()
     })
+}
+
+/// Where the lift platform stands, where the bus reports it (`lift_pos_x/z`).
+pub fn lift_at_of(v: &VehicleInstance, cabin: &Cabin) -> Option<super::access_signals::LiftAt> {
+    if cabin.ramp_mode != RampMode::Lift {
+        return None;
+    }
+    super::access_signals::lift_at(|name| access_var(v, cabin, name))
 }
 
 /// The lift platform's transform in the cabin frame: the mesh the mod names with
@@ -436,9 +477,11 @@ pub fn ramp_anchor_of(v: &VehicleInstance, cabin: &Cabin) -> Option<Mat4> {
 
 /// What passengers need to know about one vehicle type's cabin.
 pub struct Cabin {
-    /// The mod declares this bus wheelchair-accessible (`[accessible]` in the `.bus`
-    /// file of one of its sections); undeclared counts as not accessible. Only such a
-    /// bus takes a wheelchair user on.
+    /// This bus takes a wheelchair user on: the mod declares it accessible
+    /// (`[accessible]` in the `.bus` file of one of its sections), or its
+    /// accessibility system is complete and working and was recognised with
+    /// no declaration (see `apply_access_signals`). Undeclared with no
+    /// complete system, and `[accessible] 0`, do not.
     pub accessible: bool,
     /// How a wheelchair gets in (`[accessible_ramp]` of the section that declares the
     /// bus accessible, the first such section that declares a mode; step-free where
@@ -455,6 +498,12 @@ pub struct Cabin {
     /// put together; see `access_signals`. Empty until then, and on a bus
     /// showing none of it.
     pub access_signals: super::access_signals::AccessSignals,
+    /// The accessible entry/exit where no bay path names one: the door
+    /// nearest the ramp/lift system (`access_signals::AccessSignals::system_at`),
+    /// set when the signals are taken in. A wheelchair user boards and
+    /// alights by it - never by a stair door that happens to be nearer.
+    pub access_entry: Option<usize>,
+    pub access_exit: Option<usize>,
     /// The checked `[wheelchair_path]`s, by the bay each serves. A bay without one is
     /// still reserved for a wheelchair user, who then walks the ordinary path network
     /// to it.
@@ -970,6 +1019,8 @@ impl Cabin {
             platform_mesh,
             ramp_trigger,
             access_signals: Default::default(),
+            access_entry: None,
+            access_exit: None,
             wheelchair_paths,
             data,
             graph,
@@ -993,6 +1044,70 @@ impl Cabin {
         })
     }
 
+    /// Take in the accessibility vocabulary the bus already speaks, detected
+    /// from its sections' types (`access_signals::detect`), once, when the
+    /// cabin is put together - the cabin is cached, so the log lines below
+    /// are said once per vehicle. A complete system on a bus declaring
+    /// nothing is recognised as accessible, with its ramp or lift mode
+    /// inferred and no bay invented (the standing place by a door is used,
+    /// as on a declared bus with no bay). Strong signs of an incomplete
+    /// system earn one warning suggesting `[accessible] 1`. An explicit
+    /// `[accessible] 0` is never overruled.
+    pub fn apply_access_signals(
+        &mut self,
+        signals: super::access_signals::AccessSignals,
+        declared: Option<bool>,
+        ramp_declared: bool,
+        name: &str,
+    ) {
+        if let Some(system) = signals.recognised(declared) {
+            self.accessible = true;
+            if !ramp_declared {
+                self.ramp_mode = if system.is_lift() {
+                    RampMode::Lift
+                } else {
+                    RampMode::Ramp
+                };
+            }
+            log::info!(
+                "{name}: recognised as wheelchair-accessible by {} - no [accessible] declared, none needed",
+                system.label()
+            );
+        } else if signals.warn_undeclared(declared) {
+            log::warn!(
+                "{name}: shows {} but declares no [accessible] and has no complete                  ramp/lift system, so wheelchair users let it go; declare [accessible] 1                  (and a bay) if it is meant to take them",
+                signals.strong.join(", ")
+            );
+        } else if declared == Some(true) && !ramp_declared {
+            // declared accessible with a complete system but no mode: wait for
+            // its ramp or lift rather than boarding step-free through it
+            if let Some(system) = signals.complete {
+                self.ramp_mode = if system.is_lift() {
+                    RampMode::Lift
+                } else {
+                    RampMode::Ramp
+                };
+            }
+        }
+        if self.platform_mesh.is_none() {
+            self.platform_mesh = signals.platform_mesh.clone();
+        }
+        if let Some(at) = signals.system_at {
+            let nearest = |doors: &[Door]| {
+                doors
+                    .iter()
+                    .enumerate()
+                    .min_by(|(_, a), (_, b)| {
+                        a.inside.distance(at).total_cmp(&b.inside.distance(at))
+                    })
+                    .map(|(k, _)| k)
+            };
+            self.access_entry = nearest(&self.entries);
+            self.access_exit = nearest(&self.exits);
+        }
+        self.access_signals = signals;
+    }
+
     /// Every point of the path network (Omsi.exe's list +0xc of the paths).
     pub fn all_points(&self) -> Vec<Option<usize>> {
         (0..self.graph.points.len()).map(Some).collect()
@@ -1013,12 +1128,17 @@ impl Cabin {
     /// The entry a wheelchair user with place `seat` boards by: the accessible door of
     /// its bay's path, where that path names an entry. None: no restriction.
     pub fn accessible_entry(&self, seat: Option<usize>) -> Option<usize> {
-        seat.and_then(|k| self.bay_path(k)).and_then(|p| p.entry)
+        seat.and_then(|k| self.bay_path(k))
+            .and_then(|p| p.entry)
+            .or(self.access_entry)
     }
 
-    /// The exit they get off by, likewise.
+    /// The exit they get off by, likewise: the bay path's door, else the
+    /// door by the ramp/lift - never the nearest stair door.
     pub fn accessible_exit(&self, seat: Option<usize>) -> Option<usize> {
-        seat.and_then(|k| self.bay_path(k)).and_then(|p| p.exit)
+        seat.and_then(|k| self.bay_path(k))
+            .and_then(|p| p.exit)
+            .or(self.access_exit)
     }
 }
 
@@ -1043,6 +1163,9 @@ pub struct BusNow {
     /// The lift platform mesh's transform in the cabin frame this frame
     /// (`[accessible_platform]`), where the mod declares one and it was found.
     pub ramp_anchor: Option<Mat4>,
+    /// Where the lift platform stands (`lift_at_of`), on a lift bus that
+    /// reports it: down at the ground, up at the floor, or in transit.
+    pub lift_at: Option<super::access_signals::LiftAt>,
     /// The doors a walker may use (another player's bus: its doors as they are, while
     /// `entry_open` stays shut for the passengers here); None: as `entry_open`/`exit_open`.
     pub walk_open: Option<(Vec<bool>, Vec<bool>)>,

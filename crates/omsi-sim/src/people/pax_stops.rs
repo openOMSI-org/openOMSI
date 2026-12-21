@@ -595,3 +595,70 @@ pub(crate) mod brt_tests;
 #[cfg(test)]
 #[path = "visual_hail_tests.rs"]
 mod visual_hail_tests;
+
+/// The heading (degrees, 0 along +y) of somebody stepping out at `at` of a bus standing at
+/// `bus` with its front along `fwd`: straight away from the side of the bus they are on.
+/// `h` when they are not beside it (on its axis).
+pub(super) fn away_from_side(bus: DVec3, fwd: DVec2, at: DVec3, h: f64) -> f64 {
+    let d = (at - bus).truncate();
+    let side = d - fwd * d.dot(fwd);
+    if side.length() < 0.1 {
+        return h;
+    }
+    side.x.atan2(side.y).to_degrees().rem_euclid(360.0)
+}
+
+#[cfg(test)]
+mod away_tests {
+    use super::*;
+
+    #[test]
+    fn people_getting_off_face_away_from_the_bus() {
+        // a bus heading north (+y): its right-hand doors open to the east
+        let h = away_from_side(
+            DVec3::ZERO,
+            DVec2::new(0.0, 1.0),
+            DVec3::new(1.4, 3.0, 0.0),
+            0.0,
+        );
+        assert!((h - 90.0).abs() < 1e-6, "{h}");
+        // heading east (+x), doors on the right open to the south
+        let h = away_from_side(
+            DVec3::new(10.0, 10.0, 0.0),
+            DVec2::new(1.0, 0.0),
+            DVec3::new(7.0, 8.6, 0.0),
+            0.0,
+        );
+        assert!((h - 180.0).abs() < 1e-6, "{h}");
+        // left-hand doors (driving on the left): to the west of a bus heading north
+        let h = away_from_side(
+            DVec3::ZERO,
+            DVec2::new(0.0, 1.0),
+            DVec3::new(-1.4, -2.0, 0.0),
+            0.0,
+        );
+        assert!((h - 270.0).abs() < 1e-6, "{h}");
+    }
+}
+
+/// Where somebody off a bus walks to where no pavement is: 2.5 to 5 m out from the door
+/// (`out`: away from the bus's side, unit) and up to 7 m to either side along the bus
+/// (`along`, unit), by the person's number, so that a busload spreads out instead of
+/// crowding the doorway.
+pub(super) fn away_point(door: DVec3, out: DVec3, along: DVec3, id: u32) -> DVec3 {
+    let r = |k: u32| {
+        (id.wrapping_mul(2_654_435_761)
+            .wrapping_add(k.wrapping_mul(40_503))
+            % 1000) as f64
+            / 1000.0
+    };
+    door + out * (2.5 + 2.5 * r(1)) + along * (14.0 * r(2) - 7.0)
+}
+
+/// A number in [0, 1) for passenger `i`'s `tries`-th scan at `time` (#1435).
+pub(super) fn scan_roll(i: usize, tries: u8, time: f64) -> f32 {
+    let mut h = ((i as u64) << 8 | tries as u64) ^ time.to_bits();
+    h = h.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    h ^= h >> 31;
+    (h >> 40) as f32 / (1u64 << 24) as f32
+}

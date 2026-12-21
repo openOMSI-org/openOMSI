@@ -48,6 +48,7 @@ pub struct CabinView {
     /// cabin frame (`ramp_ready_of`, `ramp_anchor_of`).
     pub ramp_ready: bool,
     pub ramp_anchor: Option<Mat4>,
+    pub lift_at: Option<super::access_signals::LiftAt>,
     /// Its rear sections (`part_frames`) and the places switched off (`places_off`).
     pub trailers: Vec<PartFrame>,
     pub places_off: Vec<bool>,
@@ -64,6 +65,7 @@ impl PeopleSim {
                 exit_open,
                 ramp_ready: ramp_ready_of(v, cabin),
                 ramp_anchor: ramp_anchor_of(v, cabin),
+                lift_at: lift_at_of(v, cabin),
                 trailers: part_frames(v, cabin),
                 places_off: places_off(v, cabin),
             }

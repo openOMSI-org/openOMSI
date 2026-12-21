@@ -1,4 +1,8 @@
-//! Which doors of the player's bus passengers may board through (#3124).
+//! Which doors of the player's bus passengers may board through (#3124), and
+//! which entry a passenger walks to (`choose_entry`).
+
+use super::pax_stops::entry_on_platform;
+use super::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum EntryDoors {
@@ -38,6 +42,160 @@ impl EntryDoors {
             EntryDoors::First => k == 0,
             EntryDoors::FirstTwo => k < 2,
             EntryDoors::Last => count > 0 && k + 1 == count,
+        }
+    }
+}
+
+impl PeopleSim {
+    /// sub_625b98: the entry to walk to, every frame on the way (the nearest open one or
+    /// one with a button; one selling tickets for a buyer), and its index for the request.
+    pub fn choose_entry(&mut self, i: usize, buses: &[BusNow], bus_ix: &HashMap<BusId, usize>) {
+        let p = self.pax(i).unwrap().clone();
+        let Some(bn) = p.bus.and_then(|b| bus_ix.get(&b).map(|k| &buses[*k])) else {
+            return;
+        };
+        let here = match p.inside {
+            Some(_) => p.pos.as_vec3(),
+            None => bn.to_local(p.pos),
+        };
+        // (the doors of the sections of the place reserved)
+        let group = p.seat.and_then(|k| bn.cabin.seats.get(k)).map(|s| s.group);
+        let side = p
+            .stop
+            .and_then(|stop| self.preferred_entry_side(stop, bn, p.pos));
+        // Never select the opposite doors just because they are closer or open:
+        // on central BRT platforms this sent people straight through the bus.
+        // (#3124) the doors the player's bus lets the passengers in through, and none
+        // other - a line boarding at the front door only leaves the rest of them shut to
+        // the people, however near or however open they are. AI and remote buses keep
+        // their own door choices.
+        let is_player = bn.id == BusId::Player;
+        let is_inspector = p.is_inspector;
+        // a wheelchair user boards by the accessible door only (the bay
+        // path's, or the ramp/lift door); a pram in the bay likewise
+        let in_bay = p
+            .seat
+            .and_then(|k| bn.cabin.seats.get(k))
+            .is_some_and(|s| s.wheelchair);
+        let access_entry = if self.wheelchair(i) || (self.people[i].carry == Carry::Pram && in_bay)
+        {
+            bn.cabin.accessible_entry(p.seat)
+        } else {
+            None
+        };
+        // while a wheelchair crossing uses the ramp/lift door, nobody else
+        // boards through it: another door, or the queue waits at this one
+        let busy_door = if access_entry.is_none() {
+            self.access_door_busy(bn)
+        } else {
+            None
+        };
+        let doors = self.entry_doors;
+        let entry_count = bn.cabin.entries.len();
+        let group_entries = bn.cabin.in_group(bn.cabin.entry_points(), group);
+        let has_allowed = group_entries.iter().enumerate().any(|(k, point)| {
+            point.is_some()
+                && bn
+                    .cabin
+                    .entries
+                    .get(k)
+                    .is_some_and(|door| entry_on_platform(side, door.side))
+                && (is_inspector || doors.allows(k, entry_count))
+        });
+        let list: Vec<_> = group_entries
+            .into_iter()
+            .enumerate()
+            .map(|(k, point)| {
+                if access_entry.is_some() {
+                    return (access_entry == Some(k)).then_some(point).flatten();
+                }
+                if busy_door == Some(k) && bn.cabin.entries.len() > 1 {
+                    return None;
+                }
+                if bn
+                    .cabin
+                    .entries
+                    .get(k)
+                    .is_some_and(|door| entry_on_platform(side, door.side))
+                    && (!is_player || is_inspector || !has_allowed || doors.allows(k, entry_count))
+                {
+                    point
+                } else {
+                    None
+                }
+            })
+            .collect();
+        let flags = bn.cabin.entry_flags();
+        let open: Vec<bool> = (0..list.len())
+            .map(|k| bn.entry_open.get(k).copied().unwrap_or(false))
+            .collect();
+        // on the bay's path the ticket is already dealt with (see `set_task`)
+        let is_buying = p.ticket == TICKET_BUY
+            && !(access_entry.is_some()
+                || (self.wheelchair(i) && p.seat.is_some_and(|k| bn.cabin.bay_path(k).is_some())));
+        // A buyer skips the `{noticketsale}` doors only as `omsi_nearest` does (sub_625b98
+        // asks sub_72506c to avoid them for a passenger in state 3): with every door that sells shut and no
+        // button, Omsi.exe searches again without it and the buyer walks to an open door
+        // that sells none (#3759: they went to the shut front door while the rear stood
+        // open). Only the player's own door set (#3124, not Omsi.exe's) keeps them off
+        // those doors for good.
+        let restrict_noticketsale = is_buying && is_player && doors != EntryDoors::AsBus;
+        let search_list: Vec<_> = if restrict_noticketsale {
+            list.iter()
+                .enumerate()
+                .map(|(k, pt)| {
+                    if flags.get(k).is_some_and(|f| f.0) {
+                        None
+                    } else {
+                        *pt
+                    }
+                })
+                .collect()
+        } else {
+            list.clone()
+        };
+        // ... unless that leaves the buyer no door at all (`last` on a bus whose rear door
+        // sells no tickets): then they go to an allowed door as anybody else would, instead
+        // of never boarding.
+        let search_list = if restrict_noticketsale && search_list.iter().all(Option::is_none) {
+            list.clone()
+        } else {
+            search_list
+        };
+        // Rear door boarding (#4055): the doors past the front one count too, open or shut,
+        // so the nearest one wins instead of the queue filing to the front. A door that stays
+        // shut while another of the bus is open - a bus whose script never opens it - sends
+        // the passenger back to the open doors after half the `DOOR_GIVE_UP` wait, so the
+        // option cannot leave anybody standing at a door that will not open.
+        let pt = if self.rear_door_boarding {
+            let fallback = p
+                .door_since
+                .is_some_and(|since| self.time - since > DOOR_GIVE_UP * 0.5);
+            bn.cabin
+                .entry_nearest(here, &search_list, is_buying, &flags, &open, fallback)
+        } else {
+            bn.cabin
+                .omsi_nearest(
+                    here,
+                    &search_list,
+                    is_buying,
+                    false,
+                    Some(&flags),
+                    Some(&open),
+                )
+                .or_else(|| {
+                    bn.cabin
+                        .omsi_nearest(here, &search_list, is_buying, false, Some(&flags), None)
+                })
+        };
+        let p = self.pax_mut(i).unwrap();
+        if let Some(q) = pt.and_then(|k| bn.cabin.graph.points.get(k)) {
+            p.target = q.as_dvec3();
+            p.target_bus = true;
+        }
+        p.door = pt.and_then(|t| list.iter().position(|e| *e == Some(t)));
+        if p.access_phase == AccessPhase::WaitingRampBoard {
+            p.access_door = p.door;
         }
     }
 }

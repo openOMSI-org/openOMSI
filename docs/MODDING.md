@@ -599,7 +599,8 @@ pram button (`door_kinderwagenwunsch`) to get off; where the bus declares a whee
 bay (below) a pram rides in it until a wheelchair user needs it, and a rollator user
 sits with the rollator folded away beside them rather than walk the aisle with it.
 
-A wheelchair user, though, only boards a bus whose mod **declares it accessible**, and
+A wheelchair user, though, only boards a bus that is accessible - declared by its mod,
+or recognised by a complete, working ramp/lift system it already has (below) - and
 where the mod declares how - a bay, the way to it, a ramp or lift - the passenger uses
 exactly that. Everything below is openOMSI's; OMSI 2 skips the keywords and lines, so one
 mod serves both.
@@ -615,12 +616,25 @@ In the `.bus` file:
 1
 ```
 
-- `[accessible] 1`: this vehicle is wheelchair-accessible. `0`: declared not accessible.
-- **No `[accessible]` at all: not accessible.** A wheelchair user lets such a bus go and
-  waits at the stop for the next one, however much standing room it has. This is
-  deliberate: a standing place and a door alone do not prove a wheelchair can get in, and
-  most existing mods declare nothing - so if your bus is accessible, say so, or wheelchair
-  users will never board it.
+- `[accessible] 1`: this vehicle is wheelchair-accessible. `0`: declared not accessible -
+  and that word wins even over a complete system recognised below.
+- **No `[accessible]` at all: not accessible, unless the bus's system is complete and
+  working already.** A bus is recognised with no declaration where one section has the
+  whole chain - request, animation, and a ready report its script writes: the stock
+  `ramplift.osc` with its `ramplift_wunsch` trigger and `ramp_pos` written (a ramp), or
+  `lift_pos_x` and `lift_pos_z` written (a lift) - so the original M&R MAN NL/NG needs
+  no `.bus` edit - or a manual ramp whose mesh is animated by a `cp_rampa_*` position
+  its script writes, with `cp_rampa_open` written to report it open (the driver drags
+  it out; boarding waits for the report). The mode is inferred from the system, no bay
+  is invented (a standing place by a door is used, as on a declared bus with no bay),
+  and the log says once per vehicle that it was recognised and by what. Anything less
+  proves nothing: ramp or lift geometry alone, a `*_pcd_request` button with no ready
+  report, `cp_rampa_*` variables declared but never written, tip-up seats alone - such
+  a bus is let go, and strong signs of it earn one log warning suggesting the
+  declaration. This is deliberate: a standing place and a door alone do not prove a
+  wheelchair can get in, and most existing mods declare nothing - so if your bus is
+  accessible and its system is not one of the complete ones above, say so, or
+  wheelchair users will never board it.
 - `[accessible_ramp]` says how a wheelchair gets in: `0` step-free (level boarding; the
   default where the keyword is absent), `1` a ramp the mod deploys, `2` a lift. Any other
   value is warned about and taken as step-free. With `1` or `2` the passenger waits for
@@ -631,18 +645,20 @@ In the `.bus` file:
   ramp or lift, boarding and getting off (at most once every 15 seconds per passenger,
   beside the pram button). Default `ramplift_wunsch` - the trigger of the stock MAN NL/NG
   `ramplift.osc`, so a stock bus deploys its ramp with no declaration beyond
-  `[accessible]` itself (its own preconditions still apply: parking brake, doors in
+  `[accessible]` itself - or, recognised as above, with no declaration at all (its own
+  preconditions still apply: parking brake, doors in
   manual, lift master switch; where they are not met nothing deploys and the passenger
   gives up after 45 seconds, as below).
 - `[accessible_platform]` names the `[mesh_ident]` of the lift platform mesh (only with
-  `[accessible_ramp] 2`): while the passenger crosses the first two points of their way
-  in or out, their height and heading follow that mesh, so a platform that rises carries
-  them. A platform that also travels sideways as it rises is not followed sideways - the
-  passenger walks its length themselves; declare path points along the platform's travel
-  so the walk and the rise meet.
+  `[accessible_ramp] 2`): while the passenger crosses, their height and heading follow
+  that mesh, so a platform that rises carries them - and while it travels they stand on
+  it, carried sideways with it, crossing into the saloon only once it is up at the floor
+  and off it only once it is down at the ground. On a recognised stock lift the platform
+  mesh is found from its animation (`hublift_2`) with nothing declared.
 - Articulated buses: declare `[accessible]` in the section that has the accessible door
   and bay (often the rear one). One section declaring `1` makes the whole bus accessible;
-  sections declaring only `0`, or none declaring anything, make it not accessible. The
+  sections declaring only `0` make it not accessible, recognition notwithstanding; none
+  declaring anything leaves it to recognition by a complete system, else not accessible. The
   ramp mode is the first accessible section's that declares one; the platform and trigger
   come from that section, else from the first accessible section declaring each. Where
   the bay's section runs its own scripts, `PAX_Ramp_Ready` is read from them and
@@ -763,11 +779,15 @@ it beside the contract above - on a bus declared `[accessible] 1`, nothing else 
 changing for these to work:
 
 - **Ready, in the order believed** (any one is enough): `PAX_Ramp_Ready` at 1;
-  `ramp_pos` at 0.99 or more (the stock ramp fully down); `cp_rampa_open` at 1, or
-  `cp_rampa_l_pos` / `cp_rampa_r_pos` (or their `pos1` forms) at 0.9 or more (the
-  Brazilian manual ramp dragged open); `lift_pos_x` at 0.99 or more with `lift_pos_z`
-  down at its `lift_pos_z_limit` (within 0.03; the stock lift out and at the ground -
-  where the script reports no limit, `lift_pos_z` past 0.2 of travel). A variable your
+  `ramp_pos` fully out (the stock ramp: a 2 s warning timer, then `ramp_pos`
+  0 to 1 at 0.15/s, its flap fully open by 0.125 - ready only at the end);
+  `cp_rampa_l_pos` / `cp_rampa_r_pos` (or their `pos1` forms) at 0.95 or more (the
+  Brazilian manual ramp dragged fully open - `cp_rampa_open` alone is not ready, it is
+  written from a fifth of the travel); `lift_pos_x` fully out with `lift_pos_z` down at
+  its `lift_pos_z_limit` (the stock lift out and at the ground - where the script
+  reports no limit, `lift_pos_z` past 0.2 of travel). Getting off by a lift waits for
+  the other end: fully out and up at the floor, and the passenger stands on the
+  platform while it travels down. A variable your
   varlist does not declare is never invented, and one declared but never written stays
   at 0 and reports nothing, so a decorative lift still times out instead of boarding
   anybody onto it.
@@ -779,7 +799,24 @@ changing for these to work:
   the wheelchair area's seats away. Best-effort: your script may keep a seat down (its
   occupancy guard), and boarding never waits on it.
 
-Detection never makes a bus accessible by itself. A bus with strong signs - the stock
+While a wheelchair user waits for or crosses on the ramp or lift, that door is theirs:
+other passengers board and get off by another door where there is one, and wait where
+there is not, until the crossing ends or times out. A wheelchair user - and a pram
+riding in the bay - gets off by the accessible door they came in by (the bay path's
+door, or the door nearest the ramp/lift system on a recognised bus), never by a nearer
+stair door. In the bay or a standing place they ride back to the side wall, facing the
+saloon, where the place's rotation faces the wall and the chair still fits turned
+round; a rotation already facing in is kept.
+
+The stock MAN carries both systems - a lift at the front door (`lift_pos_x`
+out at 0.2/s, then `lift_pos_z` down at 0.05/s to the measured ground limit,
+`lift_movemode` 0/1/2 for out/transition/down, worked by hand with the master
+switch on) and a ramp at the middle door - and the lift is the recognised
+system, with the ramp's state never reporting the lift ready or the other way
+round. Kneeling (`cp_kneeling_sw`, -7 cm) is a separate manual switch, not
+interlocked with either, and boarding does not wait on it.
+
+Detection alone never makes a bus accessible - only a complete system does, above. A bus with strong signs - the stock
 `ramplift.osc` or its variables, `cp_rampa_*`, a `*_pcd_request` button, ramp or lift
 geometry - but no `[accessible]` declaration earns one warning in the log when it is
 first loaded, naming what was found and suggesting `[accessible] 1` with a bay and

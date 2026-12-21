@@ -484,7 +484,26 @@ impl PeopleSim {
             .iter()
             .map(|(p, t)| (p.to_path_buf(), *t))
             .collect();
-        let cabin = Cabin::load_train(&parts).map(Arc::new);
+        let cabin = Cabin::load_train(&parts).map(|mut cabin| {
+            // the vocabulary the bus already speaks, and recognition of a
+            // complete system where nothing is declared (once: cached here)
+            let types: Vec<&crate::VehicleType> = std::iter::once(&*v.ty)
+                .chain(v.trailers.iter().map(|t| &*t.ty))
+                .collect();
+            let signals = super::access_signals::detect(&types);
+            let declared =
+                super::cabin::declared_accessible(types.iter().map(|ty| &ty.def.accessible));
+            let ramp_declared = types.iter().any(|ty| ty.def.accessible_ramp.is_some());
+            let name =
+                v.ty.def
+                    .path
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned();
+            cabin.apply_access_signals(signals, declared, ramp_declared, &name);
+            Arc::new(cabin)
+        });
         if let Some(c) = cabin.as_ref().filter(|c| c.parts.len() > 1) {
             log::info!(
                 "passenger cabin of {}: {} sections joined ({} places, {} entries, {} exits, {} path points)",

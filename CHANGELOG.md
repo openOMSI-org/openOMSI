@@ -55,8 +55,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   ride a wheelchair, each in one of several colours. They walk slower and do not run for the bus.
   A pram or a wheelchair waits standing at the stop, rides in a standing place by a door, and
   presses the bus's pram button (`door_kinderwagenwunsch`) to get off. A wheelchair user only
-  boards a bus whose mod declares it accessible (`[accessible]` in the `.bus` file, see
-  Modding); an undeclared bus is let go and they wait for the next one. On by default; the
+  boards an accessible bus: one whose mod declares it (`[accessible]` in the `.bus`
+  file, see Modding), or one whose ramp/lift system is complete and working already -
+  the stock MAN `ramplift.osc` chain, or a manual `cp_rampa_*` ramp that reports
+  itself open - which is recognised with no declaration, so the original buses need no
+  edit; an undeclared bus with anything less is let go and they wait for the next one,
+  and an explicit `[accessible] 0` always wins. On by default; the
   setting sits with the other passenger options. A mod can now declare the whole boarding:
   a wheelchair bay (`{wheelchair}` on a standing `[passpos]`, taken by nobody else, and the
   only place a wheelchair user takes where one is declared), its dedicated way in and out
@@ -65,13 +69,17 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   passenger asks for with the mod's trigger and `PAX_Ramp_Req` and crosses only once the
   script reports `PAX_Ramp_Ready`, the bus still and the door open - waiting in the bay to
   get off, giving up after 45 seconds rather than crossing without it, and carried in
-  height and heading by a declared lift platform mesh. An accessible bus declaring no bay
+  height and heading by a declared lift platform mesh, standing on the platform while
+  it travels and crossing only at its ends; the ramp door is kept clear of other
+  passengers during the crossing, and getting off is by that same door, never a nearer
+  stair door. An accessible bus declaring no bay
   keeps the standing place by a door, as before. The ramp vocabulary existing mods already
   speak is recognised beside the new contract: the stock MAN `ramplift_wunsch` trigger and
   `ramp_pos` / `lift_pos_x`/`lift_pos_z`, the Brazilian manual ramp's `cp_rampa_open`, a
   `*_pcd_request` request button fired with the ask, and `klappsitz*` tip-up seats folded
-  when the bay is reserved; a bus that looks accessible but declares nothing earns a log
-  warning suggesting `[accessible] 1`, and still takes no wheelchair user until it does.
+  when the bay is reserved; a bus that looks accessible but has no complete system and
+  declares nothing earns a log warning suggesting `[accessible] 1`, and still takes no
+  wheelchair user until it does.
   Of the mobility aids a wheelchair is the most common (2% of adults, 3% of the
   over-65s), then a pram (1% of adults), then a rollator (0.3% of adults, 2% of the
   over-65s); a cane is as before. A pram rides in a declared wheelchair bay until a

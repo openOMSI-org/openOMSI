@@ -107,6 +107,7 @@ pub(crate) fn setup(name: &str, trailer: Option<f32>) -> (PeopleSim, BusNow) {
         exit_open: vec![false; cabin.exits.len()],
         ramp_ready: true,
         ramp_anchor: None,
+        lift_at: None,
         cabin,
         pos: DVec3::ZERO,
         rot: Mat4::IDENTITY,
