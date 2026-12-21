@@ -834,10 +834,7 @@ fn toggle_set_gameplay(
         }
         "pax_belongings" => {
             app.settings.pax_belongings = on;
-            // (from the next people to come: nobody already about drops what they carry)
-            if let Some(h) = app.session.humans.as_mut() {
-                h.belongings = on;
-            }
+            if let Some(h) = app.session.humans.as_mut() { h.belongings = on; }
             Some(("pax_belongings", bit))
         }
         "navigator" => {

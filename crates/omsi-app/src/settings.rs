@@ -67,8 +67,7 @@ pub struct Settings {
     /// Independent opt-in full-bus visual reaction; off by default.
     pub passenger_full_bus_reaction: bool,
     pub pax_short_rides_stand: bool,
-    /// Passengers carry bags and suitcases, push prams, walk with canes and rollators and
-    /// use wheelchairs (`omsi_sim::people::belongings`).
+    /// Passengers carry things and use mobility aids (`omsi_sim::people::belongings`).
     pub pax_belongings: bool,
     /// The photo mode's panel: "simple" (a few settings, the look) or "advanced" (a camera's
     /// body: the exposure triangle, metering, white balance in kelvin, tilt-shift, ...).
@@ -1443,8 +1442,7 @@ impl Settings {
         text.push_str(&format!("passenger_hailing={}\n", self.passenger_hailing as u8));
         self.write_passenger_mass(&mut text);
         text.push_str(&format!("passenger_full_bus_reaction={}\n", self.passenger_full_bus_reaction as u8));
-        text.push_str(&format!("pax_short_rides_stand={}\n", self.pax_short_rides_stand as u8));
-        text.push_str(&format!("pax_belongings={}\n", self.pax_belongings as u8));
+        text.push_str(&format!("pax_short_rides_stand={}\npax_belongings={}\n", self.pax_short_rides_stand as u8, self.pax_belongings as u8));
         text.push_str(&format!("photo_mode={}\n", self.photo_mode));
         text.push_str(&format!("character_models={}\n", self.character_models));
         text.push_str(&format!("units={}\n", self.units));
