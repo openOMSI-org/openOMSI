@@ -48,3 +48,22 @@ fn a_reckless_car_moving_over_for_the_players_bus_is_not_held_back_by_it() {
     assert!(c.state.change.is_some(), "the move goes on");
     assert!(!c.held, "the bus no longer holds it back during the move");
 }
+
+/// Greptile on #4901: a 2.5 m truck in a 2.75 m lane has 0.125 m each side, and the weave
+/// (up to 0.2 m) took it over the lane's edge.
+#[test]
+fn the_weave_keeps_a_wide_vehicle_inside_its_lane() {
+    use super::lateral::weave_room;
+    let room = weave_room(2.75, 1.25);
+    assert!((room - 0.075).abs() < 1e-5, "{room}");
+    assert!(1.25 + room <= 2.75 * 0.5, "its side stays in the lane");
+    assert_eq!(weave_room(2.4, 1.25), 0.0, "wider than its lane: no weave");
+    assert!(
+        weave_room(3.5, 0.9) >= 0.2,
+        "an ordinary car keeps the whole weave"
+    );
+    assert!(
+        (weave_room(0.0, 0.9) - 0.55).abs() < 1e-5,
+        "an unknown width counts as 3 m"
+    );
+}

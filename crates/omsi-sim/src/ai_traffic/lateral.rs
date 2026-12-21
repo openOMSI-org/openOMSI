@@ -922,7 +922,9 @@ impl TrafficSim {
             && car.state.change.is_none()
         {
             let phase = (car.state.odometer / 36.0).floor() as u64;
-            let desired = weave_target(car.seed, phase, self.recklessness);
+            // (within its lane: a wide vehicle in a narrow lane has little or no room)
+            let room = weave_room(self.net.lanes[car.state.lane].width, car.half_width);
+            let desired = weave_target(car.seed, phase, self.recklessness).clamp(-room, room);
             stable_weave_target(car.state.lateral, car.state.lateral_ramp.1, desired)
         } else {
             0.0
@@ -939,6 +941,15 @@ impl TrafficSim {
         car.state.lateral_target = target;
     }
 }
+
+/// How far a weave may take a vehicle `half_width` wide from the middle of a lane `width`
+/// wide (m; an unknown width counts as 3 m): its side stays `WEAVE_MARGIN` inside the lane.
+pub(super) fn weave_room(width: f32, half_width: f32) -> f32 {
+    let width = if width > 0.0 { width } else { 3.0 };
+    (width * 0.5 - half_width - WEAVE_MARGIN).max(0.0)
+}
+
+const WEAVE_MARGIN: f32 = 0.05;
 
 fn weave_target(seed: u64, phase: u64, recklessness: f32) -> f32 {
     let phase = random::draw(seed, 0x5745_4156_455f_5048 ^ phase) * std::f32::consts::TAU;
