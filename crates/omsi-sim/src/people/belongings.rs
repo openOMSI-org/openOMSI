@@ -51,8 +51,8 @@ impl Carry {
         } else if age >= 65.0 {
             &[
                 (0.10, Carry::Cane),
-                (0.06, Carry::Rollator),
-                (0.015, Carry::Wheelchair),
+                (0.07, Carry::Rollator),
+                (0.025, Carry::Wheelchair),
                 (0.12, Carry::Handbag),
                 (0.12, Carry::ShoppingBag),
                 (0.04, Carry::ShoppingBags),
@@ -67,9 +67,9 @@ impl Carry {
                 (0.03, Carry::Briefcase),
                 (0.025, Carry::Suitcase),
                 (0.02, Carry::Cane),
-                (0.005, Carry::Rollator),
-                (0.02, Carry::Pram),
-                (0.007, Carry::Wheelchair),
+                (0.008, Carry::Rollator),
+                (0.025, Carry::Pram),
+                (0.012, Carry::Wheelchair),
             ]
         };
         let mut x = r;
@@ -294,10 +294,15 @@ mod tests {
     #[test]
     fn bags_are_common_and_wheelchairs_rare() {
         assert!((share(40.0, false, Carry::Backpack) - 0.13).abs() < 0.01);
-        assert!((share(40.0, false, Carry::Wheelchair) - 0.007).abs() < 0.002);
-        assert!((share(40.0, false, Carry::None) - 0.533).abs() < 0.01);
+        assert!((share(40.0, false, Carry::Wheelchair) - 0.012).abs() < 0.002);
+        assert!((share(40.0, false, Carry::Pram) - 0.025).abs() < 0.003);
+        assert!((share(40.0, false, Carry::Rollator) - 0.008).abs() < 0.002);
+        assert!((share(40.0, false, Carry::Cane) - 0.02).abs() < 0.003);
+        assert!((share(40.0, false, Carry::None) - 0.52).abs() < 0.01);
         assert_eq!(share(8.0, true, Carry::Pram), 0.0);
         assert_eq!(share(8.0, true, Carry::Wheelchair), 0.0);
+        assert!((share(75.0, false, Carry::Wheelchair) - 0.025).abs() < 0.003);
+        assert!((share(75.0, false, Carry::Rollator) - 0.07).abs() < 0.005);
         assert!(share(75.0, false, Carry::Cane) > 0.08);
         assert_eq!(share(75.0, false, Carry::Pram), 0.0);
     }
@@ -392,7 +397,10 @@ mod tests {
             d.inside = Vec3::new(1.222, 0.007, 0.44);
         }
         let cabin = &bus.cabin;
-        assert!(!place_fits(Carry::Pram, &cabin.seats[0], cabin), "facing the wall");
+        assert!(
+            !place_fits(Carry::Pram, &cabin.seats[0], cabin),
+            "facing the wall"
+        );
         assert!(place_fits(Carry::Pram, &cabin.seats[1], cabin));
         assert!(place_fits(Carry::Pram, &cabin.seats[2], cabin));
         assert!(!place_fits(Carry::Pram, &cabin.seats[3], cabin));

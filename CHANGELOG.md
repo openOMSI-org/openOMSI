@@ -72,6 +72,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   `*_pcd_request` request button fired with the ask, and `klappsitz*` tip-up seats folded
   when the bay is reserved; a bus that looks accessible but declares nothing earns a log
   warning suggesting `[accessible] 1`, and still takes no wheelchair user until it does.
+  Wheelchair users, prams and rollators turn up a little more often than they did.
+  Extra prop models are drop-in: a `<piece>__<variant>.glb` dropped into
+  `~/.openomsi/props` (for example `wheelchair__esportiva.glb`) joins that piece's
+  rotation at the next start with no configuration, each person keeping the variant
+  their id picks; see *Passenger prop models* in Modding for the sizes and anchors.
 - **The Alt menu's route arrows tile switches both kinds of arrows**, and so does its key: the dynamic
   ones and the ones the map's author placed. It switched the dynamic ones only.
 - ***Driver sits as in OMSI 2* now gives the pose of OMSI 2**: the driver sits straight with the forearms

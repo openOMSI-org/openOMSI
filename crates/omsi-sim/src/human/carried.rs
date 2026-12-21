@@ -31,6 +31,52 @@ pub enum Piece {
 
 pub const PIECES: usize = 9;
 
+impl Piece {
+    /// Every piece, in the order of their discriminants.
+    pub const ALL: [Piece; PIECES] = [
+        Piece::Handbag,
+        Piece::ShoppingBag,
+        Piece::Briefcase,
+        Piece::Backpack,
+        Piece::Suitcase,
+        Piece::Cane,
+        Piece::Rollator,
+        Piece::Pram,
+        Piece::Wheelchair,
+    ];
+
+    /// The piece's name in the props folder: its base model is `<name>.glb`, a drop-in
+    /// variant `<name>__<variant>.glb` (see `model`).
+    pub fn name(self) -> &'static str {
+        match self {
+            Piece::Handbag => "handbag",
+            Piece::ShoppingBag => "shoppingbag",
+            Piece::Briefcase => "briefcase",
+            Piece::Backpack => "backpack",
+            Piece::Suitcase => "suitcase",
+            Piece::Cane => "cane",
+            Piece::Rollator => "rollator",
+            Piece::Pram => "pram",
+            Piece::Wheelchair => "wheelchair",
+        }
+    }
+
+    /// The piece a props-folder name stands for, if it is one.
+    pub fn from_name(name: &str) -> Option<Piece> {
+        Piece::ALL.into_iter().find(|p| p.name() == name)
+    }
+}
+
+/// Which of `count` variants of `piece` person `id` gets: the same for the same id on
+/// every computer (a LAN client draws the host's people with their own), as long as both
+/// have the same models in the props folder. No variant (the made-up shape) or one: 0.
+pub fn variant_index(id: u32, piece: Piece, count: usize) -> usize {
+    if count <= 1 {
+        return 0;
+    }
+    (mix(id, piece as u64 + 7919) % count as u64) as usize
+}
+
 /// The pieces of `carry` and the hand of each (0 left, 1 right): one hand or the other by
 /// the person, both for two shopping bags.
 pub fn pieces(carry: Carry, id: u32) -> [Option<(Piece, usize)>; 2] {

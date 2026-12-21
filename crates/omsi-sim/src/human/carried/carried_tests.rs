@@ -64,3 +64,37 @@ fn the_handle_reaches_the_hand() {
     let d = Vec3::new(0.19, y, z).distance(sh[1]);
     assert!(d <= reach + 1e-4 && d > reach * 0.9, "{d}");
 }
+
+#[test]
+fn the_same_person_gets_the_same_variant() {
+    for id in [0, 1, 77, 1 << 30, u32::MAX] {
+        for piece in Piece::ALL {
+            assert_eq!(
+                variant_index(id, piece, 3),
+                variant_index(id, piece, 3),
+                "{piece:?}"
+            );
+            assert!(variant_index(id, piece, 3) < 3);
+        }
+    }
+    // no model and one model are the one shape there is
+    assert_eq!(variant_index(42, Piece::Wheelchair, 0), 0);
+    assert_eq!(variant_index(42, Piece::Wheelchair, 1), 0);
+    // and the variants all come up, roughly evenly, over many people
+    let mut counts = [0usize; 3];
+    for id in 0..30_000 {
+        counts[variant_index(id, Piece::Wheelchair, 3)] += 1;
+    }
+    assert!(
+        counts.iter().all(|&c| (8_500..11_500).contains(&c)),
+        "{counts:?}"
+    );
+}
+
+#[test]
+fn every_piece_answers_to_its_props_name() {
+    for piece in Piece::ALL {
+        assert_eq!(Piece::from_name(piece.name()), Some(piece));
+    }
+    assert_eq!(Piece::from_name("skateboard"), None);
+}

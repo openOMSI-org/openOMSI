@@ -772,6 +772,70 @@ declaration from its own copy of the mod, and the two variables travel with the 
 script state where both sides have the same mod - no extra channel, and a client never
 claims a bay or forces a lift on another player's bus.
 
+### Passenger prop models
+
+What passengers carry - bags, a backpack, a briefcase, a suitcase, a cane, a
+rollator, a pram, a wheelchair - is drawn from models in the props folder,
+`~/.openomsi/props` (or the folder `OMSI_PROPS_DIR` names): `<piece>.glb` is a
+piece's base model and `props.json` beside it declares, per piece, the materials
+that take a colour (`tint`) and the colours drawn among (`colours`, linear RGB).
+A piece with no model there is drawn with simple shapes, and with no folder at
+all everything is - the models are purely how it looks, never how anybody
+behaves.
+
+Extra models of a piece are drop-in variants: no JSON edit, no registration.
+To add one, in three steps:
+
+1. Make the model a `.glb` in metres, at its real size, already in the piece's
+   frame (the table below): the game does not rescale, turn or re-anchor it.
+   In glTF coordinates (y up) the piece faces -z; the game reads that as
+   x right, y forward, z up. Keep it light - the stock pack's pieces are
+   600 to 3000 triangles, textures at most 512 px, embedded or beside the file.
+2. Name it `<piece>__<variant>.glb` - the piece's name, two underscores, then
+   any variant name: `wheelchair__esportiva.glb`, `pram__gemeo.glb`,
+   `backpack__couro.glb`. The pieces are `handbag`, `shoppingbag`, `briefcase`,
+   `backpack`, `suitcase`, `cane`, `rollator`, `pram` and `wheelchair`.
+3. Drop it into the props folder and start the game. The folder is scanned
+   once at the start; the variant joins the piece's rotation beside the base
+   model (a variant without a base model rotates alone), each person getting
+   the variant their id picks - the same person, the same variant, on every
+   computer in a LAN game with the same pack.
+
+For example, `~/.openomsi/props/wheelchair__esportiva.glb` beside the pack's
+`wheelchair.glb` makes some wheelchair users ride the sports chair and the
+rest the base one, from the next start, with nothing else changed.
+
+| Piece | Height (m) | Anchor: where the origin is, and which way it faces |
+| --- | ---: | --- |
+| `wheelchair` | 0.92 | `seat`: the floor under the middle of the seat (seat itself about 0.50 up), facing forward, push rims and backrest behind |
+| `pram` | 1.03 | `grips`: the floor under the middle of the push bar (bar about 1.00 up), the pram in front of the bar |
+| `rollator` | 0.89 | `grips`: the floor under the middle of the grips (grips about 0.86 up), the frame in front |
+| `cane` | 0.90 | `cane`: the grip at the origin, the shaft straight down from it |
+| `backpack` | 0.45 | `back`: on the wearer's back between the shoulder blades, about 0.15 below the top, the body behind the origin |
+| `shoppingbag` | 0.42 | `top`: the top middle, where the hand holds it, the bag hanging below |
+| `handbag` | 0.42 | `top`: the top middle, where the hand holds it, the bag hanging below |
+| `briefcase` | 0.34 | `top`: the top middle, at the handle, the case hanging below |
+| `suitcase` | 0.96 | `handle`: the floor under the pulled-out handle (handle top at the height), the case behind the handle |
+
+Height, anchor and facing are the model's own, as in the table - `props.json`
+declares only colours at run time. A variant takes its piece's `tint` and
+`colours` unless `props.json` declares its own under its file stem, which then
+wins:
+
+```json
+{
+  "wheelchair": { "tint": [0], "colours": [[0.2, 0.2, 0.25]] },
+  "wheelchair__esportiva": { "tint": [1, 3], "colours": [[0.7, 0.1, 0.1]] }
+}
+```
+
+A file that does not parse, names no known piece (`skateboard.glb`) or has an
+empty variant (`wheelchair__.glb`) is warned about in the log and ignored; the
+rest of the pack, and the made-up shapes for pieces without a model, carry on
+as before. An old pack with only the base models needs no change. Mind the
+licence of a model you pass on, and credit its author beside it, as the stock
+pack does in its `CREDITS.txt`.
+
 ## Blind spot sensors: what the traffic sees
 
 OMSI 2 scripts cannot ask the game what is around the vehicle, so a blind spot monitor in an
