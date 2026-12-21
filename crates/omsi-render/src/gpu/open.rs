@@ -1032,7 +1032,12 @@ impl Renderer {
         );
         report(3);
         let (overlay_pipeline_1x, xr_ui_pipeline) = overlays.single_sampled(&device, format);
-        let upscale = upscale::build(&device, format, options.fsr1 || crate::fsr1_enabled());
+        let upscale = upscale::build(
+            &device,
+            format,
+            options.fsr1 || crate::fsr1_enabled(),
+            options.light,
+        );
         // (asked for at the start and refused: not tried again from the menu)
         let fsr_refused = (options.fsr1 || crate::fsr1_enabled()) && upscale.fsr.is_none();
         // (OMSI_FSR1: FSR 1 from the start whatever the settings say - the menu can still turn
