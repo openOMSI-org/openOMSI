@@ -25,6 +25,8 @@ pub mod double_park;
 pub mod emergency;
 #[cfg(test)]
 mod emergency_tests;
+#[cfg(test)]
+mod horn_room_tests;
 pub mod fixed_step;
 pub mod foot_grid;
 #[cfg(test)]

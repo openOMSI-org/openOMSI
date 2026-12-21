@@ -38,6 +38,8 @@ const CREEP_MAX: f32 = 2.0;
 const KERB_SPARE: f32 = 0.4;
 /// The light it waits at lies within this far of its front (m).
 const LIGHT_REACH: f32 = 30.0;
+/// It stops this far short of where another path of the junction meets its way (m).
+const CROSS_CLEAR: f32 = 0.5;
 /// Back to the middle of its lane this far after it drives on (m).
 const BACK_AFTER: f32 = 15.0;
 /// The move is checked at this many steps along it (even: the last is checked for scenery).
@@ -128,6 +130,9 @@ impl TrafficSim {
             self.cars[i].horn_room = Some(w);
             return self.horn_room_way(i, ts, sc);
         };
+        // (it gives up waiting after `HOLD_MAX`, but never on the red of the light that held
+        // it: past its line, that light holds it no more but through this)
+        let red = self.held_by_red(m.light);
         let car = &mut self.cars[i];
         let st = &mut car.state;
         if let Some(at) = m.drove_on {
@@ -137,7 +142,7 @@ impl TrafficSim {
             }
         } else {
             m.waited += ts.dt;
-            if m.waited > HOLD_MAX {
+            if m.waited > HOLD_MAX && !red {
                 m.drove_on = Some(st.odometer);
             }
         }
@@ -183,15 +188,12 @@ impl TrafficSim {
                 }
             }
         }
-        let red = self.cars[i]
-            .horn_room
-            .and_then(|w| w.moved)
-            .and_then(|m| m.light)
-            .is_some_and(|(c, li)| {
-                self.lights
-                    .get(c)
-                    .is_some_and(|ctl| !TrafficLightController::allows_go(ctl.state(li)))
-            });
+        let red = self.held_by_red(
+            self.cars[i]
+                .horn_room
+                .and_then(|w| w.moved)
+                .and_then(|m| m.light),
+        );
         if light.is_some() || yield_at.is_some() || red {
             return (None, None, Some(stop));
         }
@@ -201,6 +203,32 @@ impl TrafficSim {
             m.drove_on.get_or_insert(odo);
         }
         (light, yield_at, None)
+    }
+
+    /// Whether `light` (controller, light), the one that held a car when it made room, shows
+    /// anything but go.
+    fn held_by_red(&self, light: Option<(usize, usize)>) -> bool {
+        light.is_some_and(|(c, li)| {
+            self.lights
+                .get(c)
+                .is_some_and(|ctl| !TrafficLightController::allows_go(ctl.state(li)))
+        })
+    }
+
+    /// The room car `i` may roll forward into without reaching a place where another path
+    /// of the junction meets its way: `CROSS_CLEAR` short of the first meeting place (m).
+    fn short_of_crossing(&self, i: usize) -> f32 {
+        let st = &self.cars[i].state;
+        self.way_lanes(st, st.front + CREEP_MAX + 30.0)
+            .iter()
+            .skip(1)
+            .find_map(|&(l, d)| {
+                self.net.crossings[l]
+                    .iter()
+                    .map(|c| d + c.at - c.before)
+                    .reduce(f32::min)
+            })
+            .map_or(f32::INFINITY, |meet| meet - st.front - CROSS_CLEAR)
     }
 
     /// Whether honk `press` is for car `i`: in front of the bus, within `REACH` of its front
@@ -276,7 +304,13 @@ impl TrafficSim {
         if (target - st.lateral).abs() < SHIFT_MIN {
             return None;
         }
-        let creep = sc.lead.map_or(CREEP_MAX, |l| l.0.gap - 1.0).min(CREEP_MAX);
+        // (never into the junction's crossing traffic: at a tight junction the paths cross
+        // within a metre or two of the stop line)
+        let creep = sc
+            .lead
+            .map_or(CREEP_MAX, |l| l.0.gap - 1.0)
+            .min(CREEP_MAX)
+            .min(self.short_of_crossing(i));
         if creep < CREEP_MIN {
             return None;
         }
