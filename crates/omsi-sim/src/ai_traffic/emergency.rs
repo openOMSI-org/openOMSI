@@ -1019,7 +1019,7 @@ impl TrafficSim {
     }
 
     /// The parked cars beside car `i`'s way within `len` m of its origin, as boxes.
-    fn parked_along(&self, i: usize, len: f32) -> Vec<Obb> {
+    pub(super) fn parked_along(&self, i: usize, len: f32) -> Vec<Obb> {
         let way = self.way_lanes(&self.cars[i].state, len);
         self.parked_on_way(&way, -6.0, len + 6.0)
             .map(|(l, s, lat, _)| {

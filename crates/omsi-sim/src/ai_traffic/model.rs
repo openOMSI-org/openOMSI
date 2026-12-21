@@ -200,6 +200,8 @@ pub struct AiCar {
     pub make_way: Option<super::emergency::MakeWay>,
     /// Stopped (or stopping) in the road with its hazards on (`double_park`).
     pub double_park: Option<super::double_park::DoublePark>,
+    /// Making room for a honking bus at a junction (`horn_room`).
+    pub horn_room: Option<super::horn_room::HornRoom>,
 }
 
 /// A free parking space beside a lane that a car means to park in: the space of parked car
@@ -1123,6 +1125,7 @@ impl TrafficSim {
             horn: Default::default(),
             make_way: None,
             double_park: None,
+            horn_room: None,
             park: None,
             seed,
             scheme,

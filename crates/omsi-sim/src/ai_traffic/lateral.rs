@@ -147,6 +147,8 @@ pub struct SideOut {
     pub park: Option<f32>,
     /// Where it waits, moved aside for an emergency vehicle.
     pub make_way: Option<f32>,
+    /// Where it waits, moved over for a honking bus (`horn_room`).
+    pub horn_room: Option<f32>,
 }
 
 impl TrafficSim {
@@ -221,6 +223,15 @@ impl TrafficSim {
         } else {
             self.cars[i].make_way = None;
         }
+        // (room for a honking bus: before anything the car wants itself)
+        if why.is_empty() {
+            if let Some(stop) = self.horn_room_way(i, ts, sc) {
+                why = "horn_room";
+                out.horn_room = stop;
+            }
+        } else if why != "emergency" {
+            self.cars[i].horn_room = None;
+        }
         // the change the car's way requires
         let required = if why.is_empty() {
             self.required_change(i)
@@ -274,7 +285,7 @@ impl TrafficSim {
         }
         // (aside for an emergency vehicle, or in its corridor, the place across the lane is
         // that move's)
-        if why != "emergency" && why != "corridor" {
+        if why != "emergency" && why != "corridor" && why != "horn_room" {
             self.set_in_lane(i, sc.kerb_swerve, ts.debug);
         }
         self.cars[i].sideways.why = if why.is_empty() { "lane" } else { why };
