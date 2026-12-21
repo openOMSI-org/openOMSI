@@ -207,9 +207,11 @@ fn glass_frame_near(world: vec3<f32>, n: vec3<f32>) -> f32 {
 // Glass of the player's bus that is not a window of its skin though it lies near it: the
 // instruments' glass and displays on the dashboard behind the windscreen, a partition by
 // the rear window (#4691). Their faces, as the model has them (`mesh_n`, never turned to the
-// viewer), look into the cabin, while the windows' outer faces look out; and they stand
-// further in than the windows' own thickness. A window modelled only from the inside keeps
-// its film within `SKIN` of the body's end, where most of a windscreen is.
+// viewer), look into the cabin, while the windows' outer faces look out; they stand further
+// in than the windows' own thickness; and they look level or up, at the driver's eyes. The
+// inner face of a windscreen leaning back looks into the cabin too, set back from the
+// body's end where it leans, but down: it keeps its film. A window modelled only from the
+// inside keeps its film within `SKIN` of the body's end, where most of a windscreen is.
 const SKIN: f32 = 0.12;
 fn cabin_glass(world: vec3<f32>, mesh_n: vec3<f32>) -> bool {
     if (!WEATHER_GLASS || camera.inside_c.w < 0.5) {
@@ -221,7 +223,7 @@ fn cabin_glass(world: vec3<f32>, mesh_n: vec3<f32>) -> bool {
     let gap = h - abs(l);
     // (facing along the bus, towards its middle)
     let inward = abs(nl.y) > 0.55 && nl.y * l.y < 0.0;
-    return inward && gap.y > SKIN;
+    return inward && gap.y > SKIN && nl.z > -0.05;
 }
 
 // How much of the light crossing the player's bus's pane at `world` (normal `n`) its
