@@ -585,7 +585,9 @@ impl PeopleSim {
                             .collect();
                         let short =
                             self.short_rides_stand && short_ride(p.dest.as_deref(), p.ride_km);
-                        let place = if self.people[i].carry.needs_space() {
+                        let place = if self.people[i].carry.needs_space()
+                            && (self.people[i].carry != Carry::Wheelchair || bn.cabin.accessible)
+                        {
                             self.reserve_room(bn.id, &bn.cabin.seats, &off, &bn.cabin)
                         } else if short {
                             self.reserve_by_a_door(bn.id, &bn.cabin.seats, &off, &bn.cabin.exits)

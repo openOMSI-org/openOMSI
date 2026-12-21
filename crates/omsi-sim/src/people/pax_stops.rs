@@ -241,12 +241,18 @@ impl PeopleSim {
     ) -> Option<(BusId, Fit)> {
         let s = self.stops.get(&stop)?;
         let p = self.pax(i)?;
+        // A wheelchair user only gets into a bus whose mod declares it accessible
+        // (`[accessible]`); an undeclared bus is let go, however much room it has.
+        let wheelchair = self.people[i].carry == Carry::Wheelchair;
         match p.line.and_then(|k| s.lines.get(k)) {
             None => s.buses.iter().find_map(|(id, _)| {
                 if p.transfer_from == Some(*id) {
                     return None;
                 }
                 let bn = bus_ix.get(id).map(|k| &buses[*k])?;
+                if wheelchair && !bn.cabin.accessible {
+                    return None;
+                }
                 let side = self.preferred_entry_side(stop, bn, self.people[i].position);
                 bn.cabin
                     .entries
@@ -259,6 +265,9 @@ impl PeopleSim {
                     return None;
                 }
                 let bn = bus_ix.get(id).map(|k| &buses[*k])?;
+                if wheelchair && !bn.cabin.accessible {
+                    return None;
+                }
                 let side = self.preferred_entry_side(stop, bn, self.people[i].position);
                 if !bn
                     .cabin

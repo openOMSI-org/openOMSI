@@ -69,6 +69,7 @@ Each keyword is described in a section below or on its own page.
 | `[suspension]` | Leaf, air or progressive springs per axle | [Suspension](SUSPENSION.md) |
 | `[vehicle_script]` | A Lua or `.oop` script that belongs to the vehicle | [Plugins](PLUGINS.md) |
 | `[procedural_dirt_off]`, `[procedural_dirt_rate]`, `[procedural_dirt_box]` | The vehicle's road dirt: off, how fast, its layout | [Road dirt](#road-dirt) |
+| `[accessible]` | The bus is wheelchair-accessible (or declared not) | [Accessible buses](#accessible-buses) |
 | `[damage_off]`, `[damage_stiffness]`, `[damage_max_depth]`, `[damage_no_scratches]`, `[damage_rigid]`, `[damage_glass]`, `[damage_engine]`, `[damage_engine_none]`, `[damage_engine_toughness]`, `[damage_smoke]` | How the vehicle takes realistic damage | [Damage](#damage) |
 | `[trolley_pole]`, `[trolley_rheostat]`, `[trolley_async]` | Trolley poles and electric drive | [Trolleybuses](TROLLEYBUS.md) |
 | `[rail_class]`, `[rail_power]`, `[rail_traction]`, `[rail_brake]`, `[rail_coupler]`, `[rail_body_osc]`, `[pantograph_var]`, `[pantograph_trigger]` | Rail vehicle behaviour | [Rail](RAIL.md) |
@@ -575,6 +576,38 @@ seat_12_taken
 - Both are ordinary variables from the bus's varlists.
 - A place without the lines, or naming a variable the scripts do not have, is always available.
 - A blank line or the next block ends the list. OMSI 2 skips the lines.
+
+### Accessible buses
+
+Passengers with belongings and mobility aids ride when **Passengers carry things** is on
+(Options, Simulation; on by default): bags, a backpack, a suitcase, a cane, a rollator, a
+pram, a wheelchair. A pram or a wheelchair waits standing at the stop, rides in a standing
+place by a door and presses the pram button (`door_kinderwagenwunsch`) to get off.
+
+A wheelchair user, though, only boards a bus whose mod **declares it accessible**. Declare
+it in the `.bus` file (OMSI 2 skips the keyword):
+
+```text
+[accessible]
+1
+```
+
+- `1`: this vehicle is wheelchair-accessible - step-free, or with its own ramp or lift,
+  a door a wheelchair can use and a standing place for it. The hardware, its animation and
+  its script state stay the mod's; the game invents no ramp and overrides no script. The
+  passenger presses `door_kinderwagenwunsch` as the stock buses expect.
+- `0`: declared not accessible.
+- **No `[accessible]` at all: not accessible.** A wheelchair user lets such a bus go and
+  waits at the stop for the next one, however much standing room it has. This is
+  deliberate: a standing place and a door alone do not prove a wheelchair can get in, and
+  most existing mods declare nothing - so if your bus is accessible, say so, or wheelchair
+  users will never board it.
+- Articulated buses: declare it in the section that has the accessible door and place
+  (often the rear one). One section declaring `1` makes the whole bus accessible; sections
+  declaring only `0`, or none declaring anything, make it not accessible.
+- Everybody else, prams included, boards as before; the declaration only gates
+  wheelchair boarding. In multiplayer each game reads the declaration from its own copy
+  of the mod, so nothing extra is synchronized.
 
 ## Blind spot sensors: what the traffic sees
 

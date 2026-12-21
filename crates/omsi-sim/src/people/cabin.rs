@@ -77,8 +77,38 @@ pub struct Seat {
     pub group: usize,
 }
 
+/// Whether a vehicle whose `.bus` file does not declare `[accessible]` counts as
+/// wheelchair-accessible. Decided 2026-12-21: it does not - a wheelchair user lets such
+/// a bus go and waits for one whose mod declares itself accessible. Flip this one line
+/// to change the default for undeclared vehicles.
+pub const ACCESSIBLE_WHEN_UNDECLARED: bool = false;
+
+/// The accessibility of a train of sections from their `[accessible]` declarations: one
+/// section declaring itself accessible (the one with the accessible door and bay, on an
+/// articulated bus often the rear one) makes the bus accessible; sections declaring
+/// only `0`, or none declaring anything, follow `ACCESSIBLE_WHEN_UNDECLARED`.
+pub fn accessible_declared<'a>(declared: impl Iterator<Item = &'a Option<bool>>) -> bool {
+    let mut any = false;
+    for d in declared {
+        match d {
+            Some(true) => return true,
+            Some(false) => any = true,
+            None => {}
+        }
+    }
+    if any {
+        false
+    } else {
+        ACCESSIBLE_WHEN_UNDECLARED
+    }
+}
+
 /// What passengers need to know about one vehicle type's cabin.
 pub struct Cabin {
+    /// The mod declares this bus wheelchair-accessible (`[accessible]` in the `.bus`
+    /// file of one of its sections); undeclared counts as not accessible. Only such a
+    /// bus takes a wheelchair user on.
+    pub accessible: bool,
     pub data: PassengerCabin,
     pub graph: PathGraph,
     pub links: Vec<(i32, i32, bool)>,
@@ -620,6 +650,7 @@ impl Cabin {
             .map(|m| (Vec3::from(m.pos), m.var, m.parent.clone()));
         let change_point = data.change_points.last().map(|m| Vec3::from(m.pos));
         Some(Cabin {
+            accessible: accessible_declared(parts.iter().map(|(def, ..)| &def.accessible)),
             data,
             graph,
             links,

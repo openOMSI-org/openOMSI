@@ -199,6 +199,12 @@ pub struct Vehicle {
     pub friendly_name_inv: Vec<String>,
     pub description: String,
     pub ai_veh_type: i32,
+    /// `[accessible]` (openOMSI; OMSI 2 skips it): the mod declares this vehicle
+    /// wheelchair-accessible (`1`) or not (`0`) - step-free or with its own ramp/lift,
+    /// a door and a standing place a wheelchair can use. `None`: the file does not say,
+    /// and the vehicle counts as not accessible (see
+    /// `omsi_sim::people::cabin::ACCESSIBLE_WHEN_UNDECLARED`).
+    pub accessible: Option<bool>,
     pub number_file: Option<String>,
     /// `[registration_automatic]`: prefix and postfix around the fleet number.
     pub registration_automatic: Option<(String, String)>,
@@ -635,6 +641,7 @@ impl Vehicle {
                     v.damage.read(k2, &mut r);
                 }
                 "procedural_dirt_off" => v.procedural_dirt_off = true,
+                "accessible" => v.accessible = Some(r.i32() != 0),
                 "procedural_dirt_rate" => {
                     let x = r.f32();
                     v.procedural_dirt_rate = Some(if x.is_finite() {
@@ -1036,6 +1043,16 @@ mod tests {
 
     /// `[mass]` is tonnes however large (Omsi.exe works with it times 1000): a locomotive of
     /// 122 t is not 122 kg.
+    #[test]
+    fn a_vehicle_declares_whether_it_is_accessible() {
+        let parse = |text: &str| Vehicle::parse(&CfgFile::from_str("x.bus", text));
+        assert_eq!(parse("[mass]\n10\n").accessible, None);
+        let yes = parse("[mass]\n10\n[accessible]\n1\n");
+        assert_eq!(yes.accessible, Some(true));
+        assert!(yes.unknown_keywords.is_empty());
+        assert_eq!(parse("[accessible]\n0\n").accessible, Some(false));
+    }
+
     #[test]
     fn mass_is_tonnes_however_large() {
         let mass = |text: &str| Vehicle::parse(&CfgFile::from_str("x.ovh", text)).mass_kg();
