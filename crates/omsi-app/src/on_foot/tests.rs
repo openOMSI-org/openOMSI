@@ -395,6 +395,11 @@ fn walker_pose_follows_moving_bus() {
     let local = glam::Vec3::new(0.5, 2.0, 1.0);
 
     let cabin = Arc::new(Cabin {
+        accessible: false,
+        ramp_mode: Default::default(),
+        platform_mesh: None,
+        ramp_trigger: String::new(),
+        wheelchair_paths: Vec::new(),
         data: Default::default(),
         graph: omsi_sim::crowd::PathGraph::new(vec![local], &[]),
         links: Vec::new(),
@@ -413,6 +418,8 @@ fn walker_pose_follows_moving_bus() {
             switch_var: None,
             taken_var: None,
             group: 0,
+            wheelchair: false,
+            part: 0,
         }],
         parts: Vec::new(),
         groups: 1,
@@ -448,6 +455,8 @@ fn walker_pose_follows_moving_bus() {
         takes: Takes::Nobody,
         next_stop: None,
         places_off: Vec::new(),
+        ramp_ready: true,
+        ramp_anchor: None,
         served: None,
         route: None,
     });
