@@ -873,7 +873,10 @@ mod tests {
         app.input.keys.insert(KeyCode::KeyW);
         frames(&mut app, 1);
         let moved = app.camera.as_ref().unwrap().position - before;
-        assert!(moved.dot(forward) > 0.0);
+        assert!(
+            moved.normalize().abs_diff_eq(forward, 1e-5),
+            "{moved:?} vs {forward:?}"
+        );
         app.game_action("view_set_outside");
         assert_eq!(app.view, "outside");
     }
