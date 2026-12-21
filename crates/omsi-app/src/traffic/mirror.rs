@@ -137,6 +137,7 @@ impl Traffic {
             horn: Default::default(),
             make_way: None,
             double_park: None,
+            horn_room: None,
             park: None,
             guard: Default::default(),
         });

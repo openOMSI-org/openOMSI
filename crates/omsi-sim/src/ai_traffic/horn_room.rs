@@ -14,6 +14,7 @@
 
 use super::*;
 use crate::horn_events::HornPress;
+use crate::traffic::TrafficLightController;
 
 /// A honk is for the cars up to this far in front of the bus's front (m) ...
 const REACH: f64 = 25.0;
@@ -35,8 +36,12 @@ const CREEP_MAX: f32 = 2.0;
 /// Where the lane has no other lane on its kerb side, the car may use this much of the
 /// kerb's side beyond its lane (m) - whatever stands there vetoes the move.
 const KERB_SPARE: f32 = 0.4;
+/// The light it waits at lies within this far of its front (m).
+const LIGHT_REACH: f32 = 30.0;
 /// Back to the middle of its lane this far after it drives on (m).
 const BACK_AFTER: f32 = 15.0;
+/// The move is checked at this many steps along it (even: the last is checked for scenery).
+const CHECKS: usize = 6;
 /// It gives up waiting at its new place after this long (s).
 const HOLD_MAX: f32 = 90.0;
 
@@ -60,6 +65,9 @@ pub struct Moved {
     pub hold: f32,
     pub waited: f32,
     pub drove_on: Option<f32>,
+    /// The light that held it when it made room (controller, light): it waits for that one
+    /// to show go, though its front may be past the line, where the light holds it no more.
+    pub light: Option<(usize, usize)>,
 }
 
 impl TrafficSim {
@@ -146,10 +154,12 @@ impl TrafficSim {
 
     /// Where car `i` waits once it has made room (`stop`, from `horn_room_way`), instead of
     /// at its light or give-way line (`light`, `yield_at`), which it may have rolled past:
-    /// (light, yield_at, its own stop). With neither left its way is open: it drives on.
+    /// (light, yield_at, its own stop). With neither left, and the light that held it when it
+    /// made room showing go, its way is open: it drives on.
     pub(super) fn horn_room_hold(
         &mut self,
         i: usize,
+        way: &[(usize, f32)],
         light: Option<f32>,
         yield_at: Option<f32>,
         stop: Option<f32>,
@@ -157,7 +167,32 @@ impl TrafficSim {
         let Some(stop) = stop else {
             return (light, yield_at, None);
         };
-        if light.is_some() || yield_at.is_some() {
+        // (the light ahead that holds it now: the first on its way within reach)
+        if light.is_some() {
+            let front = self.cars[i].state.front;
+            let held = (1..way.len())
+                .take_while(|&k| way[k].1 < front + LIGHT_REACH)
+                .find_map(|k| self.light_at_entry(way, k));
+            if let Some(m) = self.cars[i]
+                .horn_room
+                .as_mut()
+                .and_then(|w| w.moved.as_mut())
+            {
+                if m.light.is_none() {
+                    m.light = held;
+                }
+            }
+        }
+        let red = self.cars[i]
+            .horn_room
+            .and_then(|w| w.moved)
+            .and_then(|m| m.light)
+            .is_some_and(|(c, li)| {
+                self.lights
+                    .get(c)
+                    .is_some_and(|ctl| !TrafficLightController::allows_go(ctl.state(li)))
+            });
+        if light.is_some() || yield_at.is_some() || red {
             return (None, None, Some(stop));
         }
         let car = &mut self.cars[i];
@@ -260,10 +295,13 @@ impl TrafficSim {
             .collect();
         let parked = self.parked_along(i, creep + st.front + 2.0);
         let net = &self.net;
+        // (looked at in `CHECKS` steps, not whole metres: `ghost_blocked` looks at the
+        // scenery every second step, which on a move this short missed its end)
+        let step = (creep + 0.5) / CHECKS as f32;
         if let Some(what) = self.ghost_blocked(
             i,
-            &|d| hyp.way_point(net, d),
-            creep + 0.5,
+            &|d| hyp.way_point(net, d * step),
+            CHECKS as f32,
             &ts.feet,
             &skip,
             &parked,
@@ -290,6 +328,7 @@ impl TrafficSim {
             hold: odo + creep,
             waited: 0.0,
             drove_on: None,
+            light: None,
         })
     }
 }

@@ -1157,7 +1157,7 @@ impl TrafficSim {
         keep_back: Option<f32>,
     ) -> (Option<f32>, (&'static str, f32)) {
         let (debug, dt) = (ts.debug, ts.dt);
-        let (light, yield_at, horn_room) = self.horn_room_hold(i, light, yield_at, horn_room);
+        let (light, yield_at, horn_room) = self.horn_room_hold(i, way, light, yield_at, horn_room);
         let for_people = if self.net.lanes[self.cars[i].state.lane].kind == LaneKind::Air {
             None
         } else {

@@ -229,7 +229,8 @@ impl TrafficSim {
                 why = "horn_room";
                 out.horn_room = stop;
             }
-        } else if why != "emergency" {
+        } else {
+            // (any other sideways move ends it: resumed after one, its S-curve was stale)
             self.cars[i].horn_room = None;
         }
         // the change the car's way requires
