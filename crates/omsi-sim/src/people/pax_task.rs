@@ -337,7 +337,7 @@ impl PeopleSim {
         }
         self.press_pram_button(i, bn.id);
         if self.wheelchair(i) && bn.cabin.ramp_mode.needs_ready() {
-            self.press_ramp_button(i, bn.id, &bn.cabin.ramp_trigger);
+            self.press_ramp_button(i, bn);
         }
         let seat = self.pax(i).unwrap().seat;
         let all = bn.cabin.all_points();

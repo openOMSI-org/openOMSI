@@ -119,7 +119,7 @@ impl PeopleSim {
             ai_stop_requests: Vec::new(),
             pram_request: false,
             ai_pram_requests: Vec::new(),
-            ramp_request: None,
+            ramp_request: Vec::new(),
             ai_ramp_requests: Vec::new(),
             tickets_sold: 0,
             ticket_cash: 0.0,
