@@ -4,8 +4,8 @@
 //! is placed from the bones of the pose. `mesh` makes a piece when no model of it is found.
 
 use super::{Activity, HumanType, SLOTS, hold};
-use crate::people::Carry;
 use crate::people::belongings::WHEELCHAIR_SEAT;
+use crate::people::{Carry, Place};
 use crate::view_events::PersonFrame;
 use glam::{Affine3A, Mat4, Vec3};
 use hashbrown::HashMap;
@@ -190,6 +190,42 @@ fn push_grips(sh: [Vec3; 2], reach: f32, height: f32, half: f32) -> (f32, f32, f
     (mid, y, height)
 }
 
+/// Half the width of a bus saloon (m): the wall a piece must stay inside of, near
+/// enough for every bus the game carries (the MAN EN92's door thresholds are at
+/// x = 1.222). A piece at a corner place - a seat against the window, a standing
+/// place against the wall - is shifted inwards by however much of it would cross.
+const SALOON_HALF: f32 = 1.22;
+
+/// How far a piece reaches sideways of its anchor (m), for keeping it in the saloon.
+fn piece_radius(piece: Piece) -> f32 {
+    match piece {
+        Piece::Backpack => 0.28,
+        Piece::Handbag | Piece::ShoppingBag => 0.24,
+        Piece::Briefcase => 0.26,
+        Piece::Cane => 0.12,
+        Piece::Suitcase => 0.32,
+        Piece::Rollator | Piece::Pram => 0.34,
+        Piece::Wheelchair => 0.4,
+    }
+}
+
+/// The shift (in the person's model frame) that keeps a piece anchored at `anchor`
+/// (model frame) inside the saloon, for somebody at bus-frame place `at` facing
+/// `lheading` (radians, 0 forwards): nothing while it fits, inwards by the excess
+/// at a corner place.
+fn contain_delta(anchor: Vec3, at: Vec3, lheading: f64, radius: f32) -> Vec3 {
+    let (sin, cos) = (lheading as f32).sin_cos();
+    let fwd = glam::Vec2::new(sin, cos);
+    let right = glam::Vec2::new(cos, -sin);
+    let bus_x = at.x + right.x * anchor.x + fwd.x * anchor.y;
+    let excess = bus_x.abs() + radius - SALOON_HALF;
+    if excess <= 0.0 {
+        return Vec3::ZERO;
+    }
+    let shift = glam::Vec2::new(-bus_x.signum() * excess, 0.0);
+    Vec3::new(shift.dot(right), shift.dot(fwd), 0.0)
+}
+
 /// Bend the body to what person `p` carries and work out where each piece goes, in the
 /// person's model frame (`worn`). `dt`: seconds since their last pose.
 pub fn pose(
@@ -208,6 +244,13 @@ pub fn pose(
     let rig = &ty.rig;
     let reach = rig.upper_arm + rig.forearm;
     let seated = matches!(p.facts.activity, Activity::Sit);
+    // inside a bus, and where in it: a corner place puts a backpack through the
+    // window and a bag through the wall unless the piece is kept in the saloon
+    let in_bus = match p.place {
+        Place::Bus(_, at) => Some(at),
+        Place::Ground => None,
+    };
+    let lap = seated && in_bus.is_some();
     let speed = p.vel.length() as f32;
     let walking = ((speed - 0.15) / 0.5).clamp(0.0, 1.0);
     if p.carry == Carry::Wheelchair && !seated {
@@ -230,6 +273,14 @@ pub fn pose(
         let out = if side == 0 { -1.0 } else { 1.0 };
         let s = sh[side];
         let local = match piece {
+            Piece::Handbag | Piece::ShoppingBag | Piece::Briefcase if lap => {
+                // on the lap, held by its handle: hanging beside a corner seat it
+                // would be through the wall
+                let hips = to_body(hold::hips_at(rig, bones));
+                let at = Vec3::new(0.0, hips.y + 0.3, hips.z + 0.38);
+                hold::hold_hand(rig, bones, side, to_model(at), 1.0);
+                floor_frame(fwd, to_model(at))
+            }
             Piece::Handbag | Piece::ShoppingBag | Piece::Briefcase => {
                 // the arm hangs with the weight, swinging as the pose swings it
                 let wr = to_body(hold::wrist_at(rig, bones, side));
@@ -246,12 +297,29 @@ pub fn pose(
                 hold::hold_hand(rig, bones, side, to_model(target), 1.0);
                 floor_frame(fwd, hold::wrist_at(rig, bones, side) - Vec3::Z * 0.07)
             }
+            Piece::Backpack if lap => {
+                // on the lap, back panel to the belly: on the back of a corner
+                // seat it is through the seat back and the window
+                let hips = to_body(hold::hips_at(rig, bones));
+                let at = Vec3::new(0.0, hips.y + 0.16, hips.z + 0.2);
+                floor_frame(-fwd, to_model(at))
+            }
             Piece::Backpack => {
                 let (back, z) = backs
                     .get(&(ty as *const HumanType as usize))
                     .copied()
                     .unwrap_or((-0.12, rig.neck.z - 0.2));
                 Mat4::from(hold::torso(bones)) * Mat4::from_translation(Vec3::new(0.0, back, z))
+            }
+            Piece::Cane if lap => {
+                // upright between the knees, tip on the floor ahead of the seat
+                let hips = to_body(hold::hips_at(rig, bones));
+                let grip = Vec3::new(0.0, hips.y + 0.3, hips.z + 0.32);
+                hold::hold_hand(rig, bones, side, to_model(grip), 1.0);
+                let grip = hold::wrist_at(rig, bones, side) - Vec3::Z * 0.05;
+                let c = (grip.z / CANE).clamp(0.0, 1.0);
+                let down = -Vec3::Z * c + fwd * (1.0 - c * c).sqrt();
+                upright_frame(-down, fwd, grip)
             }
             Piece::Cane => {
                 // planted a little ahead and out, moved on with every other step
@@ -310,6 +378,14 @@ pub fn pose(
         if piece_on_floor(piece) && seated {
             continue;
         }
+        let local = match in_bus {
+            Some(at) if speed < 0.15 => {
+                let anchor = Vec3::new(local.w_axis.x, local.w_axis.y, local.w_axis.z);
+                let delta = contain_delta(anchor, at, p.lheading, piece_radius(piece));
+                Mat4::from_translation(delta) * local
+            }
+            _ => local,
+        };
         if local.is_finite() {
             worn.local[k] = local;
             worn.show[k] = true;

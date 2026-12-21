@@ -98,3 +98,28 @@ fn every_piece_answers_to_its_props_name() {
     }
     assert_eq!(Piece::from_name("skateboard"), None);
 }
+
+#[test]
+fn a_piece_at_a_corner_place_is_kept_in_the_saloon() {
+    // a corner seat (x = -0.93) facing forwards, a backpack anchored behind the
+    // sitter: it fits, no shift; further into the corner it is shifted inwards
+    // by the excess, and a standing place facing the wall (lheading -90 degrees)
+    // shifts a pram anchored in front back towards the saloon
+    let anchor = Vec3::new(0.0, -0.3, 0.9);
+    let d = contain_delta(anchor, Vec3::new(-0.93, 0.0, 0.0), 0.0, 0.28);
+    assert!(d.length() < 1e-6, "{d:?}");
+    let d = contain_delta(anchor, Vec3::new(-1.05, 0.0, 0.0), 0.0, 0.28);
+    assert!((d.x - 0.11).abs() < 1e-5 && d.y.abs() < 1e-5, "{d:?}");
+    let pram = Vec3::new(0.0, 0.45, 0.0);
+    let d = contain_delta(
+        pram,
+        Vec3::new(-0.631, 0.378, 0.0),
+        -90f64.to_radians(),
+        0.34,
+    );
+    // in the model frame the shift is backwards, towards the saloon
+    assert!(d.y < -0.15 && d.x.abs() < 1e-5, "{d:?}");
+    // the middle of the saloon never shifts anything
+    let d = contain_delta(pram, Vec3::ZERO, 0.0, 0.4);
+    assert!(d.length() < 1e-6, "{d:?}");
+}
