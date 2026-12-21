@@ -197,6 +197,10 @@ const BODY_OUTSIDE: f64 = 0.28;
 /// Stops within this distance of the player have their people (Omsi.exe: the stop's tile
 /// and the eight round the camera's, sub_61bf94).
 const STOP_RANGE: f64 = 450.0;
+/// A stop near a player goes far only once no player has been within `STOP_RANGE` and
+/// this many metres more of it for `FAR_AFTER` seconds (`stops_tick`, #4135).
+const STOP_RANGE_KEEP: f64 = 30.0;
+const FAR_AFTER: f32 = 3.0;
 /// Pedestrians stroll within this distance of the player (m).
 const STROLL_RADIUS: f64 = 200.0;
 /// How far in front of a seat's hip point somebody stands to sit down - where the feet
