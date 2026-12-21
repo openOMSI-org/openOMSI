@@ -119,7 +119,7 @@ impl PeopleSim {
             ai_stop_requests: Vec::new(),
             pram_request: false,
             ai_pram_requests: Vec::new(),
-            ramp_request: Vec::new(),
+            ramp_request: None,
             ai_ramp_requests: Vec::new(),
             tickets_sold: 0,
             ticket_cash: 0.0,
@@ -457,34 +457,7 @@ impl PeopleSim {
             .iter()
             .map(|(p, t)| (p.to_path_buf(), *t))
             .collect();
-        let cabin = Cabin::load_train(&parts).map(|mut cabin| {
-            // the accessibility vocabulary the mod already speaks, read once
-            // with the cabin (see `access_signals`): fired and read beside the
-            // declared contract on an accessible bus, and on a bus declaring
-            // nothing it only earns this warning - detection never lets a
-            // wheelchair user board by itself
-            let mut types: Vec<&crate::VehicleType> = vec![&v.ty]; // Arc derefs to the type
-            types.extend(v.trailers.iter().map(|t| &*t.ty));
-            cabin.access_signals = access_signals::detect(&types);
-            let declared = parts.iter().find_map(|(def, ..)| def.accessible);
-            if cabin.access_signals.warn_undeclared(declared) {
-                log::warn!(
-                    "{} looks wheelchair-accessible ({}) but declares no [accessible] \
-                     in its .bus file: wheelchair users will let it go and wait for a \
-                     bus that declares itself accessible - declare [accessible] 1, \
-                     with a {{wheelchair}} bay and [wheelchair_path] where it has \
-                     them (see docs/MODDING.md, \"Accessible buses\")",
-                    v.ty
-                        .def
-                        .path
-                        .file_name()
-                        .unwrap_or_default()
-                        .to_string_lossy(),
-                    cabin.access_signals.strong.join(", ")
-                );
-            }
-            Arc::new(cabin)
-        });
+        let cabin = Cabin::load_train(&parts).map(Arc::new);
         if let Some(c) = cabin.as_ref().filter(|c| c.parts.len() > 1) {
             log::info!(
                 "passenger cabin of {}: {} sections joined ({} places, {} entries, {} exits, {} path points)",
@@ -1010,7 +983,7 @@ impl PeopleSim {
                 }
             }
             let s = cabin.seats[k].clone();
-            let seatheight = self.people[i].ty.def.seat_height;
+            let (seatheight, carry) = (self.people[i].ty.def.seat_height, self.people[i].carry);
             if let Some(p) = self.pax_mut(i) {
                 p.task = Task::SittingInBus;
                 p.st = 0;
@@ -1021,7 +994,7 @@ impl PeopleSim {
                 } else {
                     p.pos = s.pos.as_dvec3();
                 }
-                p.yaw = super::belongings::riding_yaw(self.people[i].carry, &s, &cabin);
+                p.yaw = super::belongings::riding_yaw(carry, &s, &cabin);
             }
             self.people[i].place = Place::Bus(id, s.pos);
         }
