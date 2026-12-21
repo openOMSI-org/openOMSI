@@ -60,6 +60,7 @@ fn bus_with_cabin_entries(tag: &str, cabin_entries: &str) -> (PeopleSim, BusNow)
         why: "",
         puppet: None,
         remote: false,
+        carry: Default::default(),
     });
     h.stops.insert(
         42,
@@ -96,6 +97,8 @@ fn bus_with_cabin_entries(tag: &str, cabin_entries: &str) -> (PeopleSim, BusNow)
         }),
         entry_open: vec![true; cabin.entries.len()],
         exit_open: vec![false; cabin.exits.len()],
+        ramp_ready: true,
+        ramp_anchor: None,
         walk_open: None,
         cabin,
         pos: DVec3::ZERO,
@@ -202,6 +205,7 @@ fn bus_with_hitched_trailer(tag: &str) -> (PeopleSim, BusNow) {
         why: "",
         puppet: None,
         remote: false,
+        carry: Default::default(),
     });
     h.stops.insert(
         42,
@@ -238,6 +242,8 @@ fn bus_with_hitched_trailer(tag: &str) -> (PeopleSim, BusNow) {
         }),
         entry_open: vec![true; cabin.entries.len()],
         exit_open: vec![false; cabin.exits.len()],
+        ramp_ready: true,
+        ramp_anchor: None,
         walk_open: None,
         cabin,
         pos: DVec3::ZERO,

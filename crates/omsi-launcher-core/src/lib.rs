@@ -3608,6 +3608,8 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["passenger_animation"] = json!("original");
     // Which doors the passengers get in through (#3124): as the vehicle says
     v["pax_entry_doors"] = json!("as_bus");
+    // Passengers carry belongings and mobility aids (#4836); on by default
+    v["pax_belongings"] = json!(true);
     // A fare paid without a ticket (#2742); off, as OMSI has always sold tickets
     v["pax_no_ticket"] = json!(false);
     v["photo_mode"] = json!("simple");
@@ -4575,6 +4577,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "passenger_mass"
             | "passenger_weight_fixed"
             | "pax_short_rides_stand"
+            | "pax_belongings"
             | "auto_announce"
             | "rear_door_boarding"
             | "ambient" => v[&k] = json!(b(val)),
@@ -5500,9 +5503,9 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         b("passenger_weight_fixed", false),
         f("passenger_weight_spread", 0.0).clamp(0.0, 50.0)
     ));
+    let (rides, carry) = (b("pax_short_rides_stand", false), b("pax_belongings", true));
     text.push_str(&format!(
-        "pax_short_rides_stand={}\n",
-        b("pax_short_rides_stand", false)
+        "pax_short_rides_stand={rides}\npax_belongings={carry}\n"
     ));
     let ed = entry_doors_setting(v.get("pax_entry_doors").and_then(|x| x.as_str()));
     text.push_str(&format!(

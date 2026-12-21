@@ -110,6 +110,11 @@ pub mod bodies;
 pub mod entry_doors;
 #[rustfmt::skip]
 pub mod pose_facts;
+
+pub mod access;
+pub mod access_signals;
+pub mod belongings;
+pub use access::AccessPhase;
 #[rustfmt::skip]
 pub mod money;
 pub mod make_room;
@@ -163,6 +168,7 @@ mod restored_riders_tests;
 #[cfg(test)]
 mod runner_thanks_tests;
 
+use access::*;
 use avatar::*;
 use cabin::*;
 use model::*;
@@ -173,6 +179,7 @@ use runners::*;
 // The module's API, at the paths it always had in omsi-app (some only returned, never named
 // outside).
 pub use avatar::{AvatarCmd, SeatSpot};
+pub use belongings::Carry;
 pub use bodies::{BodyOp, BodyOps};
 pub use door_requests::DoorRequest;
 pub use mirror::{LanPerson, MirrorPose, placed_bus_id, remote_bus_id, remote_bus_player};
