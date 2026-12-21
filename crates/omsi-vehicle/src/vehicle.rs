@@ -205,6 +205,16 @@ pub struct Vehicle {
     /// and the vehicle counts as not accessible (see
     /// `omsi_sim::people::cabin::ACCESSIBLE_WHEN_UNDECLARED`).
     pub accessible: Option<bool>,
+    /// `[accessible_ramp]` (openOMSI): how a wheelchair gets in where `[accessible]` is
+    /// `1` - 0 step-free (level boarding, the default), 1 a ramp the mod deploys, 2 a
+    /// lift. With 1 or 2 the passenger waits for the script to report `PAX_Ramp_Ready`.
+    pub accessible_ramp: Option<i32>,
+    /// `[accessible_platform]` (openOMSI): the `[mesh_ident]` of the lift platform mesh
+    /// a wheelchair user stands on while it moves (only with `[accessible_ramp]` 2).
+    pub accessible_platform: Option<String>,
+    /// `[accessible_ramp_trigger]` (openOMSI): the trigger fired when a wheelchair user
+    /// asks for the ramp or lift; `ramplift_wunsch` where the file names none.
+    pub accessible_ramp_trigger: Option<String>,
     pub number_file: Option<String>,
     /// `[registration_automatic]`: prefix and postfix around the fleet number.
     pub registration_automatic: Option<(String, String)>,
@@ -642,6 +652,9 @@ impl Vehicle {
                 }
                 "procedural_dirt_off" => v.procedural_dirt_off = true,
                 "accessible" => v.accessible = Some(r.i32() != 0),
+                "accessible_ramp" => v.accessible_ramp = Some(r.i32()),
+                "accessible_platform" => v.accessible_platform = Some(r.str().to_string()),
+                "accessible_ramp_trigger" => v.accessible_ramp_trigger = Some(r.str().to_string()),
                 "procedural_dirt_rate" => {
                     let x = r.f32();
                     v.procedural_dirt_rate = Some(if x.is_finite() {
@@ -1051,6 +1064,22 @@ mod tests {
         assert_eq!(yes.accessible, Some(true));
         assert!(yes.unknown_keywords.is_empty());
         assert_eq!(parse("[accessible]\n0\n").accessible, Some(false));
+        // the ramp/lift declaration beside it, and its defaults where it is absent
+        let lift = parse(
+            "[accessible]\n1\n[accessible_ramp]\n2\n[accessible_platform]\nlift_platform\n\
+             [accessible_ramp_trigger]\nrampe_wunsch\n",
+        );
+        assert_eq!(lift.accessible_ramp, Some(2));
+        assert_eq!(lift.accessible_platform.as_deref(), Some("lift_platform"));
+        assert_eq!(
+            lift.accessible_ramp_trigger.as_deref(),
+            Some("rampe_wunsch")
+        );
+        assert!(lift.unknown_keywords.is_empty());
+        let plain = parse("[accessible]\n1\n");
+        assert_eq!(plain.accessible_ramp, None);
+        assert_eq!(plain.accessible_platform, None);
+        assert_eq!(plain.accessible_ramp_trigger, None);
     }
 
     #[test]

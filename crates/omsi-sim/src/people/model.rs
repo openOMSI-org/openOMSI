@@ -55,6 +55,9 @@ pub struct DoorWants {
     /// The occupancy variables the `[passpos]` places name (#721): whether somebody is on
     /// each.
     pub places: Vec<(String, bool)>,
+    /// `PAX_Ramp_Req`: a wheelchair user waits for, or crosses on, this bus's ramp or
+    /// lift. Held the whole crossing, so the script keeps it deployed.
+    pub ramp_req: bool,
 }
 
 /// Sale events to play money sounds
@@ -332,6 +335,11 @@ pub struct PeopleSim {
     /// whose riders did.
     pub pram_request: bool,
     pub ai_pram_requests: Vec<u64>,
+    /// A wheelchair user asked the player's bus for its ramp or lift: the trigger the
+    /// mod names (`[accessible_ramp_trigger]`, else `ramplift_wunsch`), for the app to
+    /// fire. The timetable buses whose riders asked, likewise.
+    pub ramp_request: Option<String>,
+    pub ai_ramp_requests: Vec<(u64, String)>,
     /// Tickets sold at the cash desk this session and what they were worth.
     pub tickets_sold: u32,
     /// How many of the sales above were fares paid without a ticket (#2742).

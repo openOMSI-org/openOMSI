@@ -57,7 +57,16 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   presses the bus's pram button (`door_kinderwagenwunsch`) to get off. A wheelchair user only
   boards a bus whose mod declares it accessible (`[accessible]` in the `.bus` file, see
   Modding); an undeclared bus is let go and they wait for the next one. On by default; the
-  setting sits with the other passenger options.
+  setting sits with the other passenger options. A mod can now declare the whole boarding:
+  a wheelchair bay (`{wheelchair}` on a standing `[passpos]`, taken by nobody else, and the
+  only place a wheelchair user takes where one is declared), its dedicated way in and out
+  (`[wheelchair_path]` from the accessible door to the bay, walked reversed to get off, no
+  validator or cash desk on it), and a ramp or lift (`[accessible_ramp]` 1 or 2) the
+  passenger asks for with the mod's trigger and `PAX_Ramp_Req` and crosses only once the
+  script reports `PAX_Ramp_Ready`, the bus still and the door open - waiting in the bay to
+  get off, giving up after 45 seconds rather than crossing without it, and carried in
+  height and heading by a declared lift platform mesh. An accessible bus declaring no bay
+  keeps the standing place by a door, as before.
 - **The Alt menu's route arrows tile switches both kinds of arrows**, and so does its key: the dynamic
   ones and the ones the map's author placed. It switched the dynamic ones only.
 - ***Driver sits as in OMSI 2* now gives the pose of OMSI 2**: the driver sits straight with the forearms

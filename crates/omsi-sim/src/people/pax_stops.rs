@@ -361,8 +361,11 @@ impl PeopleSim {
         if seats.len() < n {
             seats.resize(n, false);
         }
+        // a wheelchair bay is nobody else's place, however full the bus
         let (sit, stand): (Vec<usize>, Vec<usize>) = (0..n)
-            .filter(|k| !seats[*k] && !off.get(*k).copied().unwrap_or(false))
+            .filter(|k| {
+                !seats[*k] && !places[*k].wheelchair && !off.get(*k).copied().unwrap_or(false)
+            })
             .partition(|k| places[*k].seated);
         let free =
             if stand.is_empty() || (!sit.is_empty() && self.rand_f() as f32 >= self.stand_chance) {
@@ -393,6 +396,7 @@ impl PeopleSim {
                 let taken = self.seats.get(&bus);
                 let k = (0..places.len()).find(|&k| {
                     !places[k].seated
+                        && !places[k].wheelchair
                         && !off.get(k).copied().unwrap_or(false)
                         && !taken.is_some_and(|t| t.get(k).copied().unwrap_or(false))
                 })?;
@@ -428,7 +432,7 @@ impl PeopleSim {
                 .fold(f32::INFINITY, f32::min)
         };
         let k = (0..places.len())
-            .filter(|&k| !places[k].seated && free(k))
+            .filter(|&k| !places[k].seated && !places[k].wheelchair && free(k))
             .min_by(|&a, &b| gap(&places[a]).total_cmp(&gap(&places[b])))?;
         if !gap(&places[k]).is_finite() {
             return None;
@@ -437,6 +441,27 @@ impl PeopleSim {
         let seats = self.seats.entry(bus).or_insert_with(|| vec![false; n]);
         if seats.len() < n {
             seats.resize(n, false);
+        }
+        seats[k] = true;
+        Some(k)
+    }
+
+    /// A free wheelchair bay (`{wheelchair}`): the only place a wheelchair user takes
+    /// where the cabin declares any, so the number of bays is how many ride. None
+    /// free (or switched off, #721): they wait for the next accessible bus.
+    pub fn reserve_bay(&mut self, bus: BusId, places: &[Seat], off: &[bool]) -> Option<usize> {
+        let taken = self.seats.get(&bus);
+        let k = (0..places.len()).find(|&k| {
+            places[k].wheelchair
+                && !off.get(k).copied().unwrap_or(false)
+                && !taken.is_some_and(|t| t.get(k).copied().unwrap_or(false))
+        })?;
+        let seats = self
+            .seats
+            .entry(bus)
+            .or_insert_with(|| vec![false; places.len()]);
+        if seats.len() < places.len() {
+            seats.resize(places.len(), false);
         }
         seats[k] = true;
         Some(k)

@@ -1,0 +1,676 @@
+//! Wheelchair boarding and alighting where the mod declares how it works: a bay
+//! (`{wheelchair}` on a standing `[passpos]`), the dedicated way in and out
+//! (`[wheelchair_path]`), and a ramp or lift the mod deploys and reports ready
+//! (`[accessible_ramp]`, `PAX_Ramp_Req` / `PAX_Ramp_Ready`, the trigger the mod names).
+//! The declaration itself is read where the cabin is put together (`cabin`); this is
+//! the passenger's side of it: the state they are in, when they may cross, and the
+//! path they walk. An accessible bus with no bay declared keeps the old behaviour (a
+//! standing place by a door, the ordinary path network), and a bay with no path keeps
+//! the ordinary network to the bay - a declaration only ever narrows the way in, it
+//! never strands anybody. See docs/MODDING.md, "Accessible buses".
+
+use super::*;
+
+/// Where a wheelchair user is in getting in or out. Everybody else stays `Idle`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum AccessPhase {
+    #[default]
+    Idle,
+    /// At the accessible door, outside, asking for the ramp or lift (`PAX_Ramp_Req`
+    /// held, the trigger fired): crosses only with the bus still, the door open and
+    /// the ramp reported ready.
+    WaitingRampBoard,
+    /// Crossing into the bus, along the bay's path where one is declared. The bus
+    /// moving or the door shutting mid-crossing stops them where they are until it
+    /// is safe again; nobody is teleported.
+    CrossingBoard,
+    /// Riding in the bay (or the standing place of a bus with no bay declared).
+    Riding,
+    /// In the bay still, asking for the ramp or lift to get off: they wait there,
+    /// not in the aisle, until the bus stands at a stop with the door open and the
+    /// ramp ready, and only then walk out.
+    WaitingRampAlight,
+    /// Crossing out of the bus, along the bay's path reversed where declared.
+    CrossingAlight,
+}
+
+impl AccessPhase {
+    /// Asking for, or crossing on, the ramp or lift: `PAX_Ramp_Req` stands.
+    pub fn wants_ramp(self) -> bool {
+        matches!(
+            self,
+            AccessPhase::WaitingRampBoard
+                | AccessPhase::CrossingBoard
+                | AccessPhase::WaitingRampAlight
+                | AccessPhase::CrossingAlight
+        )
+    }
+}
+
+/// Seconds a wheelchair user waits for the ramp at a stop before giving up: boarding,
+/// they let the bus go and wait for the next; getting off, they stay aboard and try
+/// again at the next stop. Longer than `DOOR_GIVE_UP`: deploying a lift takes time.
+pub const RAMP_WAIT_GIVE_UP: f64 = 45.0;
+/// How still the bus must stand for a wheelchair user to cross (m/s), ramp or
+/// step-free alike.
+pub const ACCESS_STILL: f64 = 0.3;
+/// The bus moving faster than this mid-crossing stops the crossing where it is (m/s).
+pub const CROSSING_STOP_SPEED: f64 = 1.0;
+
+impl PeopleSim {
+    /// Whether person `i` is a wheelchair user.
+    pub fn wheelchair(&self, i: usize) -> bool {
+        self.people[i].carry == Carry::Wheelchair
+    }
+
+    /// Passenger `i` asks bus `bus` for its ramp or lift: the trigger the mod names,
+    /// fired by the app, at most once every `PRAM_BUTTON_AGAIN` seconds (the pram
+    /// button goes with it, as before, from where it is pressed now).
+    pub(super) fn press_ramp_button(&mut self, i: usize, bus: BusId, trigger: &str) {
+        if !self.wheelchair(i) {
+            return;
+        }
+        let now = self.time;
+        let Some(p) = self.pax_mut(i) else { return };
+        if now - p.ramp_pressed < belongings::PRAM_BUTTON_AGAIN {
+            return;
+        }
+        p.ramp_pressed = now;
+        match bus {
+            BusId::Player => self.ramp_request = Some(trigger.to_string()),
+            BusId::Ai(id) => {
+                let ask = (id, trigger.to_string());
+                if !self.ai_ramp_requests.contains(&ask) {
+                    self.ai_ramp_requests.push(ask);
+                }
+            }
+        }
+    }
+
+    /// Timetable buses whose rider asked for the ramp or lift, and the trigger each
+    /// mod names, for the traffic to fire.
+    pub fn take_ai_ramp_requests(&mut self) -> Vec<(u64, String)> {
+        std::mem::take(&mut self.ai_ramp_requests)
+    }
+
+    /// Whether somebody waits for, or crosses on, bus `bn`'s ramp or lift this frame
+    /// (`PAX_Ramp_Req`): only a ramp/lift bus is asked, and only while they wait or
+    /// cross, so the script can stow it once they are in the bay or out.
+    pub fn ramp_wanted(&self, bn: &BusNow) -> bool {
+        bn.cabin.ramp_mode.needs_ready()
+            && self.people.iter().any(|p| match &p.state {
+                State::Pax(x) => {
+                    (x.bus == Some(bn.id) || x.inside == Some(bn.id)) && x.access_phase.wants_ramp()
+                }
+                _ => false,
+            })
+    }
+
+    /// Whether wheelchair user `i` may cross into bus `bn` now: the bus still, the
+    /// accessible door open, and the ramp or lift reported ready (step-free, the
+    /// still bus and the open door are the whole of it).
+    pub fn access_board_ready(&self, i: usize, bn: &BusNow) -> bool {
+        let p = self.pax(i).unwrap();
+        let door = p.access_door.or(p.door);
+        bn.speed.abs() < ACCESS_STILL
+            && door.is_some_and(|d| bn.entry_open.get(d).copied().unwrap_or(false))
+            && bn.ramp_ready
+    }
+
+    /// Whether they may cross out of it now, likewise by the exit they will use.
+    pub fn access_alight_ready(&self, i: usize, bn: &BusNow) -> bool {
+        let p = self.pax(i).unwrap();
+        let door = p.access_door.or(p.door);
+        bn.speed.abs() < ACCESS_STILL
+            && door.is_some_and(|d| bn.exit_open.get(d).copied().unwrap_or(false))
+            && bn.ramp_ready
+    }
+
+    /// Fill passenger `i`'s waypoints from their place's `[wheelchair_path]` - door
+    /// to bay boarding, reversed getting off - and aim them at its first point.
+    /// False where the place has no checked path: the ordinary network it is.
+    pub fn fill_access_path(&mut self, i: usize, bn: &BusNow, alighting: bool) -> bool {
+        let Some(seat) = self.pax(i).unwrap().seat else {
+            return false;
+        };
+        let Some(path) = bn.cabin.bay_path(seat) else {
+            return false;
+        };
+        let mut points = path.points.clone();
+        if alighting {
+            points.reverse();
+        }
+        let p = self.pax_mut(i).unwrap();
+        p.pt = points.first().copied();
+        p.pt_target = points.last().copied();
+        p.access_path = points.into_iter().skip(1).collect();
+        p.access_step = 0;
+        p.short = false;
+        p.st = 5;
+        true
+    }
+
+    /// On the way to the door (`Task::WalkingToBus` set up): ask for the ramp
+    /// already, deploying it takes longer than walking up.
+    pub(super) fn access_start_boarding(
+        &mut self,
+        i: usize,
+        buses: &[BusNow],
+        bus_ix: &HashMap<BusId, usize>,
+    ) {
+        if !self.wheelchair(i) {
+            return;
+        }
+        let bn = self
+            .pax(i)
+            .unwrap()
+            .bus
+            .and_then(|b| bus_ix.get(&b).map(|k| &buses[*k]));
+        if let Some(bn) = bn {
+            if bn.cabin.ramp_mode.needs_ready() {
+                self.press_ramp_button(i, bn.id, &bn.cabin.ramp_trigger);
+            }
+        }
+        let p = self.pax_mut(i).unwrap();
+        p.access_phase = AccessPhase::WaitingRampBoard;
+        p.access_since = None;
+        p.access_door = p.door;
+    }
+
+    /// At the accessible door: the ramp wait counts from here, and the ask is
+    /// repeated (throttled in `press_ramp_button`).
+    pub(super) fn access_at_door(&mut self, i: usize, bn: &BusNow) {
+        if !self.wheelchair(i) {
+            return;
+        }
+        let now = self.time;
+        let p = self.pax_mut(i).unwrap();
+        if p.access_phase == AccessPhase::WaitingRampBoard && p.access_since.is_none() {
+            p.access_since = Some(now);
+        }
+        if bn.cabin.ramp_mode.needs_ready() {
+            self.press_ramp_button(i, bn.id, &bn.cabin.ramp_trigger);
+        }
+    }
+
+    /// The ramp to board never came (`RAMP_WAIT_GIVE_UP` at the door): the bay is
+    /// given back and they wait at the stop for the next accessible bus, this one
+    /// shunned until it opens a door. True where that happened.
+    pub(super) fn access_board_give_up(
+        &mut self,
+        i: usize,
+        bn: &BusNow,
+        buses: &[BusNow],
+        bus_ix: &HashMap<BusId, usize>,
+        world: &dyn World,
+    ) -> bool {
+        let p = self.pax(i).unwrap().clone();
+        if p.access_phase != AccessPhase::WaitingRampBoard
+            || !p
+                .access_since
+                .is_some_and(|since| self.time - since > RAMP_WAIT_GIVE_UP)
+        {
+            return false;
+        }
+        if let Some(k) = p.seat {
+            self.free_seat(bn.id, k);
+        }
+        let pp = self.pax_mut(i).unwrap();
+        pp.seat = None;
+        pp.door_since = None;
+        pp.shunned = Some(bn.id);
+        if super::debug_pax() {
+            log::info!(
+                "t={:.1} pax {} gives up waiting for the ramp of {:?}",
+                self.time,
+                self.people[i].label(),
+                bn.id
+            );
+        }
+        self.set_task(i, Task::WalkingToBusstop, buses, bus_ix, world);
+        true
+    }
+
+    /// Waiting in the bay for the ramp to get off (`Task::InBusToExit`): only with
+    /// the bus still at a stop, the accessible door open and the ramp ready do they
+    /// cross out, along the bay's path reversed where one is declared. The wait
+    /// counts from the bus standing at a stop; past `RAMP_WAIT_GIVE_UP` they stay
+    /// aboard and try at the next stop, never down without the ramp. True where
+    /// the frame is theirs (waiting, crossing started, or given up).
+    pub(super) fn access_alight_wait(
+        &mut self,
+        i: usize,
+        bn: &BusNow,
+        reg: &BusAtStops,
+        buses: &[BusNow],
+        bus_ix: &HashMap<BusId, usize>,
+        world: &dyn World,
+    ) -> bool {
+        let p = self.pax(i).unwrap().clone();
+        if p.access_phase != AccessPhase::WaitingRampAlight {
+            return false;
+        }
+        let b = bn.id;
+        if p.access_since.is_none() && bn.speed.abs() < ACCESS_STILL && reg.next.is_some() {
+            let now = self.time;
+            self.pax_mut(i).unwrap().access_since = Some(now);
+            self.press_pram_button(i, b);
+            if bn.cabin.ramp_mode.needs_ready() {
+                self.press_ramp_button(i, b, &bn.cabin.ramp_trigger);
+            }
+        }
+        if p.access_since
+            .is_some_and(|since| self.time - since > RAMP_WAIT_GIVE_UP)
+        {
+            let pp = self.pax_mut(i).unwrap();
+            pp.access_hold = true;
+            pp.access_since = None;
+            if super::debug_pax() {
+                log::info!(
+                    "t={:.1} pax {} stays aboard: no ramp to get off {:?}",
+                    self.time,
+                    self.people[i].label(),
+                    bn.id
+                );
+            }
+            self.set_task(i, Task::SittingInBus, buses, bus_ix, world);
+            return true;
+        }
+        if reg.next.is_some() && self.access_alight_ready(i, bn) {
+            let on_path = self.fill_access_path(i, bn, true);
+            if on_path {
+                self.capture_platform(i, bn);
+            }
+            let pp = self.pax_mut(i).unwrap();
+            pp.access_phase = AccessPhase::CrossingAlight;
+            pp.access_since = None;
+            pp.access_door = pp.door;
+            pp.pax_state = 1.0;
+            if !on_path {
+                pp.st = 5;
+            }
+            if let Some(k) = pp.seat.take() {
+                self.free_seat(b, k);
+            }
+            return true;
+        }
+        // still waiting: ask for the door, and hold the bus (the task does)
+        if bn.speed.abs() < 1.0 {
+            self.press_pram_button(i, b);
+            if bn.cabin.ramp_mode.needs_ready() {
+                self.press_ramp_button(i, b, &bn.cabin.ramp_trigger);
+            }
+        }
+        if bn.id == BusId::Player {
+            self.stop_request = true;
+        }
+        if let Some(d) = p.door {
+            if let Some((_, x)) = self.pax_req.get_mut(&b) {
+                if let Some(r) = x.get_mut(d) {
+                    *r = true;
+                }
+            }
+        }
+        true
+    }
+
+    /// Take hold of the lift platform where they stand, so it carries them (`pax_move`).
+    pub fn capture_platform(&mut self, i: usize, bn: &BusNow) {
+        if bn.cabin.ramp_mode != RampMode::Lift {
+            return;
+        }
+        let Some(anchor) = bn.ramp_anchor else { return };
+        let p = self.pax_mut(i).unwrap();
+        p.access_anchor = Some(anchor_offset(anchor, p.pos.as_vec3()));
+    }
+}
+
+/// Forget the accessible crossing: back to an ordinary passenger of the bus, or of
+/// the stop where they wait again.
+pub fn access_reset(p: &mut Pax) {
+    p.access_phase = AccessPhase::Idle;
+    p.access_since = None;
+    p.access_door = None;
+    p.access_path.clear();
+    p.access_step = 0;
+    p.access_anchor = None;
+}
+
+/// Whether a crossing on bus `bn` must stop where it is: the bus moving, or the door
+/// crossed by shut again. It goes on when both are safe, from the same spot.
+pub fn crossing_held(p: &Pax, bn: &BusNow) -> bool {
+    if bn.speed.abs() > CROSSING_STOP_SPEED {
+        return true;
+    }
+    let open = match p.access_phase {
+        AccessPhase::CrossingBoard => &bn.entry_open,
+        AccessPhase::CrossingAlight => &bn.exit_open,
+        _ => return false,
+    };
+    !p.access_door
+        .is_some_and(|d| open.get(d).copied().unwrap_or(false))
+}
+
+/// Where somebody stands on the lift platform, in the platform mesh's own frame:
+/// the offset the platform then carries (`anchored_pos`).
+pub fn anchor_offset(anchor: Mat4, pos: Vec3) -> Vec3 {
+    anchor.inverse().transform_point3(pos)
+}
+
+/// Where the platform has carried that offset to, in the cabin frame.
+pub fn anchored_pos(anchor: Mat4, offset: Vec3) -> Vec3 {
+    anchor.transform_point3(offset)
+}
+
+/// The heading (radians, bus frame) the platform faces.
+pub fn anchor_yaw(anchor: Mat4) -> f64 {
+    let fwd = anchor.transform_vector3(Vec3::Y);
+    (fwd.x as f64).atan2(fwd.y as f64)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::people::pax_stops::brt_tests::setup;
+
+    /// The setup bus with a bay at seat 1 and a checked path to it, as `load_train`
+    /// would leave them: entry/exit 1 is the accessible door (path point 1).
+    fn bay_bus(name: &str) -> (PeopleSim, BusNow) {
+        let (h, mut bus) = setup(name, None);
+        let cabin = Arc::get_mut(&mut bus.cabin).unwrap();
+        cabin.accessible = true;
+        let mut bay = cabin.seats[0].clone();
+        bay.seated = false;
+        bay.height = 0.0;
+        bay.wheelchair = true;
+        cabin.seats.push(bay);
+        cabin.wheelchair_paths.push(WheelchairPath {
+            bay: 1,
+            points: vec![1, 3, 4],
+            entry: Some(1),
+            exit: Some(1),
+        });
+        (h, bus)
+    }
+
+    #[test]
+    fn the_bay_path_is_walked_in_and_reversed_out() {
+        let (mut h, bus) = bay_bus("access-path");
+        h.pax_mut(0).unwrap().seat = Some(1);
+        assert!(h.fill_access_path(0, &bus, false));
+        let p = h.pax(0).unwrap();
+        assert_eq!(p.pt, Some(1));
+        assert_eq!(p.access_path, [3, 4]);
+        assert_eq!(p.pt_target, Some(4));
+        assert!(h.fill_access_path(0, &bus, true));
+        let p = h.pax(0).unwrap();
+        assert_eq!(p.pt, Some(4));
+        assert_eq!(p.access_path, [3, 1]);
+        assert_eq!(p.pt_target, Some(1));
+        // a place with no path declared keeps the ordinary network
+        h.pax_mut(0).unwrap().seat = Some(0);
+        assert!(!h.fill_access_path(0, &bus, false));
+    }
+
+    #[test]
+    fn crossing_waits_for_still_open_and_ready() {
+        let (mut h, mut bus) = bay_bus("access-gate");
+        h.people[0].carry = Carry::Wheelchair;
+        {
+            let p = h.pax_mut(0).unwrap();
+            p.seat = Some(1);
+            p.access_door = Some(1);
+            p.access_phase = AccessPhase::WaitingRampBoard;
+        }
+        // shut door, ramp not ready, bus still: no crossing
+        assert!(!h.access_board_ready(0, &bus));
+        bus.entry_open[1] = true;
+        bus.ramp_ready = false;
+        assert!(!h.access_board_ready(0, &bus), "the ramp is not ready");
+        bus.ramp_ready = true;
+        assert!(h.access_board_ready(0, &bus));
+        bus.speed = 0.5;
+        assert!(!h.access_board_ready(0, &bus), "the bus is still rolling");
+        bus.speed = 0.0;
+        // the request stands while they wait, on a ramp bus only
+        Arc::get_mut(&mut bus.cabin).unwrap().ramp_mode = RampMode::Ramp;
+        h.pax_mut(0).unwrap().bus = Some(bus.id);
+        assert!(h.ramp_wanted(&bus));
+        h.pax_mut(0).unwrap().access_phase = AccessPhase::Riding;
+        assert!(!h.ramp_wanted(&bus), "in the bay, the ramp may stow");
+    }
+
+    #[test]
+    fn the_platform_carries_its_offset() {
+        let anchor = Mat4::from_translation(Vec3::new(1.0, -2.0, 0.4)) * Mat4::from_rotation_z(0.5);
+        let standing = Vec3::new(1.2, -1.8, 0.4);
+        let offset = anchor_offset(anchor, standing);
+        assert!(anchored_pos(anchor, offset).distance(standing) < 1e-5);
+        // the platform rises 0.35 m and turns: the offset rises and turns with it
+        let risen = Mat4::from_translation(Vec3::new(1.0, -2.0, 0.75)) * Mat4::from_rotation_z(0.9);
+        let carried = anchored_pos(risen, offset);
+        assert!((carried.z - 0.75).abs() < 1e-5);
+        assert!((anchor_yaw(risen) - -0.9).abs() < 1e-5);
+    }
+
+    #[test]
+    fn a_crossing_stops_where_it_is() {
+        let (mut h, mut bus) = bay_bus("access-held");
+        {
+            let p = h.pax_mut(0).unwrap();
+            p.access_phase = AccessPhase::CrossingBoard;
+            p.access_door = Some(1);
+        }
+        bus.entry_open[1] = true;
+        assert!(!crossing_held(h.pax(0).unwrap(), &bus));
+        bus.speed = 2.0;
+        assert!(crossing_held(h.pax(0).unwrap(), &bus), "the bus moved");
+        bus.speed = 0.0;
+        bus.entry_open[1] = false;
+        assert!(crossing_held(h.pax(0).unwrap(), &bus), "the door shut");
+    }
+
+    #[test]
+    fn the_bay_is_only_for_a_wheelchair() {
+        let (mut h, mut bus) = bay_bus("access-reserve");
+        // a standing place beside the bay, the seat already taken
+        let cabin = Arc::get_mut(&mut bus.cabin).unwrap();
+        let mut standing = cabin.seats[1].clone();
+        standing.wheelchair = false;
+        cabin.seats.push(standing);
+        let places = bus.cabin.seats.clone();
+        h.seats.insert(bus.id, vec![true, false, false]);
+        // nobody else takes the bay: not a place, not room for a pram
+        assert_eq!(h.reserve_place(bus.id, &places, &[]), Some(2));
+        assert_eq!(h.reserve_room(bus.id, &places, &[], &bus.cabin), None);
+        assert_eq!(
+            h.reserve_by_a_door(bus.id, &places, &[], &bus.cabin.exits),
+            None
+        );
+        // the wheelchair user takes the bay, and a second one finds none - the
+        // standing place is not theirs to fall back on
+        assert_eq!(h.reserve_bay(bus.id, &places, &[]), Some(1));
+        assert_eq!(h.reserve_bay(bus.id, &places, &[]), None);
+        h.free_seat(bus.id, 1);
+        assert_eq!(h.reserve_bay(bus.id, &places, &[]), Some(1));
+    }
+
+    #[test]
+    fn no_bay_declared_keeps_the_standing_place_by_a_door() {
+        let (mut h, mut bus) = setup("access-fallback", None);
+        let cabin = Arc::get_mut(&mut bus.cabin).unwrap();
+        cabin.accessible = true;
+        let mut standing = cabin.seats[0].clone();
+        standing.seated = false;
+        standing.height = 0.0;
+        cabin.seats.push(standing);
+        assert!(!bus.cabin.has_bay());
+        assert_eq!(
+            h.reserve_room(bus.id, &bus.cabin.seats.clone(), &[], &bus.cabin),
+            Some(1),
+            "the old behaviour on an accessible bus with no bay"
+        );
+    }
+
+    /// A wheelchair user at the accessible door of a ramp bus, bay reserved.
+    fn at_the_door(name: &str) -> (PeopleSim, BusNow) {
+        let (mut h, mut bus) = bay_bus(name);
+        Arc::get_mut(&mut bus.cabin).unwrap().ramp_mode = RampMode::Ramp;
+        bus.entry_open[1] = true;
+        bus.ramp_ready = false;
+        h.people[0].carry = Carry::Wheelchair;
+        h.seats.insert(bus.id, vec![false, true]);
+        h.stops.get_mut(&42).unwrap().buses = vec![(bus.id, true)];
+        {
+            let p = h.pax_mut(0).unwrap();
+            p.task = Task::WalkingToBus;
+            p.st = 3;
+            p.door = Some(1);
+            p.seat = Some(1);
+            p.access_phase = AccessPhase::WaitingRampBoard;
+            p.access_door = Some(1);
+        }
+        (h, bus)
+    }
+
+    fn step(h: &mut PeopleSim, bus: &BusNow) {
+        let ix = [(bus.id, 0)].into_iter().collect();
+        let world = crate::world_data::WorldData::default();
+        h.pax_task(
+            0,
+            0.1,
+            &world,
+            std::slice::from_ref(bus),
+            &ix,
+            &HashMap::new(),
+            None,
+            &mut false,
+            &mut Vec::new(),
+        );
+    }
+
+    #[test]
+    fn no_ramp_ready_no_boarding_until_it_is() {
+        let (mut h, mut bus) = at_the_door("access-board-gate");
+        step(&mut h, &bus);
+        assert_eq!(h.pax(0).unwrap().task, Task::WalkingToBus);
+        assert!(h.pax(0).unwrap().short, "held short of the door");
+        assert_eq!(h.ai_ramp_requests, [(3, "ramplift_wunsch".to_string())]);
+        bus.ramp_ready = true;
+        step(&mut h, &bus);
+        let p = h.pax(0).unwrap();
+        assert_eq!(p.task, Task::InBusToPlace);
+        assert_eq!(p.access_phase, AccessPhase::CrossingBoard);
+        assert_eq!(p.access_path, [3, 4], "in along the declared path");
+    }
+
+    #[test]
+    fn a_step_free_bus_boards_without_a_ramp_report() {
+        let (mut h, mut bus) = at_the_door("access-stepfree");
+        // step-free needs no report: gathering leaves `ramp_ready` standing true
+        Arc::get_mut(&mut bus.cabin).unwrap().ramp_mode = RampMode::StepFree;
+        bus.ramp_ready = true;
+        step(&mut h, &bus);
+        assert_eq!(h.pax(0).unwrap().task, Task::InBusToPlace);
+        assert!(h.ai_ramp_requests.is_empty(), "no ramp to ask for");
+    }
+
+    #[test]
+    fn waiting_too_long_for_the_ramp_gives_the_bay_back() {
+        let (mut h, bus) = at_the_door("access-board-timeout");
+        h.time = 100.0;
+        {
+            let p = h.pax_mut(0).unwrap();
+            p.st = 2;
+            p.access_since = Some(100.0 - RAMP_WAIT_GIVE_UP - 1.0);
+        }
+        step(&mut h, &bus);
+        let p = h.pax(0).unwrap();
+        assert_eq!(p.task, Task::WalkingToBusstop);
+        assert_eq!(p.seat, None);
+        assert_eq!(p.shunned, Some(bus.id));
+        assert_eq!(p.access_phase, AccessPhase::Idle);
+        assert_eq!(
+            h.reserve_bay(bus.id, &bus.cabin.seats.clone(), &[]),
+            Some(1),
+            "the bay is free for the next wheelchair user"
+        );
+    }
+
+    /// A one-section cabin from `cabin.cfg` text over fixed path points: 1 is the
+    /// door (-1.1, 4), 2 the aisle (-1.1, 1), 3 beside the bay (0, 0.5).
+    fn load_cabin(name: &str, cabin_cfg: &str) -> Cabin {
+        let dir = std::env::temp_dir().join(format!("omsi-acc-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("paths.cfg"),
+            "[pathpnt]\n1.1\n4\n0.4\n[pathpnt]\n-1.1\n4\n0.4\n[pathpnt]\n-1.1\n1\n0.4\n             [pathpnt]\n0\n0.5\n0.4\n[pathlink]\n1\n2\n[pathlink]\n2\n3\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("cabin.cfg"), cabin_cfg).unwrap();
+        let def = omsi_vehicle::Vehicle {
+            path: dir.join("bus.bus"),
+            passenger_cabin: Some("cabin.cfg".into()),
+            paths: Some("paths.cfg".into()),
+            accessible: Some(true),
+            accessible_ramp: Some(1),
+            ..Default::default()
+        };
+        let cabin = Cabin::load_train(&[(&def, Vec3::ZERO, f32::INFINITY, false)]).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        cabin
+    }
+
+    const BAY_CABIN: &str = "[entry]\n1\n[exit]\n1\n[passpos]\n0\n2\n0.4\n0.45\n180\n        [passpos]\n0\n0\n0.4\n0\n180\n{wheelchair}\n";
+
+    #[test]
+    fn a_declared_bay_and_path_are_put_together() {
+        let cabin = load_cabin(
+            "valid",
+            &format!("{BAY_CABIN}[wheelchair_path]\n3\n1\n2\n3\n"),
+        );
+        assert!(cabin.accessible);
+        assert_eq!(cabin.ramp_mode, RampMode::Ramp);
+        assert_eq!(cabin.ramp_trigger, "ramplift_wunsch");
+        assert!(!cabin.seats[0].wheelchair);
+        assert!(
+            cabin.seats[1].wheelchair,
+            "the {{wheelchair}} place is the bay"
+        );
+        assert_eq!(cabin.wheelchair_paths.len(), 1);
+        let path = &cabin.wheelchair_paths[0];
+        assert_eq!(path.bay, 1);
+        assert_eq!(path.points, [1, 2, 3]);
+        assert_eq!(path.entry, Some(0));
+        assert_eq!(path.exit, Some(0));
+        assert_eq!(cabin.accessible_entry(Some(1)), Some(0));
+    }
+
+    #[test]
+    fn a_bad_path_is_ignored_and_the_bay_stays() {
+        for (name, path) in [
+            // first point no door of the section
+            ("not-door", "[wheelchair_path]\n2\n2\n3\n"),
+            // last point nowhere near the bay
+            ("far", "[wheelchair_path]\n2\n1\n0\n"),
+            // a single point is no way in
+            ("short", "[wheelchair_path]\n1\n1\n"),
+            // a point the paths.cfg does not have
+            ("missing", "[wheelchair_path]\n3\n1\n2\n9\n"),
+        ] {
+            let cabin = load_cabin(name, &format!("{BAY_CABIN}{path}"));
+            assert!(cabin.seats[1].wheelchair, "{name}: the bay is still a bay");
+            assert!(
+                cabin.wheelchair_paths.is_empty(),
+                "{name}: the path is ignored, the ordinary network serves the bay"
+            );
+        }
+        // `{wheelchair}` on a seat is no bay: a wheelchair user does not sit
+        let cabin = load_cabin(
+            "seated",
+            "[entry]\n1\n[passpos]\n0\n0\n0.4\n0.45\n180\n{wheelchair}\n",
+        );
+        assert!(!cabin.seats[0].wheelchair);
+        assert!(!cabin.has_bay());
+    }
+}

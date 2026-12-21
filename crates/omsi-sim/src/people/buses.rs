@@ -61,6 +61,7 @@ impl PeopleSim {
         for (name, on) in &doors.places {
             v.set_var(name, if *on { 1.0 } else { 0.0 });
         }
+        v.set_var("PAX_Ramp_Req", if doors.ramp_req { 1.0 } else { 0.0 });
     }
 
     /// [`Self::write_door_requests`], and for the doors of `cabin` in a section that runs its
@@ -68,6 +69,12 @@ impl PeopleSim {
     /// `_Busy`, by its own count of its doors.
     pub fn write_door_requests_cabin(v: &mut VehicleInstance, doors: &DoorWants, cabin: &Cabin) {
         Self::write_door_requests(v, doors);
+        // the ramp request into a section's own scripts too: the lift may be theirs
+        for t in v.trailers.iter_mut() {
+            if let Some(run) = t.run.as_deref_mut() {
+                run.set_own("PAX_Ramp_Req", if doors.ramp_req { 1.0 } else { 0.0 });
+            }
+        }
         for (kind, list, flags, what) in [
             ("Entry", &cabin.entries, &doors.entry_req, "Req"),
             ("Exit", &cabin.exits, &doors.exit_req, "Req"),
@@ -412,6 +419,8 @@ impl PeopleSim {
                 speed,
                 entry_open,
                 exit_open,
+                ramp_ready: cv.ramp_ready,
+                ramp_anchor: cv.ramp_anchor,
                 interior: b.interior,
                 air: b.air,
                 half,
@@ -535,6 +544,8 @@ impl PeopleSim {
                     speed,
                     entry_open,
                     exit_open,
+                    ramp_ready: ramp_ready_of(&c.vehicle, &cabin),
+                    ramp_anchor: ramp_anchor_of(&c.vehicle, &cabin),
                     interior: c.vehicle.interior_light(),
                     air: CabinAir::of(&c.vehicle),
                     half,
@@ -607,6 +618,8 @@ impl PeopleSim {
             next_stop: None,
             entry_open: vec![false; cabin.entries.len()],
             exit_open: vec![false; cabin.exits.len()],
+            ramp_ready: ramp_ready_of(v, &cabin),
+            ramp_anchor: ramp_anchor_of(v, &cabin),
             walk_open: Some(walk_open),
             cabin,
             pos: v.position,
@@ -730,6 +743,8 @@ impl PeopleSim {
                 next_stop: None,
                 entry_open: vec![false; cabin.entries.len()],
                 exit_open: vec![false; cabin.exits.len()],
+                ramp_ready: ramp_ready_of(v, &cabin),
+                ramp_anchor: ramp_anchor_of(v, &cabin),
                 walk_open: Some(walk_open),
                 cabin,
                 pos: v.position,

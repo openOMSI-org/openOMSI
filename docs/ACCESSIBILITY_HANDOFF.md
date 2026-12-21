@@ -6,12 +6,21 @@ Fork PR #484, `feat/accessibility-passengers`, preserves upstream #4836 (Thibaut
 Status 2026-12-21: synced with fork main `1f35cc97` (merge commit on the branch; the two
 textual conflicts, `crates/omsi-app/src/settings.rs` and
 `crates/omsi-launcher-core/src/lib.rs`, were resolved semantically - main's defaults plus
-`pax_belongings` on by default, the launcher's moved `shared_defaults` kept). The
-`[accessible]` declaration below is implemented and documented in `docs/MODDING.md`
-("Accessible buses"). Still open: replacement prop models (below - needs a Sketchfab token
-or direct-download sources, visual calibration and screenshots), ramp/lift ready state,
-preferential seats, and Isaac's manual validation. The PR stays draft; nothing goes
-upstream until Isaac validates.
+`pax_belongings` on by default, the launcher's moved `shared_defaults` kept).
+
+Update 2026-12-21 (later): the mod-driven contract is implemented on this branch and
+documented in `docs/MODDING.md` ("Accessible buses") and `docs/FORMATS.md`: `{wheelchair}`
+bay on a standing `[passpos]` (exclusive both ways; no bay declared keeps the standing
+place by a door), `[wheelchair_path]` door-to-bay checked in `Cabin::load_train` (invalid
+path warned and ignored, bay still reservable on the ordinary network), `[accessible_ramp]`
+0/1/2 with `[accessible_platform]` and `[accessible_ramp_trigger]`, `PAX_Ramp_Req` /
+`PAX_Ramp_Ready` handshake (state machine in `crates/omsi-sim/src/people/access.rs`: wait
+at the door / in the bay, cross only still + door open + ready, 45 s timeouts, stop where
+they are if the bus moves or the door shuts), lift platform height/heading following over
+the first two path points (sideways travel not followed - documented). Still open:
+replacement prop models (below), preferential seats, and Isaac's manual validation
+(example declaration in `~/workspace/openomsi-reviews/acessibilidade-484/exemplo-acessivel/`,
+outside the repo). The PR stays draft; nothing goes upstream until Isaac validates.
 
 ## Mod-provided accessibility (primary design)
 - The vehicle mod owns accessibility hardware, its geometry, animations, controls and script state. The engine provides a documented optional capability contract, passenger pathing, reservations and boarding/exit orchestration. No synthetic lift/ramp, automatic mesh fabrication, or overriding working scripts by default.
@@ -52,5 +61,6 @@ Source pages advertise Creative Commons Attribution; confirm exact license versi
    direct `url` per model in `models.json`, so CC0/CC BY models hosted as plain GLB
    downloads need no Sketchfab token; credits take each model's `source`/`licence`.)
 4. Implement mod-driven accessibility contract and behavior in isolated commits.
-   (`[accessible]` done 2026-12-21; ramp/lift state, anchors, preferential seats open.)
+   (Done 2026-12-21: `[accessible]`, bay, path, ramp/lift handshake, platform anchor;
+   preferential seats still open.)
 5. Validate multiplayer through existing systems, then benchmark and report.

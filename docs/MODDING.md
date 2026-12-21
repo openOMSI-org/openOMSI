@@ -69,7 +69,7 @@ Each keyword is described in a section below or on its own page.
 | `[suspension]` | Leaf, air or progressive springs per axle | [Suspension](SUSPENSION.md) |
 | `[vehicle_script]` | A Lua or `.oop` script that belongs to the vehicle | [Plugins](PLUGINS.md) |
 | `[procedural_dirt_off]`, `[procedural_dirt_rate]`, `[procedural_dirt_box]` | The vehicle's road dirt: off, how fast, its layout | [Road dirt](#road-dirt) |
-| `[accessible]` | The bus is wheelchair-accessible (or declared not) | [Accessible buses](#accessible-buses) |
+| `[accessible]`, `[accessible_ramp]`, `[accessible_platform]`, `[accessible_ramp_trigger]` | The bus is wheelchair-accessible, and how a wheelchair gets in (step-free, ramp, lift) | [Accessible buses](#accessible-buses) |
 | `[damage_off]`, `[damage_stiffness]`, `[damage_max_depth]`, `[damage_no_scratches]`, `[damage_rigid]`, `[damage_glass]`, `[damage_engine]`, `[damage_engine_none]`, `[damage_engine_toughness]`, `[damage_smoke]` | How the vehicle takes realistic damage | [Damage](#damage) |
 | `[trolley_pole]`, `[trolley_rheostat]`, `[trolley_async]` | Trolley poles and electric drive | [Trolleybuses](TROLLEYBUS.md) |
 | `[rail_class]`, `[rail_power]`, `[rail_traction]`, `[rail_brake]`, `[rail_coupler]`, `[rail_body_osc]`, `[pantograph_var]`, `[pantograph_trigger]` | Rail vehicle behaviour | [Rail](RAIL.md) |
@@ -80,6 +80,7 @@ Each keyword is described in a section below or on its own page.
 |---|---|---|
 | Two extra lines after `[passpos]` | Switch a place on and off, report who sits there | [Passenger places](#passenger-places) |
 | Several `[stamper]` blocks | One validator per door | [Ticket validators](#ticket-validators) |
+| `{wheelchair}` after a standing `[passpos]`, `[wheelchair_path]` | The wheelchair bay and its dedicated way in and out | [Accessible buses](#accessible-buses) |
 
 ### Scenery objects (`.sco`)
 
@@ -105,6 +106,7 @@ Each keyword is described in a section below or on its own page.
 |---|---|---|
 | `PAX_Entry8_Open` … `PAX_Entry15_Open`, the same with `_Req` and for `PAX_Exit` | Doors 9 to 16 | [Doors](#passenger-doors) |
 | `PAX_Entry<n>_Busy`, `PAX_Exit<n>_Busy` | Someone stands in the doorway | [Doors](#passenger-doors) |
+| `PAX_Ramp_Req`, `PAX_Ramp_Ready` | The ramp or lift is asked for / reported ready | [Accessible buses](#accessible-buses) |
 | `ev_Stamper<n>`, `PAX_Stamper_Used`, `PAX_Stamper<n>_Used` | A ticket was stamped at validator *n* | [Ticket validators](#ticket-validators) |
 | `(M.V.GetRadioName)`, `(M.V.GetRadioSong)` | The radio's station and song | [Bus radio display](#bus-radio-display) |
 | `Snd_Radio_Text` | Station and song text for a radio display | [Bus radio display](#bus-radio-display) |
@@ -584,30 +586,157 @@ Passengers with belongings and mobility aids ride when **Passengers carry things
 pram, a wheelchair. A pram or a wheelchair waits standing at the stop, rides in a standing
 place by a door and presses the pram button (`door_kinderwagenwunsch`) to get off.
 
-A wheelchair user, though, only boards a bus whose mod **declares it accessible**. Declare
-it in the `.bus` file (OMSI 2 skips the keyword):
+A wheelchair user, though, only boards a bus whose mod **declares it accessible**, and
+where the mod declares how - a bay, the way to it, a ramp or lift - the passenger uses
+exactly that. Everything below is openOMSI's; OMSI 2 skips the keywords and lines, so one
+mod serves both.
+
+#### Declaring the bus accessible
+
+In the `.bus` file:
 
 ```text
 [accessible]
 1
+[accessible_ramp]
+1
 ```
 
-- `1`: this vehicle is wheelchair-accessible - step-free, or with its own ramp or lift,
-  a door a wheelchair can use and a standing place for it. The hardware, its animation and
-  its script state stay the mod's; the game invents no ramp and overrides no script. The
-  passenger presses `door_kinderwagenwunsch` as the stock buses expect.
-- `0`: declared not accessible.
+- `[accessible] 1`: this vehicle is wheelchair-accessible. `0`: declared not accessible.
 - **No `[accessible]` at all: not accessible.** A wheelchair user lets such a bus go and
   waits at the stop for the next one, however much standing room it has. This is
   deliberate: a standing place and a door alone do not prove a wheelchair can get in, and
   most existing mods declare nothing - so if your bus is accessible, say so, or wheelchair
   users will never board it.
-- Articulated buses: declare it in the section that has the accessible door and place
-  (often the rear one). One section declaring `1` makes the whole bus accessible; sections
-  declaring only `0`, or none declaring anything, make it not accessible.
-- Everybody else, prams included, boards as before; the declaration only gates
-  wheelchair boarding. In multiplayer each game reads the declaration from its own copy
-  of the mod, so nothing extra is synchronized.
+- `[accessible_ramp]` says how a wheelchair gets in: `0` step-free (level boarding; the
+  default where the keyword is absent), `1` a ramp the mod deploys, `2` a lift. Any other
+  value is warned about and taken as step-free. With `1` or `2` the passenger waits for
+  your script to report the ramp or lift ready before crossing (below); the hardware, its
+  animation and its script state stay the mod's - the game invents no ramp and overrides
+  no script.
+- `[accessible_ramp_trigger]` names the trigger fired when a wheelchair user asks for the
+  ramp or lift, boarding and getting off (at most once every 15 seconds per passenger,
+  beside the pram button). Default `ramplift_wunsch`.
+- `[accessible_platform]` names the `[mesh_ident]` of the lift platform mesh (only with
+  `[accessible_ramp] 2`): while the passenger crosses the first two points of their way
+  in or out, their height and heading follow that mesh, so a platform that rises carries
+  them. A platform that also travels sideways as it rises is not followed sideways - the
+  passenger walks its length themselves; declare path points along the platform's travel
+  so the walk and the rise meet.
+- Articulated buses: declare `[accessible]` in the section that has the accessible door
+  and bay (often the rear one). One section declaring `1` makes the whole bus accessible;
+  sections declaring only `0`, or none declaring anything, make it not accessible. The
+  ramp mode is the first accessible section's that declares one; the platform and trigger
+  come from that section, else from the first accessible section declaring each. Where
+  the bay's section runs its own scripts, `PAX_Ramp_Ready` is read from them and
+  `PAX_Ramp_Req` is written into them as well as the leading vehicle's (for a timetable
+  bus, the request reaches the leading vehicle only).
+
+#### The bay and the way to it
+
+In `passengercabin.cfg`, mark the wheelchair bay - a standing `[passpos]` (seat height 0)
+with a `{wheelchair}` line straight after it (the two script variable lines of a place
+may stand before it):
+
+```text
+[passpos]
+0.55
+-1.2
+0.35
+0
+180
+{wheelchair}
+```
+
+`[passpos]` values are x, y, z, seat height, rotation, as always; the rotation is the way
+the wheelchair faces in the bay. `{wheelchair}` marks the `[passpos]` written last and no
+other - after any other block it marks nothing. On a seated place (seat height above 0)
+it is ignored and warned about: a bay is a standing place.
+
+Declare the dedicated way in and out with `[wheelchair_path]`: a count, then that many
+`paths.cfg` point indices, from the accessible door to the bay. Getting off walks it
+reversed.
+
+```text
+[entry]
+7
+[exit]
+7
+[wheelchair_path]
+4
+7
+8
+9
+10
+```
+
+Here point 7 is the accessible door, declared as both an entry and an exit, and point 10
+stands beside the bay. The rules, checked when the cabin is put together:
+
+- At least two points: the door and the bay end.
+- Every point exists in the section's `paths.cfg`, and consecutive points are at most 3 m
+  apart - put intermediate points along the way, as the ordinary paths do.
+- The first point is an `[entry]` or `[exit]` point of the same section. That door is the
+  accessible door: a wheelchair user with this path boards and gets off by it and no
+  other, whichever side the platform is on. Declare it in both lists to bind both
+  directions; declared in one list only, that direction is bound and the other keeps its
+  ordinary door choice.
+- The last point is within 1.5 m of a `{wheelchair}` bay of the same section; the path
+  serves the nearest such bay. One path per bay; a bus with two bays declares two.
+- A path that breaks a rule is warned about in the log with its reason and ignored. The
+  bay stays reservable and the passenger then walks the ordinary path network to it - a
+  broken declaration loses the dedicated way, it never strands anybody. The same where no
+  path is declared at all.
+- On the declared path the passenger does not go to a validator or the cash desk: the
+  ticket counts as already dealt with, rather than sending a wheelchair across the
+  saloon to a machine. They do not squeeze past anybody either; other passengers make
+  room as usual.
+
+A declared bay is exclusive, in both directions:
+
+- Nobody else takes it - not a standing passenger, not a pram, not a short ride - however
+  full the bus.
+- A wheelchair user takes a bay and nothing else. Every bay taken, they wait at the stop
+  for the next accessible bus; the capacity is the number of bays. A wheelchair user is
+  likewise never put aboard a non-accessible bus, or one whose bays are all taken, when a
+  bus is seeded with riders.
+- `[accessible] 1` with **no bay declared** keeps the behaviour from before bays existed:
+  a standing place by a door of the accessible bus, the ordinary path network, the pram
+  button. Declaring a bay takes over completely.
+
+#### The ramp handshake
+
+Two script variables, both always in the program (no varlist entry needed):
+
+| Variable | Direction | Meaning |
+| --- | --- | --- |
+| `PAX_Ramp_Req` | engine → script | 1 while a wheelchair user waits for, or crosses on, this bus's ramp or lift |
+| `PAX_Ramp_Ready` | script → engine | 1: the ramp or lift is deployed and safe to cross |
+
+The sequence at a stop, boarding: the passenger reserves the bay, walks to the accessible
+door and asks - the pram button, your trigger, and `PAX_Ramp_Req` held at 1. They cross
+only with the bus still (under 0.3 m/s), the accessible door open and `PAX_Ramp_Ready` at
+1; step-free, the still bus and the open door are the whole of it. `PAX_Ramp_Req` stands
+for the whole crossing, so the script keeps the ramp deployed until the passenger is in
+the bay, then it may stow. Getting off is the same in reverse: the passenger waits **in
+the bay** - not in the aisle - until the bus stands at a stop with the door open and the
+ramp ready, and only then walks out. The bus is held meanwhile, as it is for anybody
+boarding or getting off.
+
+Your script deploys on the trigger or on `PAX_Ramp_Req`, sets `PAX_Ramp_Ready` to 1 when
+the ramp or lift is down and safe, and back to 0 when it stows. **A ramp or lift bus
+whose script never reports `PAX_Ramp_Ready` is never ready**: nobody crosses onto a ramp
+that may not be there. After 45 seconds waiting at the door the passenger gives up
+boarding - the bay is freed and they wait for the next accessible bus - and after 45
+seconds waiting in the bay to get off they stay aboard and try again at the next stop;
+they never get down without the ramp. If the bus moves or the door shuts mid-crossing,
+the passenger stops where they are until it is safe again; nobody is teleported.
+
+Everybody else, prams included, boards as before; the declaration only gates wheelchair
+boarding. In multiplayer the bus's owner simulates its passengers, each game reads the
+declaration from its own copy of the mod, and the two variables travel with the vehicle's
+script state where both sides have the same mod - no extra channel, and a client never
+claims a bay or forces a lift on another player's bus.
 
 ## Blind spot sensors: what the traffic sees
 

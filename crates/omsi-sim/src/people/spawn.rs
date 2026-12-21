@@ -119,6 +119,8 @@ impl PeopleSim {
             ai_stop_requests: Vec::new(),
             pram_request: false,
             ai_pram_requests: Vec::new(),
+            ramp_request: None,
+            ai_ramp_requests: Vec::new(),
             tickets_sold: 0,
             ticket_cash: 0.0,
             sales: Vec::new(),
@@ -949,7 +951,25 @@ impl PeopleSim {
                 break;
             };
             let mut k = k;
-            if self.people[i].carry.needs_space() && cabin.seats[k].seated {
+            if self.people[i].carry == Carry::Wheelchair && !cabin.accessible {
+                // a wheelchair user is never put aboard a bus that does not declare
+                // itself accessible, however they came to be seeded in it
+                self.people[i].carry = Carry::None;
+            } else if self.people[i].carry == Carry::Wheelchair && cabin.has_bay() {
+                // a declared bay is the wheelchair user's place, and the only one: no
+                // bay free, they ride without the wheelchair, as with no room by a door
+                match self.reserve_bay(id, &cabin.seats, &off) {
+                    Some(bay) => {
+                        self.free_seat(id, k);
+                        k = bay;
+                        if let Some(p) = self.pax_mut(i) {
+                            p.seat = Some(k);
+                            p.access_phase = AccessPhase::Riding;
+                        }
+                    }
+                    None => self.people[i].carry = Carry::None,
+                }
+            } else if self.people[i].carry.needs_space() && cabin.seats[k].seated {
                 // a pram or a wheelchair stands by a door; no such place free, they have neither
                 match self.reserve_room(id, &cabin.seats, &off, &cabin) {
                     Some(by_door) => {

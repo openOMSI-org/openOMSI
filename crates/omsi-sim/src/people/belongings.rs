@@ -266,7 +266,9 @@ mod tests {
         h.people[0].carry = Carry::Wheelchair;
         assert_eq!(for_bus(&h), Some((bus.id, crate::people::pax::Fit::Any)));
         // declared not accessible (`[accessible] 0`) resolves to the same refusal
-        assert!(!crate::people::cabin::accessible_declared([Some(false)].iter()));
+        assert!(!crate::people::cabin::accessible_declared(
+            [Some(false)].iter()
+        ));
         assert!(!crate::people::cabin::accessible_declared([None].iter()));
         assert!(crate::people::cabin::accessible_declared(
             [Some(false), Some(true)].iter()

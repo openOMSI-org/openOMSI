@@ -111,7 +111,9 @@ pub mod entry_doors;
 #[rustfmt::skip]
 pub mod pose_facts;
 
+pub mod access;
 pub mod belongings;
+pub use access::AccessPhase;
 #[rustfmt::skip]
 pub mod money;
 pub mod make_room;
@@ -165,6 +167,7 @@ mod restored_riders_tests;
 #[cfg(test)]
 mod runner_thanks_tests;
 
+use access::*;
 use avatar::*;
 use cabin::*;
 use model::*;

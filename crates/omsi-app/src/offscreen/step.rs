@@ -1100,6 +1100,11 @@ impl Offscreen<'_> {
                     p.vehicle.trigger(omsi_sim::people::belongings::PRAM_BUTTON);
                 }
             }
+            if let Some(trigger) = h.ramp_request.take() {
+                if let Some(p) = player.as_mut() {
+                    p.vehicle.trigger(&trigger);
+                }
+            }
         }
     }
 

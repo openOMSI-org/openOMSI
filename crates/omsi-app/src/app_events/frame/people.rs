@@ -361,6 +361,9 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
             if std::mem::take(&mut h.pram_request) {
                 p.vehicle.trigger(omsi_sim::people::belongings::PRAM_BUTTON);
             }
+            if let Some(trigger) = h.ramp_request.take() {
+                p.vehicle.trigger(&trigger);
+            }
             h.write_pax_vars(&mut p.vehicle);
             p.vehicle.host.humans_on_path_link = h.path_link_counts();
             p.vehicle.host.humans_on_seat = h.seat_counts();
