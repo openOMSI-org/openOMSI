@@ -879,11 +879,11 @@ impl App {
                 .unwrap_or(self.settings.max_fps)
         };
         let asked = max_fps;
-        // (a chip at its smallest render scale still short of the limit: the screen at its
-        // fastest, a late frame shows one short refresh later)
+        // (a chip short of the limit: the screen at its fastest, a late frame shows one short
+        // refresh later - an iPad at 15 ms a frame showed every 15th for 33 ms at 60 Hz)
         crate::platform::screen_rate(
             if asked >= 1000 { 0 } else { asked },
-            self.perf.governor_low > 0,
+            self.perf.governor_low > 0 || self.perf.under_limit >= 2,
         );
         // 0 = the screen's refresh rate: frames the screen never shows only heat the
         // machine (with V-sync off and no limit an M4 drew 300 frames a second in the

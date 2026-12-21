@@ -452,7 +452,7 @@ fn glass_drops(a: ptr<function, DropAcc>, b: PaneBase, p: PaneProj, w: f32, wet:
 
 // The material is a roof hatch's rain film (`MaterialExtra::roof_hatch`: `sway.w` -1, #3490).
 fn roof_hatch() -> bool {
-    return material.sway.x < 0.5 && material.sway.w < -0.5;
+    return material.sway.x < 0.5 && abs(material.sway.w + 1.0) < 0.5;
 }
 
 // The rain on a pane at a pixel (see the head of this file). `water` is the pane's
