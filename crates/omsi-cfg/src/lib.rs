@@ -782,6 +782,14 @@ fn vehicle_package(base: &Path, owner: &Path, rel: &[&str]) -> Option<String> {
     }
 }
 
+/// Does `rel` name a vehicle definition (`.bus`, `.ovh`, `.zug`)?
+fn is_vehicle_definition(rel: &[&str]) -> bool {
+    rel.last().is_some_and(|n| {
+        let n = name_key(n);
+        n.ends_with(".bus") || n.ends_with(".ovh") || n.ends_with(".zug")
+    })
+}
+
 /// The vehicle definitions (`.bus`, `.ovh`, `.zug`) lying directly in a pack folder.
 fn package_definitions(root: &Path, package: &str) -> std::collections::HashSet<String> {
     let comps: Vec<&str> = package.split('/').collect();
@@ -804,7 +812,8 @@ fn package_definitions(root: &Path, package: &str) -> std::collections::HashSet<
 /// own Citaro Facelift next to the installed one, with scripts that belong together - and
 /// taking single files from it broke the bus they did not come from (the Ahlheim Citaro's
 /// VDV and IBIS scripts ran on the wrong varlists, every display stayed dark). Such a copy
-/// is only asked for files the owner's pack does not have.
+/// is only asked for files the owner's pack does not have. (A vehicle definition it shares
+/// with the owner's pack replaces the owner's all the same: see [`resolve_path`].)
 fn overlays_package(over: &Path, owner: &Path, package: &str) -> bool {
     type Key = (PathBuf, PathBuf, String);
     static CACHE: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<Key, bool>>> =
@@ -895,7 +904,11 @@ pub fn resolve_path(base: &Path, rel: &str) -> PathBuf {
     let floor = owner_root(base, &roots).cloned();
     let owner = floor.clone().filter(|_| roots.len() > 1);
     if let Some(owner) = &owner {
-        let package = vehicle_package(base, owner, rel);
+        // A vehicle definition itself is replaced like any other file (docs/MODS.md), even by
+        // another version of its pack: the vehicle is then that version's, and its files are
+        // looked for there first (#4931). Only a vehicle the other version does not replace
+        // keeps to its own pack.
+        let package = vehicle_package(base, owner, rel).filter(|_| !is_vehicle_definition(rel));
         for r in roots.iter().take_while(|r| *r != owner) {
             // another version of the same vehicle pack does not patch this one (see
             // `overlays_package`); it is only asked below, for what this one lacks

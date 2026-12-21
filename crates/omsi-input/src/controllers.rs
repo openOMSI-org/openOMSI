@@ -1815,7 +1815,7 @@ impl Controllers {
                                 use std::hash::{DefaultHasher, Hash, Hasher};
                                 let mut id = DefaultHasher::new();
                                 (&c.name, c.hardware_id, k).hash(&mut id);
-                                (id.finish(), position)
+                                (id.finish(), (position * self.steer_gain).clamp(-1.0, 1.0))
                             });
                             set_steering(&mut out, steering, c.gamepad, wheel);
                             if !c.gamepad && takes_feedback(&steer, c.ff) {

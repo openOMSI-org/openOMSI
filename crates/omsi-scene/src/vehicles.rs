@@ -1381,6 +1381,9 @@ impl World {
             (script_slot, script_trans, rain_layer, transmap.is_some()),
             &lm_white,
         );
+        // (the transmap shares the UVs: a custom mask would repeat with the drops)
+        extra.texture_rain =
+            rain_layer && !extra.rain_film && transmap.is_none() && !self.settings.snow();
         extra.roof_hatch = extra.rain_film
             && vm.overrides.iter().filter(of_slot).any(|o| {
                 o.alphascale
@@ -2108,15 +2111,15 @@ fn slot_extra(
     // must remain overlays and must not reveal the cabin behind themselves.
     extra.glass =
         transparent_layer_hint && alpha == AlphaMode::Blend && !dirt_overlay && !rain_layer;
-    // (while it snows the film is the snow-crystal texture, drawn as it is)
-    // (all three graphics: OMSI 2's own rain, its texture sliding down the
-    // pane, looked like wet paper next to drops that bend the street)
-    // (rain quality Low: OMSI 2's own texture rain, no drops to simulate and no picture
-    // behind the glass to copy)
+    // (while it snows the film is the snow-crystal texture, drawn as it is; a custom
+    // transmap's clear areas belong to its script, as `WindowWipers::new` leaves them)
     extra.rain_film = rain_layer
         && !cx.settings.snow()
-        && !omsi_cfg::flags::OMSI_TEXTURE_RAIN.is_set()
-        && cx.settings.rain_quality() > 0;
+        && !has_transmap
+        && crate::window_wipers::procedural_wipers_enabled(
+            cx.settings.rain_quality(),
+            omsi_cfg::flags::OMSI_TEXTURE_RAIN.is_set(),
+        );
     // Some mod buses put [matl_noZcheck] on the complete body mesh.
     // That flag is for decals; on a body it disables depth writing and
     // lets the cabin bleed through the outside shell. Keep it on genuine

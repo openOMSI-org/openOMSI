@@ -318,7 +318,14 @@ impl tunnel_watch::Env for LiveTunnel {
     }
 
     fn show(&mut self, status: &tunnel_watch::TunnelStatus) {
-        self.own(|w| w.tunnel_status = status.clone());
+        self.own(|w| {
+            w.tunnel_status = status.clone();
+            if let Some(g) = &w.gateway
+                && let Ok(mut info) = g.info.lock()
+            {
+                info.badge_tunnel_url = status.public.clone().unwrap_or_default();
+            }
+        });
     }
 
     fn now(&self) -> Instant {

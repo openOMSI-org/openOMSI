@@ -1,6 +1,38 @@
 use super::Settings;
 
 #[test]
+fn traffic_schedule_defaults_to_neutral_and_closes_at_midnight() {
+    assert_eq!(
+        Settings::traffic_density_curve_from_text(""),
+        vec![
+            (0.0, 1.0),
+            (6.0, 1.0),
+            (9.0, 1.0),
+            (15.0, 1.0),
+            (18.0, 1.0),
+            (24.0, 1.0)
+        ]
+    );
+}
+
+#[test]
+fn traffic_schedule_reads_and_bounds_percentages() {
+    assert_eq!(
+        Settings::traffic_density_curve_from_text(
+            "ai_traffic_00=250\nai_traffic_06=not-a-number\nai_traffic_09=400%"
+        ),
+        vec![
+            (0.0, 2.5),
+            (6.0, 1.0),
+            (9.0, 3.0),
+            (15.0, 1.0),
+            (18.0, 1.0),
+            (24.0, 2.5)
+        ]
+    );
+}
+
+#[test]
 fn selected_frame_limit_round_trips_into_game_settings() {
     let mut ui = omsi_launcher_lib::settings_from_text(None);
     ui["max_fps"] = serde_json::json!(30);
@@ -1453,3 +1485,8 @@ fn the_mirror_panels_following_the_indicators_is_off_at_first_and_kept() {
     let text = omsi_launcher_lib::settings_to_text(&launcher, None);
     assert!(super::Settings::from_text(&text).mirror_hud_blinkers);
 }
+
+/// The settings this pack adds: sharing our bus, the cheap SSAO.
+mod pack_options;
+
+mod ai_parked;

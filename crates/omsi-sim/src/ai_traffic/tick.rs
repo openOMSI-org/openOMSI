@@ -676,7 +676,7 @@ impl TrafficSim {
         if self.cars[i].body.is_loose() {
             return Some(self.stand_loose(i));
         }
-        let (lead, player, player_standing) = self.car_lead(i, ts);
+        let (lead, player, player_standing, max_body) = self.car_lead(i, ts);
         let (lead, parked_ahead, parked_box, kerb_swerve) =
             self.kerb_and_squeeze(i, lead, &ts.by_lane);
         let (standing, obstacle_len, at_stop, keep_back) =
@@ -698,7 +698,7 @@ impl TrafficSim {
             make_way,
         } = self.steer_sideways(i, ts, &scene);
         let (way, light, yield_at) = self.right_of_way(i, ts, lead, reservations);
-        self.emergency_speed(i, &way);
+        self.speed_this_tick(i, &way, ts, lead, max_body);
         let (stop_at, why) = self.stop_points(
             i,
             ts,
@@ -717,10 +717,14 @@ impl TrafficSim {
 
     /// What car `i` follows: the car ahead (it may change lanes first), the player's bus or
     /// a LAN player's where it is in the way, another body off the lanes. Also the player's
-    /// vehicle that stands for "the player's bus" from here on, and how long it has stood.
-    fn car_lead(&mut self, i: usize, ts: &TickScene) -> (LeadOf, Option<PlayerBox>, f32) {
-        let (by_lane, feet, others, debug) = (&ts.by_lane, &ts.feet, &ts.others, ts.debug);
-        let (player, player_standing) = (ts.player, ts.player_standing);
+    /// vehicle that stands for "the player's bus" from here on, how long it has stood, and
+    /// what a lead of `usize::MAX` is (`players_lead`).
+    fn car_lead(
+        &mut self,
+        i: usize,
+        ts: &TickScene,
+    ) -> (LeadOf, Option<PlayerBox>, f32, manners::Body) {
+        let (by_lane, feet, debug) = (&ts.by_lane, &ts.feet, ts.debug);
         let ahead = self.obstacle_ahead(i, look_ahead(self.cars[i].state.speed), by_lane);
         // remember whom it lets in at a merge (a car on another lane)
         let merging = ahead
@@ -733,32 +737,8 @@ impl TrafficSim {
             })
             .map(|(_, j)| self.cars[j].id);
         self.cars[i].merge_after = merging;
-        let mut lead = ahead.map(|(l, j)| (l, Some(j)));
-        // the player's bus, wherever it overlaps this car's way, or a LAN player's (the
-        // nearest in the way stands for "the player's bus" in what follows)
-        let (mut player, mut player_standing) = (player, player_standing);
-        if let Some(p) = player.as_ref() {
-            if let Some(l) = self.player_in_way(i, p) {
-                if lead.map(|x| l.gap < x.0.gap).unwrap_or(true) {
-                    lead = Some((l, Some(usize::MAX)));
-                }
-            }
-        }
-        // (or coming to the joint where this car's lane runs into its own)
-        if let Some(l) = merging_lead(&self.net, &self.cars[i].state, &self.way_users) {
-            if lead.map(|x| l.gap < x.0.gap).unwrap_or(true) {
-                lead = Some((l, Some(usize::MAX)));
-            }
-        }
-        for (id, o) in others.iter() {
-            if let Some(l) = self.player_in_way(i, o) {
-                if lead.map(|x| l.gap < x.0.gap).unwrap_or(true) {
-                    lead = Some((l, Some(usize::MAX)));
-                    player = Some(*o);
-                    player_standing = self.others_still.get(id).copied().unwrap_or(0.0);
-                }
-            }
-        }
+        let lead = ahead.map(|(l, j)| (l, Some(j)));
+        let (mut lead, player, player_standing, max_body) = self.players_lead(i, lead, ts);
         // other vehicles' bodies in the way off the lanes
         if let Some((l, j)) = self.body_in_way(i, feet, by_lane) {
             self.cars[i].geo_block = Some(self.cars[j].id);
@@ -780,16 +760,18 @@ impl TrafficSim {
                 lead = Some((l, Some(j)));
             }
         }
-        if let Some((_, Some(j))) = lead {
+        self.cars[i].ignoring = false;
+        if let Some((l, Some(j))) = lead {
             if j < self.cars.len()
                 && self.cars[i]
                     .ignore_lead
                     .is_some_and(|(id, until)| id == self.cars[j].id && (self.time as f64) < until)
             {
+                self.cars[i].ignoring = l.gap < obstacles::IGNORE_CLOSE;
                 lead = None;
             }
         }
-        (lead, player, player_standing)
+        (lead, player, player_standing, max_body)
     }
 
     /// Parked cars: stop behind one in the lane, swerve round one at the kerb; squeeze past
@@ -1060,7 +1042,7 @@ impl TrafficSim {
         let light = if self.net.lanes[self.cars[i].state.lane].kind == LaneKind::Air {
             None
         } else {
-            self.light_stop(i, &way)
+            self.light_stop_by_law(i, &way, ts)
         };
         // (an emergency vehicle crosses against it on the movement kept for it)
         let light = self.emergency_light(i, &way, light);
@@ -1532,11 +1514,7 @@ impl TrafficSim {
                 car.state.speed = 0.0;
             }
         }
-        // edging out round something standing close ahead
-        car.state.accel_cap = car
-            .passing
-            .filter(|p| p.creep && !p.aborted && car.state.odometer < p.block + CREEP_PAST)
-            .map(|_| PULL_OUT_ACCEL);
+        car.state.accel_cap = car.creep_cap();
         let (speed_before, lane_now, s_now) = (car.state.speed, car.state.lane, car.state.s);
         if debug && car.stopped > 30.0 {
             car.holding = Some(format!(
@@ -1742,7 +1720,7 @@ impl TrafficSim {
             .filter_map(|(c, f)| {
                 let f = f.as_mut()?;
                 if let Some(wires) = trolley_wires.filter(|_| c.vehicle.supports_ai_trolley()) {
-                    c.vehicle.attach_wires(Some(wires.clone()));
+                    super::trolley_route::follow(c, wires, net);
                 }
                 Some((
                     &mut c.state,
