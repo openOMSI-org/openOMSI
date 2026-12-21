@@ -16,6 +16,7 @@ fn rider() -> Person {
         id: 1,
         ty,
         variant: 0,
+        base_variant: 0,
         position: DVec3::ZERO,
         heading: 0.0,
         lheading: 0.0,
@@ -38,7 +39,6 @@ fn rider() -> Person {
         why: "",
         puppet: None,
         remote: false,
-        carry: Default::default(),
     }
 }
 

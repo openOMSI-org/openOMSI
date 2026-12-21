@@ -280,7 +280,8 @@ impl PeopleSim {
             return false;
         }
         let state = State::Idle;
-        let Some(i) = self.spawn_as(world, pose.pos, pose.heading, state, Some(ty)) else {
+        let Some(i) = self.spawn_dressed(world, pose.pos, pose.heading, state, Some(ty), true)
+        else {
             return false;
         };
         self.next_id -= 1;
@@ -289,8 +290,6 @@ impl PeopleSim {
         p.id = id;
         p.anim = OmsiAnim::default();
         p.remote = true;
-        let (ty, age) = (p.ty.clone(), p.age);
-        self.people[i].carry = self.pick_carry(id, &ty, age);
         self.mirror_set(id, pose);
         true
     }

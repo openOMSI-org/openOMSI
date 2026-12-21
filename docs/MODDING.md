@@ -14,6 +14,17 @@ Everything on this page is an addition. A file that uses an openOMSI keyword sti
 OMSI 2, which skips lines it does not know. Extra values written after the ones OMSI 2 reads are
 ignored there too.
 
+- Weather-appropriate pedestrian clothing uses the human model's existing `.cti` clothing
+  variants. Prefix an item's name with `openomsi-weather:` and use `warm`, `cold`, `winter`,
+  `rain`, or the combined `warm-rain`, `cold-rain`, and `winter-rain` tags. Warm outfits are
+  selected at 15 °C or below, cold outfits at 5 °C or below, and winter outfits in the map's
+  winter season; rain tags are selected while rain is falling. Cold outfits can include the
+  model's warm footwear and headwear where its assets support them. A combined tag takes
+  priority, with the closest available outfit used as a fallback. Untagged items remain ordinary
+  random clothing variants. To reuse an existing variant, keep its texture mappings and rename its
+  CTC item, for example to `openomsi-weather:cold`; no replacement textures are required. These
+  items should provide complete clothing textures for that look.
+
 - File formats in detail: [File formats](FORMATS.md).
 - Installing mods and the content folder: [Mods](MODS.md).
 
@@ -69,7 +80,6 @@ Each keyword is described in a section below or on its own page.
 | `[suspension]` | Leaf, air or progressive springs per axle | [Suspension](SUSPENSION.md) |
 | `[vehicle_script]` | A Lua or `.oop` script that belongs to the vehicle | [Plugins](PLUGINS.md) |
 | `[procedural_dirt_off]`, `[procedural_dirt_rate]`, `[procedural_dirt_box]` | The vehicle's road dirt: off, how fast, its layout | [Road dirt](#road-dirt) |
-| `[accessible]`, `[accessible_ramp]`, `[accessible_platform]`, `[accessible_ramp_trigger]` | The bus is wheelchair-accessible, and how a wheelchair gets in (step-free, ramp, lift) | [Accessible buses](#accessible-buses) |
 | `[damage_off]`, `[damage_stiffness]`, `[damage_max_depth]`, `[damage_no_scratches]`, `[damage_rigid]`, `[damage_glass]`, `[damage_engine]`, `[damage_engine_none]`, `[damage_engine_toughness]`, `[damage_smoke]` | How the vehicle takes realistic damage | [Damage](#damage) |
 | `[trolley_pole]`, `[trolley_rheostat]`, `[trolley_async]` | Trolley poles and electric drive | [Trolleybuses](TROLLEYBUS.md) |
 | `[rail_class]`, `[rail_power]`, `[rail_traction]`, `[rail_brake]`, `[rail_coupler]`, `[rail_body_osc]`, `[pantograph_var]`, `[pantograph_trigger]` | Rail vehicle behaviour | [Rail](RAIL.md) |
@@ -80,7 +90,6 @@ Each keyword is described in a section below or on its own page.
 |---|---|---|
 | Two extra lines after `[passpos]` | Switch a place on and off, report who sits there | [Passenger places](#passenger-places) |
 | Several `[stamper]` blocks | One validator per door | [Ticket validators](#ticket-validators) |
-| `{wheelchair}` after a standing `[passpos]`, `[wheelchair_path]` | The wheelchair bay and its dedicated way in and out | [Accessible buses](#accessible-buses) |
 
 ### Scenery objects (`.sco`)
 
@@ -106,7 +115,6 @@ Each keyword is described in a section below or on its own page.
 |---|---|---|
 | `PAX_Entry8_Open` … `PAX_Entry15_Open`, the same with `_Req` and for `PAX_Exit` | Doors 9 to 16 | [Doors](#passenger-doors) |
 | `PAX_Entry<n>_Busy`, `PAX_Exit<n>_Busy` | Someone stands in the doorway | [Doors](#passenger-doors) |
-| `PAX_Ramp_Req`, `PAX_Ramp_Ready` | The ramp or lift is asked for / reported ready | [Accessible buses](#accessible-buses) |
 | `ev_Stamper<n>`, `PAX_Stamper_Used`, `PAX_Stamper<n>_Used` | A ticket was stamped at validator *n* | [Ticket validators](#ticket-validators) |
 | `(M.V.GetRadioName)`, `(M.V.GetRadioSong)` | The radio's station and song | [Bus radio display](#bus-radio-display) |
 | `Snd_Radio_Text` | Station and song text for a radio display | [Bus radio display](#bus-radio-display) |
@@ -578,273 +586,6 @@ seat_12_taken
 - Both are ordinary variables from the bus's varlists.
 - A place without the lines, or naming a variable the scripts do not have, is always available.
 - A blank line or the next block ends the list. OMSI 2 skips the lines.
-
-### Accessible buses
-
-Passengers with belongings and mobility aids ride when **Passengers carry things** is on
-(Options, Simulation; on by default): bags, a backpack, a suitcase, a cane, a rollator, a
-pram, a wheelchair. A pram or a wheelchair waits standing at the stop and presses the
-pram button (`door_kinderwagenwunsch`) to get off; where the bus declares a wheelchair
-bay (below) a pram rides in it until a wheelchair user needs it, and a rollator user
-sits with the rollator folded away beside them rather than walk the aisle with it.
-
-A wheelchair user, though, only boards a bus whose mod **declares it accessible**, and
-where the mod declares how - a bay, the way to it, a ramp or lift - the passenger uses
-exactly that. Everything below is openOMSI's; OMSI 2 skips the keywords and lines, so one
-mod serves both.
-
-#### Declaring the bus accessible
-
-In the `.bus` file:
-
-```text
-[accessible]
-1
-[accessible_ramp]
-1
-```
-
-- `[accessible] 1`: this vehicle is wheelchair-accessible. `0`: declared not accessible.
-- **No `[accessible]` at all: not accessible.** A wheelchair user lets such a bus go and
-  waits at the stop for the next one, however much standing room it has. This is
-  deliberate: a standing place and a door alone do not prove a wheelchair can get in, and
-  most existing mods declare nothing - so if your bus is accessible, say so, or wheelchair
-  users will never board it.
-- `[accessible_ramp]` says how a wheelchair gets in: `0` step-free (level boarding; the
-  default where the keyword is absent), `1` a ramp the mod deploys, `2` a lift. Any other
-  value is warned about and taken as step-free. With `1` or `2` the passenger waits for
-  your script to report the ramp or lift ready before crossing (below); the hardware, its
-  animation and its script state stay the mod's - the game invents no ramp and overrides
-  no script.
-- `[accessible_ramp_trigger]` names the trigger fired when a wheelchair user asks for the
-  ramp or lift, boarding and getting off (at most once every 15 seconds per passenger,
-  beside the pram button). Default `ramplift_wunsch` - the trigger of the stock MAN NL/NG
-  `ramplift.osc`, so a stock bus deploys its ramp with no declaration beyond
-  `[accessible]` itself (its own preconditions still apply: parking brake, doors in
-  manual, lift master switch; where they are not met nothing deploys and the passenger
-  gives up after 45 seconds, as below).
-- `[accessible_platform]` names the `[mesh_ident]` of the lift platform mesh (only with
-  `[accessible_ramp] 2`): while the passenger crosses the first two points of their way
-  in or out, their height and heading follow that mesh, so a platform that rises carries
-  them. A platform that also travels sideways as it rises is not followed sideways - the
-  passenger walks its length themselves; declare path points along the platform's travel
-  so the walk and the rise meet.
-- Articulated buses: declare `[accessible]` in the section that has the accessible door
-  and bay (often the rear one). One section declaring `1` makes the whole bus accessible;
-  sections declaring only `0`, or none declaring anything, make it not accessible. The
-  ramp mode is the first accessible section's that declares one; the platform and trigger
-  come from that section, else from the first accessible section declaring each. Where
-  the bay's section runs its own scripts, `PAX_Ramp_Ready` is read from them and
-  `PAX_Ramp_Req` is written into them as well as the leading vehicle's (for a timetable
-  bus, the request reaches the leading vehicle only).
-
-#### The bay and the way to it
-
-In `passengercabin.cfg`, mark the wheelchair bay - a standing `[passpos]` (seat height 0)
-with a `{wheelchair}` line straight after it (the two script variable lines of a place
-may stand before it):
-
-```text
-[passpos]
-0.55
--1.2
-0.35
-0
-180
-{wheelchair}
-```
-
-`[passpos]` values are x, y, z, seat height, rotation, as always; the rotation is the way
-the wheelchair faces in the bay. `{wheelchair}` marks the `[passpos]` written last and no
-other - after any other block it marks nothing. On a seated place (seat height above 0)
-it is ignored and warned about: a bay is a standing place.
-
-Declare the dedicated way in and out with `[wheelchair_path]`: a count, then that many
-`paths.cfg` point indices, from the accessible door to the bay. Getting off walks it
-reversed.
-
-```text
-[entry]
-7
-[exit]
-7
-[wheelchair_path]
-4
-7
-8
-9
-10
-```
-
-Here point 7 is the accessible door, declared as both an entry and an exit, and point 10
-stands beside the bay. The rules, checked when the cabin is put together:
-
-- At least two points: the door and the bay end.
-- Every point exists in the section's `paths.cfg`, and consecutive points are at most 3 m
-  apart - put intermediate points along the way, as the ordinary paths do.
-- The first point is an `[entry]` or `[exit]` point of the same section. That door is the
-  accessible door: a wheelchair user with this path boards and gets off by it and no
-  other, whichever side the platform is on. Declare it in both lists to bind both
-  directions; declared in one list only, that direction is bound and the other keeps its
-  ordinary door choice.
-- The last point is within 1.5 m of a `{wheelchair}` bay of the same section; the path
-  serves the nearest such bay. One path per bay; a bus with two bays declares two.
-- A path that breaks a rule is warned about in the log with its reason and ignored. The
-  bay stays reservable and the passenger then walks the ordinary path network to it - a
-  broken declaration loses the dedicated way, it never strands anybody. The same where no
-  path is declared at all.
-- On the declared path the passenger does not go to a validator or the cash desk: the
-  ticket counts as already dealt with, rather than sending a wheelchair across the
-  saloon to a machine. They do not squeeze past anybody either; other passengers make
-  room as usual.
-
-A declared bay is the wheelchair user's place, with a pram as its guest:
-
-- A wheelchair user takes a bay and nothing else, and has priority over a pram riding
-  in it: when they board, the pram gives way - to a free standing place by a door, else
-  to a seat with the pram folded away - and walks there while the wheelchair user takes
-  the bay. Where the bus has nowhere at all for the pram to go, nobody is put off on
-  the street: the wheelchair user waits for the next accessible bus. Every bay taken by
-  another wheelchair user, likewise; the capacity is the number of bays. A wheelchair
-  user is likewise never put aboard a non-accessible bus, or one whose bays are all
-  taken by wheelchairs, when a bus is seeded with riders.
-- A pram rides in a declared bay where one is free, as above; the bays taken, it keeps
-  the standing place by a door. No other passenger takes a bay - not a standing
-  passenger, not a short ride, not a rollator, however full the bus: a rollator user
-  sits with it folded away where a seat is free, else stands in an ordinary standing
-  place, never the bay and never the room by a door a pram or a wheelchair needs.
-- `[accessible] 1` with **no bay declared** keeps the behaviour from before bays existed:
-  a standing place by a door of the accessible bus, the ordinary path network, the pram
-  button - for a pram too. Declaring a bay takes over completely.
-
-#### The ramp handshake
-
-Two script variables, both always in the program (no varlist entry needed):
-
-| Variable | Direction | Meaning |
-| --- | --- | --- |
-| `PAX_Ramp_Req` | engine → script | 1 while a wheelchair user waits for, or crosses on, this bus's ramp or lift |
-| `PAX_Ramp_Ready` | script → engine | 1: the ramp or lift is deployed and safe to cross |
-
-The sequence at a stop, boarding: the passenger reserves the bay, walks to the accessible
-door and asks - the pram button, your trigger, and `PAX_Ramp_Req` held at 1. They cross
-only with the bus still (under 0.3 m/s), the accessible door open and `PAX_Ramp_Ready` at
-1; step-free, the still bus and the open door are the whole of it. `PAX_Ramp_Req` stands
-for the whole crossing, so the script keeps the ramp deployed until the passenger is in
-the bay, then it may stow. Getting off is the same in reverse: the passenger waits **in
-the bay** - not in the aisle - until the bus stands at a stop with the door open and the
-ramp ready, and only then walks out. The bus is held meanwhile, as it is for anybody
-boarding or getting off.
-
-Your script deploys on the trigger or on `PAX_Ramp_Req`, sets `PAX_Ramp_Ready` to 1 when
-the ramp or lift is down and safe, and back to 0 when it stows. **A ramp or lift bus
-whose script never reports ready is never ready**: nobody crosses onto a ramp
-that may not be there. After 45 seconds waiting at the door the passenger gives up
-boarding - the bay is freed and they wait for the next accessible bus - and after 45
-seconds waiting in the bay to get off they stay aboard and try again at the next stop;
-they never get down without the ramp. If the bus moves or the door shuts mid-crossing,
-the passenger stops where they are until it is safe again; nobody is teleported.
-
-#### Signals the game already recognises
-
-Most accessible mods already speak some of this vocabulary, and the game reads and fires
-it beside the contract above - on a bus declared `[accessible] 1`, nothing else needs
-changing for these to work:
-
-- **Ready, in the order believed** (any one is enough): `PAX_Ramp_Ready` at 1;
-  `ramp_pos` at 0.99 or more (the stock ramp fully down); `cp_rampa_open` at 1, or
-  `cp_rampa_l_pos` / `cp_rampa_r_pos` (or their `pos1` forms) at 0.9 or more (the
-  Brazilian manual ramp dragged open); `lift_pos_x` at 0.99 or more with `lift_pos_z`
-  down at its `lift_pos_z_limit` (within 0.03; the stock lift out and at the ground -
-  where the script reports no limit, `lift_pos_z` past 0.2 of travel). A variable your
-  varlist does not declare is never invented, and one declared but never written stays
-  at 0 and reports nothing, so a decorative lift still times out instead of boarding
-  anybody onto it.
-- **Request buttons**: a trigger named `*_pcd_request` (for example
-  `vip6_pcd_request`) is fired with the ramp ask, boarding and getting off, under the
-  same 15-second throttle - your panel LED lights as your script already expects. Where
-  it is also your `[accessible_ramp_trigger]`, it is fired once.
-- **Tip-up seats**: `klappsitz*` triggers are fired when the bay is reserved, to fold
-  the wheelchair area's seats away. Best-effort: your script may keep a seat down (its
-  occupancy guard), and boarding never waits on it.
-
-Detection never makes a bus accessible by itself. A bus with strong signs - the stock
-`ramplift.osc` or its variables, `cp_rampa_*`, a `*_pcd_request` button, ramp or lift
-geometry - but no `[accessible]` declaration earns one warning in the log when it is
-first loaded, naming what was found and suggesting `[accessible] 1` with a bay and
-path; wheelchair users still let it go until the declaration exists. A bus declaring
-`[accessible] 0` is taken at its word and not warned about.
-
-Everybody else boards as before, a pram included - it needs no declaration to ride in
-a declared bay, and gives way when a wheelchair user comes; the declaration only gates
-wheelchair boarding. In multiplayer the bus's owner simulates its passengers, each game reads the
-declaration from its own copy of the mod, and the two variables travel with the vehicle's
-script state where both sides have the same mod - no extra channel, and a client never
-claims a bay or forces a lift on another player's bus.
-
-### Passenger prop models
-
-What passengers carry - bags, a backpack, a briefcase, a suitcase, a cane, a
-rollator, a pram, a wheelchair - is drawn from models in the props folder,
-`~/.openomsi/props` (or the folder `OMSI_PROPS_DIR` names): `<piece>.glb` is a
-piece's base model and `props.json` beside it declares, per piece, the materials
-that take a colour (`tint`) and the colours drawn among (`colours`, linear RGB).
-A piece with no model there is drawn with simple shapes, and with no folder at
-all everything is - the models are purely how it looks, never how anybody
-behaves.
-
-Extra models of a piece are drop-in variants: no JSON edit, no registration.
-To add one, in three steps:
-
-1. Make the model a `.glb` in metres, at its real size, already in the piece's
-   frame (the table below): the game does not rescale, turn or re-anchor it.
-   In glTF coordinates (y up) the piece faces -z; the game reads that as
-   x right, y forward, z up. Keep it light - the stock pack's pieces are
-   600 to 3000 triangles, textures at most 512 px, embedded or beside the file.
-2. Name it `<piece>__<variant>.glb` - the piece's name, two underscores, then
-   any variant name: `wheelchair__esportiva.glb`, `pram__gemeo.glb`,
-   `backpack__couro.glb`. The pieces are `handbag`, `shoppingbag`, `briefcase`,
-   `backpack`, `suitcase`, `cane`, `rollator`, `pram` and `wheelchair`.
-3. Drop it into the props folder and start the game. The folder is scanned
-   once at the start; the variant joins the piece's rotation beside the base
-   model (a variant without a base model rotates alone), each person getting
-   the variant their id picks - the same person, the same variant, on every
-   computer in a LAN game with the same pack.
-
-For example, `~/.openomsi/props/wheelchair__esportiva.glb` beside the pack's
-`wheelchair.glb` makes some wheelchair users ride the sports chair and the
-rest the base one, from the next start, with nothing else changed.
-
-| Piece | Height (m) | Anchor: where the origin is, and which way it faces |
-| --- | ---: | --- |
-| `wheelchair` | 0.92 | `seat`: the floor under the middle of the seat (seat itself about 0.50 up), facing forward, push rims and backrest behind |
-| `pram` | 1.03 | `grips`: the floor under the middle of the push bar (bar about 1.00 up), the pram in front of the bar |
-| `rollator` | 0.89 | `grips`: the floor under the middle of the grips (grips about 0.86 up), the frame in front |
-| `cane` | 0.90 | `cane`: the grip at the origin, the shaft straight down from it |
-| `backpack` | 0.45 | `back`: on the wearer's back between the shoulder blades, about 0.15 below the top, the body behind the origin |
-| `shoppingbag` | 0.42 | `top`: the top middle, where the hand holds it, the bag hanging below |
-| `handbag` | 0.42 | `top`: the top middle, where the hand holds it, the bag hanging below |
-| `briefcase` | 0.34 | `top`: the top middle, at the handle, the case hanging below |
-| `suitcase` | 0.96 | `handle`: the floor under the pulled-out handle (handle top at the height), the case behind the handle |
-
-Height, anchor and facing are the model's own, as in the table - `props.json`
-declares only colours at run time. A variant takes its piece's `tint` and
-`colours` unless `props.json` declares its own under its file stem, which then
-wins:
-
-```json
-{
-  "wheelchair": { "tint": [0], "colours": [[0.2, 0.2, 0.25]] },
-  "wheelchair__esportiva": { "tint": [1, 3], "colours": [[0.7, 0.1, 0.1]] }
-}
-```
-
-A file that does not parse, names no known piece (`skateboard.glb`) or has an
-empty variant (`wheelchair__.glb`) is warned about in the log and ignored; the
-rest of the pack, and the made-up shapes for pieces without a model, carry on
-as before. An old pack with only the base models needs no change. Mind the
-licence of a model you pass on, and credit its author beside it, as the stock
-pack does in its `CREDITS.txt`.
 
 ## Blind spot sensors: what the traffic sees
 

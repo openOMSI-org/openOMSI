@@ -58,6 +58,11 @@ impl std::ops::DerefMut for Humans {
 }
 
 impl Humans {
+    /// Apply the session's outside weather and season to pedestrian clothing.
+    pub fn set_clothing_conditions(&mut self, conditions: omsi_sim::human::ClothingConditions) {
+        self.sim.set_clothing_conditions(conditions);
+    }
+
     /// The passenger settings, handed over the same way wherever the people are made (single
     /// player, LAN, online room, offscreen) and when the options change in the game.
     /// `transfers` says whether connections are allowed in this session at all. `map` lets a
@@ -93,7 +98,6 @@ impl Humans {
         self.rear_door_boarding = s.rear_door_boarding;
         self.stand_chance = s.standing_chance;
         self.short_rides_stand = s.pax_short_rides_stand;
-        self.belongings = s.pax_belongings;
         self.voices = match s.pax_voices.as_str() {
             "off" => 2,
             "tickets" => 1,

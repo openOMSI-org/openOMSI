@@ -55,9 +55,6 @@ pub struct DoorWants {
     /// The occupancy variables the `[passpos]` places name (#721): whether somebody is on
     /// each.
     pub places: Vec<(String, bool)>,
-    /// `PAX_Ramp_Req`: a wheelchair user waits for, or crosses on, this bus's ramp or
-    /// lift. Held the whole crossing, so the script keeps it deployed.
-    pub ramp_req: bool,
 }
 
 /// Sale events to play money sounds
@@ -123,6 +120,8 @@ pub struct Person {
     pub ty: Arc<HumanType>,
     /// Clothing variant (`HumanType::variant_texture`).
     pub variant: usize,
+    /// The randomly selected everyday variant to return to when weather clothing no longer applies.
+    pub base_variant: usize,
     pub position: DVec3,
     pub heading: f64,
     /// Heading in the bus frame while inside one.
@@ -166,8 +165,6 @@ pub struct Person {
     pub puppet: Option<Puppet>,
     /// LAN play: one of the host's people, drawn where the host says (`mirror_set`).
     pub remote: bool,
-    /// What they carry or move with (`belongings`).
-    pub carry: Carry,
 }
 
 impl Person {
@@ -261,6 +258,15 @@ pub type WallCell = (f64, Vec<(Block, f64, f64)>);
 pub struct PeopleSim {
     pub types: Vec<Arc<HumanType>>,
     pub people: Vec<Person>,
+    pub clothing_conditions: ClothingConditions,
+    /// Other conditions asked for, and since when (`time`): taken only once they have lasted
+    /// `CLOTHING_SETTLE` seconds, so rain that starts and stops does not dress the crowd
+    /// back and forth.
+    pub clothing_wanted: Option<(ClothingConditions, f64)>,
+    /// People may still wear what the conditions before asked for: changed a few at a time.
+    pub clothing_dirty: bool,
+    /// Whether real conditions have been given yet (the first are taken as they are).
+    pub clothing_known: bool,
     pub rng: u64,
     pub next_id: u32,
     /// Seconds since the start.
@@ -330,18 +336,6 @@ pub struct PeopleSim {
     /// the app each frame): a bus's script responds to its own request, so the scripts
     /// that check `haltewunsch` (e.g. `NSAC_City_2Door.bus`) open the exit.
     pub ai_stop_requests: Vec<u64>,
-    /// A rider with a pram or a wheelchair pressed the pram button of the player's bus (the
-    /// app fires the stock door scripts' `door_kinderwagenwunsch`), and the timetable buses
-    /// whose riders did.
-    pub pram_request: bool,
-    pub ai_pram_requests: Vec<u64>,
-    /// A wheelchair user asked the player's bus for its ramp or lift: the triggers to
-    /// fire - the one the mod names (`[accessible_ramp_trigger]`, else the stock
-    /// `ramplift_wunsch`), any `*_pcd_request` request button it already has, and
-    /// `klappsitz*` tip-up seats when the bay is reserved. The timetable buses whose
-    /// riders asked, likewise.
-    pub ramp_request: Vec<String>,
-    pub ai_ramp_requests: Vec<(u64, String)>,
     /// Tickets sold at the cash desk this session and what they were worth.
     pub tickets_sold: u32,
     /// How many of the sales above were fares paid without a ticket (#2742).
@@ -483,9 +477,6 @@ pub struct PeopleSim {
     pub transfer_percent: f32,
     /// Compute visual-only boarding signals when requested by this client.
     pub visual_hailing: bool,
-    /// People carry bags and suitcases, push prams, walk with canes and rollators and use
-    /// wheelchairs (`belongings`). Set by the app from the settings.
-    pub belongings: bool,
     /// Optional visual-only response to an approaching full bus.
     pub visual_full_bus_reaction: bool,
     pub bad_driving: bool,
