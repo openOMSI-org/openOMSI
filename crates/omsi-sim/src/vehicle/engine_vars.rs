@@ -158,6 +158,23 @@ mod tests {
         assert_eq!(v.var("Cabinair_absHum"), Some(4.0));
     }
 
+    /// A heating script whose macros no script calls (the London Citybus EvoCiti's
+    /// `heizung.osc`) keeps no cabin air: the engine's does, and the cabin is not left at
+    /// 0 °C (#4398).
+    #[test]
+    fn a_heating_script_nobody_calls_leaves_the_cabin_air_to_the_engine() {
+        let mut v = crate::timetable_run::tests::script_test_vehicle(
+            "{frame}\n(L.L.engine_n) (S.L.engine_n)\n{end}\n{macro:heizung_frame}\n(L.L.Cabinair_Temp) 1 + (S.L.Cabinair_Temp)\n{end}\n",
+            "Cabinair_Temp\nengine_n\n",
+            "",
+        );
+        assert!(v.scripted_cabin_air().is_none());
+        v.host.temperature = 5.0;
+        v.update(1.0);
+        let t = v.var("Cabinair_Temp").unwrap();
+        assert!((14.0..=25.0).contains(&t), "the engine's heated cabin: {t}");
+    }
+
     #[test]
     fn cabin_temperature_updates_independently_scripted_sections() {
         let mut v = VehicleInstance::new(

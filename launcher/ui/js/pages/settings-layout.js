@@ -1,6 +1,6 @@
 const groups = {
   graphics: [
-    ['display', 'Display', 'fullscreen fullscreen_resolution resolution vsync max_fps graphics_api sim_thread'],
+    ['display', 'Display', 'fullscreen fullscreen_resolution resolution vsync max_fps min_fps graphics_api sim_thread'],
     ['quality', 'Quality', 'graphics @preset msaa upscaler @nvidia_dlss_install upscale_quality fsr_quality fsr_sharpness dlss_sharpness render_scale anisotropy detail_textures ground_bump led_glow led_mips'],
     ['lighting', 'Lighting', 'ray_tracing shadow_size ssao shadows shadow_casters shadow_distance brightness night_brightness nightmap_glow shadow_blobs reflections road_glare traffic_headlights street_light light_shadows light_glow puddles'],
     ['weather', 'Weather & effects', 'clouds sun_glow cloud_quality cloud_shadows rain_quality vehicle_smoke window_frost windy_trees stars_twinkle detailed_trees road_snow'],

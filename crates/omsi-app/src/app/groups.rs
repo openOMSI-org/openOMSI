@@ -174,6 +174,8 @@ pub(crate) struct PerfState {
     pub(crate) governor: (f32, u32, f32),
     /// Readings in a row at the smallest render scale still waiting for the card.
     pub(crate) governor_low: u32,
+    /// Readings in a row under the frame limit (two: the screen at its fastest, see `frame_pace`).
+    pub(crate) under_limit: u8,
     /// Cumulative presentation wait at the previous frame, independent of OMSI_PROFILE.
     pub(crate) governor_wait_prev: f64,
     /// OMSI_PROFILE: the first frame of play (the map loaded), which the warm-up counts from.
@@ -200,6 +202,7 @@ pub(crate) struct PerfState {
     pub(crate) bench: omsi_bench::BenchLog,
     pub(crate) texture_cut_at: Option<Instant>,
     pub(crate) optimiser: crate::optimiser::Optimiser,
+    pub(crate) min_fps: crate::min_fps::MinFps,
 }
 
 impl PerfState {
@@ -223,6 +226,7 @@ impl PerfState {
             worst_ms: 0.0,
             governor: (0.0, 0, 0.0),
             governor_low: 0,
+            under_limit: 0,
             governor_wait_prev: 0.0,
             play_started: None,
             cpu_mark: None,
@@ -240,6 +244,7 @@ impl PerfState {
             ),
             texture_cut_at: None,
             optimiser: Default::default(),
+            min_fps: Default::default(),
         }
     }
 }
@@ -258,17 +263,13 @@ pub(crate) struct GfxState {
     pub(crate) streamer: Option<tiles::Streamer>,
     /// The window spans the triple screen's three monitors: fullscreen would shrink it to one.
     pub(crate) spanned: bool,
-    /// Mirror pictures due (see `MIRROR_RATE`), and which mirror is next.
+    /// Mirror pictures due (see `MIRROR_RATE`).
     pub(crate) mirror_budget: f32,
     /// The frame time the mirrors' count a frame follows (see `mirror_updates`).
     pub(crate) mirror_dt: f32,
     pub(crate) mirrors_seen: usize,
     /// Mirror pictures the last redraw took, for the performance details line.
     pub(crate) mirrors_drawn: usize,
-    pub(crate) mirror_turn: usize,
-    /// Pictures still owed after a turn drew the mirrors one of them shows (#4341): they count
-    /// against the next frames' redraw budget, not just the mirror that took the turn.
-    pub(crate) mirror_debt: usize,
     /// The mirrors the panels show, drawn every frame (kept for its room).
     pub(crate) mirror_panel_cams: Vec<usize>,
     /// With no real-time reflections: the bus whose mirrors are frozen (see

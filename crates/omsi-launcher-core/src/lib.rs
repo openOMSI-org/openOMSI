@@ -30,6 +30,7 @@ pub mod map_uses;
 mod milezero_settings;
 mod setting_defaults;
 use setting_defaults::{added_switch, shared_defaults};
+pub mod min_fps;
 pub mod mods;
 pub mod optimise;
 pub mod plugin_catalog;
@@ -3276,6 +3277,13 @@ pub fn shadow_distance(x: &str) -> &'static str {
     }
 }
 
+/// The frame rate the game keeps by lowering the picture's quality (`0`: off).
+fn min_fps(x: &str) -> i64 {
+    x.trim()
+        .parse::<f64>()
+        .map_or(0, |x| (x as i64).clamp(0, 240))
+}
+
 /// The enhanced clouds' quality: `low`, else `high` (as the game's `settings::cloud_quality`).
 fn cloud_quality(x: &str) -> &'static str {
     if x.trim().eq_ignore_ascii_case("low") {
@@ -3526,7 +3534,7 @@ fn finite_in(val: &str, def: f64, max: f64) -> f64 {
 }
 
 pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
-    let mut v = json!({ "msaa": 2, "anisotropy": 8, "ssao": true, "ssao_cheap": false, "shadows": true, "shadow_size": 2048, "navigator": true, "ui_opacity": 0.85, "navigator_corner": "bottom-left", "boarding": "auto", "detail_textures": true, "exact_fare": true, "enhanced": false, "graphics": "vanilla_plus", "fullscreen": false, "vsync": true, "volume": 0.6, "drive_keys": "simple", "shortcuts": "", "render_scale": "auto", "view_distance": "auto", "language": "ENG", "video_memory": 0, "texture_compression": true, "gpu_texture_compression": true, "chat": true, "tooltips": true, "name_tags": true, "show_fps": false, "clouds": true, "cloud_quality": "high", "rain_quality": "high", "pax_density": 1.0, "vol_ai": 1.0, "vol_scenery": 1.0, "ambient": true, "vol_ambient": 0.8, "mirror_size": 256, "doppler": true, "driver": true, "max_fps": 0, "min_obj_size": 0.013, "max_obj_dist": "auto" });
+    let mut v = json!({ "msaa": 2, "anisotropy": 8, "ssao": true, "ssao_cheap": false, "shadows": true, "shadow_size": 2048, "navigator": true, "ui_opacity": 0.85, "navigator_corner": "bottom-left", "boarding": "auto", "detail_textures": true, "exact_fare": true, "enhanced": false, "graphics": "vanilla_plus", "fullscreen": false, "vsync": true, "volume": 0.6, "drive_keys": "simple", "shortcuts": "", "render_scale": "auto", "view_distance": "auto", "language": "ENG", "video_memory": 0, "texture_compression": true, "gpu_texture_compression": true, "chat": true, "tooltips": true, "name_tags": true, "show_fps": false, "clouds": true, "cloud_quality": "high", "rain_quality": "high", "pax_density": 1.0, "vol_ai": 1.0, "vol_scenery": 1.0, "ambient": true, "vol_ambient": 0.8, "mirror_size": 256, "doppler": true, "driver": true, "max_fps": 0, "min_fps": 0, "min_obj_size": 0.013, "max_obj_dist": "auto" });
     v["rear_door_boarding"] = json!(false);
     // (#2037: five speakers for the [3d] sounds - set apart, the `json!` above is already as
     // deep as the macro may go)
@@ -3961,6 +3969,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
                 ))
             }
             "max_fps" => v[&k] = json!(val.parse::<f64>().map(|x| x as i64).unwrap_or(0)),
+            "min_fps" => v[&k] = json!(min_fps(val)),
             "sound_maxcount" => v[&k] = json!(val.trim().parse::<i64>().unwrap_or(200)),
             "max_obj_dist" => {
                 v[&k] = if val.eq_ignore_ascii_case("auto") {
@@ -5258,6 +5267,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     text.push_str(&resolution_setting_line(v, "resolution"));
     text.push_str(&resolution_setting_line(v, "fullscreen_resolution"));
     text.push_str(&gpu_texture_settings(v));
+    text.push_str(&format!("min_fps={}\n", n("min_fps", 0).clamp(0, 240)));
     text.push_str(&format!(
         "cloud_quality={}\n",
         cloud_quality(

@@ -569,7 +569,10 @@ impl Offscreen<'_> {
                         world,
                         p,
                         lighting,
-                        MirrorPick::Turn(k, &[]),
+                        MirrorPick::Turns {
+                            budget: 1,
+                            skip: &[],
+                        },
                         None,
                         &[],
                     );

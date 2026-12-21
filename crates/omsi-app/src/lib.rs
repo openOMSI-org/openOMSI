@@ -187,7 +187,9 @@ mod trolley_hands;
 mod trolley_mouse;
 pub(crate) mod trolley_net;
 #[rustfmt::skip]
+mod min_fps;
 mod optimiser;
+mod session_log;
 #[rustfmt::skip]
 use omsi_scene::route_arrows;
 #[rustfmt::skip]
@@ -773,8 +775,6 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             mirror_dt: 0.0,
             mirrors_seen: 2,
             mirrors_drawn: 0,
-            mirror_turn: 0,
-            mirror_debt: 0,
             mirror_panel_cams: Vec::new(),
             frozen_mirrors: None,
             mirror_hud: Default::default(),
