@@ -63,6 +63,7 @@ fn decimal_comma(lang: &str) -> bool {
             | "hu"
             | "be"
             | "kk"
+            | "bg"
             | "id"
             | "vi"
             | "ka"
