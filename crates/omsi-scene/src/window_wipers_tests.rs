@@ -543,14 +543,15 @@ fn manual_snow_removal_works_without_procedural_rain_masks() {
         snow_pane_cover: 1.0,
     };
     let pane = &wipers.snow_panes[0];
-    assert_eq!(pane.material(false, wipers.snow_pane_cover), 2);
-    assert_eq!(pane.material(true, wipers.snow_pane_cover), 1);
+    assert_eq!((pane.material(false), pane.material(true)), (2, 1));
+    assert_eq!(pane.snow_share(wipers.snow_pane_cover), 1.0);
     wipers.clear_snow();
-    assert_eq!(wipers.snow_pane_cover, 0.0);
-    assert_eq!(
-        wipers.snow_panes[0].material(false, wipers.snow_pane_cover),
-        1
-    );
+    // cleared glass shows nothing in the frost, not the film's water drops, and the snow
+    // comes back little by little
+    let pane = &wipers.snow_panes[0];
+    assert_eq!(pane.material(false), 2);
+    assert_eq!(pane.snow_share(wipers.snow_pane_cover), 0.0);
+    assert_eq!(pane.snow_share(0.3), 0.3);
     assert!(wipers.textures().next().is_none());
     assert_eq!(wipers.materials().collect::<Vec<_>>(), [2]);
 }

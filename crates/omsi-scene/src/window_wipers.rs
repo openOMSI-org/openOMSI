@@ -184,12 +184,14 @@ fn rain_film_slot(
 }
 
 impl SnowPane {
-    fn material(&self, liquid: bool, cover: f32) -> MaterialId {
-        if liquid || cover < 0.5 {
-            self.rain
-        } else {
-            self.snow
-        }
+    fn material(&self, liquid: bool) -> MaterialId {
+        if liquid { self.rain } else { self.snow }
+    }
+
+    /// How much of its script's wetness the pane shows as snow: what has gathered since it was
+    /// cleared by hand, and nothing under another layer (`under_layers`).
+    fn snow_share(&self, cover: f32) -> f32 {
+        if self.under { 0.0 } else { cover }
     }
 }
 
@@ -535,23 +537,19 @@ impl WindowWipers {
         }
         for pane in &self.snow_panes {
             let inst = instances[pane.mesh];
-            let material = pane.material(liquid, self.snow_pane_cover);
+            let material = pane.material(liquid);
             if scene.instances[inst].materials.get(pane.slot) != Some(&material) {
                 renderer.set_material(scene, inst, pane.slot, material);
             }
-            // (the snow lies once, on the outer layer: see `under_layers`)
-            if !liquid && pane.under {
+            let share = pane.snow_share(self.snow_pane_cover);
+            if !liquid && share < 1.0 {
                 let mut alpha = scene.instances[inst].slot_alpha.clone();
-                if alpha.get(pane.slot).is_some_and(|a| *a != 0.0) {
-                    alpha[pane.slot] = 0.0;
+                let props = &vehicle.mesh_props[pane.mesh];
+                let wanted = props.slot_alpha.get(pane.slot).copied().unwrap_or(1.0) * share;
+                if alpha.get(pane.slot).is_some_and(|a| *a != wanted) {
+                    alpha[pane.slot] = wanted;
                     let visible = scene.instances[inst].visible;
-                    renderer.set_params(
-                        scene,
-                        inst,
-                        &alpha,
-                        visible,
-                        &vehicle.mesh_props[pane.mesh].slot_uv,
-                    );
+                    renderer.set_params(scene, inst, &alpha, visible, &props.slot_uv);
                 }
             }
         }
