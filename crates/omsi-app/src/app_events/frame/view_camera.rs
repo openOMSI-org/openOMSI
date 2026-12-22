@@ -174,11 +174,10 @@ impl App {
                     && !self.menus.navigator.as_ref().is_some_and(|n| n.map_open())
                     && self.photo.is_none()
                     && matches!(self.view.as_str(), "driver" | "outside" | "pax");
-                let (delta, offset) = self.input.touch.camera_step(
-                    dt,
-                    self.settings.touch_camera_return,
-                    active,
-                );
+                let (delta, offset) =
+                    self.input
+                        .touch
+                        .camera_step(dt, self.settings.touch_camera_return, active);
                 if delta != 0.0 || offset != 0.0 {
                     self.cam.f1_reset = None;
                 }
