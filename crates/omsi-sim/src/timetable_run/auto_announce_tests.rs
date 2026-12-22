@@ -501,8 +501,11 @@ fn jinhe_city_g91_advances_through_every_stop_on_plain_ibis_vor() {
 
     // (EVEND-style IBIS: `IBIS_vor` only increments `IBIS_busstop`, no `IBIS_vor_stumm`)
     let script = "{trigger:IBIS_vor}\n(L.L.IBIS_busstop) 1 + (S.L.IBIS_busstop)\n{end}\n";
-    let mut bus =
-        crate::timetable_run::tests::script_test_vehicle(script, "IBIS_RouteIndex\nIBIS_busstop\n", "");
+    let mut bus = crate::timetable_run::tests::script_test_vehicle(
+        script,
+        "IBIS_RouteIndex\nIBIS_busstop\n",
+        "",
+    );
     bus.set_var("IBIS_RouteIndex", 0.0);
     bus.set_var("IBIS_busstop", 0.0);
     bus.position = glam::DVec3::new(0.0, 0.0, 0.0);
