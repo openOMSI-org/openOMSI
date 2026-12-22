@@ -141,37 +141,6 @@ fn a_list_shows_its_lines_or_says_why_it_is_empty() {
 }
 
 #[test]
-fn the_vehicles_to_place_stand_under_their_manufacturers() {
-    crate::with_test_language("ENG", || {
-        let mut app = app();
-        for (name, file, maker, ty) in [
-            ("SD200", "a.bus", "MAN", "SD_200"),
-            ("SD202", "b.bus", "MAN", "SD_202"),
-            ("O405", "c.bus", "Mercedes", ""),
-            ("X", "d.bus", "", ""),
-        ] {
-            app.menus.vehicle_list.push((name.into(), file.into()));
-            app.menus
-                .vehicle_meta
-                .insert(file.into(), (maker.into(), ty.into()));
-        }
-        assert_eq!(
-            listed(&app, ListKind::PlaceMaker),
-            "Search... = search\nMAN  (2 models) = maker man\nMercedes  |  O405 = bus c.bus\nUnknown manufacturer  |  X = bus d.bus\nBack = back"
-        );
-        assert_eq!(
-            listed(&app, ListKind::PlaceType("man".into())),
-            "Search... = search\nSD = #\n200 = bus a.bus\n202 = bus b.bus\nBack = back"
-        );
-        app.menus.menu_search = "sd".into();
-        assert_eq!(
-            listed(&app, ListKind::PlaceMaker),
-            "Search...: sd = search\nMAN  |  SD 200 = bus a.bus\nMAN  |  SD 202 = bus b.bus\nBack = back"
-        );
-    });
-}
-
-#[test]
 fn a_line_leads_to_the_next_list() {
     let mut app = app();
     let s = |t: &str| t.to_string();
@@ -195,15 +164,10 @@ fn a_line_leads_to_the_next_list() {
         (
             ListKind::PlaceMaker,
             "maker man",
-            Some(ListKind::PlaceType(s("man"))),
+            Some(ListKind::PlaceMaker),
         ),
         (
             ListKind::PlaceMaker,
-            "bus a.bus",
-            Some(ListKind::PlaceLivery(s("a.bus"))),
-        ),
-        (
-            ListKind::PlaceType(s("man")),
             "bus a.bus",
             Some(ListKind::PlaceLivery(s("a.bus"))),
         ),

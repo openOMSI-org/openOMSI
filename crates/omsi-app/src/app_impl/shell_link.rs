@@ -429,7 +429,6 @@ mod pause_navigation_tests {
         for kind in [
             ListKind::Liveries,
             ListKind::PlaceMaker,
-            ListKind::PlaceType("maker".into()),
             ListKind::PlaceLivery("bus".into()),
             ListKind::PlaceHof("bus".into(), "paint".into()),
         ] {

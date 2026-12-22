@@ -13,10 +13,9 @@ pub(super) fn back(app: &mut App, kind: &ListKind) -> Option<ListKind> {
         ListKind::Tours(..) => Some(ListKind::Lines),
         ListKind::Events => Some(ListKind::Keyboard(0)),
         ListKind::Keyboard(_) => Some(ListKind::Controls),
-        ListKind::PlaceType(_)
-        | ListKind::PlaceLivery(_)
-        | ListKind::PlaceHof(..)
-        | ListKind::PlacePlate(..) => Some(place_quick::back(app, kind)),
+        ListKind::PlaceLivery(_) | ListKind::PlaceHof(..) | ListKind::PlacePlate(..) => {
+            Some(place_quick::back(kind))
+        }
         ListKind::AdminPlayers | ListKind::AdminClassic => Some(ListKind::Admin),
         ListKind::AdminPlayer(_) => Some(ListKind::AdminPlayers),
         ListKind::AdminConfirm(_, t) => Some(ListKind::AdminPlayer(*t)),

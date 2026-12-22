@@ -105,6 +105,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **"Place a vehicle..." takes fewer steps**: *Place a vehicle* puts it down as soon as the bus is
   chosen (a random livery, the map's depot file, an automatic number plate), the buses starred in the
   launcher come first, the liveries can be searched, and *Back* returns to the step before.
+- **The buses to place stand under their makes, as in the launcher**: *Place a vehicle* opens a make in
+  place to its models and versions, in the launcher's order, with your depot and your starred buses in
+  sections of their own above. A search shows what it found under the makes, and *Back* from the livery
+  finds the list as you left it.
 - **The same settings in the game and in the launchers**: the game's menu has the touch pedals and
   doors, the AI drivers, rear door boarding, the shadow distance and the navigator's size; the
   launcher has the game's sound, cab, announcement and downpour settings; the Mac, iPhone and iPad
