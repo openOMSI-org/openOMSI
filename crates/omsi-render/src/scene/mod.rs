@@ -24,6 +24,7 @@ pub(crate) struct InstanceBounds {
     pub(crate) centre: Vec3,
     pub(crate) radius: f32,
     pub(crate) scale: f32,
+    pub(crate) unmirrored: bool,
 }
 
 impl InstanceBounds {
@@ -33,12 +34,17 @@ impl InstanceBounds {
             centre: transform.transform_point3(mesh.bounds_center),
             radius: mesh.bounds_radius * scale,
             scale,
+            unmirrored: unmirrored(transform),
         }
     }
 }
 
 pub(crate) const CULL_BLOCK: usize = 128;
 pub(crate) const CULL_BLOCK_REBUILDS: usize = 8;
+
+pub(crate) fn unmirrored(transform: Mat4) -> bool {
+    glam::Mat3::from_mat4(transform).determinant() > 0.0
+}
 
 pub(crate) fn transform_scale(transform: Mat4) -> f32 {
     transform

@@ -696,7 +696,7 @@ impl Renderer {
         // Only mutually blended draws change composition order here. Opaque depth
         // remains authoritative; the EN92/O530 silhouette A/B was pixel-identical.
         let near_by_origin = if self.blend_by_origin {
-            HashMap::new()
+            Default::default()
         } else {
             nearest_by_origin(blended.iter().filter_map(|&i| {
                 let inst = &scene.instances[i];

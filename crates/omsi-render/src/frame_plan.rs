@@ -16,8 +16,8 @@ pub(crate) fn origin_key(origin: DVec3) -> [u64; 3] {
 /// window nearest the camera). Full coordinates and the existing float equality apply.
 pub(crate) fn nearest_by_origin(
     items: impl IntoIterator<Item = (DVec3, f32)>,
-) -> HashMap<[u64; 3], f32> {
-    let mut out: HashMap<[u64; 3], f32> = HashMap::new();
+) -> hashbrown::HashMap<[u64; 3], f32> {
+    let mut out: hashbrown::HashMap<[u64; 3], f32> = Default::default();
     for (origin, d) in items {
         // NaN origins never compared equal in the old lookup either.
         if origin.is_nan() {
@@ -463,9 +463,16 @@ pub(crate) fn dirt_draw(plain: bool, vehicle_part: bool, dirt_on: bool) -> bool 
 /// of a night's blended draws are plain, and the full shader's registers cost them waves).
 /// Outside Enhanced a `[matl_envmap]` is rich as well: `RICH` holds the reflection there.
 pub(crate) fn plain_material(kind: u8, material: &Material, look: Look) -> bool {
-    let u = &material.uniform;
-    let mirrors = look != Look::Enhanced && u.params2[1] > 0.0;
-    kind != PIPE_SURFACE_DEPTH && !mirrors && !u.is_rich_in(look == Look::Classic)
+    debug_assert_eq!(material.plain, plain_looks(&material.uniform));
+    kind != PIPE_SURFACE_DEPTH && material.plain[look as usize]
+}
+
+/// `Material::plain`: worked out once, as it reads the whole uniform.
+pub(crate) fn plain_looks(u: &MaterialUniform) -> [bool; 3] {
+    [Look::Classic, Look::Plain, Look::Enhanced].map(|look| {
+        let mirrors = look != Look::Enhanced && u.params2[1] > 0.0;
+        !mirrors && !u.is_rich_in(look == Look::Classic)
+    })
 }
 
 /// The pipeline of a main-pass batch (`DrawItem::pipe`).
@@ -500,7 +507,11 @@ pub(crate) fn culls_back_faces(scene: &Scene, inst: &Instance) -> bool {
     static NO_CULL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     scene.meshes[inst.mesh].one_sided
         && !*NO_CULL.get_or_init(|| omsi_cfg::flags::OMSI_NO_CULL.is_set())
-        && glam::Mat3::from_mat4(inst.transform).determinant() > 0.0
+        && if scene.cache_bounds {
+            inst.bounds.unmirrored
+        } else {
+            unmirrored(inst.transform)
+        }
 }
 
 /// How many bundles `record_bundles` makes of `n` batches (each of the same share).

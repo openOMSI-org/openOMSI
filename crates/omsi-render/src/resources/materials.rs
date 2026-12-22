@@ -175,11 +175,10 @@ pub(crate) struct BindKey {
     pub(crate) uniform: [u32; 64],
 }
 
+/// (the first fields are what the draw lists read of a draw's material, on one cache line)
+#[repr(C, align(64))]
 pub struct Material {
-    pub texture: Option<TextureId>,
     pub alpha: AlphaMode,
-    pub color: [f32; 4],
-    pub unlit: bool,
     /// `[matl_noZwrite]`: a blended surface (glass, rain film, dirt) that must not write
     /// depth, or everything blended behind it is thrown away - which is what punched holes
     /// into the world seen through a window or a mirror.
@@ -192,6 +191,13 @@ pub struct Material {
     /// `[matl_Zbias]`: a positive bias pulls a decal in front of the coplanar surface
     /// under it (drawn with the depth bias of the road surfaces).
     pub z_bias: i32,
+    /// Materials that draw alike (same textures, sampler and values) share this number.
+    pub(crate) look: u32,
+    /// Per picture (`Look`): is it shaded without the PBR and glass code (`plain_material`)?
+    pub(crate) plain: [bool; 3],
+    pub texture: Option<TextureId>,
+    pub color: [f32; 4],
+    pub unlit: bool,
     pub nightmap: Option<TextureId>,
     pub lightmap: Option<TextureId>,
     pub envmap: Option<(TextureId, f32)>,
@@ -210,8 +216,6 @@ pub struct Material {
     pub(crate) uniform: MaterialUniform,
     pub(crate) buf: wgpu::Buffer,
     pub(crate) bind_group: wgpu::BindGroup,
-    /// Materials that draw alike (same textures, sampler and values) share this number.
-    pub(crate) look: u32,
 }
 
 impl Material {
@@ -741,6 +745,7 @@ impl Renderer {
             buf,
             bind_group,
             look,
+            plain: plain_looks(&uniform),
         });
         Some(scene.materials.len() - 1)
     }
@@ -1173,6 +1178,7 @@ impl Renderer {
             buf,
             bind_group,
             look,
+            plain: plain_looks(&uniform),
         });
         scene.materials.len() - 1
     }
