@@ -36,7 +36,6 @@ pub(crate) struct Passes {
     pub hdr_eye_pass: Option<PassPipelines>,
     pub sky_mirror_pipeline: Option<wgpu::RenderPipeline>,
     pub reflection_pass: Option<PassPipelines>,
-    pub leave_out_enhanced: bool,
 }
 
 /// Decide before making shader modules and cloud/probe resources, not only before the
@@ -299,7 +298,6 @@ impl PassKit<'_> {
             hdr_eye_pass,
             sky_mirror_pipeline,
             reflection_pass,
-            leave_out_enhanced,
         }
     }
 }
