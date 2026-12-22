@@ -3621,7 +3621,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["detailed_trees"] = json!(true);
     v["road_snow"] = json!(false); // opt-in; off preserves the weather's classic snow on roads
     v["procedural_dirt"] = json!(true); // Enhanced: road dirt where it lands, in place of the buses' own (#1386)
-    v["sim_thread"] = json!(false); // (switched in the game's Display menu, saved through this writer)
+    v["sim_thread"] = json!(!cfg!(any(target_os = "android", target_os = "ios"))); // (switched in the game's Display menu, saved through this writer)
     v["mirror_hud_blinkers"] = json!(false);
     v["mirror_hud_every_frame"] = json!(false);
     v["mirror_shadows"] = json!(false);
@@ -4653,6 +4653,10 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     if version < 6 {
         v["passenger_mass"] = json!(true);
     }
+    // before version 7 the launcher wrote its default `sim_thread=0` for everybody
+    if version < 7 && !cfg!(any(target_os = "android", target_os = "ios")) {
+        v["sim_thread"] = json!(true);
+    }
     v
 }
 
@@ -4913,7 +4917,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
             .unwrap_or("vanilla_plus"),
     );
     let text = format!(
-        "# openOMSI settings (written by the launcher)\nversion=6\nmsaa={}\nanisotropy={}\nssao={}\nshadows={}\nshadow_size={}\nnavigator={}\nui_opacity={}\nnavigator_corner={}\nboarding={}\ndetail_textures={}\nground_bump={}\nexact_fare={}\nenhanced={}\ngraphics={}\nfullscreen={}\nvsync={}\nvolume={}\ndrive_keys={}\nshortcuts={}\nrender_scale={}\nview_distance={}\nlanguage={}\nvideo_memory={}\ntexture_compression={}\nchat={}\ntooltips={}\nname_tags={}\nshow_fps={}\nclouds={}\npax_density={}\nvol_ai={}\nvol_scenery={}\nvol_traction={}\nvol_announce={}\nvol_own_bus={}\nvol_radio={}\nmirror_size={}\ndoppler={}\naudio_surround={}\ndriver={}\nmax_fps={}\nmin_obj_size={}\nmax_obj_dist={}\n",
+        "# openOMSI settings (written by the launcher)\nversion=7\nmsaa={}\nanisotropy={}\nssao={}\nshadows={}\nshadow_size={}\nnavigator={}\nui_opacity={}\nnavigator_corner={}\nboarding={}\ndetail_textures={}\nground_bump={}\nexact_fare={}\nenhanced={}\ngraphics={}\nfullscreen={}\nvsync={}\nvolume={}\ndrive_keys={}\nshortcuts={}\nrender_scale={}\nview_distance={}\nlanguage={}\nvideo_memory={}\ntexture_compression={}\nchat={}\ntooltips={}\nname_tags={}\nshow_fps={}\nclouds={}\npax_density={}\nvol_ai={}\nvol_scenery={}\nvol_traction={}\nvol_announce={}\nvol_own_bus={}\nvol_radio={}\nmirror_size={}\ndoppler={}\naudio_surround={}\ndriver={}\nmax_fps={}\nmin_obj_size={}\nmax_obj_dist={}\n",
         n("msaa", 2),
         n("anisotropy", 8),
         b("ssao", true),
@@ -5417,7 +5421,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     text.push_str(&format!(
         "realistic_damage={}\nsim_thread={}\nbench_log={}\nrear_door_boarding={}\ntexture_vram_saver={}\n",
         b("realistic_damage", true),
-        b("sim_thread", false),
+        b("sim_thread", !cfg!(any(target_os = "android", target_os = "ios"))),
         b("bench_log", false),
         b("rear_door_boarding", false),
         b("texture_vram_saver", false)

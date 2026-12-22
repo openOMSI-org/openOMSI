@@ -1,11 +1,17 @@
-/// The simulation goes beside the picture only when the player turns it on (opt-in, on
-/// phones too); the launcher's save keeps the choice, and the game's own text writes it.
+/// The simulation goes beside the picture on a computer until the player turns it off; the
+/// launcher's save keeps the choice, and the game's own text writes it. A file older than
+/// version 7 holds the launcher's old default, not a choice.
 #[test]
-fn the_sim_thread_is_off_until_turned_on() {
-    assert!(!super::Settings::default().sim_thread);
+fn the_sim_thread_is_on_until_turned_off() {
+    assert!(super::Settings::default().sim_thread);
     assert!(!super::Settings::phone().sim_thread);
-    assert!(!super::Settings::from_text("version=4\n").sim_thread);
-    assert!(super::Settings::from_text("sim_thread=1\n").sim_thread);
+    for old in ["version=4\n", "version=6\nsim_thread=0\n"] {
+        assert!(super::Settings::from_text(old).sim_thread);
+        assert_eq!(omsi_launcher_lib::settings_from_text(Some(old))["sim_thread"], true);
+    }
+    let off = "version=7\nsim_thread=0\n";
+    assert!(!super::Settings::from_text(off).sim_thread);
+    assert_eq!(omsi_launcher_lib::settings_from_text(Some(off))["sim_thread"], false);
     let launcher = omsi_launcher_lib::settings_from_text(Some("sim_thread=1\n"));
     let saved = omsi_launcher_lib::settings_to_text(&launcher, Some("sim_thread=1\n"));
     assert!(super::Settings::from_text(&saved).sim_thread, "{saved}");

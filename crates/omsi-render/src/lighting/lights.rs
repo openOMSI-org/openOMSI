@@ -977,8 +977,7 @@ impl Renderer {
         let ro = scene.render_origin;
         // (the order is sorted as keys with the sprite's place in the list, the sprites
         // gathered after: sorting the 80-byte sprites themselves moved them about many
-        // times over, for the window's picture and again for each mirror; a stable sort of
-        // the same keys gives the same order)
+        // times over, for the window's picture and again for each mirror)
         let (mut sprites, mut order, mut data) = std::mem::take(&mut scene.smoke_scratch);
         sprites.clear();
         sprites.extend(scene.smoke.iter().filter_map(|p| {
@@ -986,7 +985,7 @@ impl Renderer {
         }));
         order.clear();
         order.extend(sprites.iter().enumerate().map(|(i, (d, _))| (*d, i as u32)));
-        order.sort_by(|a, b| a.0.total_cmp(&b.0));
+        order.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         data.clear();
         data.extend(order.iter().map(|&(_, i)| sprites[i as usize].1));
         scene.smoke_count = data.len() as u32;

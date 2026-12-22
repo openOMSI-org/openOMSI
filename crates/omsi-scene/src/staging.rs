@@ -1,11 +1,26 @@
 //! Object, spline and tile staging types: what a tile is read into before it is placed.
 use super::*;
 
+/// A `[sound]` config's file and, once read, what it holds (none: unreadable).
+pub struct SoundFile {
+    pub path: PathBuf,
+    pub(crate) cfg: std::sync::OnceLock<Option<Arc<omsi_vehicle::SoundCfg>>>,
+}
+
+impl From<PathBuf> for SoundFile {
+    fn from(path: PathBuf) -> SoundFile {
+        SoundFile {
+            path,
+            cfg: Default::default(),
+        }
+    }
+}
+
 /// A loaded scenery object type: model meshes + material descriptions.
 pub struct ObjectType {
     pub sco: SceneryObject,
     /// The `[sound]` config's file, found the first time it is needed.
-    pub sound_path: std::sync::OnceLock<Option<PathBuf>>,
+    pub sound_path: std::sync::OnceLock<Option<SoundFile>>,
     pub model: Model,
     pub model_dir: PathBuf,
     /// LOD 0 meshes (mesh data, o3d materials, model material overrides).
@@ -440,7 +455,7 @@ pub struct LightObject {
     pub animated: bool,
     /// `[sound]` of the lamp (a crossing's bell, `bue_anlage1`), resolved, and its sounds
     /// once the listener is near (shared by the copies of the list, like `script`).
-    pub sound: Option<PathBuf>,
+    pub sound: Option<Arc<SoundFile>>,
     pub sounds: Arc<Mutex<Option<omsi_audio::SoundSet>>>,
     pub shown: Option<u64>,
     pub texts: Vec<(TextureId, omsi_sim::texttex::TextTextureState)>,
