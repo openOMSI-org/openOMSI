@@ -157,8 +157,7 @@ impl Player {
                 continue;
             }
             let transform = self.vehicle.mesh_local_transform(i);
-            if ray_reaches(&self.vehicle.ty, i, &transform, o, dir, 0.0)
-                .is_none_or(|t| t > nearest)
+            if ray_reaches(&self.vehicle.ty, i, &transform, o, dir, 0.0).is_none_or(|t| t > nearest)
             {
                 continue;
             }
@@ -175,8 +174,7 @@ impl Player {
                     continue;
                 }
                 let transform = trailer.mesh_local_transform(i);
-                if ray_reaches(&trailer.ty, i, &transform, o, dir, 0.0)
-                    .is_none_or(|t| t > nearest)
+                if ray_reaches(&trailer.ty, i, &transform, o, dir, 0.0).is_none_or(|t| t > nearest)
                 {
                     continue;
                 }

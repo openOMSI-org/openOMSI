@@ -86,6 +86,7 @@ impl DryShading {
                 .name("renderer dry shading".into())
                 .stack_size(STACK)
                 .spawn(move || {
+                    omsi_cfg::par::lower_thread_priority();
                     if let Some(p) = make(scene, &device, &full, msaa, format, look) {
                         let _ = made.set(p);
                     }
