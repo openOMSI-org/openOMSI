@@ -1029,13 +1029,22 @@ pub struct PendingUpload {
     pub(super) placing: Placing,
 }
 
+/// The ground of a tile being placed, for the painted layers that go on it.
+#[derive(Clone, Copy)]
+pub(super) struct PlacedGround {
+    pub(super) mesh: MeshId,
+    pub(super) walls: Option<MeshId>,
+    pub(super) light_map: Option<TextureId>,
+}
+
 /// How far [`World::place_step`] got with a tile, and what it made so far.
 #[derive(Default)]
 pub(super) struct Placing {
     /// 0: the ground, 1: splines, 2: trees, 3: objects, 4: done.
     pub(super) phase: u8,
-    /// The next spline or tree of the phase.
+    /// The next ground layer, spline or tree of the phase.
     pub(super) next: usize,
+    pub(super) placed_ground: Option<PlacedGround>,
     pub(super) ground_next: usize,
     pub(super) night_slots: Vec<(usize, usize, MaterialId, MaterialId)>,
     pub(super) night_modes: Vec<NightMode>,

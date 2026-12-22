@@ -27,3 +27,9 @@ pub fn background_pool() -> &'static rayon::ThreadPool {
             .expect("background pool")
     })
 }
+
+/// Let go of `v` on a background thread: a tile's ground and the meshes of its object types
+/// take milliseconds to free.
+pub fn drop_later<T: Send + 'static>(v: T) {
+    background_pool().spawn(move || drop(v));
+}

@@ -414,16 +414,19 @@ impl World {
             })
             .collect();
         // what this batch works with, held here: the cache may drop entries meanwhile
+        // (and what was read again is freed once the lock is let go: the frame waits for it)
+        let mut replaced = Vec::new();
         let staged: HashMap<(i32, i32), Arc<StagedTile>> = {
             let mut cache = self.staged.lock();
             for (k, st) in fresh {
-                cache.insert(k, st);
+                replaced.extend(cache.insert(k, st));
             }
             wanted
                 .iter()
                 .filter_map(|k| cache.get(k).map(|s| (*k, s.clone())))
                 .collect()
         };
+        drop(replaced);
         let t2 = std::time::Instant::now();
         if initial_diag {
             log::info!(
@@ -604,7 +607,12 @@ impl World {
                 keep.extend(layout.sources_of(q).iter().copied());
             }
         }
-        self.staged.lock().retain(|k, _| keep.contains(k));
+        let gone: Vec<_> = self
+            .staged
+            .lock()
+            .extract_if(|k, _| !keep.contains(k))
+            .collect();
+        crate::threads::drop_later(gone);
     }
 
     /// The staged tiles `key` depends on, from `staged`.

@@ -410,11 +410,13 @@ impl World {
         }
         let freed = self.gpu.lock().release_tile(renderer, scene, state.gpu);
         self.drop_scripted(key, audio);
+        let with_tile = self.data.snapshot();
         self.data.update(|d| {
             let g = Arc::make_mut(&mut d.ground);
             g.terrains.remove(&key);
             g.surfaces.remove(&key);
         });
+        crate::threads::drop_later(with_tile);
         freed > 0
     }
 
@@ -526,9 +528,12 @@ impl World {
     /// Object types no loaded tile uses any more leave the type cache (with their meshes on
     /// the CPU side).
     pub fn trim_object_types(&self) {
-        self.object_types
+        let gone: Vec<_> = self
+            .object_types
             .lock()
-            .retain(|_, t| t.as_ref().map(|t| Arc::strong_count(t) > 1).unwrap_or(true));
+            .extract_if(|_, t| t.as_ref().is_some_and(|t| Arc::strong_count(t) <= 1))
+            .collect();
+        crate::threads::drop_later(gone);
     }
 
     /// The placed objects that stop the outside camera and may reach into the rectangle

@@ -333,6 +333,7 @@ pub fn collect(
     scene.coronas.clear();
     scene.smoke.clear();
     omsi_sim::particles::set_eye(camera_pos);
+    *world.particle_eye.lock() = Some(camera_pos);
     let night = daylight.night;
     {
         let mut near = world.near_lights.lock();

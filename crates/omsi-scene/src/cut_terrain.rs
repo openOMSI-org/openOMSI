@@ -608,34 +608,37 @@ impl World {
             }
             // (and how a surface object's pictures blend, which `type_gpu` reads from the whole
             // file: 30-60 ms on the thread that draws for St-Servan's crossings and depot)
-            let mut surface: Vec<(String, Vec<PathBuf>)> = {
+            let mut seen: hashbrown::HashSet<*const ObjectType> = hashbrown::HashSet::new();
+            let mut types: Vec<&Arc<ObjectType>> = prepared
+                .iter()
+                .flat_map(|p| &p.objects)
+                .map(|o| &o.ot)
+                .filter(|ot| {
+                    matches!(
+                        ot.sco.render_type,
+                        omsi_scenery::sco::RenderType::Surface
+                            | omsi_scenery::sco::RenderType::OnSurface
+                    ) && seen.insert(Arc::as_ptr(ot))
+                })
+                .collect();
+            {
+                // (held for this look alone: the thread that draws waits for this lock, and
+                // the folders below go to the disk)
                 let gpu = self.gpu.lock();
-                let mut seen: hashbrown::HashSet<*const ObjectType> = hashbrown::HashSet::new();
-                prepared
-                    .iter()
-                    .flat_map(|p| &p.objects)
-                    .filter(|o| {
-                        matches!(
-                            o.ot.sco.render_type,
-                            omsi_scenery::sco::RenderType::Surface
-                                | omsi_scenery::sco::RenderType::OnSurface
-                        )
-                    })
-                    .filter(|o| {
-                        !gpu.types.contains_key(&(Arc::as_ptr(&o.ot) as usize))
-                            && seen.insert(Arc::as_ptr(&o.ot))
-                    })
-                    .flat_map(|o| {
-                        let dirs = self.object_texture_dirs(&o.ot);
-                        o.ot.meshes
-                            .iter()
-                            .flat_map(|m| &m.1)
-                            .filter(|m| !is_null_texture(&m.texture))
-                            .map(move |m| (m.texture.clone(), dirs.clone()))
-                            .collect::<Vec<_>>()
-                    })
-                    .collect()
-            };
+                types.retain(|ot| !gpu.types.contains_key(&(Arc::as_ptr(ot) as usize)));
+            }
+            let mut surface: Vec<(String, Vec<PathBuf>)> = types
+                .into_iter()
+                .flat_map(|ot| {
+                    let dirs = self.object_texture_dirs(ot);
+                    ot.meshes
+                        .iter()
+                        .flat_map(|m| &m.1)
+                        .filter(|m| !is_null_texture(&m.texture))
+                        .map(move |m| (m.texture.clone(), dirs.clone()))
+                        .collect::<Vec<_>>()
+                })
+                .collect();
             surface.sort();
             surface.dedup();
             surface.par_iter().for_each(|(name, dirs)| {

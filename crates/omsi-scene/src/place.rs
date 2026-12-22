@@ -404,12 +404,7 @@ impl World {
                     .lock()
                     .entry(key)
                     .or_default()
-                    .push(ParticleObject {
-                        map_id: o.id,
-                        pos,
-                        rot: xf,
-                        set,
-                    });
+                    .push(ParticleObject::new(o.id, pos, xf, set));
                 // (its emitters read the variables of the scripted object of the same id)
                 self.scripted
                     .lock()
