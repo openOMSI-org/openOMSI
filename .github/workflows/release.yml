@@ -109,10 +109,13 @@ jobs:
         shell: cmd
         run: scripts\build-windows.cmd %TARGET%
       # the dedicated server is a program of its own (crate omsi-server): openomsi-server and
-      # openomsi-server-launcher, which keeps it running (a window in the browser, or --cli)
+      # openomsi-server-launcher, which keeps it running in the terminal; and the openOMSI
+      # Server app (launcher/server-app, Tauri on WebView2), the server's panel in a window
       - name: Build the server
         shell: cmd
-        run: cargo build --locked --release --target %TARGET% -p omsi-server --bin openomsi-server --bin openomsi-server-launcher
+        run: |
+          cargo build --locked --release --target %TARGET% -p omsi-server --bin openomsi-server --bin openomsi-server-launcher || exit /b 1
+          cargo build --locked --release --target %TARGET% --manifest-path launcher\src-tauri\Cargo.toml -p openomsi-server-app
       # Microsoft's shader compiler for DirectX 12 (dxcompiler.dll, dxil.dll beside the
       # program): without it wgpu falls back to the old FXC, which is slow and refuses
       # some of the game's shaders. DirectX 12 is the way round a Vulkan driver that fails.
@@ -217,11 +220,11 @@ jobs:
           Copy-Item README.md, LICENSE dist/windows/
           python scripts/stage-notices.py dist/windows
           Compress-Archive -Path dist/windows/* -DestinationPath "out/$name.zip"
-          # the dedicated server for Windows (Server 2016 and later): openomsi-server and its
-          # launcher, start.cmd (the terminal) and run-server.cmd (the window), with the Visual
-          # C++ runtime beside them as for the game
+          # the dedicated server for Windows (Server 2016 and later): openomsi-server, its
+          # launcher and the openOMSI Server app, start.cmd (the terminal) and run-server.cmd
+          # (the app's window), with the Visual C++ runtime beside them as for the game
           New-Item -ItemType Directory -Force dist/server | Out-Null
-          Copy-Item "target/$env:TARGET/release/openomsi-server.exe", "target/$env:TARGET/release/openomsi-server-launcher.exe", dist/windows/vcruntime140.dll, dist/windows/vcruntime140_1.dll, dist/windows/msvcp140.dll, scripts/server/start.cmd, scripts/server/run-server.cmd, scripts/server/run-server.ps1, LICENSE dist/server/
+          Copy-Item "target/$env:TARGET/release/openomsi-server.exe", "target/$env:TARGET/release/openomsi-server-launcher.exe", "launcher/src-tauri/target/$env:TARGET/release/openomsi-server-app.exe", dist/windows/vcruntime140.dll, dist/windows/vcruntime140_1.dll, dist/windows/msvcp140.dll, scripts/server/start.cmd, scripts/server/run-server.cmd, scripts/server/run-server.ps1, LICENSE dist/server/
           Copy-Item docs/DEDICATED-SERVER.md dist/server/README.md
           Copy-Item docs/SERVER.md dist/server/SERVER.md
           python scripts/stage-notices.py dist/server
