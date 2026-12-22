@@ -209,6 +209,12 @@ How it works in play:
 
 A player on foot can ride in another player's bus. To ask for a door, stand within 3.2 m of an entry point outside a bus (or an exit point inside the bus you ride) and press `Ctrl+Alt+S`. The request goes to the bus's owner, or to the host for an AI bus. The key is **Passenger: request entry / exit** in **Controls**.
 
+### Encryption
+
+Positions, chat and voice are encrypted between each player and the host, whichever way the connection goes. The host can read them: its game runs the session. [The relay's page](RELAY.md#how-a-session-is-encrypted) says how it works and where its limits are.
+
+A game without this encryption cannot join, and is told to update.
+
 ### The host's mods
 
 What the host's session uses beyond the OMSI 2 folder itself is offered to joining players: its map, bus, objects, splines, AI vehicles and people from the content folder or archives.

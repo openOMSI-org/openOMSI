@@ -598,7 +598,7 @@ mod tests {
             let (_, from) = refusing.recv_from(&mut [0u8; 4096]).unwrap();
             refusing
                 .send_to(
-                    format!("REJECT|{}|server full", omsi_net::PROTOCOL).as_bytes(),
+                    format!("REJECT|{}|server full", omsi_net::PROTOCOL - 1).as_bytes(),
                     from,
                 )
                 .unwrap();
