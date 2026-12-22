@@ -742,15 +742,6 @@ impl Default for Settings {
 #[rustfmt::skip]
 pub(crate) static SERVER_AI_LIMITS: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
-fn bounded_float(value: &str, min: f32, max: f32, fallback: f32) -> f32 {
-    value
-        .parse::<f32>()
-        .ok()
-        .filter(|v| v.is_finite())
-        .map(|v| v.clamp(min, max))
-        .unwrap_or(fallback)
-}
-
 /// The 16:9 area an opt-in `hud_safe_area` keeps. A wider window gives the 3D view more to show
 /// (its projection keeps the window's own aspect); without the option the HUD stays edge to
 /// edge, as OMSI 2 draws it.
@@ -898,7 +889,7 @@ impl Settings {
             "ui_theme_pack" => self.ui_theme_pack = crate::themes::setting(v),
             "tobii_edges" => self.tobii_edges = matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes"),
             "zoom_hold_latch" => self.zoom_hold_latch = matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes"),
-            "zoom_hold_amount" => self.zoom_hold_amount = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.15, 1.0)).unwrap_or(self.zoom_hold_amount),
+            "zoom_hold_amount" => self.zoom_hold_amount = bounded_float(v, 0.15, 1.0, self.zoom_hold_amount),
             "flashlight_cursor" => self.flashlight_cursor = matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes"),
             "others_detail" => self.others_detail = matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes"),
             _ => {
@@ -911,13 +902,13 @@ impl Settings {
         match k {
             "voice_enabled" => self.voice_enabled = matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes"),
             "voice_mode" => self.voice_mode = if v.trim().eq_ignore_ascii_case("open") { "open".into() } else { "ptt".into() },
-            "voice_mic_gain" => self.voice_mic_gain = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 4.0)).unwrap_or(self.voice_mic_gain),
-            "voice_threshold_db" => self.voice_threshold_db = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(-80.0, -10.0)).unwrap_or(self.voice_threshold_db),
+            "voice_mic_gain" => self.voice_mic_gain = bounded_float(v, 0.0, 4.0, self.voice_mic_gain),
+            "voice_threshold_db" => self.voice_threshold_db = bounded_float(v, -80.0, -10.0, self.voice_threshold_db),
             "voice_input_device" => self.voice_input_device = v.trim().to_string(),
-            "voice_volume" => self.voice_volume = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 2.0)).unwrap_or(self.voice_volume),
-            "voice_volume_nearby" => self.voice_volume_nearby = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 2.0)).unwrap_or(self.voice_volume_nearby),
-            "voice_volume_radio" => self.voice_volume_radio = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 2.0)).unwrap_or(self.voice_volume_radio),
-            "voice_range" => self.voice_range = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(5.0, 1000.0)).unwrap_or(self.voice_range),
+            "voice_volume" => self.voice_volume = bounded_float(v, 0.0, 2.0, self.voice_volume),
+            "voice_volume_nearby" => self.voice_volume_nearby = bounded_float(v, 0.0, 2.0, self.voice_volume_nearby),
+            "voice_volume_radio" => self.voice_volume_radio = bounded_float(v, 0.0, 2.0, self.voice_volume_radio),
+            "voice_range" => self.voice_range = bounded_float(v, 5.0, 1000.0, self.voice_range),
             "voice_talker_list" => self.voice_talker_list = matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes"),
             "voice_all_off" => self.voice_all_off = matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes"),
             _ => {}
@@ -934,8 +925,8 @@ impl Settings {
                 "ultra" => "ultra", "balanced" => "balanced", "performance" => "performance",
                 "custom" => "custom", "auto" => "auto", _ => "quality",
             }.into(),
-            "dlss_sharpness" => self.dlss_sharpness = v.parse::<f32>().ok().filter(|n| n.is_finite()).map(|n| n.clamp(0.0, 1.0)).unwrap_or(omsi_render::DLSS_SHARPEN),
-            _ => self.fsr_sharpness = v.parse::<f32>().ok().filter(|n| n.is_finite()).map(|n| n.clamp(0.0, 1.0)).unwrap_or(0.8),
+            "dlss_sharpness" => self.dlss_sharpness = bounded_float(v, 0.0, 1.0, omsi_render::DLSS_SHARPEN),
+            _ => self.fsr_sharpness = bounded_float(v, 0.0, 1.0, 0.8),
         }
     }
 
@@ -946,12 +937,12 @@ impl Settings {
         let v = v.trim();
         match k {
             "led_glow" => self.led_glow = v.parse::<i32>().map(|x| x.clamp(0, 15) as u8).unwrap_or(self.led_glow),
-            "nightmap_glow" => self.nightmap_glow = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 4.0)).unwrap_or(self.nightmap_glow),
-            "night_brightness" => self.night_brightness = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 3.0)).unwrap_or(self.night_brightness),
-            "brightness" => self.brightness = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 2.0)).unwrap_or(self.brightness),
+            "nightmap_glow" => self.nightmap_glow = bounded_float(v, 0.0, 4.0, self.nightmap_glow),
+            "night_brightness" => self.night_brightness = bounded_float(v, 0.0, 3.0, self.night_brightness),
+            "brightness" => self.brightness = bounded_float(v, 0.0, 2.0, self.brightness),
             "driving_motion_blur" => self.driving_motion_blur = matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes"),
-            "driving_motion_blur_intensity" => self.driving_motion_blur_intensity = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 1.0)).unwrap_or(self.driving_motion_blur_intensity),
-            "led_mips" => self.led_mips = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 4.0)).unwrap_or(self.led_mips),
+            "driving_motion_blur_intensity" => self.driving_motion_blur_intensity = bounded_float(v, 0.0, 1.0, self.driving_motion_blur_intensity),
+            "led_mips" => self.led_mips = bounded_float(v, 0.0, 4.0, self.led_mips),
             "graphics_api" => self.graphics_api = v.to_ascii_lowercase(),
             _ => {}
         }
@@ -979,7 +970,7 @@ impl Settings {
                 "shadow_size" => s.shadow_size = v.parse().unwrap_or(s.shadow_size),
                 "shadow_blobs" | "lamp_shadows" => { let on = b(v); if k == "lamp_shadows" { s.lamp_shadows = on } else { s.shadow_blobs = on } }
                 "navigator" => s.navigator = b(v),
-                "ui_opacity" | "navigator_opacity" => s.ui_opacity = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.2, 1.0)).unwrap_or(s.ui_opacity),
+                "ui_opacity" | "navigator_opacity" => s.ui_opacity = bounded_float(v, 0.2, 1.0, s.ui_opacity),
                 "ui_theme" => { theme.0 = true; s.ui_theme = if v.eq_ignore_ascii_case("light") { "light" } else { "dark" }.into(); }
                 "navigator_corner" => s.navigator_corner = v.to_ascii_lowercase(),
                 "boarding" => s.boarding = v.to_ascii_lowercase(),
@@ -987,7 +978,7 @@ impl Settings {
                 "standing_chance" => s.standing_chance = v.trim_end_matches('%').parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| (x / 100.0).clamp(0.0, 1.0)).unwrap_or(s.standing_chance),
                 "photo_mode" => s.photo_mode = if v.eq_ignore_ascii_case("advanced") { "advanced" } else { "simple" }.into(),
                 "passenger_connections" => s.passenger_connections = b(v),
-                "passenger_transfer_percent" => s.passenger_transfer_percent = v.parse::<f32>().ok().filter(|x| x.is_finite()).unwrap_or(20.0).clamp(0.0,100.0),
+                "passenger_transfer_percent" => s.passenger_transfer_percent = bounded_float(v, 0.0, 100.0, 20.0),
                 "passenger_hailing" => s.passenger_hailing = b(v),
                 k if s.read_passenger_mass(k, v) => {}
                 "passenger_full_bus_reaction" => s.passenger_full_bus_reaction = b(v),
@@ -1000,9 +991,9 @@ impl Settings {
                 "pax_bad_driving" => s.pax_bad_driving = b(v),
                 "pax_entry_doors" => s.pax_entry_doors = omsi_sim::people::entry_doors::EntryDoors::from_setting(v).writing().to_string(),
                 "pax_no_ticket" => s.pax_no_ticket = b(v),
-                "pax_stamp_reject_percent" => s.pax_stamp_reject_percent = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 10.0)).unwrap_or(0.0),
-                "ai_double_parking" => s.ai_double_parking = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 100.0)).unwrap_or(0.0),
-                "pax_late_tolerance_min" => s.pax_late_tolerance_min = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 120.0)).unwrap_or(s.pax_late_tolerance_min),
+                "pax_stamp_reject_percent" => s.pax_stamp_reject_percent = bounded_float(v, 0.0, 10.0, 0.0),
+                "ai_double_parking" => s.ai_double_parking = bounded_float(v, 0.0, 100.0, 0.0),
+                "pax_late_tolerance_min" => s.pax_late_tolerance_min = bounded_float(v, 0.0, 120.0, s.pax_late_tolerance_min),
                 "pax_free_drive" => s.pax_free_drive = omsi_sim::people::free_drive::FreeDriveFill::from_setting(v).setting_name().to_string(),
                 "pax_board_when_stopped" => s.pax_board_when_stopped = b(v), "pax_board_at_standstill" => s.pax_board_at_standstill = b(v),
                 "pax_stop_numbers_exact" => s.pax_stop_numbers_exact = b(v),
@@ -1010,13 +1001,13 @@ impl Settings {
                 "announce_arrival" => s.announce_arrival = b(v),
                 "announce_departure" => s.announce_departure = b(v),
                 "announce_approach" => s.announce_approach = b(v),
-                "announce_approach_m" => s.announce_approach_m = v.parse::<f32>().ok().filter(|x| x.is_finite()).unwrap_or(120.0).clamp(0.0, 1000.0),
+                "announce_approach_m" => s.announce_approach_m = bounded_float(v, 0.0, 1000.0, 120.0),
                 "enhanced" => s.enhanced = b(v),
                 "graphics" | "renderer" => graphics = Some(graphics_mode(v).to_string()),
                 "vr" => s.vr = b(v),
-                "vr_scale" => s.vr_scale = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.5, 1.0)).unwrap_or(s.vr_scale),
-                "vr_head_smoothing_ms" => s.vr_head_smoothing_ms = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 30.0)).unwrap_or(s.vr_head_smoothing_ms),
-                "vr_mirror_rate" => s.vr_mirror_rate = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(-1.0, 360.0)).unwrap_or(s.vr_mirror_rate),
+                "vr_scale" => s.vr_scale = bounded_float(v, 0.5, 1.0, s.vr_scale),
+                "vr_head_smoothing_ms" => s.vr_head_smoothing_ms = bounded_float(v, 0.0, 30.0, s.vr_head_smoothing_ms),
+                "vr_mirror_rate" => s.vr_mirror_rate = bounded_float(v, -1.0, 360.0, s.vr_mirror_rate),
                 "vr_desktop_mirror" => s.vr_desktop_mirror = b(v),
                 "triple_screen" => s.triple.enabled = b(v),
                 "triple_span" => s.triple_span = b(v),
@@ -1045,7 +1036,7 @@ impl Settings {
                 "units" => s.units = crate::units::Units::from_setting(v).setting().into(),
                 "time_format" => s.time_format = crate::units::ClockFormat::from_setting(v).setting().into(),
                 "pax_voices" => s.pax_voices = match v.to_ascii_lowercase().as_str() { "tickets" => "tickets".into(), "off" | "0" | "none" => "off".into(), _ => "all".into() },
-                "nav_ai" => s.nav_ai = b(v), "nav_ai_cars" => s.nav_ai_cars = b(v), "nav_ai_all" => s.nav_ai_all = b(v), "nav_surface" => s.nav_surface = b(v), "nav_light" => { let light = b(v); s.nav_light = light; theme.1 = Some(light); }, "nav_3d" => s.nav_3d = b(v), "nav_classic_2d" => s.nav_classic_2d = b(v), "nav_widget" => s.nav_widget = b(v), "milezero" => s.milezero = b(v), "milezero_volume" => s.milezero_volume = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 1.0)).unwrap_or(s.milezero_volume), "nav_size" => s.nav_size = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.6, 2.0)).unwrap_or(1.0),
+                "nav_ai" => s.nav_ai = b(v), "nav_ai_cars" => s.nav_ai_cars = b(v), "nav_ai_all" => s.nav_ai_all = b(v), "nav_surface" => s.nav_surface = b(v), "nav_light" => { let light = b(v); s.nav_light = light; theme.1 = Some(light); }, "nav_3d" => s.nav_3d = b(v), "nav_classic_2d" => s.nav_classic_2d = b(v), "nav_widget" => s.nav_widget = b(v), "milezero" => s.milezero = b(v), "milezero_volume" => s.milezero_volume = bounded_float(v, 0.0, 1.0, s.milezero_volume), "nav_size" => s.nav_size = bounded_float(v, 0.6, 2.0, 1.0),
                 "get_up" => s.get_up = b(v),
                 "trip_summary" => s.trip_summary = b(v),
                 "sim_thread" => s.sim_thread = b(v),
@@ -1136,20 +1127,20 @@ impl Settings {
                 "ws_host_2" => s.ws_host_2 = v.trim().to_string(),
                 "ws_host_3" => s.ws_host_3 = v.trim().to_string(),
                 "machine_translation" => s.machine_translation = b(v),
-                "ctrl_deadzone" => s.ctrl_deadzone = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 0.3)).unwrap_or(s.ctrl_deadzone),
+                "ctrl_deadzone" => s.ctrl_deadzone = bounded_float(v, 0.0, 0.3, s.ctrl_deadzone),
                 "ctrl_deadzone_axes" => s.ctrl_deadzone_axes = v.trim().to_string(),
                 "right_stick_look" => s.right_stick_look = b(v),
                 "ctrl_background" => s.ctrl_background = b(v),
                 "pad_steer_linear" => s.pad_steer_linear = b(v),
-                "pad_steer_speed" => s.pad_steer_speed = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.8, 5.0)).unwrap_or(s.pad_steer_speed),
-                "pad_deadzone" => s.pad_deadzone = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 0.4)).unwrap_or(s.pad_deadzone),
+                "pad_steer_speed" => s.pad_steer_speed = bounded_float(v, 0.8, 5.0, s.pad_steer_speed),
+                "pad_deadzone" => s.pad_deadzone = bounded_float(v, 0.0, 0.4, s.pad_deadzone),
                 "pad_type" => s.pad_type = pad_type(v).into(),
                 "pad_buttons" => s.pad_buttons = b(v),
                 "arrows_switch_cams" => s.arrows_switch_cams = b(v), "arrow_look_stays" => s.arrow_look_stays = b(v),
-                "pad_steer_smooth" => s.pad_steer_smooth = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 300.0)).unwrap_or(s.pad_steer_smooth),
+                "pad_steer_smooth" => s.pad_steer_smooth = bounded_float(v, 0.0, 300.0, s.pad_steer_smooth),
                 "reflections" | "envmap" => s.reflections = v.trim().parse::<f32>().ok().filter(|x| x.is_finite()).map_or_else(|| if b(v) { 1.0 } else { 0.0 }, |x| x.clamp(0.0, 1.0)),
-                "road_glare" => s.road_glare = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 2.0)).unwrap_or(1.0),
-                "traffic_headlights" => s.traffic_headlights = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 2.0)).unwrap_or(1.0),
+                "road_glare" => s.road_glare = bounded_float(v, 0.0, 2.0, 1.0),
+                "traffic_headlights" => s.traffic_headlights = bounded_float(v, 0.0, 2.0, 1.0),
                 "led_glow" | "nightmap_glow" | "night_brightness" | "brightness" | "driving_motion_blur" | "driving_motion_blur_intensity" | "led_mips" | "graphics_api" => s.read_graphics(&k, v),
                 "ibis_auto_stop" => s.ibis_auto_stop = b(v),
                 "ctrl_off" => s.ctrl_off = v.trim().to_string(),
@@ -1158,45 +1149,38 @@ impl Settings {
                 "red_steer_spd" => s.red_steer_spd = b(v),
                 "ff_invert" => s.ff_invert = b(v),
                 "ff_enabled" => s.ff_enabled = b(v),
-                "ff_road_vib" => s.ff_road_vib = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 4.0)).unwrap_or(s.ff_road_vib),
-                "ff_impact_vib" => s.ff_impact_vib = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 4.0)).unwrap_or(s.ff_impact_vib),
-                "ff_engine_vib" => s.ff_engine_vib = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 4.0)).unwrap_or(s.ff_engine_vib),
-                "ff_fade" => s.ff_fade = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 1.5)).unwrap_or(s.ff_fade),
+                "ff_road_vib" => s.ff_road_vib = bounded_float(v, 0.0, 4.0, s.ff_road_vib),
+                "ff_impact_vib" => s.ff_impact_vib = bounded_float(v, 0.0, 4.0, s.ff_impact_vib),
+                "ff_engine_vib" => s.ff_engine_vib = bounded_float(v, 0.0, 4.0, s.ff_engine_vib),
+                "ff_fade" => s.ff_fade = bounded_float(v, 0.0, 1.5, s.ff_fade),
                 "brake_hold" => s.brake_hold = b(v),
                 "mouse_steering" => s.mouse_steering = b(v),
                 "mouse_right_off" => s.mouse_right_off = b(v),
                 "mouse_smooth" => s.mouse_smooth = b(v),
                 "mouse_hold" => s.mouse_hold = b(v),
                 "mouse_pedals" => s.mouse_pedals = b(v),
-                "key_pedal_speed" => s.key_pedal_speed = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.25, 2.0)).unwrap_or(s.key_pedal_speed),
-                "mouse_pedal_strength" => {
-                    s.mouse_pedal_strength = v
-                        .parse::<f32>()
-                        .ok()
-                        .filter(|x| x.is_finite())
-                        .map(|x| x.clamp(0.25, 4.0))
-                        .unwrap_or(s.mouse_pedal_strength)
-                }
+                "key_pedal_speed" => s.key_pedal_speed = bounded_float(v, 0.25, 2.0, s.key_pedal_speed),
+                "mouse_pedal_strength" => s.mouse_pedal_strength = bounded_float(v, 0.25, 4.0, s.mouse_pedal_strength),
                 "blinker_cancel" => s.blinker_cancel = b(v),
-                "look_sens" => s.look_sens = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.1, 2.0)).unwrap_or(s.look_sens),
-                "look_smoothing_ms" => s.look_smoothing_ms = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 200.0)).unwrap_or(s.look_smoothing_ms),
-                "wheel_range" => s.wheel_range = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(90.0, 2880.0)).unwrap_or(s.wheel_range),
+                "look_sens" => s.look_sens = bounded_float(v, 0.1, 2.0, s.look_sens),
+                "look_smoothing_ms" => s.look_smoothing_ms = bounded_float(v, 0.0, 200.0, s.look_smoothing_ms),
+                "wheel_range" => s.wheel_range = bounded_float(v, 90.0, 2880.0, s.wheel_range),
                 "cab_wheel_rotation" => s.cab_wheel_rotation = cab_wheel_rotation(v.parse::<f32>().unwrap_or(0.0)),
                 "wheel_lock" => s.wheel_lock = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| if x == WHEEL_LOCK_BUS { x } else if x < 45.0 { 0.0 } else { x.min(2880.0) }).unwrap_or(s.wheel_lock),
                 "camera_collision" => s.camera_collision = b(v),
                 "steer_look" => s.steer_look = b(v),
-                "steer_look_angle" => s.steer_look_angle = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 60.0)).unwrap_or(s.steer_look_angle),
-                "steer_look_response" => s.steer_look_response = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.05, 1.0)).unwrap_or(s.steer_look_response),
-                "cab_wheel_shake" => s.cab_wheel_shake = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 2.0)).unwrap_or(s.cab_wheel_shake), "head_idle" => s.head_idle = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 1.0)).unwrap_or(s.head_idle),
-                "head_idle_pace" => s.head_idle_pace = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.5, 2.0)).unwrap_or(s.head_idle_pace),
+                "steer_look_angle" => s.steer_look_angle = bounded_float(v, 0.0, 60.0, s.steer_look_angle),
+                "steer_look_response" => s.steer_look_response = bounded_float(v, 0.05, 1.0, s.steer_look_response),
+                "cab_wheel_shake" => s.cab_wheel_shake = bounded_float(v, 0.0, 2.0, s.cab_wheel_shake), "head_idle" => s.head_idle = bounded_float(v, 0.0, 1.0, s.head_idle),
+                "head_idle_pace" => s.head_idle_pace = bounded_float(v, 0.5, 2.0, s.head_idle_pace),
                 "head_tracking" => s.head_tracking = b(v),
                 "head_tracking_invert" => s.head_tracking_invert = v.to_ascii_lowercase(),
-                "head_tracking_yaw_sens" => s.head_tracking_yaw_sens = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| if x <= 2.0 { x * 100.0 } else { x.clamp(0.0, 100.0) }).unwrap_or(s.head_tracking_yaw_sens),
-                "head_tracking_pitch_sens" => s.head_tracking_pitch_sens = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| if x <= 2.0 { x * 100.0 } else { x.clamp(0.0, 100.0) }).unwrap_or(s.head_tracking_pitch_sens),
-                "head_tracking_roll_sens" => s.head_tracking_roll_sens = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| if x <= 2.0 { x * 100.0 } else { x.clamp(0.0, 100.0) }).unwrap_or(s.head_tracking_roll_sens),
-                "head_tracking_x_sens" => s.head_tracking_x_sens = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| if x <= 2.0 { x * 100.0 } else { x.clamp(0.0, 100.0) }).unwrap_or(s.head_tracking_x_sens),
-                "head_tracking_y_sens" => s.head_tracking_y_sens = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| if x <= 2.0 { x * 100.0 } else { x.clamp(0.0, 100.0) }).unwrap_or(s.head_tracking_y_sens),
-                "head_tracking_z_sens" => s.head_tracking_z_sens = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| if x <= 2.0 { x * 100.0 } else { x.clamp(0.0, 100.0) }).unwrap_or(s.head_tracking_z_sens),
+                "head_tracking_yaw_sens" => s.head_tracking_yaw_sens = head_tracking_sens(v, s.head_tracking_yaw_sens),
+                "head_tracking_pitch_sens" => s.head_tracking_pitch_sens = head_tracking_sens(v, s.head_tracking_pitch_sens),
+                "head_tracking_roll_sens" => s.head_tracking_roll_sens = head_tracking_sens(v, s.head_tracking_roll_sens),
+                "head_tracking_x_sens" => s.head_tracking_x_sens = head_tracking_sens(v, s.head_tracking_x_sens),
+                "head_tracking_y_sens" => s.head_tracking_y_sens = head_tracking_sens(v, s.head_tracking_y_sens),
+                "head_tracking_z_sens" => s.head_tracking_z_sens = head_tracking_sens(v, s.head_tracking_z_sens),
                 "head_tracking_invert_yaw" => s.head_tracking_invert_yaw = b(v),
                 "head_tracking_invert_pitch" => s.head_tracking_invert_pitch = b(v),
                 "head_tracking_invert_roll" => s.head_tracking_invert_roll = b(v),
@@ -1211,15 +1195,15 @@ impl Settings {
                 "share_my_bus" => s.share_my_bus = b(v), "remote_cockpit" => s.remote_cockpit = b(v),
                 "remote_cockpit_port" => s.remote_cockpit_port = v.parse::<u16>().ok().filter(|p| *p > 0).unwrap_or(s.remote_cockpit_port),
                 "head_tracking_port" => s.head_tracking_port = v.parse::<u16>().ok().filter(|p| *p > 0).unwrap_or(s.head_tracking_port),
-                "pedal_throttle" => s.pedal_throttle = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.25, 4.0)).unwrap_or(s.pedal_throttle),
-                "pedal_brake" => s.pedal_brake = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.25, 4.0)).unwrap_or(s.pedal_brake),
+                "pedal_throttle" => s.pedal_throttle = bounded_float(v, 0.25, 4.0, s.pedal_throttle),
+                "pedal_brake" => s.pedal_brake = bounded_float(v, 0.25, 4.0, s.pedal_brake),
                 "seat_x" | "seat_y" | "seat_z" => {
                     let k = (k.as_bytes()[5] - b'x') as usize;
-                    s.seat[k] = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(-1.5, 1.5)).unwrap_or(0.0);
+                    s.seat[k] = bounded_float(v, -1.5, 1.5, 0.0);
                 }
-                "seat_pitch_deg" => s.seat_pitch_deg = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(-45.0, 45.0)).unwrap_or(s.seat_pitch_deg),
+                "seat_pitch_deg" => s.seat_pitch_deg = bounded_float(v, -45.0, 45.0, s.seat_pitch_deg),
                 "fov" => s.fov = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| if x < 20.0 { 0.0 } else { x.min(120.0) }).unwrap_or(s.fov),
-                "mouse_sens" => s.mouse_sens = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.1, 3.0)).unwrap_or(s.mouse_sens),
+                "mouse_sens" => s.mouse_sens = bounded_float(v, 0.1, 3.0, s.mouse_sens),
                 "ui_scale_window" => s.ui_scale_window = b(v),
                 "notes" => s.notes = b(v),
                 "notes_driving" => s.notes_driving = b(v),
@@ -1230,14 +1214,14 @@ impl Settings {
                 "info_bar" => s.info_bar = b(v),
                 k if k.starts_with("triple_") => s.read_triple_setting(&k, v),
                 k if let Some(at) = crate::ui::SIZE_KEYS.iter().position(|key| *key == k) => s.hud_sizes[at] = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(crate::ui::window_size).unwrap_or(s.hud_sizes[at]),
-                "chat_size" => s.chat_size = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.5, 3.0)).unwrap_or(s.chat_size),
-                "ui_scale" => s.ui_scale = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.5, 2.0)).unwrap_or(s.ui_scale),
+                "chat_size" => s.chat_size = bounded_float(v, 0.5, 3.0, s.chat_size),
+                "ui_scale" => s.ui_scale = bounded_float(v, 0.5, 2.0, s.ui_scale),
                 "shadow_casters" => s.shadow_casters = if v.eq_ignore_ascii_case("omsi") { "omsi".into() } else { "all".into() },
                 "post_aa" => s.post_aa = if matches!(v.to_ascii_lowercase().as_str(), "off" | "0" | "none" | "false") { "off".into() } else { "fxaa".into() },
                 "drive_keys" => s.drive_keys = match v.to_ascii_lowercase().as_str() { "wasd" | "arrows" | "omsi" | "simple" => v.to_ascii_lowercase(), _ => s.drive_keys },
                 "shortcuts" => s.shortcuts = omsi_input::shortcuts::Bindings::parse(v),
-                "touch_pedal_length" => s.touch_pedal_length = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.8, 1.6)).unwrap_or(s.touch_pedal_length),
-                "touch_pedal_deadzone" => s.touch_pedal_deadzone = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 0.4)).unwrap_or(s.touch_pedal_deadzone),
+                "touch_pedal_length" => s.touch_pedal_length = bounded_float(v, 0.8, 1.6, s.touch_pedal_length),
+                "touch_pedal_deadzone" => s.touch_pedal_deadzone = bounded_float(v, 0.0, 0.4, s.touch_pedal_deadzone),
                 "touch_camera_mode" => s.touch_camera_mode = match v.to_ascii_lowercase().as_str() { "drag" | "arrows" | "both" => v.to_ascii_lowercase(), _ => s.touch_camera_mode },
                 "touch_camera_return" => s.touch_camera_return = b(v), "touch_steer_calm" => s.touch_steer_calm = b(v),
                 "touch_door_mode" => s.touch_door_mode = if v.eq_ignore_ascii_case("direct") { "direct" } else { "standard" }.into(), "touch_on_foot_hud" => s.touch_on_foot_hud = b(v),
@@ -1592,6 +1576,7 @@ pub use values::{
     WHEEL_LOCK_BUS, cab_wheel_rotation, cloud_quality, gpu_texture_compression, graphics_mode,
     light_shadows, pad_type, rain_quality, street_light, view_distance,
 };
+use values::{bounded_float, head_tracking_sens};
 
 pub mod light;
 #[cfg(test)]
