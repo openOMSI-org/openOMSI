@@ -127,6 +127,8 @@ struct PostPipelines {
 struct PassPipelines {
     /// `pipelines` are the dry weather's (pipelines/dry.rs).
     dry: bool,
+    /// The `rain_free_slot`s hold the dry shading (else they share the full one).
+    rain_free: bool,
     /// Single-sampled films, drawn after resolving the scene and its reflections.
     rain_pipelines: Vec<wgpu::RenderPipeline>,
     /// Indexed by `pipe_code`: the kinds x without the PBR code x culled x depth-biased.
@@ -681,14 +683,21 @@ impl Renderer {
                 .or(self.hdr_pass.as_ref())
                 .unwrap();
         }
-        if f.reflection_frame {
-            return self.reflection_pass.as_ref().unwrap();
-        }
-        let full = if f.enhanced {
+        let full = if f.reflection_frame {
+            self.reflection_pass.as_ref().unwrap()
+        } else if f.enhanced {
             self.hdr_pass.as_ref().unwrap()
         } else {
             &self.pass
         };
+        if let Some((d, look)) = self.dry_shading.as_ref().zip(f.rainy) {
+            return d
+                .get_rainy(&self.device, full, look, f.reflection_frame)
+                .unwrap_or(full);
+        }
+        if f.reflection_frame {
+            return full;
+        }
         self.dry_shading
             .as_ref()
             .zip(f.dry)

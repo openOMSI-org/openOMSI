@@ -124,6 +124,7 @@ fn take(made: &mut impl Iterator<Item = Made>, scene: &str) -> PassPipelines {
             _ => None,
         },
         dry: false,
+        rain_free: false,
     }
 }
 

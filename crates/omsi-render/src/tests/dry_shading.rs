@@ -1,7 +1,7 @@
 //! The dry weather's shading (pipelines/dry.rs) draws the picture the full one draws.
 
 use super::*;
-use crate::pipelines::dry::{Look, dry_frame};
+use crate::pipelines::dry::{Look, dry_frame, rainy_frame};
 
 #[test]
 fn only_a_frame_without_rain_or_snow_is_dry() {
@@ -33,7 +33,27 @@ fn only_a_frame_without_rain_or_snow_is_dry() {
     assert_eq!(dry_frame(&plain, false), None);
 }
 
-fn picture(look: Look, dry: bool) -> (Vec<u8>, bool) {
+#[test]
+fn only_rain_without_snow_outside_enhanced_leaves_surfaces_dry() {
+    let rain = Lighting {
+        classic: true,
+        wetness: 0.4,
+        ..Default::default()
+    };
+    assert_eq!(rainy_frame(&rain, false), Some(Look::Classic));
+    assert_eq!(rainy_frame(&rain, true), None);
+    let mut plain = rain.clone();
+    plain.classic = false;
+    assert_eq!(rainy_frame(&plain, false), Some(Look::Plain));
+    plain.snow = 0.1;
+    assert_eq!(rainy_frame(&plain, false), None);
+    let mut dry = rain.clone();
+    dry.wetness = 0.0;
+    assert_eq!(rainy_frame(&dry, false), None);
+}
+
+/// The test scene, and whether draws took the second set (asked for with `second`).
+fn picture(look: Look, wetness: f32, second: bool) -> (Vec<u8>, bool) {
     let enhanced = look == Look::Enhanced;
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
     let mut renderer = pollster::block_on(Renderer::new_with(
@@ -91,6 +111,23 @@ fn picture(look: Look, dry: bool) -> (Vec<u8>, bool) {
                 MaterialExtra::default(),
             ));
         }
+        // (a road, which the rain wets)
+        materials.push(renderer.add_material_extra(
+            &mut scene,
+            Some(texture),
+            alpha,
+            [0.5, 0.5, 0.5, 0.8],
+            false,
+            None,
+            None,
+            None,
+            None,
+            [0.0; 3],
+            MaterialExtra {
+                moisture: 1.0,
+                ..Default::default()
+            },
+        ));
     }
     for (k, material) in materials.into_iter().enumerate() {
         let (x, z) = ((k % 4) as f32 * 2.0 - 4.0, (k / 4) as f32 * 2.0 - 3.0);
@@ -126,20 +163,28 @@ fn picture(look: Look, dry: bool) -> (Vec<u8>, bool) {
     let lighting = Lighting {
         classic: look == Look::Classic,
         enhanced,
-        wetness: 0.0,
+        wetness,
         snow: 0.0,
         road_snow: None,
         fog_density: 0.03,
         ..Default::default()
     };
-    if dry {
+    if second {
         let full = if enhanced {
             renderer.hdr_pass.as_ref().unwrap()
         } else {
             &renderer.pass
         };
         let set = renderer.dry_shading.as_ref().expect("a dry set");
-        set.make_now(&renderer.device, full, look);
+        if wetness > 0.0 {
+            let reflections = renderer.reflection_pass.as_ref();
+            set.make_rainy_now(&renderer.device, full, look, false);
+            if let Some(full) = reflections {
+                set.make_rainy_now(&renderer.device, full, look, true);
+            }
+        } else {
+            set.make_now(&renderer.device, full, look);
+        }
     }
     let camera = Camera {
         position: DVec3::ZERO,
@@ -154,22 +199,29 @@ fn picture(look: Look, dry: bool) -> (Vec<u8>, bool) {
         .render_to_image(&mut scene, 128, 128, &camera, &lighting)
         .unwrap();
     let recorded = renderer.history.main_bundles.borrow();
-    (rgba, recorded.as_ref().is_some_and(|b| b.dry()))
+    let taken = recorded.as_ref().is_some_and(|b| b.dry() || b.rain_free());
+    (rgba, taken)
 }
 
 #[test]
 #[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
 fn dry_shading_draws_the_full_shadings_picture() {
-    for look in [Look::Classic, Look::Plain, Look::Enhanced] {
-        let (full, was_dry) = picture(look, false);
+    for (look, wetness) in [
+        (Look::Classic, 0.0),
+        (Look::Plain, 0.0),
+        (Look::Enhanced, 0.0),
+        (Look::Classic, 0.7),
+        (Look::Plain, 0.7),
+    ] {
+        let (full, was_dry) = picture(look, wetness, false);
         assert!(!was_dry);
-        let (dry, was_dry) = picture(look, true);
-        assert!(was_dry, "the dry set drew nothing ({look:?})");
+        let (dry, was_dry) = picture(look, wetness, true);
+        assert!(was_dry, "the dry set drew nothing ({look:?}, {wetness})");
         let colours: std::collections::HashSet<&[u8]> = full.chunks(4).collect();
         assert!(colours.len() > 50, "an empty picture proves nothing");
         let most = full.iter().zip(&dry).map(|(a, b)| a.abs_diff(*b)).max();
         let differ = full.iter().zip(&dry).filter(|(a, b)| a != b).count();
-        eprintln!("{look:?}: at most {most:?} apart, {differ} values differ");
+        eprintln!("{look:?} {wetness}: at most {most:?} apart, {differ} values differ");
         // (one code value: the compilers contract the fog's mix differently)
         assert!(most <= Some(1));
     }

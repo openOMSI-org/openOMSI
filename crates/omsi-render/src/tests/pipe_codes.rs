@@ -137,7 +137,8 @@ fn only_rich_blended_draws_take_the_dry_panes_slot_and_only_while_dry() {
                 if (no_pbr && kind == PIPE_SURFACE_DEPTH) || (!dirt && !no_pbr) {
                     continue;
                 }
-                assert!(!dry_glass_slot(pipe_code(kind, no_pbr, dirt, true, true)));
+                let pipe = pipe_code(kind, no_pbr, dirt, true, true);
+                assert!(!dry_glass_slot(pipe) && !rain_free_slot(pipe));
             }
         }
     }

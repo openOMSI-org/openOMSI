@@ -409,6 +409,25 @@ pub(crate) fn dry_glass_slot(pipe: u8) -> bool {
         )
 }
 
+/// Whether `pipe` is the slot of an opaque or cut-out draw the rain does not wet: neither the
+/// plain nor the dirt bit, a code `pipe_code` never gives.
+pub(crate) fn rain_free_slot(pipe: u8) -> bool {
+    pipe & (PIPE_PLAIN | PIPE_DIRT) == 0 && matches!(pipe_kind(pipe), PIPE_OPAQUE | PIPE_ALPHA_TEST)
+}
+
+/// In the rain, the plain draws without `[moisture]` and off the vehicles take `rain_free_slot`:
+/// outside Enhanced the rain only wets the others.
+pub(crate) fn rain_free(items: &mut [DrawItem], scene: &Scene) {
+    for it in items {
+        if it.pipe & (PIPE_PLAIN | PIPE_DIRT) == PIPE_PLAIN
+            && rain_free_slot(it.pipe & !PIPE_PLAIN)
+            && scene.materials[it.material as usize].uniform.params2[2] <= 0.0
+        {
+            it.pipe &= !PIPE_PLAIN;
+        }
+    }
+}
+
 /// Whether the panes have no weather the shader would draw: the rain on the traffic's windows
 /// (`pane_rain`, under 0.01 of road wetness) and the condensation on the player's
 /// (`glass_condensation`, every pane's film under 0.001).

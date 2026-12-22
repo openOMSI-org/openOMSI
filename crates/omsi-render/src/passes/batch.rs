@@ -390,6 +390,7 @@ impl Renderer {
         let dirt_on =
             self.vehicle_dirt.list.borrow().iter().any(|v| v.any()) || f.lighting.wetness > 0.0;
         let dry = f.enhanced && panes_dry(f.lighting.wetness, f.lighting.condensation);
+        let rain_free_set = self.main_pass(f).rain_free;
         let mut items: Vec<DrawItem> = Vec::new();
         let has_presurface = visible
             .iter()
@@ -492,6 +493,9 @@ impl Renderer {
                 );
                 main_draws[0] += items.len();
                 dry_glass(&mut items, dry);
+                if rain_free_set {
+                    rain_free(&mut items, scene);
+                }
                 let opaque_from = main_batches.len();
                 batch_items(scene, &mut items, true, list, &mut main_batches);
                 if f.with_overlays
@@ -1051,6 +1055,11 @@ pub(crate) struct MainBundles {
 impl MainBundles {
     pub(crate) fn dry(&self) -> bool {
         self.mode.5
+    }
+
+    pub(crate) fn rain_free(&self) -> bool {
+        let mut batches = self.parts.iter().flat_map(|p| &p.0);
+        batches.any(|b| rain_free_slot(b.pipe))
     }
 }
 
