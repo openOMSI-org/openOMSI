@@ -410,7 +410,8 @@ impl crate::people::PeopleSim {
                     hail_moving: hail.is_some_and(|(_, _, moving, _)| moving),
                     hail_bus: hail.map(|(bus, _, _, _)| bus),
                     hail_full: hail.is_some_and(|(_, _, _, full)| full),
-                    hail_signal_enabled: self.visual_hailing,
+                    hail_signal_enabled: self.visual_hailing
+                        && hail.is_none_or(|(bus, _, _, _)| !self.resting_buses.contains(&bus)),
                     hail_reaction_enabled: self.visual_full_bus_reaction,
                     debug: debug.then(|| {
                         let pax = match &p.state {
@@ -439,6 +440,7 @@ pub(crate) fn one_hand_per_bus(
 ) {
     let can_signal = |p: &PersonFrame| {
         p.hail_bus.is_some()
+            && p.hail_signal_enabled
             && !p.puppet
             && p.hidden.is_none()
             && matches!(p.place, crate::people::Place::Ground)

@@ -478,7 +478,8 @@ pub struct PeopleSim {
     /// Compute visual-only boarding signals when requested by this client.
     pub visual_hailing: bool,
     /// The timetable buses standing with their doors shut until it is time (a layover, or
-    /// early at a stop): nobody waves at them (#5006). As of the last `gather_buses`.
+    /// early at a stop): nobody waves at them (#5006), but a full one is still seen to be full.
+    /// As of the last `gather_buses`.
     pub resting_buses: HashSet<BusId>,
     /// Optional visual-only response to an approaching full bus.
     pub visual_full_bus_reaction: bool,
