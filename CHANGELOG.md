@@ -80,6 +80,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Android (Google Play): the game's files go in `Android/data/<package>/files`**, where the
   system no longer refuses textures copied from a computer. An existing install in `Android/media`
   keeps working until it is moved (its `README.txt` says how).
+- **Trolleybuses: one-way overhead wires**: a map's `trolley.txt` can set `one_way 1` under
+  `[trolley_net]`. A wire then feeds only a trolleybus running in the direction it is drawn in:
+  with the poles on the wire of the opposite direction there is no power until they are put on the
+  right one, a message says so, and raising the poles picks the wire of your direction where one is
+  in reach. Off by default; maps without the line behave as before.
 
 ### Fixes
 

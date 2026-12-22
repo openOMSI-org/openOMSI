@@ -226,6 +226,7 @@ A full example:
 voltage 600
 spacing 0.6
 roughness 0.0012
+one_way 0
 frog_arc_chance 1
 frog_arc_scale 1
 frog_arc_min_amps 3
@@ -271,6 +272,7 @@ switch sounds\switch.wav
 | `voltage` | Nominal line voltage (V, 100 to 3000) | 600 |
 | `spacing` | Distance between the two wires (m, 0.2 to 2) | 0.6 |
 | `roughness` | Unevenness of the contact wire (m). Worn or icy wire: 0.003 and more | 0.0012 |
+| `one_way` | 1: a span feeds only a vehicle that runs along it from its first `p` point to its last. With a pole on a wire of the opposite direction there is no current until the poles are put on the right one | 0 |
 | `frog_arc_chance` | Chance (0 to 1) that a frog crossed under current arcs. 0: never | 1 |
 | `frog_arc_scale` | Multiplier of a frog arc's energy: its flash and crack (0 to 10) | 1 |
 | `frog_arc_min_amps` | Least current (A) a frog crossing arcs with | 3 |

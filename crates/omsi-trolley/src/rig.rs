@@ -125,6 +125,9 @@ pub struct TrolleyRig {
     pub amps: f32,
     /// Both poles are on live wires of opposite polarity.
     pub circuit: bool,
+    /// A pole is on a wire of the opposite direction in a network with one-way spans: no
+    /// current until the poles are put on the right wires.
+    pub wrong_way: bool,
     /// What a scripted drive's torque is scaled by: 1 with a good circuit, 0 without.
     pub script_gate: f32,
     pub sparks: Vec<Spark>,
@@ -187,6 +190,7 @@ impl TrolleyRig {
             volts: 0.0,
             amps: 0.0,
             circuit: false,
+            wrong_way: false,
             script_gate: 0.0,
             sparks: Vec::new(),
             sounds: Vec::new(),
@@ -248,7 +252,15 @@ impl TrolleyRig {
                 d,
                 base,
                 reach,
-                &|t| Some(Self::wanted_side(side, t, fwd)),
+                &|t| {
+                    // (neither wire of a span that runs the other way)
+                    let against = net.one_way && t.dot(fwd) < 0.0;
+                    Some(if against {
+                        u8::MAX
+                    } else {
+                        Self::wanted_side(side, t, fwd)
+                    })
+                },
                 2.2,
             );
             if hit.is_some() {
@@ -273,7 +285,7 @@ impl TrolleyRig {
             .into_iter()
             .filter(|(c, _)| {
                 let (_, t) = net.wire_point(c);
-                c.side == Self::wanted_side(side, t, fwd)
+                c.side == Self::wanted_side(side, t, fwd) && net.feeds_along(c, fwd)
             })
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|x| x.0)
@@ -368,6 +380,7 @@ impl TrolleyRig {
                         .into_iter()
                         .filter(|(c, _)| {
                             c.side == Self::wanted_side(side, net.wire_point(c).1, fwd)
+                                && net.feeds_along(c, fwd)
                         })
                         .min_by(|a, b| a.1.total_cmp(&b.1))
                         .map(|x| net.wire_point(&x.0).0)
@@ -403,7 +416,21 @@ impl TrolleyRig {
                 }
             }
         }
-        self.circuit = plus.is_some() && minus.is_some();
+        // (the boom trails its shoe, so from the shoe to the hinge is the way the vehicle goes,
+        // in a tight bend too, where the body's heading runs well ahead of the wire's)
+        let wrong_way = self.poles.iter().any(|p| {
+            p.mode == PoleMode::OnWire
+                && p.contact
+                    .is_some_and(|c| !net.feeds_along(&c, p.base_at(inp.pos, &inp.rot) - p.tip))
+        });
+        if wrong_way && !self.wrong_way {
+            self.notes.push(
+                "The poles are on the wire of the opposite direction: put them on the right one"
+                    .into(),
+            );
+        }
+        self.wrong_way = wrong_way;
+        self.circuit = plus.is_some() && minus.is_some() && !wrong_way;
         let nominal = net.nominal_volts.max(1.0);
         let section = plus.map(|p| p.section);
         self.volts = match section {
@@ -1172,6 +1199,53 @@ mod tests {
         assert!(s.v > 5.0, "{}", s.v);
         assert!(s.rig.volts > 500.0 && s.rig.volts <= 600.0);
         assert!(s.rig.amps > 30.0);
+    }
+
+    /// The line of the bus drawn the other way (y 0), and one in its direction 1 m beside it.
+    fn opposite(one_way: bool, beside: bool) -> WireNet {
+        let beside = if beside {
+            "[trolley_span]\nsection 1\np -50 1 5.5\np 100 1 5.5\np 250 1 5.5\n"
+        } else {
+            ""
+        };
+        WireNet::parse(&format!(
+            "[trolley_net]\none_way {}\n[trolley_section]\nid 1\nlive 1\n\
+             [trolley_span]\nsection 1\np 250 0 5.5\np 100 0 5.5\np -50 0 5.5\n{beside}",
+            one_way as u8
+        ))
+    }
+
+    #[test]
+    fn a_one_way_wire_of_the_opposite_direction_gives_no_power() {
+        let mut s = Sim::new();
+        let both_ways = opposite(false, false);
+        s.raise_both(&both_ways);
+        assert!(s.rig.circuit && !s.rig.wrong_way);
+        s.rig.take_notes();
+        let one_way = opposite(true, false);
+        for _ in 0..300 {
+            s.step(&one_way, 1.0, 0.0, &[RopeCmd::Idle; 2]);
+        }
+        assert!(s.rig.all_on_wire() && s.rig.wrong_way && !s.rig.circuit);
+        assert_eq!(s.v, 0.0);
+        let told = s.rig.take_notes();
+        assert_eq!(told.iter().filter(|n| n.contains("opposite")).count(), 1);
+    }
+
+    #[test]
+    fn poles_are_raised_to_the_one_way_wire_of_their_direction() {
+        let mut s = Sim::new();
+        s.raise_both(&opposite(true, false));
+        assert!(s.rig.wrong_way, "there is only the wrong wire to hit");
+        let net = opposite(true, true);
+        let mut s = Sim::new();
+        s.raise_both(&net);
+        assert!(s.rig.circuit && !s.rig.wrong_way);
+        assert!(s.rig.poles.iter().all(|p| p.contact.unwrap().span == 1));
+        for _ in 0..300 {
+            s.step(&net, 1.0, 0.0, &[RopeCmd::Idle; 2]);
+        }
+        assert!(s.v > 1.0);
     }
 
     #[test]
