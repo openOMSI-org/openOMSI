@@ -10,6 +10,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **Puddles look like water** (Enhanced): they mirror the sky and the street and lie about as bright
   as the wet road round them, instead of dark stains like oil.
+- **Car windows look like glass** (Enhanced): the stock cars' windows let you see through them and
+  mirror a little, instead of a white or grey sheet.
 - **Minimum frame rate**: *Settings → Graphics → Display → Minimum frame rate* (Off, 30, 45, 50
   or 60 fps; Off by default, and then nothing changes). Under the rate you chose, the game lowers
   the costly graphics one step at a time while you drive - mirrors drawn less often, fewer light

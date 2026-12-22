@@ -321,6 +321,12 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         let by_mask = material.params.z > 0.5 || (u32(material.params2.w + 0.5) & 1u) != 0u;
         refl = clamp(select(min(material.params2.y, 1.0), 1.0, by_mask) * reflection_mask(duv, diffuse_a), 0.0, 1.0);
     }
+    // A car whose body and windows are one blended material (every stock car): where its
+    // transmap lets the street through, it is glass and not paint.
+    var window = 0.0;
+    if (reflective_env && !glass && !terrain && mode > 1.5) {
+        window = 1.0 - smoothstep(0.6, 0.95, alpha);
+    }
     var metal = 0.0;
     var f0 = vec3<f32>(0.04);
     var rough = 0.8;
@@ -394,6 +400,12 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         let coat = select(0.04, clamp((refl - 1.0 / 21.0) * 21.0 / 20.0, 0.04, 0.95), authored);
         f0 = mix(vec3<f32>(coat), mix(albedo, vec3<f32>(1.0), 0.4) * refl, metal);
         rough = mix(coat_rough, 0.14, metal);
+        if (window > 0.0) {
+            // (a pane's two faces mirror 8 % of the light, whatever share of it the blend keeps)
+            f0 = mix(f0, vec3<f32>(0.08 / max(alpha, 0.16)), window);
+            rough = mix(rough, 0.04, window);
+            metal = metal * (1.0 - window);
+        }
     } else if (!thin && material.specular.w > 0.0 && dot(material.specular.rgb, vec3<f32>(1.0)) > 0.05) {
         // the o3d material's Blinn-Phong power as GGX roughness
         rough = clamp(sqrt(sqrt(2.0 / (material.specular.w + 2.0))), 0.4, 0.9);
@@ -635,7 +647,10 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // Translucent panes transmit light through their alpha blend. Lighting their full tint
     // as diffuse paint adds a grey veil, especially where a bus models both faces of the
     // glass. Fade the diffuse response with opacity so solid markings retain their colour.
-    let diffuse_share = (1.0 - metal) * select(1.0, alpha, glass);
+    var diffuse_share = (1.0 - metal) * select(1.0, alpha, glass);
+    if (window > 0.0) {
+        diffuse_share = diffuse_share * mix(1.0, alpha, window);
+    }
     sf.albedo = albedo * diffuse_share;
     ambient_albedo = ambient_albedo * diffuse_share;
     sf.f0 = f0;
@@ -831,7 +846,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // surface wore a milky sheen of the bright horizon, strongest against a low sun)
     let surround = enh.fog_color.rgb * (0.25 / 0.9);
     let open = smoothstep(-0.05, 0.35, r.z);
-    env = mix(surround, env, mix(open, 1.0, select(0.25, 0.5, reflective_env && !(glass && probe_only))));
+    env = mix(surround, env, mix(open, 1.0, select(0.25, 0.5, reflective_env && !((glass || window > 0.5) && probe_only))));
     // the cabin reflects the cabin, not the sky - and so does the bus's own glass seen
     // from the driver's seat
     let near_own_cab = near_player_vehicle(in.world) * inside_vehicle(camera.cam_pos.xyz);
@@ -881,7 +896,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         // (the photo's own contrast, as the vanilla picture shows it, held only off black
         // and off a blinding white; clamped to 0.35 .. 2 and laid on at two thirds, the
         // windows mirrored a flat grey where the vanilla ones mirror trees and sky)
-        let ratio = clamp(photo / lum_avg, vec3<f32>(0.12), vec3<f32>(select(3.5, 1.0, glass && probe_only)));
+        let ratio = clamp(photo / lum_avg, vec3<f32>(0.12), vec3<f32>(select(3.5, 1.0, (glass || window > 0.5) && probe_only)));
         let band = 1.0 - smoothstep(0.25, 0.7, abs(r.z));
         // Only a smooth surface mirrors the photo; a satin one a quarter of its contrast.
         // (A car's bonnet is a handful of triangles: the photo's mip level by its footprint
