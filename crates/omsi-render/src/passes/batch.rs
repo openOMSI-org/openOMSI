@@ -401,9 +401,14 @@ impl Renderer {
         let rain_free_set = main_set.rain_free;
         let unlit_set = !main_set.unlit.is_empty();
         let mut items: Vec<DrawItem> = Vec::new();
-        let has_presurface = visible
-            .iter()
-            .any(|&(i, _, _)| scene.instances[i].presurface);
+        let mut has_presurface = false;
+        let mut by_phase: [Vec<(usize, f32, bool)>; RenderPhase::COUNT] =
+            std::array::from_fn(|_| Vec::new());
+        for &entry in visible {
+            let inst = &scene.instances[entry.0];
+            has_presurface |= inst.presurface;
+            by_phase[effective_render_phase(inst) as usize].push(entry);
+        }
         let mut prepass_batches: Vec<Batch> = Vec::new();
         let mut prefill = None;
         let mut masked = None;
@@ -450,12 +455,6 @@ impl Renderer {
             if prepass_on {
                 let take = &take_prepass;
                 scope.spawn(move |_| take());
-            }
-            let mut by_phase: [Vec<(usize, f32, bool)>; RenderPhase::COUNT] =
-                std::array::from_fn(|_| Vec::new());
-            for &entry in visible {
-                let phase = effective_render_phase(&scene.instances[entry.0]);
-                by_phase[phase as usize].push(entry);
             }
             // OMSI draws each authored world phase as its own opaque/cutout pass followed
             // by that phase's blended draws. Keeping the phase boundary here lets later
