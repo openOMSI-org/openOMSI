@@ -3649,6 +3649,7 @@
 "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Укл.: калі відэакарце не хапае памяці, тэкстуры становяцца больш размытымі, каб вызваліць месца. Уключэнне можа ўберагчы слабыя відэакарты ад недахопу відэапамяці коштам размытых тэкстур. Выкл.: тэкстуры заўсёды захоўваюць поўную якасць."
 "Community photo by: \"{author}\"": "Фота супольнасці: «{author}»"
 "Passenger compartment to 20 °C": "Салон да 20 °C"
+"Wave to other drivers": "Памахаць іншым кіроўцам"
 "Passenger compartment set to 20 °C": "Салон наладжаны на 20 °C"
 "Previous stop": "Папярэдні прыпынак"
 "IBIS: previous stop": "IBIS: папярэдні прыпынак"

@@ -3665,6 +3665,7 @@
 "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Zapnuto: když grafické kartě dochází paměť, textury se rozmažou, aby se uvolnilo místo. Zapnutí může na malých grafických kartách zabránit vyčerpání videopaměti, za cenu rozmazaných textur. Vypnuto: textury si vždy zachovají plnou kvalitu."
 "Community photo by: \"{author}\"": "Fotografie komunity: „{author}“"
 "Passenger compartment to 20 °C": "Prostor pro cestující na 20 °C"
+"Wave to other drivers": "Zamávat ostatním řidičům"
 "Passenger compartment set to 20 °C": "Prostor pro cestující nastaven na 20 °C"
 "Previous stop": "Předchozí zastávka"
 "IBIS: previous stop": "IBIS: předchozí zastávka"

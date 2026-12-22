@@ -3409,6 +3409,7 @@
 "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "켜짐: 그래픽 카드 메모리가 부족하면 공간을 만들기 위해 텍스처가 흐려집니다. 작은 그래픽 카드에서 비디오 메모리 부족을 막을 수 있지만 텍스처가 흐려집니다. 꺼짐: 텍스처는 항상 최고 품질을 유지합니다."
 "Community photo by: \"{author}\"": "커뮤니티 사진: “{author}”"
 "Passenger compartment to 20 °C": "객실 20 °C로"
+"Wave to other drivers": "다른 기사에게 손 흔들기"
 "Passenger compartment set to 20 °C": "객실을 20 °C로 설정했습니다"
 "Previous stop": "이전 정류장"
 "IBIS: previous stop": "IBIS: 이전 정류장"

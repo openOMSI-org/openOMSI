@@ -4801,6 +4801,7 @@
 "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Activado: cuando a la tarjeta gráfica le falta memoria, las texturas se vuelven más borrosas para hacer sitio. Activarlo puede evitar quedarse sin memoria de vídeo en tarjetas gráficas pequeñas, a costa de texturas borrosas. Desactivado: las texturas mantienen siempre su calidad completa."
 "Community photo by: \"{author}\"": "Foto de la comunidad: «{author}»"
 "Passenger compartment to 20 °C": "Habitáculo de pasajeros a 20 °C"
+"Wave to other drivers": "Saludar a otros conductores"
 "Passenger compartment set to 20 °C": "Habitáculo de pasajeros puesto a 20 °C"
 "Previous stop": "Parada anterior"
 "IBIS: previous stop": "IBIS: parada anterior"

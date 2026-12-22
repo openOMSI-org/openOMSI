@@ -3703,6 +3703,7 @@
 "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "オン: グラフィックカードのメモリが不足すると、空きを作るためにテクスチャがぼやけます。小さなグラフィックカードでビデオメモリ不足を防げることがありますが、テクスチャはぼやけます。オフ: テクスチャは常に最高品質のままです。"
 "Community photo by: \"{author}\"": "コミュニティ写真：「{author}」"
 "Passenger compartment to 20 °C": "客室を20 °Cに"
+"Wave to other drivers": "ほかの運転士に手を振る"
 "Passenger compartment set to 20 °C": "客室を20 °Cに設定しました"
 "Previous stop": "前の停留所"
 "IBIS: previous stop": "IBIS: 前の停留所"
