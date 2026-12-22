@@ -5978,3 +5978,7 @@ mod passenger_settings_tests;
 
 #[cfg(test)]
 mod renderer_migration_tests;
+
+#[cfg(test)]
+#[path = "settings/contract_tests.rs"]
+mod settings_contract_tests;

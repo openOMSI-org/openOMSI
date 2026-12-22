@@ -1,0 +1,463 @@
+version msaa anisotropy ssao shadows shadow_size navigator ui_opacity navigator_corner boarding detail_textures ground_bump exact_fare enhanced graphics fullscreen vsync volume drive_keys shortcuts render_scale view_distance language video_memory texture_compression chat tooltips name_tags show_fps clouds pax_density vol_ai vol_scenery vol_traction vol_announce vol_own_bus vol_radio mirror_size doppler audio_surround driver max_fps min_obj_size max_obj_dist ui_theme maintenance ai_unsched_factor ai_traffic_00 ai_traffic_06 ai_traffic_09 ai_traffic_15 ai_traffic_18 ai_reaction ai_honk_factor ai_max_scheduled ai_max_parked ai_max_humans parked_buses_drawn use_real_time use_real_date use_real_year collision_vehicles collision_objects collision_pedestrians head_movement driverview_smooth hands_in_cab body_in_cab driver_like_omsi alt_view precision_zoom nav_dynamic_arrows nav_map_arrows pax_voices nav_ai nav_ai_cars nav_ai_all nav_surface nav_3d nav_classic_2d nav_widget nav_size get_up time_speed machine_translation shadow_casters shadow_blobs lamp_shadows ctrl_deadzone update_check update_auto update_notify presence hardware_id reflections mouse_sens mouse_pedal_strength graphics_api ctrl_off steering_linear old_steering red_steer_spd ff_invert wheel_range wheel_lock cab_wheel_rotation fov camera_collision pedal_throttle pedal_brake seat_x seat_y seat_z seat_pitch_deg steer_look head_tracking head_tracking_yaw_sens head_tracking_pitch_sens head_tracking_roll_sens head_tracking_x_sens head_tracking_y_sens head_tracking_z_sens head_tracking_invert_yaw head_tracking_invert_pitch head_tracking_invert_roll head_tracking_invert_x head_tracking_invert_y head_tracking_invert_z ff_enabled brake_hold auto_clutch momentary_gears auto_shift led_glow led_mips night_brightness nightmap_glow brightness ui_scale ui_scale_window chat_size notes notes_driving notes_script notes_trip notes_tickets notes_tickets_right mouse_steering mouse_right_off mouse_smooth mouse_hold blinker_cancel ff_road_vib ff_impact_vib ff_engine_vib ff_fade vr vr_scale vr_head_smoothing_ms vr_mirror_rate vr_desktop_mirror discord_status discord_map discord_bus discord_line discord_stop discord_players discord_buttons remote_cockpit remote_cockpit_port launcher_rest cross_platform_launcher right_stick_look ctrl_deadzone_axes pad_steer_linear ctrl_background pad_steer_speed pad_deadzone pad_buttons pad_type touch_door_mode update_channel arrows_switch_cams arrow_look_stays disable_plugins voice_enabled voice_mode voice_mic_gain voice_threshold_db voice_input_device voice_volume voice_volume_nearby voice_volume_radio voice_range voice_talker_list voice_all_off share_my_bus pause_quick_actions ui_theme_pack mouse_pedals key_pedal_speed touch_pedal_length touch_pedal_deadzone touch_on_foot_hud resolution fullscreen_resolution gpu_texture_compression ssao_cheap min_fps cloud_quality street_light light_mode light_auto_found rt_gi ray_tracing light_shadows cloud_shadows light_glow volumetric_fog rain_quality vehicle_smoke puddles shadow_distance road_glare traffic_headlights mirror_refresh mirror_quality zoom_hold_amount zoom_hold_latch flashlight_cursor software_cursor pax_stop_numbers_exact others_detail look_sens look_smoothing_ms steer_look_angle steer_look_response head_idle head_idle_pace cab_wheel_shake time_sync metar_sync metar_sun_sync metar_station pad_steer_smooth triple_hud_center hud_safe_area triple_fov_deg triple_screen triple_span triple_width_mm triple_distance_mm triple_bezel_mm info_bar perf_overlay info_size timetable_size perf_size windy_trees stars_twinkle rain_lights window_frost detailed_trees sun_glow road_snow procedural_dirt realistic_damage sim_thread bench_log rear_door_boarding texture_vram_saver mirror_hud_every_frame mirror_hud_blinkers mirror_shadows mirror_particles mirror_hud sound_maxcount standing_chance ambient vol_ambient milezero milezero_volume radio_speaker radio_hiss radio_dropouts ai_wait_timed_stops_only ai_never_wait_early ai_queue_styles ai_drive_through_parked trip_summary full_tank ibis_auto_stop pax_bad_driving pax_late_tolerance_min pax_stamp_reject_percent ai_double_parking pax_free_drive pax_board_when_stopped pax_board_at_standstill passenger_connections passenger_transfer_percent passenger_hailing passenger_full_bus_reaction passenger_mass passenger_weight_kg passenger_weight_fixed passenger_weight_spread pax_short_rides_stand auto_announce pax_no_ticket pax_entry_doors announce_arrival announce_departure announce_approach announce_approach_m triple_left_angle_deg triple_right_angle_deg triple_eye_height_mm photo_mode passenger_animation character_models time_format units head_tracking_source tobii_edges head_tracking_smoothing head_tracking_dead_zone upscaler upscale_quality frame_generation fsr_quality fsr_sharpness dlss_sharpness
+
+no file: disable_plugins=true
+phone: anisotropy=4 detail_textures=false max_fps=60 max_obj_dist=900 mirror_refresh=eco mirror_size=128 navigator_corner=top-center pax_density=0.7 shadow_size=1024 sim_thread=false ssao=false
+boarding=pay;passenger_animation=enhanced;passenger_mass=0;sim_thread=0
+  passenger_animation=enhanced > passenger_animation=enhanced
+version=1;boarding=pay;passenger_mass=0;sim_thread=0
+  nothing > nothing
+version=2;boarding=pay;passenger_animation=enhanced
+  boarding=pay passenger_animation=enhanced > boarding=pay passenger_animation=enhanced
+version=3;passenger_animation=enhanced;graphics=vanilla
+  graphics=vanilla shadows=false > shadows=0 graphics=vanilla
+version=4;passenger_animation=enhanced;graphics=vanilla;shadows=1
+  graphics=vanilla passenger_animation=enhanced shadows=false > shadows=0 graphics=vanilla passenger_animation=enhanced
+version=5;graphics=vanilla;passenger_mass=0;sim_thread=0
+  graphics=vanilla > graphics=vanilla
+version=6;graphics=vanilla;passenger_mass=0;sim_thread=0
+  graphics=vanilla passenger_mass=false > graphics=vanilla passenger_mass=0
+version=7;boarding=pay;passenger_animation=enhanced;passenger_mass=0;sim_thread=0
+  boarding=pay passenger_animation=enhanced passenger_mass=false sim_thread=false > boarding=pay sim_thread=0 passenger_mass=0 passenger_animation=enhanced
+version=7;enhanced=1
+  enhanced=true graphics=enhanced > enhanced=1 graphics=enhanced
+version=7;enhanced=1;graphics=vanilla
+  graphics=vanilla > graphics=vanilla
+version=7;renderer=enhanced+
+  enhanced=true graphics=enhanced ray_tracing=true > enhanced=1 graphics=enhanced ray_tracing=1 renderer=enhanced+
+version=7;graphics=enhanced_plus;ray_tracing=0
+  enhanced=true graphics=enhanced ray_tracing=true > enhanced=1 graphics=enhanced ray_tracing=1
+version=7;rt=1;window_size=800x600
+  ray_tracing=true resolution=800x600 > resolution=800x600 ray_tracing=1 rt=1 window_size=800x600
+version=7;af=2;ambient_occlusion=0;fractal=0;lang=fr;navigator_opacity=0.5;gear_buttons_hold=1
+  anisotropy=2 detail_textures=false language=FRA momentary_gears=true ssao=false ui_opacity=0.5 > anisotropy=2 ssao=0 ui_opacity=0.5 detail_textures=0 language=FRA momentary_gears=1
+version=7;texture_memory=401;texmemlimit=300;nav_light=1;mx_graphics=1;future=a=b;no value
+  nav_light=true ui_theme=light > ui_theme=light future=a=b
+version=7;nav_light=1;ui_theme=dark
+  nav_light=true > nothing
+version=7;nav_arrows=1;nav_map_arrows=0
+  nav_dynamic_arrows=true > nav_dynamic_arrows=1 nav_arrows=1
+version=7;# ssao=0;msaa=4; MSAA = 8 ;video_memory=1024;video_memory=abc;announce_new=1
+  msaa=8 video_memory=1024 > msaa=8 video_memory=1024 announce_new=1
+
+msaa
+  default 2 | [whole > same]: 0 1 2 -1 3 46 100 250 1000; [0 > 0]: else | page [same]: 2 -5 5000; [0]: 0.3; [2]: else
+
+anisotropy
+  default 8 | [1 > 1]: 0 -1; [whole > same]: 1 2 3; [16 > 16]: 46 100 250 1000; [8 > 8]: else | page [same]: 2 -5 5000; [0]: 0.3; [2]: 2.6 "2.6"; [8]: else
+
+ssao shadows navigator detail_textures vsync texture_compression chat tooltips name_tags clouds doppler driver collision_vehicles collision_objects collision_pedestrians head_movement driverview_smooth alt_view nav_ai nav_ai_cars nav_ai_all nav_surface nav_3d nav_widget shadow_blobs update_check update_notify presence hardware_id camera_collision ff_enabled brake_hold auto_clutch ui_scale_window notes notes_driving notes_script notes_trip notes_tickets mouse_smooth mouse_hold blinker_cancel vr_desktop_mirror discord_map discord_bus discord_line discord_stop discord_players discord_buttons launcher_rest right_stick_look pad_buttons arrow_look_stays voice_talker_list share_my_bus mouse_pedals volumetric_fog triple_hud_center triple_span windy_trees stars_twinkle detailed_trees sun_glow procedural_dirt realistic_damage sim_thread ambient trip_summary full_tank pax_bad_driving passenger_mass announce_arrival announce_departure
+  default true | [false > same]: 0; [true > same]: 1; [true > 1]: true TRUE on yes; [false > 0]: else | page [0]: false; [1]: else
+
+shadow_size
+  default 2048 | [whole > same]: 0 1 2 -1 3 46 100 250 1000; [0 > 0]: else | page [same]: 2 -5 5000; [0]: 0.3; [2]: 2.6 "2.6"; [2048]: else
+
+ui_opacity
+  default 0.85 | [number > same]: 0 1 2 -1 0.1 0.3 1.7 3 15.5 46 100 250 1000; [number > 1000000000]: 1e9; [number > -1000000000]: -1e9; [null > 0.85]: nan inf; [0.0 > 0]: else | page [same]: 2 -5 5000 0.3 2.6; [0.85]: else
+
+navigator_corner
+  default bottom-left | [same > same]: else | page [2.6]: "2.6"; [a]: "a\nb"; [bottom-left]: else
+
+boarding
+  default auto | [same > same]: else | page [2.6]: "2.6"; [a]: "a\nb"; [auto]: else
+
+ground_bump exact_fare fullscreen show_fps audio_surround use_real_time use_real_date use_real_year hands_in_cab body_in_cab driver_like_omsi precision_zoom nav_dynamic_arrows nav_map_arrows nav_classic_2d get_up machine_translation update_auto steering_linear old_steering red_steer_spd ff_invert steer_look head_tracking head_tracking_invert_yaw head_tracking_invert_pitch head_tracking_invert_roll head_tracking_invert_x head_tracking_invert_y head_tracking_invert_z momentary_gears auto_shift notes_tickets_right mouse_steering mouse_right_off vr discord_status remote_cockpit cross_platform_launcher pad_steer_linear ctrl_background arrows_switch_cams voice_enabled voice_all_off touch_on_foot_hud ssao_cheap light_auto_found rt_gi cloud_shadows light_glow zoom_hold_latch flashlight_cursor software_cursor pax_stop_numbers_exact others_detail time_sync metar_sync metar_sun_sync hud_safe_area triple_screen info_bar road_snow bench_log rear_door_boarding mirror_hud_every_frame mirror_hud_blinkers mirror_shadows mirror_particles milezero ai_wait_timed_stops_only ai_never_wait_early ai_queue_styles ai_drive_through_parked ibis_auto_stop pax_board_when_stopped pax_board_at_standstill passenger_connections passenger_hailing passenger_full_bus_reaction passenger_weight_fixed pax_short_rides_stand auto_announce pax_no_ticket announce_approach tobii_edges
+  default false | [false > same]: 0; [true > same]: 1; [true > 1]: true TRUE on yes; [false > 0]: else | page [1]: true; [0]: else
+
+enhanced
+  default false | [false > same]: 0; [true > same]: 1; [true > 1]: 2 enhanced enhanced_plus; [false > 0]: else | page [0]: else
+
+graphics
+  default vanilla_plus | [enhanced > enhanced]: 1 2 enhanced_plus; [same > same]: enhanced vanilla; [vanilla > vanilla]: omsi OMSI original; [vanilla_plus > vanilla_plus]: else | page [vanilla_plus]: else
+
+volume
+  default 0.6 | [number > same]: 0 1 2 -1 0.1 0.3 1.7 3 15.5 46 100 250 1000; [number > 1000000000]: 1e9; [number > -1000000000]: -1e9; [null > 0.6]: nan inf; [0.0 > 0]: else | page [same]: 2 -5 5000 0.3 2.6; [0.6]: else
+
+drive_keys
+  default simple | [same > same]: else | page [2.6]: "2.6"; [a]: "a\nb"; [simple]: else
+
+shortcuts
+  default  | [same > same]: else | page [2.6]: "2.6"; [a]: "a\nb"; []: else
+
+render_scale
+  default auto | [same > auto]: ""; [same > same]: else | page [same]: 2 -5 5000 0.3 2.6; [2.6]: "2.6"; [a]: "a\nb"; [auto]: else
+
+view_distance
+  default auto | [same > same]: 1 2 3 46 100 250 1000 auto; [0 > auto]: 0.1 0.3; [2 > 2]: 1.7; [16 > 16]: 15.5; [1000000000 > 1000000000]: 1e9; [9223372036854775807 > 9223372036854775807]: inf; [auto > auto]: else | page [same]: 2 5000 0.3 2.6; [2.6]: "2.6"; [auto]: else
+
+language
+  default ENG | [FRA > FRA]: fr; [same > same]: PTB; [ENG > ENG]: else | page [ENG]: else
+
+video_memory
+  default 0 | [whole > same]: 0 1 2 3 46 100 250 1000; [1 > 1]: 1.7; [15 > 15]: 15.5; [whole > 1000000000]: 1e9; [9223372036854775807 > 9223372036854775807]: inf; [0 > 0]: else | page [same]: 2 5000; [2]: 2.6 "2.6"; [0]: else
+
+pax_density
+  default 1.0 | [number > same]: 0 1 2 -1 0.1 0.3 1.7 3; [0.155 > 0.155]: 15.5; [0.46 > 0.46]: 46; [2.5 > 2.5]: 250; [10.0 > 10]: 1000; [10000000.0 > 10000000]: 1e9; [number > -1000000000]: -1e9; [null > 1]: nan inf; [0.5 > 0.5]: 50%; [1.0 > 1]: else | page [same]: 2 -5 5000 0.3 2.6; [1]: else
+
+vol_ai vol_scenery
+  default 1.0 | [number > same]: 0 1 2 -1 0.1 0.3 1.7 3 15.5 46 100 250 1000; [number > 1000000000]: 1e9; [number > -1000000000]: -1e9; [null > 1]: nan inf; [0.0 > 0]: else | page [same]: 2 -5 5000 0.3 2.6; [1]: else
+
+vol_traction vol_announce vol_own_bus vol_radio
+  default null | [number > same]: 0 1 2 -1 0.1 0.3 1.7 3 15.5 46 100 250 1000; [number > 1000000000]: 1e9; [number > -1000000000]: -1e9; [null > 1]: nan inf; [0.0 > 0]: else | page [same]: 2 -5 5000 0.3 2.6; [1]: else
+
+mirror_size
+  default 256 | [whole > same]: 0 100 250 1000; [64 > 64]: 1 2 -1 3 46; [256 > 256]: else | page [64]: 2 -5 2.6 "2.6"; [2048]: 5000; [0]: 0.3; [256]: else
+
+max_fps
+  default 0 | [whole > same]: 0 1 2 3 46 100 250 1000; [whole > 0]: -1 -1e9; [1 > 1]: 1.7; [15 > 15]: 15.5; [whole > 1000000000]: 1e9; [9223372036854775807 > 9223372036854775807]: inf; [0 > 0]: else | page [same]: 2 5000; [2]: 2.6 "2.6"; [0]: else
+
+min_obj_size
+  default 0.013 | [number > same]: 0 1 2 -1 0.1 0.3 1.7 3 15.5 46 100 250 1000; [number > 1000000000]: 1e9; [number > -1000000000]: -1e9; [null > 0.013]: nan inf; [0.0 > 0]: else | page [same]: 2 -5 5000 0.3 2.6; [0.013]: else
+
+max_obj_dist
+  default auto | [same > same]: 0 1 2 -1 3 46 100 250 1000 auto; [0 > 0]: 0.1 0.3 nan; [2 > 2]: 1.7; [16 > 16]: 15.5; [1000000000 > 1000000000]: 1e9; [-1000000000 > -1000000000]: -1e9; [9223372036854775807 > 9223372036854775807]: inf; [auto > auto]: else | page [same]: 2 -5 5000 0.3 2.6; [2.6]: "2.6"; [auto]: else
+
+ui_theme
+  default dark | [same > same]: light dark; [dark > dark]: else | page [dark]: else
+
+maintenance
+  default 0 | [whole > same]: 0 1 2 3; [1 > 1]: 1.7; [15 > 4]: 15.5; [whole > 4]: 46 100 250 1000 1e9; [9223372036854775807 > 4]: inf; [50 > 4]: 50%; [0 > 0]: else | page [same]: 2; [4]: 5000; [2]: 2.6 "2.6"; [0]: else
+
+ai_unsched_factor
+  default 100 | [whole > same]: 0 1 2 3 46 100 250; [1 > 1]: 1.7; [15 > 15]: 15.5; [whole > 300]: 1000 1e9; [9223372036854775807 > 300]: inf; [50 > 50]: 50%; [0 > 0]: else | page [same]: 2; [0]: -5 0.3; [300]: 5000; [2]: 2.6 "2.6"; [100]: else
+
+ai_traffic_00 ai_traffic_06 ai_traffic_09 ai_traffic_15 ai_traffic_18
+  default 100 | [whole > same]: 0 1 2 3 46 100 250; [0 > 0]: -1 0.1 0.3 -1e9; [2 > 2]: 1.7; [16 > 16]: 15.5; [300 > 300]: 1000 1e9; [50 > 50]: 50%; [100 > 100]: else | page [same]: 2; [0]: -5 0.3; [300]: 5000; [2]: 2.6 "2.6"; [100]: else
+
+ai_reaction
+  default 100 | [whole > 25]: 0 1 2 3; [1 > 25]: 1.7; [15 > 25]: 15.5; [whole > same]: 46 100; [whole > 200]: 250 1000 1e9; [9223372036854775807 > 200]: inf; [50 > 50]: 50%; [0 > 25]: else | page [25]: 2 -5 0.3 2.6 "2.6"; [200]: 5000; [100]: else
+
+ai_honk_factor
+  default 100 | [whole > 25]: 0 1 2 3; [1 > 25]: 1.7; [15 > 25]: 15.5; [whole > same]: 46 100 250; [whole > 400]: 1000 1e9; [9223372036854775807 > 400]: inf; [50 > 50]: 50%; [0 > 25]: else | page [25]: 2 -5 0.3 2.6 "2.6"; [400]: 5000; [100]: else
+
+ai_max_scheduled
+  default 0 | [whole > same]: 0 1 2 3 46 100 250 1000; [1 > 1]: 1.7; [15 > 15]: 15.5; [whole > 1000000000]: 1e9; [9223372036854775807 > 9223372036854775807]: inf; [50 > 50]: 50%; [0 > 0]: else | page [same]: 2 5000; [2]: 2.6 "2.6"; [0]: else
+
+ai_max_parked
+  default 0 | [whole > same]: 0 1 2 -1 3 46 100 250 1000; [1 > 1]: 1.7; [15 > 15]: 15.5; [whole > 1000000000]: 1e9; [-1 > -1]: -1e9 nan; [9223372036854775807 > 9223372036854775807]: inf; [0 > 0]: else | page [same]: 2 5000; [-1]: -5; [2]: 2.6 "2.6"; [0]: else
+
+ai_max_humans
+  default 200 | [1 > 1]: 0 -1 0.1 0.3 1.7 -1e9 nan; [whole > same]: 1 2 3 46 100 250 1000; [15 > 15]: 15.5; [whole > 1000000000]: 1e9; [9223372036854775807 > 9223372036854775807]: inf; [200 > 200]: else | page [same]: 2 5000; [1]: -5 0.3; [2]: 2.6 "2.6"; [200]: else
+
+parked_buses_drawn
+  default -1 | [whole > same]: 0 1 2 -1 3 46 100 250 1000; [0 > 0]: 0.1 0.3; [1 > 1]: 1.7; [15 > 15]: 15.5; [whole > 1000000000]: 1e9; [9223372036854775807 > 9223372036854775807]: inf; [-1 > -1]: else | page [same]: 2 5000; [0]: 0.3; [2]: 2.6 "2.6"; [-1]: else
+
+pax_voices
+  default all | [same > same]: off all tickets; [same > all]: else | page [all]: else
+
+nav_size info_size timetable_size perf_size
+  default 1.0 | [0.6 > 0.6]: 0 -1 0.1 0.3 -1e9; [number > same]: 1 2 1.7; [2.0 > 2]: 3 15.5 46 100 250 1000 1e9; [1.0 > 1]: else | page [same]: 2; [0.6]: -5 0.3; [2]: 5000 2.6; [1]: else
+
+time_speed
+  default 1 | [same > same]: 1 2 1.7 3 15.5; [30 > 30]: 46 100 250 1000 1e9 inf; [NaN > NaN]: nan; [4 > 4]: x4; [1 > 1]: else | page [same]: 2 2.6; [30]: 5000; [2.6]: "2.6"; [1]: else
+
+shadow_casters
+  default all | [same > same]: omsi all; [omsi > omsi]: OMSI; [all > all]: else | page [all]: else
+
+lamp_shadows rain_lights
+  default null | [false > same]: 0; [true > same]: 1; [true > 1]: true TRUE on yes; [false > 0]: else | page [0]: false; [1]: else
+
+ctrl_deadzone
+  default null | [number > same]: 0 0.1 0.3; [0.3 > 0.3]: 1 2 1.7 3 15.5 46 100 250 1000 1e9 inf; [null > 0]: nan; [0.0 > 0]: else | page [0.3]: 2 5000 2.6; [same]: 0.3; [0]: else
+
+reflections
+  default 1.0 | [number > same]: 0 1 0.1 0.3; [1.0 > 1]: 2 1.7 3 15.5 46 100 250 1000 1e9 true TRUE on yes; [0.0 > 0]: else | page [0]: false -5; [same]: 0.3; [1]: else
+
+mouse_sens
+  default 1.0 | [0.1 > 0.1]: 0 -1 -1e9; [number > same]: 1 2 0.1 0.3 1.7 3; [3.0 > 3]: 15.5 46 100 250 1000 1e9 inf; [null > 1]: nan; [1.0 > 1]: else | page [same]: 2 0.3 2.6; [0.1]: -5; [3]: 5000; [1]: else
+
+mouse_pedal_strength
+  default null | [0.25 > 0.25]: 0 -1 0.1 -1e9; [number > same]: 1 2 0.3 1.7 3; [4.0 > 4]: 15.5 46 100 250 1000 1e9; [1.0 > 1]: else | page [same]: 2 0.3 2.6; [0.25]: -5; [4]: 5000; [1]: else
+
+graphics_api
+  default auto | [same > same]: auto vulkan dx12 gl; [angle > angle]: d3d11; [auto > auto]: else | page [auto]: else
+
+ctrl_off ctrl_deadzone_axes voice_input_device
+  default  | [same > same]: else | page [2.6]: "2.6"; [a b]: "a\nb"; []: else
+
+wheel_range
+  default 900.0 | [90.0 > 90]: 0 1 2 -1 0.1 0.3 1.7 3 15.5 46 -1e9; [number > same]: 100 250 1000; [2880.0 > 2880]: 1e9 inf; [null > 900]: nan; [900.0 > 900]: else | page [90]: 2 -5 0.3 2.6; [2880]: 5000; [900]: else
+
+wheel_lock
+  default 0.0 | [number > same]: 0 1 46 100 250 1000; [-0.0 > -0]: -1 -1e9; [2880.0 > 2880]: 1e9 inf; [0.0 > 0]: else | page [same]: 2 0.3 2.6; [2880]: 5000; [0]: else
+
+cab_wheel_rotation
+  default 0 | [whole > same]: 0 250 1000; [180 > 180]: 100; [1800 > 1800]: 1e9; [0 > 0]: else | page [1800]: 5000; [0]: else
+
+fov
+  default 0.0 | [number > same]: 0 46 100; [120.0 > 120]: 250 1000 1e9 nan inf; [0.0 > 0]: else | page [same]: 2 0.3 2.6; [120]: 5000; [0]: else
+
+pedal_throttle pedal_brake
+  default 1.0 | [0.25 > 0.25]: 0 -1 0.1 -1e9; [number > same]: 1 2 0.3 1.7 3; [4.0 > 4]: 15.5 46 100 250 1000 1e9 inf; [null > 1]: nan; [1.0 > 1]: else | page [same]: 2 0.3 2.6; [0.25]: -5; [4]: 5000; [1]: else
+
+seat_x seat_y seat_z
+  default 0.0 | [number > same]: 0 1 -1 0.1 0.3; [1.5 > 1.5]: 2 1.7 3 15.5 46 100 250 1000 1e9 inf; [-1.5 > -1.5]: -1e9; [null > 0]: nan; [0.0 > 0]: else | page [1.5]: 2 5000 2.6; [-1.5]: -5; [same]: 0.3; [0]: else
+
+seat_pitch_deg
+  default 0.0 | [number > same]: 0 1 2 -1 0.1 0.3 1.7 3 15.5; [45.0 > 45]: 46 100 250 1000 1e9; [-45.0 > -45]: -1e9; [0.0 > 0]: else | page [same]: 2 -5 0.3 2.6; [45]: 5000; [0]: else
+
+head_tracking_yaw_sens head_tracking_pitch_sens head_tracking_roll_sens head_tracking_x_sens head_tracking_y_sens head_tracking_z_sens
+  default 100.0 | [number > same]: 0 1 2 0.1 0.3 1.7 3 15.5 46 100; [0.0 > 0]: -1 -1e9; [100.0 > 100]: else | page [same]: 2 0.3 2.6; [0]: -5; [100]: else
+
+led_glow
+  default 6 | [whole > same]: 0 1 2 3; [0 > 0]: -1; [15 > 15]: 46 100 250 1000; [6 > 6]: else | page [same]: 2; [0]: -5 0.3; [15]: 5000; [2]: 2.6 "2.6"; [6]: else
+
+led_mips
+  default 1.3 | [number > same]: 0 1 2 0.1 0.3 1.7 3; [0.0 > 0]: -1 -1e9; [4.0 > 4]: 15.5 46 100 250 1000 1e9; [1.3 > 1.3]: else | page [same]: 2 0.3 2.6; [0]: -5; [4]: 5000; [1.3]: else
+
+night_brightness
+  default 0.0 | [number > same]: 0 1 2 0.1 0.3 1.7 3; [3.0 > 3]: 15.5 46 100 250 1000 1e9; [0.0 > 0]: else | page [same]: 2 0.3 2.6; [3]: 5000; [0]: else
+
+nightmap_glow
+  default 0.0 | [number > same]: 0 1 2 0.1 0.3 1.7 3; [4.0 > 4]: 15.5 46 100 250 1000 1e9; [0.0 > 0]: else | page [same]: 2 0.3 2.6; [4]: 5000; [0]: else
+
+brightness
+  default null | [number > same]: 0 1 2 0.1 0.3 1.7; [0.0 > 0]: -1 -1e9; [2.0 > 2]: 3 15.5 46 100 250 1000 1e9; [1.0 > 1]: else | page [same]: 2 0.3; [0]: -5; [2]: 5000 2.6; [1]: else
+
+ui_scale head_idle_pace
+  default 1.0 | [0.5 > 0.5]: 0 -1 0.1 0.3 -1e9; [number > same]: 1 2 1.7; [2.0 > 2]: 3 15.5 46 100 250 1000 1e9; [1.0 > 1]: else | page [same]: 2; [0.5]: -5 0.3; [2]: 5000 2.6; [1]: else
+
+chat_size
+  default 1.0 | [0.5 > 0.5]: 0 -1 0.1 0.3 -1e9; [number > same]: 1 2 1.7 3; [3.0 > 3]: 15.5 46 100 250 1000 1e9; [1.0 > 1]: else | page [same]: 2 2.6; [0.5]: -5 0.3; [3]: 5000; [1]: else
+
+ff_road_vib ff_impact_vib ff_engine_vib
+  default 1.0 | [number > same]: 0 1 2 0.1 0.3 1.7 3; [0.0 > 0]: -1 -1e9; [4.0 > 4]: 15.5 46 100 250 1000 1e9 inf; [null > 1]: nan; [1.0 > 1]: else | page [same]: 2 0.3 2.6; [0]: -5; [4]: 5000; [1]: else
+
+ff_fade
+  default 0.28 | [number > same]: 0 1 0.1 0.3; [1.5 > 1.5]: 2 1.7 3 15.5 46 100 250 1000 1e9 inf; [0.0 > 0]: -1 -1e9; [null > 0.28]: nan; [0.28 > 0.28]: else | page [1.5]: 2 5000 2.6; [0]: -5; [same]: 0.3; [0.28]: else
+
+vr_scale
+  default 0.65 | [0.5 > 0.5]: 0 -1 0.1 0.3 -1e9; [number > same]: 1; [1.0 > 1]: 2 1.7 3 15.5 46 100 250 1000 1e9; [0.65 > 0.65]: else | page [1]: 2 5000 2.6 "2.6"; [0.5]: -5 0.3; [0.65]: else
+
+vr_head_smoothing_ms
+  default 0 | [whole > same]: 0 1 2 3; [1 > 1]: 1.7; [15 > 15]: 15.5; [30 > 30]: 46 100 250 1000 1e9; [0 > 0]: else | page [same]: 2 0.3 2.6; [30]: 5000; [2.6]: "2.6"; [0]: else
+
+vr_mirror_rate
+  default 16 | [whole > same]: 0 1 2 -1 3 46 100 250; [0 > 0]: 0.1 0.3; [1 > 1]: 1.7; [15 > 15]: 15.5; [360 > 360]: 1000 1e9; [-1 > -1]: -1e9; [16 > 16]: else | page [same]: 2 0.3 2.6; [-1]: -5; [360]: 5000; [2.6]: "2.6"; [16]: else
+
+remote_cockpit_port
+  default 8642 | [whole > same]: 1 2 3 46 100 250 1000; [8642 > 8642]: else | page [same]: 2 5000; [8642]: else
+
+pad_steer_speed
+  default 2.0 | [0.8 > 0.8]: 0 -1 0.1 0.3 -1e9; [number > same]: 1 2 1.7 3; [5.0 > 5]: 15.5 46 100 250 1000 1e9; [2.0 > 2]: else | page [same]: 2 2.6; [0.8]: -5 0.3; [5]: 5000; [2]: else
+
+pad_deadzone
+  default 0.08 | [number > same]: 0 0.1 0.3; [0.4 > 0.4]: 1 2 1.7 3 15.5 46 100 250 1000 1e9; [0.0 > 0]: -1 -1e9; [0.08 > 0.08]: else | page [0.4]: 2 5000 2.6; [0]: -5; [same]: 0.3; [0.08]: else
+
+pad_type
+  default auto | [same > same]: auto xbox ps4; [ps5 > ps5]: PS5; [auto > auto]: else | page [auto]: else
+
+touch_door_mode
+  default standard | [same > same]: standard direct; [standard > standard]: else | page [standard]: else
+
+update_channel
+  default stable | [same > same]: beta stable; [stable > stable]: else | page [stable]: else
+
+disable_plugins
+  default false | [false > same]: 0; [true > same]: 1; [true > 1]: true TRUE on yes; [false > 0]: else | page [0]: false; [1]: else
+
+voice_mode
+  default ptt | [same > same]: open ptt; [ptt > ptt]: else | page [ptt]: else
+
+voice_mic_gain
+  default 1.0 | [number > same]: 0 1 2 0.1 0.3 1.7 3; [0.0 > 0]: -1 -1e9; [4.0 > 4]: 15.5 46 100 250 1000 1e9; [1.0 > 1]: else | page [same]: 2 0.3 2.6; [0]: -5; [4]: 5000; [1]: else
+
+voice_threshold_db
+  default -45 | [-10 > -10]: 0 1 2 -1 0.1 0.3 1.7 3 15.5 46 100 250 1000 1e9; [-80 > -80]: -1e9; [-45 > -45]: else | page [-10]: 2 -5 5000 0.3 2.6 "2.6"; [-45]: else
+
+voice_volume voice_volume_nearby voice_volume_radio road_glare traffic_headlights
+  default 1.0 | [number > same]: 0 1 2 0.1 0.3 1.7; [0.0 > 0]: -1 -1e9; [2.0 > 2]: 3 15.5 46 100 250 1000 1e9; [1.0 > 1]: else | page [same]: 2 0.3; [0]: -5; [2]: 5000 2.6; [1]: else
+
+voice_range
+  default 75 | [5 > 5]: 0 1 2 -1 0.1 0.3 1.7 3 -1e9; [16 > 16]: 15.5; [whole > same]: 46 100 250 1000; [1000 > 1000]: 1e9; [75 > 75]: else | page [5]: 2 -5 0.3 2.6 "2.6"; [1000]: 5000; [75]: else
+
+pause_quick_actions
+  default default | [same > same]: else | page [2.6]: "2.6"; [ab]: "a\nb"; [default]: else
+
+ui_theme_pack
+  default openomsi | [same > openomsi]: ""; [same > same]: else | page [2.6]: "2.6"; [ab]: "a\nb"; [openomsi]: else
+
+key_pedal_speed
+  default 1.0 | [0.25 > 0.25]: 0 -1 0.1 -1e9; [number > same]: 1 2 0.3 1.7; [2.0 > 2]: 3 15.5 46 100 250 1000 1e9 inf; [null > 1]: nan; [1.0 > 1]: else | page [same]: 2 0.3; [0.25]: -5; [2]: 5000 2.6; [1]: else
+
+touch_pedal_length
+  default 1.0 | [0.8 > 0.8]: 0 -1 0.1 0.3 -1e9; [number > same]: 1; [1.6 > 1.6]: 2 1.7 3 15.5 46 100 250 1000 1e9 inf; [null > 1]: nan; [1.0 > 1]: else | page [1.6]: 2 5000 2.6; [0.8]: -5 0.3; [1]: else
+
+touch_pedal_deadzone
+  default 0.15 | [number > same]: 0 0.1 0.3; [0.4 > 0.4]: 1 2 1.7 3 15.5 46 100 250 1000 1e9 inf; [0.0 > 0]: -1 -1e9; [null > 0.15]: nan; [0.15 > 0.15]: else | page [0.4]: 2 5000 2.6; [0]: -5; [same]: 0.3; [0.15]: else
+
+resolution fullscreen_resolution
+  default auto | [same > same]: auto 1920x1080; [auto > auto]: else | page [auto]: else
+
+gpu_texture_compression
+  default true | [false > same]: 0; [true > same]: 1; [false > 0]: false off no disabled; [true > 1]: else | page [0]: false; [1]: else
+
+min_fps
+  default 0 | [whole > same]: 0 1 2 3 46 100; [1 > 1]: 1.7; [15 > 15]: 15.5; [240 > 240]: 250 1000 1e9 inf; [0 > 0]: else | page [same]: 2; [240]: 5000; [2]: 2.6 "2.6"; [0]: else
+
+cloud_quality
+  default high | [same > same]: low high; [high > high]: else | page [high]: else
+
+street_light
+  default off | [off > off]: 0 false; [on > on]: 1 true TRUE; [same > same]: on off auto; [auto > auto]: else | page [auto]: "2.6" "a\nb"; [off]: else
+
+light_mode
+  default auto | [off > off]: 0 false; [on > on]: 1 true TRUE; [same > same]: on off auto; [auto > auto]: else | page [auto]: else
+
+ray_tracing
+  default false | [false > same]: 0; [true > same]: 1; [true > 1]: 2 true TRUE on yes enhanced_plus; [false > 0]: else | page [1]: true; [0]: else
+
+light_shadows
+  default off | [off > off]: 0 false none; [all > all]: 2 every max; [same > same]: off street all; [street > street]: else | page [street]: "2.6" "a\nb"; [off]: else
+
+rain_quality
+  default high | [same > same]: low high; [medium > medium]: Medium; [high > high]: else | page [high]: else
+
+vehicle_smoke
+  default all | [same > same]: off all player; [off > off]: none; [all > all]: else | page [all]: else
+
+puddles
+  default high | [off > off]: 0 none; [same > same]: off low high; [high > high]: else | page [high]: else
+
+shadow_distance
+  default normal | [same > same]: far farthest normal; [normal > normal]: else | page [normal]: else
+
+mirror_refresh
+  default full | [same > same]: off eco every full; [off > off]: none; [full > full]: else | page [full]: else
+
+mirror_quality
+  default standard | [same > same]: standard enhanced; [standard > standard]: else | page [standard]: else
+
+zoom_hold_amount
+  default 0.5 | [0.15 > 0.15]: 0 -1 0.1 -1e9; [number > same]: 1 0.3; [1.0 > 1]: 2 1.7 3 15.5 46 100 250 1000 1e9; [0.5 > 0.5]: else | page [1]: 2 5000 2.6; [0.15]: -5; [same]: 0.3; [0.5]: else
+
+look_sens
+  default 1.0 | [0.1 > 0.1]: 0 -1 -1e9; [number > same]: 1 2 0.1 0.3 1.7; [2.0 > 2]: 3 15.5 46 100 250 1000 1e9; [1.0 > 1]: else | page [same]: 2 0.3; [0.1]: -5; [2]: 5000 2.6; [1]: else
+
+look_smoothing_ms
+  default 0.0 | [number > same]: 0 1 2 0.1 0.3 1.7 3 15.5 46 100; [200.0 > 200]: 250 1000 1e9; [0.0 > 0]: else | page [same]: 2 0.3 2.6; [200]: 5000; [0]: else
+
+steer_look_angle
+  default 30.0 | [number > same]: 0 1 2 0.1 0.3 1.7 3 15.5 46; [0.0 > 0]: -1 -1e9; [60.0 > 60]: 100 250 1000 1e9; [30.0 > 30]: else | page [same]: 2 0.3 2.6; [0]: -5; [60]: 5000; [30]: else
+
+steer_look_response
+  default 0.25 | [0.05 > 0.05]: 0 -1 -1e9; [number > same]: 1 0.1 0.3; [1.0 > 1]: 2 1.7 3 15.5 46 100 250 1000 1e9; [0.25 > 0.25]: else | page [1]: 2 5000 2.6; [0.05]: -5; [same]: 0.3; [0.25]: else
+
+head_idle
+  default 0.0 | [number > same]: 0 1 0.1 0.3; [1.0 > 1]: 2 1.7 3 15.5 46 100 250 1000 1e9; [0.0 > 0]: else | page [1]: 2 5000 2.6; [same]: 0.3; [0]: else
+
+cab_wheel_shake
+  default 0.0 | [number > same]: 0 1 2 0.1 0.3 1.7; [2.0 > 2]: 3 15.5 46 100 250 1000 1e9; [0.0 > 0]: else | page [same]: 2 0.3; [2]: 5000 2.6; [0]: else
+
+metar_station
+  default  | [same > same]: "" TRUE OMSI DLSS PTB; [ > ]: 0 1 2 -1 0.1 0.3 1.7 3 15.5 46 100 250 1000 50%; [E > E]: 1e9 -1e9; [NAN > NAN]: nan; [INF > INF]: inf; [X > X]: x4 1920x1080 100x100; [TRUE > TRUE]: true; [ON > ON]: on; [YES > YES]: yes; [FALS > FALS]: false; [OFF > OFF]: off; [NO > NO]: no; [NONE > NONE]: none; [DISA > DISA]: disabled; [AUTO > AUTO]: auto; [LOW > LOW]: low; [MEDI > MEDI]: Medium; [HIGH > HIGH]: high; [ECO > ECO]: eco; [EVER > EVER]: every; [FULL > FULL]: full; [STAN > STAN]: standard; [ENHA > ENHA]: enhanced enhanced_plus; [VANI > VANI]: vanilla; [OMSI > OMSI]: omsi; [ORIG > ORIG]: original; [STRE > STRE]: street; [ALL > ALL]: all; [MAX > MAX]: max; [FAR > FAR]: far; [FART > FART]: farthest; [NORM > NORM]: normal; [PLAY > PLAY]: player; [COMP > COMP]: compact; [DETA > DETA]: detailed; [OPEN > OPEN]: opentrack open; [UDP > UDP]: udp; [TOBI > TOBI]: Tobii; [LIGH > LIGH]: light; [DARK > DARK]: dark; [FRON > FRON]: front; [FIRS > FIRS]: first_two; [REAR > REAR]: rear; [ASBU > ASBU]: as_bus; [ALWA > ALWA]: always; [NEVE > NEVE]: never; [IMPR > IMPR]: improved; [ADVA > ADVA]: advanced; [SIMP > SIMP]: simple; [PTT > PTT]: ptt; [BETA > BETA]: beta; [STAB > STAB]: stable; [DIRE > DIRE]: direct; [H > H]: 12h 24h; [BRIT > BRIT]: british; [IMPE > IMPE]: imperial; [VULK > VULK]: vulkan; [DX > DX]: dx12; [DD > DD]: d3d11; [GL > GL]: gl; [XBOX > XBOX]: xbox; [PS > PS]: ps4 PS5; [ULTR > ULTR]: ultra ultra_performance; [BALA > BALA]: balanced; [PERF > PERF]: performance; [CUST > CUST]: custom; [QUAL > QUAL]: quality; [NATI > NATI]: native; [FSR > FSR]: fsr1 fsr3; [META > META]: metalfx; [DEFA > DEFA]: default; [TICK > TICK]: tickets; [FR > FR]: fr; [EDDB > EDDB]: ed-d!b; [ABC > ABC]: else | page [AB]: "a\nb"; []: else
+
+pad_steer_smooth
+  default 120.0 | [number > same]: 0 1 2 0.1 0.3 1.7 3 15.5 46 100 250; [0.0 > 0]: -1 -1e9; [300.0 > 300]: 1000 1e9; [120.0 > 120]: else | page [same]: 2 0.3 2.6; [0]: -5; [300]: 5000; [120]: else
+
+triple_fov_deg
+  default 0.0 | [number > same]: 0 46 100; [120.0 > 120]: 250 1000 1e9; [0.0 > 0]: else | page [120]: 5000; [0]: else
+
+triple_width_mm
+  default 600 | [200.0 > 200]: 0 1 2 -1 0.1 0.3 1.7 3 15.5 46 100 -1e9; [number > same]: 250 1000; [2000.0 > 2000]: 1e9; [600.0 > 600]: else | page [200]: 2 -5 0.3 2.6; [2000]: 5000; [600]: else
+
+triple_distance_mm
+  default 650 | [200.0 > 200]: 0 1 2 -1 0.1 0.3 1.7 3 15.5 46 100 -1e9; [number > same]: 250 1000; [3000.0 > 3000]: 1e9; [650.0 > 650]: else | page [200]: 2 -5 0.3 2.6; [3000]: 5000; [650]: else
+
+triple_bezel_mm
+  default 0 | [number > same]: 0 1 2 0.1 0.3 1.7 3 15.5 46 100; [100.0 > 100]: 250 1000 1e9; [0.0 > 0]: else | page [same]: 2 0.3 2.6; [100]: 5000; [0]: else
+
+perf_overlay
+  default off | [compact > compact]: 1 true TRUE on; [detailed > detailed]: 2; [same > same]: off compact detailed; [off > off]: else | page [compact]: true; [detailed]: 2; [off]: else
+
+window_frost texture_vram_saver
+  default null | [false > same]: 0; [true > same]: 1; [true > 1]: true TRUE on yes; [false > 0]: else | page [1]: true; [0]: else
+
+mirror_hud
+  default 0 | [whole > same]: 0 1 2 3; [7 > 7]: 46 100 250; [0 > 0]: else | page [same]: 2; [7]: 5000; [2]: 2.6 "2.6"; [0]: else
+
+sound_maxcount
+  default 200 | [whole > same]: 0 1 2 -1 3 46 100 250 1000; [200 > 200]: else | page [same]: 2 -5 5000; [0]: 0.3; [2]: 2.6 "2.6"; [200]: else
+
+standing_chance
+  default 5 | [whole > same]: 0 1 2 3 46 100; [1 > 1]: 1.7; [15 > 15]: 15.5; [whole > 100]: 250 1000 1e9; [9223372036854775807 > 100]: inf; [50 > 50]: 50%; [0 > 0]: else | page [same]: 2; [0]: -5 0.3; [100]: 5000; [2]: 2.6 "2.6"; [5]: else
+
+vol_ambient
+  default 0.8 | [number > same]: 0 1 0.1 0.3; [number > 1]: 2 1.7 3 15.5 46 100 250 1000 1e9; [number > 0]: -1 -1e9; [null > 0.8]: nan inf; [0.0 > 0]: else | page [1]: 2 5000 2.6; [0]: -5; [same]: 0.3; [0.8]: else
+
+milezero_volume fsr_sharpness
+  default 0.8 | [number > same]: 0 1 0.1 0.3; [1.0 > 1]: 2 1.7 3 15.5 46 100 250 1000 1e9; [0.0 > 0]: -1 -1e9; [0.8 > 0.8]: else | page [1]: 2 5000 2.6; [0]: -5; [same]: 0.3; [0.8]: else
+
+radio_speaker radio_hiss radio_dropouts
+  default null | [number > same]: 0 1 0.1 0.3; [number > 1]: 2 1.7 3 15.5 46 100 250 1000 1e9; [number > 0]: -1 -1e9; [null > 0]: nan inf; [0.0 > 0]: else | page [1]: 2 5000 2.6; [same]: 0.3; [0]: else
+
+pax_late_tolerance_min
+  default 5.0 | [number > same]: 0 1 2 0.1 0.3 1.7 3 15.5 46 100; [0.0 > 0]: -1 -1e9; [120.0 > 120]: 250 1000 1e9; [5.0 > 5]: else | page [same]: 2 0.3 2.6; [0]: -5; [120]: 5000; [5]: else
+
+pax_stamp_reject_percent
+  default 0.0 | [number > same]: 0 1 2 0.1 0.3 1.7 3; [10.0 > 10]: 15.5 46 100 250 1000 1e9; [0.0 > 0]: else | page [same]: 2 0.3 2.6; [10]: 5000; [0]: else
+
+ai_double_parking
+  default 0.0 | [number > same]: 0 1 2 0.1 0.3 1.7 3 15.5 46 100; [100.0 > 100]: 250 1000 1e9; [0.0 > 0]: else | page [same]: 2 0.3 2.6; [100]: 5000; [0]: else
+
+pax_free_drive
+  default auto | [off > off]: 0 false no never; [on > on]: 1 true TRUE yes always; [same > same]: on off auto; [auto > auto]: else | page [auto]: else
+
+passenger_transfer_percent
+  default 20.0 | [number > same]: 0 1 2 0.1 0.3 1.7 3 15.5 46 100; [0.0 > 0]: -1 -1e9; [100.0 > 100]: 250 1000 1e9; [20.0 > 20]: else | page [same]: 2 0.3 2.6; [0]: -5; [100]: 5000; [20]: else
+
+passenger_weight_kg
+  default 75.0 | [20.0 > 20]: 0 1 2 -1 0.1 0.3 1.7 3 15.5 -1e9; [number > same]: 46 100; [200.0 > 200]: 250 1000 1e9; [75.0 > 75]: else | page [20]: 2 -5 0.3 2.6; [200]: 5000; [75]: else
+
+passenger_weight_spread
+  default 0.0 | [number > same]: 0 1 2 0.1 0.3 1.7 3 15.5 46; [50.0 > 50]: 100 250 1000 1e9; [0.0 > 0]: else | page [same]: 2 0.3 2.6; [50]: 5000; [0]: else
+
+pax_entry_doors
+  default as_bus | [first > first]: front; [same > same]: first_two as_bus; [last > last]: rear; [as_bus > as_bus]: else | page [as_bus]: else
+
+announce_approach_m
+  default 120 | [number > same]: 0 1 2 0.1 0.3 1.7 3 15.5 46 100 250 1000; [0.0 > 0]: -1 -1e9; [1000.0 > 1000]: 1e9 inf; [null > 120]: nan; [120.0 > 120]: else | page [same]: 2 0.3 2.6; [0]: -5; [1000]: 5000; [120]: else
+
+triple_left_angle_deg triple_right_angle_deg
+  default 45 | [number > same]: 0 1 2 0.1 0.3 1.7 3 15.5 46; [0.0 > 0]: -1 -1e9; [90.0 > 90]: 100 250 1000 1e9; [45.0 > 45]: else | page [same]: 2 0.3 2.6; [0]: -5; [90]: 5000; [45]: else
+
+triple_eye_height_mm
+  default 0 | [number > same]: 0 1 2 -1 0.1 0.3 1.7 3 15.5 46 100 250; [500.0 > 500]: 1000 1e9; [-500.0 > -500]: -1e9; [0.0 > 0]: else | page [same]: 2 -5 0.3 2.6; [500]: 5000; [0]: else
+
+photo_mode
+  default simple | [same > same]: advanced simple; [simple > simple]: else | page [simple]: else
+
+passenger_animation
+  default original | [same > same]: enhanced original; [original > original]: else | page [original]: else
+
+character_models
+  default original | [same > same]: original improved; [original > original]: else | page [original]: else
+
+time_format
+  default 24h | [same > same]: 12h 24h; [24h > 24h]: else | page [24h]: else
+
+units
+  default metric | [uk > uk]: british; [us > us]: imperial; [metric > metric]: else | page [metric]: else
+
+head_tracking_source
+  default auto | [same > same]: auto opentrack; [opentrack > opentrack]: udp; [tobii > tobii]: Tobii; [auto > auto]: else | page [auto]: else
+
+head_tracking_smoothing
+  default 0.5 | [number > same]: 0 1 0.1 0.3; [0.5 > 0.5]: else | page [same]: 0.3; [0.5]: else
+
+head_tracking_dead_zone
+  default 0.1 | [number > same]: 0 1 0.1 0.3; [0.1 > 0.1]: else | page [same]: 0.3; [0.1]: else
+
+upscaler
+  default default | [same > same]: fsr1 fsr3 metalfx default; [dlss > dlss]: DLSS; [default > default]: else | page [default]: else
+
+upscale_quality
+  default quality | [same > same]: balanced performance quality native ultra_performance; [quality > quality]: else | page [quality]: else
+
+frame_generation
+  default off | [same > same]: off fsr3 metalfx; [dlss2x > dlss2x]: DLSS; [off > off]: else | page [off]: else
+
+fsr_quality
+  default quality | [same > same]: auto ultra balanced performance custom quality; [quality > quality]: else | page [quality]: else
+
+dlss_sharpness
+  default 0.25 | [number > same]: 0 1 0.1 0.3; [1.0 > 1]: 2 1.7 3 15.5 46 100 250 1000 1e9; [0.0 > 0]: -1 -1e9; [0.25 > 0.25]: else | page [1]: 2 5000 2.6; [0]: -5; [same]: 0.3; [0.25]: else
