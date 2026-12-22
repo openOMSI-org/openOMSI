@@ -278,6 +278,8 @@
 "Just walk in": "Gå bara på"
 "Passengers pay the exact fare": "Passagerare betalar exakt belopp"
 "Passengers react to bad driving": "Passagerare reagerar på dålig körning"
+"Passengers board by the destination sign only": "Passagerare stiger på endast efter destinationsskylten"
+"They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set": "De stiger bara på när skylten visar en destination som passar dem, som i OMSI 2; av: en buss i tjänst tar även med linjens passagerare utan inställd skylt"
 "They complain about rough driving and may get off at the next stop": "De klagar på ryckig körning och kan stiga av vid nästa hållplats"
 "Arrival announcements at the stop": "Utrop vid ankomst till hållplatsen"
 "On depot files that keep two recordings per stop (the Chinese maps), the arrival one is played as the bus reaches the stop: the IBIS's next stop key, pressed as the driver would": "På depåfiler med två inspelningar per hållplats (de kinesiska kartorna) spelas ankomstinspelningen när bussen når hållplatsen: IBIS:s «nästa hållplats»-knapp, tryckt som en förare skulle göra"

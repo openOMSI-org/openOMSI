@@ -286,6 +286,8 @@
 "Just walk in": "Simplesmente entrar"
 "Passengers pay the exact fare": "Os passageiros pagam o valor exato"
 "Passengers react to bad driving": "Os passageiros reagem à direção ruim"
+"Passengers board by the destination sign only": "Passageiros embarcam apenas pelo letreiro de destino"
+"They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set": "Só embarcam quando o letreiro mostra um destino que lhes serve, como no OMSI 2; desligado, um ônibus em serviço também leva os passageiros da sua linha sem o letreiro definido"
 "They complain about rough driving and may get off at the next stop": "Eles reclamam da direção brusca e podem descer no próximo ponto"
 "Arrival announcements at the stop": "Anúncios de chegada na parada"
 "On depot files that keep two recordings per stop (the Chinese maps), the arrival one is played as the bus reaches the stop: the IBIS's next stop key, pressed as the driver would": "Em arquivos da garagem com duas gravações por parada (os mapas chineses), a de chegada toca quando o ônibus chega à parada: a tecla «próxima parada» do IBIS, pressionada como o motorista faria"

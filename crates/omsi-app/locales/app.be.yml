@@ -249,6 +249,8 @@
 "Just walk in": "Проста заходзіць"
 "Passengers pay the exact fare": "Пасажыры плацяць дакладную суму"
 "Passengers react to bad driving": "Пасажыры рэагуюць на дрэннае ваджэнне"
+"Passengers board by the destination sign only": "Пасажыры садзяцца толькі паводле таблічкі напрамку"
+"They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set": "Яны садзяцца, толькі калі таблічка паказвае прыдатны ім напрамак, як у OMSI 2; калі выключана, аўтобус на рэйсе бярэ пасажыраў сваёй лініі і без выстаўленай таблічкі"
 "They complain about rough driving and may get off at the next stop": "Яны скардзяцца на рэзкую язду і могуць выйсці на наступным прыпынку"
 "Arrival announcements at the stop": "Аб'явы пры прыбыцці на прыпынак"
 "On depot files that keep two recordings per stop (the Chinese maps), the arrival one is played as the bus reaches the stop: the IBIS's next stop key, pressed as the driver would": "У файлах дэпо з двума запісамі на прыпынак (кітайскія мапы) пры прыбыцці аўтобуса на прыпынак гучыць запіс прыбыцця: клавіша «наступны прыпынак» IBIS, націснутая так, як зрабіў бы кіроўца"

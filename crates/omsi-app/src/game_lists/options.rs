@@ -682,6 +682,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "nav_map_arrows" => s.nav_map_arrows,
         "exact_fare" => s.exact_fare,
         "pax_bad_driving" => s.pax_bad_driving,
+        "pax_need_sign" => s.pax_need_sign,
         "pax_stop_numbers_exact" => s.pax_stop_numbers_exact,
         "auto_announce" => s.auto_announce,
         "announce_arrival" => s.announce_arrival,
@@ -1097,6 +1098,11 @@ fn toggle_set_environment_and_graphics(
         "pax_bad_driving" => {
             app.settings.pax_bad_driving = on;
             Some(("pax_bad_driving", bit))
+        }
+        "pax_need_sign" => {
+            app.settings.pax_need_sign = on;
+            (app.session.humans.iter_mut()).for_each(|h| h.sign_only = on);
+            Some(("pax_need_sign", bit))
         }
         "pax_stop_numbers_exact" => {
             app.settings.pax_stop_numbers_exact = on;
