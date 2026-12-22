@@ -814,7 +814,7 @@ out at 0.2/s, then `lift_pos_z` down at 0.05/s to the measured ground limit,
 switch on) and a ramp at the middle door - and the lift is the recognised
 system, with the ramp's state never reporting the lift ready or the other way
 round. Kneeling (`cp_kneeling_sw`, -7 cm) is a separate manual switch, not
-interlocked with either, and boarding does not wait on it.
+interlocked with either, and boarding does not wait on it - kneel first if you want the lower step.
 
 Detection alone never makes a bus accessible - only a complete system does, above. A bus with strong signs - the stock
 `ramplift.osc` or its variables, `cp_rampa_*`, a `*_pcd_request` button, ramp or lift
