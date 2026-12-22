@@ -86,6 +86,7 @@ pub(crate) fn setup(name: &str, trailer: Option<f32>) -> (PeopleSim, BusNow) {
             lane: None,
             was_near: false,
             near: false,
+            out_of_reach: 0.0,
             clock_ms: 0.0,
             want: 0,
             factor: 1.0,

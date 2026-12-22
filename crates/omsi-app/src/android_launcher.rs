@@ -137,7 +137,7 @@ pub extern "system" fn Java_org_openomsi_game_LauncherBridge_call<'a>(
 #[rustfmt::skip]
 pub extern "system" fn Java_org_openomsi_game_LauncherBridge_bytes<'a>(
     mut env: JNIEnv<'a>,
-    class: JClass<'a>,
+    _class: JClass<'a>,
     cmd: JString<'a>,
     args: JString<'a>,
 ) -> jbyteArray {

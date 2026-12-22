@@ -2,17 +2,19 @@
 # (plus the dedicated server for Linux and Windows) when a maintainer runs it from main
 # (Actions -> Release -> Run workflow) and publishes them as the beta (pre-release)
 # v<MAJOR.MINOR.PATCH>; promote.yml makes a tested beta the stable release. A push to main
-# builds every platform and publishes nothing. See docs/VERSIONING.md.
-# Pull requests build Windows x64, macOS (Apple silicon), Linux x64 and Android, without publishing;
-# the label ci:all-platforms builds all seven (from the next push or run).
+# builds every platform and publishes nothing; a release of that commit publishes those files
+# instead of building them again (scripts/release/find-build.sh). See docs/VERSIONING.md.
+# Pull requests run the tests on Linux and Windows and build Windows x64, without publishing. One
+# that changes dependencies, build scripts or code of one system also builds macOS (Apple silicon),
+# Linux x64 and Android; the label ci:all-platforms builds all seven (from the next push or re-run).
 name: Release
 
 on:
   pull_request:
-    paths-ignore: ["docs/**", "*.md"]
+    paths-ignore: ["docs/**", "*.md", "services/**", ".github/ISSUE_TEMPLATE/**"]
   push:
     branches: [main]
-    paths-ignore: ["docs/**", "*.md"]
+    paths-ignore: ["docs/**", "*.md", "services/**", ".github/ISSUE_TEMPLATE/**"]
   workflow_dispatch:
     # (a beta of one platform alone, to test a fix only that platform needs; a published
     # release keeps its files, so the others never join it, and it cannot be promoted)
@@ -33,7 +35,7 @@ on:
 
 concurrency:
   group: release-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 # The builds (and the actions they use) only read the repository; `release` alone writes,
 # with its own permission below.
@@ -46,8 +48,15 @@ env:
 jobs:
   version:
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
     outputs:
       version: ${{ steps.v.outputs.version }}
+      built: ${{ steps.built.outputs.run }}
+      every_os: ${{ steps.platforms.outputs.every_os }}
+      arches: ${{ steps.platforms.outputs.arches }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -77,17 +86,51 @@ jobs:
       - env:
           VERSION: ${{ steps.v.outputs.version }}
         run: echo "### openOMSI $VERSION" >> "$GITHUB_STEP_SUMMARY"
+      - name: Platforms to build
+        id: platforms
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          every_os=true arches='["x64", "arm64"]'
+          # (the label is asked for: a re-run keeps the event of the first run, with its labels)
+          if [ -n "$PR" ] && ! gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '.[].name' | grep -qx ci:all-platforms; then
+            arches=
+            if ! git diff --name-only HEAD^1 HEAD | grep -E '(^|/)(Cargo\.(toml|lock)|build\.rs)$|^\.cargo/|^assets/steam_redist/|^scripts/(build-|linux/|macos/|server/|stage-notices)|^launcher/src-tauri/|^\.github/workflows/release\.yml$' &&
+              ! git diff HEAD^1 HEAD -- '*.rs' | grep -E '^[+-].*(target_os|target_arch|cfg!?\((not\()?(windows|unix))'; then
+              every_os=
+            fi
+          fi
+          echo "every_os=$every_os" >> "$GITHUB_OUTPUT"
+          echo "arches=$arches" >> "$GITHUB_OUTPUT"
+      - name: Note the version of this build
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          retention-days: 14
+          name: version-${{ steps.v.outputs.version }}
+          path: VERSION
+      - name: Look for the build of the push to main
+        id: built
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.only == 'all' && !inputs.innosetup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          run=$(sh scripts/release/find-build.sh "$VERSION") || run=
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "${run:+Publishing the files of run }${run:-Building every platform}" >> "$GITHUB_STEP_SUMMARY"
 
   windows:
     needs: version
-    if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'windows' }}
+    if: ${{ !needs.version.outputs.built && (!inputs.only || inputs.only == 'all' || inputs.only == 'windows') }}
     timeout-minutes: 90
     runs-on: windows-latest
     strategy:
       fail-fast: false
       matrix:
         # ARM64 (Snapdragon laptops): built on the x64 runner with its ARM64 tools
-        arch: ${{ fromJSON(github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:all-platforms') && '["x64"]' || '["x64", "arm64"]') }}
+        arch: ${{ fromJSON(needs.version.outputs.arches || '["x64"]') }}
     env:
       OPENOMSI_VERSION: ${{ needs.version.outputs.version }}
       TARGET: ${{ matrix.arch == 'arm64' && 'aarch64-pc-windows-msvc' || 'x86_64-pc-windows-msvc' }}
@@ -355,9 +398,13 @@ jobs:
           cargo test --locked --release --target x86_64-pc-windows-msvc -p omsi-render --test angle_startup -- --ignored --nocapture
 
   windows-tests:
-    if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'windows' }}
+    needs: version
+    if: ${{ !needs.version.outputs.built && (!inputs.only || inputs.only == 'all' || inputs.only == 'windows') }}
     timeout-minutes: 90
     runs-on: windows-latest
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -365,20 +412,18 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Workspace regression tests
-        env:
-          CARGO_PROFILE_DEV_DEBUG: line-tables-only
         run: cargo test --locked --workspace --no-fail-fast
 
   macos:
     needs: version
-    if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'macos' }}
+    if: ${{ !needs.version.outputs.built && needs.version.outputs.every_os && (!inputs.only || inputs.only == 'all' || inputs.only == 'macos') }}
     timeout-minutes: 90
     runs-on: macos-latest
     strategy:
       fail-fast: false
       matrix:
         # Intel Macs: built on the Apple silicon runner for x86_64
-        arch: ${{ fromJSON(github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:all-platforms') && '["arm64"]' || '["arm64", "x64"]') }}
+        arch: ${{ fromJSON(needs.version.outputs.arches || '["arm64"]') }}
     env:
       OPENOMSI_VERSION: ${{ needs.version.outputs.version }}
       OPENOMSI_TARGET: ${{ matrix.arch == 'x64' && 'x86_64-apple-darwin' || 'aarch64-apple-darwin' }}
@@ -422,26 +467,16 @@ jobs:
 
   linux:
     needs: version
-    if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'linux' }}
+    if: ${{ !needs.version.outputs.built && needs.version.outputs.every_os && (!inputs.only || inputs.only == 'all' || inputs.only == 'linux') }}
     strategy:
       fail-fast: false
       matrix:
-        arch: ${{ fromJSON(github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:all-platforms') && '["x64"]' || '["x64", "arm64"]') }}
+        arch: ${{ fromJSON(needs.version.outputs.arches || '["x64"]') }}
     timeout-minutes: 90
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-22.04-arm' || 'ubuntu-22.04' }}
     env:
       OPENOMSI_VERSION: ${{ needs.version.outputs.version }}
     steps:
-      # The x64 job builds the whole workspace's tests and then the release on one runner,
-      # more than its free disk holds: full, the runner stopped answering mid-build ("lost
-      # communication with the server"). The preinstalled SDKs nothing here uses make room.
-      - name: Free disk space
-        if: matrix.arch == 'x64'
-        run: |
-          df -h /
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost
-          sudo docker image prune --all --force > /dev/null 2>&1 || true
-          df -h /
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
@@ -450,23 +485,14 @@ jobs:
           workspaces: |
             . -> target
             launcher/src-tauri -> target
-      - name: System libraries
+      - &linux-libraries
+        name: System libraries
         run: |
           for i in 1 2 3; do
             sudo apt-get update && sudo apt-get install -y build-essential pkg-config libasound2-dev \
               libudev-dev libgtk-3-dev libxkbcommon-dev libwayland-dev libssl-dev libwebkit2gtk-4.1-dev zip clang lld && break
             sleep 20
           done
-      - name: Workspace regression tests
-        if: matrix.arch == 'x64'
-        env:
-          RUSTFLAGS: "-C linker=clang -C link-arg=-fuse-ld=lld"
-          CARGO_PROFILE_DEV_DEBUG: line-tables-only
-        run: |
-          cargo test --locked --workspace --no-fail-fast
-          # (the tests' debug build is not needed for the release one: its room is)
-          rm -rf target/debug
-          df -h /
       - name: Build the game
         env:
           RUSTFLAGS: "-C linker=clang -C link-arg=-fuse-ld=lld"
@@ -475,11 +501,6 @@ jobs:
         env:
           RUSTFLAGS: "-C linker=clang -C link-arg=-fuse-ld=lld"
         run: scripts/build-server.sh
-      - name: Validate shaders
-        if: matrix.arch == 'x64'
-        env:
-          RUSTFLAGS: "-C linker=clang -C link-arg=-fuse-ld=lld"
-        run: cargo test --locked --release -p omsi-render shaders_validate_and_match_the_uniforms
       - name: Package
         run: |
           mkdir -p out
@@ -496,9 +517,27 @@ jobs:
           name: linux-${{ matrix.arch }}
           path: out/*.zip
 
+  linux-tests:
+    needs: version
+    if: ${{ !needs.version.outputs.built && (!inputs.only || inputs.only == 'all' || inputs.only == 'linux') }}
+    timeout-minutes: 90
+    runs-on: ubuntu-22.04
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+      RUSTFLAGS: "-C linker=clang -C link-arg=-fuse-ld=lld"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - *linux-libraries
+      - name: Workspace regression tests
+        run: cargo test --locked --workspace --no-fail-fast
+
   android:
     needs: version
-    if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'android' }}
+    if: ${{ !needs.version.outputs.built && needs.version.outputs.every_os && (!inputs.only || inputs.only == 'all' || inputs.only == 'android') }}
     timeout-minutes: 90
     runs-on: ubuntu-latest
     env:
@@ -565,11 +604,12 @@ jobs:
           path: out/*.apk
 
   release:
-    # (the platforms not built again are skipped, not failed)
+    # (the platforms not asked for, or built by the push already, are skipped, not failed)
     if: ${{ !cancelled() && !failure() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
-    needs: [version, windows, windows-tests, macos, linux, android]
+    needs: [version, windows, windows-tests, macos, linux, linux-tests, android]
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: write
     env:
       VERSION: ${{ needs.version.outputs.version }}
@@ -581,7 +621,10 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: out
+          pattern: "{windows,macos,linux,android}*"
           merge-multiple: true
+          run-id: ${{ needs.version.outputs.built || github.run_id }}
+          github-token: ${{ github.token }}
       # The signed manifest (crates/omsi-platform/src/updater/signed.rs): every file's size
       # and SHA-256 and every archive's files, signed with the project's Ed25519 key. The
       # updater installs no newer release without it, so a release is not made without it.
