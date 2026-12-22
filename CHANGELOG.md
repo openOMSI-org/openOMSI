@@ -100,6 +100,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   ([#5020](https://github.com/openOMSI-org/openOMSI/issues/5020)).
 - **Clear snow**: side windows cleared by hand no longer show rain drops in the frost, and the snow
   gathers on them little by little instead of coming back at once.
+- **The windscreen heater thins the snow on the glass in Vanilla and Vanilla+ too**, as it does in
+  Enhanced ([#4965](https://github.com/openOMSI-org/openOMSI/issues/4965)).
 - **Android: no "app not responding" while a drive loads**, and a fix Google Play asked for
   (intent redirection) is in.
 

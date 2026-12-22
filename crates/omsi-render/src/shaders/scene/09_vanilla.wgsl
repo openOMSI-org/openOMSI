@@ -92,10 +92,10 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     }
     var tex = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, camera.lod.x + road_mip_bias(in.params2.w, material.extra.x > 0.5)), duv);
     if (RICH && is_snow_pane()) {
-        // (as the enhanced picture lays it, `glass_snow_with`: no cabin air here, so no
-        // defroster, and the height on the glass by the bus's level frame)
+        // (as the enhanced picture lays it, `glass_snow_with`, whose defroster ends at 0.85;
+        // the height on the glass by the bus's level frame)
         let fz = clamp((in.world.z - camera.inside_a.z - camera.inside_c.z) / max(camera.inside_b.w, 0.1), -1.0, 1.0);
-        tex = glass_snow_with(in, film_water, 0.0, fz);
+        tex = glass_snow_with(in, film_water, camera.glass.y * 0.85, fz);
     }
     // (buv above: only the diffuse stage takes the texture transform.)
     if (material.extra.x > 0.5 && material.extra.y > 0.0) {
