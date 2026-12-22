@@ -308,7 +308,11 @@ scripts (`coll_energy`, `{trigger:collision}`) run the same way either way.
 - **Dents.** The body crumples round the blow: a rounded hollow, deepest in the middle, with
   the ripples a buckled panel shows. Every mesh the blow reaches moves by the same amount, so
   the seams between panels stay closed. Blows add up, but no panel is pushed in further than
-  `[damage_max_depth]`. The player's bus and the AI vehicles are dented alike.
+  `[damage_max_depth]`. The player's bus and the AI vehicles are dented alike. The driver's
+  place keeps its shape however often the bus crashes: a box round the steering wheel (the
+  mesh turned by `Axle_Steering_*`; without one, where the driver's camera has it), from
+  behind the seat to the windscreen, with every part whose middle is in it.
+  The body round it is never pushed further than up to that box.
 - **Scratches.** Sliding along a wall, a post or another vehicle leaves a scratch along the
   paint, as long as the slide went on: a scuffed band with bare metal and gouged paint in it.
   It follows the curve of the body. A light knock without a slide scuffs the spot.

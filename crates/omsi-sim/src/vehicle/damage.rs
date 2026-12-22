@@ -11,7 +11,7 @@
 //! [`VehicleInstance::update_damage`]).
 
 use super::*;
-use omsi_geometry::damage::{Dent, Glass, Scratch, pane_island};
+use omsi_geometry::damage::{Dent, Glass, KeepOut, Scratch, pane_island};
 use omsi_model::{ParticleSystemDef, PsValue};
 use omsi_vehicle::GlassKind;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -197,7 +197,7 @@ fn names_of(names: &[String; 3]) -> [&str; 3] {
 }
 
 /// The box (least, greatest corner) mesh `i` takes in the vehicle's frame as it is posed.
-fn posed_box(v: &VehicleInstance, i: usize) -> Option<(Vec3, Vec3)> {
+pub(super) fn posed_box(v: &VehicleInstance, i: usize) -> Option<(Vec3, Vec3)> {
     let &(lo, hi) = v.ty.mesh_boxes.get(i)?;
     if lo == hi {
         return None;
@@ -262,7 +262,7 @@ impl VehicleInstance {
     }
 
     /// The box the vehicle's body takes (its `[boundingbox]`, else its model's).
-    fn damage_box(&self) -> [f32; 6] {
+    pub(super) fn damage_box(&self) -> [f32; 6] {
         self.ty
             .body_box()
             .unwrap_or([2.5, 12.0, 3.0, 0.0, 0.0, 1.5])
@@ -421,6 +421,7 @@ impl VehicleInstance {
         }
         let radius =
             ((0.3 + (energy / 60_000.0).sqrt() * 0.3) / spec.stiffness.sqrt()).clamp(0.25, 1.6);
+        let cockpit = self.cockpit();
         for i in 0..self.ty.meshes.len() {
             let mesh = &self.ty.meshes[i];
             if !mesh.skin.is_empty() || is_shadow_mesh(&self.ty, i) || self.is_glass(i) {
@@ -438,6 +439,9 @@ impl VehicleInstance {
             if point.distance(point.clamp(bx.0, bx.1)) > radius {
                 continue;
             }
+            if cockpit.is_some_and(|(lo, hi)| lo.cmple(bx.0).all() && hi.cmpge(bx.1).all()) {
+                continue;
+            }
             let inverse = self.mesh_transforms[i].inverse();
             self.marks.push(BodyMark::Dent(VehicleDent {
                 mesh: i,
@@ -448,6 +452,11 @@ impl VehicleInstance {
                     radius,
                     max_depth,
                     seed,
+                    keep: cockpit.map(|(lo, hi)| KeepOut {
+                        to_vehicle: self.mesh_transforms[i],
+                        lo,
+                        hi,
+                    }),
                 },
             }));
         }
@@ -827,7 +836,7 @@ impl VehicleInstance {
     }
 
     /// Whether mesh `i` is glass that breaks (by its name, or the file's `[damage_glass]`).
-    fn is_glass(&self, i: usize) -> bool {
+    pub(super) fn is_glass(&self, i: usize) -> bool {
         self.glass_of(i, None).is_some()
     }
 
@@ -1201,6 +1210,47 @@ mod tests {
         );
         let mut v = struck(Vec3::new(1.2, 4.0, 1.1));
         assert_eq!(v.take_broken_glass()[0].glass, Glass::Tempered);
+    }
+
+    #[test]
+    fn the_drivers_place_is_round_the_wheel_on_either_side() {
+        for side in [-1.0f32, 1.0] {
+            let mut ty = bare_type();
+            let t = Arc::get_mut(&mut ty).unwrap();
+            let boxed = |x: f32, y: f32, z: f32, half: Vec3| {
+                let c = Vec3::new(x * side, y, z);
+                (c - half, c + half)
+            };
+            let (lo, hi) = boxed(0.7, 5.2, 1.4, Vec3::new(0.25, 0.25, 0.08));
+            add_mesh(t, "a.o3d", lo, hi);
+            // a dashboard deeper than usual, up to the windscreen
+            let (lo, hi) = boxed(0.6, 5.45, 1.4, Vec3::new(0.6, 0.4, 0.5));
+            add_mesh(t, "b.o3d", lo, hi);
+            add_mesh(
+                t,
+                "c.o3d",
+                Vec3::new(-1.25, -6.0, 0.2),
+                Vec3::new(1.25, 6.0, 3.0),
+            );
+            let bare = VehicleInstance::new(ty.clone(), VehicleHost::new(Default::default()));
+            assert_eq!(bare.cockpit(), None, "a car with no wheel to turn");
+            let t = Arc::make_mut(&mut ty);
+            let def = t.meshes[0].def_index;
+            t.model.meshes[def].animations.push(omsi_model::Animation {
+                kind: Some(omsi_model::AnimKind::Rot),
+                variable: "Axle_Steering_0_L".into(),
+                factor: 1450.0,
+                ..Default::default()
+            });
+            let mut v = VehicleInstance::new(ty, VehicleHost::new(Default::default()));
+            let (lo, hi) = v.cockpit().unwrap();
+            assert!((hi.y - 5.85).abs() < 1e-3, "{hi:?}");
+            assert!(lo.x >= -1.23 && hi.x <= 1.23 && (lo.x + hi.x) * side > 0.0);
+            v.dent_at(Vec3::new(0.7 * side, 6.0, 1.4), -Vec3::Y, 900_000.0, 1);
+            let dents = dents(&v.take_body_marks());
+            assert_eq!(dents.iter().map(|d| d.mesh).collect::<Vec<_>>(), [2]);
+            assert!(dents[0].dent.keep.is_some());
+        }
     }
 
     #[test]

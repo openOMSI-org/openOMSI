@@ -7,7 +7,7 @@
 //! replay or seen by a LAN guest gets the same damage.
 
 use crate::MeshData;
-use glam::{Vec2, Vec3};
+use glam::{Mat4, Vec2, Vec3};
 
 /// Material slots of a crack or scratch overlay (`ranges`' third field).
 pub const SLOT_DARK: u32 = 0;
@@ -28,6 +28,25 @@ pub struct Dent {
     /// How far any vertex may be from where the model has it, all blows together (m).
     pub max_depth: f32,
     pub seed: u32,
+    /// The driver's place, when the vehicle has one.
+    pub keep: Option<KeepOut>,
+}
+
+/// A box of the vehicle's frame no dent reaches into: what stands in it stays, and what
+/// stands round it is never pushed further than the box is away.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct KeepOut {
+    /// From the dented mesh's frame to the vehicle's.
+    pub to_vehicle: Mat4,
+    pub lo: Vec3,
+    pub hi: Vec3,
+}
+
+impl KeepOut {
+    fn gap(&self, p: Vec3) -> f32 {
+        let p = self.to_vehicle.transform_point3(p);
+        p.distance(p.clamp(self.lo, self.hi))
+    }
 }
 
 fn hash(x: i32, y: i32, z: i32, seed: u32) -> f32 {
@@ -86,8 +105,9 @@ pub fn dent_offset(dent: &Dent, p: Vec3) -> Vec3 {
 }
 
 /// Push `mesh` in by `dent`. `rest` is the mesh as the model has it (the same vertices):
-/// no vertex is taken further from its place there than `max_depth`, and the normals of
-/// the vertices still in their place keep the model's own. False when nothing moved.
+/// no vertex is taken further from its place there than `max_depth` and `keep` allow, and
+/// the normals of the vertices still in their place keep the model's own. False when
+/// nothing moved.
 pub fn apply_dent(mesh: &mut MeshData, rest: Option<&MeshData>, dent: &Dent) -> bool {
     if !(dent.depth > 0.0 && dent.radius > 0.0)
         || !dent.point.is_finite()
@@ -103,13 +123,14 @@ pub fn apply_dent(mesh: &mut MeshData, rest: Option<&MeshData>, dent: &Dent) -> 
         if off.length_squared() < 1e-10 {
             continue;
         }
+        let (place, cap) = match rest {
+            Some(r) => (r.positions[i], dent.max_depth.max(0.0)),
+            None => (*p, f32::MAX),
+        };
+        let cap = dent.keep.map_or(cap, |k| cap.min(k.gap(place)));
         let mut moved = *p + off;
-        if let Some(r) = rest {
-            let from = moved - r.positions[i];
-            let cap = dent.max_depth.max(0.0);
-            if from.length() > cap {
-                moved = r.positions[i] + from.normalize_or_zero() * cap;
-            }
+        if moved.distance(place) > cap {
+            moved = place + (moved - place).normalize_or_zero() * cap;
         }
         if moved.distance_squared(*p) > 1e-12 {
             *p = moved;
@@ -920,6 +941,7 @@ mod tests {
             radius: 0.5,
             max_depth: 0.35,
             seed: 3,
+            keep: None,
         };
         assert!(apply_dent(&mut m, Some(&rest), &dent));
         let centre = m.positions[20 * 41 + 20];
@@ -944,12 +966,53 @@ mod tests {
             radius: 0.6,
             max_depth: 0.3,
             seed: 1,
+            keep: None,
         };
         for _ in 0..5 {
             apply_dent(&mut m, Some(&rest), &dent);
         }
         let centre = m.positions[10 * 21 + 10];
         assert!((centre.y - 0.3).abs() < 1e-3, "{centre:?}");
+    }
+
+    #[test]
+    fn no_number_of_blows_pushes_a_panel_into_the_drivers_place() {
+        // the panel's frame stands two metres up the vehicle, the driver's place 12 cm behind it
+        let to_vehicle = Mat4::from_translation(Vec3::new(0.0, 0.0, 2.0));
+        let keep = KeepOut {
+            to_vehicle,
+            lo: Vec3::new(-0.4, 0.12, 1.6),
+            hi: Vec3::new(0.4, 1.0, 2.4),
+        };
+        let mut panel = quad_pane(1.0, 40);
+        let rest = panel.clone();
+        let mut wheel = quad_pane(0.25, 8);
+        for p in &mut wheel.positions {
+            p.y += 0.3;
+        }
+        let round = wheel.clone();
+        for seed in 0..10 {
+            let dent = Dent {
+                point: Vec3::new(0.05 * seed as f32 - 0.2, 0.0, 0.0),
+                push: Vec3::Y,
+                depth: 0.35,
+                radius: 1.6,
+                max_depth: 0.35,
+                seed,
+                keep: Some(keep),
+            };
+            apply_dent(&mut panel, Some(&rest), &dent);
+            assert!(!apply_dent(&mut wheel, Some(&round), &dent));
+        }
+        assert_eq!(wheel.positions, round.positions);
+        let deep = |k: usize| panel.positions[k].distance(rest.positions[k]);
+        let middle = deep(20 * 41 + 20);
+        assert!(middle > 0.1 && middle <= 0.1201, "{middle}");
+        assert!(deep(20 * 41 + 38) > 0.3, "beside the driver it goes in");
+        assert!(panel.positions.iter().all(|p| {
+            let q = to_vehicle.transform_point3(*p);
+            !(q.cmpgt(keep.lo + 1e-3).all() && q.cmplt(keep.hi - 1e-3).all())
+        }));
     }
 
     #[test]
@@ -961,6 +1024,7 @@ mod tests {
             radius: 0.8,
             max_depth: 0.35,
             seed: 9,
+            keep: None,
         };
         let p = Vec3::new(0.31, 0.0, 0.12);
         assert_eq!(dent_offset(&dent, p), dent_offset(&dent, p));
