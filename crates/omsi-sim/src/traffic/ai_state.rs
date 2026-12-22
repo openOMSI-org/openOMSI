@@ -2,7 +2,10 @@
 //! it wants (curves, leads, lights, stops) and the command it gives its body.
 
 use super::*;
+mod laid_way;
 mod reversing;
+use laid_way::LaneSeq;
+pub use laid_way::Way;
 
 /// How far ahead (m) a car decides which way it goes: far enough to signal a turn in good
 /// time and for the steering to look beyond the junction.
@@ -325,101 +328,6 @@ pub struct LaneChange {
 pub(super) fn smooth01(t: f32) -> f32 {
     let t = t.clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
-}
-
-/// A short sequence of lanes the way runs along, with the lane the car is on at `cur`.
-struct LaneSeq {
-    lanes: [usize; PLAN_LANES + 2],
-    n: usize,
-    cur: usize,
-}
-
-impl LaneSeq {
-    /// Gap from the end of `lanes[i]` to the start of `lanes[i + 1]`, if they are linked
-    /// (a gap of a few metres means they are not one road, and nothing is bent).
-    fn gap(&self, net: &Network, i: usize) -> Option<DVec3> {
-        let (a, b) = (&net.lanes[self.lanes[i]], &net.lanes[self.lanes[i + 1]]);
-        let g = b.start() - a.end();
-        (g.length() < 3.0).then_some(g)
-    }
-
-    /// Point and heading `u` metres into `lanes[i]` (beyond the ends of the first and last
-    /// lane: straight on), with the joints on both sides smoothed.
-    fn at(&self, net: &Network, i: usize, u: f32) -> (DVec3, f32) {
-        let l = &net.lanes[self.lanes[i]];
-        let (mut p, h) = l.at_ext(u);
-        let w = |x: f32| 1.0 - smooth01(x / JOINT_BLEND);
-        let (from_start, to_end) = (u.max(0.0), (l.length() - u).max(0.0));
-        if i > 0 && from_start < JOINT_BLEND {
-            if let Some(g) = self.gap(net, i - 1) {
-                p -= g * (0.5 * w(from_start)) as f64;
-            }
-        }
-        if i + 1 < self.n && to_end < JOINT_BLEND {
-            if let Some(g) = self.gap(net, i) {
-                p += g * (0.5 * w(to_end)) as f64;
-            }
-        }
-        (p, h)
-    }
-
-    /// Lane index in `lanes` and distance along it, `d` metres from distance `s` of the
-    /// current lane.
-    fn locate(&self, net: &Network, s: f32, d: f32) -> (usize, f32) {
-        let mut i = self.cur;
-        let mut u = s + d;
-        while u < 0.0 && i > 0 {
-            i -= 1;
-            u += net.lanes[self.lanes[i]].length();
-        }
-        while i + 1 < self.n && u > net.lanes[self.lanes[i]].length() {
-            u -= net.lanes[self.lanes[i]].length();
-            i += 1;
-        }
-        (i, u)
-    }
-
-    /// Point and heading `d` metres from distance `s` of the current lane.
-    fn point(&self, net: &Network, s: f32, d: f32) -> (DVec3, f32) {
-        let (i, u) = self.locate(net, s, d);
-        self.at(net, i, u)
-    }
-
-    fn heading(&self, net: &Network, s: f32, d: f32) -> f32 {
-        let (i, u) = self.locate(net, s, d);
-        net.lanes[self.lanes[i]].heading_ext(u)
-    }
-}
-
-/// The way of a car as it lies now, laid out once for many points of it (see
-/// [`AiState::way_point`]).
-pub struct Way<'a> {
-    state: &'a AiState,
-    net: &'a Network,
-    seq: LaneSeq,
-    change: Option<(LaneChange, LaneSeq)>,
-}
-
-impl Way<'_> {
-    /// The point of the way `d` metres ahead of the car (see [`AiState::way_point`]).
-    pub fn point(&self, d: f32) -> DVec3 {
-        let (st, net) = (self.state, self.net);
-        let (mut p, mut h) = self.seq.point(net, st.s, d);
-        if let Some((c, seq)) = &self.change {
-            let (pt, ht) = seq.point(net, c.s_to, d);
-            // how far the change will have got by the time the car is `d` metres on
-            let tau = (d - c.wait * st.speed.max(2.0)) / c.length;
-            let k = smooth01(c.t + tau);
-            p = p.lerp(pt, k as f64);
-            h += wrap_deg(ht - h) * k;
-        }
-        let lat = st.lateral_at(st.odometer + d) + st.nudge_at(st.odometer + d);
-        if lat.abs() > 1e-3 {
-            let hr = (h as f64).to_radians();
-            p += DVec3::new(hr.cos(), -hr.sin(), 0.0) * lat as f64;
-        }
-        p
-    }
 }
 
 /// How many lanes deep a car looks for a way on that leads only into lanes closed to it.
@@ -841,69 +749,6 @@ impl AiState {
         if let Some(c) = self.change.as_mut() {
             c.wait = 0.0;
             c.length = c.length.min(left * 0.7).max(6.0);
-        }
-    }
-
-    /// The lane sequence the car is driving along: where it came from, where it is, the plan.
-    fn seq(&self) -> LaneSeq {
-        let mut q = LaneSeq {
-            lanes: [0; PLAN_LANES + 2],
-            n: 0,
-            cur: 0,
-        };
-        if let Some(p) = self.prev_lane {
-            q.lanes[0] = p;
-            q.n = 1;
-        }
-        q.cur = q.n;
-        q.lanes[q.n] = self.lane;
-        q.n += 1;
-        for l in self.upcoming() {
-            if q.n == q.lanes.len() {
-                break;
-            }
-            q.lanes[q.n] = l;
-            q.n += 1;
-        }
-        q
-    }
-
-    /// The lane sequence of the lane the car is changing to, with the way on it chose.
-    fn change_seq(&self, to: usize) -> LaneSeq {
-        let mut q = LaneSeq {
-            lanes: [0; PLAN_LANES + 2],
-            n: 1,
-            cur: 0,
-        };
-        q.lanes[0] = to;
-        for &l in &self.change_plan {
-            if q.n == q.lanes.len() {
-                break;
-            }
-            q.lanes[q.n] = l;
-            q.n += 1;
-        }
-        q
-    }
-
-    /// The point of the car's way `d` metres ahead of it (behind for negative `d`): along
-    /// its lanes with the joints smoothed, over to the new lane during a lane change, and
-    /// out to the side where it pulls into a bay or round a parked car. The steering
-    /// follows this curve; it has no steps, so neither does the car.
-    pub fn way_point(&self, net: &Network, d: f32) -> DVec3 {
-        self.way(net).point(d)
-    }
-
-    /// The car's way, for asking many points of it (see [`AiState::way_point`]).
-    pub fn way<'a>(&'a self, net: &'a Network) -> Way<'a> {
-        Way {
-            state: self,
-            net,
-            seq: self.seq(),
-            change: self
-                .change
-                .filter(|c| c.to < net.lanes.len())
-                .map(|c| (c, self.change_seq(c.to))),
         }
     }
 
