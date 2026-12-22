@@ -23,6 +23,7 @@ mod people;
 mod present;
 mod road;
 pub(crate) mod stages;
+pub(super) mod steady;
 pub(crate) mod steps;
 mod surroundings;
 mod ticked;

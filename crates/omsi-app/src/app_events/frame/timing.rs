@@ -167,7 +167,7 @@ impl App {
         }
         // every frame: a stutter's stages are this frame's, with or without profiling
         self.perf.profile_prev.clone_from(&self.perf.profile);
-        let dt = raw_dt.min(0.1);
+        let dt = self.perf.steady.step(raw_dt.min(0.1) as f64) as f32;
         self.last = now;
         Some(FrameTime { now, raw_dt, dt })
     }

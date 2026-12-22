@@ -103,8 +103,7 @@ mod frame;
 mod window_input;
 #[cfg(test)]
 pub(crate) use frame::stages::{FRAME_AFTER, FRAME_BEFORE, FRAME_TICK, WindowStage};
-pub(crate) use frame::steps;
-pub(crate) use frame::{eyes::EyeBlend, stages::WINDOW_FRAME};
+pub(crate) use frame::{eyes::EyeBlend, stages::WINDOW_FRAME, steady::SteadySteps, steps};
 
 /// How fast a stick turns the head, fully pushed (degrees a second, see `Analog::look`).
 const LOOK_STICK_DEG_S: f32 = 120.0;
