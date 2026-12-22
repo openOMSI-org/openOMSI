@@ -874,13 +874,14 @@ fn plain_lamp_specular(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, f0: vec3<f32>, 
         if (li == 0xffffffffu) {
             break;
         }
-        let l = lights[li];
-        if (map_k <= 0.0 && !(l.dir.w >= -1.5 || (l.dir.x > 0.5 && l.dir.w < -1.5))) {
+        let dir = lights[li].dir;
+        if (map_k <= 0.0 && dir.w < -1.5 && dir.x <= 0.5) {
             break;
         }
-        let d = l.pos.xyz - p;
+        let at = lights[li].pos;
+        let d = at.xyz - p;
         let dist = length(d);
-        if (dist >= l.pos.w) {
+        if (dist >= at.w) {
             continue;
         }
         let ld = d / max(dist, 0.01);
@@ -888,9 +889,10 @@ fn plain_lamp_specular(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, f0: vec3<f32>, 
         if (nl <= 0.0) {
             continue;
         }
-        if (!(l.dir.w < -1.5 && l.dir.z < -0.5) && own_vehicle_blocks(p, l.pos.xyz)) {
+        if (!(dir.w < -1.5 && dir.z < -0.5) && own_vehicle_blocks(p, at.xyz)) {
             continue;
         }
+        let l = lights[li];
         var c = vec3<f32>(0.0);
         if (l.dir.w >= -1.5 && l.extra.z != 0.0) {
             // a Direct3D spot of the classic picture (`d3d_spot`): the player's own is lit at
