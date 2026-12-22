@@ -87,6 +87,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   just driven while another way is open, and where the ways on are equally empty it draws one
   instead of always taking the first
   ([#5067](https://github.com/openOMSI-org/openOMSI/issues/5067)).
+- **No more endless people at a stop when the bus drives into them**: after somebody waiting is
+  knocked down, nobody new comes to that stop for 10 to 15 seconds
+  ([#4952](https://github.com/openOMSI-org/openOMSI/issues/4952)).
 - **Rain on the bus glass looks like rain again in Vanilla and Vanilla+**: at rain quality Medium
   and High the panes show small drops and runners again instead of big hollow rings; at Low the
   bus's own rain texture stays, with drops a third the size.
