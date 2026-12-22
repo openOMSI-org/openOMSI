@@ -1,9 +1,10 @@
 //! Grouped pause navigation, using only the launcher's existing colour tokens.
 
 use super::navigation::Category;
-use super::{PauseView, plain, rail_icon};
+use super::{PauseView, phone, plain, rail_icon};
 use crate::shell::{Action, Shell};
 use glam::Vec2;
+use omsi_settings_ui::menu::{self, Card, category_button};
 use omsi_ui::kit::{ButtonKind, Ui, id_of};
 use omsi_ui::paint::Align;
 use omsi_ui::theme::*;
@@ -24,18 +25,34 @@ fn activate(sh: &mut Shell, v: &PauseView, index: usize) {
 }
 
 fn session_action(sh: &mut Shell, v: &PauseView, id: &str, rect: Rect, kind: ButtonKind) {
-    let Some(k) = v.rail.iter().position(|line| line.0 == id) else {
-        return;
-    };
+    let clicked = session_button(&mut sh.ui, v, id, rect, kind == ButtonKind::Primary);
+    let k = v.rail.iter().position(|line| line.0 == id);
+    if v.kbd && !sh.quick_edit && v.list.is_none() && k.is_some() && v.rail_sel == k {
+        sh.ui
+            .p()
+            .rounded_border(rect.inset(-2.0), corner(14.0), 2.0, th().accent);
+    }
+    if let Some(k) = clicked {
+        activate(sh, v, k);
+    }
+}
+
+/// Resume or Quit; its line of the menu when it was clicked.
+fn session_button(
+    ui: &mut Ui,
+    v: &PauseView,
+    id: &str,
+    rect: Rect,
+    primary: bool,
+) -> Option<usize> {
+    let k = v.rail.iter().position(|line| line.0 == id)?;
     let label = omsi_ui::tr(plain(&v.rail[k].1).0);
-    let ui = &mut sh.ui;
     let (hovered, _, clicked) = ui.interact(id_of(&format!("pause-session-{id}")), rect);
     let t = ui.anim(
         id_of(&format!("pause-session-hover-{id}")),
         if hovered { 1.0 } else { 0.0 },
         0.08,
     );
-    let primary = kind == ButtonKind::Primary;
     let fill = if primary {
         th().accent.mix(th().accent_hover, t)
     } else {
@@ -73,13 +90,7 @@ fn session_action(sh: &mut Shell, v: &PauseView, id: &str, rect: Rect, kind: But
         ink,
         Align::Left,
     );
-    if v.kbd && !sh.quick_edit && v.list.is_none() && v.rail_sel == Some(k) {
-        ui.p()
-            .rounded_border(rect.inset(-2.0), corner(14.0), 2.0, th().accent);
-    }
-    if clicked {
-        activate(sh, v, k);
-    }
+    clicked.then_some(k)
 }
 
 pub(super) fn rail(sh: &mut Shell, v: &PauseView, l: f32) {
@@ -251,48 +262,38 @@ fn driver(sh: &mut Shell, v: &PauseView, l: f32, height: f32) {
     );
 }
 
-fn category_button(ui: &mut Ui, category: Category, selected: bool, rect: Rect) -> bool {
-    let (hovered, _, clicked) = ui.interact(id_of(&format!("pause-category-{category:?}")), rect);
-    let t = ui.anim(
-        id_of(&format!("pause-category-hover-{category:?}")),
-        if hovered { 1.0 } else { 0.0 },
-        0.08,
-    );
-    ui.p().rounded(
-        rect,
-        corner(10.0),
-        if selected {
-            th().accent.alpha(0.10)
-        } else {
-            th().surface_2.alpha(t)
-        },
-    );
-    let color = if selected {
-        th().accent
-    } else {
-        th().ink_2.mix(th().ink, t)
-    };
-    ui.icon(
-        category.icon(),
-        Vec2::new(rect.x + 23.0, rect.center().y),
-        22.0,
-        color,
-    );
-    ui.text_in(
-        &omsi_ui::tr(category.title()),
-        Rect::new(rect.x + 48.0, rect.y, (rect.w - 71.0).max(0.0), rect.h),
-        17.0,
-        Weight::Medium,
-        color,
-        Align::Left,
-    );
-    ui.icon(
-        "chevron_right",
-        Vec2::new(rect.right() - 15.0, rect.center().y),
-        15.0,
-        color.alpha(0.6),
-    );
-    clicked
+/// The pause menu on a phone held across: the categories in one list between Resume and Quit,
+/// the chosen one's actions beside it.
+pub(super) fn phone_page(sh: &mut Shell, v: &PauseView, page: Rect) {
+    const STEP: f32 = 42.0;
+    let list = Rect::new(page.x + 8.0, page.y + 6.0, 190.0, page.h - 12.0);
+    let categories = Category::available(&ids(v));
+    let rows = categories.len() + 2;
+    let mut picked = None;
+    let mut session = [None; 2];
+    let selected = sh.pause_category;
+    sh.ui
+        .scroll_area("pause-phone-menu", list, &mut |ui, view| {
+            let row = |i: usize| {
+                let y = view.y + i as f32 * STEP;
+                Rect::new(view.x, y, view.w - 8.0, STEP - 4.0)
+            };
+            for (i, category) in categories.iter().copied().enumerate() {
+                if category_button(ui, category, selected == category, row(i + 1)) {
+                    picked = Some(category);
+                }
+            }
+            for (at, id, i) in [(0, "resume", 0), (1, "quit", rows - 1)] {
+                session[at] = session_button(ui, v, id, row(i), at == 0);
+            }
+            rows as f32 * STEP
+        });
+    sh.actions.extend(picked.map(Action::PauseCategory));
+    for k in session.into_iter().flatten() {
+        activate(sh, v, k);
+    }
+    let x = list.right() + 6.0;
+    self::page(sh, v, Rect::new(x, page.y, page.right() - x, page.h), false);
 }
 
 pub(super) fn page(sh: &mut Shell, v: &PauseView, page: Rect, compact: bool) {
@@ -304,7 +305,14 @@ pub(super) fn page(sh: &mut Shell, v: &PauseView, page: Rect, compact: bool) {
     if category != Category::Home {
         sh.quick_edit = false;
     }
-    let pad = if page.w < 420.0 { 18.0 } else { 32.0 };
+    let small = phone(&sh.ui);
+    let pad = if small {
+        10.0
+    } else if page.w < 420.0 {
+        18.0
+    } else {
+        32.0
+    };
     let width = (page.w - pad * 2.0).clamp(0.0, 1400.0);
     let x = page.x + pad;
     let tight = compact && page.h < 420.0;
@@ -313,41 +321,49 @@ pub(super) fn page(sh: &mut Shell, v: &PauseView, page: Rect, compact: bool) {
     if compact && !tight {
         sh.ui.text_in(
             &omsi_ui::tr(if v.paused { "Paused" } else { "Menu" }),
-            Rect::new(x, 28.0, width, 22.0),
+            Rect::new(x, page.y + 28.0, width, 22.0),
             11.0,
             Weight::Medium,
             th().accent,
             Align::Left,
         );
     }
-    let short = compact && page.h < 640.0;
-    let mut top = if compact { 86.0 } else { 52.0 };
+    let short = small || compact && page.h < 640.0;
+    let mut top = page.y + if small { 5.0 } else { 52.0 };
     if compact {
         session_action(
             sh,
             v,
             "resume",
-            Rect::new(x, if tight { 16.0 } else { 66.0 }, width, 46.0),
+            Rect::new(x, page.y + if tight { 16.0 } else { 66.0 }, width, 46.0),
             ButtonKind::Primary,
         );
-        top = if tight {
-            70.0
-        } else if short {
-            118.0
-        } else {
-            126.0
-        };
+        top = page.y
+            + if tight {
+                70.0
+            } else if short {
+                118.0
+            } else {
+                126.0
+            };
     }
     let editing = sh.quick_edit;
+    let close = if small && !compact {
+        omsi_settings_ui::PHONE_CLOSE
+    } else {
+        0.0
+    };
     let title_w = if category == Category::Home {
-        (width - 98.0).max(0.0)
+        (width - 98.0 - close).max(0.0)
     } else {
         width
     };
     sh.ui.text_in(
         &omsi_ui::tr(category.title()),
         Rect::new(x, top, title_w, 46.0),
-        if category == Category::Home && width < 420.0 {
+        if small {
+            22.0
+        } else if category == Category::Home && width < 420.0 {
             26.0
         } else {
             34.0
@@ -371,7 +387,7 @@ pub(super) fn page(sh: &mut Shell, v: &PauseView, page: Rect, compact: bool) {
         );
     }
     if category == Category::Home {
-        let edit_rect = Rect::new(x + width - 90.0, top + 4.0, 90.0, 38.0);
+        let edit_rect = Rect::new(x + width - 90.0 - close, top + 4.0, 90.0, 38.0);
         if v.keys {
             sh.ui.tooltip(
                 edit_rect,
@@ -401,12 +417,18 @@ pub(super) fn page(sh: &mut Shell, v: &PauseView, page: Rect, compact: bool) {
     } else {
         98.0
     };
-    let footer_h = if compact { 94.0 } else { 48.0 };
+    let footer_h = match (compact, small) {
+        (true, true) => 66.0,
+        (true, false) => 94.0,
+        (false, true) => 6.0,
+        (false, false) => 48.0,
+    };
+    let most = if small { 160.0 } else { 82.0 };
     if compact && !sh.quick_edit {
-        let nav_h = (page.h - top - footer_h - 106.0).clamp(34.0, 82.0);
+        let nav_h = (page.bottom() - top - footer_h - 106.0).clamp(34.0, most);
         top = compact_categories(sh, &ids, Rect::new(x, top, width, nav_h), v.kbd);
     }
-    let area = Rect::new(x, top, width, (page.h - top - footer_h).max(0.0));
+    let area = Rect::new(x, top, width, (page.bottom() - top - footer_h).max(0.0));
     if sh.quick_edit {
         super::quick_actions_ui::editor(sh, v, area);
     } else if category == Category::Online && v.rail.iter().any(|line| line.0 == "players") {
@@ -419,7 +441,11 @@ pub(super) fn page(sh: &mut Shell, v: &PauseView, page: Rect, compact: bool) {
             sh,
             v,
             "quit",
-            Rect::new(x, page.h - 84.0, width, 54.0),
+            if small {
+                Rect::new(x, page.bottom() - 58.0, width, 48.0)
+            } else {
+                Rect::new(x, page.h - 84.0, width, 54.0)
+            },
             ButtonKind::Danger,
         );
     }
@@ -507,8 +533,17 @@ fn compact_categories(sh: &mut Shell, ids: &[&str], area: Rect, keyboard: bool) 
 
 fn cards(sh: &mut Shell, v: &PauseView, category: Category, area: Rect) {
     let indices = super::quick_actions::indices(category, v.rail, v.quick_actions);
-    let cols = if area.w >= 520.0 { 2 } else { 1 };
-    let gap = 14.0;
+    let small = phone(&sh.ui);
+    let cols = if area.w >= if small { 300.0 } else { 520.0 } {
+        2
+    } else {
+        1
+    };
+    let (gap, high, step) = if small {
+        (8.0, 60.0, 68.0)
+    } else {
+        (14.0, 120.0, 136.0)
+    };
     let w = ((area.w - gap * (cols - 1) as f32) / cols as f32).max(0.0);
     let key = format!("pause-cards-{category:?}");
     let mut picked = None;
@@ -525,12 +560,12 @@ fn cards(sh: &mut Shell, v: &PauseView, category: Category, area: Rect) {
             );
         }
         for (position, &index) in indices.iter().enumerate() {
-            let y = (position / cols) as f32 * 136.0;
+            let y = (position / cols) as f32 * step;
             let rect = Rect::new(
                 view.x + (position % cols) as f32 * (w + gap),
                 view.y + y,
                 w,
-                120.0,
+                high,
             );
             let keyboard = v.kbd && v.rail_sel == Some(index);
             if keyboard {
@@ -540,12 +575,12 @@ fn cards(sh: &mut Shell, v: &PauseView, category: Category, area: Rect) {
                 picked = Some(index);
             }
         }
-        indices.len().div_ceil(cols) as f32 * 136.0
+        indices.len().div_ceil(cols) as f32 * step
     });
     if let Some((index, y)) = focus {
         let next = (id_of(&key), index);
         if sh.last_sel != Some(next) {
-            sh.ui.scroll_to(&key, y, 120.0, area.h);
+            sh.ui.scroll_to(&key, y, high, area.h);
             sh.last_sel = Some(next);
         }
     }
@@ -563,50 +598,6 @@ fn action_card(
     shortcut: bool,
 ) -> bool {
     let (id, label, plugin) = &v.rail[index];
-    let disabled = v.disabled.contains(id);
-    let (hovered, _, clicked) = ui.interact(id_of(&format!("pause-card-{index}-{id}")), rect);
-    let t = ui.anim(
-        id_of(&format!("pause-card-hover-{index}-{id}")),
-        if hovered && !disabled { 1.0 } else { 0.0 },
-        0.08,
-    );
-    let fill = if keyboard {
-        th().surface.mix(th().accent, 0.12)
-    } else {
-        th().surface.mix(th().surface_2, t)
-    };
-    // (a card is a button: solid in every look - the glass is the panels' and the rail's)
-    ui.p().rounded(rect, corner(18.0), fill);
-    if th().glass.is_some() && !keyboard {
-        ui.p().rounded_border(
-            rect,
-            corner(18.0),
-            1.0,
-            omsi_ui::Color::WHITE.alpha(0.08 + 0.06 * t),
-        );
-    }
-    if keyboard {
-        ui.p().rounded_border(rect, corner(18.0), 2.0, th().accent);
-    }
-    let danger = *id == "endduty";
-    let ink = if disabled {
-        th().ink_muted
-    } else if danger {
-        th().danger_2
-    } else {
-        th().ink
-    };
-    let icon_c = if shortcut { th().accent } else { th().ink_2 };
-    let tile = Rect::new(rect.x + 18.0, rect.y + 37.0, 46.0, 46.0);
-    ui.p().rounded(
-        tile,
-        corner(14.0),
-        if shortcut {
-            th().accent.alpha(0.10)
-        } else {
-            th().surface_2
-        },
-    );
     let icon = plugin
         .as_ref()
         .and_then(|p| p.icon.as_deref())
@@ -618,7 +609,6 @@ fn action_card(
                 rail_icon(id)
             }
         });
-    ui.icon(icon, tile.center(), 27.0, icon_c);
     let label = if *id == "multiplayer" {
         omsi_ui::tr(super::navigation::Category::Online.title())
     } else if *id == "plugin" {
@@ -627,43 +617,16 @@ fn action_card(
         omsi_ui::tr(label)
     };
     let text = plain(&label).0;
-    let content = Rect::new(
-        rect.x + 80.0,
-        rect.y + 26.0,
-        (rect.w - 112.0).max(0.0),
-        29.0,
-    );
-    ui.text_in(text, content, 18.0, Weight::Bold, ink, Align::Left);
-    let hint = omsi_ui::tr(action_hint(id));
-    // (a narrow card - a phone's - breaks its hint over two lines rather than cutting it)
-    let two_lines = ui.fonts.width(&hint, 14.5, Weight::Regular) > content.w
-        && ui.paragraph_height(&hint, content.w, 13.5, Weight::Regular) <= 13.5 * 1.38 * 2.0;
-    if two_lines {
-        ui.paragraph_as_is(
-            &hint,
-            Vec2::new(content.x, rect.y + 58.0),
-            content.w,
-            13.5,
-            Weight::Regular,
-            th().ink_muted,
-        );
-    } else {
-        ui.text_in(
-            &hint,
-            Rect::new(content.x, rect.y + 65.0, content.w, 25.0),
-            14.5,
-            Weight::Regular,
-            th().ink_muted,
-            Align::Left,
-        );
-    }
-    ui.icon(
-        "chevron_right",
-        Vec2::new(rect.right() - 19.0, rect.center().y),
-        17.0,
-        th().ink_muted,
-    );
-    clicked && !disabled
+    let card = Card {
+        icon,
+        text,
+        hint: &omsi_ui::tr(action_hint(id)),
+        danger: *id == "endduty",
+        disabled: v.disabled.contains(id),
+        keyboard,
+        shortcut,
+    };
+    menu::card(ui, &format!("{index}-{id}"), rect, &card)
 }
 
 fn action_hint(id: &str) -> &'static str {

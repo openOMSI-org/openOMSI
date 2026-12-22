@@ -1,5 +1,20 @@
 //! Reusable grouping and search logic for settings interfaces.
 
+pub mod menu;
+pub mod navigation;
+pub mod row;
+
+/// A finger's screen too small for the desktop's layout: a phone, not a tablet. `size` is in
+/// points.
+pub fn phone(size: glam::Vec2, touch: bool) -> bool {
+    touch && size.min_element() < 560.0
+}
+
+/// How much larger than on a computer the menus are on a phone, for a thumb.
+pub fn phone_zoom(size: glam::Vec2, touch: bool) -> f32 {
+    if phone(size, touch) { 1.2 } else { 1.0 }
+}
+
 /// A row of a settings window, taken apart.
 pub struct Row<'a> {
     pub name: &'a str,
@@ -69,6 +84,15 @@ pub fn search_key(
     true
 }
 
+/// What a phone's title row keeps free at its right for the game's own close button.
+pub const PHONE_CLOSE: f32 = 54.0;
+
+/// The search field of a phone held across: in the title's row.
+pub fn phone_search(area: omsi_ui::Rect) -> omsi_ui::Rect {
+    let w = (area.w * 0.32).min(220.0);
+    omsi_ui::Rect::new(area.right() - PHONE_CLOSE - 44.0 - w, area.y + 3.0, w, 38.0)
+}
+
 pub fn toolbar_layout(area: omsi_ui::Rect, body: omsi_ui::Rect) -> (omsi_ui::Rect, f32) {
     if area.w >= 760.0 {
         let width = (area.w * 0.34).clamp(220.0, 360.0);
@@ -136,6 +160,7 @@ pub fn option_sections(
             "Mouse driving",
             &[
                 ("steering_linear", "Keyboard steering"),
+                ("touch_steer_calm", "Touch controls"),
                 ("ff", "Force feedback and wheel"),
                 ("pedal_t", "Pedals and vehicle controls"),
                 ("auto_clutch", "Gearbox"),

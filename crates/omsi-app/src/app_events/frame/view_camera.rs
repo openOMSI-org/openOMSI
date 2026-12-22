@@ -176,7 +176,6 @@ impl App {
                     && matches!(self.view.as_str(), "driver" | "outside" | "pax");
                 let (delta, offset) = self.input.touch.camera_step(
                     dt,
-                    self.settings.touch_camera_mode != "drag",
                     self.settings.touch_camera_return,
                     active,
                 );

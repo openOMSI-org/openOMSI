@@ -29,6 +29,7 @@ pub mod instances;
 pub mod map_uses;
 mod milezero_settings;
 mod setting_defaults;
+mod touch_settings;
 use setting_defaults::{added_switch, shared_defaults};
 pub mod min_fps;
 pub mod mods;
@@ -3590,6 +3591,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["discord_app_id"] = json!("");
     shared_defaults(&mut v);
     milezero_settings::defaults(&mut v);
+    touch_settings::defaults(&mut v);
     v["remote_cockpit"] = json!(false);
     v["remote_cockpit_port"] = json!(8642);
     // the launcher gives the graphics card up while a game runs (off: it stays drawn)
@@ -3812,7 +3814,8 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
         };
         let (k, val) = (setting_key(k), val.trim());
         let b = |x: &str| matches!(x.to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes");
-        if traffic_schedule::read_setting(&mut v, &k, val) {
+        if traffic_schedule::read_setting(&mut v, &k, val) || touch_settings::read(&mut v, &k, val)
+        {
             continue;
         }
         match k.as_str() {
@@ -5442,6 +5445,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         f("vol_ambient", 0.8).clamp(0.0, 1.0)
     ));
     text.push_str(&milezero_settings::to_text(v));
+    text.push_str(&touch_settings::to_text(v));
     text.push_str(&format!(
         "radio_speaker={}\nradio_hiss={}\nradio_dropouts={}\n",
         f("radio_speaker", 0.0).clamp(0.0, 1.0),

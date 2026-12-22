@@ -8,7 +8,6 @@
 //! description\u{1f}fraction`, see `ui::MenuKind::Options`); what a click does goes back to
 //! the game as an [`Action`].
 
-pub(crate) mod navigation;
 mod navigation_ui;
 pub(crate) mod online_ui;
 pub(crate) mod quick_actions;
@@ -17,7 +16,10 @@ pub(crate) mod search;
 mod vehicles;
 
 use glam::Vec2;
+use omsi_settings_ui::menu::{Pick, dropdown, dropdown_rect, tabs};
+pub(crate) use omsi_settings_ui::navigation;
 use omsi_settings_ui::parse_row;
+use omsi_settings_ui::row::{self, Act};
 use omsi_ui::paint::Align;
 use omsi_ui::{Color, Rect, Weight};
 use std::borrow::Cow;
@@ -164,6 +166,25 @@ impl Frame {
             backing,
         }
     }
+
+    /// A phone's: the whole screen but what the system covers of its four sides, no rail.
+    fn phone(size: Vec2, [l, t, r, b]: [f32; 4]) -> Frame {
+        Frame {
+            sidebar: false,
+            inset_left: 0.0,
+            page: Rect::new(l, t, (size.x - l - r).max(0.0), (size.y - t - b).max(0.0)),
+            backing: Rect::new(0.0, 0.0, size.x, size.y),
+        }
+    }
+}
+
+pub(super) fn phone(ui: &Ui) -> bool {
+    omsi_settings_ui::phone(ui.size, ui.input.touch)
+}
+
+/// A phone held across.
+fn across(ui: &Ui) -> bool {
+    phone(ui) && ui.size.x > ui.size.y
 }
 
 pub(crate) fn draw(sh: &mut Shell, v: &PauseView) {
@@ -194,9 +215,14 @@ pub(crate) fn draw(sh: &mut Shell, v: &PauseView) {
         sh.settings_search = Default::default();
     }
     let size = sh.ui.size;
-    let (il, _, ir, _) = crate::platform::safe_insets();
+    let (il, it, ir, ib) = crate::platform::safe_insets();
     let k = 1.0 / sh.scale.max(0.25);
-    let frame = Frame::of(size, il * k, ir * k, v.list.is_some());
+    let small = phone(&sh.ui);
+    let frame = if small {
+        Frame::phone(size, [il * k, it * k, ir * k, ib * k])
+    } else {
+        Frame::of(size, il * k, ir * k, v.list.is_some())
+    };
     let (sidebar, page) = (frame.sidebar, frame.page);
     sh.ui.solid(frame.backing);
     let bg = th().bg;
@@ -223,6 +249,8 @@ pub(crate) fn draw(sh: &mut Shell, v: &PauseView) {
     }
     if let Some(list) = v.list.as_ref() {
         list_page(sh, v, list, page);
+    } else if across(&sh.ui) {
+        navigation_ui::phone_page(sh, v, page);
     } else {
         navigation_ui::page(sh, v, page, !sidebar);
     }
@@ -248,7 +276,8 @@ fn graphics_confirmation(sh: &mut Shell, apply: bool) {
         Color::BLACK.alpha(0.65),
     );
     let width = (size.x - 32.0).clamp(0.0, 480.0);
-    let height = 120.0;
+    let stacked = width < 400.0;
+    let height = if stacked { 216.0 } else { 120.0 };
     let r = Rect::new(
         (size.x - width) * 0.5,
         ((size.y - height) * 0.5).max(0.0),
@@ -266,7 +295,11 @@ fn graphics_confirmation(sh: &mut Shell, apply: bool) {
         Align::Left,
     );
     let by = r.y + 60.0;
-    let bw = (r.w - 48.0) / 3.0;
+    let bw = if stacked {
+        r.w - 36.0
+    } else {
+        (r.w - 48.0) / 3.0
+    };
     let buttons = [
         ("graphics-popup-keep", "Back", None, ButtonKind::Normal),
         (
@@ -293,7 +326,11 @@ fn graphics_confirmation(sh: &mut Shell, apply: bool) {
     for (i, (id, label, choice, kind)) in buttons.into_iter().enumerate() {
         if ui.button(
             id,
-            Rect::new(r.x + 18.0 + (bw + 6.0) * i as f32, by, bw, 42.0),
+            if stacked {
+                Rect::new(r.x + 18.0, by + 48.0 * i as f32, bw, 42.0)
+            } else {
+                Rect::new(r.x + 18.0 + (bw + 6.0) * i as f32, by, bw, 42.0)
+            },
             &omsi_ui::tr(label),
             None,
             kind,
@@ -303,57 +340,43 @@ fn graphics_confirmation(sh: &mut Shell, apply: bool) {
     }
 }
 
-/// The launcher's tabs: the titles in a row, the chosen one in the text colour over an amber
-/// line, the others muted. Returns the one clicked, and how many rows they took (a narrow
-/// screen has them on a second row: the last ones were cut off and could not be reached).
-fn tabs(
-    ui: &mut Ui,
-    at: Vec2,
-    titles: &[String],
-    chosen: usize,
-    max_w: f32,
-) -> (Option<usize>, usize) {
-    let mut x = at.x;
-    let mut row = 0;
-    let mut out = None;
-    for (i, t) in titles.iter().enumerate() {
-        let w = ui.width(&omsi_ui::tr(t), 14.0, Weight::Medium) + 4.0;
-        if x + w > at.x + max_w && x > at.x {
-            x = at.x;
-            row += 1;
+/// The pages of a settings window on a phone held across: beside the rows, as the width is
+/// there and the height is not.
+fn phone_tabs(sh: &mut Shell, titles: &[String], chosen: usize, r: Rect) {
+    let mut picked = None;
+    sh.ui.scroll_area("pause-phone-tabs", r, &mut |ui, view| {
+        for (i, title) in titles.iter().enumerate() {
+            let row = Rect::new(view.x, view.y + i as f32 * 42.0, view.w - 8.0, 38.0);
+            if ui.row(&format!("pause-tab-{i}"), row, i == chosen) && i != chosen {
+                picked = Some(i);
+            }
+            let ink = if i == chosen { th().ink } else { th().ink_2 };
+            let text = row.pad(10.0, 0.0);
+            ui.text_in(title, text, 14.0, Weight::Medium, ink, Align::Left);
         }
-        let r = Rect::new(x, at.y + row as f32 * 38.0, w, 38.0);
-        let (h, _, clicked) = ui.interact(id_of(&format!("pause-tab-{i}")), r);
-        let on = i == chosen;
-        ui.text_in(
-            t,
-            r,
-            14.0,
-            Weight::Medium,
-            if on || h { th().ink } else { th().ink_muted },
-            Align::Center,
-        );
-        if on {
-            ui.p()
-                .rect(Rect::new(r.x, r.bottom() - 2.0, r.w, 2.0), th().accent);
-        }
-        if clicked && !on {
-            out = Some(i);
-        }
-        x += w + 22.0;
-    }
-    (out, row + 1)
+        titles.len() as f32 * 42.0
+    });
+    sh.actions.extend(picked.map(Action::Side));
 }
 
 /// An open list or settings window as a launcher page right of the rail.
 fn list_page(sh: &mut Shell, v: &PauseView, list: &ListView, page: Rect) {
-    let margin = if page.w < NARROW { 14.0 } else { 32.0 };
+    let small = phone(&sh.ui);
+    let across = across(&sh.ui);
+    let margin = if small {
+        10.0
+    } else if page.w < NARROW {
+        14.0
+    } else {
+        32.0
+    };
+    let (over, under) = if small { (6.0, 6.0) } else { (28.0, 24.0) };
     let w = (page.w - margin * 2.0).min(1400.0);
     let area = Rect::new(
         page.x + margin + ((page.w - margin * 2.0) - w).max(0.0) * 0.5,
-        28.0,
+        page.y + over,
         w,
-        page.h - 28.0 - 24.0,
+        page.h - over - under,
     );
     // the title, with the way back before it
     let (title, sub) = list
@@ -364,27 +387,36 @@ fn list_page(sh: &mut Shell, v: &PauseView, list: &ListView, page: Rect) {
         .items
         .iter()
         .position(|(id, label)| *id == "back" && plain(label).0 == omsi_ui::tr("Back").as_ref());
-    let back = Rect::new(area.x, area.y, 36.0, 36.0);
-    if sh
-        .ui
-        .icon_button("pause-back", back.center(), 18.0, "arrow_back", "Back")
-    {
+    let side = if small { 44.0 } else { 36.0 };
+    let back = Rect::new(area.x, area.y, side, side);
+    if sh.ui.icon_button(
+        "pause-back",
+        back.center(),
+        side * 0.5,
+        "arrow_back",
+        "Back",
+    ) {
         sh.actions.push(match (&list.tabs, back_k) {
             (Some((t, _)), _) => Action::Side(t.len()),
             (None, Some(k)) => Action::Choose(k),
             (None, None) => Action::Rail(usize::MAX),
         });
     }
-    let tx = area.x + 46.0;
-    let title_width = if list.kind == MenuKind::Options && area.w >= 760.0 {
+    let tx = area.x + side + 10.0;
+    let (title_px, title_y) = if small { (20.0, 5.0) } else { (26.0, 4.0) };
+    let title_width = if across && list.kind == MenuKind::Options {
+        omsi_settings_ui::phone_search(area).x - tx - 8.0
+    } else if small {
+        area.right() - omsi_settings_ui::PHONE_CLOSE - tx
+    } else if list.kind == MenuKind::Options && area.w >= 760.0 {
         (area.w - 46.0 - (area.w * 0.34).clamp(220.0, 360.0) - 58.0).max(100.0)
     } else {
         area.w - 46.0
     };
     sh.ui.text_in(
         &title,
-        Rect::new(tx, area.y + 4.0, title_width, 34.0),
-        26.0,
+        Rect::new(tx, area.y + title_y, title_width, 34.0),
+        title_px,
         Weight::Bold,
         th().ink,
         Align::Left,
@@ -392,8 +424,13 @@ fn list_page(sh: &mut Shell, v: &PauseView, list: &ListView, page: Rect) {
     if let Some(count) = list.badge {
         let text = count.to_string();
         let badge_width = (sh.ui.width(&text, 12.0, Weight::Medium) + 16.0).max(24.0);
-        let title_width = sh.ui.width(&title, 26.0, Weight::Bold);
-        if let Some(badge) = count_badge_rect(title_width, badge_width, tx, area.right(), area.y) {
+        let shown = sh.ui.width(&title, title_px, Weight::Bold);
+        let right = if small {
+            tx + title_width
+        } else {
+            area.right()
+        };
+        if let Some(badge) = count_badge_rect(shown, badge_width, tx, right, area.y) {
             sh.ui.p().rounded(badge, 6.0, th().accent.alpha(0.16));
             sh.ui.text_in(
                 &text,
@@ -410,6 +447,13 @@ fn list_page(sh: &mut Shell, v: &PauseView, list: &ListView, page: Rect) {
     } else {
         sub
     };
+    // (a phone held across keeps its height for the list)
+    let sub = if across { String::new() } else { sub };
+    let head = match (small, sub.is_empty()) {
+        (false, _) => 70.0,
+        (true, true) => 50.0,
+        (true, false) => 64.0,
+    };
     if !sub.is_empty() {
         sh.ui.text_in(
             &sub,
@@ -420,12 +464,19 @@ fn list_page(sh: &mut Shell, v: &PauseView, list: &ListView, page: Rect) {
             Align::Left,
         );
     }
-    let mut body = Rect::new(area.x, area.y + 70.0, area.w, (area.h - 70.0).max(40.0));
+    let mut body = Rect::new(area.x, area.y + head, area.w, (area.h - head).max(40.0));
     if list.kind == MenuKind::Options {
         search::toolbar(sh, list, area, &mut body);
     }
     // the pages of a settings window: the launcher's tabs
-    if let Some((titles, at)) = list.tabs.as_ref().filter(|(t, _)| t.len() > 1) {
+    let pages = list.tabs.as_ref().filter(|(t, _)| t.len() > 1);
+    let scrolled = matches!(list.kind, MenuKind::Options | MenuKind::Sections);
+    if let Some((titles, at)) = pages.filter(|_| across) {
+        let side = Rect::new(body.x, body.y, (body.w * 0.27).clamp(120.0, 190.0), body.h);
+        phone_tabs(sh, titles, *at, side);
+        let x = side.right() + 10.0;
+        body = Rect::new(x, body.y, body.right() - x, body.h);
+    } else if let Some((titles, at)) = pages.filter(|_| !(small && scrolled)) {
         let (picked, rows) = tabs(
             &mut sh.ui,
             Vec2::new(body.x, body.y - 6.0),
@@ -442,7 +493,7 @@ fn list_page(sh: &mut Shell, v: &PauseView, list: &ListView, page: Rect) {
     // an open drop-down takes the mouse where it lies (the rows under it do not answer)
     let dd_rect = list.dropdown.as_ref().and_then(|d| {
         sh.dd_anchor
-            .map(|a| dropdown_rect(a, d.items.len(), sh.ui.size))
+            .map(|a| dropdown_rect(a, d.items.len(), &sh.ui))
     });
     let mouse = sh.ui.input.mouse;
     let saved = (sh.ui.input.pressed, sh.ui.input.released);
@@ -470,7 +521,11 @@ fn list_page(sh: &mut Shell, v: &PauseView, list: &ListView, page: Rect) {
     }
     sh.dd_anchor = anchor;
     if let (Some(d), Some(a)) = (list.dropdown.as_ref(), anchor) {
-        dropdown(sh, d, a, v.kbd);
+        sh.actions
+            .extend(dropdown(&mut sh.ui, d, a, v.kbd).map(|pick| match pick {
+                Pick::Entry(i) => Action::Dropdown(i),
+                Pick::Close => Action::CloseDropdown,
+            }));
     }
 }
 
@@ -545,7 +600,24 @@ fn settings_rows(
     let mut sel_y: Option<(f32, f32)> = None;
     let mut dd_anchor: Option<Rect> = None;
     let dd_row = list.dropdown.as_ref().map(|d| d.row);
+    let small = phone(&sh.ui);
+    // (upright, a phone's pages scroll away with their rows)
+    let pages = list
+        .tabs
+        .as_ref()
+        .filter(|(t, _)| small && t.len() > 1 && !across(&sh.ui));
+    let edge = if small { 12.0 } else { 18.0 };
     sh.ui.scroll_area(&key, body, &mut |ui, view| {
+        let view = match pages {
+            Some((titles, at)) => {
+                let (picked, rows) = tabs(ui, Vec2::new(view.x, view.y), titles, *at, view.w - 8.0);
+                acts.extend(picked.map(Action::Side));
+                let h = 38.0 * rows as f32 + 10.0;
+                Rect::new(view.x, view.y + h, view.w, view.h)
+            }
+            None => view,
+        };
+        let head = view.y - body.y + ui.scroll.get(&id_of(&key)).copied().unwrap_or(0.0);
         let gap = GAP * 2.0;
         let cw = if cols.len() == 2 {
             (view.w - 8.0 - gap) / 2.0
@@ -557,17 +629,20 @@ fn settings_rows(
             let x = view.x + c as f32 * (cw + gap);
             let mut y = view.y;
             for rows in groups {
-                let h = rows
-                    .iter()
-                    .map(|&k| row_h(items[k].0, items[k].1))
-                    .sum::<f32>()
-                    + 28.0;
+                let inner_w = cw - edge * 2.0;
+                let high = |ui: &Ui, k: usize| match items[k] {
+                    (id, label) if small && id != crate::game_lists::HEADING => {
+                        row::phone_height(ui, label, inner_w + 16.0) + 4.0
+                    }
+                    (id, label) => row_h(id, label),
+                };
+                let h = rows.iter().map(|&k| high(ui, k)).sum::<f32>() + 28.0;
                 ui.panel(Rect::new(x, y, cw, h.max(60.0)));
-                let inner = Rect::new(x + 18.0, y + 14.0, cw - 36.0, h - 28.0);
+                let inner = Rect::new(x + edge, y + 14.0, inner_w, h - 28.0);
                 let mut row_y = inner.y;
                 for (n, &k) in rows.iter().enumerate() {
                     let (id, label) = items[k];
-                    let rh = row_h(id, label);
+                    let rh = high(ui, k);
                     if id == crate::game_lists::HEADING {
                         let t = omsi_ui::tr(parse_row(label).name);
                         ui.p().rounded(
@@ -599,7 +674,7 @@ fn settings_rows(
                     let r = Rect::new(inner.x - 8.0, row_y, inner.w + 16.0, rh - 4.0);
                     let kbd = v.kbd && !any_hover && k == list.sel;
                     if kbd {
-                        sel_y = Some((row_y - view.y, rh));
+                        sel_y = Some((row_y - view.y + head, rh));
                     }
                     if let Some(a) =
                         settings_row(ui, k, label, r, kbd, dd_row == Some(k), &mut dd_anchor)
@@ -612,7 +687,7 @@ fn settings_rows(
             }
             tallest = tallest.max(y - view.y);
         }
-        tallest + 8.0
+        head + tallest + 8.0
     });
     if let Some((y, h)) = sel_y {
         if sh.last_sel != Some((id_of(&key), list.sel)) {
@@ -644,8 +719,7 @@ fn settings_groups(items: &[(&str, &str)], hide_back: bool) -> Vec<Vec<usize>> {
     omsi_settings_ui::settings_groups(items, crate::game_lists::HEADING, back)
 }
 
-/// One row of a settings window: its name (and description) on the left, its control on
-/// the right as the launcher draws that control.
+/// One row of a settings window (`row::draw`), what it asks as the game's action.
 fn settings_row(
     ui: &mut Ui,
     k: usize,
@@ -655,319 +729,11 @@ fn settings_row(
     dd_open: bool,
     dd_anchor: &mut Option<Rect>,
 ) -> Option<Action> {
-    let row = parse_row(label);
-    let id = id_of(&format!("pause-row-{k}-{}", row.name));
-    let hov = ui.hover(r);
-    let t = ui.anim(id ^ 0x51, if hov || kbd { 1.0 } else { 0.0 }, 0.06);
-    if t > 0.01 {
-        // (half a step lighter than the panel: the fields in the row stay apart from it)
-        ui.p()
-            .rounded(r, 6.0, th().surface.mix(th().surface_2, 0.5).alpha(t));
-    }
-    if kbd {
-        ui.p()
-            .rounded(Rect::new(r.x, r.y + 8.0, 2.0, r.h - 16.0), 1.0, th().accent);
-    }
-    let lx = r.x + 8.0;
-    let ctl_w = (r.w * 0.5).min(300.0);
-    let ctl = Rect::new(r.right() - 8.0 - ctl_w, r.center().y - 17.0, ctl_w, 34.0);
-    let name_w = match row.kind {
-        "s" | "i" => r.w - 80.0,
-        _ => ctl.x - lx - 12.0,
-    };
-    let name: Cow<'_, str> = omsi_ui::tr(row.name);
-    let desc: Cow<'_, str> = omsi_ui::tr(row.desc);
-    let ink = th().text_soft.mix(th().text, t);
-    if row.desc.is_empty() {
-        ui.text_in(
-            name.as_ref(),
-            Rect::new(lx, r.y, name_w, r.h),
-            13.0,
-            Weight::Regular,
-            ink,
-            Align::Left,
-        );
-    } else {
-        ui.text_in(
-            name.as_ref(),
-            Rect::new(lx, r.y + 6.0, name_w, 20.0),
-            13.0,
-            Weight::Medium,
-            ink,
-            Align::Left,
-        );
-        ui.text_in(
-            desc.as_ref(),
-            Rect::new(lx, r.y + 25.0, name_w, 17.0),
-            11.5,
-            Weight::Regular,
-            th().text_dim,
-            Align::Left,
-        );
-        // (cut short by a narrow column: the whole of it under the mouse)
-        if ui.width(desc.as_ref(), 11.5, Weight::Regular) > name_w {
-            ui.tooltip(Rect::new(lx, r.y, name_w, r.h), desc.as_ref());
-        }
-    }
-    match row.kind {
-        // a switch: the whole row flips it, as the launcher's
-        "s" => {
-            let mut on = row.value == "on";
-            let sw = Rect::new(r.right() - 8.0 - 60.0, r.y, 60.0, r.h);
-            let flipped = ui.toggle(&format!("pause-sw-{k}-{}", row.name), sw, &mut on, "");
-            let (_, _, clicked) = ui.interact(id, Rect::new(r.x, r.y, r.w - 68.0, r.h));
-            (flipped || clicked).then_some(Action::Choose(k))
-        }
-        // a slider, the row's value text beside it
-        "v" => {
-            let mut f = row.frac.unwrap_or(0.0).clamp(0.0, 1.0);
-            let value = row.value.to_string();
-            let changed = ui.slider_without_wheel(
-                &format!("pause-sl-{k}-{}", row.name),
-                ctl,
-                &mut f,
-                0.0,
-                1.0,
-                0.0,
-                "",
-                &|_| value.clone(),
-            );
-            changed.then_some(Action::Control(k, f))
-        }
-        // A calendar field commits only after a day is selected.
-        "d" => {
-            let mut date = row.value.to_string();
-            ui.date_field(&format!("pause-date-{k}-{}", row.name), ctl, &mut date)
-                .then_some(Action::Date(date))
-        }
-        // a stepper: the value between the two arrows of a field
-        "c" => {
-            ui.p().rounded(ctl, 6.0, th().surface_2);
-            ui.text_in(
-                row.value,
-                ctl.pad(36.0, 0.0),
-                13.0,
-                Weight::Regular,
-                th().ink,
-                Align::Center,
-            );
-            let left = Rect::new(ctl.x, ctl.y, 34.0, ctl.h);
-            let right = Rect::new(ctl.right() - 34.0, ctl.y, 34.0, ctl.h);
-            let mut out = None;
-            for (half, icon, fx) in [(left, "chevron_left", 0.0), (right, "chevron_right", 1.0)] {
-                let (h, _, clicked) = ui.interact(id_of(&format!("pause-st-{k}-{icon}")), half);
-                if h {
-                    ui.p().rounded(half.inset(3.0), 5.0, th().surface_3);
-                }
-                ui.icon(
-                    icon,
-                    half.center(),
-                    18.0,
-                    if h { th().accent } else { th().text_dim },
-                );
-                if clicked {
-                    out = Some(Action::Control(k, fx));
-                }
-            }
-            out
-        }
-        // opens a list or a drop-down: the launcher's select, closed
-        "o" => {
-            let (h, _, clicked) = ui.interact(id, r);
-            let a = ui.anim(id ^ 0x77, if h || dd_open { 1.0 } else { 0.0 }, 0.08);
-            // (open: a step lighter, as under the mouse; no ring round it)
-            ui.p()
-                .rounded(ctl, 6.0, th().surface_2.mix(th().surface_3, a));
-            // (without a value it opens a list of its own: a way on, not a drop-down)
-            let text = if row.value.is_empty() {
-                omsi_ui::tr("Change").into_owned()
-            } else {
-                row.value.to_string()
-            };
-            ui.text_in(
-                &text,
-                Rect::new(ctl.x + 12.0, ctl.y, ctl.w - 40.0, ctl.h),
-                13.0,
-                Weight::Regular,
-                if row.value.is_empty() {
-                    th().text_soft.mix(th().text, a)
-                } else {
-                    th().text
-                },
-                Align::Left,
-            );
-            let icon = match (row.value.is_empty(), dd_open) {
-                (true, _) => "chevron_right",
-                (false, true) => "expand_less",
-                (false, false) => "expand_more",
-            };
-            ui.icon(
-                icon,
-                Vec2::new(ctl.right() - 18.0, ctl.center().y),
-                18.0,
-                if row.value.is_empty() {
-                    th().text_dim.mix(th().accent, a)
-                } else {
-                    th().text_dim
-                },
-            );
-            if dd_open {
-                *dd_anchor = Some(ctl);
-            }
-            clicked.then_some(Action::Choose(k))
-        }
-        // information only
-        "i" => {
-            ui.text_in(
-                row.value,
-                Rect::new(r.x + r.w * 0.4, r.y, r.w * 0.6 - 8.0, r.h),
-                13.0,
-                Weight::Medium,
-                th().text,
-                Align::Right,
-            );
-            None
-        }
-        // a value being typed
-        "E" => {
-            ui.p().rounded(ctl, 6.0, th().surface_3);
-            let caret = if (ui.time * 2.0) as i64 % 2 == 0 {
-                "|"
-            } else {
-                ""
-            };
-            ui.text_in(
-                &format!("{}{caret}", row.value),
-                Rect::new(ctl.x + 12.0, ctl.y, ctl.w - 24.0, ctl.h),
-                13.0,
-                Weight::Medium,
-                th().text,
-                Align::Left,
-            );
-            None
-        }
-        // a button with its text as the value
-        _ => {
-            let text = if row.value.is_empty() {
-                omsi_ui::tr("Open").into_owned()
-            } else {
-                row.value.to_string()
-            };
-            let bw = (ui.width(&text, 13.0, Weight::Medium) + 36.0)
-                .max(96.0)
-                .min(ctl_w);
-            let b = Rect::new(r.right() - 8.0 - bw, ctl.y, bw, ctl.h);
-            let pressed = ui.button(
-                &format!("pause-bt-{k}-{}", row.name),
-                b,
-                &text,
-                None,
-                ButtonKind::Normal,
-            );
-            let (_, _, clicked) = ui.interact(id, Rect::new(r.x, r.y, b.x - r.x - 6.0, r.h));
-            (pressed || clicked).then_some(Action::Choose(k))
-        }
-    }
-}
-
-/// Where the open drop-down's list lies under (or over) its field `a`.
-fn dropdown_rect(a: Rect, n: usize, size: Vec2) -> Rect {
-    let h = (n as f32 * 34.0 + 8.0).min(300.0);
-    let below = size.y - a.bottom() - 12.0;
-    let y = if below >= h || below >= a.y - 12.0 {
-        a.bottom() + 4.0
-    } else {
-        a.y - 4.0 - h
-    };
-    Rect::new(a.x, y, a.w, h.min(below.max(a.y - 12.0)))
-}
-
-/// The open drop-down as the launcher's: a list over everything, the value in force ticked.
-fn dropdown(sh: &mut Shell, d: &DropdownView, a: Rect, kbd: bool) {
-    let rr = dropdown_rect(a, d.items.len(), sh.ui.size);
-    let ui = &mut sh.ui;
-    // (over the scroll area's clip: a layer of its own over the whole window)
-    ui.push_clip(Rect::new(0.0, 0.0, ui.size.x, ui.size.y), 0.0);
-    ui.p()
-        .rounded(rr.inset(-2.0), 10.0, Color::rgba(0, 0, 0, 0.35));
-    ui.p().rounded(rr, 8.0, th().surface_2);
-    let row = 34.0;
-    let id = id_of("pause-dropdown");
-    let content = d.items.len() as f32 * row + 8.0;
-    let max = (content - rr.h).max(0.0);
-    let mut scroll = ui
-        .scroll
-        .get(&id)
-        .copied()
-        .unwrap_or(d.top as f32 * row)
-        .clamp(0.0, max);
-    if ui.hover(rr) && ui.input.wheel.y.abs() > 0.0 {
-        scroll = (scroll - ui.input.wheel.y * 40.0).clamp(0.0, max);
-        ui.input.wheel = Vec2::ZERO;
-    }
-    if kbd {
-        let y = d.sel as f32 * row;
-        if y < scroll {
-            scroll = y;
-        } else if y + row > scroll + rr.h - 8.0 {
-            scroll = y + row - rr.h + 8.0;
-        }
-    }
-    ui.scroll.insert(id, scroll);
-    ui.push_clip(rr.inset(4.0), 8.0);
-    let mut picked = None;
-    for (i, item) in d.items.iter().enumerate() {
-        let y = rr.y + 4.0 + i as f32 * row - scroll;
-        if y + row < rr.y || y > rr.bottom() {
-            continue;
-        }
-        let cell = Rect::new(rr.x + 4.0, y, rr.w - 8.0, row);
-        let (h, _, clicked) = ui.interact(id_of(&format!("pause-dd-{i}")), cell);
-        if d.current == Some(i) {
-            ui.p().rounded(cell, 5.0, th().surface_3);
-            ui.icon(
-                "check",
-                Vec2::new(cell.right() - 16.0, cell.center().y),
-                15.0,
-                th().accent,
-            );
-        } else if h || (kbd && d.sel == i) {
-            ui.p().rounded(cell, 5.0, th().surface_3.alpha(0.6));
-        }
-        ui.text_in(
-            item,
-            Rect::new(cell.x + 10.0, cell.y, cell.w - 36.0, cell.h),
-            13.0,
-            Weight::Regular,
-            th().text,
-            Align::Left,
-        );
-        if clicked {
-            picked = Some(i);
-        }
-    }
-    ui.pop_clip();
-    if max > 0.0 {
-        let bar_h = (rr.h * rr.h / content).max(24.0);
-        let y = rr.y + (rr.h - bar_h) * (scroll / max);
-        ui.p().rounded(
-            Rect::new(rr.right() - 5.0, y, 3.0, bar_h),
-            1.5,
-            Color::WHITE.alpha(0.3),
-        );
-    }
-    ui.pop_clip();
-    if rr.contains(ui.input.mouse) {
-        ui.over_ui = true;
-    }
-    match picked {
-        Some(i) => sh.actions.push(Action::Dropdown(i)),
-        // (a click anywhere else closes it, and does nothing else)
-        None if ui.input.pressed && !rr.contains(ui.input.mouse) && !a.contains(ui.input.mouse) => {
-            sh.actions.push(Action::CloseDropdown)
-        }
-        None => {}
-    }
+    row::draw(ui, k, label, r, kbd, dd_open, dd_anchor).map(|act| match act {
+        Act::Choose => Action::Choose(k),
+        Act::Control(f) => Action::Control(k, f),
+        Act::Date(date) => Action::Date(date),
+    })
 }
 
 /// The lines of a list (drivers, fleet numbers, destinations, buttons, events ...): the
@@ -1167,7 +933,7 @@ fn code_and_name(label: &str) -> Option<(&str, &str)> {
 fn timetable_lists(sh: &mut Shell, v: &PauseView, list: &ListView, body: Rect) {
     // (narrow - a phone: the timetable with its Start under the list instead of beside it;
     // without it a tour could be marked but not started)
-    if let (Some(p), true) = (list.preview, body.w < 760.0) {
+    if let (Some(p), true) = (list.preview, body.w < 760.0 && !across(&sh.ui)) {
         let lh = (body.h * 0.38).max(120.0);
         let top = Rect::new(body.x, body.y, body.w, lh);
         sh.ui.panel(top);
@@ -1217,7 +983,9 @@ fn preview(sh: &mut Shell, p: &Preview, list: &ListView, r: Rect) {
     let mut acts = Vec::new();
     let ui = &mut sh.ui;
     ui.panel(r);
-    let inner = Rect::new(r.x + 18.0, r.y + 16.0, r.w - 36.0, r.h - 32.0);
+    let low = r.h < 280.0;
+    let (px, py) = if low { (12.0, 8.0) } else { (18.0, 16.0) };
+    let inner = Rect::new(r.x + px, r.y + py, r.w - px * 2.0, r.h - py * 2.0);
     ui.text_in(
         &p.title,
         Rect::new(inner.x, inner.y, inner.w, 24.0),
@@ -1226,16 +994,17 @@ fn preview(sh: &mut Shell, p: &Preview, list: &ListView, r: Rect) {
         th().text,
         Align::Left,
     );
-    ui.text_in(
-        &p.meta,
-        Rect::new(inner.x, inner.y + 26.0, inner.w, 18.0),
-        12.0,
-        Weight::Regular,
-        th().text_dim,
-        Align::Left,
-    );
-    let mut top = inner.y + 54.0;
-    top += 6.0;
+    if !low {
+        ui.text_in(
+            &p.meta,
+            Rect::new(inner.x, inner.y + 26.0, inner.w, 18.0),
+            12.0,
+            Weight::Regular,
+            th().text_dim,
+            Align::Left,
+        );
+    }
+    let mut top = inner.y + if low { 30.0 } else { 60.0 };
     if let Some(time) = p.time.as_ref() {
         let bh = 34.0;
         let prev = Rect::new(inner.x, top, 44.0, bh);
@@ -1442,16 +1211,11 @@ mod tests {
         );
         assert_eq!(code_and_name("Line 5  (3 tours)"), None);
     }
-
-    #[test]
-    fn a_dropdown_opens_upwards_where_there_is_no_room_below() {
-        let size = Vec2::new(1440.0, 880.0);
-        let low = dropdown_rect(Rect::new(500.0, 800.0, 300.0, 34.0), 6, size);
-        assert!(low.bottom() <= 800.0, "{low:?}");
-        let high = dropdown_rect(Rect::new(500.0, 100.0, 300.0, 34.0), 6, size);
-        assert!(high.y >= 134.0, "{high:?}");
-    }
 }
+
+#[cfg(test)]
+#[path = "pause/phone_tests.rs"]
+mod phone_tests;
 
 #[cfg(test)]
 #[path = "pause/settings_ui_tests.rs"]
