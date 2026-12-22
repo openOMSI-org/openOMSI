@@ -39,9 +39,8 @@ impl Traffic {
                 .iter()
                 .filter_map(|g| g.hof.as_deref())
                 .collect();
-            omsi_sim::timetable_run::pool_depot(&dir, &names)
+            service_trip_depot(&dir, &names)
         }
-        .filter(|h| !h.service_trip.trim().is_empty())
         .map(Arc::new);
         if let Some(h) = &found {
             log::info!(
@@ -61,12 +60,21 @@ impl Traffic {
         let Some(car) = self.sim.cars.iter_mut().find(|c| c.id == id) else {
             return;
         };
-        omsi_sim::timetable_run::set_ai_destination(
-            &mut car.vehicle,
-            Some(hof),
-            "",
-            hof.service_trip.trim(),
-            &[],
-        );
+        set_service_trip(&mut car.vehicle, hof);
     }
 }
+
+/// The depot file of the buses in folder `dir` that names a service trip; `names`: the depots
+/// the map's own groups name.
+fn service_trip_depot(dir: &std::path::Path, names: &[&str]) -> Option<omsi_vehicle::Hof> {
+    omsi_sim::timetable_run::pool_depot(dir, names).filter(|h| !h.service_trip.trim().is_empty())
+}
+
+/// Bus `v`'s displays set to the service trip of its depot file `hof`: a destination, no line.
+fn set_service_trip(v: &mut omsi_sim::VehicleInstance, hof: &omsi_vehicle::Hof) {
+    omsi_sim::timetable_run::set_ai_destination(v, Some(hof), "", hof.service_trip.trim(), &[]);
+}
+
+#[cfg(test)]
+#[path = "bus_hof_tests.rs"]
+mod tests;
