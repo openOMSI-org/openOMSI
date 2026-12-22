@@ -131,6 +131,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Shade with detail in Enhanced**: by day the darkest parts of the picture - hedges, the cab's
   pillars, the ground under trees - keep their drawing instead of running to black. Sunlit surfaces
   and nights are unchanged.
+- **Lighter bad weather in Enhanced**: noon under snowfall or heavy rain is a grey day again, not a
+  dusk; snow on the ground looks whiter.
 
 ### Fixes
 

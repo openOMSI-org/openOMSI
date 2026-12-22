@@ -1029,11 +1029,11 @@ pub fn exposure_for(e_ref: f32) -> f32 {
 /// adapts to an overcast or a storm's gloom as to any light, but not all the way - a grey
 /// day looks darker than a sunny one, and a storm by day several times darker again. The
 /// exposure is set this share of the way back down from what `exposure_for` would adapt to.
-pub const WEATHER_DARKEN: f32 = 0.45;
+pub const WEATHER_DARKEN: f32 = 0.35;
 
 /// The weather's dimming of the natural light `e_nat` against the clear sky's `e_clear` at
 /// a sun `sun_z` high, as a factor on the exposure: 1 under a clear sky (and by night, when
-/// the lamps decide), down to about a fifth under a heavy storm by day.
+/// the lamps decide), down to about a third under a heavy storm by day.
 pub fn weather_dimming(e_nat: f32, e_clear: f32, sun_z: f32) -> f32 {
     let day = smoothstep(-0.1, 0.05, sun_z);
     let ratio = (e_nat / e_clear.max(1e-9)).clamp(0.005, 1.0);
@@ -1051,11 +1051,11 @@ pub fn twilight_dimming(sun_z: f32) -> f32 {
 
 /// A downpour's own gloom by day on top of its clouds' (`weather_dimming`): the curtain of
 /// water between the eye and the sky takes the light again - a cloudburst at noon is a
-/// dusk, the street lamps' sensors switch on. 1 without rain and by night, some 0.3 at
+/// dusk, the street lamps' sensors switch on. 1 without rain and by night, some 0.55 at
 /// the heaviest rain (0..1).
 pub fn rain_gloom(rain: f32, sun_z: f32) -> f32 {
     let day = smoothstep(-0.1, 0.05, sun_z);
-    1.0 - 0.7 * rain.clamp(0.0, 1.0).powf(1.3) * day
+    1.0 - 0.45 * rain.clamp(0.0, 1.0).powf(1.3) * day
 }
 
 /// The eye's key (see `exposure_for`) for the adapting irradiance `e` (1 = 10 000 lux): the
