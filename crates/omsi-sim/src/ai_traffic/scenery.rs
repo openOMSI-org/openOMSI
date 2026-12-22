@@ -427,10 +427,12 @@ impl SceneryGuard {
         contact: Option<&dyn crate::rigid::Ground>,
     ) -> crate::traffic::BodyLink {
         let before = self.watching(body.kind).then(|| body.clone());
-        if before.is_some() {
+        if before.is_some() && state.reverse_target.is_none() {
             self.pick_horizon(body, way, state.speed);
+        } else if state.reverse_target.is_some() {
+            body.look_scale = 1.0;
         }
-        body.step(dt, state.speed, way, ground, contact);
+        body.step(dt, state.signed_speed(), way, ground, contact);
         // a tram or train leans with the track's cant (#4615); it runs the lane's way
         if body.kind == MotionKind::Rail {
             body.bank_deg = net

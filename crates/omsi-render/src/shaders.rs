@@ -455,6 +455,7 @@ mod tests {
     /// And without `roof_dry`, which only ever returned 0.
     /// And no rain on the traffic's panes under a snow cover, `glass_water` left out there.
     /// And classic puddle captures leave Enhanced-only textures out.
+    /// And empty paint fragments discarded in the classic picture too (`shade_vanilla`).
     /// And the vanilla fragment path back to main's bodies (the layer-4 Vulkan regression).
     /// And a roof hatch's drops moved by the airstream alone, not by their weight (#3490).
     /// And the GLASS and WEATHER_GLASS overrides: no glass code in the opaque pipelines, no
@@ -468,7 +469,7 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (192982, 9284577308780092780));
+        assert_eq!((scene.len(), fnv1a(&scene)), (193676, 9141820334287357537));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
             (164434, 6271803595506618394)

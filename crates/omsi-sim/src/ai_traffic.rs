@@ -56,6 +56,7 @@ pub mod random;
 mod reckless_tests;
 #[cfg(test)]
 mod request_tests;
+pub mod reversing;
 #[cfg(test)]
 mod scenario_tests;
 pub mod scenery;
