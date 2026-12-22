@@ -34,8 +34,59 @@ fn loader_pool() -> &'static rayon::ThreadPool {
     })
 }
 
+/// The hard ceiling of the view distance (m), wherever it came from: settings file,
+/// command line or launcher. Beyond it the resident set (a circle of tiles, every
+/// texture whole) is what pushed long sessions over the card's memory for good.
+pub const MAX_VIEW_DISTANCE: f64 = 1200.0;
+
+/// Neighbouring tiles kept around a centre for a view distance, OMSI 2's way: a square
+/// of `2n+1` tiles a side. 1, 2 or 3 neighbours are 9, 25 or 49 tiles of 300x300 m.
+pub fn neighbours_for_distance(distance: f64) -> u8 {
+    if distance <= 450.0 {
+        1
+    } else if distance <= 900.0 {
+        2
+    } else {
+        3
+    }
+}
+
+/// Is tile (tx, ty) within `neighbours` tiles of any centre, in every direction (the
+/// square OMSI 2 loads, not a circle)?
+pub fn in_neighbour_square(centers: &[DVec3], tx: i32, ty: i32, neighbours: u8) -> bool {
+    let ts = tile_size();
+    let n = neighbours as i32;
+    centers.iter().any(|c| {
+        let (cx, cy) = ((c.x / ts).floor() as i32, (c.y / ts).floor() as i32);
+        (tx - cx).abs() <= n && (ty - cy).abs() <= n
+    })
+}
+
+/// One step of the dynamic neighbour count, with hysteresis: pressure (low frame rate
+/// or a nearly full card) sustained drops a level, relief sustained raises one, and a
+/// level never changes twice inside the cooldown. Returns the new level.
+pub fn adapt_neighbours(
+    level: u8,
+    max_level: u8,
+    force_minimum: bool,
+    pressure_for: f32,
+    relief_for: f32,
+    since_change: f32,
+) -> u8 {
+    if force_minimum {
+        return 1;
+    }
+    if pressure_for >= 5.0 && since_change >= 15.0 && level > 1 {
+        level - 1
+    } else if relief_for >= 20.0 && since_change >= 30.0 && level < max_level {
+        level + 1
+    } else {
+        level
+    }
+}
+
 /// Candidates whose tile rectangles may touch `radius` around a center. The exact
-/// circular distance check follows in `missing`.
+/// square check follows in `missing`.
 fn tile_candidates(
     lookup: &hashbrown::HashMap<(i32, i32), Vec<usize>>,
     tile_count: usize,
@@ -91,6 +142,16 @@ pub struct Streamer {
     tile_lookup: hashbrown::HashMap<(i32, i32), Vec<usize>>,
     pub load_radius: f64,
     pub unload_radius: f64,
+    /// Neighbouring tiles kept now (1..=3, see `neighbours_for_distance`), the most the
+    /// view distance allows, and whether the minimum (1, nine tiles) is forced.
+    neighbours: u8,
+    max_neighbours: u8,
+    force_minimum: bool,
+    pressure_since: Option<std::time::Instant>,
+    relief_since: Option<std::time::Instant>,
+    level_changed: std::time::Instant,
+    last_frame: Option<std::time::Instant>,
+    frame_ema: f32,
     tx: std::sync::mpsc::Sender<Batch>,
     rx: std::sync::mpsc::Receiver<Batch>,
     inflight: bool,
@@ -147,8 +208,10 @@ impl Streamer {
         centers: &[DVec3],
         load_radius: f64,
         initial_radius: f64,
+        force_minimum: bool,
         relieve: fn(),
     ) -> Streamer {
+        let load_radius = load_radius.min(MAX_VIEW_DISTANCE);
         let tiles = world.select_tiles(None, None);
         let mut tile_lookup: hashbrown::HashMap<(i32, i32), Vec<usize>> = hashbrown::HashMap::new();
         for (i, t) in tiles.iter().enumerate() {
@@ -161,6 +224,18 @@ impl Streamer {
             tile_lookup,
             load_radius,
             unload_radius: load_radius + tile_size() * 1.5,
+            neighbours: if force_minimum {
+                1
+            } else {
+                neighbours_for_distance(load_radius).min(2)
+            },
+            max_neighbours: neighbours_for_distance(load_radius),
+            force_minimum,
+            pressure_since: None,
+            relief_since: None,
+            level_changed: std::time::Instant::now(),
+            last_frame: None,
+            frame_ema: 0.0,
             tx,
             rx,
             inflight: false,
@@ -187,10 +262,11 @@ impl Streamer {
             lists_due: None,
             stale: Default::default(),
         };
+        let _ = initial_radius;
         let first: hashbrown::HashSet<(i32, i32)> = s
             .tiles
             .iter()
-            .filter(|t| Self::nearest(centers, t.0, t.1) <= initial_radius.min(load_radius))
+            .filter(|t| in_neighbour_square(centers, t.0, t.1, s.neighbours))
             .map(|t| (t.0, t.1))
             .collect();
         log::info!(
@@ -200,7 +276,7 @@ impl Streamer {
             centers.len(),
             s.tiles
                 .iter()
-                .filter(|t| Self::nearest(centers, t.0, t.1) <= load_radius)
+                .filter(|t| in_neighbour_square(centers, t.0, t.1, s.neighbours))
                 .count(),
             first.len()
         );
@@ -262,11 +338,11 @@ impl Streamer {
             &self.tile_lookup,
             self.tiles.len(),
             centers,
-            self.load_radius,
+            (self.neighbours as f64 + 1.0) * tile_size(),
         )
         .into_iter()
         .map(|i| &self.tiles[i])
-        .filter(|t| Self::nearest(centers, t.0, t.1) <= self.load_radius)
+        .filter(|t| in_neighbour_square(centers, t.0, t.1, self.neighbours))
         .collect();
         // (the area the parked cars of the options' cap are spread over)
         self.world.set_parked_area(in_range.len());
@@ -281,6 +357,75 @@ impl Streamer {
             .collect();
         out.sort_by(|a, b| a.0.total_cmp(&b.0));
         out
+    }
+
+    /// Neighbouring tiles kept now (1..=3); nine, 25 or 49 tiles a centre.
+    pub fn neighbours(&self) -> u8 {
+        self.neighbours
+    }
+
+    /// This frame's pressure, from the frame rate the streamer itself sees and the
+    /// share of the card in use (`None`: unknown). Sustained pressure drops the
+    /// neighbour count a level (freeing whole tiles), sustained relief raises it back
+    /// towards what the view distance allows; see `adapt_neighbours`.
+    pub fn note_pressure(&mut self, vram_share: Option<f32>) {
+        let now = std::time::Instant::now();
+        if let Some(last) = self.last_frame {
+            let dt = now.duration_since(last).as_secs_f32().clamp(0.001, 0.25);
+            self.frame_ema = if self.frame_ema <= 0.0 {
+                dt
+            } else {
+                self.frame_ema + (dt - self.frame_ema) * 0.05
+            };
+        }
+        self.last_frame = Some(now);
+        if self.force_minimum {
+            self.neighbours = 1;
+            return;
+        }
+        let fps = if self.frame_ema > 0.0 {
+            1.0 / self.frame_ema
+        } else {
+            60.0
+        };
+        let pressure = fps < 30.0 || vram_share.is_some_and(|v| v > 0.92);
+        let relief = fps > 55.0 && vram_share.is_none_or(|v| v < 0.75);
+        if pressure {
+            self.pressure_since.get_or_insert(now);
+            self.relief_since = None;
+        } else if relief {
+            self.relief_since.get_or_insert(now);
+            self.pressure_since = None;
+        } else {
+            self.pressure_since = None;
+            self.relief_since = None;
+        }
+        let since = |t: Option<std::time::Instant>| {
+            t.map(|t| now.duration_since(t).as_secs_f32()).unwrap_or(0.0)
+        };
+        let level = adapt_neighbours(
+            self.neighbours,
+            self.max_neighbours,
+            false,
+            since(self.pressure_since),
+            since(self.relief_since),
+            now.duration_since(self.level_changed).as_secs_f32(),
+        );
+        if level != self.neighbours {
+            log::info!(
+                "tile streaming: {} neighbouring tiles now ({} tiles a centre; {:.0} fps, card {})",
+                level,
+                (2 * level as usize + 1).pow(2),
+                fps,
+                vram_share
+                    .map(|v| format!("{:.0}% full", v * 100.0))
+                    .unwrap_or_else(|| "unknown".into())
+            );
+            self.neighbours = level;
+            self.level_changed = now;
+            self.pressure_since = None;
+            self.relief_since = None;
+        }
     }
 
     /// One frame of streaming around `centers`: take in what the worker finished, upload and
@@ -351,7 +496,7 @@ impl Streamer {
             if initial && self.initial_upload.as_ref().map(|(k, _)| *k) != Some(key) {
                 self.initial_upload = Some((key, std::time::Instant::now()));
             }
-            if !initial && Self::nearest(centers, key.0, key.1) > self.unload_radius {
+            if !initial && !in_neighbour_square(centers, key.0, key.1, self.neighbours) {
                 // gone out of range while it was being prepared: what it already holds on
                 // the GPU goes back with it
                 self.requested.remove(&key);
@@ -453,7 +598,7 @@ impl Streamer {
                 .into_iter()
                 .filter(|k| !self.requested.contains(k))
                 .map(|k| (Self::nearest(centers, k.0, k.1), k))
-                .filter(|(d, k)| *d > self.unload_radius || self.stale.contains(k))
+                .filter(|(_, k)| !in_neighbour_square(centers, k.0, k.1, self.neighbours) || self.stale.contains(k))
                 .collect();
             far.sort_by(|a, b| b.0.total_cmp(&a.0));
             for (_, key) in far {
@@ -666,6 +811,33 @@ impl Streamer {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn neighbouring_tiles_are_a_square_of_nine_to_forty_nine() {
+        assert_eq!(neighbours_for_distance(300.0), 1);
+        assert_eq!(neighbours_for_distance(600.0), 2);
+        assert_eq!(neighbours_for_distance(1200.0), 3);
+        let c = [DVec3::new(150.0, 150.0, 0.0)];
+        for (n, want) in [(1u8, 9usize), (2, 25), (3, 49)] {
+            let got = (-4..=4)
+                .flat_map(|x| (-4..=4).map(move |y| (x, y)))
+                .filter(|(x, y)| in_neighbour_square(&c, *x, *y, n))
+                .count();
+            assert_eq!(got, want, "{n} neighbours");
+        }
+    }
+
+    #[test]
+    fn neighbours_adapt_with_hysteresis_and_force_minimum_pins_nine() {
+        // pressure must be sustained, and a level cannot change twice in the cooldown
+        assert_eq!(adapt_neighbours(3, 3, false, 4.0, 0.0, 60.0), 3);
+        assert_eq!(adapt_neighbours(3, 3, false, 6.0, 0.0, 10.0), 3);
+        assert_eq!(adapt_neighbours(3, 3, false, 6.0, 0.0, 60.0), 2);
+        assert_eq!(adapt_neighbours(2, 3, false, 6.0, 0.0, 60.0), 1);
+        assert_eq!(adapt_neighbours(1, 3, false, 60.0, 0.0, 60.0), 1);
+        assert_eq!(adapt_neighbours(1, 3, false, 0.0, 25.0, 60.0), 2);
+        assert_eq!(adapt_neighbours(3, 3, true, 0.0, 60.0, 60.0), 1);
+    }
+
     use super::*;
 
     #[test]

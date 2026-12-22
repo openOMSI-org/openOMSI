@@ -9716,6 +9716,10 @@ _version: 2
   en: "Missing font replacement"
 
 
+"Force minimum loading (9 tiles)":
+  en: "Force minimum loading (9 tiles)"
+"Only the tile you are on and its eight neighbours stay loaded, whatever the view distance says: the least memory and loading work possible. From the next start":
+  en: "Only the tile you are on and its eight neighbours stay loaded, whatever the view distance says: the least memory and loading work possible. From the next start"
 "Lower texture quality to save video memory":
   en: "Lower texture quality to save video memory"
 "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.":

@@ -211,6 +211,20 @@ fn the_texture_memory_saver_is_off_until_turned_on() {
     assert!(!Settings::from_text(&text).texture_vram_saver);
 }
 
+/// Force minimum loading is off unless turned on, and survives the launcher round trip.
+#[test]
+fn force_minimum_loading_is_off_until_turned_on() {
+    assert!(!Settings::from_text("msaa=2\n").force_minimum_loading);
+    let on = Settings {
+        force_minimum_loading: true,
+        ..Default::default()
+    };
+    assert_eq!(Settings::from_text(&on.to_text()), on);
+    let launcher = omsi_launcher_lib::settings_from_text(Some("force_minimum_loading=1\n"));
+    let text = omsi_launcher_lib::settings_to_text(&launcher, None);
+    assert!(Settings::from_text(&text).force_minimum_loading);
+}
+
 /// DXT/BC on the GPU: on unless the file says off; the launcher and the game start
 /// from the same defaults for the graphics settings.
 #[test]

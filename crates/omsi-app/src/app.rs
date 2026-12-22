@@ -766,7 +766,7 @@ impl App {
                         .view_distance
                         .or_else(settings::view_distance)
                         .unwrap_or(1200.0)
-                        .max(omsi_map::tile_size());
+                        .clamp(omsi_map::tile_size(), 1200.0);
                     w.set_fast_texture_loads(true);
                     let video = video_memory_limit(&self.settings);
                     let textures = texture_budget(video);
@@ -783,6 +783,7 @@ impl App {
                         &start_centers(&self.args, &cam, Some(&w)),
                         distance,
                         700.0,
+                        self.settings.force_minimum_loading,
                         crate::release_free_memory,
                     ));
                     self.world = Some(w);
@@ -1207,9 +1208,18 @@ pub(crate) fn streaming(cx: StreamingCx) {
         Some(Instant::now() + std::time::Duration::from_millis(2)),
     );
     r.trim_targets_for_budget(scene, video_memory_limit(&cx.common.settings));
+    w.set_camera_forward(cx.view.camera.as_ref().map(|c| {
+        let yaw = (c.yaw as f64).to_radians();
+        (yaw.sin(), yaw.cos())
+    }));
     w.update_texture_budget(r, scene, &centers, false);
     if centers.is_empty() {
         return;
+    }
+    {
+        let card = r.gpu_memory(scene);
+        let cap = card.cap(video_memory_limit(&cx.common.settings));
+        streamer.note_pressure((cap > 0).then(|| card.total() as f32 / cap as f32));
     }
     let changed = streamer.update(
         r,

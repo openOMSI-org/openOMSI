@@ -3214,7 +3214,7 @@ pub fn graphics_presets() -> [(&'static str, Value); 6] {
     let shadow = [512, 2048, 2048, 2048, 4096, 4096];
     let mirror = [128, 256, 256, 512, 512, 512];
     let refresh = ["eco", "full", "full", "full", "full", "full"];
-    let view = ["300", "auto", "auto", "auto", "2000", "2000"];
+    let view = ["300", "auto", "auto", "auto", "1200", "1200"];
     let obj_size = [0.03, 0.013, 0.013, 0.01, 0.005, 0.005];
     let obj_dist = ["300", "auto", "auto", "auto", "1500", "1500"];
     let rain = ["low", "high", "high", "high", "high", "high"];
@@ -4557,6 +4557,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "rain_lights"
             | "window_frost"
             | "texture_vram_saver"
+            | "force_minimum_loading"
             | "detailed_trees"
             | "road_snow"
             | "procedural_dirt"
@@ -4608,7 +4609,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             // the game's default
             "view_distance" => {
                 v[&k] = match val.parse::<f64>() {
-                    Ok(m) if m > 0.0 => json!((m.round() as i64).to_string()),
+                    Ok(m) if m > 0.0 => json!((m.min(1200.0).round() as i64).to_string()),
                     _ => json!("auto"),
                 }
             }
@@ -5416,12 +5417,13 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     text.push_str(&format!("road_snow={}\n", b("road_snow", false)));
     text.push_str(&format!("procedural_dirt={}\n", b("procedural_dirt", true)));
     text.push_str(&format!(
-        "realistic_damage={}\nsim_thread={}\nbench_log={}\nrear_door_boarding={}\ntexture_vram_saver={}\n",
+        "realistic_damage={}\nsim_thread={}\nbench_log={}\nrear_door_boarding={}\ntexture_vram_saver={}\nforce_minimum_loading={}\n",
         b("realistic_damage", true),
         b("sim_thread", false),
         b("bench_log", false),
         b("rear_door_boarding", false),
-        b("texture_vram_saver", false)
+        b("texture_vram_saver", false),
+        b("force_minimum_loading", false)
     ));
     text.push_str(&format!(
         "mirror_hud_every_frame={}\nmirror_hud_blinkers={}\nmirror_shadows={}\nmirror_particles={}\n",

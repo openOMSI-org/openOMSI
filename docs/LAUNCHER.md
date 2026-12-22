@@ -366,7 +366,8 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| View distance (`view_distance`) | how far tiles stay loaded, 300 to 2500 m | 1200 m |
+| View distance (`view_distance`) | how far tiles stay loaded, 300 to 1200 m (a larger value in an old file is read as 1200 m); tiles load as OMSI 2's neighbouring tiles, 1 to 3 in each direction (9 to 49 tiles), adapting to the frame rate and video memory | 1200 m |
+| Force minimum loading (`force_minimum_loading`) | on: only the tile you are on and its eight neighbours stay loaded (9 tiles), whatever the view distance says, never adapting up; the least memory and loading work possible | off |
 | Object distance (`max_obj_dist`) | Automatic, 300 to 3000 m | Automatic |
 | Small objects (`min_obj_size`) | All, Normal, Fewer, Few | Normal |
 | Mirrors (`mirror_size`) | Off, 128, 256, 512, 1024 | 256 |

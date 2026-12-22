@@ -716,6 +716,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "texture_compression" => s.texture_compression,
         "gpu_texture_compression" => s.gpu_texture_compression,
         "texture_vram_saver" => s.texture_vram_saver,
+        "force_minimum_loading" => s.force_minimum_loading,
         "driver" => s.driver,
         "alt_view" => s.alt_view,
         "precision_zoom" => s.precision_zoom,
@@ -1265,6 +1266,14 @@ fn toggle_set_graphics_and_controls(
                 w.set_texture_memory_saver(on);
             }
             Some(("texture_vram_saver", bit))
+        }
+        "force_minimum_loading" => {
+            app.settings.force_minimum_loading = on;
+            app.service_msg = Some((
+                omsi_ui::tr("Takes effect when the game starts the next time").into_owned(),
+                5.0,
+            ));
+            Some(("force_minimum_loading", bit))
         }
         "driver" => {
             app.settings.driver = on;
