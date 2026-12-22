@@ -469,7 +469,7 @@ impl Traffic {
             let loose = c.body.is_loose();
             let remove = if unloaded {
                 true
-            } else if loose {
+            } else if loose || self.sim.police.on_call(c.id) {
                 false
             } else if at_edge {
                 // (its trip comes back with the tiles; kept until nobody saw it, a bus stood

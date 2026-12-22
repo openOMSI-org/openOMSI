@@ -62,6 +62,7 @@ fn the_police_come_stop_short_of_the_scene_and_clear_it_when_done() {
     assert!(t.police.coming());
     let police = send(&mut t, &f);
     assert!(emergency::active(get(&t, police)));
+    assert!(t.police.on_call(police), "the population keeps it");
 
     let mut arrived = false;
     for _ in 0..(120.0 / DT) as usize {
@@ -86,6 +87,7 @@ fn the_police_come_stop_short_of_the_scene_and_clear_it_when_done() {
     let s = get(&t, police).vehicle.position.y;
     run(&mut t, 20.0);
     assert!(t.cars.iter().all(|c| !c.body.is_loose()), "cleared");
+    assert!(!t.police.on_call(police));
     assert!(
         (t.cars.iter().find(|c| c.id == police))
             .is_none_or(|c| c.vehicle.position.y > s + 5.0 && !c.state.hazards),

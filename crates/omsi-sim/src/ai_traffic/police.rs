@@ -61,6 +61,11 @@ impl Police {
         std::mem::take(&mut self.arrived)
     }
 
+    /// Is `car` the police car of a call that is not over?
+    pub fn on_call(&self, car: u64) -> bool {
+        self.calls.iter().any(|c| c.police == Some(car))
+    }
+
     /// The calls no car has been sent to yet.
     pub fn waiting(&self) -> Vec<usize> {
         (0..self.calls.len())
