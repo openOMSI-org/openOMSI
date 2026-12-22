@@ -18,6 +18,9 @@ player ── https /s/<id>-<port>/ws ┘
   secret, so a host gets the same port back within a second, and its players go on.
 * **Only the game.** A player's first datagram is a `HELLO|`, a TCP connection begins with
   `OMSIMODS/`, and of the web gateway only the pages a joining game reads are passed on.
+* **A place is for who answers.** A new player's address gets a challenge (`RELAY|...`) and takes a
+  place only once it has sent it back. The relay keeps nothing before that and the host hears of
+  nobody, so greetings from forged addresses cannot fill a session.
 * **No amplifier.** An address gets no larger answer than its question until it has proven, with a
   cookie, that it is there.
 * **Limits** (`Config`): sessions and players per address, bytes a second per session, bytes a

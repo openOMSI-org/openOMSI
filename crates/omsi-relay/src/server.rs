@@ -16,9 +16,9 @@ use tokio::time::{sleep, timeout};
 const HOST_TIMEOUT: Duration = Duration::from_secs(45);
 const PEER_TIMEOUT: Duration = Duration::from_secs(120);
 const STREAM_IDLE: Duration = Duration::from_secs(300);
-/// After a restart a host has its session back within seconds; its players, already in the
-/// game, send no HELLO again.
-const RESUMED: Duration = Duration::from_secs(60);
+/// `RELAY|<32 hex digits>`: a new address sends it back before it takes a player's place.
+const CHALLENGE: &[u8] = b"RELAY|";
+const CHALLENGE_LEN: usize = 38;
 const IP_UDP: usize = 28;
 
 #[derive(Clone, Debug)]
@@ -116,7 +116,6 @@ struct Session {
     grant: Grant,
     owner: IpAddr,
     started: Instant,
-    resumed: bool,
     udp: UdpSocket,
     host: Mutex<(SocketAddr, Instant)>,
     peers: Mutex<Peers>,
@@ -127,6 +126,8 @@ struct Session {
     files: Mutex<Bucket>,
     bytes: AtomicU64,
     tasks: Mutex<Vec<AbortHandle>>,
+    /// Closed with the session: ends its web connections, which are not among `tasks`.
+    alive: Semaphore,
 }
 
 pub struct Relay {
@@ -280,6 +281,16 @@ impl Relay {
             nonce,
             &epoch.to_be_bytes(),
         ])
+    }
+
+    fn challenge(&self, s: &Session, from: SocketAddr, epoch: u64) -> Vec<u8> {
+        let mac: [u8; 16] = self.mac(&[
+            b"player",
+            &s.grant.id,
+            from.to_string().as_bytes(),
+            &epoch.to_be_bytes(),
+        ]);
+        [CHALLENGE, hex(&mac).as_bytes()].concat()
     }
 
     fn token(&self, id: &Id, port: u16) -> Token {
@@ -448,10 +459,13 @@ impl Relay {
                 },
                 owner,
                 started: Instant::now(),
-                resumed: wanted.is_some(),
                 udp,
                 host: Mutex::new((host, Instant::now())),
-                peers: Default::default(),
+                // (not from 0: after a restart the agent still has players under their old ids)
+                peers: Mutex::new(Peers {
+                    next: u16::from_be_bytes(proto::random()),
+                    ..Peers::default()
+                }),
                 waiting: Default::default(),
                 streams: Arc::new(Semaphore::new(self.cfg.streams)),
                 sources: Default::default(),
@@ -459,6 +473,7 @@ impl Relay {
                 files: Bucket::new(self.cfg.file_rate),
                 bytes: AtomicU64::new(0),
                 tasks: Default::default(),
+                alive: Semaphore::new(0),
             });
             lock(&self.sessions).insert(s.grant.token, s.clone());
             lock(&self.by_id).insert(id, s.clone());
@@ -476,6 +491,7 @@ impl Relay {
         for t in lock(&s.tasks).drain(..) {
             t.abort();
         }
+        s.alive.close();
         eprintln!(
             "session {} {why}: {} s, {} MB",
             hex(&s.grant.id[..3]),
@@ -505,13 +521,29 @@ impl Relay {
                         (id, false)
                     }
                     None => {
-                        let welcome = buf[..n].starts_with(b"HELLO|")
-                            || (s.resumed && s.started.elapsed() < RESUMED);
                         let from_there =
                             p.ids.keys().filter(|a| source(**a) == source(from)).count();
-                        if !welcome
-                            || p.list.len() >= self.cfg.peers
-                            || from_there >= self.cfg.peers_per_source
+                        if p.list.len() >= self.cfg.peers || from_there >= self.cfg.peers_per_source
+                        {
+                            continue;
+                        }
+                        let d = &buf[..n];
+                        let epoch = unix() / 30;
+                        if !d.starts_with(CHALLENGE) {
+                            // (a sealed one: a player from before a restart, or whose address changed)
+                            let game = d.starts_with(b"HELLO|") || d[0] == 0xEC;
+                            // (never longer than what asked for it: no amplifier)
+                            if game && n >= CHALLENGE_LEN {
+                                let c = self.challenge(&s, from, epoch);
+                                if s.udp.try_send_to(&c, from).is_ok() {
+                                    self.count(&s, c.len() + IP_UDP);
+                                }
+                            }
+                            continue;
+                        }
+                        if ![epoch, epoch.saturating_sub(1)]
+                            .iter()
+                            .any(|e| self.challenge(&s, from, *e) == d)
                         {
                             continue;
                         }
@@ -534,6 +566,9 @@ impl Relay {
             };
             if new {
                 self.tell_peer(&s, id);
+            }
+            if buf[..n].starts_with(CHALLENGE) {
+                continue;
             }
             out.clear();
             out.extend_from_slice(&[b'o', b'R', PEER_DATA]);
@@ -732,7 +767,14 @@ impl Relay {
         let Some(_place) = StreamPlace::take(&s, from, self.cfg.streams_per_source) else {
             return answer(c, "503 Service Unavailable", "text/plain", "busy\n").await;
         };
-        let Some(mut host) = self.ask_stream(&s, KIND_WEB).await else {
+        tokio::select! {
+            _ = s.alive.acquire() => {}
+            () = self.web(&s, c, page, &head[end..]) => {}
+        }
+    }
+
+    async fn web(&self, s: &Session, c: TcpStream, page: &str, rest: &[u8]) {
+        let Some(mut host) = self.ask_stream(s, KIND_WEB).await else {
             return answer(
                 c,
                 "502 Bad Gateway",
@@ -742,10 +784,8 @@ impl Relay {
             .await;
         };
         let first = format!("GET /{page} HTTP/1.1");
-        if host.write_all(first.as_bytes()).await.is_ok()
-            && host.write_all(&head[end..]).await.is_ok()
-        {
-            self.join(&s, c, host, page == "tcp").await;
+        if host.write_all(first.as_bytes()).await.is_ok() && host.write_all(rest).await.is_ok() {
+            self.join(s, c, host, page == "tcp").await;
         }
     }
 

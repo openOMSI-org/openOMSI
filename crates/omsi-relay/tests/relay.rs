@@ -104,11 +104,21 @@ fn player(port: u16) -> UdpSocket {
     s
 }
 
+fn hello(who: char) -> Vec<u8> {
+    format!("HELLO|{who}{:0<60}", "").into_bytes()
+}
+
+/// Sends as a game does, the relay's challenge answered.
 fn echo(s: &UdpSocket, d: &[u8], tries: u32) -> bool {
     let mut b = [0; 2048];
     (0..tries).any(|_| {
         let _ = s.send(d);
         match s.recv(&mut b) {
+            Ok(n) if b[..n].starts_with(b"RELAY|") => {
+                let _ = s.send(&b[..n]);
+                std::thread::sleep(Duration::from_millis(20));
+                false
+            }
             Ok(n) => b[..n] == *d,
             // (Linux says "refused" at once while nobody has the port)
             Err(_) => {
@@ -138,8 +148,8 @@ fn players_files_and_web_reach_the_host() {
     let (port, id) = opened(&agent);
 
     let (a, b) = (player(port), player(port));
-    assert!(!echo(&a, b"not the game's", 1));
-    assert!(echo(&a, b"HELLO|a", 5) && echo(&b, b"HELLO|b", 5));
+    assert!(!echo(&a, &[9; 60], 3), "not the game's");
+    assert!(echo(&a, &hello('a'), 5) && echo(&b, &hello('b'), 5));
     assert!(echo(&a, &[9; 1425], 3), "the game's largest datagram");
     assert!(!echo(&a, &[9; 1426], 1));
     assert_eq!(
@@ -179,9 +189,51 @@ fn players_files_and_web_reach_the_host() {
     assert!(get(http, "/s/0000000000000000/status", "").contains("404"));
     assert!(get(http, "/stats", "").contains("\"sessions\":1,\"players\":2"));
 
+    let mut held = TcpStream::connect(http).unwrap();
+    held.set_read_timeout(Some(Duration::from_secs(4))).unwrap();
+    write!(held, "GET /s/{id}/ws HTTP/1.1\r\n\r\n").unwrap();
+    assert!(matches!(held.read(&mut [0; 9]), Ok(1..)));
+
     drop(agent);
     std::thread::sleep(Duration::from_millis(200));
     assert!(get(http, "/stats", "").contains("\"sessions\":0"));
+    assert!(
+        UdpSocket::bind(("127.0.0.1", port)).is_ok(),
+        "an open web connection does not keep the port of a closed session"
+    );
+}
+
+#[test]
+fn greetings_that_answer_no_challenge_take_no_place() {
+    let cfg = Config {
+        peers: 2,
+        peers_per_source: 2,
+        ..config(41400)
+    };
+    let (control, http) = (cfg.control, cfg.http);
+    let _rt = start(cfg);
+    let (local, seen) = game();
+    let agent = Agent::start(([127, 0, 0, 1], control).into(), local, nobody()).unwrap();
+    let (port, _) = opened(&agent);
+
+    let forged: Vec<_> = (0..10).map(|_| player(port)).collect();
+    let mut b = [0; 2048];
+    for s in &forged {
+        s.send(&hello('x')).unwrap();
+        let n = s.recv(&mut b).expect("a challenge");
+        assert!(b[..n].starts_with(b"RELAY|") && n <= hello('x').len());
+    }
+    // (another address's challenge is worth nothing)
+    let n = {
+        forged[0].send(&hello('x')).unwrap();
+        forged[0].recv(&mut b).unwrap()
+    };
+    forged[1].send(&b[..n]).unwrap();
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(get(http, "/stats", "").contains("\"players\":0"));
+    assert!(seen.lock().unwrap().is_empty(), "the host heard of nobody");
+
+    assert!(echo(&player(port), &hello('a'), 5));
 }
 
 #[test]
@@ -195,14 +247,18 @@ fn a_restarted_relay_keeps_its_players() {
     let (local, seen) = game();
     let agent = Agent::start(([127, 0, 0, 1], cfg.control).into(), local, nobody()).unwrap();
     let before = opened(&agent);
-    let a = player(before.0);
-    assert!(echo(&a, b"HELLO|a", 5));
+    let (a, b) = (player(before.0), player(before.0));
+    assert!(echo(&a, &hello('a'), 5) && echo(&b, &hello('b'), 5));
 
     rt.shutdown_timeout(Duration::from_secs(2));
     let _rt = start(cfg);
-    assert!(echo(&a, b"in the game", 40), "goes on without a new HELLO");
+    let playing = [0xEC; 60];
+    assert!(
+        echo(&b, &playing, 40) && echo(&a, &playing, 40),
+        "go on without a new HELLO"
+    );
     assert_eq!(opened(&agent), before);
-    assert_eq!(seen.lock().unwrap().len(), 1, "the game saw nobody new");
+    assert_eq!(seen.lock().unwrap().len(), 2, "the game saw nobody new");
     let _ = std::fs::remove_dir_all(dir);
 }
 

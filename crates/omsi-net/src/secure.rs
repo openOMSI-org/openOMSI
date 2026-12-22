@@ -10,8 +10,8 @@
 //! 0xEC <counter, 8 bytes> <ciphertext> <tag, 16 bytes>            both ways, all the rest
 //! ```
 //!
-//! Plain text are only these two, the search on the local network (`DISCOVER`, `HERE`) and the
-//! refusal of a game of another version. `KEYS` begins as a hello so that an older host
+//! Plain text are only these two, the search on the local network (`DISCOVER`, `HERE`), the
+//! relay's challenge (`RELAY`, sent back as it came) and the refusal of a game of another version. `KEYS` begins as a hello so that an older host
 //! answers it with that refusal.
 
 use crate::hostkey::{self, HostKey, hex, unhex};

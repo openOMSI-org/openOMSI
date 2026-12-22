@@ -2807,6 +2807,14 @@ impl LanSession {
                 }
                 None
             }
+            // openOMSI's relay asks whether this address is real, before the host hears of it
+            ("RELAY", Role::Client)
+                if n == 38 && (self.host == Some(from) || self.candidates.contains(&from)) =>
+            {
+                self.send_plain(d, from);
+                self.hello_acc = self.hello_acc.max(5.0);
+                None
+            }
             // (a host of another version, which has no keys to give)
             ("REJECT", Role::Client) if !ours && !self.secure.get_mut().knows(from) => {
                 Some(d.to_vec())
