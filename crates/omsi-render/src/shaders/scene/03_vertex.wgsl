@@ -358,6 +358,10 @@ fn is_tree_card() -> bool {
     return material.params.y > 0.1 && material.params.y < 0.2;
 }
 
+fn is_tree_crown() -> bool {
+    return is_tree_card() || (material.sway.x > 0.5 && material.sway.z - material.sway.y > 2.5);
+}
+
 fn detailed_trees() -> bool {
     return DETAILED_TREES;
 }
@@ -365,7 +369,7 @@ fn detailed_trees() -> bool {
 fn tree_crown_normal(local: vec3<f32>, m: mat4x4<f32>, up: vec3<f32>) -> vec3<f32> {
     let pivot = select(0.28, material.sway.y, material.sway.x > 0.5);
     let centre = mix(pivot, select(1.0, material.sway.z, material.sway.x > 0.5), 0.45);
-    let out = (m * vec4<f32>(local.x, local.y, local.z - centre, 0.0)).xyz;
+    let out = (m * vec4<f32>(local.x, local.y, max(local.z - centre, 0.0), 0.0)).xyz;
     let crown = smoothstep(pivot * 0.5, pivot + 0.1, local.z);
     return safe_normal(mix(up, safe_normal(out), 0.65 * crown));
 }
@@ -404,7 +408,7 @@ fn scene_vertex(in: VsIn, classic_lighting: bool) -> FsIn {
     out.world = wp.xyz;
     out.local = in.pos;
     out.normal = safe_normal(nw);
-    if (detailed_trees() && (is_tree_card() || (material.sway.x > 0.5 && material.sway.z - material.sway.y > 2.5))) {
+    if (detailed_trees() && is_tree_crown()) {
         out.normal = tree_crown_normal(in.pos, m, out.normal);
     }
     let params2 = inst_params[e * 2u + 1u];

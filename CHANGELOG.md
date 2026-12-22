@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Trees in sunlight** (Enhanced): a crown no longer has black wedges with straight edges where
+  one of its pictures shaded the next, and its far side keeps the light its leaves let through.
+- **Clean asphalt and paving** (Enhanced and Vanilla+): the grain laid over the ground to hide
+  repeating textures is much fainter; it looked like clouds of smoke on the road.
 - **Minimum frame rate**: *Settings → Graphics → Display → Minimum frame rate* (Off, 30, 45, 50
   or 60 fps; Off by default, and then nothing changes). Under the rate you chose, the game lowers
   the costly graphics one step at a time while you drive - mirrors drawn less often, fewer light

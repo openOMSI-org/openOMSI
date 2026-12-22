@@ -203,7 +203,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         let dist0 = distance(in.world, camera.cam_pos.xyz);
         let k = clamp(1.0 - (dist0 - 25.0) / 120.0, 0.0, 1.0);
         let nz = detail_noise(world_pattern_xy(in.world), k);
-        albedo = albedo * (1.0 + (nz - 0.5) * 0.42 * k);
+        albedo = albedo * (1.0 + (nz - 0.5) * DETAIL_CONTRAST * k);
     }
     // the road dirt on a vehicle's outside (#1386, the `procedural_dirt` setting,
     // enhanced/03_surface.wgsl `road_dirt_of`, the nearest `DIRT_CLASSIC` bodies): laid over
