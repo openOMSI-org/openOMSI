@@ -1,7 +1,8 @@
 //! The main pass's shading for dry weather: the same pipelines with the rain's and the snow's
 //! code compiled out (`DRY` in the scene shader). Made on a thread of its own the first time a
 //! dry frame asks for it; until then, and whenever it rains or snows, the full shading draws.
-//! In the rain the surfaces it does not wet keep the dry shading outside Enhanced (`rain_free`).
+//! In the rain, outside Enhanced, the surfaces it does not wet keep the dry shading (`rain_free`)
+//! and the others leave the snow's code out (`SNOW`).
 
 use super::parallel::STACK;
 use super::passes::{Made, own_shader, plain_variants, take_scene};
@@ -15,7 +16,7 @@ pub(crate) struct DryShading {
     msaa: u32,
     format: wgpu::TextureFormat,
     sets: [Set; 4],
-    /// The full sets with the dry shading in the `rain_free_slot`s: classic and plain, each
+    /// The rain's shading, the dry one in the `rain_free_slot`s: classic and plain, each
     /// without and with the puddles' reflections.
     rain_sets: [Set; 4],
 }
@@ -137,7 +138,7 @@ impl DryShading {
             .or(Some(dry))
     }
 
-    /// `full` with the dry shading for the surfaces the rain leaves alone, once it is made.
+    /// The set for a frame of rain without snow standing in for `full`, once it is made.
     pub(crate) fn get_rainy(
         &self,
         device: &wgpu::Device,
@@ -227,22 +228,36 @@ fn make_rainy(
     look: Look,
     reflections: bool,
 ) -> Option<PassPipelines> {
-    scene.dry = Some(look);
+    let started = std::time::Instant::now();
     let (format, fs) = if reflections {
         (HDR_FORMAT, "fs_vanilla_reflections")
     } else {
         (format, "fs_main")
     };
+    scene.rain = Some(look);
+    let mut own: Vec<Made> = Vec::new();
+    for i in (0..SceneBase::PIPELINES).filter(|&i| own_shader(i, true, fs)) {
+        let p = crate::gpu::optional_pipeline(device, "the rainy shading", || {
+            scene.pipeline_at_for(device, format, fs, msaa, i, rt_gbuf(), false)
+        });
+        own.push(Some(p?));
+    }
     let mut set = PassPipelines {
         rain_free: true,
+        pipelines: take_scene(&mut own.into_iter(), false, fs),
         ..full.clone()
     };
+    (scene.rain, scene.dry) = (None, Some(look));
     for i in (0..SceneBase::PIPELINES).filter(|&i| rain_free_slot(i as u8)) {
         set.pipelines[i] = crate::gpu::optional_pipeline(device, "the rainy shading", || {
             let plain = i | PIPE_PLAIN as usize;
             scene.pipeline_at_for(device, format, fs, msaa, plain, rt_gbuf(), false)
         })?;
     }
+    log::info!(
+        "renderer: the rain's shading ({look:?}) made in {:.1} s",
+        started.elapsed().as_secs_f32()
+    );
     Some(set)
 }
 

@@ -465,6 +465,7 @@ mod tests {
     /// transparency's code on the classic picture's opaque surfaces, its colours encoded once.
     /// And the environment map of the classic and plain pictures behind RICH.
     /// And the LAMPS override: no lamps' code for the Enhanced surfaces none reaches.
+    /// And the SNOW override: no snow code in the rain's pipelines.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -473,7 +474,7 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (194977, 6353524873497688532));
+        assert_eq!((scene.len(), fnv1a(&scene)), (195271, 6306531153504517215));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
             (164594, 15741742099667340250)
