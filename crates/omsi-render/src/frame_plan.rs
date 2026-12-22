@@ -1,6 +1,7 @@
 //! What a view draws: the batches of draw items sorted by pipeline and material, the
 //! pipeline kinds, and the render bundles recorded from them.
 
+use crate::pipelines::dry::Look;
 use crate::*;
 
 pub(crate) fn origin_key(origin: DVec3) -> [u64; 3] {
@@ -438,8 +439,11 @@ pub(crate) fn dirt_draw(plain: bool, vehicle_part: bool, dirt_on: bool) -> bool 
 /// Whether the draw takes the shading without the PBR and glass code: a material with no PBR
 /// data and no glass, for which the full shader gives the same picture (blended ones too: most
 /// of a night's blended draws are plain, and the full shader's registers cost them waves).
-pub(crate) fn plain_material(kind: u8, material: &Material, classic: bool) -> bool {
-    kind != PIPE_SURFACE_DEPTH && !material.uniform.is_rich_in(classic)
+/// Outside Enhanced a `[matl_envmap]` is rich as well: `RICH` holds the reflection there.
+pub(crate) fn plain_material(kind: u8, material: &Material, look: Look) -> bool {
+    let u = &material.uniform;
+    let mirrors = look != Look::Enhanced && u.params2[1] > 0.0;
+    kind != PIPE_SURFACE_DEPTH && !mirrors && !u.is_rich_in(look == Look::Classic)
 }
 
 /// The pipeline of a main-pass batch (`DrawItem::pipe`).

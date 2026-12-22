@@ -133,6 +133,14 @@ pub fn road_wetness(rate: f32, secs: f64, start: f32, air: &DryingAir, melt: f32
     }
 }
 
+/// The wetness the picture is drawn with: the last 2 % of a drying road, which nobody sees and
+/// which last for minutes, faded out, so that the renderer draws a dry day without the rain's
+/// code (it costs an integrated GPU a quarter of its frames).
+pub fn drawn_wetness(wetness: f32) -> f32 {
+    const DAMP: f32 = 0.02;
+    wetness.min((wetness - DAMP) * 2.0).max(0.0)
+}
+
 /// The water standing in the puddles (`[groundwet]`'s third value, `Bodennaesse`, 0 … 255) of
 /// a road this wet (0 … 1): the stock rain presets' 115 when soaked, none when dry. A fixed 115
 /// made every `[puddles]` road hold like a flooded one in the sun (tyres 0.65 for 0.78).
@@ -495,5 +503,14 @@ mod tests {
         // the drift runs against the air: the sky samples at the place plus the drift
         let v = wind_vector(&windy(100.0, 5.0));
         assert!(v.x < 0.0 && d[0] > 0.0);
+    }
+
+    #[test]
+    fn a_drying_roads_last_dampness_fades_out() {
+        assert_eq!(drawn_wetness(0.0), 0.0);
+        assert_eq!(drawn_wetness(0.02), 0.0);
+        assert!((drawn_wetness(0.03) - 0.02).abs() < 1e-6);
+        assert!((drawn_wetness(0.04) - 0.04).abs() < 1e-6);
+        assert_eq!(drawn_wetness(0.5), 0.5);
     }
 }

@@ -2,6 +2,7 @@
 //! (see `Batch`), in the authored world phases and far to near for the blended draws.
 
 use super::*;
+use crate::pipelines::dry::Look;
 
 mod depth_plan;
 mod order;
@@ -178,7 +179,7 @@ fn opaque_items(
     visible: &[(usize, f32, bool)],
     exclude_texture: Option<TextureId>,
     dirt_on: bool,
-    classic: bool,
+    look: Look,
     items: &mut Vec<DrawItem>,
     blended: &mut Vec<usize>,
 ) {
@@ -205,7 +206,7 @@ fn opaque_items(
             if exclude_texture.is_some_and(|t| mat.uses_texture(t)) {
                 continue;
             }
-            let plain = plain_material(kind, mat, classic);
+            let plain = plain_material(kind, mat, look);
             items.push(DrawItem {
                 pipe: pipe_code(
                     kind,
@@ -234,7 +235,7 @@ fn opaque_items_parts(
     visible: &[(usize, f32, bool)],
     exclude_texture: Option<TextureId>,
     dirt_on: bool,
-    classic: bool,
+    look: Look,
     items: &mut Vec<DrawItem>,
     blended: &mut Vec<usize>,
 ) {
@@ -248,7 +249,7 @@ fn opaque_items_parts(
             visible,
             exclude_texture,
             dirt_on,
-            classic,
+            look,
             items,
             blended,
         );
@@ -261,7 +262,7 @@ fn opaque_items_parts(
             &visible[(k * chunk).min(visible.len())..((k + 1) * chunk).min(visible.len())],
             exclude_texture,
             dirt_on,
-            classic,
+            look,
             &mut i,
             &mut b,
         );
@@ -280,7 +281,7 @@ fn blended_items(
     exclude_texture: Option<TextureId>,
     frost_on: bool,
     dirt_on: bool,
-    classic: bool,
+    look: Look,
     items: &mut Vec<DrawItem>,
     cab_items: &mut Vec<DrawItem>,
 ) {
@@ -352,7 +353,7 @@ fn blended_items(
             } else {
                 kind
             };
-            let plain = plain_material(kind, mat, classic);
+            let plain = plain_material(kind, mat, look);
             let item = DrawItem {
                 pipe: pipe_code(
                     kind,
@@ -384,7 +385,7 @@ impl Renderer {
         let list = &mut draw_list;
         let (exclude_texture, prepass_on) = (f.exclude_texture, f.prepass_on);
         // Match the camera uniform's Vanilla flag, including fallback rendering.
-        let classic = f.lighting.classic && !f.enhanced;
+        let look = Look::of(f.lighting, f.enhanced);
         // (the rain's drops on the bodies ride in the same pipelines as the dirt)
         let dirt_on =
             self.vehicle_dirt.list.borrow().iter().any(|v| v.any()) || f.lighting.wetness > 0.0;
@@ -485,7 +486,7 @@ impl Renderer {
                     visible,
                     exclude_texture,
                     dirt_on,
-                    classic,
+                    look,
                     &mut items,
                     &mut blended,
                 );
@@ -526,7 +527,7 @@ impl Renderer {
                     exclude_texture,
                     f.with_overlays && f.lighting.glass_frost > 0.001,
                     dirt_on,
-                    classic,
+                    look,
                     &mut items,
                     &mut cab_items,
                 );
@@ -1162,7 +1163,7 @@ mod tests {
             &[(inst, 10.0, false)],
             None,
             false,
-            false,
+            crate::pipelines::dry::Look::Plain,
             &mut items,
             &mut blended,
         );
@@ -1362,14 +1363,22 @@ mod tests {
             .unwrap();
         let key = |d: &super::DrawItem| (d.pipe, d.mesh, d.range, d.material, d.look, d.entry);
         let (mut a, mut ab, mut b, mut bb) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-        super::opaque_items(&scene, &visible, None, false, false, &mut a, &mut ab);
+        super::opaque_items(
+            &scene,
+            &visible,
+            None,
+            false,
+            crate::pipelines::dry::Look::Plain,
+            &mut a,
+            &mut ab,
+        );
         super::opaque_items_parts(
             Some(&pool),
             &scene,
             &visible,
             None,
             false,
-            false,
+            crate::pipelines::dry::Look::Plain,
             &mut b,
             &mut bb,
         );

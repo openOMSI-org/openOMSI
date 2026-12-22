@@ -333,7 +333,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         }
         encoded = min(encoded + specular, vec3<f32>(1.0));
         let linear_stage = (material.extra.w > 0.5 && !terrain_map) || material.glow.x > 0.0 || material.emission.w > 0.5
-            || pbr_lit || material.params2.y > 0.0 || dirt.a > 0.0 || camera.shadow.w * material.params2.z > 0.0;
+            || pbr_lit || (RICH && material.params2.y > 0.0) || dirt.a > 0.0 || camera.shadow.w * material.params2.z > 0.0;
         if (linear_stage || material.params.y > 0.5) {
             lit = srgb_decode(encoded);
             is_encoded = false;
@@ -379,7 +379,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         // (the road dirt takes the shine off it as off the D3D highlight: `dirt_shine`)
         lit = lit + plain_pbr_specular(in, n, geo_n, v_eye, f0, pbr_rough, pbr_nv, shadow, ao, map_lamps) * dirt_shine;
     }
-    if (material.params2.y > 0.0 && !pbr_lit) {
+    if (RICH && material.params2.y > 0.0 && !pbr_lit) {
         // [matl_envmap]: sphere map reflection, masked by the diffuse alpha like the original
         let vdir = normalize(in.world - eye);
         var env_uv = in.env_uv;
