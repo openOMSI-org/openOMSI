@@ -89,6 +89,7 @@ pub(crate) fn searchable(kind: &ListKind) -> bool {
             | ListKind::Destinations
             | ListKind::PlaceMaker
             | ListKind::PlaceType(_)
+            | ListKind::PlaceLivery(_)
             | ListKind::PlaceHof(..)
             | ListKind::AdminPlayers
     )
@@ -986,6 +987,9 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
                 }
             }
             let all = place_vehicles(app, &tr("Unknown manufacturer"));
+            if search_query(app).trim().is_empty() {
+                out.extend(place_quick::favourites(&all));
+            }
             let mut groups: Vec<(String, String, Vec<&(String, String, String, String)>)> =
                 Vec::new();
             for v in &all {
@@ -1509,7 +1513,7 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
             ListKind::PlaceType(_)
             | ListKind::PlaceLivery(_)
             | ListKind::PlaceHof(..)
-            | ListKind::PlacePlate(..) => Some(ListKind::PlaceMaker),
+            | ListKind::PlacePlate(..) => Some(place_quick::back(app, kind)),
             ListKind::AdminPlayers | ListKind::AdminClassic => Some(ListKind::Admin),
             ListKind::AdminPlayer(_) => Some(ListKind::AdminPlayers),
             ListKind::AdminConfirm(_, t) => Some(ListKind::AdminPlayer(*t)),
@@ -1921,6 +1925,7 @@ mod options;
 mod options_tests;
 pub(crate) mod place_names;
 pub(crate) mod place_plate;
+pub(crate) mod place_quick;
 mod plates;
 mod rows;
 mod saves;

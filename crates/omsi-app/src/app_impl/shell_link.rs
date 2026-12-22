@@ -343,6 +343,7 @@ impl App {
                     }
                     self.menu_choose(event_loop, k);
                 }
+                Action::PlaceNow(k) => crate::game_lists::place_quick::place_now(self, k),
                 Action::PauseCategory(category) => {
                     if self.menus.game_menu.is_some() {
                         if category == self.shell.pause_category

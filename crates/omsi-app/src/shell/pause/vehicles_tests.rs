@@ -83,6 +83,22 @@ fn in_game_bus_preview_click_selects_without_spawning_and_continue_keeps_the_ind
 }
 
 #[test]
+fn the_place_button_places_the_marked_line() {
+    let mut sh = Shell::new();
+    let v = fixture(2);
+    sh.begin(1440.0, 900.0, 1.0, 0.016);
+    super::super::draw(&mut sh, &v);
+    let button = sh.ui.drawn[&id_of("pause-bus-place")];
+    sh.finish();
+    sh.begin(1440.0, 900.0, 1.0, 0.016);
+    sh.ui.input.mouse = button.center();
+    sh.ui.input.pressed = true;
+    sh.ui.input.released = true;
+    super::super::draw(&mut sh, &v);
+    assert_eq!(sh.actions, [Action::PlaceNow(2)]);
+}
+
+#[test]
 fn in_game_bus_preview_keeps_search_and_manufacturer_navigation() {
     for k in [0, 1] {
         let mut sh = Shell::new();

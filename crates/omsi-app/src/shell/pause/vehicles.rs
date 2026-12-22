@@ -106,13 +106,38 @@ pub(super) fn draw(sh: &mut Shell, v: &PauseView, list: &ListView, body: Rect) {
         .items
         .get(list.sel)
         .is_some_and(|row| crate::game_lists::bus_preview::selectable(row.0));
+    let mut next = footer;
+    // (the driven bus's own livery list places nothing)
+    let places = list.key.starts_with("Place")
+        && list
+            .items
+            .get(list.sel)
+            .is_some_and(|row| !row.0.starts_with("depot "));
+    if selected && places {
+        let half = (footer.w - GAP) * 0.5;
+        next = Rect::new(footer.x, footer.y, half, footer.h);
+        let now = Rect::new(next.right() + GAP, footer.y, half, footer.h);
+        if sh.ui.button(
+            "pause-bus-place",
+            now,
+            &omsi_ui::tr("Place a vehicle"),
+            Some("directions_bus"),
+            ButtonKind::Primary,
+        ) {
+            sh.actions.push(Action::PlaceNow(list.sel));
+        }
+    }
     if selected
         && sh.ui.button(
             "pause-bus-continue",
-            footer,
+            next,
             &omsi_ui::tr("Continue"),
             Some("arrow_forward"),
-            ButtonKind::Primary,
+            if places {
+                ButtonKind::Normal
+            } else {
+                ButtonKind::Primary
+            },
         )
     {
         sh.actions.push(Action::Choose(list.sel));

@@ -25,6 +25,8 @@ pub(crate) enum Action {
     ProcessPermission(u64, omsi_plugin::api::process::ProcessDecision),
     /// Line `k` of the game menu or of the open list, as Enter on it.
     Choose(usize),
+    /// Put the vehicle of line `k` down now, without the steps left.
+    PlaceNow(usize),
     /// Mark a vehicle, livery or depot file without advancing the chooser.
     BusSelect(usize),
     /// Switch the presentation category without changing the underlying actions.
