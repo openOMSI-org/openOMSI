@@ -331,7 +331,13 @@ pub(super) fn player_to_scene(cx: PlayerToSceneCx, dt: f32) {
     cx.perf
         .profile
         .add(crate::profile_keys::ProfKey::PlayerGlass, glass);
-    crate::scene::sync_vehicle_damage(r, scene, &mut p.vehicle, &mut p.render);
+    crate::scene::sync_vehicle_damage(
+        r,
+        scene,
+        &mut p.vehicle,
+        &mut p.render,
+        crate::scene::DAMAGE_BUDGET,
+    );
     // from the driver's seat the figure stays in the mirrors
     // (from the driver's seat only the mirrors show him - while the camera is at his eyes:
     // the photo mode keeps the driver's view while its camera flies off, and taken from

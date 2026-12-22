@@ -941,6 +941,16 @@ impl VehicleInstance {
         std::mem::take(&mut self.broken_glass)
     }
 
+    /// The oldest pane still waiting in [`Self::take_broken_glass`]'s list, taken off it.
+    pub fn next_broken_glass(&mut self) -> Option<BrokenGlass> {
+        (!self.broken_glass.is_empty()).then(|| self.broken_glass.remove(0))
+    }
+
+    /// The oldest mark still waiting in [`Self::take_body_marks`]'s list, taken off it.
+    pub fn next_body_mark(&mut self) -> Option<BodyMark> {
+        (!self.marks.is_empty()).then(|| self.marks.remove(0))
+    }
+
     /// Drain the new dents, scratches and fallen panes so the app can apply them to this
     /// instance's private render meshes.
     pub fn take_body_marks(&mut self) -> Vec<BodyMark> {
@@ -1191,6 +1201,20 @@ mod tests {
         );
         let mut v = struck(Vec3::new(1.2, 4.0, 1.1));
         assert_eq!(v.take_broken_glass()[0].glass, Glass::Tempered);
+    }
+
+    #[test]
+    fn marks_taken_one_by_one_keep_their_order_and_wait() {
+        let mut v = VehicleInstance::new(bare_type(), VehicleHost::new(Default::default()));
+        let lost = |mesh| BodyMark::PaneLost {
+            mesh,
+            point: Vec3::ZERO,
+        };
+        v.marks.extend([lost(3), lost(1), lost(2)]);
+        assert_eq!(v.next_body_mark(), Some(lost(3)));
+        assert_eq!(v.take_body_marks(), [lost(1), lost(2)]);
+        assert_eq!(v.next_body_mark(), None);
+        assert!(v.next_broken_glass().is_none());
     }
 
     #[test]

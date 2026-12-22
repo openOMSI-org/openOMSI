@@ -6,16 +6,23 @@ use crate::scene::*;
 use omsi_geometry::damage::{self as shape, Glass};
 use omsi_render::{Renderer, Scene};
 use omsi_sim::vehicle::{BodyMark, BrokenGlass};
+use std::time::{Duration, Instant};
 
+/// What a frame of the game gives to new damage: a crash's marks come over a few frames.
+pub const DAMAGE_BUDGET: Duration = Duration::from_millis(2);
+
+/// Draw the damage `vehicle` took since; past `budget` the rest waits for the next call.
 pub fn sync_vehicle_damage(
     renderer: &Renderer,
     scene: &mut Scene,
     vehicle: &mut omsi_sim::VehicleInstance,
     render: &mut VehicleRender,
+    budget: Duration,
 ) {
+    let start = Instant::now();
     let local = |m: usize| vehicle.mesh_local_transform(m);
     place_cracks(renderer, scene, render, vehicle.position, local);
-    for glass in vehicle.take_broken_glass() {
+    while let Some(glass) = vehicle.next_broken_glass() {
         let Some(transform) = vehicle.mesh_transforms.get(glass.mesh) else {
             continue;
         };
@@ -33,8 +40,11 @@ pub fn sync_vehicle_damage(
             &glass,
             local,
         );
+        if start.elapsed() >= budget {
+            return;
+        }
     }
-    for mark in vehicle.take_body_marks() {
+    while let Some(mark) = vehicle.next_body_mark() {
         let local = |m: usize| vehicle.mesh_local_transform(m);
         add_mark(
             renderer,
@@ -45,6 +55,9 @@ pub fn sync_vehicle_damage(
             &mark,
             local,
         );
+        if start.elapsed() >= budget {
+            return;
+        }
     }
 }
 
@@ -147,13 +160,7 @@ pub(crate) fn add_mark(
 ) {
     match mark {
         BodyMark::Dent(d) => {
-            let Some((id, data)) = own_copy(renderer, scene, render, ty, d.mesh) else {
-                return;
-            };
-            let rest = omsi_scene::gpu_mesh_of(ty, d.mesh);
-            if shape::apply_dent(data, rest.as_ref(), &d.dent) {
-                renderer.update_mesh(scene, id, &data.positions, &data.normals, &data.uvs);
-            }
+            add_dent(renderer, scene, render, ty, d);
         }
         BodyMark::Scratch(s) => {
             add_scratch(renderer, scene, render, ty, position, s, local(s.mesh));
@@ -161,6 +168,42 @@ pub(crate) fn add_mark(
         BodyMark::PaneLost { mesh, point } => lose_pane(renderer, scene, render, ty, *mesh, *point),
         BodyMark::Repaired => repair(renderer, scene, render),
     }
+}
+
+/// A dent in mesh `d.mesh`, which is drawn from a copy of this vehicle's own from the first
+/// dent that moves any of it.
+fn add_dent(
+    renderer: &Renderer,
+    scene: &mut Scene,
+    render: &mut VehicleRender,
+    ty: &omsi_sim::VehicleType,
+    d: &omsi_sim::vehicle::VehicleDent,
+) {
+    if ty.meshes.get(d.mesh).is_none_or(|m| !m.skin.is_empty()) {
+        return;
+    }
+    // (as the first upload had it: the glass keeps its snow's coordinates in metres)
+    let Some(rest) = omsi_scene::gpu_mesh_of(ty, d.mesh) else {
+        return;
+    };
+    if let Some((_, id, data)) = render.damaged.iter_mut().find(|(m, _, _)| *m == d.mesh) {
+        if shape::apply_dent(data, Some(&rest), &d.dent) {
+            renderer.update_mesh(scene, *id, &data.positions, &data.normals, &data.uvs);
+        }
+        return;
+    }
+    let Some(&instance) = render.instances.get(d.mesh) else {
+        return;
+    };
+    let mut data = rest.clone();
+    if !shape::apply_dent(&mut data, Some(&rest), &d.dent) {
+        return;
+    }
+    let original = scene.instances[instance].mesh;
+    render.damage_originals.push((d.mesh, original));
+    let id = renderer.add_mesh(scene, &data);
+    renderer.set_instance_mesh(scene, instance, id);
+    render.damaged.push((d.mesh, id, data));
 }
 
 /// A scratch on mesh `s.mesh`, added to that mesh's scratch layer (one overlay a mesh,
@@ -367,39 +410,6 @@ pub(crate) fn carry_damage(
         to.glass_cracks.push(crack);
     }
     to.scratch_layers.append(&mut from.scratch_layers);
-}
-
-/// Mesh `mesh` drawn from a copy of this vehicle's own (made at its first damage), and the
-/// copy's CPU geometry.
-fn own_copy<'a>(
-    renderer: &Renderer,
-    scene: &mut Scene,
-    render: &'a mut VehicleRender,
-    ty: &omsi_sim::VehicleType,
-    mesh: usize,
-) -> Option<(omsi_render::MeshId, &'a mut omsi_geometry::MeshData)> {
-    if !ty.meshes.get(mesh)?.skin.is_empty() {
-        return None;
-    }
-    let k = match render.damaged.iter().position(|(i, _, _)| *i == mesh) {
-        Some(k) => k,
-        None => {
-            let &instance = render.instances.get(mesh)?;
-            // (as the first upload had it: the glass keeps its snow's coordinates in metres)
-            let data = omsi_scene::gpu_mesh_of(ty, mesh)?;
-            if data.positions.is_empty() {
-                return None;
-            }
-            let original = scene.instances[instance].mesh;
-            render.damage_originals.push((mesh, original));
-            let id = renderer.add_mesh(scene, &data);
-            renderer.set_instance_mesh(scene, instance, id);
-            render.damaged.push((mesh, id, data));
-            render.damaged.len() - 1
-        }
-    };
-    let (_, id, data) = &mut render.damaged[k];
-    Some((*id, data))
 }
 
 #[cfg(test)]

@@ -191,6 +191,8 @@ fn clip_polygon_to_triangle(polygon: &[Vec2], triangle: [Vec2; 3]) -> Vec<Vec2> 
 /// curved windscreen's triangles stand off the frame's plane).
 struct PaneTri {
     flat: [Vec2; 3],
+    /// The least and greatest corner of `flat`, a millimetre wider than it.
+    bounds: (Vec2, Vec2),
     normal: Vec3,
     point: Vec3,
 }
@@ -380,8 +382,14 @@ impl Pane {
                 {
                     return None;
                 }
+                let flat = [flat(a), flat(b), flat(c)];
+                let edge = Vec2::splat(0.001);
                 Some(PaneTri {
-                    flat: [flat(a), flat(b), flat(c)],
+                    flat,
+                    bounds: (
+                        flat[0].min(flat[1]).min(flat[2]) - edge,
+                        flat[0].max(flat[1]).max(flat[2]) + edge,
+                    ),
                     normal: n,
                     point: a,
                 })
@@ -419,7 +427,14 @@ impl Pane {
 
     /// A polygon of the flat frame clipped to the pane and added as faces of `slot`.
     fn push_polygon(&self, out: &mut Layers, polygon: &[Vec2], slot: u32, offset: f32) {
+        let (lo, hi) = polygon.iter().fold(
+            (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)),
+            |(lo, hi), p| (lo.min(*p), hi.max(*p)),
+        );
         for t in &self.tris {
+            if lo.cmpgt(t.bounds.1).any() || hi.cmplt(t.bounds.0).any() {
+                continue;
+            }
             let clipped = clip_polygon_to_triangle(polygon, t.flat);
             if clipped.len() < 3 {
                 continue;
@@ -1001,6 +1016,23 @@ mod tests {
         // the net reaches the far corner from the blow
         assert!(m.positions.iter().any(|p| p.x < -0.45 && p.z < -0.45));
         assert!(m.ranges.iter().any(|r| r.2 == SLOT_FROST));
+    }
+
+    #[test]
+    fn passing_over_far_triangles_changes_no_crack() {
+        let mesh = quad_pane(0.6, 8);
+        let near = Pane::around(&mesh, Vec3::new(0.3, 0.0, -0.2)).unwrap();
+        let mut all = Pane::around(&mesh, Vec3::new(0.3, 0.0, -0.2)).unwrap();
+        for t in &mut all.tris {
+            t.bounds = (Vec2::splat(f32::MIN), Vec2::splat(f32::MAX));
+        }
+        let shatter = |pane: &Pane| {
+            let mut out = Layers::default();
+            tempered(pane, &mut out, &mut Rng::new(5), 1.2);
+            out.finish()
+        };
+        let (near, all) = (shatter(&near), shatter(&all));
+        assert!(near.positions == all.positions && near.indices == all.indices);
     }
 
     #[test]
