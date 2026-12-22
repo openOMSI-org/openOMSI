@@ -608,3 +608,77 @@ fn texture_rain_only_at_low_or_by_the_legacy_override() {
         }
     }
 }
+
+/// A windscreen's pane at `y`, seen from the street (`out`), from the cab (`inside`) or both.
+fn windscreen(y: f32, out: bool, inside: bool) -> MeshData {
+    let positions = [(-1.0, 0.0), (1.0, 0.0), (1.0, 1.0), (-1.0, 1.0)]
+        .map(|(x, z)| Vec3::new(x, y, z))
+        .to_vec();
+    let mut indices = Vec::new();
+    if out {
+        indices.extend([0, 1, 2, 0, 2, 3]);
+    }
+    if inside {
+        indices.extend([0, 2, 1, 0, 3, 2]);
+    }
+    MeshData {
+        normals: vec![Vec3::Y; 4],
+        uvs: vec![Vec2::ZERO; 4],
+        ranges: vec![(0, indices.len() as u32, 0)],
+        positions,
+        indices,
+        one_sided: true,
+    }
+}
+
+/// The snow is taken off a pane only where another one shows it from the same side: the
+/// EN92's windscreen, two one-sided meshes at one depth, had none from the street (#5020).
+#[test]
+fn a_pane_seen_from_the_other_side_does_not_take_the_snow() {
+    let under = |panes: &[MeshData], transforms: &[glam::Mat4]| {
+        let grids: Vec<_> = panes.iter().map(|d| film_points(d, 0).unwrap()).collect();
+        let layers: Vec<PaneLayer> = grids
+            .iter()
+            .zip(panes)
+            .enumerate()
+            .map(|(k, ((p, b), d))| (k, p.as_slice(), *b, pane_faces(d, 0, p, *b)))
+            .collect();
+        under_layers(&layers, transforms)
+    };
+    let inner = || windscreen(5.688, false, true);
+    let outer = || windscreen(5.688, true, false);
+    assert_eq!(under(&[inner(), outer()], &[]), [false, false]);
+    assert_eq!(under(&[outer(), inner()], &[]), [false, false]);
+    // one behind the other: the outer face hides nothing from the cab either
+    let ahead = windscreen(5.7, true, false);
+    assert_eq!(under(&[inner(), ahead], &[]), [false, false]);
+    // doubled glass still has the snow once, on the outer one
+    let both = |y| windscreen(y, true, true);
+    assert_eq!(under(&[both(5.688), both(5.7)], &[]), [true, false]);
+    assert_eq!(under(&[inner(), both(5.7)], &[]), [true, false]);
+    assert_eq!(under(&[both(5.688), outer()], &[]), [false, true]);
+    // the left and the right windows of one slot, each seen from outside only
+    let sides = |out: bool| {
+        let (mut l, mut r) = (windscreen(-1.2, !out, out), windscreen(1.2, out, !out));
+        for p in l.positions.iter_mut().chain(&mut r.positions) {
+            *p = Vec3::new(p.y, -2.0 * p.x, p.z);
+        }
+        r.indices.iter_mut().for_each(|i| *i += 4);
+        l.positions.append(&mut r.positions);
+        l.normals.append(&mut r.normals);
+        l.uvs.append(&mut r.uvs);
+        l.indices.append(&mut r.indices);
+        l.ranges = vec![(0, 12, 0)];
+        l
+    };
+    assert_eq!(under(&[sides(false), sides(true)], &[]), [false, false]);
+    assert_eq!(under(&[sides(true), sides(true)], &[]), [false, true]);
+    // a mesh turned half round shows its other side
+    let turned = [
+        glam::Mat4::IDENTITY,
+        glam::Mat4::from_rotation_z(std::f32::consts::PI),
+    ];
+    let back = |out: bool| windscreen(-5.7, !out, out);
+    assert_eq!(under(&[outer(), back(true)], &turned), [true, false]);
+    assert_eq!(under(&[outer(), back(false)], &turned), [false, false]);
+}

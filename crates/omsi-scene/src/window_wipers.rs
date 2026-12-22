@@ -10,6 +10,10 @@ use omsi_sim::vehicle::wiper_blades::{blade_ends, combined_blade_ends};
 use omsi_weather::window_drops::{Canvas, Drops};
 use rayon::prelude::*;
 
+#[path = "window_wipers_layers.rs"]
+mod layers;
+use layers::{PaneLayer, pane_faces, under_layers};
+
 // (the shader reads the mask at this size: `WIPE_MASK_SIZE` in shader.wgsl)
 const SIZE: usize = 128;
 const WIPED_FILM: f32 = -0.04;
@@ -432,15 +436,20 @@ impl WindowWipers {
                     .and_then(|data| film_points_in_cab(&data, p.slot, None))
             })
             .collect();
-        let layers: Vec<(usize, &[Vec3], [f32; 4])> = films
+        let layers: Vec<PaneLayer> = films
             .iter()
-            .map(|f| (f.mesh, f.points.as_slice(), f.bounds))
-            .chain(
-                snow_panes
-                    .iter()
-                    .zip(&pane_points)
-                    .filter_map(|(p, pts)| pts.as_ref().map(|(v, b)| (p.mesh, v.as_slice(), *b))),
-            )
+            .map(|f| (f.mesh, f.slot, f.points.as_slice(), f.bounds))
+            .chain(snow_panes.iter().zip(&pane_points).filter_map(|(p, pts)| {
+                pts.as_ref()
+                    .map(|(v, b)| (p.mesh, p.slot, v.as_slice(), *b))
+            }))
+            .map(|(mesh, slot, points, bounds)| {
+                let faces = vehicle.ty.mesh_data(mesh).map_or_else(
+                    || vec![3; SIZE * SIZE],
+                    |d| pane_faces(&d, slot, points, bounds),
+                );
+                (mesh, points, bounds, faces)
+            })
             .collect();
         let mut under = under_layers(&layers, &vehicle.mesh_transforms).into_iter();
         for film in &mut films {
@@ -1099,69 +1108,6 @@ fn wipe_drops(film: &mut Film, previous: [Vec3; 2], current: [Vec3; 2]) {
 #[cfg(test)]
 fn film_points(data: &MeshData, slot: usize) -> Option<(Vec<Vec3>, [f32; 4])> {
     film_points_in_cab(data, slot, None)
-}
-
-/// Which of the rain films' layers lie under another one. A bus's glass is often two meshes,
-/// its outer face and its inner one, each with its films, and the two split the glass into
-/// their slots each their own way (the EN92's windscreen: the wipers' fields on the outer
-/// one, a band across on the inner). The rain drawn on both hardly showed it; the snow, a
-/// layer of its own cover on each, was twice as thick where the two overlapped and showed
-/// every edge where they split the glass differently - straight seams over the windscreen.
-/// The snow lies once, on the outer face. A layer is under when most of its glass has
-/// another layer's within five centimetres in front of it (further from the vehicle's
-/// middle along the pane's depth), or at the same depth on a layer listed before it.
-/// `layers`: each one's mesh, its points on the pane's grid and their bounds
-/// (`film_points_in_cab`).
-fn under_layers(layers: &[(usize, &[Vec3], [f32; 4])], transforms: &[glam::Mat4]) -> Vec<bool> {
-    let world = |mesh: usize| {
-        transforms
-            .get(mesh)
-            .copied()
-            .unwrap_or(glam::Mat4::IDENTITY)
-    };
-    layers
-        .iter()
-        .enumerate()
-        .map(|(i, &(mi, pi, bi))| {
-            let to_vehicle = world(mi);
-            let others: Vec<(usize, glam::Mat4, glam::Mat4, &[Vec3], [f32; 4])> = layers
-                .iter()
-                .enumerate()
-                .filter(|&(j, &(_, _, bj))| j != i && (bj[2] < 0.0) == (bi[2] < 0.0))
-                .map(|(j, &(mj, pj, bj))| (j, world(mj).inverse() * to_vehicle, world(mj), pj, bj))
-                .collect();
-            if others.is_empty() {
-                return false;
-            }
-            let (mut glass, mut covered) = (0usize, 0usize);
-            // (every other point of the grid each way: a quarter of them tell it)
-            for y in (0..SIZE).step_by(2) {
-                for x in (0..SIZE).step_by(2) {
-                    let p = pi[y * SIZE + x];
-                    if !p.is_finite() {
-                        continue;
-                    }
-                    glass += 1;
-                    let depth = pane_depth(to_vehicle.transform_point3(p), bi).abs();
-                    let over = others.iter().any(|&(j, to_j, from_j, pj, bj)| {
-                        let q = to_j.transform_point3(p);
-                        let px = pane_pixel(q, bj).floor();
-                        if px.x < 0.0 || px.y < 0.0 || px.x >= SIZE as f32 || px.y >= SIZE as f32 {
-                            return false;
-                        }
-                        let o = pj[px.y as usize * SIZE + px.x as usize];
-                        if !o.is_finite() || (pane_depth(o, bj) - pane_depth(q, bj)).abs() > 0.05 {
-                            return false;
-                        }
-                        let other = pane_depth(from_j.transform_point3(o), bi).abs();
-                        other > depth + 0.003 || (other >= depth - 0.003 && j < i)
-                    });
-                    covered += usize::from(over);
-                }
-            }
-            glass > 0 && covered * 2 > glass
-        })
-        .collect()
 }
 
 fn film_points_in_cab(
