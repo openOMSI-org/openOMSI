@@ -382,6 +382,20 @@ export function choose(patch) {
   else if (c.hof !== before.hof || c.hof_manual !== before.hof_manual) loadIbis();
 }
 
+/** The lines as the launcher core packs them (`pack_lines`): each trip's stops, made when asked for. */
+export function unpackLines(packed) {
+  // (a page's mock data are the plain list)
+  if (!packed?.runs) return packed;
+  const { lines, patterns, runs } = packed;
+  let i = 0;
+  for (const trip of lines.flatMap((l) => l.tours).flatMap((tour) => tour.trips)) {
+    const stops = patterns[runs[i++]];
+    const get = () => stops.map(([name, after]) => ({ name, arr: trip.departure + after, dep: trip.departure + after }));
+    Object.defineProperty(trip, 'stops', { get, enumerable: true });
+  }
+  return lines;
+}
+
 export async function loadLines() {
   const c = S.choice;
   if (!c?.map) return;
@@ -389,7 +403,7 @@ export async function loadLines() {
   if (S.lines.key === key && (S.lines.list || S.lines.loading)) return;
   set({ lines: { key, list: S.lines.key.split('|')[0] === c.map ? S.lines.list : null, loading: true, error: null } });
   try {
-    const list = await call('lines', { map: c.map, date: c.date });
+    const list = unpackLines(await call('lines', { map: c.map, date: c.date }));
     if (S.lines.key !== key) return;
     set({ lines: { key, list, loading: false, error: null } });
     // a line or tour that is not there on this date gives way to the first one

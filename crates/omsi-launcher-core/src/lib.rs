@@ -55,6 +55,7 @@ pub use hof_sync::{MapHofOffer, add_shared_hofs, share_map_hofs};
 use anyhow::{Context, Result, anyhow};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 // ---------------------------------------------------------------------------------------
@@ -2262,6 +2263,9 @@ pub struct StopInfo {
     pub name: String,
     pub arr: f64,
     pub dep: f64,
+    /// Seconds after the trip's departure (`arr` is their sum).
+    #[serde(skip)]
+    pub after: f64,
 }
 
 /// One trip of a tour, as OMSI's timetable dialog lists it: when it leaves, from where to
@@ -2455,6 +2459,23 @@ fn lines_on(map_dir: &Path, date: &str) -> Result<Vec<LineInfo>> {
     } else {
         1 << 8
     };
+    // (of several of one name or number the first counts)
+    let key = |name: &str| name.trim().to_ascii_lowercase();
+    let mut trip_named = HashMap::new();
+    for t in &data.trips {
+        trip_named.entry(key(&t.name)).or_insert(t);
+    }
+    let mut link_length = HashMap::new();
+    for k in &data.stn_links {
+        link_length
+            .entry((k.from_id, k.to_id))
+            .or_insert(k.length.max(1.0));
+    }
+    let mut stop_name = HashMap::new();
+    for b in &data.bus_stops {
+        stop_name.entry(b.object_id).or_insert(b.name.trim());
+    }
+    let mut next_runs: HashMap<i32, Option<String>> = HashMap::new();
     let mut out = Vec::new();
     for l in &data.lines {
         let mut termini: Vec<String> = Vec::new();
@@ -2481,13 +2502,18 @@ fn lines_on(map_dir: &Path, date: &str) -> Result<Vec<LineInfo>> {
             let night = t.trips.iter().any(|tt| tt.departure >= 24.0 * 60.0);
             let runs = (mask & day_bit != 0 && mask & school_bit != 0)
                 || (night && runs_on(day_before(code)));
-            let next_run = (0..400)
-                .map(|k| add_days(code, k))
-                .find(|c| runs_on(*c))
-                .map(|c| format!("{:04}-{:02}-{:02}", c / 10000, c / 100 % 100, c % 100));
+            let next_run = next_runs
+                .entry(mask)
+                .or_insert_with(|| {
+                    (0..400)
+                        .map(|k| add_days(code, k))
+                        .find(|c| runs_on(*c))
+                        .map(|c| format!("{:04}-{:02}-{:02}", c / 10000, c / 100 % 100, c % 100))
+                })
+                .clone();
             let mut trips = Vec::new();
             for tt in &t.trips {
-                let Some(trip) = data.trips.iter().find(|x| x.is_named(&tt.trip)) else {
+                let Some(&trip) = trip_named.get(&key(&tt.trip)) else {
                     continue;
                 };
                 let departure = tt.departure as f64 * 60.0;
@@ -2517,24 +2543,17 @@ fn lines_on(map_dir: &Path, date: &str) -> Result<Vec<LineInfo>> {
                 };
                 let mut lens = Vec::new();
                 for w in stations.windows(2) {
-                    lens.push(
-                        data.stn_links
-                            .iter()
-                            .find(|k| k.from_id == w[0] && k.to_id == w[1])
-                            .map(|k| k.length.max(1.0))
-                            .unwrap_or(500.0),
-                    );
+                    lens.push(link_length.get(&(w[0], w[1])).copied().unwrap_or(500.0));
                 }
                 let total: f64 = lens.iter().sum::<f64>().max(1.0);
                 let mut acc = 0.0;
                 let mut stops = Vec::new();
                 for (i, id) in stations.iter().enumerate() {
-                    let t_at = departure + duration * acc / total;
-                    let name = data
-                        .bus_stops
-                        .iter()
-                        .find(|b| b.object_id == *id)
-                        .map(|b| b.name.trim().to_string())
+                    let after = duration * acc / total;
+                    let t_at = departure + after;
+                    let name = stop_name
+                        .get(id)
+                        .map(|n| n.to_string())
                         .or_else(|| {
                             legacy
                                 .iter()
@@ -2546,7 +2565,8 @@ fn lines_on(map_dir: &Path, date: &str) -> Result<Vec<LineInfo>> {
                     stops.push(StopInfo {
                         name,
                         arr: t_at,
-                        dep: if i == 0 { departure } else { t_at },
+                        dep: t_at,
+                        after,
                     });
                     if i < lens.len() {
                         acc += lens[i];
