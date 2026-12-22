@@ -467,6 +467,7 @@ Column *Game controllers*. **Set up a wheel or pedals** opens Controls → Game 
 | Head moves with the bus (`head_movement`) | | on |
 | Camera glides between viewpoints (`driverview_smooth`) | | on |
 | Driver's hands in the cab view (`hands_in_cab`) | | off |
+| Driver's body in the cab view (`body_in_cab`) | only the head hidden | off |
 | Driver sits as in OMSI 2 (`driver_like_omsi`) | | off |
 | Right mouse button turns the view (`alt_view`) | off: right zooms as in OMSI, the wheel button turns | on |
 | Mirror panels on the screen (`mirror_hud`) | first panels for a bus without a layout: Off, Left, Right, Left and right, Left right and front | Off |

@@ -103,6 +103,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   file or a paint: it was a grey box for three minutes, then a stand-in without doors and
   animations. Paid buses are still never passed on
   ([#5076](https://github.com/openOMSI-org/openOMSI/issues/5076)).
+- **The launcher has the *Driver's body in the cab view* switch**, beside the one for his hands
+  ([#4922](https://github.com/openOMSI-org/openOMSI/issues/4922)).
 
 - **Online sessions no longer depend on Cloudflare's free quick tunnels alone**: when the address of
   a host's quick tunnel does not answer, as for everybody on 15 December 2026, the game opens a
