@@ -34,13 +34,13 @@ impl World {
         if list.is_empty() {
             return Some((ot, false));
         }
-        let h = (key as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 33;
         // leave some spaces empty like the original (the options' count of parked cars is
         // kept when the tile is placed: see `place_step`)
-        if h % 4 == 0 || self.parked_max < 0 {
+        if !crate::parked_share::space_is_eligible(key) || self.parked_max < 0 {
             stats.lock().empty_spaces += 1;
             return None;
         }
+        let h = (key as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 33;
         let car = &list[(h as usize / 4) % list.len()];
         let Some(base) = self.object_type(car) else {
             self.note_missing(car, "parked car", tx, ty, key);

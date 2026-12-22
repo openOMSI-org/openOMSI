@@ -45,7 +45,9 @@ impl Traffic {
                 v.heading,
                 v.pitch as f64,
                 v.bank as f64,
-                c.state.speed as f64,
+                // (negative while backing up: a client's wheels, odometer and the position it
+                // guesses between updates go backwards with it)
+                c.state.signed_speed() as f64,
                 c.body.steer as f64,
                 c.state.blinker.clamp(0, 3) as u8,
                 c.state.braking,

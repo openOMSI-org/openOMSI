@@ -5,6 +5,7 @@ use super::*;
 /// not keyboard or gameplay settings edited in the meantime.
 pub(crate) struct GraphicsBefore {
     runtime: crate::settings::Settings,
+    lowered: Vec<omsi_launcher_lib::optimise::Step>,
     deadline: Option<std::time::Instant>,
 }
 
@@ -15,6 +16,7 @@ pub(crate) fn begin_graphics_change(app: &mut App) {
             *GRAPHICS_DRAFT.lock().unwrap_or_else(|e| e.into_inner()) = Some(saved.clone());
             app.menus.graphics_before = Some(GraphicsBefore {
                 runtime: app.settings.clone(),
+                lowered: app.perf.min_fps.lowered.clone(),
                 deadline: None,
             });
         }
@@ -71,6 +73,7 @@ fn session_graphics_options(
     options.no_enhanced = active.no_enhanced;
     options.classic_only = active.classic_only;
     options.gpu_texture_compression = active.gpu_texture_compression;
+    options.ssao_cheap = active.ssao_cheap;
     options.compress_textures = active.compress_textures;
     options.xr_scale = active.xr_scale;
     options.max_scene = active.max_scene;
@@ -342,6 +345,7 @@ pub(crate) fn cancel_graphics_changes(app: &mut App) {
     *GRAPHICS_DRAFT.lock().unwrap_or_else(|e| e.into_inner()) = None;
     // Nothing was rebuilt before confirmation: preserve optimiser runtime pipelines.
     reload_settings(app);
+    app.perf.min_fps.lowered = before.lowered;
     restore_runtime_graphics(&mut app.settings, &before.runtime);
     sync_live(app);
     app.menus.list_dirty = true;
@@ -350,7 +354,7 @@ pub(crate) fn cancel_graphics_changes(app: &mut App) {
 
 // Restore only graphical runtime values; optimiser changes made before editing
 // need not have been persisted, and unrelated gameplay changes must survive.
-fn restore_runtime_graphics(
+pub(super) fn restore_runtime_graphics(
     target: &mut crate::settings::Settings,
     source: &crate::settings::Settings,
 ) {
@@ -367,6 +371,7 @@ fn restore_runtime_graphics(
     target.anisotropy = source.anisotropy.clone();
     target.shadow_size = source.shadow_size.clone();
     target.ssao = source.ssao.clone();
+    target.ssao_cheap = source.ssao_cheap;
     target.shadows = source.shadows.clone();
     target.shadow_casters = source.shadow_casters.clone();
     target.shadow_distance = source.shadow_distance.clone();
@@ -395,6 +400,7 @@ fn restore_runtime_graphics(
     target.rain_lights = source.rain_lights;
     target.window_frost = source.window_frost;
     target.detailed_trees = source.detailed_trees;
+    target.sun_glow = source.sun_glow;
     target.road_snow = source.road_snow.clone();
     target.procedural_dirt = source.procedural_dirt;
     target.ray_tracing_on = source.ray_tracing_on.clone();
@@ -405,6 +411,7 @@ fn restore_runtime_graphics(
     target.rt_gi = source.rt_gi;
     target.vsync = source.vsync.clone();
     target.max_fps = source.max_fps.clone();
+    target.min_fps = source.min_fps;
     target.max_obj_dist = source.max_obj_dist.clone();
     target.min_obj_size = source.min_obj_size.clone();
     target.mirror_size = source.mirror_size.clone();

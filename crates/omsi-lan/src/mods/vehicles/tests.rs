@@ -1003,6 +1003,9 @@ fn putting_a_file_together_waits_for_room_in_the_transfers_budget() {
         });
         assert_eq!(kept.put_piece_sent(&e, 0, &data), Ok(true));
     });
+    // (not served before its bus is kept; once it is, the file put together is the one sent)
+    assert!(kept.blob(&e.sha256).is_none());
+    kept.serve_for_test(&e);
     assert_eq!(kept.blob(&e.sha256).as_deref(), Some(&data[..]));
     assert!(kept.missing_pieces(&e).is_empty());
     assert_eq!(transfers().held(), 0);
@@ -1267,6 +1270,9 @@ fn files_served_last_are_let_go_once_nobody_asks_for_them() {
     );
     kept.put(&ea, &a).unwrap();
     kept.put(&eb, &b).unwrap();
+    // (served once their bus is kept)
+    kept.serve_for_test(&ea);
+    kept.serve_for_test(&eb);
     assert_eq!(kept.served(&ea.sha256).as_deref(), Some(&a));
     assert_eq!(kept.served(&eb.sha256).as_deref(), Some(&b));
     // (asked for a moment ago: held)

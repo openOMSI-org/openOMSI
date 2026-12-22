@@ -178,6 +178,7 @@ impl Renderer {
             projection,
             second_eye,
             main_view,
+            cull_candidates,
         } = a;
         // render origin: the camera position rounded to 100 m, kept while the camera stays near it
         if (camera.position - scene.render_origin).abs().max_element() > 200.0 {
@@ -290,11 +291,7 @@ impl Renderer {
             level: self
                 .options
                 .light_shadows
-                .min(if self.shadows.lamp_atlas.has_cubes() {
-                    2
-                } else {
-                    1
-                }),
+                .min(1 + u8::from(self.shadows.lamp_atlas.has_cubes())),
         };
         let (grid, lamp_shadows) = self.prepare_lights(
             scene,
@@ -309,6 +306,7 @@ impl Renderer {
                 && projection.is_none()
                 && self.shadows.shadow_pipelines.len() > 6,
         );
+        let sun_glow = self.sun_glow_frame(enhanced, with_overlays && !xr_view, exclude_texture);
         self.prepare_coronas(
             scene,
             lighting.night,
@@ -316,6 +314,7 @@ impl Renderer {
                 .inside
                 .as_ref()
                 .filter(|v| point_in_vehicle_box(camera.position, v)),
+            sun_glow,
         );
         // (the mirrors draw no smoke, see `encode_main_late`)
         if exclude_texture.is_none() {
@@ -451,6 +450,7 @@ impl Renderer {
             projection,
             second_eye,
             main_view,
+            cull_candidates,
             ro,
             full_w,
             temporal_frame,
@@ -480,6 +480,7 @@ impl Renderer {
             prepass_reach,
             dt,
             overlays,
+            sun_glow,
         }
     }
 
@@ -684,7 +685,7 @@ impl Renderer {
                 lighting.cloud_density,
                 lighting.cloud_offset[0],
                 lighting.cloud_offset[1],
-                // (2: the traced lighting, full size, see `ao_at`)
+                // (1: half-size AO, 1.25: quarter-size AO, 2/3: traced lighting)
                 if rt_frame
                     && self.options.rt_gi
                     && self.rt.as_ref().is_some_and(|r| r.gi_view().is_some())
@@ -692,6 +693,8 @@ impl Renderer {
                     3.0
                 } else if rt_frame {
                     2.0
+                } else if ao_on && self.targets.ao.as_ref().is_some_and(|ao| ao.divisor == 4) {
+                    1.25
                 } else if ao_on {
                     1.0
                 } else {

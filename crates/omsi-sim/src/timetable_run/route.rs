@@ -44,8 +44,8 @@ pub fn bay_offset(lat: f32) -> f32 {
 /// a railway vehicle keeps to its track. OMSI clamps it only to the room beside other
 /// vehicles, not to a kerb: the bus pulls into the bay whether or not a path leads there
 /// (#241). The box's offset says nothing about where the kerb is, though: on ordinary
-/// stops whose pole stands behind the pavement the bus climbed the kerb (#3728).
-/// `place_stops` keeps the alignment but limits it to the lane's width.
+/// stops whose pole stands behind the pavement the bus climbed the kerb (#3728). The bus
+/// keeps this alignment unless it finds a kerb in its way (`bus_service::kerb`).
 pub(crate) fn bay_for(
     lat: f32,
     ty: &crate::VehicleType,
@@ -80,17 +80,13 @@ pub(crate) fn bay_for(
     }
 }
 
-/// How far a docking bus keeps its body off the lane's edge (m).
-const KERB_CLEARANCE: f32 = 0.2;
+/// How far a docking bus keeps its body off the lane's edge, or off a kerb (m).
+pub(crate) const KERB_CLEARANCE: f32 = 0.2;
 
-/// Keep the bus's body within the lane while it docks (#3728). The stop's pole may stand
-/// behind the pavement, but the side of the bus facing it must stop short of the kerb:
-/// what is left of the lane on that side is the room its origin has to move over. A lane
-/// narrower than the vehicle leaves no room, so the bus serves the stop from the middle.
-pub(crate) fn bay_in_lane(bay: f32, ty: &crate::VehicleType, lane_width: f32) -> f32 {
-    if bay.abs() < 1e-6 || !lane_width.is_finite() || lane_width <= 0.0 {
-        return bay;
-    }
+/// How far the bus's flank facing a bay of `bay` lies from its origin, and how far its
+/// origin can move that way before that flank comes within `KERB_CLEARANCE` of the lane's
+/// edge (infinite without a usable lane width; 0 on a lane narrower than the vehicle).
+pub(crate) fn flank_and_room(bay: f32, ty: &crate::VehicleType, lane_width: f32) -> (f32, f32) {
     let bb = ty
         .def
         .bounding_box
@@ -98,17 +94,16 @@ pub(crate) fn bay_in_lane(bay: f32, ty: &crate::VehicleType, lane_width: f32) ->
     let hw = bb[0] * 0.5;
     // The bounding box's lateral centre shifts the flank on the bay's side.
     let flank = (if bay < 0.0 { hw - bb[3] } else { hw + bb[3] }).max(0.0);
-    let room = lane_width * 0.5 - flank - KERB_CLEARANCE;
-    if !room.is_finite() || room <= 0.0 {
-        0.0
-    } else {
-        bay.clamp(-room, room)
+    if !lane_width.is_finite() || lane_width <= 0.0 {
+        return (flank, f32::INFINITY);
     }
+    let room = lane_width * 0.5 - flank - KERB_CLEARANCE;
+    (flank, if room.is_finite() { room.max(0.0) } else { 0.0 })
 }
 
-/// The stops' raw box offsets (see `bay_offset`) made the vehicle's bay offsets, limited
-/// to the lane the stop is on, and the stops moved to where its origin comes to rest
-/// (`shift_stops`).
+/// The stops' raw box offsets (see `bay_offset`) made the vehicle's bay offsets, and the
+/// stops moved to where its origin comes to rest (`shift_stops`). A bay is kept within its
+/// lane only when the bus finds a kerb in its way there (`bus_service::kerb`).
 pub fn place_stops(
     net: &Network,
     route: &[usize],
@@ -119,16 +114,6 @@ pub fn place_stops(
 ) {
     for st in stops.iter_mut() {
         st.2 = bay_for(st.2, ty, rail, net.left_hand, st.5);
-        if !rail {
-            if let Some(lane) =
-                st.0.checked_sub(base)
-                    .and_then(|ri| route.get(ri))
-                    .copied()
-                    .and_then(|li| net.lanes.get(li))
-            {
-                st.2 = bay_in_lane(st.2, ty, lane.width);
-            }
-        }
     }
     shift_stops(
         net,

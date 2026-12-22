@@ -23,7 +23,7 @@ export async function boot() {
   if (choice.lan_mode === 'join') Object.assign(choice, { lan_mode: 'off', lan_ws_fallback: null });
   if (choice.version < 2) Object.assign(choice, { entry: -1, version: 2 });
   Object.assign(choice, clockPatch(choice, b.settings));
-  set({ boot: b, settings: b.settings, config: b.config, choice, favourites: b.favourites || [], ready: true, page: b.root ? 'drive' : 'setup', onboarding: onPhone && !b.root && !remembered('onboarded') });
+  set({ boot: b, settings: b.settings, config: b.config, choice, favourites: b.favourites || [], ready: true, page: b.root ? 'home' : 'setup', onboarding: onPhone && !b.root && !remembered('onboarded') });
   if (b.crash) set({ crash: b.crash });
   reconcileTheme(b.settings);
   await applyTheme();
@@ -46,6 +46,7 @@ export const LAUNCHER_LAYOUTS = [
   ['control', 'Control Room: everything side by side'],
   ['classicplus', 'Classic+: two tabs, time and weather on top'],
   ['classic', 'Classic: in steps, as before'],
+  ['v2', 'openOMSI V2'],
 ];
 
 export const launcherLayout = () => {
@@ -57,6 +58,9 @@ export function fitWindow() {
   if (inTauri) call('fit_zoom', { size: Number(launcherSize()) || 1 }).catch(() => {});
 }
 
+// openOMSI V2 is a look over the dark theme (theme-v2.css); the game only knows it as dark.
+export const launcherSkin = () => (remembered('skin', 'default') === 'v2' ? 'v2' : 'default');
+
 export function resolvedTheme(pick = remembered('theme', 'dark')) {
   return pick === 'light' || (pick === 'system' && matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
 }
@@ -66,11 +70,14 @@ export function resolvedTheme(pick = remembered('theme', 'dark')) {
 function reconcileTheme(settings) {
   const gameTheme = settings.ui_theme === 'light' ? 'light' : 'dark';
   if (remembered('theme') !== 'system' || resolvedTheme() !== gameTheme) remember('theme', gameTheme);
+  // (the game switched to light: V2 is dark only, so the launcher follows the game)
+  if (gameTheme === 'light' && launcherSkin() === 'v2') remember('skin', 'default');
 }
 
 export function applyTheme() {
   const resolved = resolvedTheme();
   document.documentElement.dataset.theme = resolved;
+  document.documentElement.dataset.skin = resolved === 'dark' ? launcherSkin() : 'default';
   document.documentElement.dataset.layout = launcherLayout();
   if (S.ready && S.settings && S.settings.ui_theme !== resolved) {
     const previous = S.settings.ui_theme;

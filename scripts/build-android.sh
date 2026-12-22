@@ -7,6 +7,11 @@
 #
 #   scripts/build-android.sh            build the APK
 #   scripts/build-android.sh install    ... and install it on the phone attached by USB (adb)
+#   scripts/build-android.sh play       dist/android/openOMSI-<version>.aab for Google Play: no
+#                                       updates of its own, no access to all files. Needs
+#                                       BUNDLETOOL (bundletool's .jar) and the Android 16 platform
+#   OPENOMSI_STORE=1 [OPENOMSI_PR=<n>] scripts/build-android.sh
+#                                       an APK with the Play build's content folder, to test it
 set -eu
 cd "$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 export PATH="$HOME/.cargo/bin:$PATH"
@@ -18,6 +23,12 @@ version="${OPENOMSI_VERSION:-$(sh scripts/version.sh 2>/dev/null || echo 0.0.0)}
 export OPENOMSI_VERSION="$version"
 # the version code: the commit count (each release one higher)
 code=$(git rev-list --count HEAD 2>/dev/null || echo 1)
+play=
+if [ "${1:-}" = play ]; then
+    play=1
+    export OPENOMSI_STORE=1
+    [ -f "${BUNDLETOOL:-}" ] || { echo "Set BUNDLETOOL to bundletool's .jar (https://github.com/google/bundletool/releases)." >&2; exit 1; }
+fi
 # a pull request's test build (OPENOMSI_PR=<number>) is an app of its own, "openOMSI PR #N":
 # it installs beside the release without replacing it or being refused for its signing key,
 # and shares the openOMSI folder (settings, content) with it
@@ -64,9 +75,6 @@ python3 scripts/stage-notices.py "$build/assets/notices"
 
 # --- the package
 sed -e "s/@VERSION_CODE@/$code/" -e "s/@VERSION_NAME@/$version/" -e "s/android:label=\"openOMSI\"/android:label=\"$label\"/"     android/AndroidManifest.xml > "$build/AndroidManifest.xml"
-"$BUILD_TOOLS/aapt" package -f --rename-manifest-package "$package" -M "$build/AndroidManifest.xml" -S android/res -A "$build/assets" -I "$ANDROID_JAR" -F "$build/unsigned.apk"
-( cd "$build/apk" && "$BUILD_TOOLS/aapt" add ../unsigned.apk classes.dex lib/arm64-v8a/* >/dev/null )
-"$BUILD_TOOLS/zipalign" -f -p 4 "$build/unsigned.apk" "$build/aligned.apk"
 key=android/debug.keystore
 # (the CI signs with the same key every time when it is given as a secret: an update then
 # installs over the last release)
@@ -78,6 +86,32 @@ if [ ! -f "$key" ]; then
         -alias openomsi -keyalg RSA -keysize 2048 -validity 10000 \
         -dname "CN=openOMSI, O=openOMSI, C=DE" >/dev/null 2>&1
 fi
+if [ -n "$play" ]; then
+    # (the Back key still comes as a key with target 36 only when the new callback is refused)
+    sed -e '/permission\.\(REQUEST_INSTALL_PACKAGES\|POST_NOTIFICATIONS\|READ_EXTERNAL_STORAGE\|WRITE_EXTERNAL_STORAGE\|MANAGE_EXTERNAL_STORAGE\)"/d' \
+        -e 's/android:targetSdkVersion="[0-9]*"/android:targetSdkVersion="36"/' \
+        -e 's/android:allowBackup="false"/& android:enableOnBackInvokedCallback="false"/' \
+        "$build/AndroidManifest.xml" > "$build/PlayManifest.xml"
+    "$BUILD_TOOLS/aapt2" compile --dir android/res -o "$build/res.zip"
+    "$BUILD_TOOLS/aapt2" link --proto-format --auto-add-overlay --manifest "$build/PlayManifest.xml" -I "$ANDROID_JAR" \
+        -A "$build/assets" -o "$build/base.apk" "$build/res.zip"
+    base="$build/base"
+    mkdir -p "$base/manifest" "$base/dex"
+    ( cd "$base" && "$JAVA_HOME/bin/jar" xf ../base.apk )
+    mv "$base/AndroidManifest.xml" "$base/manifest/"
+    cp "$build/apk/classes.dex" "$base/dex/"
+    cp -R "$build/apk/lib" "$base/lib"
+    "$JAVA_HOME/bin/jar" cMf "$build/base.zip" -C "$base" .
+    aab="dist/android/openOMSI-$version.aab"
+    rm -f "$aab"
+    "$JAVA_HOME/bin/java" -jar "$BUNDLETOOL" build-bundle --modules="$build/base.zip" --output="$aab"
+    "$JAVA_HOME/bin/jarsigner" -keystore "$key" -storepass android -keypass android "$aab" openomsi >/dev/null
+    printf '\nopenOMSI %s for Google Play: %s (%s)\n' "$version" "$PWD/$aab" "$(du -h "$aab" | cut -f1)"
+    exit 0
+fi
+"$BUILD_TOOLS/aapt" package -f --rename-manifest-package "$package" -M "$build/AndroidManifest.xml" -S android/res -A "$build/assets" -I "$ANDROID_JAR" -F "$build/unsigned.apk"
+( cd "$build/apk" && "$BUILD_TOOLS/aapt" add ../unsigned.apk classes.dex lib/arm64-v8a/* >/dev/null )
+"$BUILD_TOOLS/zipalign" -f -p 4 "$build/unsigned.apk" "$build/aligned.apk"
 apk="dist/android/openOMSI-$version.apk"
 "$BUILD_TOOLS/apksigner" sign --ks "$key" --ks-pass pass:android --key-pass pass:android \
     --ks-key-alias openomsi --out "$apk" "$build/aligned.apk"

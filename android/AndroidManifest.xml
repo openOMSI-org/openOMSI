@@ -61,6 +61,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <receiver android:name=".OmsiActivity$InstallAnswer" android:exported="false" />
         <!-- the new version just installed over this one (see OmsiActivity.Updated) -->
         <receiver android:name=".OmsiActivity$Updated" android:exported="false">
             <intent-filter>

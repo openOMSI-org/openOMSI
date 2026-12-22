@@ -14,6 +14,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         GameHost.shared.scene = scene
         // the game's sound plays beside other apps' music, and keeps to the silent switch
         try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default)
+        // (the system's 1024 frames held a door or a horn back 40 ms: a button's sound comes now)
+        try? AVAudioSession.sharedInstance().setPreferredIOBufferDuration(0.005)
         try? AVAudioSession.sharedInstance().setActive(true)
         let store = GameHost.shared.store
         Theme.registerFonts()

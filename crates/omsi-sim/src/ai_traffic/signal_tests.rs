@@ -326,3 +326,309 @@ fn a_stop_on_a_light_past_the_last_is_a_stop_on_light_zero() {
     }
     assert!(c.time > 11.0, "light 0 asked: still at {}", c.time);
 }
+
+/// A car on the eastbound outer lane (red), sent into the right turn, `s` m along its lane at
+/// `v` m/s; the map's laws those of `country`. Returns the traffic, the car and its turn.
+fn on_red(country: &str, s: f32, v: f32) -> (Fixture, TrafficSim, u64, usize) {
+    on_red_at(Build::default(), country, s, v)
+}
+
+/// `on_red` at the crossroads `b`.
+fn on_red_at(b: Build, country: &str, s: f32, v: f32) -> (Fixture, TrafficSim, u64, usize) {
+    let f = Fixture::new();
+    let (mut net, ins) = crossroads(b);
+    // (the stub crossroads' turns end short of the road they turn into: each led on to the
+    // lane that starts nearest its end)
+    for k in 0..net.lanes.len() {
+        if net.lanes[k].turn != 0 && net.lanes[k].next.is_empty() {
+            let end = net.lanes[k].end();
+            let near = (0..net.lanes.len())
+                .filter(|&n| n != k && net.lanes[n].turn == 0)
+                .min_by(|&a, &c| {
+                    let d = |n: usize| net.lanes[n].start().distance(end);
+                    d(a).total_cmp(&d(c))
+                });
+            net.lanes[k].next.extend(near);
+            // (and it merges there with the way straight on into that lane, as the turns of
+            // the plain crossroads do: their geometry meets)
+            let Some(e) = near else { continue };
+            let len = net.lanes[k].length();
+            for o in 0..net.lanes.len() {
+                if o != k && net.lanes[o].turn == 0 && net.lanes[o].next.contains(&e) {
+                    let o_len = net.lanes[o].length();
+                    let meet = |other, at, other_at| crate::traffic::Crossing {
+                        other,
+                        at,
+                        other_at,
+                        merge: true,
+                        before: 3.0,
+                        after: 0.0,
+                        other_before: 3.0,
+                        other_after: 0.0,
+                    };
+                    net.crossings[k].push(meet(o, len, o_len));
+                    net.crossings[o].push(meet(k, o_len, len));
+                }
+            }
+        }
+    }
+    let mut t = traffic(&f, net);
+    t.laws = laws::TrafficLaws::of_country(country).unwrap();
+    let lane = ins[1][1];
+    // (behind a stop line the junction's paths share, when it has one)
+    let line = t.net.lanes[lane]
+        .next
+        .iter()
+        .copied()
+        .find(|&n| t.net.lanes[n].turn == 0 && t.net.lanes[n].length() < 3.0);
+    let from = line.unwrap_or(lane);
+    let turn = t.net.lanes[from]
+        .next
+        .iter()
+        .copied()
+        .find(|&n| t.net.lanes[n].turn == 2)
+        .unwrap();
+    let id = add_car(&mut t, &f, lane, s, 0x51, Some(v));
+    let i = t.cars.iter().position(|c| c.id == id).unwrap();
+    // (the stub crossroads' turns lead nowhere: the car's route ends with its turn)
+    let exit = t.net.lanes[turn].next.first().copied();
+    t.cars[i].state.route = [lane]
+        .into_iter()
+        .chain(line)
+        .chain([turn])
+        .chain(exit)
+        .collect();
+    t.cars[i].state.route_index = 0;
+    t.cars[i].state.planned_next = None;
+    t.cars[i].state.plan_next(&t.net);
+    (f, t, id, turn)
+}
+
+/// Where the map's country lets a car turn right on red (`[openomsi_traffic] us`) it comes
+/// to a halt at the line first and then turns; by OMSI's rules it waits for green.
+#[test]
+fn a_car_turns_right_on_red_only_where_the_law_allows_it_and_after_a_halt() {
+    for (country, turns) in [("us", true), ("omsi", false), ("br", false), ("de", false)] {
+        let (_f, mut t, id, turn) = on_red(country, 100.0, 8.0);
+        let mut halted = false;
+        let mut turned_at = None;
+        for k in 0..(30.0 / super::fixed_step::SIM_DT) as usize {
+            t.tick(super::fixed_step::SIM_DT, None);
+            // (gone at the end of its route)
+            let Some(c) = t.cars.iter().find(|c| c.id == id) else {
+                break;
+            };
+            if c.state.lane == turn && turned_at.is_none() {
+                turned_at = Some(k as f32 * super::fixed_step::SIM_DT);
+            }
+            if turned_at.is_none() && c.state.speed < 0.3 {
+                halted = true;
+            }
+        }
+        assert_eq!(
+            turned_at.is_some(),
+            turns,
+            "{country}: turned at {turned_at:?}"
+        );
+        assert!(halted, "{country}: it came to a halt before the turn");
+    }
+}
+
+/// Greptile on #4943: where the light stands on a short stop line the junction's paths share
+/// (its own turn: none) and the right turn is the path after it, a car still turns on red
+/// after its halt: the movement it takes is judged, not the path the light is on.
+#[test]
+fn a_car_turns_right_on_red_behind_a_shared_stop_line() {
+    let b = Build {
+        stub: true,
+        ..Default::default()
+    };
+    for (country, turns) in [("us", true), ("de", false)] {
+        let (_f, mut t, id, turn) = on_red_at(b, country, 100.0, 8.0);
+        let mut turned = false;
+        for _ in 0..(30.0 / super::fixed_step::SIM_DT) as usize {
+            t.tick(super::fixed_step::SIM_DT, None);
+            let Some(c) = t.cars.iter().find(|c| c.id == id) else {
+                break;
+            };
+            turned |= c.state.lane == turn;
+        }
+        assert_eq!(turned, turns, "{country}");
+    }
+}
+
+/// Thibaut on #4943: the stop-line path the junction's paths share can carry a crosswalk of
+/// its own: somebody on it keeps the car from turning on red, gone it turns.
+#[test]
+fn a_car_turning_on_red_waits_for_somebody_on_the_stop_line_crosswalk() {
+    let b = Build {
+        stub: true,
+        ..Default::default()
+    };
+    let (_f, mut t, id, turn) = on_red_at(b, "us", 100.0, 8.0);
+    let i = t.cars.iter().position(|c| c.id == id).unwrap();
+    let line = t.cars[i].state.route[1];
+    assert!(t.net.lanes[line].length() < 3.0, "a shared stop line");
+    let walk = t.net.lanes.len();
+    t.net.walks[line].push((walk, 1.0, 5.0));
+    let mut turned = false;
+    for k in 0..(40.0 / super::fixed_step::SIM_DT) as usize {
+        let secs = k as f32 * super::fixed_step::SIM_DT;
+        t.walkers = if secs < 25.0 {
+            vec![(walk, 5.0)]
+        } else {
+            Vec::new()
+        };
+        t.tick(super::fixed_step::SIM_DT, None);
+        let Some(c) = t.cars.iter().find(|c| c.id == id) else {
+            break;
+        };
+        if secs > 15.0 && secs < 25.0 {
+            // (the red still holds it: no permission to turn while the walk is in use, not
+            // only the walker's right of way afterwards)
+            assert!(c.light_hold, "the red let it go at {secs:.1} s");
+        }
+        if c.state.lane == turn {
+            assert!(
+                secs >= 25.0,
+                "it turned at {secs:.1} s with somebody on the crosswalk"
+            );
+            turned = true;
+        }
+    }
+    assert!(turned, "it turned once the crosswalk was clear");
+}
+
+/// Turning on red, a car waits for the traffic that has green to go by: one coming on the
+/// road it turns into (southbound, straight on) close enough to arrive within the gap. The
+/// red keeps holding it meanwhile: not only the right of way of the junction behind it.
+#[test]
+fn a_car_turning_on_red_waits_for_the_traffic_that_has_green() {
+    waits_for_the_traffic_that_has_green(Build::default());
+}
+
+/// Greptile on #4943: behind a stop line the junction's paths share (a path that crosses
+/// nothing itself), the gap is looked for on the turn after it: the car still waits.
+#[test]
+fn a_car_turning_on_red_behind_a_shared_stop_line_waits_for_the_traffic_that_has_green() {
+    waits_for_the_traffic_that_has_green(Build {
+        stub: true,
+        ..Default::default()
+    });
+}
+
+fn waits_for_the_traffic_that_has_green(b: Build) {
+    let (f, mut t, id, turn) = on_red_at(b, "us", 145.0, 0.0);
+    let (_, ins) = crossroads(b);
+    let south = ins[2][1];
+    let straight = |l: usize| {
+        t.net.lanes[l]
+            .next
+            .iter()
+            .copied()
+            .find(|&n| t.net.lanes[n].turn == 0)
+            .unwrap()
+    };
+    // (past the stop line, when it has one)
+    let line = straight(south);
+    let through = if b.stub { straight(line) } else { line };
+    let out = t.net.lanes[through].next[0];
+    let other = add_car(&mut t, &f, south, 110.0, 0x77, Some(10.0));
+    // (straight on: through the stop line, when it has one)
+    let o = t.cars.iter_mut().find(|c| c.id == other).unwrap();
+    o.state.route = [south]
+        .into_iter()
+        .chain(b.stub.then_some(line))
+        .chain([through, out])
+        .collect();
+    o.state.route_index = 0;
+    o.state.planned_next = None;
+    o.state.plan_next(&t.net);
+    let mut passed = None;
+    let mut turned = None;
+    for k in 0..(30.0 / super::fixed_step::SIM_DT) as usize {
+        t.tick(super::fixed_step::SIM_DT, None);
+        let at = k as f32 * super::fixed_step::SIM_DT;
+        let c = t.cars.iter().find(|c| c.id == id).unwrap();
+        if c.state.lane == turn && turned.is_none() {
+            turned = Some(at);
+        }
+        let o = t.cars.iter().find(|c| c.id == other);
+        if passed.is_none() && o.is_none_or(|o| o.state.lane == out) {
+            passed = Some(at);
+        }
+        // (the light holds it, not only the right of way at the junction)
+        assert!(
+            passed.is_some() || c.light_hold,
+            "let go of its red at {at:.1} s with the other car still coming"
+        );
+    }
+    let (turned, passed) = (
+        turned.expect("it turned"),
+        passed.expect("the other came by"),
+    );
+    assert!(
+        turned > passed,
+        "it turned at {turned:.1} s, the car with green was through at {passed:.1} s"
+    );
+}
+
+/// Greptile on #4943: turning on red, a car waits for the player's bus that has green as it
+/// waits for a car (`on_red_clear`, `ON_RED_GAP`). The right of way checked after the light
+/// follows the lanes' priority and who came first, not the red: the light has to keep
+/// holding the car while the bus is coming, and it turns only once the bus is through.
+#[test]
+fn a_car_turning_on_red_waits_for_the_players_bus_that_has_green() {
+    let (_f, mut t, id, turn) = on_red("us", 145.0, 0.0);
+    let (_, ins) = crossroads(Build::default());
+    let south = ins[2][1];
+    let through = t.net.lanes[south]
+        .next
+        .iter()
+        .copied()
+        .find(|&n| t.net.lanes[n].turn == 0)
+        .unwrap();
+    let out = t.net.lanes[through].next[0];
+    // the player's bus southbound, straight on, at 10 m/s from 110 m along its lane
+    let path = [south, through, out];
+    let (half_len, v) = (6.0_f32, 10.0_f32);
+    let bus_at = |t: &TrafficSim, d: f32| -> PlayerBox {
+        let mut d = d;
+        for &l in &path {
+            let len = t.net.lanes[l].length();
+            if d <= len || l == out {
+                let (p, h) = t.net.lanes[l].at(d.min(len));
+                return (p, h as f64, half_len, 1.25, v);
+            }
+            d -= len;
+        }
+        unreachable!()
+    };
+    // (by once its middle is on the exit: the two lanes meet at the end of the turn, and
+    // the car may follow it from there, as it follows a car)
+    let clear = t.net.lanes[south].length() + t.net.lanes[through].length();
+    let (mut d, mut turned, mut passed) = (110.0_f32, None, None);
+    for k in 0..(30.0 / super::fixed_step::SIM_DT) as usize {
+        let at = k as f32 * super::fixed_step::SIM_DT;
+        let player = bus_at(&t, d);
+        t.tick(super::fixed_step::SIM_DT, Some(player));
+        d += v * super::fixed_step::SIM_DT;
+        if passed.is_none() && d > clear {
+            passed = Some(at);
+        }
+        let c = t.cars.iter().find(|c| c.id == id).unwrap();
+        if c.state.lane == turn && turned.is_none() {
+            turned = Some(at);
+        }
+        assert!(
+            passed.is_some() || c.light_hold,
+            "let go of its red at {at:.1} s with the player's bus {:.1} m from the crossing",
+            clear - d
+        );
+    }
+    let (turned, passed) = (turned.expect("it turned"), passed.expect("the bus came by"));
+    assert!(
+        turned > passed,
+        "it turned at {turned:.1} s, the player's bus was through at {passed:.1} s"
+    );
+}
