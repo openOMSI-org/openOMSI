@@ -293,6 +293,8 @@ pub struct DriverFigure {
     shown: bool,
     /// Posed at least once (the first pose is settled, not eased in from standing).
     settled: bool,
+    /// Time since the figure was last posed (s), while only the mirrors show it.
+    owed: f32,
     /// How far the seat is slid forward so that the hands reach the rim (m): a figure of
     /// the stock size on the LiAZ's `[drivpos]` sat 0.7 m behind its wheel with its arms
     /// stretched out in the air.
@@ -572,6 +574,7 @@ impl DriverFigure {
             omsi_folded: false,
             shown: false,
             settled: false,
+            owed: 0.0,
             slide: 0.0,
             hands: [Hand::default(); 2],
             hands_placed: false,
@@ -871,6 +874,13 @@ impl DriverFigure {
             );
             return self.update(renderer, scene, v, render, dt, show, mirror_only);
         }
+        self.owed += dt;
+        if mirror_only && !force_visible_in_cab && self.owed < 1.0 / 30.0 && !self.skins.is_empty()
+        {
+            self.place(renderer, scene, v, render);
+            return;
+        }
+        let dt = std::mem::take(&mut self.owed);
         let targets = self.hand_targets(v, dt);
         if let (Some(t), true) = (&targets, omsi_cfg::flags::OMSI_DEBUG_DRIVER.is_set()) {
             log::info!(
