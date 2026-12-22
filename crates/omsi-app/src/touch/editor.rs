@@ -370,10 +370,10 @@ impl App {
             (
                 Do::Reset,
                 "restart_alt",
-                match (edit.selected, edit.sure) {
-                    (Some(_), _) => "Reset",
-                    (None, false) => "Reset all",
-                    (None, true) => "Tap again to reset all",
+                if edit.selected.is_some() {
+                    "Reset"
+                } else {
+                    "Reset all"
                 },
                 edit.sure,
             ),
@@ -405,6 +405,7 @@ impl App {
             })
             .unwrap_or(match edit.selected {
                 Some(_) => "Cab panel",
+                None if edit.sure => "Tap again to reset all",
                 None => "Drag a control to move it, tap it to change it",
             })
             .to_string();
