@@ -1339,9 +1339,7 @@ impl Settings {
         }
         self.passenger_mass_from_old_file(version);
         // Before version 7 the launcher wrote its default `sim_thread=0` for everybody.
-        if version < 7 {
-            self.sim_thread |= Self::default().sim_thread;
-        }
+        self.sim_thread |= version < 7 && Self::default().sim_thread;
     }
 
     /// The settings as the file holds them. The game only ever reads the file - the
