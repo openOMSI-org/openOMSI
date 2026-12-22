@@ -1,7 +1,5 @@
 //! The bus's doors: which keys open which leaves, and the triggers the scripts' doors answer.
 
-use super::*;
-
 pub(crate) use omsi_sim::door_keys::{door_keys, door_trigger_target, trigger_leaves};
 
 /// Which triggers of a door key's group to fire so that its leaves end up together: when
