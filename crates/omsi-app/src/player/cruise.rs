@@ -22,15 +22,15 @@ impl Cruise {
             return (0.0, 0.0);
         }
         let err = self.kmh - kmh;
-        self.integral = (self.integral + err * dt).clamp(-10.0, 30.0);
-        let u = 0.08 * err + 0.03 * self.integral;
-        if err >= 0.0 && u >= 0.0 {
-            (u.min(1.0), 0.0)
-        } else if err < -1.5 {
-            (0.0, (-(err + 1.5) * 0.05).clamp(0.0, 0.4))
-        } else {
-            (0.0, 0.0)
+        let pedal = |integral: f32| 0.08 * err + 0.03 * integral;
+        let integral = (self.integral + err * dt).clamp(-10.0, 30.0);
+        // (at full throttle a larger sum would only be the overshoot to come)
+        if err < 0.0 || pedal(integral) < 1.0 {
+            self.integral = integral;
         }
+        // Let go over 1 km/h above the set speed: cut at once, the throttle went on and off.
+        let throttle = pedal(self.integral).clamp(0.0, 1.0) * (1.0 + err).clamp(0.0, 1.0);
+        (throttle, (-(err + 1.5) * 0.05).clamp(0.0, 0.4))
     }
 
     pub(crate) fn overridden(&mut self) {

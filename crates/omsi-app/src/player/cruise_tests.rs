@@ -23,6 +23,23 @@ fn it_holds_the_speed_on_the_flat_uphill_and_downhill() {
 }
 
 #[test]
+fn the_throttle_holds_still_at_the_set_speed() {
+    let dt = 1.0 / 60.0;
+    for (start, slope) in [(50.0, 0.0), (20.0, 0.0), (40.0, 1.5)] {
+        let (mut c, mut v, mut engine) = (Cruise::new(50.0), start, 0.0);
+        let mut last = None;
+        for k in 0..120 * 60 {
+            let (t, b) = c.pedals(v, dt);
+            engine += (t - engine) * dt / 0.5;
+            v += (engine * 6.0 - b * 25.0 - v * 0.02 - slope) * dt;
+            if let Some(last) = last.replace(t).filter(|_| k > 60 * 60) {
+                assert!((t - last).abs() < 0.01, "from {start}: {last} to {t}");
+            }
+        }
+    }
+}
+
+#[test]
 fn cresting_a_hill_releases_the_throttle() {
     let mut cruise = Cruise::new(50.0);
     for _ in 0..600 {
