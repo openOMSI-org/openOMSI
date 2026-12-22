@@ -626,8 +626,8 @@ impl TrafficSim {
                         .map(|e| e.0),
                 );
             }
-            let net = &self.net;
-            let way = |d: f32| hyp.way_point(net, d);
+            let way = hyp.way(&self.net);
+            let way = |d: f32| way.point(d);
             self.ghost_blocked(i, &way, len, &ts.feet, &skip, &[])
         };
         if let Some(what) = blocked {

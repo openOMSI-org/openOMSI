@@ -966,15 +966,10 @@ impl TrafficSim {
                 .map(|e| e.0)
                 .collect();
             let parked = self.parked_along(i, len + st.front + 2.0);
-            let net = &self.net;
-            if let Some(what) = self.ghost_blocked(
-                i,
-                &|d| hyp.way_point(net, d),
-                len + 1.0,
-                &ts.feet,
-                &skip,
-                &parked,
-            ) {
+            let way = hyp.way(&self.net);
+            if let Some(what) =
+                self.ghost_blocked(i, &|d| way.point(d), len + 1.0, &ts.feet, &skip, &parked)
+            {
                 if ts.debug {
                     log::info!(
                         "t={:.1}: car {} does not move aside for emergency vehicle {}: {what}",
@@ -1078,9 +1073,9 @@ impl TrafficSim {
             let mut hyp = st.clone();
             hyp.lateral_target = off;
             hyp.lateral_ramp = (st.lateral, off, st.odometer, len);
-            let net = &self.net;
+            let way = hyp.way(&self.net);
             if self
-                .ghost_blocked(i, &|d| hyp.way_point(net, d), len, &ts.feet, &[], &[])
+                .ghost_blocked(i, &|d| way.point(d), len, &ts.feet, &[], &[])
                 .is_some()
             {
                 return false;
