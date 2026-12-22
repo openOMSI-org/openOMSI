@@ -10,14 +10,15 @@
 //   Gaussian variance pre-filter on pass 0, inverse-depth plane, normal, contact hit-distance
 //   tightening and variance-guided luminance edge-stopping (sky visibility is filtered with its
 //   own scalar weight);
-// - `cs_gi_upsample`: up to the full picture using bilinear weights guarded by inverse-depth
-//   plane distance and surface normal (falling back to the closest in-depth ray on thin bevels);
-//   a = -1 where no surrounding ray matches the pixel's surface.
+// - `cs_gi_upsample`: up to the full picture using a hardware `textureGather` depth/plane
+//   fast-path and bilinear `t_cur` sample, falling back to depth-weighted bilinear (and
+//   nearest in-depth ray on thin bevels); a = -1 where no surrounding ray matches the pixel.
 // The history's meta (t_out_m): x the view depth, y the frames in it, zw the normal.
 // The moments (t_out_mom): x luma mean, y luma second moment, z mean hit distance, w variance.
 
 @group(0) @binding(12) var t_prev_mom: texture_2d<f32>;
 @group(0) @binding(13) var t_out_mom: texture_storage_2d<rgba16float, write>;
+@group(0) @binding(15) var s_gi_lin: sampler;
 @group(0) @binding(14) var t_motion: texture_2d<f32>;
 
 // (one ray per GI_DIV x GI_DIV pixels, rotating through the block: rt_gi.wgsl `gi_off_at`)
@@ -75,38 +76,12 @@ fn gi_inv_z_grad(q: vec2<i32>, size: vec2<i32>, iz_c: f32) -> vec2<f32> {
     return vec2<f32>(gx, gy);
 }
 
-fn gi_full_inv_z_grad(px: vec2<i32>, size: vec2<i32>, iz_c: f32) -> vec2<f32> {
-    var gx = 0.0;
-    var bx = 1e30;
-    for (var sx = -1; sx <= 1; sx += 2) {
-        let s = px + vec2<i32>(sx, 0);
-        if (s.x >= 0 && s.x < size.x) {
-            let ds = textureLoad(t_depth, s, 0);
-            if (ds > 0.0) {
-                let d = (1.0 / linear_depth(ds) - iz_c) * f32(sx);
-                if (abs(d) < bx) {
-                    bx = abs(d);
-                    gx = d;
-                }
-            }
-        }
-    }
-    var gy = 0.0;
-    var by = 1e30;
-    for (var sy = -1; sy <= 1; sy += 2) {
-        let s = px + vec2<i32>(0, sy);
-        if (s.y >= 0 && s.y < size.y) {
-            let ds = textureLoad(t_depth, s, 0);
-            if (ds > 0.0) {
-                let d = (1.0 / linear_depth(ds) - iz_c) * f32(sy);
-                if (abs(d) < by) {
-                    by = abs(d);
-                    gy = d;
-                }
-            }
-        }
-    }
-    return vec2<f32>(gx, gy);
+fn gi_pow32(x: f32) -> f32 {
+    let x2 = x * x;
+    let x4 = x2 * x2;
+    let x8 = x4 * x4;
+    let x16 = x8 * x8;
+    return x16 * x16;
 }
 
 fn gi_plane_dist(z_c: f32, z_s: f32, iz_c: f32, grad_iz: vec2<f32>, off: vec2<f32>) -> f32 {
@@ -139,23 +114,27 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
     let iz_c = 1.0 / max(m.x, 1e-4);
     let grad_iz = gi_inv_z_grad(q, size, iz_c);
     let plane_tol = 0.08 * m.x + 0.15;
-    var s_sum = vec4<f32>(0.0);
-    var lm1 = 0.0;
-    var lm2 = 0.0;
-    var cnt = 0.0;
+    let z_cut = 0.25 * m.x + 0.6;
+    let l_cur = luma(cur.rgb);
+    var s_sum = cur;
+    var lm1 = l_cur;
+    var lm2 = l_cur * l_cur;
+    var cnt = 1.0;
     for (var j = -1; j <= 1; j++) {
         for (var i = -1; i <= 1; i++) {
+            if (i == 0 && j == 0) {
+                continue;
+            }
             let s = q + vec2<i32>(i, j);
             if (any(s < vec2<i32>(0)) || any(s >= size)) {
                 continue;
             }
             let ms = textureLoad(t_meta, s, 0);
-            if (ms.x <= 0.0) {
+            if (ms.x <= 0.0 || abs(ms.x - m.x) >= z_cut) {
                 continue;
             }
-            let ns = oct_decode(ms.zw);
             let pdist = gi_plane_dist(m.x, ms.x, iz_c, grad_iz, vec2<f32>(f32(i), f32(j)));
-            if (pdist < plane_tol && dot(ns, n) > 0.7) {
+            if (pdist < plane_tol && dot(oct_decode(ms.zw), n) > 0.7) {
                 let cs = textureLoad(t_cur, s, 0);
                 let l = luma(cs.rgb);
                 s_sum += cs;
@@ -271,24 +250,30 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
 }
 
 // 3 x 3 Gaussian pre-filter of temporal variance (SVGF pass 0), kept on the same surface.
-fn gi_filtered_variance(q: vec2<i32>, size: vec2<i32>, iz_c: f32, grad_iz: vec2<f32>, n: vec3<f32>, z: f32) -> f32 {
+fn gi_filtered_variance(q: vec2<i32>, size: vec2<i32>, iz_c: f32, grad_iz: vec2<f32>, n: vec3<f32>, z: f32, var_center: f32) -> f32 {
     let ptol = 0.05 * z + 0.08;
-    var vsum = 0.0;
-    var wsum = 0.0;
+    let z_cut = 0.2 * z + 0.5;
+    var vsum = var_center * 0.25;
+    var wsum = 0.25;
     for (var j = -1; j <= 1; j++) {
+        let wk_y = select(0.5, 0.25, j != 0);
         for (var i = -1; i <= 1; i++) {
+            if (i == 0 && j == 0) {
+                continue;
+            }
             let s = q + vec2<i32>(i, j);
             if (any(s < vec2<i32>(0)) || any(s >= size)) {
                 continue;
             }
             let ms = textureLoad(t_meta, s, 0);
-            if (ms.x <= 0.0) {
+            if (ms.x <= 0.0 || abs(ms.x - z) >= z_cut) {
                 continue;
             }
-            let wk = select(0.5, 0.25, i != 0) * select(0.5, 0.25, j != 0);
             let pdist = gi_plane_dist(z, ms.x, iz_c, grad_iz, vec2<f32>(f32(i), f32(j)));
-            let wg = select(0.0, 1.0, pdist < ptol && dot(oct_decode(ms.zw), n) > 0.75);
-            let w = wk * select(wg, 1.0, i == 0 && j == 0);
+            if (pdist >= ptol || dot(oct_decode(ms.zw), n) <= 0.75) {
+                continue;
+            }
+            let w = select(0.5, 0.25, i != 0) * wk_y;
             vsum += textureLoad(t_prev_mom, s, 0).w * w;
             wsum += w;
         }
@@ -317,47 +302,51 @@ fn cs_gi_atrous(@builtin(global_invocation_id) gid: vec3<u32>) {
     let step = max(i32(pass_step.x), 1);
     var var_c = mom_c.w;
     if (pass_step.y > 0.5) {
-        var_c = gi_filtered_variance(q, size, iz_c, grad_iz, n, m.x);
+        var_c = gi_filtered_variance(q, size, iz_c, grad_iz, n, m.x, mom_c.w);
     }
     let lc = luma(c.rgb);
     // Relative luminance floor preserves smooth sunlight gradients while variance controls noise.
-    let phi_l = 4.0 * sqrt(max(var_c, 0.0)) + 0.04 * max(lc, 0.0) + 1e-3;
-    let plane_tol = 0.02 * m.x + 0.04;
+    let inv_phi_l = -1.0 / (4.0 * sqrt(max(var_c, 0.0)) + 0.04 * max(lc, 0.0) + 1e-3);
+    let inv_ptol = -1.0 / (0.02 * m.x + 0.04);
     let z_cut = 0.2 * m.x + 0.5;
     // Contact-preserving tightening (ReBLUR-style): crevices with short hit distance blur less.
-    let hit_scale = select(1.0, clamp(mom_c.z / 1.5, 0.35, 1.0), step >= 4);
+    let contact_k = select(0.0, -(1.0 - clamp(mom_c.z / 1.5, 0.35, 1.0)) * 0.7, step >= 4);
     let k = array<f32, 2>(0.5, 0.25);
-    var rgb_sum = vec3<f32>(0.0);
-    var wsum = 0.0;
-    var vsum = 0.0;
-    var sky_sum = 0.0;
-    var sky_wsum = 0.0;
+    var rgb_sum = c.rgb * 0.25;
+    var wsum = 0.25;
+    var vsum = mom_c.w * 0.0625;
+    var sky_sum = c.a * 0.25;
+    var sky_wsum = 0.25;
     for (var j = -1; j <= 1; j++) {
+        let kj = k[abs(j)];
         for (var i = -1; i <= 1; i++) {
+            if (i == 0 && j == 0) {
+                continue;
+            }
             let s = q + vec2<i32>(i, j) * step;
             if (any(s < vec2<i32>(0)) || any(s >= size)) {
                 continue;
             }
             let ms = textureLoad(t_meta, s, 0);
-            if (ms.x <= 0.0) {
+            if (ms.x <= 0.0 || abs(ms.x - m.x) >= z_cut) {
+                continue;
+            }
+            let nd = dot(oct_decode(ms.zw), n);
+            if (nd <= 0.25) {
                 continue;
             }
             let cs = textureLoad(t_cur, s, 0);
             let vs = textureLoad(t_prev_mom, s, 0).w;
             let pdist = gi_plane_dist(m.x, ms.x, iz_c, grad_iz, vec2<f32>(f32(i * step), f32(j * step)));
-            let w_plane = select(0.0, exp(-pdist / plane_tol), abs(ms.x - m.x) < z_cut);
-            let w_normal = pow(max(dot(oct_decode(ms.zw), n), 0.0), 32.0);
             let r2 = f32(i * i + j * j);
-            let w_contact = select(1.0, exp(-r2 * (1.0 - hit_scale) * 0.7), step >= 4);
-            let w_space = k[abs(i)] * k[abs(j)] * w_contact;
-            let w_geom = w_space * select(w_plane * w_normal, 1.0, i == 0 && j == 0);
-            let w_luma = select(exp(-abs(luma(cs.rgb) - lc) / phi_l), 1.0, i == 0 && j == 0);
-            let w = w_geom * w_luma;
+            let geom_ex = pdist * inv_ptol + r2 * contact_k;
+            let w_geom = (k[abs(i)] * kj * gi_pow32(nd)) * exp(geom_ex);
+            let w = w_geom * exp(abs(luma(cs.rgb) - lc) * inv_phi_l);
             rgb_sum += cs.rgb * w;
             vsum += vs * w * w;
             wsum += w;
             // Filter sky visibility independently of bounced irradiance hue/brightness.
-            let w_sky = w_geom * select(exp(-abs(cs.a - c.a) / 0.35), 1.0, i == 0 && j == 0);
+            let w_sky = w_geom * exp(-abs(cs.a - c.a) * (1.0 / 0.35));
             sky_sum += cs.a * w_sky;
             sky_wsum += w_sky;
         }
@@ -372,7 +361,8 @@ fn cs_gi_atrous(@builtin(global_invocation_id) gid: vec3<u32>) {
 @compute @workgroup_size(8, 8)
 fn cs_gi_upsample(@builtin(global_invocation_id) gid: vec3<u32>) {
     let px = vec2<i32>(gid.xy);
-    if (f32(px.x) >= p.size.x || f32(px.y) >= p.size.y) {
+    let full_size = vec2<i32>(p.size.xy);
+    if (px.x >= full_size.x || px.y >= full_size.y) {
         return;
     }
     let depth = textureLoad(t_depth, px, 0);
@@ -380,25 +370,80 @@ fn cs_gi_upsample(@builtin(global_invocation_id) gid: vec3<u32>) {
         textureStore(t_out, px, vec4<f32>(0.0, 0.0, 0.0, -1.0));
         return;
     }
-    let uv = (vec2<f32>(px) + vec2<f32>(0.5)) * p.size.zw;
-    let world = world_pos(uv, depth);
-    let n = depth_normal(px, world, depth);
     let z = linear_depth(depth);
-    let iz_c = 1.0 / max(z, 1e-4);
-    let grad_iz = gi_full_inv_z_grad(px, vec2<i32>(p.size.xy), iz_c);
     let size = vec2<i32>(textureDimensions(t_cur));
+    let inv_size = 1.0 / vec2<f32>(size);
     let cur_off = select(vec2<i32>(GI_OFF), gi_off_at(u32(p.eye.w)), p.temporal.x > 0.5);
     let f = (vec2<f32>(px) - vec2<f32>(cur_off)) / f32(GI_DIV);
     let b = vec2<i32>(floor(f));
     let fr = f - floor(f);
     let tol = 0.02 * z + 0.04;
-    let z_cut = 0.1 * z + 0.15;
+    // Fast path: gather the four surrounding ray depths in one op and sample `t_cur` with a
+    // single hardware bilinear fetch when all four match the pixel's depth or 1 / z plane.
+    // (Corners are already separated by `cs_gi_atrous`'s pow32 normal + plane weights.)
+    if (b.x >= 0 && b.y >= 0 && b.x + 1 < size.x && b.y + 1 < size.y) {
+        let uv_g = (vec2<f32>(b) + vec2<f32>(1.0)) * inv_size;
+        let zs = textureGather(0, t_meta, s_gi_lin, uv_g); // w=00, z=10, x=01, y=11
+        let d_vec = vec4<f32>(zs.w, zs.z, zs.x, zs.y);
+        let valid = d_vec > vec4<f32>(0.0);
+        if (all(valid)) {
+            let max_dz = max(max(abs(d_vec.x - z), abs(d_vec.y - z)), max(abs(d_vec.z - z), abs(d_vec.w - z)));
+            let z_cut = 0.25 * z + 0.4;
+            let iz_top = mix(1.0 / d_vec.x, 1.0 / d_vec.y, fr.x);
+            let iz_bot = mix(1.0 / d_vec.z, 1.0 / d_vec.w, fr.x);
+            if (max_dz < tol || (max_dz < z_cut && abs(1.0 - z * mix(iz_top, iz_bot, fr.y)) * z < tol)) {
+                let uv_c = (f + vec2<f32>(0.5)) * inv_size;
+                textureStore(t_out, px, textureSampleLevel(t_cur, s_gi_lin, uv_c, 0.0));
+                return;
+            }
+        }
+        let dz = abs(d_vec - vec4<f32>(z));
+        let wb = vec4<f32>(
+            (1.0 - fr.x) * (1.0 - fr.y),
+            fr.x * (1.0 - fr.y),
+            (1.0 - fr.x) * fr.y,
+            fr.x * fr.y,
+        ) + vec4<f32>(1e-3);
+        let wd = wb
+            * (vec4<f32>(1.0) - smoothstep(vec4<f32>(0.0), vec4<f32>(tol), dz))
+            * select(vec4<f32>(0.0), vec4<f32>(1.0), valid);
+        let wsum = wd.x + wd.y + wd.z + wd.w;
+        var out = vec4<f32>(0.0, 0.0, 0.0, -1.0);
+        if (wsum > 0.02) {
+            var acc = vec4<f32>(0.0);
+            if (wd.x > 1e-4) {
+                acc += textureLoad(t_cur, b, 0) * wd.x;
+            }
+            if (wd.y > 1e-4) {
+                acc += textureLoad(t_cur, b + vec2<i32>(1, 0), 0) * wd.y;
+            }
+            if (wd.z > 1e-4) {
+                acc += textureLoad(t_cur, b + vec2<i32>(0, 1), 0) * wd.z;
+            }
+            if (wd.w > 1e-4) {
+                acc += textureLoad(t_cur, b + vec2<i32>(1, 1), 0) * wd.w;
+            }
+            out = acc / wsum;
+        } else {
+            let err = select(vec4<f32>(1e9), dz, valid);
+            let m0 = min(err.x, err.y);
+            let m1 = min(err.z, err.w);
+            if (min(m0, m1) < tol * 3.0) {
+                let off = select(
+                    select(vec2<i32>(0, 1), vec2<i32>(1, 1), err.w <= err.z),
+                    select(vec2<i32>(0, 0), vec2<i32>(1, 0), err.y <= err.x),
+                    m0 <= m1,
+                );
+                out = textureLoad(t_cur, b + off, 0);
+            }
+        }
+        textureStore(t_out, px, out);
+        return;
+    }
     var sum = vec4<f32>(0.0);
     var wsum = 0.0;
     var best = vec4<f32>(0.0, 0.0, 0.0, -1.0);
-    var best_score = 0.0;
-    // Four surrounding rays on this frame's grid, weighted by bilinear position, inverse-depth
-    // plane distance and surface normal so bounced light does not bleed across 90-degree corners.
+    var best_d = tol * 3.0;
     for (var j = 0; j <= 1; j++) {
         for (var i = 0; i <= 1; i++) {
             let s = clamp(b + vec2<i32>(i, j), vec2<i32>(0), size - vec2<i32>(1));
@@ -407,34 +452,18 @@ fn cs_gi_upsample(@builtin(global_invocation_id) gid: vec3<u32>) {
                 continue;
             }
             let dz = abs(ms.x - z);
-            let ns = oct_decode(ms.zw);
-            let nd = dot(ns, n);
-            let c = textureLoad(t_cur, s, 0);
-            // Prefer normal-aligned fallback rays, while allowing close-depth fallback on thin
-            // bevels and poles where none of the 4 surrounding rays share the pixel's exact normal.
-            if (dz < tol * 3.0) {
-                let score = select(0.5 * exp(-dz / tol), 1.0 + nd * exp(-dz / tol), nd > 0.35);
-                if (score > best_score) {
-                    best_score = score;
-                    best = c;
-                }
-            }
-            if (dz > z_cut || nd <= 0.0) {
+            if (dz >= best_d && dz >= tol) {
                 continue;
             }
-            let sp = gi_cell_px(s, cur_off);
-            let pdist = gi_plane_dist(z, ms.x, iz_c, grad_iz, vec2<f32>(sp - px));
-            let w_bilin = select(1.0 - fr.x, fr.x, i == 1) * select(1.0 - fr.y, fr.y, j == 1) + 1e-3;
-            let w_plane = exp(-pdist / tol);
-            let w_normal = pow(nd, 16.0);
-            let w = w_bilin * w_plane * w_normal;
+            let c = textureLoad(t_cur, s, 0);
+            if (dz < best_d) {
+                best_d = dz;
+                best = c;
+            }
+            let w = (select(1.0 - fr.x, fr.x, i == 1) * select(1.0 - fr.y, fr.y, j == 1) + 1e-3) * (1.0 - smoothstep(0.0, tol, dz));
             sum += c * w;
             wsum += w;
         }
     }
-    var out = best;
-    if (wsum > 0.02) {
-        out = sum / wsum;
-    }
-    textureStore(t_out, px, out);
+    textureStore(t_out, px, select(best, sum / wsum, wsum > 0.02));
 }

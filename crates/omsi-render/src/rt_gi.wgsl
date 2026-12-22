@@ -48,20 +48,21 @@ fn gi_off_at(frame_i: u32) -> vec2<i32> {
 
 // 8 x 8 toroidal void-and-cluster rank paired with R2 temporal progression so neighbouring
 // quarter-res rays spread evenly over the hemisphere instead of clumping like white noise.
+const GI_BN_TABLE: array<u32, 64> = array<u32, 64>(
+    0u, 51u, 11u, 60u, 2u, 49u, 8u, 62u,
+    24u, 36u, 20u, 40u, 27u, 38u, 22u, 42u,
+    15u, 58u, 4u, 52u, 13u, 57u, 6u, 54u,
+    16u, 44u, 30u, 34u, 18u, 46u, 29u, 32u,
+    3u, 48u, 9u, 63u, 1u, 50u, 10u, 61u,
+    26u, 39u, 23u, 43u, 25u, 37u, 21u, 41u,
+    12u, 56u, 7u, 55u, 14u, 59u, 5u, 53u,
+    19u, 47u, 28u, 33u, 17u, 45u, 31u, 35u,
+);
+
 fn gi_bn_rank(cell: vec2<i32>) -> f32 {
-    var table = array<u32, 64>(
-        0u, 51u, 11u, 60u, 2u, 49u, 8u, 62u,
-        24u, 36u, 20u, 40u, 27u, 38u, 22u, 42u,
-        15u, 58u, 4u, 52u, 13u, 57u, 6u, 54u,
-        16u, 44u, 30u, 34u, 18u, 46u, 29u, 32u,
-        3u, 48u, 9u, 63u, 1u, 50u, 10u, 61u,
-        26u, 39u, 23u, 43u, 25u, 37u, 21u, 41u,
-        12u, 56u, 7u, 55u, 14u, 59u, 5u, 53u,
-        19u, 47u, 28u, 33u, 17u, 45u, 31u, 35u,
-    );
     let x = u32(cell.x) & 7u;
     let y = u32(cell.y) & 7u;
-    return (f32(table[y * 8u + x]) + 0.5) / 64.0;
+    return (f32(GI_BN_TABLE[y * 8u + x]) + 0.5) / 64.0;
 }
 
 fn gi_noise(hp: vec2<i32>) -> vec2<f32> {
@@ -305,7 +306,7 @@ fn cs_gi(@builtin(global_invocation_id) gid: vec3<u32>) {
     let uv = (vec2<f32>(px) + vec2<f32>(0.5)) * p.size.zw;
     let world = world_pos(uv, depth);
     let dist = length(world - p.eye.xyz);
-    let clip_w = (p.view_proj * vec4<f32>(world, 1.0)).w;
+    let clip_w = linear_depth(depth);
     let n = depth_normal(px, world, depth);
     // (towards the end of its reach the traced light hands over to the main pass's own)
     let fade = 1.0 - smoothstep(0.75 * p.gi.z, p.gi.z, dist);
@@ -335,7 +336,7 @@ fn cs_gi(@builtin(global_invocation_id) gid: vec3<u32>) {
         let sample = gi_ray(o, d, vec3<u32>(vec2<u32>(hp), u32(p.eye.w) * 16u + k));
         var s = sample.light_sky;
         hit_sum += sample.hit_t;
-        let lum = dot(s.rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
+        let lum = dot(s.rgb, lw);
         // (the sky this ray saw, weighted by the sky's light its way)
         let sky = s.a * dot(sh_irradiance(d), lw) / open;
         s = vec4<f32>(s.rgb * min(1.0, cap / max(lum, 1e-6)), sky);
@@ -350,8 +351,8 @@ fn cs_gi(@builtin(global_invocation_id) gid: vec3<u32>) {
 }
 
 // After the main pass: the picture at the rays' size for the next frame's rays (`gi_seen`) -
-// a depth-aware box downsample of the 4 x 4 block (four 2 x 2 bilinear taps, rejecting sky and
-// depth-mismatched quads so specular highlights and edges do not alias into the bounce loop).
+// one hardware 2 x 2 bilinear tap at the exact center of the 4 x 4 block (un-exposed) and its
+// linear view depth.
 @compute @workgroup_size(8, 8)
 fn cs_gi_capture(@builtin(global_invocation_id) gid: vec3<u32>) {
     let hp = vec2<i32>(gid.xy);
@@ -368,28 +369,9 @@ fn cs_gi_capture(@builtin(global_invocation_id) gid: vec3<u32>) {
         return;
     }
     let lin0 = linear_depth(depth);
-    let tol = 0.12 * lin0 + 0.35;
     let inv_exp = 1.0 / max(enh.exposure.x, 1e-6);
-    var col = vec3<f32>(0.0);
-    var wsum = 0.0;
-    for (var j = 0; j < 2; j++) {
-        for (var i = 0; i < 2; i++) {
-            let corner = base + vec2<i32>(i * 2, j * 2);
-            let qp = clamp(corner + vec2<i32>(1, 1), vec2<i32>(0), size - vec2<i32>(1));
-            let dq = textureLoad(t_depth, qp, 0);
-            if (dq > 0.0 && abs(linear_depth(dq) - lin0) < tol) {
-                // (pixel centers sit at k + 0.5, so k + 1.0 hits the exact midpoint of the 2 x 2 quad)
-                let uv = clamp(vec2<f32>(corner + vec2<i32>(1, 1)), vec2<f32>(0.5), p.size.xy - vec2<f32>(0.5)) * p.size.zw;
-                col += finite(textureSampleLevel(t_scene, s_lin, uv, 0.0).rgb * inv_exp);
-                wsum += 1.0;
-            }
-        }
-    }
-    let c = select(
-        finite(textureSampleLevel(t_scene, s_lin, (vec2<f32>(px) + vec2<f32>(0.5)) * p.size.zw, 0.0).rgb * inv_exp),
-        col / max(wsum, 1.0),
-        wsum > 0.5,
-    );
-    let world = world_pos((vec2<f32>(px) + vec2<f32>(0.5)) * p.size.zw, depth);
-    textureStore(t_out, hp, vec4<f32>(finite(c), (p.view_proj * vec4<f32>(world, 1.0)).w));
+    // (pixel centers sit at k + 0.5, so base + 2.0 hits the exact midpoint of the center 2 x 2)
+    let uv = clamp(vec2<f32>(base + vec2<i32>(GI_OFF)), vec2<f32>(0.5), p.size.xy - vec2<f32>(0.5)) * p.size.zw;
+    let c = textureSampleLevel(t_scene, s_lin, uv, 0.0).rgb * inv_exp;
+    textureStore(t_out, hp, vec4<f32>(finite(c), lin0));
 }

@@ -153,8 +153,8 @@ impl GiPipes {
             entries: &[
                 params,
                 texture_entry(2, wgpu::TextureSampleType::Depth),
-                texture_entry(5, unfilt),
-                texture_entry(6, unfilt),
+                texture_entry(5, filt),
+                texture_entry(6, filt),
                 texture_entry(7, unfilt),
                 texture_entry(8, unfilt),
                 storage_texture(9),
@@ -172,6 +172,12 @@ impl GiPipes {
                 texture_entry(12, unfilt),
                 storage_texture(13),
                 texture_entry(14, unfilt),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 15,
+                    visibility: wgpu::ShaderStages::COMPUTE,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
             ],
         });
         let capture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -499,6 +505,10 @@ impl Renderer {
                         view(12, prev_mom),
                         view(13, out_mom),
                         view(14, motion),
+                        wgpu::BindGroupEntry {
+                            binding: 15,
+                            resource: wgpu::BindingResource::Sampler(&self.tone.lin_sampler),
+                        },
                     ],
                 })
             };
