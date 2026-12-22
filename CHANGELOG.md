@@ -107,6 +107,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   ([#4922](https://github.com/openOMSI-org/openOMSI/issues/4922)).
 - **The OMSI 2 folder chosen in setup.exe counts when its path has accents or Cyrillic letters**;
   a folder noted by an older installer is read too.
+- **Updates**: releases from 0.3.60 on are checked against their signed list also when going back.
 
 - **Online sessions no longer depend on Cloudflare's free quick tunnels alone**: when the address of
   a host's quick tunnel does not answer, as for everybody on 15 December 2026, the game opens a
