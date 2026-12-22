@@ -30,6 +30,7 @@ The machine also has its own security log. It notes the address of whoever tries
 - The relay runs without administrator rights and cannot read the rest of the machine.
 - It passes on openOMSI sessions only. It cannot be used as a proxy or a VPN.
 - An address must prove that it is real before the relay opens a session for it or lets it into one, so the relay is of little use for attacking somebody else.
+- Only the host that opened a session can move or close it on the relay. Its messages are signed, and a copy of one is refused.
 - Sessions, players and speed are limited for each address.
 - The machine accepts administrator logins by key only, and installs security updates by itself.
 

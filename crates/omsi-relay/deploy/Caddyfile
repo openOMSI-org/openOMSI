@@ -1,4 +1,8 @@
 {
+	# No HTTP/3: 443/udp is closed, only the WebSocket fallback comes here.
+	servers {
+		protocols h1 h2
+	}
 	# A failed request is otherwise logged with the player's address.
 	log default {
 		exclude http.log.error

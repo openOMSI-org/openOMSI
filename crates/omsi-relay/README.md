@@ -12,10 +12,20 @@ player ── https /s/<id>-<port>/ws ┘
 * `src/server.rs`: the relay (`omsi-relay`). `src/agent.rs`: the host's side, used by the game
   (`omsi_net::tunnel::Tunnel::start_relay`) and by `relay-agent`, which puts a running dedicated
   server on the relay: `relay-agent relay.openomsi.net:27000 27015 27025`.
-* **Old games join too.** The host posts the web address as it posts a tunnel's. A game that knows
-  the relay reads the port from it and tries UDP first.
-* **A restart is not noticed much.** A session's token comes from its id, its port and the relay's
+* **The host posts the web address** as it posts a tunnel's. The joining game reads the port from it
+  and tries UDP first.
+* **A restart is not noticed much.** A session's key comes from its id, its port and the relay's
   secret, so a host gets the same port back within a second, and its players go on.
+* **Only its host steers a session** (`src/auth.rs`). The session's key reaches the host encrypted
+  (X25519, ChaCha20-Poly1305) and is never sent readable. Every datagram of the host (data,
+  keepalive, close) has a counter and an HMAC-SHA256 tag of 64 bits, and counts once. The tag's key
+  is made anew each time the session is taken back, so nothing recorded before works after. A host
+  at a new address must prove the key, bound to a cookie for that address: a signed datagram from
+  elsewhere moves nothing.
+* **What that does not cover.** The host does not check whose relay it talks to. Somebody who can
+  *change* the traffic between a host and the relay, not only read it, can stand in for the relay
+  when a session opens, or cut the session off. The relay's own messages to the host are not signed.
+  None of this opens the game's datagrams, which are encrypted between player and host.
 * **Only the game.** A player's first datagram is a `HELLO|`, a TCP connection begins with
   `OMSIMODS/`, and of the web gateway only the pages a joining game reads are passed on.
 * **A place is for who answers.** A new player's address gets a challenge (`RELAY|...`) and takes a

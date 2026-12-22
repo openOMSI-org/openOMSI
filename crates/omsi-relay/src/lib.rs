@@ -2,6 +2,7 @@
 //! `server` runs on the relay, `agent` beside the hosting game.
 
 pub mod agent;
+pub mod auth;
 pub mod proto;
 #[cfg(all(unix, feature = "server"))]
 pub mod server;

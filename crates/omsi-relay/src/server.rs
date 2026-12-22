@@ -1,5 +1,6 @@
+use crate::auth::{self, Checker, Pair};
 use crate::proto::{self, *};
-use hmac::{Hmac, KeyInit, Mac};
+use ring::hmac;
 use std::collections::HashMap;
 use std::io;
 use std::net::{IpAddr, Ipv6Addr, SocketAddr};
@@ -112,8 +113,17 @@ struct Peers {
     next: u16,
 }
 
+/// The host's part of a session, made anew each time it takes the session back.
+struct Control {
+    checker: Checker,
+    turn: u32,
+    /// The answer to its HELLO, for when it was lost.
+    opened: Vec<u8>,
+}
+
 struct Session {
     grant: Grant,
+    control: Mutex<Control>,
     owner: IpAddr,
     started: Instant,
     udp: UdpSocket,
@@ -132,10 +142,9 @@ struct Session {
 
 pub struct Relay {
     cfg: Config,
-    secret: [u8; 32],
+    secret: hmac::Key,
     control: UdpSocket,
-    sessions: Mutex<HashMap<Token, Arc<Session>>>,
-    by_id: Mutex<HashMap<Id, Arc<Session>>>,
+    sessions: Mutex<HashMap<Id, Arc<Session>>>,
     next_port: AtomicU16,
     used: AtomicU64,
     month: Mutex<u32>,
@@ -185,6 +194,24 @@ fn udp_socket(ip: IpAddr, port: u16) -> io::Result<UdpSocket> {
     UdpSocket::from_std(s.into())
 }
 
+/// A new key for the host's datagrams, and the session's key encrypted for the host alone.
+fn control(h: &Hello, g: &Grant) -> Option<Control> {
+    let pair = Pair::new()?;
+    let public = pair.public;
+    let sealed = pair.seal(&h.public, &g.key, &Opened::about(&g.id, g.port))?;
+    let opened = Opened {
+        id: g.id,
+        port: g.port,
+        public,
+        sealed,
+    };
+    Some(Control {
+        checker: Checker::new(auth::control_key(&g.key, &h.nonce, &h.public, &public)),
+        turn: h.resume.map_or(0, |r| r.turn),
+        opened: opened.write(),
+    })
+}
+
 impl Relay {
     pub fn bind(cfg: Config) -> io::Result<Arc<Relay>> {
         let mut secret = proto::random::<32>();
@@ -223,9 +250,8 @@ impl Relay {
             control: udp_socket(cfg.listen, cfg.control)?,
             next_port: AtomicU16::new(*cfg.ports.start()),
             cfg,
-            secret,
+            secret: auth::hmac_key(&secret),
             sessions: Default::default(),
-            by_id: Default::default(),
             used: AtomicU64::new(used),
             month: Mutex::new(month),
             dropped: AtomicU64::new(0),
@@ -265,13 +291,7 @@ impl Relay {
     }
 
     fn mac<const N: usize>(&self, parts: &[&[u8]]) -> [u8; N] {
-        let mut m = Hmac::<sha2::Sha256>::new_from_slice(&self.secret).expect("any key length");
-        for p in parts {
-            m.update(&(p.len() as u32).to_be_bytes());
-            m.update(p);
-        }
-        let out = m.finalize().into_bytes();
-        std::array::from_fn(|i| out[i])
+        auth::mac(&self.secret, parts)
     }
 
     fn cookie(&self, from: SocketAddr, nonce: &[u8; 8], epoch: u64) -> [u8; 16] {
@@ -293,8 +313,8 @@ impl Relay {
         [CHALLENGE, hex(&mac).as_bytes()].concat()
     }
 
-    fn token(&self, id: &Id, port: u16) -> Token {
-        self.mac(&[b"token", id, &port.to_be_bytes()])
+    fn key(&self, id: &Id, port: u16) -> Key {
+        self.mac(&[b"key", id, &port.to_be_bytes()])
     }
 
     fn count(&self, s: &Session, n: usize) {
@@ -302,8 +322,8 @@ impl Relay {
         self.used.fetch_add(2 * n as u64, Relaxed);
     }
 
-    fn session(&self, t: &Token) -> Option<Arc<Session>> {
-        lock(&self.sessions).get(t).cloned()
+    fn session(&self, id: &Id) -> Option<Arc<Session>> {
+        lock(&self.sessions).get(id).cloned()
     }
 
     async fn control_loop(self: Arc<Self>) -> io::Result<()> {
@@ -320,18 +340,22 @@ impl Relay {
                 self.hello(n, b, from).await;
                 continue;
             }
-            let Some(token) = take::<16>(&mut b) else {
+            let Some(id) = take(&mut b) else {
                 continue;
             };
-            let Some(s) = self.session(&token) else {
+            // (a host at a new address proves it with a HELLO: what it signed could be sent on
+            // by somebody else)
+            let s = self.session(&id).filter(|s| lock(&s.host).0 == from);
+            let Some(s) = s else {
                 if matches!(kind, KEEPALIVE | HOST_DATA) {
                     let _ = self.control.try_send_to(&head(GONE), from);
                 }
                 continue;
             };
-            if matches!(kind, KEEPALIVE | HOST_DATA) {
-                *lock(&s.host) = (from, Instant::now());
-            }
+            let Some(mut b) = lock(&s.control).checker.check(kind, b) else {
+                continue;
+            };
+            lock(&s.host).1 = Instant::now();
             match kind {
                 KEEPALIVE => {
                     let _ = self.control.try_send_to(&head(ALIVE), from);
@@ -398,17 +422,30 @@ impl Relay {
             let _ = self.control.try_send_to(&v, from);
             return;
         }
-        let resume = h
-            .resume
-            .filter(|g| self.cfg.ports.contains(&g.port) && self.token(&g.id, g.port) == g.token);
+        let resume = h.resume.filter(|r| {
+            let key = self.key(&r.id, r.port);
+            self.cfg.ports.contains(&r.port)
+                && auth::same(&h.proof(&key, &r.id, r.port, r.turn), &r.proof)
+        });
         // (the id comes from the question: asked again, its answer lost, it is the same session)
         let id = resume.map_or_else(
             || self.mac(&[b"id", from.to_string().as_bytes(), &h.nonce]),
-            |g| g.id,
+            |r| r.id,
         );
-        if let Some(s) = lock(&self.by_id).get(&id).cloned() {
-            *lock(&s.host) = (from, Instant::now());
-            let _ = self.control.try_send_to(&opened(&s.grant), from);
+        if let Some(s) = self.session(&id) {
+            let mut c = lock(&s.control);
+            if let Some(r) = resume {
+                if r.turn > c.turn {
+                    let Some(new) = control(&h, &s.grant) else {
+                        return;
+                    };
+                    *c = new;
+                } else if r.turn < c.turn {
+                    return;
+                }
+                *lock(&s.host) = (from, Instant::now());
+            }
+            let _ = self.control.try_send_to(&c.opened, from);
             return;
         }
         let owner = source(from);
@@ -422,10 +459,10 @@ impl Relay {
         if resume.is_none() && self.used.load(Relaxed) > self.cfg.monthly / 10 * 9 {
             return refuse(3);
         }
-        match self.open(id, resume.map(|g| g.port), owner, from).await {
+        match self.open(&h, id, resume.map(|r| r.port), owner, from).await {
             Some(s) => {
                 eprintln!("session {} open on port {}", hex(&id[..3]), s.grant.port);
-                let _ = self.control.try_send_to(&opened(&s.grant), from);
+                let _ = self.control.try_send_to(&lock(&s.control).opened, from);
             }
             None => refuse(1),
         }
@@ -433,6 +470,7 @@ impl Relay {
 
     async fn open(
         self: &Arc<Self>,
+        h: &Hello,
         id: Id,
         wanted: Option<u16>,
         owner: IpAddr,
@@ -451,12 +489,14 @@ impl Relay {
             let Ok(tcp) = TcpListener::bind((self.cfg.listen, port)).await else {
                 continue;
             };
+            let grant = Grant {
+                key: self.key(&id, port),
+                id,
+                port,
+            };
             let s = Arc::new(Session {
-                grant: Grant {
-                    token: self.token(&id, port),
-                    id,
-                    port,
-                },
+                grant,
+                control: Mutex::new(control(h, &grant)?),
                 owner,
                 started: Instant::now(),
                 udp,
@@ -475,8 +515,7 @@ impl Relay {
                 tasks: Default::default(),
                 alive: Semaphore::new(0),
             });
-            lock(&self.sessions).insert(s.grant.token, s.clone());
-            lock(&self.by_id).insert(id, s.clone());
+            lock(&self.sessions).insert(id, s.clone());
             let a = tokio::spawn(self.clone().peer_loop(s.clone())).abort_handle();
             let b = tokio::spawn(self.clone().file_loop(s.clone(), tcp)).abort_handle();
             lock(&s.tasks).extend([a, b]);
@@ -486,8 +525,7 @@ impl Relay {
     }
 
     fn close(&self, s: &Session, why: &str) {
-        lock(&self.sessions).remove(&s.grant.token);
-        lock(&self.by_id).remove(&s.grant.id);
+        lock(&self.sessions).remove(&s.grant.id);
         for t in lock(&s.tasks).drain(..) {
             t.abort();
         }
@@ -639,7 +677,7 @@ impl Relay {
             let me = self.clone();
             tokio::spawn(async move {
                 let _place = place;
-                let mut b = [0u8; 28];
+                let mut b = [0u8; 36];
                 if !matches!(
                     timeout(Duration::from_secs(5), c.read_exact(&mut b)).await,
                     Ok(Ok(_))
@@ -650,12 +688,18 @@ impl Relay {
                 if take::<4>(&mut r) != Some(*STREAM_MAGIC) {
                     return;
                 }
-                let (Some(token), Some(id)) = (take(&mut r), take(&mut r).map(u64::from_be_bytes))
-                else {
+                let (Some(session), Some(id), Some(tag)) = (
+                    take(&mut r),
+                    take(&mut r).map(u64::from_be_bytes),
+                    take::<16>(&mut r),
+                ) else {
                     return;
                 };
                 if let Some(tx) = me
-                    .session(&token)
+                    .session(&session)
+                    .filter(|s| {
+                        auth::same(&auth::stream_tag(&lock(&s.control).checker.key, id), &tag)
+                    })
                     .and_then(|s| lock(&s.waiting).remove(&id))
                 {
                     let _ = tx.send(c);
@@ -746,7 +790,7 @@ impl Relay {
                 // (`<session>-<port>`: the port is for the joining game, `agent::udp_of`)
                 let id = id.split('-').next().unwrap_or(id);
                 let known = ["ws", "tcp", "status", "icon.png", "players", "buses"].contains(&page);
-                let s = lock(&self.by_id)
+                let s = lock(&self.sessions)
                     .values()
                     .find(|s| hex(&s.grant.id) == id)
                     .cloned();

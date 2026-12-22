@@ -1,6 +1,7 @@
 //! The host's side: keeps a session on the relay and gives every player that comes through it a
 //! socket of its own on 127.0.0.1, so the game sees them as players at different addresses.
 
+use crate::auth::{self, Pair, Signer};
 use crate::proto::{self, *};
 use std::any::Any;
 use std::collections::{HashMap, HashSet};
@@ -105,7 +106,8 @@ impl Agent {
             state: state.clone(),
             stop: stop.clone(),
             grant: None,
-            token: Arc::new(Mutex::new([0; 16])),
+            turn: 0,
+            signer: Default::default(),
             players: HashMap::new(),
             streams: HashSet::new(),
         };
@@ -132,7 +134,9 @@ struct Run {
     state: Arc<Mutex<State>>,
     stop: Arc<AtomicBool>,
     grant: Option<Grant>,
-    token: Arc<Mutex<Token>>,
+    /// How often the session was taken back.
+    turn: u32,
+    signer: Arc<Mutex<Option<Signer>>>,
     players: HashMap<u16, Player>,
     streams: HashSet<u64>,
 }
@@ -142,24 +146,70 @@ impl Run {
         *self.state.lock().unwrap_or_else(|e| e.into_inner()) = s;
     }
 
-    fn run(mut self) {
-        let mut buf = [0u8; 2048];
-        let mut hello = Hello {
+    fn sign(&self, kind: u8, body: &[u8]) {
+        signed(&self.signer, &self.socket, kind, body);
+    }
+
+    /// The HELLO for a session: the one it had, or a new one.
+    fn hello(&mut self) -> Asking {
+        let hello = Hello {
             nonce: proto::random(),
             cookie: [0; 16],
+            public: [0; 32],
             resume: None,
         };
+        let mut a = Asking {
+            hello,
+            pair: Pair::new(),
+        };
+        a.hello.public = a.pair.as_ref().map_or([0; 32], |p| p.public);
+        if let Some(g) = self.grant {
+            self.turn += 1;
+            a.hello.resume = Some(Resume {
+                id: g.id,
+                port: g.port,
+                turn: self.turn,
+                proof: [0; 16],
+            });
+        }
+        self.prove(&mut a.hello);
+        a
+    }
+
+    fn prove(&self, h: &mut Hello) {
+        if let (Some(g), Some(r)) = (&self.grant, h.resume) {
+            let proof = h.proof(&g.key, &r.id, r.port, r.turn);
+            h.resume = Some(Resume { proof, ..r });
+        }
+    }
+
+    /// The relay's answer, if it is one to our HELLO.
+    fn opened(&mut self, a: &mut Asking, o: &Opened) -> Option<Grant> {
+        let about = Opened::about(&o.id, o.port);
+        let key = a.pair.take()?.open(&o.public, &o.sealed, &about)?;
+        let g = Grant {
+            key,
+            id: o.id,
+            port: o.port,
+        };
+        if a.hello.resume.is_some() && self.grant != Some(g) {
+            return None;
+        }
+        let key = auth::control_key(&g.key, &a.hello.nonce, &a.hello.public, &o.public);
+        *self.signer.lock().unwrap_or_else(|e| e.into_inner()) = Some(Signer::new(g.id, key));
+        Some(g)
+    }
+
+    fn run(mut self) {
+        let mut buf = [0u8; 2048];
+        let mut asking = self.hello();
         let (mut open, mut heard) = (false, Instant::now());
         let mut next = Instant::now();
         while !self.stop.load(Relaxed) {
             let now = Instant::now();
             if open && heard.elapsed() > LOST_AFTER {
                 open = false;
-                hello = Hello {
-                    nonce: proto::random(),
-                    cookie: [0; 16],
-                    resume: self.grant,
-                };
+                asking = self.hello();
                 next = now;
             }
             if !open && self.grant.is_some() && heard.elapsed() > GIVEN_UP {
@@ -167,14 +217,12 @@ impl Run {
             }
             if now >= next {
                 if open {
-                    let mut v = head(KEEPALIVE);
-                    v.extend_from_slice(&self.grant.expect("open").token);
-                    let _ = self.socket.send(&v);
+                    self.sign(KEEPALIVE, &[]);
                     next = now + KEEPALIVE_EVERY;
                     self.players
                         .retain(|_, p| p.id.lock().is_ok_and(|i| i.1.elapsed() < PEER_IDLE));
                 } else {
-                    let _ = self.socket.send(&hello.write());
+                    let _ = self.socket.send(&asking.hello.write());
                     next = now + Duration::from_secs(1);
                 }
             }
@@ -200,19 +248,24 @@ impl Run {
             match kind {
                 COOKIE if !open => {
                     if let Some(c) = take(&mut b)
-                        && c != hello.cookie
+                        && c != asking.hello.cookie
                     {
-                        hello.cookie = c;
+                        asking.hello.cookie = c;
+                        self.prove(&mut asking.hello);
                         next = Instant::now();
                     }
                 }
                 OPENED if !open => {
-                    let Some(g) = read_grant(&mut b) else {
+                    let Some(o) = Opened::read(&mut b) else {
+                        continue;
+                    };
+                    let Some(g) = self.opened(&mut asking, &o) else {
+                        // (its key pair is used up)
+                        asking = self.hello();
                         continue;
                     };
                     (open, heard, next) = (true, Instant::now(), Instant::now() + KEEPALIVE_EVERY);
                     self.grant = Some(g);
-                    *self.token.lock().unwrap_or_else(|e| e.into_inner()) = g.token;
                     self.set(State::Open {
                         port: g.port,
                         id: hex(&g.id),
@@ -228,11 +281,8 @@ impl Run {
                     }));
                     // (its old port may be another's by now)
                     self.grant = None;
-                    hello = Hello {
-                        nonce: proto::random(),
-                        cookie: [0; 16],
-                        resume: None,
-                    };
+                    self.turn = 0;
+                    asking = self.hello();
                     next = Instant::now() + Duration::from_secs(60);
                 }
                 GONE if open => heard = Instant::now() - LOST_AFTER * 2,
@@ -256,12 +306,7 @@ impl Run {
                             let _ = p.socket.send(b);
                         }
                         None => {
-                            if let Some(g) = &self.grant {
-                                let mut v = head(WHO);
-                                v.extend_from_slice(&g.token);
-                                v.extend_from_slice(&id.to_be_bytes());
-                                let _ = self.socket.send(&v);
-                            }
+                            self.sign(WHO, &id.to_be_bytes());
                         }
                     }
                 }
@@ -274,27 +319,34 @@ impl Run {
                     if self.streams.len() > 4096 {
                         self.streams.clear();
                     }
+                    let ask = self
+                        .signer
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .as_ref()
+                        .map(|s| {
+                            let tag = auth::stream_tag(&s.key, id);
+                            [&STREAM_MAGIC[..], &s.id, &id.to_be_bytes(), &tag].concat()
+                        });
                     if self.streams.insert(id)
-                        && let Some(g) = &self.grant
+                        && let Some(ask) = ask
                     {
                         let to = if kind == KIND_WEB {
                             self.local.web
                         } else {
                             self.local.mods
                         };
-                        let (relay, token) = (self.relay, g.token);
+                        let relay = self.relay;
                         let _ = std::thread::Builder::new()
                             .name("relay stream".into())
-                            .spawn(move || stream(relay, token, id, to));
+                            .spawn(move || stream(relay, &ask, to));
                     }
                 }
                 _ => {}
             }
         }
-        if let Some(g) = self.grant.filter(|_| open) {
-            let mut v = head(CLOSE);
-            v.extend_from_slice(&g.token);
-            let _ = self.socket.send(&v);
+        if open {
+            self.sign(CLOSE, &[]);
         }
     }
 
@@ -331,23 +383,21 @@ impl Run {
             gone: Default::default(),
             _met: (self.meet)(at, addr.ip()),
         };
-        let (from, to, id_now, gone, token) = (
+        let (from, to, id_now, gone, signer) = (
             p.socket.clone(),
             self.socket.clone(),
             p.id.clone(),
             p.gone.clone(),
-            self.token.clone(),
+            self.signer.clone(),
         );
         std::thread::Builder::new()
             .name("relay player".into())
             .spawn(move || {
                 let mut buf = [0u8; 2048];
-                let mut out = Vec::with_capacity(MAX_PAYLOAD + 21);
+                let mut out = Vec::with_capacity(MAX_PAYLOAD + 2);
                 while !gone.load(Relaxed) {
                     let Ok(n) = from.recv(&mut buf) else { continue };
                     out.clear();
-                    out.extend_from_slice(&[b'o', b'R', HOST_DATA]);
-                    out.extend_from_slice(&*token.lock().unwrap_or_else(|e| e.into_inner()));
                     out.extend_from_slice(
                         &id_now
                             .lock()
@@ -356,7 +406,7 @@ impl Run {
                             .to_be_bytes(),
                     );
                     out.extend_from_slice(&buf[..n]);
-                    let _ = to.send(&out);
+                    signed(&signer, &to, HOST_DATA, &out);
                 }
             })?;
         self.players.insert(id, p);
@@ -364,7 +414,20 @@ impl Run {
     }
 }
 
-fn stream(relay: SocketAddr, token: Token, id: u64, to: SocketAddr) {
+/// A HELLO under way, and the key pair its answer is read with.
+struct Asking {
+    hello: Hello,
+    pair: Option<Pair>,
+}
+
+fn signed(by: &Mutex<Option<Signer>>, to: &UdpSocket, kind: u8, body: &[u8]) {
+    let mut s = by.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(s) = s.as_mut() {
+        let _ = to.send(&s.datagram(kind, body));
+    }
+}
+
+fn stream(relay: SocketAddr, ask: &[u8], to: SocketAddr) {
     let wait = Duration::from_secs(5);
     let Ok(local) = TcpStream::connect_timeout(&to, wait) else {
         return;
@@ -373,10 +436,7 @@ fn stream(relay: SocketAddr, token: Token, id: u64, to: SocketAddr) {
         return;
     };
     let _ = (local.set_nodelay(true), far.set_nodelay(true));
-    let mut ask = STREAM_MAGIC.to_vec();
-    ask.extend_from_slice(&token);
-    ask.extend_from_slice(&id.to_be_bytes());
-    if far.write_all(&ask).is_err() {
+    if far.write_all(ask).is_err() {
         return;
     }
     let (Ok(mut a), Ok(mut b)) = (local.try_clone(), far.try_clone()) else {

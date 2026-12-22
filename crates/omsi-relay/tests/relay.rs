@@ -277,3 +277,93 @@ fn one_source_opens_only_so_many() {
     std::thread::sleep(Duration::from_secs(1));
     assert!(matches!(second.state(), State::Refused(_)));
 }
+
+/// Between a host and the relay: passes everything on and keeps a copy of what the host sent.
+/// `moved` gives the host another address towards the relay, as a router does.
+struct Wire {
+    addr: SocketAddr,
+    heard: Arc<Mutex<Vec<Vec<u8>>>>,
+    moved: Arc<Mutex<Option<UdpSocket>>>,
+}
+
+fn wire(relay: SocketAddr) -> Wire {
+    let near = UdpSocket::bind("127.0.0.1:0").unwrap();
+    let new_far = move || {
+        let s = UdpSocket::bind("127.0.0.1:0").unwrap();
+        s.connect(relay).unwrap();
+        s.set_read_timeout(Some(Duration::from_millis(5))).unwrap();
+        s
+    };
+    near.set_read_timeout(Some(Duration::from_millis(5)))
+        .unwrap();
+    let w = Wire {
+        addr: near.local_addr().unwrap(),
+        heard: Default::default(),
+        moved: Default::default(),
+    };
+    let (heard, moved) = (w.heard.clone(), w.moved.clone());
+    std::thread::spawn(move || {
+        let (mut far, mut host, mut b) = (new_far(), None, [0; 2048]);
+        loop {
+            if let Some(s) = moved.lock().unwrap().take() {
+                s.connect(relay).unwrap();
+                s.set_read_timeout(Some(Duration::from_millis(5))).unwrap();
+                far = s;
+            }
+            if let Ok((n, from)) = near.recv_from(&mut b) {
+                host = Some(from);
+                heard.lock().unwrap().push(b[..n].to_vec());
+                let _ = far.send(&b[..n]);
+            }
+            if let (Ok(n), Some(h)) = (far.recv(&mut b), host) {
+                let _ = near.send_to(&b[..n], h);
+            }
+        }
+    });
+    w
+}
+
+#[test]
+fn what_a_host_sent_steers_nothing_from_another_address() {
+    let cfg = config(41500);
+    let (relay, http) = (SocketAddr::from(([127, 0, 0, 1], cfg.control)), cfg.http);
+    let _rt = start(cfg);
+    let (local, seen) = game();
+    let wire = wire(relay);
+    let agent = Agent::start(wire.addr, local, nobody()).unwrap();
+    let before = opened(&agent);
+    let a = player(before.0);
+    assert!(echo(&a, &hello('a'), 8));
+
+    let copies = wire.heard.lock().unwrap().clone();
+    let spy = UdpSocket::bind("127.0.0.1:0").unwrap();
+    spy.connect(relay).unwrap();
+    spy.set_read_timeout(Some(Duration::from_millis(100)))
+        .unwrap();
+    let mut b = [0; 2048];
+    for d in &copies {
+        spy.send(d).unwrap();
+        // (a CLOSE, and a keepalive with the next counter, made from the copy)
+        for kind in [4, 6] {
+            let mut forged = d.clone();
+            forged[2] = kind;
+            forged[16.min(d.len() - 1)] ^= 0x40;
+            spy.send(&forged).unwrap();
+        }
+    }
+    while let Ok(n) = spy.recv(&mut b) {
+        assert!(
+            matches!(b[2], 2 | 13) && n < 30,
+            "only a cookie or that the session is not its own"
+        );
+    }
+    assert!(echo(&a, &[0xEC; 60], 3), "the host is where it was");
+    let _ = a.send(&[0xEC; 60]);
+    assert!(spy.recv(&mut b).is_err(), "nothing reaches the spy");
+    assert!(get(http, "/stats", "").contains("\"sessions\":1"));
+
+    *wire.moved.lock().unwrap() = Some(UdpSocket::bind("127.0.0.1:0").unwrap());
+    assert!(echo(&a, &[0xEC; 60], 15), "the host itself may move");
+    assert_eq!(opened(&agent), before);
+    assert_eq!(seen.lock().unwrap().len(), 1);
+}

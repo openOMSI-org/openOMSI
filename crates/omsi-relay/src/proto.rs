@@ -1,13 +1,17 @@
 //! The datagrams between a host and the relay: `oR`, a type byte, then the fields (big-endian).
+//! The host's after its HELLO are signed: `auth::Signer`.
 
+use crate::auth::{self, Public, Sealed};
 use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 
-pub const VERSION: u8 = 1;
+pub const VERSION: u8 = 2;
 /// The game's own limit (`omsi_net::MAX_DATAGRAM` and its encryption): with our header it still fits a 1492-byte path.
 pub const MAX_PAYLOAD: usize = 1425;
-pub const STREAM_MAGIC: &[u8; 4] = b"oRS1";
+pub const STREAM_MAGIC: &[u8; 4] = b"oRS2";
 /// A HELLO is padded to this, so no answer to an unproven address is larger than its question.
-pub const HELLO_LEN: usize = 64;
+pub const HELLO_LEN: usize = 128;
+/// Version 1's: it is told that it is too old.
+const HELLO_LEN_1: usize = 64;
 
 pub const HELLO: u8 = 1;
 pub const COOKIE: u8 = 2;
@@ -26,22 +30,33 @@ pub const GONE: u8 = 13;
 pub const KIND_MODS: u8 = 0;
 pub const KIND_WEB: u8 = 1;
 
-pub type Token = [u8; 16];
+pub type Key = [u8; 32];
 pub type Id = [u8; 8];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Grant {
-    pub token: Token,
+    /// Known to the relay and this host only.
+    pub key: Key,
     pub id: Id,
     pub port: u16,
+}
+
+/// A host that takes its session back: the relay restarted, or the host's address changed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Resume {
+    pub id: Id,
+    pub port: u16,
+    /// Higher each time: an older HELLO sent again changes nothing.
+    pub turn: u32,
+    pub proof: [u8; 16],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Hello {
     pub nonce: [u8; 8],
     pub cookie: [u8; 16],
-    /// The session this host had before the relay restarted, to get it back.
-    pub resume: Option<Grant>,
+    pub public: Public,
+    pub resume: Option<Resume>,
 }
 
 pub fn head(kind: u8) -> Vec<u8> {
@@ -58,59 +73,100 @@ pub fn take<const N: usize>(b: &mut &[u8]) -> Option<[u8; N]> {
     Some(*a)
 }
 
-fn put_grant(v: &mut Vec<u8>, g: &Grant) {
-    v.extend_from_slice(&g.token);
-    v.extend_from_slice(&g.id);
-    v.extend_from_slice(&g.port.to_be_bytes());
-}
-
-pub fn read_grant(b: &mut &[u8]) -> Option<Grant> {
-    Some(Grant {
-        token: take(b)?,
-        id: take(b)?,
-        port: u16::from_be_bytes(take(b)?),
-    })
-}
-
 impl Hello {
+    /// Proves the session's key; bound to the cookie, so to the address it is sent from.
+    pub fn proof(&self, key: &Key, id: &Id, port: u16, turn: u32) -> [u8; 16] {
+        auth::mac(
+            &auth::hmac_key(key),
+            &[
+                b"resume",
+                &self.nonce,
+                &self.cookie,
+                &self.public,
+                id,
+                &port.to_be_bytes(),
+                &turn.to_be_bytes(),
+            ],
+        )
+    }
+
     pub fn write(&self) -> Vec<u8> {
         let mut v = head(HELLO);
         v.push(VERSION);
         v.extend_from_slice(&self.nonce);
         v.extend_from_slice(&self.cookie);
-        let none = Grant {
-            token: [0; 16],
-            id: [0; 8],
-            port: 0,
-        };
-        put_grant(&mut v, self.resume.as_ref().unwrap_or(&none));
+        v.extend_from_slice(&self.public);
+        if let Some(r) = &self.resume {
+            v.extend_from_slice(&r.id);
+            v.extend_from_slice(&r.port.to_be_bytes());
+            v.extend_from_slice(&r.turn.to_be_bytes());
+            v.extend_from_slice(&r.proof);
+        }
         v.resize(HELLO_LEN, 0);
         v
     }
 
     /// Err: a version this relay does not speak.
     pub fn read(whole_len: usize, mut b: &[u8]) -> Option<Result<Hello, u8>> {
-        if whole_len < HELLO_LEN {
+        if whole_len < HELLO_LEN_1 {
             return None;
         }
         let [version] = take(&mut b)?;
         if version != VERSION {
             return Some(Err(version));
         }
-        let (nonce, cookie) = (take(&mut b)?, take(&mut b)?);
-        let g = read_grant(&mut b)?;
+        if whole_len < HELLO_LEN {
+            return None;
+        }
+        let (nonce, cookie, public) = (take(&mut b)?, take(&mut b)?, take(&mut b)?);
+        let r = Resume {
+            id: take(&mut b)?,
+            port: u16::from_be_bytes(take(&mut b)?),
+            turn: u32::from_be_bytes(take(&mut b)?),
+            proof: take(&mut b)?,
+        };
         Some(Ok(Hello {
             nonce,
             cookie,
-            resume: (g.port != 0).then_some(g),
+            public,
+            resume: (r.port != 0).then_some(r),
         }))
     }
 }
 
-pub fn opened(g: &Grant) -> Vec<u8> {
-    let mut v = head(OPENED);
-    put_grant(&mut v, g);
-    v
+/// A session is open: its number and port, and its key for the host alone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Opened {
+    pub id: Id,
+    pub port: u16,
+    pub public: Public,
+    pub sealed: Sealed,
+}
+
+impl Opened {
+    pub fn about(id: &Id, port: u16) -> [u8; 10] {
+        let mut v = [0; 10];
+        v[..8].copy_from_slice(id);
+        v[8..].copy_from_slice(&port.to_be_bytes());
+        v
+    }
+
+    pub fn write(&self) -> Vec<u8> {
+        let mut v = head(OPENED);
+        v.extend_from_slice(&Opened::about(&self.id, self.port));
+        v.extend_from_slice(&self.public);
+        v.extend_from_slice(&self.sealed);
+        v
+    }
+
+    pub fn read(b: &mut &[u8]) -> Option<Opened> {
+        Some(Opened {
+            id: take(b)?,
+            port: u16::from_be_bytes(take(b)?),
+            public: take(b)?,
+            sealed: take(b)?,
+        })
+    }
 }
 
 pub fn put_addr(v: &mut Vec<u8>, a: SocketAddr) {
@@ -143,23 +199,36 @@ mod tests {
 
     #[test]
     fn hello_and_addresses_round_trip() {
-        let g = Grant {
-            token: [7; 16],
+        let r = Resume {
             id: [3; 8],
             port: 27100,
+            turn: 5,
+            proof: [4; 16],
         };
-        for resume in [None, Some(g)] {
+        for resume in [None, Some(r)] {
             let h = Hello {
                 nonce: [1; 8],
                 cookie: [2; 16],
+                public: [6; 32],
                 resume,
             };
             let w = h.write();
             assert_eq!(w.len(), HELLO_LEN);
-            assert!(opened(&g).len() <= w.len());
             assert_eq!(Hello::read(w.len(), kind(&w).unwrap().1), Some(Ok(h)));
-            assert_eq!(Hello::read(30, &w[3..30]), None);
+            assert_eq!(Hello::read(100, &w[3..100]), None);
+            let mut old = w.clone();
+            old[3] = 1;
+            assert_eq!(Hello::read(64, &old[3..64]), Some(Err(1)));
         }
+        let o = Opened {
+            id: [3; 8],
+            port: 27100,
+            public: [6; 32],
+            sealed: [8; 48],
+        };
+        let w = o.write();
+        assert!(w.len() <= HELLO_LEN);
+        assert_eq!(Opened::read(&mut &w[3..]), Some(o));
         for a in ["1.2.3.4:5", "[2001:db8::1]:65535"] {
             let a: SocketAddr = a.parse().unwrap();
             let mut v = Vec::new();
