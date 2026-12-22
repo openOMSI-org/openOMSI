@@ -28,6 +28,7 @@ export async function boot() {
   reconcileTheme(b.settings);
   await applyTheme();
   if (b.root) {
+    loadLines();
     loadContent();
     readAhead();
     loadDepot();
@@ -90,14 +91,14 @@ export function applyTheme() {
 }
 
 export async function loadContent() {
-  const errors = { ...S.errors };
-  const [maps, weather] = await Promise.all([
-    call('maps').catch((e) => ((errors.maps = e.message), [])),
-    call('weather').catch((e) => ((errors.weather = e.message), [])),
-  ]);
+  const list = (what) => call(what).catch((e) => (set({ errors: { ...S.errors, [what]: e.message } }), []));
   // (a weather's name comes in English where OMSI has none in the interface's language: the
   // interface's tables translate it further)
-  set({ maps, weather: weather.map((w) => ({ ...w, name: t(w.name) })), errors });
+  list('weather').then((weather) => {
+    set({ weather: weather.map((w) => ({ ...w, name: t(w.name) })) });
+    fixChoice();
+  });
+  set({ maps: await list('maps') });
   fixChoice();
   loadLines();
   loadSituations();
