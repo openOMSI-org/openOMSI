@@ -90,6 +90,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Android (Google Play): the game's files go in `Android/data/<package>/files`**, where the
   system no longer refuses textures copied from a computer. An existing install in `Android/media`
   keeps working until it is moved (its `README.txt` says how).
+- **The launcher shows a map sooner**: the roads come without waiting for the trip's route, the
+  lines without waiting for the weather, and a map already read is read again only when its files
+  change. Changing the date or coming back to a map takes a fraction of the time it took.
+- **The city map's ground is worked out in about half the time** the first time a map is opened.
+- **Bus previews appear a little sooner**: a texture's transparency is read only where the model
+  uses it.
+- **The game starts sooner**: the timetable's vehicles, your bus and its textures are read side
+  by side on all cores, and the puddles' shaders are prepared the same way.
 
 ### Fixes
 
