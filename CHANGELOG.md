@@ -83,6 +83,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **AI cars no longer circle a roundabout for ever**: a car does not turn back onto a lane it has
+  just driven while another way is open, and where the ways on are equally empty it draws one
+  instead of always taking the first
+  ([#5067](https://github.com/openOMSI-org/openOMSI/issues/5067)).
 - **Rain on the bus glass looks like rain again in Vanilla and Vanilla+**: at rain quality Medium
   and High the panes show small drops and runners again instead of big hollow rings; at Low the
   bus's own rain texture stays, with drops a third the size.
