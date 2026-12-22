@@ -229,6 +229,8 @@ pub(super) struct RayTracer {
     steps: wgpu::Buffer,
     step_stride: u64,
     denoise_groups: Option<(RtBindKey, [wgpu::BindGroup; 6])>,
+    /// True when this frame's prepass wrote motion vectors matching the RT targets.
+    motion_on: bool,
     /// Experimental: the traced global illumination (`gi.rs`) - on this frame, its
     /// textures, pipelines (made when first asked for) and kept bind groups.
     pub(super) gi_on: bool,
@@ -617,6 +619,7 @@ impl RayTracer {
             steps,
             step_stride,
             denoise_groups: None,
+            motion_on: false,
             gi_on: false,
             gi: None,
             gi_pipes: None,
@@ -749,10 +752,19 @@ impl Renderer {
         h: u32,
         dt: f32,
         grid: [f32; 4],
+        temporal_frame: bool,
     ) -> bool {
+        let motion_on = temporal_frame
+            && self.temporal.as_ref().is_some_and(|d| {
+                d.prev_models.is_some()
+                    && d.targets
+                        .as_ref()
+                        .is_some_and(|t| (t.motion.width(), t.motion.height()) == (w, h))
+            });
         let Some(rt) = self.rt.as_mut() else {
             return false;
         };
+        rt.motion_on = motion_on;
         rt.frame += 1;
         let frame = rt.frame;
         rt.gi_on = self.options.rt_gi && rt.gi.is_some();
@@ -1102,7 +1114,12 @@ impl Renderer {
                 1.0 / h.max(1) as f32,
             ],
             proj: [proj.z_axis.z, proj.w_axis.z, RT_RANGE, AO_RADIUS],
-            temporal: [history as u8 as f32, 0.06, debug, HISTORY],
+            temporal: [
+                history as u8 as f32,
+                rt.motion_on as u8 as f32,
+                debug,
+                HISTORY,
+            ],
             vehicle_now,
             vehicle_prev,
             vehicle_box,
