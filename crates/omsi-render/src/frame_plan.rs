@@ -70,7 +70,7 @@ pub(crate) fn batch_items(
 ) {
     // a batch keeps the material of the one before it when they look alike: no rebinding
     let mut last = (u32::MAX, 0);
-    let mut push = |d: &DrawItem, start: u32, list: &Vec<u32>| {
+    let mut push = |d: &DrawItem, start: u32, list: &Vec<u32>, out: &mut Vec<Batch>| {
         if last.0 != d.look {
             last = (d.look, d.material);
         }
@@ -112,11 +112,6 @@ pub(crate) fn batch_items(
             let mut k = 0;
             while k < keys.len() {
                 let (key, _, material) = keys[k];
-                let start = list.len() as u32;
-                while k < keys.len() && keys[k].0 == key {
-                    list.push(keys[k].1);
-                    k += 1;
-                }
                 let d = DrawItem {
                     pipe: (key >> pipe_shift) as u8,
                     mesh: field(key, mesh_shift, look_shift),
@@ -125,7 +120,12 @@ pub(crate) fn batch_items(
                     look: field(key, look_shift, pipe_shift),
                     entry: 0,
                 };
-                push(&d, start, list);
+                let start = align_bundle(scene, &d, list, out);
+                while k < keys.len() && keys[k].0 == key {
+                    list.push(keys[k].1);
+                    k += 1;
+                }
+                push(&d, start, list, out);
             }
             return;
         }
@@ -134,7 +134,7 @@ pub(crate) fn batch_items(
     let mut k = 0;
     while k < items.len() {
         let d = items[k];
-        let start = list.len() as u32;
+        let start = align_bundle(scene, &d, list, out);
         while k < items.len()
             && (items[k].pipe, items[k].mesh, items[k].range, items[k].look)
                 == (d.pipe, d.mesh, d.range, d.look)
@@ -142,8 +142,42 @@ pub(crate) fn batch_items(
             list.push(items[k].entry);
             k += 1;
         }
-        push(&d, start, list);
+        push(&d, start, list, out);
     }
+}
+
+/// The main pass's bundles are cut before batches picked by what they draw, and the entries
+/// of each start at a multiple of `BUNDLE_ALIGN` in the draw list: a draw come or gone changes
+/// the bundle it is in, and those after it can be kept (`record_main_bundles`). Cut by number,
+/// with the entries packed, all after it were recorded anew in most frames of a drive.
+const BUNDLE_ALIGN: usize = 128;
+/// The fewest batches of a bundle (twice as many on average).
+const BUNDLE_MIN: usize = 128;
+
+/// Where the entries of the next batch, `d`, start in the draw list.
+fn align_bundle(scene: &Scene, d: &DrawItem, list: &mut Vec<u32>, out: &[Batch]) -> u32 {
+    let first = scene.meshes[d.mesh as usize].ranges[d.range as usize].0;
+    if may_start_bundle(d.mesh, first, d.look)
+        && out.len() > BUNDLE_MIN
+        && !out[out.len() - BUNDLE_MIN..]
+            .iter()
+            .any(|b| starts_bundle(scene, b))
+    {
+        list.resize(list.len().next_multiple_of(BUNDLE_ALIGN), 0);
+    }
+    list.len() as u32
+}
+
+fn may_start_bundle(mesh: u32, first: u32, look: u32) -> bool {
+    let h = [mesh, first, look].into_iter().fold(0u32, |h, v| {
+        (h ^ v).wrapping_mul(0x9E37_79B1).rotate_left(15)
+    });
+    h.is_multiple_of(BUNDLE_MIN as u32)
+}
+
+fn starts_bundle(scene: &Scene, b: &Batch) -> bool {
+    (b.instances.start as usize).is_multiple_of(BUNDLE_ALIGN)
+        && may_start_bundle(b.mesh, b.first, scene.materials[b.material as usize].look)
 }
 
 /// The material and look a depth-only draw (shadow map, depth prepass) is batched with: an
@@ -514,43 +548,23 @@ pub(crate) fn culls_back_faces(scene: &Scene, inst: &Instance) -> bool {
         }
 }
 
-/// How many bundles `record_bundles` makes of `n` batches (each of the same share).
-pub(crate) fn bundle_parts(pool: Option<&rayon::ThreadPool>, n: usize) -> usize {
-    let max_parts = pool
-        .map(|p| (p.current_num_threads() + 1).clamp(4, 8))
-        .unwrap_or(4);
-    let parts = (n / 250).clamp(1, max_parts);
-    if parts == 1 {
-        1
-    } else {
-        n.div_ceil(n.div_ceil(parts))
-    }
-}
-
-/// The batches each bundle of `record_bundles` is made of, in order.
-pub(crate) fn bundle_chunks<'b>(
-    pool: Option<&rayon::ThreadPool>,
-    batches: &'b [Batch],
-) -> Vec<&'b [Batch]> {
-    let parts = bundle_parts(pool, batches.len());
-    if parts == 1 {
+/// The batches each bundle of `record_bundles` is made of, in order (see `BUNDLE_ALIGN`).
+pub(crate) fn bundle_chunks<'b>(scene: &Scene, batches: &'b [Batch]) -> Vec<&'b [Batch]> {
+    if batches.is_empty() {
         return vec![batches];
     }
-    batches.chunks(batches.len().div_ceil(parts)).collect()
+    batches.chunk_by(|_, b| !starts_bundle(scene, b)).collect()
 }
 
 /// The main pass's batches as render bundles, one per chunk of `bundle_chunks`, recorded on
 /// up to four threads. Checking every draw is the costliest CPU step of a frame; a bundle is
 /// checked when it is made, and the pass that runs it only replays it. The bundles keep the
-/// batches' order (the blended ones are far to near). A chunk with a bundle in `reuse` (the
-/// same batches recorded before) is not recorded again; None where a part could not be
-/// recorded.
+/// batches' order (the blended ones are far to near). None where a part could not be recorded.
 pub(crate) fn record_bundles(
     device: &wgpu::Device,
     pool: Option<&rayon::ThreadPool>,
     scene: &Scene,
     chunks: &[&[Batch]],
-    reuse: &[Option<wgpu::RenderBundle>],
     pp: &PassPipelines,
     camera: &wgpu::BindGroup,
     format: wgpu::TextureFormat,
@@ -607,17 +621,19 @@ pub(crate) fn record_bundles(
             }
         }
     };
-    let part = |k: usize| {
-        reuse
-            .get(k)
-            .cloned()
-            .flatten()
-            .or_else(|| record(chunks[k]))
-    };
-    if chunks.len() == 1 {
-        return vec![part(0)];
+    if chunks.is_empty() {
+        return Vec::new();
     }
-    run_parts(pool, chunks.len(), part)
+    // (a thread per part without a pool)
+    let parts = chunks.len().min(pool.map_or(4, |_| usize::MAX));
+    let share = chunks.len().div_ceil(parts);
+    run_parts(pool, parts, |p| {
+        let of = chunks.iter().skip(p * share).take(share);
+        of.map(|c| record(c)).collect::<Vec<_>>()
+    })
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 /// The sun's and the lamps' shadow maps, their pipelines, and the cascades as last drawn.
