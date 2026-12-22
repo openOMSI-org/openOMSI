@@ -96,7 +96,7 @@ jobs:
           # (the label is asked for: a re-run keeps the event of the first run, with its labels)
           if [ -n "$PR" ] && ! gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '.[].name' | grep -qx ci:all-platforms; then
             arches=
-            if ! git diff --name-only HEAD^1 HEAD | grep -E '(^|/)(Cargo\.(toml|lock)|build\.rs)$|^\.cargo/|^scripts/build-|^launcher/src-tauri/|^\.github/workflows/release\.yml$' &&
+            if ! git diff --name-only HEAD^1 HEAD | grep -E '(^|/)(Cargo\.(toml|lock)|build\.rs)$|^\.cargo/|^assets/steam_redist/|^scripts/(build-|linux/|macos/|server/|stage-notices)|^launcher/src-tauri/|^\.github/workflows/release\.yml$' &&
               ! git diff HEAD^1 HEAD -- '*.rs' | grep -E '^[+-].*(target_os|target_arch|cfg!?\((not\()?(windows|unix))'; then
               every_os=
             fi

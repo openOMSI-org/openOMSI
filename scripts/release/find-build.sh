@@ -18,7 +18,10 @@ while read -r id sha; do
   done
   [ "$state" = "completed success" ] || exit 0
   # (a release tagged since that build gives this commit a later version)
-  built=$(gh api "$api/runs/$id/artifacts?name=version-$1" --jq '[.artifacts[] | select(.expired | not)] | length')
-  [ "$built" = 0 ] || echo "$id"
+  files=$(gh api "$api/runs/$id/artifacts?per_page=100" --jq '.artifacts[] | select(.expired | not) | .name')
+  for name in "version-$1" windows-x64 windows-arm64 macos-x64 macos-arm64 linux-x64 linux-arm64 android; do
+    printf '%s\n' "$files" | grep -qxF "$name" || exit 0
+  done
+  echo "$id"
   exit 0
 done
