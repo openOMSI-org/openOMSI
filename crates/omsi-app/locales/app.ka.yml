@@ -4803,6 +4803,7 @@
 "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "ჩართული: როცა ვიდეობარათს მეხსიერება აკლდება, ტექსტურები ბუნდოვანი ხდება ადგილის გასათავისუფლებლად. ჩართვამ შეიძლება სუსტ ვიდეობარათებზე ვიდეომეხსიერების ამოწურვა აიცილოს, ბუნდოვანი ტექსტურების ფასად. გამორთული: ტექსტურები ყოველთვის სრულ ხარისხს ინარჩუნებს."
 "Community photo by: \"{author}\"": "საზოგადოების ფოტო: „{author}“"
 "Passenger compartment to 20 °C": "სამგზავრო სალონი 20 °C-ზე"
+"Wave to other drivers": "სხვა მძღოლებისთვის ხელის დაქნევა"
 "Passenger compartment set to 20 °C": "სამგზავრო სალონი დაყენდა 20 °C-ზე"
 "Previous stop": "წინა გაჩერება"
 "IBIS: previous stop": "IBIS: წინა გაჩერება"

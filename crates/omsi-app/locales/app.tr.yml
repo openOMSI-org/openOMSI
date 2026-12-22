@@ -3665,6 +3665,7 @@
 "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Açık: ekran kartının belleği azaldığında, yer açmak için dokular bulanıklaştırılır. Açmak, küçük ekran kartlarında video belleğinin tükenmesini önleyebilir, bedeli bulanık dokulardır. Kapalı: dokular her zaman tam kalitesini korur."
 "Community photo by: \"{author}\"": "Topluluk fotoğrafı: “{author}”"
 "Passenger compartment to 20 °C": "Yolcu bölmesi 20 °C"
+"Wave to other drivers": "Diğer sürücülere el salla"
 "Passenger compartment set to 20 °C": "Yolcu bölmesi 20 °C'ye ayarlandı"
 "Previous stop": "Önceki durak"
 "IBIS: previous stop": "IBIS: önceki durak"
