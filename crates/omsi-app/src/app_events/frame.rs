@@ -16,6 +16,7 @@ const GENERATION_SETTLE: f32 = 15.0;
 mod controls;
 mod drawn;
 mod driving;
+pub(crate) mod eyes;
 mod integrations;
 mod interface;
 mod people;

@@ -307,6 +307,7 @@ pub(crate) struct ViewState {
     /// The idle head sway waiting where it is while the cursor is on a control
     /// (see `head_idle::Hold`).
     pub(crate) head_idle_hold: crate::head_idle::Hold,
+    pub(crate) eyes: crate::app_events::EyeBlend,
     /// OMSI's pedestrian ("ego") view: the free camera walking at eye height on whatever
     /// people stand on (`view_set_ego`, F11).
     pub(crate) ego: bool,
