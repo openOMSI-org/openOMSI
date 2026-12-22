@@ -79,7 +79,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   `*_pcd_request` request button fired with the ask, and `klappsitz*` tip-up seats folded
   when the bay is reserved; a bus that looks accessible but has no complete system and
   declares nothing earns a log warning suggesting `[accessible] 1`, and still takes no
-  wheelchair user until it does.
+  wheelchair user until it does. On a bus carrying both a lift and a ramp (the stock
+  MAN: lift at the front door, ramp at the middle), the chosen system governs the
+  whole crossing - its door, its trigger and its own ready stages, boarding down at
+  the ground and alighting up at the floor with the passenger carried on the
+  platform between, flush where the ground stands at the floor - and the other
+  system is neither asked out nor believed; where a wheelchair user came in is
+  where they get out, by the same door and system in reverse.
   Of the mobility aids a wheelchair is the most common (2% of adults, 3% of the
   over-65s), then a pram (1% of adults), then a rollator (0.3% of adults, 2% of the
   over-65s); a cane is as before. A pram rides in a declared wheelchair bay until a

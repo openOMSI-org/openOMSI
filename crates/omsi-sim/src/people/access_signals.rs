@@ -41,14 +41,34 @@ pub struct AccessSignals {
     /// request, animation, and a ready variable the script writes. Such a
     /// bus is recognised as accessible where it declares nothing.
     pub complete: Option<CompleteSystem>,
-    /// The lift platform mesh's `[mesh_ident]`, where a mesh animated by
-    /// `lift_pos_x`/`lift_pos_z` names one (the stock `hublift_2`): the
+    /// Where the lift system is, where the bus has one: its platform mesh
+    /// and the centre of that mesh in its own section's frame. Kept apart
+    /// from the ramp's place below - a bus can carry both (the stock MAN:
+    /// lift at the front door, ramp at the middle one), and the system
+    /// chosen for boarding governs the door, the platform and the ready
+    /// report alike; the other system's place is never consulted for it.
+    pub lift_place: SystemPlace,
+    /// Where the ramp system is, likewise (the stock `Rampe_Main`, a manual
+    /// `cp_rampa_*` ramp).
+    pub ramp_place: SystemPlace,
+}
+
+/// One accessibility system's place on the bus: the mesh it moves and where
+/// that mesh stands, in the frame of the section (`part`) that carries it.
+#[derive(Debug, Clone, Default)]
+pub struct SystemPlace {
+    /// The platform/ramp mesh's `[mesh_ident]`, where a mesh animated by
+    /// the system's own variables names one (the stock `hublift_2`): the
     /// platform a recognised lift carries its passenger on, with nothing
     /// declared.
     pub platform_mesh: Option<String>,
-    /// Where the ramp/lift system is in the cabin frame (the centre of its
-    /// animated mesh): the accessible door is the entry/exit nearest it.
-    pub system_at: Option<Vec3>,
+    /// The centre of the system's animated mesh, in its section's frame:
+    /// the accessible door is the entry nearest it (see
+    /// `Cabin::apply_access_signals`, which carries it into the cabin
+    /// frame by the section's offset).
+    pub at: Option<Vec3>,
+    /// The section carrying the system (0 the front one).
+    pub part: usize,
 }
 
 /// A complete accessibility system a bus already has (see the module docs).
@@ -100,11 +120,14 @@ impl AccessSignals {
     }
 }
 
-/// The ready signals, in the order they are believed: the new contract first,
-/// then the stock ramp, the Brazilian manual ramp, and the stock lift. Any one
-/// of them reporting ready is enough; a variable the vehicle does not declare
-/// is never invented, and one declared but never written stays at 0 and
-/// reports nothing, so the wait still times out as before.
+/// The ramp's ready signals, in the order they are believed: the new
+/// contract first, then the stock ramp and the Brazilian manual ramp. Any
+/// one of them reporting ready is enough; a variable the vehicle does not
+/// declare is never invented, and one declared but never written stays at
+/// 0 and reports nothing, so the wait still times out as before. The
+/// lift's variables are not read here at all: a lift standing down never
+/// reports a ramp ready, and a ramp standing open never reports a lift
+/// ready (`lift_at` is the lift's own report, read only in lift mode).
 pub fn ramp_ready_signals(var: impl Fn(&str) -> Option<f32>) -> bool {
     if var("PAX_Ramp_Ready").is_some_and(|x| x > 0.5) {
         return true;
@@ -114,7 +137,7 @@ pub fn ramp_ready_signals(var: impl Fn(&str) -> Option<f32>) -> bool {
     }
     // the manual ramp fully out: `cp_rampa_open` alone is not ready - the
     // Millennium writes it from 0.2 of travel, a ramp still mostly folded
-    if [
+    [
         "cp_rampa_l_pos",
         "cp_rampa_r_pos",
         "cp_rampa_l_pos1",
@@ -122,45 +145,43 @@ pub fn ramp_ready_signals(var: impl Fn(&str) -> Option<f32>) -> bool {
     ]
     .iter()
     .any(|n| var(n).is_some_and(|x| x >= 0.95))
-    {
-        return true;
-    }
-    // the stock lift at the ground: fully out (`lift_pos_x` 0..1) and fully
-    // down (`lift_pos_z` 0..`lift_pos_z_limit`, the limit the script measures
-    // from the ground under the platform, at most 0.3). Where the script does
-    // not report its limit, down is taken as past 0.2 of travel; a limit of
-    // nearly nothing (high ground) counts as down where it stands.
-    let Some(x) = var("lift_pos_x") else {
-        return false;
-    };
-    if x < 0.995 {
-        return false;
-    }
-    match (var("lift_pos_z"), var("lift_pos_z_limit")) {
-        (Some(z), Some(limit)) => z >= limit - 0.01,
-        (Some(z), None) => z >= 0.2,
-        _ => false,
-    }
 }
 
 /// Where a lift platform stands: fully out and down at the ground, fully
-/// out and up at the floor, or anywhere between (in transit, or stowed).
+/// out and up at the floor, flush with both where the ground stands at
+/// the floor's height, or anywhere between (in transit, or stowed).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LiftAt {
     Down,
     Up,
+    /// Fully out with the ground at the floor (`lift_pos_z` and its limit
+    /// both at about nothing - kneeling on high ground, a raised
+    /// platform): down and up are the same place, so boarding and
+    /// alighting may both cross, and nobody waits for a descent the
+    /// script has nowhere to make.
+    Flush,
     Moving,
 }
 
-/// The lift's place from its variables, where it reports them: down is the
-/// boarding-ready place above; up is fully out with `lift_pos_z` back at
-/// the floor. Anything else is in transit - nobody crosses onto or off a
-/// platform that is still moving, and whoever stands on it is carried.
+/// The lift's place from its variables, where it reports them: down is
+/// fully out (`lift_pos_x` 0..1) with `lift_pos_z` at its limit (the
+/// ground the script measures under the platform, at most 0.3; where the
+/// script does not report its limit, down is taken as past 0.2 of
+/// travel); up is fully out with `lift_pos_z` back at the floor. A limit
+/// of nearly nothing is flush, above. Anything else is in transit -
+/// nobody crosses onto or off a platform that is still moving, and
+/// whoever stands on it is carried.
 pub fn lift_at(var: impl Fn(&str) -> Option<f32>) -> Option<LiftAt> {
     let x = var("lift_pos_x")?;
     let z = var("lift_pos_z")?;
     if x < 0.995 {
         return Some(LiftAt::Moving);
+    }
+    match var("lift_pos_z_limit") {
+        Some(limit) if limit <= 0.02 && z <= 0.02 && z >= limit - 0.01 => {
+            return Some(LiftAt::Flush);
+        }
+        _ => {}
     }
     if z <= 0.01 {
         return Some(LiftAt::Up);
@@ -196,6 +217,10 @@ pub fn detect(types: &[&VehicleType]) -> AccessSignals {
             out.strong.push(sign);
         }
     };
+    // the complete systems found, one candidate of each kind: which one is
+    // chosen is decided once every section has been read, never by the
+    // order the sections or their meshes happen to stand in
+    let (mut stock_lift, mut stock_ramp, mut manual_ramp) = (false, false, false);
     for ty in types {
         let program = &ty.program;
         let has_var = |n: &str| program.var(n).is_some();
@@ -210,15 +235,8 @@ pub fn detect(types: &[&VehicleType]) -> AccessSignals {
         // a complete stock system: the script, its request trigger, and a
         // ready variable the script actually writes - the whole chain
         if stock_script && program.triggers.contains_key("ramplift_wunsch") {
-            // the stock MAN carries both: a lift at the front door and a
-            // ramp at the middle one. The lift is the recognised system -
-            // its platform cycle is the one boarding waits on - so it wins
-            // where both chains are complete.
-            if writes("lift_pos_x") && writes("lift_pos_z") {
-                out.complete.get_or_insert(CompleteSystem::StockLift);
-            } else if writes("ramp_pos") {
-                out.complete.get_or_insert(CompleteSystem::StockRamp);
-            }
+            stock_lift |= writes("lift_pos_x") && writes("lift_pos_z");
+            stock_ramp |= writes("ramp_pos");
         }
         // a complete manual ramp: a ramp mesh animated by a `cp_rampa_*`
         // position the script writes, and `cp_rampa_open` written to report
@@ -237,7 +255,7 @@ pub fn detect(types: &[&VehicleType]) -> AccessSignals {
                         .any(|a| manual_pos.contains(&a.variable.as_str()) && writes(&a.variable))
             })
         {
-            out.complete.get_or_insert(CompleteSystem::ManualRamp);
+            manual_ramp = true;
         }
         if program.triggers.contains_key("ramplift_wunsch") || writes("ramp_pos") {
             strong(&mut out, "the stock ramp (ramplift_wunsch/ramp_pos)");
@@ -252,34 +270,6 @@ pub fn detect(types: &[&VehicleType]) -> AccessSignals {
             || has_var("cp_rampa_r_pos1")
         {
             strong(&mut out, "a manual ramp (cp_rampa_*)");
-        }
-        // the platform/ramp mesh itself: animated by the system's own
-        // variables, named for the anchor, placed for the accessible door
-        for (i, mesh) in ty.model.meshes.iter().enumerate() {
-            let animated = mesh.animations.iter().any(|a| match out.complete {
-                Some(CompleteSystem::StockLift) => {
-                    ["lift_pos_x", "lift_pos_z"].contains(&a.variable.as_str())
-                }
-                Some(CompleteSystem::StockRamp) => a.variable == "ramp_pos",
-                _ => {
-                    ["lift_pos_x", "lift_pos_z", "ramp_pos"].contains(&a.variable.as_str())
-                        || a.variable.starts_with("cp_rampa_")
-                }
-            });
-            if animated && ramp_mesh(&mesh.file) {
-                if out.platform_mesh.is_none() {
-                    out.platform_mesh = mesh.mesh_ident.clone();
-                }
-                if out.system_at.is_none() {
-                    out.system_at = ty.meshes.iter().enumerate().find_map(|(j, m)| {
-                        (m.def_index == i)
-                            .then(|| ty.mesh_bounds.get(j))
-                            .flatten()
-                            .filter(|(_, r)| *r > 0.0)
-                            .map(|(centre, _)| m.pivot.transform_point3(*centre))
-                    });
-                }
-            }
         }
         for name in program.triggers.keys() {
             let lower = name.to_ascii_lowercase();
@@ -298,6 +288,68 @@ pub fn detect(types: &[&VehicleType]) -> AccessSignals {
         }
         if ty.model.meshes.iter().any(|m| ramp_mesh(&m.file)) {
             strong(&mut out, "ramp or lift geometry");
+        }
+    }
+    // the stock MAN carries both: a lift at the front door and a ramp at
+    // the middle one. The lift is the recognised system - its platform
+    // cycle is the one boarding waits on - so it wins where both chains
+    // are complete, in whichever section each stands.
+    out.complete = if stock_lift {
+        Some(CompleteSystem::StockLift)
+    } else if stock_ramp {
+        Some(CompleteSystem::StockRamp)
+    } else if manual_ramp {
+        Some(CompleteSystem::ManualRamp)
+    } else {
+        None
+    };
+    // Each system's place, from the meshes its own variables animate -
+    // the lift's from `lift_pos_*`, the ramp's from `ramp_pos` or a
+    // `cp_rampa_*` position, never the other way round, so the door and
+    // platform taken from here are the chosen system's own. The centre is
+    // the mesh box's: the vertices stand in the section's frame already
+    // (the mesh's pivot is its animation origin, not a transform to apply
+    // again), and the boxes are kept for an AI-loaded type too, where the
+    // bounding spheres are let go - a cabin first put together for a
+    // timetable bus must name the same accessible door as the player's.
+    for (part, ty) in types.iter().enumerate() {
+        for (i, mesh) in ty.model.meshes.iter().enumerate() {
+            if !ramp_mesh(&mesh.file) {
+                continue;
+            }
+            let animated_by = |vars: &[&str]| {
+                mesh.animations
+                    .iter()
+                    .any(|a| vars.contains(&a.variable.as_str()))
+            };
+            let place = if animated_by(&["lift_pos_x", "lift_pos_z"]) {
+                &mut out.lift_place
+            } else if animated_by(&[
+                "ramp_pos",
+                "cp_rampa_l_pos",
+                "cp_rampa_r_pos",
+                "cp_rampa_l_pos1",
+                "cp_rampa_r_pos1",
+            ]) {
+                &mut out.ramp_place
+            } else {
+                continue;
+            };
+            if place.platform_mesh.is_none() {
+                place.platform_mesh = mesh.mesh_ident.clone();
+            }
+            if place.at.is_none() {
+                place.at = ty.meshes.iter().enumerate().find_map(|(j, m)| {
+                    (m.def_index == i)
+                        .then(|| ty.mesh_boxes.get(j))
+                        .flatten()
+                        .filter(|(lo, hi)| hi.x > lo.x || hi.y > lo.y)
+                        .map(|(lo, hi)| (*lo + *hi) * 0.5)
+                });
+                if place.at.is_some() {
+                    place.part = part;
+                }
+            }
         }
     }
     out.pcd_triggers.sort();
@@ -326,23 +378,16 @@ mod tests {
         );
         assert!(ready(&[("cp_rampa_l_pos", 0.95)]));
         assert!(ready(&[("cp_rampa_r_pos1", 1.0)]));
+        // the lift is not a ramp signal: down at the ground, it still
+        // never reports a ramp ready (and `lift_at` below is its report)
         assert!(
-            ready(&[
+            !ready(&[
                 ("lift_pos_x", 1.0),
                 ("lift_pos_z", 0.3),
                 ("lift_pos_z_limit", 0.3)
             ]),
-            "the stock lift out and down at the ground"
+            "the stock lift down is not the ramp down"
         );
-        assert!(
-            ready(&[
-                ("lift_pos_x", 1.0),
-                ("lift_pos_z", 0.02),
-                ("lift_pos_z_limit", 0.02)
-            ]),
-            "high ground: the platform is down where it stands"
-        );
-        assert!(ready(&[("lift_pos_x", 1.0), ("lift_pos_z", 0.25)]));
     }
 
     #[test]
@@ -353,23 +398,6 @@ mod tests {
         assert!(!ready(&[("cp_rampa_open", 0.0)]), "declared, never written");
         assert!(!ready(&[("cp_rampa_l_pos", 0.9)]), "not fully out yet");
         assert!(!ready(&[("cp_rampa_l_pos", 0.2)]));
-        assert!(
-            !ready(&[
-                ("lift_pos_x", 1.0),
-                ("lift_pos_z", 0.0),
-                ("lift_pos_z_limit", 0.3)
-            ]),
-            "out but still up at the floor: not at the ground"
-        );
-        assert!(
-            !ready(&[
-                ("lift_pos_x", 0.5),
-                ("lift_pos_z", 0.3),
-                ("lift_pos_z_limit", 0.3)
-            ]),
-            "down but not out"
-        );
-        assert!(!ready(&[("lift_pos_x", 1.0)]), "no height reported");
     }
 
     #[test]
@@ -411,5 +439,243 @@ mod tests {
         assert!(ramp_mesh("Generic/Hublift_1.o3d"));
         assert!(!ramp_mesh("Interior/Banco_Cadeirante.o3d"));
         assert!(!ramp_mesh("Body.o3d"));
+    }
+
+    fn at(vars: &[(&str, f32)]) -> Option<LiftAt> {
+        let map: HashMap<&str, f32> = vars.iter().copied().collect();
+        lift_at(|n| map.get(n).copied())
+    }
+
+    #[test]
+    fn the_lift_reports_its_own_stages_and_nothing_else() {
+        // boarding: fully out and down at the measured ground
+        assert_eq!(
+            at(&[
+                ("lift_pos_x", 1.0),
+                ("lift_pos_z", 0.3),
+                ("lift_pos_z_limit", 0.3)
+            ]),
+            Some(LiftAt::Down)
+        );
+        assert_eq!(
+            at(&[("lift_pos_x", 1.0), ("lift_pos_z", 0.25)]),
+            Some(LiftAt::Down),
+            "no limit reported: past 0.2 of travel is down"
+        );
+        // alighting: fully out and up at the floor
+        assert_eq!(
+            at(&[
+                ("lift_pos_x", 1.0),
+                ("lift_pos_z", 0.0),
+                ("lift_pos_z_limit", 0.3)
+            ]),
+            Some(LiftAt::Up)
+        );
+        // every stage between is moving: stowed, coming out, descending,
+        // rising - and the middle ramp standing open changes none of it
+        for vars in [
+            vec![("lift_pos_x", 0.0), ("lift_pos_z", 0.0)],
+            vec![("lift_pos_x", 0.5), ("lift_pos_z", 0.0)],
+            vec![
+                ("lift_pos_x", 1.0),
+                ("lift_pos_z", 0.15),
+                ("lift_pos_z_limit", 0.3),
+            ],
+            vec![("lift_pos_x", 0.0), ("lift_pos_z", 0.0), ("ramp_pos", 1.0)],
+            vec![
+                ("lift_pos_x", 1.0),
+                ("lift_pos_z", 0.0),
+                ("lift_pos_z_limit", 0.3),
+                ("ramp_pos", 1.0),
+            ],
+        ] {
+            assert_ne!(at(&vars), Some(LiftAt::Down), "{vars:?} is not down");
+        }
+        assert_eq!(
+            at(&[("lift_pos_x", 0.5), ("lift_pos_z", 0.3)]),
+            Some(LiftAt::Moving),
+            "down but not out"
+        );
+        assert_eq!(at(&[("lift_pos_x", 1.0)]), None, "no height reported");
+        assert_eq!(at(&[("ramp_pos", 1.0)]), None, "the ramp is not the lift");
+    }
+
+    #[test]
+    fn a_limit_of_nothing_is_flush_not_unreachable() {
+        // kneeling on high ground: the script measures no descent, so the
+        // platform out at the floor is down and up at once - boarding must
+        // not wait for a Down that can never be reported
+        for (z, limit) in [(0.0, 0.0), (0.01, 0.01), (0.02, 0.02), (0.0, 0.005)] {
+            assert_eq!(
+                at(&[
+                    ("lift_pos_x", 1.0),
+                    ("lift_pos_z", z),
+                    ("lift_pos_z_limit", limit)
+                ]),
+                Some(LiftAt::Flush),
+                "z {z} limit {limit}"
+            );
+        }
+        // but flush still has to be fully out, and a real limit still
+        // means travelling down to it
+        assert_eq!(
+            at(&[
+                ("lift_pos_x", 0.5),
+                ("lift_pos_z", 0.0),
+                ("lift_pos_z_limit", 0.0)
+            ]),
+            Some(LiftAt::Moving)
+        );
+        assert_eq!(
+            at(&[
+                ("lift_pos_x", 1.0),
+                ("lift_pos_z", 0.0),
+                ("lift_pos_z_limit", 0.1)
+            ]),
+            Some(LiftAt::Up),
+            "10 cm to descend is a descent, not flush"
+        );
+    }
+
+    /// A vehicle type speaking the stock vocabulary, with the meshes given
+    /// as (file, ident, animated by, box centre): an AI-loaded type's
+    /// shape, bounding spheres let go and boxes kept.
+    fn stock_type(name: &str, meshes: &[(&str, Option<&str>, &str, Vec3)]) -> crate::VehicleType {
+        let dir = std::env::temp_dir().join(format!("omsi-accsig-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("ramplift_varlist.txt"),
+            "lift_pos_x\nlift_pos_z\nlift_pos_z_limit\nramp_pos\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("ramplift.osc"),
+            "{trigger:ramplift_wunsch}\n1 (S.L.ramp_pos)\n{end}\n\
+             {macro:ramplift_frame}\n0 (S.L.lift_pos_x) 0 (S.L.lift_pos_z)\
+             0 (S.L.lift_pos_z_limit)\n{end}\n",
+        )
+        .unwrap();
+        let program = omsi_script::compile(&omsi_script::CompileInput {
+            varlists: vec![dir.join("ramplift_varlist.txt")],
+            scripts: vec![dir.join("ramplift.osc")],
+            ..Default::default()
+        });
+        std::fs::remove_dir_all(&dir).unwrap();
+        let mut def = omsi_vehicle::Vehicle::default();
+        def.scripts.scripts = vec![std::path::PathBuf::from("script/ramplift.osc")];
+        crate::VehicleType {
+            def,
+            model: omsi_model::Model {
+                meshes: meshes
+                    .iter()
+                    .map(|(file, ident, var, _)| omsi_model::MeshDef {
+                        file: file.to_string(),
+                        mesh_ident: ident.map(str::to_string),
+                        animations: vec![omsi_model::Animation {
+                            variable: var.to_string(),
+                            ..Default::default()
+                        }],
+                        ..Default::default()
+                    })
+                    .collect(),
+                ..Default::default()
+            },
+            model_dir: Default::default(),
+            program: std::sync::Arc::new(program),
+            meshes: meshes
+                .iter()
+                .enumerate()
+                .map(|(i, _)| crate::vehicle::VehicleMesh {
+                    def_index: i,
+                    data: Default::default(),
+                    file: Default::default(),
+                    stamp: 0,
+                    materials: Vec::new(),
+                    overrides: Vec::new(),
+                    // a pivot standing somewhere else entirely: the place
+                    // is the box centre, never the pivot applied again
+                    pivot: glam::Mat4::from_translation(Vec3::new(9.0, 9.0, 9.0)),
+                    viewpoint: 0,
+                    skin: Vec::new(),
+                    keep_winding: false,
+                })
+                .collect(),
+            lod_meshes: Vec::new(),
+            paint_schemes: Vec::new(),
+            texchanges: Vec::new(),
+            wheel_meshes: Vec::new(),
+            suspension_axles: Vec::new(),
+            missing_packs: Vec::new(),
+            mesh_bounds: meshes.iter().map(|_| (Vec3::ZERO, 0.0)).collect(),
+            mesh_boxes: meshes
+                .iter()
+                .map(|(_, _, _, c)| (*c - Vec3::splat(0.25), *c + Vec3::splat(0.25)))
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn two_stock_systems_keep_their_own_places_whichever_stands_first() {
+        // the stock MAN: lift at the front door (y 4.8), ramp at the
+        // middle one (y -0.3), ramp mesh first in the model this time
+        let man = stock_type(
+            "man",
+            &[
+                (
+                    "generic\\Rampe_Main.o3d",
+                    None,
+                    "ramp_pos",
+                    Vec3::new(1.0, -0.3, 0.4),
+                ),
+                (
+                    "generic\\Hublift_2.o3d",
+                    Some("hublift_2"),
+                    "lift_pos_x",
+                    Vec3::new(1.0, 4.8, 0.4),
+                ),
+            ],
+        );
+        let sig = detect(&[&man]);
+        assert_eq!(sig.complete, Some(CompleteSystem::StockLift));
+        assert_eq!(sig.lift_place.platform_mesh.as_deref(), Some("hublift_2"));
+        assert!(
+            sig.lift_place
+                .at
+                .is_some_and(|at| at.distance(Vec3::new(1.0, 4.8, 0.4)) < 1e-5)
+        );
+        assert!(
+            sig.ramp_place
+                .at
+                .is_some_and(|at| at.distance(Vec3::new(1.0, -0.3, 0.4)) < 1e-5)
+        );
+        // and across sections: the lift in the rear section still wins,
+        // with its part named for the cabin frame
+        let front = stock_type(
+            "front",
+            &[(
+                "generic\\Rampe_Main.o3d",
+                None,
+                "ramp_pos",
+                Vec3::new(1.0, -0.3, 0.4),
+            )],
+        );
+        let rear = stock_type(
+            "rear",
+            &[(
+                "generic\\Hublift_2.o3d",
+                Some("hublift_2"),
+                "lift_pos_z",
+                Vec3::new(1.0, 2.0, 0.4),
+            )],
+        );
+        let sig = detect(&[&front, &rear]);
+        assert_eq!(sig.complete, Some(CompleteSystem::StockLift));
+        assert_eq!(sig.lift_place.part, 1);
+        assert!(
+            sig.lift_place
+                .at
+                .is_some_and(|at| at.distance(Vec3::new(1.0, 2.0, 0.4)) < 1e-5)
+        );
+        assert_eq!(sig.ramp_place.part, 0);
     }
 }

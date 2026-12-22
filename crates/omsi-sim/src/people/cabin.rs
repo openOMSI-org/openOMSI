@@ -252,7 +252,7 @@ fn checked_wheelchair_paths(
 /// declares itself accessible and declares a mode, else step-free; the platform mesh
 /// and the trigger of that section, else of the first accessible section declaring
 /// each, else the default trigger.
-fn ramp_declaration(parts: &[TrainPart<'_>]) -> (RampMode, Option<String>, String) {
+fn ramp_declaration(parts: &[TrainPart<'_>]) -> (RampMode, Option<String>, String, bool) {
     let accessible = |def: &omsi_vehicle::Vehicle| def.accessible == Some(true);
     let source = parts
         .iter()
@@ -272,9 +272,10 @@ fn ramp_declaration(parts: &[TrainPart<'_>]) -> (RampMode, Option<String>, Strin
         })
     };
     let platform = pick(&|def| &def.accessible_platform);
-    let trigger =
-        pick(&|def| &def.accessible_ramp_trigger).unwrap_or_else(|| "ramplift_wunsch".to_string());
-    (mode, platform, trigger)
+    let declared_trigger = pick(&|def| &def.accessible_ramp_trigger);
+    let trigger_declared = declared_trigger.is_some();
+    let trigger = declared_trigger.unwrap_or_else(|| "ramplift_wunsch".to_string());
+    (mode, platform, trigger, trigger_declared)
 }
 
 /// Where a passenger stands at the cash desk, its path point, and the heading (bus
@@ -365,14 +366,11 @@ fn cabin_seats(places: &[(omsi_vehicle::cabin::PassPos, Vec3, usize, usize, usiz
         .collect()
 }
 
-/// Whether `v`'s ramp or lift is ready to cross: step-free always; else by the
-/// first ready signal that reports - `PAX_Ramp_Ready`, then the vocabulary
-/// existing mods already speak (`ramp_pos`, `cp_rampa_open`, `lift_pos_x/z`;
-/// see `access_signals::ramp_ready_signals`) - read from the bay's section
-/// where it runs its own scripts, else from the leading vehicle. A variable
-/// the vehicle does not declare, or declares and never writes, reports
-/// nothing: a ramp/lift bus saying none of it is never ready, and the wait
-/// times out rather than crossing onto a ramp that may not be there.
+/// One accessibility variable of `v`, from the bay's section where it runs
+/// its own scripts, else the leading vehicle. Only a variable the script
+/// writes reports anything: declared and never written, it stands at 0,
+/// which taken for a report would read as a lift limit of nothing (flush)
+/// or a ramp shut - a decorative system reports nothing, and times out.
 fn access_var(v: &VehicleInstance, cabin: &Cabin, name: &str) -> Option<f32> {
     let part = cabin
         .seats
@@ -384,41 +382,42 @@ fn access_var(v: &VehicleInstance, cabin: &Cabin, name: &str) -> Option<f32> {
         if part > 0 {
             if let Some(car) = v.trailers.get(part - 1) {
                 let p = &car.ty.program;
-                let reports = p.has_script_var(name) || p.var(name).is_some_and(|id| p.stores(id));
-                if reports {
+                if p.var(name).is_some_and(|id| p.stores(id)) {
                     if let Some(x) = car.run.as_deref().and_then(|run| run.own(name)) {
                         return Some(x);
                     }
                 }
             }
         }
-        (super::PeopleSim::script_reports(v, name)
-            || v.ty
-                .program
-                .var(name)
-                .is_some_and(|id| v.ty.program.stores(id)))
-        .then(|| v.var(name))
-        .flatten()
+        v.ty.program
+            .var(name)
+            .is_some_and(|id| v.ty.program.stores(id))
+            .then(|| v.var(name))
+            .flatten()
     };
     read(name)
 }
 
+/// Whether `v`'s chosen system is ready to board by: step-free always; a
+/// lift only fully out and down (or flush) by its own variables, a ramp
+/// only by the ramp signals - the stock MAN carries both, and neither
+/// system's state reports the other ready. `PAX_Ramp_Ready` is the mod's
+/// word only where the lift reports nothing of its own (no `lift_pos_*`);
+/// where it does, its stages govern over the word.
 pub fn ramp_ready_of(v: &VehicleInstance, cabin: &Cabin) -> bool {
     if !cabin.ramp_mode.needs_ready() {
         return true;
     }
-    // the mode's own system only: the stock MAN carries a lift at the front
-    // door and a ramp at the middle one, and the ramp standing open must not
-    // report the lift ready (or the other way round)
     if cabin.ramp_mode == RampMode::Lift {
-        return access_var(v, cabin, "PAX_Ramp_Ready").is_some_and(|x| x > 0.5)
-            || lift_at_of(v, cabin) == Some(super::access_signals::LiftAt::Down);
+        return match lift_at_of(v, cabin) {
+            Some(at) => matches!(
+                at,
+                super::access_signals::LiftAt::Down | super::access_signals::LiftAt::Flush
+            ),
+            None => access_var(v, cabin, "PAX_Ramp_Ready").is_some_and(|x| x > 0.5),
+        };
     }
-    super::access_signals::ramp_ready_signals(|name| {
-        (!name.starts_with("lift_pos"))
-            .then(|| access_var(v, cabin, name))
-            .flatten()
-    })
+    super::access_signals::ramp_ready_signals(|name| access_var(v, cabin, name))
 }
 
 /// Where the lift platform stands, where the bus reports it (`lift_pos_x/z`).
@@ -493,15 +492,22 @@ pub struct Cabin {
     /// else the stock MAN NL/NG `ramplift.osc` trigger `ramplift_wunsch`, so a
     /// stock bus answers with no declaration beyond `[accessible]`).
     pub ramp_trigger: String,
+    /// The mod named the trigger itself (`[accessible_ramp_trigger]`): the
+    /// stock default `ramplift_wunsch` deploys the ramp only, so on a lift
+    /// bus it is not fired where the mod did not name it.
+    pub ramp_trigger_declared: bool,
     /// The accessibility vocabulary the mod already speaks (`*_pcd_request`,
     /// `klappsitz*`, stock/Brazilian ramp signals), detected when the cabin is
     /// put together; see `access_signals`. Empty until then, and on a bus
     /// showing none of it.
     pub access_signals: super::access_signals::AccessSignals,
-    /// The accessible entry/exit where no bay path names one: the door
-    /// nearest the ramp/lift system (`access_signals::AccessSignals::system_at`),
-    /// set when the signals are taken in. A wheelchair user boards and
-    /// alights by it - never by a stair door that happens to be nearer.
+    /// The accessible entry/exit where no bay path names one: the entry
+    /// nearest the chosen system (the lift's or the ramp's own place,
+    /// see `access_signals`), and the exit only where that same door is
+    /// declared an exit too, set when the signals are taken in. A
+    /// wheelchair user boards and alights by that one door - never by a
+    /// stair door that happens to be nearer, and never by the other
+    /// system's door.
     pub access_entry: Option<usize>,
     pub access_exit: Option<usize>,
     /// The checked `[wheelchair_path]`s, by the bay each serves. A bay without one is
@@ -1000,7 +1006,8 @@ impl Cabin {
         let seats = cabin_seats(&places);
         let wheelchair_paths =
             checked_wheelchair_paths(raw_paths, &points, &seats, &entries, &exits);
-        let (ramp_mode, platform_mesh, ramp_trigger) = ramp_declaration(parts);
+        let (ramp_mode, platform_mesh, ramp_trigger, ramp_trigger_declared) =
+            ramp_declaration(parts);
         let routes = build_routes(graph.points.len(), &links);
         let point_of = |i: i32| usize::try_from(i).ok().filter(|i| *i < graph.points.len());
         let sale = data
@@ -1018,6 +1025,7 @@ impl Cabin {
             ramp_mode,
             platform_mesh,
             ramp_trigger,
+            ramp_trigger_declared,
             access_signals: Default::default(),
             access_entry: None,
             access_exit: None,
@@ -1089,21 +1097,61 @@ impl Cabin {
                 };
             }
         }
-        if self.platform_mesh.is_none() {
-            self.platform_mesh = signals.platform_mesh.clone();
+        // The chosen system governs the whole crossing: its platform, its
+        // door, and (below) its trigger. A bus carrying both systems -
+        // the stock MAN's front lift and middle ramp - boards by the one
+        // the mode names, and the other's place is never consulted.
+        let place = match self.ramp_mode {
+            RampMode::Lift => Some(&signals.lift_place),
+            RampMode::Ramp => Some(&signals.ramp_place),
+            RampMode::StepFree => None,
+        };
+        if let Some(place) = place {
+            if self.platform_mesh.is_none() {
+                self.platform_mesh = place.platform_mesh.clone();
+            }
+            if let Some(at) = place.at {
+                // the system's centre, carried from its section's frame
+                // into the cabin's
+                let at = self
+                    .parts
+                    .get(place.part)
+                    .map(|part| turn_point(at, part.turned) + part.offset)
+                    .unwrap_or(at);
+                let nearest = |doors: &[Door]| {
+                    doors
+                        .iter()
+                        .enumerate()
+                        .min_by(|(_, a), (_, b)| {
+                            a.inside.distance(at).total_cmp(&b.inside.distance(at))
+                        })
+                        .map(|(k, _)| k)
+                };
+                // Where they board is where they get off: one physical
+                // door, the entry nearest the system, and the exit only
+                // where that door is declared an exit too. The stock MAN
+                // declares entries at the front (the lift) and exits at
+                // the middle (the ramp): the nearest exit sent alighting
+                // to the ramp door. With no exit there, alighting is by
+                // the entry door itself (see `access`).
+                self.access_entry = nearest(&self.entries);
+                self.access_exit = match self.access_entry {
+                    Some(k) => {
+                        let door = &self.entries[k];
+                        self.exits.iter().position(|e| {
+                            (door.point.is_some() && e.point == door.point)
+                                || e.inside.distance(door.inside) < 0.9
+                        })
+                    }
+                    None => nearest(&self.exits),
+                };
+            }
         }
-        if let Some(at) = signals.system_at {
-            let nearest = |doors: &[Door]| {
-                doors
-                    .iter()
-                    .enumerate()
-                    .min_by(|(_, a), (_, b)| {
-                        a.inside.distance(at).total_cmp(&b.inside.distance(at))
-                    })
-                    .map(|(k, _)| k)
-            };
-            self.access_entry = nearest(&self.entries);
-            self.access_exit = nearest(&self.exits);
+        // the stock default trigger deploys the stock ramp only: on a lift
+        // bus whose mod did not name a trigger, firing it would ask the
+        // other system out while boarding by this one
+        if self.ramp_mode == RampMode::Lift && !self.ramp_trigger_declared {
+            self.ramp_trigger.clear();
         }
         self.access_signals = signals;
     }
@@ -1125,20 +1173,43 @@ impl Cabin {
         self.wheelchair_paths.iter().find(|p| p.bay == seat)
     }
 
-    /// The entry a wheelchair user with place `seat` boards by: the accessible door of
-    /// its bay's path, where that path names an entry. None: no restriction.
-    pub fn accessible_entry(&self, seat: Option<usize>) -> Option<usize> {
-        seat.and_then(|k| self.bay_path(k))
-            .and_then(|p| p.entry)
-            .or(self.access_entry)
+    /// The path point of the accessible door for place `seat`: the bay
+    /// path's door, else the door by the chosen system. Boarding and
+    /// alighting are by this one door, in reverse, by the same system -
+    /// entry, exit, or both as the cabin declares it.
+    pub fn accessible_door_point(&self, seat: Option<usize>) -> Option<usize> {
+        if let Some(path) = seat.and_then(|k| self.bay_path(k)) {
+            return path.points.first().copied();
+        }
+        self.access_entry
+            .and_then(|k| self.entries.get(k))
+            .and_then(|d| d.point)
+            .or_else(|| {
+                self.access_exit
+                    .and_then(|k| self.exits.get(k))
+                    .and_then(|d| d.point)
+            })
     }
 
-    /// The exit they get off by, likewise: the bay path's door, else the
-    /// door by the ramp/lift - never the nearest stair door.
+    /// The entry a wheelchair user with place `seat` boards by: the entry
+    /// at the accessible door point, where that door is declared an
+    /// entry. None: the door is exit-only, or no restriction.
+    pub fn accessible_entry(&self, seat: Option<usize>) -> Option<usize> {
+        match self.accessible_door_point(seat) {
+            Some(point) => self.entries.iter().position(|d| d.point == Some(point)),
+            None => self.access_entry,
+        }
+    }
+
+    /// The exit they get off by, likewise: the exit at the same door
+    /// point they boarded by, where that door is declared an exit. None:
+    /// they get off by the entry door itself - never by a nearer stair
+    /// door, and never by the other system's door.
     pub fn accessible_exit(&self, seat: Option<usize>) -> Option<usize> {
-        seat.and_then(|k| self.bay_path(k))
-            .and_then(|p| p.exit)
-            .or(self.access_exit)
+        match self.accessible_door_point(seat) {
+            Some(point) => self.exits.iter().position(|d| d.point == Some(point)),
+            None => self.access_exit,
+        }
     }
 }
 

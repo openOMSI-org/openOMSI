@@ -1089,6 +1089,14 @@ impl PeopleSim {
             if let Some(p) = self.pax_mut(i) {
                 p.task = Task::SittingInBus;
                 p.st = 0;
+                // seeded aboard a wheelchair or pram user: out by the
+                // accessible door, as if they had boarded by it
+                if carry == Carry::Wheelchair || (carry == Carry::Pram && s.wheelchair) {
+                    p.access_door_point = cabin.accessible_door_point(Some(k));
+                    if carry == Carry::Wheelchair {
+                        p.access_phase = AccessPhase::Riding;
+                    }
+                }
                 if s.seated {
                     p.seat_h = s.height;
                     p.pos = (s.pos - Vec3::Z * seatheight).as_dvec3();

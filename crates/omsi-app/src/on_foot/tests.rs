@@ -399,6 +399,7 @@ fn walker_pose_follows_moving_bus() {
         ramp_mode: Default::default(),
         platform_mesh: None,
         ramp_trigger: String::new(),
+        ramp_trigger_declared: false,
         wheelchair_paths: Vec::new(),
         data: Default::default(),
         graph: omsi_sim::crowd::PathGraph::new(vec![local], &[]),

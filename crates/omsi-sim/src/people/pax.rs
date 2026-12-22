@@ -227,8 +227,13 @@ pub struct Pax {
     /// bus is still coming in, so the wait only counts where it could be answered.
     pub access_since: Option<f64>,
     /// The door crossed by: an entry index while boarding, an exit index while
-    /// getting off.
+    /// getting off (the entry index again where that door is no exit).
     pub access_door: Option<usize>,
+    /// The path point of the door they boarded by, kept for the whole
+    /// ride: where they came in is where they get out, by the same system
+    /// and the same door in reverse, whatever other door opens or other
+    /// system stands ready during the trip.
+    pub access_door_point: Option<usize>,
     /// The `[wheelchair_path]` points still to walk, in order (the bay's path boarding,
     /// reversed getting off); empty on the ordinary path network.
     pub access_path: Vec<usize>,
@@ -324,6 +329,7 @@ impl Pax {
             access_phase: AccessPhase::Idle,
             access_since: None,
             access_door: None,
+            access_door_point: None,
             access_path: Vec::new(),
             access_step: 0,
             access_anchor: None,

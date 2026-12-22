@@ -77,18 +77,37 @@ impl PeopleSim {
             .seat
             .and_then(|k| bn.cabin.seats.get(k))
             .is_some_and(|s| s.wheelchair);
-        let access_entry = if self.wheelchair(i) || (self.people[i].carry == Carry::Pram && in_bay)
-        {
-            bn.cabin.accessible_entry(p.seat)
-        } else {
-            None
-        };
+        let access_door = self.wheelchair(i) || (self.people[i].carry == Carry::Pram && in_bay);
+        let access_point = access_door
+            .then(|| bn.cabin.accessible_door_point(p.seat))
+            .flatten();
+        let access_entry = access_door
+            .then(|| bn.cabin.accessible_entry(p.seat))
+            .flatten();
+        // the accessible door declared an exit only: board by that door
+        // point all the same - the chosen system's door, not a nearer
+        // entry the ramp or lift does not serve
+        if access_door && access_entry.is_none() {
+            if let Some(point) = access_point {
+                let p = self.pax_mut(i).unwrap();
+                if let Some(q) = bn.cabin.graph.points.get(point) {
+                    p.target = q.as_dvec3();
+                    p.target_bus = true;
+                }
+                p.door = bn.cabin.exits.iter().position(|d| d.point == Some(point));
+                p.access_door_point = Some(point);
+                if p.access_phase == AccessPhase::WaitingRampBoard {
+                    p.access_door = p.door;
+                }
+                return;
+            }
+        }
         // while a wheelchair crossing uses the ramp/lift door, nobody else
         // boards through it: another door, or the queue waits at this one
-        let busy_door = if access_entry.is_none() {
-            self.access_door_busy(bn)
-        } else {
+        let busy_door = if access_door {
             None
+        } else {
+            self.access_entry_busy(bn)
         };
         let doors = self.entry_doors;
         let entry_count = bn.cabin.entries.len();
@@ -106,7 +125,7 @@ impl PeopleSim {
             .into_iter()
             .enumerate()
             .map(|(k, point)| {
-                if access_entry.is_some() {
+                if access_door && access_point.is_some() {
                     return (access_entry == Some(k)).then_some(point).flatten();
                 }
                 if busy_door == Some(k) && bn.cabin.entries.len() > 1 {
@@ -131,7 +150,7 @@ impl PeopleSim {
             .collect();
         // on the bay's path the ticket is already dealt with (see `set_task`)
         let is_buying = p.ticket == TICKET_BUY
-            && !(access_entry.is_some()
+            && !(access_point.is_some()
                 || (self.wheelchair(i) && p.seat.is_some_and(|k| bn.cabin.bay_path(k).is_some())));
         // A buyer skips the `{noticketsale}` doors only as `omsi_nearest` does (sub_625b98
         // asks sub_72506c to avoid them for a passenger in state 3): with every door that sells shut and no
@@ -194,6 +213,9 @@ impl PeopleSim {
             p.target_bus = true;
         }
         p.door = pt.and_then(|t| list.iter().position(|e| *e == Some(t)));
+        if access_point.is_some() {
+            p.access_door_point = access_point;
+        }
         if p.access_phase == AccessPhase::WaitingRampBoard {
             p.access_door = p.door;
         }

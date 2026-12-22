@@ -644,11 +644,11 @@ In the `.bus` file:
 - `[accessible_ramp_trigger]` names the trigger fired when a wheelchair user asks for the
   ramp or lift, boarding and getting off (at most once every 15 seconds per passenger,
   beside the pram button). Default `ramplift_wunsch` - the trigger of the stock MAN NL/NG
-  `ramplift.osc`, so a stock bus deploys its ramp with no declaration beyond
-  `[accessible]` itself - or, recognised as above, with no declaration at all (its own
-  preconditions still apply: parking brake, doors in
-  manual, lift master switch; where they are not met nothing deploys and the passenger
-  gives up after 45 seconds, as below).
+  `ramplift.osc`, which deploys its ramp and nothing else, so it is the default for a
+  ramp bus only: on a lift bus whose mod names no trigger it is not fired, and asking
+  for the lift never sends the other system's ramp out. Its own preconditions still
+  apply where it is fired (parking brake, doors in manual, lift master switch); where
+  they are not met nothing deploys and the passenger gives up after 45 seconds, as below.
 - `[accessible_platform]` names the `[mesh_ident]` of the lift platform mesh (only with
   `[accessible_ramp] 2`): while the passenger crosses, their height and heading follow
   that mesh, so a platform that rises carries them - and while it travels they stand on
@@ -778,19 +778,25 @@ Most accessible mods already speak some of this vocabulary, and the game reads a
 it beside the contract above - on a bus declared `[accessible] 1`, nothing else needs
 changing for these to work:
 
-- **Ready, in the order believed** (any one is enough): `PAX_Ramp_Ready` at 1;
-  `ramp_pos` fully out (the stock ramp: a 2 s warning timer, then `ramp_pos`
+- **Ready, by the chosen system only.** A ramp bus believes, in order: `PAX_Ramp_Ready`
+  at 1; `ramp_pos` fully out (the stock ramp: a 2 s warning timer, then `ramp_pos`
   0 to 1 at 0.15/s, its flap fully open by 0.125 - ready only at the end);
   `cp_rampa_l_pos` / `cp_rampa_r_pos` (or their `pos1` forms) at 0.95 or more (the
   Brazilian manual ramp dragged fully open - `cp_rampa_open` alone is not ready, it is
-  written from a fifth of the travel); `lift_pos_x` fully out with `lift_pos_z` down at
-  its `lift_pos_z_limit` (the stock lift out and at the ground - where the script
-  reports no limit, `lift_pos_z` past 0.2 of travel). Getting off by a lift waits for
-  the other end: fully out and up at the floor, and the passenger stands on the
-  platform while it travels down. A variable your
-  varlist does not declare is never invented, and one declared but never written stays
-  at 0 and reports nothing, so a decorative lift still times out instead of boarding
-  anybody onto it.
+  written from a fifth of the travel). A lift bus believes its own stages:
+  `lift_pos_x` fully out with `lift_pos_z` down at its `lift_pos_z_limit` to board
+  (where the script reports no limit, `lift_pos_z` past 0.2 of travel), fully out and
+  up at the floor to get off, and the passenger stands on the platform while it
+  travels between the two, crossing into the saloon only once it is up and off it
+  only once it is down. Where the measured limit is about nothing - kneeling on high
+  ground, a raised platform - the platform out at the floor is flush with the ground
+  and both crossings may use it as it stands. `PAX_Ramp_Ready` is believed on a lift
+  bus only where the lift reports no `lift_pos_*` of its own; it never overrides a
+  platform still moving. Neither system ever reports the other ready: the ramp
+  standing open does not board anybody by the lift, and the lift down does not board
+  anybody by the ramp. A variable your varlist does not declare is never invented,
+  and one declared but never written reports nothing, so a decorative lift still
+  times out instead of boarding anybody onto it.
 - **Request buttons**: a trigger named `*_pcd_request` (for example
   `vip6_pcd_request`) is fired with the ramp ask, boarding and getting off, under the
   same 15-second throttle - your panel LED lights as your script already expects. Where
@@ -801,19 +807,25 @@ changing for these to work:
 
 While a wheelchair user waits for or crosses on the ramp or lift, that door is theirs:
 other passengers board and get off by another door where there is one, and wait where
-there is not, until the crossing ends or times out. A wheelchair user - and a pram
-riding in the bay - gets off by the accessible door they came in by (the bay path's
-door, or the door nearest the ramp/lift system on a recognised bus), never by a nearer
-stair door. In the bay or a standing place they ride back to the side wall, facing the
-saloon, where the place's rotation faces the wall and the chair still fits turned
-round; a rotation already facing in is kept.
+there is not, until the crossing ends or times out. Where they came in is where they
+get out: a wheelchair user - and a pram riding in the bay - gets off by the same door
+and the same system in reverse (the bay path's door, or the door nearest the chosen
+system on a recognised bus), kept for the whole ride whatever other door opens or
+other system stands ready during the trip, and never by a nearer stair door. That
+door is one physical door even where the cabin declares it in one list only - the
+stock MAN's front lift door is an `[entry]` and its `[exit]`s stand at the middle
+ramp, so alighting by the lift waits on the front door and the platform, not on the
+middle door opening. In the bay or a standing place they ride back to the side
+wall, facing the saloon, where the place's rotation faces the wall and the chair
+still fits turned round; a rotation already facing in is kept.
 
 The stock MAN carries both systems - a lift at the front door (`lift_pos_x`
 out at 0.2/s, then `lift_pos_z` down at 0.05/s to the measured ground limit,
 `lift_movemode` 0/1/2 for out/transition/down, worked by hand with the master
 switch on) and a ramp at the middle door - and the lift is the recognised
-system, with the ramp's state never reporting the lift ready or the other way
-round. Kneeling (`cp_kneeling_sw`, -7 cm) is a separate manual switch, not
+system: boarding and alighting are by the front door and the platform's own
+stages alone, the middle ramp is not asked out and its state never reports
+the lift ready, nor the lift's the ramp. Kneeling (`cp_kneeling_sw`, -7 cm) is a separate manual switch, not
 interlocked with either, and boarding does not wait on it - kneel first if you want the lower step.
 
 Detection alone never makes a bus accessible - only a complete system does, above. A bus with strong signs - the stock
