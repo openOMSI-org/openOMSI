@@ -541,3 +541,57 @@ fn vehicle_capture_splits_shared_batches_without_drawing_ai_entries() {
             .all(|b| (b.pipe, b.mesh, b.first, b.count, b.material) == (7, 3, 12, 24, 4))
     );
 }
+
+/// A road wet through under a grey sky, seen flat: the pools mirror it and lie nearly as
+/// bright as the wet asphalt between them. At half its brightness they were stains of oil.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn pools_seen_flat_are_no_dark_stains() {
+    let mut r = test_renderer(1);
+    let mut scene = r.new_scene();
+    let plain = MaterialExtra::default();
+    let road = test_material(&r, &mut scene, [0.45, 0.45, 0.45, 1.0], false, 1.0, plain);
+    test_quad(
+        &r,
+        &mut scene,
+        [
+            [-60.0, 0.0, 0.0],
+            [60.0, 0.0, 0.0],
+            [60.0, 90.0, 0.0],
+            [-60.0, 90.0, 0.0],
+        ],
+        Vec3::Z,
+        road,
+    );
+    let camera = Camera {
+        position: DVec3::new(0.0, 0.0, 2.0),
+        yaw: 0.0,
+        pitch: -8.0,
+        roll: 0.0,
+        fov_deg: 20.0,
+        near: 0.1,
+        far: 200.0,
+    };
+    let lighting = Lighting {
+        enhanced: true,
+        wetness: 1.0,
+        sun_dir: Vec3::new(0.0, -0.3, 0.9).normalize(),
+        overcast: 1.0,
+        cloud_density: 1.0,
+        shadows: false,
+        detail: false,
+        fog_density: 0.0,
+        ..Default::default()
+    };
+    let rgba = r
+        .render_to_image(&mut scene, 256, 256, &camera, &lighting)
+        .unwrap();
+    let mut row: Vec<u8> = (0..256).map(|x| rgba[(128 * 256 + x) * 4 + 1]).collect();
+    row.sort_unstable();
+    let (pool, road) = (row[2], row[128]);
+    println!("pool {pool}, wet road {road}");
+    assert!(
+        pool < road && pool as f32 > road as f32 * 0.65,
+        "a pool mirrors the sky: {pool}, the wet road {road}"
+    );
+}
