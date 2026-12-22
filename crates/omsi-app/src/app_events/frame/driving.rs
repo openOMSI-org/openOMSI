@@ -331,7 +331,7 @@ pub(super) fn player_to_scene(cx: PlayerToSceneCx, dt: f32) {
     cx.perf
         .profile
         .add(crate::profile_keys::ProfKey::PlayerGlass, glass);
-    crate::scene::sync_vehicle_damage(
+    crate::scene::sync_vehicle_damage_within(
         r,
         scene,
         &mut p.vehicle,

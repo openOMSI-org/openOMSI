@@ -443,7 +443,7 @@ impl VehicleInstance {
                 continue;
             }
             let inverse = self.mesh_transforms[i].inverse();
-            self.marks.push(BodyMark::Dent(VehicleDent {
+            self.marks.push_back(BodyMark::Dent(VehicleDent {
                 mesh: i,
                 dent: Dent {
                     point: inverse.transform_point3(point),
@@ -487,7 +487,7 @@ impl VehicleInstance {
         self.damage.scratches += 1;
         for (_, i) in near {
             let inverse = self.mesh_transforms[i].inverse();
-            self.marks.push(BodyMark::Scratch(VehicleScratch {
+            self.marks.push_back(BodyMark::Scratch(VehicleScratch {
                 mesh: i,
                 scratch: Scratch {
                     from: inverse.transform_point3(from),
@@ -616,7 +616,8 @@ impl VehicleInstance {
                     continue;
                 };
                 let local = transform.inverse().transform_point3(point);
-                self.marks.push(BodyMark::PaneLost { mesh, point: local });
+                self.marks
+                    .push_back(BodyMark::PaneLost { mesh, point: local });
                 self.drop_crumbs(mesh, point);
             }
         }
@@ -676,7 +677,7 @@ impl VehicleInstance {
         }
         self.broken_glass.clear();
         self.marks.clear();
-        self.marks.push(BodyMark::Repaired);
+        self.marks.push_back(BodyMark::Repaired);
     }
 
     /// How much of the scripts' wheel torque a damaged engine still gives: all of it while
@@ -895,7 +896,11 @@ impl VehicleInstance {
     }
 
     /// The box of the pane of mesh `i` nearest to `point` (both in the vehicle's frame).
+    /// None for an AI vehicle's dropped mesh: a crash does not wait for its file.
     fn struck_pane_box(&self, i: usize, point: Vec3) -> Option<(Vec3, Vec3)> {
+        if self.ty.mesh_dropped(i) {
+            return None;
+        }
         let data = self.ty.mesh_data(i)?;
         let transform = self.mesh_transforms.get(i)?;
         pane_island(&data, transform.inverse().transform_point3(point))
@@ -930,7 +935,7 @@ impl VehicleInstance {
             self.glass_broken[i] = true;
             self.damage.panes += 1;
             let seed = (i as u32).wrapping_mul(0x9e37_79b9) ^ self.damage.seq;
-            self.broken_glass.push(BrokenGlass {
+            self.broken_glass.push_back(BrokenGlass {
                 mesh: i,
                 point,
                 energy,
@@ -947,23 +952,23 @@ impl VehicleInstance {
 
     /// Take the glass panes broken by an accident for per-instance visual shattering.
     pub fn take_broken_glass(&mut self) -> Vec<BrokenGlass> {
-        std::mem::take(&mut self.broken_glass)
+        std::mem::take(&mut self.broken_glass).into()
     }
 
     /// The oldest pane still waiting in [`Self::take_broken_glass`]'s list, taken off it.
     pub fn next_broken_glass(&mut self) -> Option<BrokenGlass> {
-        (!self.broken_glass.is_empty()).then(|| self.broken_glass.remove(0))
+        self.broken_glass.pop_front()
     }
 
     /// The oldest mark still waiting in [`Self::take_body_marks`]'s list, taken off it.
     pub fn next_body_mark(&mut self) -> Option<BodyMark> {
-        (!self.marks.is_empty()).then(|| self.marks.remove(0))
+        self.marks.pop_front()
     }
 
     /// Drain the new dents, scratches and fallen panes so the app can apply them to this
     /// instance's private render meshes.
     pub fn take_body_marks(&mut self) -> Vec<BodyMark> {
-        std::mem::take(&mut self.marks)
+        std::mem::take(&mut self.marks).into()
     }
 }
 

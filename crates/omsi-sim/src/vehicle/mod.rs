@@ -179,10 +179,10 @@ pub struct VehicleInstance {
     /// Contacts with moving vehicles, handed back to traffic after the player's physics step.
     pub dynamic_impacts: Vec<DynamicImpact>,
     /// New dents, scratches and fallen panes waiting for the view (see `damage`).
-    marks: Vec<BodyMark>,
+    marks: std::collections::VecDeque<BodyMark>,
     /// The realistic damage the vehicle carries (see `damage`).
     pub damage: DamageState,
-    broken_glass: Vec<BrokenGlass>,
+    broken_glass: std::collections::VecDeque<BrokenGlass>,
     glass_broken: Vec<bool>,
     /// A collision happened this frame: the `{trigger:collision}` block runs after physics.
     collided: bool,

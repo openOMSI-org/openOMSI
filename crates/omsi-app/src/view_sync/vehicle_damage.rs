@@ -11,8 +11,18 @@ use std::time::{Duration, Instant};
 /// What a frame of the game gives to new damage: a crash's marks come over a few frames.
 pub const DAMAGE_BUDGET: Duration = Duration::from_millis(2);
 
-/// Draw the damage `vehicle` took since; past `budget` the rest waits for the next call.
+/// Draw all the damage `vehicle` took since.
 pub fn sync_vehicle_damage(
+    renderer: &Renderer,
+    scene: &mut Scene,
+    vehicle: &mut omsi_sim::VehicleInstance,
+    render: &mut VehicleRender,
+) {
+    sync_vehicle_damage_within(renderer, scene, vehicle, render, Duration::MAX);
+}
+
+/// As [`sync_vehicle_damage`]; past `budget` the rest waits for the next call.
+pub fn sync_vehicle_damage_within(
     renderer: &Renderer,
     scene: &mut Scene,
     vehicle: &mut omsi_sim::VehicleInstance,
