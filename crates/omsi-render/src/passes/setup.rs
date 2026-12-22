@@ -844,7 +844,16 @@ impl Renderer {
                 camera.near,
             );
             self.prepare_ray_tracing(
-                scene, camera, lighting, vp_mat, proj, f.width, f.height, f.dt, f.grid,
+                scene,
+                camera,
+                lighting,
+                vp_mat,
+                proj,
+                f.width,
+                f.height,
+                f.dt,
+                f.grid,
+                f.temporal_frame,
             );
             clock.stage(self, "ray tracing", "mirror.ray tracing");
         }
