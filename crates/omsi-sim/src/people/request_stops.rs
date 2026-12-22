@@ -9,7 +9,7 @@ impl PeopleSim {
     /// none: nothing says it stops, so people signal to it.
     pub(super) fn list_stops_anyway(&mut self, traffic: Option<&TrafficSim>) {
         self.stops_anyway.clear();
-        if !self.hail_requests_only || !(self.visual_hailing || self.visual_full_bus_reaction) {
+        if !self.hail_requests_only || !self.visual_hailing {
             return;
         }
         if let (Some((trip, ..)), Some((name, departure, stops))) =
@@ -27,10 +27,13 @@ impl PeopleSim {
         }
     }
 
-    /// Whether people at `stop` have to signal for `bus` to call there.
-    pub(super) fn on_request(&self, bus: BusId, stop: i64) -> bool {
-        self.stops_anyway
-            .get(&bus)
-            .is_none_or(|stops| !stops.contains(&stop))
+    /// Whether person `i` signals to `bus`: it calls at their stop only when somebody asks.
+    /// For the raised hand alone; that a bus comes in full is seen at every stop.
+    pub(crate) fn signals_to(&self, i: usize, bus: BusId) -> bool {
+        let Some(stops) = self.stops_anyway.get(&bus) else {
+            return true;
+        };
+        let stop = self.pax(i).and_then(|p| p.stop);
+        stop.is_none_or(|stop| !stops.contains(&stop))
     }
 }
