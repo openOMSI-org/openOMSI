@@ -157,7 +157,7 @@ EOF
             rm -f "$dist/openOMSI-notarize.zip"
         fi
     else
-        xcb -scheme openOMSI-macOS -configuration Release -derivedDataPath "$dist/derived" OPENOMSI_SKIP_RUST=1 CODE_SIGN_IDENTITY=- build
+        xcb -scheme openOMSI-macOS -configuration Release -derivedDataPath "$dist/derived" ARCHS="${OPENOMSI_MAC_ARCHS:-$(uname -m)}" OPENOMSI_SKIP_RUST=1 CODE_SIGN_IDENTITY=- build
         rm -rf "$dist/openOMSI.app"
         cp -R "$dist/derived/Build/Products/Release/openOMSI.app" "$dist/"
     fi

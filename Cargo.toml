@@ -117,6 +117,10 @@ debug = 1
 codegen-units = 4
 lto = "thin"
 
+# (a third less in the CI's caches, which GitHub limits to 10 GB for the whole repository)
+[profile.release.package."*"]
+debug = 0
+
 [profile.dev]
 opt-level = 1
 
