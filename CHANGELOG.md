@@ -104,6 +104,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   to move again.
 - **Grand Paris-Moulon: the SAE login works again**: after the driver PIN and VALIDER, the SAE goes
   on to the service screen instead of jumping back to the first one.
+- **Detailed trees no longer end in a straight line that moves along ahead of the bus**: leaves
+  seen from the side thin out little by little instead of being cut at one angle.
 - **Detailed trees no longer have a black underside**: under a high sun the lower half of a crown
   was black, cut off along a hard line.
 - **Snow on the bus's glass is seen from both sides again**: panes modelled as two faces showed it
@@ -127,7 +129,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   file or a paint: it was a grey box for three minutes, then a stand-in without doors and
   animations. Paid buses are still never passed on
   ([#5076](https://github.com/openOMSI-org/openOMSI/issues/5076)).
-- **The launcher has the *Driver's body in the cab view* switch**, beside the one for his hands
+- **The launcher has the *Driver's body in the cab view* switch**, beside the one for the hands
   ([#4922](https://github.com/openOMSI-org/openOMSI/issues/4922)).
 - **The OMSI 2 folder chosen in setup.exe counts when its path has accents or Cyrillic letters**;
   a folder noted by an older installer is read too.

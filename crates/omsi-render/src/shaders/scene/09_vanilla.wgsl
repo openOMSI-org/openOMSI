@@ -129,7 +129,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         let nuv = select(buv, vec2<f32>(in.uv.x, 1.0 - in.uv.y), material.extra.x > 0.5);
         night_sample = sample_nightmap(nuv);
     }
-    tex.a = night_coverage(tex.a, night_sample.a) * tree_card_fade(in.world);
+    tex.a = night_coverage(tex.a, night_sample.a) * tree_card_fade(in.world, in.uv);
     let mode = material.params.x;
     // Zero final alpha contributes nothing: skip lighting (as Enhanced). Water
     // (ambient.w > 1.5) and pane films (emissive.w > 0.5) can raise alpha later.

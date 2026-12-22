@@ -131,7 +131,7 @@ fn fs_depth(in: DepthIn) {
 // where the colour then discarded, and the sky showed through)
 @fragment
 fn fs_depth_test(in: DepthIn) {
-    cutout_coverage(in.uv, in.params, camera.lod.x, tree_card_fade(in.world));
+    cutout_coverage(in.uv, in.params, camera.lod.x, tree_card_fade(in.world, in.uv));
 }
 
 // (a transmap's opaque part, see `transmap_coverage`)
@@ -178,7 +178,7 @@ fn fs_depth_cover(in: DepthIn) {
         discard;
     }
     let duv = tex_address(in.uv);
-    let a = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, camera.lod.x), duv).a * tree_card_fade(in.world);
+    let a = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, camera.lod.x), duv).a * tree_card_fade(in.world, in.uv);
     let aa = max(fwidth(a) * 0.5, 1.0 / 255.0);
     if (a < ALPHA_REF + aa + 4.0 / 255.0) {
         discard;
