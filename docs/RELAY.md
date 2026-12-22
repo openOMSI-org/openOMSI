@@ -34,7 +34,7 @@ The machine also has its own security log. It notes the address of whoever tries
 
 ## What it does not do
 
-The relay is not end-to-end encryption. openOMSI's game data is not encrypted today, over the relay or directly, so do not write a password or anything private in the chat. No server is perfectly secure: if you find a problem, [report it privately](../SECURITY.md).
+The relay is not end-to-end encryption. Positions, chat and voice are not encrypted today, over the relay or directly, so do not write a password or anything private in the chat. No server is perfectly secure: if you find a problem, [report it privately](../SECURITY.md).
 
 ## Your rights
 
