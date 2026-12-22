@@ -1176,7 +1176,7 @@ impl Renderer {
         self.encode_temporal_glass_mask(&mut enc.picture, scene, &f, &plan);
         self.encode_temporal_late_motion(&mut enc.picture, scene, &f, &plan);
         self.encode_temporal_mask(&mut enc.picture, scene, &f, &plan);
-        self.encode_rain_film(&mut enc.picture, scene, &f, &plan, puddles_on);
+        self.encode_rain_film(&mut enc.picture, scene, &f, &plan, puddles_on, &mut timers);
         self.encode_classic_present(&mut enc.picture, scene, &f, puddles_on);
         if f.enhanced {
             self.encode_post(&mut enc.picture, scene, &f, puddles_on, &mut timers);

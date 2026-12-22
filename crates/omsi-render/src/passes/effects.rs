@@ -262,6 +262,7 @@ impl Renderer {
         f: &FrameCtx,
         plan: &DrawPlan,
         puddles_on: bool,
+        timers: &mut PassTimers,
     ) {
         let rain_batches = &plan.rain_batches;
         let (width, height, masked_frame) = (f.width, f.height, f.masked_frame);
@@ -360,7 +361,11 @@ impl Renderer {
                     }),
                     stencil_ops: None,
                 }),
-                timestamp_writes: None,
+                timestamp_writes: pass_timer(
+                    timers.set.as_ref(),
+                    &mut timers.timed,
+                    "rain on panes",
+                ),
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
