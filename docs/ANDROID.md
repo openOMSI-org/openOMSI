@@ -171,6 +171,7 @@ A game controller connected by Bluetooth works as on a computer.
 | Setting | What it does | Default |
 |---|---|---|
 | Door buttons | Standard (physical doors) or Direct OMSI triggers | Standard |
+| Older screen wheel, Older screen pedals | Draw them as up to version 0.3.60 | Off |
 | Pedal length | Height of the on-screen pedals, 80 % to 160 % | 100 % |
 | Pedal rest zone | Share of each pedal at its foot that presses nothing, 0 % to 40 % | 15 % |
 
