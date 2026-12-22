@@ -604,7 +604,12 @@ impl World {
                 keep.extend(layout.sources_of(q).iter().copied());
             }
         }
-        self.staged.lock().retain(|k, _| keep.contains(k));
+        let gone: Vec<_> = self
+            .staged
+            .lock()
+            .extract_if(|k, _| !keep.contains(k))
+            .collect();
+        crate::threads::drop_later(gone);
     }
 
     /// The staged tiles `key` depends on, from `staged`.
