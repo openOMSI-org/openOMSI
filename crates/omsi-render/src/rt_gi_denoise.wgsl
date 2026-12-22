@@ -6,10 +6,9 @@
 //   via `prev_view_proj` and the player's vehicle transform; suppresses single-ray fireflies,
 //   seeds newly disoccluded pixels from same-surface neighbours, tracks luminance moments,
 //   mean hit distance and variance;
-// - `cs_gi_atrous`: four SVGF-style 3 x 3 a-trous passes (steps 1, 2, 4, 8) with a 3 x 3
-//   Gaussian variance pre-filter on pass 0, inverse-depth plane, normal, contact hit-distance
-//   tightening and variance-guided luminance edge-stopping (sky visibility is filtered with its
-//   own scalar weight);
+// - `cs_gi_atrous`: four SVGF-style 3 x 3 a-trous passes (steps 1, 2, 4, 8) with inverse-depth
+//   plane, normal, contact hit-distance tightening and variance-guided luminance edge-stopping
+//   (sky visibility is filtered with its own scalar weight);
 // - `cs_gi_upsample`: up to the full picture using a hardware `textureGather` depth/plane
 //   fast-path and bilinear `t_cur` sample, falling back to depth-weighted bilinear (and
 //   nearest in-depth ray on thin bevels); a = -1 where no surrounding ray matches the pixel.
@@ -111,10 +110,7 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
     let pt = world_pos((vec2<f32>(px) + vec2<f32>(0.5)) * p.size.zw, depth);
     // --- same-surface 3 x 3 stats of this frame's rays for firefly damping, variance seeding
     // on disocclusion and wide anti-ghosting bounds
-    let iz_c = 1.0 / max(m.x, 1e-4);
-    let grad_iz = gi_inv_z_grad(q, size, iz_c);
-    let plane_tol = 0.08 * m.x + 0.15;
-    let z_cut = 0.25 * m.x + 0.6;
+    let d_tol = 0.08 * m.x + 0.15;
     let l_cur = luma(cur.rgb);
     var s_sum = cur;
     var lm1 = l_cur;
@@ -130,11 +126,10 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
                 continue;
             }
             let ms = textureLoad(t_meta, s, 0);
-            if (ms.x <= 0.0 || abs(ms.x - m.x) >= z_cut) {
+            if (ms.x <= 0.0 || abs(ms.x - m.x) >= d_tol) {
                 continue;
             }
-            let pdist = gi_plane_dist(m.x, ms.x, iz_c, grad_iz, vec2<f32>(f32(i), f32(j)));
-            if (pdist < plane_tol && dot(oct_decode(ms.zw), n) > 0.7) {
+            if (dot(oct_decode(ms.zw), n) > 0.7) {
                 let cs = textureLoad(t_cur, s, 0);
                 let l = luma(cs.rgb);
                 s_sum += cs;
@@ -249,38 +244,6 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
     textureStore(t_out_mom, q, vec4<f32>(lmom, hit_t, variance));
 }
 
-// 3 x 3 Gaussian pre-filter of temporal variance (SVGF pass 0), kept on the same surface.
-fn gi_filtered_variance(q: vec2<i32>, size: vec2<i32>, iz_c: f32, grad_iz: vec2<f32>, n: vec3<f32>, z: f32, var_center: f32) -> f32 {
-    let ptol = 0.05 * z + 0.08;
-    let z_cut = 0.2 * z + 0.5;
-    var vsum = var_center * 0.25;
-    var wsum = 0.25;
-    for (var j = -1; j <= 1; j++) {
-        let wk_y = select(0.5, 0.25, j != 0);
-        for (var i = -1; i <= 1; i++) {
-            if (i == 0 && j == 0) {
-                continue;
-            }
-            let s = q + vec2<i32>(i, j);
-            if (any(s < vec2<i32>(0)) || any(s >= size)) {
-                continue;
-            }
-            let ms = textureLoad(t_meta, s, 0);
-            if (ms.x <= 0.0 || abs(ms.x - z) >= z_cut) {
-                continue;
-            }
-            let pdist = gi_plane_dist(z, ms.x, iz_c, grad_iz, vec2<f32>(f32(i), f32(j)));
-            if (pdist >= ptol || dot(oct_decode(ms.zw), n) <= 0.75) {
-                continue;
-            }
-            let w = select(0.5, 0.25, i != 0) * wk_y;
-            vsum += textureLoad(t_prev_mom, s, 0).w * w;
-            wsum += w;
-        }
-    }
-    return vsum / max(wsum, 1e-4);
-}
-
 @compute @workgroup_size(8, 8)
 fn cs_gi_atrous(@builtin(global_invocation_id) gid: vec3<u32>) {
     let q = vec2<i32>(gid.xy);
@@ -290,23 +253,20 @@ fn cs_gi_atrous(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     let m = textureLoad(t_meta, q, 0);
     let c = textureLoad(t_cur, q, 0);
-    let mom_c = textureLoad(t_prev_mom, q, 0);
     if (m.x <= 0.0) {
         textureStore(t_out, q, c);
-        textureStore(t_out_mom, q, mom_c);
         return;
     }
+    let mom_c = textureLoad(t_prev_mom, q, 0);
     let n = oct_decode(m.zw);
     let iz_c = 1.0 / max(m.x, 1e-4);
     let grad_iz = gi_inv_z_grad(q, size, iz_c);
     let step = max(i32(pass_step.x), 1);
-    var var_c = mom_c.w;
-    if (pass_step.y > 0.5) {
-        var_c = gi_filtered_variance(q, size, iz_c, grad_iz, n, m.x, mom_c.w);
-    }
     let lc = luma(c.rgb);
-    // Relative luminance floor preserves smooth sunlight gradients while variance controls noise.
-    let inv_phi_l = -1.0 / (4.0 * sqrt(max(var_c, 0.0)) + 0.04 * max(lc, 0.0) + 1e-3);
+    // Analytic variance decay across passes (1 / sqrt(step)) removes per-tap moment reads and
+    // per-pass moment stores while preserving variance-guided edge stopping.
+    let phi_l = (4.0 / sqrt(f32(step))) * sqrt(max(mom_c.w, 0.0)) + 0.04 * max(lc, 0.0) + 1e-3;
+    let inv_phi_l = -1.0 / phi_l;
     let inv_ptol = -1.0 / (0.02 * m.x + 0.04);
     let z_cut = 0.2 * m.x + 0.5;
     // Contact-preserving tightening (ReBLUR-style): crevices with short hit distance blur less.
@@ -314,7 +274,6 @@ fn cs_gi_atrous(@builtin(global_invocation_id) gid: vec3<u32>) {
     let k = array<f32, 2>(0.5, 0.25);
     var rgb_sum = c.rgb * 0.25;
     var wsum = 0.25;
-    var vsum = mom_c.w * 0.0625;
     var sky_sum = c.a * 0.25;
     var sky_wsum = 0.25;
     for (var j = -1; j <= 1; j++) {
@@ -336,26 +295,20 @@ fn cs_gi_atrous(@builtin(global_invocation_id) gid: vec3<u32>) {
                 continue;
             }
             let cs = textureLoad(t_cur, s, 0);
-            let vs = textureLoad(t_prev_mom, s, 0).w;
             let pdist = gi_plane_dist(m.x, ms.x, iz_c, grad_iz, vec2<f32>(f32(i * step), f32(j * step)));
             let r2 = f32(i * i + j * j);
             let geom_ex = pdist * inv_ptol + r2 * contact_k;
-            let w_geom = (k[abs(i)] * kj * gi_pow32(nd)) * exp(geom_ex);
-            let w = w_geom * exp(abs(luma(cs.rgb) - lc) * inv_phi_l);
+            let w_base = k[abs(i)] * kj * gi_pow32(nd);
+            let w = w_base * exp(geom_ex + abs(luma(cs.rgb) - lc) * inv_phi_l);
             rgb_sum += cs.rgb * w;
-            vsum += vs * w * w;
             wsum += w;
             // Filter sky visibility independently of bounced irradiance hue/brightness.
-            let w_sky = w_geom * exp(-abs(cs.a - c.a) * (1.0 / 0.35));
+            let w_sky = w_base * exp(geom_ex - abs(cs.a - c.a) * (1.0 / 0.35));
             sky_sum += cs.a * w_sky;
             sky_wsum += w_sky;
         }
     }
-    let out_rgb = rgb_sum / max(wsum, 1e-5);
-    let out_sky = sky_sum / max(sky_wsum, 1e-5);
-    let out_var = vsum / max(wsum * wsum, 1e-8);
-    textureStore(t_out, q, vec4<f32>(out_rgb, out_sky));
-    textureStore(t_out_mom, q, vec4<f32>(mom_c.xyz, out_var));
+    textureStore(t_out, q, vec4<f32>(rgb_sum / max(wsum, 1e-5), sky_sum / max(sky_wsum, 1e-5)));
 }
 
 @compute @workgroup_size(8, 8)
@@ -388,10 +341,13 @@ fn cs_gi_upsample(@builtin(global_invocation_id) gid: vec3<u32>) {
         let valid = d_vec > vec4<f32>(0.0);
         if (all(valid)) {
             let max_dz = max(max(abs(d_vec.x - z), abs(d_vec.y - z)), max(abs(d_vec.z - z), abs(d_vec.w - z)));
-            let z_cut = 0.25 * z + 0.4;
-            let iz_top = mix(1.0 / d_vec.x, 1.0 / d_vec.y, fr.x);
-            let iz_bot = mix(1.0 / d_vec.z, 1.0 / d_vec.w, fr.x);
-            if (max_dz < tol || (max_dz < z_cut && abs(1.0 - z * mix(iz_top, iz_bot, fr.y)) * z < tol)) {
+            var flat = max_dz < tol;
+            if (!flat && max_dz < 0.25 * z + 0.4) {
+                let iz_top = mix(1.0 / d_vec.x, 1.0 / d_vec.y, fr.x);
+                let iz_bot = mix(1.0 / d_vec.z, 1.0 / d_vec.w, fr.x);
+                flat = abs(1.0 - z * mix(iz_top, iz_bot, fr.y)) * z < tol;
+            }
+            if (flat) {
                 let uv_c = (f + vec2<f32>(0.5)) * inv_size;
                 textureStore(t_out, px, textureSampleLevel(t_cur, s_gi_lin, uv_c, 0.0));
                 return;

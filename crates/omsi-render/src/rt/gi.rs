@@ -37,12 +37,9 @@ pub(super) struct GiTargets {
     hist: [wgpu::TextureView; 2],
     histm: [wgpu::TextureView; 2],
     moments: [wgpu::TextureView; 2],
-    /// The a-trous passes' two textures by turns (the last leaves the result in `b`), and
-    /// their ping-ponged filtered moments.
+    /// The a-trous passes' two textures by turns (the last leaves the result in `b`).
     a: wgpu::TextureView,
     b: wgpu::TextureView,
-    mom_a: wgpu::TextureView,
-    mom_b: wgpu::TextureView,
     /// The result at the picture's size: what the main pass reads (camera binding 22).
     pub(super) full: wgpu::TextureView,
     /// Last frame's picture at the rays' size for their hits (rt_gi.wgsl `cs_gi_capture`).
@@ -330,8 +327,6 @@ impl RayTracer {
             moments: [mk("rt gi moments", half), mk("rt gi moments", half)],
             a: mk("rt gi filter", half),
             b: mk("rt gi filter", half),
-            mom_a: mk("rt gi filter moments", half),
-            mom_b: mk("rt gi filter moments", half),
             full: mk("rt gi", (w, h)),
             seen: mk("rt gi last picture", half),
             last: 0,
@@ -519,11 +514,11 @@ impl Renderer {
                 [
                     trace.clone(),
                     dgroup(&g.meta, &g.raw, &g.hist[1 - p], phm, pmom, h, hm, mom),
-                    dgroup(hm, h, &g.raw, phm, mom, &g.a, sp, &g.mom_a),
-                    dgroup(hm, &g.a, &g.raw, phm, &g.mom_a, &g.b, sp, &g.mom_b),
-                    dgroup(hm, &g.b, &g.raw, phm, &g.mom_b, &g.a, sp, &g.mom_a),
-                    dgroup(hm, &g.a, &g.raw, phm, &g.mom_a, &g.b, sp, &g.mom_b),
-                    dgroup(hm, &g.b, &g.raw, phm, &g.mom_b, &g.full, sp, sp),
+                    dgroup(hm, h, &g.raw, phm, mom, &g.a, sp, sp),
+                    dgroup(hm, &g.a, &g.raw, phm, mom, &g.b, sp, sp),
+                    dgroup(hm, &g.b, &g.raw, phm, mom, &g.a, sp, sp),
+                    dgroup(hm, &g.a, &g.raw, phm, mom, &g.b, sp, sp),
+                    dgroup(hm, &g.b, &g.raw, phm, mom, &g.full, sp, sp),
                 ]
             };
             rt.gi_groups = Some((key, [per(0), per(1)]));
