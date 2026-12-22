@@ -221,7 +221,7 @@ impl Shell {
             self.ui.focus = None;
         }
         self.drawn = None;
-        self.fling.hold();
+        self.fling = Default::default();
         self.over_ui = false;
         self.ui.discard_input();
         self.ui.input.down = false;

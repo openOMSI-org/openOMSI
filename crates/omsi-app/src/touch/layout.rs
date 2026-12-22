@@ -655,7 +655,11 @@ impl App {
             (
                 Btn::Pause,
                 if self.paused { "play_arrow" } else { "pause" },
-                if self.paused { "Resume" } else { "Pause" },
+                if self.paused && self.input.touch.edit.is_none() {
+                    "Resume"
+                } else {
+                    "Pause"
+                },
                 self.paused,
             ),
             (
@@ -698,8 +702,8 @@ impl App {
             (Btn::SaloonLights, "highlight", "Saloon lights", false),
             (Btn::Ticket, "confirmation_number", "Sell ticket", false),
             (Btn::Announce, "campaign", "Announcement (Q)", false),
-            (Btn::Stop(-1), "skip_previous", "Previous stop", false),
-            (Btn::Stop(1), "skip_next", "Next stop", false),
+            (Btn::Stop(-1), "chevron_left", "Previous stop", false),
+            (Btn::Stop(1), "chevron_right", "Next stop", false),
             (
                 Btn::VoiceNearby,
                 "record_voice_over",

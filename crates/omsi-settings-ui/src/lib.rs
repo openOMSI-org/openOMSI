@@ -159,6 +159,7 @@ pub fn option_sections(
         "Controls" => (
             "Mouse driving",
             &[
+                ("drive_keys", "Mouse driving"),
                 ("steering_linear", "Keyboard steering"),
                 ("touch_steer_calm", "Touch controls"),
                 ("ff", "Force feedback and wheel"),

@@ -235,7 +235,9 @@ impl Touch {
             .flat_map(|y| [0.5, 0.42, 0.58, 0.34, 0.66].map(|x| Vec2::new(x, y)))
             .find(|at| {
                 let c = *at * screen;
-                !taken.iter().any(|(_, b)| meet(*b, layout::rb(c.x, c.y, r)))
+                !taken
+                    .iter()
+                    .any(|(_, b)| overlap(*b, layout::rb(c.x, c.y, r)) > 0.0)
             })
             .unwrap_or(Vec2::splat(0.5))
     }
@@ -251,8 +253,11 @@ pub(super) fn union(a: Rect, b: Rect) -> Rect {
     )
 }
 
-fn meet(a: Rect, b: Rect) -> bool {
-    a.x < b.right() && b.x < a.right() && a.y < b.bottom() && b.y < a.bottom()
+/// How much of `a` lies on `b`.
+fn overlap(a: Rect, b: Rect) -> f32 {
+    let w = a.right().min(b.right()) - a.x.max(b.x);
+    let h = a.bottom().min(b.bottom()) - a.y.max(b.y);
+    w.max(0.0) * h.max(0.0)
 }
 
 impl App {
@@ -402,24 +407,27 @@ impl App {
                 None => "Drag a control to move it, tap it to change it",
             })
             .to_string();
-        let (bw, bh) = (((screen.x - 5.0 * gap) / 4.0).min(134.0 * u), 42.0 * u);
+        let (bw, bh) = (((screen.x - 5.0 * gap) / 4.0).min(112.0 * u), 42.0 * u);
+        let columns = rows.iter().map(Vec::len).max().unwrap_or(0) as f32;
         let bar = Vec2::new(
-            4.0 * bw + 5.0 * gap,
+            columns * (bw + gap) + gap,
             rows.len() as f32 * (bh + gap) + 34.0 * u,
         );
-        // (out of the way of the controls: where it lies over the fewest)
-        let top = [0.5, 0.36, 0.64, 0.24, 0.76]
-            .map(|y| (screen.y * y - bar.y * 0.5).clamp(0.0, (screen.y - bar.y).max(0.0)))
+        // (out of the way of the controls)
+        let room = (screen - bar).max(Vec2::ZERO);
+        let over = |at: Vec2| -> f32 {
+            let r = Rect::new(at.x, at.y, bar.x, bar.y);
+            boxes.iter().map(|(_, b)| overlap(*b, r)).sum()
+        };
+        let at = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8]
             .into_iter()
-            .min_by_key(|y| {
-                let r = Rect::new((screen.x - bar.x) * 0.5, *y, bar.x, bar.y);
-                boxes.iter().filter(|(_, b)| meet(*b, r)).count()
-            })
-            .unwrap_or(0.0);
+            .flat_map(|y| [0.5, 0.4, 0.6].map(|x| room * Vec2::new(x, y)))
+            .min_by(|a, b| over(*a).total_cmp(&over(*b)))
+            .unwrap_or_default();
         for (k, row) in rows.into_iter().enumerate() {
             let n = row.len() as f32;
-            let left = (screen.x - n * bw - (n - 1.0) * gap) * 0.5;
-            let y = top + 34.0 * u + k as f32 * (bh + gap);
+            let left = at.x + (bar.x - n * bw - (n - 1.0) * gap) * 0.5;
+            let y = at.y + 34.0 * u + k as f32 * (bh + gap);
             for (i, (what, icon, label, on)) in row.into_iter().enumerate() {
                 let rect = Rect::new(left + i as f32 * (bw + gap), y, bw, bh);
                 t.buttons.push(button(what, rect, icon, label, on));

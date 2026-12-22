@@ -267,6 +267,8 @@ fn driver(sh: &mut Shell, v: &PauseView, l: f32, height: f32) {
 pub(super) fn phone_page(sh: &mut Shell, v: &PauseView, page: Rect) {
     const STEP: f32 = 42.0;
     let list = Rect::new(page.x + 8.0, page.y + 6.0, 190.0, page.h - 12.0);
+    let back = Rect::new(0.0, 0.0, list.right(), sh.ui.size.y);
+    sh.ui.p().rect(back, th().sidebar);
     let categories = Category::available(&ids(v));
     let rows = categories.len() + 2;
     let mut picked = None;

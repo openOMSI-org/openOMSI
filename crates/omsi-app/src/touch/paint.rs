@@ -262,20 +262,22 @@ impl App {
             .as_ref()
             .filter(|_| editing)
             .map(|e| e.title.as_str());
-        if (t.panel || editing) && !t.hidden {
-            let grid = t
-                .buttons
-                .iter()
-                .filter(|b| !b.round && !matches!(b.btn, Btn::Gear(..)))
-                .map(|b| b.rect)
-                .reduce(editor::union);
-            if let Some(grid) = grid {
-                panel_back(pt, atlas, fonts, grid, title.unwrap_or_default(), u);
-            }
-        }
+        let in_grid = |b: &&Button| !b.round && !matches!(b.btn, Btn::Gear(..));
+        let mut grid = ((t.panel || editing) && !t.hidden)
+            .then(|| {
+                let rects = t.buttons.iter().filter(in_grid).map(|b| b.rect);
+                rects.reduce(editor::union)
+            })
+            .flatten();
         // the buttons
         let hub = t.wheel_r * 0.3;
         for b in t.buttons.iter() {
+            // (the editor's lies over the controls)
+            if (!editing || in_grid(&b))
+                && let Some(grid) = grid.take()
+            {
+                panel_back(pt, atlas, fonts, grid, title.unwrap_or_default(), u);
+            }
             // (the horn is the wheel's hub)
             if horn_is_the_hub(b, t.wheel_c, t.tilt, hub) {
                 continue;

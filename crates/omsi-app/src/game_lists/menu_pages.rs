@@ -328,8 +328,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         .into_iter()
         .flatten()
         .collect();
-    let at = controls.iter().position(|r| r.1.starts_with("ff"));
-    controls.splice(at.map_or(0..0, |k| k..k), touch_control_rows(app));
+    controls.splice(0..0, touch_control_rows(app));
     let interface: Vec<(String, String)> = vec![
         pick("language", "Language", "The language of the game's interface"),
         pick("ui_theme", "Interface theme", "The colours used by the game's interface, map and pause menu"),

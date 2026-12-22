@@ -456,7 +456,7 @@ impl App {
 
     pub(crate) fn finger_down(&mut self, event_loop: &ActiveEventLoop, id: u64, p: Vec2) {
         self.input.touch.fingers.retain(|f| f.id != id);
-        self.shell.fling.hold();
+        self.shell.fling.hold(Instant::now());
         let menu_mode = self.touch_menu_mode();
         let t = &self.input.touch;
         // (with the combined On-Foot layout the stick is out as well; a vehicle control
