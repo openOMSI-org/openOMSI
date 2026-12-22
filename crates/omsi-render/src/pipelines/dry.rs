@@ -47,13 +47,15 @@ struct Set {
 }
 
 impl Set {
-    fn get(
-        &self,
-        make: impl FnOnce() -> Option<PassPipelines> + Send + 'static,
-    ) -> Option<&PassPipelines> {
+    /// `job` makes the thread's work, only once: its copies of every pipeline cost a few
+    /// microseconds, and several passes of each view ask.
+    fn get<J>(&self, job: impl FnOnce() -> J) -> Option<&PassPipelines>
+    where
+        J: FnOnce() -> Option<PassPipelines> + Send + 'static,
+    {
         // (the tests compare pictures: they make the set themselves, `make_now`)
         if !cfg!(test) && !self.asked.swap(true, Ordering::Relaxed) {
-            let made = self.made.clone();
+            let (made, make) = (self.made.clone(), job());
             let thread = std::thread::Builder::new()
                 .name("renderer dry shading".into())
                 .stack_size(STACK)
@@ -119,18 +121,19 @@ impl DryShading {
         full: &PassPipelines,
         look: Look,
     ) -> Option<&PassPipelines> {
-        let (scene, device, full) = (self.scene.clone(), device.clone(), full.clone());
         let (msaa, format) = (self.msaa, self.format);
-        let dry = self.sets[look as usize].get({
-            let (scene, device) = (scene.clone(), device.clone());
+        let dry = self.sets[look as usize].get(|| {
+            let (scene, device, full) = (self.scene.clone(), device.clone(), full.clone());
             move || make(scene, &device, &full, msaa, format, look)
         })?;
         if look != Look::Enhanced {
             return Some(dry);
         }
-        let base = dry.clone();
         self.sets[Look::Unlit as usize]
-            .get(move || make_unlit(scene, &device, &base, msaa))
+            .get(|| {
+                let (scene, device, base) = (self.scene.clone(), device.clone(), dry.clone());
+                move || make_unlit(scene, &device, &base, msaa)
+            })
             .or(Some(dry))
     }
 
@@ -142,10 +145,11 @@ impl DryShading {
         look: Look,
         reflections: bool,
     ) -> Option<&PassPipelines> {
-        let (scene, device, full) = (self.scene.clone(), device.clone(), full.clone());
         let (msaa, format) = (self.msaa, self.format);
-        self.rain_sets[rain_set(look, reflections)]
-            .get(move || make_rainy(scene, &device, &full, msaa, format, look, reflections))
+        self.rain_sets[rain_set(look, reflections)].get(|| {
+            let (scene, device, full) = (self.scene.clone(), device.clone(), full.clone());
+            move || make_rainy(scene, &device, &full, msaa, format, look, reflections)
+        })
     }
 
     #[cfg(test)]
