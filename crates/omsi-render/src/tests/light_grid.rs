@@ -192,3 +192,23 @@ fn full_cell_eviction_keeps_classic_road_lights_ahead_of_map_lamps() {
     assert_eq!(reds[VANILLA_CELL_CAP - 1], 0.9);
     assert!(reds[..VANILLA_CELL_CAP - 1].iter().all(|&r| r == 0.2));
 }
+
+/// A street lamp of the classic picture alone was taken for a headlight stand-in: the bus's
+/// body kept it out of the cab, and it lit light-mapped roads a second time.
+#[test]
+fn a_housed_vanilla_lamp_is_the_maps_and_not_a_headlight() {
+    let point = |housed, mode| {
+        let l = PointLight {
+            radius: 12.0,
+            housed,
+            mode,
+            ..Default::default()
+        };
+        gpu_light(&l, Vec3::ZERO).dir
+    };
+    assert_eq!(
+        point(true, LightMode::Vanilla),
+        point(true, LightMode::Both)
+    );
+    assert_eq!(point(false, LightMode::Vanilla)[0], 1.0);
+}

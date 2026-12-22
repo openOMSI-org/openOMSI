@@ -575,7 +575,7 @@ pub(crate) fn gpu_light(l: &PointLight, p: Vec3) -> GpuPointLight {
     let spot = l.direction.length_squared() > 1e-6;
     let dir = if spot {
         l.direction.normalize().extend(l.cone[1]).to_array()
-    } else if l.mode == LightMode::Vanilla {
+    } else if l.mode == LightMode::Vanilla && !l.housed {
         // (a vehicle's headlight stand-in: lights a light-mapped road too, see
         // shader.wgsl point_lights)
         [1.0, 0.0, 0.0, -2.0]
