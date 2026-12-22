@@ -460,10 +460,18 @@ mod road_scale_tests {
 
     #[test]
     fn path_density_scales_the_street_target() {
-        assert!((road_scale(&[1.0; 100]) - 1.0).abs() < 1e-6);
-        assert!((road_scale(&[0.2; 100]) - 0.2).abs() < 1e-6);
-        assert_eq!(road_scale(&[0.0; 100]), 0.0);
-        assert!((road_scale(&[1.0; 500]) - 2.0).abs() < 1e-6);
+        assert!((road_scale(&[1.0; 100], 400.0) - 1.0).abs() < 1e-6);
+        assert!((road_scale(&[0.2; 100], 400.0) - 0.2).abs() < 1e-6);
+        assert_eq!(road_scale(&[0.0; 100], 400.0), 0.0);
+        assert!((road_scale(&[1.0; 500], 400.0) - 2.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn expanding_the_neighbourhood_does_not_inflate_its_road_scale() {
+        let wider_radius = 400.0 * 2.0_f64.sqrt();
+        assert!(
+            (road_scale(&[1.0; 500], 400.0) - road_scale(&[1.0; 1000], wider_radius)).abs() < 1e-6
+        );
     }
 }
 
@@ -1058,7 +1066,8 @@ mod way_user_tests {
         me.planned_next = Some(2);
         // the bus 20 m before the joint at 12 m/s, its way on through it: there first
         let bus = user(vec![(0, -30.0), (2, 20.0)], 12.0, 0.0);
-        let l = merging_lead(&net, &me, &[bus]).expect("the bus goes first");
+        let (l, len) = merging_lead(&net, &me, &[bus]).expect("the bus goes first");
+        assert_eq!(len, 12.0, "its own length");
         assert!(l.gap > 0.0 && l.gap < 20.0, "{l:?}");
         // the bus far back, or standing: the car goes
         assert!(merging_lead(&net, &me, &[user(vec![(0, 0.0), (2, 50.0)], 12.0, 0.0)]).is_none());

@@ -44,6 +44,7 @@ omsi-content = { path = "../omsi-content" }
 omsi-timetable = { path = "../omsi-timetable" }
 omsi-script = { path = "../omsi-script" }
 omsi-audio = { path = "../omsi-audio" }
+omsi-bench = { path = "../omsi-bench" }
 omsi-voice = { path = "../omsi-voice" }
 wgpu.workspace = true
 winit.workspace = true

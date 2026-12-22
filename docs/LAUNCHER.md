@@ -83,8 +83,10 @@ the page is laid out:
 
 Press **Start the duty**, or **Start driving** for a free drive. In multiplayer the button reads
 **Host and drive** or **Join and drive** (see [Playing together](MULTIPLAYER.md)). With a game
-already running it asks first and then reads **Start another game**. Saved situations can be
-continued, renamed and deleted from the same page.
+already running it asks first and then reads **Start another game**. Saved situations from the
+openOMSI content folder and the original OMSI 2 installation can be continued from the same page.
+Only saves in writable content folders can be renamed or deleted. They must be OMSI `.osn` files
+for an installed map; missing buses or unsupported custom save data cannot be restored.
 
 ## Depot
 
@@ -385,6 +387,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Road glare (`road_glare`) | Enhanced: highlights on roads, 0–200 % | 100 % |
 | Traffic headlight brightness (`traffic_headlights`) | other vehicles' headlamps, 0–200 % | 100 % |
 | Clouds (`clouds`) | | on |
+| Sun glow (`sun_glow`) | Vanilla and Vanilla+: the glow and star round the sun while it is in sight, as in OMSI 2 | on |
 | Cloud quality (`cloud_quality`) | Enhanced: High or Low | High |
 | Street light (`street_light`) | Enhanced: shade and bounced light of a whole street; Auto, On, Off | Off |
 | Light has shadows (`light_shadows`) | Enhanced: Off, Street lamps and vehicles, Every light | Off |
@@ -410,6 +413,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | V-sync (`vsync`) | | on |
 | Simulation on its own thread (`sim_thread`) | | off |
 | Frame limit (`max_fps`) | screen refresh rate, 30 to 144 fps, Unlimited | screen refresh rate |
+| Minimum frame rate (`min_fps`) | Off, 30, 45, 50, 60 fps: under it the game lowers the costly graphics step by step during the drive (mirrors, light shadows, fog, glow, street light, ambient occlusion, clouds, rain, render scale) and raises them again with room; the saved settings are not changed | Off |
 | Graphics API (`graphics_api`) | Windows: Automatic, Vulkan, DirectX 12, DirectX 11 (through ANGLE), OpenGL; Linux/Android: Automatic, Vulkan, OpenGL; not on a Mac | Automatic |
 
 ### World and memory
@@ -469,12 +473,13 @@ Column *Game controllers*. **Set up a wheel or pedals** opens Controls → Game 
 | Setting | What it does | Default |
 | --- | --- | --- |
 | Wheel rotation (`wheel_range`) | your wheel's rotation lock to lock, 180–1800° | 900° |
-| Full lock at (`wheel_lock`) | wheel angle for the bus's full lock; OMSI = the whole wheel | OMSI |
+| Full lock at (`wheel_lock`) | wheel angle for the bus's full lock; OMSI = the whole wheel; 1:1 = as far as the cab's steering wheel of each bus turns (`wheel_lock=1`) | OMSI |
 | Cab wheel rotation (`cab_wheel_rotation`) | how far the cab's wheel model turns; Automatic = the bus's own | Automatic |
 | Throttle pedal strength (`pedal_throttle`) | 50–200 % | Normal |
 | Brake pedal strength (`pedal_brake`) | 50–200 % | Normal |
 | H-pattern shifter: return to neutral (`momentary_gears`) | for a shifter with no neutral button | off |
-| Arrow keys switch the cameras with a wheel too (`arrows_switch_cams`) | off: with a wheel the arrows glance | on |
+| Arrow keys switch the cameras with a wheel too (`arrows_switch_cams`) | off: with a wheel the arrows turn the view | off |
+| The arrows’ view stays (`arrow_look_stays`) | when camera switching is off: keep the view instead of returning to the road | on |
 | Keep driving in the background (`ctrl_background`) | controllers work while the window is not in front | off |
 | Gamepad type (`pad_type`) | Automatic, Xbox, PlayStation 4, PlayStation 5 | Automatic |
 | Default gamepad buttons (`pad_buttons`) | indicators, doors, views, gears, menu, pause | on |
@@ -592,7 +597,7 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 | Standing passengers (`standing_chance`) | Never, 5 % to Always | 5 % |
 | Passenger animations (`passenger_animation`) | Original OMSI, or Natural (procedural, with IK) | Original OMSI |
 | Character models (`character_models`) | Original, or High quality (Rocketbox avatars) | Original |
-| Passengers pay the exact fare (`exact_fare`) | off: they overpay and need change | on |
+| Passengers pay the exact fare (`exact_fare`) | off: they overpay and need change, as in OMSI | off |
 | Passengers react to bad driving (`pax_bad_driving`) | complaints, getting off early | on |
 | Passenger connections between lines (`passenger_connections`) | onward trips, single player only | off |
 | Connection chance (`passenger_transfer_percent`) | 0–100 % | 20 % |
@@ -619,12 +624,18 @@ the people stay the content's own.
 | Setting | What it does | Default |
 | --- | --- | --- |
 | Random traffic (`ai_unsched_factor`) | 25–200 % | 100 % |
+| Player traffic schedule (`ai_traffic_00`, `ai_traffic_06`, `ai_traffic_09`, `ai_traffic_15`, `ai_traffic_18`) | Five 0–300 % scale points at 00:00, 06:00, 09:00, 15:00 and 18:00; interpolated between times | 100 % each |
 | AI reaction time (`ai_reaction`) | 25–200 % | 100 % |
 | AI horn patience (`ai_honk_factor`) | 25–400 % | 100 % |
 | Timetable vehicles (`ai_max_scheduled`) | All, or at most 10, 25, 50 | All |
 | Parked cars (`ai_max_parked`) | None, Every space, at most 35, 100, 250 | Every space |
 | People at once (`ai_max_humans`) | 50 to 1000 | 200 |
 | Timetable buses ahead of time wait only at timed stops (`ai_wait_timed_stops_only`) | off: an early bus waits at every stop, as in OMSI | off |
+| AI drives through cars parked in its lane (`ai_drive_through_parked`) | on: as in OMSI 2, for maps with cars left in the lane where there is no way round; off: the AI stops behind such a car and goes round it | off |
+
+The time-of-day settings multiply the map's own traffic schedule, so leaving them at 100 %
+preserves each map's existing behavior. The final point at 18:00 transitions to the 00:00 value
+at midnight. The schedule applies to random road traffic, not timetable buses.
 
 With this setting on, an early timetable bus waits only at its first and last stop, railway
 stations and stops with a time of their own.
@@ -670,6 +681,7 @@ OMSI's own options.
 | Name of the button under the mouse (`tooltips`) | | on |
 | Frame rate in the corner (`show_fps`) | | off |
 | Performance details (`perf_overlay`) | Off, Compact, Detailed | Off |
+| Benchmark recording (`bench_log`) | every 10 s while playing: frame rate, slow frames and where the time went, into `benchmarks/bench-<time>.jsonl` in the settings folder | off |
 | Notes in the top-left corner (`notes`) | and each kind of note | on |
 | Chat in online games (`chat`) | | on |
 | Chat size (`chat_size`) | 50–300 %; `Ctrl+wheel` over the chat too | 100 % |

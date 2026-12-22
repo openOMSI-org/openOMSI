@@ -41,7 +41,7 @@
 use crate::VehicleInstance;
 use crate::ai_traffic::TrafficSim;
 use crate::crowd::{self, Block, CrowdParams, PathGraph, Walker};
-use crate::human::{Activity, HumanType};
+use crate::human::{Activity, ClothingConditions, HumanType};
 use crate::human_omsi::{AnimInput, OmsiAnim};
 use crate::traffic::{LaneKind, Network};
 use glam::{DVec2, DVec3, Mat4, Vec3};
@@ -102,6 +102,7 @@ pub mod runners;
 pub mod door_complaints;
 #[rustfmt::skip]
 pub mod ticket_hook;
+pub(crate) mod ticket_inspection;
 // What the renderer has to follow, the money on the desk and what the people need of the map.
 #[rustfmt::skip]
 pub mod bodies;

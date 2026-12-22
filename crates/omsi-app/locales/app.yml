@@ -491,6 +491,20 @@ _version: 2
   en: "Good"
 "Random traffic":
   en: "Random traffic"
+"Traffic by time of day":
+  en: "Traffic by time of day"
+"Traffic at 00:00":
+  en: "Traffic at 00:00"
+"Traffic at 06:00":
+  en: "Traffic at 06:00"
+"Traffic at 09:00":
+  en: "Traffic at 09:00"
+"Traffic at 15:00":
+  en: "Traffic at 15:00"
+"Traffic at 18:00":
+  en: "Traffic at 18:00"
+"Multiplies the map traffic curve, with linear transitions between these times. 100% keeps the map unchanged.":
+  en: "Multiplies the map traffic curve, with linear transitions between these times. 100% keeps the map unchanged."
 "AI reaction time":
   en: "AI reaction time"
 "Navigator":
@@ -5939,6 +5953,26 @@ _version: 2
   en: "Waiting for your next drive"
 "Optimise on my next drive":
   en: "Optimise on my next drive"
+"Dry weather":
+  en: "Dry weather"
+"Fog":
+  en: "Fog"
+"measured: {before} → {after} fps":
+  en: "measured: {before} → {after} fps"
+"{fps} fps ({situation})":
+  en: "{fps} fps ({situation})"
+"{n}x MSAA failed on this PC":
+  en: "{n}x MSAA failed on this PC"
+"the graphics card had errors on this PC":
+  en: "the graphics card had errors on this PC"
+"{fps} fps for {target} aimed at":
+  en: "{fps} fps for {target} aimed at"
+"room to spare: {fps} fps":
+  en: "room to spare: {fps} fps"
+"no more frames than the screen shows":
+  en: "no more frames than the screen shows"
+"The game ran slowly: {fps} fps ({situation}) for {target} aimed at. Optimise the graphics for your PC?":
+  en: "The game ran slowly: {fps} fps ({situation}) for {target} aimed at. Optimise the graphics for your PC?"
 "Last optimisation: {before} → {after} fps":
   en: "Last optimisation: {before} → {after} fps"
 "Nothing needed changing":
@@ -9266,6 +9300,10 @@ _version: 2
   en: "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox."
 "Not in the catalog, so not offered: {list}":
   en: "Not in the catalog, so not offered: {list}"
+"Sun glow":
+  en: "Sun glow"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2":
+  en: "Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2"
 "OMSI 2 from Steam":
   en: "OMSI 2 from Steam"
 "Your own copy, from your Steam account":
@@ -9338,6 +9376,12 @@ _version: 2
   en: "Realistic damage"
 "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2":
   en: "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2"
+"Share my bus with other players":
+  en: "Share my bus with other players"
+"Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent":
+  en: "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent"
+"Your bus is not sent to the other players ({why}): they see a stand-in in its place":
+  en: "Your bus is not sent to the other players ({why}): they see a stand-in in its place"
 "WebSocket host 1":
   en: "WebSocket host 1"
 "WebSocket host 2":
@@ -9704,6 +9748,10 @@ _version: 2
   en: "Bus drivers differ in how long they queue for a stop"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less":
   en: "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less"
+"AI drives through cars parked in its lane":
+  en: "AI drives through cars parked in its lane"
+"As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it":
+  en: "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it"
 "Delete this map?":
   en: "Delete this map?"
 "{name} is deleted from the content folder.":
@@ -9724,6 +9772,10 @@ _version: 2
   en: "Driver's body in the cab view"
 "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head":
   en: "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head"
+"Ticket inspectors boarded.":
+  en: "Ticket inspectors boarded."
+"Ticket inspectors boarded. A passenger was asked to leave.":
+  en: "Ticket inspectors boarded. A passenger was asked to leave."
 "Clock -1 second":
   en: "Clock -1 second"
 "Clock +1 second":
@@ -9732,3 +9784,17 @@ _version: 2
   en: "-1 s"
 "+1 s":
   en: "+1 s"
+"Minimum frame rate":
+  en: "Minimum frame rate"
+"Below it, the game lowers the costly graphics for the drive, then raises them again when there is room. Your saved settings stay as they are":
+  en: "Below it, the game lowers the costly graphics for the drive, then raises them again when there is room. Your saved settings stay as they are"
+"50 fps":
+  en: "50 fps"
+"Calmer screen wheel at speed":
+  en: "Calmer screen wheel at speed"
+"The screen wheel and tilt steering turn the bus less the faster it goes":
+  en: "The screen wheel and tilt steering turn the bus less the faster it goes"
+"Drag the OMSI 2 folder into {path}.":
+  en: "Drag the OMSI 2 folder into {path}."
+"A file manager on the phone cannot write into {path}: copy it from a computer over the USB cable instead.":
+  en: "A file manager on the phone cannot write into {path}: copy it from a computer over the USB cable instead."

@@ -62,6 +62,7 @@ fn main() {
     let o = GpuOptions {
         bc: true,
         compress: std::env::var_os("BC_CHECK_NO_COMPRESS").is_none(),
+        ..GpuOptions::default()
     };
     #[derive(Default)]
     struct Row {

@@ -1,7 +1,23 @@
+const TRAFFIC_CURVE_OPTIONS: [(&str, &str); 13] = [
+    ("0", "0%"),
+    ("25", "25%"),
+    ("50", "50%"),
+    ("75", "75%"),
+    ("100", "100%"),
+    ("125", "125%"),
+    ("150", "150%"),
+    ("175", "175%"),
+    ("200", "200%"),
+    ("225", "225%"),
+    ("250", "250%"),
+    ("275", "275%"),
+    ("300", "300%"),
+];
+
 pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
     match key {
         "cloud_quality" => vec![("high", "High"), ("low", "Low")],
-        "street_light" => vec![("auto", "Auto"), ("on", "On"), ("off", "Off")],
+        "street_light" | "light_mode" => vec![("auto", "Auto"), ("on", "On"), ("off", "Off")],
         "rain_quality" => vec![("high", "High"), ("medium", "Medium"), ("low", "Low")],
         "vehicle_smoke" => vec![
             ("all", "All vehicles"),
@@ -86,6 +102,13 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("120", "120 fps"),
             ("144", "144 fps"),
             ("1000", "Unlimited"),
+        ],
+        "min_fps" => vec![
+            ("0", "Off"),
+            ("30", "30 fps"),
+            ("45", "45 fps"),
+            ("50", "50 fps"),
+            ("60", "60 fps"),
         ],
         "view_distance" => vec![
             ("auto", "Default (1200 m)"),
@@ -223,6 +246,9 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("150", "150%"),
             ("200", "200%"),
         ],
+        "ai_traffic_00" | "ai_traffic_06" | "ai_traffic_09" | "ai_traffic_15" | "ai_traffic_18" => {
+            TRAFFIC_CURVE_OPTIONS.to_vec()
+        }
         "ai_max_scheduled" => vec![
             ("0", "All"),
             ("10", "At most 10"),

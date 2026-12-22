@@ -324,7 +324,9 @@ impl World {
             terrain_slots: Vec::new(),
             terrain_rest: Vec::new(),
         };
-        for (mesh, o3d_mats, overrides) in &ot.meshes {
+        let deformed = ot.deformed_meshes();
+        for (mi, (original, o3d_mats, overrides)) in ot.meshes.iter().enumerate() {
+            let mesh = deformed.as_ref().map_or(original, |meshes| &meshes[mi]);
             let mut mats: Vec<MaterialId> = Vec::new();
             // (once a mesh: asked again for every slot, the 294 slots of a St-Servan crossing took 30 ms)
             let override_slots: Vec<Option<usize>> = overrides
