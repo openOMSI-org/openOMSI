@@ -1885,8 +1885,10 @@ fn slot_alpha(
         ov.iter().find_map(|o| o.transmap.as_deref()),
         &m.texture,
     ));
-    let coverage =
-        omsi_texture::find_texture(&coverage_tex, dirs_ref).and_then(|p| cx.alpha_masks?.get(&p));
+    let coverage = (declared_alpha != AlphaMode::Opaque)
+        .then(|| omsi_texture::find_texture(&coverage_tex, dirs_ref))
+        .flatten()
+        .and_then(|p| cx.alpha_masks?.get(&p));
     // (an invisible cover: clear all over and writing its depth - no pane, it is
     // there to hide what comes after it, see `texture_is_clear`)
     let cover = declared_alpha == AlphaMode::Blend
