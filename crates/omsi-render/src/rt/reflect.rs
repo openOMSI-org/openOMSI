@@ -44,7 +44,6 @@ pub(super) fn denoise_pipelines(
                 count: None,
             },
             texture_entry(14, unfilt),
-            texture_entry(15, unfilt),
         ],
     });
     let denoise_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -343,7 +342,6 @@ impl Renderer {
                         }),
                     },
                     view(14, motion),
-                    view(15, &gbuf[0].1),
                 ],
             })
         };
@@ -356,7 +354,6 @@ impl Renderer {
                 rtg.moments[0].clone(),
                 rtg.a.clone(),
                 motion.clone(),
-                gbuf[0].1.clone(),
             ],
         );
         if rt.denoise_groups.as_ref().is_none_or(|g| g.0 != dkey) {

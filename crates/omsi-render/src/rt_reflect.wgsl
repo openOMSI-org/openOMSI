@@ -184,20 +184,21 @@ fn ggx_vndf(n: vec3<f32>, wo: vec3<f32>, rough: f32, u: vec2<f32>) -> vec3<f32> 
 // This frame's two numbers for a pixel: an 8 x 8 toroidal void-and-cluster blue-noise rank
 // moved along the R2 sequence every frame so glossy lobe rays spread evenly across both
 // neighbouring pixels and the frames the history keeps.
+const REFL_BN_TABLE: array<u32, 64> = array<u32, 64>(
+    0u, 51u, 11u, 60u, 2u, 49u, 8u, 62u,
+    24u, 36u, 20u, 40u, 27u, 38u, 22u, 42u,
+    15u, 58u, 4u, 52u, 13u, 57u, 6u, 54u,
+    16u, 44u, 30u, 34u, 18u, 46u, 29u, 32u,
+    3u, 48u, 9u, 63u, 1u, 50u, 10u, 61u,
+    26u, 39u, 23u, 43u, 25u, 37u, 21u, 41u,
+    12u, 56u, 7u, 55u, 14u, 59u, 5u, 53u,
+    19u, 47u, 28u, 33u, 17u, 45u, 31u, 35u,
+);
+
 fn refl_bn_rank(cell: vec2<i32>) -> f32 {
-    var table = array<u32, 64>(
-        0u, 51u, 11u, 60u, 2u, 49u, 8u, 62u,
-        24u, 36u, 20u, 40u, 27u, 38u, 22u, 42u,
-        15u, 58u, 4u, 52u, 13u, 57u, 6u, 54u,
-        16u, 44u, 30u, 34u, 18u, 46u, 29u, 32u,
-        3u, 48u, 9u, 63u, 1u, 50u, 10u, 61u,
-        26u, 39u, 23u, 43u, 25u, 37u, 21u, 41u,
-        12u, 56u, 7u, 55u, 14u, 59u, 5u, 53u,
-        19u, 47u, 28u, 33u, 17u, 45u, 31u, 35u,
-    );
     let x = u32(cell.x) & 7u;
     let y = u32(cell.y) & 7u;
-    return (f32(table[y * 8u + x]) + 0.5) / 64.0;
+    return (f32(REFL_BN_TABLE[y * 8u + x]) + 0.5) / 64.0;
 }
 
 fn frame_noise(px: vec2<i32>) -> vec2<f32> {
@@ -384,7 +385,12 @@ fn cs_reflect(@builtin(global_invocation_id) gid: vec3<u32>) {
     let uv = (vec2<f32>(px) + vec2<f32>(0.5)) * p.size.zw;
     let view = normalize(world_pos(uv, 0.001) - p.eye.xyz);
     let pt = p.eye.xyz + view * dist;
-    textureStore(t_meta_out, hp, vec4<f32>(dist, rough, oct_encode(n)));
+    // Pack the picked sub-pixel offset (0/1, 0/1) into rough's unused range so `cs_temporal`
+    // reprojects the exact traced pixel without re-reading the full-resolution G-buffer.
+    let sub = px - hp * REFL_DIV;
+    let r_off = rough + f32(sub.x) * 2.0;
+    let packed_r = select(r_off, -(r_off + 1.0), sub.y != 0);
+    textureStore(t_meta_out, hp, vec4<f32>(dist, packed_r, oct_encode(n)));
     var d = reflect(view, n);
     // A rough surface (a satin panel, dry plaster) is no mirror: its rays follow the GGX lobe
     // of its roughness, a new one every frame, which the denoiser averages over the frames and
@@ -527,17 +533,26 @@ fn fs_composite(in: VsOut) -> @location(0) vec4<f32> {
     let tol = (0.02 + rough * 0.06) * dist + 0.05;
     var sum = vec3<f32>(0.0);
     var wsum = 0.0;
-    // (the four rays round the pixel, bilinear, those on its own surface and normal only)
+    // (the four rays round the pixel, bilinear, those on its own surface and normal only;
+    // unnormalized dot check avoids four rsqrt calls per full-res pixel)
     let n_px = normalize(g.xyz);
     for (var j = 0; j <= 1; j++) {
         for (var i = 0; i <= 1; i++) {
             let q = clamp(base + vec2<i32>(i, j), vec2<i32>(0), hsize - vec2<i32>(1));
             let m = textureLoad(t_meta, q, 0);
+            if (m.x <= 0.0 || abs(m.x - dist) >= tol) {
+                continue;
+            }
+            var nu = vec3<f32>(m.zw, 1.0 - abs(m.z) - abs(m.w));
+            let t = max(-nu.z, 0.0);
+            nu = vec3<f32>(nu.xy + select(vec2<f32>(t), vec2<f32>(-t), nu.xy >= vec2<f32>(0.0)), nu.z);
+            let nd = dot(nu, n_px);
+            if (nd <= 0.0 || nd * nd <= 0.25 * dot(nu, nu)) {
+                continue;
+            }
             let k = select(1.0 - fr.x, fr.x, i == 1) * select(1.0 - fr.y, fr.y, j == 1) + 1e-3;
-            let same_n = dot(oct_decode(m.zw), n_px) > 0.5;
-            let w = k * select(0.0, 1.0, m.x > 0.0 && abs(m.x - dist) < tol && same_n);
-            sum += textureLoad(t_hist, q, 0).rgb * w;
-            wsum += w;
+            sum += textureLoad(t_hist, q, 0).rgb * k;
+            wsum += k;
         }
     }
     var l: vec3<f32>;

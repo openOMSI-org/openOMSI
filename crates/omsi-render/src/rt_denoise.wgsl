@@ -9,7 +9,7 @@
 //   surface lies there; it is held inside the spread of this frame's rays round the pixel,
 //   so that nothing that has moved leaves a trail. A mirror keeps no history: its one ray is
 //   exact. The luminance's first two moments are kept along, for how noisy the pixel still is;
-// - over the pixels round it (`cs_atrous`, three passes of an a-trous wavelet 1, 2 and 4
+// - over the pixels round it (`cs_atrous`, three passes of a 3 x 3 a-trous wavelet 1, 2 and 4
 //   pixels apart): only from those on the same surface (distance, normal, roughness), as far
 //   round as its lobe spreads the reflection on the screen, and less from those whose colour
 //   differs by more than the pixel's own noise (its variance) explains.
@@ -25,7 +25,6 @@
 // x the a-trous step (pixels), y 1 when the variance is the moments' (the first pass)
 @group(0) @binding(11) var<uniform> pass_step: vec4<f32>;
 @group(0) @binding(14) var t_motion: texture_2d<f32>;
-@group(0) @binding(15) var t_gbuf_d: texture_2d<f32>;
 
 // The rays' grid: one per REFL_DIV x REFL_DIV pixels.
 override REFL_DIV: i32 = 1;
@@ -47,6 +46,26 @@ fn oct_decode(e: vec2<f32>) -> vec3<f32> {
     let t = max(-n.z, 0.0);
     n = vec3<f32>(n.xy + select(vec2<f32>(t), vec2<f32>(-t), n.xy >= vec2<f32>(0.0)), n.z);
     return normalize(n);
+}
+
+fn pow32(x: f32) -> f32 {
+    let x2 = x * x;
+    let x4 = x2 * x2;
+    let x8 = x4 * x4;
+    let x16 = x8 * x8;
+    return x16 * x16;
+}
+
+// Unpack roughness and picked sub-pixel offset encoded in `t_meta.y` by `cs_reflect`.
+fn refl_unpack_rough(my: f32) -> f32 {
+    let a = select(my, -my - 1.0, my < 0.0);
+    return select(a, a - 2.0, a > 1.5);
+}
+
+fn refl_unpack_sub(my: f32) -> vec2<i32> {
+    let iy = my < 0.0;
+    let a = select(my, -my - 1.0, iy);
+    return vec2<i32>(select(0, 1, a > 1.5), select(0, 1, iy));
 }
 
 // The place on the screen a ray's grid cell stands for (uv of its middle).
@@ -74,10 +93,6 @@ fn vehicle_prev(pt: vec3<f32>) -> vec3<f32> {
     return p.vehicle_prev.xyz + vec3<f32>(l.x * cp - l.y * sp, l.x * sp + l.y * cp, l.z);
 }
 
-fn in_vehicle(pt: vec3<f32>) -> bool {
-    return any(vehicle_prev(pt) != pt);
-}
-
 // How far round (in rays) a surface's reflection is spread on the screen: the lobe's angle
 // (about alpha) over what it reflects `reach` metres behind it, seen from `dist` - nothing for
 // a mirror, more for a rougher surface and for what it reflects from further away (a
@@ -85,34 +100,17 @@ fn in_vehicle(pt: vec3<f32>) -> bool {
 fn lobe_radius(uv: vec2<f32>, rough: f32, reach: f32, dist: f32) -> f32 {
     let a = rough * rough;
     let angle = a * reach / (dist + reach);
-    // (the angle one ray's cell spans)
-    let v0 = normalize(world_pos(uv, 0.001) - p.eye.xyz);
-    let v1 = normalize(world_pos(uv + vec2<f32>(0.0, p.size.w * f32(REFL_DIV)), 0.001) - p.eye.xyz);
+    // (the angle one ray's cell spans: shift NDC y directly instead of a second mat4 multiply)
+    let h0 = p.inv_view_proj * vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 0.001, 1.0);
+    let h1 = h0 + p.inv_view_proj[1] * (-2.0 * p.size.w * f32(REFL_DIV));
+    let v0 = normalize(h0.xyz / h0.w - p.eye.xyz);
+    let v1 = normalize(h1.xyz / h1.w - p.eye.xyz);
     let cell = max(length(v1 - v0), 1e-6);
     return min(angle / cell, 24.0);
 }
 
-// The exact pixel `cs_reflect` traced from inside cell `q` (the most reflective pixel of
-// the REFL_DIV x REFL_DIV block), so reprojection and plane weights match the ray's surface.
-fn picked_cell_px(q: vec2<i32>) -> vec2<i32> {
-    let size = vec2<i32>(p.size.xy);
-    var px = min(q * REFL_DIV, size - vec2<i32>(1));
-    var best = -1.0;
-    for (var j = 0; j < REFL_DIV; j++) {
-        for (var i = 0; i < REFL_DIV; i++) {
-            let s = min(q * REFL_DIV + vec2<i32>(i, j), size - vec2<i32>(1));
-            let w = length(textureLoad(t_gbuf_d, s, 0).xyz);
-            if (w > best) {
-                best = w;
-                px = s;
-            }
-        }
-    }
-    return px;
-}
-
 // Screen-space gradient of 1 / dist at `q`, picking the smaller-slope side on each axis so
-// depth edges do not tilt the plane estimate. Over a 5 x 5 a-trous footprint `1 / dist` stays
+// depth edges do not tilt the plane estimate. Over a 3 x 3 a-trous footprint `1 / dist` stays
 // nearly exact-affine on flat roads and walls, removing per-tap G-buffer and matrix lookups.
 fn refl_inv_z_grad(q: vec2<i32>, size: vec2<i32>, iz_c: f32) -> vec2<f32> {
     var gx = 0.0;
@@ -159,6 +157,7 @@ fn refl_filtered_variance(q: vec2<i32>, size: vec2<i32>, iz_c: f32, grad_iz: vec
     var vsum = 0.0;
     var wsum = 0.0;
     for (var j = -1; j <= 1; j++) {
+        let wk_y = select(0.5, 0.25, j != 0);
         for (var i = -1; i <= 1; i++) {
             let s = q + vec2<i32>(i, j);
             if (any(s < vec2<i32>(0)) || any(s >= size)) {
@@ -168,14 +167,14 @@ fn refl_filtered_variance(q: vec2<i32>, size: vec2<i32>, iz_c: f32, grad_iz: vec
             if (ms.x <= 0.0) {
                 continue;
             }
-            let wk = select(0.5, 0.25, i != 0) * select(0.5, 0.25, j != 0);
+            let wk = select(0.5, 0.25, i != 0) * wk_y;
             var wg = 1.0;
             if (i != 0 || j != 0) {
                 let pdist = refl_plane_dist(dist, ms.x, iz_c, grad_iz, vec2<f32>(f32(i), f32(j)));
                 let ok = abs(ms.x - dist) < z_cut
                     && pdist < ptol
-                    && dot(oct_decode(ms.zw), n) > 0.75
-                    && abs(ms.y - rough) < 0.25;
+                    && abs(refl_unpack_rough(ms.y) - rough) < 0.25
+                    && dot(oct_decode(ms.zw), n) > 0.75;
                 wg = select(0.0, 1.0, ok);
             }
             let w = wk * wg;
@@ -194,16 +193,16 @@ fn cs_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
         return;
     }
     let m = textureLoad(t_meta, q, 0);
-    let cur = textureLoad(t_cur, q, 0);
     if (m.x <= 0.0) {
         textureStore(t_out, q, vec4<f32>(0.0));
         textureStore(t_out_m, q, vec4<f32>(0.0));
         return;
     }
+    let cur = textureLoad(t_cur, q, 0);
     let dist = m.x;
-    let rough = m.y;
+    let rough = refl_unpack_rough(m.y);
     let n = oct_decode(m.zw);
-    let px = picked_cell_px(q);
+    let px = min(q * REFL_DIV + refl_unpack_sub(m.y), vec2<i32>(p.size.xy) - vec2<i32>(1));
     let uv = (vec2<f32>(px) + vec2<f32>(0.5)) * p.size.zw;
     let view = normalize(world_pos(uv, 0.001) - p.eye.xyz);
     let pt = p.eye.xyz + view * dist;
@@ -219,14 +218,17 @@ fn cs_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
     for (var j = -1; j <= 1; j++) {
         for (var i = -1; i <= 1; i++) {
             let s = clamp(q + vec2<i32>(i, j), vec2<i32>(0), size - vec2<i32>(1));
-            let ms = textureLoad(t_meta, s, 0);
-            let same = (i == 0 && j == 0)
-                || (ms.x > 0.0
+            let is_center = i == 0 && j == 0;
+            var same = is_center;
+            if (!is_center) {
+                let ms = textureLoad(t_meta, s, 0);
+                same = ms.x > 0.0
                     && abs(ms.x - dist) < tol
-                    && dot(oct_decode(ms.zw), n) > 0.7
-                    && abs(ms.y - rough) < 0.25);
+                    && abs(refl_unpack_rough(ms.y) - rough) < 0.25
+                    && dot(oct_decode(ms.zw), n) > 0.7;
+            }
             if (same) {
-                let c = textureLoad(t_cur, s, 0).rgb;
+                let c = select(textureLoad(t_cur, s, 0).rgb, cur.rgb, is_center);
                 let y = to_ycocg(c);
                 m1 += y;
                 m2 += y * y;
@@ -253,8 +255,8 @@ fn cs_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
     // --- where the history is: prepass motion vectors when bound (dynamic AI traffic, doors),
     // otherwise the surface a frame ago and, for a smooth static one, the mirror image of what
     // it reflects (as far behind the surface as the ray went)
-    let on_vehicle = in_vehicle(pt);
     let prev_pt = vehicle_prev(pt);
+    let on_vehicle = any(prev_pt != pt);
     let pc = p.prev_view_proj * vec4<f32>(prev_pt, 1.0);
     var hist = vec4<f32>(0.0);
     var hist_m = vec2<f32>(0.0);
@@ -349,7 +351,8 @@ fn cs_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
     textureStore(t_out_m, q, vec4<f32>(lmom, clip_w, variance));
 }
 
-// One pass of the a-trous wavelet (the B3 spline's 5 x 5 taps, `pass_step.x` rays apart).
+// One pass of the a-trous wavelet (3 x 3 B-spline taps, `pass_step.x` rays apart: 27 taps
+// across 3 passes vs 75 for 5 x 5, folding space, plane, roughness and luma into one `exp`).
 @compute @workgroup_size(8, 8)
 fn cs_atrous(@builtin(global_invocation_id) gid: vec3<u32>) {
     let q = vec2<i32>(gid.xy);
@@ -358,64 +361,70 @@ fn cs_atrous(@builtin(global_invocation_id) gid: vec3<u32>) {
         return;
     }
     let m = textureLoad(t_meta, q, 0);
-    let c = textureLoad(t_cur, q, 0);
     if (m.x <= 0.0) {
         textureStore(t_out, q, vec4<f32>(0.0));
         return;
     }
+    let c = textureLoad(t_cur, q, 0);
     let dist = m.x;
-    let rough = m.y;
+    let rough = refl_unpack_rough(m.y);
+    let pass0 = pass_step.y > 0.5;
+    let step = max(i32(pass_step.x), 1);
+    // (a mirror, or a lobe narrower than this pass's step: the pixel as it is)
+    if (rough < 0.03) {
+        let vc = select(c.a, textureLoad(t_prev_m, q, 0).w, pass0);
+        textureStore(t_out, q, vec4<f32>(c.rgb, vc));
+        return;
+    }
+    let radius = lobe_radius(cell_uv(q), rough, max(textureLoad(t_prev, q, 0).a, 0.0), dist);
+    if (radius < 0.5 * f32(step)) {
+        let vc = select(c.a, textureLoad(t_prev_m, q, 0).w, pass0);
+        textureStore(t_out, q, vec4<f32>(c.rgb, vc));
+        return;
+    }
     let n = oct_decode(m.zw);
-    let uv = cell_uv(q);
     let iz_c = 1.0 / max(dist, 1e-4);
     let grad_iz = refl_inv_z_grad(q, size, iz_c);
     var var_c = c.a;
-    if (pass_step.y > 0.5) {
+    if (pass0) {
         var_c = refl_filtered_variance(q, size, iz_c, grad_iz, n, dist, rough);
     }
-    let step = max(i32(pass_step.x), 1);
-    // (a mirror, or a lobe narrower than this pass's step: the pixel as it is)
-    let radius = lobe_radius(uv, rough, max(textureLoad(t_prev, q, 0).a, 0.0), dist);
-    if (rough < 0.03 || radius < 0.5 * f32(step)) {
-        textureStore(t_out, q, vec4<f32>(c.rgb, var_c));
-        return;
-    }
     let lc = luma(c.rgb);
-    let sigma_l = 4.0 * sqrt(max(var_c, 0.0)) + 1e-3;
-    let plane_tol = 0.015 * dist + 0.04;
+    let inv_sigma_l = -1.0 / (4.0 * sqrt(max(var_c, 0.0)) + 1e-3);
+    let inv_ptol = -1.0 / (0.015 * dist + 0.04);
+    let inv_2r2 = -0.5 / (radius * radius);
+    let step2 = f32(step * step);
     let z_cut = 0.2 * dist + 0.5;
-    let k = array<f32, 3>(0.375, 0.25, 0.0625);
+    let glossy = rough > GLOSSY_MIRROR;
+    let k = array<f32, 2>(0.5, 0.25);
     var sum = vec3<f32>(0.0);
     var vsum = 0.0;
     var wsum = 0.0;
-    for (var j = -2; j <= 2; j++) {
-        for (var i = -2; i <= 2; i++) {
+    for (var j = -1; j <= 1; j++) {
+        let kj = k[abs(j)];
+        for (var i = -1; i <= 1; i++) {
             let s = q + vec2<i32>(i, j) * step;
             if (any(s < vec2<i32>(0)) || any(s >= size)) {
                 continue;
             }
             let ms = textureLoad(t_meta, s, 0);
-            if (ms.x <= 0.0) {
+            if (ms.x <= 0.0 || abs(ms.x - dist) >= z_cut) {
+                continue;
+            }
+            let nd = dot(oct_decode(ms.zw), n);
+            if (nd <= 0.25) {
                 continue;
             }
             let cs = textureLoad(t_cur, s, 0);
-            var vs = cs.a;
-            if (pass_step.y > 0.5) {
-                vs = textureLoad(t_prev_m, s, 0).w;
+            let vs = select(cs.a, textureLoad(t_prev_m, s, 0).w, pass0);
+            let is_center = i == 0 && j == 0;
+            let pdist = select(refl_plane_dist(dist, ms.x, iz_c, grad_iz, vec2<f32>(f32(i * step), f32(j * step))), 0.0, is_center);
+            let r2 = f32(i * i + j * j) * step2;
+            var ex = r2 * inv_2r2 + pdist * inv_ptol + abs(refl_unpack_rough(ms.y) - rough) * (-12.0);
+            if (!is_center && glossy) {
+                ex += abs(luma(cs.rgb) - lc) * inv_sigma_l;
             }
-            let r = length(vec2<f32>(f32(i), f32(j))) * f32(step);
-            let w_space = k[abs(i)] * k[abs(j)] * exp(-r * r / (2.0 * radius * radius));
-            var w_plane = 1.0;
-            if (i != 0 || j != 0) {
-                let pdist = refl_plane_dist(dist, ms.x, iz_c, grad_iz, vec2<f32>(f32(i * step), f32(j * step)));
-                w_plane = select(0.0, exp(-pdist / plane_tol), abs(ms.x - dist) < z_cut);
-            }
-            let w_normal = pow(max(dot(oct_decode(ms.zw), n), 0.0), 32.0);
-            let w_rough = exp(-abs(ms.y - rough) * 12.0);
-            let w_luma = exp(-abs(luma(cs.rgb) - lc) / sigma_l);
-            // (the mirror rays are blurred as wide as the lobe whatever their colours: they
-            // are not noisy, and the colour's edges are the reflection's own)
-            let w = w_space * w_plane * w_normal * w_rough * select(w_luma, 1.0, (i == 0 && j == 0) || rough <= GLOSSY_MIRROR);
+            let w = k[abs(i)] * kj * pow32(nd) * exp(ex);
             sum += cs.rgb * w;
             vsum += vs * w * w;
             wsum += w;
