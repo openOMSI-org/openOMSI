@@ -1072,27 +1072,7 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
         return crate::player_list::back(kind);
     }
     if action == "back" {
-<<<<<<< HEAD
         return list_actions::back(app, kind);
-=======
-        // Leaving the options with edits pending asks first (a popup, not a page).
-        if matches!(kind, ListKind::Options(_)) && app.menus.graphics_before.is_some() {
-            open_graphics_popup(app);
-            return Some(kind.clone());
-        }
-        return match kind {
-            ListKind::Tours(..) => Some(ListKind::Lines),
-            ListKind::Events => Some(ListKind::Keyboard(0)),
-            ListKind::Keyboard(_) => Some(ListKind::Controls),
-            ListKind::PlaceLivery(_) | ListKind::PlaceHof(..) | ListKind::PlacePlate(..) => {
-                Some(place_quick::back(kind))
-            }
-            ListKind::AdminPlayers | ListKind::AdminClassic => Some(ListKind::Admin),
-            ListKind::AdminPlayer(_) => Some(ListKind::AdminPlayers),
-            ListKind::AdminConfirm(_, t) => Some(ListKind::AdminPlayer(*t)),
-            _ => None,
-        };
->>>>>>> perf/ag-buses
     }
     let (verb, arg) = action.split_once(' ').unwrap_or((action, ""));
     match kind {
