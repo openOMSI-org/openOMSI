@@ -1,0 +1,24 @@
+#!/bin/sh
+# Print the id of the run that built this commit as <version> when it was pushed to main,
+# waiting while it still runs. Prints nothing when the release has to be built.
+#   find-build.sh <version>
+# Needs GITHUB_REPOSITORY, GH_TOKEN (actions: read) and the history (CI: fetch-depth: 0).
+set -eu
+api="repos/$GITHUB_REPOSITORY/actions"
+gh api "$api/workflows/release.yml/runs?branch=main&event=push&per_page=30" \
+  --jq '.workflow_runs[] | "\(.id) \(.head_sha)"' |
+while read -r id sha; do
+  git merge-base --is-ancestor "$sha" HEAD 2>/dev/null || continue
+  # (commits since that only touch what no package holds start no build of their own)
+  git diff --quiet "$sha" HEAD -- . ':!CHANGELOG.md' ':!docs/*.md' ':!services' ':!.github/ISSUE_TEMPLATE' || exit 0
+  git diff --quiet "$sha" HEAD -- docs/SERVER.md || exit 0
+  while state=$(gh api "$api/runs/$id" --jq '"\(.status) \(.conclusion)"') && [ "${state% *}" != completed ]; do
+    echo "Waiting for the build of $sha (run $id, ${state% *})" >&2
+    sleep 30
+  done
+  [ "$state" = "completed success" ] || exit 0
+  # (a release tagged since that build gives this commit a later version)
+  built=$(gh api "$api/runs/$id/artifacts?name=version-$1" --jq '[.artifacts[] | select(.expired | not)] | length')
+  [ "$built" = 0 ] || echo "$id"
+  exit 0
+done

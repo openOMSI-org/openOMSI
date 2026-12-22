@@ -62,13 +62,18 @@ git commit -am "Version 1.2" && git push -u origin version-1.2
 
 ### Publish a beta
 
-A push to `main` builds every platform but publishes nothing.
+A push to `main` builds and tests every platform but publishes nothing. A newer push replaces a
+build that still runs.
 
 1. Open **Actions → Release → Run workflow** on GitHub and run it from `main`
    (or `gh workflow run release.yml --ref main`).
 2. The workflow (`.github/workflows/release.yml`) works out the version with `scripts/version.sh`.
 3. It builds Windows x64 and ARM64, macOS (Apple silicon and Intel), Linux x64 and ARM64 and
    Android, and packs the dedicated server from the Linux and Windows builds.
+   When the push of that commit to `main` already built this version, its files are published
+   instead (waiting for that build if it still runs), and nothing is built twice. Commits since
+   then that only change `CHANGELOG.md` or the documentation do not matter
+   (`scripts/release/find-build.sh`).
 4. It creates the pre-release `v<version>`, tagged on that commit.
 
 The release carries:
