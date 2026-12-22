@@ -104,6 +104,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   to move again.
 - **Grand Paris-Moulon: the SAE login works again**: after the driver PIN and VALIDER, the SAE goes
   on to the service screen instead of jumping back to the first one.
+- **Detailed trees no longer have a black underside**: under a high sun the lower half of a crown
+  was black, cut off along a hard line.
 - **Snow on the bus's glass is seen from both sides again**: panes modelled as two faces showed it
   from outside only or from the cab only
   ([#5020](https://github.com/openOMSI-org/openOMSI/issues/5020)).

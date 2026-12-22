@@ -365,7 +365,8 @@ fn detailed_trees() -> bool {
 fn tree_crown_normal(local: vec3<f32>, m: mat4x4<f32>, up: vec3<f32>) -> vec3<f32> {
     let pivot = select(0.28, material.sway.y, material.sway.x > 0.5);
     let centre = mix(pivot, select(1.0, material.sway.z, material.sway.x > 0.5), 0.45);
-    let out = (m * vec4<f32>(local.x, local.y, local.z - centre, 0.0)).xyz;
+    // (never downwards: against `up` it cancels out and flips, a black edge across the crown)
+    let out = (m * vec4<f32>(local.x, local.y, max(local.z - centre, 0.0), 0.0)).xyz;
     let crown = smoothstep(pivot * 0.5, pivot + 0.1, local.z);
     return safe_normal(mix(up, safe_normal(out), 0.65 * crown));
 }
