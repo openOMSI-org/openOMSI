@@ -274,7 +274,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (164594, 15741742099667340250)
+            (165322, 11960687989654875826)
         );
     }
 
@@ -466,6 +466,7 @@ mod tests {
     /// And the environment map of the classic and plain pictures behind RICH.
     /// And the LAMPS override: no lamps' code for the Enhanced surfaces none reaches.
     /// And the SNOW override: no snow code in the rain's pipelines.
+    /// And puddles that mirror the street, one-material cars' windows as glass.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -477,7 +478,7 @@ mod tests {
         assert_eq!((scene.len(), fnv1a(&scene)), (195271, 6306531153504517215));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (164594, 15741742099667340250)
+            (165322, 11960687989654875826)
         );
     }
 }
