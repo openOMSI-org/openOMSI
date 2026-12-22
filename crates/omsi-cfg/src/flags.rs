@@ -161,6 +161,7 @@ macro_rules! flags {
 
 // name: type, kind, read, default, doc - sorted by name
 flags! {
+    OMSI_ADAPTER: Text, Setup, Use, "-", "Part of a graphics card's name (any case): the cards whose name holds it are tried first, e.g. the processor's own graphics beside a graphics card.";
     OMSI_AI_MODEL_LOCK: Bool, Switch, Use, "off", "AI cars steer no further than their model's own steering lock (no 60 degree allowance for tight turns).";
     OMSI_AI_WAY_ONLY: Bool, Switch, Use, "off", "AI vehicles stand on their way with the plain ground sampler, as before (A/B).";
     OMSI_AI_YIELD_OUT_CHANGE: Bool, Switch, Use, "off", "AI cars change to a free neighbouring lane at once when the player's bus indicates out of a stop; off: they stop and let it out (A/B).";

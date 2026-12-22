@@ -62,7 +62,13 @@ impl Renderer {
             wgpu::DeviceType::VirtualGpu | wgpu::DeviceType::Other => 2,
             wgpu::DeviceType::Cpu => 3,
         };
-        v.sort_by_key(rank);
+        let asked = omsi_cfg::flags::OMSI_ADAPTER.var().map(str::to_lowercase);
+        let other = |a: &wgpu::Adapter| {
+            asked
+                .as_ref()
+                .is_some_and(|n| !a.get_info().name.to_lowercase().contains(n))
+        };
+        v.sort_by_key(|a| (other(a), rank(a)));
         v
     }
 

@@ -55,6 +55,7 @@ The list is kept in `crates/omsi-cfg/src/flags.rs`. A test there fails when the 
 | `OMSI_ENHANCED` | flag | Enhanced graphics for this run. |
 | `OMSI_ENHANCED_PLUS` | flag | Enhanced+ (ray traced) graphics for this run. |
 | `OMSI_BACKEND` | `vulkan`, `dx12`, `metal`, `gl`, `angle` (Windows: also `dx11`, `d3d11`); default: the setting | The graphics API tried first. The launcher and Android set it at runtime. |
+| `OMSI_ADAPTER` | part of a card's name, any case; default: the graphics card, then the processor's graphics | The graphics cards whose name holds this text are tried first. |
 | `OMSI_PRESENT_MODE` | `fifo`, `fifo_relaxed`, `mailbox`, `immediate` or `auto`; default `auto` | How frames reach the screen. `fifo` is vsync. A mode the screen does not support falls back to `auto`. |
 | `OMSI_FSR1` | `1`, `true` or `on`; unset: off | Experimental FSR 1 spatial upscaling (EASU + RCAS) for scaled window views. Needs a restart. |
 | `OMSI_OPENXR` | flag | Start in OpenXR (VR) mode. |
