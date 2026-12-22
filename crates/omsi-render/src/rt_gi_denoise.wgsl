@@ -1,14 +1,14 @@
 // Enhanced+ (experimental, `rt_gi`): the traced global illumination's denoiser (rt.rs `gi`),
 // part of the reflections' denoiser module (rt_denoise.wgsl: its bindings, `vehicle_prev`,
-// `oct_decode`, `luma`). Between the rays (rt_gi.wgsl `cs_gi`, one per GI_DIV x GI_DIV pixels,
-// jittered across the cell each frame when history is active) and the main pass:
+// `oct_decode`, `luma`). Between the rays (rt_gi.wgsl `cs_gi`, one per GI_DIV x GI_DIV pixels)
+// and the main pass:
 // - `cs_gi_temporal`: reprojects via prepass motion vectors when bound (`p.temporal.y`), else
 //   via `prev_view_proj` and the player's vehicle transform; suppresses single-ray fireflies,
 //   seeds newly disoccluded pixels from same-surface neighbours, tracks luminance moments,
 //   mean hit distance and variance;
 // - `cs_gi_atrous`: four SVGF-style 3 x 3 a-trous passes (steps 1, 2, 4, 8) with inverse-depth
 //   plane, normal, contact hit-distance tightening and variance-guided luminance edge-stopping
-//   (sky visibility is filtered with its own scalar weight);
+//   (sky visibility uses the pure geometric plane + normal weight);
 // - `cs_gi_upsample`: up to the full picture using a hardware `textureGather` depth/plane
 //   fast-path and bilinear `t_cur` sample, falling back to depth-weighted bilinear (and
 //   nearest in-depth ray on thin bevels); a = -1 where no surrounding ray matches the pixel.
@@ -20,21 +20,12 @@
 @group(0) @binding(15) var s_gi_lin: sampler;
 @group(0) @binding(14) var t_motion: texture_2d<f32>;
 
-// (one ray per GI_DIV x GI_DIV pixels, rotating through the block: rt_gi.wgsl `gi_off_at`)
+// (one ray per GI_DIV x GI_DIV pixels at the cell's fixed centre: rt_gi.wgsl `GI_OFF`)
 const GI_DIV: i32 = 4;
 const GI_OFF: i32 = 2;
 
-fn gi_off_at(frame_i: u32) -> vec2<i32> {
-    let i = frame_i & 15u;
-    let bx = (i & 1u) ^ ((i >> 1u) & 1u);
-    let by = (i >> 1u) & 1u;
-    let x = i32((bx << 1u) | (((i >> 2u) & 1u) ^ ((i >> 3u) & 1u)));
-    let y = i32((by << 1u) | ((i >> 3u) & 1u));
-    return vec2<i32>(x, y);
-}
-
-fn gi_cell_px(q: vec2<i32>, off: vec2<i32>) -> vec2<i32> {
-    return min(q * GI_DIV + off, vec2<i32>(p.size.xy) - vec2<i32>(1));
+fn gi_cell_px(q: vec2<i32>) -> vec2<i32> {
+    return min(q * GI_DIV + vec2<i32>(GI_OFF), vec2<i32>(p.size.xy) - vec2<i32>(1));
 }
 
 // Screen-space gradient of 1 / clip_w at `q`, picking the smaller-slope side on each axis so
@@ -75,12 +66,11 @@ fn gi_inv_z_grad(q: vec2<i32>, size: vec2<i32>, iz_c: f32) -> vec2<f32> {
     return vec2<f32>(gx, gy);
 }
 
-fn gi_pow32(x: f32) -> f32 {
+fn gi_pow16(x: f32) -> f32 {
     let x2 = x * x;
     let x4 = x2 * x2;
     let x8 = x4 * x4;
-    let x16 = x8 * x8;
-    return x16 * x16;
+    return x8 * x8;
 }
 
 fn gi_plane_dist(z_c: f32, z_s: f32, iz_c: f32, grad_iz: vec2<f32>, off: vec2<f32>) -> f32 {
@@ -103,9 +93,7 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
         return;
     }
     let n = oct_decode(m.zw);
-    let cur_off = select(vec2<i32>(GI_OFF), gi_off_at(u32(p.eye.w)), p.temporal.x > 0.5);
-    let prev_off = gi_off_at((u32(p.eye.w) + 15u) & 15u);
-    let px = gi_cell_px(q, cur_off);
+    let px = gi_cell_px(q);
     let depth = textureLoad(t_depth, px, 0);
     let pt = world_pos((vec2<f32>(px) + vec2<f32>(0.5)) * p.size.zw, depth);
     // --- same-surface 3 x 3 stats of this frame's rays for firefly damping, variance seeding
@@ -183,8 +171,8 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
             have_uv = true;
         }
         if (have_uv && all(puv >= vec2<f32>(0.0)) && all(puv < vec2<f32>(1.0))) {
-            // (last frame's rays sat at cell k * GI_DIV + prev_off)
-            let f = (puv * p.size.xy - (vec2<f32>(prev_off) + vec2<f32>(0.5))) / f32(GI_DIV);
+            // (last frame's rays sat at cell k * GI_DIV + GI_OFF)
+            let f = (puv * p.size.xy - vec2<f32>(f32(GI_OFF) + 0.5)) / f32(GI_DIV);
             let b = vec2<i32>(floor(f));
             let fr = f - floor(f);
             var wsum = 0.0;
@@ -267,7 +255,7 @@ fn cs_gi_atrous(@builtin(global_invocation_id) gid: vec3<u32>) {
     // per-pass moment stores while preserving variance-guided edge stopping.
     let phi_l = (4.0 / sqrt(f32(step))) * sqrt(max(mom_c.w, 0.0)) + 0.04 * max(lc, 0.0) + 1e-3;
     let inv_phi_l = -1.0 / phi_l;
-    let inv_ptol = -1.0 / (0.02 * m.x + 0.04);
+    let inv_ptol = -1.0 / (0.02 * m.x + 0.05);
     let z_cut = 0.2 * m.x + 0.5;
     // Contact-preserving tightening (ReBLUR-style): crevices with short hit distance blur less.
     let contact_k = select(0.0, -(1.0 - clamp(mom_c.z / 1.5, 0.35, 1.0)) * 0.7, step >= 4);
@@ -297,13 +285,13 @@ fn cs_gi_atrous(@builtin(global_invocation_id) gid: vec3<u32>) {
             let cs = textureLoad(t_cur, s, 0);
             let pdist = gi_plane_dist(m.x, ms.x, iz_c, grad_iz, vec2<f32>(f32(i * step), f32(j * step)));
             let r2 = f32(i * i + j * j);
-            let geom_ex = pdist * inv_ptol + r2 * contact_k;
-            let w_base = k[abs(i)] * kj * gi_pow32(nd);
-            let w = w_base * exp(geom_ex + abs(luma(cs.rgb) - lc) * inv_phi_l);
+            let w_base = k[abs(i)] * kj * gi_pow16(nd);
+            // Sky visibility uses pure geometric (plane + normal) weight so single-ray dark
+            // outliers on curved trims and cockpit buttons smooth cleanly instead of locking in.
+            let w_sky = w_base * exp(pdist * inv_ptol);
+            let w = w_sky * exp(r2 * contact_k + abs(luma(cs.rgb) - lc) * inv_phi_l);
             rgb_sum += cs.rgb * w;
             wsum += w;
-            // Filter sky visibility independently of bounced irradiance hue/brightness.
-            let w_sky = w_base * exp(geom_ex - abs(cs.a - c.a) * (1.0 / 0.35));
             sky_sum += cs.a * w_sky;
             sky_wsum += w_sky;
         }
@@ -326,14 +314,13 @@ fn cs_gi_upsample(@builtin(global_invocation_id) gid: vec3<u32>) {
     let z = linear_depth(depth);
     let size = vec2<i32>(textureDimensions(t_cur));
     let inv_size = 1.0 / vec2<f32>(size);
-    let cur_off = select(vec2<i32>(GI_OFF), gi_off_at(u32(p.eye.w)), p.temporal.x > 0.5);
-    let f = (vec2<f32>(px) - vec2<f32>(cur_off)) / f32(GI_DIV);
+    let f = (vec2<f32>(px) - vec2<f32>(f32(GI_OFF))) / f32(GI_DIV);
     let b = vec2<i32>(floor(f));
     let fr = f - floor(f);
-    let tol = 0.02 * z + 0.04;
+    let tol = 0.02 * z + 0.05;
     // Fast path: gather the four surrounding ray depths in one op and sample `t_cur` with a
     // single hardware bilinear fetch when all four match the pixel's depth or 1 / z plane.
-    // (Corners are already separated by `cs_gi_atrous`'s pow32 normal + plane weights.)
+    // (Corners are already separated by `cs_gi_atrous`'s pow16 normal + plane weights.)
     if (b.x >= 0 && b.y >= 0 && b.x + 1 < size.x && b.y + 1 < size.y) {
         let uv_g = (vec2<f32>(b) + vec2<f32>(1.0)) * inv_size;
         let zs = textureGather(0, t_meta, s_gi_lin, uv_g); // w=00, z=10, x=01, y=11

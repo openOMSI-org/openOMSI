@@ -31,20 +31,10 @@
 // Without a history (a picture on its own, `p.temporal.x` 0) a pixel traces `p.gi.y` rays.
 
 // (a quarter of the picture each way: the bounced light changes slowly over a surface, and
-// the upsampling by depth and normal keeps its edges; with a history the ray rotates across
-// all 16 sub-pixels of each 4 x 4 block so temporal accumulation resolves fine detail)
+// the upsampling by depth keeps its edges; fixed cell offset keeps temporal history locked on
+// fine cockpit bevels, switches and thin seams)
 const GI_DIV: i32 = 4;
 const GI_OFF: i32 = 2;
-
-// Branchless bijection cycling through all 16 sub-pixels of a 4 x 4 cell in Bayer-like order.
-fn gi_off_at(frame_i: u32) -> vec2<i32> {
-    let i = frame_i & 15u;
-    let bx = (i & 1u) ^ ((i >> 1u) & 1u);
-    let by = (i >> 1u) & 1u;
-    let x = i32((bx << 1u) | (((i >> 2u) & 1u) ^ ((i >> 3u) & 1u)));
-    let y = i32((by << 1u) | ((i >> 3u) & 1u));
-    return vec2<i32>(x, y);
-}
 
 // 8 x 8 toroidal void-and-cluster rank paired with R2 temporal progression so neighbouring
 // quarter-res rays spread evenly over the hemisphere instead of clumping like white noise.
@@ -295,8 +285,7 @@ fn cs_gi(@builtin(global_invocation_id) gid: vec3<u32>) {
         return;
     }
     let size = vec2<i32>(p.size.xy);
-    let off = select(vec2<i32>(GI_OFF), gi_off_at(u32(p.eye.w)), p.temporal.x > 0.5);
-    let px = min(hp * GI_DIV + off, size - vec2<i32>(1));
+    let px = min(hp * GI_DIV + vec2<i32>(GI_OFF), size - vec2<i32>(1));
     let depth = textureLoad(t_depth, px, 0);
     if (depth <= 0.0) {
         textureStore(t_out, hp, vec4<f32>(0.0, 0.0, 0.0, 1.0));
