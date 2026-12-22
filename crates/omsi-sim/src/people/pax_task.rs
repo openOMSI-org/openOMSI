@@ -331,12 +331,20 @@ impl PeopleSim {
             return;
         };
         // the stop button: the player's bus gets it here, a timetable bus its own
-        // request (the app presses `int_haltewunsch` on it)
-        match bn.id {
-            BusId::Player => self.stop_request = true,
-            BusId::Ai(id) => {
-                if !self.ai_stop_requests.contains(&id) {
-                    self.ai_stop_requests.push(id);
+        // request (the app presses `int_haltewunsch` on it). A wheelchair user
+        // presses the wheelchair stop button where the bus has one
+        // (`*_pcd_request`, which asks for the stop itself)
+        let pcd = &bn.cabin.access_signals.pcd_triggers;
+        if self.wheelchair(i) && !pcd.is_empty() {
+            let pcd = pcd.clone();
+            self.queue_triggers(bn.id, &pcd);
+        } else {
+            match bn.id {
+                BusId::Player => self.stop_request = true,
+                BusId::Ai(id) => {
+                    if !self.ai_stop_requests.contains(&id) {
+                        self.ai_stop_requests.push(id);
+                    }
                 }
             }
         }
