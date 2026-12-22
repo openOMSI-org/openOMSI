@@ -245,42 +245,51 @@ impl PeopleSim {
     }
 
     /// The accessible door of passenger `i` on bus `bn` stands open: the
-    /// door at their door point, read in whichever list the cabin
+    /// doorway at their door point, read in whichever list the cabin
     /// declares it (entry, exit, or both - the stock MAN's front lift
     /// door is an entry only, and alighting waits on it, not on the
-    /// middle exit). No door point known: the door they are headed for.
+    /// middle exit). Either leaf of that doorway open is the door open:
+    /// the stock MAN's front leaves have a button each, and the lift
+    /// stands between them, nearest the rear leaf's point - opening
+    /// only the front leaf is opening the lift door. No door point
+    /// known: the doorway they are headed for.
     pub fn access_door_open(&self, i: usize, bn: &BusNow) -> bool {
         match self.access_door_point_of(i, bn) {
             Some(point) => door_point_open(bn, point),
             None => {
                 let p = self.pax(i).unwrap();
-                let door = p.access_door.or(p.door);
-                door.is_some_and(|d| {
-                    bn.entry_open.get(d).copied().unwrap_or(false)
-                        || bn.exit_open.get(d).copied().unwrap_or(false)
-                })
+                p.access_door
+                    .or(p.door)
+                    .and_then(|d| {
+                        bn.cabin
+                            .entries
+                            .get(d)
+                            .or_else(|| bn.cabin.exits.get(d))
+                            .and_then(|d| d.point)
+                    })
+                    .is_some_and(|point| door_point_open(bn, point))
             }
         }
     }
 
     /// Ask bus `bn` to open the accessible door of passenger `i`: the
-    /// request of whichever list declares that door (both, where both
-    /// do), so a front entry-only lift door is asked as an entry even
-    /// while alighting by it.
+    /// request of whichever list declares that doorway (both leaves,
+    /// where both are declared), so a front entry-only lift door is
+    /// asked as an entry even while alighting by it.
     pub fn request_access_door(&mut self, i: usize, bn: &BusNow) {
         let Some(point) = self.access_door_point_of(i, bn) else {
             return;
         };
         if let Some((entry, exit)) = self.pax_req.get_mut(&bn.id) {
             for (k, d) in bn.cabin.entries.iter().enumerate() {
-                if d.point == Some(point) {
+                if super::entry_doors::in_doorway(bn, point, d) {
                     if let Some(r) = entry.get_mut(k) {
                         *r = true;
                     }
                 }
             }
             for (k, d) in bn.cabin.exits.iter().enumerate() {
-                if d.point == Some(point) {
+                if super::entry_doors::in_doorway(bn, point, d) {
                     if let Some(r) = exit.get_mut(k) {
                         *r = true;
                     }
@@ -542,25 +551,6 @@ pub fn access_reset(p: &mut Pax) {
     p.access_anchor = None;
 }
 
-/// Whether the door at path point `point` of bus `bn` stands open, read
-/// in whichever list declares it: an entry-only door (the stock MAN's
-/// front lift door) by its entry state, an exit-only door by its exit
-/// state, a door declared both by either. Another door standing open -
-/// the other system's - says nothing about this one.
-pub fn door_point_open(bn: &BusNow, point: usize) -> bool {
-    bn.cabin
-        .entries
-        .iter()
-        .enumerate()
-        .any(|(k, d)| d.point == Some(point) && bn.entry_open.get(k).copied().unwrap_or(false))
-        || bn
-            .cabin
-            .exits
-            .iter()
-            .enumerate()
-            .any(|(k, d)| d.point == Some(point) && bn.exit_open.get(k).copied().unwrap_or(false))
-}
-
 /// Whether a crossing on bus `bn` must stop where it is: the bus moving,
 /// the door crossed by shut again, or the lift platform not yet at the
 /// end the crossing is headed for. It goes on when all are safe, from
@@ -580,14 +570,17 @@ pub fn crossing_held(p: &Pax, bn: &BusNow) -> bool {
     // front lift door alighting as well as boarding), else by its index
     let point = p
         .access_door_point
-        .or_else(|| bn.cabin.accessible_door_point(p.seat));
-    let open = match point {
-        Some(point) => door_point_open(bn, point),
-        None => p.access_door.is_some_and(|d| {
-            bn.entry_open.get(d).copied().unwrap_or(false)
-                || bn.exit_open.get(d).copied().unwrap_or(false)
-        }),
-    };
+        .or_else(|| bn.cabin.accessible_door_point(p.seat))
+        .or_else(|| {
+            p.access_door.and_then(|d| {
+                bn.cabin
+                    .entries
+                    .get(d)
+                    .or_else(|| bn.cabin.exits.get(d))
+                    .and_then(|d| d.point)
+            })
+        });
+    let open = point.is_some_and(|point| door_point_open(bn, point));
     if !open {
         return true;
     }

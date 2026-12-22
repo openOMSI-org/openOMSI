@@ -171,6 +171,7 @@ mod runner_thanks_tests;
 use access::*;
 use avatar::*;
 use cabin::*;
+use entry_doors::door_point_open;
 use model::*;
 use pax::*;
 use pednet::*;

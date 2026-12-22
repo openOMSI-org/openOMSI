@@ -825,7 +825,11 @@ out at 0.2/s, then `lift_pos_z` down at 0.05/s to the measured ground limit,
 switch on) and a ramp at the middle door - and the lift is the recognised
 system: boarding and alighting are by the front door and the platform's own
 stages alone, the middle ramp is not asked out and its state never reports
-the lift ready, nor the lift's the ramp. Kneeling (`cp_kneeling_sw`, -7 cm) is a separate manual switch, not
+the lift ready, nor the lift's the ramp. The accessible door is the whole
+doorway: where its leaves are declared separately and worked by separate
+buttons, as the stock MAN's front leaves are, either leaf open is that door
+open - the lift stands between them, and opening only the front leaf boards
+by it just as opening both does. Kneeling (`cp_kneeling_sw`, -7 cm) is a separate manual switch, not
 interlocked with either, and boarding does not wait on it - kneel first if you want the lower step.
 
 Detection alone never makes a bus accessible - only a complete system does, above. A bus with strong signs - the stock

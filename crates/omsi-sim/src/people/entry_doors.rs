@@ -1,5 +1,6 @@
-//! Which doors of the player's bus passengers may board through (#3124), and
-//! which entry a passenger walks to (`choose_entry`).
+//! Which doors of the player's bus passengers may board through (#3124),
+//! which entry a passenger walks to (`choose_entry`), and whether a
+//! doorway stands open (`door_point_open`).
 
 use super::pax_stops::entry_on_platform;
 use super::*;
@@ -220,6 +221,44 @@ impl PeopleSim {
             p.access_door = p.door;
         }
     }
+}
+
+/// Whether door `d` is a leaf of the doorway at path point `point` of
+/// bus `bn`: the door at that point, or its other leaf - same side,
+/// section and group, its threshold within a doorway's width along the
+/// bus (the leaves of one doorway stand closer than two doorways do).
+pub(crate) fn in_doorway(bn: &BusNow, point: usize, d: &Door) -> bool {
+    bn.cabin
+        .entries
+        .iter()
+        .chain(&bn.cabin.exits)
+        .find(|o| o.point == Some(point))
+        .is_some_and(|o| {
+            d.side == o.side
+                && d.group == o.group
+                && d.part.0 == o.part.0
+                && (d.inside.y - o.inside.y).abs() < 1.4
+                && (d.inside.x - o.inside.x).abs() < 0.6
+        })
+}
+
+/// Whether the doorway at path point `point` of bus `bn` stands open,
+/// read in whichever list declares its leaves: an entry-only door (the
+/// stock MAN's front lift door) by its entry states, an exit-only door
+/// by its exit states, either leaf open counting. Another doorway
+/// standing open - the other system's - says nothing about this one.
+pub fn door_point_open(bn: &BusNow, point: usize) -> bool {
+    bn.cabin
+        .entries
+        .iter()
+        .enumerate()
+        .any(|(k, d)| in_doorway(bn, point, d) && bn.entry_open.get(k).copied().unwrap_or(false))
+        || bn
+            .cabin
+            .exits
+            .iter()
+            .enumerate()
+            .any(|(k, d)| in_doorway(bn, point, d) && bn.exit_open.get(k).copied().unwrap_or(false))
 }
 
 #[cfg(test)]

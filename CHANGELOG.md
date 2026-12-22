@@ -85,7 +85,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the ground and alighting up at the floor with the passenger carried on the
   platform between, flush where the ground stands at the floor - and the other
   system is neither asked out nor believed; where a wheelchair user came in is
-  where they get out, by the same door and system in reverse.
+  where they get out, by the same door and system in reverse. That door is the
+  whole doorway: on the stock MAN, whose front leaves have a button each and
+  whose lift stands between them, opening only the front leaf boards by the
+  lift just as opening both does.
   Of the mobility aids a wheelchair is the most common (2% of adults, 3% of the
   over-65s), then a pram (1% of adults), then a rollator (0.3% of adults, 2% of the
   over-65s); a cane is as before. A pram rides in a declared wheelchair bay until a
