@@ -892,15 +892,17 @@ impl App {
             if asked >= 1000 { 0 } else { asked },
             self.perf.governor_low > 0 || self.perf.under_limit >= 2,
         );
+        let mut screen_hz = None;
         // 0 = the screen's refresh rate: frames the screen never shows only heat the
         // machine (with V-sync off and no limit an M4 drew 300 frames a second in the
         // depot and ran hot); 1000 and more = no limit at all
         let max_fps = if max_fps == 0 {
             // (asked of the system once a second, not every frame: it is a round trip to
             // the window server, and a window only moves to another screen now and then)
-            static RATE: parking_lot::Mutex<Option<(Instant, u32)>> = parking_lot::Mutex::new(None);
+            static RATE: parking_lot::Mutex<Option<(Instant, Option<f64>)>> =
+                parking_lot::Mutex::new(None);
             let mut rate = RATE.lock();
-            match *rate {
+            screen_hz = match *rate {
                 Some((at, r)) if now.duration_since(at) < std::time::Duration::from_secs(1) => r,
                 _ => {
                     let r = self
@@ -908,13 +910,13 @@ impl App {
                         .as_ref()
                         .and_then(|w| w.current_monitor())
                         .and_then(|m| m.refresh_rate_millihertz())
-                        .map(|mhz| (mhz as f64 / 1000.0).round() as u32)
-                        .filter(|r| *r >= 30)
-                        .unwrap_or(120);
+                        .map(|mhz| mhz as f64 / 1000.0)
+                        .filter(|r| *r >= 29.5);
                     *rate = Some((now, r));
                     r
                 }
-            }
+            };
+            screen_hz.map_or(120, |r| r.round() as u32)
         } else if max_fps >= 1000 {
             0
         } else {
@@ -946,6 +948,9 @@ impl App {
                         | wgpu::PresentMode::AutoVsync
                 )
             });
+        self.perf.steady.refresh = screen_hz
+            .filter(|_| vsync_paces && !vr_active)
+            .map(|hz| 1.0 / hz);
         if max_fps > 0 && !vr_active && !vsync_paces {
             let __t = Instant::now();
             pace_until(
