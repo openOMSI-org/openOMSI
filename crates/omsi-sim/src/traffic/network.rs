@@ -606,8 +606,16 @@ impl Network {
         out
     }
 
-    /// Connect lane ends to lane starts that lie within `tol` metres with a compatible heading.
+    /// Connect lane ends to lane starts that lie within `tol` metres with a compatible heading,
+    /// and find where the lanes meet and how far each leads.
     pub fn link(&mut self, tol: f64) {
+        self.link_ends(tol);
+        self.compute_conflicts();
+        self.compute_reach();
+    }
+
+    /// `link` without what only traffic asks for (the meeting places and the reach): a map's picture.
+    pub fn link_ends(&mut self, tol: f64) {
         self.by_key.clear();
         for (i, l) in self.lanes.iter().enumerate() {
             if let Some(k) = l.key {
@@ -739,8 +747,6 @@ impl Network {
                 }
             }
         }
-        self.compute_conflicts();
-        self.compute_reach();
     }
 
     /// `reach` of every lane: its length plus the best reach of the lanes after it. The lanes
