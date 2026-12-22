@@ -9,10 +9,12 @@
 use crate::MeshData;
 use glam::{Mat4, Vec2, Vec3};
 
-/// Material slots of a crack or scratch overlay (`ranges`' third field).
+/// Material slots of a crack or scratch overlay (`ranges`' third field; only scratches have
+/// the last).
 pub const SLOT_DARK: u32 = 0;
 pub const SLOT_BRIGHT: u32 = 1;
 pub const SLOT_FROST: u32 = 2;
+pub const SLOT_RUB: u32 = 3;
 
 /// A blow that pushes a body in, in the frame of the mesh it is applied to.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -497,7 +499,7 @@ impl Pane {
 struct Layers {
     positions: Vec<Vec3>,
     normals: Vec<Vec3>,
-    slots: [Vec<u32>; 3],
+    slots: [Vec<u32>; 4],
 }
 
 impl Layers {
@@ -507,7 +509,7 @@ impl Layers {
             self.positions.push(*p);
             self.normals.push(normal);
         }
-        let list = &mut self.slots[slot.min(2) as usize];
+        let list = &mut self.slots[slot.min(3) as usize];
         for i in 1..points.len() as u32 - 1 {
             list.extend([base, base + i, base + i + 1]);
         }
@@ -809,9 +811,10 @@ fn ray_surface(
     best.map(|(t, n)| (origin + dir * t, n))
 }
 
-/// The overlay of a scratch on `surface`: a faint scuffed band and a few fine score lines
-/// in it, some bright (bare metal), some dark (gouged paint), each following the surface's
-/// curve. Empty where the scratch finds no outside surface of the mesh.
+/// The overlay of a scratch on `surface`: a faint scuffed band, a few fine score lines in it,
+/// some bright (bare metal), some dark (gouged paint), and a dark rub mark 20 to 40 cm long
+/// somewhere along it, each following the surface's curve. Empty where the scratch finds no
+/// outside surface of the mesh.
 pub fn scratch_mesh(surface: &MeshData, s: &Scratch) -> MeshData {
     let length = s.from.distance(s.to);
     let outward = s.outward.normalize_or_zero();
@@ -870,6 +873,25 @@ pub fn scratch_mesh(surface: &MeshData, s: &Scratch) -> MeshData {
         let start = 0.18 * rng.f();
         let end = 1.0 - 0.18 * rng.f();
         lines.push((offset, width, slot, start, end, 0.0014 + 0.0001 * k as f32));
+    }
+    // (thin see-through streaks one over another: dark in the middle, ragged at the edges)
+    let rub = ((0.2 + 0.2 * rng.f()) / length).min(1.0);
+    let rub_start = (1.0 - rub) * rng.f();
+    let rub_width = 0.06 + 0.06 * rng.f();
+    let streaks = 22 + (rng.f() * 14.0) as usize;
+    for k in 0..streaks {
+        let offset = rub_width * 0.25 * (rng.s() + rng.s());
+        let width = 0.005 + 0.022 * rng.f();
+        let start = rub_start + rub * 0.45 * rng.f();
+        let end = rub_start + rub * (1.0 - 0.45 * rng.f());
+        lines.push((
+            offset,
+            width,
+            SLOT_RUB,
+            start,
+            end,
+            0.002 + 0.00005 * k as f32,
+        ));
     }
     for (offset, width, slot, start, end, lift) in lines {
         let wobble_seed = rng.0;
@@ -1168,5 +1190,36 @@ mod tests {
             ..s
         };
         assert!(scratch_mesh(&m, &inside).indices.is_empty());
+    }
+
+    #[test]
+    fn a_scratch_carries_one_dark_rub_mark_of_20_to_40_cm() {
+        let m = quad_pane(1.0, 20);
+        let mut lengths = Vec::new();
+        for seed in 1..40 {
+            let s = Scratch {
+                from: Vec3::new(-0.5, 0.0, 0.0),
+                to: Vec3::new(0.5, 0.0, 0.0),
+                outward: -Vec3::Y,
+                width: 0.04,
+                seed: seed * 0x9e37,
+            };
+            let out = scratch_mesh(&m, &s);
+            let &(first, count, _) = out.ranges.iter().find(|r| r.2 == SLOT_RUB).unwrap();
+            let rub = &out.indices[first as usize..(first + count) as usize];
+            let at = |i: &u32| out.positions[*i as usize];
+            let (lo, hi) = rub.iter().map(at).fold(
+                (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)),
+                |(lo, hi), p| (lo.min(p), hi.max(p)),
+            );
+            let size = hi - lo;
+            assert!((0.12..=0.41).contains(&size.x), "{size:?}");
+            assert!((0.03..=0.15).contains(&size.z), "{size:?}");
+            lengths.push(size.x);
+        }
+        let (short, long) = lengths
+            .iter()
+            .fold((f32::MAX, 0.0f32), |(a, b), &l| (a.min(l), b.max(l)));
+        assert!(long - short > 0.08, "all alike: {short} {long}");
     }
 }

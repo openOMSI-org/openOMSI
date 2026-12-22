@@ -315,7 +315,9 @@ scripts (`coll_energy`, `{trigger:collision}`) run the same way either way.
   The body round it is never pushed further than up to that box.
 - **Scratches.** Sliding along a wall, a post or another vehicle leaves a scratch along the
   paint, as long as the slide went on: a scuffed band with bare metal and gouged paint in it.
-  It follows the curve of the body. A light knock without a slide scuffs the spot.
+  It follows the curve of the body. Each scratch also carries a dark rub mark, 20 to 40 cm
+  long, of a random size and place. A light knock without a slide leaves such a mark on the
+  spot.
 - **Glass.** A windscreen is laminated: it cracks in a web round a crushed spot and stays in
   its frame. A side or rear window is tempered: it crumbles into small cubes over the whole
   pane, and most of the time it falls out a moment later, its crumbs dropping to the road.

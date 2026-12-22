@@ -383,17 +383,21 @@ impl VehicleInstance {
                 let to = point - tangent.normalize() * length;
                 self.scratch_at(point, to, -into, width, seed);
             } else if energy < 40_000.0 {
-                // a knock with no slide scuffs the paint round the spot
+                // a knock with no slide rubs the paint round the spot, 20 to 40 cm, seldom level
                 let across = into.cross(Vec3::Z).normalize_or_zero();
                 let across = if across == Vec3::ZERO {
                     Vec3::X
                 } else {
                     across
                 };
-                let half = 0.06 + (energy / 40_000.0) * 0.1;
+                let part =
+                    |shift: u32| (seed.wrapping_mul(0x9e37_79b9) >> shift & 0xff) as f32 / 255.0;
+                let tilt = (part(24) - 0.5) * 0.7;
+                let along = across * tilt.cos() + across.cross(into) * tilt.sin();
+                let half = 0.1 + part(16) * 0.1;
                 self.scratch_at(
-                    point - across * half,
-                    point + across * half,
+                    point - along * half,
+                    point + along * half,
                     -into,
                     0.035,
                     seed,
@@ -1430,6 +1434,34 @@ mod tests {
         // back along the side from where it touched
         assert!(scratches.iter().all(|s| s.scratch.to.y < s.scratch.from.y));
         assert!(scratches.iter().all(|s| s.scratch.outward.x > 0.99));
+    }
+
+    #[test]
+    fn a_small_knock_rubs_the_paint_where_it_hit() {
+        let mut ty = bare_type();
+        let t = Arc::get_mut(&mut ty).unwrap();
+        add_mesh(
+            t,
+            "body.o3d",
+            Vec3::new(-1.2, -6.0, 0.3),
+            Vec3::new(1.2, 6.0, 3.0),
+        );
+        let mut v = VehicleInstance::new(ty, VehicleHost::new(Default::default()));
+        let rear = Vec3::new(0.4, -6.0, 1.0);
+        for _ in 0..12 {
+            v.take_hit(rear, Vec3::Y, 0.6, 2_000.0, Vec3::new(0.0, -0.6, 0.0));
+        }
+        let marks = v.take_body_marks();
+        assert_eq!(marks.len(), 12, "a rub each and no dent");
+        for m in marks {
+            let BodyMark::Scratch(VehicleScratch { scratch: s, .. }) = m else {
+                panic!("{m:?}");
+            };
+            let length = s.from.distance(s.to);
+            assert!((0.19..=0.41).contains(&length), "{length}");
+            assert!((s.from.lerp(s.to, 0.5) - rear).length() < 1e-3);
+            assert!((s.from.y - rear.y).abs() < 1e-3, "in the panel's plane");
+        }
     }
 
     #[test]

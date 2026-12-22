@@ -88,7 +88,7 @@ pub(crate) fn place_cracks(
             .instances
             .get(mesh)
             .is_none_or(|&i| scene.instances[i].visible);
-        // (an overlay has its three materials: their alpha is copied onto the stack, not
+        // (an overlay has three or four materials: their alpha is copied onto the stack, not
         // into a fresh vector for every overlay of every car each frame)
         let own = &scene.instances[instance].slot_alpha;
         let mut buf = [1.0f32; 4];
@@ -103,14 +103,14 @@ pub(crate) fn place_cracks(
     }
 }
 
-/// An overlay's three materials (`omsi_geometry::damage`'s slots: dark, bright, frost),
+/// An overlay's materials (`omsi_geometry::damage`'s slots: dark, bright, frost, rub),
 /// lit as the surface they lie on: a crack shows by the light it scatters, and drawn unlit
 /// its pale lines glowed at night.
-fn overlay_materials(
+fn overlay_materials<const N: usize>(
     renderer: &Renderer,
     scene: &mut Scene,
     render: &mut VehicleRender,
-    colors: [[f32; 4]; 3],
+    colors: [[f32; 4]; N],
 ) -> Vec<omsi_render::MaterialId> {
     let mats: Vec<_> = colors
         .into_iter()
@@ -229,7 +229,7 @@ fn add_scratch(
 ) {
     // (on the body as it is now: a dented panel is scratched where it was pushed to)
     let dented = render.damaged.iter().find(|(m, _, _)| *m == s.mesh);
-    let fresh = match dented {
+    let mut fresh = match dented {
         Some((_, _, data)) => shape::scratch_mesh(data, &s.scratch),
         None => match ty.mesh_data(s.mesh) {
             Some(data) => shape::scratch_mesh(&data, &s.scratch),
@@ -264,13 +264,20 @@ fn add_scratch(
             render.glass_cracks[k].2 = id;
         }
         None => {
-            // bare metal, gouged paint, the scuffed band round them
+            // gouged paint, bare metal, the scuffed band round them, the dark rub mark
             let colors = [
                 [0.11, 0.1, 0.09, 0.85],
                 [0.74, 0.74, 0.72, 0.92],
                 [0.5, 0.49, 0.47, 0.3],
+                [0.045, 0.042, 0.038, 0.13],
             ];
             let mats = overlay_materials(renderer, scene, render, colors);
+            // (an instance keeps the slots of its first mesh: a later scratch may need this one)
+            if fresh.ranges.iter().all(|r| r.2 != shape::SLOT_RUB) {
+                let first = fresh.indices.len() as u32;
+                fresh.indices.extend([0; 3]);
+                fresh.ranges.push((first, 3, shape::SLOT_RUB));
+            }
             let id = renderer.add_mesh(scene, &fresh);
             let instance = renderer.add_instance(scene, id, position, local, mats);
             render.glass_cracks.push((s.mesh, instance, id));
