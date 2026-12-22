@@ -654,9 +654,10 @@ impl World {
         }
         // (the scripted object whose variables an emitter reads: the first of its id, as a
         // search would find it, with its variables before this frame's scripts ran)
+        let eye = *self.particle_eye.lock();
         for list in objs.values_mut() {
             for po in list.iter_mut() {
-                if (po.pos - center).length() > 1500.0 {
+                if (po.pos - center).length() > 1500.0 || eye.is_some_and(|e| po.at_rest(e)) {
                     continue;
                 }
                 let value = |n: &str| scripts.watched_var(po.map_id, n).unwrap_or(0.0);

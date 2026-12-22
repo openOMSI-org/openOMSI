@@ -253,6 +253,7 @@ impl World {
                 .collect(),
             signal_routes,
             particle_objects: Mutex::new(HashMap::new()),
+            particle_eye: Mutex::new(None),
             fonts: {
                 // (the fonts' sheets and the vehicles' bitmaps are read through it; a world
                 // opened by a test or a tool has not been through `run`)

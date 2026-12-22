@@ -148,6 +148,8 @@ pub struct World {
     /// Placed objects with particle systems (chimney smoke, the fireworks, a memorial's
     /// flame) by tile.
     pub particle_objects: Mutex<HashMap<(i32, i32), Vec<ParticleObject>>>,
+    /// The camera `omsi_sim::particles::set_eye` was last given.
+    pub particle_eye: Mutex<Option<DVec3>>,
     /// Parked cars standing in the loaded tiles, and the options' `[AIMaxCountParked]`
     /// (0 = every space the map fills, -1 = none): past it the spaces stay empty.
     pub parked_live: std::sync::atomic::AtomicUsize,
@@ -217,6 +219,39 @@ pub struct ParticleObject {
     pub pos: DVec3,
     pub rot: Mat4,
     pub set: omsi_sim::particles::ParticleSet,
+    /// How far from `pos` the camera can be with an emitter still sending particles off.
+    pub reach: f64,
+}
+
+impl ParticleObject {
+    pub fn new(
+        map_id: i64,
+        pos: DVec3,
+        rot: Mat4,
+        set: omsi_sim::particles::ParticleSet,
+    ) -> ParticleObject {
+        let reach = set
+            .emitters
+            .iter()
+            .map(|e| {
+                let at = rot.transform_vector3(e.def.pos.into()).length();
+                (e.def.calc_dist.max(50.0) + at) as f64
+            })
+            .fold(0.0, f64::max);
+        ParticleObject {
+            map_id,
+            pos,
+            rot,
+            set,
+            reach,
+        }
+    }
+
+    /// Nothing in the air, and the camera too far for an emitter to send anything off.
+    pub fn at_rest(&self, eye: DVec3) -> bool {
+        self.pos.distance(eye) > self.reach + 1.0
+            && self.set.emitters.iter().all(|e| e.particles.is_empty())
+    }
 }
 
 /// A `[light_enh]`/`[light_enh_2]` of a placed scenery object.
@@ -1007,4 +1042,25 @@ pub(super) fn insert_publisher_texture_dirs(
         .position(|dir| *dir == global)
         .unwrap_or(dirs.len());
     dirs.splice(at..at, publisher_texture_dirs.iter().cloned());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_particle_object_rests_only_where_its_emitters_send_nothing_off() {
+        let mut def = omsi_model::ParticleSystemDef::from_smoke(&vec!["1".to_string(); 19]);
+        (def.pos, def.calc_dist) = ([0.0, 30.0, 0.0], 200.0);
+        let set = omsi_sim::particles::ParticleSet::new(vec![def], 1);
+        let mut o = ParticleObject::new(1, DVec3::ZERO, Mat4::IDENTITY, set);
+        // (230 m from the object, but 200 m from its emitter)
+        assert!(!o.at_rest(DVec3::new(0.0, 230.0, 0.0)));
+        assert!(o.at_rest(DVec3::new(0.0, 232.0, 0.0)));
+        for _ in 0..60 {
+            o.set.update(1.0 / 30.0, o.pos, o.rot, &|_| 0.0);
+        }
+        assert!(o.set.particles().count() > 0);
+        assert!(!o.at_rest(DVec3::new(0.0, 5000.0, 0.0)));
+    }
 }
