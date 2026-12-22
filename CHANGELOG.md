@@ -126,6 +126,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   uses it.
 - **The game starts sooner**: the timetable's vehicles, your bus and its textures are read side
   by side on all cores, and the puddles' shaders are prepared the same way.
+- **Blue hour in Enhanced**: the sky after sunset is blue over a yellow and orange horizon, as in
+  reality, instead of pink and purple, and the streets under it lose their mauve cast.
 
 ### Fixes
 

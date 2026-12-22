@@ -48,7 +48,8 @@ const STRAT_H: f32 = 20_000.0;
 const STRAT_W: f32 = 6000.0;
 /// Its colour: small droplets scatter blue more than red.
 const STRAT_ANGSTROM: f32 = 1.6;
-const OZONE: Vec3 = Vec3::new(0.650e-6, 1.881e-6, 0.085e-6);
+/// (red at `WAVELENGTHS`' 615 nm: the usual 680 nm value, 0.65e-6, made the blue hour purple)
+const OZONE: Vec3 = Vec3::new(2.4e-6, 1.881e-6, 0.085e-6);
 /// The wavelengths the three channels stand for (nm), for the aerosol's colour.
 const WAVELENGTHS: Vec3 = Vec3::new(615.0, 550.0, 465.0);
 /// The eye height the sky is seen from (m): the horizon dips a little below zero.
@@ -1156,11 +1157,15 @@ mod tests {
             ..Default::default()
         });
         assert!(lum(dusk.sun) < 1e-3, "{:?}", dusk.sun);
-        assert!(
-            dusk.sky_horizontal.z > dusk.sky_horizontal.x,
-            "{:?}",
-            dusk.sky_horizontal
-        );
+        // (ozone takes the red as well as the green out of it: blue, not purple)
+        for el in [-2.0, -4.0, -7.0] {
+            let sky = SkyState::compute(&SkyInput {
+                sun_dir: sun_at(el),
+                ..Default::default()
+            })
+            .sky_horizontal;
+            assert!(sky.z > sky.y && sky.y > sky.x, "{el}: {sky:?}");
+        }
         let night = SkyState::compute(&SkyInput {
             sun_dir: sun_at(-30.0),
             ..Default::default()
