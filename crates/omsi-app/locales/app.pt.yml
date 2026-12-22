@@ -4803,6 +4803,7 @@
 "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Ligado: quando a placa de vídeo fica sem memória, as texturas ficam mais borradas para abrir espaço. Ligar pode evitar que a memória de vídeo acabe em placas de vídeo pequenas, ao custo de texturas borradas. Desligado: as texturas sempre mantêm a qualidade total."
 "Community photo by: \"{author}\"": "Foto da comunidade por: “{author}”"
 "Passenger compartment to 20 °C": "Compartimento de passageiros a 20 °C"
+"Wave to other drivers": "Acenar para outros motoristas"
 "Passenger compartment set to 20 °C": "Compartimento de passageiros ajustado para 20 °C"
 "Previous stop": "Parada anterior"
 "IBIS: previous stop": "IBIS: parada anterior"
