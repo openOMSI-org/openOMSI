@@ -25,7 +25,7 @@ struct PostParams {
     // tunnel, a dark cab) the eye makes up. Nothing anchors it as white anchors a surplus (a
     // snow field stays white), so it follows far more of it than of a surplus.
     // y strength of the glow around surfaces lit by a night map (the main view only);
-    // z user brightness after exposure metering, w unused.
+    // z user brightness after exposure metering, w AgX's extra saturation (none by day).
     e: vec4<f32>,
     // The colour grade of the moment (lighting/grade.rs `ColorGrade`, from the sun's height and
     // the weather): f xyz the white balance's gains on the scene light, w the saturation;
@@ -335,7 +335,6 @@ fn agx_sigmoid(x: vec3<f32>) -> vec3<f32> {
     let x4 = x2 * x2;
     return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232;
 }
-const AGX_SAT: f32 = 1.22;
 const AGX_POWER: f32 = 1.1;
 const AGX_MID: f32 = -2.4739311883;
 const AGX_LO: f32 = -12.47393;
@@ -357,9 +356,9 @@ fn agx_tone(c: vec3<f32>, contrast: f32) -> vec3<f32> {
     v = clamp(v * scale + bias, vec3<f32>(0.0), vec3<f32>(1.0));
     v = agx_sigmoid(v);
     // (the "punchy" look: AgX's base is a neutral, rather flat film; a camera's picture has
-    // more bite in the middle tones and more colour)
+    // more bite in the middle tones, and at night more colour in what is lit)
     let lv = dot(v, vec3<f32>(0.2126, 0.7152, 0.0722));
-    v = max(vec3<f32>(lv) + (v - vec3<f32>(lv)) * AGX_SAT, vec3<f32>(0.0));
+    v = max(vec3<f32>(lv) + (v - vec3<f32>(lv)) * p.e.w, vec3<f32>(0.0));
     v = pow(v, vec3<f32>(AGX_POWER));
     v = outset * v;
     return pow(clamp(v, vec3<f32>(0.0), vec3<f32>(1.0)), vec3<f32>(2.2));
@@ -414,7 +413,16 @@ fn grade_scene(c: vec3<f32>) -> vec3<f32> {
     var x = c * p.f.xyz;
     let l = luma(x);
     x = max(vec3<f32>(l) + (x - vec3<f32>(l)) * p.f.w, vec3<f32>(0.0));
-    return x;
+    // (foliage reads neon under a bright sun, and a clear sky needs depth overhead: by day
+    // the greens give up a quarter of their colour and a tenth of their light, the blues a
+    // tenth of their light - the zenith, bluest, goes deeper than the whitish horizon; `day` is
+    // the exposure's own day-to-night fade, read back from AgX's saturation, never a pixel's
+    // brightness: a lit sign at night keeps its colour)
+    let day = 1.0 - clamp((p.e.w - 1.0) / 0.22, 0.0, 1.0);
+    let green = clamp((x.g - max(x.r, x.b)) / max(l, 1e-4), 0.0, 1.0);
+    let blue = clamp((x.b - max(x.r, x.g)) / max(l, 1e-4), 0.0, 1.0);
+    x = mix(x, vec3<f32>(l) + (x - vec3<f32>(l)) * 0.75, green * day);
+    return x * (1.0 - day * (0.1 * green + 0.1 * blue));
 }
 
 // ... and after it, in display terms: the highlights' tint and the shadows' lift (what a

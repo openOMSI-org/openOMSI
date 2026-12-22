@@ -281,6 +281,8 @@ pub struct PeopleFrame {
     pub people: Vec<PersonFrame>,
     /// Reused cache: capacity is checked only for targeted buses.
     pub capacity_cache: Vec<(crate::people::BusId, bool)>,
+    /// The one person flagging each bus down, kept while they still can (`one_hand_per_bus`).
+    pub hail_leaders: Vec<(crate::people::BusId, u32)>,
 }
 
 /// One person of a [`PeopleFrame`].
@@ -422,6 +424,42 @@ impl crate::people::PeopleSim {
                     }),
                 }
             }));
+        if self.visual_hailing {
+            one_hand_per_bus(&mut out.people, &mut out.hail_leaders);
+        }
+    }
+}
+
+/// At a real stop one person of the waiting group flags the bus down and the others leave
+/// it to them. Whoever signals keeps it while they can, so the arm never jumps to a person
+/// who comes into range later; a new bus gets the lowest id.
+pub(crate) fn one_hand_per_bus(
+    people: &mut [PersonFrame],
+    leaders: &mut Vec<(crate::people::BusId, u32)>,
+) {
+    let can_signal = |p: &PersonFrame| {
+        p.hail_bus.is_some()
+            && !p.puppet
+            && p.hidden.is_none()
+            && matches!(p.place, crate::people::Place::Ground)
+            && p.facts.activity != crate::human::Activity::Sit
+    };
+    leaders.retain(|&(bus, id)| {
+        people
+            .iter()
+            .any(|p| p.id == id && p.hail_bus == Some(bus) && can_signal(p))
+    });
+    let kept = leaders.len();
+    for p in people.iter().filter(|p| can_signal(p)) {
+        let bus = p.hail_bus.unwrap();
+        match leaders.iter().position(|&(b, _)| b == bus) {
+            Some(i) if i >= kept && p.id < leaders[i].1 => leaders[i].1 = p.id,
+            Some(_) => {}
+            None => leaders.push((bus, p.id)),
+        }
+    }
+    for p in people.iter_mut().filter(|p| p.hail_bus.is_some()) {
+        p.hail_signal_enabled &= leaders.contains(&(p.hail_bus.unwrap(), p.id));
     }
 }
 

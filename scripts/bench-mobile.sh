@@ -19,6 +19,9 @@
 # BENCH_ENV="OMSI_GPU_TIMERS=1 OMSI_FIXED_SCALE=1": more OMSI_* switches for the run.
 # BENCH_INPUT="t=25 shot drive.png; t=27 key Escape": an input script (OMSI_INPUT); on a phone a
 # relative shot path lands in the content folder.
+# BENCH_DIR: the Android content folder (default /storage/emulated/0/openOMSI; the Google Play
+# build uses /storage/emulated/0/Android/data/org.openomsi.game/files, which adb shell reaches
+# only on a debuggable build or with run-as).
 # BENCH_DEVICE: adb serial or devicectl device (default: the only one attached).
 # BENCH_APP: the Android package (org.openomsi.game; a pull request's build has its own) or
 # the iOS bundle id (org.openomsi.openomsi). BENCH_TRAFFIC, BENCH_TIME as bench-window.sh.
@@ -47,7 +50,7 @@ case "$os" in
 android)
   adb=(adb ${BENCH_DEVICE:+-s "$BENCH_DEVICE"})
   app="${BENCH_APP:-org.openomsi.game}"
-  dir=/storage/emulated/0/openOMSI
+  dir="${BENCH_DIR:-/storage/emulated/0/openOMSI}"
   had=0
   "${adb[@]}" shell test -f "$dir/env.txt" && { had=1; "${adb[@]}" pull "$dir/env.txt" "$work/env.prev" >/dev/null; }
   restore() {

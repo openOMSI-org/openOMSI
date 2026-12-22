@@ -111,6 +111,7 @@ impl App {
         } else if self.perf.overlay.started() {
             self.perf.overlay.reset();
         }
+        self.bench_frame(raw_dt);
         let profiling = omsi_cfg::flags::OMSI_PROFILE.is_set();
         if profiling
             && self.perf.profile_mark.is_some()
@@ -142,6 +143,7 @@ impl App {
         let wait_this_frame = (waited - self.perf.governor_wait_prev).max(0.0) as f32;
         self.perf.governor_wait_prev = waited;
         self.optimiser_frame(raw_dt, wait_this_frame);
+        self.min_fps_frame(raw_dt);
         if self.perf.total_frames > 60 {
             if raw_dt > 0.05 {
                 self.perf.spikes += 1;
@@ -198,6 +200,19 @@ impl App {
                 let fps = self.perf.governor.1 as f32 / self.perf.governor.0;
                 let wait_share = self.perf.governor.2 / self.perf.governor.0;
                 self.perf.governor = (0.0, 0, 0.0);
+                // (once two readings fall short of the limit, they stay so for the drive)
+                if self.perf.under_limit < 2 {
+                    // (the limit `frame_pace` keeps to)
+                    let limit = if self.optimiser_holds_frame_rate() {
+                        0
+                    } else {
+                        omsi_cfg::flags::OMSI_MAX_FPS
+                            .parse::<u32>()
+                            .unwrap_or(self.settings.max_fps)
+                    };
+                    let short = (1..1000).contains(&limit) && fps < limit as f32 * 0.95;
+                    self.perf.under_limit = if short { self.perf.under_limit + 1 } else { 0 };
+                }
                 // Frame generation under Apple's 30 drawn frames a second: its generated frames
                 // cost the card more than they bring (an M2 at 2940x1846: 35 a second fell to 13
                 // with it). Off for this drive, as SSAO below.
@@ -293,6 +308,23 @@ impl App {
                         // its slow frames once took SSAO and the shadows along with it)
                         if self.perf.generation_since.is_none() {
                             self.perf.governor_low += 1;
+                        }
+                        static FOUND: AtomicBool = AtomicBool::new(false);
+                        if !FOUND.load(Relaxed)
+                            && finds_slow(
+                                crate::platform::MOBILE,
+                                self.settings.light_auto_open(),
+                                self.perf.governor_low,
+                                fps,
+                                aim.unwrap_or(60.0),
+                            )
+                        {
+                            // once a run; the drive keeps its look, the flag counts from the next start
+                            FOUND.store(true, Relaxed);
+                            log::warn!(
+                                "frame rate {fps:.0} fps at the smallest render scale: light mode from the next start"
+                            );
+                            crate::settings::light::save_found();
                         }
                         if lightens(self.settings.auto_lighten, self.perf.governor_low, fps) {
                             self.perf.governor_low = 0;
@@ -418,8 +450,29 @@ pub(super) fn lightens(auto_lighten: bool, low_readings: u32, fps: f32) -> bool 
     auto_lighten && low_readings >= 2 && fps < 30.0
 }
 
+/// A phone short of four fifths of its frame limit (48 fps of 60) at the smallest scale.
+pub(super) fn finds_slow(
+    mobile: bool,
+    auto_open: bool,
+    low_readings: u32,
+    fps: f32,
+    aim: f32,
+) -> bool {
+    mobile && auto_open && low_readings >= 2 && fps < aim * 0.8
+}
+
 #[cfg(test)]
 mod lighten_tests {
+    #[test]
+    fn a_slow_phone_is_found_once() {
+        assert!(super::finds_slow(true, true, 2, 40.0, 60.0));
+        assert!(!super::finds_slow(true, true, 1, 40.0, 60.0));
+        assert!(!super::finds_slow(true, false, 2, 40.0, 60.0));
+        assert!(!super::finds_slow(false, true, 2, 40.0, 60.0));
+        assert!(!super::finds_slow(true, true, 2, 50.0, 60.0));
+        assert!(!super::finds_slow(true, true, 2, 26.0, 30.0));
+    }
+
     #[test]
     fn a_slow_card_keeps_the_players_graphics_when_asked() {
         assert!(super::lightens(true, 2, 20.0));

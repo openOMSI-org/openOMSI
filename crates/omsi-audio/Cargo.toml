@@ -9,7 +9,7 @@ description = "Audio: cpal mixer with pitch/gain/3D voices, WAV loading, and the
 omsi-vehicle = { path = "../omsi-vehicle" }
 omsi-cfg = { path = "../omsi-cfg" }
 omsi-trolley = { path = "../omsi-trolley" }
-cpal = "0.15"
+cpal = "0.18"
 parking_lot.workspace = true
 hashbrown.workspace = true
 glam.workspace = true
@@ -20,6 +20,10 @@ anyhow.workspace = true
 # and the WAV codings our own reader leaves (ADPCM and the like)
 symphonia = { version = "0.5", default-features = false, features = ["mp1", "mp2", "mp3", "aac", "alac", "adpcm", "pcm", "ogg", "vorbis", "flac", "wav", "aiff", "caf", "isomp4", "mkv"] }
 ureq.workspace = true
+
+# LowLatency stream on Android; the feature adds nothing useful elsewhere
+[target.'cfg(target_os = "android")'.dependencies]
+cpal = { version = "0.18", features = ["realtime"] }
 
 [dev-dependencies]
 env_logger.workspace = true

@@ -54,6 +54,7 @@ pub(crate) struct ProgramIds {
 impl ProgramIds {
     fn of(p: &Program) -> ProgramIds {
         let owns = |name: &str| p.var(name).is_some_and(|v| p.stores(v));
+        let runs = |name: &str| p.var(name).is_some_and(|v| p.runs_store(v));
         let fan_jet_target = p.var("fanheater_t_target");
         let nlc_heater = p
             .var("engine_temperature")
@@ -67,8 +68,10 @@ impl ProgramIds {
         ProgramIds {
             refresh_strings: p.var("Refresh_Strings"),
             driver_seat: p.var("Driver_Seat_VertTransl"),
-            owns_cabin_temp: owns("Cabinair_Temp"),
-            owns_cabin_rel_hum: owns("Cabinair_relHum"),
+            // (only what the scripts actually run: a heating script no frame calls keeps
+            // nothing, #4398)
+            owns_cabin_temp: runs("Cabinair_Temp"),
+            owns_cabin_rel_hum: runs("Cabinair_relHum"),
             fan_jet_target,
             fan_heater_rate: p.var("cabinair_Vrate_fanheater"),
             nlc_heater,

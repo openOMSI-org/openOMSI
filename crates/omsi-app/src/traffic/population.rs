@@ -3,12 +3,110 @@
 
 use super::*;
 use crate::scene::World;
+use omsi_sim::ai_traffic::BASE_SPAWN_RADIUS;
 use omsi_sim::ai_traffic::admission::{Budgets, Class, Denial, Retry, Verdict, decide_batch};
 use omsi_sim::ai_traffic::control::Removal;
 
 /// A car that gave up and has stood this long (s) held by nothing anybody can see goes even
 /// in view (see `Traffic::populate_seen`).
 pub(super) const PHANTOM_WAIT: f32 = 90.0;
+
+const MAX_SPAWN_RADIUS: f64 = 800.0;
+const BASE_TRAFFIC_TARGET: usize = 30;
+const SPAWN_RADIUS_STEP: f64 = 80.0;
+const STREET_SPAWNS_PER_PASS: usize = 8;
+const STREET_DESPAWNS_PER_PASS: usize = 8;
+
+fn population_radius(target: usize, current: f64, initial: bool) -> f64 {
+    let scale = (target.max(BASE_TRAFFIC_TARGET) as f64 / BASE_TRAFFIC_TARGET as f64)
+        .sqrt()
+        .clamp(1.0, MAX_SPAWN_RADIUS / BASE_SPAWN_RADIUS);
+    let wanted = BASE_SPAWN_RADIUS * scale;
+    if initial {
+        wanted
+    } else {
+        current + (wanted - current).clamp(-SPAWN_RADIUS_STEP, SPAWN_RADIUS_STEP)
+    }
+}
+
+/// How many dormant cars may wake around one centre in this pass: a little over
+/// the number asked for around that centre, less the cars already about it - and
+/// outside the first population, a few a pass (see `wake_dormant`).
+fn wake_budget(target: usize, active_near: usize, initial: bool) -> usize {
+    let mut budget = ((target as f32 * 1.25).ceil() as usize).saturating_sub(active_near);
+    if !initial {
+        budget = budget.min(STREET_SPAWNS_PER_PASS);
+    }
+    budget
+}
+
+/// The centres to wake cars for, each with its own budget: the primary centre
+/// first, then every LAN centre whose radius does not already lie around one
+/// done - as `populate_lan_centers` keeps each player's share apart.
+fn wake_centers(primary: DVec3, lan: &[DVec3], radius: f64) -> Vec<DVec3> {
+    let mut done = vec![primary];
+    for c in lan {
+        if done.iter().any(|d| (*d - *c).truncate().length() < radius) {
+            continue;
+        }
+        done.push(*c);
+    }
+    done
+}
+
+#[cfg(test)]
+mod population_radius_tests {
+    use super::*;
+
+    #[test]
+    fn higher_targets_cover_more_roads_without_a_radius_jump() {
+        let standard = population_radius(30, BASE_SPAWN_RADIUS, false);
+        let raised = population_radius(60, standard, false);
+        assert_eq!(standard, BASE_SPAWN_RADIUS);
+        assert_eq!(raised, standard + SPAWN_RADIUS_STEP);
+        assert_eq!(
+            population_radius(60, BASE_SPAWN_RADIUS, true),
+            BASE_SPAWN_RADIUS * 2.0_f64.sqrt()
+        );
+        assert_eq!(
+            population_radius(usize::MAX, BASE_SPAWN_RADIUS, true),
+            MAX_SPAWN_RADIUS
+        );
+    }
+
+    #[test]
+    fn lowering_the_target_contracts_the_radius_gradually() {
+        let radius = population_radius(30, MAX_SPAWN_RADIUS, false);
+        assert_eq!(radius, MAX_SPAWN_RADIUS - SPAWN_RADIUS_STEP);
+    }
+
+    /// Each centre's wake budget is its own: the cars about another player must
+    /// not eat into it (counted over the whole map, two centres at their target
+    /// left no budget at all and the second went without wakes).
+    #[test]
+    fn every_centre_wakes_against_its_own_count() {
+        assert_eq!(wake_budget(20, 20, true), 5);
+        assert_eq!(wake_budget(20, 0, true), 25);
+        assert_eq!(wake_budget(20, 25, true), 0);
+        assert_eq!(wake_budget(20, 0, false), STREET_SPAWNS_PER_PASS);
+        assert_eq!(wake_budget(0, 0, true), 0);
+    }
+
+    #[test]
+    fn wake_centres_skip_a_radius_already_covered() {
+        let primary = DVec3::ZERO;
+        let lan = [
+            DVec3::new(100.0, 0.0, 0.0),
+            DVec3::new(1000.0, 0.0, 0.0),
+            DVec3::new(1900.0, 0.0, 0.0),
+        ];
+        assert_eq!(
+            wake_centers(primary, &lan, 500.0),
+            [primary, lan[1], lan[2]]
+        );
+        assert_eq!(wake_centers(primary, &[], 500.0), [primary]);
+    }
+}
 
 /// Ground height for an AI vehicle's wheels: the road surface (blended between raster
 /// texels), else any surface, else the terrain.
@@ -284,6 +382,8 @@ impl Traffic {
         if self.sim.mirror {
             return;
         }
+        self.sim.spawn_radius =
+            population_radius(self.sim.target, self.sim.spawn_radius, self.sim.initial);
         if self.sim.viewer.is_none() {
             if let Some(f) = facing {
                 self.sim.viewer = Some(Viewer {
@@ -427,10 +527,16 @@ impl Traffic {
                 self.drop_sounds(c.id);
                 self.events.push(TrafficEvent::Released { id: c.id });
             } else if remove && sleeps_instead && !at_end {
-                let id = self.sim.put_to_sleep(i);
-                asleep += 1;
-                self.drop_sounds(id);
-                self.events.push(TrafficEvent::Released { id });
+                // (a car whose ground has gone sleeps at once; only those far away wait
+                // their turn, a few a pass)
+                if unloaded || asleep < STREET_DESPAWNS_PER_PASS {
+                    let id = self.sim.put_to_sleep(i);
+                    asleep += 1;
+                    self.drop_sounds(id);
+                    self.events.push(TrafficEvent::Released { id });
+                } else {
+                    i += 1;
+                }
             } else if remove {
                 let cause = if unloaded || at_edge {
                     Removal::Unloaded
@@ -512,8 +618,13 @@ impl Traffic {
                 }
             })
             .collect();
-        let street_target =
-            (self.sim.target as f32 * density * road_scale(&near_density)).round() as usize;
+        // (the jam around this player only: each LAN player's share has its own)
+        let street_target = (self.sim.target as f32
+            * density
+            * road_scale(&near_density, self.sim.spawn_radius)
+            * self.sim.congestion_scale_at(center, self.sim.spawn_radius))
+        .round()
+        .max(0.0) as usize;
         // the cars that come into range again, where they have got to
         self.wake_dormant(world, center, street_target);
         // the whole map's population: as dense as around the player, on every street the
@@ -523,10 +634,9 @@ impl Traffic {
             (LaneKind::Street, street_target),
             (LaneKind::Air, if has_air { 3 } else { 0 }),
         ] {
-            // (a LAN host counts the cars round itself only: counted over the whole map,
-            // the traffic it keeps round the other players met its own target and the
-            // host drove through empty streets, #342)
-            if kind == LaneKind::Street && !self.sim.lan_centers.is_empty() {
+            // Count only cars in the neighbourhood currently being populated: cars in the
+            // despawn halo must not leave the streets near the player short of traffic.
+            if kind == LaneKind::Street {
                 self.sim.count_near = Some((center, self.sim.spawn_radius));
             }
             self.populate_kind(world, center, kind, target);
@@ -701,11 +811,22 @@ impl Traffic {
                 }
             }
             let mut budgets = Budgets::default();
-            budgets.set(class, Some(want_now));
+            let pass_budget = if kind == LaneKind::Street && !self.sim.initial {
+                want_now.min(STREET_SPAWNS_PER_PASS)
+            } else {
+                want_now
+            };
+            budgets.set(class, Some(pass_budget));
             let host = !self.sim.mirror;
             let initial = self.sim.initial;
             let mut admission = std::mem::take(&mut self.sim.admission);
             let mut types: HashMap<u64, Arc<VehicleType>> = HashMap::new();
+            // (the lanes' cars counted once for the pass, those admitted in it added)
+            let mut occupied = if kind == LaneKind::Street {
+                self.sim.lane_populations()
+            } else {
+                Vec::new()
+            };
             let admitted = admission.pass_for(Some(class), now, host, &mut budgets, |r| {
                 // nobody may see it appear (the first population is the world as it loads)
                 if kind == LaneKind::Street
@@ -714,6 +835,13 @@ impl Traffic {
                     && !self.may_appear(world, r.pos)
                 {
                     return Verdict::Retry(Retry::Visible);
+                }
+                if kind == LaneKind::Street
+                    && !self
+                        .sim
+                        .lane_has_room(r.lane, occupied.get(r.lane).copied().unwrap_or(0))
+                {
+                    return Verdict::Deny(Denial::LaneFull);
                 }
                 // nor where something stands, or drives up so close it would have to brake hard
                 if !self.sim.spawn_gap(r.pos) {
@@ -732,6 +860,9 @@ impl Traffic {
                     return Verdict::Retry(Retry::NoGap);
                 }
                 types.insert(r.ticket, ty);
+                if let Some(n) = occupied.get_mut(r.lane) {
+                    *n += 1;
+                }
                 Verdict::Admit
             });
             self.sim.admission = admission;
@@ -758,64 +889,111 @@ impl Traffic {
     }
 
     /// The cars out of range that have come near again take their bodies back - where
-    /// nobody sees it happen, in the order they went to sleep, up to a little over the number
-    /// asked for around the player; one whose ground is not loaded stays asleep, and none
-    /// wakes onto another (`admission::decide_batch`).
+    /// nobody sees it happen, in the order they went to sleep, up to a little over the
+    /// number asked for around each centre they have come near (the player's, and
+    /// every other LAN player's apart from the others); one whose ground is not
+    /// loaded stays asleep, and none wakes onto another (`admission::decide_batch`).
     pub(super) fn wake_dormant(&mut self, world: &World, center: DVec3, target: usize) {
         if self.sim.dormant.is_empty() || self.sim.mirror {
             return;
         }
-        // (those that gave up and still stand on the road count, see `populate_kind`)
-        let active = self.sim.cars.iter().filter(|c| !c.is_bus()).count();
-        let budget = ((target as f32 * 1.25).ceil() as usize).saturating_sub(active);
-        let centers: Vec<DVec3> = std::iter::once(center)
-            .chain(self.sim.lan_centers.iter().copied())
-            .collect();
-        if budget == 0 {
-            return;
-        }
-        let requests = self.sim.wake_requests(&centers, self.sim.spawn_radius);
-        let mut budgets = Budgets::default();
-        budgets.set(Class::Dormant, Some(budget));
-        let verdicts = decide_batch(&requests, &mut budgets, |r| {
-            let p = r.pos;
-            if !world.has_ground(p.x, p.y) {
-                return Verdict::Deny(Denial::NoGround);
-            }
-            // (as a new car: never close by, where the mirrors and a turn of the head see
-            // it - woken out of the picture 30-60 m from the bus, a car came into being in
-            // the mirror or just round the corner)
-            if !self.far_off(p) && !self.may_appear(world, p) {
-                return Verdict::Retry(Retry::Visible);
-            }
-            let Some(d) = self.sim.dormant.iter().find(|d| Some(d.id) == r.dormant) else {
-                return Verdict::Deny(Denial::NoPath);
-            };
-            if !self.sim.spawn_gap(p) || !self.spawn_clear(&d.ty, p, r.heading) {
-                return Verdict::Retry(Retry::NoGap);
-            }
-            Verdict::Admit
-        });
-        for (r, v) in requests.iter().zip(verdicts) {
-            if v != Verdict::Admit {
+        let centers = wake_centers(center, &self.sim.lan_centers, self.sim.spawn_radius);
+        for c in centers {
+            // per-center density-scaled target: each LAN centre gets its own share
+            // based on the road density around it, not the primary centre's
+            let near_density: Vec<f32> = self
+                .sim
+                .net
+                .lanes_starting_near(c, self.sim.spawn_radius)
+                .into_iter()
+                .map(|i| &self.sim.net.lanes[i])
+                .filter(|l| {
+                    l.kind == LaneKind::Street
+                        && l.points
+                            .first()
+                            .map(|p| (*p - c).length() < self.sim.spawn_radius)
+                            .unwrap_or(false)
+                })
+                .map(|l| {
+                    if l.no_cars {
+                        0.0
+                    } else {
+                        l.density.clamp(0.0, 4.0)
+                    }
+                })
+                .collect();
+            let center_target = (self.sim.target as f32
+                * self.street_density()
+                * road_scale(&near_density, self.sim.spawn_radius)
+                * self.sim.congestion_scale_at(c, self.sim.spawn_radius))
+            .round()
+            .max(0.0) as usize;
+            // (those that gave up and still stand on the road count, see `populate_kind`)
+            let active = self
+                .sim
+                .cars
+                .iter()
+                .filter(|car| {
+                    !car.is_bus()
+                        && (car.vehicle.position - c).truncate().length() < self.sim.spawn_radius
+                })
+                .count();
+            let budget = wake_budget(center_target, active, self.sim.initial);
+            if budget == 0 {
                 continue;
             }
-            let Some(d) = r.dormant.and_then(|id| self.sim.unregister_dormant(id)) else {
-                continue;
-            };
-            self.create_car(
-                world,
-                center,
-                d.kind,
-                d.lane,
-                d.s,
-                d.ty,
-                d.seed,
-                Some(d.scheme),
-                Some(d.id),
-                Some(d.speed),
-                None,
-            );
+            let requests = self.sim.wake_requests(&[c], self.sim.spawn_radius);
+            let mut budgets = Budgets::default();
+            budgets.set(Class::Dormant, Some(budget));
+            // (a woken car is counted on its lane already: the lane may be full, not over)
+            let populations = self.sim.lane_populations();
+            let verdicts = decide_batch(&requests, &mut budgets, |r| {
+                let p = r.pos;
+                if !world.has_ground(p.x, p.y) {
+                    return Verdict::Deny(Denial::NoGround);
+                }
+                if !self
+                    .sim
+                    .lane_capacity(r.lane)
+                    .is_some_and(|cap| populations.get(r.lane).copied().unwrap_or(0) <= cap)
+                {
+                    return Verdict::Deny(Denial::LaneFull);
+                }
+                // (as a new car: never close by, where the mirrors and a turn of the head see
+                // it - woken out of the picture 30-60 m from the bus, a car came into being in
+                // the mirror or just round the corner)
+                if !self.far_off(p) && !self.may_appear(world, p) {
+                    return Verdict::Retry(Retry::Visible);
+                }
+                let Some(d) = self.sim.dormant.iter().find(|d| Some(d.id) == r.dormant) else {
+                    return Verdict::Deny(Denial::NoPath);
+                };
+                if !self.sim.spawn_gap(p) || !self.spawn_clear(&d.ty, p, r.heading) {
+                    return Verdict::Retry(Retry::NoGap);
+                }
+                Verdict::Admit
+            });
+            for (r, v) in requests.iter().zip(verdicts) {
+                if v != Verdict::Admit {
+                    continue;
+                }
+                let Some(d) = r.dormant.and_then(|id| self.sim.unregister_dormant(id)) else {
+                    continue;
+                };
+                self.create_car(
+                    world,
+                    c,
+                    d.kind,
+                    d.lane,
+                    d.s,
+                    d.ty,
+                    d.seed,
+                    Some(d.scheme),
+                    Some(d.id),
+                    Some(d.speed),
+                    None,
+                );
+            }
         }
     }
 
@@ -1044,8 +1222,9 @@ impl Traffic {
     }
 
     /// Street traffic around the other players of a LAN session too (host): each of them
-    /// gets its own share of cars where no other player's share lies already.
+    /// gets its own density-scaled share of cars where no other player's share lies already.
     pub(super) fn populate_lan_centers(&mut self, world: &World, center: DVec3, target: usize) {
+        let density = self.street_density();
         let centers = self.sim.lan_centers.clone();
         let mut done = vec![center];
         for c in centers {
@@ -1055,8 +1234,37 @@ impl Traffic {
             {
                 continue;
             }
+            // per-center density-scaled target: each LAN centre gets its own share
+            // based on the road density around it, not the primary centre's
+            let near_density: Vec<f32> = self
+                .sim
+                .net
+                .lanes_starting_near(c, self.sim.spawn_radius)
+                .into_iter()
+                .map(|i| &self.sim.net.lanes[i])
+                .filter(|l| {
+                    l.kind == LaneKind::Street
+                        && l.points
+                            .first()
+                            .map(|p| (*p - c).length() < self.sim.spawn_radius)
+                            .unwrap_or(false)
+                })
+                .map(|l| {
+                    if l.no_cars {
+                        0.0
+                    } else {
+                        l.density.clamp(0.0, 4.0)
+                    }
+                })
+                .collect();
+            let center_target = (self.sim.target as f32
+                * density
+                * road_scale(&near_density, self.sim.spawn_radius)
+                * self.sim.congestion_scale_at(c, self.sim.spawn_radius))
+            .round()
+            .max(0.0) as usize;
             self.sim.count_near = Some((c, self.sim.spawn_radius));
-            self.populate_kind(world, c, LaneKind::Street, target);
+            self.populate_kind(world, c, LaneKind::Street, center_target);
             self.sim.count_near = None;
             done.push(c);
         }
