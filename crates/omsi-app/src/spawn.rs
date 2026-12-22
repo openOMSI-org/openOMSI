@@ -163,10 +163,23 @@ impl PreparedPlayer {
     /// Make its meshes and textures in paint `paint` with `prefetch` (a placement's own,
     /// `World::placement_prefetch`: given to the world only when the vehicle is put down).
     pub(crate) fn prefetch(&mut self, prefetch: scene::VehiclePrefetch, paint: Option<&str>) {
+        self.prefetch_with(prefetch, paint, scene::VehiclePrefetch::prefetch);
+    }
+
+    fn prefetch_with(
+        &mut self,
+        prefetch: scene::VehiclePrefetch,
+        paint: Option<&str>,
+        read: fn(&scene::VehiclePrefetch, &omsi_sim::VehicleType, Option<usize>),
+    ) {
         let scheme = paint_scheme(&self.ty, paint);
-        prefetch.prefetch(&self.ty, scheme);
+        read(&prefetch, &self.ty, scheme);
         for (ty, _) in &self.parts {
-            prefetch.prefetch(ty, scheme.filter(|i| *i < ty.paint_schemes.len()));
+            read(
+                &prefetch,
+                ty,
+                scheme.filter(|i| *i < ty.paint_schemes.len()),
+            );
         }
         self.staged = Some(prefetch);
     }
@@ -263,7 +276,13 @@ pub(crate) fn spawn_player(
     if args.bus.is_none() {
         return Ok(None);
     }
-    spawn_player_prepared(args, world, renderer, scene, PreparedPlayer::load(args)?)
+    let mut prepared = PreparedPlayer::load(args)?;
+    prepared.prefetch_with(
+        world.placement_prefetch(renderer),
+        args.paint.as_deref(),
+        scene::VehiclePrefetch::prefetch_wide,
+    );
+    spawn_player_prepared(args, world, renderer, scene, prepared)
 }
 
 /// `spawn_player` with the vehicle read already (`PreparedPlayer`).

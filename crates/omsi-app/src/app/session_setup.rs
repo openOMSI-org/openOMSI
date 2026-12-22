@@ -86,6 +86,13 @@ impl SessionSetup {
         mut advance: impl FnMut(usize) -> bool,
     ) {
         report_missing_content(w, &mut self.service_msg);
+        // (read beside the player's bus and the traffic, which do not need it)
+        let timetable = {
+            let (root, w, clock) = (args.root.clone(), w.clone(), start_clock(args));
+            let wanted =
+                args.schedule || (!crate::rail_drive::args_rail(args) && args.lan_join.is_none());
+            wanted.then(|| std::thread::spawn(move || schedule::Schedule::new(&root, &w, &clock)))
+        };
         self.prepare_player(args, settings, w, &cam, renderer, scene);
         if !advance(1) {
             return;
@@ -225,8 +232,13 @@ impl SessionSetup {
             if !advance(4) {
                 return;
             }
-            if args.schedule {
-                let mut sch = schedule::Schedule::new(&args.root, w, &start_clock(args));
+            let timetable =
+                timetable.map(|t| t.join().unwrap_or_else(|p| std::panic::resume_unwind(p)));
+            if !args.schedule {
+                // (the timetable is still the map's to read and pick a duty from: a
+                // book, nothing of it runs - see `SessionState::timetable_book`)
+                self.timetable_book = timetable;
+            } else if let Some(mut sch) = timetable {
                 // (the tours' buses drawn alike on every machine of a LAN game)
                 if let Some(seed) = lan_seed {
                     sch.sim.vehicle_seed = omsi_script::mix_seed(seed ^ 0x746f_7572_5f62_7573);
@@ -305,11 +317,6 @@ impl SessionSetup {
                 }
                 sch.start_transit(w.clone());
                 self.schedule = Some(sch);
-            } else if !crate::rail_drive::args_rail(args) && args.lan_join.is_none() {
-                // (the timetable is still the map's to read and pick a duty from: a
-                // book, nothing of it runs - see `SessionState::timetable_book`)
-                self.timetable_book =
-                    Some(schedule::Schedule::new(&args.root, w, &start_clock(args)));
             }
         }
         if self.traffic.is_none() {
