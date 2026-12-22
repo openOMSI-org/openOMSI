@@ -2191,6 +2191,7 @@ mod rebuild;
 mod snow_track_field;
 mod sun_glow;
 mod transparency;
+mod tree_crown;
 mod vanilla_lighting;
 
 mod xr_culling;

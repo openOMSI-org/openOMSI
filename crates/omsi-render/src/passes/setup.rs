@@ -594,6 +594,17 @@ impl Renderer {
         let (enhanced, rt_frame, ao_on, glass_on, shadows) =
             (f.enhanced, f.rt_frame, f.ao_on, f.glass_on, sh.shadows);
         let lamp_shadows = &f.lamp_shadows;
+        // (the same pictures as take the window's sky, `sky_mirror_pipeline`)
+        let mirror = lighting.enhanced && !enhanced && !f.with_overlays && !f.env.no_enhanced;
+        let [sun_color, secondary, ambient, fog_color] = mirror
+            .then(|| self.mirror_light(lighting))
+            .flatten()
+            .unwrap_or([
+                lighting.sun_color,
+                lighting.secondary,
+                lighting.ambient,
+                lighting.fog_color,
+            ]);
         CameraUniform {
             post: [
                 if enhanced { 1.0 } else { 0.0 },
@@ -627,17 +638,12 @@ impl Renderer {
                 .normalize()
                 .extend(lighting.sun_intensity)
                 .to_array(),
-            ambient: lighting
-                .ambient
-                .extend(lighting.snow.clamp(0.0, 1.0))
-                .to_array(),
-            fog: lighting.fog_color.extend(lighting.fog_density).to_array(),
-            sun_color: lighting
-                .sun_color
+            ambient: ambient.extend(lighting.snow.clamp(0.0, 1.0)).to_array(),
+            fog: fog_color.extend(lighting.fog_density).to_array(),
+            sun_color: sun_color
                 .extend(lighting.night_maps.unwrap_or(lighting.night))
                 .to_array(),
-            sky_color: lighting
-                .secondary
+            sky_color: secondary
                 .extend(if lighting.classic && !enhanced {
                     1.0
                 } else {

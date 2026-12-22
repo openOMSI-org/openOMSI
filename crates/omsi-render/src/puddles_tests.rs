@@ -541,3 +541,131 @@ fn vehicle_capture_splits_shared_batches_without_drawing_ai_entries() {
             .all(|b| (b.pipe, b.mesh, b.first, b.count, b.material) == (7, 3, 12, 24, 4))
     );
 }
+
+/// A road wet through under a grey sky, seen flat: the pools mirror it and lie nearly as
+/// bright as the wet asphalt between them. At half its brightness they were stains of oil.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn pools_seen_flat_are_no_dark_stains() {
+    let mut r = test_renderer(1);
+    let mut scene = r.new_scene();
+    let plain = MaterialExtra::default();
+    let road = test_material(&r, &mut scene, [0.45, 0.45, 0.45, 1.0], false, 1.0, plain);
+    test_quad(
+        &r,
+        &mut scene,
+        [
+            [-60.0, 0.0, 0.0],
+            [60.0, 0.0, 0.0],
+            [60.0, 90.0, 0.0],
+            [-60.0, 90.0, 0.0],
+        ],
+        Vec3::Z,
+        road,
+    );
+    let camera = Camera {
+        position: DVec3::new(0.0, 0.0, 2.0),
+        yaw: 0.0,
+        pitch: -8.0,
+        roll: 0.0,
+        fov_deg: 20.0,
+        near: 0.1,
+        far: 200.0,
+    };
+    let lighting = Lighting {
+        enhanced: true,
+        wetness: 1.0,
+        sun_dir: Vec3::new(0.0, -0.3, 0.9).normalize(),
+        overcast: 1.0,
+        cloud_density: 1.0,
+        shadows: false,
+        detail: false,
+        fog_density: 0.0,
+        ..Default::default()
+    };
+    let rgba = r
+        .render_to_image(&mut scene, 256, 256, &camera, &lighting)
+        .unwrap();
+    let mut row: Vec<u8> = (0..256).map(|x| rgba[(128 * 256 + x) * 4 + 1]).collect();
+    row.sort_unstable();
+    let (pool, road) = (row[2], row[128]);
+    println!("pool {pool}, wet road {road}");
+    assert!(
+        pool < road && pool as f32 > road as f32 * 0.65,
+        "a pool mirrors the sky: {pool}, the wet road {road}"
+    );
+}
+
+/// The stock cars' body and windows are one blended material whose transmap says where it is
+/// glass. There it mirrors a few per cent, as a pane does, not a third as the paint path did.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn a_see_through_part_of_a_painted_body_is_glass() {
+    let mut r = test_renderer(1);
+    let mut scene = r.new_scene();
+    let mut texture = |rgba: [u8; 4]| {
+        let image = omsi_texture::Image {
+            width: 4,
+            height: 4,
+            rgba: rgba.repeat(16),
+            has_alpha: true,
+        };
+        r.add_texture(&mut scene, &image, false)
+    };
+    let (paint, sky) = (texture([220, 220, 220, 96]), texture([200, 200, 200, 255]));
+    let (clear, solid) = (texture([0, 0, 0, 96]), texture([0, 0, 0, 255]));
+    let mut shown = |transmap| {
+        let car = r.add_material_env(
+            &mut scene,
+            Some(paint),
+            AlphaMode::Blend,
+            [1.0; 4],
+            false,
+            Some((transmap, true)),
+            None,
+            None,
+            Some((sky, 1.0)),
+        );
+        let black = MaterialExtra::default();
+        let black = test_material(&r, &mut scene, [0.0, 0.0, 0.0, 1.0], true, 0.0, black);
+        let wall = |y: f32| {
+            [
+                [-9.0, y, -9.0],
+                [9.0, y, -9.0],
+                [9.0, y, 9.0],
+                [-9.0, y, 9.0],
+            ]
+        };
+        let behind = test_quad(&r, &mut scene, wall(6.0), -Vec3::Y, black);
+        let front = test_quad(&r, &mut scene, wall(5.0), -Vec3::Y, car);
+        let camera = Camera {
+            position: DVec3::ZERO,
+            yaw: 0.0,
+            pitch: 0.0,
+            roll: 0.0,
+            fov_deg: 40.0,
+            near: 0.1,
+            far: 100.0,
+        };
+        let lighting = Lighting {
+            enhanced: true,
+            sun_dir: Vec3::new(0.3, -0.6, 0.7).normalize(),
+            shadows: false,
+            detail: false,
+            fog_density: 0.0,
+            ..Default::default()
+        };
+        let rgba = r
+            .render_to_image(&mut scene, 32, 32, &camera, &lighting)
+            .unwrap();
+        r.remove_instance(&mut scene, front);
+        r.remove_instance(&mut scene, behind);
+        rgba[(16 * 32 + 16) * 4 + 1]
+    };
+    let (window, body) = (shown(clear), shown(solid));
+    println!("window {window}, body {body}");
+    assert!(
+        (window as f32) < body as f32 * 0.68,
+        "the window lets the dark behind it through: {window}, the body {body}"
+    );
+}
