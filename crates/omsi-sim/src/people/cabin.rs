@@ -1058,6 +1058,9 @@ impl Cabin {
         if self.ramp_mode == RampMode::Ramp && signals.manual_ramps.len() > 1 {
             signals.ramp_doors = self.ramp_doors(&signals.manual_ramps);
         }
+        if self.ramp_mode == RampMode::Lift && signals.stock_ramp_too {
+            signals.alight_ramp = self.alight_ramp(&signals.ramp_place);
+        }
         self.access_signals = signals;
     }
 
@@ -1095,6 +1098,32 @@ impl Cabin {
             }
         }
         out
+    }
+
+    /// The stock MAN's middle ramp at its door: the exit nearest it, where
+    /// that is another doorway than the lift's (else none: the lift both ways).
+    fn alight_ramp(
+        &self,
+        ramp: &super::access_signals::SystemPlace,
+    ) -> Option<super::access_signals::RampDoor> {
+        let at = ramp.at?;
+        let at = self
+            .parts
+            .get(ramp.part)
+            .map(|part| turn_point(at, part.turned) + part.offset)
+            .unwrap_or(at);
+        let point = self
+            .exits
+            .iter()
+            .filter(|d| d.point.is_some())
+            .min_by(|a, b| a.inside.distance(at).total_cmp(&b.inside.distance(at)))?
+            .point?;
+        (self.accessible_door_point(None) != Some(point)).then_some(
+            super::access_signals::RampDoor {
+                point,
+                ready_var: None,
+            },
+        )
     }
 
     /// The seats the tip-up seat scripts read (by script number), each with

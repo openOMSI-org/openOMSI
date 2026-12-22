@@ -67,6 +67,14 @@ pub struct AccessSignals {
     /// where there is more than one (see `Cabin::apply_access_signals`):
     /// each ramp serves its own door, both ways.
     pub ramp_doors: Vec<RampDoor>,
+    /// Both stock chains are complete: the lift (boarding, at the front) and
+    /// the automatic ramp (`ramp_pos`, at the middle door) - the stock MAN.
+    pub stock_ramp_too: bool,
+    /// The stock MAN's automatic ramp at its door, set by the cabin where
+    /// the lift is the system boarded by: getting off is by this ramp
+    /// (asked out with `ramplift_wunsch`), the lift being the driver's to
+    /// work at the front door (see `ramp_doors`).
+    pub alight_ramp: Option<RampDoor>,
 }
 
 /// One manual ramp at its door: the door point, where a wheelchair user
@@ -463,6 +471,7 @@ pub fn detect(types: &[&VehicleType]) -> AccessSignals {
     // the middle one. The lift is the recognised system - its platform
     // cycle is the one boarding waits on - so it wins where both chains
     // are complete, in whichever section each stands.
+    out.stock_ramp_too = stock_lift && stock_ramp;
     out.complete = if stock_lift {
         Some(CompleteSystem::StockLift)
     } else if stock_ramp {
@@ -847,6 +856,7 @@ mod tests {
         );
         let sig = detect(&[&man]);
         assert_eq!(sig.complete, Some(CompleteSystem::StockLift));
+        assert!(sig.stock_ramp_too, "the middle ramp, for getting off");
         assert_eq!(sig.lift_place.platform_mesh.as_deref(), Some("hublift_2"));
         assert!(
             sig.lift_place

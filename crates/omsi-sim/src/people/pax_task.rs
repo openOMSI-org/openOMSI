@@ -349,6 +349,9 @@ impl PeopleSim {
             }
         }
         self.press_pram_button(i, bn.id);
+        // getting off by which system (a ramp at each side, the stock MAN's
+        // middle ramp), before the system is asked out
+        self.pick_ramp_door(i, bn);
         if self.wheelchair(i) && bn.cabin.ramp_mode.needs_ready() {
             self.press_ramp_button(i, bn);
         }
@@ -1063,12 +1066,12 @@ impl PeopleSim {
         };
         let system_ready = if self.wheelchair(i) {
             use super::access_signals::LiftAt;
-            match bn.cabin.ramp_mode {
+            match self.crossing_system_of(i, bn) {
                 RampMode::Lift => match bn.lift_at {
                     Some(at) => matches!(at, LiftAt::Down | LiftAt::Flush),
                     None => bn.ramp_ready,
                 },
-                RampMode::Ramp | RampMode::StepFree => bn.ramp_ready,
+                RampMode::Ramp | RampMode::StepFree => self.ramp_ready_for(i, bn),
             }
         } else {
             true

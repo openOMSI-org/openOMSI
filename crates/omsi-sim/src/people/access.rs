@@ -98,17 +98,7 @@ impl PeopleSim {
             return;
         }
         p.ramp_pressed = now;
-        // no trigger named for this system (a lift whose mod named none:
-        // the stock default would deploy the other system's ramp)
-        let mut triggers: Vec<String> = Vec::new();
-        if !bn.cabin.ramp_trigger.is_empty() {
-            triggers.push(bn.cabin.ramp_trigger.clone());
-        }
-        for t in &bn.cabin.access_signals.pcd_triggers {
-            if !triggers.contains(t) {
-                triggers.push(t.clone());
-            }
-        }
+        let triggers = self.ramp_triggers(i, bn);
         self.queue_triggers(bn.id, &triggers);
     }
 
@@ -237,7 +227,7 @@ impl PeopleSim {
     /// them down (see `crossing_held`).
     pub fn access_alight_ready(&self, i: usize, bn: &BusNow) -> bool {
         use super::access_signals::LiftAt;
-        let ready = match bn.cabin.ramp_mode {
+        let ready = match self.crossing_system_of(i, bn) {
             RampMode::Lift => match bn.lift_at {
                 Some(at) => matches!(at, LiftAt::Up | LiftAt::Flush),
                 None => bn.ramp_ready,
@@ -543,7 +533,7 @@ impl PeopleSim {
 
     /// Take hold of the lift platform where they stand, so it carries them (`pax_move`).
     pub fn capture_platform(&mut self, i: usize, bn: &BusNow) {
-        if bn.cabin.ramp_mode != RampMode::Lift {
+        if self.crossing_system_of(i, bn) != RampMode::Lift {
             return;
         }
         let Some(anchor) = bn.ramp_anchor else { return };
@@ -609,7 +599,7 @@ pub fn crossing_held(p: &Pax, bn: &BusNow) -> bool {
     // Alighting, the way off it waits for it down (or flush) near the
     // door: walking the saloon to the door is not held, and the
     // platform is raised to meet them first (`access_alight_ready`).
-    if bn.cabin.ramp_mode == RampMode::Lift {
+    if super::ramp_doors::crossing_system(p, bn) == RampMode::Lift {
         if let Some(at) = bn.lift_at {
             let boarding = p.access_phase == AccessPhase::CrossingBoard;
             let arrived = if boarding {
@@ -657,7 +647,7 @@ pub fn follow_platform(p: &mut Pax, bn_in: Option<&BusNow>) {
     let (Some(offset), Some(bn)) = (p.access_anchor, bn_in) else {
         return;
     };
-    if bn.cabin.ramp_mode != RampMode::Lift {
+    if super::ramp_doors::crossing_system(p, bn) != RampMode::Lift {
         return;
     }
     let Some(anchor) = bn.ramp_anchor else { return };
