@@ -256,7 +256,7 @@ struct SettingsPage: View {
             SectionTitle("Wheel and pedals")
             SettingSlider(label: "Wheel rotation", key: "wheel_range", range: 180 ... 1800, step: 30, fallback: 900, round: 1) { deg($0) }
             if !phone {
-                SettingSlider(label: "Full lock at", key: "wheel_lock", range: 0 ... 1800, step: 30, fallback: 0, round: 1, zeroBelow: 45) { $0 < 45 ? "OMSI" : deg($0) }
+                SettingSlider(label: "Full lock at", key: "wheel_lock", range: 0 ... 1800, step: 30, fallback: 0, round: 1, zeroBelow: 45) { $0 == 1 ? "1:1" : $0 < 45 ? "OMSI" : deg($0) }
                 SettingSlider(label: "Cab wheel rotation", key: "cab_wheel_rotation", range: 0 ... 1800, step: 30, fallback: 0, round: 1, zeroBelow: 90) { $0 < 90 ? String(localized: "Automatic") : deg($0) }
                 SettingSlider(label: "Throttle pedal strength", key: "pedal_throttle", range: 0.5 ... 2, step: 0.05, fallback: 1, round: 0.01) { pedal($0) }
                 SettingSlider(label: "Brake pedal strength", key: "pedal_brake", range: 0.5 ... 2, step: 0.05, fallback: 1, round: 0.01) { pedal($0) }
@@ -699,6 +699,7 @@ struct GraphicsProfiles: View {
     @State private var names: [String] = []
     @State private var selected = ""
     @State private var name = ""
+    @State private var confirmDelete = false
 
     var body: some View {
         VStack(spacing: 8) {
@@ -708,7 +709,7 @@ struct GraphicsProfiles: View {
             HStack {
                 Button { store.act("graphics_profile_load", ["name": selected]) } label: { Label("Load", systemImage: "square.and.arrow.down") }
                     .buttonStyle(.launcher(.plain, wide: true)).disabled(selected.isEmpty)
-                Button { store.act("graphics_profile_delete", ["name": selected]); reload() } label: { Label("Delete", systemImage: "trash") }
+                Button { confirmDelete = true } label: { Label("Delete", systemImage: "trash") }
                     .buttonStyle(.launcher(.danger, wide: true)).disabled(selected.isEmpty)
             }
             HStack {
@@ -718,6 +719,11 @@ struct GraphicsProfiles: View {
             }
         }
         .onAppear(perform: reload)
+        .confirmationDialog("Delete", isPresented: $confirmDelete) {
+            Button("Delete", role: .destructive) { store.act("graphics_profile_delete", ["name": selected]); reload() }
+        } message: {
+            Text(verbatim: selected)
+        }
     }
 
     private func reload() {

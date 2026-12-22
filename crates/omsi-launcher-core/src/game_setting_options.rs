@@ -193,6 +193,7 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
         ],
         "navigator_corner" => vec![
             ("top-left", "Top left"),
+            ("top-center", "Centre"),
             ("top-right", "Top right"),
             ("bottom-left", "Bottom left"),
             ("bottom-right", "Bottom right"),

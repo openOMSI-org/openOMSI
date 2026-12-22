@@ -129,7 +129,7 @@ pub(super) fn steps_of(verb: &str) -> Option<Vec<f32>> {
             })
             .map(|&v| v as f32)
             .collect(),
-        "pax" => PAX.to_vec(),
+        "pax" => (0..=20).map(|v| v as f32 / 10.0).collect(),
         "passenger_transfer_percent" => (0..=100).map(|n| n as f32).collect(),
         "passenger_weight_kg" => (8..=24).map(|n| n as f32 * 5.0).collect(),
         // (#4033: how far before the stop the approach announcement plays: 20 m .. 500 m)
@@ -176,7 +176,7 @@ pub(super) fn steps_of(verb: &str) -> Option<Vec<f32>> {
         | "head_tracking_x_sens"
         | "head_tracking_y_sens"
         | "head_tracking_z_sens" => (0..=100).map(|v| v as f32).collect(),
-        "pedal_t" | "pedal_b" => PEDAL.to_vec(),
+        "pedal_t" | "pedal_b" => (10..=40).map(|v| v as f32 / 20.0).collect(),
         "ctrl_deadzone" => (0..=30).map(|v| v as f32 * 0.01).collect(),
         "mouse_sens" => (10..=300).map(|v| v as f32 / 100.0).collect(),
         "key_pedal_speed" => (5..=40).map(|v| v as f32 * 0.05).collect(),

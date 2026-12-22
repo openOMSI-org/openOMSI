@@ -511,15 +511,12 @@ fn hof_label(p: &std::path::Path) -> String {
     }
 }
 
-/// The time speeds, traffic amounts and passenger shares the options step through.
-const SPEEDS: [f64; 5] = [1.0, 2.0, 4.0, 8.0, 15.0];
+use crate::admin::SPEEDS;
+/// The traffic amounts the options step through.
 pub(crate) const TRAFFIC: [usize; 10] = [0, 10, 20, 30, 50, 80, 120, 160, 220, 300];
 /// The most traffic anything may ask for: the server's `traffic <n>` and server.cfg's
 /// `traffic` alike (#1327).
 pub(crate) const TRAFFIC_MAX: usize = 120;
-const PAX: [f32; 6] = [0.25, 0.5, 0.75, 1.0, 1.5, 2.0];
-/// The pedal strengths the options step through (see `settings::pedal_curve`).
-const PEDAL: [f32; 7] = [0.5, 0.7, 0.85, 1.0, 1.25, 1.5, 2.0];
 
 /// The next of `steps` after `now` (round to the first).
 pub(crate) fn next_step<T: PartialOrd + Copy>(steps: &[T], now: T) -> T {
@@ -2250,7 +2247,7 @@ mod tests {
     #[test]
     fn steps_wrap_round() {
         assert_eq!(super::next_step(&super::SPEEDS, 1.0), 2.0);
-        assert_eq!(super::next_step(&super::SPEEDS, 15.0), 1.0);
+        assert_eq!(super::next_step(&super::SPEEDS, 30.0), 1.0);
         assert_eq!(super::next_step(&super::TRAFFIC, 35), 50);
     }
 
