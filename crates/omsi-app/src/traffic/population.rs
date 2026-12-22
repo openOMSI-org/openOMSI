@@ -399,6 +399,7 @@ impl Traffic {
             }
         }
         let far = self.sim.spawn_radius * DESPAWN_FACTOR;
+        self.send_police(world);
         self.advance_dormant();
         // the cars somebody stands behind
         let queued: std::collections::HashSet<u64> = self
@@ -882,7 +883,7 @@ impl Traffic {
         }
     }
 
-    fn far_off(&self, p: DVec3) -> bool {
+    pub(super) fn far_off(&self, p: DVec3) -> bool {
         self.sim
             .nearest_eye(p)
             .is_none_or(|d| d > omsi_sim::ai_traffic::viewer::NEAR_HIDE)

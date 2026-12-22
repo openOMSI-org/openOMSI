@@ -206,6 +206,34 @@ fn only_the_emergency_vehicle_crosses_its_red_and_it_crawls() {
     assert!(find(&t, e).is_none_or(|c| c.vehicle.var("TrafficPriorityWarningNeeded") == Some(0.0)));
 }
 
+/// Spandau's junctions: the light is on a short path of the junction's own at the stop line,
+/// which meets nothing.
+#[test]
+fn it_crosses_a_red_shown_at_a_stop_line_path() {
+    let f = Fixture::new();
+    let mut lanes = crossroads(150.0).lanes;
+    let line = lanes[4].start() - DVec3::new(0.0, 3.0, 0.0);
+    lanes[0] = street(line - DVec3::new(0.0, 147.0, 0.0), 0.0, 147.0);
+    let mut stop = street(line, 0.0, 3.0);
+    stop.source = 2;
+    stop.key = lanes[4].key.map(|k| LaneKey { path: 9, ..k });
+    stop.traffic_light = Some((0, 0));
+    lanes.push(stop);
+    let mut net = Network {
+        lanes,
+        ..Default::default()
+    };
+    net.link(1.5);
+    let mut t = sim(&f, net, 1);
+    show(&mut t, 0, 0);
+    let e = siren(&mut t, &f, 0, 70.0, 1, 10.0);
+    let crossed = (0..(20.0 / super::fixed_step::SIM_DT) as usize).any(|_| {
+        step(&mut t);
+        find(&t, e).is_none_or(|c| c.state.lane == 8)
+    });
+    assert!(crossed, "it stood at the red");
+}
+
 #[test]
 fn on_green_it_crosses_at_its_own_speed() {
     let f = Fixture::new();

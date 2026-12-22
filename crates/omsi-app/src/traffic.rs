@@ -9,6 +9,7 @@
 mod control;
 mod mirror;
 mod parked;
+mod police;
 mod population;
 mod setup;
 pub(crate) use setup::{apply_settings, drive_through_parked};

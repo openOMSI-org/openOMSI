@@ -42,6 +42,8 @@ pub struct DoublePark {
     pub left: f32,
     /// The answer to a honk under way: seconds until it comes.
     pub reply: Option<f32>,
+    /// A police car at an accident: it stays whoever honks.
+    pub police: bool,
 }
 
 impl TrafficSim {
@@ -75,7 +77,10 @@ impl TrafficSim {
         // (pushed off its lane - a lane change round something, the end of the lane - it
         // gives up and drives on)
         // (or called to an emergency: it drives on at once)
-        if car.state.lane != dp.lane || car.state.s > dp.at + 1.0 || super::emergency::active(car) {
+        if car.state.lane != dp.lane
+            || car.state.s > dp.at + 1.0
+            || (super::emergency::active(car) && !dp.police)
+        {
             car.double_park = None;
             car.state.hazards = false;
             return (stop_at, why);
@@ -83,7 +88,7 @@ impl TrafficSim {
         car.state.hazards = true;
         let there = dp.at - car.state.s < 1.5 && car.state.speed < 0.3;
         dp.left -= ts.dt;
-        if honked && dp.reply.is_none() {
+        if honked && dp.reply.is_none() && !dp.police {
             let r = park_roll(car.id ^ 0x40C, self.time);
             dp.reply = Some(REPLY.0 + (REPLY.1 - REPLY.0) * r);
         }
@@ -197,6 +202,7 @@ fn start(car: &AiCar, net: &Network, roll: f32) -> Option<DoublePark> {
         at,
         left: lo + (hi - lo) * roll,
         reply: None,
+        police: false,
     })
 }
 
@@ -252,6 +258,7 @@ mod tests {
             at: 150.0,
             left: stand,
             reply: None,
+            police: false,
         });
         (f, t, id)
     }
@@ -348,6 +355,7 @@ mod tests {
             at: 100.0,
             left: 1.0e6,
             reply: None,
+            police: false,
         });
         run(&mut t, 15.0, None);
         let c = car(&t, id);

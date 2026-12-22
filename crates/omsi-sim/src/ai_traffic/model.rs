@@ -200,6 +200,9 @@ pub struct AiCar {
     pub make_way: Option<super::emergency::MakeWay>,
     /// Stopped (or stopping) in the road with its hazards on (`double_park`).
     pub double_park: Option<super::double_park::DoublePark>,
+    /// A police car on its way to an accident: where it stops (route index, distance along
+    /// that lane; `police`).
+    pub police: Option<(usize, f32)>,
     /// A short, guarded reverse maneuver used to recover from a stationary road blockage.
     pub recovery: super::reversing::Recovery,
 }
@@ -277,7 +280,8 @@ impl AiCar {
 
     /// The next stop: (route index, distance along that lane).
     pub fn next_stop(&self) -> Option<(usize, f32)> {
-        self.bus.as_ref()?.stops.front().map(|s| (s.ri, s.s))
+        let stop = self.bus.as_ref().and_then(|b| b.stops.front());
+        stop.map(|s| (s.ri, s.s)).or(self.police)
     }
 
     /// Seconds it will still stand at its stop.
@@ -1125,6 +1129,7 @@ impl TrafficSim {
             horn: Default::default(),
             make_way: None,
             double_park: None,
+            police: None,
             recovery: Default::default(),
             park: None,
             seed,

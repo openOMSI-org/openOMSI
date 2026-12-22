@@ -228,6 +228,7 @@ impl TrafficSim {
             thanks: Default::default(),
             player_waved: 0.0,
             double_parking: 0.0,
+            police: Default::default(),
             horns: Default::default(),
             horn_heard: 0,
             honks_now: Vec::new(),

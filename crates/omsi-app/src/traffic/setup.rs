@@ -204,7 +204,9 @@ impl Traffic {
         sim.laws =
             omsi_sim::ai_traffic::laws::TrafficLaws::for_map(world.global.traffic_rules.as_deref());
         sim.extended = extended;
-        Ok(Traffic::with_sim(sim, root))
+        let mut traffic = Traffic::with_sim(sim, root);
+        traffic.sim.police.available = traffic.has_police();
+        Ok(traffic)
     }
 
     /// Take in what the tiles loaded since the last call handed over (`inbox`): their lanes

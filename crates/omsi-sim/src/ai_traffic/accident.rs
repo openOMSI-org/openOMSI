@@ -286,7 +286,7 @@ impl TrafficSim {
         })
     }
 
-    /// How many vehicles go back onto their route (a client asks the host for it).
+    /// The police are called: how many vehicles they see to (a client asks the host for it).
     pub fn clear_accidents(&mut self) -> usize {
         if self.mirror {
             let host = &mut self.accident.host;
@@ -306,20 +306,17 @@ impl TrafficSim {
 
     /// The accidents of `player`'s hits numbered before `seq`.
     fn clear_accidents_before(&mut self, player: u32, seq: u32) -> usize {
-        let mut n = 0;
-        for c in self.cars.iter_mut().filter(|c| c.body.is_loose()) {
-            if self
-                .accident
-                .by_car
-                .get(&c.id)
-                .is_some_and(|b| b.0 == player && b.1 < seq)
-            {
-                self.accident.by_car.remove(&c.id);
-                c.body.set_loose(false);
-                c.state.blinker = 0;
-                n += 1;
-            }
+        let by_car = &mut self.accident.by_car;
+        let cars: Vec<u64> = (self.cars.iter())
+            .filter(|c| c.body.is_loose())
+            .map(|c| c.id)
+            .filter(|id| by_car.get(id).is_some_and(|b| b.0 == player && b.1 < seq))
+            .collect();
+        for id in &cars {
+            by_car.remove(id);
         }
+        let n = cars.len();
+        self.call_police(cars, player == LOCAL);
         n
     }
 
@@ -341,6 +338,7 @@ impl TrafficSim {
     pub fn leave_scene(&mut self, i: usize) -> AiCar {
         let id = self.cars[i].id;
         match self.accident.by_car.remove(&id).map_or(LOCAL, |b| b.0) {
+            _ if self.police.attends(id) => {}
             LOCAL => self.accident.fled += 1,
             player => self.accident.clients.entry(player).or_default().fled += 1,
         }

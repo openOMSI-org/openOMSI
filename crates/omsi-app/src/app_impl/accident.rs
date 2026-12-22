@@ -27,6 +27,8 @@ impl crate::App {
             "You left the scene of the accident without calling the police"
         } else if new > 0 {
             "Accident! Stop, switch on the hazard lights and call the police"
+        } else if t.police.take_arrived() {
+            "The police have taken up the accident"
         } else {
             return;
         };
@@ -49,8 +51,12 @@ impl crate::App {
         } else {
             let n = t.clear_accidents();
             self.menus.game_panels.accident_open = false;
-            log::info!("the police took up the accident: {n} vehicles back on their way");
-            "The police have taken up the accident"
+            log::info!("the police were called to {n} vehicles");
+            if t.police.coming() {
+                "The police are on their way"
+            } else {
+                "The police have taken up the accident"
+            }
         };
         self.service_msg = Some((msg.into(), 6.0));
     }
