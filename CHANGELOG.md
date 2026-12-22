@@ -8,6 +8,19 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Neighbouring tiles, like OMSI 2**: the map now loads as a square of 1 to 3 neighbouring
+  tiles in each direction (9 to 49 tiles), adapting down under frame-rate or video-memory
+  pressure and back up when there is room, instead of a circle that could hold far more.
+  The view distance is capped at 1200 m wherever it comes from (an old larger value is read
+  as 1200 m). New *Force minimum loading (9 tiles)* setting keeps only your tile and its
+  eight neighbours, whatever the view distance says.
+- **Long sessions no longer degrade for good**: in LAN, waiting passengers are only taken
+  over while your bus stands in the stop's box with a door open, the human limit binds
+  handovers, and granted passengers who never board are let go out of range instead of
+  being simulated for the whole session. Textures kept whole still give way above the
+  card's hard memory cap, textures behind the camera shrink first under pressure, and
+  mirrors draw at most one picture a frame when the frame rate collapses.
+
 - **Minimum frame rate**: *Settings → Graphics → Display → Minimum frame rate* (Off, 30, 45, 50
   or 60 fps; Off by default, and then nothing changes). Under the rate you chose, the game lowers
   the costly graphics one step at a time while you drive - mirrors drawn less often, fewer light
