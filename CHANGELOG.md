@@ -128,6 +128,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   by side on all cores, and the puddles' shaders are prepared the same way.
 - **Blue hour in Enhanced**: the sky after sunset is blue over a yellow and orange horizon, as in
   reality, instead of pink and purple, and the streets under it lose their mauve cast.
+- **Shade with detail in Enhanced**: by day the darkest parts of the picture - hedges, the cab's
+  pillars, the ground under trees - keep their drawing instead of running to black. Sunlit surfaces
+  and nights are unchanged.
 
 ### Fixes
 
