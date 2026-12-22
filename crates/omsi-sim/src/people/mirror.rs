@@ -363,6 +363,13 @@ impl PeopleSim {
     /// game stay the host's: nothing is taken over.)
     pub fn grant(&mut self, id: u32) -> bool {
         self.claimed.remove(&id);
+        // The pool cap (`ai_max_humans`) binds handovers too: a granted person is a local
+        // person ticked every frame, and without the cap a client accumulated everybody it
+        // ever claimed, for the whole session. Refused, they stay the host's picture here
+        // and are let go when their stop falls out of range (see `mirror_cleanup`).
+        if !self.pool_room() {
+            return false;
+        }
         let Some((stop, spot)) = self.mirror_wait.remove(&id) else {
             return false;
         };
@@ -407,9 +414,19 @@ impl PeopleSim {
         true
     }
 
-    /// The host's people waiting at the stop our bus is listed at (client): ask for them.
-    pub fn claim_waiting(&mut self) {
+    /// The host's people waiting at the stop our bus stands at (client): ask for them.
+    /// Only while the bus is stopped in that stop's box with an entry door open: claiming
+    /// from up to 60 m away, rolling past, took over everybody at every nearby platform,
+    /// and whoever did not board then waited (and was ticked) for the rest of the session.
+    /// At most as many as the pool has room for are asked for at once.
+    pub fn claim_waiting(&mut self, buses: &[BusNow]) {
         if !self.mirror {
+            return;
+        }
+        let Some(bus) = buses.iter().find(|b| b.id == BusId::Player) else {
+            return;
+        };
+        if bus.speed.abs() > 0.5 || !bus.entry_open.iter().any(|open| *open) {
             return;
         }
         let now = self.time;
@@ -417,16 +434,75 @@ impl PeopleSim {
         let at: Vec<i64> = self
             .stops
             .iter()
-            .filter(|(_, s)| s.buses.iter().any(|b| b.0 == BusId::Player))
+            .filter(|(_, s)| {
+                s.buses
+                    .iter()
+                    .any(|(id, in_box)| *id == BusId::Player && *in_box)
+            })
             .map(|(id, _)| *id)
             .collect();
         if at.is_empty() {
             return;
         }
+        let mut room = bounded_people_limit(self.max_people)
+            .saturating_sub(self.pool_used())
+            .saturating_sub(self.claimed.len());
         for (id, (stop, _)) in &self.mirror_wait {
+            if room == 0 {
+                break;
+            }
             if at.contains(stop) && !self.claimed.contains_key(id) {
                 self.claimed.insert(*id, now);
                 self.claims_out.push(*id);
+                room -= 1;
+            }
+        }
+    }
+
+    /// (everybody, mirrored, granted-and-waiting) for the minute status line: the
+    /// granted-and-waiting count is the one that used to grow for a whole session.
+    pub fn people_counts(&self) -> (usize, usize, usize) {
+        let remote = self.people.iter().filter(|p| p.remote).count();
+        let waiting = self
+            .people
+            .iter()
+            .filter(|p| {
+                !p.remote
+                    && matches!(&p.state, State::Pax(x) if x.inside.is_none() && x.bus.is_none() && x.task == Task::WaitingForBus)
+            })
+            .count();
+        (self.people.len(), remote, waiting)
+    }
+
+    /// Client housekeeping the host's `stops_tick` does for its own waiting people and the
+    /// mirror used to skip: a granted person who never boarded, and a mirrored waiting
+    /// person whose stop is out of range, are let go instead of being ticked for ever.
+    /// Somebody aboard or walking to our bus is never touched.
+    pub fn mirror_cleanup(&mut self) {
+        if !self.mirror {
+            return;
+        }
+        let anchors: Vec<DVec3> = self.anchors().collect();
+        let out_of_range = |pos: DVec3| {
+            !anchors
+                .iter()
+                .any(|c| (pos - *c).length() < STOP_RANGE)
+        };
+        let mut i = 0;
+        while i < self.people.len() {
+            let p = &self.people[i];
+            let waiting_local = !p.remote
+                && matches!(&p.state, State::Pax(x) if x.inside.is_none() && x.bus.is_none() && x.task == Task::WaitingForBus);
+            let waiting_remote = p.remote && self.mirror_wait.contains_key(&p.id);
+            if (waiting_local || waiting_remote) && out_of_range(p.position) {
+                let id = p.id;
+                self.release(i);
+                let p = self.people.swap_remove(i);
+                self.retire(&p);
+                self.claimed.remove(&id);
+                self.mirror_wait.remove(&id);
+            } else {
+                i += 1;
             }
         }
     }
