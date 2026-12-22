@@ -13,7 +13,6 @@
 
 mod admin;
 mod admin_panel;
-mod auto_announce;
 mod cab_wheel_shake;
 mod player_list;
 mod voice_chat;

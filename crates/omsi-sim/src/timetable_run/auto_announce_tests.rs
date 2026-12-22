@@ -353,7 +353,7 @@ fn a_bus_without_the_counter_is_reported_at_first_stop() {
 
 #[test]
 fn a_single_recording_hof_is_reported_without_pretending_a_two_recording_layout() {
-    use omsi_sim::timetable_run::{PlannedStop, PlannedTrip, PlayerDuty, StopDir};
+    use crate::timetable_run::{PlannedStop, PlannedTrip, PlayerDuty, StopDir};
 
     let stop = |name: &str| PlannedStop {
         object_id: 1,
@@ -376,7 +376,7 @@ fn a_single_recording_hof_is_reported_without_pretending_a_two_recording_layout(
     let duty = PlayerDuty::new("100".into(), "1".into(), vec![trip], 0, 0, true);
 
     let mut bus =
-        crate::schedule::tests::script_test_vehicle("", "IBIS_RouteIndex\nIBIS_busstop\n", "");
+        crate::timetable_run::tests::script_test_vehicle("", "IBIS_RouteIndex\nIBIS_busstop\n", "");
     bus.set_var("IBIS_RouteIndex", 0.0);
     bus.host.hof = Some(std::sync::Arc::new(omsi_vehicle::Hof {
         info_busstop_lists: vec![vec![
@@ -401,7 +401,7 @@ fn a_single_recording_hof_is_reported_without_pretending_a_two_recording_layout(
 
 #[test]
 fn unsupported_and_unavailable_hof_layouts_are_not_reported_as_single_recording() {
-    use omsi_sim::timetable_run::{PlannedStop, PlannedTrip, PlayerDuty, StopDir};
+    use crate::timetable_run::{PlannedStop, PlannedTrip, PlayerDuty, StopDir};
 
     let stop = |name: &str| PlannedStop {
         object_id: 1,
@@ -424,7 +424,7 @@ fn unsupported_and_unavailable_hof_layouts_are_not_reported_as_single_recording(
     let duty = PlayerDuty::new("100".into(), "1".into(), vec![trip], 0, 0, true);
 
     let mut unsupported =
-        crate::schedule::tests::script_test_vehicle("", "IBIS_RouteIndex\nIBIS_busstop\n", "");
+        crate::timetable_run::tests::script_test_vehicle("", "IBIS_RouteIndex\nIBIS_busstop\n", "");
     unsupported.set_var("IBIS_RouteIndex", 0.0);
     unsupported.host.hof = Some(std::sync::Arc::new(omsi_vehicle::Hof {
         info_busstop_lists: vec![vec![
@@ -444,7 +444,7 @@ fn unsupported_and_unavailable_hof_layouts_are_not_reported_as_single_recording(
     assert_eq!(a.take_note(), None);
 
     let mut unavailable =
-        crate::schedule::tests::script_test_vehicle("", "IBIS_RouteIndex\nIBIS_busstop\n", "");
+        crate::timetable_run::tests::script_test_vehicle("", "IBIS_RouteIndex\nIBIS_busstop\n", "");
     unavailable.set_var("IBIS_RouteIndex", 0.0);
     let mut a = AutoAnnounce::new();
     a.step(&duty, &mut unavailable, 0.0, Policy::default());
@@ -470,7 +470,7 @@ fn the_same_reason_is_told_once_not_at_every_trip() {
 
 #[test]
 fn jinhe_city_g91_advances_through_every_stop_on_plain_ibis_vor() {
-    use omsi_sim::timetable_run::{PlannedStop, PlannedTrip, PlayerDuty, StopDir};
+    use crate::timetable_run::{PlannedStop, PlannedTrip, PlayerDuty, StopDir};
 
     let stop = |name: &str, x: f64| PlannedStop {
         object_id: 1,
@@ -502,7 +502,7 @@ fn jinhe_city_g91_advances_through_every_stop_on_plain_ibis_vor() {
     // (EVEND-style IBIS: `IBIS_vor` only increments `IBIS_busstop`, no `IBIS_vor_stumm`)
     let script = "{trigger:IBIS_vor}\n(L.L.IBIS_busstop) 1 + (S.L.IBIS_busstop)\n{end}\n";
     let mut bus =
-        crate::schedule::tests::script_test_vehicle(script, "IBIS_RouteIndex\nIBIS_busstop\n", "");
+        crate::timetable_run::tests::script_test_vehicle(script, "IBIS_RouteIndex\nIBIS_busstop\n", "");
     bus.set_var("IBIS_RouteIndex", 0.0);
     bus.set_var("IBIS_busstop", 0.0);
     bus.position = glam::DVec3::new(0.0, 0.0, 0.0);

@@ -27,9 +27,9 @@
 //! distance two stops closer together than twice would reach announces halfway between them
 //! (`announce::approach_metres`).
 
-use omsi_sim::VehicleInstance;
-use omsi_sim::timetable_run::PlayerDuty;
-use omsi_sim::timetable_run::announce::{self, LayoutStatus, Policy, TwoRecordings};
+use crate::VehicleInstance;
+use crate::timetable_run::PlayerDuty;
+use crate::timetable_run::announce::{self, LayoutStatus, Policy, TwoRecordings};
 
 /// The least time between two presses of a key (s): one press a frame at most, and the
 /// scripts a moment to run their own step in between.
@@ -42,7 +42,7 @@ const RETRY_GAP: f64 = 1.0;
 /// How long the scripts have to step the IBIS on by themselves when a stop is left before the
 /// game does it (s): a stock IBIS does it in the frame the stop index changes. The press comes
 /// earlier - as the bus pulls out - where the bus reaches `departure`'s metres and speed first.
-const SCRIPT_GRACE: f64 = omsi_sim::timetable_run::departure::GRACE;
+const SCRIPT_GRACE: f64 = crate::timetable_run::departure::GRACE;
 /// How long an arrival recording is worth pressing for (s): the bus may stand at the stop with
 /// its electrics off, or another IBIS mode up, for a few seconds, and the press is tried again
 /// every [`RETRY_GAP`] until then.
@@ -68,7 +68,7 @@ struct Want {
 
 /// The announcements of one bus, a frame at a time.
 #[derive(Default)]
-pub(crate) struct AutoAnnounce {
+pub struct AutoAnnounce {
     /// The trip of the last frame (0-based) and whether the bus stood at its stop. The first
     /// frame sets them; a bus spawned standing at a stop announces it as it would any other,
     /// since that is where it stands (and nothing is pressed where the counter is too far
@@ -116,12 +116,12 @@ pub(crate) struct AutoAnnounce {
 
 #[rustfmt::skip]
 impl AutoAnnounce {
-    pub(crate) fn new() -> Self {
+    pub fn new() -> Self {
         Self::default()
     }
 
     /// Advance into a new trip: look again for depot files and keys.
-    pub(crate) fn new_trip(&mut self, trip_index: usize, at_stop: bool) {
+    pub fn new_trip(&mut self, trip_index: usize, at_stop: bool) {
         self.off = false;
         self.noted = false;
         self.trip = Some(trip_index);
@@ -136,7 +136,7 @@ impl AutoAnnounce {
 
     /// One frame of the player's duty, after it was updated: `now` is the seconds of play
     /// (`SimClock::run_time`, which never wraps - a night line runs past midnight).
-    pub(crate) fn step(
+    pub fn step(
         &mut self,
         d: &PlayerDuty,
         bus: &mut VehicleInstance,
@@ -470,7 +470,7 @@ impl AutoAnnounce {
         // (the bus pulling out of the stop announces then, not four seconds later; a bus that
         // creeps waits for the grace, #1289)
         let (past_m, kmh) = bus.past_stop(left_at);
-        if !omsi_sim::timetable_run::departure::due(now - since, past_m, kmh) {
+        if !crate::timetable_run::departure::due(now - since, past_m, kmh) {
             return;
         }
         self.watch = None;
@@ -491,7 +491,7 @@ impl AutoAnnounce {
     /// The one line the player is owed about this trip (#3281), once: why the game is not
     /// announcing, where it cannot (a bus with no IBIS key, a depot file of one recording per
     /// stop). None where it is announcing as asked.
-    pub(crate) fn take_note(&mut self) -> Option<announce::QuietReason> {
+    pub fn take_note(&mut self) -> Option<announce::QuietReason> {
         let note = self.note.take()?;
         if self.told == Some(note) {
             return None;

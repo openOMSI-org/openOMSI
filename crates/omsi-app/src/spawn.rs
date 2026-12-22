@@ -860,7 +860,7 @@ fn new_player(
         panto_fx: Default::default(),
         plugin_hold: None,
         trolley_sound: Default::default(),
-        announce: crate::auto_announce::AutoAnnounce::new(),
+        announce: omsi_sim::timetable_run::auto_announce::AutoAnnounce::new(),
     }
 }
 
