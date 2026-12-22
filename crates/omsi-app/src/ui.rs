@@ -17,6 +17,7 @@ mod menu;
 mod perf_panel;
 mod text;
 mod timetable;
+mod tutorial;
 
 pub use text::TextCache;
 mod mz;
@@ -24,6 +25,7 @@ pub use information_bar::{InfoBar, InfoItem, InfoItemStyle};
 use menu::*;
 pub use mz::{MzState, MzView};
 use text::*;
+use tutorial::tutorial_width;
 
 // ---------------------------------------------------------------------------------------
 // the chat
@@ -623,22 +625,69 @@ impl Ui {
         })
     }
 
-    /// Draw the frame's interface: its overlays go after the HUD's in `scene.overlays`.
-    #[rustfmt::skip]
     /// The verified-player badge of a name tag, `px` square with its top left at `at`: a
     /// separate coloured texture, never part of a nickname.
     fn verified_badge(&mut self, r: &Renderer, scene: &mut Scene, (bx, by): (f32, f32), px: u32) {
-        if let Some(t) = self.text.icon(r, scene, "check_circle", px, [65, 156, 255, 220]) {
-            scene.overlays.push((t, [bx, by, bx + px as f32, by + px as f32]));
+        if let Some(t) = self
+            .text
+            .icon(r, scene, "check_circle", px, [65, 156, 255, 220])
+        {
+            scene
+                .overlays
+                .push((t, [bx, by, bx + px as f32, by + px as f32]));
         }
     }
 
+    /// Draw the frame's interface: its overlays go after the HUD's in `scene.overlays`.
     pub fn draw(&mut self, r: &Renderer, scene: &mut Scene, f: &Frame, dt: f32) {
         let s = f.scale.max(0.5) * f.ui_scale;
         self.text.backdrop = f.opacity;
         self.hud = hud::Hud::new(f.light);
         self.grips = [None; 3];
-        // --- name tags above the other players' buses
+        self.draw_name_tags(r, scene, f, s);
+        // the top of the windows in the corners: the notes on the left start on the line of
+        // the timetable and a tutorial page on the right (14 px down, they stood higher)
+        let corner_top = 60.0 * s;
+        self.draw_info_bar(r, scene, f, s);
+        self.draw_milezero(r, scene, f, s, dt);
+        let notes_bottom = self.draw_notes(r, scene, f, s, corner_top);
+        self.draw_chat(r, scene, f, s, dt, notes_bottom);
+        // --- the notifications: cards over the navigator (under it when it is in a top
+        // corner; at the top middle without it)
+        self.draw_notices(r, scene, f, s);
+        if let Some(fps) = f.fps.as_deref() {
+            self.draw_fps(r, scene, f, s, fps);
+        }
+        self.draw_perf(r, scene, f, s, dt);
+        // (the ticket note for head tracking sits under the performance panel only when it is
+        // drawn; the timetable and the tutorial keep their old corner otherwise)
+        let right_top = self.draw_right_notes(r, scene, f, s, corner_top, self.perf_bottom);
+        // --- the timetable window, on the right (left of a tutorial page, which has the
+        // same corner)
+        if let Some(t) = f.timetable.as_ref() {
+            let beside = if f.tutorial.is_some() {
+                tutorial_width(f, s) + 12.0 * s
+            } else {
+                0.0
+            };
+            self.draw_timetable(r, scene, f, t, right_top, beside, s);
+        }
+        self.draw_tutorial(r, scene, f, s, right_top);
+        // --- the game menu and its lists, in the middle over a dimmed picture
+        self.anim_dt = dt.clamp(0.0, 0.1);
+        self.text.flat = true;
+        self.draw_menu(r, scene, f);
+        if f.graphics_popup.is_some() {
+            self.draw_graphics_popup(r, scene, f);
+        }
+        self.text.flat = false;
+        self.draw_tooltip(r, scene, f, s);
+        self.draw_cursors(r, scene, f, s);
+        self.text.end_frame(r, scene);
+    }
+
+    /// Name tags above the other players' buses.
+    fn draw_name_tags(&mut self, r: &Renderer, scene: &mut Scene, f: &Frame, s: f32) {
         for ((x, y), name, sub, alpha, verified) in &f.tags {
             let a = (alpha.clamp(0.0, 1.0) * 255.0) as u8;
             let l = self
@@ -681,379 +730,145 @@ impl Ui {
                 }
             }
         }
-        // the top of the windows in the corners: the notes on the left start on the line of
-        // the timetable and a tutorial page on the right (14 px down, they stood higher)
-        let corner_top = 60.0 * s;
-        self.draw_info_bar(r, scene, f, s);
-        self.draw_milezero(r, scene, f, s, dt);
-        // --- the notes, top left: only the editors' keys while one is on (what the driver
-        // has to do comes as a notification): one flat card, the lines in it
-        let notes_bottom = {
-            let px = (13.0 * s).round() as u32;
-            let x0 = 16.0 * s;
-            // (below the on-screen buttons of a phone, which keep their size when the
-            // interface is made smaller)
-            let y0 = if crate::platform::touch_controls() {
-                (80.0 * f.scale.max(0.5) * f.ui_scale.max(1.0)).max(corner_top)
-            } else {
-                corner_top
-            };
-            let lines: Vec<String> = f
-                .notes
-                .iter()
-                .filter(|n| !n.trim().is_empty())
-                .take(8)
-                .map(|n| clip_to(&self.text, &omsi_ui::tr(n), px as f32, f.width * 0.6))
-                .collect();
-            if lines.is_empty() {
-                y0
-            } else {
-                let lh = (px as f32 * 1.5).round();
-                let (pad_x, pad_y) = (12.0 * s, 8.0 * s);
-                let w = lines
-                    .iter()
-                    .map(|t| self.text.width_raw(t, px as f32))
-                    .fold(0.0f32, f32::max)
-                    + pad_x * 2.0;
-                let y0 = self.below_info(x0, x0 + w, y0, s);
-                let h = pad_y * 2.0 + lh * lines.len() as f32;
-                self.hud_card(
-                    r,
-                    scene,
-                    [x0, y0, x0 + w, y0 + h],
-                    hud::RADIUS * s,
-                    self.text.backdrop,
-                    s,
-                );
-                for (i, t) in lines.iter().enumerate() {
-                    let l = self
-                        .text
-                        .label_op(r, scene, t, px, hud::text(self.hud.dim), 1.0);
-                    let ly = (y0 + pad_y + lh * (i as f32 + 0.5) - l.h as f32 * 0.5).round();
-                    scene.overlays.push((
-                        l.tex,
-                        [x0 + pad_x, ly, x0 + pad_x + l.w as f32, ly + l.h as f32],
-                    ));
-                }
-                y0 + h
-            }
+    }
+
+    /// The notes, top left: only the editors' keys while one is on (what the driver has to do
+    /// comes as a notification): one flat card, the lines in it. Returns its bottom.
+    fn draw_notes(
+        &mut self,
+        r: &Renderer,
+        scene: &mut Scene,
+        f: &Frame,
+        s: f32,
+        corner_top: f32,
+    ) -> f32 {
+        let px = (13.0 * s).round() as u32;
+        let x0 = 16.0 * s;
+        // (below the on-screen buttons of a phone, which keep their size when the
+        // interface is made smaller)
+        let y0 = if crate::platform::touch_controls() {
+            (80.0 * f.scale.max(0.5) * f.ui_scale.max(1.0)).max(corner_top)
+        } else {
+            corner_top
         };
-        // --- the chat, top left under the notes, as Roblox has it (from the fourth note
-        // on they ran into it)
-        if let Some(c) = f.chat.as_ref().filter(|_| !self.chat.hidden) {
-            // (its own size on top of the interface's: Ctrl + the wheel over it)
-            let s = s * f.chat_size.clamp(0.5, 3.0);
-            let px = (17.0 * s) as u32;
-            let lh = px as f32 * 1.35;
-            let x0 = 14.0 * s;
-            let y0 = (96.0 * s).max(notes_bottom + 10.0 * s);
-            let width = (460.0 * s).min(f.width * 0.6);
-            let open = c.typing.is_some();
-            let n = c.lines.len();
-            let end = n.saturating_sub(if open || self.chat.hovered {
-                self.chat.scroll
-            } else {
-                0
-            });
-            let box_h = lh * CHAT_SHOWN as f32 + lh * 1.6;
-            self.chat.rect = [x0 - 6.0 * s, y0 - 6.0 * s, x0 + width, y0 + box_h];
-            self.chat.hovered = self.chat.contains(f.cursor.0, f.cursor.1);
-            let show_box = open || self.chat.hovered;
-            // the lines, newest at the bottom of the history area; a line too long for the box
-            // goes on in rows under it, indented (the oldest line shown may lose its first rows)
-            let indent = 14.0 * s;
-            let mut rows: Vec<(f32, String, [u8; 4])> = Vec::new();
-            {
-                let tc = &self.text;
-                let measure = |t: &str| tc.width_raw(t, px as f32);
-                let language = omsi_ui::i18n::language();
-                let mut i = end;
-                while i > 0 && rows.len() < CHAT_SHOWN {
-                    i -= 1;
-                    let line = &c.lines[i];
-                    let color = if line.starts_with("* ") {
-                        [255, 226, 140, 230]
-                    } else {
-                        [255, 255, 255, 230]
-                    };
-                    let line = self.chat.translations.line(line, &language, |key| {
-                        crate::_rust_i18n_try_translate(&language, key)
-                            .map(|text| text.into_owned())
-                    });
-                    for (k, t) in wrap_rows(line.as_ref(), width, indent, &measure)
-                        .into_iter()
-                        .enumerate()
-                        .rev()
-                    {
-                        if rows.len() == CHAT_SHOWN {
-                            break;
-                        }
-                        rows.push((if k == 0 { 0.0 } else { indent }, t, color));
-                    }
-                }
-                rows.reverse();
-            }
-            let mut y = y0 + lh * (CHAT_SHOWN - rows.len()) as f32;
-            for (dx, text, color) in rows {
-                let l = self.text.label_raw(r, scene, &text, px, color);
-                scene
-                    .overlays
-                    .push((l.tex, [x0 + dx, y, x0 + dx + l.w as f32, y + l.h as f32]));
-                y += lh;
-            }
-            if show_box {
-                // the input box: shown when the cursor is over the chat or it is typed into
-                let by = y0 + lh * CHAT_SHOWN as f32 + lh * 0.2;
-                let bh = lh * 1.25;
-                self.hud_card(
-                    r,
-                    scene,
-                    [x0 - 4.0 * s, by, x0 + width, by + bh],
-                    bh * 0.5,
-                    self.text.backdrop,
-                    s,
-                );
-                self.chat.caret_t += dt;
-                let caret = if open && (self.chat.caret_t % 1.0) < 0.55 {
-                    "|"
-                } else {
-                    ""
-                };
-                let (text, color) = match c.typing {
-                    Some(t) => (format!("{t}{caret}"), hud::text(self.hud.ink)),
-                    None => match &c.open_key {
-                        Some(k) => (
-                            format!("Click here or press {} to chat", k),
-                            hud::text(self.hud.dim),
-                        ),
-                        // chat_open unbound: no "(unbound)" in the hint
-                        None => ("Click here to chat".to_string(), hud::text(self.hud.dim)),
-                    },
-                };
-                let text = clip_left(&self.text, &text, px as f32, width - 10.0 * s);
-                let l = self.text.label(r, scene, &text, px, color);
-                let ty = by + (bh - l.h as f32) * 0.5;
+        let lines: Vec<String> = f
+            .notes
+            .iter()
+            .filter(|n| !n.trim().is_empty())
+            .take(8)
+            .map(|n| clip_to(&self.text, &omsi_ui::tr(n), px as f32, f.width * 0.6))
+            .collect();
+        if lines.is_empty() {
+            y0
+        } else {
+            let lh = (px as f32 * 1.5).round();
+            let (pad_x, pad_y) = (12.0 * s, 8.0 * s);
+            let w = lines
+                .iter()
+                .map(|t| self.text.width_raw(t, px as f32))
+                .fold(0.0f32, f32::max)
+                + pad_x * 2.0;
+            let y0 = self.below_info(x0, x0 + w, y0, s);
+            let h = pad_y * 2.0 + lh * lines.len() as f32;
+            self.hud_card(
+                r,
+                scene,
+                [x0, y0, x0 + w, y0 + h],
+                hud::RADIUS * s,
+                self.text.backdrop,
+                s,
+            );
+            for (i, t) in lines.iter().enumerate() {
+                let l = self
+                    .text
+                    .label_op(r, scene, t, px, hud::text(self.hud.dim), 1.0);
+                let ly = (y0 + pad_y + lh * (i as f32 + 0.5) - l.h as f32 * 0.5).round();
                 scene.overlays.push((
                     l.tex,
-                    [x0 + 2.0 * s, ty, x0 + 2.0 * s + l.w as f32, ty + l.h as f32],
+                    [x0 + pad_x, ly, x0 + pad_x + l.w as f32, ly + l.h as f32],
                 ));
-                if self.chat.scroll > 0 && (open || self.chat.hovered) {
-                    let m = self.text.label(
-                        r,
-                        scene,
-                        &omsi_ui::tr("{n} newer below")
-                            .replace("{n}", &self.chat.scroll.to_string()),
-                        (11.0 * s) as u32,
-                        [200, 200, 200, 200],
-                    );
-                    scene.overlays.push((
-                        m.tex,
-                        [x0 + width - m.w as f32, by - m.h as f32, x0 + width, by],
-                    ));
-                }
             }
-            if let Some(e) = c.error {
-                let l = self.text.label(
-                    r,
-                    scene,
-                    &format!("{}: {}", omsi_ui::tr("Not sent"), omsi_ui::tr(e)),
-                    (12.0 * s) as u32,
-                    [255, 150, 150, 220],
-                );
-                let ey = y0 + box_h;
-                scene
-                    .overlays
-                    .push((l.tex, [x0, ey, x0 + l.w as f32, ey + l.h as f32]));
-            }
-        } else {
-            self.chat.hovered = false;
-            self.chat.rect = [0.0; 4];
+            y0 + h
         }
-        // --- the notifications: cards over the navigator (under it when it is in a top
-        // corner; at the top middle without it)
-        self.draw_notices(r, scene, f, s);
-        if let Some(fps) = f.fps.as_deref() {
-            // (on a small flat card, as the other plates: over a bright sky bare text was hard to read)
-            let l = self.text.label_op(
-                r,
-                scene,
-                fps,
-                (12.0 * s).round() as u32,
-                hud::text(self.hud.dim),
-                1.0,
-            );
-            let x = (f.width - l.w as f32 - 14.0 * s).round();
-            let y = (10.0 * s).round();
-            self.hud_card(
-                r,
-                scene,
-                [x - 8.0 * s, y, x + l.w as f32 + 8.0 * s, y + l.h as f32],
-                hud::RADIUS * s,
-                self.text.backdrop,
-                s,
-            );
-            scene
-                .overlays
-                .push((l.tex, [x, y, x + l.w as f32, y + l.h as f32]));
-        }
-        self.draw_perf(r, scene, f, s, dt);
-        // (the ticket note for head tracking sits under the performance panel only when it is
-        // drawn; the timetable and the tutorial keep their old corner otherwise)
-        let right_top = self.draw_right_notes(r, scene, f, s, corner_top, self.perf_bottom);
-        let tutorial_w = (420.0 * s).min(f.width * 0.42);
-        // --- the timetable window, on the right (left of a tutorial page, which has the
-        // same corner)
-        if let Some(t) = f.timetable.as_ref() {
-            let beside = if f.tutorial.is_some() {
-                tutorial_w + 12.0 * s
-            } else {
-                0.0
-            };
-            self.draw_timetable(r, scene, f, t, right_top, beside, s);
-        }
-        // --- a tutorial page, on the right
-        if let Some((title, text, image, at, count)) = f.tutorial {
-            let w = tutorial_w;
-            let x = f.width - w - 16.0 * s;
-            let mut y = self.below_info(x, x + w, right_top, s);
-            let top = y;
-            let pad = 14.0 * s;
-            let mut items: Vec<(TextureId, [f32; 4])> = Vec::new();
-            if let Some(p) = image {
-                let entry = self.images.entry(p.to_path_buf()).or_insert_with(|| {
-                    omsi_texture::decode_file(p).ok().map(|img| {
-                        let (iw, ih) = (img.width, img.height);
-                        (r.add_texture(scene, &img, false), iw, ih)
-                    })
-                });
-                if let Some((tex, iw, ih)) = *entry {
-                    let dw = w - pad * 2.0;
-                    let dh = dw * ih as f32 / iw.max(1) as f32;
-                    items.push((tex, [x + pad, y + pad, x + pad + dw, y + pad + dh]));
-                    y += dh + pad;
-                }
-            }
-            y += pad * 0.6;
-            let tp = (18.0 * s) as u32;
-            if !title.is_empty() {
-                for line in wrap(&self.text, title, tp as f32, w - pad * 2.0) {
-                    let l = self.text.label_op(
-                        r,
-                        scene,
-                        &omsi_ui::tr(&line),
-                        tp,
-                        hud::text(self.hud.ink),
-                        1.0,
-                    );
-                    items.push((l.tex, [x + pad, y, x + pad + l.w as f32, y + l.h as f32]));
-                    y += l.h as f32;
-                }
-                y += 6.0 * s;
-            }
-            let bp = (14.0 * s) as u32;
-            let max_y = f.height - 60.0 * s;
-            'text: for para in text.lines() {
-                for line in wrap(&self.text, para, bp as f32, w - pad * 2.0) {
-                    if y > max_y {
-                        break 'text;
-                    }
-                    let l = self.text.label_op(
-                        r,
-                        scene,
-                        &omsi_ui::tr(&line),
-                        bp,
-                        hud::text(self.hud.dim),
-                        1.0,
-                    );
-                    items.push((l.tex, [x + pad, y, x + pad + l.w as f32, y + l.h as f32]));
-                    y += l.h as f32 * 0.95;
-                }
-                y += 5.0 * s;
-            }
-            let tr = |t: &str| omsi_ui::tr(t).into_owned();
-            let foot = format!(
-                "{} {}/{}   |   {}   |   {}   |   {}",
-                tr("Page"),
-                at + 1,
-                count,
-                tr("Enter next"),
-                tr("Page Up back"),
-                tr("Ctrl+T hide")
-            );
-            let l = self.text.label_op(
-                r,
-                scene,
-                &foot,
-                (12.0 * s) as u32,
-                hud::text(self.hud.muted),
-                1.0,
-            );
-            y += 4.0 * s;
-            items.push((l.tex, [x + pad, y, x + pad + l.w as f32, y + l.h as f32]));
-            y += l.h as f32 + pad;
-            self.hud_card(
-                r,
-                scene,
-                [x, top, x + w, y],
-                hud::RADIUS * s,
-                self.text.backdrop,
-                s,
-            );
-            scene.overlays.extend(items);
-        }
-        // --- the game menu and its lists, in the middle over a dimmed picture
-        self.anim_dt = dt.clamp(0.0, 0.1);
-        self.text.flat = true;
-        self.draw_menu(r, scene, f);
-        if f.graphics_popup.is_some() {
-            self.draw_graphics_popup(r, scene, f);
-        }
-        self.text.flat = false;
-        // --- the mouse-over name, right of the cursor
+    }
+
+    /// The frame rate on a small flat card, as the other plates: over a bright sky bare text
+    /// was hard to read.
+    fn draw_fps(&mut self, r: &Renderer, scene: &mut Scene, f: &Frame, s: f32, fps: &str) {
+        let l = self.text.label_op(
+            r,
+            scene,
+            fps,
+            (12.0 * s).round() as u32,
+            hud::text(self.hud.dim),
+            1.0,
+        );
+        let x = (f.width - l.w as f32 - 14.0 * s).round();
+        let y = (10.0 * s).round();
+        self.hud_card(
+            r,
+            scene,
+            [x - 8.0 * s, y, x + l.w as f32 + 8.0 * s, y + l.h as f32],
+            hud::RADIUS * s,
+            self.text.backdrop,
+            s,
+        );
+        scene
+            .overlays
+            .push((l.tex, [x, y, x + l.w as f32, y + l.h as f32]));
+    }
+
+    /// The mouse-over name, right of the cursor.
+    fn draw_tooltip(&mut self, r: &Renderer, scene: &mut Scene, f: &Frame, s: f32) {
         self.vr_tooltip_overlay = None;
-        if let Some(t) = f.tooltip.as_ref().filter(|t| !t.is_empty()) {
-            let ink = if f.vr {
-                [237, 237, 237, 0]
-            } else {
-                hud::text(self.hud.ink)
-            };
-            let l = self.text.label_op(
+        let Some(t) = f.tooltip.as_ref().filter(|t| !t.is_empty()) else {
+            return;
+        };
+        let ink = if f.vr {
+            [237, 237, 237, 0]
+        } else {
+            hud::text(self.hud.ink)
+        };
+        let l = self.text.label_op(
+            r,
+            scene,
+            &tooltip_label(t),
+            (13.0 * s).round() as u32,
+            ink,
+            1.0,
+        );
+        let mut x = f.cursor.0.clamp(0.0, f.width) + 16.0 * s;
+        let mut y = f.cursor.1 + 2.0 * s;
+        if f.tooltip_above {
+            x = (f.cursor.0 - l.w as f32 * 0.5)
+                .clamp(5.0 * s, (f.width - l.w as f32 - 5.0 * s).max(5.0 * s));
+            y = (f.cursor.1 - 56.0 * s - l.h as f32).max(0.0);
+        } else if x + l.w as f32 > f.width {
+            x = (f.cursor.0.clamp(0.0, f.width) - 8.0 * s - l.w as f32).max(5.0 * s);
+        }
+        if y + l.h as f32 > f.height {
+            y = f.height - l.h as f32;
+        }
+        if f.vr {
+            self.vr_tooltip_overlay = Some(scene.overlays.len());
+        } else {
+            // (in a headset the text alone is placed in front of the eye)
+            self.hud_card(
                 r,
                 scene,
-                &tooltip_label(t),
-                (13.0 * s).round() as u32,
-                ink,
+                [x - 9.0 * s, y, x + l.w as f32 + 9.0 * s, y + l.h as f32],
+                hud::RADIUS * s,
                 1.0,
+                s,
             );
-            let mut x = f.cursor.0.clamp(0.0, f.width) + 16.0 * s;
-            let mut y = f.cursor.1 + 2.0 * s;
-            if f.tooltip_above {
-                x = (f.cursor.0 - l.w as f32 * 0.5)
-                    .clamp(5.0 * s, (f.width - l.w as f32 - 5.0 * s).max(5.0 * s));
-                y = (f.cursor.1 - 56.0 * s - l.h as f32).max(0.0);
-            } else if x + l.w as f32 > f.width {
-                x = (f.cursor.0.clamp(0.0, f.width) - 8.0 * s - l.w as f32).max(5.0 * s);
-            }
-            if y + l.h as f32 > f.height {
-                y = f.height - l.h as f32;
-            }
-            if f.vr {
-                self.vr_tooltip_overlay = Some(scene.overlays.len());
-            } else {
-                // (in a headset the text alone is placed in front of the eye)
-                self.hud_card(
-                    r,
-                    scene,
-                    [x - 9.0 * s, y, x + l.w as f32 + 9.0 * s, y + l.h as f32],
-                    hud::RADIUS * s,
-                    1.0,
-                    s,
-                );
-            }
-            scene
-                .overlays
-                .push((l.tex, [x, y, x + l.w as f32, y + l.h as f32]));
         }
+        scene
+            .overlays
+            .push((l.tex, [x, y, x + l.w as f32, y + l.h as f32]));
+    }
+
+    /// The mouse steering's cross, and the pointer of a headset.
+    fn draw_cursors(&mut self, r: &Renderer, scene: &mut Scene, f: &Frame, s: f32) {
         if let (Some((x, y)), false) = (f.steer_cross, f.vr) {
             // (the size of the system's crosshair cursor: 17 logical pixels)
             let tex = self.text.steer_cross(r, scene);
@@ -1069,7 +884,6 @@ impl Ui {
         } else {
             self.vr_cursor_overlay = None;
         }
-        self.text.end_frame(r, scene);
     }
 }
 
@@ -1222,29 +1036,6 @@ impl Ui {
             y = if up { y - slot } else { y + slot };
         }
     }
-}
-
-/// `text` broken into lines of at most `width` pixels, between words.
-fn wrap(tc: &TextCache, text: &str, px: f32, width: f32) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut line = String::new();
-    for word in text.split_whitespace() {
-        let try_line = if line.is_empty() {
-            word.to_string()
-        } else {
-            format!("{line} {word}")
-        };
-        if tc.width(&try_line, px) > width && !line.is_empty() {
-            out.push(std::mem::take(&mut line));
-            line = word.to_string();
-        } else {
-            line = try_line;
-        }
-    }
-    if !line.is_empty() {
-        out.push(line);
-    }
-    out
 }
 
 /// `text` cut at the end to fit `width` pixels ("…").
