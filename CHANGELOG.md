@@ -133,6 +133,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   and nights are unchanged.
 - **Lighter bad weather in Enhanced**: noon under snowfall or heavy rain is a grey day again, not a
   dusk; snow on the ground looks whiter.
+- **Mirrors lit as the street in Enhanced**: the plainly drawn mirrors take the light of the sky
+  you see through the windows. At dusk and at night the road in them was bright and violet, and in
+  snow it was too dark.
 
 ### Fixes
 

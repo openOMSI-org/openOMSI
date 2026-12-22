@@ -1084,6 +1084,51 @@ impl Renderer {
     }
 }
 
+/// What the plain shading multiplies an encoded texture by (envir.cfg's kind of light) to show
+/// a surface of this irradiance as the window's exposure and tone curve show it; right for a
+/// quarter-white surface.
+fn plain_light(e: Vec3, pre: f32, contrast: f32) -> Vec3 {
+    const ALBEDO: f32 = 0.25;
+    let encode = |c: f32| {
+        if c <= 0.003_130_8 {
+            c * 12.92
+        } else {
+            1.055 * c.powf(1.0 / 2.4) - 0.055
+        }
+    };
+    let x = e.max(Vec3::ZERO) * (pre * ALBEDO / std::f32::consts::PI);
+    x.to_array()
+        .map(|c| encode((0.18 * (c / 0.18).powf(contrast)).min(1.0)) / encode(ALBEDO))
+        .into()
+}
+
+impl Renderer {
+    /// The sun, the light from above, the ambient light and the fog's colour for a plainly
+    /// shaded mirror of an Enhanced picture, from the window's own sky: with envir.cfg's, a
+    /// dusk street stood bright and violet in the mirror beside the dark one it is.
+    pub(crate) fn mirror_light(&self, lighting: &Lighting) -> Option<[Vec3; 4]> {
+        let (st, log_pre) = (self.sky.sky_state.as_ref()?, self.tone.exposure?);
+        let (pre, contrast) = (log_pre.exp(), tone_contrast(log_pre));
+        // (a quarter of a lit street's level: the ground between the lamps, whose light the
+        // plain shading draws too weak for this exposure)
+        let lamps = Vec3::splat(0.25 * atmosphere::ARTIFICIAL * st.input.city_glow.clamp(0.0, 1.0));
+        let up = atmosphere::sh_irradiance(&st.sh, Vec3::Z) + lamps;
+        let down = atmosphere::sh_irradiance(&st.sh, -Vec3::Z) + lamps;
+        let above = plain_light(up, pre, contrast);
+        let ambient = plain_light(down, pre, contrast).min(above);
+        let sun = st.sun * self.sky.cloud_sun.unwrap_or(1.0);
+        let sun = plain_light(up + sun, pre, contrast) - above;
+        let e = &self.tone.enh_last.fog_color;
+        let fog = (Vec3::new(e[0], e[1], e[2]) * pre / 0.18).powf(contrast) * 0.18;
+        Some([
+            sun / lighting.sun_intensity.max(0.05),
+            above - ambient,
+            ambient,
+            fog.min(Vec3::ONE),
+        ])
+    }
+}
+
 /// `clouds_ext2`: x the deck's optical depth (0 without one), y the storm, z 1 while the stars
 /// twinkle and a shooting star crosses now and then (`Lighting::stars_twinkle`, #3642;
 /// sky_enhanced.wgsl `twinkle`, `shooting_star`).
@@ -1201,5 +1246,23 @@ mod beam_tests {
                 true
             ) < 0.05
         );
+    }
+}
+
+#[cfg(test)]
+mod mirror_light_tests {
+    use super::plain_light;
+    use glam::Vec3;
+
+    /// A quarter-white surface shows mid grey in a mirror under the light that makes it mid grey
+    /// in the window, at any exposure and contrast, and black without light.
+    #[test]
+    fn a_mirror_shows_a_surface_as_bright_as_the_window() {
+        for (pre, contrast) in [(1.0f32, 1.36f32), (70.0, 1.1), (500.0, 0.94)] {
+            let e = 0.18 * std::f32::consts::PI / (0.25 * pre);
+            let shown = plain_light(Vec3::splat(e), pre, contrast).x * 0.537_1;
+            assert!((shown - 0.461_4).abs() < 2e-3, "{pre}: {shown}");
+            assert!(plain_light(Vec3::ZERO, pre, contrast).x.abs() < 1e-6);
+        }
     }
 }
