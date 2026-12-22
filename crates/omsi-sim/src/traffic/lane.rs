@@ -45,6 +45,8 @@ pub struct Lane {
     /// Heading (degrees, clockwise from north) at each point: the tangent of the spline or
     /// arc the lane was sampled from, not the direction of the chord to the next point.
     pub headings: Vec<f32>,
+    /// The headings as unit vectors, kept for [`Lane::at`].
+    pub(super) dirs: Vec<DVec2>,
     /// Signed curvature at each point (1/m, positive = turning right).
     pub curvature: Vec<f32>,
     /// Cumulative distance at each point.
@@ -269,8 +271,7 @@ impl Lane {
         if len < 1e-6 {
             return lin;
         }
-        let d0 = heading_dir(self.headings[i] as f64);
-        let d1 = heading_dir(self.headings[i + 1] as f64);
+        let (d0, d1) = (self.dirs[i], self.dirs[i + 1]);
         // tangents far off the chord (a kink in hand-made samples) would make the curve loop
         let c = chord / len;
         if d0.dot(c) < 0.8 || d1.dot(c) < 0.8 {
@@ -440,6 +441,7 @@ impl LaneBuilder {
         width: f32,
     ) -> Lane {
         let dist = cumulative(&points);
+        let dirs = headings.iter().map(|&h| heading_dir(h as f64)).collect();
         let speed_limit_kmh = if kind == LaneKind::Air {
             AIR_NO_LIMIT_KMH
         } else {
@@ -452,6 +454,7 @@ impl LaneBuilder {
             width,
             points,
             headings,
+            dirs,
             curvature,
             dist,
             speed_limit_kmh,

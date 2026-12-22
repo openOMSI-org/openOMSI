@@ -349,14 +349,15 @@ impl LaneSeq {
         let l = &net.lanes[self.lanes[i]];
         let (mut p, h) = l.at_ext(u);
         let w = |x: f32| 1.0 - smooth01(x / JOINT_BLEND);
-        if i > 0 {
+        let (from_start, to_end) = (u.max(0.0), (l.length() - u).max(0.0));
+        if i > 0 && from_start < JOINT_BLEND {
             if let Some(g) = self.gap(net, i - 1) {
-                p -= g * (0.5 * w(u.max(0.0))) as f64;
+                p -= g * (0.5 * w(from_start)) as f64;
             }
         }
-        if i + 1 < self.n {
+        if i + 1 < self.n && to_end < JOINT_BLEND {
             if let Some(g) = self.gap(net, i) {
-                p += g * (0.5 * w((l.length() - u).max(0.0))) as f64;
+                p += g * (0.5 * w(to_end)) as f64;
             }
         }
         (p, h)
@@ -387,6 +388,37 @@ impl LaneSeq {
     fn heading(&self, net: &Network, s: f32, d: f32) -> f32 {
         let (i, u) = self.locate(net, s, d);
         net.lanes[self.lanes[i]].heading_ext(u)
+    }
+}
+
+/// The way of a car as it lies now, laid out once for many points of it (see
+/// [`AiState::way_point`]).
+pub struct Way<'a> {
+    state: &'a AiState,
+    net: &'a Network,
+    seq: LaneSeq,
+    change: Option<(LaneChange, LaneSeq)>,
+}
+
+impl Way<'_> {
+    /// The point of the way `d` metres ahead of the car (see [`AiState::way_point`]).
+    pub fn point(&self, d: f32) -> DVec3 {
+        let (st, net) = (self.state, self.net);
+        let (mut p, mut h) = self.seq.point(net, st.s, d);
+        if let Some((c, seq)) = &self.change {
+            let (pt, ht) = seq.point(net, c.s_to, d);
+            // how far the change will have got by the time the car is `d` metres on
+            let tau = (d - c.wait * st.speed.max(2.0)) / c.length;
+            let k = smooth01(c.t + tau);
+            p = p.lerp(pt, k as f64);
+            h += wrap_deg(ht - h) * k;
+        }
+        let lat = st.lateral_at(st.odometer + d) + st.nudge_at(st.odometer + d);
+        if lat.abs() > 1e-3 {
+            let hr = (h as f64).to_radians();
+            p += DVec3::new(hr.cos(), -hr.sin(), 0.0) * lat as f64;
+        }
+        p
     }
 }
 
@@ -859,23 +891,20 @@ impl AiState {
     /// out to the side where it pulls into a bay or round a parked car. The steering
     /// follows this curve; it has no steps, so neither does the car.
     pub fn way_point(&self, net: &Network, d: f32) -> DVec3 {
-        let (mut p, mut h) = self.seq().point(net, self.s, d);
-        if let Some(c) = self.change {
-            if c.to < net.lanes.len() {
-                let (pt, ht) = self.change_seq(c.to).point(net, c.s_to, d);
-                // how far the change will have got by the time the car is `d` metres on
-                let tau = (d - c.wait * self.speed.max(2.0)) / c.length;
-                let k = smooth01(c.t + tau);
-                p = p.lerp(pt, k as f64);
-                h += wrap_deg(ht - h) * k;
-            }
+        self.way(net).point(d)
+    }
+
+    /// The car's way, for asking many points of it (see [`AiState::way_point`]).
+    pub fn way<'a>(&'a self, net: &'a Network) -> Way<'a> {
+        Way {
+            state: self,
+            net,
+            seq: self.seq(),
+            change: self
+                .change
+                .filter(|c| c.to < net.lanes.len())
+                .map(|c| (c, self.change_seq(c.to))),
         }
-        let lat = self.lateral_at(self.odometer + d) + self.nudge_at(self.odometer + d);
-        if lat.abs() > 1e-3 {
-            let hr = (h as f64).to_radians();
-            p += DVec3::new(hr.cos(), -hr.sin(), 0.0) * lat as f64;
-        }
-        p
     }
 
     /// How fast the car may be going now so that it can take every bend of the next stretch
