@@ -1193,6 +1193,11 @@ impl World {
     /// and the centers (within 25 m) stay the same: once a texture had lost a level, the
     /// whole scan, its sort and the restores' search ran every second for good, standing
     /// still included. The shrinking stops after 2 ms of it and goes on next frame.
+    /// Where the camera looks (unit x/y), for the texture budget's ranking.
+    pub fn set_camera_forward(&self, forward: Option<(f64, f64)>) {
+        self.gpu.lock().camera_forward = forward;
+    }
+
     pub fn update_texture_budget(
         &self,
         renderer: &Renderer,
@@ -1319,7 +1324,10 @@ impl World {
             texture_usage
         };
         memo.in_use = usage;
-        if gpu.keep_whole {
+        // Kept whole is a quality choice, not a licence to page: below the card's hard
+        // cap nothing shrinks, above it the far (and behind-the-camera) textures give
+        // way like the saver's, or the resident set stays over the cap for good.
+        if gpu.keep_whole && (card_cap == 0 || card.total() <= card_cap) {
             memo.checked = Some(t0);
             return queue_whole_restores(&mut gpu, scene, (&pending, &player), any_dropped, t0);
         }

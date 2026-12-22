@@ -477,7 +477,7 @@ impl World {
             (scenery + g.vehicle_restores.len(), g.keep_whole)
         };
         format!(
-            "texture budget {:.0} of {:.0} MB, card {:.0} of {:.0} MB (textures {:.0}, meshes {:.0}, rest {:.0}{}), {reduced} textures reduced{}",
+            "texture budget {:.0} of {:.0} MB, card {:.0} of {:.0} MB (textures {:.0}, meshes {:.0}, rest {:.0}{}{}), {reduced} textures reduced{}",
             mb(in_use),
             mb(self.texture_budget_bytes()),
             mb(card.total()),
@@ -486,6 +486,9 @@ impl World {
             mb(card.meshes),
             mb(card.other),
             if card.measured { "" } else { " worked out" },
+            card.budget
+                .map(|b| format!(", driver budget {:.0} MB", mb(b)))
+                .unwrap_or_default(),
             if whole { ", kept whole" } else { "" }
         )
     }
@@ -549,6 +552,11 @@ pub(super) fn texture_budget_entries(
     centers: &[DVec3],
 ) -> (Vec<(f64, PathBuf)>, hashbrown::HashSet<PathBuf>) {
     let ts = tile_size();
+    // Effective distance: a tile behind the camera counts 800 m farther than it is, so
+    // under budget pressure the textures nobody is looking at shrink first (OMSI 2 let
+    // go of what was out of view and read it back on turning round) and come back last;
+    // in front, the plain distance ranks restores. Shrinking still only happens over
+    // budget and restores only into room, so turning the camera cannot thrash uploads.
     let tile_distance = |k: &(i32, i32)| -> f64 {
         centers
             .iter()
@@ -556,7 +564,19 @@ pub(super) fn texture_budget_entries(
                 let (x0, y0) = (k.0 as f64 * ts, k.1 as f64 * ts);
                 let dx = (x0 - c.x).max(c.x - (x0 + ts)).max(0.0);
                 let dy = (y0 - c.y).max(c.y - (y0 + ts)).max(0.0);
-                (dx * dx + dy * dy).sqrt()
+                let d = (dx * dx + dy * dy).sqrt();
+                match gpu.camera_forward {
+                    Some((fx, fy)) if d > 60.0 => {
+                        let (tx, ty) = (x0 + ts / 2.0 - c.x, y0 + ts / 2.0 - c.y);
+                        let len = (tx * tx + ty * ty).sqrt().max(1.0);
+                        if (tx * fx + ty * fy) / len < -0.35 {
+                            d + 800.0
+                        } else {
+                            d
+                        }
+                    }
+                    _ => d,
+                }
             })
             .fold(f64::MAX, f64::min)
     };

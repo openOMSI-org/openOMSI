@@ -181,6 +181,9 @@ pub struct GpuCache {
     pub(super) fast_loads: bool,
     /// No texture loses resolution to save video memory (see `World::set_texture_memory_saver`).
     pub(super) keep_whole: bool,
+    /// Where the camera looks (unit x/y), for ranking textures behind it first to
+    /// shrink and last to restore; None: no direction known.
+    pub(super) camera_forward: Option<(f64, f64)>,
     /// Textures that lost mip levels to the budget and are near again: read again whole.
     pub(super) wants_restore: Vec<PathBuf>,
     /// Scenery sign texts (`[texttexture]`) by what they show: (texture, material, users).

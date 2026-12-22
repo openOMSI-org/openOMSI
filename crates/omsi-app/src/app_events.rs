@@ -52,7 +52,14 @@ fn mirror_updates(
     } else {
         *avg_dt + (dt - *avg_dt) * (dt / 0.5).min(1.0)
     };
-    let per_frame = rate.max(0.0) * *avg_dt;
+    // Under pressure the mirrors give way instead of piling on: below 45 fps the rate
+    // scales down with the frame rate, and below 28 fps never more than one picture a
+    // frame (at a fixed 75 a second, 23 fps drew two Enhanced mirrors every frame and
+    // the acquire of the next frame paid for them).
+    let fps = if *avg_dt > 0.0 { 1.0 / *avg_dt } else { 60.0 };
+    let rate = rate.max(0.0) * (fps / 45.0).clamp(0.35, 1.0);
+    let most = if fps < 28.0 { most.min(1) } else { most };
+    let per_frame = rate * *avg_dt;
     if most == 0 || per_frame <= 0.0 {
         *budget = 0.0;
         return 0;
@@ -88,9 +95,13 @@ fn render_scale_step(fps: f32, slow_frame_wait_share: f32, aim: Option<f32>) -> 
     // step makes the picture's targets anew - hundreds of MB with MSAA and HDR - and a
     // scale that went up and down by 5 % every two seconds stuttered at each change and
     // filled the card's memory with the old ones until the driver gave up)
-    if fps < 40.0 && slow_frame_wait_share >= 0.4 {
+    // The wait share is acquire over the whole frame: with heavy CPU beside it, a GPU
+    // two frames behind still showed ~35% and the governor sat in its dead band for a
+    // whole session. A quarter of the frame waiting at under 40 fps is pressure enough,
+    // and the scale never rises again while the frame rate is low.
+    if fps < 40.0 && slow_frame_wait_share >= 0.25 {
         -0.15
-    } else if fps > 58.0 || slow_frame_wait_share < 0.2 {
+    } else if fps > 58.0 || (fps >= 50.0 && slow_frame_wait_share < 0.2) {
         0.15
     } else {
         0.0
@@ -1437,7 +1448,8 @@ mod governor_tests {
 
     #[test]
     fn cpu_stutters_do_not_reduce_picture_quality() {
-        assert!(render_scale_step(35.0, 0.1, None) > 0.0);
+        assert_eq!(render_scale_step(35.0, 0.1, None), 0.0);
+        assert!(render_scale_step(23.0, 0.35, None) < 0.0);
         assert!(render_scale_step(35.0, 0.6, None) < 0.0);
         assert!(render_scale_step(60.0, 0.6, None) > 0.0);
     }
@@ -1606,6 +1618,15 @@ mod vr_mirror_tests {
         let (mut budget, mut avg) = (0.0, 1.0 / 140.0);
         assert!(mirror_updates(&mut budget, &mut avg, 0.1, 75.0, 40.0, 2) <= 2);
         assert_eq!(mirror_updates(&mut budget, &mut avg, 0.0, 0.0, 40.0, 2), 0);
+    }
+
+    #[test]
+    fn mirrors_give_way_when_the_frame_rate_collapses() {
+        // 23 fps used to draw two pictures a frame; now at most one
+        let (mut budget, mut avg) = (0.0, 0.0);
+        for _ in 0..200 {
+            assert!(mirror_updates(&mut budget, &mut avg, 1.0 / 23.0, 75.0, 40.0, 2) <= 1);
+        }
     }
 
     #[test]
