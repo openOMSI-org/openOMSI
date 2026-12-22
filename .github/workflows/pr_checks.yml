@@ -19,6 +19,7 @@ permissions:
 jobs:
   files:
     runs-on: ubuntu-latest
+    # (drive-check alone takes about 16 minutes with its five Drive layouts)
     timeout-minutes: 25
     env:
       LOCALES: crates/omsi-app/locales
@@ -100,8 +101,11 @@ jobs:
             echo "The launcher's page is not changed."
             exit 0
           fi
-          printf '%s\n' 400x820 1280x720 1920x1080 3440x1440 |
-            xargs -P 4 -I{} env DRIVE_CHECK_SIZES={} node --experimental-websocket launcher/tests/drive-check.mjs
+          if node -e "process.exit(typeof WebSocket === 'function' ? 0 : 1)"; then
+            node launcher/tests/drive-check.mjs
+          else
+            node --experimental-websocket launcher/tests/drive-check.mjs
+          fi
 
       - name: AI Lists state
         if: ${{ !cancelled() }}

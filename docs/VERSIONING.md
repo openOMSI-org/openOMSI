@@ -184,8 +184,13 @@ refused there and never offered again.
 
 ## Pull request test builds
 
-Pull requests build Windows x64, macOS (Apple silicon), Linux x64 and Android, without
-publishing. The label `ci:all-platforms` builds all seven platforms from the next push or run.
+Pull requests run the tests on Linux and Windows and build Windows x64, without publishing.
+
+- macOS (Apple silicon), Linux x64 and Android are built too when the pull request changes the
+  dependencies, the build scripts or code of one system (`target_os`, `cfg(windows)`...).
+- The label `ci:all-platforms` builds all seven platforms: add it, then push or choose
+  **Re-run all jobs** on the *Release* run.
+- Every push to `main` builds and tests all seven.
 
 - `.github/workflows/pr_builds.yml` comments on the pull request with a download link per
   platform through [nightly.link](https://nightly.link) (no GitHub account needed), and

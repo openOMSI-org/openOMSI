@@ -4,8 +4,9 @@
 # v<MAJOR.MINOR.PATCH>; promote.yml makes a tested beta the stable release. A push to main
 # builds every platform and publishes nothing; a release of that commit publishes those files
 # instead of building them again (scripts/release/find-build.sh). See docs/VERSIONING.md.
-# Pull requests build Windows x64, macOS (Apple silicon), Linux x64 and Android, without publishing;
-# the label ci:all-platforms builds all seven (from the next push or run).
+# Pull requests run the tests on Linux and Windows and build Windows x64, without publishing. One
+# that changes dependencies, build scripts or code of one system also builds macOS (Apple silicon),
+# Linux x64 and Android; the label ci:all-platforms builds all seven (from the next push or re-run).
 name: Release
 
 on:
@@ -50,9 +51,12 @@ jobs:
     permissions:
       actions: read
       contents: read
+      pull-requests: read
     outputs:
       version: ${{ steps.v.outputs.version }}
       built: ${{ steps.built.outputs.run }}
+      every_os: ${{ steps.platforms.outputs.every_os }}
+      arches: ${{ steps.platforms.outputs.arches }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -82,6 +86,23 @@ jobs:
       - env:
           VERSION: ${{ steps.v.outputs.version }}
         run: echo "### openOMSI $VERSION" >> "$GITHUB_STEP_SUMMARY"
+      - name: Platforms to build
+        id: platforms
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          every_os=true arches='["x64", "arm64"]'
+          # (the label is asked for: a re-run keeps the event of the first run, with its labels)
+          if [ -n "$PR" ] && ! gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '.[].name' | grep -qx ci:all-platforms; then
+            arches=
+            if ! git diff --name-only HEAD^1 HEAD | grep -E '(^|/)(Cargo\.(toml|lock)|build\.rs)$|^\.cargo/|^scripts/build-|^launcher/src-tauri/|^\.github/workflows/release\.yml$' &&
+              ! git diff HEAD^1 HEAD -- '*.rs' | grep -E '^[+-].*(target_os|target_arch|cfg!?\((not\()?(windows|unix))'; then
+              every_os=
+            fi
+          fi
+          echo "every_os=$every_os" >> "$GITHUB_OUTPUT"
+          echo "arches=$arches" >> "$GITHUB_OUTPUT"
       - name: Note the version of this build
         if: github.event_name == 'push'
         uses: actions/upload-artifact@v7
@@ -109,7 +130,7 @@ jobs:
       fail-fast: false
       matrix:
         # ARM64 (Snapdragon laptops): built on the x64 runner with its ARM64 tools
-        arch: ${{ fromJSON(github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:all-platforms') && '["x64"]' || '["x64", "arm64"]') }}
+        arch: ${{ fromJSON(needs.version.outputs.arches || '["x64"]') }}
     env:
       OPENOMSI_VERSION: ${{ needs.version.outputs.version }}
       TARGET: ${{ matrix.arch == 'arm64' && 'aarch64-pc-windows-msvc' || 'x86_64-pc-windows-msvc' }}
@@ -395,14 +416,14 @@ jobs:
 
   macos:
     needs: version
-    if: ${{ !needs.version.outputs.built && (!inputs.only || inputs.only == 'all' || inputs.only == 'macos') }}
+    if: ${{ !needs.version.outputs.built && needs.version.outputs.every_os && (!inputs.only || inputs.only == 'all' || inputs.only == 'macos') }}
     timeout-minutes: 90
     runs-on: macos-latest
     strategy:
       fail-fast: false
       matrix:
         # Intel Macs: built on the Apple silicon runner for x86_64
-        arch: ${{ fromJSON(github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:all-platforms') && '["arm64"]' || '["arm64", "x64"]') }}
+        arch: ${{ fromJSON(needs.version.outputs.arches || '["arm64"]') }}
     env:
       OPENOMSI_VERSION: ${{ needs.version.outputs.version }}
       OPENOMSI_TARGET: ${{ matrix.arch == 'x64' && 'x86_64-apple-darwin' || 'aarch64-apple-darwin' }}
@@ -446,11 +467,11 @@ jobs:
 
   linux:
     needs: version
-    if: ${{ !needs.version.outputs.built && (!inputs.only || inputs.only == 'all' || inputs.only == 'linux') }}
+    if: ${{ !needs.version.outputs.built && needs.version.outputs.every_os && (!inputs.only || inputs.only == 'all' || inputs.only == 'linux') }}
     strategy:
       fail-fast: false
       matrix:
-        arch: ${{ fromJSON(github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:all-platforms') && '["x64"]' || '["x64", "arm64"]') }}
+        arch: ${{ fromJSON(needs.version.outputs.arches || '["x64"]') }}
     timeout-minutes: 90
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-22.04-arm' || 'ubuntu-22.04' }}
     env:
@@ -516,7 +537,7 @@ jobs:
 
   android:
     needs: version
-    if: ${{ !needs.version.outputs.built && (!inputs.only || inputs.only == 'all' || inputs.only == 'android') }}
+    if: ${{ !needs.version.outputs.built && needs.version.outputs.every_os && (!inputs.only || inputs.only == 'all' || inputs.only == 'android') }}
     timeout-minutes: 90
     runs-on: ubuntu-latest
     env:
