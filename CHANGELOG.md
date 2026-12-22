@@ -97,6 +97,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   on to the service screen instead of jumping back to the first one.
 - **Android: no "app not responding" while a drive loads**, and a fix Google Play asked for
   (intent redirection) is in.
+- **"Make them the conductor of my bus" works again**: the player list's button did nothing
+  ([#4913](https://github.com/openOMSI-org/openOMSI/issues/4913)).
 
 - **Online sessions no longer depend on Cloudflare's free quick tunnels alone**: when the address of
   a host's quick tunnel does not answer, as for everybody on 15 December 2026, the game opens a
