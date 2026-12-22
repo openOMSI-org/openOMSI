@@ -534,25 +534,21 @@ fn fs_composite(in: VsOut) -> @location(0) vec4<f32> {
     var sum = vec3<f32>(0.0);
     var wsum = 0.0;
     // (the four rays round the pixel, bilinear, those on its own surface and normal only;
-    // unnormalized dot check avoids four rsqrt calls per full-res pixel)
-    let n_px = normalize(g.xyz);
+    // branchless unnormalized dot check keeps all four texture loads issued in parallel)
+    let n_px = g.xyz / weight;
     for (var j = 0; j <= 1; j++) {
         for (var i = 0; i <= 1; i++) {
             let q = clamp(base + vec2<i32>(i, j), vec2<i32>(0), hsize - vec2<i32>(1));
             let m = textureLoad(t_meta, q, 0);
-            if (m.x <= 0.0 || abs(m.x - dist) >= tol) {
-                continue;
-            }
-            var nu = vec3<f32>(m.zw, 1.0 - abs(m.z) - abs(m.w));
-            let t = max(-nu.z, 0.0);
-            nu = vec3<f32>(nu.xy + select(vec2<f32>(t), vec2<f32>(-t), nu.xy >= vec2<f32>(0.0)), nu.z);
+            let nu_z = 1.0 - abs(m.z) - abs(m.w);
+            let t = max(-nu_z, 0.0);
+            let nu = vec3<f32>(m.zw + select(vec2<f32>(t), vec2<f32>(-t), m.zw >= vec2<f32>(0.0)), nu_z);
             let nd = dot(nu, n_px);
-            if (nd <= 0.0 || nd * nd <= 0.25 * dot(nu, nu)) {
-                continue;
-            }
+            let same_n = nd > 0.0 && nd * nd > 0.25 * dot(nu, nu);
             let k = select(1.0 - fr.x, fr.x, i == 1) * select(1.0 - fr.y, fr.y, j == 1) + 1e-3;
-            sum += textureLoad(t_hist, q, 0).rgb * k;
-            wsum += k;
+            let w = k * select(0.0, 1.0, m.x > 0.0 && abs(m.x - dist) < tol && same_n);
+            sum += textureLoad(t_hist, q, 0).rgb * w;
+            wsum += w;
         }
     }
     var l: vec3<f32>;
