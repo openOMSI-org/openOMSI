@@ -181,7 +181,6 @@ impl Ui {
         }
         let e = *k * *k * (3.0 - 2.0 * *k);
         let gap = 8.0 * s;
-        let embedded = false;
         let small_w = f.nav_rect.map_or(280.0 * s, |a| a[2] - a[0]).max(250.0 * s);
         let (small_h, big_h) = (
             52.0 * s,
@@ -203,7 +202,7 @@ impl Ui {
         self.mz.rect = Some([x0, y0, x1, y1]);
         self.mz.extent = h + gap;
         // the colours of the dark and the light look
-        let (bg, text_c, grey, track, accent, key_bg, key_text) = if v.light && !embedded {
+        let (bg, text_c, grey, track, accent, key_bg, key_text) = if v.light {
             (
                 [250, 250, 252, 250],
                 [28, 28, 34, 0],
@@ -224,48 +223,23 @@ impl Ui {
                 [237, 237, 237, 255],
             )
         };
-        // (inside the bar the small card has no plate of its own: the bar is its plate)
-        let plate = if embedded { e } else { 1.0 };
-        if plate > 0.02 {
-            self.text.shadow(
-                r,
-                scene,
-                [x0, y0, x1, y1],
-                if embedded { 8.0 * s } else { 14.0 * s },
-                20.0 * s,
-                4.0 * s,
-                ((if v.light { 50.0 } else { 80.0 }) * plate) as u8,
-            );
-            self.text.rounded(
-                r,
-                scene,
-                [x0, y0, x1, y1],
-                if embedded { 8.0 * s } else { 14.0 * s },
-                [bg[0], bg[1], bg[2], (bg[3] as f32 * plate) as u8],
-            );
-        }
+        self.text.shadow(
+            r,
+            scene,
+            [x0, y0, x1, y1],
+            14.0 * s,
+            20.0 * s,
+            4.0 * s,
+            if v.light { 50 } else { 80 },
+        );
+        self.text.rounded(r, scene, [x0, y0, x1, y1], 14.0 * s, bg);
         let pad = 12.0 * s;
         let xr = x1 - pad;
-        if embedded && e < 0.5 {
-            // (a divider, as between the bar's other parts)
-            self.text.rounded(
-                r,
-                scene,
-                [x0, y0 + 6.0 * s, x0 + 1.0, y1 - 6.0 * s],
-                0.0,
-                [120, 120, 120, 255],
-            );
-        }
         // the cover: 36 px in the small card, 88 in the full one
-        let small_art = if embedded {
-            small_h - 8.0 * s
-        } else {
-            36.0 * s
-        };
+        let small_art = 36.0 * s;
         let art = small_art + (72.0 * s - small_art) * e;
         let (ax, ay) = (
-            x0 + if embedded { 10.0 * s } else { pad }
-                + (pad - if embedded { 10.0 * s } else { pad }) * e,
+            x0 + pad,
             y0 + (small_h - small_art) * 0.5 * (1.0 - e) + 12.0 * s * e,
         );
         let cover = v.art.as_ref().map(|(k, img)| self.mz_art(r, scene, k, img));
@@ -275,7 +249,7 @@ impl Ui {
                 .text
                 .rounded(r, scene, [ax, ay, ax + art, ay + art], 0.0, key_bg),
         }
-        let tx = ax + art + (if embedded { 8.0 * s } else { 12.0 * s }) * (1.0 - e) + 12.0 * s * e;
+        let tx = ax + art + 12.0 * s * (1.0 - e) + 12.0 * s * e;
         let title = if v.title.is_empty() {
             "MileZero".to_string()
         } else {
@@ -301,15 +275,14 @@ impl Ui {
             .map_or(0.0, |t| self.text.width_raw(t, 11.0 * s) + 8.0 * s);
         // the song and the artist are one label each, growing and moving as the card opens
         let lerp = |from: f32, to: f32| from + (to - from) * e;
-        let line = (small_h - 15.0 * s) * 0.5;
-        let title_y = y0 + lerp(if embedded { line } else { 9.0 * s }, 12.0 * s);
-        let artist_y = y0 + lerp(if embedded { line } else { 27.0 * s }, 34.0 * s);
+        let title_y = y0 + lerp(9.0 * s, 12.0 * s);
+        let artist_y = y0 + lerp(27.0 * s, 34.0 * s);
         self.mz_label(
             r,
             scene,
             xr - time_w * (1.0 - e),
             &title,
-            lerp(if embedded { 12.0 } else { 13.0 }, 16.0) * s,
+            lerp(13.0, 16.0) * s,
             text_c,
             1.0,
             tx,
@@ -322,16 +295,11 @@ impl Ui {
             &artist,
             lerp(11.0, 13.0) * s,
             grey,
-            if embedded { e } else { 1.0 },
+            1.0,
             tx,
             artist_y,
         );
         if let Some(t) = &time {
-            let y = if embedded {
-                y0 + (small_h - 14.0 * s) * 0.5
-            } else {
-                y0 + 10.0 * s
-            };
             self.mz_label(
                 r,
                 scene,
@@ -341,7 +309,7 @@ impl Ui {
                 grey,
                 small,
                 xr - time_w + 8.0 * s,
-                y,
+                y0 + 10.0 * s,
             );
         }
         if !v.dj.is_empty() {
@@ -372,12 +340,9 @@ impl Ui {
         let (bx0, bx1) = (x0 + pad, xr);
         let by = y1 - 8.0 * s - 4.0 * s * e - (if e > 0.5 { 6.0 * s * e } else { 0.0 });
         let bh = 4.0 * s;
-        let bar = if embedded { e } else { 1.0 };
-        if bar > 0.3 {
-            self.text
-                .rounded(r, scene, [bx0, by, bx1, by + bh], bh * 0.5, track);
-        }
-        if ratio > 0.0 && bar > 0.3 {
+        self.text
+            .rounded(r, scene, [bx0, by, bx1, by + bh], bh * 0.5, track);
+        if ratio > 0.0 {
             self.text.rounded(
                 r,
                 scene,
