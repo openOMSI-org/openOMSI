@@ -339,6 +339,8 @@ pub struct Scene {
     pub(crate) grid_scratch: Vec<u32>,
     /// The cells with lamps in `grid_scratch`, and in `last_grid` (what the buffer holds).
     pub(crate) grid_filled: Vec<u32>,
+    /// The lights in the grid that show in the picture: where, how far they show, and the beam's level heading (zero: every way).
+    pub(crate) grid_lights: Vec<(Vec3, f32, glam::Vec2)>,
     pub(crate) grid_sent: Vec<u32>,
     /// The lamps in each cell while a grid is made, and the cells to compare.
     pub(crate) grid_counts: Vec<u8>,

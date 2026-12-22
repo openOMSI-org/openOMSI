@@ -127,6 +127,8 @@ struct PostPipelines {
 struct PassPipelines {
     /// `pipelines` are the dry weather's (pipelines/dry.rs).
     dry: bool,
+    /// The same without the lamps' code (`PIPE_UNLIT`), once made.
+    unlit: Vec<wgpu::RenderPipeline>,
     /// The `rain_free_slot`s hold the dry shading (else they share the full one).
     rain_free: bool,
     /// Single-sampled films, drawn after resolving the scene and its reflections.

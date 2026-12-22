@@ -160,6 +160,15 @@ fn picture(look: Look, wetness: f32, second: bool) -> (Vec<u8>, bool) {
             vec![material],
         );
     }
+    // (a lamp that reaches some of them)
+    scene.lights = vec![PointLight {
+        position: DVec3::new(-3.0, 4.0, -2.0),
+        radius: 3.0,
+        color: [1.0; 3],
+        intensity: 400.0,
+        mode: LightMode::Both,
+        ..Default::default()
+    }];
     let lighting = Lighting {
         classic: look == Look::Classic,
         enhanced,
@@ -199,6 +208,10 @@ fn picture(look: Look, wetness: f32, second: bool) -> (Vec<u8>, bool) {
         .render_to_image(&mut scene, 128, 128, &camera, &lighting)
         .unwrap();
     let recorded = renderer.history.main_bundles.borrow();
+    if second && enhanced {
+        let seen = recorded.as_ref().map(|b| b.unlit());
+        assert_eq!(seen, Some([true; 2]), "both kinds of surface are there");
+    }
     let taken = recorded.as_ref().is_some_and(|b| b.dry() || b.rain_free());
     (rgba, taken)
 }

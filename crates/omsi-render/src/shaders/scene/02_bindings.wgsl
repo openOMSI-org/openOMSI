@@ -22,6 +22,8 @@ override WEATHER_GLASS: bool = true;
 // Compiled out, not branched over: the weather's registers alone cost an integrated GPU a
 // fifth of its frame.
 override DRY: bool = false;
+// false: an Enhanced surface no lamp reaches (`Renderer::reached`), its registers left out.
+override LAMPS: bool = true;
 // true: a dry frame of the classic picture; false in a dry one means it is not classic.
 override CLASSIC: bool = false;
 // Multisampled cutout pipelines can turn filtered alpha directly into sample coverage.

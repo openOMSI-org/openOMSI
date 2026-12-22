@@ -680,6 +680,8 @@ impl Renderer {
             grid[base..base + LIGHT_CELL_CAP].fill(u32::MAX);
         }
         scene.grid_filled.clear();
+        scene.grid_lights.clear();
+        let exposure = self.tone.exposure.filter(|_| enhanced).map(f32::exp);
         let mut counts = std::mem::take(&mut scene.grid_counts);
         counts.clear();
         counts.resize(cells, 0);
@@ -729,10 +731,11 @@ impl Renderer {
                 continue;
             }
             let p = (l.position - ro).as_vec3();
-            let x0 = ((p.x - l.radius - origin[0]) / LIGHT_CELL).floor();
-            let x1 = ((p.x + l.radius - origin[0]) / LIGHT_CELL).floor();
-            let y0 = ((p.y - l.radius - origin[1]) / LIGHT_CELL).floor();
-            let y1 = ((p.y + l.radius - origin[1]) / LIGHT_CELL).floor();
+            let radius = exposure.map_or(l.radius, |e| shown_radius(l, e));
+            let x0 = ((p.x - radius - origin[0]) / LIGHT_CELL).floor();
+            let x1 = ((p.x + radius - origin[0]) / LIGHT_CELL).floor();
+            let y0 = ((p.y - radius - origin[1]) / LIGHT_CELL).floor();
+            let y1 = ((p.y + radius - origin[1]) / LIGHT_CELL).floor();
             if x1 < 0.0 || y1 < 0.0 || x0 >= side as f32 || y0 >= side as f32 {
                 continue;
             }
@@ -773,7 +776,15 @@ impl Renderer {
             }
             // Keep the same cell coverage and light ranking, but prepare the
             // light's invariant data once, and the Y distance once per row.
-            let radius2 = l.radius * l.radius;
+            let radius2 = radius * radius;
+            let heading = if l.beam != 0.0 {
+                l.direction.truncate().normalize_or_zero()
+            } else {
+                glam::Vec2::ZERO
+            };
+            if eye.view_proj.is_none_or(|m| sphere_in_view(&m, p, radius)) {
+                scene.grid_lights.push((p, radius, heading));
+            }
             let spot = l.direction.length_squared() > 1e-6 || classic_road_light(l);
             for y in (y0.max(0.0) as usize)..=(y1.min(side as f32 - 1.0) as usize) {
                 let row_y = origin[1] + (y as f32 + 0.5) * LIGHT_CELL;

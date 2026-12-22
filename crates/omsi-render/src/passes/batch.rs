@@ -180,6 +180,7 @@ fn opaque_items(
     exclude_texture: Option<TextureId>,
     dirt_on: bool,
     look: Look,
+    unlit: bool,
     items: &mut Vec<DrawItem>,
     blended: &mut Vec<usize>,
 ) {
@@ -191,6 +192,7 @@ fn opaque_items(
         }
         let mut has_blend = false;
         let cull = culls_back_faces(scene, inst);
+        let unlit = unlit_code(scene, inst, unlit);
         for (ri, (_, _, slot)) in scene.meshes[inst.mesh].ranges.iter().enumerate() {
             let mat_id = inst.materials.get(*slot as usize).copied().unwrap_or(0);
             let Some(mat) = scene.materials.get(mat_id) else {
@@ -214,7 +216,7 @@ fn opaque_items(
                     dirt_draw(plain, inst.vehicle_part(), dirt_on),
                     cull,
                     instance_depth_bias(inst, mat),
-                ),
+                ) | unlit,
                 mesh: inst.mesh as u32,
                 range: ri as u32,
                 material: mat_id as u32,
@@ -236,6 +238,7 @@ fn opaque_items_parts(
     exclude_texture: Option<TextureId>,
     dirt_on: bool,
     look: Look,
+    unlit: bool,
     items: &mut Vec<DrawItem>,
     blended: &mut Vec<usize>,
 ) {
@@ -250,6 +253,7 @@ fn opaque_items_parts(
             exclude_texture,
             dirt_on,
             look,
+            unlit,
             items,
             blended,
         );
@@ -263,6 +267,7 @@ fn opaque_items_parts(
             exclude_texture,
             dirt_on,
             look,
+            unlit,
             &mut i,
             &mut b,
         );
@@ -282,6 +287,7 @@ fn blended_items(
     frost_on: bool,
     dirt_on: bool,
     look: Look,
+    unlit: bool,
     items: &mut Vec<DrawItem>,
     cab_items: &mut Vec<DrawItem>,
 ) {
@@ -289,6 +295,7 @@ fn blended_items(
         let inst = &scene.instances[i];
         let cull = culls_back_faces(scene, inst);
         let vehicle = inst.vehicle_part();
+        let unlit = unlit_code(scene, inst, unlit);
         let surface_no_write = world_surface_phase(inst.render_phase) && !inst.presurface;
         let target = if rank == 2 {
             &mut *cab_items
@@ -361,7 +368,7 @@ fn blended_items(
                     dirt_draw(plain, vehicle, dirt_on),
                     cull,
                     instance_depth_bias(inst, mat),
-                ),
+                ) | unlit,
                 mesh: inst.mesh as u32,
                 range: ri as u32,
                 material: mat_id as u32,
@@ -390,7 +397,9 @@ impl Renderer {
         let dirt_on =
             self.vehicle_dirt.list.borrow().iter().any(|v| v.any()) || f.lighting.wetness > 0.0;
         let dry = f.enhanced && panes_dry(f.lighting.wetness, f.lighting.condensation);
-        let rain_free_set = self.main_pass(f).rain_free;
+        let main_set = self.main_pass(f);
+        let rain_free_set = main_set.rain_free;
+        let unlit_set = !main_set.unlit.is_empty();
         let mut items: Vec<DrawItem> = Vec::new();
         let has_presurface = visible
             .iter()
@@ -488,6 +497,7 @@ impl Renderer {
                     exclude_texture,
                     dirt_on,
                     look,
+                    unlit_set,
                     &mut items,
                     &mut blended,
                 );
@@ -532,6 +542,7 @@ impl Renderer {
                     f.with_overlays && f.lighting.glass_frost > 0.001,
                     dirt_on,
                     look,
+                    unlit_set,
                     &mut items,
                     &mut cab_items,
                 );
@@ -1057,6 +1068,14 @@ impl MainBundles {
         self.mode.5
     }
 
+    pub(crate) fn unlit(&self) -> [bool; 2] {
+        let batches = self.parts.iter().flat_map(|(b, ..)| b);
+        batches.fold([false; 2], |mut seen, b| {
+            seen[(b.pipe & PIPE_UNLIT != 0) as usize] = true;
+            seen
+        })
+    }
+
     pub(crate) fn rain_free(&self) -> bool {
         let mut batches = self.parts.iter().flat_map(|p| &p.0);
         batches.any(|b| rain_free_slot(b.pipe))
@@ -1173,6 +1192,7 @@ mod tests {
             None,
             false,
             crate::pipelines::dry::Look::Plain,
+            false,
             &mut items,
             &mut blended,
         );
@@ -1378,6 +1398,7 @@ mod tests {
             None,
             false,
             crate::pipelines::dry::Look::Plain,
+            false,
             &mut a,
             &mut ab,
         );
@@ -1388,6 +1409,7 @@ mod tests {
             None,
             false,
             crate::pipelines::dry::Look::Plain,
+            false,
             &mut b,
             &mut bb,
         );

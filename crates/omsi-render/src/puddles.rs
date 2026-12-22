@@ -850,7 +850,7 @@ impl Renderer {
                     pass.draw(0..6, 0..origins.len() as u32);
                 }
                 encode_batches(&mut pass, scene, &vehicle_batches, |pipe| {
-                    &pipelines.vehicle[pipe as usize]
+                    &pipelines.vehicle[(pipe & !PIPE_UNLIT) as usize]
                 });
             }
         }

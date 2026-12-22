@@ -77,8 +77,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **More frames in dry weather, most on integrated graphics**: while it neither rains nor snows, the
   game draws with shaders that leave out the rain's and the snow's code. They are prepared in the
   background when a drive starts, so the gain can come a few seconds later. On an integrated Radeon at
-  1280x720, Vanilla went from 43 to 67 fps, Vanilla+ from 27 to 34 and Enhanced from 15 to 17; on an
-  RX 7900 XT, Enhanced at 1440p went from 324 to 397 fps. The picture is meant to be the same.
+  1280x720, Vanilla went from 43 to 67 fps, Vanilla+ from 27 to 34 and Enhanced from 15 to 19; on an
+  RX 7900 XT, Enhanced at 1440p went from 324 to 375 fps. The picture is meant to be the same.
 - **Phones: a light mode for slow chips** (*Light mode*: Auto, On, Off). On Auto, a phone that
   cannot hold its frame rate gets it from the next drive: a lower render scale, cheaper roads and
   decals, no sun shadows and a shorter view distance while driving. On a Mali-G57 phone the drive
@@ -90,6 +90,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Android (Google Play): the game's files go in `Android/data/<package>/files`**, where the
   system no longer refuses textures copied from a computer. An existing install in `Android/media`
   keeps working until it is moved (its `README.txt` says how).
+- **More frames by day in Enhanced**: surfaces that no lamp reaches leave the lamps' work out, and by day
+  a headlamp counts only as far as its light can be seen. Most helped are integrated graphics.
 - **More frames at night in Vanilla and Vanilla+**: each lamp takes less work per pixel. On an integrated
   Radeon at 1280x720, a night drive in Vanilla went from 27 to 33 fps.
 - **More frames in the rain in Vanilla and Vanilla+**: only what the rain wets is drawn with the wet

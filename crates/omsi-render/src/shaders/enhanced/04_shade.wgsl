@@ -994,7 +994,10 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     }
     let map_lighting = !(material.params.y > 0.2 && material.params.y < 0.3);
     let reflect_ground = (reflective_env || glass) && !traced;
-    let lamps = lamp_light(in.world, n, v, sf_lit, thin, !capture, film, dot(geo_n, v) < 0.0 && !is_water, map_lighting, reflect_ground);
+    var lamps = vec3<f32>(0.0);
+    if (LAMPS) {
+        lamps = lamp_light(in.world, n, v, sf_lit, thin, !capture, film, dot(geo_n, v) < 0.0 && !is_water, map_lighting, reflect_ground);
+    }
     // [interiorlight]: OMSI adds its lamps' light to the lit meshes whatever the daylight,
     // so a switched-on saloon is brighter by day as well and only stands out more at night.
     // Taken as a lamp against the daylight exposure it vanished by day altogether.
@@ -1008,7 +1011,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // walls: a bus's windows and paint under a street lamp show the lit street, the ones on
     // an unlit road stay dark. (Not through the photo's structure: its bright rows are the
     // day's sky, which the lamps do not light.)
-    if ((reflective_env || glass) && !traced) {
+    if (LAMPS && (reflective_env || glass) && !traced) {
         let lit_round = lamp_ground * (1.0 - open);
         reflection = reflection + lit_round * refl_f * (1.0 - cab_view);
     }

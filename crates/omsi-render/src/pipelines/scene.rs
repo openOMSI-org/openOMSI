@@ -310,6 +310,7 @@ impl SceneBase {
         .chain((!weather_glass).then_some(("WEATHER_GLASS", 0.0)))
         .chain(self.dry.map(|_| ("DRY", 1.0)))
         .chain((self.dry == Some(super::dry::Look::Classic)).then_some(("CLASSIC", 1.0)))
+        .chain((self.dry == Some(super::dry::Look::Unlit)).then_some(("LAMPS", 0.0)))
         .chain(self.trees.iter().copied())
         .collect();
         if crate::gl_backend() {

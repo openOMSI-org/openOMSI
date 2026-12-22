@@ -192,3 +192,41 @@ fn full_cell_eviction_keeps_classic_road_lights_ahead_of_map_lamps() {
     assert_eq!(reds[VANILLA_CELL_CAP - 1], 0.9);
     assert!(reds[..VANILLA_CELL_CAP - 1].iter().all(|&r| r == 0.2));
 }
+
+/// By day a headlamp's cells end where its light no longer shows; at night it keeps its range.
+/// What lies behind the lamp or past that range takes the shading without lamps.
+#[test]
+fn daylight_shortens_a_headlamps_reach() {
+    let lamp = PointLight {
+        position: DVec3::ZERO,
+        radius: 60.0,
+        color: [1.0; 3],
+        intensity: 600.0,
+        direction: Vec3::Y,
+        beam: 1.0,
+        mode: LightMode::Enhanced,
+        ..Default::default()
+    };
+    let reach = |exposure| crate::lighting::shown_radius(&lamp, exposure);
+    assert_eq!(reach(100.0), 60.0);
+    assert!(reach(0.1) < 15.0 && reach(0.1) > 5.0);
+    let street = PointLight { beam: 0.0, ..lamp };
+    assert_eq!(crate::lighting::shown_radius(&street, 0.1), 60.0);
+
+    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+    descriptor.backends = wgpu::Backends::NOOP;
+    descriptor.backend_options.noop = wgpu::NoopBackendOptions { enable: true };
+    let renderer = pollster::block_on(Renderer::new_with(
+        &wgpu::Instance::new(descriptor),
+        None,
+        Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+        RenderOptions::default(),
+    ))
+    .expect("noop renderer");
+    let mut scene = renderer.new_scene();
+    scene.lights = vec![lamp];
+    renderer.prepare_lights(&mut scene, &LightEye::at(Vec3::ZERO), true, false);
+    let reaches = |y, r| lamp_reaches(&scene, Vec3::new(0.0, y, 0.0), r);
+    assert!(reaches(30.0, 1.0) && reaches(65.0, 6.0) && reaches(-2.0, 3.0));
+    assert!(!reaches(65.0, 4.0) && !reaches(-5.0, 3.0));
+}

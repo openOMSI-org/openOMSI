@@ -14,7 +14,7 @@ pub(crate) struct DryShading {
     scene: SceneBase,
     msaa: u32,
     format: wgpu::TextureFormat,
-    sets: [Set; 3],
+    sets: [Set; 4],
     /// The full sets with the dry shading in the `rain_free_slot`s: classic and plain, each
     /// without and with the puddles' reflections.
     rain_sets: [Set; 4],
@@ -26,6 +26,8 @@ pub(crate) enum Look {
     Classic,
     Plain,
     Enhanced,
+    /// Enhanced where no lamp reaches.
+    Unlit,
 }
 
 impl Look {
@@ -119,7 +121,17 @@ impl DryShading {
     ) -> Option<&PassPipelines> {
         let (scene, device, full) = (self.scene.clone(), device.clone(), full.clone());
         let (msaa, format) = (self.msaa, self.format);
-        self.sets[look as usize].get(move || make(scene, &device, &full, msaa, format, look))
+        let dry = self.sets[look as usize].get({
+            let (scene, device) = (scene.clone(), device.clone());
+            move || make(scene, &device, &full, msaa, format, look)
+        })?;
+        if look != Look::Enhanced {
+            return Some(dry);
+        }
+        let base = dry.clone();
+        self.sets[Look::Unlit as usize]
+            .get(move || make_unlit(scene, &device, &base, msaa))
+            .or(Some(dry))
     }
 
     /// `full` with the dry shading for the surfaces the rain leaves alone, once it is made.
@@ -143,6 +155,13 @@ impl DryShading {
         let _ = self.sets[look as usize]
             .made
             .set(p.expect("the dry shading"));
+        if look == Look::Enhanced {
+            let dry = self.sets[look as usize].made.get().unwrap();
+            let p = make_unlit(self.scene.clone(), device, dry, self.msaa);
+            let _ = self.sets[Look::Unlit as usize]
+                .made
+                .set(p.expect("the unlit shading"));
+        }
     }
 
     #[cfg(test)]
@@ -167,6 +186,28 @@ impl DryShading {
             .made
             .set(p.expect("the rainy shading"));
     }
+}
+
+fn make_unlit(
+    mut scene: SceneBase,
+    device: &wgpu::Device,
+    dry: &PassPipelines,
+    msaa: u32,
+) -> Option<PassPipelines> {
+    scene.dry = Some(Look::Unlit);
+    let mut own: Vec<Made> = Vec::new();
+    for i in (0..SceneBase::PIPELINES).filter(|&i| own_shader(i, true, "fs_enhanced")) {
+        own.push(Some(crate::gpu::optional_pipeline(
+            device,
+            "the unlit shading",
+            || scene.pipeline_at_for(device, HDR_FORMAT, "fs_enhanced", msaa, i, rt_gbuf(), false),
+        )?));
+    }
+    let unlit = take_scene(&mut own.into_iter(), false, "fs_enhanced");
+    Some(PassPipelines {
+        unlit,
+        ..dry.clone()
+    })
 }
 
 fn rain_set(look: Look, reflections: bool) -> usize {

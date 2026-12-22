@@ -365,7 +365,9 @@ impl Renderer {
                 multiview_mask: None,
             });
             pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
-            encode_batches(&mut pass, scene, rain_batches, |pipe| &pipes[pipe as usize]);
+            encode_batches(&mut pass, scene, rain_batches, |pipe| {
+                &pipes[(pipe & !PIPE_UNLIT) as usize]
+            });
         }
     }
 

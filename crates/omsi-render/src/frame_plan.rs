@@ -394,8 +394,11 @@ pub(crate) const PIPE_PLAIN: u8 = 4;
 /// The bit of a pipeline code for the shading with the road dirt on vehicle parts.
 pub(crate) const PIPE_DIRT: u8 = 8;
 
+/// The bit for the shading without the lamps' code (`PassPipelines::unlit`).
+pub(crate) const PIPE_UNLIT: u8 = 128;
+
 pub(crate) fn pipe_kind(pipe: u8) -> u8 {
-    pipe / 16
+    (pipe & !PIPE_UNLIT) / 16
 }
 
 /// Whether `pipe` is the slot of the rich shading without the panes' weather (`WEATHER_GLASS`):
@@ -467,6 +470,9 @@ pub(crate) fn plain_material(kind: u8, material: &Material, look: Look) -> bool 
 
 /// The pipeline of a main-pass batch (`DrawItem::pipe`).
 pub(crate) fn main_pipeline(pp: &PassPipelines, pipe: u8) -> &wgpu::RenderPipeline {
+    if pipe & PIPE_UNLIT != 0 {
+        return &pp.unlit[(pipe & !PIPE_UNLIT) as usize];
+    }
     &pp.pipelines[pipe as usize]
 }
 

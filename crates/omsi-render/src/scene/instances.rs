@@ -73,6 +73,7 @@ impl Renderer {
             last_grid: Vec::new(),
             grid_scratch: Vec::new(),
             grid_filled: Vec::new(),
+            grid_lights: Vec::new(),
             grid_sent: Vec::new(),
             grid_counts: Vec::new(),
             grid_strength: Vec::new(),
