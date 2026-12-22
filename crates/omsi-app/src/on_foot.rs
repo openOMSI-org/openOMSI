@@ -1022,9 +1022,11 @@ impl App {
             let Some(h) = self.session.humans.as_mut() else {
                 return;
             };
-            let wheel = own.and_then(|p| {
-                let floor = h.driver_floor(&p.vehicle)?;
-                h.vehicle_cabin_world(&p.vehicle, floor)
+            // (without a cabin to go by, the wheel is where they stand)
+            let wheel = own.map(|p| {
+                h.driver_floor(&p.vehicle)
+                    .and_then(|floor| h.vehicle_cabin_world(&p.vehicle, floor))
+                    .unwrap_or(pos)
             });
             // (any bus: the own, a timetable bus, another player's)
             match h.place_looked_at(bus, pos, look, wheel, 2.5) {

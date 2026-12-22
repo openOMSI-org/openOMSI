@@ -130,6 +130,9 @@ mod seat_clearance_tests {
     }
 }
 
+/// Where the driver sits (the hip, bus frame) in a cabin that gives no driver's position.
+pub(super) const DRIVER_SEAT: Vec3 = Vec3::new(-0.8, 4.5, 1.0);
+
 impl PeopleSim {
     /// Put avatar `key` where `cmd` says (made on its first call, of figure `kind`).
     pub fn avatar(&mut self, key: u32, world: &dyn World, cmd: AvatarCmd, kind: u64) {
@@ -292,7 +295,7 @@ impl PeopleSim {
             .driver_positions
             .first()
             .map(|d| Vec3::from(d.pos))
-            .unwrap_or(Vec3::new(-0.8, 4.5, 1.0));
+            .unwrap_or(DRIVER_SEAT);
         let door = cabin
             .entries
             .iter()
@@ -568,7 +571,7 @@ impl PeopleSim {
             .driver_positions
             .first()
             .map(|d| Vec3::from(d.pos))
-            .unwrap_or(Vec3::new(-0.8, 4.5, 1.0));
+            .unwrap_or(DRIVER_SEAT);
         // the driver's position is the hip, half a metre over the cab floor: a double
         // decker's upper deck lies straight over the cab and was as near in plan, and the
         // driver who got up stood in the roof over the windscreen

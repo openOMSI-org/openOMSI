@@ -1,6 +1,7 @@
 //! Which place in a bus a walker sits down on: the one they look at (#4984).
 
 use super::{BusId, PeopleSim};
+use crate::VehicleInstance;
 use glam::{DVec3, Vec3};
 
 /// Where a walker in a bus looks from, and which way.
@@ -91,11 +92,16 @@ impl PeopleSim {
         pick(look, feet, &places)
     }
 
-    /// The floor under the driver's seat of vehicle `v` (bus frame).
-    pub fn driver_floor(&mut self, v: &crate::VehicleInstance) -> Option<Vec3> {
-        let seat = Vec3::from(self.cabin_for(v)?.data.driver_positions.first()?.pos);
-        // (the driver's position is the hip, half a metre over the cab floor)
-        Some(seat - Vec3::Z * 0.5)
+    /// The floor under the driver's seat of vehicle `v` (bus frame). A cabin that gives no
+    /// driver's position has it beside the spot where its driver stands up.
+    pub fn driver_floor(&mut self, v: &VehicleInstance) -> Option<Vec3> {
+        let cabin = self.cabin_for(v)?;
+        if let Some(seat) = cabin.data.driver_positions.first() {
+            // (the driver's position is the hip, half a metre over the cab floor)
+            return Some(Vec3::from(seat.pos) - Vec3::Z * 0.5);
+        }
+        let stand = self.driver_stand(v)?;
+        Some(Vec3::new(super::avatar::DRIVER_SEAT.x, stand.y, stand.z))
     }
 }
 
@@ -165,5 +171,50 @@ mod tests {
         near(0.0, 0.0, DVec3::Y);
         near(90.0, 0.0, DVec3::X);
         near(0.0, -90.0, -DVec3::Z);
+    }
+
+    /// A bus with an aisle whose cabin file holds `cabin`, and its people.
+    fn bus(tag: &str, cabin: &str) -> (VehicleInstance, PeopleSim) {
+        let dir =
+            std::env::temp_dir().join(format!("omsi-driver-floor-{tag}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let write = |name: &str, text: &str| std::fs::write(dir.join(name), text).unwrap();
+        write(
+            "test.bus",
+            "[model]\nmodel.cfg\n[passengercabin]\ncabin.cfg\n[paths]\npaths.cfg\n",
+        );
+        write("model.cfg", "");
+        write(
+            "paths.cfg",
+            "[pathpnt]\n0\n5\n0.4\n[pathpnt]\n0\n-3\n0.4\n[pathlink]\n0\n1\n",
+        );
+        write("cabin.cfg", cabin);
+        let ty = crate::VehicleType::load(&dir, &dir.join("test.bus")).unwrap();
+        let v = VehicleInstance::new(ty.into(), crate::VehicleHost::new(Default::default()));
+        let mut people = PeopleSim::new(&dir, 0);
+        // (the cabin is read from its files here)
+        assert!(people.cabin_for(&v).is_some());
+        std::fs::remove_dir_all(&dir).ok();
+        (v, people)
+    }
+
+    #[test]
+    fn a_cabin_without_a_drivers_position_still_has_the_wheel() {
+        let given = "[entry]\n0\n[drivpos]\n-0.7\n5.2\n0.9\n0.45\n0\n";
+        for (tag, cabin, want) in [
+            ("given", given, Vec3::new(-0.7, 5.2, 0.4)),
+            ("none", "[entry]\n0\n", Vec3::new(-0.8, 5.0, 0.4)),
+        ] {
+            let (v, mut people) = bus(tag, cabin);
+            let floor = people.driver_floor(&v).expect("the driver's place");
+            assert!((floor - want).length() < 1e-4, "{tag}: {floor}");
+            // standing in the aisle beside it, looking at it
+            let (feet, floor) = (DVec3::new(0.0, 5.0, 0.4), floor.as_dvec3());
+            let eye = feet + DVec3::Z * 1.62;
+            let dir = (floor + DVec3::Z * SEAT_MIDDLE - eye).normalize();
+            let place =
+                people.place_looked_at(BusId::Player, feet, Look { eye, dir }, Some(floor), 2.5);
+            assert_eq!(place, Some(Place::Wheel), "{tag}");
+        }
     }
 }
