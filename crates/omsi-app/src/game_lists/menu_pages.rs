@@ -69,7 +69,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
     let later = "Takes effect when the game starts the next time";
     let mode = session_mode(app);
     let shown = |key: &str| shown_in_mode(mode, key);
-    let game: Vec<(String, String)> = vec![
+    let mut game: Vec<(String, String)> = vec![
         switch_row(app, "navigator", "Navigator", "Enables/Disables the Minimap"),
         switch_row(app, "nav_ai", "AI vehicles on the map", "Shows/hides the other (AI) vehicles on the Minimap and the city map"),
         switch_row(app, "nav_ai_cars", "Cars on the map too", "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars").filter(|_| s.nav_ai),
@@ -80,6 +80,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "nav_widget", "Navigator as a widget", "Drag the Minimap anywhere and change its size at its bottom right corner"),
         switch_row(app, "nav_dynamic_arrows", "Dynamic route arrows", "Shows OMSI 2's route arrows over the road"),
         switch_row(app, "nav_map_arrows", "Map-placed route arrows", ""),
+        slider_row(app, "nav_size", "Navigator size", "", &pct),
         pick("navigator_corner", "Corner", later),
         switch_row(app, "get_up", "Ability to get up (Ctrl+Shift+G)", "Allows you to get out of the car and explore the world"),
         switch_row(app, "coll_objects", "Collisions with objects", "Enables/disables collisions with objects such as buildings, streetlights, etc."),
@@ -106,22 +107,14 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "announce_approach", "…the next stop on the way in", "A city that announces before the stop rather than when pulling out: the next stop's recording is played a distance before it, once a stop").filter(|_| s.auto_announce),
         slider_row(app, "announce_approach_m", "Approach distance", "How far before the stop the approach announcement plays; two stops closer together than twice this announce halfway between them", &|v| format!("{v:.0} m")).filter(|_| s.auto_announce && s.announce_approach),
         pick("boarding", "Boarding", "How passengers get their tickets"),
+        switch_row(app, "rear_door_boarding", "Rear door boarding", "Passengers get in at the rear and middle doors too: each walks to the nearest door on their side of the bus and asks for it, instead of queueing at the front. Open that door as usual (its key, all doors, or the door release)"),
         pick("standing_chance", "Standing passengers", "The chance a passenger stands although a seat is free"),
         pick("maintenance", "Maintenance", later),
-        pick("ai_unsched_factor", "Random traffic", later),
-        pick("ai_traffic_00", "Traffic at 00:00", later),
-        pick("ai_traffic_06", "Traffic at 06:00", later),
-        pick("ai_traffic_09", "Traffic at 09:00", later),
-        pick("ai_traffic_15", "Traffic at 15:00", later),
-        pick("ai_traffic_18", "Traffic at 18:00", later),
-        pick("ai_max_scheduled", "Timetable vehicles", later),
-        pick("ai_max_parked", "Parked cars", later),
-        pick("ai_max_humans", "People at once", later),
-        pick("parked_buses_drawn", "Parked buses on a server", "How many of the buses parked near you are drawn; fewer take less memory"),
     ]
         .into_iter()
         .flatten()
         .collect();
+    game.extend(traffic_rows(app, &file, later));
     let mut graphics: Vec<(String, String)> = vec![
         pick("graphics", "Graphics", later),
         preset_row(&file, "Quality preset", "Sets the graphics mode and most of the options at once, from Low (Vanilla) to Ultra (Enhanced with everything on)"),
@@ -138,6 +131,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "ssao_cheap", "Lightweight ambient occlusion (SSAO)", "Takes effect when the game starts the next time").filter(|_| shown("ssao") && s.ssao && !s.ray_tracing()),
         switch_row(app, "auto_lighten", "Lighten the picture when the card is slow", "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate"),
         pick("shadow_casters", "Shadows cast by", later).filter(|_| s.shadows),
+        pick("shadow_distance", "Shadow distance", later).filter(|_| s.shadows),
         switch_row(app, "detail_textures", "Detail texturing up close", "The ground and large walls get fine grain when close").filter(|_| shown("detail_textures")), switch_row(app, "ground_bump", "Ground bump from texture", "Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass").filter(|_| shown("ground_bump")),
         slider_row(app, "brightness", "Brightness", "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look", &|v| format!("{:.0} %", v * 100.0)),
         slider_row(app, "night_brightness", "Night brightness", "Enhanced graphics: how much brighter the night is shown", &|v| if v < 0.01 { "Off".to_string() } else { format!("+{v:.2}") }).filter(|_| shown("night_brightness")), slider_row(app, "nightmap_glow", "Nightmap glow", "Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps", &|v| if v < 0.01 { "Off".to_string() } else { format!("{v:.2}") }).filter(|_| shown("nightmap_glow")),
@@ -299,7 +293,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
             .flatten(),
         );
     }
-    let controls: Vec<(String, String)> = vec![
+    let mut controls: Vec<(String, String)> = vec![
         pick("drive_keys", "Driving keys", "Which keys drive the vehicle"),
         switch_row(app, "mouse", "Steering with the mouse", "Steer and control the pedals using the mouse"),
         switch_row(app, "mouse_right", "A right click ends the mouse steering", "As in OMSI; off: the right button only looks round"),
@@ -312,7 +306,6 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "steering_linear", "Steering linearity (keys at OMSI's steady pace)", "Keyboard steering at OMSI's steady pace"),
         switch_row(app, "old_steering", "Old Steering (the wheel stays, turn it back yourself)", "The wheel stays where the keys left it"),
         switch_row(app, "red_steer_spd", "Dynamic steering (slower keys at speed, OMSI's redSteerSpd)", "The steering keys act slower at speed"),
-        (crate::platform::MOBILE || app.input.touch.enabled).then(|| switch_row(app, "touch_steer_calm", "Calmer screen wheel at speed", "The screen wheel and tilt steering turn the bus less the faster it goes")).flatten(),
         switch_row(app, "ff", "Force feedback and vibration", "Enable force feedback for the steering wheel and vibration for controllers"),
         switch_row(app, "ff_invert", "Invert force feedback by default", "For wheels without a saved direction"),
         slider_row(app, "wheel_range", "Wheel rotation", "The steering wheel's own rotation, lock to lock", &|v| format!("{v:.0}°")),
@@ -330,6 +323,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         .into_iter()
         .flatten()
         .collect();
+    controls.extend(touch_control_rows(app, &file));
     let interface: Vec<(String, String)> = vec![
         pick("language", "Language", "The language of the game's interface"),
         pick("ui_theme", "Interface theme", "The colours used by the game's interface, map and pause menu"),
@@ -1279,6 +1273,61 @@ fn triple_rows(app: &App) -> Vec<Option<(String, String)>> {
             &|v| format!("{v:.0} mm"),
         ),
     ]
+}
+
+fn traffic_rows(app: &App, file: &serde_json::Value, later: &str) -> Vec<(String, String)> {
+    let pick = |key: &str, name: &str, desc: &str| select_row(file, key, name, desc);
+    let pct = |v: f32| format!("{:.0} %", v * 100.0);
+    [
+        pick("ai_unsched_factor", "Random traffic", later),
+        pick("ai_traffic_00", "Traffic at 00:00", later),
+        pick("ai_traffic_06", "Traffic at 06:00", later),
+        pick("ai_traffic_09", "Traffic at 09:00", later),
+        pick("ai_traffic_15", "Traffic at 15:00", later),
+        pick("ai_traffic_18", "Traffic at 18:00", later),
+        slider_row(app, "ai_reaction", "AI reaction time", "", &pct),
+        slider_row(app, "ai_honk_factor", "AI horn patience", "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing", &pct),
+        pick("ai_max_scheduled", "Timetable vehicles", later),
+        pick("ai_max_parked", "Parked cars", later),
+        pick("ai_max_humans", "People at once", later),
+        pick("parked_buses_drawn", "Parked buses on a server", "How many of the buses parked near you are drawn; fewer take less memory"),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+fn touch_control_rows(app: &App, file: &serde_json::Value) -> Vec<(String, String)> {
+    if !crate::platform::MOBILE && !app.input.touch.enabled {
+        return Vec::new();
+    }
+    let pct = |v: f32| format!("{:.0} %", v * 100.0);
+    [
+        switch_row(
+            app,
+            "touch_steer_calm",
+            "Calmer screen wheel at speed",
+            "The screen wheel and tilt steering turn the bus less the faster it goes",
+        ),
+        slider_row(app, "touch_pedal_length", "Pedal length", "", &pct),
+        slider_row(
+            app,
+            "touch_pedal_deadzone",
+            "Pedal rest zone (a finger at the foot presses nothing)",
+            "",
+            &pct,
+        ),
+        select_row(file, "touch_door_mode", "Door buttons", ""),
+        switch_row(
+            app,
+            "touch_on_foot_hud",
+            "Keep vehicle controls while walking",
+            "",
+        ),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 fn touch_camera_rows(app: &App) -> Vec<(String, String)> {

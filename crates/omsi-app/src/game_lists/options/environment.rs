@@ -108,6 +108,42 @@ pub(super) fn option_set_environment(
             app.settings.vol_radio = (v * 100.0).round() / 100.0;
             Some(("vol_radio", app.settings.vol_radio.to_string()))
         }
+        // (these two are percents in the file)
+        "ai_reaction" => {
+            app.settings.ai_reaction = v.clamp(0.25, 2.0);
+            if let Some(t) = app.session.traffic.as_mut() {
+                t.reaction_factor = app.settings.ai_reaction;
+            }
+            Some(("ai_reaction", format!("{:.0}", v * 100.0)))
+        }
+        "ai_honk_factor" => {
+            app.settings.ai_honk_factor = v.clamp(0.25, 4.0);
+            if let Some(t) = app.session.traffic.as_mut() {
+                t.honk_factor = app.settings.ai_honk_factor;
+            }
+            Some(("ai_honk_factor", format!("{:.0}", v * 100.0)))
+        }
+        "nav_size" => {
+            app.settings.nav_size = (v * 100.0).round() / 100.0;
+            if let Some(n) = app.menus.navigator.as_mut() {
+                n.size = app.settings.nav_size;
+            }
+            Some(("nav_size", app.settings.nav_size.to_string()))
+        }
+        "touch_pedal_length" => {
+            app.settings.touch_pedal_length = (v * 100.0).round() / 100.0;
+            Some((
+                "touch_pedal_length",
+                app.settings.touch_pedal_length.to_string(),
+            ))
+        }
+        "touch_pedal_deadzone" => {
+            app.settings.touch_pedal_deadzone = (v * 100.0).round() / 100.0;
+            Some((
+                "touch_pedal_deadzone",
+                app.settings.touch_pedal_deadzone.to_string(),
+            ))
+        }
         _ => set_graphics_brightness(app, verb, v),
     }
 }
@@ -122,6 +158,8 @@ pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
         "touch_camera_arrows" => s.touch_camera_mode != "drag",
         "touch_camera_return" => s.touch_camera_return,
         "touch_steer_calm" => s.touch_steer_calm,
+        "touch_on_foot_hud" => s.touch_on_foot_hud,
+        "rear_door_boarding" => s.rear_door_boarding,
         "metar_sun_sync" => s.metar_sun_sync,
         "notes_tickets_right" => s.notes_tickets_right,
         "window_frost" => s.window_frost,
@@ -164,6 +202,17 @@ pub(super) fn toggle_set_more(
         "touch_steer_calm" => {
             app.settings.touch_steer_calm = on;
             Some(("touch_steer_calm", bit))
+        }
+        "touch_on_foot_hud" => {
+            app.settings.touch_on_foot_hud = on;
+            Some(("touch_on_foot_hud", bit))
+        }
+        "rear_door_boarding" => {
+            app.settings.rear_door_boarding = on;
+            if let Some(h) = app.session.humans.as_mut() {
+                h.rear_door_boarding = on;
+            }
+            Some(("rear_door_boarding", bit))
         }
         "arrow_look_stays" => {
             app.settings.arrow_look_stays = on;
@@ -215,6 +264,11 @@ pub(super) fn option_now_more(app: &App, verb: &str) -> Option<f32> {
         "vol_announce" => s.vol_announce,
         "vol_own_bus" => s.vol_own_bus,
         "vol_radio" => s.vol_radio,
+        "ai_reaction" => s.ai_reaction,
+        "ai_honk_factor" => s.ai_honk_factor,
+        "nav_size" => app.menus.navigator.as_ref().map_or(s.nav_size, |n| n.size),
+        "touch_pedal_length" => s.touch_pedal_length,
+        "touch_pedal_deadzone" => s.touch_pedal_deadzone,
         _ => return None,
     })
 }

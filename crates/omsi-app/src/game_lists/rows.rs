@@ -135,6 +135,11 @@ pub(super) fn steps_of(verb: &str) -> Option<Vec<f32>> {
         // (#4033: how far before the stop the approach announcement plays: 20 m .. 500 m)
         "announce_approach_m" => (2..=50).map(|n| n as f32 * 10.0).collect(),
         "volume" => (0..=100).map(|v| v as f32 / 100.0).collect(),
+        "ai_reaction" => (5..=40).map(|v| v as f32 * 0.05).collect(),
+        "ai_honk_factor" => (5..=80).map(|v| v as f32 * 0.05).collect(),
+        "nav_size" => (12..=40).map(|v| v as f32 * 0.05).collect(),
+        "touch_pedal_length" => (16..=32).map(|v| v as f32 * 0.05).collect(),
+        "touch_pedal_deadzone" => (0..=40).map(|v| v as f32 * 0.01).collect(),
         "led_glow" => (0..16).map(|v| v as f32).collect(),
         "night_brightness" => (0..=12).map(|v| v as f32 * 0.25).collect(),
         "nightmap_glow" => (0..=16).map(|v| v as f32 * 0.25).collect(),
