@@ -168,6 +168,25 @@ fn a_phones_settings_reach_every_page_and_leave_the_height_to_the_rows() {
 }
 
 #[test]
+fn an_open_drop_down_keeps_taps_from_the_pages_under_it() {
+    let (rail, rows) = (menu(), rows());
+    let v = view(&rail, Some(&rows), true);
+    for size in ACROSS {
+        let mut answered = 0;
+        for y in (54..size.1 as i32).step_by(12) {
+            let mut sh = shell(navigation::Category::Home);
+            // (a drop-down lies over a field drawn the frame before)
+            tap(&mut sh, &v, size, None);
+            tap(&mut sh, &v, size, Some(Vec2::new(size.0 * 0.2, y as f32)));
+            let its = |a: &Action| matches!(a, Action::Dropdown(_) | Action::CloseDropdown);
+            assert!(sh.actions.iter().all(its), "y {y} at {size:?}");
+            answered += sh.actions.len();
+        }
+        assert!(answered > 0, "{size:?}");
+    }
+}
+
+#[test]
 #[ignore = "Requires a graphics adapter and OPENOMSI_PAUSE_PREVIEW output directory"]
 fn phone_write_preview() {
     let out = std::path::PathBuf::from(

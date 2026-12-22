@@ -126,6 +126,13 @@ impl App {
             u = u.min(w / (2.0 * (side + 67.0) + 28.0)).max(dpi * 0.7);
         }
         let pad = 14.0 * u;
+        let t = &mut self.input.touch;
+        // (none of them takes a finger unless it is laid out again below)
+        t.driving = false;
+        t.wheel_r = 0.0;
+        for r in [&mut t.throttle_r, &mut t.brake_r, &mut t.clutch_r] {
+            *r = Rect::default();
+        }
         if self.photo.is_some() {
             self.touch_photo_layout(w, h, pad, u);
             return;
@@ -134,12 +141,6 @@ impl App {
         t.u = u;
         t.size = (w, h);
         t.top_gap = None;
-        // (none of them takes a finger unless it is laid out again below)
-        t.driving = false;
-        t.wheel_r = 0.0;
-        for r in [&mut t.throttle_r, &mut t.brake_r, &mut t.clutch_r] {
-            *r = Rect::default();
-        }
         let hud = &self.settings.touch_hud;
         t.classic = [hud.classic_wheel, hud.classic_pedals];
         let mut b: Vec<Button> = Vec::new();

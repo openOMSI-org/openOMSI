@@ -352,3 +352,24 @@ fn a_finger_beside_or_under_the_wheel_turns_the_wheel_not_the_camera() {
     t.wheel_r = 0.0;
     assert!(!near(&t, 120.0, 398.0));
 }
+
+#[test]
+fn a_button_of_the_bars_can_be_put_back_after_it_was_taken_off() {
+    use super::Btn;
+    for btn in [
+        Btn::Menu,
+        Btn::Camera,
+        Btn::LookReset,
+        Btn::LookLeft,
+        Btn::LookRight,
+        Btn::Map,
+        Btn::Timetable,
+        Btn::Panel,
+        Btn::Hide,
+        Btn::ParkingBrake,
+        Btn::StopBrake,
+    ] {
+        let id = btn.id().unwrap();
+        assert!(super::editor::STANDARD.iter().any(|s| s.0 == id), "{id}");
+    }
+}

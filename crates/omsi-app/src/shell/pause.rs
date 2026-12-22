@@ -473,7 +473,15 @@ fn list_page(sh: &mut Shell, v: &PauseView, list: &ListView, page: Rect) {
     let scrolled = matches!(list.kind, MenuKind::Options | MenuKind::Sections);
     if let Some((titles, at)) = pages.filter(|_| across) {
         let side = Rect::new(body.x, body.y, (body.w * 0.27).clamp(120.0, 190.0), body.h);
+        // (an open drop-down can lie over them)
+        let input = &mut sh.ui.input;
+        let saved = (input.pressed, input.released, input.wheel);
+        if list.dropdown.is_some() {
+            (input.pressed, input.released, input.wheel) = (false, false, Vec2::ZERO);
+        }
         phone_tabs(sh, titles, *at, side);
+        let input = &mut sh.ui.input;
+        (input.pressed, input.released, input.wheel) = saved;
         let x = side.right() + 10.0;
         body = Rect::new(x, body.y, body.right() - x, body.h);
     } else if let Some((titles, at)) = pages.filter(|_| !(small && scrolled)) {

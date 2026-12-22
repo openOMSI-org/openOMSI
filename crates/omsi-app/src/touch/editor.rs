@@ -34,7 +34,7 @@ pub(super) struct Edit {
 }
 
 /// The controls the game puts on the screen by itself (the cab panel's are `cab_items`).
-const STANDARD: [(&str, &str, &str); 20] = [
+pub(super) const STANDARD: [(&str, &str, &str); 21] = [
     ("wheel", "trip_origin", "Steering wheel"),
     ("throttle", "speed", "Throttle"),
     ("brake", "stop_circle", "Brake"),
@@ -54,6 +54,7 @@ const STANDARD: [(&str, &str, &str); 20] = [
     ("look_right", "chevron_right", "Look right"),
     ("map", "map", "City map"),
     ("timetable", "departure_board", "Timetable"),
+    ("panel", "tune", "Cab panel"),
     ("hide", "visibility", "Hide the controls"),
 ];
 
@@ -403,10 +404,10 @@ impl App {
                 let standard = STANDARD.iter().find(|s| s.0 == id).map(|s| s.2);
                 standard.or_else(|| extras.iter().find(|i| i.0.id() == Some(id)).map(|i| i.2))
             })
-            .unwrap_or(match edit.selected {
-                Some(_) => "Cab panel",
-                None if edit.sure => "Tap again to reset all",
-                None => "Drag a control to move it, tap it to change it",
+            .unwrap_or(if edit.sure {
+                "Tap again to reset all"
+            } else {
+                "Drag a control to move it, tap it to change it"
             })
             .to_string();
         let bh = 42.0 * u;
