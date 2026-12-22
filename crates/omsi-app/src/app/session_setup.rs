@@ -168,6 +168,10 @@ impl SessionSetup {
                     h.money = Some(money::Money::new(&args.root, &w.global.money_system));
                 }
             }
+            // (the map's figures start being read now: begun with the first people tick, the
+            // read came too late for them and that tick took a quarter of a second)
+            h.use_map_humans(&*w.data());
+            crate::view_sync::apply_people(&mut h, &mut self.people_view, w, renderer, scene);
             if let Some(p) = self.player.as_ref() {
                 if args.riders > 0 {
                     let centre = p.vehicle.position;
