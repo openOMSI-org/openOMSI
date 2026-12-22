@@ -3236,13 +3236,10 @@ dependencies = [
 name = "omsi-serverlist"
 version = "0.1.0"
 dependencies = [
- "anyhow",
  "image",
  "log",
  "rustrict",
- "serde",
  "serde_json",
- "sha2 0.11.1",
  "ureq",
 ]
 
@@ -3332,7 +3329,6 @@ dependencies = [
  "glam",
  "hashbrown 0.17.2",
  "log",
- "omsi-cfg",
 ]
 
 [[package]]
@@ -3397,6 +3393,8 @@ dependencies = [
  "serde_json",
  "tauri",
  "tauri-build",
+ "webview2-com",
+ "windows",
 ]
 
 [[package]]

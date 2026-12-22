@@ -215,6 +215,7 @@ impl PublisherMapFixture {
         self.root.join("maps/Fixture")
     }
 
+    #[cfg(any(target_os = "macos", windows))]
     fn map_dir_named(&self, name: &str) -> PathBuf {
         self.root.join("maps").join(name)
     }
