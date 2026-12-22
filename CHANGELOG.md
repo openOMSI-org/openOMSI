@@ -69,6 +69,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Traffic jams no longer pile up**: while the cars near you stand or crawl, fewer new cars are
   added there, a lane takes no more once it is three quarters full, and jammed cars left behind out
   of range disappear after a while. Traffic comes back once the jam clears.
+- **More frames on weak processors**: on a computer, the traffic, the people and the scenery's scripts
+  now step on a thread of their own beside the drawing (*Simulation on its own thread*, on by default;
+  phones are unchanged). Settings saved by an earlier version, where the launcher had written its old
+  default, are read as on; you can switch it off again. The driver in the mirrors, the smoke and the
+  scenery's sounds cost less per frame too. The picture is the same.
 - **Phones: a light mode for slow chips** (*Light mode*: Auto, On, Off). On Auto, a phone that
   cannot hold its frame rate gets it from the next drive: a lower render scale, cheaper roads and
   decals, no sun shadows and a shorter view distance while driving. On a Mali-G57 phone the drive
