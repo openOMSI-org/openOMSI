@@ -376,21 +376,6 @@ impl PeopleSim {
         Some((bn.world(local), bn.heading_at(local)))
     }
 
-    /// The free seat of bus `bus` nearest the world point `at` (for a walker inside it).
-    pub fn seat_nearest(&self, bus: BusId, at: DVec3, reach: f64) -> Option<usize> {
-        let bn = self.last_buses.iter().find(|b| b.id == bus)?;
-        let taken = self.seats.get(&bn.id);
-        bn.cabin
-            .seats
-            .iter()
-            .enumerate()
-            .filter(|(k, s)| s.seated && !taken.and_then(|t| t.get(*k)).copied().unwrap_or(false))
-            .map(|(k, s)| (k, (bn.world(s.floor) - at).truncate().length()))
-            .filter(|(_, d)| *d < reach)
-            .min_by(|a, b| a.1.total_cmp(&b.1))
-            .map(|x| x.0)
-    }
-
     /// Where seat `seat` of bus `bus` has its floor (cabin frame).
     pub fn seat_floor(&self, bus: BusId, seat: usize) -> Option<Vec3> {
         self.last_buses.iter().find(|b| b.id == bus)?.cabin.seats.get(seat).map(|s| s.floor)
