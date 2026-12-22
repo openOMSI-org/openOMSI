@@ -1195,6 +1195,8 @@ pub(super) struct VehicleRestore {
     pub(super) bytes: u64,
     pub(super) retry_after: std::time::Instant,
     pub(super) tries: RestoreTries,
+    /// On its way back for a vehicle that came near: room on the card or not.
+    pub(super) near: bool,
 }
 
 pub(super) struct TexEntry {

@@ -4245,7 +4245,7 @@
 "Scan a QR code from another phone instead": "Skanna en QR-kod från en annan telefon i stället"
 
 "Lower texture quality to save video memory": "Sänk texturkvaliteten för att spara videominne"
-"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "På: när grafikkortet får ont om minne blir texturerna suddigare för att göra plats. Att slå på det kan hindra att videominnet tar slut på små grafikkort, till priset av suddiga texturer. Av: texturerna behåller alltid full kvalitet."
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures near you always keep their full quality; only those far away are made smaller when the card is full.": "På: när grafikkortet får ont om minne blir texturerna suddigare för att göra plats. Att slå på det kan hindra att videominnet tar slut på små grafikkort, till priset av suddiga texturer. Av: texturer nära dig behåller alltid full kvalitet; bara de långt bort görs mindre när kortet är fullt."
 "Community photo by: \"{author}\"": "Communityfoto av: ”{author}”"
 "Passenger compartment to 20 °C": "Passagerarutrymmet till 20 °C"
 "Passenger compartment set to 20 °C": "Passagerarutrymmet satt till 20 °C"

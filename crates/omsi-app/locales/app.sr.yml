@@ -4798,7 +4798,7 @@
 "Scan a QR code from another phone instead": "Umesto toga skenirajte QR kod sa drugog telefona"
 
 "Lower texture quality to save video memory": "Смањи квалитет текстура ради уштеде видео меморије"
-"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Укључено: када графичкој картици понестане меморије, текстуре постају мутније да би се ослободило место. Укључивање може спречити да слабијим графичким картицама понестане видео меморије, по цену мутних текстура. Искључено: текстуре увек задржавају пун квалитет."
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures near you always keep their full quality; only those far away are made smaller when the card is full.": "Укључено: када графичкој картици понестане меморије, текстуре постају мутније да би се ослободило место. Укључивање може спречити да слабијим графичким картицама понестане видео меморије, по цену мутних текстура. Искључено: оближње текстуре увек задржавају пун квалитет; када је картица пуна, смањују се само удаљене."
 "Community photo by: \"{author}\"": "Фотографија заједнице: „{author}“"
 "Passenger compartment to 20 °C": "Путнички простор на 20 °C"
 "Passenger compartment set to 20 °C": "Путнички простор постављен на 20 °C"

@@ -3,6 +3,30 @@
 
 use crate::*;
 
+impl Scene {
+    /// The textures of what is drawn within `radius` metres of any of `centers`.
+    pub fn textures_within(
+        &self,
+        centers: &[glam::DVec3],
+        radius: f64,
+    ) -> hashbrown::HashSet<TextureId> {
+        self.instances
+            .iter()
+            .filter(|i| {
+                let reach = radius + f64::from(i.object_radius);
+                (i.visible || i.mirror_only)
+                    && centers
+                        .iter()
+                        .any(|c| c.distance_squared(i.origin) < reach * reach)
+            })
+            .flat_map(|i| &i.materials)
+            .filter_map(|m| self.materials.get(*m))
+            .flat_map(|m| m.textures())
+            .flatten()
+            .collect()
+    }
+}
+
 impl Renderer {
     pub fn new_scene(&self) -> Scene {
         static SERIAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);

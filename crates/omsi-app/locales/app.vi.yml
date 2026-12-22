@@ -3355,7 +3355,7 @@
 "Scan a QR code from another phone instead": "Thay vào đó, quét mã QR từ điện thoại khác"
 
 "Lower texture quality to save video memory": "Giảm chất lượng texture để tiết kiệm bộ nhớ video"
-"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Bật: khi card đồ họa thiếu bộ nhớ, texture sẽ bị làm mờ đi để giải phóng chỗ. Bật có thể tránh hết bộ nhớ video trên card đồ họa nhỏ, đổi lại texture bị mờ. Tắt: texture luôn giữ chất lượng đầy đủ."
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures near you always keep their full quality; only those far away are made smaller when the card is full.": "Bật: khi card đồ họa thiếu bộ nhớ, texture sẽ bị làm mờ đi để giải phóng chỗ. Bật có thể tránh hết bộ nhớ video trên card đồ họa nhỏ, đổi lại texture bị mờ. Tắt: texture ở gần luôn giữ chất lượng đầy đủ; chỉ những texture ở xa bị thu nhỏ khi card đầy."
 "Community photo by: \"{author}\"": "Ảnh cộng đồng của: “{author}”"
 "Passenger compartment to 20 °C": "Khoang hành khách về 20 °C"
 "Passenger compartment set to 20 °C": "Đã đặt khoang hành khách về 20 °C"

@@ -98,14 +98,15 @@ impl World {
         self.gpu.lock().fast_loads = on;
     }
 
-    /// Off: no texture loses resolution to save video memory - none halved while it waits for
-    /// its compressed whole, none shrunk by the budget; upgrades still wait for the card's hard
+    /// Off: no texture near a player loses resolution to save video memory - none halved while
+    /// it waits for its compressed whole, none shrunk by the texture budget. A card over its
+    /// memory still takes from what is 150 m away or more. Upgrades wait for the card's hard
     /// room, and a real out-of-memory error turns it back on (see `react_to_out_of_memory`).
     pub fn set_texture_memory_saver(&self, on: bool) {
         self.gpu.lock().keep_whole = !on;
     }
 
-    /// Whether textures keep their full resolution whatever the memory (the saver is off).
+    /// Whether near textures keep their full resolution whatever the memory (the saver is off).
     pub fn keeps_textures_whole(&self) -> bool {
         self.gpu.lock().keep_whole
     }

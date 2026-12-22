@@ -3660,7 +3660,7 @@
 "Scan a QR code from another phone instead": "Bunun yerine başka bir telefondan QR kodu tara"
 
 "Lower texture quality to save video memory": "Video belleğinden tasarruf için doku kalitesini düşür"
-"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Açık: ekran kartının belleği azaldığında, yer açmak için dokular bulanıklaştırılır. Açmak, küçük ekran kartlarında video belleğinin tükenmesini önleyebilir, bedeli bulanık dokulardır. Kapalı: dokular her zaman tam kalitesini korur."
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures near you always keep their full quality; only those far away are made smaller when the card is full.": "Açık: ekran kartının belleği azaldığında, yer açmak için dokular bulanıklaştırılır. Açmak, küçük ekran kartlarında video belleğinin tükenmesini önleyebilir, bedeli bulanık dokulardır. Kapalı: yakındaki dokular her zaman tam kalitesini korur; kart dolduğunda yalnızca uzaktakiler küçültülür."
 "Community photo by: \"{author}\"": "Topluluk fotoğrafı: “{author}”"
 "Passenger compartment to 20 °C": "Yolcu bölmesi 20 °C"
 "Passenger compartment set to 20 °C": "Yolcu bölmesi 20 °C'ye ayarlandı"
