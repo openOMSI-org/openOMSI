@@ -318,7 +318,9 @@ impl Renderer {
         );
         // (the mirrors draw no smoke, see `encode_main_late`)
         if exclude_texture.is_none() {
-            self.prepare_smoke(scene, camera.position);
+            // (the mirrors' smoke, when they have any, is this one: then none is left out)
+            let seen = eye.view_proj.filter(|_| !self.options.mirror_particles);
+            self.prepare_smoke(scene, camera.position, seen);
         }
         // ambient occlusion only for the real picture, not for the mirrors
         // Enhanced+: the window's picture traces its sun shadow and ambient occlusion (not the

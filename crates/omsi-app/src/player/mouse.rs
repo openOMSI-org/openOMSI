@@ -157,7 +157,9 @@ impl Player {
                 continue;
             }
             let transform = self.vehicle.mesh_local_transform(i);
-            if !ray_may_hit(&self.vehicle.ty, i, &transform, o, dir, 0.0) {
+            if ray_reaches(&self.vehicle.ty, i, &transform, o, dir, 0.0)
+                .is_none_or(|t| t > nearest)
+            {
                 continue;
             }
             if let Some(t) = omsi_geometry::ray_mesh(o, dir, &mesh.data, &transform) {
@@ -173,7 +175,9 @@ impl Player {
                     continue;
                 }
                 let transform = trailer.mesh_local_transform(i);
-                if !ray_may_hit(&trailer.ty, i, &transform, o, dir, 0.0) {
+                if ray_reaches(&trailer.ty, i, &transform, o, dir, 0.0)
+                    .is_none_or(|t| t > nearest)
+                {
                     continue;
                 }
                 if let Some(t) = omsi_geometry::ray_mesh(o, dir, &mesh.data, &transform) {
@@ -324,7 +328,9 @@ impl Player {
                 continue;
             }
             let xf = self.vehicle.mesh_local_transform(i);
-            if !ray_may_hit(&self.vehicle.ty, i, &xf, o, dir, 0.0) {
+            if ray_reaches(&self.vehicle.ty, i, &xf, o, dir, 0.0)
+                .is_none_or(|t| best.is_some_and(|(b, _)| t > b))
+            {
                 continue;
             }
             if let Some(t) = omsi_geometry::ray_mesh(o, dir, &vm.data, &xf) {

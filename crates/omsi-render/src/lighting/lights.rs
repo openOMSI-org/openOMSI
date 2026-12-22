@@ -174,6 +174,19 @@ pub(crate) fn smoke_sprite(p: &SmokeParticle, ro: DVec3) -> Option<GpuCorona> {
     })
 }
 
+/// The four side planes of a picture (normals inwards, of unit length).
+pub(crate) fn picture_sides(view_proj: Mat4) -> [Vec4; 4] {
+    let (x, y, w) = (view_proj.row(0), view_proj.row(1), view_proj.row(3));
+    [w + x, w - x, w + y, w - y].map(|p| p / p.truncate().length().max(1e-12))
+}
+
+/// Whether a puff at `pos`, `d2` from the eye squared, may show between the `sides`. Its
+/// radius is its quad's corner in corona.wgsl, never under 0.002 of its distance.
+pub(crate) fn puff_in_picture(sides: &[Vec4; 4], pos: Vec3, size: f32, d2: f64) -> bool {
+    let r = size.max(d2.sqrt() as f32 * 0.002) * 1.3;
+    sides.iter().all(|p| p.dot(pos.extend(1.0)) >= -r)
+}
+
 /// The light map atlas: tiles a side and pixels a tile.
 pub const LM_ATLAS_TILES: u32 = 5;
 pub const LM_TILE_PX: u32 = 256;
@@ -973,15 +986,22 @@ impl Renderer {
     }
 
     /// Upload this frame's smoke particles, farthest first (they are blended over each other).
-    pub(crate) fn prepare_smoke(&self, scene: &mut Scene, eye: DVec3) {
+    /// `seen`: the picture's view-projection, whose sides leave out the puffs beside it.
+    pub(crate) fn prepare_smoke(&self, scene: &mut Scene, eye: DVec3, seen: Option<Mat4>) {
         let ro = scene.render_origin;
+        let sides = seen.map(picture_sides);
         // (the order is sorted as keys with the sprite's place in the list, the sprites
         // gathered after: sorting the 80-byte sprites themselves moved them about many
         // times over, for the window's picture and again for each mirror)
         let (mut sprites, mut order, mut data) = std::mem::take(&mut scene.smoke_scratch);
         sprites.clear();
         sprites.extend(scene.smoke.iter().filter_map(|p| {
-            smoke_sprite(p, ro).map(|g| (-(p.position - eye).length_squared(), g))
+            let d2 = (p.position - eye).length_squared();
+            if sides.is_some_and(|s| !puff_in_picture(&s, (p.position - ro).as_vec3(), p.size, d2))
+            {
+                return None;
+            }
+            smoke_sprite(p, ro).map(|g| (-d2, g))
         }));
         order.clear();
         order.extend(sprites.iter().enumerate().map(|(i, (d, _))| (*d, i as u32)));
