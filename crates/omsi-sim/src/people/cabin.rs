@@ -1088,13 +1088,13 @@ impl Cabin {
                     .min_by(|a, b| a.inside.distance(at).total_cmp(&b.inside.distance(at)))
                     .and_then(|d| d.point)
             };
-            if let Some(point) = nearest(&self.entries).or_else(|| nearest(&self.exits)) {
-                if !out.iter().any(|d| d.point == point) {
-                    out.push(super::access_signals::RampDoor {
-                        point,
-                        ready_var: ramp.ready_var,
-                    });
-                }
+            if let Some(point) = nearest(&self.entries).or_else(|| nearest(&self.exits))
+                && !out.iter().any(|d| d.point == point)
+            {
+                out.push(super::access_signals::RampDoor {
+                    point,
+                    ready_var: ramp.ready_var,
+                });
             }
         }
         out
