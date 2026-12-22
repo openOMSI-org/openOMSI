@@ -11,7 +11,7 @@
 //! [`VehicleInstance::update_damage`]).
 
 use super::*;
-use omsi_geometry::damage::{Dent, Glass, Scratch};
+use omsi_geometry::damage::{Dent, Glass, Scratch, pane_island};
 use omsi_model::{ParticleSystemDef, PsValue};
 use omsi_vehicle::GlassKind;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -828,13 +828,14 @@ impl VehicleInstance {
 
     /// Whether mesh `i` is glass that breaks (by its name, or the file's `[damage_glass]`).
     fn is_glass(&self, i: usize) -> bool {
-        self.glass_of(i).is_some()
+        self.glass_of(i, None).is_some()
     }
 
     /// How mesh `i` breaks, if it is glass: as the file's `[damage_glass]` says, else a
     /// windscreen (by its name, or a pane facing forward at the front) is laminated and any
-    /// other pane tempered.
-    fn glass_of(&self, i: usize) -> Option<Glass> {
+    /// other pane tempered. With `hit` (the vehicle's frame) the pane struck there decides:
+    /// all the windows of a bus may be one mesh.
+    fn glass_of(&self, i: usize, hit: Option<Vec3>) -> Option<Glass> {
         let mesh = self.ty.meshes.get(i)?;
         let names = mesh_names(&self.ty, i);
         match self.ty.def.damage.glass_kind(&names_of(&names)) {
@@ -868,14 +869,34 @@ impl VehicleInstance {
             return Some(Glass::Laminated);
         }
         let bb = self.damage_box();
-        if let Some((lo, hi)) = posed_box(self, i) {
+        let faces_ahead = |(lo, hi): (Vec3, Vec3)| {
             let size = hi - lo;
             let mid = (lo + hi) * 0.5;
-            if mid.y > bb[4] + bb[1] * 0.35 && size.y < size.x * 0.6 && size.x > 0.8 {
-                return Some(Glass::Laminated);
-            }
-        }
-        Some(Glass::Tempered)
+            mid.y > bb[4] + bb[1] * 0.35 && size.y < size.x * 0.6 && size.x > 0.8
+        };
+        let windscreen = posed_box(self, i).is_some_and(faces_ahead)
+            || hit
+                .and_then(|p| self.struck_pane_box(i, p))
+                .is_some_and(faces_ahead);
+        Some(if windscreen {
+            Glass::Laminated
+        } else {
+            Glass::Tempered
+        })
+    }
+
+    /// The box of the pane of mesh `i` nearest to `point` (both in the vehicle's frame).
+    fn struck_pane_box(&self, i: usize, point: Vec3) -> Option<(Vec3, Vec3)> {
+        let data = self.ty.mesh_data(i)?;
+        let transform = self.mesh_transforms.get(i)?;
+        pane_island(&data, transform.inverse().transform_point3(point))
+            .into_iter()
+            .flat_map(|t| &data.indices[t * 3..t * 3 + 3])
+            .map(|&k| transform.transform_point3(data.positions[k as usize]))
+            .fold(None, |b, p| {
+                let (lo, hi) = b.unwrap_or((p, p));
+                Some((lo.min(p), hi.max(p)))
+            })
     }
 
     pub(super) fn break_glass_for_impact(&mut self, point: Vec3, speed: f32, energy: f32) {
@@ -888,10 +909,12 @@ impl VehicleInstance {
                 if self.glass_broken.get(i).copied().unwrap_or(true) {
                     return None;
                 }
-                let glass = self.glass_of(i)?;
                 let bx = posed_box(self, i)?;
                 let distance = point.distance_squared(point.clamp(bx.0, bx.1));
-                (distance <= influence_radius * influence_radius).then_some((i, glass))
+                if distance > influence_radius * influence_radius {
+                    return None;
+                }
+                Some((i, self.glass_of(i, Some(point))?))
             })
             .collect::<Vec<_>>();
         for (i, glass) in nearby {
@@ -1119,9 +1142,55 @@ mod tests {
             .glass
             .push(("glass_door.o3d".into(), GlassKind::None));
         let v = VehicleInstance::new(ty, VehicleHost::new(Default::default()));
-        assert_eq!(v.glass_of(0), Some(Glass::Laminated));
-        assert_eq!(v.glass_of(1), Some(Glass::Tempered));
-        assert_eq!(v.glass_of(2), None);
+        assert_eq!(v.glass_of(0, None), Some(Glass::Laminated));
+        assert_eq!(v.glass_of(1, None), Some(Glass::Tempered));
+        assert_eq!(v.glass_of(2, None), None);
+    }
+
+    #[test]
+    fn the_windscreen_of_a_mesh_of_all_windows_cracks_and_stays() {
+        let mut ty = bare_type();
+        let t = Arc::get_mut(&mut ty).unwrap();
+        add_mesh(
+            t,
+            "windows.o3d",
+            Vec3::new(-1.2, -6.0, 1.0),
+            Vec3::new(1.2, 6.0, 2.6),
+        );
+        let quad = |a: Vec3, b: Vec3| {
+            [
+                a,
+                Vec3::new(b.x, b.y, a.z),
+                b,
+                a,
+                b,
+                Vec3::new(a.x, a.y, b.z),
+            ]
+        };
+        let front = quad(Vec3::new(-1.1, 6.0, 1.0), Vec3::new(1.1, 6.0, 2.6));
+        let side = quad(Vec3::new(1.2, 3.0, 1.2), Vec3::new(1.2, 5.0, 2.5));
+        let positions = [front, side].concat();
+        t.meshes[0].data = MeshData {
+            normals: vec![Vec3::Z; positions.len()],
+            uvs: vec![glam::Vec2::ZERO; positions.len()],
+            indices: (0..positions.len() as u32).collect(),
+            ranges: vec![(0, positions.len() as u32, 0)],
+            positions,
+            one_sided: false,
+        };
+        let struck = |point: Vec3| {
+            let mut v = VehicleInstance::new(ty.clone(), VehicleHost::new(Default::default()));
+            v.break_glass_for_impact(point, 9.0, 30_000.0);
+            v
+        };
+        let mut v = struck(Vec3::new(-1.0, 6.0, 0.9));
+        assert_eq!(v.take_broken_glass()[0].glass, Glass::Laminated);
+        assert!(
+            v.damage.falling.is_empty(),
+            "a windscreen stays in its frame"
+        );
+        let mut v = struck(Vec3::new(1.2, 4.0, 1.1));
+        assert_eq!(v.take_broken_glass()[0].glass, Glass::Tempered);
     }
 
     #[test]
