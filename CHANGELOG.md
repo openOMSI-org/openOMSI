@@ -91,7 +91,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   system no longer refuses textures copied from a computer. An existing install in `Android/media`
   keeps working until it is moved (its `README.txt` says how).
 - **More frames at night in Vanilla and Vanilla+**: each lamp takes less work per pixel. On an integrated
-  Radeon at 1280x720, a night drive in Vanilla went from 28 to 32 fps.
+  Radeon at 1280x720, a night drive in Vanilla went from 27 to 33 fps.
+- **More frames in the rain in Vanilla and Vanilla+**: only what the rain wets is drawn with the wet
+  shading. On the same Radeon, a rainy drive in Vanilla went from 25 to 28 fps.
 - **"Place a vehicle..." takes fewer steps**: *Place a vehicle* puts it down as soon as the bus is
   chosen (a random livery, the map's depot file, an automatic number plate), the buses starred in the
   launcher come first, the liveries can be searched, and *Back* returns to the step before.
