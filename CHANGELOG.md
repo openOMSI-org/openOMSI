@@ -102,6 +102,19 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   to move again.
 - **Grand Paris-Moulon: the SAE login works again**: after the driver PIN and VALIDER, the SAE goes
   on to the service screen instead of jumping back to the first one.
+- **Snow on the bus's glass is seen from both sides again**: panes modelled as two faces showed it
+  from outside only or from the cab only
+  ([#5020](https://github.com/openOMSI-org/openOMSI/issues/5020)).
+- **Clear snow**: side windows cleared by hand no longer show rain drops in the frost, and the snow
+  gathers on them little by little instead of coming back at once.
+- **The windscreen heater thins the snow on the glass in Vanilla and Vanilla+ too**, as it does in
+  Enhanced ([#4965](https://github.com/openOMSI-org/openOMSI/issues/4965)).
+- **Glow of lights**: a lamp just outside the picture no longer throws its glare in through a wall,
+  nor does the glare jump as the lamp comes into the picture
+  ([#5023](https://github.com/openOMSI-org/openOMSI/issues/5023)).
+- **VR and triple screens: the glow of lights is the same in both eyes and on all screens**; the
+  left eye's flickered and showed through houses
+  ([#5048](https://github.com/openOMSI-org/openOMSI/issues/5048)).
 - **Android: no "app not responding" while a drive loads**, and a fix Google Play asked for
   (intent redirection) is in.
 - **"Make them the conductor of my bus" works again**: the player list's button did nothing

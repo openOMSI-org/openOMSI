@@ -2171,6 +2171,7 @@ mod bundles;
 mod coplanar;
 mod fog;
 mod fsr;
+mod glare_sight;
 mod instance_layout;
 mod lamp_shadows;
 mod late_motion;

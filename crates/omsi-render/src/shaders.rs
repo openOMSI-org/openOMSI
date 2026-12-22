@@ -461,6 +461,7 @@ mod tests {
     /// And the GLASS and WEATHER_GLASS overrides: no glass code in the opaque pipelines, no
     /// pane rain nor condensation in the dry panes' slot.
     /// And a texture-rain film's texture repeated three times, its drops a third the size (#5018).
+    /// And the defroster on the classic pictures' snow (#4965).
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -469,7 +470,7 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (193676, 9141820334287357537));
+        assert_eq!((scene.len(), fnv1a(&scene)), (193684, 12935693640762710947));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
             (164434, 6271803595506618394)
