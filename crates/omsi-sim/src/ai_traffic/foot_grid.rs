@@ -92,6 +92,28 @@ impl Feet {
         };
         all.into_iter().flatten().chain(some.into_iter().flatten())
     }
+
+    /// The footprints `near` gives, in no particular order and some perhaps more than once:
+    /// for a look that keeps only the least or the most of what it finds, without the
+    /// gathering and sorting of `near` (which every car would pay each tick).
+    pub fn near_any(&self, pos: DVec2, r: f64) -> impl Iterator<Item = &Footprint> + '_ {
+        let grid = self
+            .grid
+            .as_ref()
+            .filter(|_| pos.is_finite() && r.is_finite() && r < CELL * MAX_SPAN as f64);
+        let all = grid.is_none().then(|| self.list.iter());
+        let cells = grid.map(|g| {
+            let (y0, y1) = (cell(pos.y - r), cell(pos.y + r));
+            let found = (cell(pos.x - r)..=cell(pos.x + r))
+                .flat_map(move |x| (y0..=y1).filter_map(move |y| g.cells.get(&(x, y))))
+                .flatten();
+            g.always
+                .iter()
+                .chain(found)
+                .map(|&k| &self.list[k as usize])
+        });
+        all.into_iter().flatten().chain(cells.into_iter().flatten())
+    }
 }
 
 impl std::ops::Deref for Feet {

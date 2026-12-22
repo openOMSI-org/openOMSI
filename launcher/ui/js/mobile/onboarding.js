@@ -42,6 +42,10 @@ function Copy({ back, later, found }) {
   const live = useRef(true);
   const busy = useRef(false);
   const target = S.boot?.content_dir && `${S.boot.content_dir}/OMSI 2`;
+  const shown = (target || 'openOMSI/OMSI 2').replace(/^\/storage\/emulated\/\d+\//, '');
+  // the store build keeps OMSI 2 in Android/data, which a phone's file manager cannot write to
+  const inData = /(^|\/)Android\/data\//.test(shown);
+  const folder = shown.replace(/\/OMSI 2$/, '');
   // saves only a folder that is there, one search at a time, nothing once the step is left
   const look = async () => {
     if (!target || document.hidden || busy.current || !live.current) return;
@@ -81,18 +85,20 @@ function Copy({ back, later, found }) {
     </div>
     <${Notice}>${t('On Steam: right-click OMSI 2, then Manage, then Browse local files.')}</${Notice}>
     <dl class="facts card ob-facts">
-      <dt>${t('OMSI 2 folder')}</dt><dd class="selectable">${(target || 'openOMSI/OMSI 2').replace(/^\/storage\/emulated\/\d+\//, '')}</dd>
+      <dt>${t('OMSI 2 folder')}</dt><dd class="selectable">${shown}</dd>
       ${free > 0 && html`<dt>${t('Free space')}</dt><dd>${bytes(free)}</dd>`}
     </dl>
     <div class="ob-label">${t('How to copy it')}</div>
     <${Way} icon="link" title="From a computer, with a USB cable" steps=${[
       'Connect the phone to the computer with a USB cable and choose File transfer on the phone.',
       "On the computer, open the phone's internal storage.",
-      'Drag the OMSI 2 folder onto openOMSI.',
+      inData ? ['Drag the OMSI 2 folder into {path}.', { path: folder }] : 'Drag the OMSI 2 folder onto openOMSI.',
     ]} />
     <${Way} icon="folder" title="From a USB drive" steps=${[
       'Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.',
-      'With a file manager, copy it into openOMSI in the internal storage.',
+      inData
+        ? ['A file manager on the phone cannot write into {path}: copy it from a computer over the USB cable instead.', { path: folder }]
+        : 'With a file manager, copy it into openOMSI in the internal storage.',
     ]} />
     <${SteamCard} />
     ${missing.length > 0
@@ -110,7 +116,7 @@ function Copy({ back, later, found }) {
 function Way({ icon, title, steps }) {
   return html`<div class="card ob-way">
     <div class="row"><span class="ob-way-icon"><${Icon} name=${icon} /></span><b>${t(title)}</b></div>
-    <ol>${steps.map((s) => html`<li>${t(s)}</li>`)}</ol>
+    <ol>${steps.map((s) => html`<li>${Array.isArray(s) ? t(...s) : t(s)}</li>`)}</ol>
   </div>`;
 }
 

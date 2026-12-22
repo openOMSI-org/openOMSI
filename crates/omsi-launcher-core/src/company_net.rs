@@ -247,8 +247,7 @@ fn net_loop(
     let mut registered = hash_now();
     while !stop.load(Ordering::Relaxed) {
         set("starting", "", "");
-        let Some(mut tunnel) = omsi_net::tunnel::Tunnel::start_as(port, "cloudflared-company.pid")
-        else {
+        let Some(mut tunnel) = omsi_net::tunnel::Tunnel::start(port) else {
             set("offline", "", "The tunnel could not be started");
             for _ in 0..300 {
                 if stop.load(Ordering::Relaxed) {

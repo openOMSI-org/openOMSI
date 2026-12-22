@@ -15,6 +15,10 @@ pub(crate) struct LoadedRoom {
 #[derive(Default)]
 pub(crate) struct RoomSwitch {
     connecting: Option<Receiver<Result<PreparedJoin, String>>>,
+    /// The room this game was started to join, looked for on after the start gave up; the
+    /// search ends when its `Arc` goes.
+    late: Option<(Receiver<Result<PreparedJoin, String>>, Arc<()>)>,
+    late_tried: bool,
     loading: Option<Receiver<Result<LoadedRoom, String>>>,
     pub(crate) ready: Option<PreparedJoin>,
     pub(crate) accept: bool,
@@ -32,6 +36,7 @@ impl RoomSwitch {
 
     pub(crate) fn cancel(&mut self) {
         self.connecting = None;
+        self.late = None;
         self.ready = None;
         self.accept = false;
     }
@@ -61,12 +66,7 @@ impl App {
         }
     }
 
-    pub(crate) fn connect_room(&mut self, target: &str) {
-        if self.net.room.busy() {
-            return;
-        }
-        self.net.room.ready = None;
-        let target = target.trim().to_string();
+    fn room_player(&self) -> (String, omsi_net::WorldInfo, omsi_net::Pose) {
         let config = self.args.lan_config();
         let name = lan::player_name(&config);
         let world = lan::world_info(&config);
@@ -79,6 +79,76 @@ impl App {
                 .unwrap_or_default(),
             ..Default::default()
         };
+        (name, world, planned)
+    }
+
+    /// The host did not answer while the game started: its tunnel may still be coming up or
+    /// being replaced. Once a game, only for a session code.
+    fn look_for_late_host(&mut self) {
+        let unanswered = self.net.lan.as_ref().is_some_and(|lan| {
+            lan.role == omsi_net::Role::Client
+                && lan.welcome.is_none()
+                && lan.rejected.is_some()
+                && lan.turned_away.is_none()
+        });
+        let target = self.args.lan_join.clone().unwrap_or_default();
+        if !unanswered
+            || self.net.room.late_tried
+            || self.net.room.busy()
+            || omsi_net::SessionCode::decode(&target).is_err()
+        {
+            return;
+        }
+        self.net.room.late_tried = true;
+        let (name, world, planned) = self.room_player();
+        let (tx, rx) = mpsc::channel();
+        let wanted = Arc::new(());
+        let still = Arc::downgrade(&wanted);
+        let started = std::thread::Builder::new()
+            .name("room-late".into())
+            .spawn(move || {
+                let _ = tx.send(PreparedJoin::connect_late(
+                    &target,
+                    &name,
+                    world,
+                    &planned,
+                    || still.strong_count() > 0,
+                ));
+            });
+        if started.is_ok() {
+            self.net.room.late = Some((rx, wanted));
+            self.room_notice("The host has not answered yet; still looking for it");
+        }
+    }
+
+    fn tick_late_host(&mut self) {
+        self.look_for_late_host();
+        let Some((rx, wanted)) = self.net.room.late.take() else {
+            return;
+        };
+        // (it answered the waiting session itself meanwhile)
+        if self.net.lan.as_ref().is_none_or(|lan| lan.connected) {
+            return;
+        }
+        match rx.try_recv() {
+            Ok(Ok(room)) => {
+                self.net.room.ready = Some(room);
+                self.net.room.accept = true;
+            }
+            Ok(Err(error)) => self.room_notice(error),
+            Err(TryRecvError::Empty) => self.net.room.late = Some((rx, wanted)),
+            Err(TryRecvError::Disconnected) => {}
+        }
+    }
+
+    pub(crate) fn connect_room(&mut self, target: &str) {
+        if self.net.room.busy() {
+            return;
+        }
+        self.net.room.ready = None;
+        self.net.room.late = None;
+        let target = target.trim().to_string();
+        let (name, world, planned) = self.room_player();
         let hosted_session = self
             .net
             .lan
@@ -123,6 +193,7 @@ impl App {
             self.leave_room();
             self.room_notice("Left the room; continuing offline");
         }
+        self.tick_late_host();
         if let Some(rx) = self.net.room.connecting.take() {
             match rx.try_recv() {
                 Ok(Ok(room)) => {
@@ -413,6 +484,35 @@ mod tests {
         assert!(app.net.room.ready.is_none());
         stop.send(()).unwrap();
         worker.join().unwrap();
+    }
+
+    #[test]
+    fn the_late_search_ends_when_the_host_answers_or_another_room_is_chosen() {
+        use clap::Parser;
+        let mut app = crate::assemble_app(Args::parse_from(["openomsi"]), Default::default());
+        let waiting = |connected| {
+            let mut s = omsi_net::LanSession::join(
+                "127.0.0.1:9",
+                "player",
+                Default::default(),
+                Default::default(),
+            )
+            .unwrap();
+            s.connected = connected;
+            s
+        };
+        for (connected, cancelled) in [(false, false), (true, false), (false, true)] {
+            let (_tx, rx) = mpsc::channel();
+            let wanted = Arc::new(());
+            let still = Arc::downgrade(&wanted);
+            app.net.lan = Some(waiting(connected));
+            app.net.room.late = Some((rx, wanted));
+            if cancelled {
+                app.net.room.cancel();
+            }
+            app.tick_late_host();
+            assert_eq!(still.strong_count() > 0, !connected && !cancelled);
+        }
     }
 
     #[test]

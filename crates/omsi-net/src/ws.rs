@@ -19,6 +19,9 @@
 //!   127.0.0.1 and gives its address to `LanSession::join`; whatever the game sends there
 //!   goes over the WebSocket and back.
 
+#[path = "ws/badge.rs"]
+pub(crate) mod badge;
+
 #[path = "ws/session.rs"]
 mod session;
 pub use session::query_session;
@@ -30,9 +33,15 @@ mod buses;
 pub use buses::{AiBusInfo, ai_buses_json};
 #[cfg(test)]
 mod rebind_tests;
+#[path = "ws/redial.rs"]
+mod redial;
+#[path = "ws/tcp_forward.rs"]
+mod tcp_forward;
+pub use tcp_forward::{TcpRoute, tcp_forward, tcp_forward_route};
 #[cfg(test)]
 #[path = "ws/status_tests.rs"]
 mod status_tests;
+pub use redial::Refresh;
 #[path = "ws/urls.rs"]
 mod urls;
 pub use urls::{http_base, reachable, web_bases, ws_url};
@@ -65,6 +74,8 @@ pub struct ServerInfo {
     pub date: String,
     /// The address the server's owner gives for reaching it without its tunnel (`public_address`).
     pub direct: String,
+    /// Locally published tunnel URL for badge endpoint authentication (not a status field).
+    pub badge_tunnel_url: String,
     pub time: String,
     pub weather: String,
     pub password: bool,
@@ -813,13 +824,14 @@ fn serve(
     stream: TcpStream,
     slot: Option<SourceSlot>,
     target: SocketAddr,
-    info: &Mutex<ServerInfo>,
+    info: &Arc<Mutex<ServerInfo>>,
     stop: &AtomicBool,
     connected: &AtomicUsize,
     sources: &Arc<Sources>,
     admission: &Admission,
 ) -> Result<(), String> {
     let peer = stream.peer_addr().ok();
+    let listener = stream.local_addr().ok();
     stream.set_nonblocking(false).map_err(|e| e.to_string())?;
     stream
         .set_read_timeout(Some(HEAD_WAIT))
@@ -1004,6 +1016,20 @@ fn serve(
         .map_err(|e| e.to_string())?;
     let udp = UdpSocket::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
     udp.set_nonblocking(true).map_err(|e| e.to_string())?;
+    // Register only the socket owned by this gateway; never use the request's Host header.
+    let _badge = udp
+        .local_addr()
+        .ok()
+        .zip(listener)
+        .map(|(source, listener)| {
+            badge::GatewayBinding::new(
+                source,
+                target,
+                listener,
+                peer.is_some_and(|p| p.ip().is_loopback()),
+                info.clone(),
+            )
+        });
     // the session sees this player at the socket's 127.0.0.1 address ("joined from
     // 127.0.0.1:<port>"): say who that is, for a server's operator
     let _client = udp.local_addr().ok().map(|local| {
@@ -1167,46 +1193,6 @@ fn pump_tcp<S: Read + Write>(
     Ok(())
 }
 
-/// A local TCP port whose connections go over WebSockets to `url` (`wss://…/tcp`): the
-/// host's mods fetched through its tunnel.
-pub fn tcp_forward(url: &str) -> std::io::Result<SocketAddr> {
-    let listener = TcpListener::bind("127.0.0.1:0")?;
-    let addr = listener.local_addr()?;
-    let url = url.to_string();
-    std::thread::Builder::new()
-        .name("ws tcp forward".into())
-        .spawn(move || {
-            for conn in listener.incoming().flatten() {
-                let url = url.clone();
-                std::thread::spawn(move || {
-                    let r = (|| -> Result<(), String> {
-                        let (mut ws, _) = tungstenite::client::connect_with_config(
-                            &url,
-                            Some(stream_config()),
-                            3,
-                        )
-                        .map_err(|e| format!("{url}: {e}"))?;
-                        match ws.get_mut() {
-                            tungstenite::stream::MaybeTlsStream::Plain(s) => {
-                                s.set_read_timeout(Some(Duration::from_millis(5)))
-                            }
-                            tungstenite::stream::MaybeTlsStream::Rustls(s) => {
-                                s.get_mut().set_read_timeout(Some(Duration::from_millis(5)))
-                            }
-                            _ => Ok(()),
-                        }
-                        .map_err(|e| e.to_string())?;
-                        pump_tcp(&mut ws, conn, &AtomicBool::new(false))
-                    })();
-                    if let Err(e) = r {
-                        log::warn!("ws tcp forward: {e}");
-                    }
-                });
-            }
-        })?;
-    Ok(addr)
-}
-
 /// A joining game's side (see the module).
 pub struct WsClient {
     /// Where the game sends its datagrams (the session "host" as the game sees it).
@@ -1216,6 +1202,8 @@ pub struct WsClient {
     /// How often the bridge opened a new WebSocket after a break (the game says hello again
     /// at once instead of waiting for the host to be missed).
     reconnects: Arc<AtomicUsize>,
+    /// Where it connects now (a rotated tunnel's new address, see `redial`).
+    url: Arc<Mutex<String>>,
 }
 
 impl Drop for WsClient {
@@ -1255,20 +1243,41 @@ impl WsClient {
         Ok(ws)
     }
 
+    fn badge_endpoint(
+        url: &str,
+        ws: &WebSocket<tungstenite::stream::MaybeTlsStream<TcpStream>>,
+    ) -> Option<String> {
+        match ws.get_ref() {
+            tungstenite::stream::MaybeTlsStream::Plain(s) => {
+                s.peer_addr().ok().map(badge::direct_endpoint)
+            }
+            tungstenite::stream::MaybeTlsStream::Rustls(_) => badge::tunnel_endpoint(url),
+            _ => None,
+        }
+    }
+
     /// Connect to `url` (`wss://…/ws`) and give the local address to join. When the
     /// connection breaks later, the bridge opens a new one by itself and keeps the local
     /// address: the game's session finds its way back without a restart (the server knows
     /// the player again by its nonce).
     pub fn connect(url: &str) -> Result<WsClient, String> {
+        Self::connect_with(url, None)
+    }
+
+    /// `connect`; after a break that the address no longer answers, `refresh` says where
+    /// the host is now (a signed source only: the host's relay post, the official one).
+    pub fn connect_with(url: &str, refresh: Option<Refresh>) -> Result<WsClient, String> {
         let mut ws = Self::open(url)?;
         let udp = UdpSocket::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
         udp.set_nonblocking(true).map_err(|e| e.to_string())?;
         let local = udp.local_addr().map_err(|e| e.to_string())?;
+        let binding = badge::ClientBinding::new(local, Self::badge_endpoint(url, &ws));
         let stop = Arc::new(AtomicBool::new(false));
         let alive = Arc::new(AtomicBool::new(true));
         let reconnects = Arc::new(AtomicUsize::new(0));
         let (st, al, rc) = (stop.clone(), alive.clone(), reconnects.clone());
-        let url = url.to_string();
+        let shared_url = Arc::new(Mutex::new(url.to_string()));
+        let mut redial = redial::Redial::new(shared_url.clone(), refresh);
         std::thread::Builder::new()
             .name("ws client".into())
             .spawn(move || {
@@ -1333,11 +1342,12 @@ impl WsClient {
                         bridge_close::close(&mut ws, &udp, &mut buf);
                         Ok(())
                     })();
+                    binding.set(None);
                     if st.load(Ordering::Relaxed) {
                         break;
                     }
                     if let Err(e) = r {
-                        log::warn!("ws client {url}: {e}; connecting again");
+                        log::warn!("ws client {}: {e}; connecting again", redial.url());
                     }
                     // a new connection, with a pause that grows to a few seconds
                     let mut wait = 500u64;
@@ -1346,19 +1356,22 @@ impl WsClient {
                             break;
                         }
                         std::thread::sleep(Duration::from_millis(wait));
-                        match Self::open(&url) {
+                        match Self::open(&redial.url()) {
                             Ok(w) => {
                                 ws = w;
+                                binding.set(Self::badge_endpoint(&redial.url(), &ws));
+                                redial.connected();
                                 // what the game said while the way was down is stale
                                 while udp.recv_from(&mut buf).is_ok() {}
                                 last_in = Instant::now();
                                 last_ping = Instant::now();
-                                log::info!("ws client {url}: connected again");
+                                log::info!("ws client {}: connected again", redial.url());
                                 rc.fetch_add(1, Ordering::Relaxed);
                                 break;
                             }
                             Err(e) => {
                                 log::info!("ws client: still no connection ({e})");
+                                redial.failed(Instant::now());
                                 wait = (wait * 2).min(5000);
                             }
                         }
@@ -1373,7 +1386,13 @@ impl WsClient {
             stop,
             alive,
             reconnects,
+            url: shared_url,
         })
+    }
+
+    /// Where the connection goes now (`wss://…/ws`): a rotated tunnel's new address.
+    pub fn url(&self) -> String {
+        self.url.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
     /// How many times the connection was made again after a break.

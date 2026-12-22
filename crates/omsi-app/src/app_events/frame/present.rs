@@ -540,8 +540,33 @@ impl App {
         );
     }
 
+    /// How fast the mirrors may be redrawn in turns: uncapped in VR and in
+    /// `every` mode (and whenever the every-frame HUD panels are up), off when
+    /// no mirrors are shown, else the refresh setting's rate.
+    fn mirror_hz(
+        vr_active: bool,
+        mirrors_shown: bool,
+        refresh: &str,
+        hud_every: bool,
+    ) -> Option<f32> {
+        if vr_active {
+            None
+        } else if !mirrors_shown {
+            Some(0.0)
+        } else if refresh == "every" || hud_every {
+            None
+        } else if refresh == "full" {
+            Some(MIRROR_MAX_HZ_FULL)
+        } else {
+            Some(MIRROR_MAX_HZ_ECO)
+        }
+    }
+
     /// The bus's mirrors redrawn, in turn, within their budget.
     fn frame_mirrors(&mut self, raw_dt: f32, lighting: &omsi_render::Lighting) {
+        // the performance line counts this frame's mirror pictures, panel draws
+        // included; every redraw path below adds to it
+        self.gfx.mirrors_drawn = 0;
         let (Some(s), Some(r), Some(scene), Some(cam)) = (
             self.gfx.surface.as_ref(),
             self.renderer.as_mut(),
@@ -580,19 +605,12 @@ impl App {
                     .player
                     .as_ref()
                     .is_some_and(|p| (p.vehicle.position - cam.position).length() < 12.0));
-        self.gfx.sim_view.people.mirror_hz = if vr_active {
-            None
-        } else if !mirrors_shown {
-            Some(0.0)
-        } else if self.settings.mirror_refresh == "every"
-            || (self.settings.mirror_hud_every_frame && self.gfx.mirror_hud.active())
-        {
-            None
-        } else if self.settings.mirror_refresh == "full" {
-            Some(MIRROR_MAX_HZ_FULL)
-        } else {
-            Some(MIRROR_MAX_HZ_ECO)
-        };
+        self.gfx.sim_view.people.mirror_hz = Self::mirror_hz(
+            vr_active,
+            mirrors_shown,
+            &self.settings.mirror_refresh,
+            self.settings.mirror_hud_every_frame && self.gfx.mirror_hud.active(),
+        );
         // With `mirror_hud_every_frame` the mirror panels in the cab (Ctrl+M) are drawn every
         // frame, whatever the refresh setting, seen in the glass or not: a driving aid on the
         // screen, not a small picture far off. The other mirrors take their turns below without
@@ -614,15 +632,27 @@ impl App {
             lighting,
         );
         let every_frame = self.settings.mirror_hud_every_frame;
-        let (skip, on_screen): (&[usize], &[usize]) = if every_frame {
+        let mut panel_px: Vec<(usize, f32)> = Vec::new();
+        if !panel_cams.is_empty() {
+            self.gfx.mirror_hud.sizes_into(
+                s.config.width as f32,
+                s.config.height.max(1) as f32,
+                &mut panel_px,
+            );
+        }
+        let (skip, on_screen): (&[usize], &[(usize, f32)]) = if every_frame {
             (&panel_cams, &[])
         } else {
-            (&[], &panel_cams)
+            (&[], &panel_px)
         };
         if every_frame && !panel_cams.is_empty() {
             if let (Some(w), Some(p)) = (self.world.as_ref(), self.player.as_ref()) {
-                let view = (*cam, s.config.width as f32 / s.config.height.max(1) as f32);
-                render_mirrors(
+                let view = (
+                    *cam,
+                    s.config.width as f32 / s.config.height.max(1) as f32,
+                    (s.config.width, s.config.height),
+                );
+                let panel_redraw = render_mirrors(
                     r,
                     scene,
                     w,
@@ -630,24 +660,28 @@ impl App {
                     lighting,
                     MirrorPick::Only(&panel_cams),
                     Some(view),
-                    &[],
+                    &panel_px,
                 );
+                self.gfx.mirrors_drawn += panel_redraw.drawn;
             }
         }
         if self.settings.mirror_size == 0 {
             self.gfx.mirror_budget = 0.0;
             self.gfx.mirrors_seen = 0;
-            self.gfx.mirror_debt = 0;
+            self.gfx.mirrors_drawn = 0;
         } else if self.settings.mirror_refresh == "every" && !vr_active {
             // every mirror in the picture every frame: the street goes by in them as smoothly
             // as through the windscreen (in turns, each picture was a step behind, and the
             // steps grew with the speed - the mirrors seemed to shake)
             self.gfx.mirror_budget = 0.0;
-            self.gfx.mirror_debt = 0;
             let mirror_view = if self.settings.triple.enabled {
                 None
             } else {
-                Some((*cam, s.config.width as f32 / s.config.height.max(1) as f32))
+                Some((
+                    *cam,
+                    s.config.width as f32 / s.config.height.max(1) as f32,
+                    (s.config.width, s.config.height),
+                ))
             };
             let near = self
                 .player
@@ -666,11 +700,12 @@ impl App {
                         on_screen,
                     );
                     self.gfx.mirrors_seen = redraw.seen;
+                    self.gfx.mirrors_planned = redraw.planned;
+                    self.gfx.mirrors_drawn += redraw.drawn;
                 }
             }
         } else if self.settings.mirror_refresh == "off" {
             self.gfx.mirror_budget = 0.0;
-            self.gfx.mirror_debt = 0;
             if let (Some(w), Some(p)) = (self.world.as_ref(), self.player.as_ref()) {
                 let since = match &self.gfx.frozen_mirrors {
                     Some(m) if m.bus == p.uid => m.since,
@@ -693,6 +728,8 @@ impl App {
                         on_screen,
                     );
                     self.gfx.mirrors_seen = redraw.seen;
+                    self.gfx.mirrors_planned = redraw.planned;
+                    self.gfx.mirrors_drawn += redraw.drawn;
                 }
                 self.gfx.frozen_mirrors = Some(FrozenMirrors {
                     bus: p.uid,
@@ -719,9 +756,12 @@ impl App {
                     } else {
                         MIRROR_MAX_HZ_ECO
                     };
-                    MIRROR_RATE
-                        .max(mirrors as f32 * MIRROR_MIN_HZ)
-                        .min(max_hz * self.gfx.mirrors_seen.max(1) as f32)
+                    crate::camera_util::mirror_pictures_rate(
+                        self.gfx.mirrors_seen,
+                        self.gfx.mirrors_planned,
+                        MIRROR_RATE,
+                        max_hz,
+                    )
                 }
             };
             // The desktop camera does not follow the headset. Culling by
@@ -733,7 +773,11 @@ impl App {
             let mirror_view = if vr_active || self.settings.triple.enabled {
                 None
             } else {
-                Some((*cam, s.config.width as f32 / s.config.height.max(1) as f32))
+                Some((
+                    *cam,
+                    s.config.width as f32 / s.config.height.max(1) as f32,
+                    (s.config.width, s.config.height),
+                ))
             };
             // (in the cab, and from outside too while the bus is near: its
             // mirrors are seen from the pavement and stood frozen)
@@ -760,11 +804,9 @@ impl App {
                     self.gfx.mirrors_seen.clamp(1, 2),
                 )
             };
-            if vr_active && draw_limit > 0 && draw_limit == mirrors {
-                // Prepare the cameras and textures only once when all
-                // mirrors are due, including the Every frame mode.
+            if vr_active && rate < 0.0 && draw_limit > 0 {
+                // Every frame is an explicit opt-out from the redraw budget.
                 if let (Some(w), Some(p)) = (self.world.as_ref(), self.player.as_ref()) {
-                    self.gfx.mirror_turn = self.gfx.mirror_turn.wrapping_add(draw_limit);
                     let redraw = render_mirrors(
                         r,
                         scene,
@@ -776,38 +818,28 @@ impl App {
                         on_screen,
                     );
                     self.gfx.mirrors_seen = redraw.seen;
-                    self.gfx.mirror_debt = 0;
+                    self.gfx.mirrors_planned = redraw.planned;
+                    self.gfx.mirrors_drawn += redraw.drawn;
                 }
-            } else {
-                // A mirror showing others takes their pictures with it. Charge every picture
-                // to the redraw budget: a mirror drawn for another must not also take a turn,
-                // or it refreshes faster than the setting allows (#4341).
-                let allowance = draw_limit.saturating_sub(self.gfx.mirror_debt);
-                let mut drawn = 0;
-                while (self.cam.in_cab || near) && drawn < allowance {
-                    let (Some(w), Some(p)) = (self.world.as_ref(), self.player.as_ref()) else {
-                        break;
-                    };
-                    self.gfx.mirror_turn = self.gfx.mirror_turn.wrapping_add(1);
+            } else if draw_limit > 0 && (self.cam.in_cab || near) {
+                if let (Some(w), Some(p)) = (self.world.as_ref(), self.player.as_ref()) {
                     let redraw = render_mirrors(
                         r,
                         scene,
                         w,
                         p,
                         lighting,
-                        MirrorPick::Turn(self.gfx.mirror_turn, skip),
+                        MirrorPick::Turns {
+                            budget: draw_limit,
+                            skip,
+                        },
                         mirror_view,
                         on_screen,
                     );
                     self.gfx.mirrors_seen = redraw.seen;
-                    drawn += redraw.drawn.max(1);
+                    self.gfx.mirrors_planned = redraw.planned;
+                    self.gfx.mirrors_drawn += redraw.drawn;
                 }
-                self.gfx.mirror_debt = self
-                    .gfx
-                    .mirror_debt
-                    .saturating_add(drawn)
-                    .saturating_sub(draw_limit)
-                    .min(128);
             }
         }
         self.gfx.mirror_panel_cams = panel_cams;
@@ -854,11 +886,11 @@ impl App {
                 .unwrap_or(self.settings.max_fps)
         };
         let asked = max_fps;
-        // (a chip at its smallest render scale still short of the limit: the screen at its
-        // fastest, a late frame shows one short refresh later)
+        // (a chip short of the limit: the screen at its fastest, a late frame shows one short
+        // refresh later - an iPad at 15 ms a frame showed every 15th for 33 ms at 60 Hz)
         crate::platform::screen_rate(
             if asked >= 1000 { 0 } else { asked },
-            self.perf.governor_low > 0,
+            self.perf.governor_low > 0 || self.perf.under_limit >= 2,
         );
         // 0 = the screen's refresh rate: frames the screen never shows only heat the
         // machine (with V-sync off and no limit an M4 drew 300 frames a second in the

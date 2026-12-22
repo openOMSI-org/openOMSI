@@ -195,6 +195,14 @@ The first start on a phone uses lighter defaults:
 
 Everything can be changed on the launcher's **Settings** page. When the frame rate stays below 40 because the graphics chip is the limit, the 3D picture is drawn smaller in steps (85 %, 70 %, 55 % of the screen), as on a computer.
 
+## The Google Play version
+
+Google Play does not allow a game to read all files or to install its own updates. The Play version differs in two ways:
+
+- Its folder is `Android/data/org.openomsi.game/files/` in the internal storage, instead of `openOMSI/`. Copy OMSI 2 to `Android/data/org.openomsi.game/files/OMSI 2` from a computer over USB: the phone's file managers cannot open `Android/data`. Mods, archives and screenshots are beside it. Android deletes this folder when the app is uninstalled.
+  An install from before this move kept its folder in `Android/media/org.openomsi.game/`. The game still reads it while `Android/data/org.openomsi.game/files/OMSI 2` has no map, and writes these steps into its `README.txt`: from a computer over USB, copy everything in `Android/media/org.openomsi.game/` into `Android/data/org.openomsi.game/files/`, start the game once to check the maps are there, then delete the old folder. In `Android/media` Android may refuse the game textures that another app copied there.
+- Google Play installs its updates.
+
 ## Updates
 
 1. When the launcher starts, it looks for a newer release. Choose the channel (Stable or Beta) under **Settings → General → Updates**.
@@ -258,3 +266,15 @@ The launcher is the desktop launcher's page (`launcher/ui`, phone layout in `js/
 Every release (started by hand from main) builds the APK in GitHub Actions (the `android` job of `.github/workflows/release.yml`). It is attached as `openOMSI-<version>-android-arm64.apk` and as `openOMSI-android.apk`.
 
 Set the repository secret `ANDROID_KEYSTORE_B64` (`base64 < android/debug.keystore`). Then every release is signed with the same key and installs over the previous one.
+
+### Google Play
+
+`scripts/build-android.sh play` builds `dist/android/openOMSI-<version>.aab`. It needs `BUNDLETOOL` (the path of bundletool's `.jar`) and the platform `android-36`.
+
+The *Google Play* workflow (`.github/workflows/play.yml`) is started by hand only. Without `upload` the bundle is kept as a file of the run. With `upload` it goes to the chosen test track, after an approval in the `play-store` environment. The version code is the commit count, so Google Play takes one build of each commit.
+
+One-time setup for `upload`:
+
+1. **Google Cloud:** enable the *Google Play Android Developer API*. Create a service account, and a Workload Identity Federation provider for `https://token.actions.githubusercontent.com` that accepts only this repository and its `play-store` environment.
+2. **Play Console:** invite the service account under *Users and permissions*, with the right to release to the test tracks.
+3. **GitHub:** set the variables `PLAY_IDENTITY_PROVIDER` and `PLAY_SERVICE_ACCOUNT` in the `play-store` environment.

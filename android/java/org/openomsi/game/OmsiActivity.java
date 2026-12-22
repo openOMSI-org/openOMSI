@@ -30,6 +30,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.util.Arrays;
 
 /**
  * openOMSI's activity: the game itself is native code (libopenomsi_game.so, run by
@@ -89,20 +90,6 @@ public class OmsiActivity extends NativeActivity {
         askForStorage();
         // the launcher page over the window (the desktop launcher's, see LauncherBridge)
         LauncherBridge.attach(this);
-        // started by the package installer after an update: nothing more to do
-        Intent i = getIntent();
-        if (i != null && ACTION_INSTALLED.equals(i.getAction())) {
-            installResult(i);
-            setIntent(new Intent());
-        }
-    }
-
-    @Override
-    protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        if (intent != null && ACTION_INSTALLED.equals(intent.getAction())) {
-            installResult(intent);
-        }
     }
 
     @Override
@@ -168,8 +155,53 @@ public class OmsiActivity extends NativeActivity {
         return checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
     }
 
+    /** The app's own folder in Android/data, "" when the storage is not there. */
+    @SuppressWarnings("deprecation")
+    public String contentFolder() {
+        File dir = getExternalFilesDir(null);
+        if (dir != null && !hasMap(dir)) {
+            // an install from before the move keeps its OMSI 2 in Android/media; an empty or
+            // half-copied OMSI 2 in Android/data must not hide it
+            for (File old : getExternalMediaDirs()) {
+                if (old != null && hasMap(old)) return old.getPath();
+            }
+        }
+        return dir == null ? "" : dir.getPath();
+    }
+
+    /** Its OMSI 2 has at least one map (maps/<name>/global.cfg, any letter case like the game). */
+    static boolean hasMap(File folder) {
+        File maps = child(new File(folder, "OMSI 2"), "maps");
+        File[] all = maps == null ? null : maps.listFiles();
+        if (all == null) return false;
+        for (File m : all) {
+            File cfg = child(m, "global.cfg");
+            if (cfg != null && cfg.isFile()) return true;
+        }
+        return false;
+    }
+
+    private static File child(File dir, String name) {
+        File[] all = dir.listFiles();
+        if (all == null) return null;
+        for (File f : all) {
+            if (f.getName().equalsIgnoreCase(name)) return f;
+        }
+        return null;
+    }
+
+    /** Not in the Google Play build (scripts/build-android.sh takes the permission out). */
+    private boolean mayAskForStorage() {
+        try {
+            String[] asked = getPackageManager().getPackageInfo(getPackageName(), PackageManager.GET_PERMISSIONS).requestedPermissions;
+            return asked != null && Arrays.asList(asked).contains(Manifest.permission.MANAGE_EXTERNAL_STORAGE);
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
+        }
+    }
+
     private void askForStorage() {
-        if (askedStorage || hasStorage()) {
+        if (askedStorage || !mayAskForStorage() || hasStorage()) {
             return;
         }
         askedStorage = true;
@@ -303,13 +335,13 @@ public class OmsiActivity extends NativeActivity {
             session.fsync(out);
             out.close();
             in.close();
-            // the answer comes back to this activity (and, once installed, starts the new app)
-            Intent answer = new Intent(this, OmsiActivity.class).setAction(ACTION_INSTALLED).putExtra(EXTRA_INSTALL_TOKEN, newInstallToken());
+            // the answer goes to a receiver that is not exported: this activity is, and must not start an intent it was handed
+            Intent answer = new Intent(this, InstallAnswer.class).setAction(ACTION_INSTALLED).putExtra(EXTRA_INSTALL_TOKEN, newInstallToken());
             int flags = PendingIntent.FLAG_UPDATE_CURRENT;
             if (Build.VERSION.SDK_INT >= 31) {
                 flags |= PendingIntent.FLAG_MUTABLE;
             }
-            PendingIntent pending = PendingIntent.getActivity(this, 7, answer, flags);
+            PendingIntent pending = PendingIntent.getBroadcast(this, 7, answer, flags);
             getSharedPreferences(INSTALL_PREFS, MODE_PRIVATE).edit().putBoolean(KEY_UPDATING, true).commit();
             session.commit(pending.getIntentSender());
             committed = true;
@@ -340,9 +372,9 @@ public class OmsiActivity extends NativeActivity {
         return token;
     }
 
-    private boolean isOurInstallAnswer(Intent intent) {
+    private static boolean isOurInstallAnswer(Context c, Intent intent) {
         try {
-            String want = getSharedPreferences(INSTALL_PREFS, MODE_PRIVATE).getString("token", null);
+            String want = c.getSharedPreferences(INSTALL_PREFS, Context.MODE_PRIVATE).getString("token", null);
             String got = intent.getStringExtra(EXTRA_INSTALL_TOKEN);
             return want != null && got != null && MessageDigest.isEqual(want.getBytes(), got.getBytes());
         } catch (RuntimeException e) {
@@ -350,14 +382,24 @@ public class OmsiActivity extends NativeActivity {
         }
     }
 
+    /** The package installer's answer to the update's commit. */
+    public static final class InstallAnswer extends BroadcastReceiver {
+        @Override
+        public void onReceive(Context c, Intent intent) {
+            if (intent != null && ACTION_INSTALLED.equals(intent.getAction())) {
+                installResult(c, intent);
+            }
+        }
+    }
+
     @SuppressWarnings("deprecation")
-    private void installResult(Intent intent) {
-        if (!isOurInstallAnswer(intent)) {
+    private static void installResult(Context c, Intent intent) {
+        if (!isOurInstallAnswer(c, intent)) {
             return;
         }
         int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
         if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) {
-            SharedPreferences.Editor e = getSharedPreferences(INSTALL_PREFS, MODE_PRIVATE).edit().remove("token");
+            SharedPreferences.Editor e = c.getSharedPreferences(INSTALL_PREFS, Context.MODE_PRIVATE).edit().remove("token");
             // (not updated: no card for the next install of another kind)
             if (status != PackageInstaller.STATUS_SUCCESS) {
                 e.remove(KEY_UPDATING);
@@ -369,10 +411,11 @@ public class OmsiActivity extends NativeActivity {
                 // the system's "Do you want to update this app?"
                 Intent confirm = (Intent) intent.getParcelableExtra(Intent.EXTRA_INTENT);
                 if (confirm != null) {
+                    confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     confirm.removeFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                             | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
                     try {
-                        startActivity(confirm);
+                        c.startActivity(confirm);
                         installStatus = 1;
                     } catch (Exception e) {
                         installMessage = String.valueOf(e.getMessage());

@@ -19,13 +19,18 @@ pub struct World {
     pub settings: crate::host::SceneSettings,
     /// Render textures of the player's mirrors (`reflexionN.bmp`), by camera index.
     pub mirror_textures: Mutex<Vec<Option<TextureId>>>,
+    /// Redraw history for the current player bus, kept for the life of this map.
+    pub mirror_refresh: Mutex<crate::camera_util::MirrorRefresh>,
     /// Width / height of the glass of the player bus mirror N (from the mesh that shows its
     /// picture), 0 when not known: the shape of the panels that copy the mirrors to the screen.
     pub mirror_aspect: Mutex<Vec<f32>>,
     /// Where the glass of the player bus mirror N is and which way the picture's u and v run
     /// over it (middle, position per u, position per v; the bus's frame), from the mesh that
     /// shows it: how the panels that copy the mirrors turn the picture.
-    pub mirror_glass: Mutex<Vec<Option<MirrorGlass>>>,
+    pub mirror_glass: Mutex<Vec<Vec<MirrorGlass>>>,
+    /// Per mirror: since when its glass has stayed below the next smaller size tier
+    /// (the mirrors' dynamic size hysteresis, see `render_mirrors` in the app).
+    pub mirror_tier_below: Mutex<Vec<Option<std::time::Instant>>>,
     pub(super) object_types: Mutex<HashMap<String, Option<Arc<ObjectType>>>>,
     pub(super) spline_types: Mutex<HashMap<String, Option<Arc<SplineType>>>>,
     /// The types being read right now (see `OnceByKey`).
@@ -169,6 +174,7 @@ pub struct World {
     pub ticket_pack: String,
     /// Fonts for text and script textures, shared by all vehicles.
     pub fonts: Arc<Mutex<omsi_sim::texttex::FontLibrary>>,
+    pub(super) fonts_warmed: std::sync::Once,
     /// Scenery material variants switched by `NightlightA`: (instance, slot, material on, off).
     pub night_slots: Mutex<Vec<(usize, usize, MaterialId, MaterialId)>>,
     /// Objects whose night textures follow a `[NightMapMode]` timetable (see `update_night_modes`).
@@ -576,11 +582,12 @@ fn model_lights_into(
             }
             seq += 1;
             // the fading variable: 0 dark, 1 normal, 2 double (times the factor), as far as
-            // the lamp has come on or gone out (`timeconst`)
+            // the lamp has come on or gone out (`timeconst`). A factor of 0 keeps the lamp
+            // dark: St-Servan's lamp posts declare their lamps with one, 8 m above the arms
+            // the map stacks up into masts, and lit they floated in the sky (#3716).
             let b = match fades.get(first_li + k) {
                 Some(f) => *f,
-                None => (value_of(&l.variable) * if l.factor > 0.0 { l.factor } else { 1.0 })
-                    .clamp(0.0, 2.0),
+                None => (value_of(&l.variable) * l.factor).clamp(0.0, 2.0),
             };
             if !(b > 0.0) || !b.is_finite() {
                 continue;
@@ -718,6 +725,7 @@ fn vehicle_coronas_keep_interior_lamps_on_the_original_path() {
                     dir: [0.0, 1.0, 0.0],
                     size: 0.2,
                     variable: "lights_abbl".into(),
+                    factor: 1.0,
                     cone: true,
                     cone_outer: 60.0,
                     ..Default::default()

@@ -237,6 +237,27 @@ fn slows_down_for_a_bend() {
     assert!(v < 7.5, "entered the bend at {v} m/s");
 }
 
+/// On a wet or snowy road the tyres hold less sideways: the bend is taken slower, by the
+/// square root of the grip the driver allows for (a dry road is as before).
+#[test]
+fn takes_a_bend_slower_on_a_slippery_road() {
+    let net = junction();
+    let at_bend = |caution: f32| {
+        let mut car = AiState::new(0, 0.0, 7);
+        car.caution = caution;
+        car.plan_next(&net);
+        car.s = net.lanes[0].length() - 0.5;
+        (car.curve_speed(&net), car.curve_speed_cached(&net))
+    };
+    let (dry, dry_cached) = at_bend(1.0);
+    let (snow, snow_cached) = at_bend(0.75);
+    assert!((dry - dry_cached).abs() < 1e-3 && (snow - snow_cached).abs() < 1e-3);
+    assert!(
+        (snow / dry - 0.75).abs() < 0.02,
+        "dry {dry:.2} m/s, snow {snow:.2} m/s"
+    );
+}
+
 /// A pull-out started a few metres before the car's lane ends (a road of short spline
 /// pieces) carries on across the joint and ends on the lane beside's next piece, without
 /// a jump: it used to be finished at the joint, the car moved sideways in one frame.

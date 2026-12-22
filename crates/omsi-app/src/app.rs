@@ -148,6 +148,8 @@ impl App {
                     )
                     .ok();
                     self.last = Instant::now();
+                } else if let Some(build) = self.gfx.session_build.as_mut() {
+                    build.surface_owed = true;
                 } else if let Some(ws) = self.gfx.starting.as_ref().filter(|ws| ws.start.early()) {
                     self.gfx.surface = SurfaceState::early(
                         self.gfx.instance.as_ref().expect("graphics instance"),

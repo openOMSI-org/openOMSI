@@ -58,6 +58,11 @@ impl std::ops::DerefMut for Humans {
 }
 
 impl Humans {
+    /// Apply the session's outside weather and season to pedestrian clothing.
+    pub fn set_clothing_conditions(&mut self, conditions: omsi_sim::human::ClothingConditions) {
+        self.sim.set_clothing_conditions(conditions);
+    }
+
     /// The passenger settings, handed over the same way wherever the people are made (single
     /// player, LAN, online room, offscreen) and when the options change in the game.
     /// `transfers` says whether connections are allowed in this session at all. `map` lets a
@@ -208,7 +213,34 @@ impl Humans {
         let done = std::ptr::eq(t, d.trip()) && d.trip_done();
         let trip = match self.sim.duty.take() {
             Some((trip, ..)) if trip.name == t.name && trip.departure == t.departure => trip,
-            _ => Arc::new(DutyTrip::of(&trip_plan(t), self.sim.stop_names.as_ref())),
+            _ => {
+                let mut trip = DutyTrip::of(&trip_plan(t), self.sim.stop_names.as_ref());
+                // (what the display shows at the terminus until it is set for this trip: the
+                // terminus of the trip with a line before it, #4407)
+                let at = if std::ptr::eq(t, d.trip()) {
+                    d.trip_index
+                } else {
+                    d.trips
+                        .iter()
+                        .position(|x| std::ptr::eq(x, t))
+                        .unwrap_or(d.trip_index)
+                };
+                let last = d.trips[..at]
+                    .iter()
+                    .rev()
+                    .find(|x| !x.line.trim().is_empty());
+                trip.previous_terminus = last.map(|x| x.terminus.trim().to_string());
+                // (and where it ended: the arrival stand, named as this trip's stops are)
+                trip.previous_end = last.and_then(|x| {
+                    let plan = DutyTrip::of(&trip_plan(x), self.sim.stop_names.as_ref());
+                    plan.stops
+                        .into_iter()
+                        .rev()
+                        .find(|(_, _, stops)| *stops)
+                        .map(|(id, name, _)| (id, name))
+                });
+                Arc::new(trip)
+            }
         };
         self.sim.duty = Some((trip, next, done));
     }

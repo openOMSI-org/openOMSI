@@ -409,8 +409,8 @@ pub struct Frame<'a> {
     pub info_room: Option<[f32; 3]>,
     /// A tutorial page: title, text, picture, page number and count.
     pub tutorial: Option<(&'a str, &'a str, Option<&'a std::path::Path>, usize, usize)>,
-    /// Name tags: a screen position (the point above a bus), the name and a second line.
-    pub tags: Vec<((f32, f32), String, String, f32)>,
+    /// Name tags: screen position, name, second line, opacity and verified-player badge.
+    pub tags: Vec<((f32, f32), String, String, f32, bool)>,
     /// The server's notifications, oldest first.
     pub notices: &'a [Notice],
     /// Where the navigator is on the screen (the notifications stand over it, or under it
@@ -624,23 +624,45 @@ impl Ui {
 
     /// Draw the frame's interface: its overlays go after the HUD's in `scene.overlays`.
     #[rustfmt::skip]
+    /// The verified-player badge of a name tag, `px` square with its top left at `at`: a
+    /// separate coloured texture, never part of a nickname.
+    fn verified_badge(&mut self, r: &Renderer, scene: &mut Scene, (bx, by): (f32, f32), px: u32) {
+        if let Some(t) = self.text.icon(r, scene, "check_circle", px, [65, 156, 255, 220]) {
+            scene.overlays.push((t, [bx, by, bx + px as f32, by + px as f32]));
+        }
+    }
+
     pub fn draw(&mut self, r: &Renderer, scene: &mut Scene, f: &Frame, dt: f32) {
         let s = f.scale.max(0.5) * f.ui_scale;
         self.text.backdrop = f.opacity;
         self.hud = hud::Hud::new(f.light);
         self.grips = [None; 3];
         // --- name tags above the other players' buses
-        for ((x, y), name, sub, alpha) in &f.tags {
+        for ((x, y), name, sub, alpha, verified) in &f.tags {
             let a = (alpha.clamp(0.0, 1.0) * 255.0) as u8;
             let l = self
                 .text
                 .label(r, scene, name, (19.0 * s) as u32, [255, 255, 255, 220]);
-            let x0 = x - l.w as f32 * 0.5;
+            let badge_px = (16.0 * s).round().max(8.0) as u32;
+            let extra = if *verified {
+                badge_px as f32 + 2.0 * s
+            } else {
+                0.0
+            };
+            let x0 = x - (l.w as f32 + extra) * 0.5;
             let y0 = y - l.h as f32;
             if a > 0 {
                 scene
                     .overlays
                     .push((l.tex, [x0, y0, x0 + l.w as f32, y0 + l.h as f32]));
+                if *verified {
+                    // (drawn only while the name is: a > 0)
+                    let at = (
+                        x0 + l.w as f32 + 2.0 * s,
+                        y0 + (l.h as f32 - badge_px as f32) * 0.5,
+                    );
+                    self.verified_badge(r, scene, at, badge_px);
+                }
                 if !sub.is_empty() {
                     let m = self
                         .text

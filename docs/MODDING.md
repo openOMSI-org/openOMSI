@@ -14,6 +14,17 @@ Everything on this page is an addition. A file that uses an openOMSI keyword sti
 OMSI 2, which skips lines it does not know. Extra values written after the ones OMSI 2 reads are
 ignored there too.
 
+- Weather-appropriate pedestrian clothing uses the human model's existing `.cti` clothing
+  variants. Prefix an item's name with `openomsi-weather:` and use `warm`, `cold`, `winter`,
+  `rain`, or the combined `warm-rain`, `cold-rain`, and `winter-rain` tags. Warm outfits are
+  selected at 15 °C or below, cold outfits at 5 °C or below, and winter outfits in the map's
+  winter season; rain tags are selected while rain is falling. Cold outfits can include the
+  model's warm footwear and headwear where its assets support them. A combined tag takes
+  priority, with the closest available outfit used as a fallback. Untagged items remain ordinary
+  random clothing variants. To reuse an existing variant, keep its texture mappings and rename its
+  CTC item, for example to `openomsi-weather:cold`; no replacement textures are required. These
+  items should provide complete clothing textures for that look.
+
 - File formats in detail: [File formats](FORMATS.md).
 - Installing mods and the content folder: [Mods](MODS.md).
 

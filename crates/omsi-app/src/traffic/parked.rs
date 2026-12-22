@@ -77,13 +77,16 @@ impl Traffic {
                 if c.state.speed > 15.0 || c.state.lateral.abs() > 0.2 {
                     continue;
                 }
-                let Some(&(_, dl)) = self.way_lanes(&c.state, 160.0).iter().find(|w| w.0 == l)
+                let Some(&(_, dl)) = self
+                    .way_lanes(&c.state, PARK_IN_LOOK_AHEAD)
+                    .iter()
+                    .find(|w| w.0 == l)
                 else {
                     continue;
                 };
                 let d = dl + s;
-                let need = c.state.speed * c.state.speed / 2.0 + 20.0;
-                if d > need && d < 150.0 && best.map(|b| d < b.1).unwrap_or(true) {
+                let need = park_approach_distance(c.state.speed, c.state.decel);
+                if d > need && d < PARK_IN_LOOK_AHEAD && best.map(|b| d < b.1).unwrap_or(true) {
                     best = Some((i, d));
                 }
             }

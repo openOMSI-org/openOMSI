@@ -1446,6 +1446,14 @@ fn the_glare_goes_by_the_lamps_sight() {
             crate::lighting::GLARE_SIGHT_ROW
         );
         assert!(src.contains(&row), "{name} corona shader: the sight's rows");
+        // (#5015: read in `corona_vertex`, DX12's instance index left out the run's first
+        // instance, and lamps behind walls took the sight of others)
+        assert!(
+            !src.contains("in.iid %")
+                && src.matches("corona_vertex(in, ").count() == 2
+                && src.matches("corona_vertex(in, in.iid,").count() == 2,
+            "{name} corona shader: the instance index must be read in the entry points"
+        );
     }
     let row = format!("const ROW: u32 = {}u;", crate::lighting::GLARE_SIGHT_ROW);
     assert!(include_str!("../glare_sight.wgsl").contains(&row));

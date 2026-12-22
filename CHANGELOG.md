@@ -27,6 +27,36 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   (a shift), told to them in the session; the host keeps, for each member, how many sessions they
   came into, how long they stayed and when they were last seen; and a member can *Update from the
   owner* to get the newest copy of the company.
+- **Minimum frame rate**: *Settings → Graphics → Display → Minimum frame rate* (Off, 30, 45, 50
+  or 60 fps; Off by default, and then nothing changes). Under the rate you chose, the game lowers
+  the costly graphics one step at a time while you drive - mirrors drawn less often, fewer light
+  shadows, cloud shadows, fog, light glow, street light, ambient occlusion, cloud and rain quality,
+  then the render scale - and raises them again, last step first, once the frame rate has had room
+  for three readings in a row (a step that the next reading takes back waits twice as long, up to
+  two minutes, so it does not flicker). Your saved settings are never changed; the next start
+  begins from them, and a setting you change in the menu starts the steps over from it. It
+  pauses while *Optimise for my PC* measures.
+- **openOMSI V2, a new launcher theme**: *Settings → General → Interface → Launcher theme* now
+  offers *openOMSI V2* beside Dark, Light and System. It is a deeper graphite look with the
+  orange of the openOMSI wordmark for the main action and the current page, hairline edges round
+  panels, buttons and fields, and the openOMSI wordmark at the top of the menu. Behind the pages
+  lies a dimmed photo, chosen as the loading screen chooses its own: your photos in
+  `LoadingBackgrounds` when there are any, else the community catalog (checked, and the last
+  three kept for a start offline), else the photos built in, each once, with its author in the
+  corner. A new photo fades in every 20 seconds until there is none left, and none is read while
+  the launcher rests during a drive. The loading screen is unchanged; it now reads its photos
+  from the same place as the launcher. The game sees the theme as dark; switching the game to
+  light takes the launcher back to Light.
+- **A Home page in the launcher**: the launcher now opens on *Home*, in every theme. At the top
+  is a large photo, picked the way the loading screen picks its photos, with the map, the bus,
+  the line and tour, the time and the weather, and *Drive*, *Continue* and *Start the duty*.
+  Under it are the number of maps, buses and lines, shortcuts to the other pages, the headlines
+  of the installed release (*Show all* opens What's new) and the graphics quality preset. Drive
+  is one click away in the menu, as before; the phone app still opens on Drive.
+- **openOMSI V2 Drive layout**: *Settings → General → Interface → Launcher layout* has a fifth
+  layout, *openOMSI V2*, in every theme: the photo of the moment at the top left with the map and
+  the bus by name, the line and the tour under it, the route map and the roadbook beside them,
+  the bus, the time, the date and the weather under the map, and the start bar along the foot.
 - **MileZero in the launcher, with a volume slider**: the launcher's Sound settings now have the
   *MileZero integration* switch at the top of the Radio stations column, so the MileZero card can
   be turned on before you drive, and a *MileZero volume* slider under it (80 % at first). The same
@@ -43,9 +73,56 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   ones and the ones the map's author placed. It switched the dynamic ones only.
 - ***Driver sits as in OMSI 2* now gives the pose of OMSI 2**: the driver sits straight with the forearms
   forward, in front of the wheel. The hands were down between the legs. The option stays off by default.
+- **Paid add-ons are no longer passed on in multiplayer**: a bus or map with protected (payware)
+  models, with an author's `openomsi-noshare.txt` in its folder, or from a protected publisher
+  pack is no longer sent to the server, kept by it, or passed on to other players. Servers remove
+  such buses they kept before when they start. A new setting, *Share my bus with other players*
+  (on by default), lets you keep your own bus to yourself. See
+  [Sharing and paid content](docs/MULTIPLAYER.md#sharing-and-paid-content).
+- **Vanilla and Vanilla+ draw faster**: the painted ground (roads and pavements painted on the
+  tiles) no longer shades the parts its paint leaves empty. The picture is the same; on an
+  RX 7900 XT a frame takes 5-20 % less time than in 0.3.62, most on graphics-bound machines.
+- **Pedestrians dress for the weather**: when the installed human models offer such variants,
+  people wear warm clothes at 15 °C or below, cold-weather clothes at 5 °C or below, rain clothes
+  while it rains and winter clothes in winter. Without such variants nothing changes.
+- **Traffic jams no longer pile up**: while the cars near you stand or crawl, fewer new cars are
+  added there, a lane takes no more once it is three quarters full, and jammed cars left behind out
+  of range disappear after a while. Traffic comes back once the jam clears.
+- **Phones: a light mode for slow chips** (*Light mode*: Auto, On, Off). On Auto, a phone that
+  cannot hold its frame rate gets it from the next drive: a lower render scale, cheaper roads and
+  decals, no sun shadows and a shorter view distance while driving. On a Mali-G57 phone the drive
+  went from about 9 to 29 fps. Fast phones are not touched.
+- **Android and iOS: sound without delay**: doors, buttons, horn and engine follow the touch; on
+  Android the game uses the system's low-latency audio output, on iOS sounds come about 30 ms
+  sooner. On an iPad or iPhone that cannot quite hold the frame limit, frames are evener, and an
+  iPad drives in landscape as phones do.
+- **Android (Google Play): the game's files go in `Android/data/<package>/files`**, where the
+  system no longer refuses textures copied from a computer. An existing install in `Android/media`
+  keeps working until it is moved (its `README.txt` says how).
 
 ### Fixes
 
+- **Rain on the bus glass looks like rain again in Vanilla and Vanilla+**: at rain quality Medium
+  and High the panes show small drops and runners again instead of big hollow rings; at Low the
+  bus's own rain texture stays, with drops a third the size.
+- **Mirrors**: with mirror refresh on Full, a mirror showing another mirror keeps its full rate,
+  and two mirrors in view no longer drop to a few frames a second (CW Iveco, MB O530). Mirrors no
+  longer stay blurry in the cab after a look from outside or from the passenger view.
+- **Glow of lights on DirectX 12**: lamps hidden behind a building, a bus or a tree no longer
+  shine through it as bright dots.
+- **F3 and F4 cameras are back to how they were before 0.3.62**: the F4 view is smooth and free
+  to move again.
+- **Grand Paris-Moulon: the SAE login works again**: after the driver PIN and VALIDER, the SAE goes
+  on to the service screen instead of jumping back to the first one.
+- **Android: no "app not responding" while a drive loads**, and a fix Google Play asked for
+  (intent redirection) is in.
+
+- **Online sessions no longer depend on Cloudflare's free quick tunnels alone**: when the address of
+  a host's quick tunnel does not answer, as for everybody on 15 December 2026, the game opens a
+  backup tunnel at `https://p-….openomsi.net` and gives that one to the joining players.
+- **The public server list gets a server's tunnel address**: a server registered before its tunnel
+  had an address, and kept being listed, or refused, at its web port
+  ([#4620](https://github.com/openOMSI-org/openOMSI/issues/4620)).
 - **OMSI 2's road physics reads the ground as Omsi.exe does**: a wheel stands on the highest face
   up to 3 m over one point under it, and the face's normal splits the spring's force, so a kerb is
   driven onto without the tyre hanging at its edge and a chamfer or a ramp pushes the bus down its

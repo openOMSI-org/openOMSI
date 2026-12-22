@@ -9,6 +9,35 @@ fn fs_main(packed: SceneInput) -> @location(0) vec4<f32> {
     return shade_vanilla(in, &unused, camera.cam_pos.xyz);
 }
 
+// Light mode: roads' and surfaces' blends with one texture read and the sun alone; glass, rain,
+// decals, terrain and night-mapped materials keep `shade_vanilla`.
+@fragment
+fn fs_cheap_blend(packed: SceneInput) -> @location(0) vec4<f32> {
+    let in = unpack_scene_varyings(packed);
+    if (!(in.params2.w > 0.5 && in.params2.w < 1.5) || material.extra.x > 0.5 || material.extra.w > 0.5) {
+        // (not the line dx12_classic_fragments rewrites: light mode is phones only, never DX12)
+        var unused = 0.0;
+        let shaded = shade_vanilla(in, &unused, camera.cam_pos.xyz);
+        return shaded;
+    }
+    let duv = tex_address(in.uv);
+    let tex = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, camera.lod.x + road_mip_bias(in.params2.w, material.extra.x > 0.5)), duv);
+    let n = safe_normal(in.normal);
+    let light = camera.sun_color.rgb * camera.sun_dir.w * max(dot(n, camera.sun_dir.xyz), 0.0)
+        + camera.sky_color.rgb * (0.5 + 0.5 * n.z) + camera.ambient.xyz;
+    let lit = tex.rgb * material.color.rgb * clamp(light, vec3<f32>(0.0), vec3<f32>(1.0));
+    let f = clamp(1.0 - exp(-fog_distance(in.world) * camera.fog.w), 0.0, 1.0);
+    var a = tex.a;
+    if (material.params.z > 0.5) {
+        a = select(1.0, sample_transmap(tex_address(in.uv - in.params.zw)).a, material.params.w > 0.5);
+    }
+    a = select(a, 0.0, material.params.x > 2.5 && a < ALPHA_REF) * material.color.a;
+    if (material.params.x < 0.5) {
+        a = 1.0;
+    }
+    return vec4<f32>(mix(lit, camera.fog.xyz, f), a);
+}
+
 // Shared with Enhanced and the wheel splash mask: pools spread as the road soaks.
 fn road_puddle_coverage(world: vec3<f32>, normal: vec3<f32>, wet: f32) -> f32 {
     let xy = world_pattern_xy(world);
@@ -46,6 +75,16 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         // terrain: uv is tile space; the ground texture repeats extra.z times per tile
         duv = in.uv * material.extra.z;
     }
+    // buv: uv without [texcoordtransX/Y]; moved up so an empty paint mask discards
+    // before the diffuse/detail reads (as Enhanced does).
+    let buv = tex_address(in.uv - in.params.zw);
+    if (TERRAIN_PAINT && material.params.x > 1.5 && material.params.z > 0.5
+        && material.params.w > 0.5 && material.ambient.w <= 1.5) {
+        let coverage = smoothstep(0.32, 0.68, sample_transmap(buv).a);
+        if (coverage * material.color.a == 0.0) {
+            discard;
+        }
+    }
     // a PBR set's height map (in its ORM map's alpha, `foo_height`): parallax occlusion
     // mapping, as Enhanced has it (`parallax_uv`)
     if (RICH && material.pbr.x > 3.5 && material.extra.x < 0.5) {
@@ -58,10 +97,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         let fz = clamp((in.world.z - camera.inside_a.z - camera.inside_c.z) / max(camera.inside_b.w, 0.1), -1.0, 1.0);
         tex = glass_snow_with(in, film_water, 0.0, fz);
     }
-    // The texture coordinates without the [texcoordtransX/Y] offset: in Omsi.exe's
-    // fixed-function pipeline the texture transform is the diffuse stage's alone, the
-    // transmap, night map and light map stay in place under a scrolling roller blind.
-    let buv = tex_address(in.uv - in.params.zw);
+    // (buv above: only the diffuse stage takes the texture transform.)
     if (material.extra.x > 0.5 && material.extra.y > 0.0) {
         // the ground texture's detail texture, repeated finer than the texture itself and
         // modulated over it as the original's terrain pass does. The stock detail maps are
@@ -95,6 +131,17 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     }
     tex.a = night_coverage(tex.a, night_sample.a) * tree_card_fade(in.world);
     let mode = material.params.x;
+    // Zero final alpha contributes nothing: skip lighting (as Enhanced). Water
+    // (ambient.w > 1.5) and pane films (emissive.w > 0.5) can raise alpha later.
+    if (TERRAIN_PAINT && material.ambient.w <= 1.5 && material.emissive.w <= 0.5) {
+        var paint_alpha = tex.a * material.color.a;
+        if (mode < 0.5) {
+            paint_alpha = 1.0;
+        }
+        if (paint_alpha == 0.0) {
+            discard;
+        }
+    }
     // Mip-filtered alpha is the fraction of the pixel covered by leaves or fence wires.
     // Tighten the transition around the cutout edge before MSAA turns it into sample
     // coverage. The depth prepass leaves these draws out so its binary cutoff cannot hide
