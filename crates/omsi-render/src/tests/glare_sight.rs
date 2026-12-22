@@ -115,3 +115,37 @@ fn a_lamp_outside_the_picture_is_tested_at_its_edge() {
         assert_eq!(lit(true, x), 0, "a glare through the wall at {x}");
     }
 }
+
+/// #5048: the first eye alone took the sight test and drew its glares over the scene.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn both_eyes_draw_the_same_glare() {
+    let mut r = renderer();
+    let mut scene = r.new_scene();
+    add_wall(&r, &mut scene);
+    scene.coronas = vec![lamp(0.0)];
+    let texture = r.add_render_texture(&mut scene, SIZE, SIZE);
+    let view = scene.textures[texture].view.clone();
+    let cam = camera();
+    let projection = Mat4::perspective_rh(cam.fov_deg.to_radians(), 1.0, cam.far, cam.near);
+    let sight = |r: &Renderer| r.tone.glare_sight.as_ref().unwrap().group.is_some();
+    r.render_to_image(&mut scene, SIZE, SIZE, &cam, &night())
+        .unwrap();
+    assert!(sight(&r), "the window's picture lost its sight test");
+    for second in [false, true] {
+        r.render_xr_eye(
+            &mut scene,
+            &view,
+            SIZE,
+            SIZE,
+            &cam,
+            &night(),
+            projection,
+            second,
+        );
+        assert!(!sight(&r), "second eye {second}: the sight test is on");
+    }
+    r.render_to_image(&mut scene, SIZE, SIZE, &cam, &night())
+        .unwrap();
+    assert!(sight(&r), "the window after the eyes");
+}
