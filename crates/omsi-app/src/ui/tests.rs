@@ -398,3 +398,15 @@ fn chat_filter_stars_out_swearing() {
         "next stop Rathaus Spandau"
     );
 }
+
+/// With the interface moved to a part of the window (the 16:9 safe area, the centre screen)
+/// the volume slider of the MileZero card is where it is drawn.
+#[test]
+fn the_milezero_slider_moves_with_the_card() {
+    let mut ui = super::Ui::new().unwrap();
+    ui.mz.rect = Some([10.0, 0.0, 200.0, 90.0]);
+    ui.mz.volume = Some([20.0, 60.0, 120.0, 80.0]);
+    ui.shift_hitboxes(440.0);
+    assert_eq!(ui.mz.rect, Some([450.0, 0.0, 640.0, 90.0]));
+    assert_eq!(ui.mz.volume, Some([460.0, 60.0, 560.0, 80.0]));
+}

@@ -576,6 +576,7 @@ impl Ui {
             .iter_mut()
             .chain(self.mz.play.iter_mut())
             .chain(self.mz.request.iter_mut())
+            .chain(self.mz.volume.iter_mut())
         {
             rect[0] += x;
             rect[2] += x;
