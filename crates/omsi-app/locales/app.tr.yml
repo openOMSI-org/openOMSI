@@ -3123,6 +3123,8 @@
 "Probability for eligible transfers; default 20%": "Uygun aktarmaların olasılığı; varsayılan %20"
 "Optional visual hailing; only effective with supported natural animations": "İsteğe bağlı görsel işaret; yalnızca desteklenen doğal animasyonlarla çalışır"
 "Passengers signal approaching buses": "Yolcular yaklaşan otobüslere el işareti yapar"
+"Signal only at request stops": "Yalnızca isteğe bağlı duraklarda işaret ver"
+"Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve": "Otobüsün zaten durduğu yerde kimse işaret vermez: seferin ilk ve son durağı ile tarifeye göre her zaman durulan duraklar"
 "Multiplayer...": "Çok oyunculu..."
 "Connection code or server address": "Bağlantı kodu veya sunucu adresi"
 "Paste connection code": "Bağlantı kodunu yapıştır"

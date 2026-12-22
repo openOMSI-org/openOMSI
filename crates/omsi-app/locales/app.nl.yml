@@ -3482,6 +3482,8 @@
 "Probability for eligible transfers; default 20%": "Kans op mogelijke overstappen; standaard 20%"
 "Optional visual hailing; only effective with supported natural animations": "Optioneel visueel handgebaar; werkt alleen met ondersteunde natuurlijke animaties"
 "Passengers signal approaching buses": "Passagiers wenken naderende bussen"
+"Signal only at request stops": "Alleen seinen bij haltes op verzoek"
+"Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve": "Niemand seint waar de bus toch al stopt: de eerste en laatste halte van de rit en die de dienstregeling altijd bedient"
 "Multiplayer...": "Multiplayer..."
 "Connection code or server address": "Verbindingscode of serveradres"
 "Paste connection code": "Verbindingscode plakken"

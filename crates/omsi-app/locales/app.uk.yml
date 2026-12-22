@@ -3217,6 +3217,8 @@
 "Probability for eligible transfers; default 20%": "Імовірність доступних пересадок; типово 20 %"
 "Optional visual hailing; only effective with supported natural animations": "Необов'язковий візуальний сигнал; працює лише з підтримуваними природними анімаціями"
 "Passengers signal approaching buses": "Пасажири подають сигнал автобусам, що наближаються"
+"Signal only at request stops": "Подавати знак лише на зупинках на вимогу"
+"Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve": "Ніхто не подає знак там, де автобус і так зупиняється: на першій і останній зупинці рейсу та на тих, які за розкладом обслуговуються завжди"
 "Multiplayer...": "Мультиплеєр..."
 "Connection code or server address": "Код підключення або адреса сервера"
 "Paste connection code": "Вставити код підключення"

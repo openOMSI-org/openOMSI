@@ -3375,6 +3375,8 @@
 "Probability for eligible transfers; default 20%": "Prawdopodobieństwo dostępnych przesiadek; domyślnie 20%"
 "Optional visual hailing; only effective with supported natural animations": "Opcjonalny sygnał wizualny; działa tylko z obsługiwanymi naturalnymi animacjami"
 "Passengers signal approaching buses": "Pasażerowie dają znak nadjeżdżającym autobusom"
+"Signal only at request stops": "Machanie tylko na przystankach na żądanie"
+"Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve": "Nikt nie macha tam, gdzie autobus i tak staje: na pierwszym i ostatnim przystanku kursu oraz na tych, które według rozkładu obsługuje zawsze"
 "Multiplayer...": "Multiplayer..."
 "Connection code or server address": "Kod połączenia lub adres serwera"
 "Paste connection code": "Wklej kod połączenia"

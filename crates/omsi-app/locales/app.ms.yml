@@ -2818,6 +2818,8 @@
 "Probability for eligible transfers; default 20%": "Kebarangkalian pertukaran yang layak; lalai 20%"
 "Optional visual hailing; only effective with supported natural animations": "Isyarat visual pilihan; hanya berfungsi dengan animasi semula jadi yang disokong"
 "Passengers signal approaching buses": "Penumpang memberi isyarat kepada bas yang menghampiri"
+"Signal only at request stops": "Beri isyarat di hentian atas permintaan sahaja"
+"Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve": "Tiada sesiapa memberi isyarat di hentian yang bas tetap berhenti: hentian pertama dan terakhir perjalanan serta yang sentiasa dilayan mengikut jadual"
 "Multiplayer...": "Berbilang pemain..."
 "Connection code or server address": "Kod sambungan atau alamat pelayan"
 "Paste connection code": "Tampal kod sambungan"

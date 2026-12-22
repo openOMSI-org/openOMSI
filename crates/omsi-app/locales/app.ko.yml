@@ -2869,6 +2869,8 @@
 "Probability for eligible transfers; default 20%": "조건에 맞는 환승 확률. 기본값 20%"
 "Optional visual hailing; only effective with supported natural animations": "선택적 시각 신호이며 지원되는 자연스러운 애니메이션에서만 작동합니다"
 "Passengers signal approaching buses": "승객이 다가오는 버스에 손을 들어 신호함"
+"Signal only at request stops": "요청 정류장에서만 손짓"
+"Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve": "버스가 어차피 서는 정류장에서는 손짓하지 않습니다: 운행의 첫 정류장과 마지막 정류장, 시간표상 항상 서는 정류장"
 "Multiplayer...": "멀티플레이..."
 "Connection code or server address": "연결 코드 또는 서버 주소"
 "Paste connection code": "연결 코드 붙여넣기"

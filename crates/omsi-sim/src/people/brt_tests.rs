@@ -659,3 +659,43 @@ fn only_one_of_the_waiting_group_raises_a_hand() {
     assert_eq!(raised(&mut group, &mut leaders), [11, 1]);
     assert!(group.iter().all(|p| p.hail_target.is_some()));
 }
+
+/// #4969: with `hail_requests_only` nobody signals where the bus stops anyway.
+#[test]
+fn people_signal_at_request_stops_only_when_so_set() {
+    let (mut h, mut bus) = setup("request-stops", None);
+    h.visual_hailing = true;
+    h.pax_mut(0).unwrap().task = Task::WaitingForBus;
+    h.pax_mut(0).unwrap().line = Some(0);
+    h.stops.get_mut(&42).unwrap().lines = vec![(
+        "Elsewhere".into(),
+        ["Elsewhere".into()].into_iter().collect(),
+    )];
+    bus.pos = DVec3::new(-4.0, -20.0, 0.0);
+    bus.speed = 4.0;
+    bus.id = BusId::Player;
+    let buses = [bus];
+    h.duty = Some((
+        Arc::new(DutyTrip {
+            name: "trip".into(),
+            departure: 60.0,
+            terminus: "Elsewhere".into(),
+            public: true,
+            stops: vec![(42, "Platform".into(), true)],
+            previous_terminus: None,
+            previous_end: None,
+        }),
+        0,
+        false,
+    ));
+    let mut signals = |only: bool, name: &str, anyway: Vec<i64>| {
+        h.hail_requests_only = only;
+        h.duty_stops_anyway = Some((name.into(), 60.0, anyway));
+        h.list_stops_anyway(None);
+        h.visual_hail_bus(0, &buses).is_some()
+    };
+    assert!(signals(false, "trip", vec![42]), "off: everywhere");
+    assert!(!signals(true, "trip", vec![42]), "it stops there anyway");
+    assert!(signals(true, "trip", vec![41, 43]), "a request stop");
+    assert!(signals(true, "another trip", vec![42]), "not this trip's");
+}

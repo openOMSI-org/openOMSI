@@ -2818,6 +2818,8 @@
 "Probability for eligible transfers; default 20%": "โอกาสเปลี่ยนสายเมื่อเข้าเงื่อนไข ค่าเริ่มต้น 20%"
 "Optional visual hailing; only effective with supported natural animations": "สัญญาณเรียกแบบภาพที่เปิดใช้ได้ตามต้องการ ใช้ได้เฉพาะกับแอนิเมชันธรรมชาติที่รองรับ"
 "Passengers signal approaching buses": "ผู้โดยสารส่งสัญญาณเรียกรถบัสที่กำลังเข้ามา"
+"Signal only at request stops": "โบกรถเฉพาะป้ายที่จอดเมื่อมีผู้โบก"
+"Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve": "ไม่มีใครโบกที่ป้ายซึ่งรถจอดอยู่แล้ว ได้แก่ ป้ายแรกและป้ายสุดท้ายของเที่ยว และป้ายที่ตารางเวลากำหนดให้จอดเสมอ"
 "Multiplayer...": "ผู้เล่นหลายคน..."
 "Connection code or server address": "รหัสเชื่อมต่อหรือที่อยู่เซิร์ฟเวอร์"
 "Paste connection code": "วางรหัสเชื่อมต่อ"
