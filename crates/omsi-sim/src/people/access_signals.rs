@@ -32,6 +32,14 @@ pub struct AccessSignals {
     /// mod's script may refuse (its `_pax` occupancy guard), and boarding never
     /// waits on it.
     pub klappsitz_triggers: Vec<String>,
+    /// The script numbers (`GetHumanCountOnSeat`) of those tip-up seats, as
+    /// their scripts read them (`12 (M.V.GetHumanCountOnSeat) 0 > (L.L.klappsitzR1)`).
+    pub tip_up_numbers: Vec<usize>,
+    /// Those seats in the cabin, each with the wheelchair bay nearest it (by
+    /// index into the cabin's places), set when the cabin takes these
+    /// signals: while a wheelchair user holds that bay the seat stays folded
+    /// and nobody sits on it (see `PeopleSim::keep_tip_up_seats_folded`).
+    pub tip_up_seats: Vec<(usize, usize)>,
     /// The strong signs found, named for the log warning: a ramp/lift script,
     /// its variables, a request button, or ramp/lift geometry. Empty where the
     /// bus shows nothing (a stock SD200/202, a high-floor mod with only the
@@ -287,6 +295,47 @@ pub fn lift_at_over(var: impl Fn(&str) -> Option<f32>, ground: Option<f32>) -> O
 /// Whether a mesh file name is ramp or lift geometry (`Elevador.o3d`,
 /// `Piso_Rampa_L.o3d`, the stock `Rampe_*`/`Hublift_*`). Geometry alone proves
 /// nothing works - it only feeds the warning.
+/// The seat numbers a script's tip-up seats are read by: a number put
+/// before `(M.V.GetHumanCountOnSeat)` and, before the next such reading,
+/// one of the tip-up seat variables `triggers` names (or its `_pax`). The
+/// stock scripts read the seat, then put the seat down for whoever sits.
+fn tip_up_numbers(lines: &[String], triggers: &[String]) -> Vec<usize> {
+    let tokens: Vec<&str> = lines
+        .iter()
+        .flat_map(|l| l.split('\'').next().unwrap_or("").split_whitespace())
+        .collect();
+    let mut out = Vec::new();
+    let mut seat: Option<usize> = None;
+    for (k, tok) in tokens.iter().enumerate() {
+        if tok.eq_ignore_ascii_case("(M.V.GetHumanCountOnSeat)") {
+            seat = k
+                .checked_sub(1)
+                .and_then(|j| tokens[j].parse::<f32>().ok())
+                .filter(|n| *n >= 0.0 && n.fract() == 0.0)
+                .map(|n| n as usize);
+            continue;
+        }
+        let Some(n) = seat else {
+            continue;
+        };
+        let name = tok
+            .strip_prefix('(')
+            .and_then(|t| t.strip_suffix(')'))
+            .and_then(|t| {
+                t.get(4..)
+                    .filter(|_| t.get(1..4).is_some_and(|m| m.eq_ignore_ascii_case(".L.")))
+            })
+            .map(|t| t.strip_suffix("_pax").unwrap_or(t));
+        if name.is_some_and(|name| triggers.iter().any(|t| t.eq_ignore_ascii_case(name))) {
+            if !out.contains(&n) {
+                out.push(n);
+            }
+            seat = None;
+        }
+    }
+    out
+}
+
 fn ramp_mesh(file: &str) -> bool {
     let name = file
         .rsplit(['/', '\\'])
@@ -375,6 +424,18 @@ pub fn detect(types: &[&VehicleType]) -> AccessSignals {
                 && !out.klappsitz_triggers.contains(name)
             {
                 out.klappsitz_triggers.push(name.clone());
+            }
+        }
+        if !out.klappsitz_triggers.is_empty() {
+            for path in &ty.def.scripts.scripts {
+                let Ok(f) = omsi_cfg::CfgFile::read(path) else {
+                    continue;
+                };
+                for n in tip_up_numbers(&f.lines, &out.klappsitz_triggers) {
+                    if !out.tip_up_numbers.contains(&n) {
+                        out.tip_up_numbers.push(n);
+                    }
+                }
             }
         }
         if ty.model.meshes.iter().any(|m| ramp_mesh(&m.file)) {
@@ -818,6 +879,26 @@ mod tests {
             std::sync::Arc::new(ty),
             crate::VehicleHost::new(Default::default()),
         )
+    }
+
+    #[test]
+    fn a_tip_up_seat_is_known_by_the_seat_its_script_reads() {
+        let lines: Vec<String> = [
+            "'\tKlappsitz durch Fahrgast",
+            "    93 (M.V.GetHumanCountOnSeat) (S.L.klappsitz_count1)",
+            "    0 (M.V.GetHumanCountOnSeat) 0 >",
+            "    (L.L.klappsitzL) ! && ",
+            "    {if} 1 (S.L.klappsitzL_pax) (S.L.klappsitzL) {endif}",
+            "    96 (M.V.GetHumanCountOnSeat) 0 > (L.L.klappsitzR1) ! &&",
+            "    12 (M.V.GetHumanCountOnSeat) 0 = (L.L.klappsitzR1_pax) &&",
+            "    40 (M.V.GetHumanCountOnSeat) (S.L.other)",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        let triggers = ["klappsitzL".to_string(), "klappsitzR1".to_string()];
+        // (93: a count kept, no tip-up seat put down by it; 40: not a tip-up seat)
+        assert_eq!(tip_up_numbers(&lines, &triggers), [0, 96, 12]);
     }
 
     #[test]

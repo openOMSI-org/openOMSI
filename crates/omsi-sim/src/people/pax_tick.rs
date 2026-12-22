@@ -54,6 +54,7 @@ impl PeopleSim {
             entry.fill(false);
             exit.fill(false);
         }
+        self.keep_tip_up_seats_folded(buses, bus_ix);
         self.check_ticket_inspection(buses, bus_ix, world, remove);
         // (`remove` as a mask, brought up to date with what was added to it before each
         // look: a search of the list per person was quadratic)

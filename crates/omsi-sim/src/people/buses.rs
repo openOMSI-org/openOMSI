@@ -712,6 +712,9 @@ impl PeopleSim {
         if let Some(v) = self.seats.remove(&from) {
             self.seats.insert(to, v);
         }
+        if let Some(v) = self.tip_up_held.remove(&from) {
+            self.tip_up_held.insert(to, v);
+        }
         if let Some(v) = self.bus_motion.remove(&from) {
             self.bus_motion.insert(to, v);
         }

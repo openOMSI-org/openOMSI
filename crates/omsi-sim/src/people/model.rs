@@ -353,6 +353,9 @@ pub struct PeopleSim {
     /// riders asked, likewise.
     pub ramp_request: Vec<String>,
     pub ai_ramp_requests: Vec<(u64, String)>,
+    /// The tip-up seats taken out of use for a wheelchair user holding their bay,
+    /// by bus (see `tip_up`).
+    pub tip_up_held: HashMap<BusId, Vec<usize>>,
     /// Tickets sold at the cash desk this session and what they were worth.
     pub tickets_sold: u32,
     /// How many of the sales above were fares paid without a ticket (#2742).

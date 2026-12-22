@@ -148,6 +148,7 @@ impl PeopleSim {
             ai_pram_requests: Vec::new(),
             ramp_request: Vec::new(),
             ai_ramp_requests: Vec::new(),
+            tip_up_held: HashMap::new(),
             tickets_sold: 0,
             ticket_cash: 0.0,
             sales: Vec::new(),

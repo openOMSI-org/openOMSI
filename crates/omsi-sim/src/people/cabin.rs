@@ -1053,7 +1053,30 @@ impl Cabin {
         if self.ramp_mode == RampMode::Lift && !self.ramp_trigger_declared {
             self.ramp_trigger.clear();
         }
+        let mut signals = signals;
+        signals.tip_up_seats = self.tip_up_seats(&signals.tip_up_numbers);
         self.access_signals = signals;
+    }
+
+    /// The seats the tip-up seat scripts read (by script number), each with
+    /// the wheelchair bay nearest it.
+    fn tip_up_seats(&self, numbers: &[usize]) -> Vec<(usize, usize)> {
+        let bays: Vec<usize> = (0..self.seats.len())
+            .filter(|&k| self.seats[k].wheelchair)
+            .collect();
+        (0..self.seats.len())
+            .filter(|&k| self.seats[k].seated && numbers.contains(&self.seats[k].omsi_seat))
+            .filter_map(|k| {
+                let at = self.seats[k].floor;
+                let bay = bays.iter().copied().min_by(|&a, &b| {
+                    self.seats[a]
+                        .floor
+                        .distance(at)
+                        .total_cmp(&self.seats[b].floor.distance(at))
+                })?;
+                Some((k, bay))
+            })
+            .collect()
     }
 
     /// Every point of the path network (Omsi.exe's list +0xc of the paths).

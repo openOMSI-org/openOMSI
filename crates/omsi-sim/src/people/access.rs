@@ -156,30 +156,33 @@ impl PeopleSim {
             return None;
         }
         self.free_seat(bn.id, bay);
-        let inside = self.pax(holder).unwrap().inside == Some(bn.id);
-        {
-            let p = self.pax_mut(holder).unwrap();
-            p.seat = Some(away);
-            if inside {
-                // walk there along the paths, as boarding does: nobody is teleported
-                p.task = Task::InBusToPlace;
-                p.st = 5;
-                p.pax_state = 1.0;
-                p.ticket = TICKET_NONE;
-                p.pt = bn.cabin.omsi_nearest(
-                    p.pos.as_vec3(),
-                    &bn.cabin.all_points(),
-                    false,
-                    false,
-                    None,
-                    None,
-                );
-            }
-        }
-        if inside {
-            self.route_to_place(holder, bn);
-        }
+        self.move_to_place(holder, away, bn);
         self.reserve_bay(bn.id, &bn.cabin.seats, off)
+    }
+
+    /// Passenger `i` of `bn` gives their place up for `away`, already reserved: one
+    /// inside walks there along the paths, as boarding does (nobody is teleported);
+    /// one still on the way to the bus takes it when they board.
+    pub(super) fn move_to_place(&mut self, i: usize, away: usize, bn: &BusNow) {
+        let inside = self.pax(i).unwrap().inside == Some(bn.id);
+        let p = self.pax_mut(i).unwrap();
+        p.seat = Some(away);
+        if !inside {
+            return;
+        }
+        p.task = Task::InBusToPlace;
+        p.st = 5;
+        p.pax_state = 1.0;
+        p.ticket = TICKET_NONE;
+        p.pt = bn.cabin.omsi_nearest(
+            p.pos.as_vec3(),
+            &bn.cabin.all_points(),
+            false,
+            false,
+            None,
+            None,
+        );
+        self.route_to_place(i, bn);
     }
 
     /// Timetable buses whose rider asked for the ramp or lift, and the trigger each
