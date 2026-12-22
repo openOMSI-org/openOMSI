@@ -209,11 +209,6 @@ func openomsiSwiftBeat(_ out: UnsafeMutablePointer<Double>) -> Int32 {
     return GameHost.Beat.period > 0 ? 1 : 0
 }
 
-@_cdecl("openomsi_swift_is_phone")
-func openomsiSwiftIsPhone() -> Int32 {
-    MainActor.assumeIsolated { UIDevice.current.userInterfaceIdiom == .phone ? 1 : 0 }
-}
-
 @_cdecl("openomsi_swift_set_clipboard")
 func openomsiSwiftSetClipboard(_ text: UnsafePointer<CChar>) -> Int32 {
     UIPasteboard.general.string = String(cString: text)

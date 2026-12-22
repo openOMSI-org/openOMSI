@@ -17,7 +17,7 @@ const groups = {
     ['touch', 'Touch controls', '#Touch_controls touch_*'],
   ],
   camera: [
-    ['view', "Driver's view", 'look_* right_stick_look hands_in_cab alt_view mirror_hud precision_zoom zoom_* flashlight_cursor'],
+    ['view', "Driver's view", 'look_* right_stick_look hands_in_cab body_in_cab alt_view mirror_hud precision_zoom zoom_* flashlight_cursor'],
     ['seat', 'Seat position', '#Seat_position seat_*'],
     ['movement', 'A head at rest', '#A_head_at_rest head_idle* steer_look* head_movement driverview_smooth'],
     ['outside', 'Outside views', 'camera_collision driver'],
