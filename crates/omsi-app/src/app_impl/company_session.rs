@@ -15,6 +15,10 @@ use crate::App;
 
 /// How long a player has, after their bus is known, to show they are a member.
 const GRACE: Duration = Duration::from_secs(20);
+/// How long a player may stay without having sent who they are at all (every openOMSI game
+/// says it every two seconds from the moment it joins), before they are sent away: a program
+/// that never says it, or a connection that stopped, was never counted against `GRACE`.
+const NO_INFO_GRACE: Duration = Duration::from_secs(60);
 /// How often the host reads the companies' file again (the owner may have changed it).
 const RELOAD: Duration = Duration::from_secs(10);
 /// How often the door looks at who is in the session. The lobby changes by the second, not by
@@ -41,6 +45,8 @@ struct Door {
     reading: Option<std::sync::mpsc::Receiver<Option<omsi_company::Company>>>,
     /// When each player's bus became known and they were not yet members.
     waiting: HashMap<u32, Instant>,
+    /// When each player not yet admitted was first seen without having said who they are.
+    unheard: HashMap<u32, Instant>,
     /// The last line/tour assignment sent to each player, so a live edit is sent again.
     duty_assignments: HashMap<u32, Option<DutyAssignment>>,
 }
@@ -62,6 +68,22 @@ fn record_duty_assignment(
     } else {
         sent.insert(peer, next);
         true
+    }
+}
+
+/// Starts `id`'s wait when it has none, and says whether it has lasted past `limit` (the wait
+/// ends then: the player is being sent away).
+fn overdue(waits: &mut HashMap<u32, Instant>, id: u32, limit: Duration) -> bool {
+    overdue_at(waits, id, limit, Instant::now())
+}
+
+fn overdue_at(waits: &mut HashMap<u32, Instant>, id: u32, limit: Duration, now: Instant) -> bool {
+    let since = *waits.entry(id).or_insert(now);
+    if now.saturating_duration_since(since) > limit {
+        waits.remove(&id);
+        true
+    } else {
+        false
     }
 }
 
@@ -132,6 +154,7 @@ impl App {
                     looked: Instant::now(),
                     reading: None,
                     waiting: HashMap::new(),
+                    unheard: HashMap::new(),
                     duty_assignments: HashMap::new(),
                 });
             }
@@ -217,6 +240,7 @@ impl App {
             .collect();
         let here: HashSet<u32> = peers.iter().map(|p| p.0).collect();
         door.waiting.retain(|id, _| here.contains(id));
+        door.unheard.retain(|id, _| here.contains(id));
         door.duty_assignments.retain(|id, _| here.contains(id));
         let ids: Vec<u32> = door.gate.admitted_ids();
         for id in ids {
@@ -226,8 +250,19 @@ impl App {
         }
         for (id, has_info, bus) in peers {
             if !has_info {
+                // not heard from at all: a member is let be (their game says who they are
+                // again), anybody else has `NO_INFO_GRACE` to do it
+                if door.gate.admitted(id).is_none() && overdue(&mut door.unheard, id, NO_INFO_GRACE)
+                {
+                    lan.kick(
+                        id,
+                        &format!("this session is for the members of {name}"),
+                        false,
+                    );
+                }
                 continue;
             }
+            door.unheard.remove(&id);
             let Some(a) = door.gate.admitted(id).cloned() else {
                 // not a member (yet): a little time to show it, then away
                 let since = *door.waiting.entry(id).or_insert_with(Instant::now);
@@ -386,5 +421,50 @@ mod door_cost_tests {
             "a member still has time to show who they are"
         );
         assert!(LOOK < RELOAD);
+    }
+}
+
+#[cfg(test)]
+mod no_info_tests {
+    use super::*;
+
+    #[test]
+    fn a_player_who_never_says_who_they_are_is_sent_away_after_the_grace() {
+        let t0 = Instant::now();
+        let mut unheard = HashMap::new();
+        // first seen: the wait starts, nobody is sent away
+        assert!(!overdue_at(&mut unheard, 7, NO_INFO_GRACE, t0));
+        // still inside the grace
+        assert!(!overdue_at(
+            &mut unheard,
+            7,
+            NO_INFO_GRACE,
+            t0 + NO_INFO_GRACE
+        ));
+        // past it: sent away, and the wait is over
+        let late = t0 + NO_INFO_GRACE + Duration::from_millis(1);
+        assert!(overdue_at(&mut unheard, 7, NO_INFO_GRACE, late));
+        assert!(!unheard.contains_key(&7));
+    }
+
+    #[test]
+    fn each_player_has_a_wait_of_their_own() {
+        let t0 = Instant::now();
+        let mut unheard = HashMap::new();
+        assert!(!overdue_at(&mut unheard, 1, NO_INFO_GRACE, t0));
+        let later = t0 + NO_INFO_GRACE;
+        assert!(!overdue_at(&mut unheard, 2, NO_INFO_GRACE, later));
+        // the first is past its grace, the second only started
+        let end = later + Duration::from_secs(1);
+        assert!(overdue_at(&mut unheard, 1, NO_INFO_GRACE, end));
+        assert!(!overdue_at(&mut unheard, 2, NO_INFO_GRACE, end));
+    }
+
+    #[test]
+    fn the_grace_for_silence_is_longer_than_the_one_for_a_known_player() {
+        // an openOMSI game says who it is every two seconds from the start: a minute of
+        // silence is no game that is loading
+        assert!(NO_INFO_GRACE > GRACE);
+        assert!(NO_INFO_GRACE >= Duration::from_secs(30));
     }
 }
