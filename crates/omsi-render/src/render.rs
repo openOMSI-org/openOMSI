@@ -151,8 +151,6 @@ impl ExposureLog {
     }
 }
 
-pub(crate) use transient::half_to_f32;
-
 impl Renderer {
     /// Whether the street-scale light (the wide occlusion and the bounced light) is on: the
     /// setting's, or as the chip allows (`RenderOptions::street_light`).

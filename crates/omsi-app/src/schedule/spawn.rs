@@ -169,7 +169,7 @@ impl Schedule {
     ) -> Placed {
         let Placing {
             trip_name,
-            stations,
+            stations: _,
             departure,
             leave,
             steps,

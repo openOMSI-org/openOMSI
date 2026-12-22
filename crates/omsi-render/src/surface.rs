@@ -370,8 +370,11 @@ impl<'w> SurfaceState<'w> {
         on: bool,
     ) -> Option<temporal::FrameGeneration> {
         if !on || renderer.device_lost().is_some() {
-            if let Some(g) = self.generation.take() {
-                g.handle().wait();
+            // (not one block: the handle is uninhabited off Windows and macOS)
+            let handle = self.generation.as_ref().map(|g| g.handle());
+            if let Some(h) = handle {
+                h.wait();
+                self.generation = None;
                 log::info!("frame generation: off");
             }
             self.generation_refused = false;

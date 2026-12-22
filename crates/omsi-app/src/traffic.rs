@@ -12,7 +12,9 @@ mod mirror;
 mod parked;
 mod population;
 mod setup;
-pub(crate) use setup::{apply_settings, drive_through_parked};
+#[cfg(test)]
+pub(crate) use setup::apply_settings;
+pub(crate) use setup::drive_through_parked;
 mod table;
 mod trains;
 
