@@ -512,6 +512,8 @@ pub(crate) struct MenuState {
     pub(crate) online_weather: std::cell::OnceCell<Vec<(String, String)>>,
     /// (manufacturer, type) of each vehicle of `vehicle_list`, by its path.
     pub(crate) vehicle_meta: std::collections::HashMap<String, (String, String)>,
+    /// What is open in the list of the vehicles to place, and the line last chosen in it.
+    pub(crate) place_list: crate::game_lists::place_list::State,
     /// (description, standard paint's name) of each vehicle of `vehicle_list`, by its path.
     pub(crate) vehicle_about: std::collections::HashMap<String, (String, String)>,
     pub(crate) hud: Option<hud::Hud>,

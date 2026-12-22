@@ -1,7 +1,8 @@
 //! The short ways through "Place a vehicle": the launcher's starred buses on top, a vehicle put
 //! down without going through the steps left, and Back to the step before.
 
-use super::{App, ListKind, place_plate, place_vehicles};
+use super::{App, ListKind, place_list, place_plate};
+use omsi_launcher_model::bus_list::file_key;
 
 impl ListKind {
     /// The list's name for the shell: its scroll position, and whether its lines can be placed.
@@ -11,28 +12,23 @@ impl ListKind {
     }
 }
 
-/// The starred buses among `vehicles` (manufacturer's key, its name, type, bus file).
-pub(super) fn favourites(vehicles: &[(String, String, String, String)]) -> Vec<(String, String)> {
+/// The buses starred in the launcher, as `file_key`s.
+pub(super) fn stars() -> Vec<String> {
     let file = omsi_launcher_lib::data_dir().join("favourite-buses.txt");
-    starred(vehicles, &std::fs::read_to_string(file).unwrap_or_default())
+    starred(&std::fs::read_to_string(file).unwrap_or_default())
 }
 
-fn starred(vehicles: &[(String, String, String, String)], file: &str) -> Vec<(String, String)> {
-    let key = |path: &str| path.trim().replace('\\', "/").to_lowercase();
-    let stars: Vec<String> = file.lines().map(key).filter(|l| !l.is_empty()).collect();
-    vehicles
-        .iter()
-        .filter(|v| stars.contains(&key(&v.3)))
-        .map(|v| (format!("★ {}  |  {}", v.1, v.2), format!("bus {}", v.3)))
+fn starred(file: &str) -> Vec<String> {
+    file.lines()
+        .map(file_key)
+        .filter(|l| !l.is_empty())
         .collect()
 }
 
 /// The bus, the livery and the depot file a line stands for, the steps left at their defaults.
 fn picked<'a>(kind: &'a ListKind, action: &'a str) -> Option<(&'a str, &'a str, &'a str)> {
     match kind {
-        ListKind::PlaceMaker | ListKind::PlaceType(_) => {
-            Some((action.strip_prefix("bus ")?, "", ""))
-        }
+        ListKind::PlaceMaker => Some((action.strip_prefix("bus ")?, "", "")),
         ListKind::PlaceLivery(bus) => Some((bus, action.strip_prefix("livery ")?, "")),
         ListKind::PlaceHof(bus, paint) => Some((bus, paint, action.strip_prefix("placehof ")?)),
         _ => None,
@@ -54,23 +50,16 @@ pub(crate) fn place_now(app: &mut App, k: usize) {
         return;
     };
     if let Some((bus, paint, hof)) = picked(&kind, &action) {
+        place_list::remember(app, &kind, k, &action);
         place_plate::place(app, bus, paint, hof, "");
     }
 }
 
 /// The step before `kind`.
-pub(super) fn back(app: &App, kind: &ListKind) -> ListKind {
+pub(super) fn back(kind: &ListKind) -> ListKind {
     match kind {
         ListKind::PlacePlate(bus, paint, _) => ListKind::PlaceHof(bus.clone(), paint.clone()),
         ListKind::PlaceHof(bus, _) => ListKind::PlaceLivery(bus.clone()),
-        ListKind::PlaceLivery(bus) => {
-            let all = place_vehicles(app, "");
-            let maker = all.iter().find(|v| v.3 == *bus).map(|v| &v.0);
-            match maker.filter(|m| all.iter().filter(|v| v.0 == **m).count() > 1) {
-                Some(m) => ListKind::PlaceType(m.clone()),
-                None => ListKind::PlaceMaker,
-            }
-        }
         _ => ListKind::PlaceMaker,
     }
 }
@@ -81,12 +70,11 @@ mod tests {
 
     #[test]
     fn starred_buses_match_whatever_the_case_and_the_slashes() {
-        let v = |file: &str| ("man".into(), "MAN".into(), "SD200".into(), file.into());
-        let all = [v("Vehicles/MAN_SD200/A.bus"), v("Vehicles/MAN_SD200/B.bus")];
-        let rows = starred(&all, "vehicles\\man_sd200\\b.bus\n\n");
-        assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].1, "bus Vehicles/MAN_SD200/B.bus");
-        assert!(starred(&all, "").is_empty());
+        assert_eq!(
+            starred("vehicles\\man_sd200\\b.bus\n\n"),
+            [file_key("Vehicles/MAN_SD200/B.bus")]
+        );
+        assert!(starred("").is_empty());
     }
 
     #[test]
@@ -96,7 +84,13 @@ mod tests {
         assert_eq!(picked(&ListKind::PlaceMaker, "bus b"), Some(("b", "", "")));
         assert_eq!(picked(&livery, "livery red"), Some(("b", "red", "")));
         assert_eq!(picked(&hof, "placehof x.hof"), Some(("b", "red", "x.hof")));
-        for action in ["maker man", "depot 1", "search", "back"] {
+        for action in [
+            "maker man",
+            "model man|vehicles/x",
+            "depot 1",
+            "search",
+            "back",
+        ] {
             assert_eq!(picked(&ListKind::PlaceMaker, action), None);
         }
         assert_eq!(picked(&ListKind::Liveries, "livery 1"), None);

@@ -1,17 +1,18 @@
 //! The bus chooser, with the same showroom and cameras as the launcher.
 
 use super::*;
+use crate::game_lists::{bus_preview::selectable, place_list};
 use crate::launcher::showroom::PreviewView;
 
 fn panes(body: Rect) -> (Rect, Rect) {
-    if body.w >= 760.0 || (body.w >= 620.0 && body.h < 480.0) {
+    if body.w >= 760.0 || (body.w >= 500.0 && body.h < 480.0) {
         let width = (body.w * 0.36).clamp(240.0, 400.0);
         (
             Rect::new(body.x, body.y, width, body.h),
             Rect::new(body.x + width + GAP, body.y, body.w - width - GAP, body.h),
         )
     } else {
-        let height = (body.h * 0.34).clamp(80.0, 220.0);
+        let height = (body.h * 0.5).clamp(80.0, 480.0);
         (
             Rect::new(body.x, body.y, body.w, height),
             Rect::new(
@@ -27,7 +28,11 @@ fn panes(body: Rect) -> (Rect, Rect) {
 pub(super) fn draw(sh: &mut Shell, v: &PauseView, list: &ListView, body: Rect) {
     let (left, right) = panes(body);
     sh.ui.panel(left);
-    super::list_rows(sh, v, list, left.inset(10.0), true);
+    if list.key == "PlaceMaker" {
+        bus_tree(sh, v, list, left.inset(10.0));
+    } else {
+        super::list_rows(sh, v, list, left.inset(10.0), true);
+    }
     sh.ui.panel(right);
     let inner = right.inset(12.0);
     let footer = Rect::new(inner.x, (inner.bottom() - 40.0).max(inner.y), inner.w, 40.0);
@@ -105,7 +110,7 @@ pub(super) fn draw(sh: &mut Shell, v: &PauseView, list: &ListView, body: Rect) {
     let selected = list
         .items
         .get(list.sel)
-        .is_some_and(|row| crate::game_lists::bus_preview::selectable(row.0));
+        .is_some_and(|row| selectable(row.0));
     let mut next = footer;
     // (the driven bus's own livery list places nothing)
     let places = list.key.starts_with("Place")
@@ -142,6 +147,106 @@ pub(super) fn draw(sh: &mut Shell, v: &PauseView, list: &ListView, body: Rect) {
     {
         sh.actions.push(Action::Choose(list.sel));
     }
+}
+
+/// The buses under their makes, which open in place; the search stays above them.
+fn bus_tree(sh: &mut Shell, v: &PauseView, list: &ListView, r: Rect) {
+    const SEARCH: f32 = 44.0;
+    let items = &list.items;
+    let mut acts = Vec::new();
+    let row_id = |k: usize| format!("pause-lr-{}-{k}", list.key);
+    if let Some(k) = items.iter().position(|row| row.0 == "search") {
+        let field = Rect::new(r.x, r.y, r.w, SEARCH - 4.0);
+        if sh.ui.row(&row_id(k), field, k == list.sel) {
+            acts.push(Action::Choose(k));
+        }
+        super::search_field(&mut sh.ui, field.inset(2.0), items[k].1);
+    }
+    let r = Rect::new(r.x, r.y + SEARCH, r.w, (r.h - SEARCH).max(0.0));
+    let key = format!("pause-list-{}", list.key);
+    let mut chosen = None;
+    sh.ui.scroll_area(&key, r, &mut |ui, view| {
+        let mut y = view.y;
+        let mut makes = false;
+        for (k, &(id, label)) in items.iter().enumerate() {
+            if matches!(id, "search" | "back") {
+                continue;
+            }
+            if id == crate::game_lists::HEADING {
+                let line = Rect::new(view.x + 10.0, y + 8.0, view.w - 20.0, 28.0);
+                ui.heading(line, label, None);
+                y += 34.0;
+                continue;
+            }
+            let (depth, name, detail) = place_list::parts(label);
+            let h = if detail.is_empty() { 44.0 } else { 50.0 };
+            let row = Rect::new(view.x, y, view.w - 8.0, h - 2.0);
+            y += h;
+            makes |= depth == 0;
+            if k == list.sel {
+                chosen = Some((row.y - view.y, h));
+            }
+            if !ui.rect_visible(row) {
+                continue;
+            }
+            let marked = k == list.sel;
+            if ui.row(&row_id(k), row, marked) {
+                acts.push(if selectable(id) {
+                    Action::BusSelect(k)
+                } else {
+                    Action::Choose(k)
+                });
+            }
+            let ink = if marked || ui.hover(row) {
+                th().text
+            } else {
+                th().text_soft
+            };
+            let cy = row.center().y;
+            let x = row.x + 40.0 + 16.0 * depth.saturating_sub(1) as f32;
+            let icon = match depth {
+                0 => "directions_bus",
+                _ if id.starts_with("depot ") => "garage",
+                _ if !makes => "star",
+                _ => "",
+            };
+            if !icon.is_empty() {
+                let at = Vec2::new(row.x + 21.0, cy);
+                ui.icon(icon, at, 18.0, th().text_dim);
+            }
+            let mut right = row.right() - 10.0;
+            if place_list::opens(id) {
+                let open = place_list::is_open(|k| items.get(k).map(|row| row.1), k);
+                let icon = if open { "expand_more" } else { "chevron_right" };
+                ui.icon(icon, Vec2::new(right - 8.0, cy), 18.0, th().text_dim);
+                right -= 24.0;
+            }
+            let weight = if depth == 0 {
+                Weight::Bold
+            } else {
+                Weight::Regular
+            };
+            let mut line = Rect::new(x, row.y, right - x, row.h);
+            if !detail.is_empty() {
+                line = Rect::new(x, row.y + 5.0, right - x, 20.0);
+                let under = Rect::new(x, row.y + 25.0, right - x, 17.0);
+                let dim = th().text_dim;
+                ui.text_in(detail, under, 11.5, Weight::Regular, dim, Align::Left);
+            }
+            ui.text_in(name, line, 13.5, weight, ink, Align::Left);
+        }
+        y - view.y + 4.0
+    });
+    // (a list just opened shows the line chosen, wherever it was scrolled to)
+    let now = (id_of(&key), list.sel);
+    let opened = sh.last_sel.is_none_or(|last| last.0 != now.0);
+    if let Some((y, h)) = chosen.filter(|_| opened || (v.kbd && sh.last_sel != Some(now))) {
+        // (with the heading above a section's first line)
+        let above = if list.sel <= 2 { y } else { 0.0 };
+        sh.ui.scroll_to(&key, y - above, h + above, r.h);
+    }
+    sh.last_sel = Some(now);
+    sh.actions.extend(acts);
 }
 
 fn camera_controls(sh: &mut Shell, picture: Rect) {

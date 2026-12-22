@@ -857,6 +857,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             dropdown: None,
             vehicle_meta: std::collections::HashMap::new(),
             vehicle_about: std::collections::HashMap::new(),
+            place_list: Default::default(),
             hud: None,
             navigator: None,
             menu: None,

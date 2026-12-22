@@ -66,10 +66,9 @@ pub(crate) enum ListKind {
     Hofs,
     /// The map's entry points (the launcher's "Start at"), to put the bus at.
     Spots,
-    /// Placing a vehicle: its manufacturer, then its type (the manufacturer's key), its
-    /// livery, its depot file (bus file; bus file and livery), then its plate (#3003).
+    /// Placing a vehicle: the buses under their makes, then its livery, its depot file (bus
+    /// file; bus file and livery), then its plate (#3003).
     PlaceMaker,
-    PlaceType(String),
     PlaceLivery(String),
     PlaceHof(String, String),
     PlacePlate(String, String, String),
@@ -88,7 +87,6 @@ pub(crate) fn searchable(kind: &ListKind) -> bool {
             | ListKind::Streets
             | ListKind::Destinations
             | ListKind::PlaceMaker
-            | ListKind::PlaceType(_)
             | ListKind::PlaceLivery(_)
             | ListKind::PlaceHof(..)
             | ListKind::AdminPlayers
@@ -406,41 +404,6 @@ fn bus_cmp(a: &str, b: &str) -> std::cmp::Ordering {
             }
         }
     }
-}
-
-/// The vehicles of the place list as (manufacturer's key, manufacturer, type, path): on a
-/// server only those it offers (#1183).
-fn place_vehicles(app: &App, unknown: &str) -> Vec<(String, String, String, String)> {
-    let offered = crate::lan::server_offers();
-    app.menus
-        .vehicle_list
-        .iter()
-        .filter(|(_, path)| {
-            offered
-                .as_deref()
-                .is_none_or(|o| crate::lan::offers(o, path))
-        })
-        .map(|(name, path)| {
-            let (maker, ty) = app
-                .menus
-                .vehicle_meta
-                .get(path)
-                .cloned()
-                .unwrap_or_default();
-            let maker = bus_label(&maker);
-            let ty = if ty.trim().is_empty() {
-                bus_label(name)
-            } else {
-                bus_label(&ty)
-            };
-            let shown = if maker.is_empty() {
-                unknown.to_string()
-            } else {
-                maker.clone()
-            };
-            (maker.to_lowercase(), shown, ty, path.clone())
-        })
-        .collect()
 }
 
 /// The livery list's "Original paint": the model's own textures, no paint scheme.
@@ -965,92 +928,7 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
                 out.push((tr("This map has no entry points"), "back".into()));
             }
         }
-        ListKind::PlaceMaker => {
-            if search_query(app).trim().is_empty() {
-                let offered = crate::lan::server_offers();
-                let driven = app.args.depot.clone().filter(|_| app.player.is_some());
-                for b in crate::depot_bus::listed().into_iter().filter(|b| {
-                    offered
-                        .as_ref()
-                        .is_none_or(|o| crate::lan::offers(o, &b.bus))
-                        && driven.as_deref() != Some(b.id.as_str())
-                }) {
-                    let plate = if b.plate.trim().is_empty() {
-                        String::new()
-                    } else {
-                        format!("  |  {}", b.plate.trim())
-                    };
-                    out.push((
-                        format!("{} {}{plate}", tr("My depot:"), b.name.trim()),
-                        format!("depot {}", b.id),
-                    ));
-                }
-            }
-            let all = place_vehicles(app, &tr("Unknown manufacturer"));
-            if search_query(app).trim().is_empty() {
-                out.extend(place_quick::favourites(&all));
-            }
-            let mut groups: Vec<(String, String, Vec<&(String, String, String, String)>)> =
-                Vec::new();
-            for v in &all {
-                match groups.iter_mut().find(|g| g.0 == v.0) {
-                    Some(g) => g.2.push(v),
-                    None => groups.push((v.0.clone(), v.1.clone(), vec![v])),
-                }
-            }
-            groups.sort_by(|a, b| bus_cmp(&a.1, &b.1).then_with(|| a.0.cmp(&b.0)));
-            let searching = !search_query(app).trim().is_empty();
-            for (key, name, vs) in groups {
-                if searching {
-                    // (searched for: every type, under its manufacturer's name)
-                    for v in vs {
-                        out.push((format!("{name}  |  {}", v.2), format!("bus {}", v.3)));
-                    }
-                } else if vs.len() == 1 {
-                    // (a manufacturer with one type: that type at once)
-                    out.push((
-                        format!("{name}  |  {}", vs[0].2),
-                        format!("bus {}", vs[0].3),
-                    ));
-                } else {
-                    out.push((
-                        format!(
-                            "{name}  ({})",
-                            tr("{n} models").replace("{n}", &vs.len().to_string())
-                        ),
-                        format!("maker {key}"),
-                    ));
-                }
-            }
-        }
-        ListKind::PlaceType(key) => {
-            let all = place_vehicles(app, &tr("Unknown manufacturer"));
-            let mine: Vec<(String, String, String)> = all
-                .iter()
-                .filter(|v| v.0 == *key)
-                .map(|v| {
-                    let name = app
-                        .menus
-                        .vehicle_list
-                        .iter()
-                        .find(|x| x.1 == v.3)
-                        .map(|x| x.0.clone())
-                        .unwrap_or_else(|| v.2.clone());
-                    let ty = app
-                        .menus
-                        .vehicle_meta
-                        .get(&v.3)
-                        .map(|m| m.1.clone())
-                        .unwrap_or_default();
-                    (name, ty, v.3.clone())
-                })
-                .collect();
-            let query = search_query(app);
-            out.extend(place_names::rows(
-                place_names::families(&mine),
-                |label, action| search_matches(label, action, query),
-            ));
-        }
+        ListKind::PlaceMaker => out = place_list::rows(app),
         ListKind::PlaceLivery(bus) => {
             out.push((tr("Random livery"), "livery ".into()));
             // the model's own textures, without a paint scheme: since "Random livery" draws
@@ -1176,8 +1054,8 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
     }
     if searchable(kind) {
         let query = search_query(app);
-        // (a model's versions are searched together with its name, `place_names::rows`)
-        if !matches!(kind, ListKind::PlaceType(_)) {
+        // (its lines are what the search found, under their makes: `place_list::rows`)
+        if !matches!(kind, ListKind::PlaceMaker) {
             out.retain(|(label, action)| {
                 search_matches(
                     label,
@@ -1456,7 +1334,6 @@ pub(crate) fn menu_extras(
         ListKind::LoadSaves => (MenuKind::List, head("Load a situation..."), None),
         ListKind::Spots => (MenuKind::List, head("Teleport to a start point..."), None),
         ListKind::PlaceMaker
-        | ListKind::PlaceType(_)
         | ListKind::PlaceLivery(_)
         | ListKind::PlaceHof(..)
         | ListKind::PlacePlate(..) => (MenuKind::List, head("Place a vehicle..."), None),
@@ -1510,10 +1387,9 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
             ListKind::Tours(..) => Some(ListKind::Lines),
             ListKind::Events => Some(ListKind::Keyboard(0)),
             ListKind::Keyboard(_) => Some(ListKind::Controls),
-            ListKind::PlaceType(_)
-            | ListKind::PlaceLivery(_)
-            | ListKind::PlaceHof(..)
-            | ListKind::PlacePlate(..) => Some(place_quick::back(app, kind)),
+            ListKind::PlaceLivery(_) | ListKind::PlaceHof(..) | ListKind::PlacePlate(..) => {
+                Some(place_quick::back(kind))
+            }
             ListKind::AdminPlayers | ListKind::AdminClassic => Some(ListKind::Admin),
             ListKind::AdminPlayer(_) => Some(ListKind::AdminPlayers),
             ListKind::AdminConfirm(_, t) => Some(ListKind::AdminPlayer(*t)),
@@ -1797,17 +1673,16 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
             }
             None
         }
-        ListKind::PlaceMaker | ListKind::PlaceType(_) if verb == "maker" => {
-            Some(ListKind::PlaceType(arg.to_string()))
+        ListKind::PlaceMaker if place_list::opens(action) => {
+            place_list::toggle(app, action);
+            Some(kind.clone())
         }
         ListKind::PlaceMaker if verb == "depot" => {
             app.close_game_menu();
             app.take_depot_bus(arg.trim());
             None
         }
-        ListKind::PlaceMaker | ListKind::PlaceType(_) => {
-            Some(ListKind::PlaceLivery(arg.to_string()))
-        }
+        ListKind::PlaceMaker => Some(ListKind::PlaceLivery(arg.to_string())),
         ListKind::PlaceLivery(bus) => Some(ListKind::PlaceHof(bus.clone(), arg.to_string())),
         // (then the plate, as OMSI 2 asks for it, #3003)
         ListKind::PlaceHof(bus, paint) => Some(ListKind::PlacePlate(
@@ -1923,7 +1798,8 @@ mod menu_pages;
 mod options;
 #[cfg(test)]
 mod options_tests;
-pub(crate) mod place_names;
+pub(crate) mod place_list;
+mod place_names;
 pub(crate) mod place_plate;
 pub(crate) mod place_quick;
 mod plates;

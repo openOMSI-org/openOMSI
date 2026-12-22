@@ -1041,17 +1041,7 @@ fn list_rows(sh: &mut Shell, v: &PauseView, list: &ListView, r: Rect, keep_marke
             };
             let cy = row.center().y;
             if id == "search" {
-                let field = row.inset(2.0);
-                ui.p().rounded(field, 6.0, th().surface_2);
-                ui.icon("search", Vec2::new(field.x + 16.0, cy), 16.0, th().text_dim);
-                ui.text_in(
-                    label,
-                    Rect::new(field.x + 34.0, field.y, field.w - 44.0, field.h),
-                    13.0,
-                    Weight::Regular,
-                    th().text_soft,
-                    Align::Left,
-                );
+                search_field(ui, row.inset(2.0), label);
             } else if let Some((name, info)) = label
                 .strip_prefix(line_pre.as_str())
                 .and_then(|rest| rest.rsplit_once("  ("))
@@ -1154,6 +1144,20 @@ fn list_rows(sh: &mut Shell, v: &PauseView, list: &ListView, r: Rect, keep_marke
     }
     sh.last_sel = Some((id_of(&key), list.sel));
     sh.actions.extend(acts);
+}
+
+fn search_field(ui: &mut Ui, field: Rect, label: &str) {
+    ui.p().rounded(field, 6.0, th().surface_2);
+    let at = Vec2::new(field.x + 16.0, field.center().y);
+    ui.icon("search", at, 16.0, th().text_dim);
+    ui.text_in(
+        label,
+        Rect::new(field.x + 34.0, field.y, field.w - 44.0, field.h),
+        13.0,
+        Weight::Regular,
+        th().text_soft,
+        Align::Left,
+    );
 }
 
 /// "{code:>3}  {name}": a destination's code and name.
