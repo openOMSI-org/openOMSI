@@ -320,6 +320,7 @@ impl App {
         {
             let place = Place::new(t.free_spot(screen), 1.0);
             hud.controls.insert(id.to_string(), Some(place));
+            crate::game_lists::remember_setting("touch_layout", &hud.value("touch_layout"));
         }
         let button = |what, rect, icon, label: &str, on| Button {
             btn: Btn::Edit(what),
@@ -407,10 +408,9 @@ impl App {
                 None => "Drag a control to move it, tap it to change it",
             })
             .to_string();
-        let (bw, bh) = (((screen.x - 5.0 * gap) / 4.0).min(112.0 * u), 42.0 * u);
-        let columns = rows.iter().map(Vec::len).max().unwrap_or(0) as f32;
+        let bh = 42.0 * u;
         let bar = Vec2::new(
-            columns * (bw + gap) + gap,
+            (480.0 * u).min(screen.x),
             rows.len() as f32 * (bh + gap) + 34.0 * u,
         );
         // (out of the way of the controls)
@@ -425,8 +425,8 @@ impl App {
             .min_by(|a, b| over(*a).total_cmp(&over(*b)))
             .unwrap_or_default();
         for (k, row) in rows.into_iter().enumerate() {
-            let n = row.len() as f32;
-            let left = at.x + (bar.x - n * bw - (n - 1.0) * gap) * 0.5;
+            let bw = (bar.x - gap) / row.len() as f32 - gap;
+            let left = at.x + gap;
             let y = at.y + 34.0 * u + k as f32 * (bh + gap);
             for (i, (what, icon, label, on)) in row.into_iter().enumerate() {
                 let rect = Rect::new(left + i as f32 * (bw + gap), y, bw, bh);
