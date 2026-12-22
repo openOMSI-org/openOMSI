@@ -1179,6 +1179,7 @@ impl Renderer {
             mirror_sampler: defaults.mirror_sampler,
             address_next: std::cell::Cell::new(TexAddressing::Wrap),
             vehicle_dirt: Default::default(),
+            places_sent: Default::default(),
             light_map_next: std::cell::Cell::new(false),
             puddles,
             texture_aspect: None,

@@ -338,12 +338,8 @@ impl Renderer {
         bytes.extend_from_slice(bytemuck::cast_slice(&p.wipe));
         bytes.extend_from_slice(bytemuck::bytes_of(&p.grid.at));
         bytes.extend_from_slice(bytemuck::cast_slice(&p.grid.cells));
-        let mut sent = self.vehicle_dirt.sent.borrow_mut();
-        if *sent != bytes {
-            self.queue
-                .write_buffer(&self.tone.enh_buf, DIRT_AT as u64, &bytes);
-            *sent = bytes;
-        }
+        let sent = &self.vehicle_dirt.sent;
+        self.write_changed(&self.tone.enh_buf, DIRT_AT as u64, &bytes, sent);
     }
 }
 
