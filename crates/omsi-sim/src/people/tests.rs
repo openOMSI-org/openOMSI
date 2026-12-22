@@ -109,6 +109,7 @@ fn seats_counted_by_the_scripts_numbers() {
         taken_var: None,
         group: 0,
         wheelchair: false,
+        preferential: false,
         part: 0,
     };
     // the driver's place is seat 0, a second section's numbers follow the first's

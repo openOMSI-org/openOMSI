@@ -602,8 +602,16 @@ impl PeopleSim {
                         if let Some(k) =
                             // a wheelchair needs a standing place: no room, it waits as for a full bus
                             place.or_else(|| {
+                                let priority = self.wants_priority_seat(i);
                                 (self.people[i].carry != Carry::Wheelchair)
-                                    .then(|| self.reserve_place(bn.id, &bn.cabin.seats, &off))
+                                    .then(|| {
+                                        self.reserve_place_as(
+                                            bn.id,
+                                            &bn.cabin.seats,
+                                            &off,
+                                            priority,
+                                        )
+                                    })
                                     .flatten()
                             })
                         {

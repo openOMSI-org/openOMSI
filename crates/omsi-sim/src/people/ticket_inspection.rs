@@ -320,6 +320,7 @@ mod tests {
             taken_var: None,
             group: 0,
             wheelchair: false,
+            preferential: false,
             part: 0,
         };
         let seats = [seat(true), seat(false)];

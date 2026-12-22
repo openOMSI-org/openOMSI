@@ -672,7 +672,7 @@ first LOD**; the modelled pose is the straight one.
 | `[linkToNextVeh]`, `[linkToPrevVeh]` | Path points that join two coupled cabins |
 | `[stamper]` | Ticket validator |
 | `[ticket_sale]`, `[ticket_sale_money_point]`, `[ticket_sale_change_point]` (and `_2`) | Cash desk |
-| `[passpos] x y z seat-height rot` | A place; a `{wheelchair}` line after a standing one (seat height 0) marks it a wheelchair bay (openOMSI) |
+| `[passpos] x y z seat-height rot` | A place; a `{wheelchair}` line after a standing one (seat height 0) marks it a wheelchair bay, a `{preferential}` line after a seated one a preferential seat (openOMSI) |
 | `[wheelchair_path] n` then n points | The dedicated way from the accessible door to a bay, door first (openOMSI) |
 | `[drivpos]` | The driver's place |
 | `[illumination_interior]` | Interior lamps |
@@ -684,6 +684,8 @@ first LOD**; the modelled pose is the straight one.
   `{withbutton}` are lines of their own that mark the entry read last, wherever they stand.
 - `{wheelchair}` marks the `[passpos]` read last, and only straight after it (its two script
   variable lines may stand before the mark); on a seated place it is ignored with a warning.
+  `{preferential}` marks it the same way as a preferential seat; on a standing place it is
+  ignored with a warning.
   A `[wheelchair_path]` is checked where the cabin is put together - at least two points, all
   in the section's `paths.cfg`, consecutive points at most 3 m apart, the first an `[entry]` or
   `[exit]` point of the section, the last within 1.5 m of a bay of the section - and a path

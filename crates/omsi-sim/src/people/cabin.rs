@@ -79,6 +79,8 @@ pub struct Seat {
     /// user's place - where the cabin declares any bay they take nothing else - and
     /// a pram's until a wheelchair user needs it. Nobody else takes it.
     pub wheelchair: bool,
+    /// A preferential seat: `{preferential}` on a seated `[passpos]` (see `reserve_place_as`).
+    pub preferential: bool,
     /// The section of the cabin it is in (0 the front one, see `Cabin::parts`).
     pub part: usize,
 }
@@ -326,7 +328,9 @@ fn cabin_desk(
 }
 
 /// The cabin's places, from every section's `[passpos]` in the unfolded frame.
-fn cabin_seats(places: &[(omsi_vehicle::cabin::PassPos, Vec3, usize, usize, usize)]) -> Vec<Seat> {
+pub(super) fn cabin_seats(
+    places: &[(omsi_vehicle::cabin::PassPos, Vec3, usize, usize, usize)],
+) -> Vec<Seat> {
     places
         .iter()
         .map(|(p, offset, omsi_seat, group, part)| {
@@ -338,6 +342,9 @@ fn cabin_seats(places: &[(omsi_vehicle::cabin::PassPos, Vec3, usize, usize, usiz
                      wheelchair bay is a standing place, seat height 0",
                     p.height
                 );
+            }
+            if p.preferential && !seated {
+                log::warn!("{{preferential}} on a standing [passpos]: ignored, it marks a seat");
             }
             let floor = if seated {
                 let r = p.rot.to_radians();
@@ -360,6 +367,7 @@ fn cabin_seats(places: &[(omsi_vehicle::cabin::PassPos, Vec3, usize, usize, usiz
                 taken_var: p.taken_var.clone(),
                 group: *group,
                 wheelchair: p.wheelchair && !seated,
+                preferential: p.preferential && seated,
                 part: *part,
             }
         })

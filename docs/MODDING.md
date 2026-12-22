@@ -92,6 +92,7 @@ Each keyword is described in a section below or on its own page.
 | Two extra lines after `[passpos]` | Switch a place on and off, report who sits there | [Passenger places](#passenger-places) |
 | Several `[stamper]` blocks | One validator per door | [Ticket validators](#ticket-validators) |
 | `{wheelchair}` after a standing `[passpos]`, `[wheelchair_path]` | The wheelchair bay and its dedicated way in and out | [Accessible buses](#accessible-buses) |
+| `{preferential}` after a seated `[passpos]` | A preferential seat | [Accessible buses](#accessible-buses) |
 
 ### Scenery objects (`.sco`)
 
@@ -685,6 +686,12 @@ may stand before it):
 the wheelchair faces in the bay. `{wheelchair}` marks the `[passpos]` written last and no
 other - after any other block it marks nothing. On a seated place (seat height above 0)
 it is ignored and warned about: a bay is a standing place.
+
+Mark a preferential seat the same way, with a `{preferential}` line after a seated
+`[passpos]`. Somebody walking with a cane or a rollator, or aged 60 or over, takes a free
+preferential seat first and sits whenever any seat is free; anybody else takes one only
+once no ordinary seat is free. Nothing is invented: a cabin without the mark has no
+preferential seats. On a standing place the mark is ignored and warned about.
 
 Declare the dedicated way in and out with `[wheelchair_path]`: a count, then that many
 `paths.cfg` point indices, from the accessible door to the bay. Getting off walks it

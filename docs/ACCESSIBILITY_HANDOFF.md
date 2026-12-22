@@ -18,7 +18,8 @@ path warned and ignored, bay still reservable on the ordinary network), `[access
 at the door / in the bay, cross only still + door open + ready, 45 s timeouts, stop where
 they are if the bus moves or the door shuts), lift platform height/heading following over
 the first two path points (sideways travel not followed - documented). Still open:
-replacement prop models (below), preferential seats, and Isaac's manual validation
+replacement prop models (below) and Isaac's manual validation (preferential seats
+were added 2026-12-22: `{preferential}` on a seated `[passpos]`)
 (example declaration in `~/workspace/openomsi-reviews/acessibilidade-484/exemplo-acessivel/`,
 outside the repo). The PR stays draft; nothing goes upstream until Isaac validates.
 

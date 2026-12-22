@@ -356,6 +356,20 @@ impl PeopleSim {
     /// all the free places, a seat comes first: a standing place only by `stand_chance`
     /// or once the seats are full.
     pub fn reserve_place(&mut self, bus: BusId, places: &[Seat], off: &[bool]) -> Option<usize> {
+        self.reserve_place_as(bus, places, off, false)
+    }
+
+    /// `reserve_place` for somebody who may need a preferential seat (`priority`,
+    /// see `wants_priority_seat`): they sit wherever a seat is free, a preferential
+    /// one first. Anybody else leaves the preferential seats (`{preferential}`) to
+    /// them while an ordinary seat is free.
+    pub fn reserve_place_as(
+        &mut self,
+        bus: BusId,
+        places: &[Seat],
+        off: &[bool],
+        priority: bool,
+    ) -> Option<usize> {
         let n = places.len();
         let seats = self.seats.entry(bus).or_insert_with(|| vec![false; n]);
         if seats.len() < n {
@@ -368,12 +382,14 @@ impl PeopleSim {
                 !seats[*k] && !places[*k].wheelchair && !off.get(*k).copied().unwrap_or(false)
             })
             .partition(|k| places[*k].seated);
-        let free =
-            if stand.is_empty() || (!sit.is_empty() && self.rand_f() as f32 >= self.stand_chance) {
-                sit
-            } else {
-                stand
-            };
+        let sit = by_preference(sit, places, priority);
+        let free = if stand.is_empty()
+            || (!sit.is_empty() && (priority || self.rand_f() as f32 >= self.stand_chance))
+        {
+            sit
+        } else {
+            stand
+        };
         if free.is_empty() {
             return None;
         }
@@ -459,6 +475,14 @@ impl PeopleSim {
         Some(k)
     }
 
+    /// Whether person `i` is one a preferential seat is for: somebody walking with a
+    /// cane or a rollator, or of `PRIORITY_SEAT_AGE` or over.
+    pub fn wants_priority_seat(&self, i: usize) -> bool {
+        self.people.get(i).is_some_and(|p| {
+            matches!(p.carry, Carry::Cane | Carry::Rollator) || p.age >= PRIORITY_SEAT_AGE
+        })
+    }
+
     /// A place for somebody who sits if they can - a rollator user, who folds it away
     /// beside them rather than walk the aisle with it: a seat first, a standing place
     /// only where no seat is free, and never a wheelchair bay or the room by a door a
@@ -475,6 +499,8 @@ impl PeopleSim {
         let sit: Vec<usize> = (0..n)
             .filter(|&k| places[k].seated && free(k, seats))
             .collect();
+        // a rollator user is one a preferential seat is for
+        let sit = by_preference(sit, places, true);
         let pool = if sit.is_empty() {
             (0..n)
                 .filter(|&k| !places[k].seated && free(k, seats))
@@ -588,6 +614,22 @@ impl PeopleSim {
     }
 }
 
+/// The age from which somebody takes a preferential seat first: 60, as Brazil's
+/// Estatuto do Idoso has it (Isaac's buses are mostly Brazilian).
+pub const PRIORITY_SEAT_AGE: f32 = 60.0;
+
+/// The free seats `sit` somebody picks among: the preferential ones where `priority`
+/// and one is free, else the ordinary ones where one is free - a preferential seat is
+/// still taken once it is all there is.
+fn by_preference(sit: Vec<usize>, places: &[Seat], priority: bool) -> Vec<usize> {
+    let (pref, plain): (Vec<usize>, Vec<usize>) =
+        sit.into_iter().partition(|&k| places[k].preferential);
+    match (priority, pref.is_empty(), plain.is_empty()) {
+        (true, false, _) | (false, _, true) => pref,
+        _ => plain,
+    }
+}
+
 #[cfg(test)]
 #[path = "brt_tests.rs"]
 pub(crate) mod brt_tests;
@@ -595,6 +637,10 @@ pub(crate) mod brt_tests;
 #[cfg(test)]
 #[path = "visual_hail_tests.rs"]
 mod visual_hail_tests;
+
+#[cfg(test)]
+#[path = "preferential_tests.rs"]
+mod preferential_tests;
 
 /// The heading (degrees, 0 along +y) of somebody stepping out at `at` of a bus standing at
 /// `bus` with its front along `fwd`: straight away from the side of the bus they are on.
