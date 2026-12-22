@@ -585,7 +585,7 @@ fn apply_mirror_tiers(
             }
         };
         let mut primary_need: Option<f32> = None;
-        let mut consider = |slot: &mut Option<f32>, m: Option<f32>| {
+        let consider = |slot: &mut Option<f32>, m: Option<f32>| {
             if let Some(m) = m.filter(|m| *m > 0.0) {
                 *slot = Some(slot.map_or(m, |x: f32| x.max(m)));
             }

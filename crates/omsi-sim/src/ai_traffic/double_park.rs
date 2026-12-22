@@ -10,7 +10,7 @@
 //! may have to honk more than once.
 
 use super::*;
-use crate::horn_events::{HornEvents, HornPress};
+use crate::horn_events::HornPress;
 
 /// The chance per second of driving along the kerb lane that a car stops there, at
 /// `double_parking` 100 %: at 100 % a car stops once in about ten minutes of driving.
@@ -211,6 +211,7 @@ fn park_roll(id: u64, time: f32) -> f32 {
 mod tests {
     use super::super::scenario_tests::{Fixture, add_car, street, traffic};
     use super::*;
+    use crate::horn_events::HornEvents;
 
     const DT: f32 = 0.05;
 
