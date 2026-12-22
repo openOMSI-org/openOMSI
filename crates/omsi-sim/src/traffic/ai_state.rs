@@ -2,6 +2,7 @@
 //! it wants (curves, leads, lights, stops) and the command it gives its body.
 
 use super::*;
+mod forks;
 mod reversing;
 
 /// How far ahead (m) a car decides which way it goes: far enough to signal a turn in good
@@ -55,6 +56,8 @@ pub struct AiState {
     pub change_plan: Vec<usize>,
     /// The lane the car came from (the way behind it, for the rear axle).
     pub prev_lane: Option<usize>,
+    /// The lanes driven over the last `forks::DRIVEN_MEMORY` metres, oldest first.
+    driven: Vec<usize>,
     /// Seconds spent waiting to enter a crossing (deadlock breaker).
     pub yield_time: f32,
     /// Fixed lane sequence (timetable track); empty = wander randomly.
@@ -418,6 +421,7 @@ impl AiState {
             ahead: Vec::new(),
             change_plan: Vec::new(),
             prev_lane: None,
+            driven: Vec::new(),
             yield_time: 0.0,
             route: Vec::new(),
             route_index: 0,
@@ -474,11 +478,17 @@ impl AiState {
             .chain(self.ahead.iter().copied())
     }
 
-    /// A random way on from the end of `lane`. Lanes the map closes to this vehicle ([rule]
-    /// no_cars, bus, trucks: `Lane::allows`) and lanes whose traffic density is zero are not driven
-    /// into - filtering them only at spawn still let cars turn into a pedestrian street or a
-    /// depot yard from next door. A car that has taken a turn lane takes the turn.
-    pub(super) fn choose_after(&mut self, net: &Network, lane: usize) -> Option<usize> {
+    /// The way on from the end of `lane`, after the lanes `plan` chosen already.
+    /// Lanes the map closes to this vehicle ([rule] no_cars, bus, trucks: `Lane::allows`) and
+    /// lanes whose traffic density is zero are not driven into - filtering them only at spawn
+    /// still let cars turn into a pedestrian street or a depot yard from next door. A car that
+    /// has taken a turn lane takes the turn.
+    pub(super) fn choose_after(
+        &mut self,
+        net: &Network,
+        lane: usize,
+        plan: &[usize],
+    ) -> Option<usize> {
         let l = &net.lanes[lane];
         // (a car of a traffic pool - the trucks of a map that keeps them to its port roads -
         // takes only the ways its pool may go, as it was put on one. A forbidden exit
@@ -596,6 +606,9 @@ impl AiState {
                 self.turn_wish = 0;
             }
         }
+        if l.kind == LaneKind::Street {
+            choices = self.not_driven(choices, plan); // (before the detours: a ring's exit may be one)
+        }
         if matches!(veh_type, 0 | 1 | 3) && l.kind == LaneKind::Street {
             choices = super::detour::not_detours(net, choices, veh_type); // (past a bus bay, #4632)
         }
@@ -610,26 +623,6 @@ impl AiState {
         } else {
             Some(self.least_filled(net, &choices))
         }
-    }
-
-    /// Of the ways on from a fork, the one whose chain has the fewest of the car's traffic
-    /// group for its density, the first of them on a tie (Omsi.exe FUN_0071ee40,
-    /// 0x71f584..0x71f6c4: `fill < best || best == -1`; see `chain_load`).
-    fn least_filled(&self, net: &Network, choices: &[usize]) -> usize {
-        let pool = self.traffic_pool.as_ref();
-        let group = load_group(pool.map(|p| p.0));
-        let density = |l: &Lane| match pool {
-            Some((p, defaults)) => l.pool_density(defaults, *p),
-            None => l.density,
-        };
-        let mut best = (choices[0], f32::INFINITY);
-        for &n in choices {
-            let fill = net.chain_fill(n, group, &density);
-            if fill < best.1 {
-                best = (n, fill);
-            }
-        }
-        best.0
     }
 
     /// Decide the way on: the lane after the current one and enough lanes after it to
@@ -678,7 +671,7 @@ impl AiState {
         let mut dist = rest + plan.iter().map(|&l| net.lanes[l].length()).sum::<f32>();
         while dist < PLAN_AHEAD && plan.len() <= PLAN_LANES {
             let last = plan.last().copied().unwrap_or(from);
-            match self.choose_after(net, last) {
+            match self.choose_after(net, last, plan) {
                 Some(n) => {
                     dist += net.lanes[n].length();
                     plan.push(n);
@@ -1387,6 +1380,7 @@ impl AiState {
                 if self.route.get(self.route_index + 1) == Some(&c.to) {
                     self.route_index += 1;
                 }
+                self.note_driven(net);
                 self.lane = c.to;
                 self.s = c.s_to.min(to_len);
                 self.change = None;
@@ -1445,6 +1439,7 @@ impl AiState {
             }
             self.s -= l.length();
             self.prev_lane = Some(self.lane);
+            self.note_driven(net);
             self.lane = next;
             if self.route.is_empty() {
                 self.planned_next = if self.ahead.is_empty() {
