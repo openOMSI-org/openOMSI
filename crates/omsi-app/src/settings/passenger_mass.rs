@@ -56,6 +56,7 @@ impl Settings {
     }
 
     /// The keys as `settings.cfg` keeps them.
+    #[cfg(test)]
     pub(crate) fn write_passenger_mass(&self, text: &mut String) {
         text.push_str(&format!(
             "passenger_mass={}\npassenger_weight_kg={}\npassenger_weight_fixed={}\npassenger_weight_spread={}\n",
