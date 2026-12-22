@@ -84,7 +84,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   `[trolley_net]`. A wire then feeds only a trolleybus running in the direction it is drawn in:
   with the poles on the wire of the opposite direction there is no power until they are put on the
   right one, a message says so, and raising the poles picks the wire of your direction where one is
-  in reach. Off by default; maps without the line behave as before.
+  in reach. AI trolleybuses that end up on the wire of the opposite direction stop and put their
+  poles on the right one as well. Off by default; maps without the line behave as before.
 
 ### Fixes
 
