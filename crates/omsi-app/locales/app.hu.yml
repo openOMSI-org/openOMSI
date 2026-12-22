@@ -3653,6 +3653,7 @@
 "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Be: ha a videokártyának kevés a memóriája, a textúrák elmosódottabbak lesznek, hogy hely szabaduljon fel. Bekapcsolva kis videokártyákon megelőzheti a videomemória elfogyását, elmosódott textúrák árán. Ki: a textúrák mindig teljes minőségűek maradnak."
 "Community photo by: \"{author}\"": "Közösségi fotó: „{author}”"
 "Passenger compartment to 20 °C": "Utastér 20 °C-ra"
+"Wave to other drivers": "Intés más sofőröknek"
 "Passenger compartment set to 20 °C": "Utastér 20 °C-ra állítva"
 "Previous stop": "Előző megálló"
 "IBIS: previous stop": "IBIS: előző megálló"

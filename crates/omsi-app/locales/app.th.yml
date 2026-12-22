@@ -3360,6 +3360,7 @@
 "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "เปิด: เมื่อการ์ดจอมีหน่วยความจำไม่พอ เท็กซ์เจอร์จะถูกทำให้เบลอลงเพื่อเพิ่มพื้นที่ การเปิดอาจช่วยไม่ให้หน่วยความจำวิดีโอหมดบนการ์ดจอขนาดเล็ก แลกกับเท็กซ์เจอร์ที่เบลอ ปิด: เท็กซ์เจอร์คงคุณภาพเต็มเสมอ"
 "Community photo by: \"{author}\"": "ภาพจากชุมชนโดย: “{author}”"
 "Passenger compartment to 20 °C": "ห้องผู้โดยสารเป็น 20 °C"
+"Wave to other drivers": "โบกมือให้คนขับคนอื่น"
 "Passenger compartment set to 20 °C": "ตั้งห้องผู้โดยสารเป็น 20 °C แล้ว"
 "Previous stop": "ป้ายก่อนหน้า"
 "IBIS: previous stop": "IBIS: ป้ายก่อนหน้า"

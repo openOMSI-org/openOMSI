@@ -4803,6 +4803,7 @@
 "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "開啟：顯示卡記憶體不足時，材質會變模糊以騰出空間。開啟後可避免小顯示記憶體的顯示卡耗盡記憶體，但材質會變模糊。關閉：材質始終保持完整畫質。"
 "Community photo by: \"{author}\"": "社群照片：「{author}」"
 "Passenger compartment to 20 °C": "乘客車廂設為 20 °C"
+"Wave to other drivers": "向其他司機揮手"
 "Passenger compartment set to 20 °C": "乘客車廂已設為 20 °C"
 "Previous stop": "上一站"
 "IBIS: previous stop": "IBIS：上一站"
