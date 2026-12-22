@@ -145,7 +145,9 @@ fn behaviours(keys: &[String]) -> BTreeMap<String, String> {
 fn changes(from: &Value, to: &Value) -> String {
     let changed = to.as_object().unwrap().iter();
     let changed = changed.filter(|(k, x)| from.get(k) != Some(x));
-    let changed: Vec<_> = changed.map(|(k, x)| format!("{k}={}", shown(x))).collect();
+    let mut changed: Vec<_> = changed.map(|(k, x)| format!("{k}={}", shown(x))).collect();
+    // (omsi-app's dependencies turn serde_json's `preserve_order` on)
+    changed.sort();
     or_none(changed)
 }
 
