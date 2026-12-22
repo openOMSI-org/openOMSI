@@ -74,6 +74,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   phones are unchanged). Settings saved by an earlier version, where the launcher had written its old
   default, are read as on; you can switch it off again. The driver in the mirrors, the smoke and the
   scenery's sounds cost less per frame too. The picture is the same.
+- **More frames in dry weather, most on integrated graphics**: while it neither rains nor snows, the
+  game draws with shaders that leave out the rain's and the snow's code. They are prepared in the
+  background when a drive starts, so the gain can come a few seconds later. On an integrated Radeon at
+  1280x720, Vanilla went from 43 to 67 fps, Vanilla+ from 27 to 34 and Enhanced from 15 to 17; on an
+  RX 7900 XT, Enhanced at 1440p went from 324 to 397 fps. The picture is meant to be the same.
 - **Phones: a light mode for slow chips** (*Light mode*: Auto, On, Off). On Auto, a phone that
   cannot hold its frame rate gets it from the next drive: a lower render scale, cheaper roads and
   decals, no sun shadows and a shorter view distance while driving. On a Mali-G57 phone the drive
