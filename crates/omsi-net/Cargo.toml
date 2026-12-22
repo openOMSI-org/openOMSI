@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 omsi-cfg = { path = "../omsi-cfg" }
+omsi-relay = { path = "../omsi-relay", default-features = false }
 log.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -17,6 +18,10 @@ tungstenite = { version = "0.30", default-features = false, features = ["handsha
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
+
+[target.'cfg(unix)'.dev-dependencies]
+omsi-relay = { path = "../omsi-relay" }
+tokio = { version = "1", features = ["rt-multi-thread"] }
 
 [target.'cfg(windows)'.dependencies]
 windows = { workspace = true, features = ["Win32_Networking_WinSock"] }

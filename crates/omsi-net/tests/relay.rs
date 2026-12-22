@@ -1,0 +1,77 @@
+#![cfg(unix)]
+//! A hosted session joined through openOMSI's relay, over UDP and over its web address.
+
+use omsi_net::ws::{WsClient, WsGateway, ws_url};
+use omsi_net::{LanSession, Pose, WorldInfo};
+use omsi_relay::agent::{Agent, Local, State};
+use omsi_relay::server::{Config, Relay};
+use std::net::{SocketAddr, UdpSocket};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+fn free_port() -> u16 {
+    let s = UdpSocket::bind("127.0.0.1:0").unwrap();
+    s.local_addr().unwrap().port()
+}
+
+fn joins(host: &mut LanSession, at: &str) -> bool {
+    let wait = Duration::from_secs(10);
+    let mut c = LanSession::join(at, "Guest", WorldInfo::default(), wait).unwrap();
+    let t = Instant::now();
+    while t.elapsed() < wait && c.welcome.is_none() {
+        host.tick(0.02, &Pose::default());
+        c.tick(0.02, &Pose::default());
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    c.welcome.is_some()
+}
+
+#[test]
+fn a_session_is_joined_through_the_relay() {
+    let local = |port| SocketAddr::from(([127, 0, 0, 1], port));
+    let cfg = Config {
+        listen: [127, 0, 0, 1].into(),
+        control: free_port(),
+        http: local(free_port()),
+        ports: 41300..=41309,
+        ..Config::default()
+    };
+    let (control, http) = (local(cfg.control), cfg.http);
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let relay = rt.block_on(async { Relay::bind(cfg) }).unwrap();
+    rt.spawn(relay.run());
+
+    let mut host = LanSession::host(free_port(), "Host", WorldInfo::default(), false).unwrap();
+    let game = local(host.local_addr().unwrap().port());
+    let web = WsGateway::start(local(0), game, Default::default()).unwrap();
+    let met = Arc::new(Mutex::new(Vec::new()));
+    let m = met.clone();
+    let agent = Agent::start(
+        control,
+        Local {
+            game,
+            mods: game,
+            web: web.addr,
+        },
+        Arc::new(move |at, _| {
+            m.lock().unwrap().push(at);
+            Box::new(())
+        }),
+    )
+    .unwrap();
+    let t = Instant::now();
+    let (port, id) = loop {
+        if let State::Open { port, id } = agent.state() {
+            break (port, id);
+        }
+        assert!(t.elapsed() < Duration::from_secs(10), "no session");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+
+    assert!(joins(&mut host, &local(port).to_string()), "over UDP");
+    assert_eq!(met.lock().unwrap().len(), 1);
+
+    let url = ws_url(&format!("http://{http}/s/{id}-{port}")).unwrap();
+    let ws = WsClient::connect(&url).unwrap();
+    assert!(joins(&mut host, &ws.local.to_string()), "over a WebSocket");
+}

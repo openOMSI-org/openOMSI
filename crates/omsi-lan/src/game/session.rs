@@ -185,6 +185,20 @@ pub fn start(args: &LanConfig, host: &dyn LanHost) -> Option<LanSession> {
                 let joined = crate::join::through_tunnel(
                     || omsi_net::bridge::lookup_tunnel(code.session),
                     |url| {
+                        // (UDP first: over a WebSocket one lost packet holds up all behind it)
+                        if let Some(udp) = crate::gateway::relay_target(url) {
+                            match crate::join::over_udp(
+                                &udp,
+                                &player_name(args),
+                                world_info(args),
+                                &planned,
+                            ) {
+                                Some(s) => return Ok(s),
+                                None => {
+                                    log::info!("LAN: no answer over UDP at {udp}; through {url}")
+                                }
+                            }
+                        }
                         let ws = omsi_net::ws::ws_url(url).ok_or("not a tunnel address")?;
                         let local = crate::gateway::ws_join_target_with(
                             &ws,

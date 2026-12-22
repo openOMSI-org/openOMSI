@@ -26,6 +26,7 @@ members = [
     "crates/omsi-audio",
     "crates/omsi-voice",
     "crates/omsi-net",
+    "crates/omsi-relay",
     "crates/omsi-plugin",
     "crates/omsi-plugin/demo",
     "crates/omsi-plugin/native-demo",

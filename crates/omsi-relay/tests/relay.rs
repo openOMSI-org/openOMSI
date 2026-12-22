@@ -1,0 +1,218 @@
+#![cfg(all(unix, feature = "server"))]
+
+use omsi_relay::agent::{Agent, Local, Meet, State};
+use omsi_relay::server::{Config, Relay};
+use std::collections::HashSet;
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpListener, TcpStream, UdpSocket};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+fn nobody() -> Meet {
+    Arc::new(|_, _| Box::new(()))
+}
+
+fn free_port() -> u16 {
+    UdpSocket::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port()
+}
+
+fn config(first: u16) -> Config {
+    Config {
+        listen: [127, 0, 0, 1].into(),
+        control: free_port(),
+        http: ([127, 0, 0, 1], free_port()).into(),
+        ports: first..=first + 9,
+        ..Config::default()
+    }
+}
+
+fn start(cfg: Config) -> tokio::runtime::Runtime {
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let relay = rt.block_on(async { Relay::bind(cfg) }).unwrap();
+    rt.spawn(relay.run());
+    rt
+}
+
+/// A game that echoes: its datagrams, its mods port, and its web gateway's request head.
+fn game() -> (Local, Arc<Mutex<HashSet<SocketAddr>>>) {
+    let udp = UdpSocket::bind("127.0.0.1:0").unwrap();
+    let game = udp.local_addr().unwrap();
+    let seen = Arc::new(Mutex::new(HashSet::new()));
+    let s = seen.clone();
+    std::thread::spawn(move || {
+        let mut b = [0; 2048];
+        while let Ok((n, from)) = udp.recv_from(&mut b) {
+            s.lock().unwrap().insert(from);
+            udp.send_to(&b[..n], from).unwrap();
+        }
+    });
+    let serve = |web: bool| {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let a = l.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for mut c in l.incoming().flatten() {
+                std::thread::spawn(move || {
+                    let mut b = [0; 4096];
+                    let mut asked = Vec::new();
+                    while let Ok(n @ 1..) = c.read(&mut b) {
+                        if !web {
+                            let _ = c.write_all(&b[..n]);
+                            continue;
+                        }
+                        asked.extend_from_slice(&b[..n]);
+                        if asked.ends_with(b"\r\n\r\n") {
+                            let _ = c.write_all(b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n");
+                            let _ = c.write_all(&asked);
+                            break;
+                        }
+                    }
+                });
+            }
+        });
+        a
+    };
+    (
+        Local {
+            game,
+            mods: serve(false),
+            web: serve(true),
+        },
+        seen,
+    )
+}
+
+fn opened(a: &Agent) -> (u16, String) {
+    let t = Instant::now();
+    while t.elapsed() < Duration::from_secs(10) {
+        if let State::Open { port, id } = a.state() {
+            return (port, id);
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    panic!("no session: {:?}", a.state());
+}
+
+fn player(port: u16) -> UdpSocket {
+    let s = UdpSocket::bind("127.0.0.1:0").unwrap();
+    s.connect(("127.0.0.1", port)).unwrap();
+    s.set_read_timeout(Some(Duration::from_millis(400)))
+        .unwrap();
+    s
+}
+
+fn echo(s: &UdpSocket, d: &[u8], tries: u32) -> bool {
+    let mut b = [0; 2048];
+    (0..tries).any(|_| {
+        if s.send(d).is_err() {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        matches!(s.recv(&mut b), Ok(n) if b[..n] == *d)
+    })
+}
+
+fn get(http: SocketAddr, path: &str, extra: &str) -> String {
+    let mut c = TcpStream::connect(http).unwrap();
+    c.set_read_timeout(Some(Duration::from_secs(8))).unwrap();
+    write!(c, "GET {path} HTTP/1.1\r\nHost: relay\r\n{extra}\r\n").unwrap();
+    let mut s = String::new();
+    let _ = c.read_to_string(&mut s);
+    s
+}
+
+#[test]
+fn players_files_and_web_reach_the_host() {
+    let cfg = config(41000);
+    let (control, http) = (cfg.control, cfg.http);
+    let _rt = start(cfg);
+    let (local, seen) = game();
+    let agent = Agent::start(([127, 0, 0, 1], control).into(), local, nobody()).unwrap();
+    let (port, id) = opened(&agent);
+
+    let (a, b) = (player(port), player(port));
+    assert!(!echo(&a, b"not the game's", 1));
+    assert!(echo(&a, b"HELLO|a", 5) && echo(&b, b"HELLO|b", 5));
+    assert!(echo(&a, &[9; 1400], 3), "the game's largest datagram");
+    assert!(!echo(&a, &[9; 1401], 1));
+    assert_eq!(
+        seen.lock().unwrap().len(),
+        2,
+        "each player has its own address"
+    );
+
+    let mut c = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    c.set_read_timeout(Some(Duration::from_secs(8))).unwrap();
+    let ask = [b"OMSIMODS/3 ".to_vec(), vec![7; 300_000]].concat();
+    let mut w = c.try_clone().unwrap();
+    let sent = ask.clone();
+    std::thread::spawn(move || w.write_all(&sent).unwrap());
+    let mut back = vec![0; ask.len()];
+    c.read_exact(&mut back).unwrap();
+    assert!(back == ask);
+
+    let mut junk = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    junk.set_read_timeout(Some(Duration::from_secs(8))).unwrap();
+    junk.write_all(b"GET / HTTP/1.1\r\n\r\n").unwrap();
+    assert!(
+        matches!(junk.read(&mut [0; 9]), Ok(0) | Err(_)),
+        "nothing but the game's files"
+    );
+
+    let r = get(
+        http,
+        &format!("/s/{id}-{port}/status"),
+        "X-Forwarded-For: 203.0.113.9\r\n",
+    );
+    assert!(
+        r.contains("GET /status HTTP/1.1") && r.contains("X-Forwarded-For: 203.0.113.9"),
+        "{r}"
+    );
+    assert!(get(http, &format!("/s/{id}/admin"), "").contains("404"));
+    assert!(get(http, "/s/0000000000000000/status", "").contains("404"));
+    assert!(get(http, "/stats", "").contains("\"sessions\":1,\"players\":2"));
+
+    drop(agent);
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(get(http, "/stats", "").contains("\"sessions\":0"));
+}
+
+#[test]
+fn a_restarted_relay_keeps_its_players() {
+    let dir = std::env::temp_dir().join(format!("omsi-relay-{}", std::process::id()));
+    let cfg = Config {
+        state: Some(dir.clone()),
+        ..config(41100)
+    };
+    let rt = start(cfg.clone());
+    let (local, seen) = game();
+    let agent = Agent::start(([127, 0, 0, 1], cfg.control).into(), local, nobody()).unwrap();
+    let before = opened(&agent);
+    let a = player(before.0);
+    assert!(echo(&a, b"HELLO|a", 5));
+
+    rt.shutdown_timeout(Duration::from_secs(2));
+    let _rt = start(cfg);
+    assert!(echo(&a, b"in the game", 40), "goes on without a new HELLO");
+    assert_eq!(opened(&agent), before);
+    assert_eq!(seen.lock().unwrap().len(), 1, "the game saw nobody new");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn one_source_opens_only_so_many() {
+    let cfg = Config {
+        sessions_per_source: 1,
+        ..config(41200)
+    };
+    let control = SocketAddr::from(([127, 0, 0, 1], cfg.control));
+    let _rt = start(cfg);
+    let (local, _) = game();
+    let first = Agent::start(control, local, nobody()).unwrap();
+    opened(&first);
+    let second = Agent::start(control, local, nobody()).unwrap();
+    std::thread::sleep(Duration::from_secs(1));
+    assert!(matches!(second.state(), State::Refused(_)));
+}
