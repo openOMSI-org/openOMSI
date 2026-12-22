@@ -3621,7 +3621,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["detailed_trees"] = json!(true);
     v["road_snow"] = json!(false); // opt-in; off preserves the weather's classic snow on roads
     v["procedural_dirt"] = json!(true); // Enhanced: road dirt where it lands, in place of the buses' own (#1386)
-    v["sim_thread"] = json!(!cfg!(any(target_os = "android", target_os = "ios"))); // (switched in the game's Display menu, saved through this writer)
+    v["sim_thread"] = json!(!phone); // (switched in the game's Display menu, saved through this writer)
     v["mirror_hud_blinkers"] = json!(false);
     v["mirror_hud_every_frame"] = json!(false);
     v["mirror_shadows"] = json!(false);
@@ -4654,7 +4654,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
         v["passenger_mass"] = json!(true);
     }
     // before version 7 the launcher wrote its default `sim_thread=0` for everybody
-    if version < 7 && !cfg!(any(target_os = "android", target_os = "ios")) {
+    if version < 7 && !phone {
         v["sim_thread"] = json!(true);
     }
     v

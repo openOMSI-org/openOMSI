@@ -3,14 +3,19 @@
 /// version 7 holds the launcher's old default, not a choice.
 #[test]
 fn the_sim_thread_is_on_until_turned_off() {
-    assert!(super::Settings::default().sim_thread);
+    let computer = !cfg!(any(target_os = "android", target_os = "ios"));
+    assert_eq!(super::Settings::default().sim_thread, computer);
     assert!(!super::Settings::phone().sim_thread);
     for old in ["version=4\n", "version=6\nsim_thread=0\n"] {
-        assert!(super::Settings::from_text(old).sim_thread);
-        assert_eq!(
-            omsi_launcher_lib::settings_from_text(Some(old))["sim_thread"],
-            true
-        );
+        assert_eq!(super::Settings::from_text(old).sim_thread, computer);
+        for phone in [false, true] {
+            let launcher = omsi_launcher_lib::settings_from_text_on(Some(old), phone);
+            assert_eq!(launcher["sim_thread"], !phone, "{old:?}, phone {phone}");
+        }
+    }
+    for phone in [false, true] {
+        let fresh = omsi_launcher_lib::settings_from_text_on(None, phone);
+        assert_eq!(fresh["sim_thread"], !phone);
     }
     let off = "version=7\nsim_thread=0\n";
     assert!(!super::Settings::from_text(off).sim_thread);
