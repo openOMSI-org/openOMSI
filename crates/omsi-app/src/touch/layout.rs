@@ -187,7 +187,7 @@ impl App {
         dot(
             b,
             if close { Btn::CloseMenu } else { Btn::Map },
-            (w - pad - r, pad + r, r),
+            (w - pad - r, 6.0 * u + r, r),
             "close",
             false,
         );
