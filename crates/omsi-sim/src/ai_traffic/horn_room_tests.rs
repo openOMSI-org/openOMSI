@@ -213,3 +213,97 @@ fn where_the_paths_cross_right_after_the_line_it_makes_no_room() {
     assert_eq!(c.state.lane, 0, "it rolled into the junction");
     assert!(c.state.s - before < 0.3, "it rolled forward");
 }
+
+#[test]
+fn a_car_standing_away_from_any_junction_keeps_its_place() {
+    let f = Fixture::new();
+    // (a plain joint of the road 150 m on, no light and nobody to give way to)
+    let mut net = Network {
+        lanes: vec![
+            street(DVec3::ZERO, 0.0, 150.0),
+            street(DVec3::new(0.0, 150.0, 0.0), 0.0, 150.0),
+        ],
+        ..Default::default()
+    };
+    net.link(1.5);
+    let mut t = sim(&f, net);
+    let vehicle = VehicleInstance::new(
+        f.ty.clone(),
+        crate::VehicleHost::new(crate::SimClock::default()),
+    );
+    t.place_car(
+        vehicle,
+        LaneKind::Street,
+        0,
+        140.0,
+        f.ty.clone(),
+        0x9e37 + 1,
+        None,
+        Some(1),
+        Some(0.0),
+        None,
+    );
+    // standing there, as behind something stopped
+    for _ in 0..(6.0 / super::fixed_step::SIM_DT) as usize {
+        let c = t.cars.iter_mut().find(|c| c.id == 1).unwrap();
+        c.fresh = 0.0;
+        c.state.speed = 0.0;
+        c.stopped = 5.0;
+        c.state.s = 140.0;
+        if t.time > 1.0 && t.horn_heard == 0 {
+            honk(&mut t, 1);
+        }
+        t.hear_horns();
+        t.tick(super::fixed_step::SIM_DT, None);
+        assert_eq!(get(&t, 1).horn_room, None, "it answered the horn");
+    }
+    assert!(t.horn_heard > 0, "the horn was heard");
+}
+
+/// What moves beside a short manoeuvre is looked for at the right place and time all along
+/// it, however close together the places looked at.
+#[test]
+fn a_short_move_sees_a_moving_vehicle_at_its_end() {
+    let f = Fixture::new();
+    let mut t = sim(&f, junction(12.0));
+    let id = waiting_at_red(&mut t, &f);
+    // (the crossing car itself, elsewhere: only its footprint below is looked at)
+    let vehicle = VehicleInstance::new(
+        f.ty.clone(),
+        crate::VehicleHost::new(crate::SimClock::default()),
+    );
+    t.place_car(
+        vehicle,
+        LaneKind::Street,
+        2,
+        20.0,
+        f.ty.clone(),
+        0x9e37 + 2,
+        None,
+        Some(2),
+        Some(0.0),
+        None,
+    );
+    let at = |id: u64| t.cars.iter().position(|c| c.id == id).unwrap();
+    let (i, crossing) = (at(id), at(2));
+    let car = &t.cars[i];
+    let (pos, front) = (car.vehicle.position, car.state.front as f64);
+    // a car crossing 2 m ahead of its bumper, coming from the left at 2 m/s: its nose is over
+    // the way's end only once the move gets there
+    let (half_len, half_w) = (2.0, 0.4);
+    let reach = car.half_width as f64;
+    let feet = super::foot_grid::Feet::new(vec![Footprint {
+        car: crossing,
+        center: DVec2::new(pos.x - reach - half_len - 1.0, pos.y + front + 2.4),
+        fwd: DVec2::X,
+        right: DVec2::NEG_Y,
+        half_len,
+        half_w,
+        speed: 2.0,
+        z: pos.z,
+    }]);
+    let way = |d: f32| pos + DVec3::new(0.0, d as f64, 0.0);
+    let blocked = |len: f32| t.ghost_blocked(i, &way, (len, len / 6.0), &feet, &[], &[]);
+    assert!(blocked(2.5).is_some(), "it drives into the crossing car");
+    assert!(blocked(1.0).is_none(), "well short of it all is clear");
+}

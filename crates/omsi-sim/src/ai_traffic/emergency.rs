@@ -970,7 +970,7 @@ impl TrafficSim {
             if let Some(what) = self.ghost_blocked(
                 i,
                 &|d| hyp.way_point(net, d),
-                len + 1.0,
+                (len + 1.0, 1.0),
                 &ts.feet,
                 &skip,
                 &parked,
@@ -1080,7 +1080,14 @@ impl TrafficSim {
             hyp.lateral_ramp = (st.lateral, off, st.odometer, len);
             let net = &self.net;
             if self
-                .ghost_blocked(i, &|d| hyp.way_point(net, d), len, &ts.feet, &[], &[])
+                .ghost_blocked(
+                    i,
+                    &|d| hyp.way_point(net, d),
+                    (len, 1.0),
+                    &ts.feet,
+                    &[],
+                    &[],
+                )
                 .is_some()
             {
                 return false;

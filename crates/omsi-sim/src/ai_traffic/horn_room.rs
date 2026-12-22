@@ -4,8 +4,8 @@
 //! a LAN player's, `horn_events`) asks the first cars of that queue to make room.
 //!
 //! A car answers a second or two after the honk, if it can do so safely: one of the first
-//! `QUEUE` cars standing near the end of the innermost lane of a street, in front of the bus
-//! within `REACH`. It moves over towards the kerb within its lane - at most `SHIFT` m - while
+//! `QUEUE` cars standing near the end of the innermost lane of a street, held there by a red
+//! light or giving way (`waits_at_junction`), in front of the bus within `REACH`. It moves over towards the kerb within its lane - at most `SHIFT` m - while
 //! it rolls forward `CREEP_MIN`..`CREEP_MAX` m: a car cannot move sideways standing. With no
 //! room to roll into (the car ahead, somebody on foot, scenery, anything the whole move
 //! would touch), or no room across its lane, it stays where it is. It then waits there, past
@@ -123,7 +123,12 @@ impl TrafficSim {
                 self.cars[i].horn_room = Some(w);
                 return None;
             }
-            let Some(m) = self.plan_room(i, ts, sc, w.from) else {
+            // (its way opened meanwhile, though it has not set off yet: nor then)
+            let plan = self
+                .waits_at_junction(i, ts)
+                .then(|| self.plan_room(i, ts, sc, w.from))
+                .flatten();
+            let Some(m) = plan else {
                 self.cars[i].horn_room = None;
                 return None;
             };
@@ -244,8 +249,27 @@ impl TrafficSim {
         along > half_len - 3.0 && along < half_len + REACH && rel.perp_dot(fwd).abs() < SIDE_REACH
     }
 
+    /// Whether car `i` stands at a junction: a light holds it, or it gives way there, or one
+    /// ahead of it in its lane does (the queue behind the first). A car standing at a mere
+    /// joint of the road, behind a stopped bus say, has no junction to clear.
+    fn waits_at_junction(&self, i: usize, ts: &TickScene) -> bool {
+        let held = |j: usize| {
+            let car = &self.cars[j];
+            let near = |at: Option<f32>| at.is_some_and(|at| at - car.state.front < LIGHT_REACH);
+            near(car.light_at) || car.yielding && near(car.wait_at)
+        };
+        let st = &self.cars[i].state;
+        held(i)
+            || ts
+                .by_lane
+                .get(&st.lane)
+                .into_iter()
+                .flatten()
+                .any(|e| !e.3 && e.0 != i && e.1 > st.s && held(e.0))
+    }
+
     /// Whether car `i` is one that makes room (see the module): an ordinary car, standing
-    /// among the first of the queue at the end of the innermost lane of a street.
+    /// among the first of the queue that waits at the end of the innermost lane of a street.
     fn may_make_room(&self, i: usize, ts: &TickScene) -> bool {
         let car = &self.cars[i];
         let st = &car.state;
@@ -281,6 +305,7 @@ impl TrafficSim {
             && inner
             && ahead < QUEUE
             && lane.length() - (st.s + st.front) < LANE_END
+            && self.waits_at_junction(i, ts)
     }
 
     /// The move car `i` makes for the honk of `from`: over towards the kerb while it rolls
@@ -331,13 +356,13 @@ impl TrafficSim {
             .collect();
         let parked = self.parked_along(i, creep + st.front + 2.0);
         let net = &self.net;
-        // (looked at in `CHECKS` steps, not whole metres: `ghost_blocked` looks at the
+        // (looked at in `CHECKS` steps, not metre by metre: `ghost_blocked` looks at the
         // scenery every second step, which on a move this short missed its end)
-        let step = (creep + 0.5) / CHECKS as f32;
+        let len = creep + 0.5;
         if let Some(what) = self.ghost_blocked(
             i,
-            &|d| hyp.way_point(net, d * step),
-            CHECKS as f32,
+            &|d| hyp.way_point(net, d),
+            (len, len / CHECKS as f32),
             &ts.feet,
             &skip,
             &parked,
