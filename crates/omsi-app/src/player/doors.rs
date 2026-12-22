@@ -117,22 +117,5 @@ fn door_group_plan(v: &mut omsi_sim::VehicleInstance, group: &[String]) -> Vec<S
         .collect()
 }
 
-/// `Digit1`..`Digit9` as 1..9 (`Digit0` and the numpad digits are left for whatever
-/// `Inputs/keyboard.cfg` already puts on them).
-pub(crate) fn digit_of(code: KeyCode) -> Option<usize> {
-    Some(match code {
-        KeyCode::Digit1 => 1,
-        KeyCode::Digit2 => 2,
-        KeyCode::Digit3 => 3,
-        KeyCode::Digit4 => 4,
-        KeyCode::Digit5 => 5,
-        KeyCode::Digit6 => 6,
-        KeyCode::Digit7 => 7,
-        KeyCode::Digit8 => 8,
-        KeyCode::Digit9 => 9,
-        _ => return None,
-    })
-}
-
 // (the game's own door actions by name live with the controllers: `omsi-input`)
 pub(crate) use omsi_input::actions::door_action;

@@ -595,7 +595,7 @@ pub fn mirror_glass_footprint_px(
 
 #[cfg(test)]
 mod tests {
-    use glam::{DVec3, Mat4, Vec3};
+    use glam::{DVec3, Mat4};
 
     /// Pitch for a ray going down or up by `deg` degrees, seen from a few headings.
     #[test]

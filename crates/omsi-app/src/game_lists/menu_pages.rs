@@ -1019,6 +1019,7 @@ pub(crate) fn page_titles(app: &App, kind: &ListKind) -> Option<(Vec<String>, us
     Some(r)
 }
 
+#[cfg(test)]
 mod tests;
 
 /// The upscaler's rows of the graphics page (after the render scale's): the upscaler, DLSS's

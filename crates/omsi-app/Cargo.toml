@@ -26,7 +26,6 @@ omsi-cfg = { path = "../omsi-cfg" }
 omsi-map = { path = "../omsi-map" }
 omsi-mapdraw = { path = "../omsi-mapdraw" }
 omsi-navigator = { path = "../omsi-navigator" }
-omsi-scenery = { path = "../omsi-scenery" }
 omsi-model = { path = "../omsi-model" }
 omsi-o3d = { path = "../omsi-o3d" }
 omsi-texture = { path = "../omsi-texture" }
@@ -37,7 +36,6 @@ omsi-mt = { path = "../omsi-mt" }
 omsi-sim = { path = "../omsi-sim" }
 omsi-transit = { path = "../omsi-transit" }
 omsi-trolley = { path = "../omsi-trolley" }
-omsi-htmlengine = { path = "../omsi-htmlengine" }
 omsi-plugin = { path = "../omsi-plugin" }
 omsi-vehicle = { path = "../omsi-vehicle" }
 omsi-content = { path = "../omsi-content" }
@@ -83,7 +81,6 @@ image.workspace = true
 png = "0.18"
 serde_json.workspace = true
 ab_glyph.workspace = true
-rustrict = "0.7"
 gilrs = "0.11"
 ureq.workspace = true
 ring.workspace = true
@@ -97,7 +94,6 @@ jpeg-encoder = { version = "0.7.1", features = ["simd"] }
 # come from the Swift side, see `apple`)
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 arboard = { version = "3", default-features = false }
-rfd.workspace = true
 # the allocator of the desktop game (see main.rs). Its version 2: version 3, the crate's
 # default, counts bits with the POPCNT instruction wherever MSVC builds it, and a processor
 # without it (a Core 2) stopped on an illegal instruction before the game began (0xC000001D,

@@ -3583,7 +3583,6 @@ dependencies = [
  "omsi-content",
  "omsi-geometry",
  "omsi-guard",
- "omsi-htmlengine",
  "omsi-input",
  "omsi-lan",
  "omsi-launcher-api",
@@ -3605,7 +3604,6 @@ dependencies = [
  "omsi-remote",
  "omsi-render",
  "omsi-scene",
- "omsi-scenery",
  "omsi-script",
  "omsi-settings-ui",
  "omsi-sim",
@@ -3625,10 +3623,8 @@ dependencies = [
  "png",
  "pollster",
  "rayon",
- "rfd",
  "ring",
  "rust-i18n",
- "rustrict",
  "serde",
  "serde_json",
  "steamworks",
@@ -4235,7 +4231,6 @@ dependencies = [
 name = "omsi-scenery"
 version = "0.1.0"
 dependencies = [
- "log",
  "omsi-cfg",
  "omsi-model",
 ]
@@ -4247,20 +4242,16 @@ dependencies = [
  "hashbrown 0.17.2",
  "log",
  "omsi-cfg",
- "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "omsi-serverlist"
 version = "0.1.0"
 dependencies = [
- "anyhow",
  "image",
  "log",
  "rustrict",
- "serde",
  "serde_json",
- "sha2",
  "ureq",
 ]
 
@@ -4342,7 +4333,6 @@ dependencies = [
  "qrcodegen",
  "serde",
  "serde_json",
- "sha1",
  "tungstenite",
  "ureq",
  "zip",
@@ -4376,7 +4366,6 @@ dependencies = [
 name = "omsi-transit"
 version = "0.1.0"
 dependencies = [
- "log",
  "omsi-cfg",
 ]
 
@@ -4387,7 +4376,6 @@ dependencies = [
  "glam",
  "hashbrown 0.17.2",
  "log",
- "omsi-cfg",
 ]
 
 [[package]]
@@ -4413,7 +4401,6 @@ dependencies = [
 name = "omsi-vehicle"
 version = "0.1.0"
 dependencies = [
- "log",
  "omsi-cfg",
  "omsi-trolley",
 ]

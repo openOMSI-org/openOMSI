@@ -626,7 +626,7 @@ impl Traffic {
         .round()
         .max(0.0) as usize;
         // the cars that come into range again, where they have got to
-        self.wake_dormant(world, center, street_target);
+        self.wake_dormant(world, center);
         // the whole map's population: as dense as around the player, on every street the
         // map has shown so far (sleeping where the player is not)
         self.fill_map(center, street_target);
@@ -641,7 +641,7 @@ impl Traffic {
             }
             self.populate_kind(world, center, kind, target);
         }
-        self.populate_lan_centers(world, center, street_target);
+        self.populate_lan_centers(world, center);
         if !self.sim.initial {
             self.pull_out_parked(world, center);
             self.park_in(world, center);
@@ -893,7 +893,7 @@ impl Traffic {
     /// number asked for around each centre they have come near (the player's, and
     /// every other LAN player's apart from the others); one whose ground is not
     /// loaded stays asleep, and none wakes onto another (`admission::decide_batch`).
-    pub(super) fn wake_dormant(&mut self, world: &World, center: DVec3, target: usize) {
+    pub(super) fn wake_dormant(&mut self, world: &World, center: DVec3) {
         if self.sim.dormant.is_empty() || self.sim.mirror {
             return;
         }
@@ -1223,7 +1223,7 @@ impl Traffic {
 
     /// Street traffic around the other players of a LAN session too (host): each of them
     /// gets its own density-scaled share of cars where no other player's share lies already.
-    pub(super) fn populate_lan_centers(&mut self, world: &World, center: DVec3, target: usize) {
+    pub(super) fn populate_lan_centers(&mut self, world: &World, center: DVec3) {
         let density = self.street_density();
         let centers = self.sim.lan_centers.clone();
         let mut done = vec![center];

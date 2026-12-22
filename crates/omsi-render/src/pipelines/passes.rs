@@ -38,7 +38,6 @@ pub(crate) struct Passes {
     pub dry_shading: Option<super::dry::DryShading>,
     pub sky_mirror_pipeline: Option<wgpu::RenderPipeline>,
     pub reflection_pass: Option<PassPipelines>,
-    pub leave_out_enhanced: bool,
 }
 
 /// Decide before making shader modules and cloud/probe resources, not only before the
@@ -304,7 +303,6 @@ impl PassKit<'_> {
             dry_shading: super::dry::DryShading::new(self.scene, self.msaa, format, options),
             sky_mirror_pipeline,
             reflection_pass,
-            leave_out_enhanced,
         }
     }
 }

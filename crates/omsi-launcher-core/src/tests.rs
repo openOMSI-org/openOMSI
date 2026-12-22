@@ -1228,7 +1228,6 @@ fn the_doors_the_passengers_board_at_are_kept_in_the_settings_file() {
 }
 
 #[test]
-#[test]
 fn whether_the_ibis_follows_the_stops_is_kept_in_the_settings_file() {
     // (#2267) off by default - the driver presses the IBIS's "next stop" key, as in OMSI.
     let fresh = super::settings_from_text(None);
