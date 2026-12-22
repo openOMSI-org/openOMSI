@@ -64,7 +64,7 @@ impl PeopleSim {
     }
 
     /// Queue vehicle triggers for bus `bus`, for the app or the traffic to fire.
-    fn queue_triggers(&mut self, bus: BusId, triggers: &[String]) {
+    pub(super) fn queue_triggers(&mut self, bus: BusId, triggers: &[String]) {
         for trigger in triggers {
             match bus {
                 BusId::Player => {
@@ -1252,7 +1252,7 @@ mod tests {
         // the middle ramp standing open and ready boards nobody by the lift
         bus.exit_open[0] = true;
         bus.ramp_ready = true;
-        for at in [LiftAt::Moving, LiftAt::Up] {
+        for at in [LiftAt::Moving, LiftAt::Up, LiftAt::Stepped] {
             bus.lift_at = Some(at);
             assert!(!h.access_board_ready(0, &bus), "{at:?}: not down");
         }
@@ -1359,7 +1359,7 @@ mod tests {
             p.access_phase = AccessPhase::CrossingBoard;
             p.pos = (inside + Vec3::new(0.0, -1.6, 0.0)).as_dvec3();
         }
-        for at in [LiftAt::Down, LiftAt::Moving] {
+        for at in [LiftAt::Down, LiftAt::Moving, LiftAt::Stepped] {
             bus.lift_at = Some(at);
             assert!(crossing_held(h.pax(0).unwrap(), &bus), "{at:?}: carried up");
         }
@@ -1387,6 +1387,9 @@ mod tests {
         assert!(crossing_held(h.pax(0).unwrap(), &bus), "up: carried down");
         bus.lift_at = Some(LiftAt::Moving);
         assert!(crossing_held(h.pax(0).unwrap(), &bus));
+        // down as far as it goes, a step short of the ground: held on it
+        bus.lift_at = Some(LiftAt::Stepped);
+        assert!(crossing_held(h.pax(0).unwrap(), &bus), "a step: stays on");
         for at in [LiftAt::Down, LiftAt::Flush] {
             bus.lift_at = Some(at);
             assert!(!crossing_held(h.pax(0).unwrap(), &bus), "{at:?}: cross off");

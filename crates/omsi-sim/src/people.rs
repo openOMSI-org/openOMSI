@@ -113,6 +113,7 @@ pub mod pose_facts;
 
 pub mod access;
 pub mod access_signals;
+mod access_state;
 pub mod belongings;
 pub use access::AccessPhase;
 #[rustfmt::skip]
@@ -169,6 +170,7 @@ mod restored_riders_tests;
 mod runner_thanks_tests;
 
 use access::*;
+use access_state::*;
 use avatar::*;
 use cabin::*;
 use entry_doors::door_point_open;

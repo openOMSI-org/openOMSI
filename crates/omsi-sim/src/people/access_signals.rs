@@ -220,8 +220,21 @@ pub enum LiftAt {
     /// alighting may both cross, and nobody waits for a descent the
     /// script has nowhere to make.
     Flush,
+    /// Fully out and as low as it goes, short of the ground: the stock lift
+    /// drops at most `LIFT_DROP_MAX`, and a bus not knelt stands higher, so a
+    /// step is left under the platform's edge - one a wheelchair does not
+    /// take. Nobody crosses off it or onto it there; the platform holds
+    /// whoever stands on it until the bus kneels and it reaches the ground.
+    Stepped,
     Moving,
 }
+
+/// How far the stock lift's platform drops at most (`ramplift.osc` caps
+/// `lift_pos_z_limit` at 0.3 m).
+pub const LIFT_DROP_MAX: f32 = 0.3;
+/// The gap under the platform's edge its flap still bridges (the stock
+/// flap tilts at most 10 degrees over 0.227 m): anything more is a step.
+pub const LIFT_STEP_BRIDGED: f32 = 0.04;
 
 /// The lift's place from its variables, where it reports them: down is
 /// fully out (`lift_pos_x` 0..1) with `lift_pos_z` at its limit (the
@@ -232,6 +245,16 @@ pub enum LiftAt {
 /// nobody crosses onto or off a platform that is still moving, and
 /// whoever stands on it is carried.
 pub fn lift_at(var: impl Fn(&str) -> Option<f32>) -> Option<LiftAt> {
+    lift_at_over(var, None)
+}
+
+/// `lift_at`, knowing how high the platform's floor stands over the ground
+/// at rest (`ground`, `GetHeightAbovePoint` at the platform): where the
+/// script's limit is its cap rather than the ground and the platform's
+/// edge stays more than `LIFT_STEP_BRIDGED` over it, the platform is down
+/// as far as it goes and still a step short (`LiftAt::Stepped`). Not
+/// known: down at the limit, as before.
+pub fn lift_at_over(var: impl Fn(&str) -> Option<f32>, ground: Option<f32>) -> Option<LiftAt> {
     let x = var("lift_pos_x")?;
     let z = var("lift_pos_z")?;
     if x < 0.995 {
@@ -247,7 +270,15 @@ pub fn lift_at(var: impl Fn(&str) -> Option<f32>) -> Option<LiftAt> {
         return Some(LiftAt::Up);
     }
     match var("lift_pos_z_limit") {
-        Some(limit) if z >= limit - 0.01 => Some(LiftAt::Down),
+        Some(limit) if z >= limit - 0.01 => {
+            let capped = limit >= LIFT_DROP_MAX - 0.005;
+            let step = ground.is_some_and(|h| h - z > LIFT_STEP_BRIDGED);
+            Some(if capped && step {
+                LiftAt::Stepped
+            } else {
+                LiftAt::Down
+            })
+        }
         None if z >= 0.2 => Some(LiftAt::Down),
         _ => Some(LiftAt::Moving),
     }
@@ -590,6 +621,34 @@ mod tests {
             Some(LiftAt::Up),
             "10 cm to descend is a descent, not flush"
         );
+    }
+
+    #[test]
+    fn the_lift_down_a_step_short_of_the_ground_is_no_way_off() {
+        let vars = |limit: f32, z: f32| {
+            move |n: &str| match n {
+                "lift_pos_x" => Some(1.0),
+                "lift_pos_z" => Some(z),
+                "lift_pos_z_limit" => Some(limit),
+                _ => None,
+            }
+        };
+        // not knelt: the script's limit is its cap, the floor 0.45 m up,
+        // so 15 cm are left under the platform
+        assert_eq!(
+            lift_at_over(vars(0.3, 0.3), Some(0.45)),
+            Some(LiftAt::Stepped)
+        );
+        // knelt: the floor 0.32 m up, the flap bridges the 2 cm left
+        assert_eq!(lift_at_over(vars(0.3, 0.3), Some(0.32)), Some(LiftAt::Down));
+        // the limit under the cap is the ground itself
+        assert_eq!(
+            lift_at_over(vars(0.24, 0.24), Some(0.24)),
+            Some(LiftAt::Down)
+        );
+        // the ground not known: down at the limit, as before
+        assert_eq!(lift_at_over(vars(0.3, 0.3), None), Some(LiftAt::Down));
+        assert_eq!(lift_at(vars(0.3, 0.3)), Some(LiftAt::Down));
     }
 
     /// A vehicle type speaking the stock vocabulary, with the meshes given
