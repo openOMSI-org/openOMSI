@@ -3,8 +3,8 @@ use super::*;
 
 #[path = "texture_budget.rs"]
 mod texture_budget;
-use texture_budget::*;
 pub(super) use texture_budget::BudgetMemo;
+use texture_budget::*;
 
 #[cfg(test)]
 #[path = "texture_budget_tests.rs"]
@@ -1596,10 +1596,8 @@ impl World {
             limit,
             card_restore_room(video_limit, card),
             centers,
-            // (kept whole, a vehicle coming near or going away changes what may be small)
-            shrunk.is_empty()
-                && restoring == 0
-                && !(whole && (usage > limit || !near_vehicles.is_empty())),
+            // (kept whole, a vehicle that came near small waits for its textures)
+            shrunk.is_empty() && restoring == 0 && !(whole && !near_vehicles.is_empty()),
         );
         memo.resume = cut_short;
         // (the swapped-in textures waiting for theirs go along)
