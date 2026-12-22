@@ -59,6 +59,23 @@ pub struct AccessSignals {
     /// Where the ramp system is, likewise (the stock `Rampe_Main`, a manual
     /// `cp_rampa_*` ramp).
     pub ramp_place: SystemPlace,
+    /// Every manual ramp's place, one for each side (`cp_rampa_l`,
+    /// `cp_rampa_r`): the Millennium carries a ramp at its left (BRT) doors
+    /// and one at its right (street) doors, each moved by its own variable.
+    pub manual_ramps: Vec<SystemPlace>,
+    /// Those ramps at their doors, set when the cabin takes these signals
+    /// where there is more than one (see `Cabin::apply_access_signals`):
+    /// each ramp serves its own door, both ways.
+    pub ramp_doors: Vec<RampDoor>,
+}
+
+/// One manual ramp at its door: the door point, where a wheelchair user
+/// crosses it both ways (the entry nearest the ramp; the exit at that same
+/// doorway gets off by it too), and the ramp's variable read for its ready.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RampDoor {
+    pub point: usize,
+    pub ready_var: Option<&'static str>,
 }
 
 /// One accessibility system's place on the bus: the mesh it moves and where
@@ -474,6 +491,30 @@ pub fn detect(types: &[&VehicleType]) -> AccessSignals {
                     .iter()
                     .any(|a| vars.contains(&a.variable.as_str()))
             };
+            let centre = || {
+                ty.meshes.iter().enumerate().find_map(|(j, m)| {
+                    (m.def_index == i)
+                        .then(|| ty.mesh_boxes.get(j))
+                        .flatten()
+                        .filter(|(lo, hi)| hi.x > lo.x || hi.y > lo.y)
+                        .map(|(lo, hi)| (*lo + *hi) * 0.5)
+                })
+            };
+            let side = MANUAL_RAMP_POS.iter().copied().find(|n| animated_by(&[n]));
+            if let Some(side) = side {
+                let known = out.manual_ramps.iter().any(|r| {
+                    r.ready_var
+                        .is_some_and(|v| manual_ramp_side(v) == manual_ramp_side(side))
+                });
+                if let (false, Some(at)) = (known, centre()) {
+                    out.manual_ramps.push(SystemPlace {
+                        platform_mesh: mesh.mesh_ident.clone(),
+                        at: Some(at),
+                        part,
+                        ready_var: Some(side),
+                    });
+                }
+            }
             let place = if animated_by(&["lift_pos_x", "lift_pos_z"]) {
                 &mut out.lift_place
             } else if animated_by(&["ramp_pos"]) || animated_by(&MANUAL_RAMP_POS) {
@@ -485,16 +526,10 @@ pub fn detect(types: &[&VehicleType]) -> AccessSignals {
                 place.platform_mesh = mesh.mesh_ident.clone();
             }
             if place.at.is_none() {
-                place.at = ty.meshes.iter().enumerate().find_map(|(j, m)| {
-                    (m.def_index == i)
-                        .then(|| ty.mesh_boxes.get(j))
-                        .flatten()
-                        .filter(|(lo, hi)| hi.x > lo.x || hi.y > lo.y)
-                        .map(|(lo, hi)| (*lo + *hi) * 0.5)
-                });
+                place.at = centre();
                 if place.at.is_some() {
                     place.part = part;
-                    place.ready_var = MANUAL_RAMP_POS.iter().copied().find(|n| animated_by(&[n]));
+                    place.ready_var = side;
                 }
             }
         }
@@ -945,6 +980,11 @@ mod tests {
         );
         let sig = detect(&[&brt]);
         assert_eq!(sig.ramp_place.ready_var, Some("cp_rampa_l_pos"));
+        // both ramps known, each by its own side, for the cabin to put at its door
+        let sides: Vec<_> = sig.manual_ramps.iter().map(|r| r.ready_var).collect();
+        assert_eq!(sides, [Some("cp_rampa_l_pos"), Some("cp_rampa_r_pos")]);
+        let right = sig.manual_ramps[1].at.unwrap();
+        assert!(right.distance(Vec3::new(1.2, 4.0, 0.4)) < 1e-4, "{right}");
         let ready = |vars: &[(&str, f32)]| {
             let map: HashMap<&str, f32> = vars.iter().copied().collect();
             sig.ramp_ready(|n| map.get(n).copied())

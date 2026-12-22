@@ -1055,7 +1055,46 @@ impl Cabin {
         }
         let mut signals = signals;
         signals.tip_up_seats = self.tip_up_seats(&signals.tip_up_numbers);
+        if self.ramp_mode == RampMode::Ramp && signals.manual_ramps.len() > 1 {
+            signals.ramp_doors = self.ramp_doors(&signals.manual_ramps);
+        }
         self.access_signals = signals;
+    }
+
+    /// A manual ramp at each side, each at the door nearest it (the entry,
+    /// else the exit): the Millennium's left ramp at its BRT door, its right
+    /// one at the street door. Where two ramps come to one door, one is kept.
+    fn ramp_doors(
+        &self,
+        ramps: &[super::access_signals::SystemPlace],
+    ) -> Vec<super::access_signals::RampDoor> {
+        let mut out: Vec<super::access_signals::RampDoor> = Vec::new();
+        for ramp in ramps {
+            let Some(at) = ramp.at else {
+                continue;
+            };
+            let at = self
+                .parts
+                .get(ramp.part)
+                .map(|part| turn_point(at, part.turned) + part.offset)
+                .unwrap_or(at);
+            let nearest = |doors: &[Door]| {
+                doors
+                    .iter()
+                    .filter(|d| d.point.is_some())
+                    .min_by(|a, b| a.inside.distance(at).total_cmp(&b.inside.distance(at)))
+                    .and_then(|d| d.point)
+            };
+            if let Some(point) = nearest(&self.entries).or_else(|| nearest(&self.exits)) {
+                if !out.iter().any(|d| d.point == point) {
+                    out.push(super::access_signals::RampDoor {
+                        point,
+                        ready_var: ramp.ready_var,
+                    });
+                }
+            }
+        }
+        out
     }
 
     /// The seats the tip-up seat scripts read (by script number), each with
@@ -1154,6 +1193,9 @@ pub struct BusNow {
     /// reports it - its wheelchair users then wait, and give up, rather than cross
     /// onto a ramp that may not be there).
     pub ramp_ready: bool,
+    /// Each ramp's own ready where the bus has one at each side
+    /// (`ramp_doors_ready_of`): empty, the ramp's is `ramp_ready`.
+    pub ramp_doors_ready: Vec<bool>,
     /// The lift platform mesh's transform in the cabin frame this frame
     /// (`[accessible_platform]`), where the mod declares one and it was found.
     pub ramp_anchor: Option<Mat4>,

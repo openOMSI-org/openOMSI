@@ -179,6 +179,7 @@ mod tests {
             entry_open: vec![false],
             exit_open: vec![false],
             ramp_ready: true,
+            ramp_doors_ready: Vec::new(),
             ramp_anchor: None,
             lift_at: None,
             walk_open: None,

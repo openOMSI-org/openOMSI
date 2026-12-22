@@ -461,6 +461,7 @@ fn walker_pose_follows_moving_bus() {
         next_stop: None,
         places_off: Vec::new(),
         ramp_ready: true,
+        ramp_doors_ready: Vec::new(),
         ramp_anchor: None,
         lift_at: None,
         served: None,

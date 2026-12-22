@@ -115,6 +115,7 @@ pub mod access;
 pub mod access_signals;
 mod access_state;
 pub mod belongings;
+mod ramp_doors;
 mod tip_up;
 pub use access::AccessPhase;
 #[rustfmt::skip]

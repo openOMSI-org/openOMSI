@@ -226,7 +226,7 @@ impl PeopleSim {
                 Some(at) => matches!(at, LiftAt::Down | LiftAt::Flush),
                 None => bn.ramp_ready,
             },
-            RampMode::Ramp | RampMode::StepFree => bn.ramp_ready,
+            RampMode::Ramp | RampMode::StepFree => self.ramp_ready_for(i, bn),
         };
         bn.speed.abs() < ACCESS_STILL && self.access_door_open(i, bn) && ready
     }
@@ -242,7 +242,7 @@ impl PeopleSim {
                 Some(at) => matches!(at, LiftAt::Up | LiftAt::Flush),
                 None => bn.ramp_ready,
             },
-            RampMode::Ramp | RampMode::StepFree => bn.ramp_ready,
+            RampMode::Ramp | RampMode::StepFree => self.ramp_ready_for(i, bn),
         };
         bn.speed.abs() < ACCESS_STILL && self.access_door_open(i, bn) && ready
     }
@@ -393,7 +393,15 @@ impl PeopleSim {
                 self.press_ramp_button(i, bn);
             }
         }
-        let point = bn.and_then(|bn| bn.cabin.accessible_door_point(self.pax(i).unwrap().seat));
+        let point = bn.and_then(|bn| {
+            if bn.cabin.access_signals.ramp_doors.len() > 1 {
+                // a ramp at each side: the one at the side boarded by
+                self.pick_ramp_door(i, bn);
+                self.access_door_point_of(i, bn)
+            } else {
+                bn.cabin.accessible_door_point(self.pax(i).unwrap().seat)
+            }
+        });
         let p = self.pax_mut(i).unwrap();
         p.access_phase = AccessPhase::WaitingRampBoard;
         p.access_since = None;
@@ -476,6 +484,8 @@ impl PeopleSim {
             return false;
         }
         let b = bn.id;
+        // a ramp at each side: the one at the door this stop opens
+        self.pick_ramp_door(i, bn);
         if p.access_since.is_none() && bn.speed.abs() < ACCESS_STILL && reg.next.is_some() {
             let now = self.time;
             self.pax_mut(i).unwrap().access_since = Some(now);

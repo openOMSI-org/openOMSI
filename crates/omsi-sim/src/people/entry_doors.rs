@@ -79,11 +79,21 @@ impl PeopleSim {
             .and_then(|k| bn.cabin.seats.get(k))
             .is_some_and(|s| s.wheelchair);
         let access_door = self.wheelchair(i) || (self.people[i].carry == Carry::Pram && in_bay);
+        // a ramp at each side: the one at the side they board by, and its door
+        let ramp_point = (access_door && bn.cabin.access_signals.ramp_doors.len() > 1)
+            .then(|| {
+                self.pick_ramp_door(i, bn);
+                self.pax(i).unwrap().access_door_point
+            })
+            .flatten();
         let access_point = access_door
-            .then(|| bn.cabin.accessible_door_point(p.seat))
+            .then(|| ramp_point.or_else(|| bn.cabin.accessible_door_point(p.seat)))
             .flatten();
         let access_entry = access_door
-            .then(|| bn.cabin.accessible_entry(p.seat))
+            .then(|| match ramp_point {
+                Some(point) => bn.cabin.entries.iter().position(|d| d.point == Some(point)),
+                None => bn.cabin.accessible_entry(p.seat),
+            })
             .flatten();
         // the accessible door declared an exit only: board by that door
         // point all the same - the chosen system's door, not a nearer

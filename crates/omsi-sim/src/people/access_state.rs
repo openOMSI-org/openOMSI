@@ -116,3 +116,17 @@ pub fn ramp_anchor_of(v: &VehicleInstance, cabin: &Cabin) -> Option<Mat4> {
     }
     None
 }
+
+/// Each ramp of a bus with one at each side ready by its own variable
+/// (`AccessSignals::ramp_doors`, in that order); empty where the bus has one
+/// system, whose ready is `ramp_ready_of`.
+pub(super) fn ramp_doors_ready_of(v: &VehicleInstance, cabin: &Cabin) -> Vec<bool> {
+    cabin
+        .access_signals
+        .ramp_doors
+        .iter()
+        .map(|d| {
+            super::access_signals::ramp_ready_signals(|n| access_var(v, cabin, n), d.ready_var)
+        })
+        .collect()
+}

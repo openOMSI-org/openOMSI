@@ -64,6 +64,7 @@ fn player_bus(tag: &str) -> BusNow {
         entry_open: vec![true],
         exit_open: vec![true],
         ramp_ready: true,
+        ramp_doors_ready: Vec::new(),
         ramp_anchor: None,
         lift_at: None,
         walk_open: None,
