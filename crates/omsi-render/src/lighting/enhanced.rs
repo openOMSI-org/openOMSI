@@ -1078,6 +1078,7 @@ impl Renderer {
         };
         self.queue
             .write_buffer(&self.tone.enh_buf, 0, bytemuck::bytes_of(&u));
+        self.vehicle_dirt.sent_whole(&u);
         self.tone.enh_last = u;
         redraw
     }
