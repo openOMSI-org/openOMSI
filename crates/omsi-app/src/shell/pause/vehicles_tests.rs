@@ -27,7 +27,7 @@ fn fixture(sel: usize) -> PauseView<'static> {
             preview: None,
             pane_first: None,
             dropdown: None,
-            key: "PlaceTypeTest".into(),
+            key: crate::game_lists::ListKind::PlaceType("Test".into()).key(),
         }),
     }
 }

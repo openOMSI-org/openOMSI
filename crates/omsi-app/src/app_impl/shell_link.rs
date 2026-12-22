@@ -165,10 +165,12 @@ impl App {
                 top: d.top,
                 current: d.current,
             }),
-            key: format!("{:?}", self.menus.list_kind)
-                .chars()
-                .filter(|c| c.is_alphanumeric())
-                .collect(),
+            key: self
+                .menus
+                .list_kind
+                .as_ref()
+                .map(ListKind::key)
+                .unwrap_or_default(),
         });
         let view = PauseView {
             paused: self.paused,

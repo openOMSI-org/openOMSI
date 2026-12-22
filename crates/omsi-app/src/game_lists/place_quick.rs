@@ -3,6 +3,14 @@
 
 use super::{App, ListKind, place_plate, place_vehicles};
 
+impl ListKind {
+    /// The list's name for the shell: its scroll position, and whether its lines can be placed.
+    pub(crate) fn key(&self) -> String {
+        let name = format!("{self:?}");
+        name.chars().filter(|c| c.is_alphanumeric()).collect()
+    }
+}
+
 /// The starred buses among `vehicles` (manufacturer's key, its name, type, bus file).
 pub(super) fn favourites(vehicles: &[(String, String, String, String)]) -> Vec<(String, String)> {
     let file = omsi_launcher_lib::data_dir().join("favourite-buses.txt");
