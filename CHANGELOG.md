@@ -83,6 +83,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Cruise control holds the speed without pumping the throttle**
+  ([#5008](https://github.com/openOMSI-org/openOMSI/issues/5008)).
 - **AI cars no longer circle a roundabout for ever**: a car does not turn back onto a lane it has
   just driven while another way is open, and where the ways on are equally empty it draws one
   instead of always taking the first
