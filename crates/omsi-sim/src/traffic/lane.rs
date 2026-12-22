@@ -532,7 +532,12 @@ fn cumulative(points: &[DVec3]) -> Vec<f32> {
 
 /// An angle difference in degrees brought into -180..180.
 pub fn wrap_deg(d: f32) -> f32 {
-    (d + 180.0).rem_euclid(360.0) - 180.0
+    let turned = d + 180.0;
+    // (nearly every angle is in range already, and the remainder is a slow division)
+    if (0.0..360.0).contains(&turned) {
+        return turned - 180.0;
+    }
+    turned.rem_euclid(360.0) - 180.0
 }
 
 /// Unit vector (east, north) of a heading in degrees.
@@ -559,4 +564,18 @@ pub fn arc_point(start: DVec3, heading_deg: f64, s: f64, radius: f64) -> (DVec2,
         centre + DVec2::new(p.x * ca - p.y * sa, p.x * sa + p.y * ca),
         heading_deg + turn * (s / r).to_degrees(),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_angle_in_range_comes_out_as_the_remainder_does() {
+        for k in -40_000..40_000 {
+            let d = k as f32 * 0.0271;
+            let want = (d + 180.0).rem_euclid(360.0) - 180.0;
+            assert_eq!(wrap_deg(d).to_bits(), want.to_bits(), "{d}");
+        }
+    }
 }
