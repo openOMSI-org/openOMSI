@@ -8403,8 +8403,8 @@ _version: 2
   en: "Max"
 "Enhanced: the sun's shadows, the ambient occlusion and the reflections traced with hardware ray queries, where the card has them; the heaviest option (takes effect when the game starts the next time)":
   en: "Enhanced: the sun's shadows, the ambient occlusion and the reflections traced with hardware ray queries, where the card has them; the heaviest option (takes effect when the game starts the next time)"
-"Enhanced: which lights cast shadows - the street lamps and the vehicles' headlamps, or every light: spots along their own axis and the lamps that shine every way in cube maps. Cached maps, a few passes a frame":
-  en: "Enhanced: which lights cast shadows - the street lamps and the vehicles' headlamps, or every light: spots along their own axis and the lamps that shine every way in cube maps. Cached maps, a few passes a frame"
+"With Enhanced graphics: which lights cast shadows, the street lamps and headlamps or every light. The more lights, the more work for the graphics card":
+  en: "With Enhanced graphics: which lights cast shadows, the street lamps and headlamps or every light. The more lights, the more work for the graphics card"
 "Enhanced: the clouds' shadow moving over the land and the sun's shafts through the gaps of a broken sky":
   en: "Enhanced: the clouds' shadow moving over the land and the sun's shafts through the gaps of a broken sky"
 "Enhanced: the glare round bright lights and the lamps' halo in the night air":
@@ -8589,24 +8589,24 @@ _version: 2
   en: "Flashlight off"
 "Connection chance":
   en: "Connection chance"
-"Optional onward trips in single player only; disabled in multiplayer":
-  en: "Optional onward trips in single player only; disabled in multiplayer"
+"Some passengers change to another line instead of ending their trip. Single player only":
+  en: "Some passengers change to another line instead of ending their trip. Single player only"
 "Passenger connections between lines":
   en: "Passenger connections between lines"
-"Probability for eligible transfers; default 20%":
-  en: "Probability for eligible transfers; default 20%"
-"Optional visual hailing; only effective with supported natural animations":
-  en: "Optional visual hailing; only effective with supported natural animations"
+"How many of the passengers who could change to another line do so. Normally 20%":
+  en: "How many of the passengers who could change to another line do so. Normally 20%"
+"People at a stop raise a hand when their bus comes. Needs the natural passenger animations":
+  en: "People at a stop raise a hand when their bus comes. Needs the natural passenger animations"
 "Passengers signal approaching buses":
   en: "Passengers signal approaching buses"
 "Passengers add weight to the bus":
   en: "Passengers add weight to the bus"
-"Each rider's weight, from their .hum file, is added to the bus where they sit or stand: a full bus pulls away, brakes and climbs as the heavier vehicle it is; off, the bus weighs what its file says":
-  en: "Each rider's weight, from their .hum file, is added to the bus where they sit or stand: a full bus pulls away, brakes and climbs as the heavier vehicle it is; off, the bus weighs what its file says"
+"A full bus pulls away, brakes and climbs like the heavier vehicle it is. Off: it drives the same, full or empty":
+  en: "A full bus pulls away, brakes and climbs like the heavier vehicle it is. Off: it drives the same, full or empty"
 "Passenger weight":
   en: "Passenger weight"
-"For passengers whose file gives no weight; default 75 kg":
-  en: "For passengers whose file gives no weight; default 75 kg"
+"Used for passengers who come without a weight of their own. Normally 75 kg":
+  en: "Used for passengers who come without a weight of their own. Normally 75 kg"
 "Multiplayer...":
   en: "Multiplayer..."
 "Connection code or server address":
@@ -8665,8 +8665,8 @@ _version: 2
   en: "The room's map could not be loaded:"
 "This room does not allow your current vehicle. Joining may disconnect you.":
   en: "This room does not allow your current vehicle. Joining may disconnect you."
-"Optional visual acknowledgement when an approaching compatible bus is at passenger capacity":
-  en: "Optional visual acknowledgement when an approaching compatible bus is at passenger capacity"
+"People at a stop show that they saw it when their bus comes in full. Needs the natural passenger animations":
+  en: "People at a stop show that they saw it when their bus comes in full. Needs the natural passenger animations"
 "Short rides stand by a door":
   en: "Short rides stand by a door"
 "Passengers with no set stop who ride only a few kilometres take a free standing place near an exit rather than a seat":
@@ -9720,6 +9720,8 @@ _version: 2
   en: "Community photo by: \"{author}\""
 "Passenger compartment to 20 °C":
   en: "Passenger compartment to 20 °C"
+"Wave to other drivers":
+  en: "Wave to other drivers"
 "Passenger compartment set to 20 °C":
   en: "Passenger compartment set to 20 °C"
 "Previous stop":
