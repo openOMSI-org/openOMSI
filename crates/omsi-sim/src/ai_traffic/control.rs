@@ -424,7 +424,7 @@ impl TrafficSim {
     /// trigger the bus declares (`[accessible_ramp_trigger]`, `ramplift_wunsch`).
     pub fn request_ramp(&mut self, id: u64, trigger: &str) {
         if let Some(c) = self.cars.iter_mut().find(|c| c.id == id) {
-            c.vehicle.trigger(trigger);
+            crate::people::access_signals::fire_access_trigger(&mut c.vehicle, trigger);
         }
     }
 }

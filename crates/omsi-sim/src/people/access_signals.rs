@@ -69,6 +69,12 @@ pub struct SystemPlace {
     pub at: Option<Vec3>,
     /// The section carrying the system (0 the front one).
     pub part: usize,
+    /// The manual ramp's position variable that moves this mesh (a
+    /// `cp_rampa_*` one): its ready is read from that ramp alone. The
+    /// Millennium carries a ramp at each side, each opening only with its
+    /// own doors, and the other side's ramp standing out never reports
+    /// this door's ramp ready.
+    pub ready_var: Option<&'static str>,
 }
 
 /// A complete accessibility system a bus already has (see the module docs).
@@ -118,6 +124,12 @@ impl AccessSignals {
     pub fn warn_undeclared(&self, declared: Option<bool>) -> bool {
         declared.is_none() && self.complete.is_none() && !self.strong.is_empty()
     }
+
+    /// The ramp's ready signals (`ramp_ready_signals`), a manual ramp read
+    /// at the ramp's own place alone.
+    pub fn ramp_ready(&self, var: impl Fn(&str) -> Option<f32>) -> bool {
+        ramp_ready_signals(var, self.ramp_place.ready_var)
+    }
 }
 
 /// The ramp's ready signals, in the order they are believed: the new
@@ -128,7 +140,11 @@ impl AccessSignals {
 /// lift's variables are not read here at all: a lift standing down never
 /// reports a ramp ready, and a ramp standing open never reports a lift
 /// ready (`lift_at` is the lift's own report, read only in lift mode).
-pub fn ramp_ready_signals(var: impl Fn(&str) -> Option<f32>) -> bool {
+///
+/// `side`: the manual ramp at the accessible door (`SystemPlace::ready_var`),
+/// whose position alone (and its `_pos1` twin) is read; None reads every
+/// `cp_rampa_*` position, where no ramp mesh says which.
+pub fn ramp_ready_signals(var: impl Fn(&str) -> Option<f32>, side: Option<&str>) -> bool {
     if var("PAX_Ramp_Ready").is_some_and(|x| x > 0.5) {
         return true;
     }
@@ -137,14 +153,58 @@ pub fn ramp_ready_signals(var: impl Fn(&str) -> Option<f32>) -> bool {
     }
     // the manual ramp fully out: `cp_rampa_open` alone is not ready - the
     // Millennium writes it from 0.2 of travel, a ramp still mostly folded
-    [
-        "cp_rampa_l_pos",
-        "cp_rampa_r_pos",
-        "cp_rampa_l_pos1",
-        "cp_rampa_r_pos1",
-    ]
-    .iter()
-    .any(|n| var(n).is_some_and(|x| x >= 0.95))
+    MANUAL_RAMP_POS
+        .iter()
+        .filter(|n| side.is_none_or(|s| manual_ramp_side(n) == manual_ramp_side(s)))
+        .any(|n| var(n).is_some_and(|x| x >= 0.95))
+}
+
+/// The manual ramps' position variables (the script writes `_pos1` and
+/// copies it to `_pos`, which the mesh follows).
+const MANUAL_RAMP_POS: [&str; 4] = [
+    "cp_rampa_l_pos",
+    "cp_rampa_r_pos",
+    "cp_rampa_l_pos1",
+    "cp_rampa_r_pos1",
+];
+
+/// Which ramp a `cp_rampa_*` position belongs to: `cp_rampa_l` or `cp_rampa_r`.
+fn manual_ramp_side(name: &str) -> &str {
+    name.get(..10).unwrap_or(name)
+}
+
+/// Fire a queued accessibility trigger on `v` (the player's bus or a
+/// timetable bus). A `klappsitz*` tip-up seat's trigger is a toggle in every
+/// mod read (the stock NG heritage the Brazilian buses keep: 1 down, 0
+/// folded, and `<name>_pax` set while a seated passenger holds it down), so
+/// it is fired only while that seat stands down and nobody holds it -
+/// folding the bay's seats never puts one down. A seat whose state the
+/// script does not report is left as it is.
+pub fn fire_access_trigger(v: &mut crate::VehicleInstance, trigger: &str) {
+    if trigger.to_ascii_lowercase().starts_with("klappsitz") {
+        let read = |name: &str| {
+            let lead = &v.ty.program;
+            lead.var(name)
+                .is_some_and(|id| lead.stores(id))
+                .then(|| v.var(name))
+                .flatten()
+                .or_else(|| {
+                    v.trailers.iter().find_map(|car| {
+                        let p = &car.ty.program;
+                        p.var(name)
+                            .is_some_and(|id| p.stores(id))
+                            .then(|| car.run.as_deref().and_then(|run| run.own(name)))
+                            .flatten()
+                    })
+                })
+        };
+        let down = read(trigger).is_some_and(|x| x > 0.5);
+        let held = read(&format!("{trigger}_pax")).is_some_and(|x| x > 0.5);
+        if !down || held {
+            return;
+        }
+    }
+    v.trigger(trigger);
 }
 
 /// Where a lift platform stands: fully out and down at the ground, fully
@@ -324,13 +384,7 @@ pub fn detect(types: &[&VehicleType]) -> AccessSignals {
             };
             let place = if animated_by(&["lift_pos_x", "lift_pos_z"]) {
                 &mut out.lift_place
-            } else if animated_by(&[
-                "ramp_pos",
-                "cp_rampa_l_pos",
-                "cp_rampa_r_pos",
-                "cp_rampa_l_pos1",
-                "cp_rampa_r_pos1",
-            ]) {
+            } else if animated_by(&["ramp_pos"]) || animated_by(&MANUAL_RAMP_POS) {
                 &mut out.ramp_place
             } else {
                 continue;
@@ -348,6 +402,7 @@ pub fn detect(types: &[&VehicleType]) -> AccessSignals {
                 });
                 if place.at.is_some() {
                     place.part = part;
+                    place.ready_var = MANUAL_RAMP_POS.iter().copied().find(|n| animated_by(&[n]));
                 }
             }
         }
@@ -364,7 +419,7 @@ mod tests {
 
     fn ready(vars: &[(&str, f32)]) -> bool {
         let map: HashMap<&str, f32> = vars.iter().copied().collect();
-        ramp_ready_signals(|n| map.get(n).copied())
+        ramp_ready_signals(|n| map.get(n).copied(), None)
     }
 
     #[test]
@@ -677,5 +732,90 @@ mod tests {
                 .is_some_and(|at| at.distance(Vec3::new(1.0, 2.0, 0.4)) < 1e-5)
         );
         assert_eq!(sig.ramp_place.part, 0);
+    }
+
+    /// A bus with the tip-up seat trigger the Brazilian mods share: a
+    /// toggle, ignored while a seated passenger holds the seat down.
+    fn tip_up_bus(name: &str) -> crate::VehicleInstance {
+        let dir = std::env::temp_dir().join(format!("omsi-tipup-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("vars.txt"), "klappsitzR1\nklappsitzR1_pax\n").unwrap();
+        std::fs::write(
+            dir.join("seat.osc"),
+            "{trigger:klappsitzR1}\n(L.L.klappsitzR1_pax) !\n{if}\n\
+             (L.L.klappsitzR1) ! (S.L.klappsitzR1)\n{endif}\n{end}\n",
+        )
+        .unwrap();
+        let program = omsi_script::compile(&omsi_script::CompileInput {
+            varlists: vec![dir.join("vars.txt")],
+            scripts: vec![dir.join("seat.osc")],
+            ..Default::default()
+        });
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(program.errors.is_empty(), "{:?}", program.errors);
+        let mut ty = stock_type(name, &[]);
+        ty.program = std::sync::Arc::new(program);
+        crate::VehicleInstance::new(
+            std::sync::Arc::new(ty),
+            crate::VehicleHost::new(Default::default()),
+        )
+    }
+
+    #[test]
+    fn folding_the_bay_never_puts_a_tip_up_seat_down() {
+        let mut v = tip_up_bus("folded");
+        // folded already: the toggle is not fired, it would put it down
+        fire_access_trigger(&mut v, "klappsitzR1");
+        assert_eq!(v.var("klappsitzR1"), Some(0.0));
+        // down and free: folded
+        v.set_var("klappsitzR1", 1.0);
+        fire_access_trigger(&mut v, "klappsitzR1");
+        assert_eq!(v.var("klappsitzR1"), Some(0.0));
+        // down with a passenger on it: left as it is
+        v.set_var("klappsitzR1", 1.0);
+        v.set_var("klappsitzR1_pax", 1.0);
+        fire_access_trigger(&mut v, "klappsitzR1");
+        assert_eq!(v.var("klappsitzR1"), Some(1.0));
+        // any other trigger is fired as it is
+        assert_eq!(v.var("nothing"), None);
+        fire_access_trigger(&mut v, "ramplift_wunsch");
+    }
+
+    /// The Millennium's two manual ramps, one at each side, each opening
+    /// only with its own doors: the accessible door is the first ramp's,
+    /// and only that ramp out reports it ready.
+    #[test]
+    fn a_manual_ramp_at_the_other_side_never_reports_this_one_ready() {
+        let brt = stock_type(
+            "brt",
+            &[
+                (
+                    "BRT\\F\\Interior\\Piso_Rampa_L.o3d",
+                    None,
+                    "cp_rampa_l_pos",
+                    Vec3::new(-1.2, 2.0, 0.4),
+                ),
+                (
+                    "BRT\\F\\Interior\\Piso_Rampa_R.o3d",
+                    None,
+                    "cp_rampa_r_pos",
+                    Vec3::new(1.2, 4.0, 0.4),
+                ),
+            ],
+        );
+        let sig = detect(&[&brt]);
+        assert_eq!(sig.ramp_place.ready_var, Some("cp_rampa_l_pos"));
+        let ready = |vars: &[(&str, f32)]| {
+            let map: HashMap<&str, f32> = vars.iter().copied().collect();
+            sig.ramp_ready(|n| map.get(n).copied())
+        };
+        assert!(!ready(&[("cp_rampa_r_pos", 1.0), ("cp_rampa_r_pos1", 1.0)]));
+        assert!(ready(&[("cp_rampa_l_pos1", 1.0)]));
+        assert!(ready(&[("cp_rampa_l_pos", 0.96), ("cp_rampa_r_pos", 0.0)]));
+        // no ramp mesh to say which: any side, as before
+        assert!(ramp_ready_signals(
+            |n| (n == "cp_rampa_r_pos").then_some(1.0),
+            None
+        ));
     }
 }

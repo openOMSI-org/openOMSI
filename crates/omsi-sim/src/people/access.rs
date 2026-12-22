@@ -1204,11 +1204,13 @@ mod tests {
             strong: vec!["the stock ramplift.osc"],
             complete: Some(CompleteSystem::StockLift),
             lift_place: SystemPlace {
+                ready_var: None,
                 platform_mesh: Some("hublift_2".to_string()),
                 at: Some(front),
                 part: 0,
             },
             ramp_place: SystemPlace {
+                ready_var: None,
                 platform_mesh: None,
                 at: Some(middle),
                 part: 0,

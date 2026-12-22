@@ -486,11 +486,13 @@ fn the_stock_man_boards_by_either_front_leaf_alone() {
             strong: vec!["the stock ramplift.osc"],
             complete: Some(CompleteSystem::StockLift),
             lift_place: SystemPlace {
+                ready_var: None,
                 platform_mesh: Some("hublift_2".into()),
                 at: Some(Vec3::new(1.0, 4.824, 0.4)),
                 part: 0,
             },
             ramp_place: SystemPlace {
+                ready_var: None,
                 at: Some(Vec3::new(1.0, -0.363, 0.4)),
                 ..Default::default()
             },

@@ -363,7 +363,7 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
                 p.vehicle.trigger(omsi_sim::people::belongings::PRAM_BUTTON);
             }
             for trigger in std::mem::take(&mut h.ramp_request) {
-                p.vehicle.trigger(&trigger);
+                omsi_sim::people::access_signals::fire_access_trigger(&mut p.vehicle, &trigger);
             }
             h.write_pax_vars(&mut p.vehicle);
             p.vehicle.host.humans_on_path_link = h.path_link_counts();

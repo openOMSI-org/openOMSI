@@ -425,7 +425,7 @@ pub fn ramp_ready_of(v: &VehicleInstance, cabin: &Cabin) -> bool {
             None => access_var(v, cabin, "PAX_Ramp_Ready").is_some_and(|x| x > 0.5),
         };
     }
-    super::access_signals::ramp_ready_signals(|name| access_var(v, cabin, name))
+    cabin.access_signals.ramp_ready(|n| access_var(v, cabin, n))
 }
 
 /// Where the lift platform stands, where the bus reports it (`lift_pos_x/z`).

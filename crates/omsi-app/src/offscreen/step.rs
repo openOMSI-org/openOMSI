@@ -1103,7 +1103,7 @@ impl Offscreen<'_> {
             }
             for trigger in std::mem::take(&mut h.ramp_request) {
                 if let Some(p) = player.as_mut() {
-                    p.vehicle.trigger(&trigger);
+                    omsi_sim::people::access_signals::fire_access_trigger(&mut p.vehicle, &trigger);
                 }
             }
         }
