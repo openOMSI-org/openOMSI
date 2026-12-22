@@ -1,8 +1,9 @@
-//! The launcher's window: the server's one panel, served on this machine only (127.0.0.1)
-//! and opened in the browser: its state, players, clock and weather (through the server's
-//! own administration, see `server_api`), its settings and its log. Every call to its API
-//! carries the token the page was given, so another site open in the same browser cannot
-//! start, stop or reconfigure the server.
+//! The launcher's panel: the server's whole panel, served on this machine only (127.0.0.1)
+//! for the openOMSI Server app's window (`--app`) or the browser (`--web`): its state,
+//! players and their moderation (kick, ban, unban, a message to all), clock and weather
+//! (through the server's own administration, see `server_api`), its settings and its log.
+//! Every call to its API carries the token the page was given, so another site open in the
+//! same browser cannot start, stop or reconfigure the server.
 
 use crate::cfg_edit;
 use crate::server_api::{self, ServerApi};
@@ -164,10 +165,12 @@ impl Web {
         let mut api = self.api.lock().unwrap_or_else(|e| e.into_inner());
         match api.get(&reach, "/api/admin/state").and_then(|state| {
             let players = api.get(&reach, "/api/admin/players")?;
+            let bans = api.get(&reach, "/api/admin/bans")?;
             Ok(json!({
                 "running": true,
                 "server": state["server"],
                 "players": players["players"],
+                "bans": bans["bans"],
             }))
         }) {
             Ok(v) => v,

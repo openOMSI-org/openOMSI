@@ -53,6 +53,15 @@ button { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--outline)
   color: var(--on-surface); font: 600 14px/1 Inter, system-ui, sans-serif; cursor: pointer; }
 button.go { background: var(--primary); border-color: var(--primary); color: #111; }
 button.go:hover { background: var(--primary-dark); }
+button.small { padding: 5px 9px; font-size: 13px; }
+button.danger { border-color: var(--danger); color: var(--danger); }
+.acts { white-space: nowrap; text-align: right; }
+.acts button + button { margin-left: 6px; }
+.ask { position: fixed; inset: 0; background: rgba(0, 0, 0, .55); display: flex; align-items: center; justify-content: center; }
+.ask[hidden] { display: none; }
+.ask .card { width: min(420px, 92vw); display: flex; flex-direction: column; gap: 12px; }
+.ask .row { justify-content: flex-end; }
+h3 { margin: 16px 0 6px; font: 700 14px/1.2 Inter, system-ui, sans-serif; color: var(--secondary-text); }
 button:disabled { opacity: .45; cursor: default; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th { text-align: left; color: var(--secondary-text); font-weight: 600; padding: 4px 8px 6px 0; }
@@ -102,11 +111,16 @@ pre { margin: 10px 0 0; height: 300px; overflow: auto; padding: 10px 12px; backg
         <label for="t-in" data-t="setTime">Set session time</label>
         <div class="row"><input id="t-in" type="time"><button id="t-set" class="go" data-t="setTimeBtn">Set time</button></div>
       </div>
+      <div class="ctl">
+        <label for="say-in" data-t="sayAll">Message to every player</label>
+        <div class="row"><input id="say-in" maxlength="200"><button id="say" class="go" data-t="send">Send</button></div>
+      </div>
       <div class="ctl muted" id="ctl-note"></div>
     </section>
     <section class="card">
       <h2 data-t="connected">Connected players</h2>
       <div id="players"></div>
+      <div id="bans-box" hidden><h3 data-t="bans">Banned</h3><div id="bans"></div></div>
     </section>
   </div>
   <section class="card">
@@ -138,6 +152,14 @@ pre { margin: 10px 0 0; height: 300px; overflow: auto; padding: 10px 12px; backg
     <pre id="log"></pre>
   </section>
 </main>
+<div class="ask" id="ask" hidden>
+  <div class="card">
+    <strong id="ask-text"></strong>
+    <div id="ask-why"><label class="muted" for="ask-reason" data-t="reason">Reason (optional), shown to the player</label>
+      <div class="row"><input id="ask-reason" maxlength="200"></div></div>
+    <div class="row"><button id="ask-no" data-t="cancel">Cancel</button><button id="ask-yes" class="go"></button></div>
+  </div>
+</div>
 <script>
 const TOKEN = "__TOKEN__";
 const PT = {
@@ -152,7 +174,10 @@ const PT = {
   offline: "Inicie o servidor pra controlar o clima e a hora.", vehicle: "Ônibus", line: "Linha", online: "Online",
   rootOk: "Pasta do OMSI 2 encontrada.", rootBad: "Não é um OMSI 2 original completo. Falta:", pwSet: "Senha definida.",
   pwUnset: "Sem senha: o painel não controla o servidor.", saved: "Salvo.", savedRestart: "Salvo. Reinicie o servidor pra valer.",
-  noCfg: "O server.cfg ainda não existe: ele é criado ao salvar ou ao iniciar.", sent: "Enviado."
+  noCfg: "O server.cfg ainda não existe: ele é criado ao salvar ou ao iniciar.", sent: "Enviado.",
+  sayAll: "Mensagem pra todos os jogadores", send: "Enviar", kick: "Expulsar", ban: "Banir", unban: "Desbanir",
+  bans: "Banidos", reason: "Motivo (opcional), que o jogador vê", cancel: "Cancelar", kickAsk: "Expulsar {name}?", banAsk: "Banir {name}?",
+  unbanAsk: "Desbanir {name}?"
 };
 const pt = (navigator.language || "").toLowerCase().startsWith("pt");
 const T = (k, en) => (pt && PT[k]) || en;
@@ -208,7 +233,8 @@ function fill(v) {
 }
 function fillLive(v) {
   const on = v.running && !v.error && v.server;
-  for (const id of ["w-sel", "w-apply", "t-in", "t-set"]) $(id).disabled = !on;
+  for (const id of ["w-sel", "w-apply", "t-in", "t-set", "say-in", "say"]) $(id).disabled = !on;
+  fillBans(on ? v.bans || [] : []);
   $("ctl-note").textContent = !v.running ? T("offline", "Start the server to change its weather and time.") : (v.error || "");
   const list = $("players");
   list.innerHTML = "";
@@ -228,16 +254,61 @@ function fillLive(v) {
     return;
   }
   const t = document.createElement("table"), head = document.createElement("tr");
-  for (const h of [T("players", "Player"), T("vehicle", "Bus"), T("line", "Line"), T("online", "Online")]) {
+  for (const h of [T("players", "Player"), T("vehicle", "Bus"), T("line", "Line"), T("online", "Online"), ""]) {
     const th = document.createElement("th"); th.textContent = h; head.append(th);
   }
   t.append(head);
   for (const p of players) {
-    const tr = document.createElement("tr");
-    tr.append(cell(p.name), cell(p.vehicle || "-"), cell([p.line, p.tour].filter(Boolean).join(" / ") || "-"), cell(dur(p.online_secs)));
+    const tr = document.createElement("tr"), acts = document.createElement("td");
+    acts.className = "acts";
+    const target = { id: p.id, conn: p.conn };
+    acts.append(button(T("kick", "Kick"), "small", () => moderate("kick", T("kickAsk", "Kick {name}?"), p.name, target)),
+      button(T("ban", "Ban"), "small danger", () => moderate("ban", T("banAsk", "Ban {name}?"), p.name, target)));
+    tr.append(cell(p.name), cell(p.vehicle || "-"), cell([p.line, p.tour].filter(Boolean).join(" / ") || "-"), cell(dur(p.online_secs)), acts);
     t.append(tr);
   }
   list.append(t);
+}
+function button(text, cls, onclick) {
+  const b = document.createElement("button"); b.className = cls; b.textContent = text; b.onclick = onclick; return b;
+}
+function fillBans(bans) {
+  $("bans-box").hidden = !bans.length;
+  const box = $("bans");
+  box.innerHTML = "";
+  if (!bans.length) return;
+  const t = document.createElement("table");
+  for (const b of bans) {
+    const tr = document.createElement("tr"), acts = document.createElement("td");
+    acts.className = "acts";
+    acts.append(button(T("unban", "Unban"), "small", async () => {
+      if (await ask(T("unbanAsk", "Unban {name}?").replace("{name}", b.name), T("unban", "Unban"), false) !== null) {
+        op({ op: "unban", id: b.id });
+      }
+    }));
+    tr.append(cell(b.name), cell(b.reason || "-"), acts);
+    t.append(tr);
+  }
+  box.append(t);
+}
+// A question on the page itself (the app's window shows no browser dialogs): the reason
+// typed, or "" without one; null when cancelled.
+function ask(text, yes, why) {
+  $("ask-text").textContent = text;
+  $("ask-yes").textContent = yes;
+  $("ask-why").hidden = !why;
+  $("ask-reason").value = "";
+  $("ask").hidden = false;
+  return new Promise(done => {
+    const end = v => { $("ask").hidden = true; done(v); };
+    $("ask-yes").onclick = () => end($("ask-reason").value.trim());
+    $("ask-no").onclick = () => end(null);
+  });
+}
+// (a kick or a ban asks first, and for its reason, which the player is shown)
+async function moderate(verb, question, name, target) {
+  const reason = await ask(question.replace("{name}", name), T(verb, verb === "kick" ? "Kick" : "Ban"), true);
+  if (reason !== null) op({ op: verb, target, reason });
 }
 async function refresh() { try { fill(await api("/api/state")); } catch (e) { note(e.message); } }
 async function refreshLive() { try { fillLive(await api("/api/live")); } catch (e) { $("ctl-note").textContent = e.message; } }
@@ -250,6 +321,10 @@ $("start").onclick = () => act("/api/start", {});
 $("stop").onclick = () => act("/api/stop", {});
 $("restart").onclick = () => act("/api/restart", {});
 $("w-apply").onclick = () => { if ($("w-sel").value) op({ op: "weather", file: $("w-sel").value }); };
+$("say").onclick = () => {
+  const text = $("say-in").value.trim();
+  if (text) { op({ op: "say", text }); $("say-in").value = ""; }
+};
 $("t-set").onclick = () => {
   const m = /^(\d\d):(\d\d)$/.exec($("t-in").value);
   if (m) op({ op: "clock", seconds: +m[1] * 3600 + +m[2] * 60 });

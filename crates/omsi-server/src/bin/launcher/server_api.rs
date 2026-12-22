@@ -1,8 +1,8 @@
 //! The running server's administration, reached by the launcher on this machine: the
 //! server's own web API (`omsi-admin`, `admin_web = local` by default) at
 //! `127.0.0.1:<web_port>`, logged in with the admin password of `server.cfg`. The panel
-//! reads the server's state and players through it and sends the few operations it offers
-//! (the clock and the weather), so that there is one page for all of it.
+//! reads the server's state, players and bans through it and sends the operations it offers
+//! (the clock, the weather and the moderation), so that there is one page for all of it.
 
 use serde_json::{Value, json};
 use std::io::{Read, Write};
@@ -10,7 +10,7 @@ use std::net::TcpStream;
 use std::time::Duration;
 
 /// The operations the panel may send (`omsi_admin::Op`'s names).
-pub const PANEL_OPS: &[&str] = &["clock", "weather"];
+pub const PANEL_OPS: &[&str] = &["clock", "weather", "kick", "ban", "unban", "say"];
 
 #[derive(Default)]
 pub struct ServerApi {

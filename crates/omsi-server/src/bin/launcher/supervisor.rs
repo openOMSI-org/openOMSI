@@ -30,7 +30,8 @@ pub struct Plan {
     pub restart: bool,
     /// At most this many new starts in an hour.
     pub max_restarts: u32,
-    /// Print the server's output on our own (the terminal mode).
+    /// Print the server's output on our own and hand it our input, for its console's
+    /// commands (the terminal mode).
     pub echo: bool,
 }
 
@@ -165,7 +166,11 @@ impl Supervisor {
         let mut cmd = Command::new(&plan.exe);
         cmd.arg(&plan.root)
             .arg(&plan.config)
-            .stdin(Stdio::null())
+            .stdin(if plan.echo {
+                Stdio::inherit()
+            } else {
+                Stdio::null()
+            })
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         match cmd.spawn() {
