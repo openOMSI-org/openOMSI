@@ -22,7 +22,7 @@ player ── https /s/<id>-<port>/ws ┘
   cookie, that it is there.
 * **Limits** (`Config`): sessions and players per address, bytes a second per session, bytes a
   month. Past 90 % of the month no new session is taken and the host uses Cloudflare.
-* **What it sees.** The game's datagrams pass unread. The log holds a session's number, port,
+* **What it sees.** [For players](../../docs/RELAY.md). The game's datagrams pass unread. The log holds a session's number, port,
   length and size, no addresses.
 
 ## Install
