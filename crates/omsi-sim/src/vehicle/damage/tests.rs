@@ -1,4 +1,3 @@
-
 use super::*;
 use crate::vehicle::tests::coupling_test_type;
 
