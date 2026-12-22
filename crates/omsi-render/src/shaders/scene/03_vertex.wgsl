@@ -358,6 +358,10 @@ fn is_tree_card() -> bool {
     return material.params.y > 0.1 && material.params.y < 0.2;
 }
 
+fn is_tree_crown() -> bool {
+    return is_tree_card() || (material.sway.x > 0.5 && material.sway.z - material.sway.y > 2.5);
+}
+
 fn detailed_trees() -> bool {
     return DETAILED_TREES;
 }
@@ -404,7 +408,7 @@ fn scene_vertex(in: VsIn, classic_lighting: bool) -> FsIn {
     out.world = wp.xyz;
     out.local = in.pos;
     out.normal = safe_normal(nw);
-    if (detailed_trees() && (is_tree_card() || (material.sway.x > 0.5 && material.sway.z - material.sway.y > 2.5))) {
+    if (detailed_trees() && is_tree_crown()) {
         out.normal = tree_crown_normal(in.pos, m, out.normal);
     }
     let params2 = inst_params[e * 2u + 1u];

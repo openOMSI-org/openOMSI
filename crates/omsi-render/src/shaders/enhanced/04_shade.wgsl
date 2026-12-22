@@ -703,13 +703,21 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             // light having passed the leaf's colour twice.
             let through = pow(clamp(dot(-v, s), 0.0, 1.0), 3.0);
             let leaf = sf.albedo / PI;
-            let crown_light = leaf * (0.42 + 0.3 * max(nl, 0.0) + 0.08 * max(-nl, 0.0))
+            // (a tree's normals point out of its crown: its far side keeps what the leaves pass on)
+            let tree = is_tree_crown();
+            let facing = select(0.42 + 0.3 * max(nl, 0.0) + 0.08 * max(-nl, 0.0), 0.14 + 0.58 * pow(0.5 + 0.5 * nl, 1.5), tree);
+            let crown_light = leaf * facing
                 + leaf * min(sf.albedo * 2.2, vec3<f32>(1.0)) * through * 0.45;
             // A cut-out whose normal lies level is no crown: a fence, a bridge's railing,
             // mapped once per side with the normals turned round. Its normal says which way
             // it faces and the sun lights that side alone, as Omsi.exe's N.L does - lit from
             // every side, the side turned away from the sun glowed in it (#2687).
             direct = e_sun * mix(leaf * max(nl, 0.0), crown_light, crown_share(n));
+            if (tree) {
+                // (what the leaves on the sun's side let through, tinted by them)
+                direct = direct + enh.sun.rgb * ((1.0 - shadow) * cloud * beam * 0.08) * leaf
+                    * (sf.albedo / max(max(sf.albedo.r, max(sf.albedo.g, sf.albedo.b)), 1e-3));
+            }
         } else if (nl > 0.0) {
             // the sun is a disc, not a point: no highlight sharper than it
             let a = max(rough * rough, 0.012);
