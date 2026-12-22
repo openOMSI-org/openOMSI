@@ -52,7 +52,7 @@ fn road_puddle_coverage(world: vec3<f32>, normal: vec3<f32>, wet: f32) -> f32 {
 }
 
 fn classic_picture() -> bool {
-    return DRY || camera.sky_color.w > 0.5;
+    return CLASSIC || (!DRY && camera.sky_color.w > 0.5);
 }
 
 @fragment

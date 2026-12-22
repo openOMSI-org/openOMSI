@@ -691,8 +691,8 @@ impl Renderer {
         };
         self.dry_shading
             .as_ref()
-            .filter(|_| f.dry)
-            .and_then(|d| d.get(&self.device, full, f.enhanced))
+            .zip(f.dry)
+            .and_then(|(d, look)| d.get(&self.device, full, look))
             .unwrap_or(full)
     }
 

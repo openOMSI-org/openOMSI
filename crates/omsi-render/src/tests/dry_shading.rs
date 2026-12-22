@@ -1,7 +1,7 @@
 //! The dry weather's shading (pipelines/dry.rs) draws the picture the full one draws.
 
 use super::*;
-use crate::pipelines::dry::dry_frame;
+use crate::pipelines::dry::{Look, dry_frame};
 
 #[test]
 fn only_a_frame_without_rain_or_snow_is_dry() {
@@ -13,21 +13,28 @@ fn only_a_frame_without_rain_or_snow_is_dry() {
         road_snow: None,
         ..Default::default()
     };
-    assert!(dry_frame(&dry, false) && dry_frame(&dry, true));
+    let looks = |l: &Lighting| [dry_frame(l, false), dry_frame(l, true)];
+    assert_eq!(looks(&dry), [Some(Look::Classic), Some(Look::Enhanced)]);
     let but = |change: fn(&mut Lighting)| {
         let mut l = dry.clone();
         change(&mut l);
-        [dry_frame(&l, false), dry_frame(&l, true)]
+        looks(&l).map(|look| look.is_some())
     };
     assert_eq!(but(|l| l.wetness = 0.001), [false; 2]);
-    assert_eq!(but(|l| l.condensation[1] = 0.1), [false; 2]);
+    // (misted panes are drawn by the `WEATHER_GLASS` slots, dry or not)
+    assert_eq!(but(|l| l.condensation[1] = 0.1), [true; 2]);
     // the classic picture draws no snow of its own, a plain one that is not classic does
     assert_eq!(but(|l| l.snow = 0.1), [true, false]);
     assert_eq!(but(|l| l.road_snow = Some(0.0)), [true, false]);
-    assert_eq!(but(|l| l.classic = false), [false, true]);
+    let mut plain = dry.clone();
+    plain.classic = false;
+    assert_eq!(dry_frame(&plain, false), Some(Look::Plain));
+    plain.snow = 0.1;
+    assert_eq!(dry_frame(&plain, false), None);
 }
 
-fn picture(enhanced: bool, dry: bool) -> (Vec<u8>, bool) {
+fn picture(look: Look, dry: bool) -> (Vec<u8>, bool) {
+    let enhanced = look == Look::Enhanced;
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
     let mut renderer = pollster::block_on(Renderer::new_with(
         &instance,
@@ -117,7 +124,7 @@ fn picture(enhanced: bool, dry: bool) -> (Vec<u8>, bool) {
         );
     }
     let lighting = Lighting {
-        classic: !enhanced,
+        classic: look == Look::Classic,
         enhanced,
         wetness: 0.0,
         snow: 0.0,
@@ -132,7 +139,7 @@ fn picture(enhanced: bool, dry: bool) -> (Vec<u8>, bool) {
             &renderer.pass
         };
         let set = renderer.dry_shading.as_ref().expect("a dry set");
-        set.make_now(&renderer.device, full, enhanced);
+        set.make_now(&renderer.device, full, look);
     }
     let camera = Camera {
         position: DVec3::ZERO,
@@ -153,16 +160,16 @@ fn picture(enhanced: bool, dry: bool) -> (Vec<u8>, bool) {
 #[test]
 #[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
 fn dry_shading_draws_the_full_shadings_picture() {
-    for enhanced in [false, true] {
-        let (full, was_dry) = picture(enhanced, false);
+    for look in [Look::Classic, Look::Plain, Look::Enhanced] {
+        let (full, was_dry) = picture(look, false);
         assert!(!was_dry);
-        let (dry, was_dry) = picture(enhanced, true);
-        assert!(was_dry, "the dry set drew nothing (enhanced {enhanced})");
+        let (dry, was_dry) = picture(look, true);
+        assert!(was_dry, "the dry set drew nothing ({look:?})");
         let colours: std::collections::HashSet<&[u8]> = full.chunks(4).collect();
         assert!(colours.len() > 50, "an empty picture proves nothing");
         let most = full.iter().zip(&dry).map(|(a, b)| a.abs_diff(*b)).max();
         let differ = full.iter().zip(&dry).filter(|(a, b)| a != b).count();
-        eprintln!("enhanced {enhanced}: at most {most:?} apart, {differ} values differ");
+        eprintln!("{look:?}: at most {most:?} apart, {differ} values differ");
         // (one code value: the compilers contract the fog's mix differently)
         assert!(most <= Some(1));
     }

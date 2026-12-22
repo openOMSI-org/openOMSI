@@ -181,7 +181,7 @@ pub(crate) struct FrameCtx<'a> {
     pub puddles_wanted: bool,
     pub reflection_frame: bool,
     /// No rain, wet or snow to shade (pipelines/dry.rs `dry_frame`).
-    pub dry: bool,
+    pub dry: Option<crate::pipelines::dry::Look>,
     pub masked_frame: bool,
     /// The classic pictures' window: the sun's glow drawn, its sight counted
     /// (lighting/sun_glow.rs).
