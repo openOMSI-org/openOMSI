@@ -74,6 +74,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   phones are unchanged). Settings saved by an earlier version, where the launcher had written its old
   default, are read as on; you can switch it off again. The driver in the mirrors, the smoke and the
   scenery's sounds cost less per frame too. The picture is the same.
+- **A steadier view while driving**: the game steps 60 times a second, and between two steps the bus was
+  drawn on its way but the driver's head, the steering wheel, the needles, the wipers, the doors and the
+  view on foot stood still. On a screen faster than 60 Hz they moved in small jerks; they now move in
+  every picture.
+- **With V-sync the game moves in whole screen refreshes**, so small errors in the measured time no longer
+  show as uneven motion.
 - **More frames in dry weather, most on integrated graphics**: while it neither rains nor snows, the
   game draws with shaders that leave out the rain's and the snow's code. They are prepared in the
   background when a drive starts, so the gain can come a few seconds later. On an integrated Radeon at
@@ -115,6 +121,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **The MileZero volume slider in the game answers where it is drawn**, also with the interface moved to a
+  part of the window.
 - **Rain on the bus glass looks like rain again in Vanilla and Vanilla+**: at rain quality Medium
   and High the panes show small drops and runners again instead of big hollow rings; at Low the
   bus's own rain texture stays, with drops a third the size.
