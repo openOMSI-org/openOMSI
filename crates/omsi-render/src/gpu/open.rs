@@ -1008,6 +1008,7 @@ impl Renderer {
         let eye_pipeline_kit =
             (!leave_out_enhanced && options.ray_tracing).then(|| passes::EyePipelineKit::new(&kit));
         let passes = kit.build(format, hdr_format, &options);
+        let dry_shading = pipelines::dry::DryShading::new(&scene, msaa, format, &options);
         report(2);
         let (sky_sampler, sky_mesh) = sky::dome(&device, &queue);
         let overlays = overlays::Overlays::new(&device, format, msaa);
@@ -1227,6 +1228,7 @@ impl Renderer {
             material_layout: scene.material_layout,
             pass: passes.pass,
             hdr_pass: passes.hdr_pass,
+            dry_shading,
             hdr_eye_pass: passes.hdr_eye_pass,
             eye_pipeline_kit,
             reflection_pass: passes.reflection_pass,

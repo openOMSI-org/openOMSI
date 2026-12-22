@@ -472,6 +472,7 @@ impl Renderer {
             enhanced,
             puddles_wanted,
             reflection_frame,
+            dry: crate::pipelines::dry::dry_frame(lighting, enhanced),
             masked_frame,
             grid,
             lamp_shadows,

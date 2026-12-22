@@ -157,7 +157,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     var drops = VehicleDrops(vec3<f32>(0.0), vec3<f32>(0.0), 0.0, 0.0);
     // Derivatives must precede the per-fragment distance and coverage tests.
     // The weather switch and material classification are uniform for a draw.
-    if (DIRT && !ALPHA_TEST && camera.shadow.w > 0.0) {
+    if (DIRT && !ALPHA_TEST && !DRY && camera.shadow.w > 0.0) {
         drop_dw = mat2x3<f32>(dpdx(in.world), dpdy(in.world));
         let drop_dl = mat2x3<f32>(dpdx(in.local), dpdy(in.local));
         if (is_mirror) {
@@ -468,7 +468,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // A painted layer that opted in with `[wet]` (extra.x 1.5) wets only where its
     // brush mask laid down the road; `[moisture]` paint keeps its former whole film.
     let paint_cover = select(1.0, tex.a, material.extra.x > 1.25 && mode > 1.5);
-    let wet_soaked = camera.shadow.w * material.params2.z * paint_cover * rain_reach * dry_snow;
+    let wet_soaked = select(camera.shadow.w * material.params2.z * paint_cover * rain_reach * dry_snow, 0.0, DRY);
     // (the lanes' wheel tracks: water stands in them, and they dry first - `rut_water`)
     var ruts = vec2<f32>(0.0);
     if (wet_soaked > 0.0 && !terrain && distance(in.world.xy, camera.cam_pos.xy) < 90.0) {
@@ -477,8 +477,8 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         // in less water still has the water standing in its ruts in a downpour)
         ruts = rut_water(in.world, lane_ruts(in.world.xy), camera.shadow.w * rain_reach * dry_snow);
     }
-    let wet_road = wet_soaked * (1.0 - 0.6 * ruts.y);
-    let wet_any = camera.shadow.w * rain_reach * select(0.35, 0.0, glass) * dry_snow;
+    let wet_road = select(wet_soaked * (1.0 - 0.6 * ruts.y), 0.0, DRY);
+    let wet_any = select(camera.shadow.w * rain_reach * select(0.35, 0.0, glass) * dry_snow, 0.0, DRY);
     var puddle = 0.0;
     if (wet_road > 0.0) {
         albedo = albedo * mix(1.0, 0.5, wet_road);
@@ -553,19 +553,19 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // as OMSI 2 does: see the vanilla shader, #879)
     let snow_ok = outside * select(1.0, 0.0, in.params2.w > 1.5 || material.ambient.w > 0.5);
     // a carriageway under snow that builds up: its own cover, ruts and tracks (road_snow.wgsl)
-    let carriageway = !terrain && material.params2.z > 0.0 && road_snow_dynamic();
+    let carriageway = !DRY && !terrain && material.params2.z > 0.0 && road_snow_dynamic();
     var rs = vec3<f32>(0.0);
     if (carriageway && snow_ok > 0.0) {
         rs = road_snow(in.world);
     }
     // a vehicle's part: the snow its own roof has gathered, where that is kept (another
     // player's bus keeps the weather's)
-    let vehicle = vehicle_snow_kept(in.params2.w);
+    let vehicle = !DRY && vehicle_snow_kept(in.params2.w);
     var on_vehicle = 0.0;
     if (vehicle && snow_ok > 0.0) {
         on_vehicle = vehicle_snow(in.params2.w, in.local);
     }
-    let snow = select(select(enh.weather.y, rs.x, carriageway), on_vehicle, vehicle) * snow_ok;
+    let snow = select(select(select(enh.weather.y, rs.x, carriageway), on_vehicle, vehicle) * snow_ok, 0.0, DRY);
     if (rs.y > 0.0) {
         // the slush in the ruts and the tracks: wet and grey, darker than the snow, glossy
         let slush = rs.y * snow_ok;

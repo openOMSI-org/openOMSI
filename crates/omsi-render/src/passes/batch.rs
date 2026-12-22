@@ -913,7 +913,7 @@ impl Renderer {
         // has to load the first one's targets back into the GPU's tile memory, which cost
         // more GPU time than it saved on the CPU.)
         if !f.env.no_bundles {
-            let pp = self.main_pass(f.enhanced, f.reflection_frame, f.eye_color);
+            let pp = self.main_pass(f);
             let format = if f.masked_frame {
                 HDR_FORMAT
             } else {
@@ -944,6 +944,7 @@ impl Renderer {
                 format,
                 self.options.msaa,
                 rt_gbuf() && !f.eye_color,
+                pp.dry,
             );
             let chunks = bundle_chunks(self.encoding_pool.as_ref(), batches);
             let mut reuse: Vec<Option<wgpu::RenderBundle>> = vec![None; chunks.len()];
@@ -1039,10 +1040,17 @@ impl Renderer {
 
 /// The window's main-pass bundles as last recorded and what they were recorded from.
 pub(crate) struct MainBundles {
-    mode: (bool, bool, wgpu::TextureFormat, u32, bool),
+    mode: (bool, bool, wgpu::TextureFormat, u32, bool, bool),
     camera: wgpu::BindGroup,
     /// each bundle with the batches it was recorded from and what they bound (once they repeat)
     parts: Vec<(Vec<Batch>, Option<Vec<BatchResources>>, wgpu::RenderBundle)>,
+}
+
+#[cfg(test)]
+impl MainBundles {
+    pub(crate) fn dry(&self) -> bool {
+        self.mode.5
+    }
 }
 
 /// What a recorded batch binds: its mesh's buffers and place in them, and its material's

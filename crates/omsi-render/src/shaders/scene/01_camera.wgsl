@@ -127,23 +127,17 @@ fn fog_distance(world: vec3<f32>) -> f32 {
     let d = p1 - to_local;
     let h = camera.inside_b.yzw;
     // slab test of the segment against the box (x, y the plan, z height)
-    var t0 = 0.0;
-    var t1 = 1.0;
-    for (var k = 0; k < 3; k = k + 1) {
-        let o = to_local[k];
-        let dk = d[k];
-        let hk = h[k];
-        if (abs(dk) < 1e-6) {
-            if (abs(o) > hk) {
-                return full;
-            }
-        } else {
-            let a = (-hk - o) / dk;
-            let b = (hk - o) / dk;
-            t0 = max(t0, min(a, b));
-            t1 = min(t1, max(a, b));
-        }
+    let still = abs(d) < vec3<f32>(1e-6);
+    if (any(still & (abs(to_local) > h))) {
+        return full;
     }
+    let along = select(d, vec3<f32>(1.0), still);
+    let a = (-h - to_local) / along;
+    let b = (h - to_local) / along;
+    let enter = select(min(a, b), vec3<f32>(0.0), still);
+    let leave = select(max(a, b), vec3<f32>(1.0), still);
+    let t0 = max(max(enter.x, enter.y), max(enter.z, 0.0));
+    let t1 = min(min(leave.x, leave.y), min(leave.z, 1.0));
     if (t1 <= t0) {
         return full;
     }

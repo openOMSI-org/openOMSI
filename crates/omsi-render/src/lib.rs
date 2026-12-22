@@ -123,7 +123,10 @@ struct PostPipelines {
 
 /// The pipelines of the main pass for one colour target format: the swap chain's, and
 /// the high-range one of the enhanced path.
+#[derive(Clone)]
 struct PassPipelines {
+    /// `pipelines` are the dry weather's (pipelines/dry.rs).
+    dry: bool,
     /// Single-sampled films, drawn after resolving the scene and its reflections.
     rain_pipelines: Vec<wgpu::RenderPipeline>,
     /// Indexed by `pipe_code`: the kinds x without the PBR code x culled x depth-biased.
@@ -151,6 +154,7 @@ pub struct Renderer {
     mirror_visibility: mirror_occlusion::Visibility,
     pass: PassPipelines,
     hdr_pass: Option<PassPipelines>,
+    dry_shading: Option<pipelines::dry::DryShading>,
     /// Enhanced colour/mask without desktop ray-reflection surface attachments.
     hdr_eye_pass: Option<PassPipelines>,
     eye_pipeline_kit: Option<pipelines::passes::EyePipelineKit>,
@@ -669,19 +673,27 @@ impl Renderer {
         }
     }
 
-    fn main_pass(&self, enhanced: bool, reflections: bool, eye_color: bool) -> &PassPipelines {
-        if enhanced && eye_color {
-            self.hdr_eye_pass
+    fn main_pass(&self, f: &passes::FrameCtx) -> &PassPipelines {
+        if f.enhanced && f.eye_color {
+            return self
+                .hdr_eye_pass
                 .as_ref()
                 .or(self.hdr_pass.as_ref())
-                .unwrap()
-        } else if enhanced {
+                .unwrap();
+        }
+        if f.reflection_frame {
+            return self.reflection_pass.as_ref().unwrap();
+        }
+        let full = if f.enhanced {
             self.hdr_pass.as_ref().unwrap()
-        } else if reflections {
-            self.reflection_pass.as_ref().unwrap()
         } else {
             &self.pass
-        }
+        };
+        self.dry_shading
+            .as_ref()
+            .filter(|_| f.dry)
+            .and_then(|d| d.get(&self.device, full, f.enhanced))
+            .unwrap_or(full)
     }
 
     fn prefill_pipelines(&self, eye_color: bool) -> Option<&[wgpu::RenderPipeline; 6]> {

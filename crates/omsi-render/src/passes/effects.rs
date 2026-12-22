@@ -342,9 +342,7 @@ impl Renderer {
                     }),
             ];
             self.encode_solid_blends(encoder, scene, &plan.cab_batches);
-            let pipes = &self
-                .main_pass(f.enhanced, f.reflection_frame, f.eye_color)
-                .rain_pipelines;
+            let pipes = &self.main_pass(f).rain_pipelines;
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("rain on current scene"),
                 color_attachments: &colours[..if colours[2].is_some() {

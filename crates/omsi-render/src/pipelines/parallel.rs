@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 pub(crate) type Job<'a, T> = Box<dyn FnOnce() -> T + Send + 'a>;
 
-const STACK: usize = 32 << 20;
+pub(crate) const STACK: usize = 32 << 20;
 
 thread_local! {
     static CAUGHT: RefCell<Option<Vec<wgpu::Error>>> = const { RefCell::new(None) };

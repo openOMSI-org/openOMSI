@@ -243,16 +243,10 @@ impl Renderer {
         }
         let raining = scene.rainfall.rate > 0.001
             && !f.env.no_rain
-            && self
-                .main_pass(f.enhanced, f.reflection_frame, f.eye_color)
-                .rain_fall_pipeline
-                .is_some();
+            && self.main_pass(f).rain_fall_pipeline.is_some();
         let snowing = lighting.snowfall > 0.01
             && !f.env.no_snowfall
-            && self
-                .main_pass(f.enhanced, f.reflection_frame, f.eye_color)
-                .snow_pipeline
-                .is_some();
+            && self.main_pass(f).snow_pipeline.is_some();
         // Preserve roof occlusion even at Low: quality changes particle density,
         // not whether precipitation passes through solid shelter.
         let precip = (precipitation_roof_needed(raining, snowing)

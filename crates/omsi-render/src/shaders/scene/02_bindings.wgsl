@@ -18,6 +18,10 @@ override FILM: bool = false;
 override GLASS: bool = true;
 // false: the panes are dry (`dry_glass`): no rain on the traffic's windows, no condensation.
 override WEATHER_GLASS: bool = true;
+// true: a frame without rain or snow (`dry_frame`), a classic one where the picture is plain.
+// Compiled out, not branched over: the weather's registers alone cost an integrated GPU a
+// fifth of its frame.
+override DRY: bool = false;
 // Multisampled cutout pipelines can turn filtered alpha directly into sample coverage.
 override ALPHA_TO_COVERAGE: bool = false;
 override DETAILED_TREES: bool = false;

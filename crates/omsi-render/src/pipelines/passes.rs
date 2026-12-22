@@ -54,7 +54,7 @@ pub(crate) fn reflections_wanted(options: &RenderOptions) -> bool {
         && !sixteen_texture_units()
 }
 
-type Made = Option<wgpu::RenderPipeline>;
+pub(crate) type Made = Option<wgpu::RenderPipeline>;
 
 fn one(made: &mut impl Iterator<Item = Made>) -> wgpu::RenderPipeline {
     made.next().flatten().expect("a pipeline of the main pass")
@@ -65,7 +65,7 @@ fn one(made: &mut impl Iterator<Item = Made>) -> wgpu::RenderPipeline {
 /// The DX12 A/B can request the same sharing for its FXC/WARP pixel readback. The isolated
 /// native FXC tests still compile the rich, plain and no-dirt sources independently; avoiding
 /// their Cartesian product here keeps the renderer gate about pixels rather than WARP speed.
-fn plain_variants() -> bool {
+pub(crate) fn plain_variants() -> bool {
     #[cfg(test)]
     let reuse_rich = omsi_cfg::flags::OMSI_TEST_REUSE_RICH_SCENE_VARIANTS.is_set();
     #[cfg(not(test))]
@@ -79,7 +79,7 @@ fn plain_variants() -> bool {
 /// and the renderer fell back to 1x MSAA without snowfall: there the cut-outs keep the full one,
 /// and the other plain slots without the road dirt share the plain one with it (it aborts on
 /// them too since the bodies' drops moved behind `DIRT`).
-fn own_shader(i: usize, plain: bool, scene: &str) -> bool {
+pub(crate) fn own_shader(i: usize, plain: bool, scene: &str) -> bool {
     (SceneBase::compiled_at(i, plain)
         || (plain && scene.starts_with("fs_enhanced") && dry_glass_slot(i as u8)))
         && !(cfg!(target_vendor = "apple")
@@ -90,7 +90,7 @@ fn own_shader(i: usize, plain: bool, scene: &str) -> bool {
 
 /// The rain films' set (`film`) takes the shader with only the film's code
 /// (`FILM`); a film is never plain (`MaterialUniform::is_rich`), so it has no plain slots.
-fn take_scene(
+pub(crate) fn take_scene(
     made: &mut impl Iterator<Item = Made>,
     film: bool,
     scene: &str,
@@ -122,6 +122,7 @@ fn take(made: &mut impl Iterator<Item = Made>, scene: &str) -> PassPipelines {
             (Some(seen), Some(all)) => Some([seen, all]),
             _ => None,
         },
+        dry: false,
     }
 }
 
