@@ -22,7 +22,9 @@ fn starred(vehicles: &[(String, String, String, String)], file: &str) -> Vec<(St
 /// The bus, the livery and the depot file a line stands for, the steps left at their defaults.
 fn picked<'a>(kind: &'a ListKind, action: &'a str) -> Option<(&'a str, &'a str, &'a str)> {
     match kind {
-        ListKind::PlaceMaker | ListKind::PlaceType(_) => Some((action.strip_prefix("bus ")?, "", "")),
+        ListKind::PlaceMaker | ListKind::PlaceType(_) => {
+            Some((action.strip_prefix("bus ")?, "", ""))
+        }
         ListKind::PlaceLivery(bus) => Some((bus, action.strip_prefix("livery ")?, "")),
         ListKind::PlaceHof(bus, paint) => Some((bus, paint, action.strip_prefix("placehof ")?)),
         _ => None,
@@ -34,7 +36,12 @@ pub(crate) fn place_now(app: &mut App, k: usize) {
     let Some(kind) = app.menus.list_kind.clone() else {
         return;
     };
-    let Some(action) = app.menus.admin_list.as_ref().and_then(|l| l.get(k)).map(|r| r.1.clone())
+    let Some(action) = app
+        .menus
+        .admin_list
+        .as_ref()
+        .and_then(|l| l.get(k))
+        .map(|r| r.1.clone())
     else {
         return;
     };
