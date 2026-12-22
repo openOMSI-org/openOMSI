@@ -313,7 +313,7 @@ impl Relay {
                 continue;
             };
             let Some(s) = self.session(&token) else {
-                if kind == KEEPALIVE {
+                if matches!(kind, KEEPALIVE | HOST_DATA) {
                     let _ = self.control.try_send_to(&head(GONE), from);
                 }
                 continue;

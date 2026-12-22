@@ -107,10 +107,15 @@ fn player(port: u16) -> UdpSocket {
 fn echo(s: &UdpSocket, d: &[u8], tries: u32) -> bool {
     let mut b = [0; 2048];
     (0..tries).any(|_| {
-        if s.send(d).is_err() {
-            std::thread::sleep(Duration::from_millis(100));
+        let _ = s.send(d);
+        match s.recv(&mut b) {
+            Ok(n) => b[..n] == *d,
+            // (Linux says "refused" at once while nobody has the port)
+            Err(_) => {
+                std::thread::sleep(Duration::from_millis(100));
+                false
+            }
         }
-        matches!(s.recv(&mut b), Ok(n) if b[..n] == *d)
     })
 }
 
@@ -135,8 +140,8 @@ fn players_files_and_web_reach_the_host() {
     let (a, b) = (player(port), player(port));
     assert!(!echo(&a, b"not the game's", 1));
     assert!(echo(&a, b"HELLO|a", 5) && echo(&b, b"HELLO|b", 5));
-    assert!(echo(&a, &[9; 1400], 3), "the game's largest datagram");
-    assert!(!echo(&a, &[9; 1401], 1));
+    assert!(echo(&a, &[9; 1425], 3), "the game's largest datagram");
+    assert!(!echo(&a, &[9; 1426], 1));
     assert_eq!(
         seen.lock().unwrap().len(),
         2,

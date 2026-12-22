@@ -3,8 +3,8 @@
 use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 
 pub const VERSION: u8 = 1;
-/// The game's own limit (`omsi_net::MAX_DATAGRAM`): with our header it still fits a 1492-byte path.
-pub const MAX_PAYLOAD: usize = 1400;
+/// The game's own limit (`omsi_net::MAX_DATAGRAM` and its encryption): with our header it still fits a 1492-byte path.
+pub const MAX_PAYLOAD: usize = 1425;
 pub const STREAM_MAGIC: &[u8; 4] = b"oRS1";
 /// A HELLO is padded to this, so no answer to an unproven address is larger than its question.
 pub const HELLO_LEN: usize = 64;
