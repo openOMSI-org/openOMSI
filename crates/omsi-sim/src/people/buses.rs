@@ -319,6 +319,7 @@ impl PeopleSim {
     ) -> Vec<BusNow> {
         // (the waiting people's answer to the horns, once a step, #3440)
         self.make_room(world, traffic.map(|t| &t.horns));
+        self.resting_buses.clear();
         let mut out = Vec::new();
         let stops: Vec<(i64, DVec3, f64)> =
             world.bus_stops().iter().map(|s| (s.0, s.1, s.2)).collect();
@@ -453,6 +454,9 @@ impl PeopleSim {
                 };
                 let speed = c.state.speed as f64;
                 let boarding = c.at_station() && speed.abs() < 0.3;
+                if c.bus.as_ref().is_some_and(|b| b.rests()) && speed.abs() < 0.3 {
+                    self.resting_buses.insert(BusId::Ai(c.id));
+                }
                 // The timetable identifies the platform exactly. The closest stop object
                 // can belong to the other side of the road or a BRT platform across the
                 // median, and must not replace the service's actual stop (#3123).

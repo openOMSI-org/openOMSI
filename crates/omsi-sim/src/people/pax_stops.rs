@@ -61,7 +61,7 @@ impl PeopleSim {
         buses
             .iter()
             .filter(|b| {
-                if matches!(b.takes, Takes::Nobody) {
+                if matches!(b.takes, Takes::Nobody) || self.resting_buses.contains(&b.id) {
                     return false;
                 }
                 let d = b.pos - s.pos;

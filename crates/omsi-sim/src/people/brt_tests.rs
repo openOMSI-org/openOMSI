@@ -659,3 +659,32 @@ fn only_one_of_the_waiting_group_raises_a_hand() {
     assert_eq!(raised(&mut group, &mut leaders), [11, 1]);
     assert!(group.iter().all(|p| p.hail_target.is_some()));
 }
+
+/// A bus on its break at the stop is not waved at; the same bus coming to board is (#5006).
+#[test]
+fn nobody_waves_at_a_bus_on_its_break() {
+    let (mut h, mut bus) = setup("resting", None);
+    h.visual_hailing = true;
+    h.pax_mut(0).unwrap().task = Task::WaitingForBus;
+    h.pax_mut(0).unwrap().line = Some(0);
+    h.stops.get_mut(&42).unwrap().lines = vec![(
+        "Elsewhere".into(),
+        ["Elsewhere".into()].into_iter().collect(),
+    )];
+    bus.pos = DVec3::new(-4.0, -5.0, 0.0);
+    let buses = [bus];
+    assert!(h.visual_hail_bus(0, &buses).is_some());
+    h.resting_buses.insert(buses[0].id);
+    assert!(h.visual_hail_bus(0, &buses).is_none(), "on its break");
+    // one who has chosen the bus and stands at its shut door does not either
+    let p = h.pax_mut(0).unwrap();
+    p.task = Task::ToBus;
+    p.st = 3;
+    p.bus = Some(buses[0].id);
+    assert!(h.visual_hail_bus(0, &buses).is_none());
+    h.resting_buses.clear();
+    assert!(
+        h.visual_hail_bus(0, &buses).is_some(),
+        "the break is over: it comes to the stop"
+    );
+}
