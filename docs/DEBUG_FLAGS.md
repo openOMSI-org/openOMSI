@@ -103,6 +103,7 @@ Values for looking at and comparing pictures. The defaults are what the game use
 | `OMSI_FULL_GPU` | flag | Keep the requested settings on a small or shared graphics chip, and 8x MSAA with Enhanced+. |
 | `OMSI_INTEL_FULL_GPU` | flag | Keep the requested settings on an Intel Vulkan adapter. |
 | `OMSI_BASIC_PIPELINES` | flag | Use the reduced (basic) render pipelines, as after a driver failed to build the full ones. |
+| `OMSI_NO_DRY_SHADING` | flag | Draw dry weather with the full shading, the rain's and the snow's code in it (A/B). |
 | `OMSI_NO_PIPELINE_CACHE` | flag | Compile every pipeline at each start, without the cache in `~/.openomsi/cache/pipelines-*.bin`. |
 | `OMSI_NO_TEXTURE_CACHE` | flag | Compress every texture at each start, without the cache in `~/.openomsi/cache/textures`. |
 | `OMSI_KEEP_ALLOCATOR` | flag | Skip the restart that swaps in the faster allocator at start. |
