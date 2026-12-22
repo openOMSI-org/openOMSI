@@ -488,85 +488,25 @@ impl Renderer {
         }
     }
 
-    /// The camera's uniforms (and the light maps' place), the ray tracing's preparation,
-    /// the lamps' light on the view and the sky. Returns the view-projection matrix, the
-    /// uniform and whether the reflection probe is redrawn this frame.
-    pub(crate) fn frame_uniforms(
-        &mut self,
-        scene: &Scene,
-        f: &FrameCtx,
-        sh: &ShadowPlan,
-        clock: &mut StageClock,
-    ) -> (Mat4, CameraUniform, bool) {
-        let (camera, lighting, ro, cam_rel, aspect) =
-            (f.camera, f.lighting, f.ro, f.cam_rel, f.aspect);
-        let (enhanced, lead_view, rt_frame, ao_on, glass_on, shadows) = (
-            f.enhanced,
-            f.lead_view,
-            f.rt_frame,
-            f.ao_on,
-            f.glass_on,
-            sh.shadows,
-        );
-        let lamp_shadows = &f.lamp_shadows;
-        // The lamps' matrices: the window's frame draws the tiles and keeps what it drew them
-        // with; a mirror's picture looks the same tiles up, as it looks the sun's cascades up.
-        let lamp_mats: Vec<Mat4> = if f.with_overlays && f.projection.is_none() {
-            let m: Vec<Mat4> = (0..LAMP_SHADOWS)
-                .map(|k| {
-                    lamp_shadows
-                        .iter()
-                        .find(|l| l.slot == k)
-                        .map_or(Mat4::ZERO, |l| l.view_proj())
-                })
-                .collect();
-            self.shadows.lamp_matrices.borrow_mut().clone_from(&m);
-            m
-        } else {
-            self.shadows.lamp_matrices.borrow().clone()
-        };
-        let vp_mat = f
-            .projection
-            .map(|p| {
-                p * Mat4::look_to_rh(
-                    (camera.position - ro).as_vec3(),
-                    camera.forward(),
-                    camera.up(),
-                )
-            })
-            .unwrap_or_else(|| camera.view_proj(aspect, ro));
-        // (temporal upscaling: the projection moved by this frame's sub-pixel offset)
-        self.temporal_pending = None;
-        let vp_mat = if f.temporal_frame {
-            self.temporal_jitter(scene, f, vp_mat)
-        } else {
-            vp_mat
-        };
-        // the last frame's picture for the bounced light, found again under this frame's view
-        if lead_view {
-            let size = (f.width, f.height);
-            self.tone.bounce_reproj =
-                if crate::lighting::bounce_wanted(ao_on, enhanced, self.street_light()) {
-                    let view = Mat4::look_to_rh(cam_rel, camera.forward(), camera.up());
-                    crate::lighting::bounce_history(
-                        self.tone.bounce_prev,
-                        view,
-                        ro,
-                        size,
-                        cam_rel,
-                        camera.forward(),
-                        f.dt,
-                    )
-                } else {
-                    (Mat4::ZERO.to_cols_array_2d(), 0.0)
-                };
-            self.tone.bounce_prev = crate::lighting::bounce_wanted(
-                ao_on,
-                enhanced,
-                self.street_light(),
-            )
-            .then_some((vp_mat, ro, size, cam_rel, camera.forward()));
+    /// Write `bytes` at `at` of `buf` unless they are the last ones written there (`sent`):
+    /// each write costs wgpu a staging buffer.
+    pub(crate) fn write_changed(
+        &self,
+        buf: &wgpu::Buffer,
+        at: u64,
+        bytes: &[u8],
+        sent: &std::cell::RefCell<Vec<u8>>,
+    ) {
+        let mut sent = sent.borrow_mut();
+        if *sent != bytes {
+            self.queue.write_buffer(buf, at, bytes);
+            sent.clear();
+            sent.extend_from_slice(bytes);
         }
+    }
+
+    /// Where the tile light maps and the snow tracks lie, and the plain picture's sky.
+    fn write_place_uniforms(&self, lighting: &Lighting, ro: DVec3, enhanced: bool) {
         // where the tile light maps lie, relative to the render origin
         {
             let (lx, ly, side) = self.lights.lm_place.get();
@@ -576,8 +516,12 @@ impl Renderer {
                 side as f32,
                 if side > 0.0 { 1.0 } else { 0.0 },
             ];
-            self.queue
-                .write_buffer(&self.lights.lm_uniform, 0, bytemuck::cast_slice(&v));
+            self.write_changed(
+                &self.lights.lm_uniform,
+                0,
+                bytemuck::cast_slice(&v),
+                &self.places_sent[0],
+            );
         }
         {
             let v = &lighting.vanilla_sky;
@@ -600,8 +544,12 @@ impl Renderer {
                     .extend(crate::lighting::MOON_RADIUS)
                     .to_array(),
             };
-            self.queue
-                .write_buffer(&self.sky.vanilla_sky_buf, 0, bytemuck::bytes_of(&u));
+            self.write_changed(
+                &self.sky.vanilla_sky_buf,
+                0,
+                bytemuck::bytes_of(&u),
+                &self.places_sent[1],
+            );
         }
         // the snow track field: the render origin modulo its side (it wraps around the
         // world), and how the roads' snow stands (road_snow.wgsl)
@@ -625,10 +573,28 @@ impl Renderer {
                     0.0
                 },
             ];
-            self.queue
-                .write_buffer(&self.lights.snow_track_uniform, 0, bytemuck::cast_slice(&v));
+            self.write_changed(
+                &self.lights.snow_track_uniform,
+                0,
+                bytemuck::cast_slice(&v),
+                &self.places_sent[2],
+            );
         }
-        let cu = CameraUniform {
+    }
+
+    fn camera_uniform(
+        &self,
+        scene: &Scene,
+        f: &FrameCtx,
+        sh: &ShadowPlan,
+        vp_mat: Mat4,
+        lamp_mats: &[Mat4],
+    ) -> CameraUniform {
+        let (camera, lighting, ro, cam_rel) = (f.camera, f.lighting, f.ro, f.cam_rel);
+        let (enhanced, rt_frame, ao_on, glass_on, shadows) =
+            (f.enhanced, f.rt_frame, f.ao_on, f.glass_on, sh.shadows);
+        let lamp_shadows = &f.lamp_shadows;
+        CameraUniform {
             post: [
                 if enhanced { 1.0 } else { 0.0 },
                 lighting
@@ -834,7 +800,83 @@ impl Renderer {
             glass: glass_uniform(lighting),
             spot: classic_spot(&scene.lights, ro),
             ground: ground_flag(lighting.enhanced, lighting.ground_bump),
+        }
+    }
+
+    /// The camera's uniforms (and the light maps' place), the ray tracing's preparation,
+    /// the lamps' light on the view and the sky. Returns the view-projection matrix, the
+    /// uniform and whether the reflection probe is redrawn this frame.
+    pub(crate) fn frame_uniforms(
+        &mut self,
+        scene: &Scene,
+        f: &FrameCtx,
+        sh: &ShadowPlan,
+        clock: &mut StageClock,
+    ) -> (Mat4, CameraUniform, bool) {
+        let (camera, lighting, ro, cam_rel, aspect) =
+            (f.camera, f.lighting, f.ro, f.cam_rel, f.aspect);
+        let (enhanced, lead_view, rt_frame, ao_on) = (f.enhanced, f.lead_view, f.rt_frame, f.ao_on);
+        let lamp_shadows = &f.lamp_shadows;
+        // The lamps' matrices: the window's frame draws the tiles and keeps what it drew them
+        // with; a mirror's picture looks the same tiles up, as it looks the sun's cascades up.
+        let lamp_mats: Vec<Mat4> = if f.with_overlays && f.projection.is_none() {
+            let m: Vec<Mat4> = (0..LAMP_SHADOWS)
+                .map(|k| {
+                    lamp_shadows
+                        .iter()
+                        .find(|l| l.slot == k)
+                        .map_or(Mat4::ZERO, |l| l.view_proj())
+                })
+                .collect();
+            self.shadows.lamp_matrices.borrow_mut().clone_from(&m);
+            m
+        } else {
+            self.shadows.lamp_matrices.borrow().clone()
         };
+        let vp_mat = f
+            .projection
+            .map(|p| {
+                p * Mat4::look_to_rh(
+                    (camera.position - ro).as_vec3(),
+                    camera.forward(),
+                    camera.up(),
+                )
+            })
+            .unwrap_or_else(|| camera.view_proj(aspect, ro));
+        // (temporal upscaling: the projection moved by this frame's sub-pixel offset)
+        self.temporal_pending = None;
+        let vp_mat = if f.temporal_frame {
+            self.temporal_jitter(scene, f, vp_mat)
+        } else {
+            vp_mat
+        };
+        // the last frame's picture for the bounced light, found again under this frame's view
+        if lead_view {
+            let size = (f.width, f.height);
+            self.tone.bounce_reproj =
+                if crate::lighting::bounce_wanted(ao_on, enhanced, self.street_light()) {
+                    let view = Mat4::look_to_rh(cam_rel, camera.forward(), camera.up());
+                    crate::lighting::bounce_history(
+                        self.tone.bounce_prev,
+                        view,
+                        ro,
+                        size,
+                        cam_rel,
+                        camera.forward(),
+                        f.dt,
+                    )
+                } else {
+                    (Mat4::ZERO.to_cols_array_2d(), 0.0)
+                };
+            self.tone.bounce_prev = crate::lighting::bounce_wanted(
+                ao_on,
+                enhanced,
+                self.street_light(),
+            )
+            .then_some((vp_mat, ro, size, cam_rel, camera.forward()));
+        }
+        self.write_place_uniforms(lighting, ro, enhanced);
+        let cu = self.camera_uniform(scene, f, sh, vp_mat, &lamp_mats);
         self.queue
             .write_buffer(&self.camera_buf, 0, bytemuck::bytes_of(&cu));
         if let Some(m) = sh.precip {

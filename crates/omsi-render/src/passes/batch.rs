@@ -401,9 +401,14 @@ impl Renderer {
         let rain_free_set = main_set.rain_free;
         let unlit_set = !main_set.unlit.is_empty();
         let mut items: Vec<DrawItem> = Vec::new();
-        let has_presurface = visible
-            .iter()
-            .any(|&(i, _, _)| scene.instances[i].presurface);
+        let mut has_presurface = false;
+        let mut by_phase: [Vec<(usize, f32, bool)>; RenderPhase::COUNT] =
+            std::array::from_fn(|_| Vec::new());
+        for &entry in visible {
+            let inst = &scene.instances[entry.0];
+            has_presurface |= inst.presurface;
+            by_phase[effective_render_phase(inst) as usize].push(entry);
+        }
         let mut prepass_batches: Vec<Batch> = Vec::new();
         let mut prefill = None;
         let mut masked = None;
@@ -450,12 +455,6 @@ impl Renderer {
             if prepass_on {
                 let take = &take_prepass;
                 scope.spawn(move |_| take());
-            }
-            let mut by_phase: [Vec<(usize, f32, bool)>; RenderPhase::COUNT] =
-                std::array::from_fn(|_| Vec::new());
-            for &entry in visible {
-                let phase = effective_render_phase(&scene.instances[entry.0]);
-                by_phase[phase as usize].push(entry);
             }
             // OMSI draws each authored world phase as its own opaque/cutout pass followed
             // by that phase's blended draws. Keeping the phase boundary here lets later
@@ -696,7 +695,7 @@ impl Renderer {
         // Only mutually blended draws change composition order here. Opaque depth
         // remains authoritative; the EN92/O530 silhouette A/B was pixel-identical.
         let near_by_origin = if self.blend_by_origin {
-            HashMap::new()
+            Default::default()
         } else {
             nearest_by_origin(blended.iter().filter_map(|&i| {
                 let inst = &scene.instances[i];
@@ -838,8 +837,7 @@ impl Renderer {
                 .count() as f64;
             // the state the main pass's bundles set (each part starts afresh), and what an
             // order by material within the opaque runs would set instead
-            let (pipes, binds) =
-                state_changes(&bundle_chunks(self.encoding_pool.as_ref(), main_batches));
+            let (pipes, binds) = state_changes(&bundle_chunks(scene, main_batches));
             *c.entry("main pipeline switches").or_default() += pipes as f64;
             *c.entry("main material binds").or_default() += binds as f64;
             let (pipes_m, binds_m) = state_changes_by_material(main_batches);
@@ -946,8 +944,7 @@ impl Renderer {
             // only which draws to make, and what the draws read (the instances' places, the
             // draw list) is in buffers written every frame. A view standing still - the bus
             // at a stop - recorded the same thousand draws anew every frame. This goes by
-            // part: when only the last parts changed (the blended draws, re-sorted as the
-            // traffic moves, come last), the parts before them are kept.
+            // part (see `BUNDLE_ALIGN`): only those with a changed draw are recorded again.
             // The mirrors' the same, each its own (by its picture's texture): two or three
             // mirror pictures a frame recorded some 1.5 ms of bundles each.
             let kept = f.with_overlays && f.projection.is_none() && !f.second_eye;
@@ -962,92 +959,72 @@ impl Renderer {
                 rt_gbuf() && !f.eye_color,
                 pp.dry,
             );
-            let chunks = bundle_chunks(self.encoding_pool.as_ref(), batches);
-            let mut reuse: Vec<Option<wgpu::RenderBundle>> = vec![None; chunks.len()];
-            // (what a part binds is kept once its batches repeat: while driving they change every frame)
-            let mut repeated = vec![false; chunks.len()];
-            let mirrors = self.history.mirror_bundles.borrow();
-            let window = kept.then(|| self.history.main_bundles.borrow());
-            let last = match &window {
-                Some(w) => w.as_ref(),
-                None => mirror.and_then(|t| mirrors.iter().find(|m| m.0 == t).map(|m| &m.1)),
+            let chunks = bundle_chunks(scene, batches);
+            let mut mirrors = self.history.mirror_bundles.borrow_mut();
+            let last = if kept {
+                self.history.main_bundles.borrow_mut().take()
+            } else {
+                mirror
+                    .and_then(|t| mirrors.iter().position(|m| m.0 == t))
+                    .map(|k| mirrors.remove(k).1)
             };
-            {
-                if let Some(c) = last {
-                    if c.mode == mode && c.camera == *camera {
-                        for (k, chunk) in chunks.iter().enumerate() {
-                            if let Some((_, r, bundle)) =
-                                c.parts.get(k).filter(|(b, ..)| *b == **chunk)
-                            {
-                                repeated[k] = true;
-                                if r.as_ref().is_some_and(|r| same_resources(scene, chunk, r)) {
-                                    reuse[k] = Some(bundle.clone());
-                                }
-                            }
-                        }
-                        if reuse.iter().all(Option::is_some) && c.parts.len() == chunks.len() {
-                            if kept {
-                                self.history.bundle_stats.set((0, reuse.len()));
-                            }
-                            return reuse.into_iter().flatten().collect();
-                        }
-                    }
-                }
-            }
-            let kept_parts = reuse.iter().filter(|b| b.is_some()).count();
+            let mut last = last
+                .filter(|c| c.mode == mode && c.camera == *camera)
+                .map_or(Vec::new(), |c| c.parts);
+            let mut parts: Vec<Option<BundlePart>> = chunks
+                .iter()
+                .map(|chunk| {
+                    let same =
+                        |p: &BundlePart| p.0 == **chunk && same_resources(scene, chunk, &p.1);
+                    last.iter().position(same).map(|k| last.remove(k))
+                })
+                .collect();
+            let anew: Vec<usize> = (0..parts.len()).filter(|&k| parts[k].is_none()).collect();
             if f.with_overlays {
                 self.history
                     .bundle_stats
-                    .set((chunks.len() - kept_parts, kept_parts));
+                    .set((anew.len(), parts.len() - anew.len()));
             }
-            let bundles = record_bundles(
+            let recorded = record_bundles(
                 &self.device,
                 self.encoding_pool.as_ref(),
                 scene,
-                &chunks,
-                &reuse,
+                &anew.iter().map(|&k| chunks[k]).collect::<Vec<_>>(),
                 pp,
                 camera,
                 format,
                 self.options.msaa,
                 rt_gbuf() && !f.eye_color,
             );
+            if !kept && mirror.is_none() {
+                return recorded.into_iter().flatten().collect();
+            }
+            for (&k, bundle) in anew.iter().zip(recorded) {
+                let chunk = chunks[k];
+                parts[k] = bundle.map(|b| (chunk.to_vec(), batch_resources(scene, chunk), b));
+            }
+            let bundles = parts.iter().flatten().map(|p| p.2.clone()).collect();
             // (not when a part could not be recorded: it would be left out frame after frame;
             // and a mirror's or an eye's picture leaves the window's alone - it cleared them,
             // so with the mirrors on the window never kept a bundle)
-            drop((window, mirrors));
-            let whole = bundles.iter().all(Option::is_some);
-            let made = || MainBundles {
-                mode,
-                camera: camera.clone(),
-                parts: chunks
-                    .iter()
-                    .zip(&bundles)
-                    .zip(&repeated)
-                    .map(|((chunk, b), &again)| {
-                        (
-                            chunk.to_vec(),
-                            again.then(|| batch_resources(scene, chunk)),
-                            b.clone().expect("whole"),
-                        )
-                    })
-                    .collect(),
-            };
-            if kept {
-                *self.history.main_bundles.borrow_mut() = whole.then(made);
-            } else if let Some(t) = mirror {
-                let mut mirrors = self.history.mirror_bundles.borrow_mut();
-                mirrors.retain(|m| m.0 != t);
-                if whole {
+            if let Some(parts) = parts.into_iter().collect() {
+                let made = MainBundles {
+                    mode,
+                    camera: camera.clone(),
+                    parts,
+                };
+                if let Some(t) = mirror {
                     // (a few: a bus has some mirrors, and a texture of one gone stays no longer
                     // than it takes the others to come round)
                     if mirrors.len() >= 8 {
                         mirrors.remove(0);
                     }
-                    mirrors.push((t, made()));
+                    mirrors.push((t, made));
+                } else {
+                    *self.history.main_bundles.borrow_mut() = Some(made);
                 }
             }
-            bundles.into_iter().flatten().collect()
+            bundles
         } else {
             Vec::new()
         }
@@ -1058,9 +1035,11 @@ impl Renderer {
 pub(crate) struct MainBundles {
     mode: (bool, bool, wgpu::TextureFormat, u32, bool, bool),
     camera: wgpu::BindGroup,
-    /// each bundle with the batches it was recorded from and what they bound (once they repeat)
-    parts: Vec<(Vec<Batch>, Option<Vec<BatchResources>>, wgpu::RenderBundle)>,
+    parts: Vec<BundlePart>,
 }
+
+/// A bundle with the batches it was recorded from and what they bound.
+type BundlePart = (Vec<Batch>, Vec<BatchResources>, wgpu::RenderBundle);
 
 #[cfg(test)]
 impl MainBundles {

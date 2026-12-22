@@ -253,6 +253,9 @@ pub struct Renderer {
     pub address_next: std::cell::Cell<TexAddressing>,
     /// The vehicles' road dirt the enhanced picture lays over them (`set_vehicle_dirt`).
     pub(crate) vehicle_dirt: vehicle_dirt::DirtState,
+    /// What the light maps' place, the plain sky and the snow tracks' place hold
+    /// (`write_place_uniforms`).
+    places_sent: [std::cell::RefCell<Vec<u8>>; 3],
     /// The next material is lit at night by the tile light maps (`[LightMapMapping]`, the
     /// splines) instead of the map's lamps.
     pub light_map_next: std::cell::Cell<bool>,
