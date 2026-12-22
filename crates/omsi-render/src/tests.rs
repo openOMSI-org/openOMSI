@@ -2172,6 +2172,7 @@ mod coplanar;
 mod dry_shading;
 mod fog;
 mod fsr;
+mod headlamp_span;
 mod instance_layout;
 mod lamp_shadows;
 mod late_motion;
