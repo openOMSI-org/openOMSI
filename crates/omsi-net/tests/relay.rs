@@ -14,9 +14,10 @@ fn free_port() -> u16 {
     s.local_addr().unwrap().port()
 }
 
-fn joins(host: &mut LanSession, at: &str) -> bool {
-    let wait = Duration::from_secs(10);
-    let mut c = LanSession::join(at, "Guest", WorldInfo::default(), wait).unwrap();
+fn joins(host: &mut LanSession, at: &str, session: u64, wait: Duration) -> bool {
+    let mut c = LanSession::join(at, "Guest", WorldInfo::default(), wait)
+        .unwrap()
+        .of_session(session);
     let t = Instant::now();
     while t.elapsed() < wait && c.welcome.is_none() {
         host.tick(0.02, &Pose::default());
@@ -68,10 +69,22 @@ fn a_session_is_joined_through_the_relay() {
         std::thread::sleep(Duration::from_millis(20));
     };
 
-    assert!(joins(&mut host, &local(port).to_string()), "over UDP");
+    let (id_of_host, wait) = (host.session, Duration::from_secs(10));
+    let at = local(port).to_string();
+    assert!(joins(&mut host, &at, id_of_host, wait), "over UDP");
     assert_eq!(met.lock().unwrap().len(), 1);
+    let short = Duration::from_secs(2);
+    assert!(
+        !joins(&mut host, &at, id_of_host ^ 1, short),
+        "not the code's host"
+    );
 
     let url = ws_url(&format!("http://{http}/s/{id}-{port}")).unwrap();
     let ws = WsClient::connect(&url).unwrap();
-    assert!(joins(&mut host, &ws.local.to_string()), "over a WebSocket");
+    let at = ws.local.to_string();
+    assert!(joins(&mut host, &at, id_of_host, wait), "over a WebSocket");
+    assert!(
+        !joins(&mut host, &at, id_of_host ^ 1, short),
+        "not the code's host"
+    );
 }

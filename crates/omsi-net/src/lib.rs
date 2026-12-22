@@ -1728,6 +1728,14 @@ impl LanSession {
         }
     }
 
+    /// Joined at a relay's or tunnel's address with a session code: only that session's host is
+    /// taken, by the key the code names (`secure`).
+    pub fn of_session(mut self, session: u64) -> LanSession {
+        self.session = session;
+        self.session_required = true;
+        self
+    }
+
     /// Look for a host on the local network for up to `wait`; joins the first that answers.
     pub fn discover(
         port: u16,

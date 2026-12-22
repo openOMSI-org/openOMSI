@@ -211,7 +211,7 @@ A player on foot can ride in another player's bus. To ask for a door, stand with
 
 ### Encryption
 
-Positions, chat and voice are encrypted between each player and the host, whichever way the connection goes. The host can read them: its game runs the session. [The relay's page](RELAY.md#how-a-session-is-encrypted) says how it works and where its limits are.
+Positions, chat and voice are encrypted between each player and the host, whichever way the connection goes: the data with ChaCha20-Poly1305, after an X25519 agreement that the host signs with Ed25519. The host can read them: its game runs the session. [The relay's page](RELAY.md#how-a-session-is-encrypted) says how it works and where its limits are.
 
 A game without this encryption cannot join, and is told to update.
 

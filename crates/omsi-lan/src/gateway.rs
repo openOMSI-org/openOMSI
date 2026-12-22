@@ -755,6 +755,11 @@ pub(crate) fn relay_target(url: &str) -> Option<String> {
     followable(&udp).map(|a| a.to_string())
 }
 
+/// The mods of a session joined at `relay_target(url)` still come over its web address.
+pub(crate) fn joined_over_udp(url: &str) {
+    set_path(Some(WsPath::new(None, None, omsi_net::ws::ws_url(url))));
+}
+
 /// Where a session code's host is reached through its tunnel now: its newest signed post.
 pub fn tunnel_refresh(session: u64) -> omsi_net::ws::Refresh {
     Arc::new(move || omsi_net::bridge::lookup_tunnel(session))

@@ -98,40 +98,48 @@ pub fn start(args: &LanConfig, host: &dyn LanHost) -> Option<LanSession> {
             }
         }
         (None, Some(target)) => {
-            // a server's address (https://…, a trycloudflare name): over a WebSocket
-            let direct = match omsi_net::ws::ws_url(target) {
-                Some(url) => match ws_join_target(&url) {
-                    Ok(local) => {
+            if let Some(s) = crate::gateway::relay_target(target).and_then(|udp| {
+                crate::join::over_udp(&udp, &player_name(args), world.clone(), &planned, None)
+            }) {
+                crate::gateway::joined_over_udp(target);
+                ask_server_offers(target, offers_session);
+                Some(s)
+            } else {
+                // a server's address (https://…, a trycloudflare name): over a WebSocket
+                let direct = match omsi_net::ws::ws_url(target) {
+                    Some(url) => match ws_join_target(&url) {
+                        Ok(local) => {
+                            ask_server_offers(target, offers_session);
+                            local
+                        }
+                        Err(e) => {
+                            log::warn!("LAN: cannot reach '{target}': {e}");
+                            write_failure(&format!("cannot reach '{target}': {e}"));
+                            return None;
+                        }
+                    },
+                    // (an address over UDP: a server there answers at its web port too; a code
+                    // or a search has nobody to ask)
+                    None => {
                         ask_server_offers(target, offers_session);
-                        local
+                        target.clone()
                     }
+                };
+                match crate::join::connect(
+                    target,
+                    &direct,
+                    args.lan_ws_fallback.as_deref(),
+                    &player_name(args),
+                    world,
+                    &planned,
+                    HOST_ANSWER_WAIT,
+                ) {
+                    Ok(s) => Some(s),
                     Err(e) => {
-                        log::warn!("LAN: cannot reach '{target}': {e}");
-                        write_failure(&format!("cannot reach '{target}': {e}"));
-                        return None;
+                        log::warn!("LAN: cannot join '{target}': {e}");
+                        write_failure(&format!("cannot join '{target}': {e}"));
+                        None
                     }
-                },
-                // (an address over UDP: a server there answers at its web port too; a code
-                // or a search has nobody to ask)
-                None => {
-                    ask_server_offers(target, offers_session);
-                    target.clone()
-                }
-            };
-            match crate::join::connect(
-                target,
-                &direct,
-                args.lan_ws_fallback.as_deref(),
-                &player_name(args),
-                world,
-                &planned,
-                HOST_ANSWER_WAIT,
-            ) {
-                Ok(s) => Some(s),
-                Err(e) => {
-                    log::warn!("LAN: cannot join '{target}': {e}");
-                    write_failure(&format!("cannot join '{target}': {e}"));
-                    None
                 }
             }
         }
@@ -192,6 +200,7 @@ pub fn start(args: &LanConfig, host: &dyn LanHost) -> Option<LanSession> {
                                 &player_name(args),
                                 world_info(args),
                                 &planned,
+                                Some(code.session),
                             ) {
                                 Some(s) => return Ok(s),
                                 None => {
@@ -210,6 +219,7 @@ pub fn start(args: &LanConfig, host: &dyn LanHost) -> Option<LanSession> {
                             world_info(args),
                             Duration::from_secs(3),
                         )
+                        .map(|s| s.of_session(code.session))
                     },
                     |wait| {
                         // (the UDP session goes on meanwhile: when the host answers there, or

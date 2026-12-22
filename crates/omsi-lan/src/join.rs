@@ -94,15 +94,20 @@ fn cooldown(failures: u32) -> Duration {
         .min(ADDRESS_COOLDOWN_MAX)
 }
 
-/// A session at `addr` (a host on openOMSI's relay) when it answers over UDP within 4 s.
+/// A session at `addr` (a host on openOMSI's relay) when it answers over UDP within 4 s;
+/// `session`: the code's, when there is one.
 pub(crate) fn over_udp(
     addr: &str,
     name: &str,
     world: omsi_net::WorldInfo,
     planned: &omsi_net::Pose,
+    session: Option<u64>,
 ) -> Option<omsi_net::LanSession> {
     let wait = Duration::from_secs(4);
     let mut s = omsi_net::LanSession::join(addr, name, world, wait).ok()?;
+    if let Some(session) = session {
+        s = s.of_session(session);
+    }
     let started = Instant::now();
     while started.elapsed() < wait && s.welcome.is_none() && s.rejected.is_none() {
         s.tick(0.02, planned);

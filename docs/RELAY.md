@@ -45,7 +45,7 @@ This is so with or without the relay, from network protocol 20 on.
 
 - Each connection agrees on its own keys (X25519, HKDF-SHA256). They are never stored, so a recording cannot be read later.
 - Everything after that is ChaCha20-Poly1305. A datagram that was changed or repeated is dropped. There is no fallback to plain text.
-- The host signs the agreement with its session key. The session code holds a fingerprint of that key, so nobody on the way can pretend to be the host.
+- The host signs the agreement with its session key (Ed25519). The session code holds a fingerprint of that key, so nobody on the way can pretend to be the host.
 - Two limits. The fingerprint is 48 bits long, which keeps the code short: forging it takes a very large effort, not an impossible one. And when you join by IP address, without a code, nothing proves whose key it is.
 
 The code is in [`secure.rs`](../crates/omsi-net/src/secure.rs). It has not been audited by an outside party.
