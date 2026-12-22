@@ -410,3 +410,19 @@ fn the_milezero_slider_moves_with_the_card() {
     assert_eq!(ui.mz.rect, Some([450.0, 0.0, 640.0, 90.0]));
     assert_eq!(ui.mz.volume, Some([460.0, 60.0, 560.0, 80.0]));
 }
+
+/// A kept width is the one measured, and each size and weight has its own.
+#[test]
+fn a_text_is_as_wide_the_second_time_it_is_measured() {
+    let text = super::TextCache::new().unwrap();
+    let measure = || {
+        [
+            text.width_raw("Krankenhaus", 14.0),
+            text.width_raw("Krankenhaus", 15.0),
+            text.width_bold("Krankenhaus", 14.0),
+        ]
+    };
+    let first = measure();
+    assert_eq!(first, measure());
+    assert!(first[0] < first[1] && first[0] < first[2], "{first:?}");
+}

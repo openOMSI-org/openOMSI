@@ -18,13 +18,29 @@ pub(super) struct Label {
 /// Or'ed into a label's pixel size: the text in the bold weight.
 pub(super) const BOLD: u32 = 1 << 31;
 
+/// What a label is kept under: its text, its size with its flags, its colour.
+type LabelKey = (String, u32, [u8; 4]);
+
+/// A [`LabelKey`] that borrows its text, so that finding a label copies nothing.
+#[derive(Hash)]
+struct LabelRef<'a>(&'a str, u32, [u8; 4]);
+
+impl hashbrown::Equivalent<LabelKey> for LabelRef<'_> {
+    fn equivalent(&self, key: &LabelKey) -> bool {
+        self.0 == key.0 && self.1 == key.1 && self.2 == key.2
+    }
+}
+
 /// Texts rendered into textures, kept while they are used.
 pub struct TextCache {
     pub(super) font: FontVec,
     /// The same Inter at 700: the menu's titles and its primary button, as the launcher
     /// draws them (`Weight::Bold`); asked for with `BOLD` in the size.
     pub(super) bold: FontVec,
-    pub(super) labels: hashbrown::HashMap<(String, u32, [u8; 4]), Label>,
+    pub(super) labels: hashbrown::HashMap<LabelKey, Label>,
+    /// The widths measured, by text, the size's bits and whether it is bold (a variable font
+    /// works out each letter's advance every time it is asked).
+    widths: std::cell::RefCell<hashbrown::HashMap<LabelKey, f32>>,
     pub(super) frame: u64,
     /// How strongly the background plates are drawn this frame (`backdrop`).
     pub(super) backdrop: f32,
@@ -44,6 +60,7 @@ impl TextCache {
             font,
             bold,
             labels: hashbrown::HashMap::new(),
+            widths: Default::default(),
             frame: 0,
             backdrop: 1.0,
             flat: false,
@@ -82,10 +99,8 @@ impl TextCache {
         // combining mark as one, as macOS gives file names - the weather "Eiseska\u{308}lte"
         // showed a box after its "a" in the menu's list)
         let text = &*omsi_ui::text::composed(text);
-        let key = (text.to_string(), px, color);
-        if let Some(l) = self.labels.get_mut(&key) {
-            l.used = self.frame;
-            return *l;
+        if let Some(l) = self.kept(text, px, color) {
+            return l;
         }
         let font = if px & BOLD != 0 {
             &self.bold
@@ -93,15 +108,7 @@ impl TextCache {
             &self.font
         };
         let img = render_text(font, text, (px & !BOLD) as f32, color);
-        let tex = r.add_texture(scene, &img, false);
-        let l = Label {
-            tex,
-            w: img.width,
-            h: img.height,
-            used: self.frame,
-        };
-        self.labels.insert(key, l);
-        l
+        self.keep(r, scene, (text.to_string(), px, color), &img)
     }
 
     /// `text` as it is (not looked up for a translation: the caller has the words in the
@@ -121,10 +128,9 @@ impl TextCache {
         let color = [color[0], color[1], color[2], 0];
         let text = &*omsi_ui::text::composed(text);
         // (the step of the fade in the key's size, above the pixel size and under `BOLD`)
-        let key = (text.to_string(), px | ((k + 1) << 24), color);
-        if let Some(l) = self.labels.get_mut(&key) {
-            l.used = self.frame;
-            return *l;
+        let size = px | ((k + 1) << 24);
+        if let Some(l) = self.kept(text, size, color) {
+            return l;
         }
         let font = if px & BOLD != 0 {
             &self.bold
@@ -137,9 +143,25 @@ impl TextCache {
                 *a = (*a as u32 * k / 16) as u8;
             }
         }
-        let tex = r.add_texture(scene, &img, false);
+        self.keep(r, scene, (text.to_string(), size, color), &img)
+    }
+
+    /// The label kept under this key, used again this frame.
+    fn kept(&mut self, text: &str, px: u32, color: [u8; 4]) -> Option<Label> {
+        let l = self.labels.get_mut(&LabelRef(text, px, color))?;
+        l.used = self.frame;
+        Some(*l)
+    }
+
+    fn keep(
+        &mut self,
+        r: &Renderer,
+        scene: &mut Scene,
+        key: LabelKey,
+        img: &omsi_texture::Image,
+    ) -> Label {
         let l = Label {
-            tex,
+            tex: r.add_texture(scene, img, false),
             w: img.width,
             h: img.height,
             used: self.frame,
@@ -157,36 +179,31 @@ impl TextCache {
     /// `width` of a text drawn in the bold weight (`BOLD`).
     pub fn width_bold(&self, text: &str, px: f32) -> f32 {
         let text = &*omsi_ui::tr(text);
-        self.width_in(&self.bold, text, px)
+        self.width_in(true, text, px)
     }
 
     pub(super) fn width_raw(&self, text: &str, px: f32) -> f32 {
-        self.width_in(&self.font, text, px)
+        self.width_in(false, text, px)
     }
 
-    pub(super) fn width_in(&self, base: &FontVec, text: &str, px: f32) -> f32 {
-        let text = omsi_ui::text::composed(text);
-        let mut w = 0.0;
-        let mut prev: Option<(ab_glyph::GlyphId, *const FontVec)> = None;
-        for c in text.chars() {
-            let font = font_for(base, c);
-            let f = font.as_scaled(PxScale::from(px));
-            let id = f.glyph_id(c);
-            if let Some((p, pf)) = prev {
-                if std::ptr::eq(pf, font) {
-                    w += f.kern(p, id);
-                }
-            }
-            w += f.h_advance(id);
-            prev = Some((id, font as *const FontVec));
+    fn width_in(&self, bold: bool, text: &str, px: f32) -> f32 {
+        let (size, weight) = (px.to_bits(), [bold as u8, 0, 0, 0]);
+        if let Some(w) = self.widths.borrow().get(&LabelRef(text, size, weight)) {
+            return *w;
         }
-        w + outline_px(px) * 2.0 + 2.0
+        let w = measured(if bold { &self.bold } else { &self.font }, text, px);
+        self.widths
+            .borrow_mut()
+            .insert((text.to_string(), size, weight), w);
+        w
     }
 
     /// End of a frame: labels not used for a few seconds are released.
     pub fn end_frame(&mut self, r: &Renderer, scene: &mut Scene) {
         self.frame += 1;
         if self.frame % 120 == 0 {
+            // (measured anew: the fallback font goes with the language)
+            self.widths.get_mut().clear();
             let old: Vec<_> = self
                 .labels
                 .iter()
@@ -200,6 +217,26 @@ impl TextCache {
             }
         }
     }
+}
+
+/// The width of `text` in `base` at `px` pixels, its outline included.
+fn measured(base: &FontVec, text: &str, px: f32) -> f32 {
+    let text = omsi_ui::text::composed(text);
+    let mut w = 0.0;
+    let mut prev: Option<(ab_glyph::GlyphId, *const FontVec)> = None;
+    for c in text.chars() {
+        let font = font_for(base, c);
+        let f = font.as_scaled(PxScale::from(px));
+        let id = f.glyph_id(c);
+        if let Some((p, pf)) = prev {
+            if std::ptr::eq(pf, font) {
+                w += f.kern(p, id);
+            }
+        }
+        w += f.h_advance(id);
+        prev = Some((id, font as *const FontVec));
+    }
+    w + outline_px(px) * 2.0 + 2.0
 }
 
 /// How opaque a label's dark outline is (the alpha of its `color`): as asked, or - for a
@@ -343,154 +380,41 @@ impl TextCache {
     /// The mouse steering's cross: thin white arms with a dark edge, as a crosshair cursor,
     /// centred on the point that steers and receives a click.
     pub(super) fn steer_cross(&mut self, r: &Renderer, scene: &mut Scene) -> TextureId {
-        let key = ("\u{0}steer_cross".to_string(), 0, [0, 0, 0, 0]);
-        if let Some(label) = self.labels.get_mut(&key) {
-            label.used = self.frame;
-            return label.tex;
-        }
-        const N: usize = 34;
-        let rgba = steer_cross_pixels(N);
-        let image = omsi_texture::Image {
-            width: N as u32,
-            height: N as u32,
-            rgba,
-            has_alpha: true,
-        };
-        let tex = r.add_texture(scene, &image, false);
-        self.labels.insert(
-            key,
-            Label {
-                tex,
-                w: N as u32,
-                h: N as u32,
-                used: self.frame,
-            },
-        );
-        tex
+        const N: u32 = 34;
+        self.cached(r, scene, ("\u{0}steer_cross", 0, [0; 4]), (N, N), || {
+            steer_cross_pixels(N as usize)
+        })
     }
 
     /// A small white circle, centred on the point that receives the click.
     pub(super) fn vr_pointer(&mut self, r: &Renderer, scene: &mut Scene) -> TextureId {
-        let key = ("\u{0}vr_pointer_dot".to_string(), 0, [0, 0, 0, 0]);
-        if let Some(label) = self.labels.get_mut(&key) {
-            label.used = self.frame;
-            return label.tex;
-        }
         const W: usize = 32;
         const H: usize = 32;
-        let mut rgba = vec![0u8; W * H * 4];
-        for y in 0..H {
-            for x in 0..W {
-                let dx = x as f32 + 0.5 - W as f32 * 0.5;
-                let dy = y as f32 + 0.5 - H as f32 * 0.5;
-                let radius = (dx * dx + dy * dy).sqrt();
-                let alpha = (16.0 - radius).clamp(0.0, 1.0);
-                let white = radius < 13.0;
-                let color = if white {
-                    [255, 255, 255, (alpha * 255.0) as u8]
-                } else {
-                    [0, 0, 0, (alpha * 220.0) as u8]
-                };
-                rgba[(y * W + x) * 4..(y * W + x + 1) * 4].copy_from_slice(&color);
+        let key = ("\u{0}vr_pointer_dot", 0, [0; 4]);
+        self.cached(r, scene, key, (W as u32, H as u32), || {
+            let mut rgba = vec![0u8; W * H * 4];
+            for y in 0..H {
+                for x in 0..W {
+                    let dx = x as f32 + 0.5 - W as f32 * 0.5;
+                    let dy = y as f32 + 0.5 - H as f32 * 0.5;
+                    let radius = (dx * dx + dy * dy).sqrt();
+                    let alpha = (16.0 - radius).clamp(0.0, 1.0);
+                    let white = radius < 13.0;
+                    let color = if white {
+                        [255, 255, 255, (alpha * 255.0) as u8]
+                    } else {
+                        [0, 0, 0, (alpha * 220.0) as u8]
+                    };
+                    rgba[(y * W + x) * 4..(y * W + x + 1) * 4].copy_from_slice(&color);
+                }
             }
-        }
-        let image = omsi_texture::Image {
-            width: W as u32,
-            height: H as u32,
-            rgba,
-            has_alpha: true,
-        };
-        let tex = r.add_texture(scene, &image, false);
-        self.labels.insert(
-            key,
-            Label {
-                tex,
-                w: W as u32,
-                h: H as u32,
-                used: self.frame,
-            },
-        );
-        tex
-    }
-
-    /// A plate of one colour: 0 the chat's dark translucent input box, 1 the loading
-    /// screen's bar track, 2 its fill, 3 .. 7 as said below.
-    pub(super) fn plate(&mut self, r: &Renderer, scene: &mut Scene, kind: u8) -> TextureId {
-        let mut rgba = match kind {
-            1 => vec![255, 255, 255, 38],
-            2 => vec![235, 238, 242, 255],
-            // an opaque panel as designed (translucent dark panels show the sky through
-            // them), unless the opacity setting asks for less
-            3 => vec![22, 22, 22, 255],
-            // the chosen line: the interface's accent
-            4 => vec![232, 160, 48, 255],
-            // a line the mouse is over, the next stop
-            5 => vec![255, 255, 255, 28],
-            // a hairline between groups (the card's border colour)
-            9 => vec![255, 255, 255, 15],
-            // the picture dimmed behind the menu
-            6 => vec![0, 0, 0, 120],
-            // behind a note or the tooltip (the old HUD's 40 %)
-            7 => vec![0, 0, 0, 102],
-            _ => vec![10, 12, 16, 150],
-        };
-        // the backgrounds - the panels, the chat's box, the plates - as the opacity setting
-        // has them (`backdrop`); the accent, the lines and the dimming stay as they are
-        if matches!(kind, 0 | 3 | 7) {
-            rgba[3] = (rgba[3] as f32 * self.backdrop).round().clamp(0.0, 255.0) as u8;
-        }
-        let key = (
-            "\u{0}plate".to_string(),
-            kind as u32,
-            [rgba[0], rgba[1], rgba[2], rgba[3]],
-        );
-        if let Some(l) = self.labels.get_mut(&key) {
-            l.used = self.frame;
-            return l.tex;
-        }
-        let img = omsi_texture::Image {
-            width: 1,
-            height: 1,
-            rgba,
-            has_alpha: true,
-        };
-        let tex = r.add_texture(scene, &img, false);
-        self.labels.insert(
-            key,
-            Label {
-                tex,
-                w: 1,
-                h: 1,
-                used: self.frame,
-            },
-        );
-        tex
+            rgba
+        })
     }
 
     /// A plate of one RGBA colour, any size (stretched).
     pub(super) fn solid(&mut self, r: &Renderer, scene: &mut Scene, rgba: [u8; 4]) -> TextureId {
-        let key = ("\u{0}solid".to_string(), 0, rgba);
-        if let Some(l) = self.labels.get_mut(&key) {
-            l.used = self.frame;
-            return l.tex;
-        }
-        let img = omsi_texture::Image {
-            width: 1,
-            height: 1,
-            rgba: rgba.to_vec(),
-            has_alpha: true,
-        };
-        let tex = r.add_texture(scene, &img, false);
-        self.labels.insert(
-            key,
-            Label {
-                tex,
-                w: 1,
-                h: 1,
-                used: u64::MAX / 2,
-            },
-        );
-        tex
+        self.cached(r, scene, ("\u{0}solid", 0, rgba), (1, 1), || rgba.to_vec())
     }
 
     /// One anti-aliased quarter disc of `rad` pixels: the rounded corner `idx` (0 top left,
@@ -503,43 +427,25 @@ impl TextCache {
         idx: u32,
         rgba: [u8; 4],
     ) -> TextureId {
-        let key = ("\u{0}corner".to_string(), (rad << 8) | idx, rgba);
-        if let Some(l) = self.labels.get_mut(&key) {
-            l.used = self.frame;
-            return l.tex;
-        }
-        let n = rad as usize;
-        let (cx, cy) = (
-            if idx & 1 == 0 { rad as f32 } else { 0.0 },
-            if idx & 2 == 0 { rad as f32 } else { 0.0 },
-        );
-        let mut data = vec![0u8; n * n * 4];
-        for py in 0..n {
-            for px in 0..n {
-                let (dx, dy) = (px as f32 + 0.5 - cx, py as f32 + 0.5 - cy);
-                let cover = (rad as f32 - (dx * dx + dy * dy).sqrt() + 0.5).clamp(0.0, 1.0);
-                let o = (py * n + px) * 4;
-                data[o..o + 3].copy_from_slice(&rgba[..3]);
-                data[o + 3] = (rgba[3] as f32 * cover).round() as u8;
+        let key = ("\u{0}corner", (rad << 8) | idx, rgba);
+        self.cached(r, scene, key, (rad, rad), || {
+            let n = rad as usize;
+            let (cx, cy) = (
+                if idx & 1 == 0 { rad as f32 } else { 0.0 },
+                if idx & 2 == 0 { rad as f32 } else { 0.0 },
+            );
+            let mut data = vec![0u8; n * n * 4];
+            for py in 0..n {
+                for px in 0..n {
+                    let (dx, dy) = (px as f32 + 0.5 - cx, py as f32 + 0.5 - cy);
+                    let cover = (rad as f32 - (dx * dx + dy * dy).sqrt() + 0.5).clamp(0.0, 1.0);
+                    let o = (py * n + px) * 4;
+                    data[o..o + 3].copy_from_slice(&rgba[..3]);
+                    data[o + 3] = (rgba[3] as f32 * cover).round() as u8;
+                }
             }
-        }
-        let img = omsi_texture::Image {
-            width: rad,
-            height: rad,
-            rgba: data,
-            has_alpha: true,
-        };
-        let tex = r.add_texture(scene, &img, false);
-        self.labels.insert(
-            key,
-            Label {
-                tex,
-                w: rad,
-                h: rad,
-                used: u64::MAX / 2,
-            },
-        );
-        tex
+            data
+        })
     }
 
     /// A texture made once for `key` (kept while it is used, like a text).
@@ -547,12 +453,11 @@ impl TextCache {
         &mut self,
         r: &Renderer,
         scene: &mut Scene,
-        key: (String, u32, [u8; 4]),
+        key: (&str, u32, [u8; 4]),
         size: (u32, u32),
         build: impl FnOnce() -> Vec<u8>,
     ) -> TextureId {
-        if let Some(l) = self.labels.get_mut(&key) {
-            l.used = self.frame;
+        if let Some(l) = self.kept(key.0, key.1, key.2) {
             return l.tex;
         }
         let img = omsi_texture::Image {
@@ -561,17 +466,8 @@ impl TextCache {
             rgba: build(),
             has_alpha: true,
         };
-        let tex = r.add_texture(scene, &img, false);
-        self.labels.insert(
-            key,
-            Label {
-                tex,
-                w: size.0,
-                h: size.1,
-                used: self.frame,
-            },
-        );
-        tex
+        self.keep(r, scene, (key.0.to_string(), key.1, key.2), &img)
+            .tex
     }
 
     /// A Material icon (`omsi_ui::icons`, as the launcher draws them) of `px` pixels in
@@ -586,7 +482,8 @@ impl TextCache {
     ) -> Option<TextureId> {
         omsi_ui::icons::svg(name)?;
         let px = px.max(8);
-        let key = (format!("\u{0}icon:{name}"), px, rgba);
+        let kept = format!("\u{0}icon:{name}");
+        let key = (&*kept, px, rgba);
         Some(self.cached(r, scene, key, (px, px), || {
             let mask =
                 omsi_ui::icons::rasterize(name, px).unwrap_or_else(|| vec![0; (px * px) as usize]);
@@ -613,7 +510,8 @@ impl TextCache {
     ) -> Option<TextureId> {
         let svg = omsi_ui::icons::svg(name)?;
         let px = px.max(8);
-        let key = (format!("\u{0}color_icon:{name}"), px, [0; 4]);
+        let kept = format!("\u{0}color_icon:{name}");
+        let key = (&*kept, px, [0; 4]);
         Some(self.cached(r, scene, key, (px, px), || {
             omsi_ui::icons::rasterize_rgba(svg, px, px)
                 .unwrap_or_else(|| vec![0; px as usize * px as usize * 4])
@@ -630,7 +528,8 @@ impl TextCache {
         rad: f32,
         rgba: [u8; 4],
     ) -> TextureId {
-        let key = (format!("\u{0}rr{w}x{h}r{}", rad as u32), 0, rgba);
+        let name = format!("\u{0}rr{w}x{h}r{}", rad as u32);
+        let key = (&*name, 0, rgba);
         self.cached(r, scene, key, (w, h), || {
             let mut data = vec![0u8; (w * h * 4) as usize];
             let ri = rad as u32;
@@ -689,11 +588,8 @@ impl TextCache {
             .min((w as f32 * 0.5).floor())
             .min((h as f32 * 0.5).floor())
             .max(0.0);
-        let key = (
-            format!("\u{0}shadow{w}x{h}r{}m{m}", rad as u32),
-            0,
-            [0, 0, 0, alpha],
-        );
+        let name = format!("\u{0}shadow{w}x{h}r{}m{m}", rad as u32);
+        let key = (&*name, 0, [0, 0, 0, alpha]);
         let tex = self.cached(r, scene, key, (tw, th), || {
             let mut data = vec![0u8; (tw * th * 4) as usize];
             for py in 0..th {
