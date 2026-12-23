@@ -573,8 +573,6 @@ impl Ui {
         let dim = self.text.plate(r, scene, 6);
         let sep = self.text.plate(r, scene, 9);
         scene.overlays.push((dim, [0.0, 0.0, f.width, f.height]));
-        // key hints only where there is a keyboard
-        let keys = !f.vr && !crate::platform::touch_controls();
         // the timetable beside the list, where the window is wide enough
         // VR uses the same timetable pane and hit rectangles as the desktop:
         // hiding it also removes trip-time selection and the start-trip button.

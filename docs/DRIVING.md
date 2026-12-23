@@ -146,6 +146,7 @@ reminder at the start of a drive says how many.
 | `F1` | driver's view |
 | `F2` | passenger view |
 | `F3` | outside view |
+| `Ctrl+F3` | cinematic camera: cuts between trackside, chase and orbit shots of your bus (press again, or `F3`, to leave) |
 | `F4` | map view: a free camera that starts where you are looking |
 | `F11` | on foot, from where the camera is |
 | `S` | next viewpoint (`Shift+S` with a W A S D preset) |
@@ -342,7 +343,8 @@ Who gets on your bus:
 - **With no destination set**, or "not in service": nobody gets on. Riders already aboard still
   get off at their stops.
 
-With **Passengers pay the exact fare** off, they overpay and you hand out change. With
+With **Passengers pay the exact fare** off (the default, as in OMSI), they overpay and you hand out
+change. With
 **Passengers react to bad driving** off, nobody complains or gets off early because of rough
 driving.
 

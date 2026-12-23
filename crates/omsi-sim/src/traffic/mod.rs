@@ -195,6 +195,8 @@ pub const GRID_CELL: f64 = 50.0;
 mod rings;
 
 #[cfg(test)]
+mod red_age_tests;
+#[cfg(test)]
 mod tests;
 
 #[cfg(test)]

@@ -939,8 +939,8 @@ impl App {
                 .filter(|s| s.id.starts_with("give_change_"))
                 .find(|s| bound!(s.id))
                 .and_then(|s| omsi_input::shortcuts::change_value(s.id));
-            let cabin = bound!("cabin_temperature");
-            self.shortcut_services(change, cabin);
+            let (cabin, wave) = (bound!("cabin_temperature"), bound!("wave"));
+            self.shortcut_services(change, cabin, wave);
             // I by default: every saloon light circuit of the bus at once (OMSI has a
             // key for each: 7, 8, 9 - see Player::toggle_saloon_lights).
             if self.view != "free"
@@ -966,8 +966,9 @@ impl App {
                 _ if bound!("view_outside")
                     && self.input.key_left_free(code, "view_set_outside") =>
                 {
-                    self.view = "outside".into()
+                    self.game_action("view_set_outside");
                 }
+                _ if bound!("view_cinematic") && free!() => drop(self.game_action("view_cinema")),
                 _ if bound!("view_free") && self.input.key_left_free(code, "view_set_map") => {
                     // the free camera starts where the current view is looking
                     self.view = "free".into();

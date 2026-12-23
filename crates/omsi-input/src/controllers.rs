@@ -18,7 +18,9 @@
 use crate::gamepad_profile::{self, PadKind};
 use gilrs::{Axis, EventType, Gilrs};
 use std::path::Path;
+use std::time::Instant;
 
+mod focus;
 mod held;
 use held::HeldButtons;
 mod identity;
@@ -409,23 +411,6 @@ impl Devices {
         if let Some(d) = self.di.as_ref() {
             d.refresh();
         }
-    }
-
-    /// Release foreground wheel effects when the game loses focus.
-    pub fn set_focus(&mut self, focused: bool) {
-        #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
-        if !focused {
-            self.calibration_wheel = None;
-        }
-        #[cfg(windows)]
-        {
-            self.focused = focused;
-            if let Some(d) = self.di.as_mut() {
-                d.set_focus(focused);
-            }
-        }
-        #[cfg(not(windows))]
-        let _ = focused;
     }
 
     pub fn set_background(&mut self, on: bool) {
@@ -1356,6 +1341,9 @@ fn gamepad_triggers(axes: &mut Vec<(usize, f32)>, left: f32, right: f32) {
 }
 
 pub struct Controllers {
+    /// When the window left the front in background mode, and how many of `AWAY_RETAKES`
+    /// have been done since.
+    away: Option<(Instant, usize)>,
     /// Each wheel's suspension travel, settled over a tenth of a second (see `wheel_bump`).
     settled: Vec<f32>,
     pub devices: Devices,
@@ -1486,21 +1474,6 @@ impl Controllers {
         self.devices.refresh();
     }
 
-    pub fn set_focus(&mut self, focused: bool) {
-        if self.focused == focused {
-            return;
-        }
-        self.focused = focused;
-        self.devices.set_focus(focused);
-        if !focused {
-            self.steer = None;
-            self.held.release_momentary(&mut self.actions);
-            self.raw_buttons.clear();
-            self.raw_button_guids.clear();
-            self.ff_source_logged = None;
-        }
-    }
-
     pub fn set_background(&mut self, on: bool) {
         if self.background != on {
             self.background = on;
@@ -1551,6 +1524,7 @@ impl Controllers {
 
     fn with_devices(devices: Devices, cfg: Vec<DeviceCfg>) -> Controllers {
         Controllers {
+            away: None,
             settled: Vec::new(),
             devices,
             focused: true,
@@ -1684,6 +1658,9 @@ impl Controllers {
         for (name, guid, b, down) in polled {
             self.raw_buttons.push((name, b, down));
             self.raw_button_guids.push(guid);
+        }
+        if self.away_retake_due(Instant::now()) {
+            self.devices.take_again("lost");
         }
         if omsi_cfg::flags::OMSI_DEBUG_PAD.is_set() {
             for (name, n, down) in &self.raw_buttons {
@@ -2593,17 +2570,6 @@ fn evdev_axis_code(code: u32) -> bool {
 }
 
 #[cfg(target_os = "linux")]
-fn with_declared<R>(name: &str, f: impl FnOnce(&[u32]) -> R) -> Option<R> {
-    static DECLARED: std::sync::Mutex<Vec<(String, Option<Vec<u32>>)>> =
-        std::sync::Mutex::new(Vec::new());
-    let mut cache = DECLARED.lock().unwrap_or_else(|e| e.into_inner());
-    if !cache.iter().any(|(n, _)| n == name) {
-        cache.push((name.to_string(), declared_buttons(name)));
-    }
-    cache.iter().find(|(n, _)| n == name)?.1.as_deref().map(f)
-}
-
-#[cfg(target_os = "linux")]
 fn declared_button_index(name: &str, code: u32) -> Option<usize> {
     button_slots::with_declared(name, |codes| button_index(codes, code & 0xFFFF)).flatten()
 }
@@ -2830,6 +2796,10 @@ mod unit_tests;
 
 #[cfg(test)]
 mod hot_reload_tests;
+
+#[cfg(test)]
+#[path = "controllers/focus_tests.rs"]
+mod focus_tests;
 
 #[cfg(test)]
 #[path = "controllers/dead_zone_tests.rs"]

@@ -64,7 +64,11 @@ pub(crate) fn scene_shader_for(gl: bool, path: ArrayPath) -> String {
 }
 
 fn without_tree_fade(src: &str) -> String {
-    let src = stub_fn(src, "fn tree_card_fade(world: vec3<f32>) -> f32 {", "1.0");
+    let src = stub_fn(
+        src,
+        "fn tree_card_fade(world: vec3<f32>, uv: vec2<f32>) -> f32 {",
+        "1.0",
+    );
     stub_fn(
         &src,
         "fn tree_crown_normal(local: vec3<f32>, m: mat4x4<f32>, up: vec3<f32>) -> vec3<f32> {",
@@ -770,9 +774,9 @@ mod tree_detail_tests {
             assert!(
                 !out.contains("cross(dpdx(world), dpdy(world))") && !out.contains("0.65 * crown")
             );
-            assert!(
-                out.contains("fn tree_card_fade(world: vec3<f32>) -> f32 {\n    return 1.0;\n}")
-            );
+            assert!(out.contains(
+                "fn tree_card_fade(world: vec3<f32>, uv: vec2<f32>) -> f32 {\n    return 1.0;\n}"
+            ));
             assert!(out.contains("-> vec3<f32> {\n    return up;\n}"));
             assert_eq!(out.matches("fn ").count(), src.matches("fn ").count());
         }

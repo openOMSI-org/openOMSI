@@ -1,7 +1,7 @@
 //! Presentation-only grouping; indices always refer to the original, permission-filtered menu.
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) enum Category {
+pub enum Category {
     #[default]
     Home,
     Driving,
@@ -116,7 +116,7 @@ impl Category {
     }
 }
 
-pub(crate) fn step(indices: &[usize], selected: usize, forward: bool) -> Option<usize> {
+pub fn step(indices: &[usize], selected: usize, forward: bool) -> Option<usize> {
     let n = indices.len();
     if n == 0 {
         return None;
