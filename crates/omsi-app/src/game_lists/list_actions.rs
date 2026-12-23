@@ -119,7 +119,7 @@ pub(super) fn vehicle_page(
     arg: &str,
     mv: Move,
 ) -> Option<ListKind> {
-    if verb.starts_with("tag_") && option_do(app, verb, arg, mv) {
+    if (verb.starts_with("tag_") || verb.starts_with("veh_")) && option_do(app, verb, arg, mv) {
         return Some(kind.clone());
     }
     if matches!(mv, Move::Next) {
@@ -161,6 +161,10 @@ pub(super) fn keyboard_page(
     }
     match verb {
         "key_events" if matches!(mv, Move::Next) => Some(ListKind::Events),
+        "key_reset" if matches!(mv, Move::Next) => {
+            key_page::reset(app);
+            Some(kind.clone())
+        }
         "keybind" if matches!(mv, Move::Next) => {
             let mut p = arg.split_whitespace();
             let game = p.next() == Some("g");

@@ -11,7 +11,7 @@ export const CHOICE_DEFAULTS = {
   map: '', entry: -1, line: null, tour: null, free: false,
   time: 9 * 60, start_trip: null, date: '1989-05-30',
   season: 'auto', phase: 'mid', own_date: null,
-  weather: '', traffic: 30, passengers: true, schedule: true, autostart: false, comfortable_cabin_on_start: false, on_foot: false,
+  weather: '', traffic: 30, passengers: true, schedule: true, autostart: false, comfortable_cabin_on_start: false, start_cabin_temp: null, start_coolant_temp: null, start_air_bar: null, on_foot: false,
   lan_mode: 'off', lan_addr: '', lan_ws_fallback: null, session_buses: '', version: 2,
 };
 
@@ -626,6 +626,9 @@ export async function duty(extra = {}) {
     schedule: c.schedule,
     autostart: c.autostart,
     comfortable_cabin_on_start: c.comfortable_cabin_on_start,
+    start_cabin_temp: c.comfortable_cabin_on_start ? c.start_cabin_temp ?? null : null,
+    start_coolant_temp: c.start_coolant_temp ?? null,
+    start_air_bar: c.start_air_bar ?? null,
     on_foot: c.on_foot,
     profile: S.config?.profile || null,
     lan: c.lan_mode === 'host' ? 'host' : c.lan_mode === 'join' ? `join:${c.lan_addr.trim()}` : 'off',

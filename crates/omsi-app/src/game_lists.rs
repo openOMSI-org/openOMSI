@@ -524,7 +524,8 @@ fn write_keyboard_cfg(_app: &App, cfg: &omsi_content::KeyboardCfg) -> Result<(),
 }
 
 impl App {
-    fn install_keyboard_cfg(&mut self, cfg: omsi_content::KeyboardCfg) {
+    /// The keys of `cfg` from now on.
+    fn use_keyboard_cfg(&mut self, cfg: omsi_content::KeyboardCfg) {
         let runtime = cfg.with_game_defaults().with_vr_defaults();
         self.input.game_keys = runtime.game.clone();
         if let Some(p) = self.player.as_mut() {
@@ -533,6 +534,10 @@ impl App {
         self.input.own_keys = crate::startup::own_keys(&self.args.root);
         self.input.own_shift =
             crate::startup::own_bindings(&self.args.root, omsi_content::input::KEY_SHIFT);
+    }
+
+    fn install_keyboard_cfg(&mut self, cfg: omsi_content::KeyboardCfg) {
+        self.use_keyboard_cfg(cfg);
         // A key changed by the player must win over the ready-made W/A/S/D or arrow
         // presets just as a key changed on the launcher's Controls page does.
         self.args.drive_keys = "omsi".into();
@@ -542,6 +547,7 @@ impl App {
 
     pub(crate) fn begin_key_capture(&mut self, game: bool, index: usize) {
         self.menus.key_capture = Some((game, index));
+        self.menus.key_ask = None;
         self.service_msg = Some((
             "Press a key for this action (Delete clears it, Esc cancels)".into(),
             5.0,
@@ -569,6 +575,10 @@ impl App {
         } else {
             &mut cfg.vehicles
         };
+        // (a key another action has: asked for once more, as the launcher does, #3449)
+        if key_page::asks_first(self, list, index, scan, chord) {
+            return;
+        }
         let Some(binding) = list.get_mut(index) else {
             self.menus.key_capture = None;
             self.service_msg = Some(("That key entry no longer exists".into(), 3.0));
@@ -631,6 +641,7 @@ fn keyboard_pages(app: &App) -> Vec<Page> {
         "Choose a control supplied by the bus or its mods",
         "key_events",
     )];
+    vehicle.push(key_page::reset_row());
     let mut game = Vec::new();
     for (is_game, bindings, rows) in [
         (false, &cfg.vehicles, &mut vehicle),
@@ -1230,10 +1241,12 @@ pub(crate) fn set_identity_to_player_vehicle(
 }
 
 // the settings windows (options, vehicle, world), one concern a file
+mod bus_state;
 mod clock_lines;
 mod dropdowns;
 mod duty;
 mod graphics;
+pub(crate) mod key_page;
 mod list_actions;
 mod list_rows;
 mod liveries;

@@ -22,8 +22,10 @@
 //! as clear, 7 the rays unfiltered, 8 / 9 / 10 the reflections' rays and weights (OMSI_DEBUG_ENHANCED=1 and 2 show the traced shadow and occlusion).
 
 use super::*;
+use meshes::{geometry_record, new_blas};
 
 mod gi;
+mod meshes;
 mod reflect;
 
 /// How far from the camera meshes are traced (m): beyond it the shadow map holds.
@@ -229,6 +231,8 @@ pub(super) struct RayTracer {
     steps: wgpu::Buffer,
     step_stride: u64,
     denoise_groups: Option<(RtBindKey, [wgpu::BindGroup; 6])>,
+    /// True when this frame's prepass wrote motion vectors matching the RT targets.
+    motion_on: bool,
     /// Experimental: the traced global illumination (`gi.rs`) - on this frame, its
     /// textures, pipelines (made when first asked for) and kept bind groups.
     pub(super) gi_on: bool,
@@ -617,6 +621,7 @@ impl RayTracer {
             steps,
             step_stride,
             denoise_groups: None,
+            motion_on: false,
             gi_on: false,
             gi: None,
             gi_pipes: None,
@@ -694,105 +699,6 @@ impl RayTracer {
         });
         self.prev = None;
         true
-    }
-}
-
-/// The structure of a mesh's ranges in `bits`, not built yet.
-fn new_blas(
-    device: &wgpu::Device,
-    m: &GpuMesh,
-    mesh: MeshId,
-    bits: u64,
-    vertex_count: u32,
-    frame: u64,
-) -> BlasEntry {
-    let mut sizes = Vec::new();
-    let mut spans = Vec::new();
-    for (ri, (first, count, _)) in m.ranges.iter().enumerate().take(64) {
-        if bits & (1 << ri) == 0 {
-            continue;
-        }
-        let count = count / 3 * 3;
-        sizes.push(wgpu::BlasTriangleGeometrySizeDescriptor {
-            vertex_format: wgpu::VertexFormat::Float32x3,
-            vertex_count,
-            index_format: Some(wgpu::IndexFormat::Uint32),
-            index_count: Some(count),
-            flags: wgpu::AccelerationStructureGeometryFlags::OPAQUE,
-        });
-        spans.push((*first, count));
-    }
-    let blas = device.create_blas(
-        &wgpu::CreateBlasDescriptor {
-            label: None,
-            flags: wgpu::AccelerationStructureFlags::PREFER_FAST_TRACE,
-            update_mode: wgpu::AccelerationStructureUpdateMode::Build,
-        },
-        wgpu::BlasGeometrySizeDescriptors::Triangles {
-            descriptors: sizes.clone(),
-        },
-    );
-    BlasEntry {
-        blas,
-        sizes,
-        spans,
-        mesh,
-        built: false,
-        used: frame,
-    }
-}
-
-/// What the rays read of a mesh range (`kind`: 0 solid, 1 cut-out, 2 a pane).
-fn geometry_record(
-    inst: &Instance,
-    mat: &Material,
-    slot: u32,
-    first: u32,
-    kind: u8,
-    uvs: Option<u32>,
-) -> Record {
-    let tex = mat.texture.map_or(NO_TEX, |t| t as u32);
-    let (trans, from_trans) = match mat.transmap {
-        Some((t, true)) => (t as u32, true),
-        _ => (NO_TEX, false),
-    };
-    let mut flags = 0u32;
-    if kind == 1 {
-        flags |= 1;
-    }
-    if mat.unlit {
-        flags |= 2;
-    }
-    if from_trans {
-        flags |= 4;
-    }
-    flags |= rt_tex::address_mode(mat.address) << 3;
-    // (a [matl_transmap] whose alpha is not taken: the slot is opaque, see the
-    // main pass)
-    if mat.uniform.params[2] > 0.5 && mat.uniform.params[3] < 0.5 {
-        flags |= 32;
-    }
-    if kind == 2 {
-        flags |= 64;
-    }
-    // (a range's triangles are the mesh's from its first on: a range that
-    // starts within a triangle has none)
-    let uvs = uvs
-        .filter(|_| first % 3 == 0)
-        .map_or(rt_tex::NO_UV, |b| b + first / 3);
-    let off = inst.slot_uv.get(slot as usize).copied().unwrap_or([0.0; 2]);
-    let repeat = if mat.uniform.extra[0] > 0.5 {
-        mat.uniform.extra[2]
-    } else {
-        1.0
-    };
-    Record {
-        tex,
-        trans,
-        flags,
-        uvs,
-        color: mat.color,
-        uvt: [repeat, off[0], off[1], 0.0],
     }
 }
 
@@ -1050,6 +956,17 @@ impl Renderer {
         (solid, cut, glass)
     }
 
+    /// True when this frame's temporal prepass wrote motion vectors matching the RT targets.
+    fn rt_motion_ready(&self, temporal_frame: bool, w: u32, h: u32) -> bool {
+        temporal_frame
+            && self.temporal.as_ref().is_some_and(|d| {
+                d.prev_models.is_some()
+                    && d.targets
+                        .as_ref()
+                        .is_some_and(|t| (t.motion.width(), t.motion.height()) == (w, h))
+            })
+    }
+
     /// The frame's ray-tracing input: the instances near the camera with their structures
     /// (made for meshes met for the first time) and the records of their geometries, and the
     /// shaders' parameters. False when there is nothing to trace with.
@@ -1065,10 +982,13 @@ impl Renderer {
         h: u32,
         dt: f32,
         grid: [f32; 4],
+        temporal_frame: bool,
     ) -> bool {
+        let motion_on = self.rt_motion_ready(temporal_frame, w, h);
         let Some(rt) = self.rt.as_mut() else {
             return false;
         };
+        rt.motion_on = motion_on;
         rt.frame += 1;
         let frame = rt.frame;
         rt.gi_on = self.options.rt_gi && rt.gi.is_some();
@@ -1108,6 +1028,39 @@ impl Renderer {
                 rt.to_build.len()
             );
         }
+        Self::write_rt_params(
+            &self.queue,
+            rt,
+            scene,
+            lighting,
+            cam,
+            view_proj,
+            proj,
+            w,
+            h,
+            dt,
+            grid,
+            frame,
+        );
+        true
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn write_rt_params(
+        queue: &wgpu::Queue,
+        rt: &mut RayTracer,
+        scene: &Scene,
+        lighting: &Lighting,
+        cam: Vec3,
+        view_proj: Mat4,
+        proj: Mat4,
+        w: u32,
+        h: u32,
+        dt: f32,
+        grid: [f32; 4],
+        frame: u64,
+    ) {
+        let ro = scene.render_origin;
         // --- the parameters
         let sun = lighting.sun_dir.normalize_or_zero();
         let sun_on = lighting.casts_sun_shadows();
@@ -1150,7 +1103,12 @@ impl Renderer {
                 1.0 / h.max(1) as f32,
             ],
             proj: [proj.z_axis.z, proj.w_axis.z, RT_RANGE, AO_RADIUS],
-            temporal: [history as u8 as f32, 0.06, debug, HISTORY],
+            temporal: [
+                history as u8 as f32,
+                rt.motion_on as u8 as f32,
+                debug,
+                HISTORY,
+            ],
             vehicle_now,
             vehicle_prev,
             vehicle_box,
@@ -1160,13 +1118,10 @@ impl Renderer {
             light_grid: gi::light_grid(scene, grid),
             gi: gi::frame_params(rt, history, frame),
         };
-        self.queue
-            .write_buffer(&rt.params, 0, bytemuck::bytes_of(&p));
+        queue.write_buffer(&rt.params, 0, bytemuck::bytes_of(&p));
         // (the reflections' a-trous passes' steps, `reflect::refl_steps`)
-        self.queue
-            .write_buffer(&rt.steps, 0, &reflect::refl_steps(rt.step_stride));
+        queue.write_buffer(&rt.steps, 0, &reflect::refl_steps(rt.step_stride));
         rt.prev = Some((view_proj, ro, vehicle));
-        true
     }
 
     /// The mean colours of the textures the records name that have none yet (or were replaced).
