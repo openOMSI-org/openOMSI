@@ -5425,11 +5425,9 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     text.push_str(&format!("sun_glow={}\n", b("sun_glow", true)));
     text.push_str(&format!("road_snow={}\n", b("road_snow", false)));
     text.push_str(&format!("procedural_dirt={}\n", b("procedural_dirt", true)));
+    text.push_str(&settings_text::damage_text(v));
     text.push_str(&format!(
-        "realistic_damage={}\ndamage_lamps={}\ndamage_steering={}\nsim_thread={}\nbench_log={}\nrear_door_boarding={}\ntexture_vram_saver={}\n",
-        b("realistic_damage", true),
-        b("damage_lamps", true),
-        b("damage_steering", true),
+        "sim_thread={}\nbench_log={}\nrear_door_boarding={}\ntexture_vram_saver={}\n",
         b("sim_thread", false),
         b("bench_log", false),
         b("rear_door_boarding", false),
