@@ -273,7 +273,7 @@ impl Renderer {
             ADAPTER_TEXTURE_MB.store(guess_mb, std::sync::atomic::Ordering::Relaxed);
             ADAPTER_VRAM_MB.store(discrete_vram, std::sync::atomic::Ordering::Relaxed);
             *ADAPTER_INFO.lock().unwrap_or_else(|e| e.into_inner()) = Some(info.clone());
-            pipeline_cache::open(&device, &info);
+            pipeline_cache::open(&device, &info, surface.is_some());
         }
         // the same choice wgpu-core makes when it validates a texture or a pipeline
         let adapter_table = device
