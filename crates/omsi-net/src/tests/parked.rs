@@ -133,6 +133,7 @@ fn parked_buses_never_take_a_players_place_in_a_game() {
     let host = raw();
     let mut c =
         LanSession::join_addr(vec![host.local_addr().unwrap()], None, "c", world("m")).unwrap();
+    c.plain = true;
     host.send_to(welcome_msg(4).as_bytes(), to_client(&c))
         .unwrap();
     c.tick(0.1, &pose(0.0));
