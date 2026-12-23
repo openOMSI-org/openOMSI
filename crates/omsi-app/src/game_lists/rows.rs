@@ -107,6 +107,9 @@ pub(crate) fn wheel_lock_label(v: f32) -> String {
 /// The values a slider's setting runs through.
 pub(super) fn steps_of(verb: &str) -> Option<Vec<f32>> {
     Some(match verb {
+        "veh_cabin" => (-30..=40).map(|n| n as f32).collect(),
+        "veh_coolant" => (-6..=22).map(|n| n as f32 * 5.0).collect(),
+        "veh_air" => (0..=48).map(|n| n as f32 * 0.25).collect(),
         "tag_preset" => (0..=5).map(|n| n as f32).collect(),
         "tag_axle" => (2..=8).map(|n| n as f32).collect(),
         "tag_multiplier" => (0..=40).map(|n| n as f32 * 0.05).collect(),

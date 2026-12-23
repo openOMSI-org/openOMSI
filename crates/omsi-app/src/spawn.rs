@@ -586,7 +586,7 @@ pub(crate) fn spawn_player_prepared(
         .pending_cabin_temperature
         .swap(false, std::sync::atomic::Ordering::Relaxed)
     {
-        p.vehicle.set_cabin_temperature(22.0);
+        crate::duty_start::apply_starting_state(args, &mut p.vehicle);
     }
     Ok(Some(p))
 }
