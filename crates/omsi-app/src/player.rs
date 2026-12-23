@@ -1503,7 +1503,9 @@ impl Player {
         let fired_files: Vec<(String, String)> =
             std::mem::take(&mut self.vehicle.host.fired_file_triggers);
         for (t, f) in &fired_files {
-            log::info!("announcement: {t} -> {f}");
+            if !f.trim().is_empty() {
+                log::info!("announcement: {t} -> {f}");
+            }
         }
         let part_fired: part_sounds::PartFired = self.vehicle.take_part_fired();
         if let (Some(a), Some(ss)) = (audio, self.sounds.as_mut()) {

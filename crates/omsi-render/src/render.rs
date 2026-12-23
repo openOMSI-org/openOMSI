@@ -188,6 +188,10 @@ impl Renderer {
         let mut changed = i.visible != visible;
         for (k, a) in i.slot_alpha.iter_mut().enumerate() {
             let requested = slot_alpha.get(k).copied().unwrap_or(1.0);
+            // Every material keeps full opacity. Most traffic slots stay there.
+            if requested == 1.0 && *a == 1.0 {
+                continue;
+            }
             let v = i
                 .materials
                 .get(k)
