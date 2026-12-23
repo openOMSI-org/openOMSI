@@ -10,7 +10,7 @@ The menu on the left groups the pages:
 
 | Group | Pages |
 | --- | --- |
-| **Play** | Drive, Depot, Servers, Running games |
+| **Play** | Drive, Depot, Companies, Servers, Running games |
 | **Content** | Mods, Plugins, Timetable, Add-ons |
 | **Options** | Settings, Controls, Setup |
 | **Help** | Tutorials, Troubleshooting |
@@ -100,6 +100,60 @@ to the next.
 Each bus shows its dirt and its faults, with **Refuel**, **Wash**, **Repair** and **Repair all**,
 and its **Recent runs**. Parts never wear out with **Maintenance** set to *Infinite* (the
 default): choose *Normal* in **Settings → Gameplay** so that bulbs blow and doors wear as in OMSI.
+
+## Companies
+
+Your own bus companies, saved on this computer (`companies.json` in the openOMSI data folder). A
+company is made here, before any multiplayer: playing together still needs one player to host a
+session, as before.
+
+- **New company** asks for a name (48 characters at most). Each company has:
+  - a **picture** (the logo): any picture file; the launcher shrinks it to a small square PNG,
+    and **Remove the picture** takes it away,
+  - a **colour** and a **description**,
+  - a **fleet**: **Add a bus** picks a bus the way the Depot does. Each bus has its livery, a
+    fleet number (one of the numbers the bus offers, or typed when it offers none; two buses of
+    a company never share one) and a name of the company's own. A bus you do not have installed
+    stays in the fleet and says *not installed*,
+  - **lines**: a map, a line, a tour (empty: every tour of the line), the days of the week and
+    the first and last departure. A last departure before the first runs past midnight.
+- **Export the company...** writes the company as a `.omsicompany` file into a folder you
+  choose. **Import...** reads one back as a new company, so a company can be kept, moved to
+  another computer or sent to a friend. The file is checked as it is read: a picture that is not
+  a small PNG, a bus path that leaves the game folder or a company of a newer openOMSI is refused.
+- **Delete the company** removes it from this computer only.
+
+### Inviting people
+
+A company can take people in, apart from any multiplayer session. On the company's page,
+**Invitation**:
+
+1. **Open the company.** This computer starts a small door of its own, a free Cloudflare tunnel
+   in front of it (the one the multiplayer uses; nothing to install) and tells openOMSI's address
+   service where it is. The first time, the company is given its owner key and its **invitation
+   code**, `EMP-XXXX-XXXX-XXXX-XXXX`; the same code stays until you press **Another invitation
+   code** (the old one then stops working).
+2. Give the code to the people who should join. **Who gets in** says whether each one waits for
+   your answer (*Let in* or *Turn down* under **Waiting at the door**) or anyone with the code
+   is let in.
+3. They press **Join a company**, type the code and the name to go by. When the owner lets them
+   in, the company is kept on their computer as one they are a member of. They can read it (fleet,
+   lines, members) but only the owner changes it. Asking in again with the code brings the owner's
+   latest version.
+
+The company has to be **open on the owner's computer while somebody asks in**; once they are in,
+it needs nobody. Closing the company (or the launcher) shuts the door. **Members** lists who is in;
+the owner can take one out. Someone the owner turned down three times cannot ask again for an hour.
+
+What the address service knows is a hash of the code, the owner's public key and the tunnel's
+address; no name, no member, no company ([services/companies](../services/companies/README.md)). A
+computer that answers at that address has to show it knows the invitation code and sign with the
+owner's key before the person asking in says anything, and everything a member keeps (the
+company and the certificate that says they are in) is signed by the owner: they are checked on
+the member's computer. The company's file keeps the owner's key and the code in `companies.json`;
+an export holds neither.
+
+This is part of [the companies idea](https://github.com/openOMSI-org/openOMSI/issues/1072); putting a company to use in a multiplayer session (its lines and buses for each member) is not part of it.
 
 ## Servers
 

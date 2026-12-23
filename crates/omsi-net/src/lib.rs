@@ -595,6 +595,11 @@ fn parse_session_hex(s: &str) -> Option<u64> {
     u64::from_str_radix(s.trim(), 16).ok()
 }
 
+/// `N` random bytes from the system's secure source (keys, codes and tickets are made of it).
+pub fn secure_random<const N: usize>() -> [u8; N] {
+    admission::random_bytes()
+}
+
 /// A fresh random 48-bit session id (the hasher's per-process random keys, the clock and
 /// the process id - no dependency needed for this).
 pub fn random_session_id() -> u64 {
