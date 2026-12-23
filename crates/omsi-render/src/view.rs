@@ -157,7 +157,7 @@ pub struct Lighting {
     /// no rain sheen or snow cover is shaded inside it.
     pub inside: Option<(DVec3, f64, [f32; 6])>,
     /// `inside`'s box as the shaders tell the vehicle's own panes by: its ends moved out to
-    /// the panes that stand beyond them (`VehicleType::glazed_box`, #4924). Whether the eye is
+    /// the panes that stand beyond them (`VehicleInstance::glazed_box`, #4924). Whether the eye is
     /// in the vehicle still goes by `inside`: a mirror's eye just ahead of a short box was
     /// taken for the cab's, and its picture was sorted and lit as the cab's.
     pub inside_glass: Option<[f32; 6]>,

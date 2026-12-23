@@ -1,5 +1,6 @@
 //! The box the picture knows a vehicle's own body by, its panes included.
 
+use super::VehicleInstance;
 use super::VehicleType;
 use super::is_rain_layer;
 
@@ -11,7 +12,7 @@ impl VehicleType {
     /// box shorter than the body (the Jelcz 120M3's ends 0.43 m behind its windscreen), and the
     /// picture took such a windscreen for another vehicle's: it drew the traffic's rain on it,
     /// which no wiper clears (#4924). The collisions keep the declared box.
-    pub fn glazed_box(&self) -> Option<[f32; 6]> {
+    fn glazed_box(&self) -> Option<[f32; 6]> {
         let mut bb = self.body_box()?;
         let (rear, front) = (bb[4] - bb[1] * 0.5, bb[4] + bb[1] * 0.5);
         let (mut lo, mut hi) = (rear, front);
@@ -34,6 +35,13 @@ impl VehicleType {
             bb[4] = (hi + lo) * 0.5;
         }
         Some(bb)
+    }
+}
+
+impl VehicleInstance {
+    /// Its type's box with the panes in (`VehicleType::glazed_box`), worked out once.
+    pub fn glazed_box(&self) -> Option<[f32; 6]> {
+        *self.glazed_box.get_or_init(|| self.ty.glazed_box())
     }
 }
 
