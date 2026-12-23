@@ -627,7 +627,7 @@ impl Traffic {
         .round()
         .max(0.0) as usize;
         // the cars that come into range again, where they have got to
-        self.wake_dormant(world, center, street_target);
+        self.wake_dormant(world, center);
         // the whole map's population: as dense as around the player, on every street the
         // map has shown so far (sleeping where the player is not)
         self.fill_map(center, street_target);
@@ -642,7 +642,7 @@ impl Traffic {
             }
             self.populate_kind(world, center, kind, target);
         }
-        self.populate_lan_centers(world, center, street_target);
+        self.populate_lan_centers(world, center);
         if !self.sim.initial {
             self.pull_out_parked(world, center);
             self.park_in(world, center);
@@ -894,7 +894,7 @@ impl Traffic {
     /// number asked for around each centre they have come near (the player's, and
     /// every other LAN player's apart from the others); one whose ground is not
     /// loaded stays asleep, and none wakes onto another (`admission::decide_batch`).
-    pub(super) fn wake_dormant(&mut self, world: &World, center: DVec3, target: usize) {
+    pub(super) fn wake_dormant(&mut self, world: &World, center: DVec3) {
         if self.sim.dormant.is_empty() || self.sim.mirror {
             return;
         }
@@ -1026,6 +1026,14 @@ impl Traffic {
             host.hof = b.hof.clone();
             b.timetable.install(&mut host, b.stops.first());
         }
+        // (a bus of the random traffic: a depot file for its displays, #3631)
+        let traffic_hof = bus
+            .is_none()
+            .then(|| self.traffic_bus_hof(world, &ty))
+            .flatten();
+        if traffic_hof.is_some() {
+            host.hof = traffic_hof.clone();
+        }
         // random paint scheme / advert (its number there for the scripts' {init})
         let scheme = match scheme {
             Some(s) => s,
@@ -1064,7 +1072,7 @@ impl Traffic {
         // (its renders, and those of the parts its `[couple_back]` chain couples to it, are
         // made by the view: `TrafficEvent::Spawned`)
         let (body_ty, trailers) = (ty.clone(), self.attach_trailers(&mut vehicle, scheme));
-        if !ty.model.text_textures.is_empty() || bus.is_some() {
+        if !ty.model.text_textures.is_empty() || bus.is_some() || traffic_hof.is_some() {
             vehicle.init_text_textures(&mut world.fonts.lock(), &|p| {
                 omsi_texture::decode_file(p)
                     .ok()
@@ -1082,6 +1090,9 @@ impl Traffic {
             });
         }
         let id = self.place_car(vehicle, kind, lane, s, ty, seed, scheme, id, speed, bus);
+        if let Some(h) = &traffic_hof {
+            self.show_service_trip(id, h);
+        }
         // (the road's caution from the first step, not only from the next frame's weather)
         if let Some(environment) = &self.script_environment {
             if let Some(car) = self.sim.cars.iter_mut().find(|c| c.id == id) {
@@ -1224,7 +1235,7 @@ impl Traffic {
 
     /// Street traffic around the other players of a LAN session too (host): each of them
     /// gets its own density-scaled share of cars where no other player's share lies already.
-    pub(super) fn populate_lan_centers(&mut self, world: &World, center: DVec3, target: usize) {
+    pub(super) fn populate_lan_centers(&mut self, world: &World, center: DVec3) {
         let density = self.street_density();
         let centers = self.sim.lan_centers.clone();
         let mut done = vec![center];

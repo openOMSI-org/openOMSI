@@ -50,9 +50,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android
+      # (this workflow never runs on a push to main: it reads the cache of release.yml's android job)
       - uses: Swatinem/rust-cache@v2
         with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          shared-key: android
+          save-if: false
       - uses: actions/setup-java@v6
         with:
           distribution: zulu
