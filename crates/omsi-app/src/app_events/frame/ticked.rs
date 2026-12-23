@@ -13,6 +13,8 @@ pub(crate) struct DrawnPose {
     uid: u64,
     sim: Vec<omsi_sim::tick::BodyPose>,
     drawn: Vec<omsi_sim::tick::BodyPose>,
+    /// Drawn from the replay, whose variables the bus has meanwhile.
+    replayed: bool,
 }
 
 impl App {
@@ -62,6 +64,7 @@ impl App {
     /// The player's bus as the frame shows it (`FRAME_AFTER`): between its last two ticks,
     /// into the scene and under the camera, then back where the simulation has it.
     pub(super) fn frame_player_view(&mut self, dt: f32) {
+        self.frame_replay();
         // a walker stepping into or out of the bus hears its cab by degrees
         let walker = self.foot_sound_amount(dt);
         omsi_audio::soundset::set_cab_amount(walker);
@@ -77,12 +80,28 @@ impl App {
     }
 
     pub(crate) fn player_to_drawn_pose(&mut self) -> Option<DrawnPose> {
+        if let (Some(p), Some(s)) = (self.player.as_mut(), self.cam.replay.showing.as_mut()) {
+            let (view, v) = (&mut s.view, &mut p.vehicle);
+            if view.vars.len() != v.state.vars.len() || view.bus.is_empty() {
+                return None;
+            }
+            let sim = omsi_sim::tick::poses_of(v);
+            omsi_sim::tick::put(v, &view.bus);
+            std::mem::swap(&mut v.state.vars, &mut view.vars);
+            return Some(DrawnPose {
+                uid: p.uid,
+                sim,
+                drawn: omsi_sim::tick::poses_of(v),
+                replayed: true,
+            });
+        }
         let p = self.player.as_mut().filter(|_| !self.paused)?;
         let (sim, drawn) = self.fixed_tick.to_drawn(&mut p.vehicle)?;
         Some(DrawnPose {
             uid: p.uid,
             sim,
             drawn,
+            replayed: false,
         })
     }
 
@@ -102,6 +121,9 @@ impl App {
             pose.filter(|d| d.uid == p.uid && omsi_sim::tick::poses_of(&p.vehicle) == d.drawn)
         {
             omsi_sim::tick::put(&mut p.vehicle, &d.sim);
+            if let (true, Some(s)) = (d.replayed, self.cam.replay.showing.as_mut()) {
+                std::mem::swap(&mut p.vehicle.state.vars, &mut s.view.vars);
+            }
         }
     }
 }
