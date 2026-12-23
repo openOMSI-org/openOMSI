@@ -8,6 +8,16 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Cinematic camera**: `Ctrl+F3` films your bus like a TV crew: static cameras beside the road ahead
+  that pan as the bus passes, low chase shots, and a slow orbit while it stands at a stop, with a
+  cut every few seconds. The cameras keep out of buildings and the ground.
+- **The police come to an accident**: *Call the police* now sends a police car. It sets off out of
+  sight, the traffic makes way for it, and it stops short of the scene with its hazard lights on.
+  The vehicles you hit stay where they are until it is done (about 45 seconds), then everybody
+  drives on; you may leave as soon as you have called. The car is the map's own police car where
+  its traffic has one, else the VW T3 police van of OMSI 2 (which has no siren sound and a blue
+  light that does not flash). Without either, or when no car can get there, the accident is
+  cleared as before. In LAN play every player sees the car the host sends.
 - **Minimum frame rate**: *Settings → Graphics → Display → Minimum frame rate* (Off, 30, 45, 50
   or 60 fps; Off by default, and then nothing changes). Under the rate you chose, the game lowers
   the costly graphics one step at a time while you drive - mirrors drawn less often, fewer light
@@ -66,8 +76,48 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   such buses they kept before when they start. A new setting, *Share my bus with other players*
   (on by default), lets you keep your own bus to yourself. See
   [Sharing and paid content](docs/MULTIPLAYER.md#sharing-and-paid-content).
+- **Vanilla and Vanilla+ draw faster**: the painted ground (roads and pavements painted on the
+  tiles) no longer shades the parts its paint leaves empty. The picture is the same; on an
+  RX 7900 XT a frame takes 5-20 % less time than in 0.3.62, most on graphics-bound machines.
+- **Pedestrians dress for the weather**: when the installed human models offer such variants,
+  people wear warm clothes at 15 °C or below, cold-weather clothes at 5 °C or below, rain clothes
+  while it rains and winter clothes in winter. Without such variants nothing changes.
+- **Traffic jams no longer pile up**: while the cars near you stand or crawl, fewer new cars are
+  added there, a lane takes no more once it is three quarters full, and jammed cars left behind out
+  of range disappear after a while. Traffic comes back once the jam clears.
+- **Phones: a light mode for slow chips** (*Light mode*: Auto, On, Off). On Auto, a phone that
+  cannot hold its frame rate gets it from the next drive: a lower render scale, cheaper roads and
+  decals, no sun shadows and a shorter view distance while driving. On a Mali-G57 phone the drive
+  went from about 9 to 29 fps. Fast phones are not touched.
+- **Android and iOS: sound without delay**: doors, buttons, horn and engine follow the touch; on
+  Android the game uses the system's low-latency audio output, on iOS sounds come about 30 ms
+  sooner. On an iPad or iPhone that cannot quite hold the frame limit, frames are evener, and an
+  iPad drives in landscape as phones do.
+- **Android (Google Play): the game's files go in `Android/data/<package>/files`**, where the
+  system no longer refuses textures copied from a computer. An existing install in `Android/media`
+  keeps working until it is moved (its `README.txt` says how).
 
 ### Fixes
+
+- **Emergency vehicles at red lights**: at junctions whose light hangs on a stop line path of its
+  own, as in Spandau, an ambulance with its siren on waited for green. It now crosses the red
+  carefully, as at the other junctions.
+- **Puddles reflect the scene again in Vanilla and Vanilla+**: since 0.3.60 the water on a wet road
+  showed only a flat sky colour, without the trees, buildings and vehicles around it.
+- **Rain on the bus glass looks like rain again in Vanilla and Vanilla+**: at rain quality Medium
+  and High the panes show small drops and runners again instead of big hollow rings; at Low the
+  bus's own rain texture stays, with drops a third the size.
+- **Mirrors**: with mirror refresh on Full, a mirror showing another mirror keeps its full rate,
+  and two mirrors in view no longer drop to a few frames a second (CW Iveco, MB O530). Mirrors no
+  longer stay blurry in the cab after a look from outside or from the passenger view.
+- **Glow of lights on DirectX 12**: lamps hidden behind a building, a bus or a tree no longer
+  shine through it as bright dots.
+- **F3 and F4 cameras are back to how they were before 0.3.62**: the F4 view is smooth and free
+  to move again.
+- **Grand Paris-Moulon: the SAE login works again**: after the driver PIN and VALIDER, the SAE goes
+  on to the service screen instead of jumping back to the first one.
+- **Android: no "app not responding" while a drive loads**, and a fix Google Play asked for
+  (intent redirection) is in.
 
 - **Online sessions no longer depend on Cloudflare's free quick tunnels alone**: when the address of
   a host's quick tunnel does not answer, as for everybody on 15 December 2026, the game opens a
@@ -97,6 +147,17 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   steering wheel at full strength while it was turned, and with the steering centred every bus's
   front bumps came through at 0.55. With the realistic model's developer flag, a rear wheel's
   kerb hit no longer kicks the steering wheel either.
+
+### Fixes
+
+- **A force feedback wheel no longer stays stiff after, or while, another window is in front, with
+  "Keep driving in the background" on**: Windows gives the wheel its own centring spring back when
+  the game's window loses the front, and the game, which keeps the wheel in that mode, never
+  switched it off again - a Logitech G29 stayed stiff until the game was restarted. The game now
+  takes the wheel again at once when its window loses the front, a tenth of a second, half a
+  second and two and a half seconds after that, and at once when it returns: centring off, its
+  steering force and shaking started again. A steering force stopped because the wheel had to be
+  taken again after a failed read is started again as well.
 
 ## 0.3.60
 

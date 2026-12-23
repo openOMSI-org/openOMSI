@@ -49,6 +49,8 @@ fn passenger_defaults(v: &mut Value) {
     v["passenger_connections"] = json!(false);
     v["passenger_transfer_percent"] = json!(20.0);
     v["passenger_hailing"] = json!(false);
+    v["passenger_hailing_requests"] = json!(false);
+    v["pax_need_sign"] = json!(false);
     v["passenger_full_bus_reaction"] = json!(false);
     v["pax_short_rides_stand"] = json!(false);
     v["pax_belongings"] = json!(true);

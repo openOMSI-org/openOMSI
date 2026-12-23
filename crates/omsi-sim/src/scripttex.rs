@@ -356,11 +356,16 @@ impl ScriptTexture {
         let (tw, th) = (w.next_power_of_two(), h.next_power_of_two());
         self.width = tw;
         self.height = th;
-        self.rgba = if (tw, th) == (w, h) {
-            rgba[..(w * h * 4) as usize].to_vec()
+        if (tw, th) == (w, h) {
+            let pixels = &rgba[..(w * h * 4) as usize];
+            if self.rgba.len() == pixels.len() {
+                self.rgba.copy_from_slice(pixels);
+            } else {
+                self.rgba = pixels.to_vec();
+            }
         } else {
-            resample(w, h, rgba, tw, th)
-        };
+            self.rgba = resample(w, h, rgba, tw, th);
+        }
         self.mipmaps = true;
         // the file replaces whatever was released at the old size
         self.pending = None;
@@ -506,6 +511,18 @@ mod tests {
             t.released_image().unwrap().3.as_slice(),
             &[5, 5, 5, 5, 1, 1, 1, 1]
         );
+    }
+
+    #[test]
+    fn switching_equal_sized_bitmaps_reuses_the_drawing_buffer() {
+        let mut t = ScriptTexture::new(4, 2);
+        t.load(4, 2, &[1; 32]);
+        t.unlock();
+        let allocation = t.rgba.as_ptr();
+        t.load(4, 2, &[2; 36]);
+        assert_eq!(allocation, t.rgba.as_ptr());
+        assert_eq!(t.take_upload(), Some(vec![2; 32]));
+        assert!(t.take_upload().is_none());
     }
 
     #[test]

@@ -135,6 +135,208 @@ fn traffic_pedals_drive_script_engine_load_and_braking() {
     assert!((0.0..=1.0).contains(&c.vehicle.physics.controls.brake));
 }
 
+#[test]
+fn bicycle_script_keeps_pedalling_at_cruise_but_not_when_braking() {
+    let mut f = Fixture::new();
+    let scripted = crate::timetable_run::tests::script_test_vehicle(
+        "{frame}\n(L.L.Throttle) (S.L.pedalling)\n(L.L.Brake) (S.L.brake_seen)\n{end}\n",
+        "Throttle\nBrake\npedalling\nbrake_seen\n",
+        "",
+    );
+    let ty = Arc::get_mut(&mut f.ty).unwrap();
+    ty.def.path = "Vehicles/TH_Fahrrad/TH_Fahrrad.ovh".into();
+    ty.def.mass = 0.3;
+    ty.program = scripted.ty.program.clone();
+    let lane = LaneBuilder::arc(DVec3::ZERO, 0.0, 1000.0, 0.0, 0.0, LaneKind::Street, 3.0);
+    let mut t = traffic(
+        &f,
+        Network {
+            lanes: vec![lane],
+            ..Default::default()
+        },
+    );
+    let id = add_car(&mut t, &f, 0, 10.0, 42, Some(0.0));
+    for _ in 0..40 {
+        t.advance(0.02, None);
+    }
+    let c = car(&t, id);
+    assert!(c.state.speed > 0.0);
+    assert!(c.vehicle.var("pedalling").unwrap() > 0.0);
+    assert_eq!(c.vehicle.var("brake_seen"), Some(0.0));
+
+    for _ in 0..960 {
+        t.advance(0.02, None);
+    }
+    let c = car(&t, id);
+    assert!((c.state.speed * 3.6 - 15.0).abs() < 0.1);
+    assert!(c.state.cmd.abs() < 0.01);
+    assert_eq!(c.vehicle.var("pedalling"), Some(0.85));
+
+    t.net.lanes[0].speed_limit_kmh = 3.0;
+    for _ in 0..10 {
+        t.advance(0.02, None);
+    }
+    let c = car(&t, id);
+    assert!(c.state.cmd < 0.0);
+    assert!(c.vehicle.physics.controls.brake > 0.0);
+    assert_eq!(c.vehicle.var("pedalling"), Some(0.0));
+    assert!(c.vehicle.var("brake_seen").unwrap() > 0.0);
+
+    for _ in 0..650 {
+        t.advance(0.02, None);
+    }
+    let c = car(&t, id);
+    assert!((0.05..1.7).contains(&c.state.speed));
+    assert!(c.state.cmd.abs() < 0.01);
+    assert_eq!(c.vehicle.var("pedalling"), Some(0.85));
+    assert_eq!(c.vehicle.var("brake_seen"), Some(0.0));
+
+    let stopped_bus = (
+        DVec3::new(0.0, f64::from(c.state.s + 14.0), 0.0),
+        0.0,
+        6.0,
+        1.25,
+        0.0,
+    );
+    for _ in 0..1000 {
+        t.advance(0.02, Some(stopped_bus));
+    }
+    let c = car(&t, id);
+    assert!(c.state.speed < 0.05 && c.state.held);
+    assert_eq!(c.vehicle.var("pedalling"), Some(0.0));
+    assert_eq!(c.vehicle.var("brake_seen"), Some(1.0));
+}
+
+#[test]
+fn bicycle_following_slower_vehicle_pedals_at_steady_speed_and_non_bicycle_does_not() {
+    let mut f = Fixture::new();
+    let scripted = crate::timetable_run::tests::script_test_vehicle(
+        "{frame}\n(L.L.Throttle) (S.L.pedalling)\n(L.L.Brake) (S.L.brake_seen)\n{end}\n",
+        "Throttle\nBrake\npedalling\nbrake_seen\n",
+        "",
+    );
+    let ty = Arc::get_mut(&mut f.ty).unwrap();
+    ty.def.path = "Vehicles/TH_Fahrrad/TH_Fahrrad.ovh".into();
+    ty.def.mass = 0.3;
+    ty.program = scripted.ty.program.clone();
+    let lane = LaneBuilder::arc(DVec3::ZERO, 0.0, 2000.0, 0.0, 0.0, LaneKind::Street, 3.0);
+    let mut t = traffic(
+        &f,
+        Network {
+            lanes: vec![lane],
+            ..Default::default()
+        },
+    );
+    // Lead cyclist capped at 12 km/h, follower capable of 20 km/h catching up and cruising behind.
+    let lead_id = add_car(&mut t, &f, 0, 50.0, 42, Some(12.0));
+    let follow_id = add_car(&mut t, &f, 0, 10.0, 47, Some(20.0));
+    t.cars
+        .iter_mut()
+        .find(|c| c.id == lead_id)
+        .unwrap()
+        .state
+        .max_speed_kmh = 12.0;
+    t.cars
+        .iter_mut()
+        .find(|c| c.id == follow_id)
+        .unwrap()
+        .state
+        .max_speed_kmh = 20.0;
+
+    let mut braked_while_closing = false;
+    let mut steady_ticks = 0usize;
+    let mut steady_pedalling = 0usize;
+    for tick in 0..2000 {
+        t.advance(0.02, None);
+        let c = car(&t, follow_id);
+        let thr = c.vehicle.var("pedalling").unwrap();
+        let brk = c.vehicle.var("brake_seen").unwrap();
+        assert!(
+            !(thr > 0.0 && brk > 0.0),
+            "tick {tick}: simultaneous throttle ({thr}) and brake ({brk}) at cmd={}",
+            c.state.cmd
+        );
+        if tick < 1000 && c.state.cmd < -0.02 {
+            assert_eq!(thr, 0.0);
+            braked_while_closing = true;
+        }
+        if tick >= 1400 {
+            steady_ticks += 1;
+            if thr == 0.85 && brk == 0.0 {
+                steady_pedalling += 1;
+            }
+        }
+    }
+    let follow = car(&t, follow_id);
+    assert!(braked_while_closing);
+    assert!((follow.state.speed * 3.6 - 12.0).abs() < 0.2);
+    assert_eq!(steady_pedalling, steady_ticks);
+
+    // Mild deceleration toward a stopped obstacle coasts and never pairs throttle with brake.
+    let lane_m = LaneBuilder::arc(DVec3::ZERO, 0.0, 400.0, 0.0, 0.0, LaneKind::Street, 3.0);
+    let mut tm = traffic(
+        &f,
+        Network {
+            lanes: vec![lane_m],
+            ..Default::default()
+        },
+    );
+    let mid = add_car(&mut tm, &f, 0, 10.0, 42, Some(15.0));
+    let obstacle = (DVec3::new(0.0, 110.0, 0.0), 0.0, 6.0, 1.25, 0.0);
+    let mut coasted_on_mild_approach = false;
+    let mut cruised_before_approach = false;
+    for tick in 0..1400 {
+        tm.advance(0.02, Some(obstacle));
+        let c = car(&tm, mid);
+        let thr = c.vehicle.var("pedalling").unwrap();
+        let brk = c.vehicle.var("brake_seen").unwrap();
+        assert!(
+            !(thr > 0.0 && brk > 0.0),
+            "approach tick {tick}: simultaneous throttle ({thr}) and brake ({brk}) at cmd={}",
+            c.state.cmd
+        );
+        if (300..=600).contains(&tick) && (c.state.speed * 3.6 - 15.0).abs() < 0.1 {
+            assert_eq!(thr, 0.85);
+            assert_eq!(brk, 0.0);
+            cruised_before_approach = true;
+        }
+        if c.state.cmd < -0.02 && c.state.cmd > -0.3 && c.state.speed > 1.0 {
+            assert_eq!(thr, 0.0);
+            assert!(brk > 0.0);
+            coasted_on_mild_approach = true;
+        }
+    }
+    assert!(cruised_before_approach);
+    assert!(coasted_on_mild_approach);
+
+    // Non-bicycle cruising on a free straight keeps the original near-zero throttle.
+    let mut car_fix = Fixture::new();
+    let car_ty = Arc::get_mut(&mut car_fix.ty).unwrap();
+    car_ty.def.path = "Vehicles/Sedan/sedan.ovh".into();
+    car_ty.def.mass = 1.2;
+    car_ty.program = scripted.ty.program.clone();
+    let lane2 = LaneBuilder::arc(DVec3::ZERO, 0.0, 2000.0, 0.0, 0.0, LaneKind::Street, 3.0);
+    let mut t2 = traffic(
+        &car_fix,
+        Network {
+            lanes: vec![lane2],
+            ..Default::default()
+        },
+    );
+    let car_id = add_car(&mut t2, &car_fix, 0, 10.0, 42, Some(50.0));
+    for _ in 0..800 {
+        t2.advance(0.02, None);
+    }
+    let sedan = car(&t2, car_id);
+    assert!(!sedan.state.is_bicycle);
+    assert!(sedan.state.speed > 10.0);
+    assert!(
+        sedan.vehicle.var("pedalling").unwrap() < 0.05,
+        "non-bicycle cruise throttle should remain near zero, got {:?}",
+        sedan.vehicle.var("pedalling")
+    );
+}
+
 /// 120 m north, a right turn of radius `r` over 90°, 200 m east.
 pub(super) fn turn(r: f64) -> Network {
     let a = LaneBuilder::arc(DVec3::ZERO, 0.0, 120.0, 0.0, 0.0, LaneKind::Street, 3.0);
@@ -260,7 +462,7 @@ fn block(center: DVec2, half: DVec2, heading: f64) -> crate::collision::Obb {
     }
 }
 
-fn with_scenery(t: &mut TrafficSim, boxes: &[crate::collision::Obb]) {
+pub(super) fn with_scenery(t: &mut TrafficSim, boxes: &[crate::collision::Obb]) {
     let mut world = crate::collision::CollisionWorld::default();
     for b in boxes {
         world.add(*b);
@@ -747,7 +949,7 @@ fn a_car_pushed_by_the_bus_never_gains_more_than_the_bus_gave() {
     let along = |t: &TrafficSim| (car(t, id).vehicle.position - start).truncate().dot(d);
     // the bus is a body coasting at 4 m/s with its front against the car's back
     let (mut bus_v, mut bus_at, dt) = (4.0f64, 0.0f64, 0.02f32);
-    let (mut energy, mut car_v, mut fastest) = (0.5 * bus_mass * bus_v * bus_v, 0.0f64, 0.0f64);
+    let (mut energy, mut fastest) = (0.5 * bus_mass * bus_v * bus_v, 0.0f64);
     let mut touching = false;
     for _ in 0..400 {
         let at = along(&t);
@@ -775,7 +977,7 @@ fn a_car_pushed_by_the_bus_never_gains_more_than_the_bus_gave() {
         t.advance(dt, None);
         let now = along(&t);
         bus_at = (bus_at + bus_v * dt as f64).min(now);
-        car_v = (now - at) / dt as f64;
+        let car_v = (now - at) / dt as f64;
         fastest = fastest.max(car_v);
         // a blow only ever takes motion away from the pair (and friction more)
         let after = 0.5 * bus_mass * bus_v * bus_v + 0.5 * car_mass * car_v * car_v;

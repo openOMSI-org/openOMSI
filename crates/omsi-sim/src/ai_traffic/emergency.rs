@@ -799,8 +799,8 @@ impl TrafficSim {
             return light;
         };
         let Some(r) = self.emergency.reservations.iter_mut().find(|r| {
-            (r.owner == id && r.movement.contains(&lane))
-                || (r.leaders.contains(&id) && r.group.binary_search(&lane).is_ok())
+            // (the light may be on a stop line's own path, before the movement)
+            (r.owner == id || r.leaders.contains(&id)) && r.group.binary_search(&lane).is_ok()
         }) else {
             return light;
         };
@@ -970,7 +970,7 @@ impl TrafficSim {
             if let Some(what) = self.ghost_blocked(
                 i,
                 &|d| hyp.way_point(net, d),
-                len + 1.0,
+                (len + 1.0, 1.0),
                 &ts.feet,
                 &skip,
                 &parked,
@@ -1019,7 +1019,7 @@ impl TrafficSim {
     }
 
     /// The parked cars beside car `i`'s way within `len` m of its origin, as boxes.
-    fn parked_along(&self, i: usize, len: f32) -> Vec<Obb> {
+    pub(super) fn parked_along(&self, i: usize, len: f32) -> Vec<Obb> {
         let way = self.way_lanes(&self.cars[i].state, len);
         self.parked_on_way(&way, -6.0, len + 6.0)
             .map(|(l, s, lat, _)| {
@@ -1080,7 +1080,14 @@ impl TrafficSim {
             hyp.lateral_ramp = (st.lateral, off, st.odometer, len);
             let net = &self.net;
             if self
-                .ghost_blocked(i, &|d| hyp.way_point(net, d), len, &ts.feet, &[], &[])
+                .ghost_blocked(
+                    i,
+                    &|d| hyp.way_point(net, d),
+                    (len, 1.0),
+                    &ts.feet,
+                    &[],
+                    &[],
+                )
                 .is_some()
             {
                 return false;

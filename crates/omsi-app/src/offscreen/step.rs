@@ -1048,6 +1048,7 @@ impl Offscreen<'_> {
                     d.next_stop,
                 ))
             }));
+            steps::set_human_clothing_conditions(h, world, &self.run_clock, Some(&self.weather));
             let took = steps::tick_humans(
                 h,
                 &mut sim_view.people,

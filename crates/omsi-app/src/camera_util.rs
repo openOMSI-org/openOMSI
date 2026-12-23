@@ -238,6 +238,8 @@ pub(crate) enum MirrorPick<'a> {
 pub(crate) struct MirrorDraw {
     /// Mirrors in the picture, the ones the refresh rate is shared between.
     pub(crate) seen: usize,
+    /// Pictures a round of them takes, with the mirrors they show.
+    pub(crate) planned: usize,
     /// Mirror pictures actually retaken by this call.
     pub(crate) drawn: usize,
 }
@@ -521,6 +523,7 @@ pub(crate) fn render_mirrors(
     }
     MirrorDraw {
         seen: seen.len(),
+        planned: plan.len(),
         drawn: batch.len(),
     }
 }
@@ -547,7 +550,7 @@ fn apply_mirror_tiers(
     on_screen: &[(usize, f32)],
     lighting: &mut omsi_render::Lighting,
 ) {
-    // No primary measurement -> no resize (see `mirror_desired_tier`).
+    // No primary measurement -> no shrink (see `mirror_desired_tier`).
     let ceiling = world.settings.mirror_size().clamp(64, 2048);
     let mut tier_below = world.mirror_tier_below.lock();
     for &i in draw {
@@ -582,7 +585,7 @@ fn apply_mirror_tiers(
             }
         };
         let mut primary_need: Option<f32> = None;
-        let mut consider = |slot: &mut Option<f32>, m: Option<f32>| {
+        let consider = |slot: &mut Option<f32>, m: Option<f32>| {
             if let Some(m) = m.filter(|m| *m > 0.0) {
                 *slot = Some(slot.map_or(m, |x: f32| x.max(m)));
             }

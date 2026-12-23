@@ -153,6 +153,7 @@ mod app_events;
 #[rustfmt::skip]
 mod bus_service;
 mod camera_util;
+mod cinematic;
 // the game controllers, their mappings and force feedback (`omsi-input`), at their old paths
 use omsi_input::{controllers, gamepad_profile, hpattern};
 mod cli;
@@ -567,7 +568,7 @@ pub(crate) fn make_app(mut args: Args, server_cfg: Option<server::ServerCfg>) ->
     // the window's simulation beside the picture or inline, for the whole session (an
     // offscreen run - a dedicated server, a picture - steps inline and never asks)
     if args.offscreen.is_none() {
-        let sim_thread = omsi_sim::sim_thread::set_enabled(settings::Settings::load().sim_thread);
+        let sim_thread = omsi_sim::sim_thread::set_enabled({ let s = settings::Settings::load(); s.sim_thread || s.light() });
         log::info!("sim thread: {}", if sim_thread { "the AI traffic, the people and the scenery scripts step beside the picture" } else { "off: every step on the main thread" });
     }
     let _lan_status = lan::StatusFileGuard;
@@ -774,6 +775,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             mirror_budget: 1.0,
             mirror_dt: 0.0,
             mirrors_seen: 2,
+            mirrors_planned: 2,
             mirrors_drawn: 0,
             mirror_panel_cams: Vec::new(),
             frozen_mirrors: None,
@@ -928,7 +930,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             zoom_hold: Default::default(),
             cam_zooms: Default::default(),
             orbit: ORBIT_DEFAULT,
-            map_camera: None,
+            cinema: None,
         },
         ui,
         perf: PerfState::new(input_script, fps_t),

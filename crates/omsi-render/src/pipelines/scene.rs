@@ -22,6 +22,7 @@ pub(crate) struct SceneBase {
     /// The mip bias a road surface samples its texture with, from the player's anisotropic
     /// setting (`road_mip_bias`).
     road_mip_bias: f64,
+    light: bool,
     pub(crate) trees: &'static [(&'static str, f64)],
 }
 
@@ -247,6 +248,7 @@ impl SceneBase {
             vertex_layout,
             bias,
             road_mip_bias: road_mip_bias(options.anisotropy),
+            light: options.light,
             trees: if options.detailed_trees
                 && !GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed)
             {
@@ -503,6 +505,8 @@ impl SceneBase {
             f,
             if kind == PIPE_SURFACE_DEPTH {
                 "fs_surface_depth"
+            } else if kind == PIPE_BLEND_NO_WRITE && fs == "fs_main" && self.light {
+                "fs_cheap_blend"
             } else {
                 fs
             },
@@ -511,7 +515,7 @@ impl SceneBase {
             cull,
             if surface { self.bias } else { 0 },
             kind == PIPE_ALPHA_TEST,
-            kind == PIPE_TERRAIN_PAINT && fs.starts_with("fs_enhanced"),
+            kind == PIPE_TERRAIN_PAINT && fs != "fs_surface_depth",
             !no_pbr,
             dirt,
             samples,

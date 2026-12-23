@@ -162,6 +162,11 @@ pub(crate) struct PerfState {
     pub(crate) shot: Option<(PathBuf, bool)>,
     pub(crate) frames: u32,
     pub(crate) fps_t: Instant,
+    /// The limiter's last frame boundary and the time chosen to present that frame.
+    pub(crate) frame_deadline: Option<(Instant, std::time::Duration)>,
+    pub(crate) present_at: Option<Instant>,
+    /// One bit for each of the last eight capped frames with little time left after present.
+    tight_frames: u8,
     /// What the log has said (see applog.rs).
     pub(crate) log_state: crate::applog::LogState,
     /// Frames longer than 50 ms (stutters) and the worst frame, for the exit summary.
@@ -174,6 +179,8 @@ pub(crate) struct PerfState {
     pub(crate) governor: (f32, u32, f32),
     /// Readings in a row at the smallest render scale still waiting for the card.
     pub(crate) governor_low: u32,
+    /// Readings in a row under the frame limit (two: the screen at its fastest, see `frame_pace`).
+    pub(crate) under_limit: u8,
     /// Cumulative presentation wait at the previous frame, independent of OMSI_PROFILE.
     pub(crate) governor_wait_prev: f64,
     /// OMSI_PROFILE: the first frame of play (the map loaded), which the warm-up counts from.
@@ -203,7 +210,43 @@ pub(crate) struct PerfState {
     pub(crate) min_fps: crate::min_fps::MinFps,
 }
 
+#[test]
+fn presentation_slack_recovers_and_resets() {
+    let mut perf = PerfState::new(Vec::new(), Instant::now());
+    let tight = Some(std::time::Duration::from_micros(499));
+    let spare = Some(std::time::Duration::from_micros(500));
+    for i in 1..=8 {
+        perf.record_slack(tight);
+        assert_eq!(perf.short_on_time(), i >= 4);
+    }
+    for i in 1..=5 {
+        perf.record_slack(spare);
+        assert_eq!(perf.short_on_time(), i <= 4);
+    }
+    for _ in 0..4 {
+        perf.record_slack(tight);
+    }
+    assert!(perf.short_on_time());
+    perf.record_slack(None);
+    assert!(!perf.short_on_time());
+}
+
 impl PerfState {
+    /// With less than half of the 1 ms present reserve left on at least
+    /// four of eight frames, keep the CPU and GPU running in parallel.
+    pub(crate) fn short_on_time(&self) -> bool {
+        self.tight_frames.count_ones() >= 4
+    }
+
+    /// Sample the time left *after* present, even when skipping the GPU
+    /// wait. Once spare time returns, resume spacing finished pictures.
+    pub(crate) fn record_slack(&mut self, remaining: Option<std::time::Duration>) {
+        self.tight_frames = match remaining {
+            Some(left) => (self.tight_frames << 1) | u8::from(left.as_micros() < 500),
+            None => 0,
+        };
+    }
+
     /// Nothing measured yet: the `OMSI_INPUT` script to play and when the frame count began.
     pub(crate) fn new(input_script: Vec<(f32, String)>, fps_t: Instant) -> PerfState {
         PerfState {
@@ -218,12 +261,16 @@ impl PerfState {
             shot: None,
             frames: 0,
             fps_t,
+            frame_deadline: None,
+            present_at: None,
+            tight_frames: 0,
             log_state: Default::default(),
             spikes: 0,
             stutter_logged: None,
             worst_ms: 0.0,
             governor: (0.0, 0, 0.0),
             governor_low: 0,
+            under_limit: 0,
             governor_wait_prev: 0.0,
             play_started: None,
             cpu_mark: None,
@@ -265,6 +312,7 @@ pub(crate) struct GfxState {
     /// The frame time the mirrors' count a frame follows (see `mirror_updates`).
     pub(crate) mirror_dt: f32,
     pub(crate) mirrors_seen: usize,
+    pub(crate) mirrors_planned: usize,
     /// Mirror pictures the last redraw took, for the performance details line.
     pub(crate) mirrors_drawn: usize,
     /// The mirrors the panels show, drawn every frame (kept for its room).
@@ -347,11 +395,9 @@ pub(crate) struct ViewState {
     /// look), and its field of view there (None: the camera's own or the setting's).
     pub(crate) view_yaw: f32,
     pub(crate) view_fov: Option<f32>,
-    /// The F4 map camera position, kept across frames so it survives the outside-camera
-    /// rebuild in `camera_look`. Set by `view_set_map`, cleared when the player moves the
-    /// outside camera (WASD, mouse, Home).
-    pub(crate) map_camera: Option<Camera>,
     pub(crate) orbit: f32,
+    /// The cinematic camera, while it films the bus from the outside view.
+    pub(crate) cinema: Option<crate::cinematic::Director>,
 }
 
 /// What the player's hands and head do: the keys and buttons held, the cursor, mouse and

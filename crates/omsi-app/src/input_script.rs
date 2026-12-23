@@ -939,8 +939,8 @@ impl App {
                 .filter(|s| s.id.starts_with("give_change_"))
                 .find(|s| bound!(s.id))
                 .and_then(|s| omsi_input::shortcuts::change_value(s.id));
-            let cabin = bound!("cabin_temperature");
-            self.shortcut_services(change, cabin);
+            let (cabin, wave) = (bound!("cabin_temperature"), bound!("wave"));
+            self.shortcut_services(change, cabin, wave);
             // I by default: every saloon light circuit of the bus at once (OMSI has a
             // key for each: 7, 8, 9 - see Player::toggle_saloon_lights).
             if self.view != "free"
@@ -955,23 +955,24 @@ impl App {
             // (F1-F4 where keyboard.cfg has no view keys; a key the player gave to
             // something else, or a view key moved elsewhere, leaves them alone, #701)
             match code {
-                // (the same actions as a controller's or the plugins' view keys: F4 sets the
-                // map camera, the others leave it - `game_action`)
                 _ if bound!("view_driver") && self.input.key_left_free(code, "view_set_driver") => {
-                    self.game_action("view_set_driver");
+                    self.view = "driver".into()
                 }
                 _ if bound!("view_passenger")
                     && self.input.key_left_free(code, "view_set_passenger") =>
                 {
-                    self.game_action("view_set_passenger");
+                    self.view = "pax".into()
                 }
                 _ if bound!("view_outside")
                     && self.input.key_left_free(code, "view_set_outside") =>
                 {
                     self.game_action("view_set_outside");
                 }
+                _ if bound!("view_cinematic") && free!() => drop(self.game_action("view_cinema")),
                 _ if bound!("view_free") && self.input.key_left_free(code, "view_set_map") => {
-                    self.game_action("view_set_map");
+                    // the free camera starts where the current view is looking
+                    self.view = "free".into();
+                    self.cam.ego = false;
                 }
                 _ if bound!("service") && free!() => {
                     // Shift+U: toggle a bus's service state by itself (start a shut

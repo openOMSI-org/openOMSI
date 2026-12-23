@@ -2334,12 +2334,6 @@ fn a_queue_spreads_over_the_ways_on() {
 fn a_crossing_runs_the_program_the_time_of_day_calls_for() {
     use crate::traffic::{Aspect, LightProgram, TimedProgram, TrafficLightController};
     // (green 20 s, red the rest of the 40 s cycle; the rush hour's green is 40 of 60)
-    let day = LightProgram::from_parts(
-        vec![(vec![(6, 20.0), (0, 0.0)], None)],
-        Some(40.0),
-        &[],
-        &[],
-    );
     let rush = LightProgram::from_parts(
         vec![(vec![(6, 40.0), (0, 0.0)], None)],
         Some(60.0),

@@ -16,6 +16,7 @@ pub(super) fn boarding(ty: &Arc<HumanType>, id: u32, task: Task) -> Person {
         id,
         ty: ty.clone(),
         variant: 0,
+        base_variant: 0,
         position: DVec3::ZERO,
         heading: 0.0,
         lheading: 0.0,
