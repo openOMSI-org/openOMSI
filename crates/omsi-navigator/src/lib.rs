@@ -158,12 +158,6 @@ const ON_TIME: Color = Color::rgba(110, 200, 120, 1.0);
 const WARN: Color = Color::rgba(235, 170, 60, 1.0);
 const STOP_REQUEST: Color = Color::hex(0xF0A030);
 
-pub fn stop_requested(vehicle: &omsi_sim::vehicle::VehicleInstance) -> bool {
-    ["haltewunsch", "haltewunschlampe"]
-        .iter()
-        .any(|name| vehicle.var(name).is_some_and(|v| v > 0.5))
-}
-
 fn stop_request_icon(
     ui: &mut Painter,
     atlas: &mut Atlas,

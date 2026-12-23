@@ -1349,7 +1349,7 @@ fn info_line(
             format!("{:.0}", u.speed_limit(v))
         });
         // a stop asked for, as OMSI's Shift+Z overlay says (#1767: seen from outside too)
-        data.stop_requested = crate::navigator::stop_requested(&p.vehicle);
+        data.stop_requested = p.vehicle.stop_requested();
         data.distance = Some(distance_driven(metres));
         // the bus's whole mileage, as OMSI's Shift+Z overlay reads it ("Mileometer", the
         // `kmcounter_*` the cockpit shows, whole kilometres and the metres of the fraction)
