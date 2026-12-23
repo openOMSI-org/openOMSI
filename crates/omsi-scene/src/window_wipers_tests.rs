@@ -38,6 +38,15 @@ fn the_panes_are_repainted_in_turn_not_all_in_one_frame() {
 }
 
 #[test]
+fn a_pane_hidden_at_its_turn_is_encoded_when_it_shows_even_while_paused() {
+    let mut due = false;
+    assert!(!take_mask_turn(&mut due, true, false));
+    assert!(!take_mask_turn(&mut due, false, false));
+    assert!(take_mask_turn(&mut due, false, true));
+    assert!(!take_mask_turn(&mut due, false, true));
+}
+
+#[test]
 fn sweep_edges_have_partial_coverage_without_a_shared_diagonal_seam() {
     let a = Vec3::ZERO;
     let b = Vec3::Z;

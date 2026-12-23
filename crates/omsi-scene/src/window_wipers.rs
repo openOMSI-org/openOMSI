@@ -96,6 +96,7 @@ struct Film {
     drops_texture: TextureId,
     paint_phase: f32,
     mask_phase: f32,
+    mask_due: bool,
     paint_due: bool,
     painted: bool,
     pending: Option<std::sync::mpsc::Receiver<(Canvas, bool)>>,
@@ -364,6 +365,7 @@ impl WindowWipers {
                         drops_texture,
                         paint_phase: 1.0,
                         mask_phase: 1.0,
+                        mask_due: false,
                         paint_due: false,
                         painted: false,
                         pending: None,
@@ -488,7 +490,7 @@ impl WindowWipers {
             film.local = false;
             film.enc_key = None;
             // (due at once, paused or not: the cleared pane shows without waiting a repaint)
-            film.mask_phase += 1.0; // (keeps the panes' turns: see `first_paint_phase`)
+            film.mask_due = true;
         }
     }
 
@@ -771,13 +773,13 @@ impl WindowWipers {
             // (at every rain quality: at 15 the clean glass trailed the blade by centimetres)
             // Skipped frames lose nothing: `local` stays set and a stale key stays
             // different, so the next due frame writes all that changed since.
-            let encode = repaint_due(&mut film.mask_phase, dt, MASK_EVERY);
+            let turn = repaint_due(&mut film.mask_phase, dt, MASK_EVERY);
+            let encode = take_mask_turn(&mut film.mask_due, turn, film_visible);
             let uniform_key = (!film.local).then_some((
                 (film.unwiped * 255.0).round() as u8,
                 encode_wetness(film.unwiped),
             ));
-            if film_visible
-                && encode
+            if encode
                 && (film.local || previous_wetness != film.unwiped || film.enc_key != uniform_key)
             {
                 let key = if film.local { None } else { uniform_key };
@@ -997,6 +999,13 @@ fn repaint_due(phase: &mut f32, dt: f32, every: f32) -> bool {
         *phase %= 1.0;
     }
     due
+}
+
+/// Whether a pane's mask is encoded now. A hidden pane keeps its turn until it is shown, be
+/// that while the game is paused and no turn comes.
+fn take_mask_turn(due: &mut bool, turn: bool, visible: bool) -> bool {
+    *due |= turn;
+    visible && std::mem::take(due)
 }
 
 // A signed inverse width selects X/Z for the front or Y/Z for a side pane.
