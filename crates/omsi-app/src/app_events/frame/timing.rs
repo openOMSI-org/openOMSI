@@ -226,6 +226,9 @@ impl App {
         let fps = self.perf.governor.1 as f32 / self.perf.governor.0;
         let wait_share = self.perf.governor.2 / self.perf.governor.0;
         self.perf.governor = (0.0, 0, 0.0);
+        if crate::memory::short_of_memory() {
+            crate::memory::system_short_of_memory(Some(self));
+        }
         // (once two readings fall short of the limit, they stay so for the drive)
         if self.perf.under_limit < 2 {
             // (the limit `frame_pace` keeps to)
@@ -308,7 +311,9 @@ impl App {
             } else {
                 0
             };
-            if step > 0.0 && ups < UP_NEEDED.load(Relaxed) {
+            // (a hot phone's lower limit is there to cool it, not for a larger picture)
+            let hot = limit != self.settings.max_fps;
+            if step > 0.0 && (hot || ups < UP_NEEDED.load(Relaxed)) {
                 step = 0.0;
             }
             UP_READINGS.store(if step > 0.0 { 0 } else { ups }, Relaxed);

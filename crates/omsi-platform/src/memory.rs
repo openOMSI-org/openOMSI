@@ -84,6 +84,28 @@ pub fn available_memory() -> Option<u64> {
     }
 }
 
+/// Android is about to end apps for want of memory: since Android 14 it no longer says so.
+/// At most once a minute, the time what was given up needs to show.
+pub fn short_of_memory() -> bool {
+    static TOLD: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+    let mut told = TOLD.lock().unwrap_or_else(|e| e.into_inner());
+    if !cfg!(target_os = "android") || told.is_some_and(|t| t.elapsed().as_secs() < 60) {
+        return false;
+    }
+    let (Some(free), Some(all)) = (available_memory(), physical_memory()) else {
+        return false;
+    };
+    let short = nearly_full(free, all);
+    if short {
+        *told = Some(std::time::Instant::now());
+    }
+    short
+}
+
+fn nearly_full(available: u64, physical: u64) -> bool {
+    available < physical / 12
+}
+
 /// Bytes of memory this process holds in RAM (its resident set, `VmRSS`). Linux and Android
 /// only; None elsewhere.
 pub fn process_memory() -> Option<u64> {
@@ -147,6 +169,13 @@ pub fn release_free_memory() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_phone_with_a_quarter_free_is_not_short() {
+        let gb = 1 << 30;
+        assert!(!super::nearly_full(gb * 3 / 2, 6 * gb));
+        assert!(super::nearly_full(gb / 3, 6 * gb));
+    }
+
     #[test]
     fn proc_fields_are_read_in_kb() {
         let meminfo =

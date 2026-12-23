@@ -1,8 +1,8 @@
 //! What the machine has and gives back: physical memory, the texture budget, and returning freed memory to the system.
 
 use super::*;
-pub use omsi_platform::memory::release_free_memory;
 pub(crate) use omsi_platform::memory::{available_memory, physical_memory, process_memory};
+pub use omsi_platform::memory::{release_free_memory, short_of_memory};
 
 pub(crate) use omsi_scene::memory_recovery::{
     keep_texture_budget_while_loading, react_to_out_of_memory,
