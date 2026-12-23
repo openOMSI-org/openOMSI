@@ -4271,6 +4271,8 @@
 "How many of the passengers who could change to another line do so. Normally 20%": "Probabilidade para ligações elegíveis; predefinição de 20%"
 "People at a stop raise a hand when their bus comes. Needs the natural passenger animations": "Animação visual opcional; requer animações naturais compatíveis"
 "Passengers signal approaching buses": "Passageiros fazem sinal aos autocarros"
+"Signal only at request stops": "Fazer sinal apenas em paragens a pedido"
+"Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve": "Ninguém faz sinal onde o autocarro para de qualquer forma: a primeira e a última paragem da viagem e as que o horário serve sempre"
 "Multiplayer...": "Multijogador..."
 "Connection code or server address": "Código de ligação ou endereço do servidor"
 "Paste connection code": "Colar código de ligação"

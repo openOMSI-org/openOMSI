@@ -1010,33 +1010,33 @@ impl App {
         if (in_own || inside.is_none()) && self.walk_to_rear_cab(pos) {
             return;
         }
-        // inside a bus: the wheel of the own bus by the driver's place, else the free seat
-        // nearest by
+        // inside a bus: the place one looks at, the wheel of the own bus among the seats
         if let Some((bus, _)) = inside {
-            if bus == BusId::Player {
-                let stand = self.player.as_ref().and_then(|p| {
-                    self.session.humans.as_mut().and_then(|h| {
-                        h.driver_stand(&p.vehicle)
-                            .and_then(|l| h.vehicle_cabin_world(&p.vehicle, l))
-                    })
-                });
-                if stand
-                    .map(|s| (s - pos).truncate().length() < 2.5)
-                    .unwrap_or(true)
-                {
+            use omsi_sim::people::seat_look::{Look, Place};
+            let Some(f) = self.session.on_foot.as_ref() else {
+                return;
+            };
+            let eye = f.eye.unwrap_or(pos + DVec3::Z * 1.62);
+            let look = Look::new(eye, f.yaw as f64, f.pitch as f64);
+            let own = self.player.as_ref().filter(|_| bus == BusId::Player);
+            let Some(h) = self.session.humans.as_mut() else {
+                return;
+            };
+            // (without a cabin to go by, the wheel is where they stand)
+            let wheel = own.map(|p| {
+                h.driver_floor(&p.vehicle)
+                    .and_then(|floor| h.vehicle_cabin_world(&p.vehicle, floor))
+                    .unwrap_or(pos)
+            });
+            // (any bus: the own, a timetable bus, another player's)
+            match h.place_looked_at(bus, pos, look, wheel, 2.5) {
+                Some(Place::Wheel) => {
                     if let Some(p) = self.player.as_mut() {
                         seat_in_cab(p, None);
                     }
                     self.sit_at_the_wheel();
-                    return;
                 }
-            }
-            let Some(h) = self.session.humans.as_ref() else {
-                return;
-            };
-            // (any bus: the own, a timetable bus, another player's)
-            match h.seat_nearest(bus, pos, 2.5) {
-                Some(k) => {
+                Some(Place::Seat(k)) => {
                     let f = self.session.on_foot.as_mut().unwrap();
                     f.seat = Some((bus, k));
                     f.inside = None;

@@ -21,7 +21,7 @@ fn reflection_preserves_clearance_at_any_height_grade_and_floating_origin() {
 #[test]
 #[ignore = "requires a graphics adapter; checks transparent window reflection depth"]
 fn glass_hit_depth_preserves_receiver_depth_across_resizes() {
-    let mut r = test_renderer(4);
+    let mut r = test_renderer(4, false);
     let mut scene = r.new_scene();
     let back = test_material(
         &r,
@@ -108,7 +108,7 @@ fn glass_hit_depth_preserves_receiver_depth_across_resizes() {
     }
 }
 
-fn test_renderer(msaa: u32) -> Renderer {
+fn test_renderer(msaa: u32, no_enhanced: bool) -> Renderer {
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
     pollster::block_on(Renderer::new_with(
         &instance,
@@ -116,6 +116,7 @@ fn test_renderer(msaa: u32) -> Renderer {
         Some(wgpu::TextureFormat::Rgba8UnormSrgb),
         RenderOptions {
             msaa,
+            no_enhanced,
             ssao: false,
             fxaa: false,
             shadow_size: 1024,
@@ -196,10 +197,77 @@ fn image_difference(a: &[u8], b: &[u8]) -> u64 {
 }
 
 #[test]
+fn a_game_opened_without_enhanced_still_traces_its_puddles() {
+    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+    descriptor.backends = wgpu::Backends::NOOP;
+    descriptor.backend_options.noop = wgpu::NoopBackendOptions { enable: true };
+    let instance = wgpu::Instance::new(descriptor);
+    let mut r = pollster::block_on(Renderer::new_with(
+        &instance,
+        None,
+        Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+        RenderOptions {
+            msaa: 1,
+            no_enhanced: true,
+            ssao: false,
+            shadow_size: 256,
+            ..Default::default()
+        },
+    ))
+    .unwrap();
+    assert!(r.tone.probe.is_none());
+    let mut scene = r.new_scene();
+    let road = test_material(
+        &r,
+        &mut scene,
+        [0.25, 0.25, 0.25, 1.0],
+        false,
+        1.0,
+        MaterialExtra::default(),
+    );
+    test_quad(
+        &r,
+        &mut scene,
+        [
+            [-20.0, 0.0, 0.0],
+            [20.0, 0.0, 0.0],
+            [20.0, 30.0, 0.0],
+            [-20.0, 30.0, 0.0],
+        ],
+        Vec3::Z,
+        road,
+    );
+    let camera = Camera {
+        position: DVec3::new(0.0, 0.0, 2.0),
+        yaw: 0.0,
+        pitch: -10.0,
+        roll: 0.0,
+        fov_deg: 70.0,
+        near: 0.1,
+        far: 100.0,
+    };
+    for classic in [true, false] {
+        r.targets.hdr_targets.clear();
+        let lighting = Lighting {
+            classic,
+            wetness: 1.0,
+            shadows: false,
+            ..Default::default()
+        };
+        r.render_to_image(&mut scene, 64, 64, &camera, &lighting)
+            .unwrap();
+        assert!(
+            r.targets.hdr_targets[&(64, 64)].puddles.is_some(),
+            "no reflections, classic={classic}"
+        );
+    }
+}
+
+#[test]
 #[ignore = "requires a graphics adapter; renders wet roads through bus glass"]
 fn wet_scene_reflections_survive_bus_glass_in_every_graphics_mode() {
-    for msaa in [1, 4] {
-        let mut r = test_renderer(msaa);
+    for (msaa, no_enhanced) in [(1, true), (4, true), (1, false), (4, false)] {
+        let mut r = test_renderer(msaa, no_enhanced);
         let mut scene = r.new_scene();
         let road = test_material(
             &r,
@@ -298,6 +366,9 @@ fn wet_scene_reflections_survive_bus_glass_in_every_graphics_mode() {
             far: 100.0,
         };
         for (enhanced, classic) in [(false, true), (false, false), (true, false)] {
+            if enhanced && no_enhanced {
+                continue;
+            }
             let lighting = Lighting {
                 enhanced,
                 classic,
@@ -327,7 +398,7 @@ fn wet_scene_reflections_survive_bus_glass_in_every_graphics_mode() {
                     .sum();
                 assert!(
                     red_change > 1000,
-                    "missing reflection: {red_change}; MSAA={msaa}, enhanced={enhanced}, classic={classic}, glass={glass}"
+                    "missing reflection: {red_change}; MSAA={msaa}, no_enhanced={no_enhanced}, enhanced={enhanced}, classic={classic}, glass={glass}"
                 );
                 reflection.push(red_change);
             }
@@ -547,7 +618,7 @@ fn vehicle_capture_splits_shared_batches_without_drawing_ai_entries() {
 #[test]
 #[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
 fn pools_seen_flat_are_no_dark_stains() {
-    let mut r = test_renderer(1);
+    let mut r = test_renderer(1, false);
     let mut scene = r.new_scene();
     let plain = MaterialExtra::default();
     let road = test_material(&r, &mut scene, [0.45, 0.45, 0.45, 1.0], false, 1.0, plain);
@@ -601,7 +672,7 @@ fn pools_seen_flat_are_no_dark_stains() {
 #[test]
 #[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
 fn a_see_through_part_of_a_painted_body_is_glass() {
-    let mut r = test_renderer(1);
+    let mut r = test_renderer(1, false);
     let mut scene = r.new_scene();
     let mut texture = |rgba: [u8; 4]| {
         let image = omsi_texture::Image {

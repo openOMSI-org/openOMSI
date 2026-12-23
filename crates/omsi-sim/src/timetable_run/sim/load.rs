@@ -644,6 +644,20 @@ impl ScheduleSim {
         (of(&[1, 4]), of(&[3]), holds)
     }
 
+    /// The stops the trip `name` leaving at `departure` serves whoever wants them or not: its
+    /// first and last, and those its timetable marks so (`special_stops`).
+    pub fn stops_anyway(&self, name: &str, departure: f64) -> Vec<i64> {
+        let Some(i) = self.departures.iter().position(|d| {
+            (d.time - departure).abs() < 0.5 && self.data.trips[d.trip].is_named(name)
+        }) else {
+            return Vec::new();
+        };
+        let stations = trip_stations(&self.data.trips[self.departures[i].trip]);
+        let mut stops = self.special_stops(i).0;
+        stops.extend(stations.first().into_iter().chain(stations.last()));
+        stops
+    }
+
     pub(super) fn times_of(&self, i: usize) -> &TripTimes {
         let d = &self.departures[i];
         &self.times[d.trip][d.profile]

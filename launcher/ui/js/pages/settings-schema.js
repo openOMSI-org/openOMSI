@@ -444,6 +444,7 @@ const gameplay = {
         { type: 'toggle', key: 'passenger_mass', label: 'Passengers add weight to the bus', help: "A full bus pulls away, brakes and climbs like the heavier vehicle it is. Off: it drives the same, full or empty" },
         { type: 'slider', key: 'passenger_weight_kg', label: 'Passenger weight', help: 'Used for passengers who come without a weight of their own. Normally 75 kg', min: 40, max: 120, step: 5, def: 75, format: (v) => `${v} kg`, when: (s) => !!s.passenger_mass },
         { type: 'toggle', key: 'passenger_hailing', label: 'Passengers signal approaching buses', help: 'People at a stop raise a hand when their bus comes. Needs the natural passenger animations' },
+        { type: 'toggle', key: 'passenger_hailing_requests', label: 'Signal only at request stops', help: 'Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve', when: (s) => !!s.passenger_hailing },
         { type: 'toggle', key: 'passenger_full_bus_reaction', label: 'Passengers react to full buses', help: 'People at a stop show that they saw it when their bus comes in full. Needs the natural passenger animations' },
         { type: 'toggle', key: 'pax_short_rides_stand', label: 'Short rides stand by a door', help: 'Passengers with no set stop who ride only a few kilometres take a free standing place near an exit rather than a seat' },
         { type: 'toggle', key: 'ibis_auto_stop', label: 'IBIS stop follows the duty' },

@@ -100,6 +100,31 @@ pub(super) struct Pipelines {
     chassis: wgpu::RenderPipeline,
     vehicle_params: wgpu::Buffer,
     vehicle_bg: wgpu::BindGroup,
+    /// Bound where there is no reflection probe: only Enhanced reads it.
+    no_probe: wgpu::TextureView,
+}
+
+/// What a bind group holds where no surroundings were captured.
+fn no_probe(device: &wgpu::Device) -> wgpu::TextureView {
+    device
+        .tracked_texture(&wgpu::TextureDescriptor {
+            label: Some("puddle probe placeholder"),
+            size: wgpu::Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 6,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: HDR_FORMAT,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        })
+        .create_view(&wgpu::TextureViewDescriptor {
+            dimension: Some(wgpu::TextureViewDimension::Cube),
+            ..Default::default()
+        })
 }
 
 impl Pipelines {
@@ -388,6 +413,7 @@ impl Pipelines {
             }
         }
         Self {
+            no_probe: no_probe(device),
             glass: [next(), next()],
             trace: next(),
             blur_x: next(),
@@ -547,7 +573,13 @@ impl Targets {
                         binding: 5,
                         resource: wgpu::BindingResource::Sampler(&r.tone.post_sampler),
                     },
-                    binding(6, &r.tone.probe.as_ref().unwrap().view),
+                    binding(
+                        6,
+                        r.tone
+                            .probe
+                            .as_ref()
+                            .map_or(&pipelines.no_probe, |probe| &probe.view),
+                    ),
                     binding(7, &hit_depth_view),
                     binding(8, &vehicle_view),
                     binding(9, history_view),
@@ -630,8 +662,7 @@ impl Renderer {
     ) -> bool {
         if self.puddles.is_none()
             || self.targets.ao.is_none()
-            || self.tone.probe.is_none()
-            || (cu.post[0] > 0.5 && self.sky.sky_state.is_none())
+            || (cu.post[0] > 0.5 && (self.tone.probe.is_none() || self.sky.sky_state.is_none()))
         {
             return false;
         }
@@ -718,7 +749,7 @@ impl Renderer {
                 PROBE_MIPS as f32,
             ],
             sky: (surround * pre)
-                .extend(self.tone.probe.as_ref().unwrap().scale * pre)
+                .extend(self.tone.probe.as_ref().map_or(0.0, |probe| probe.scale) * pre)
                 .to_array(),
             projection_trace: [
                 proj.z_axis.z,

@@ -3128,6 +3128,7 @@ dependencies = [
  "libc",
  "log",
  "omsi-cfg",
+ "omsi-relay",
  "ring",
  "serde",
  "serde_json",
@@ -3199,6 +3200,14 @@ dependencies = [
  "ureq",
  "windows",
  "zip",
+]
+
+[[package]]
+name = "omsi-relay"
+version = "0.1.0"
+dependencies = [
+ "getrandom 0.3.4",
+ "ring",
 ]
 
 [[package]]

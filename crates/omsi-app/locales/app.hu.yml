@@ -3111,6 +3111,8 @@
 "How many of the passengers who could change to another line do so. Normally 20%": "A lehetséges átszállások valószínűsége; alapérték: 20%"
 "People at a stop raise a hand when their bus comes. Needs the natural passenger animations": "Opcionális vizuális jelzés; csak a támogatott természetes animációkkal működik"
 "Passengers signal approaching buses": "Az utasok intenek a közeledő buszoknak"
+"Signal only at request stops": "Csak feltételes megállókban intenek"
+"Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve": "Senki sem int ott, ahol a busz úgyis megáll: a járat első és utolsó megállójában, és ahol a menetrend szerint mindig megáll"
 "Multiplayer...": "Többjátékos mód..."
 "Connection code or server address": "Csatlakozási kód vagy szervercím"
 "Paste connection code": "Csatlakozási kód beillesztése"

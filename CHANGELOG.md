@@ -8,6 +8,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Rain, snow and fog cost fewer frames in Enhanced**: the light of the headlights in the air is
+  worked out only where the beams are. In the rain at 1440p a Radeon RX 7900 XT draws about 10 %
+  more frames at noon, 15 % more in the morning and 12 % more at night.
 - **Trees in sunlight** (Enhanced): a crown no longer has black wedges with straight edges where
   one of its pictures shaded the next, and its far side keeps the light its leaves let through.
 - **Clean asphalt and paving** (Enhanced and Vanilla+): the grain laid over the ground to hide
@@ -161,6 +164,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **No more endless people at a stop when the bus drives into them**: after somebody waiting is
   knocked down, nobody new comes to that stop for 10 to 15 seconds
   ([#4952](https://github.com/openOMSI-org/openOMSI/issues/4952)).
+- **Puddles reflect the scene again in Vanilla and Vanilla+**: since 0.3.60 the water on a wet road
+  showed only a flat sky colour, without the trees, buildings and vehicles around it.
 - **Rain on the bus glass looks like rain again in Vanilla and Vanilla+**: at rain quality Medium
   and High the panes show small drops and runners again instead of big hollow rings; at Low the
   bus's own rain texture stays, with drops a third the size.

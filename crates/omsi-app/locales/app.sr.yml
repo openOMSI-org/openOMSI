@@ -4270,6 +4270,8 @@
 "How many of the passengers who could change to another line do so. Normally 20%": "Verovatnoća mogućih presedanja; podrazumevano 20 %"
 "People at a stop raise a hand when their bus comes. Needs the natural passenger animations": "Opcioni vizuelni signal; radi samo sa podržanim prirodnim animacijama"
 "Passengers signal approaching buses": "Putnici daju znak autobusima koji prilaze"
+"Signal only at request stops": "Давање знака само на стајалиштима по захтеву"
+"Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve": "Нико не даје знак тамо где аутобус ионако стаје: на првом и последњем стајалишту поласка и на онима која ред вожње увек опслужује"
 "Multiplayer...": "Više igrača..."
 "Connection code or server address": "Kod za povezivanje ili adresa servera"
 "Paste connection code": "Nalepi kod za povezivanje"

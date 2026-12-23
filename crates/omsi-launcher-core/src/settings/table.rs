@@ -627,6 +627,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("passenger_connections", false),
     number("passenger_transfer_percent", 20.0, 0.0, 100.0),
     switch("passenger_hailing", false),
+    switch("passenger_hailing_requests", false),
     switch("passenger_full_bus_reaction", false),
     // #4014: the riders' weight on the bus's physics
     switch("passenger_mass", true),
