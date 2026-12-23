@@ -2,14 +2,23 @@
 //! at a place on its roads (`x,y`: the server's log names one, "first neighbouring lane pair
 //! at (x, y)") and then drive where its AI cars drive (each bot takes one car's place, frame
 //! by frame, so they spread over the roads the server simulates). Every 10 s: how many
-//! players each bot sees and what the server sends them all (the bytes they receive).
+//! players each bot sees, what the server sends them all (the bytes they receive), how old
+//! the others' states are when every eighth bot takes them in (its frames, 33 ms, included),
+//! how fast the server's world moves (how far the cars the first bot hears of went against
+//! what their speed says; under 100 %, its steps take longer than they last: its clock
+//! follows the wall and tells nothing of it), the stops the buses it hears of left (their
+//! scripts work the doors), the longest the first bot heard nothing of
+//! that world, and the bots' own longest frame (over 33 ms, the ages are partly theirs).
 //!   cargo run --release -p omsi-net --example load_bots -- 127.0.0.1:27015 30 600 493655,2979715 "Vehicles/MAN_SD200/MAN_SD80.bus;Vehicles/MAN_SD200/MAN_SD77.bus"
 //! A bus given as `path@v1-...` is announced by that fingerprint: the server draws the bus it
 //! keeps by that content (one a player sent), as it does for a real player; `path~paint`
 //! drives it in that paint (`~`, not `#`: a bus file name may start with `#`); `name=path...`
 //! names the bot that drives it (else `bot00`...). The start may say `x,y,z,heading` (degrees): the bots line up
 //! one behind the other in that direction, 16 m apart, at that height; a sixth argument
-//! `stand` keeps them there instead of following the AI cars. `trail:<player>` hides them
+//! `stand` keeps them there instead of following the AI cars, engines off: a state that does
+//! not change goes at the idle rate. `running` keeps them there with their engines running, as
+//! theirs are who follow the cars: no two frames' states are the same, so they go at the full
+//! rate, as the states of a player who drives. `trail:<player>` hides them
 //! under the map until that player has driven far enough, then parks them along the way the
 //! player drove (25 m from where it began, 16 m apart): on the road, at its height and bends.
 use omsi_net::{LanSession, Pose, WorldInfo};
@@ -20,6 +29,8 @@ struct Bot {
     pose: Pose,
     /// The AI car it drives in place of (none yet: it stands where it started).
     car: Option<omsi_net::traffic_table::TrafficId>,
+    /// When it sent its states of the last minute, by their stamp.
+    sent: std::collections::VecDeque<(u32, Instant)>,
 }
 
 fn main() {
@@ -49,7 +60,8 @@ fn main() {
         .collect();
     let mode = args.next().unwrap_or_default();
     let leader = mode.strip_prefix("trail:").map(str::to_string);
-    let stand = mode == "stand" || leader.is_some();
+    let stand = mode == "stand" || mode == "running" || leader.is_some();
+    let running = mode != "stand" && leader.is_none();
     // (x, y, z, heading, how far along) of the way the leader drove
     let mut trail: Vec<(f64, f64, f64, f32, f64)> = Vec::new();
     let mut parked = false;
@@ -59,6 +71,17 @@ fn main() {
         .collect();
     let mut bots: Vec<Bot> = Vec::new();
     let (start, dt) = (Instant::now(), 1.0 / 30.0);
+    // (the newest state counted of a player a bot hears, and the ages since the last report)
+    let mut counted: std::collections::HashMap<(usize, u32), u32> = Default::default();
+    let mut ages: Vec<u128> = Vec::new();
+    // (how far the cars went, and how far their speed says they go in that time; each as
+    // the first bot last heard it changed: x, y, speed, and when)
+    let (mut way, mut due) = (0.0, 0.0);
+    let mut cars = std::collections::HashMap::new();
+    // (the stops the first bot heard a bus leave, and the buses boarding now: by their scripts)
+    let mut at_stop = std::collections::HashMap::new();
+    let (mut left, mut boarding) = (0, 0);
+    let (mut heard, mut silence, mut slowest) = (None::<Instant>, Duration::ZERO, Duration::ZERO);
     let (mut last, mut last_bytes, mut joined) = (
         Instant::now(),
         0u64,
@@ -120,6 +143,7 @@ fn main() {
                 lan,
                 pose,
                 car: None,
+                sent: Default::default(),
             });
             joined = Instant::now();
             if bots.len() == n {
@@ -176,8 +200,37 @@ fn main() {
             }
         }
         for (i, b) in bots.iter_mut().enumerate() {
-            // (the world frames are the people's: only drained here)
-            let _ = b.lan.take_world();
+            // (the world frames are the people's: only drained here, and timed)
+            for (at, _) in b.lan.take_world() {
+                if i == 0 {
+                    silence = silence.max(at.saturating_duration_since(heard.unwrap_or(at)));
+                    heard = Some(at);
+                }
+            }
+            if i == 0 {
+                let table = b.lan.traffic_client();
+                boarding = 0;
+                for id in table.ids() {
+                    let Some(p) = table.newest(id) else { continue };
+                    boarding += (p.at_station == 1) as u32;
+                    if at_stop.insert(id, p.at_station) == Some(1) && p.at_station != 1 {
+                        left += 1;
+                    }
+                    let now = (p.pos[0], p.pos[1], p.speed.abs());
+                    let (was, at) = *cars.entry(id).or_insert((now, step));
+                    if was == now {
+                        continue;
+                    }
+                    let secs = step.duration_since(at).as_secs_f64();
+                    let moved = (now.0 - was.0).hypot(now.1 - was.1);
+                    // (not across a stand, nor a car put somewhere else)
+                    if secs < 1.5 && moved < 30.0 {
+                        way += moved;
+                        due += (was.2 + now.2) / 2.0 * secs;
+                    }
+                    cars.insert(id, (now, step));
+                }
+            }
             if !stand {
                 let table = b.lan.traffic_client();
                 let mut ids: Vec<_> = table.ids().collect();
@@ -207,7 +260,36 @@ fn main() {
                     None => b.car = None,
                 }
             }
+            if running {
+                b.pose.rpm = if b.pose.rpm == 600.0 { 610.0 } else { 600.0 };
+            }
             b.lan.tick(dt as f32, &b.pose);
+            b.sent.push_back((b.lan.stamp_ms().max(1), Instant::now()));
+            if b.sent.len() > 1800 {
+                b.sent.pop_front();
+            }
+        }
+        for i in (0..bots.len()).step_by(8) {
+            for p in bots[i].lan.peers() {
+                let Some(theirs) = bots.iter().find(|b| b.pose.name == p.pose.name) else {
+                    continue;
+                };
+                let newest = counted.entry((i, p.pose.id)).or_insert(0);
+                for (at, state) in p.history.iter().filter(|(_, s)| s.sent_ms > *newest) {
+                    let sent = theirs
+                        .sent
+                        .iter()
+                        .rev()
+                        .find(|(ms, _)| *ms == state.sent_ms);
+                    if let Some((_, sent)) = sent {
+                        ages.push(at.saturating_duration_since(*sent).as_millis());
+                    }
+                }
+                *newest = p
+                    .history
+                    .back()
+                    .map_or(*newest, |(_, s)| s.sent_ms.max(*newest));
+            }
         }
         if last.elapsed() >= Duration::from_secs(10) && leader.is_some() && !parked {
             println!(
@@ -230,8 +312,34 @@ fn main() {
                 seen.iter().max().unwrap_or(&0),
                 (bytes - last_bytes) as f64 / 1024.0 / last.elapsed().as_secs_f64()
             );
+            ages.sort_unstable();
+            if let Some(worst) = ages.last() {
+                println!(
+                    "        {} states come {} ms old (half), {} ms (99 %), {worst} ms at worst",
+                    ages.len(),
+                    ages[ages.len() / 2],
+                    ages[ages.len() * 99 / 100],
+                );
+            }
+            ages.clear();
+            if due > 20.0 {
+                println!(
+                    "        the server's world moves at {:.0} % of real time",
+                    way / due * 100.0
+                );
+            }
+            (way, due) = (0.0, 0.0);
+            println!("        the buses it hears of left {left} stops, {boarding} are boarding");
+            left = 0;
+            println!(
+                "        the server's longest silence {} ms, the bots' longest frame {} ms",
+                silence.as_millis(),
+                slowest.as_millis()
+            );
+            (silence, slowest) = (Duration::ZERO, Duration::ZERO);
             (last, last_bytes) = (Instant::now(), bytes);
         }
+        slowest = slowest.max(step.elapsed());
         std::thread::sleep(Duration::from_secs_f64(dt).saturating_sub(step.elapsed()));
     }
     for b in &bots {

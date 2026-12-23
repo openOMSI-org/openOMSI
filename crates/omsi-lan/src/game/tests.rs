@@ -191,9 +191,9 @@ fn walker_remote(game: &mut LanGame, pose: &Pose) -> RemoteVehicle {
         car_synced: Default::default(),
         car_synced_strings: Default::default(),
         animations,
-        draw_time: None,
+        animation_time: None,
         texture_subscription: None,
-        script_wait: (0, 0.0),
+        script_wait: 0.0,
     }
 }
 
@@ -458,10 +458,10 @@ fn slash_command_queue_limit_reports_error_and_drops_excess() {
 
 #[test]
 fn a_dedicated_server_runs_a_players_bus_scripts_every_fourth_step_with_their_time() {
-    let mut wait = (0, 0.0);
+    let mut wait = 0.0;
     // a game: every step, with that step's time
     assert_eq!(scripts_due(&mut wait, 0.016, false), Some(0.016));
-    assert_eq!(wait, (0, 0.0));
+    assert_eq!(wait, 0.0);
     // a server: once every SERVER_SCRIPT_EVERY steps, with the time of all of them
     let dt = 1.0 / 60.0;
     let ran: Vec<Option<f32>> = (0..8).map(|_| scripts_due(&mut wait, dt, true)).collect();
@@ -474,4 +474,6 @@ fn a_dedicated_server_runs_a_players_bus_scripts_every_fourth_step_with_their_ti
             assert_eq!(*r, None, "step {i}");
         }
     }
+    // behind its clock, its steps are four times as long: in each of them
+    assert_eq!(scripts_due(&mut wait, dt * 4.0, true), Some(dt * 4.0));
 }

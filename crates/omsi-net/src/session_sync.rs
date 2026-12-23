@@ -33,11 +33,17 @@ impl LanSession {
         self.script_textures.take_incoming()
     }
 
-    pub fn publish_sound(&mut self, event: sounds::Event) {
+    /// A sound of the vehicle at `at`, for the players near it only: each one acknowledges it.
+    pub fn publish_sound(&mut self, event: sounds::Event, at: Option<[f64; 3]>) {
         if !self.connected || (event.ai != 0 && self.role != Role::Host) {
             return;
         }
-        let peers: Vec<u32> = self.peers.keys().copied().collect();
+        let peers: Vec<u32> = self
+            .peers
+            .iter()
+            .filter(|(_, p)| !interest::far(at, voice_net::place_of(&p.pose)))
+            .map(|(id, _)| *id)
+            .collect();
         self.sounds.publish(&peers, event);
     }
 
@@ -49,16 +55,12 @@ impl LanSession {
             .collect()
     }
 
-    pub(super) fn route_sound(&self, data: &[u8]) {
+    pub(super) fn route_sound(&mut self, data: &[u8]) {
         let Some(a) = sounds::address(data, PROTOCOL as u8) else {
             return;
         };
         match self.role {
-            Role::Host => {
-                if let Some(to) = self.peers.get(&a.to).and_then(|p| p.addr) {
-                    self.send(data, to);
-                }
-            }
+            Role::Host => self.pass(data, a.to),
             Role::Client => {
                 if let Some(host) = self.host {
                     self.send(data, host);
@@ -322,15 +324,38 @@ impl LanSession {
                 } else {
                     (VAR_RATE, PeerTraffic::Variables)
                 };
-                if self.checked_peer(v.id, from, rate, traffic).is_none() {
+                let Some(owner) = self.checked_peer(v.id, from, rate, traffic).map(|p| p.conn)
+                else {
                     return;
-                }
-                if channel == Channel::Vars {
-                    self.broadcast(data, Some(v.id));
-                } else {
-                    let mut packet = data.to_vec();
-                    packet[0] = channel.magic();
-                    self.broadcast(&packet, Some(v.id));
+                };
+                let mut packet = data.to_vec();
+                packet[0] = channel.magic();
+                match vars::fragment(data) {
+                    Some((index, version, offset)) => {
+                        let string = interest::LongString {
+                            owner,
+                            channel: channel as u8,
+                            index,
+                            table: v.table,
+                            version,
+                        };
+                        // (who holds it is not sent it again; each time its owner begins anew
+                        // the host says so in their place, or the owner never went on to its
+                        // next string)
+                        let holders: Vec<u32> = self
+                            .peers
+                            .iter()
+                            .filter(|(id, p)| **id != v.id && p.holds(string))
+                            .map(|(id, _)| *id)
+                            .collect();
+                        for holder in holders.into_iter().filter(|_| offset == 0) {
+                            let ack = string_ack(holder, v.id, v.table, index, version, channel);
+                            self.pass(&ack, v.id);
+                        }
+                        self.relay(&packet, v.id, |peer, _| !peer.holds(string));
+                    }
+                    None if schema => self.relay(&packet, v.id, |_, _| true),
+                    None => self.relay(&packet, v.id, |_, far| !far),
                 }
             }
             Role::Client => {
@@ -348,13 +373,7 @@ impl LanSession {
             return;
         };
         if let Some((index, version)) = receiver.completed_fragment(data) {
-            let mut ack = vec![0xEB, PROTOCOL as u8];
-            ack.extend_from_slice(&self.my_id.to_le_bytes());
-            ack.extend_from_slice(&v.id.to_le_bytes());
-            ack.extend_from_slice(&v.table.to_le_bytes());
-            ack.extend_from_slice(&index.to_le_bytes());
-            ack.extend_from_slice(&version.to_le_bytes());
-            ack.push(channel as u8);
+            let ack = string_ack(self.my_id, v.id, v.table, index, version, channel);
             self.route_string_ack(&ack, v.id);
         }
         if schema {
@@ -396,6 +415,25 @@ impl Channel {
     }
 }
 
+/// The player `from` holds the long string of the player `to` that the rest names.
+fn string_ack(
+    from: u32,
+    to: u32,
+    table: u32,
+    index: u16,
+    version: u64,
+    channel: Channel,
+) -> Vec<u8> {
+    let mut ack = vec![0xEB, PROTOCOL as u8];
+    ack.extend_from_slice(&from.to_le_bytes());
+    ack.extend_from_slice(&to.to_le_bytes());
+    ack.extend_from_slice(&table.to_le_bytes());
+    ack.extend_from_slice(&index.to_le_bytes());
+    ack.extend_from_slice(&version.to_le_bytes());
+    ack.push(channel as u8);
+    ack
+}
+
 /// Bind versioned traffic to the freshly issued connection secret. Relays unwrap and
 /// rewrap for the destination, so old sessions cannot poison a retained peer's state.
 pub(super) fn session_bound(data: &[u8]) -> bool {
@@ -432,13 +470,11 @@ impl LanSession {
 }
 
 impl LanSession {
-    fn route_string_ack(&self, data: &[u8], to: u32) {
-        let addr = match self.role {
-            Role::Host => self.peers.get(&to).and_then(|p| p.addr),
-            Role::Client => self.host,
-        };
-        if let Some(addr) = addr {
-            self.send(data, addr);
+    fn route_string_ack(&mut self, data: &[u8], to: u32) {
+        match (self.role, self.host) {
+            (Role::Host, _) => self.pass(data, to),
+            (Role::Client, Some(host)) => self.send(data, host),
+            (Role::Client, None) => {}
         }
     }
 
@@ -448,12 +484,24 @@ impl LanSession {
         }
         let sender = u32::from_le_bytes(data[2..6].try_into().unwrap());
         let to = u32::from_le_bytes(data[6..10].try_into().unwrap());
-        if self.role == Role::Host
-            && self
-                .checked_peer(sender, from, VAR_RATE, PeerTraffic::Variables)
-                .is_none()
-        {
-            return;
+        let table = u32::from_le_bytes(data[10..14].try_into().unwrap());
+        let index = u16::from_le_bytes(data[14..16].try_into().unwrap());
+        let version = u64::from_le_bytes(data[16..24].try_into().unwrap());
+        if self.role == Role::Host {
+            let owner = self.peers.get(&to).map(|p| p.conn);
+            let traffic = PeerTraffic::StringAcks;
+            let Some(peer) = self.checked_peer(sender, from, STRING_ACK_RATE, traffic) else {
+                return;
+            };
+            if let Some(owner) = owner {
+                peer.hold(interest::LongString {
+                    owner,
+                    channel: data[24],
+                    index,
+                    table,
+                    version,
+                });
+            }
         }
         if to != self.my_id {
             if self.role == Role::Host {
@@ -461,9 +509,6 @@ impl LanSession {
             }
             return;
         }
-        let table = u32::from_le_bytes(data[10..14].try_into().unwrap());
-        let index = u16::from_le_bytes(data[14..16].try_into().unwrap());
-        let version = u64::from_le_bytes(data[16..24].try_into().unwrap());
         let tx = match data[24] {
             1 => &mut self.schema_sender,
             2 => &mut self.car_sender,
@@ -493,26 +538,51 @@ impl LanSession {
             framed.extend_from_slice(data);
         }
         let data = if framed.is_empty() { data } else { &framed };
-        match self.secure.borrow_mut().seal(data, to) {
-            Some(sealed) => self.send_plain(&sealed, to),
-            None if self.may_be_plain(data) => self.send_plain(data, to),
-            None => {}
-        }
+        let plain = self.may_be_plain(data);
+        let secure = &mut self.secure.borrow_mut();
+        post(&self.socket, secure, &self.sent, plain, data, to);
     }
 
     /// The answer to a search, and a game of another version turned away (`secure`).
     fn may_be_plain(&self, data: &[u8]) -> bool {
+        self.keyless()
+            || self.role == Role::Host
+                && (data.starts_with(b"HERE|") || data.starts_with(b"REJECT|"))
+    }
+
+    /// A session of the tests, which may go without keys.
+    pub(super) fn keyless(&self) -> bool {
         #[cfg(test)]
-        if self.plain {
-            return true;
-        }
-        self.role == Role::Host && (data.starts_with(b"HERE|") || data.starts_with(b"REJECT|"))
+        return self.plain;
+        #[cfg(not(test))]
+        false
     }
 
     pub(super) fn send_plain(&self, data: &[u8], to: SocketAddr) {
         if self.socket.send_to(data, to).is_ok() {
             self.sent.set(self.sent.get() + data.len() as u64);
         }
+    }
+}
+
+/// Encrypts `data` for `to` and sends it; `plain`: as it is where `to` has no keys. The
+/// session's parts one by one, for where its players are borrowed (`bundle`).
+pub(super) fn post(
+    socket: &UdpSocket,
+    secure: &mut secure::Secure,
+    sent: &Cell<u64>,
+    plain: bool,
+    data: &[u8],
+    to: SocketAddr,
+) {
+    let sealed = secure.seal(data, to);
+    let out = match &sealed {
+        Some(sealed) => sealed,
+        None if plain => data,
+        None => return,
+    };
+    if socket.send_to(out, to).is_ok() {
+        sent.set(sent.get() + out.len() as u64);
     }
 }
 
