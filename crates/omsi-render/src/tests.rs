@@ -2185,6 +2185,7 @@ mod pbr_maps;
 mod pipe_codes;
 mod prepass_reach;
 mod rain_over_screens;
+mod rain_rear_section;
 mod rebuild;
 mod snow_track_field;
 mod sun_glow;

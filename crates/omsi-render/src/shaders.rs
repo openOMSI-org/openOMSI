@@ -274,7 +274,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (165978, 15071612316196658717)
+            (166133, 5201363498637259872)
         );
     }
 
@@ -462,6 +462,7 @@ mod tests {
     /// pane rain nor condensation in the dry panes' slot.
     /// And a texture-rain film's texture repeated three times, its drops a third the size (#5018).
     /// And no condensation on the instruments' glass behind the windscreen (#4691).
+    /// And no rain on the saloon of an articulated bus's rear section (#5118).
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -470,10 +471,10 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (193676, 9141820334287357537));
+        assert_eq!((scene.len(), fnv1a(&scene)), (194882, 17419892934646066237));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (165978, 15071612316196658717)
+            (166133, 5201363498637259872)
         );
     }
 }
