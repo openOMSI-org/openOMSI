@@ -25,11 +25,32 @@ struct Run {
     past: bool,
     /// The car's place across its lane at the end.
     lateral: f32,
+    /// When and where it first touched the bus.
+    touched: Option<String>,
+}
+
+/// `drive`, and the car never touches the bus.
+fn behind_the_bus(
+    t: &mut TrafficSim,
+    f: &Fixture,
+    secs: f32,
+    speed: impl Fn(f32) -> f32,
+    step: impl FnMut(&TrafficSim),
+) -> Run {
+    let run = drive(t, f, secs, speed, step);
+    assert!(
+        run.touched.is_none(),
+        "it touches the bus {:?}",
+        run.touched
+    );
+    run
 }
 
 /// The player's bus from 60 m on, `speed(t)` fast, and a car 25 m behind it, for `secs`.
-/// `step` sees the traffic after every tick.
-fn behind_the_bus(
+/// The bus brakes for the car only once that is right back in the lane ahead of it: while
+/// the car moves over, the bus does nothing to make room. `step` sees the traffic after
+/// every tick.
+fn drive(
     t: &mut TrafficSim,
     f: &Fixture,
     secs: f32,
@@ -45,21 +66,27 @@ fn behind_the_bus(
         out: false,
         past: false,
         lateral: 0.0,
+        touched: None,
     };
+    let mut v = speed(0.0);
+    // the speed of a car close ahead in the bus's lane
+    let mut ahead: Option<f32> = None;
     for k in 0..(secs / DT) as usize {
-        let v = speed(k as f32 * DT);
+        let wanted = speed(k as f32 * DT).min(ahead.unwrap_or(f32::MAX));
+        v = wanted.clamp(v - 3.0 * DT, v + 3.0 * DT);
         y += (v * DT) as f64;
         let bus = DVec3::new(0.0, y, 0.0);
         t.tick(DT, Some((bus, 0.0, BUS.0, BUS.1, v)));
         let c = car(t, me).expect("the car is on the road");
         let d = (c.vehicle.position - bus).truncate();
-        assert!(
-            d.x.abs() > (BUS.1 + c.half_width) as f64
-                || d.y > (BUS.0 + c.state.rear) as f64
-                || d.y < -(BUS.0 + c.state.front) as f64,
-            "it touches the bus at t={:.1}: {d:?} from its middle",
-            t.time
-        );
+        let clear = d.x.abs() > (BUS.1 + c.half_width) as f64
+            || d.y > (BUS.0 + c.state.rear) as f64
+            || d.y < -(BUS.0 + c.state.front) as f64;
+        if !clear && run.touched.is_none() {
+            run.touched = Some(format!("at t={:.1}: {d:?} from its middle", t.time));
+        }
+        let gap = d.y as f32 - BUS.0 - c.state.rear;
+        ahead = (d.x.abs() < 0.1 && (0.0..15.0).contains(&gap)).then_some(c.state.speed);
         run.out |= c.passing.is_some();
         run.past |= d.y > (BUS.0 + c.state.rear) as f64;
         run.lateral = c.state.lateral;
@@ -110,10 +137,11 @@ fn a_solid_line_or_a_parked_car_forbids_it() {
 }
 
 /// The bus speeds up while the car is beside it: the car gets past or drops back behind it,
-/// and never cuts into it (asserted all along by `behind_the_bus`).
+/// and never cuts into it.
 #[test]
 fn a_bus_that_speeds_up_or_stops_is_not_cut_into() {
     let f = Fixture::new();
+    let mut wrong = Vec::new();
     for at in [4.0, 6.0, 8.0, 10.0, 12.0] {
         for then in [0.0f32, 9.0, 16.0] {
             let mut t = traffic(&f, road());
@@ -126,14 +154,18 @@ fn a_bus_that_speeds_up_or_stops_is_not_cut_into() {
                     (5.5 - change).max(then)
                 }
             };
-            let run = behind_the_bus(&mut t, &f, 60.0, speed, |_| {});
-            assert!(
-                run.lateral.abs() < 0.05,
-                "{at} s, {then} m/s: left {:.2} m over",
-                run.lateral
-            );
+            let run = drive(&mut t, &f, 60.0, speed, |_| {});
+            if let Some(touched) = run.touched {
+                wrong.push(format!("{at} s, {then} m/s: it touches the bus {touched}"));
+            } else if run.lateral.abs() >= 0.05 {
+                wrong.push(format!(
+                    "{at} s, {then} m/s: left {:.2} m over",
+                    run.lateral
+                ));
+            }
         }
     }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
 /// Cars coming the other way: whenever they come, nobody meets anybody.

@@ -454,8 +454,16 @@ impl TrafficSim {
         let v = st.speed;
         // on its way back in already: that goes on (`finish_pass`)
         let returning = p.until <= odo && st.lateral_ramp.1.abs() < 1e-3;
+        // (a bus that speeds up goes on doing so while the car moves over in front of it, by
+        // some 2 m/s²: the room is still there once the car is back in)
+        let room = if v_bus > o.held {
+            let t = p.back / v.max(1.0);
+            PAST + ((v_bus - v) * t + t * t).max(0.0)
+        } else {
+            PAST
+        };
         if !returning {
-            if past >= PAST || (o.dropping && behind > 0.5) {
+            if past >= room || (o.dropping && behind > 0.5) {
                 let mut p = p;
                 p.until = odo;
                 if o.dropping {
