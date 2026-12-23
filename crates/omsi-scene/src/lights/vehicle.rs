@@ -145,7 +145,11 @@ pub fn vehicle_lights(
     if lent_beams && lends_beams(&ty.model) {
         let lamps = headlamps_of_lamps(&ty.model, &v.light_fade, &value_of);
         // (the lamp left of a pair shines no brighter for the other being out)
-        let left = if lamps.len() == 1 && v.lamps_hurt() { 0.5 } else { 1.0 };
+        let left = if lamps.len() == 1 && v.lamps_hurt() {
+            0.5
+        } else {
+            1.0
+        };
         for (at, d, color, share) in lamps {
             let share = share * left;
             let at = v.position + body.transform_point3(at).as_dvec3();
