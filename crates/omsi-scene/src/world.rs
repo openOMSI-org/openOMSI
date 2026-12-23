@@ -164,9 +164,6 @@ pub struct World {
     pub parked_area: std::sync::atomic::AtomicUsize,
     /// The loaded tiles' night light maps (`.map.LM.bmp`), for the light map atlas.
     pub light_maps: Mutex<HashMap<(i32, i32), Arc<omsi_texture::Image>>>,
-    pub(super) light_maps_generation: std::sync::atomic::AtomicU64,
-    /// The atlas as last filled: centre tile and the generation of `light_maps`.
-    pub(super) light_map_atlas: Mutex<Option<((i32, i32), u64)>>,
     /// The map's `signalroutes.cfg` (unit `mc_fahrstrasse`): which track pieces each railway
     /// signal protects, its distant signal, the next signal and a speed limit.
     pub signal_routes: Vec<omsi_map::ailists::SignalRoute>,

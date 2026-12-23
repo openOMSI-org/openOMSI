@@ -569,9 +569,9 @@ impl World {
         Some(top.lerp(bottom, fy))
     }
 
-    /// Fill the light map atlas with the 5x5 tiles around `eye` (when it moved to another
-    /// tile or tiles came or went): the splines and `[LightMapMapping]` objects are lit by it
-    /// at night as the terrain is.
+    /// Keep the light map atlas filled with the 5x5 tiles around `eye` (the renderer writes
+    /// the slots whose picture changed, and all of them once it was rebuilt): the splines and
+    /// `[LightMapMapping]` objects are lit by it at night as the terrain is.
     pub fn update_light_map_atlas(&self, renderer: &Renderer, eye: DVec3) {
         // (`OMSI_NO_LIGHT_MAP=1`: the tiles' night light maps left out, for an A/B)
         if omsi_cfg::flags::OMSI_NO_LIGHT_MAP.is_set() {
@@ -579,24 +579,13 @@ impl World {
         }
         let ts = tile_size();
         let centre = ((eye.x / ts).floor() as i32, (eye.y / ts).floor() as i32);
-        let generation = self
-            .light_maps_generation
-            .load(std::sync::atomic::Ordering::Relaxed);
-        let mut last = self.light_map_atlas.lock();
-        if *last == Some((centre, generation)) {
-            return;
-        }
-        *last = Some((centre, generation));
         let n = omsi_render::LM_ATLAS_TILES as i32;
         let maps = self.light_maps.lock();
         for row in 0..n {
             for col in 0..n {
                 // column from the west, row from the north
                 let key = (centre.0 - n / 2 + col, centre.1 + n / 2 - row);
-                renderer.set_light_map_tile(
-                    (col as u32, row as u32),
-                    maps.get(&key).map(|a| a.as_ref()),
-                );
+                renderer.set_light_map_tile((col as u32, row as u32), maps.get(&key));
             }
         }
         let sw = (

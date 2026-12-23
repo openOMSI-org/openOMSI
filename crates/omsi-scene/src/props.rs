@@ -519,10 +519,7 @@ impl World {
     /// The scripted objects of tile `key` go (their sounds stop).
     pub(super) fn drop_scripted(&self, key: (i32, i32), audio: Option<&omsi_audio::AudioEngine>) {
         self.particle_objects.lock().remove(&key);
-        if self.light_maps.lock().remove(&key).is_some() {
-            self.light_maps_generation
-                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        }
+        self.light_maps.lock().remove(&key);
         self.scripted.lock().drop_tile(key, audio);
     }
 

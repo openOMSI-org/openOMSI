@@ -190,6 +190,8 @@ pub(crate) fn puff_in_picture(sides: &[Vec4; 4], pos: Vec3, size: f32, d2: f64) 
 /// The light map atlas: tiles a side and pixels a tile.
 pub const LM_ATLAS_TILES: u32 = 5;
 pub const LM_TILE_PX: u32 = 256;
+pub(crate) type LightMapSlots =
+    [Option<Option<Arc<omsi_texture::Image>>>; (LM_ATLAS_TILES * LM_ATLAS_TILES) as usize];
 
 /// The snow track field (road_snow.wgsl): texels a side, and the metres it spans before it
 /// wraps around (12.5 cm a texel), in tiles of `SNOW_TRACK_TILE` texels a side. It is a
@@ -1054,8 +1056,26 @@ impl Renderer {
     }
 
     /// Put a tile's light map into its place of the atlas (`slot`: column from the west, row
-    /// from the north, 0..5); a picture of another size is scaled to 256 px.
-    pub fn set_light_map_tile(&self, slot: (u32, u32), img: Option<&omsi_texture::Image>) {
+    /// from the north, 0..5); a picture of another size is scaled to 256 px. A slot that
+    /// holds that picture already is left as it is: whether it was written.
+    pub fn set_light_map_tile(
+        &self,
+        slot: (u32, u32),
+        img: Option<&Arc<omsi_texture::Image>>,
+    ) -> bool {
+        {
+            let mut slots = self.lights.lm_held.borrow_mut();
+            let held = &mut slots[(slot.1 * LM_ATLAS_TILES + slot.0) as usize];
+            let same = held.as_ref().is_some_and(|held| match (held, img) {
+                (Some(held), Some(img)) => Arc::ptr_eq(held, img),
+                (None, None) => true,
+                _ => false,
+            });
+            if same {
+                return false;
+            }
+            *held = Some(img.cloned());
+        }
         let n = LM_TILE_PX as usize;
         let mut px = vec![0u8; n * n * 4];
         if let Some(img) = img.filter(|i| i.width > 0 && i.height > 0) {
@@ -1091,6 +1111,7 @@ impl Renderer {
                 depth_or_array_layers: 1,
             },
         );
+        true
     }
 
     /// Write whole rows of a tile of the snow track field (road_snow.wgsl): tile `tile`
@@ -1367,6 +1388,8 @@ pub(crate) struct LightRes {
     pub(crate) lm_atlas_view: wgpu::TextureView,
     pub(crate) lm_uniform: wgpu::Buffer,
     pub(crate) lm_place: std::cell::Cell<(f64, f64, f64)>,
+    /// The picture each slot of the atlas holds (none: an empty slot), once it was written.
+    pub(crate) lm_held: std::cell::RefCell<LightMapSlots>,
     /// The snow track field around the camera (road_snow.wgsl) and its place and state: a
     /// token until the roads' snow first sends it rows, the field from then on, and how many
     /// times it was made (a scene's camera bind group is made again when it changes).
