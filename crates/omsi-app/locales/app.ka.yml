@@ -4004,6 +4004,7 @@
 "the wire is out of the boom's reach": "სადენი შტანგის მისაწვდომობის გარეთაა"
 "the wire ended": "სადენი დასრულდა"
 "pulled down by the rope": "თოკით ჩამოიწია"
+"The poles are on the wire of the opposite direction: put them on the right one": "შტანგები საპირისპირო მიმართულების სადენზეა: დაადეთ ისინი სწორ სადენზე"
 "Radio {} plays {}": "რადიო {} უკრავს: {}"
 "Radio {} plays {} ({status})": "რადიო {} უკრავს: {} ({status})"
 "Radio volume {:.0} %": "რადიოს ხმა {:.0} %"

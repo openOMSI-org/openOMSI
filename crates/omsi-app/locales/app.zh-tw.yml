@@ -4004,6 +4004,7 @@
 "the wire is out of the boom's reach": "電線超出了集電桿搆得到的範圍"
 "the wire ended": "電線到頭了"
 "pulled down by the rope": "被拉繩拉下"
+"The poles are on the wire of the opposite direction: put them on the right one": "集電桿搭在了反方向的電線上：請把它們搭到正確的電線上"
 "Radio {} plays {}": "收音機 {} 正在播放 {}"
 "Radio {} plays {} ({status})": "收音機 {} 正在播放 {}（{status}）"
 "Radio volume {:.0} %": "收音機音量 {:.0} %"

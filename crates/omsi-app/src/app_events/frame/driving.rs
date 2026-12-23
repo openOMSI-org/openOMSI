@@ -155,7 +155,7 @@ pub(super) fn player_step(cx: PlayerStepCx, dt: f32) {
         }
         if let Some(g) = p.vehicle.trolley.as_deref_mut() {
             if let Some(n) = g.rig.take_notes().pop() {
-                *cx.ui.service_msg = Some((n, 3.0));
+                *cx.ui.service_msg = Some((omsi_ui::tr(&n).into_owned(), 3.0));
             }
         }
         crate::plugins::plugin_impacts(&p.vehicle, &mut **cx.integrations);

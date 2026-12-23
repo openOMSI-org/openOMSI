@@ -3997,6 +3997,7 @@
 "the wire is out of the boom's reach": "电线超出了集电杆能够到的范围"
 "the wire ended": "电线到头了"
 "pulled down by the rope": "被拉绳拉下"
+"The poles are on the wire of the opposite direction: put them on the right one": "集电杆搭在了反方向的电线上：请把它们搭到正确的电线上"
 "Radio {} plays {}": "收音机 {} 正在播放 {}"
 "Radio {} plays {} ({status})": "收音机 {} 正在播放 {}（{status}）"
 "Radio volume {:.0} %": "收音机音量 {:.0} %"
