@@ -298,7 +298,9 @@ impl App {
             static WENT_UP: AtomicBool = AtomicBool::new(false);
             if WENT_UP.load(Relaxed) {
                 UP_NEEDED.store(
-                    if step < 0.0 {
+                    if step < 0.0 && crate::platform::MOBILE {
+                        24
+                    } else if step < 0.0 {
                         UP_NEEDED.load(Relaxed).saturating_mul(2).min(24)
                     } else {
                         2

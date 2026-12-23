@@ -79,7 +79,8 @@ fn render_scale_step(fps: f32, slow_frame_wait_share: f32, aim: Option<f32>) -> 
         return if fps < aim * 0.95 {
             -0.15
         } else if fps > aim * 0.985 {
-            0.15
+            // one level: 0.15 took light mode from 35 % to 55 %, and a Redmi Note 15 from 30 to 16 fps
+            0.1
         } else {
             0.0
         };
