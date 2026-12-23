@@ -428,8 +428,10 @@ fn scene_vertex(in: VsIn, classic_lighting: bool) -> FsIn {
     if (material.params2.y > 0.0) {
         out.env_uv = sphere_map_uv(wp.xyz, out.normal, camera.cam_pos.xyz);
     }
-    out.uv = in.uv + pr.zw;
-    out.params = pr;
+    // (a texture-rain film, `MaterialExtra::texture_rain`: its drops a third the size)
+    let k = select(1.0, 3.0, material.sway.x < 0.5 && material.sway.w < -1.5);
+    out.uv = (in.uv + pr.zw) * k;
+    out.params = vec4<f32>(pr.xy, pr.zw * k);
     out.params2 = params2;
     out.wipe_uv = vec3<f32>(0.0);
     if (material.wipe_bounds.z != 0.0) {

@@ -342,7 +342,8 @@ Who gets on your bus:
 - **With no destination set**, or "not in service": nobody gets on. Riders already aboard still
   get off at their stops.
 
-With **Passengers pay the exact fare** off, they overpay and you hand out change. With
+With **Passengers pay the exact fare** off (the default, as in OMSI), they overpay and you hand out
+change. With
 **Passengers react to bad driving** off, nobody complains or gets off early because of rough
 driving.
 

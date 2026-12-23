@@ -598,12 +598,11 @@ fn wetness_mask_uploads_only_changed_rows() {
 }
 
 #[test]
-fn legacy_texture_rain_does_not_enable_procedural_wipers() {
+fn texture_rain_only_at_low_or_by_the_legacy_override() {
     for quality in 0..=2 {
         for texture_rain in [false, true] {
-            assert!(!procedural_wipers_enabled(true, quality, texture_rain));
             assert_eq!(
-                procedural_wipers_enabled(false, quality, texture_rain),
+                procedural_wipers_enabled(quality, texture_rain),
                 quality > 0 && !texture_rain
             );
         }

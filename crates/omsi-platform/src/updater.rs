@@ -1237,6 +1237,7 @@ pub fn install_archive(
     install_archive_checked(zip, place, true, signed_files)
 }
 
+#[cfg(test)]
 pub(crate) fn install_archive_with(
     zip: &Path,
     place: &Place,
