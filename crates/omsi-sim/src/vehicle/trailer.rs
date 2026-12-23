@@ -129,6 +129,9 @@ pub struct TrailerPart {
     /// The crash of this step its own scripts are still to be told of: the place on the part
     /// (its own frame) and the energy (J).
     pub(super) crash: Option<(Vec3, f32)>,
+    /// How far each of the body's wheels had turned (rad) when `Wheel_Rotation_<n>_L/R` was
+    /// last moved on (see `show_body_wheels`).
+    pub(super) wheels_shown: Vec<f32>,
     /// `Axle_Brakeforce_<axle>_L/R` of this part's axles, in the leading vehicle's scripts.
     pub(super) v_brakes: Vec<Option<omsi_script::VarId>>,
     /// How far the part's origin stands above the ground under its axles (m).
@@ -662,6 +665,7 @@ impl TrailerPart {
             body: None,
             coupling: Default::default(),
             crash: None,
+            wheels_shown: Vec::new(),
             text_textures: Vec::new(),
             axle_ids: AxleVarIds::default(),
             skin_rest: Vec::new(),
@@ -1294,54 +1298,10 @@ impl TrailerPart {
         if let Some(id) = self.v_beta {
             main.state.vars[id as usize] = beta as f32;
         }
-        // A road part rolls at the speed of the vehicle times the cosine of the joint's
-        // angle, a train's car at the leading one's, and each axle's wheels turn by that over
-        // their own size: Omsi.exe 0x7de798 gives a coupled road part that speed (+0x30c),
-        // 0x7def5c a train's car the head's, then 0x7debb0 the wheels 2·v/d. (They all
-        // turned at the vehicle's speed over the part's first axle.)
-        let lead_speed = main.physics.velocity_kmh() / 3.6;
-        let speed = if main.ty.def.is_rail() {
-            lead_speed
+        if self.body.is_some() {
+            self.show_body_wheels(main);
         } else {
-            part_speed(lead_speed, alpha as f32)
-        };
-        // (turned round, its wheels turn the other way, +0x4e0)
-        let speed = if self.reversed { -speed } else { speed };
-        let turned = self.odometer / self.wheel_radius;
-        let rolled = (turned - self.turned_put) * self.wheel_radius;
-        let rolled = if self.reversed { -rolled } else { rolled };
-        self.turned_put = turned;
-        // the driven wheels spinning on the road turn as fast as they spin
-        let spinning = self.drive_slipping.then_some(self.drive_spin);
-        for a in 0..self.axle_count {
-            let steer = self.axle_steer(a);
-            let diameter = self
-                .ty
-                .def
-                .axles
-                .get(a)
-                .map_or(2.0 * self.wheel_radius, |x| x.wheel_diameter.max(0.2));
-            let rpm = super::update::ai_wheel_rpm(speed, diameter);
-            let step = rolled / (diameter / 2.0);
-            let (step, rpm) = match spinning {
-                Some(w) if self.ty.def.axles.get(a).is_some_and(|x| x.driven) => {
-                    (w * dt, w * 60.0 / std::f32::consts::TAU)
-                }
-                _ => (step, rpm),
-            };
-            for side in 0..2 {
-                if let (Some(Some(id)), Some(s)) =
-                    (self.axle_ids.steering.get(a).map(|s| s[side]), steer)
-                {
-                    main.state.vars[id as usize] = s;
-                }
-                if let Some(id) = self.axle_ids.rotation[a][side] {
-                    main.state.vars[id as usize] += step;
-                }
-                if let Some(id) = self.axle_ids.rotation_speed[a][side] {
-                    main.state.vars[id as usize] = rpm;
-                }
-            }
+            self.show_followers_wheels(main, dt, alpha as f32);
         }
         // a car that reads its place in the train runs its own scripts first, and its
         // meshes show its values (see `car_run`)
@@ -1410,6 +1370,60 @@ impl TrailerPart {
 }
 
 impl TrailerPart {
+    /// The wheels of a part that follows the one in front, for the scripts: its axles'
+    /// steering, and its wheels turning as the road goes by under it.
+    fn show_followers_wheels(&mut self, main: &mut VehicleInstance, dt: f32, alpha: f32) {
+        // A road part rolls at the speed of the vehicle times the cosine of the joint's
+        // angle, a train's car at the leading one's, and each axle's wheels turn by that over
+        // their own size: Omsi.exe 0x7de798 gives a coupled road part that speed (+0x30c),
+        // 0x7def5c a train's car the head's, then 0x7debb0 the wheels 2·v/d. (They all
+        // turned at the vehicle's speed over the part's first axle.)
+        let lead_speed = main.physics.velocity_kmh() / 3.6;
+        let speed = if main.ty.def.is_rail() {
+            lead_speed
+        } else {
+            part_speed(lead_speed, alpha)
+        };
+        // (turned round, its wheels turn the other way, +0x4e0)
+        let speed = if self.reversed { -speed } else { speed };
+        let turned = self.odometer / self.wheel_radius;
+        let rolled = (turned - self.turned_put) * self.wheel_radius;
+        let rolled = if self.reversed { -rolled } else { rolled };
+        self.turned_put = turned;
+        // the driven wheels spinning on the road turn as fast as they spin
+        let spinning = self.drive_slipping.then_some(self.drive_spin);
+        for a in 0..self.axle_count {
+            let steer = self.axle_steer(a);
+            let diameter = self
+                .ty
+                .def
+                .axles
+                .get(a)
+                .map_or(2.0 * self.wheel_radius, |x| x.wheel_diameter.max(0.2));
+            let rpm = super::update::ai_wheel_rpm(speed, diameter);
+            let step = rolled / (diameter / 2.0);
+            let (step, rpm) = match spinning {
+                Some(w) if self.ty.def.axles.get(a).is_some_and(|x| x.driven) => {
+                    (w * dt, w * 60.0 / std::f32::consts::TAU)
+                }
+                _ => (step, rpm),
+            };
+            for side in 0..2 {
+                if let (Some(Some(id)), Some(s)) =
+                    (self.axle_ids.steering.get(a).map(|s| s[side]), steer)
+                {
+                    main.state.vars[id as usize] = s;
+                }
+                if let Some(id) = self.axle_ids.rotation[a][side] {
+                    main.state.vars[id as usize] += step;
+                }
+                if let Some(id) = self.axle_ids.rotation_speed[a][side] {
+                    main.state.vars[id as usize] = rpm;
+                }
+            }
+        }
+    }
+
     /// Road axle `a`'s steering angle (rad, positive to the right), what Omsi.exe hands the
     /// scripts as the part's `Axle_Steering_<n>_L/R`: atan((axle long - turning line) x
     /// curvature), every axle pointed at the centre of the bend on the part's

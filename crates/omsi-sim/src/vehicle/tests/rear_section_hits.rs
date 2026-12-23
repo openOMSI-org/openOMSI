@@ -2,7 +2,8 @@
 //! break off, cars are pushed, and the scripts are told.
 
 use super::rear_section_body::{
-    frame, post_where_the_follower_cuts_in, program_of, rear_section, tight_front,
+    ARTICULATED_VARIABLES, frame, post_where_the_follower_cuts_in, program_of, rear_section,
+    tight_front,
 };
 use super::*;
 use crate::collision::Obb;
@@ -20,11 +21,17 @@ struct Bend {
 
 /// The pusher driven into a full-lock bend with `obstacle` where only its rear section passes.
 fn drive_the_bend(rear: VehicleType, realistic: bool, obstacle: impl Fn(DVec3) -> Obb) -> Bend {
+    drive_the_bend_with(tight_front(), rear, realistic, obstacle)
+}
+
+fn drive_the_bend_with(
+    front: VehicleType,
+    rear: VehicleType,
+    realistic: bool,
+    obstacle: impl Fn(DVec3) -> Obb,
+) -> Bend {
     let place = post_where_the_follower_cuts_in(rear_section(true));
-    let mut bus = VehicleInstance::new(
-        Arc::new(tight_front()),
-        VehicleHost::new(Default::default()),
-    );
+    let mut bus = VehicleInstance::new(Arc::new(front), VehicleHost::new(Default::default()));
     bus.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
         below: Some(0.0),
         above: None,
@@ -125,31 +132,50 @@ fn a_standing_car_the_rear_section_swings_into_is_handed_the_push() {
 /// The driver's record counts it either way.
 #[test]
 fn the_scripts_the_rear_section_runs_on_are_told_of_its_crash_at_its_place_on_it() {
-    const TOLD: &str = "{trigger:collision}\n(L.L.told) 1 + (S.L.told)\n(L.S.coll_pos_x) (S.L.told_x)\n(L.S.coll_energy) (S.L.told_energy)\n{end}\n{frame}\n{end}\n";
+    const TOLD: &str = "{trigger:collision}\n(L.L.told) 1 + (S.L.told)\n(L.S.coll_pos_x) (S.L.told_x)\n(L.S.coll_pos_y) (S.L.told_y)\n(L.S.coll_energy) (S.L.told_energy)\n{end}\n{frame}\n{end}\n";
+    const TOLD_VARIABLES: &str = "told\ntold_x\ntold_y\ntold_energy\n";
     for shared in [true, false] {
+        let mut front = tight_front();
+        let names = format!("{ARTICULATED_VARIABLES}{TOLD_VARIABLES}");
+        front.program = program_of("told_front", TOLD, &names);
         let mut rear = rear_section(true);
         rear.def.script_share = shared;
-        rear.program = program_of("told", TOLD, "told\ntold_x\ntold_energy\n");
+        rear.program = program_of("told_rear", TOLD, TOLD_VARIABLES);
         let breakable = |at| Obb {
             pole: Some((0.05, 5.0)),
             ..post(at)
         };
-        let hit = drive_the_bend(rear, false, breakable);
+        let hit = drive_the_bend_with(front, rear, false, breakable);
         assert_eq!(hit.bus.crashes, 1);
         assert!(hit.bus.last_crash > 0.0);
-        let own = hit.bus.trailers[0].run.as_deref();
-        if shared {
-            // the post stands inside the bend, at the rear section's right side
-            let (point, energy) = hit.crashes[0];
-            assert!((point[0] - 1.25).abs() < 0.2, "{point:?}");
-            assert!((-1.9..=5.1).contains(&point[1]), "{point:?}");
-            assert!(energy > 0.0);
+        let (point, energy) = if shared {
+            let told = |name: &str| hit.bus.var(name).unwrap();
+            assert_eq!(told("told"), 1.0, "the front's scripts run the event once");
+            (
+                [told("told_x"), told("told_y")],
+                (told("told_energy"), hit.crashes[0].1),
+            )
         } else {
+            let own = hit.bus.trailers[0].run.as_deref();
             let own = own.expect("the rear section runs its own scripts");
-            assert_eq!(own.own("told"), Some(1.0));
-            assert!((own.own("told_x").unwrap() - 1.25).abs() < 0.2);
-            assert!(own.own("told_energy").unwrap() > 0.0);
-            assert_eq!(hit.bus.host.coll_pos, [0.0; 3], "the front's are not");
-        }
+            let told = |name: &str| own.own(name).unwrap();
+            assert_eq!(told("told"), 1.0, "its own scripts run the event once");
+            assert_eq!(hit.bus.var("told"), Some(0.0), "the front's do not");
+            assert_eq!(hit.bus.host.coll_pos, [0.0; 3]);
+            (
+                [told("told_x"), told("told_y")],
+                (told("told_energy"), hit.crashes[0].1),
+            )
+        };
+        // the post stands inside the bend, at the rear section's right side
+        assert!((point[0] - 1.25).abs() < 0.2, "shared {shared}: {point:?}");
+        assert!(
+            (-1.9..=5.1).contains(&point[1]),
+            "shared {shared}: {point:?}"
+        );
+        assert!(
+            energy.0 > 0.0 && (energy.0 - energy.1).abs() < 1e-3,
+            "{energy:?}"
+        );
     }
 }

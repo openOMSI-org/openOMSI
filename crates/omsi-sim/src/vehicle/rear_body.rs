@@ -51,6 +51,7 @@ impl VehicleInstance {
         body.position +=
             joint_point(front, part.coupling_back) - joint_point(&body, part.coupling_front);
         body.velocity = front.velocity;
+        part.wheels_shown = body.wheels.iter().map(|wheel| wheel.turned).collect();
         part.body = Some(body);
         // (a share of the train's stand from a body before this one is no share of this one)
         part.coupling.rear_stand = None;
@@ -255,7 +256,7 @@ impl VehicleInstance {
             // the realistic model's joint closed again by the front alone: what holds the rear
             // section out of the obstacle (pushed or turned) pushes the front through the joint
             if rear.realistic && (rear.position != pushed_from || rear.orientation != turned_from) {
-                self.rear_joint().close_onto_rear(front, &mut rear);
+                self.rear_joint().close_onto_rear(front, &rear);
             }
         }
         self.trailers[0].body = Some(rear);
@@ -310,29 +311,39 @@ impl TrailerPart {
         if grounded > 0 {
             self.ground_lift = (self.position.z - ground_sum / f64::from(grounded)) as f32;
         }
-        // per axle and side: its turning and its travel against the body, as the front's
-        // (`Axle_Suspension_*` minus the spring's compression, never below its rest)
-        let wheels: Vec<[(f32, f32); 2]> = body
-            .wheels
-            .chunks(2)
-            .map(|pair| {
-                [0, 1].map(|side| {
-                    pair.get(side).map_or((0.0, 0.0), |wheel| {
-                        (wheel.spin, -wheel.compression.max(0.0))
-                    })
-                })
-            })
-            .collect();
         self.tell_own_scripts(main);
         self.update_visuals_only(main, dt, lead);
-        for (axle, sides) in wheels.iter().enumerate() {
-            for (side, &(spin, travel)) in sides.iter().enumerate() {
-                if let Some(Some(id)) = self.axle_ids.rotation_speed.get(axle).map(|ids| ids[side])
-                {
-                    main.state.vars[id as usize] = spin * 60.0 / std::f32::consts::TAU;
-                }
-                if let Some(Some(id)) = self.axle_ids.suspension.get(axle).map(|ids| ids[side]) {
-                    main.state.vars[id as usize] = travel;
+    }
+
+    /// The rear section body's wheels for the scripts, each side its own: how far it turned
+    /// since it was last shown and how fast it turns (spinning or locked as it is on the
+    /// road), its travel against the body as the front's (`Axle_Suspension_*`: minus the
+    /// spring's compression, never below its rest), and its axle's steering.
+    pub(super) fn show_body_wheels(&mut self, main: &mut VehicleInstance) {
+        let Some(body) = &self.body else {
+            return;
+        };
+        let wheels = body.wheels.iter().zip(&mut self.wheels_shown);
+        for (index, (wheel, shown)) in wheels.enumerate() {
+            let (axle, side) = (index / 2, index % 2);
+            let step = wheel.turned - std::mem::replace(shown, wheel.turned);
+            let slot = |ids: &[[Option<omsi_script::VarId>; 2]]| {
+                ids.get(axle).and_then(|sides| sides[side])
+            };
+            if let Some(id) = slot(&self.axle_ids.rotation) {
+                main.state.vars[id as usize] += step;
+            }
+            if let Some(id) = slot(&self.axle_ids.rotation_speed) {
+                main.state.vars[id as usize] = wheel.spin * 60.0 / std::f32::consts::TAU;
+            }
+            if let Some(id) = slot(&self.axle_ids.suspension) {
+                main.state.vars[id as usize] = -wheel.compression.max(0.0);
+            }
+        }
+        for (axle, sides) in self.axle_ids.steering.iter().enumerate() {
+            if let Some(angle) = self.axle_steer(axle) {
+                for id in sides.iter().flatten() {
+                    main.state.vars[*id as usize] = angle;
                 }
             }
         }

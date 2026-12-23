@@ -11,7 +11,7 @@ fn articulated_program(dir_tag: &str) -> Arc<omsi_script::Program> {
     program_of(dir_tag, "{frame}\n{end}\n", ARTICULATED_VARIABLES)
 }
 
-const ARTICULATED_VARIABLES: &str = "M_Wheel\nBrakeforce\nAxle_Brakeforce_2_L\nAxle_Brakeforce_2_R\nWheel_RotationSpeed_2_L\nWheel_RotationSpeed_2_R\narticulation_0_damping\nn_Wheel\nAxle_Springfactor_2_L\nAxle_Springfactor_2_R\nAxle_Steering_2_L\nAxle_Steering_2_R\nAxle_Steering_3_L\nAxle_Steering_3_R\nAxle_Suspension_2_L\nAxle_Suspension_2_R\nAxle_SurfaceID_0_L\nAxle_SurfaceID_0_R\nAxle_SurfaceID_1_L\nAxle_SurfaceID_1_R\nAxle_SurfaceID_2_L\nAxle_SurfaceID_2_R\n";
+pub(super) const ARTICULATED_VARIABLES: &str = "M_Wheel\nBrakeforce\nAxle_Brakeforce_2_L\nAxle_Brakeforce_2_R\nWheel_Rotation_2_L\nWheel_Rotation_2_R\nWheel_RotationSpeed_2_L\nWheel_RotationSpeed_2_R\narticulation_0_damping\nn_Wheel\nAxle_Springfactor_2_L\nAxle_Springfactor_2_R\nAxle_Steering_2_L\nAxle_Steering_2_R\nAxle_Steering_3_L\nAxle_Steering_3_R\nAxle_Suspension_2_L\nAxle_Suspension_2_R\nAxle_SurfaceID_0_L\nAxle_SurfaceID_0_R\nAxle_SurfaceID_1_L\nAxle_SurfaceID_1_R\nAxle_SurfaceID_2_L\nAxle_SurfaceID_2_R\n";
 
 /// A program of `script` with the variables `names` (one a line).
 pub(super) fn program_of(dir_tag: &str, script: &str, names: &str) -> Arc<omsi_script::Program> {

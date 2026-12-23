@@ -2,7 +2,9 @@
 //! as the scripts see them and set them (split from `rear_section_body`, which keeps the
 //! joint, the coupling and the stand; the fixtures are its own).
 
-use super::rear_section_body::{articulated_bus, frame, front_section, rear_section};
+use super::rear_section_body::{
+    ARTICULATED_VARIABLES, articulated_bus, frame, front_section, program_of, rear_section,
+};
 use super::*;
 
 /// A pusher's front section has no driven wheels: the scripts' `n_Wheel` (the driven wheels'
@@ -433,4 +435,101 @@ fn a_rear_section_bodys_brake_force_is_read_once() {
         runs[1],
         runs[0]
     );
+}
+
+/// The rear section's wheels turn on screen as they turn on the road (`Wheel_Rotation_<n>`),
+/// each side its own: a pusher's driven wheel spinning on ice turns as fast as it spins, a
+/// locked one stands while the bus slides on. (Both turned at the road's speed.)
+#[test]
+fn the_rear_sections_wheels_turn_on_screen_as_they_spin_and_lock() {
+    let shown = |bus: &VehicleInstance| {
+        ["Wheel_Rotation_2_L", "Wheel_Rotation_2_R"].map(|name| bus.var(name).unwrap())
+    };
+    let ice_frame = |bus: &mut VehicleInstance, drive_torque: f32, brakes: [f32; 2]| {
+        bus.rigid.as_mut().unwrap().friction = 0.1;
+        bus.set_var("M_Wheel", drive_torque);
+        bus.set_var("Axle_Brakeforce_2_L", brakes[0]);
+        bus.set_var("Axle_Brakeforce_2_R", brakes[1]);
+        bus.update(1.0 / 60.0);
+    };
+    let radius = 0.94 / 2.0;
+    for realistic in [true, false] {
+        let mut bus = articulated_bus_with(rear_section(true), realistic);
+        for _ in 0..60 {
+            ice_frame(&mut bus, 0.0, [0.0; 2]);
+        }
+        let mut turned = 0.0;
+        for _ in 0..120 {
+            let before = shown(&bus);
+            // (more than the tyres hold on any road: OMSI 2's model takes its grip from the
+            // surface, not from `friction`)
+            ice_frame(&mut bus, 80_000.0, [0.0; 2]);
+            let after = shown(&bus);
+            turned = after[1] - before[1];
+        }
+        let wheel_spin = bus.trailers[0].body.as_ref().unwrap().wheels[1].spin;
+        let speed = bus.rigid.as_ref().unwrap().velocity.length();
+        assert!(
+            wheel_spin * radius > 1.3 * speed.max(1.0),
+            "realistic {realistic}: the wheel does not spin: {wheel_spin} rad/s at {speed} m/s"
+        );
+        assert!(
+            (turned * 60.0 / wheel_spin - 1.0).abs() < 0.05,
+            "realistic {realistic}: shown turning {} rad/s, spinning at {wheel_spin}",
+            turned * 60.0
+        );
+        // rolling onto the ice with the left wheel's brake locking it, the right one's off
+        let mut bus = articulated_bus_with(rear_section(true), realistic);
+        for _ in 0..(5 * 60) {
+            frame(&mut bus, 0.85, 0.0, 6000.0, 0.0);
+        }
+        let brake_until_locked = 60;
+        let (mut before, mut way) = (shown(&bus), 0.0);
+        for frame_index in 0..(brake_until_locked + 30) {
+            if frame_index == brake_until_locked {
+                (before, way) = (shown(&bus), 0.0);
+            }
+            ice_frame(&mut bus, 0.0, [60_000.0, 0.0]);
+            way += bus.rigid.as_ref().unwrap().velocity.length() / 60.0;
+        }
+        let after = shown(&bus);
+        assert!(way > 0.3, "realistic {realistic}: slid {way} m only");
+        assert!(
+            (after[0] - before[0]).abs() < 0.01,
+            "realistic {realistic}: the locked wheel turned {} rad on screen",
+            after[0] - before[0]
+        );
+        assert!(
+            ((after[1] - before[1]) * radius / way - 1.0).abs() < 0.1,
+            "realistic {realistic}: the free wheel turned {} rad over {way} m",
+            after[1] - before[1]
+        );
+    }
+}
+
+/// The rear section's own scripts (and its meshes, posed after them) see its wheels' speed and
+/// its springs' travel of this frame, not of the one before.
+#[test]
+fn the_rear_sections_own_scripts_see_its_wheels_of_the_same_frame() {
+    let mut rear = rear_section(true);
+    rear.def.script_share = false;
+    let names = format!("{ARTICULATED_VARIABLES}seen_speed\nseen_travel\n");
+    rear.program = program_of(
+        "same_frame",
+        "{frame}\n(L.L.Wheel_RotationSpeed_2_L) (S.L.seen_speed)\n(L.L.Axle_Suspension_2_L) (S.L.seen_travel)\n{end}\n",
+        &names,
+    );
+    let mut bus = articulated_bus_with(rear, true);
+    for _ in 0..120 {
+        frame(&mut bus, 0.85, 0.0, 6000.0, 0.0);
+    }
+    let run = bus.trailers[0].run.as_deref().unwrap();
+    for (seen, name) in [
+        ("seen_speed", "Wheel_RotationSpeed_2_L"),
+        ("seen_travel", "Axle_Suspension_2_L"),
+    ] {
+        let now = bus.var(name).unwrap();
+        assert!(now != 0.0, "{name} shows nothing");
+        assert_eq!(run.own(seen), Some(now), "{name}");
+    }
 }
