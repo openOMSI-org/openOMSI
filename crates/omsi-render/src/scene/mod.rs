@@ -367,7 +367,8 @@ pub struct Scene {
     /// hold: materials made in one go with the same textures and values share them (a C2's
     /// 965 materials need about a tenth as many). Only for a frame, so that nothing keeps a
     /// freed or replaced texture alive.
-    pub(crate) bind_groups: HashMap<BindKey, (wgpu::BindGroup, wgpu::Buffer)>,
+    pub(crate) bind_groups: HashMap<BindKey, (wgpu::BindGroup, UniformSlice)>,
+    pub(crate) material_values: UniformPages,
     /// The number of each material look seen so far, by its key's hash (see `Material::look`).
     pub(crate) looks: hashbrown::HashMap<u64, u32>,
     /// The PBR maps of a diffuse texture (register them before making its materials).
