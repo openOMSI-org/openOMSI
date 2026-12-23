@@ -108,6 +108,8 @@ pub fn save_mirror_state(bus: &std::path::Path, offsets: &[[f32; 2]], shifts: &[
         if let Some(d) = p.parent() {
             let _ = std::fs::create_dir_all(d);
         }
-        let _ = omsi_cfg::write_whole(&p, (lines.join("\n") + "\n").as_bytes());
+        if let Err(e) = omsi_cfg::write_whole(&p, (lines.join("\n") + "\n").as_bytes()) {
+            log::warn!("mirrors not saved to {}: {e}", p.display());
+        }
     });
 }
