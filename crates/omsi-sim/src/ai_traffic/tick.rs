@@ -1206,6 +1206,12 @@ impl TrafficSim {
                 .and_then(|p| self.letting_out(i, &p))
                 .map(|g| self.cars[i].state.front + (g - 1.0).max(0.0))
         };
+        // a trolleybus on the wire of the opposite direction has no current: it brakes gently to
+        // a stand and stays until its poles are off that wire
+        let no_current = self.cars[i].vehicle.ai_without_current().then(|| {
+            let st = &self.cars[i].state;
+            st.front + 0.1 + st.speed * st.speed / 3.0
+        });
         let stop_at = [
             light,
             yield_at,
@@ -1215,6 +1221,7 @@ impl TrafficSim {
             parked_wait,
             let_out,
             make_way,
+            no_current,
             horn_room,
         ]
         .into_iter()
@@ -1230,6 +1237,7 @@ impl TrafficSim {
             ("pull_out", parked_wait),
             ("let_out", let_out),
             ("emergency", make_way),
+            ("no_current", no_current),
             ("horn_room", horn_room),
         ] {
             if let Some(v) = v {
