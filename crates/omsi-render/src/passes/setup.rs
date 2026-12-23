@@ -837,25 +837,7 @@ impl Renderer {
             self.write_precip_camera(&cu, m);
         }
         if rt_frame {
-            let proj = Mat4::perspective_rh(
-                camera.fov_deg.to_radians(),
-                aspect,
-                camera.depth_far(),
-                camera.near,
-            );
-            self.prepare_ray_tracing(
-                scene,
-                camera,
-                lighting,
-                vp_mat,
-                proj,
-                f.width,
-                f.height,
-                f.dt,
-                f.grid,
-                f.temporal_frame,
-            );
-            clock.stage(self, "ray tracing", "mirror.ray tracing");
+            self.prepare_frame_rt(scene, f, vp_mat, clock);
         }
         // (a mirror takes the window's light - its own call would move the exposure on -
         // unless it comes before the window's first frame)
@@ -925,6 +907,34 @@ impl Renderer {
         let probe_redraw = whole && self.prepare_enhanced(lighting, cam_rel, ro, f.dt);
         self.vehicle_dirt_for_view(lighting, ro, whole, !enhanced, lead_view);
         (vp_mat, cu, probe_redraw)
+    }
+
+    fn prepare_frame_rt(
+        &mut self,
+        scene: &Scene,
+        f: &FrameCtx<'_>,
+        vp_mat: Mat4,
+        clock: &mut StageClock,
+    ) {
+        let proj = Mat4::perspective_rh(
+            f.camera.fov_deg.to_radians(),
+            f.aspect,
+            f.camera.depth_far(),
+            f.camera.near,
+        );
+        self.prepare_ray_tracing(
+            scene,
+            f.camera,
+            f.lighting,
+            vp_mat,
+            proj,
+            f.width,
+            f.height,
+            f.dt,
+            f.grid,
+            f.temporal_frame,
+        );
+        clock.stage(self, "ray tracing", "mirror.ray tracing");
     }
 }
 
