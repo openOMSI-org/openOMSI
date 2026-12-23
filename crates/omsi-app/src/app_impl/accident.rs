@@ -52,7 +52,8 @@ impl crate::App {
             let n = t.clear_accidents();
             self.menus.game_panels.accident_open = false;
             log::info!("the police were called to {n} vehicles");
-            if t.police.coming() {
+            // (the host sends the car: a client only knows that this content has one)
+            if t.police.coming() || (t.mirror && t.police.available) {
                 "The police are on their way"
             } else {
                 "The police have taken up the accident"

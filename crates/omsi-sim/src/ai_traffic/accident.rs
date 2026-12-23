@@ -297,15 +297,18 @@ impl TrafficSim {
             host.police = Some(Outgoing::new(host.next));
             return 1;
         }
-        self.clear_accidents_by(LOCAL)
-    }
-
-    pub fn clear_accidents_by(&mut self, player: u32) -> usize {
-        self.clear_accidents_before(player, u32::MAX)
+        self.clear_accidents_before(LOCAL, u32::MAX)
     }
 
     /// The accidents of `player`'s hits numbered before `seq`.
     fn clear_accidents_before(&mut self, player: u32, seq: u32) -> usize {
+        let cars = self.take_accidents_before(player, seq);
+        let n = cars.len();
+        self.call_police(cars, player == LOCAL);
+        n
+    }
+
+    fn take_accidents_before(&mut self, player: u32, seq: u32) -> Vec<u64> {
         let by_car = &mut self.accident.by_car;
         let cars: Vec<u64> = (self.cars.iter())
             .filter(|c| c.body.is_loose())
@@ -315,9 +318,7 @@ impl TrafficSim {
         for id in &cars {
             by_car.remove(id);
         }
-        let n = cars.len();
-        self.call_police(cars, player == LOCAL);
-        n
+        cars
     }
 
     pub fn take_fled(&mut self) -> u32 {
@@ -356,7 +357,8 @@ impl TrafficSim {
     /// onto their route), and whoever is given its id next starts afresh: none of its hits
     /// or calls is taken for one already carried out.
     fn accident_player_left(&mut self, player: u32) {
-        self.clear_accidents_by(player);
+        let cars = self.take_accidents_before(player, u32::MAX);
+        self.let_go(&cars);
         self.accident.by_car.retain(|_, b| b.0 != player);
         self.accident.clients.remove(&player);
     }

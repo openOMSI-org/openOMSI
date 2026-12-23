@@ -110,29 +110,28 @@ impl TrafficSim {
         }
     }
 
-    fn let_go(&mut self, ids: &[u64]) {
+    pub(super) fn let_go(&mut self, ids: &[u64]) {
         for c in (self.cars.iter_mut()).filter(|c| ids.contains(&c.id) && c.body.is_loose()) {
             c.body.set_loose(false);
             c.state.blinker = 0;
         }
     }
 
-    /// Where the police car of call `k` may appear, the nearest first.
-    pub fn police_ways(&self, k: usize) -> Vec<PoliceWay> {
+    /// Where the police car of call `k` may appear, the nearest first. Lazy: a route and a
+    /// stopping place are worked out only for the places looked at.
+    pub fn police_ways(&self, k: usize) -> impl Iterator<Item = PoliceWay> + '_ {
         let scene = (self.police.calls.get(k))
             .and_then(|c| self.cars.iter().find(|x| c.cars.contains(&x.id)))
             .map(|c| (c.state.lane, c.state.s));
-        let Some((scene_lane, scene_s)) = scene else {
-            return Vec::new();
-        };
         let open = |l: usize| {
             let l = &self.net.lanes[l];
             l.kind == LaneKind::Street && !l.no_cars && l.density > 0.0 && !l.invisible
         };
         // from each lane's start to the scene (m), and the lane after it on the way there
         let mut found: HashMap<usize, (f32, Option<usize>)> = HashMap::new();
-        found.insert(scene_lane, (scene_s, None));
-        let mut todo = vec![scene_lane];
+        let scene_s = scene.map_or(0.0, |c| c.1);
+        found.extend(scene.map(|(lane, s)| (lane, (s, None))));
+        let mut todo: Vec<usize> = scene.iter().map(|c| c.0).collect();
         while let Some(k) =
             (0..todo.len()).min_by(|&a, &b| found[&todo[a]].0.total_cmp(&found[&todo[b]].0))
         {
@@ -159,14 +158,11 @@ impl TrafficSim {
             }
         }
         places.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-        places
-            .into_iter()
-            .filter_map(|(_, lane, s)| {
-                let route: Vec<usize> = std::iter::successors(Some(lane), |l| found[l].1).collect();
-                let stop = self.short_of_scene(&route, scene_s)?;
-                (stop.0 > 0 || stop.1 > s + 20.0).then_some(PoliceWay { s, route, stop })
-            })
-            .collect()
+        places.into_iter().filter_map(move |(_, lane, s)| {
+            let route: Vec<usize> = std::iter::successors(Some(lane), |l| found[l].1).collect();
+            let stop = self.short_of_scene(&route, scene_s)?;
+            (stop.0 > 0 || stop.1 > s + 20.0).then_some(PoliceWay { s, route, stop })
+        })
     }
 
     /// The last place on `route` before `scene_s` on its last lane that is clear of the

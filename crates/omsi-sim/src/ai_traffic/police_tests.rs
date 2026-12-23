@@ -47,7 +47,7 @@ fn get(t: &TrafficSim, id: u64) -> &AiCar {
 
 fn send(t: &mut TrafficSim, f: &Fixture) -> u64 {
     let k = t.police.waiting()[0];
-    let way = t.police_ways(k).into_iter().next().expect("a way there");
+    let way = t.police_ways(k).next().expect("a way there");
     let police = add_car(t, f, way.route[0], way.s, 7, None);
     t.police_sent(k, police, way);
     police

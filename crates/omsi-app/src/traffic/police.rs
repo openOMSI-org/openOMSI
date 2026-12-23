@@ -73,8 +73,7 @@ impl Traffic {
                 self.sim.police.available = false;
                 return;
             };
-            let ways = self.sim.police_ways(k);
-            let way = ways.into_iter().take(PLACES).find(|w| {
+            let way = self.sim.police_ways(k).take(PLACES).find(|w| {
                 let (p, heading) = self.sim.net.lanes[w.route[0]].at(w.s);
                 world.has_ground(p.x, p.y)
                     && self.sim.spawn_gap(p)
