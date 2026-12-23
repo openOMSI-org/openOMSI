@@ -700,7 +700,7 @@ impl VehicleInstance {
 
     /// How much of the scripts' wheel torque a damaged engine still gives: all of it while
     /// sound, less and less as it is hit, nothing once wrecked, and a stumble now and then
-    /// when it misfires.
+    /// when it misfires (below 0 then: it drags on the wheels).
     pub fn engine_torque_factor(&self) -> f32 {
         let h = self.engine_hurt();
         if h <= 0.0 {
@@ -715,12 +715,17 @@ impl VehicleInstance {
             0.95 - (h - 0.2) * 1.05
         };
         let base = base.clamp(0.0, 1.0);
-        // (a long one bucks: the drive cuts in and out until the last of it)
+        // (a long one bucks: twice a second the drive comes back with a jolt)
         let left = self.damage.misfire;
-        if left > 0.0 && (left < 0.3 || (left * 3.0).fract() > 0.4) {
-            base * 0.1
-        } else {
+        if left <= 0.0 {
             base
+        } else if left > 0.3 && (left * 2.0).fract() < 0.5 {
+            (base * 1.8).min(1.0)
+        } else if self.physics.speed > 1.5 {
+            // (cut off in gear, the engine holds the vehicle back)
+            -0.5
+        } else {
+            0.0
         }
     }
 
@@ -739,8 +744,8 @@ impl VehicleInstance {
             self.damage.misfire_wait -= dt;
             if self.damage.misfire_wait <= 0.0 {
                 let r = self.damage.rand();
-                self.damage.misfire = if r < 0.3 {
-                    0.8 + 4.0 * r
+                self.damage.misfire = if r < 0.4 {
+                    0.8 + 3.5 * r
                 } else {
                     0.1 + 0.2 * r
                 };
