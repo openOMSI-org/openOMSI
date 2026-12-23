@@ -740,6 +740,9 @@ impl TrafficSim {
         {
             stop.ri = if added { stop.ri + 2 } else { stop.ri - 2 };
         }
+        if let Some((ri, _)) = car.police.as_mut().filter(|p| p.0 >= at) {
+            *ri = if added { *ri + 2 } else { *ri - 2 };
+        }
     }
 
     /// On a road with one lane each way: pull out onto the other half round something

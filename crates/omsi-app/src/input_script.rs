@@ -968,8 +968,9 @@ impl App {
                 _ if bound!("view_outside")
                     && self.input.key_left_free(code, "view_set_outside") =>
                 {
-                    self.view = "outside".into()
+                    self.game_action("view_set_outside");
                 }
+                _ if bound!("view_cinematic") && free!() => drop(self.game_action("view_cinema")),
                 _ if bound!("view_free") && self.input.key_left_free(code, "view_set_map") => {
                     // the free camera starts where the current view is looking
                     self.view = "free".into();

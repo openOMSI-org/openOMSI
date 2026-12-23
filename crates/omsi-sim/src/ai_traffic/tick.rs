@@ -173,6 +173,7 @@ impl TrafficSim {
         self.index_of.clear();
         self.index_of
             .extend(self.cars.iter().enumerate().map(|(i, c)| (c.id, i)));
+        self.police_step(dt);
         let debug = omsi_cfg::flags::OMSI_DEBUG_TRAFFIC.is_set();
         self.stats_before();
         for c in self.cars.iter_mut() {
@@ -1338,7 +1339,7 @@ impl TrafficSim {
                 let stops_left = service
                     .as_ref()
                     .map(|b| !b.stops.is_empty() || b.at_stop())
-                    .unwrap_or(false);
+                    .unwrap_or(car.police.is_some());
                 let waited_out = car.stopped > ROUTE_WAIT_MAX
                     && service.as_ref().map(|b| b.route_open).unwrap_or(false);
                 if waited_out && !air {

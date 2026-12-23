@@ -52,6 +52,9 @@ pub mod model;
 pub mod obstacles;
 pub mod parked;
 pub mod planning;
+pub mod police;
+#[cfg(test)]
+mod police_tests;
 #[cfg(test)]
 mod population_tests;
 pub mod random;
@@ -407,6 +410,7 @@ pub struct TrafficSim {
     /// for the game to let go (see omsi-app's `Traffic::tick`).
     pub retired: Vec<u64>,
     pub accident: accident::Accidents,
+    pub police: police::Police,
     /// The cars that honked since the game last asked (`horn`): id and whether it is a heavy
     /// vehicle. The stock cars' sounds have nothing on `ev_AI_Horn`, so the game plays
     /// OMSI's own AI horn for them.
