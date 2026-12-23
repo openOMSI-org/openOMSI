@@ -159,3 +159,48 @@ fn a_rebuild_with_the_card_full_is_built_once_more() {
         "the twice-built renderer's sky is a new one's: {d}"
     );
 }
+
+/// The game's smoke picture, handed over once at the start, is still the one drawn after a
+/// rebuild (a wholly clear picture here: the renderer's own grey puff would show).
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn the_smoke_picture_survives_a_rebuild() {
+    let lighting = Lighting {
+        shadows: false,
+        fog_density: 0.0,
+        ..Default::default()
+    };
+    let ahead = Camera {
+        position: DVec3::ZERO,
+        pitch: 0.0,
+        far: 100.0,
+        ..camera()
+    };
+    let mut r = renderer(1024);
+    let mut scene = r.new_scene();
+    scene.smoke = vec![SmokeParticle {
+        position: DVec3::new(0.0, 5.0, 0.0),
+        size: 1.0,
+        color: [1.0, 0.0, 0.0],
+        alpha: 1.0,
+        ..Default::default()
+    }];
+    let red = |r: &mut Renderer, scene: &mut Scene| {
+        let rgba = r.render_to_image(scene, 64, 64, &ahead, &lighting).unwrap();
+        rgba[(32 * 64 + 32) * 4] as i32 - rgba[(32 * 64 + 32) * 4 + 1] as i32
+    };
+    assert!(red(&mut r, &mut scene) > 60, "the renderer's own puff");
+    r.set_smoke_texture(&omsi_texture::Image {
+        width: 4,
+        height: 4,
+        rgba: vec![0; 64],
+        has_alpha: true,
+    });
+    assert!(red(&mut r, &mut scene) < 20, "the clear picture");
+    let options = RenderOptions {
+        shadow_size: 512,
+        ..r.options
+    };
+    assert!(r.rebuild_with(&mut scene, options));
+    assert!(red(&mut r, &mut scene) < 20, "after the rebuild");
+}
