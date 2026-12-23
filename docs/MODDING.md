@@ -652,7 +652,9 @@ In the `.bus` file:
   wheelchair users will never board it.
 - `[accessible_ramp]` says how a wheelchair gets in: `0` step-free (level boarding; the
   default where the keyword is absent), `1` a ramp the mod deploys, `2` a lift. Any other
-  value is warned about and taken as step-free. With `1` or `2` the passenger waits for
+  value is warned about and taken as step-free. A bus with both stock systems complete
+  (the stock MAN: lift at the front, ramp at the middle) takes whichever the driver puts
+  out, each at its own door, with `1` as with `2`. With `1` or `2` the passenger waits for
   your script to report the ramp or lift ready before crossing (below); the hardware, its
   animation and its script state stay the mod's - the game invents no ramp and overrides
   no script.
@@ -843,10 +845,13 @@ still fits turned round; a rotation already facing in is kept.
 The stock MAN carries both systems - a lift at the front door (`lift_pos_x`
 out at 0.2/s, then `lift_pos_z` down at 0.05/s to the measured ground limit,
 `lift_movemode` 0/1/2 for out/transition/down, worked by hand with the master
-switch on) and a ramp at the middle door - and the lift is the recognised
-system: boarding and alighting are by the front door and the platform's own
-stages alone, the middle ramp is not asked out and its state never reports
-the lift ready, nor the lift's the ramp. The accessible door is the whole
+switch on) and a ramp at the middle door - and each is
+crossed at its own door: a wheelchair user boards by the front door with the
+lift down at the ground, or by the middle door with the ramp out, whichever
+the driver puts out, and gets off by the ramp (asked out with
+`ramplift_wunsch`) unless the lift is offered. The middle ramp's state never
+reports the lift ready, nor the lift's the ramp. One wheelchair crosses at a
+time. The accessible door is the whole
 doorway: where its leaves are declared separately and worked by separate
 buttons, as the stock MAN's front leaves are, either leaf open is that door
 open - the lift stands between them, and opening only the front leaf boards

@@ -218,7 +218,10 @@ impl PeopleSim {
             },
             RampMode::Ramp | RampMode::StepFree => self.ramp_ready_for(i, bn),
         };
-        bn.speed.abs() < ACCESS_STILL && self.access_door_open(i, bn) && ready
+        bn.speed.abs() < ACCESS_STILL
+            && self.access_door_open(i, bn)
+            && ready
+            && !self.wheelchair_on_the_way(i, bn)
     }
 
     /// Whether they may cross out of it now, by the same door and system
@@ -234,7 +237,10 @@ impl PeopleSim {
             },
             RampMode::Ramp | RampMode::StepFree => self.ramp_ready_for(i, bn),
         };
-        bn.speed.abs() < ACCESS_STILL && self.access_door_open(i, bn) && ready
+        bn.speed.abs() < ACCESS_STILL
+            && self.access_door_open(i, bn)
+            && ready
+            && !self.wheelchair_on_the_way(i, bn)
     }
 
     /// The accessible door of passenger `i` on bus `bn` stands open: the
@@ -407,8 +413,10 @@ impl PeopleSim {
             return;
         }
         let now = self.time;
+        // (their wait for the ramp starts over once whoever is on it is through)
+        let taken = self.wheelchair_on_the_way(i, bn);
         let p = self.pax_mut(i).unwrap();
-        if p.access_phase == AccessPhase::WaitingRampBoard && p.access_since.is_none() {
+        if p.access_phase == AccessPhase::WaitingRampBoard && (p.access_since.is_none() || taken) {
             p.access_since = Some(now);
         }
         if bn.cabin.ramp_mode.needs_ready() {
@@ -476,6 +484,10 @@ impl PeopleSim {
         let b = bn.id;
         // a ramp at each side: the one at the door this stop opens
         self.pick_ramp_door(i, bn);
+        if p.access_since.is_some() && self.wheelchair_on_the_way(i, bn) {
+            self.pax_mut(i).unwrap().access_since = Some(self.time);
+        }
+        let p = self.pax(i).unwrap().clone();
         if p.access_since.is_none() && bn.speed.abs() < ACCESS_STILL && reg.next.is_some() {
             let now = self.time;
             self.pax_mut(i).unwrap().access_since = Some(now);

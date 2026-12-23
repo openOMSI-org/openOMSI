@@ -997,6 +997,15 @@ impl Cabin {
                 };
             }
         }
+        // Both stock systems complete: whichever the driver puts out is taken, each at its
+        // own door, a bus declaring `[accessible_ramp] 1` included - it left the lift at the
+        // front lowered for nobody, and boarded there as soon as the middle ramp was out.
+        if signals.stock_ramp_too && self.ramp_mode == RampMode::Ramp {
+            self.ramp_mode = RampMode::Lift;
+            self.platform_mesh = None;
+            // (the trigger named is the ramp's: not for asking the lift out)
+            self.ramp_trigger_declared = false;
+        }
         // The chosen system governs the whole crossing: its platform, its
         // door, and (below) its trigger. A bus carrying both systems -
         // the stock MAN's front lift and middle ramp - boards by the one
@@ -1034,7 +1043,10 @@ impl Cabin {
                 // the middle (the ramp): the nearest exit sent alighting
                 // to the ramp door. With no exit there, alighting is by
                 // the entry door itself (see `access`).
-                self.access_entry = nearest(&self.entries);
+                // Where the system stands at a doorway declared an exit only (a ramp at the
+                // middle door), it is that door both ways: never an entry it does not serve.
+                self.access_entry =
+                    nearest(&self.entries).filter(|&k| !self.exit_serves(at, &self.entries[k]));
                 self.access_exit = match self.access_entry {
                     Some(k) => {
                         let door = &self.entries[k];
@@ -1088,7 +1100,13 @@ impl Cabin {
                     .min_by(|a, b| a.inside.distance(at).total_cmp(&b.inside.distance(at)))
                     .and_then(|d| d.point)
             };
-            if let Some(point) = nearest(&self.entries).or_else(|| nearest(&self.exits))
+            let entry = nearest(&self.entries).filter(|point| {
+                !self
+                    .entries
+                    .iter()
+                    .any(|d| d.point == Some(*point) && self.exit_serves(at, d))
+            });
+            if let Some(point) = entry.or_else(|| nearest(&self.exits))
                 && !out.iter().any(|d| d.point == point)
             {
                 out.push(super::access_signals::RampDoor {
@@ -1098,32 +1116,6 @@ impl Cabin {
             }
         }
         out
-    }
-
-    /// The stock MAN's middle ramp at its door: the exit nearest it, where
-    /// that is another doorway than the lift's (else none: the lift both ways).
-    fn middle_ramp(
-        &self,
-        ramp: &super::access_signals::SystemPlace,
-    ) -> Option<super::access_signals::RampDoor> {
-        let at = ramp.at?;
-        let at = self
-            .parts
-            .get(ramp.part)
-            .map(|part| turn_point(at, part.turned) + part.offset)
-            .unwrap_or(at);
-        let point = self
-            .exits
-            .iter()
-            .filter(|d| d.point.is_some())
-            .min_by(|a, b| a.inside.distance(at).total_cmp(&b.inside.distance(at)))?
-            .point?;
-        (self.accessible_door_point(None) != Some(point)).then_some(
-            super::access_signals::RampDoor {
-                point,
-                ready_var: None,
-            },
-        )
     }
 
     /// The seats the tip-up seat scripts read (by script number), each with

@@ -63,17 +63,55 @@ pub fn lift_at_of(v: &VehicleInstance, cabin: &Cabin) -> Option<super::access_si
     if cabin.ramp_mode != RampMode::Lift {
         return None;
     }
-    // the ground where the script measures the drop (the stock lift's
-    // point just out of its door), else under the platform mesh
+    let ground = lift_ground(v, cabin);
+    super::access_signals::lift_at_over(|name| access_var(v, cabin, name), ground)
+}
+
+/// How high the lift's platform stands over the ground at rest: read where the script
+/// measures the drop (the stock lift's point just out of its door), else under the
+/// platform mesh.
+fn lift_ground(v: &VehicleInstance, cabin: &Cabin) -> Option<f32> {
     let place = &cabin.access_signals.lift_place;
     let at = match cabin.access_signals.lift_probe {
         Some((part, at)) => (part == 0).then_some(at),
         None => (place.part == 0).then_some(place.at).flatten(),
     };
-    let ground = at
-        .zip(v.host.ground_probe.as_ref())
-        .map(|(at, probe)| probe(at.x, at.y, at.z));
-    super::access_signals::lift_at_over(|name| access_var(v, cabin, name), ground)
+    at.zip(v.host.ground_probe.as_ref())
+        .map(|(at, probe)| probe(at.x, at.y, at.z))
+}
+
+/// With `OMSI_DEBUG_PAX`: log the player's bus's lift and ramp each time they get somewhere,
+/// so that a log tells what a wheelchair user who does not cross was waiting for.
+pub(super) fn log_state(v: &VehicleInstance, cabin: &Cabin, entries: &[bool], exits: &[bool]) {
+    if !super::debug_pax() || !cabin.accessible || !cabin.ramp_mode.needs_ready() {
+        return;
+    }
+    thread_local!(static LAST: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) });
+    // (in tenths of the way out and 5 cm of the way down: a line a step, not one a frame)
+    let var = |name: &str, step: f32| match access_var(v, cabin, name) {
+        Some(x) => format!("{:.2}", (x / step + 1e-3).floor() * step),
+        None => "-".to_string(),
+    };
+    let state = format!(
+        "{:?} {:?}, lift out {} down {}, ramp out {} ready {:?}, entries open {entries:?}, exits open {exits:?}",
+        cabin.ramp_mode,
+        lift_at_of(v, cabin),
+        var("lift_pos_x", 0.1),
+        var("lift_pos_z", 0.05),
+        var("ramp_pos", 0.1),
+        ramp_doors_ready_of(v, cabin),
+    );
+    LAST.with_borrow_mut(|last| {
+        if *last != state {
+            // (these two breathe with the suspension: told, but no line of their own)
+            log::info!(
+                "access: {state}, the way down {:?}, ground {:?} under it",
+                access_var(v, cabin, "lift_pos_z_limit"),
+                lift_ground(v, cabin)
+            );
+            *last = state;
+        }
+    });
 }
 
 /// The lift platform's transform in the cabin frame: the mesh the mod names with

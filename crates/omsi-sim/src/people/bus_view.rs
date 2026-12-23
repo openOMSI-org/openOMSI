@@ -63,6 +63,7 @@ impl PeopleSim {
     pub fn player_bus_view(&self, v: &VehicleInstance) -> PlayerBusView {
         let cabin = self.player_cabin.as_ref().map(|cabin| {
             let (entry_open, exit_open) = Self::doors_open_cabin(v, &cabin);
+            log_state(v, cabin, &entry_open, &exit_open);
             CabinView {
                 entry_open,
                 exit_open,
