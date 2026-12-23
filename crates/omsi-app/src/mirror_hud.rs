@@ -855,7 +855,7 @@ fn store(key: &str, layout: Option<(bool, &[Panel])>) {
     if let Some(d) = p.parent() {
         let _ = std::fs::create_dir_all(d);
     }
-    let _ = std::fs::write(&p, lines.join("\n") + "\n");
+    let _ = omsi_cfg::write_whole(&p, (lines.join("\n") + "\n").as_bytes());
 }
 
 #[cfg(test)]

@@ -1,4 +1,4 @@
-//! Writing a settings file whole or not at all (#4516).
+//! Writing a file whole or not at all (#4516).
 //!
 //! `std::fs::write` empties the file before it writes: on a full disk the launcher's
 //! `launcher.json` and `settings.cfg` were left empty, and the next start read every setting
@@ -9,7 +9,7 @@ use std::path::Path;
 
 /// Write `bytes` to `path` through a file beside it that is moved into place once it is
 /// complete; on any error the old file is left as it was and the half-written one removed.
-pub(crate) fn write_whole(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+pub fn write_whole(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let mut name = path.file_name().unwrap_or_default().to_os_string();
     name.push(format!(".tmp{}", std::process::id()));
     let tmp = path.with_file_name(name);

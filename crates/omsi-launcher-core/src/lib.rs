@@ -39,7 +39,6 @@ pub use graphics_profiles::*;
 pub use settings::*;
 mod situations;
 mod trip_paths;
-mod whole_file;
 pub use situations::{
     SavedSituation, delete_situation, last_situation, rename_situation, saved_situations,
 };
@@ -210,7 +209,7 @@ pub fn load_config() -> Config {
 }
 
 pub fn save_config(c: &Config) -> Result<()> {
-    whole_file::write_whole(&config_path(), &serde_json::to_vec_pretty(c)?)?;
+    omsi_cfg::write_whole(&config_path(), &serde_json::to_vec_pretty(c)?)?;
     // the folder is looked for again: a folder that was not a complete OMSI 2 when it was
     // first chosen (still being copied, a part missing) and is now stayed "not found" until
     // the launcher was restarted, however often it was chosen and saved again

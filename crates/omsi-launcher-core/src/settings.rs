@@ -12,7 +12,7 @@ pub use words::{
     puddles, resolution_text, shadow_distance, upscaler_word, vehicle_smoke,
 };
 
-use crate::{data_dir, find_game, load_config_raw, root, whole_file};
+use crate::{data_dir, find_game, load_config_raw, root};
 use anyhow::Result;
 use serde_json::{Value, json};
 use std::fmt::Write as _;
@@ -58,7 +58,7 @@ pub fn get_settings() -> Result<Value> {
 pub fn save_settings(v: &Value) -> Result<()> {
     let p = data_dir().join("settings.cfg");
     let old = std::fs::read_to_string(&p).ok();
-    whole_file::write_whole(&p, settings_to_text(v, old.as_deref()).as_bytes())?;
+    omsi_cfg::write_whole(&p, settings_to_text(v, old.as_deref()).as_bytes())?;
     Ok(())
 }
 

@@ -43,7 +43,7 @@ pub fn remember(bus: &str, seat: [f32; 3], pitch: f32) {
         .iter()
         .map(|(b, s, pt)| format!("{b}|{}|{}|{}|{pt}\n", s[0], s[1], s[2]))
         .collect();
-    let _ = std::fs::write(p, text);
+    let _ = omsi_cfg::write_whole(&p, text.as_bytes());
 }
 
 #[cfg(test)]

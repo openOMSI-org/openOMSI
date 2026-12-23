@@ -47,6 +47,7 @@ pub mod transport;
 pub mod upscaler_files;
 pub mod vfs;
 mod walk;
+mod whole_file;
 pub use install_search::find_original_install;
 use listings::dir_listing;
 #[cfg(test)]
@@ -58,6 +59,7 @@ pub use mods::{mod_dirs, mount_mod_dirs};
 pub use number::{parse_f32, parse_f64, parse_i32, parse_i64};
 pub use vfs::{add_content_zip, mount_zip};
 use walk::{pop_within, resolve_existing};
+pub use whole_file::write_whole;
 
 /// Decode raw file bytes with OMSI's encoding rules.
 pub fn decode_text(bytes: &[u8]) -> String {
