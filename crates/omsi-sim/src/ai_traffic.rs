@@ -30,6 +30,9 @@ pub mod foot_grid;
 #[cfg(test)]
 mod give_way_tests;
 pub mod horn;
+pub mod horn_room;
+#[cfg(test)]
+mod horn_room_tests;
 #[cfg(test)]
 mod junction_tests;
 pub mod junctions;
@@ -53,6 +56,8 @@ pub mod planning;
 mod population_tests;
 pub mod random;
 #[cfg(test)]
+mod reckless_tests;
+#[cfg(test)]
 mod request_tests;
 pub mod reversing;
 #[cfg(test)]
@@ -63,6 +68,7 @@ pub(crate) mod service_tests;
 pub mod setup;
 #[cfg(test)]
 mod signal_tests;
+mod signals;
 pub mod stats;
 #[cfg(test)]
 mod tests;
@@ -340,6 +346,8 @@ pub struct TrafficSim {
     /// How often cars stop in the road with their hazards on (0 never, 1 the most;
     /// `double_park`).
     pub double_parking: f32,
+    /// How often random AI drivers take a reckless action (0 preserves ordinary driving).
+    pub recklessness: f32,
     /// The horns of the buses people drive, one stream for whoever answers them (the people
     /// waiting at stops, the double-parked cars; fed by the app each step), the last press
     /// the cars have heard, and the presses this step's cars hear (`fixed_step`).

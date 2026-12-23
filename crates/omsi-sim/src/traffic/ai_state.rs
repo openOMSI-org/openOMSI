@@ -24,6 +24,8 @@ pub struct AiState {
     /// The vehicle's `[ai_veh_type]` (0 car, 1 taxi, 2 bus, 3 truck; -1 a timetable bus):
     /// which lanes it may take, see [`Lane::allows`].
     pub veh_type: i32,
+    /// Set once at placement so the script pedals need no vehicle path lookup per tick.
+    pub is_bicycle: bool,
     pub lane: usize,
     pub s: f32,
     pub speed: f32,
@@ -401,6 +403,7 @@ impl AiState {
         AiState {
             traffic_pool: None,
             veh_type: 0,
+            is_bicycle: false,
             lane,
             s,
             speed: 0.0,

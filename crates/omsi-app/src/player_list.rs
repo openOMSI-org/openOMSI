@@ -403,12 +403,6 @@ pub(crate) fn bans(app: &App) -> Vec<BanView> {
     }
 }
 
-/// `take 3#9`: what to do, and to which player.
-fn tagged(arg: &str) -> Option<(&str, Target)> {
-    let (what, tag) = arg.split_once(' ')?;
-    Some((what, Target::parse_tag(tag)?))
-}
-
 /// A line of a page picked: the page to show next (None: back to the game menu).
 pub(crate) fn run(app: &mut App, kind: &ListKind, action: &str) -> Option<ListKind> {
     let (verb, arg) = action.split_once(' ').unwrap_or((action, ""));
@@ -421,8 +415,8 @@ pub(crate) fn run(app: &mut App, kind: &ListKind, action: &str) -> Option<ListKi
                 .or(Some(ListKind::PlayerList))
         }
         "do" => {
-            let (what, t) = tagged(arg)?;
-            Some(ListKind::PlayerDo(what.to_string(), t))
+            let (what, tg) = arg.split_once(' ')?;
+            Some(ListKind::PlayerDo(what.to_string(), Target::parse_tag(tg)?))
         }
         "reason" => {
             REASON.store(
@@ -433,14 +427,13 @@ pub(crate) fn run(app: &mut App, kind: &ListKind, action: &str) -> Option<ListKi
         }
         // (#2859) our bus's conductor: named by us alone, and told to the session
         "crew" => {
-            let (what, t) = tagged(arg)?;
+            let Some((take, t)) = crew_args(arg) else {
+                log::warn!("LAN: crew command not understood: {arg:?}");
+                return Some(kind.clone());
+            };
             let peer = t.id;
             let driver = app.net.lan.as_ref().map_or(0, |l| l.my_id);
-            if !app
-                .net
-                .crew
-                .assign(driver, (what == "take").then_some(peer))
-            {
+            if !app.net.crew.assign(driver, take.then_some(peer)) {
                 log::warn!("LAN: player {peer} cannot be the conductor of our own bus");
                 return Some(ListKind::PlayerPage(t));
             }
@@ -574,9 +567,31 @@ pub(crate) fn tick(app: &mut App) {
     }
 }
 
+/// A player page's `crew take <tag>` / `crew none <tag>` (#4913): whether the player is taken
+/// as the conductor, and who. The tag is the second word: the first is the verb.
+fn crew_args(arg: &str) -> Option<(bool, Target)> {
+    let (what, tg) = arg.split_once(' ')?;
+    let take = match what {
+        "take" => true,
+        "none" => false,
+        _ => return None,
+    };
+    Some((take, Target::parse_tag(tg)?))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_conductor_line_names_the_player_after_its_verb() {
+        let t = Target { id: 2, conn: 7 };
+        assert_eq!(crew_args(&format!("take {}", t.tag())), Some((true, t)));
+        assert_eq!(crew_args(&format!("none {}", t.tag())), Some((false, t)));
+        assert_eq!(crew_args("take"), None);
+        assert_eq!(crew_args("take nobody"), None);
+        assert_eq!(crew_args(&format!("give {}", t.tag())), None);
+    }
 
     #[test]
     fn the_reasons_cycle_and_start_with_none() {
@@ -588,15 +603,6 @@ mod tests {
     fn a_vehicle_file_is_shown_by_its_name() {
         assert_eq!(vehicle_name("Vehicles/MAN_SD200/MAN_SD77.bus"), "MAN_SD77");
         assert_eq!(vehicle_name(""), "");
-    }
-
-    #[test]
-    fn an_action_on_a_player_is_read_with_its_target() {
-        let t = Target { id: 3, conn: 9 };
-        for what in ["take", "none", "kick", "ban"] {
-            assert_eq!(tagged(&format!("{what} {}", t.tag())), Some((what, t)));
-        }
-        assert_eq!(tagged(&t.tag()), None);
     }
 
     #[test]

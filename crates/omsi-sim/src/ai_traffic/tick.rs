@@ -703,6 +703,7 @@ impl TrafficSim {
             merge_wait,
             park,
             make_way,
+            horn_room,
         } = self.steer_sideways(i, ts, &scene);
         let (way, light, yield_at) = self.right_of_way(i, ts, lead, reservations);
         self.speed_this_tick(i, &way, ts, lead, max_body);
@@ -713,7 +714,7 @@ impl TrafficSim {
             lead,
             light,
             yield_at,
-            [merge_wait, make_way],
+            [merge_wait, make_way, horn_room],
             keep_back,
         );
         let (stop_at, why) = self.service_and_park(i, ts, &way, kerb_swerve, park, stop_at, why);
@@ -1159,10 +1160,11 @@ impl TrafficSim {
         lead: LeadOf,
         light: Option<f32>,
         yield_at: Option<f32>,
-        [merge_wait, make_way]: [Option<f32>; 2],
+        [merge_wait, make_way, horn_room]: [Option<f32>; 3],
         keep_back: Option<f32>,
     ) -> (Option<f32>, (&'static str, f32)) {
         let (debug, dt) = (ts.debug, ts.dt);
+        let (light, yield_at, horn_room) = self.horn_room_hold(i, way, light, yield_at, horn_room);
         let for_people = if self.net.lanes[self.cars[i].state.lane].kind == LaneKind::Air {
             None
         } else {
@@ -1191,17 +1193,18 @@ impl TrafficSim {
         let people = for_people.map(|x| x.0);
         // a car that has just left its parking space waits a moment before pulling out
         let parked_wait = (self.cars[i].pull_out > 0.0).then(|| self.cars[i].state.front + 0.1);
-        // the player's bus indicating out of its stop. Once the optional lane change has
-        // begun, holding the car here would brake it in the middle of the move; otherwise
-        // it keeps back until the bus is clear, as it did before the switch was added.
-        let let_out =
-            if self.yield_out_lane_change && self.cars[i].state.change.is_some_and(|c| c.bypass) {
-                None
-            } else {
-                self.player
-                    .and_then(|p| self.letting_out(i, &p))
-                    .map(|g| self.cars[i].state.front + (g - 1.0).max(0.0))
-            };
+        // the player's bus indicating out of its stop. Once the lane change for it has begun
+        // (`OMSI_AI_YIELD_OUT_CHANGE` or recklessness, as in `lateral`), holding the car here
+        // would brake it in the middle of the move; otherwise it keeps back until the bus is
+        // clear.
+        let early_out = self.yield_out_lane_change || self.recklessness > 0.0;
+        let let_out = if early_out && self.cars[i].state.change.is_some_and(|c| c.bypass) {
+            None
+        } else {
+            self.player
+                .and_then(|p| self.letting_out(i, &p))
+                .map(|g| self.cars[i].state.front + (g - 1.0).max(0.0))
+        };
         let stop_at = [
             light,
             yield_at,
@@ -1211,6 +1214,7 @@ impl TrafficSim {
             parked_wait,
             let_out,
             make_way,
+            horn_room,
         ]
         .into_iter()
         .flatten()
@@ -1225,6 +1229,7 @@ impl TrafficSim {
             ("pull_out", parked_wait),
             ("let_out", let_out),
             ("emergency", make_way),
+            ("horn_room", horn_room),
         ] {
             if let Some(v) = v {
                 if v < why.1 {
@@ -1628,14 +1633,7 @@ impl TrafficSim {
         {
             self.first_turner = Some((car.id, self.time));
         }
-        car.state.update_blinker(&self.net);
-        if matches!(
-            car.bus.as_ref().map(|b| b.phase),
-            Some(Phase::Boarding | Phase::Waiting)
-        ) {
-            // waiting at a stop: dark until it is about to pull away
-            car.state.blinker = 0;
-        }
+        super::signals::update_blinker(car, &self.net, self.recklessness);
         if omsi_cfg::flags::OMSI_DEBUG_DOORS.is_set()
             && car.is_bus()
             && (self.time * 2.0).floor() != ((self.time - dt) * 2.0).floor()
@@ -1665,13 +1663,10 @@ impl TrafficSim {
         }
         // Full drivetrain scripts read the ordinary pedals even under AI control. Leaving
         // them at zero keeps fuel injection and the loaded engine sounds at idle.
+        let (throttle, brake) = model::script_pedals(&car.state);
         car.vehicle.set_controls(crate::Controls {
-            throttle: (car.state.cmd / car.state.accel.max(0.1)).clamp(0.0, 1.0),
-            brake: if car.state.held && car.state.speed < 0.3 {
-                1.0
-            } else {
-                (-car.state.cmd / car.state.decel.max(0.5)).clamp(0.0, 1.0)
-            },
+            throttle,
+            brake,
             ..Default::default()
         });
         // An emergency vehicle on an active drive is told `TrafficPriorityWarningNeeded`

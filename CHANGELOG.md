@@ -86,8 +86,6 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The cab is no longer pitch dark under a street lamp in Vanilla and Vanilla+**: since 0.3.58
   a pole's lamp was taken for a vehicle's headlight there, so it no longer lit the inside of the
   bus and lit the road a second time. Both are as they were in 0.3.57.
-- **Cruise control holds the speed without pumping the throttle**
-  ([#5008](https://github.com/openOMSI-org/openOMSI/issues/5008)).
 - **AI cars no longer circle a roundabout for ever**: a car does not turn back onto a lane it has
   just driven while another way is open, and where the ways on are equally empty it draws one
   instead of always taking the first
@@ -128,8 +126,6 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   ([#5048](https://github.com/openOMSI-org/openOMSI/issues/5048)).
 - **Android: no "app not responding" while a drive loads**, and a fix Google Play asked for
   (intent redirection) is in.
-- **"Make them the conductor of my bus" works again**: the player list's button did nothing
-  ([#4913](https://github.com/openOMSI-org/openOMSI/issues/4913)).
 - **A friend's paid bus is drawn at once when you have it too**, also when your copy differs by a
   file or a paint: it was a grey box for three minutes, then a stand-in without doors and
   animations. Paid buses are still never passed on
@@ -168,6 +164,17 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   steering wheel at full strength while it was turned, and with the steering centred every bus's
   front bumps came through at 0.55. With the realistic model's developer flag, a rear wheel's
   kerb hit no longer kicks the steering wheel either.
+
+### Fixes
+
+- **A force feedback wheel no longer stays stiff after, or while, another window is in front, with
+  "Keep driving in the background" on**: Windows gives the wheel its own centring spring back when
+  the game's window loses the front, and the game, which keeps the wheel in that mode, never
+  switched it off again - a Logitech G29 stayed stiff until the game was restarted. The game now
+  takes the wheel again at once when its window loses the front, a tenth of a second, half a
+  second and two and a half seconds after that, and at once when it returns: centring off, its
+  steering force and shaking started again. A steering force stopped because the wheel had to be
+  taken again after a failed read is started again as well.
 
 ## 0.3.60
 

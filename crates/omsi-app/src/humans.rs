@@ -85,6 +85,7 @@ impl Humans {
         self.hail_requests_only = s.passenger_hailing_requests;
         self.visual_full_bus_reaction = s.passenger_full_bus_reaction && enhanced;
         self.bad_driving = s.pax_bad_driving;
+        self.sign_only = s.pax_need_sign;
         self.entry_doors = EntryDoors::from_setting(&s.pax_entry_doors);
         self.no_ticket = s.pax_no_ticket;
         let late_min = map.map_or(s.pax_late_tolerance_min, |g| {

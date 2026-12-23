@@ -590,6 +590,7 @@ impl VehicleInstance {
                     // heavier with the people aboard as its weight on it)
                     joint_load: (t.joint_load + t.joint_jolt)
                         * (1.0 + t.load_kg / def.mass_kg().max(500.0)),
+                    lever: t.joint_lever,
                     spin: t.drive_spin,
                     slipping: t.drive_slipping,
                     inertia_inv: driven

@@ -14,8 +14,8 @@
 //! (`bus_service`); making way for an emergency vehicle (`emergency::emergency_way`); the
 //! change the car's way requires; an emergency vehicle's corridor (`emergency_corridor`); a
 //! bus queueing for its own stop stays where it is; a change of the driver's own choosing;
-//! going round something that stands in the way; and else the middle of the lane, or a
-//! swerve round a car at the kerb.
+//! going round something that stands in the way; and else the middle of the lane, a small
+//! optional weave, or a swerve round a car at the kerb.
 
 use super::planning::lane_open_to;
 use super::*;
@@ -147,6 +147,8 @@ pub struct SideOut {
     pub park: Option<f32>,
     /// Where it waits, moved aside for an emergency vehicle.
     pub make_way: Option<f32>,
+    /// Where it waits, moved over for a honking bus (`horn_room`).
+    pub horn_room: Option<f32>,
 }
 
 impl TrafficSim {
@@ -221,6 +223,16 @@ impl TrafficSim {
         } else {
             self.cars[i].make_way = None;
         }
+        // (room for a honking bus: before anything the car wants itself)
+        if why.is_empty() {
+            if let Some(stop) = self.horn_room_way(i, ts, sc) {
+                why = "horn_room";
+                out.horn_room = stop;
+            }
+        } else {
+            // (any other sideways move ends it: resumed after one, its S-curve was stale)
+            self.cars[i].horn_room = None;
+        }
         // the change the car's way requires
         let required = if why.is_empty() {
             self.required_change(i)
@@ -247,12 +259,12 @@ impl TrafficSim {
                 why = "choice";
             } else {
                 // going round what stands in the way: the lane beside, else the other
-                // half of the road. With `OMSI_AI_YIELD_OUT_CHANGE`, a bus indicating out of
-                // its stop is moved for at once, before the car has had to brake for it;
-                // only this game's player is known to be signalling, and `can_merge` still
-                // keeps every player's bus out of the lane moved into. Without the switch
-                // it stops and lets the bus out, as it always did.
-                let yield_out = if self.yield_out_lane_change
+                // half of the road. With `OMSI_AI_YIELD_OUT_CHANGE` or recklessness enabled,
+                // a bus indicating out of its stop may prompt an immediate lane change; only
+                // this game's player is known to be signalling, and `can_merge` keeps every
+                // player's bus out of the lane moved into. Otherwise it stops and lets the
+                // bus out.
+                let yield_out = if (self.yield_out_lane_change || self.recklessness > 0.0)
                     && sc.player == self.player
                     && sc.lead.is_some_and(|(_, who)| who == Some(usize::MAX))
                 {
@@ -274,7 +286,7 @@ impl TrafficSim {
         }
         // (aside for an emergency vehicle, or in its corridor, the place across the lane is
         // that move's)
-        if why != "emergency" && why != "corridor" {
+        if why != "emergency" && why != "corridor" && why != "horn_room" {
             self.set_in_lane(i, sc.kerb_swerve, ts.debug);
         }
         self.cars[i].sideways.why = if why.is_empty() { "lane" } else { why };
@@ -628,7 +640,7 @@ impl TrafficSim {
             }
             let net = &self.net;
             let way = |d: f32| hyp.way_point(net, d);
-            self.ghost_blocked(i, &way, len, &ts.feet, &skip, &[])
+            self.ghost_blocked(i, &way, (len, 1.0), &ts.feet, &skip, &[])
         };
         if let Some(what) = blocked {
             if ts.debug {
@@ -908,13 +920,27 @@ impl TrafficSim {
 
     /// The place across its lane of a car that is not out passing, parking or at the
     /// service of a timetable: round a car parked at the kerb (or a bus half in its bay),
-    /// else the middle. (A timetable bus's place is its service's, `bus_service`.)
+    /// else the middle, or a small optional weave. (A timetable bus's place is its service's,
+    /// `bus_service`.)
     fn set_in_lane(&mut self, i: usize, kerb_swerve: Option<f32>, debug: bool) {
         let car = &mut self.cars[i];
         if car.is_bus() || car.passing.is_some() || car.park.is_some() {
             return;
         }
-        let target = kerb_swerve.unwrap_or(0.0);
+        let target = if let Some(target) = kerb_swerve {
+            target
+        } else if self.recklessness > 0.0
+            && self.net.lanes[car.state.lane].kind == LaneKind::Street
+            && car.state.change.is_none()
+        {
+            let phase = (car.state.odometer / 36.0).floor() as u64;
+            // (within its lane: a wide vehicle in a narrow lane has little or no room)
+            let room = weave_room(self.net.lanes[car.state.lane].width, car.half_width);
+            let desired = weave_target(car.seed, phase, self.recklessness).clamp(-room, room);
+            stable_weave_target(car.state.lateral, car.state.lateral_ramp.1, desired)
+        } else {
+            0.0
+        };
         if debug && (target - car.state.lateral_target).abs() > 0.3 {
             log::info!(
                 "t={:.2}: car {} swerves to {target:+.2} (was {:+.2}, now at {:+.2})",
@@ -925,5 +951,28 @@ impl TrafficSim {
             );
         }
         car.state.lateral_target = target;
+    }
+}
+
+/// How far a weave may take a vehicle `half_width` wide from the middle of a lane `width`
+/// wide (m; an unknown width counts as 3 m): its side stays `WEAVE_MARGIN` inside the lane.
+pub(super) fn weave_room(width: f32, half_width: f32) -> f32 {
+    let width = if width > 0.0 { width } else { 3.0 };
+    (width * 0.5 - half_width - WEAVE_MARGIN).max(0.0)
+}
+
+const WEAVE_MARGIN: f32 = 0.05;
+
+fn weave_target(seed: u64, phase: u64, recklessness: f32) -> f32 {
+    let phase = random::draw(seed, 0x5745_4156_455f_5048 ^ phase) * std::f32::consts::TAU;
+    let amplitude = 0.08 + random::draw(seed, 0x5745_4156_455f_414d) * 0.12;
+    phase.sin() * amplitude * recklessness
+}
+
+pub(super) fn stable_weave_target(lateral: f32, ramp_target: f32, desired: f32) -> f32 {
+    if (lateral - ramp_target).abs() > 0.01 {
+        ramp_target
+    } else {
+        desired
     }
 }
