@@ -1,7 +1,7 @@
 //! Overtaking a bus on the move (`overtake`, #1575): when it is done, when it is not, and
 //! that nobody touches anybody.
 
-use super::lateral_tests::{Fixture, add_car, car, net_of, street, traffic};
+use super::lateral_tests::{Fixture, add_car, car, car_mut, net_of, street, traffic};
 use super::*;
 
 const DT: f32 = super::fixed_step::SIM_DT;
@@ -37,6 +37,9 @@ fn behind_the_bus(
     mut step: impl FnMut(&TrafficSim),
 ) -> Run {
     let me = add_car(t, f, 0, 35.0, 0xa1, Some(speed(0.0)));
+    // (the fixture weighs seven tonnes and is driven as a lorry: an ordinary car's driver)
+    let st = &mut car_mut(t, me).state;
+    (st.accel, st.decel, st.lat_accel, st.desire) = (1.8, 2.4, 2.5, 1.0);
     let mut y = 60.0f64;
     let mut run = Run {
         out: false,

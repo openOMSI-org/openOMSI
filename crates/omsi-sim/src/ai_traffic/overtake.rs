@@ -18,7 +18,9 @@ const WORTH_IT: f32 = 4.0;
 /// The gap to the bus from which a car pulls out (m).
 const GAP: (f32, f32) = (2.5, 30.0);
 /// The longest a car is out on the oncoming half (s).
-const LONGEST: f32 = 12.0;
+const LONGEST: f32 = 16.0;
+/// How far ahead `oncoming_block` looks for oncoming traffic at the most (m).
+const SEEN: f32 = 300.0;
 /// Room left between the two when the car goes back in (m).
 const PAST: f32 = 4.0;
 /// The road turns by no more than this over the whole stretch (degrees): one sees along it.
@@ -327,6 +329,10 @@ impl TrafficSim {
         };
         let clear_d = pass.clear_at(car.half_width) - st.odometer;
         let t_need = t + (clear_d - until).max(0.0) / v_max.max(1.0) + 2.0;
+        let coming = (self.net.lanes[opp].speed_limit_kmh / 3.6).clamp(8.0, 20.0);
+        if coming * (t_need + 1.0) + 20.0 > SEEN {
+            return no("it does not see far enough");
+        }
         let stretch = until + back + st.front;
         self.open_stretch(i, stretch + 15.0)?;
         // room to get back in ahead of the bus, and to slow down there
