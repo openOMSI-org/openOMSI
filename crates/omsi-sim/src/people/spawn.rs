@@ -5,6 +5,10 @@ use super::*;
 
 /// How far the player can see somebody standing (`seen`).
 const SEEN_REACH: f64 = 230.0;
+/// From this far off a new stroller may walk in even where the player looks: a person is
+/// about a hundredth of the picture's height there. On a long straight street everything
+/// ahead is in view, and with nobody let in there the pavements ahead stayed empty.
+pub(super) const STROLL_IN_VIEW: f64 = 150.0;
 
 fn select_spawn_variants(
     variants: &[usize],
@@ -127,6 +131,7 @@ impl PeopleSim {
             pardon_max: 0,
             shut_doors: Default::default(),
             started: false,
+            strolling: false,
             ped: None,
             bodies: BodyOps::default(),
             served_stop: None,
@@ -404,6 +409,13 @@ impl PeopleSim {
                 dist < 3.0 || d.dot(e.fwd) / dist > e.cos_half
             }
         }
+    }
+
+    /// Whether the player would notice a stroller put down at `p`: in view, and near enough
+    /// to make out. Until the first strollers are out nobody has seen the street without them.
+    pub fn stroller_noticed(&self, p: DVec3) -> bool {
+        let from = self.eye.map_or(self.center, |e| e.pos);
+        self.strolling && self.seen(p) && (p - from).length() < STROLL_IN_VIEW
     }
 
     /// Could another LAN player see somebody standing at `p` (host)? Their view is not known
