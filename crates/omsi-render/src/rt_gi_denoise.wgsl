@@ -18,7 +18,6 @@
 @group(0) @binding(12) var t_prev_mom: texture_2d<f32>;
 @group(0) @binding(13) var t_out_mom: texture_storage_2d<rgba16float, write>;
 @group(0) @binding(15) var s_gi_lin: sampler;
-@group(0) @binding(14) var t_motion: texture_2d<f32>;
 
 // (one ray per GI_DIV x GI_DIV pixels at the cell's fixed centre: rt_gi.wgsl `GI_OFF`)
 const GI_DIV: i32 = 4;
