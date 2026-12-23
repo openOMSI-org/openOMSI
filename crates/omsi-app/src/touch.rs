@@ -193,6 +193,12 @@ struct Touched {
     since: Instant,
 }
 
+impl Touched {
+    fn tapped(&self) -> bool {
+        !self.moved && self.since.elapsed().as_secs_f32() < 0.45
+    }
+}
+
 use glam::Vec2;
 
 /// The touch controls' state (a field of `App`).
@@ -319,6 +325,10 @@ impl Touch {
                 b.rect.inset(-3.0 * self.u).contains(p)
             }
         })
+    }
+
+    fn on_the_wheel(&self, p: Vec2) -> bool {
+        !self.tilt && self.wheel_r > 0.0 && p.distance(self.wheel_c) <= self.wheel_r * 1.15
     }
 
     /// So close round or under the wheel that a finger there means the wheel, not the camera.
@@ -497,8 +507,7 @@ impl App {
             Role::Brake
         } else if pedal(t.clutch_r) {
             Role::Clutch
-        } else if vehicle && t.wheel_r > 0.0 && !t.tilt && p.distance(t.wheel_c) <= t.wheel_r * 1.15
-        {
+        } else if vehicle && t.on_the_wheel(p) {
             turn
         } else if self.game_panel_touch(p.x, p.y) {
             Role::Panel
@@ -837,7 +846,15 @@ impl App {
                     .touch
                     .fingers
                     .iter()
-                    .any(|f| matches!(f.role, Role::Wheel(..)))
+                    .any(|f| matches!(f.role, Role::Wheel(..)));
+                // a tap in the room round the wheel is for the switch behind it
+                if !cancelled && f.tapped() && !self.input.touch.on_the_wheel(f.start) {
+                    self.on_cursor(p.x, p.y);
+                    if self.menus.hover.is_some() && self.view == "driver" {
+                        self.left_button(event_loop, true);
+                        self.left_button(event_loop, false);
+                    }
+                }
             }
             Role::Throttle => self.input.touch.throttle = 0.0,
             Role::Brake => self.input.touch.brake = 0.0,
@@ -893,11 +910,7 @@ impl App {
                 }
             }
             Role::Photo => {
-                if !f.moved
-                    && !cancelled
-                    && f.since.elapsed().as_secs_f32() < 0.45
-                    && self.input.touch.fingers.is_empty()
-                {
+                if !cancelled && f.tapped() && self.input.touch.fingers.is_empty() {
                     let (w, h) = self.input.touch.size;
                     self.photo_request(crate::photo::Request::FocusAt(
                         p.x / w.max(1.0),
@@ -908,11 +921,7 @@ impl App {
             Role::Look => {
                 // a tap on the picture: a click there (a switch the finger missed by a hair
                 // is still found: the cursor's pick is generous)
-                if !f.moved
-                    && !cancelled
-                    && f.since.elapsed().as_secs_f32() < 0.45
-                    && self.input.touch.fingers.is_empty()
-                {
+                if !cancelled && f.tapped() && self.input.touch.fingers.is_empty() {
                     self.on_cursor(p.x, p.y);
                     self.left_button(event_loop, true);
                     self.left_button(event_loop, false);

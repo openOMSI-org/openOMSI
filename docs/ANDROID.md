@@ -73,7 +73,7 @@ The on-screen buttons fire the same actions as the keys in `Inputs/keyboard.cfg`
 
 - **Drag** a control to move it. **Tap** it to choose it: then make it **Smaller** or **Larger**, **Remove** it, or **Reset** it to its own place.
 - **Add a button** puts a removed control back, or any button of the cab panel straight onto the screen.
-- With nothing chosen, **Reset all** (tap twice) puts everything back.
+- With nothing chosen, **Reset all** (tap twice) puts everything back, the older wheel and pedals included.
 - The horn and the indicators go with the wheel until you move them on their own. The menu button can be moved but not removed.
 
 The places are kept on this device as a share of its screen. They apply while driving, not on foot or in the free camera.
@@ -83,7 +83,7 @@ The places are kept on this device as a share of its screen. They apply while dr
 ### Steering
 
 - Put a finger on the wheel's rim and turn it. The wheel follows the finger.
-- The room close round the wheel and below it belongs to the wheel as well: a finger there steers and never turns the camera.
+- The room close round the wheel and below it belongs to the wheel as well: a finger there steers and never turns the camera. A short tap there still presses the switch behind it.
 - The drawn wheel turns as far as your wheel settings say: half of **Full lock at** each way, or half of **Wheel rotation** when Full lock at is set to OMSI. With the default 900° this is one and a quarter turns each way.
 - Let go and the wheel comes back by itself, as with the steering keys: slowly when standing, faster when rolling. With **Old Steering** on, it stays where you left it.
 - **Tilt steering** (in the cab panel) steers by tilting the device instead. Hold it like a wheel.

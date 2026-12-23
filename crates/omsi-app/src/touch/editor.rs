@@ -512,7 +512,11 @@ impl App {
                 hud.controls.remove(id);
                 edit.selected = None;
             }
-            (Do::Reset, None) if sure => hud.controls.clear(),
+            (Do::Reset, None) if sure => {
+                *hud = TouchHud::default();
+                self.touch_edit_keep("touch_classic_wheel");
+                self.touch_edit_keep("touch_classic_pedals");
+            }
             (Do::Reset, None) => {
                 edit.sure = true;
                 return;

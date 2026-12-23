@@ -1,4 +1,5 @@
 use super::{DIRECT_DOOR_GROUPS, direct_door_buttons, touch_lock_angle, touch_steer_gain};
+use std::time::Instant;
 
 #[test]
 fn direct_door_buttons_are_independent_zero_one_and_combined_two_three() {
@@ -351,6 +352,25 @@ fn a_finger_beside_or_under_the_wheel_turns_the_wheel_not_the_camera() {
     t.tilt = false;
     t.wheel_r = 0.0;
     assert!(!near(&t, 120.0, 398.0));
+}
+
+#[test]
+fn only_a_short_tap_beside_the_wheel_is_for_the_switch_behind_it() {
+    let t = driving();
+    let (rim, beside) = (glam::Vec2::new(200.0, 300.0), glam::Vec2::new(230.0, 300.0));
+    assert!(t.on_the_wheel(rim) && t.by_the_wheel(rim));
+    assert!(!t.on_the_wheel(beside) && t.by_the_wheel(beside));
+    let finger = |moved, held| super::Touched {
+        id: 1,
+        start: beside,
+        pos: beside,
+        role: super::Role::Wheel(0.0, 110.0),
+        moved,
+        since: Instant::now() - std::time::Duration::from_millis(held),
+    };
+    assert!(finger(false, 100).tapped());
+    assert!(!finger(true, 100).tapped());
+    assert!(!finger(false, 600).tapped());
 }
 
 #[test]
