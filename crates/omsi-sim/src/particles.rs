@@ -59,6 +59,14 @@ pub fn is_tyre_spray(def: &ParticleSystemDef) -> bool {
     wet(&def.freq.0) || wet(&def.life.0)
 }
 
+/// Whether a particle system is the exhaust: driven by `auspuff_*` (the stock scripts) or
+/// `exhaust_*` (add-ons, cars).
+pub fn is_exhaust(def: &ParticleSystemDef) -> bool {
+    matches!(&def.freq.0, PsValue::Var(n) if ["auspuff", "exhaust"]
+        .iter()
+        .any(|w| n.get(..7).is_some_and(|p| p.eq_ignore_ascii_case(w))))
+}
+
 #[derive(Debug, Clone)]
 pub struct Particle {
     pub pos: DVec3,
@@ -75,6 +83,9 @@ pub struct Particle {
     /// The angle its picture is turned by about the line of sight (radians, 0..2 pi; drawn
     /// so by Omsi.exe, 0x5a1d54 -> 0x5a2b5c).
     pub spin: f32,
+    /// How many times as thick it is drawn: 1, more for a damaged engine's black smoke (one
+    /// puff of `rauch.tga` hides a sixth of what is behind it at most).
+    pub dense: f32,
     /// World z of the ground under where it was set off (the plane its owner stands on;
     /// minus infinity where it has none).
     pub ground: f64,
@@ -88,7 +99,7 @@ impl Particle {
 
     pub fn alpha(&self) -> f32 {
         let t = (self.age / self.life.max(1e-3)).clamp(0.0, 1.0);
-        (self.alpha0 + (self.alpha1 - self.alpha0) * t).clamp(0.0, 1.0)
+        (self.alpha0 + (self.alpha1 - self.alpha0) * t).clamp(0.0, 1.0) * self.dense
     }
 }
 
@@ -364,6 +375,7 @@ impl ParticleSet {
             brake: self.draw(&def.brake, value),
             gravity: self.draw(&def.gravity, value),
             spin: (self.rand() + 1.0) * std::f32::consts::PI,
+            dense: 1.0,
             ground: f64::NEG_INFINITY,
         }
     }
