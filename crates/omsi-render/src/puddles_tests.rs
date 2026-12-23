@@ -413,7 +413,8 @@ fn wet_scene_reflections_survive_bus_glass_in_every_graphics_mode() {
                 ..lighting
             };
             r.set_params(&mut scene, window, &[], true, &[]);
-            r.set_params(&mut scene, rain, &[0.0], true, &[]);
+            // (a trace of water: a dry film leaves the picture behind the glass as it was)
+            r.set_params(&mut scene, rain, &[0.004], true, &[]);
             for _ in 0..3 {
                 r.render_to_image(&mut scene, 128, 128, &camera, &steady)
                     .unwrap();

@@ -111,6 +111,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   a headlamp counts only as far as its light can be seen. Most helped are integrated graphics.
 - **More frames at night in Vanilla and Vanilla+**: each lamp takes less work per pixel. On an integrated
   Radeon at 1280x720, a night drive in Vanilla went from 27 to 33 fps.
+- **The first start after an update waits less for its shaders**: those of the puddles' reflections in
+  Vanilla and Vanilla+ are made in the background, instead of before the first picture in every mode.
 - **More frames in the rain in Vanilla and Vanilla+**: only what the rain wets is drawn with the wet
   shading. On the same Radeon, a rainy drive in Vanilla went from 25 to 28 fps.
 - **"Place a vehicle..." takes fewer steps**: *Place a vehicle* puts it down as soon as the bus is
