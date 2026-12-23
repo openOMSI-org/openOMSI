@@ -1,3 +1,15 @@
+// Four values of 16 bits for little more than the price of `rain_hash`'s first.
+fn rain_hash4(p: vec2<f32>) -> vec4<f32> {
+    let cell = bitcast<vec2<u32>>(vec2<i32>(floor(p)));
+    var a = cell.x * 0x9e3779b9u ^ cell.y * 0x85ebca6bu;
+    a = (a ^ (a >> 16u)) * 0x7feb352du;
+    a = (a ^ (a >> 15u)) * 0x846ca68bu;
+    a = a ^ (a >> 16u);
+    var b = (a ^ 0x68bc21ebu) * 0x7feb352du;
+    b = b ^ (b >> 15u);
+    return vec4<f32>(vec4<u32>(a & 0xffffu, a >> 16u, b & 0xffffu, b >> 16u)) * (1.0 / 65536.0);
+}
+
 fn rain_hash(p: vec2<f32>) -> vec2<f32> {
     // Integer mixing keeps neighbouring cells independent without the precision loss and
     // repeated sine evaluations of a floating-point hash.
@@ -245,12 +257,15 @@ fn glass_bead(a: ptr<function, DropAcc>, p: PaneProj, layer: f32, cell: f32, occ
     let turn = 0.61 + layer * 1.37;
     let g2 = rain_turn(p.q, turn) / cell + vec2<f32>(layer * 17.3, layer * 5.1);
     let c = floor(g2);
+    if (occ <= 0.0) {
+        return;
+    }
     let timing = rain_hash(c + vec2<f32>(3.7, 9.2 + layer));
     let life = (9.0 + layer * 4.0) * (1.0 + timing.y);
     let cycle = t / life + timing.x;
     let ph = fract(cycle);
     let arrival = c + floor(cycle) * vec2<f32>(17.0, 43.0);
-    let h = rain_hash(arrival);
+    let h = rain_hash4(arrival);
     // (a share of cells rising with the wetness: a drop fades in over a small rise of it)
     let shown = clamp((occ - h.x) * 20.0, 0.0, 1.0) * smoothstep(0.0, 0.03, ph) * (1.0 - smoothstep(0.9, 1.0, ph)) * (1.0 - fine);
     if (shown <= 0.0) {
@@ -264,7 +279,7 @@ fn glass_bead(a: ptr<function, DropAcc>, p: PaneProj, layer: f32, cell: f32, occ
     // than in the projection - and the same place whatever its size: the size follows the
     // wetness, which changes across the glass)
     let room = min(r0 * 3.0 / cell, 0.45);
-    let centre = c + vec2<f32>(room) + rain_hash(arrival + 9.1) * (1.0 - 2.0 * room);
+    let centre = c + vec2<f32>(room) + h.zw * (1.0 - 2.0 * room);
     let dq = rain_turn((g2 - centre) * cell, -turn);
     if (length(dq) > radius * 1.3) {
         return;
