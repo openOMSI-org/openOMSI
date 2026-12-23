@@ -173,7 +173,7 @@ two paths knowingly differ. `OMSI_FRAME_ORDER=1` logs them.
 
 ### The simulation thread
 
-With the `sim_thread` setting on (off by default, read once at start; `OMSI_SIM_THREAD=0`/`1`
+With the `sim_thread` setting on (the default on a computer, read once at start; `OMSI_SIM_THREAD=0`/`1`
 overrides it), part of the simulation runs on a thread of its own while the main thread draws and
 presents:
 

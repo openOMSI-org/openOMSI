@@ -11,6 +11,29 @@ pub(crate) struct Upscale {
     pub buf: wgpu::Buffer,
 }
 
+impl Upscale {
+    pub(crate) fn into_scale(
+        self,
+        fsr_refused: bool,
+        upscaler_asked: (bool, f32, f32),
+    ) -> crate::targets::Upscale {
+        crate::targets::Upscale {
+            upscale_pipeline: self.upscale_pipeline,
+            fsr: self.fsr,
+            fsr_target: Default::default(),
+            fsr_refused,
+            upscaler_asked,
+            fsr_raw_bg: Default::default(),
+            fsr_mip_bias_off: Default::default(),
+            copy_pipeline: self.copy_pipeline,
+            panel_pipeline: self.panel_pipeline,
+            upscale_layout: self.layout,
+            upscale_buf: self.buf,
+            dynamic_scale: std::cell::Cell::new(1.0),
+        }
+    }
+}
+
 /// The uniform of a triple-screen panel: the enlarged upscale struct, with no blur.
 pub(crate) fn panel_params(w: u32, h: u32, x: u32) -> [f32; 8] {
     [w as f32, h as f32, x as f32, 0.0, 0.0, 0.0, 0.0, 0.0]

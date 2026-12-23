@@ -1,5 +1,6 @@
 //! Standing riders and somebody on the way to a door (#4987): they step aside only when
 //! asked to by the setting and where there is room, and are back at their place afterwards.
+use super::aisle_room::in_section;
 use super::ticket_hook_tests::{boarding, human_type, player_bus};
 use super::*;
 

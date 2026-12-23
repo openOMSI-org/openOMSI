@@ -8,6 +8,17 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Rain, snow and fog cost fewer frames in Enhanced**: the light of the headlights in the air is
+  worked out only where the beams are. In the rain at 1440p a Radeon RX 7900 XT draws about 10 %
+  more frames at noon, 15 % more in the morning and 12 % more at night.
+- **Trees in sunlight** (Enhanced): a crown no longer has black wedges with straight edges where
+  one of its pictures shaded the next, and its far side keeps the light its leaves let through.
+- **Clean asphalt and paving** (Enhanced and Vanilla+): the grain laid over the ground to hide
+  repeating textures is much fainter; it looked like clouds of smoke on the road.
+- **Puddles look like water** (Enhanced): they mirror the sky and the street and lie about as bright
+  as the wet road round them, instead of dark stains like oil.
+- **Car windows look like glass** (Enhanced): the stock cars' windows let you see through them and
+  mirror a little, instead of a white or grey sheet.
 - **Phones and tablets: arrange the driving controls yourself**: *Arrange the controls* (in the
   cab panel, or in the game menu under *Controls*) lets you drag every control to where you want
   it, make it smaller or larger, take it off the screen, or put any button of the cab panel
@@ -91,6 +102,22 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Traffic jams no longer pile up**: while the cars near you stand or crawl, fewer new cars are
   added there, a lane takes no more once it is three quarters full, and jammed cars left behind out
   of range disappear after a while. Traffic comes back once the jam clears.
+- **More frames on weak processors**: on a computer, the traffic, the people and the scenery's scripts
+  now step on a thread of their own beside the drawing (*Simulation on its own thread*, on by default;
+  phones are unchanged). Settings saved by an earlier version, where the launcher had written its old
+  default, are read as on; you can switch it off again. The driver in the mirrors, the smoke and the
+  scenery's sounds cost less per frame too. The picture is the same.
+- **A steadier view while driving**: the game steps 60 times a second, and between two steps the bus was
+  drawn on its way but the driver's head, the steering wheel, the needles, the wipers, the doors and the
+  view on foot stood still. On a screen faster than 60 Hz they moved in small jerks; they now move in
+  every picture.
+- **With V-sync the game moves in whole screen refreshes**, so small errors in the measured time no longer
+  show as uneven motion.
+- **More frames in dry weather, most on integrated graphics**: while it neither rains nor snows, the
+  game draws with shaders that leave out the rain's and the snow's code. They are prepared in the
+  background when a drive starts, so the gain can come a few seconds later. On an integrated Radeon at
+  1280x720, Vanilla went from 43 to 67 fps, Vanilla+ from 27 to 34 and Enhanced from 15 to 19; on an
+  RX 7900 XT, Enhanced at 1440p went from 324 to 375 fps. The picture is meant to be the same.
 - **Phones: a light mode for slow chips** (*Light mode*: Auto, On, Off). On Auto, a phone that
   cannot hold its frame rate gets it from the next drive: a lower render scale, cheaper roads and
   decals, no sun shadows and a shorter view distance while driving. On a Mali-G57 phone the drive
@@ -102,6 +129,58 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Android (Google Play): the game's files go in `Android/data/<package>/files`**, where the
   system no longer refuses textures copied from a computer. An existing install in `Android/media`
   keeps working until it is moved (its `README.txt` says how).
+- **More frames in Enhanced, by day, at night and in the rain**: surfaces that no lamp reaches leave the
+  lamps' work out, by day a headlamp counts only where its light can be seen, the rain is drawn
+  without the snow's work, and the graphics card no longer keeps room for ray tracing where it is off.
+  Most helped are integrated graphics.
+- **More frames at night in Vanilla and Vanilla+**: each lamp takes less work per pixel. On an integrated
+  Radeon at 1280x720, a night drive in Vanilla went from 27 to 33 fps.
+- **The first start after an update waits less for its shaders**: those of the puddles' reflections in
+  Vanilla and Vanilla+ are made in the background, instead of before the first picture in every mode,
+  and up to sixteen cores work on the others. On an RX 7900 XT with a 24-thread processor the wait went
+  from 31 to 18 seconds in Enhanced and from 15 to 6 in Vanilla.
+- **More frames in the rain in Vanilla and Vanilla+**: only what the rain wets is drawn with the wet
+  shading. On the same Radeon, a rainy drive in Vanilla went from 25 to 29 fps.
+- **No long frame every minute**: the drive's record for *Optimise for my PC* is written beside the
+  game instead of holding the picture until the disk was done.
+- **No long frame when another bus changes its destination**: its new sign is read from the disk beside
+  the game; the bus shows the old one a moment longer.
+- **Lighter rain and snow in every graphics mode**: the drops and flakes behind the camera and beside
+  the picture are no longer worked out, and the drops on the glass and the puddles take less work.
+- **"Place a vehicle..." takes fewer steps**: *Place a vehicle* puts it down as soon as the bus is
+  chosen (a random livery, the map's depot file, an automatic number plate), the buses starred in the
+  launcher come first, the liveries can be searched, and *Back* returns to the step before.
+- **Small graphics cards: no more slideshow when the textures do not fit.** With *Lower texture
+  quality to save video memory* off, textures filled the card past its memory and the driver moved
+  them back and forth. Now what is 150 m away or more is made smaller when the card is full,
+  at 256 pixels no less, and comes back whole as you get near. What is near you is never touched.
+- **The buses to place stand under their makes, as in the launcher**: *Place a vehicle* opens a make in
+  place to its models and versions, in the launcher's order, with your depot and your starred buses in
+  sections of their own above. A search shows what it found under the makes, and *Back* from the livery
+  finds the list as you left it.
+- **The same settings in the game and in the launchers**: the game's menu has the touch pedals and
+  doors, the AI drivers, rear door boarding, the shadow distance and the navigator's size; the
+  launcher has the game's sound, cab, announcement and downpour settings; the Mac, iPhone and iPad
+  launcher has the units, time format, passengers, traffic and volumes it lacked. Deleting a graphics
+  profile asks first.
+- **The launcher shows a map sooner**: the roads come without waiting for the trip's route, the
+  lines without waiting for the weather, and a map already read is read again only when its files
+  change. Changing the date or coming back to a map takes a fraction of the time it took.
+- **The city map's ground is worked out in about half the time** the first time a map is opened.
+- **Bus previews appear a little sooner**: a texture's transparency is read only where the model
+  uses it.
+- **The game starts sooner**: the timetable's vehicles, your bus and its textures are read side
+  by side on all cores, and the puddles' shaders are prepared the same way.
+- **Blue hour in Enhanced**: the sky after sunset is blue over a yellow and orange horizon, as in
+  reality, instead of pink and purple, and the streets under it lose their mauve cast.
+- **Shade with detail in Enhanced**: by day the darkest parts of the picture - hedges, the cab's
+  pillars, the ground under trees - keep their drawing instead of running to black. Sunlit surfaces
+  and nights are unchanged.
+- **Lighter bad weather in Enhanced**: noon under snowfall or heavy rain is a grey day again, not a
+  dusk; snow on the ground looks whiter.
+- **Mirrors lit as the street in Enhanced**: the plainly drawn mirrors take the light of the sky
+  you see through the windows. At dusk and at night the road in them was bright and violet, and in
+  snow it was too dark.
 - **Trolleybuses: one-way overhead wires**: a map's `trolley.txt` can set `one_way 1` under
   `[trolley_net]`. A wire then feeds only a trolleybus running in the direction it is drawn in:
   with the poles on the wire of the opposite direction there is no power until they are put on the
@@ -111,6 +190,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **The MileZero volume slider in the game answers where it is drawn**, also with the interface moved to a
+  part of the window.
 - **A crash no longer whitens the windscreen or bends the dashboard**: on buses whose windows are all
   one mesh (the MAN EN92 among them) the windscreen was taken for a side window: it went milky over
   the driver's view and fell out a second later. It now cracks where it was struck and stays. The
@@ -126,6 +207,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The cab is no longer pitch dark under a street lamp in Vanilla and Vanilla+**: since 0.3.58
   a pole's lamp was taken for a vehicle's headlight there, so it no longer lit the inside of the
   bus and lit the road a second time. Both are as they were in 0.3.57.
+- **The sun no longer shines through the bus's roof in Vanilla and Vanilla+**
+  ([#5058](https://github.com/openOMSI-org/openOMSI/issues/5058)): its glow kept the strength it had
+  when the sun was last in the picture.
 - **AI cars no longer circle a roundabout for ever**: a car does not turn back onto a lane it has
   just driven while another way is open, and where the ways on are equally empty it draws one
   instead of always taking the first

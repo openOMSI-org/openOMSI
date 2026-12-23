@@ -57,12 +57,22 @@ pub fn ray_may_hit(
     dir: Vec3,
     widen: f32,
 ) -> bool {
-    let Some(&(c, r)) = ty.mesh_bounds.get(i) else {
-        return true;
+    ray_reaches(ty, i, xf, o, dir, widen).is_some()
+}
+
+/// As [`ray_may_hit`]: how far along the ray (in `dir`s) mesh `i` can be hit at the
+/// soonest.
+pub fn ray_reaches(
+    ty: &omsi_sim::VehicleType,
+    i: usize,
+    xf: &glam::Mat4,
+    o: Vec3,
+    dir: Vec3,
+    widen: f32,
+) -> Option<f32> {
+    let Some(&(c, r)) = ty.mesh_bounds.get(i).filter(|b| b.1 > 0.0) else {
+        return Some(0.0);
     };
-    if r <= 0.0 {
-        return true;
-    }
     let scale = xf
         .x_axis
         .truncate()
@@ -71,7 +81,10 @@ pub fn ray_may_hit(
         .max(xf.z_axis.truncate().length());
     let c = xf.transform_point3(c);
     let r = r * scale + (c - o).length() * widen + 0.01;
-    omsi_geometry::ray_near_sphere(o, dir.normalize_or_zero(), c, r)
+    let length = dir.length();
+    let unit = dir.normalize_or_zero();
+    omsi_geometry::ray_near_sphere(o, unit, c, r)
+        .then(|| ((c - o).dot(unit) - r).max(0.0) / length.max(1e-9))
 }
 
 /// How far the outside camera sits from the bus: at the start, and the nearest and

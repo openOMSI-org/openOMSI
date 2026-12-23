@@ -1,3 +1,15 @@
+// Four values of 16 bits for little more than the price of `rain_hash`'s first.
+fn rain_hash4(p: vec2<f32>) -> vec4<f32> {
+    let cell = bitcast<vec2<u32>>(vec2<i32>(floor(p)));
+    var a = cell.x * 0x9e3779b9u ^ cell.y * 0x85ebca6bu;
+    a = (a ^ (a >> 16u)) * 0x7feb352du;
+    a = (a ^ (a >> 15u)) * 0x846ca68bu;
+    a = a ^ (a >> 16u);
+    var b = (a ^ 0x68bc21ebu) * 0x7feb352du;
+    b = b ^ (b >> 15u);
+    return vec4<f32>(vec4<u32>(a & 0xffffu, a >> 16u, b & 0xffffu, b >> 16u)) * (1.0 / 65536.0);
+}
+
 fn rain_hash(p: vec2<f32>) -> vec2<f32> {
     // Integer mixing keeps neighbouring cells independent without the precision loss and
     // repeated sine evaluations of a floating-point hash.
@@ -245,12 +257,15 @@ fn glass_bead(a: ptr<function, DropAcc>, p: PaneProj, layer: f32, cell: f32, occ
     let turn = 0.61 + layer * 1.37;
     let g2 = rain_turn(p.q, turn) / cell + vec2<f32>(layer * 17.3, layer * 5.1);
     let c = floor(g2);
+    if (occ <= 0.0) {
+        return;
+    }
     let timing = rain_hash(c + vec2<f32>(3.7, 9.2 + layer));
     let life = (9.0 + layer * 4.0) * (1.0 + timing.y);
     let cycle = t / life + timing.x;
     let ph = fract(cycle);
     let arrival = c + floor(cycle) * vec2<f32>(17.0, 43.0);
-    let h = rain_hash(arrival);
+    let h = rain_hash4(arrival);
     // (a share of cells rising with the wetness: a drop fades in over a small rise of it)
     let shown = clamp((occ - h.x) * 20.0, 0.0, 1.0) * smoothstep(0.0, 0.03, ph) * (1.0 - smoothstep(0.9, 1.0, ph)) * (1.0 - fine);
     if (shown <= 0.0) {
@@ -264,7 +279,7 @@ fn glass_bead(a: ptr<function, DropAcc>, p: PaneProj, layer: f32, cell: f32, occ
     // than in the projection - and the same place whatever its size: the size follows the
     // wetness, which changes across the glass)
     let room = min(r0 * 3.0 / cell, 0.45);
-    let centre = c + vec2<f32>(room) + rain_hash(arrival + 9.1) * (1.0 - 2.0 * room);
+    let centre = c + vec2<f32>(room) + h.zw * (1.0 - 2.0 * room);
     let dq = rain_turn((g2 - centre) * cell, -turn);
     if (length(dq) > radius * 1.3) {
         return;
@@ -428,26 +443,11 @@ fn glass_drops(a: ptr<function, DropAcc>, b: PaneBase, p: PaneProj, w: f32, wet:
     // all fewer in the runners' fresh
     // tracks and under the bank
     let room = (1.0 - (*a).track) * (1.0 - bank) * w;
-    for (var layer = 0; layer < 4; layer = layer + 1) {
-        let fl = f32(layer);
-        var cell = 0.0068;
-        var r0 = 0.001;
-        var occ = 0.85 * smoothstep(0.02, 0.25, wet);
-        if (layer == 1) {
-            cell = 0.0108;
-            r0 = 0.0016;
-            occ = 0.75 * smoothstep(0.05, 0.4, wet);
-        } else if (layer == 2) {
-            cell = 0.016;
-            r0 = 0.0024;
-            occ = 0.6 * smoothstep(0.15, 0.6, wet);
-        } else if (layer == 3) {
-            cell = 0.023;
-            r0 = 0.0034;
-            occ = 0.4 * smoothstep(0.35, 0.9, wet);
-        }
-        glass_bead(a, p, fl, cell, occ * room, r0, size, t, b.px_area);
-    }
+    // (written out: in a loop the drivers work out each layer's constant turn at every pixel)
+    glass_bead(a, p, 0.0, 0.0068, 0.85 * smoothstep(0.02, 0.25, wet) * room, 0.001, size, t, b.px_area);
+    glass_bead(a, p, 1.0, 0.0108, 0.75 * smoothstep(0.05, 0.4, wet) * room, 0.0016, size, t, b.px_area);
+    glass_bead(a, p, 2.0, 0.016, 0.6 * smoothstep(0.15, 0.6, wet) * room, 0.0024, size, t, b.px_area);
+    glass_bead(a, p, 3.0, 0.023, 0.4 * smoothstep(0.35, 0.9, wet) * room, 0.0034, size, t, b.px_area);
 }
 
 // The material is a roof hatch's rain film (`MaterialExtra::roof_hatch`: `sway.w` -1, #3490).
@@ -734,7 +734,7 @@ fn pane_rain(world: vec3<f32>, local: vec3<f32>, n: vec3<f32>) -> GlassWater {
     // (none under a snow cover, as the bodies' drops: `camera.ambient.w`, Enhanced's
     // `enh.weather.y`; a uniform test, so the whole draw leaves `glass_water` out)
     let wet = clamp(camera.shadow.w * 1.3, 0.0, 1.0) * (1.0 - clamp(camera.ambient.w, 0.0, 1.0));
-    if (!WEATHER_GLASS || wet <= 0.01) {
+    if (DRY || !WEATHER_GLASS || wet <= 0.01) {
         return GlassWater(vec3<f32>(0.0, 0.0, 1.0), 0.0, vec3<f32>(0.0, 0.0, 1.0), 0.0, 0.0, 0.0, 0.0);
     }
     let own = near_player_vehicle(world) > 0.5;

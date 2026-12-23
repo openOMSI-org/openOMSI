@@ -212,7 +212,7 @@ impl PeopleSim {
 /// Whether `at` is clear of the walls, front and rear ends included, of the section of the bus
 /// `home` is in: an articulated bus has a box for each. A place nearer to a wall than that
 /// (a rider leaning on the rear window) may be left along the wall, not towards it.
-fn in_section(bn: &BusNow, home: DVec3, at: DVec2) -> bool {
+pub(super) fn in_section(bn: &BusNow, home: DVec3, at: DVec2) -> bool {
     let rear = (bn.trailers.iter()).rfind(|t| behind(t, home.y as f32) >= 0.5);
     let (centre, half) = rear.map_or((bn.centre, bn.half), |t| {
         (t.centre + t.offset.truncate().as_dvec2(), t.half)

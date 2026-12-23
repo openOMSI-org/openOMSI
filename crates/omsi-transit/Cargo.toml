@@ -7,4 +7,3 @@ description = "Transit network data of a map: stations, routes of segments and s
 
 [dependencies]
 omsi-cfg = { path = "../omsi-cfg" }
-log.workspace = true
