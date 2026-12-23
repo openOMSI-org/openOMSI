@@ -940,7 +940,7 @@ impl App {
                 .find(|s| bound!(s.id))
                 .and_then(|s| omsi_input::shortcuts::change_value(s.id));
             let (cabin, wave) = (bound!("cabin_temperature"), bound!("wave"));
-            self.shortcut_services(change, cabin, wave);
+            self.shortcut_services(change, cabin, wave, bound!("autopilot"));
             // I by default: every saloon light circuit of the bus at once (OMSI has a
             // key for each: 7, 8, 9 - see Player::toggle_saloon_lights).
             if self.view != "free"

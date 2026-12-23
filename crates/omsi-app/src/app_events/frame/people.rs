@@ -52,6 +52,7 @@ impl App {
                 );
             }
         }
+        self.autopilot_step(dt);
         if let Some(p) = self.player.as_mut() {
             let riders = self
                 .session

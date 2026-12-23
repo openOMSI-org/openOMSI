@@ -244,6 +244,7 @@ impl App {
             "wave" => self.wave_to_drivers(),
             "headlight_flash" => self.tap_headlight_flash(),
             "cruise_control" => self.toggle_cruise(),
+            "autopilot" => self.toggle_autopilot(),
             "clean_screen" => self.toggle_clean_screen(),
             "get_up" => {
                 if self

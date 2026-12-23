@@ -1,0 +1,195 @@
+//! The autopilot on a road of its own: a simple bus that does what the pedals and the wheel
+//! say.
+
+use super::autopilot::{Autopilot, Bus, Drive, Due, Over, slow_to};
+use super::lateral_tests::{Fixture, add_car, net_of, traffic};
+use super::*;
+use crate::traffic::{Lane, LaneBuilder};
+
+const DT: f32 = 0.05;
+
+fn road(x: f64, y: f64, heading: f64, length: f64, radius: f64) -> Lane {
+    LaneBuilder::arc(
+        DVec3::new(x, y, 0.0),
+        heading,
+        length,
+        radius,
+        0.0,
+        LaneKind::Street,
+        3.5,
+    )
+}
+
+/// 300 m north, a right-hand bend of 25 m radius, 300 m east.
+fn way_round_a_bend() -> Network {
+    let bend = 25.0 * std::f64::consts::FRAC_PI_2;
+    net_of(
+        vec![
+            road(0.0, 0.0, 0.0, 300.0, 0.0),
+            road(0.0, 300.0, 0.0, bend, 25.0),
+            road(25.0, 325.0, 90.0, 300.0, 0.0),
+        ],
+        &[],
+    )
+}
+
+fn bus_at(y: f64) -> Bus {
+    Bus {
+        position: DVec3::new(0.0, y, 0.0),
+        heading: 0.0,
+        speed: 0.0,
+        front: 6.0,
+        rear: 6.0,
+        half_width: 1.25,
+        pivot: -3.0,
+        wheelbase: 6.0,
+        lock: 0.12,
+        doors_open: false,
+    }
+}
+
+/// The bus's own part: speed, heading and doors.
+fn drive(b: &mut Bus, d: &Drive) {
+    let a = d.throttle * 1.3 - d.brake * 6.0 - 0.05;
+    b.speed = (b.speed + a * DT).max(0.0);
+    let h = b.heading.to_radians();
+    let fwd = DVec3::new(h.sin(), h.cos(), 0.0);
+    let pivot = b.position + fwd * b.pivot as f64 + fwd * (b.speed * DT) as f64;
+    let angle = d.steering * (b.lock * b.wheelbase).atan();
+    let turn = (angle.tan() / b.wheelbase * b.speed * DT) as f64;
+    b.heading += turn.to_degrees();
+    let h = b.heading.to_radians();
+    b.position = pivot - DVec3::new(h.sin(), h.cos(), 0.0) * b.pivot as f64;
+    if d.door_key {
+        assert!(b.speed < 0.3, "the doors open at {} m/s", b.speed);
+        b.doors_open = !b.doors_open;
+    }
+}
+
+fn due_at(position: DVec3, last: bool) -> Due {
+    Due {
+        call: (0, 1),
+        position,
+        side: 0,
+        last,
+        leaves_in: -1.0,
+        busy: false,
+    }
+}
+
+#[test]
+fn it_keeps_to_its_lane_round_a_bend() {
+    let f = Fixture::new();
+    let t = traffic(&f, way_round_a_bend());
+    let mut b = bus_at(20.0);
+    let mut a = Autopilot::new(vec![0, 1, 2]);
+    let mut fastest = 0.0f32;
+    for _ in 0..(90.0 / DT) as usize {
+        let d = a.step(&t, &b, None, DT).expect("it is on its way");
+        drive(&mut b, &d);
+        fastest = fastest.max(b.speed);
+        let off = (0..3)
+            .filter_map(|l| t.net.lanes[l].nearest_point(b.position))
+            .map(|n| n.1)
+            .fold(f64::MAX, f64::min);
+        assert!(off < 1.5, "{off:.1} m off its lane at {:?}", b.position);
+    }
+    assert!(fastest > 8.0, "never faster than {fastest} m/s");
+    assert!(b.position.x > 60.0, "it only got to {:?}", b.position);
+    // the lanes end: it stops there
+    assert!(b.speed < 0.3 && b.position.x < 325.0, "{b:?}");
+}
+
+#[test]
+fn it_calls_at_a_stop_and_goes_on() {
+    let f = Fixture::new();
+    let t = traffic(&f, way_round_a_bend());
+    let mut b = bus_at(20.0);
+    let mut a = Autopilot::new(vec![0, 1, 2]);
+    let mut due = due_at(DVec3::new(2.5, 200.0, 0.0), false);
+    let (mut opened, mut left) = (None, None);
+    for k in 0..(120.0 / DT) as usize {
+        let secs = k as f32 * DT;
+        // somebody takes their time
+        due.busy = opened.is_some_and(|o| secs - o < 15.0);
+        let d = a.step(&t, &b, Some(&due), DT).expect("it is on its way");
+        drive(&mut b, &d);
+        if b.doors_open && opened.is_none() {
+            opened = Some(secs);
+            let front = b.position.y + b.front as f64;
+            assert!((front - 200.0).abs() < 4.0, "it stops at {front:.1} m");
+        }
+        if b.doors_open {
+            assert!(b.speed < 0.1, "it rolls with the doors open");
+        }
+        if opened.is_some() && !b.doors_open && left.is_none() {
+            left = Some(secs);
+        }
+    }
+    let (opened, left) = (opened.expect("no doors"), left.expect("it never shut them"));
+    assert!(left - opened > 14.0, "it left somebody standing");
+    assert!(
+        b.position.y > 230.0 || b.position.x > 10.0,
+        "it is still there"
+    );
+}
+
+#[test]
+fn it_hands_the_bus_back_at_the_last_stop_and_off_its_way() {
+    let f = Fixture::new();
+    let t = traffic(&f, way_round_a_bend());
+    let mut b = bus_at(120.0);
+    let mut a = Autopilot::new(vec![0, 1, 2]);
+    let due = due_at(DVec3::new(2.5, 200.0, 0.0), true);
+    let mut over = None;
+    for _ in 0..(60.0 / DT) as usize {
+        match a.step(&t, &b, Some(&due), DT) {
+            Ok(d) => drive(&mut b, &d),
+            Err(o) => {
+                over = Some(o);
+                break;
+            }
+        }
+    }
+    assert_eq!(over, Some(Over::Arrived));
+    assert!(b.speed < 0.1 && b.doors_open);
+
+    b.position.x = 40.0;
+    let mut a = Autopilot::new(vec![0, 1, 2]);
+    assert_eq!(a.step(&t, &b, None, DT), Err(Over::Lost));
+    let mut a = Autopilot::new(Vec::new());
+    assert_eq!(a.step(&t, &bus_at(20.0), None, DT), Err(Over::Lost));
+}
+
+#[test]
+fn it_stops_behind_a_standing_car_and_for_somebody_on_the_road() {
+    let f = Fixture::new();
+    for person in [false, true] {
+        let mut t = traffic(&f, way_round_a_bend());
+        if person {
+            t.people
+                .push((DVec3::new(0.3, 200.0, 0.0), DVec2::ZERO, false));
+        } else {
+            add_car(&mut t, &f, 0, 200.0, 0xa1, Some(0.0));
+        }
+        let mut b = bus_at(20.0);
+        let mut a = Autopilot::new(vec![0, 1, 2]);
+        for _ in 0..(60.0 / DT) as usize {
+            let d = a.step(&t, &b, None, DT).expect("it is on its way");
+            drive(&mut b, &d);
+        }
+        let front = b.position.y + b.front as f64;
+        assert!(b.speed < 0.2, "person {person}: still at {} m/s", b.speed);
+        assert!(
+            (175.0..198.5).contains(&front),
+            "person {person}: it stands at {front:.1} m"
+        );
+    }
+}
+
+#[test]
+fn braking_distances() {
+    assert_eq!(slow_to(0.0, 0.0, 1.0), 0.0);
+    assert!((slow_to(0.0, 50.0, 1.0) - 10.0).abs() < 1e-4);
+    assert!((slow_to(6.0, 32.0, 1.0) - 10.0).abs() < 1e-4);
+}

@@ -984,6 +984,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             steer_cursor: None,
             center_cursor: false,
             cruise: None,
+            autopilot: None,
             look_lock: None,
             cursor_hidden: None,
             cursor_stale: false,

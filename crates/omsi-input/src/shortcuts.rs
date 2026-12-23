@@ -45,6 +45,8 @@ pub const SHORTCUTS: &[Shortcut] = &[
     Shortcut { id: "cabin_temperature", label: "Passenger compartment to 20 °C", default: "" },
     // (#1920) the driver raises a hand to the drivers coming the other way: no key at first
     Shortcut { id: "wave", label: "Wave to other drivers", default: "" },
+    // (#1027) the bus drives its trip by itself: no key at first
+    Shortcut { id: "autopilot", label: "Autopilot", default: "" },
     Shortcut { id: "devtools", label: "Developer tools", default: "Ctrl+Shift+D" },
     Shortcut { id: "mirror_toggle", label: "Mirror panels", default: "Ctrl+M" },
     Shortcut { id: "mirror_edit", label: "Mirror panel editor", default: "Ctrl+Shift+M" },
