@@ -8,6 +8,21 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Companies in the launcher**: a new *Companies* page (under Play) lets you create your own bus
+  company on your computer, with a name, a logo, a colour, a fleet (each bus with its livery and
+  fleet number) and the lines it runs, with their days and hours. A company can be exported to a
+  `.omsicompany` file and imported again. It is the first part of [#1072](https://github.com/openOMSI-org/openOMSI/issues/1072) and
+  does not touch online play.
+- **Companies take people in, with an invitation code**: *Open the company* gives the company a
+  code (`EMP-XXXX-XXXX-XXXX-XXXX`) to hand out; others press *Join a company*, type it and wait
+  for the owner's answer (or are let in at once, as the owner chooses). Members keep a copy of the
+  company, signed by its owner, and can read it. It needs the owner's computer open only while
+  somebody asks in. A small address service (`services/companies`) tells the code's holders where
+  the owner's computer is and knows nothing else.
+- **Sessions of a company**: the owner gives each member a line and a bus of the company; a session
+  hosted with *Company of this session* keeps only its members (each proves their key to the host),
+  sends away a member who drives another bus than the one given, and gives a member their line as a
+  duty. The network protocol does not change (`--company <id>`).
 - **Minimum frame rate**: *Settings → Graphics → Display → Minimum frame rate* (Off, 30, 45, 50
   or 60 fps; Off by default, and then nothing changes). Under the rate you chose, the game lowers
   the costly graphics one step at a time while you drive - mirrors drawn less often, fewer light
