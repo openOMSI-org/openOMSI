@@ -2,7 +2,8 @@
 //! textures (`name_#low.dds`, or the texture cut to 256 texels) and an option to use them at a
 //! great distance. Few mods bring such copies, but every compressed texture carries its smaller
 //! levels: a texture only far tiles use goes up without the finest ones, and comes back whole as
-//! its tile nears.
+//! its tile nears. OMSI 2 also let go of a texture not drawn for 600 pictures; here one the bus
+//! has left behind loses the same levels again.
 //!
 //! Nothing here depends on how full the card is. A texture held back is given its full size
 //! when it is due, room or not, as it would have had it from the start: waiting for room is
@@ -11,6 +12,12 @@ use super::*;
 
 /// A tile at least this far (m) has its textures held back; nearer, they are due.
 const HELD_FROM: f64 = 400.0;
+/// A whole texture is let go of from here on (m), after this long: past where it is due, so
+/// that a bus going to and fro does not have it read again and again.
+const DISCARD_FROM: f64 = 500.0;
+const DISCARD_AFTER: std::time::Duration = std::time::Duration::from_secs(20);
+/// At most this many a look (a second), as the budget's own shrinking spreads its work.
+const DISCARDS: usize = 16;
 /// Texels a metre of the largest thing drawn with a texture that stay whatever the distance.
 /// A 4K picture shows about five pixels a metre at [`HELD_FROM`], a 1080p one half of that.
 const TEXELS_A_METRE: f32 = 8.0;
@@ -55,15 +62,23 @@ fn fine_enough(side: u32, extent: f32) -> bool {
 /// How many of the finest levels nobody can see from [`HELD_FROM`] on something `extent`
 /// metres large. None for a picture without levels of its own.
 pub(super) fn unseen_levels(data: &TextureData, extent: f32) -> usize {
-    if !data.format.is_compressed() {
+    let size = (data.width, data.height);
+    unseen_of(data.format, size, data.levels.len(), extent)
+}
+
+fn unseen_of(
+    format: omsi_texture::PixelFormat,
+    (width, height): (u32, u32),
+    levels: usize,
+    extent: f32,
+) -> usize {
+    if !format.is_compressed() {
         return 0;
     }
-    (1..=MOST_LEVELS.min(data.levels.len().saturating_sub(1)))
+    (1..=MOST_LEVELS.min(levels.saturating_sub(1)))
         .take_while(|n| {
-            let (w, h) = (data.width >> n, data.height >> n);
-            w.min(h) >= LEAST_SIDE
-                && data.format.block_aligned(w, h)
-                && fine_enough(w.min(h), extent)
+            let (w, h) = (width >> n, height >> n);
+            w.min(h) >= LEAST_SIDE && format.block_aligned(w, h) && fine_enough(w.min(h), extent)
         })
         .last()
         .unwrap_or(0)
@@ -133,17 +148,25 @@ impl World {
         u.far = Some(far);
     }
 
+    /// Bring back what is due and let go of what was left behind.
+    pub(super) fn tend_far_textures(&self, r: &Renderer, scene: &mut Scene, centers: &[DVec3]) {
+        if self.release_far_textures(scene, centers) {
+            let waiting = self.discard_far_textures(r, scene, centers);
+            self.budget_checked.lock().far.again |= waiting;
+        }
+    }
+
     /// The held textures something near uses now, or something too large for what they have
     /// left, are due (see [`FarHold`]). At most once a second, and not again while the tiles
-    /// and the centers stay the same.
-    pub(super) fn release_far_textures(&self, scene: &Scene, centers: &[DVec3]) {
+    /// and the centers stay the same. Whether it was time to look.
+    fn release_far_textures(&self, scene: &Scene, centers: &[DVec3]) -> bool {
         let mut memo = self.budget_checked.lock();
         let now = std::time::Instant::now();
         let generation = self
             .tiles_generation
             .load(std::sync::atomic::Ordering::Relaxed);
         if centers.is_empty() || !memo.far.due(now, generation, centers) {
-            return;
+            return false;
         }
         let states = self.tile_state.lock();
         let mut gpu = self.gpu.lock();
@@ -153,9 +176,9 @@ impl World {
             .filter(|(_, e)| matches!(e.far, FarHold::Held(_)))
             .map(|(p, _)| (p.clone(), false))
             .collect();
-        memo.far.unclaimed = false;
+        memo.far.again = false;
         if claimed.is_empty() {
-            return;
+            return true;
         }
         let mut due: Vec<PathBuf> = Vec::new();
         // (a texture is claimed by whatever uses it, and due with the first use that asks)
@@ -200,7 +223,7 @@ impl World {
                 if now.duration_since(since) >= UNCLAIMED {
                     due.push(p.clone());
                 } else {
-                    memo.far.unclaimed = true;
+                    memo.far.again = true;
                 }
             }
         }
@@ -209,6 +232,102 @@ impl World {
                 e.far = FarHold::Due;
             }
         }
+        true
+    }
+
+    /// The other way round: a whole texture that only tiles far behind (or beside) the bus
+    /// still use loses the levels it would have gone up without, copied on the card. It is
+    /// held from then on, and due again as any other. Whether some wait for their time.
+    fn discard_far_textures(
+        &self,
+        renderer: &Renderer,
+        scene: &mut Scene,
+        centers: &[DVec3],
+    ) -> bool {
+        if self.texture_budget_bytes() == 0 || omsi_cfg::flags::OMSI_NO_FAR_TEXTURES.is_set() {
+            return false;
+        }
+        let now = std::time::Instant::now();
+        let states = self.tile_state.lock();
+        let mut gpu = self.gpu.lock();
+        let gpu = &mut *gpu;
+        let pending = self.upgrades_pending.lock();
+        // how near the nearest use of each is, and how large the largest known one
+        let mut types: hashbrown::HashMap<usize, f64> = hashbrown::HashMap::new();
+        let mut uses: hashbrown::HashMap<&PathBuf, (f64, f32)> = hashbrown::HashMap::new();
+        let mut used = |p, d: f64, extent: f32| {
+            let u = uses.entry(p).or_insert((d, extent));
+            *u = (u.0.min(d), u.1.max(extent));
+        };
+        for (key, st) in states.iter() {
+            let d = tiles::Streamer::nearest(centers, key.0, key.1);
+            for t in &st.gpu.types {
+                let e = types.entry(*t).or_insert(d);
+                *e = e.min(d);
+            }
+            // (how large is the types' to say)
+            st.gpu.shared_textures.iter().for_each(|p| used(p, d, 0.0));
+        }
+        for (t, d) in &types {
+            if let Some(t) = gpu.types.get(t) {
+                let extent = type_extent(&t.ot);
+                t.textures.iter().for_each(|p| used(p, *d, extent));
+            }
+        }
+        // roads reach from here to the horizon, and a tree's size is not known here
+        for p in gpu.splines.values().flat_map(|s| &s.textures) {
+            used(p, 0.0, f32::INFINITY);
+        }
+        for p in gpu.trees.values().filter_map(|t| t.texture.as_ref()) {
+            used(p, 0.0, f32::INFINITY);
+        }
+        let ground = gpu.ground.as_ref();
+        let ground = [
+            ground.and_then(|g| g.ground_id),
+            ground.and_then(|g| g.ground_detail.map(|d| d.0)),
+        ];
+        let mut drops = renderer.begin_level_drops();
+        let mut lighter: Vec<TextureId> = Vec::new();
+        let mut waiting = false;
+        for (p, e) in &mut gpu.textures {
+            let levels = match uses.get(p) {
+                Some((d, extent))
+                    if *d >= DISCARD_FROM
+                        && *extent > 0.0
+                        && e.far == FarHold::No
+                        && e.dropped == 0
+                        && !ground.contains(&Some(e.id))
+                        && !pending.contains(p)
+                        && self.freetex_reloads.snapshot(e.id).is_none() =>
+                {
+                    renderer.texture_levels(scene, e.id).map_or(0, |(w, h, n)| {
+                        unseen_of(e.format, (w, h), n as usize, *extent)
+                    })
+                }
+                _ => 0,
+            };
+            if levels == 0 {
+                e.away = None;
+                continue;
+            }
+            let since = *e.away.get_or_insert(now);
+            if now.duration_since(since) < DISCARD_AFTER || lighter.len() >= DISCARDS {
+                waiting = true;
+                continue;
+            }
+            e.away = None;
+            if renderer.drop_top_levels_in(&mut drops, scene, e.id, levels as u32) {
+                e.bytes = scene.texture_bytes_of(e.id);
+                e.dropped = levels as u32;
+                e.far = FarHold::Held(now);
+                lighter.push(e.id);
+            }
+        }
+        renderer.finish_level_drops(drops);
+        if !lighter.is_empty() {
+            renderer.rebind_textures(scene, &lighter);
+        }
+        waiting
     }
 }
 
@@ -218,7 +337,8 @@ pub(super) struct FarLook {
     at: Option<std::time::Instant>,
     generation: u64,
     centers: Vec<DVec3>,
-    unclaimed: bool,
+    /// Something waits for its time, whether the bus moves or not.
+    again: bool,
 }
 
 impl FarLook {
@@ -233,7 +353,7 @@ impl FarLook {
             return false;
         }
         let same = self.at.is_some()
-            && !self.unclaimed
+            && !self.again
             && self.generation == generation
             && self.centers.len() == centers.len()
             && self.centers.iter().zip(centers).all(|(a, b)| {

@@ -204,3 +204,32 @@ fn a_held_texture_nobody_claims_comes_back() {
     d.look(150.0);
     assert_eq!(d.side(), SIDE);
 }
+
+/// Driven past and left behind: whole at first, lighter after a while, whole on the way back.
+#[test]
+fn a_texture_the_bus_left_behind_is_let_go_of_and_comes_back() {
+    let mut d = Drive::new(12.0, 300.0);
+    let whole = d.renderer.texture_bytes(&d.scene);
+    let since = |d: &Drive| d.world.gpu.lock().textures[&d.path].away;
+    d.look(150.0);
+    assert_eq!(d.side(), SIDE, "not at once");
+    assert!(since(&d).is_some());
+    // near again before the time is up: it starts anew
+    d.look(900.0);
+    assert!(since(&d).is_none());
+    d.look(150.0);
+    let long_ago = std::time::Instant::now()
+        .checked_sub(std::time::Duration::from_secs(21))
+        .unwrap();
+    d.world.gpu.lock().textures.get_mut(&d.path).unwrap().away = Some(long_ago);
+    d.look(150.0);
+    assert_eq!(d.side(), 256);
+    assert!(d.renderer.texture_bytes(&d.scene) < whole);
+    d.look(150.0);
+    assert_eq!(d.side(), 256);
+    // (a full card too)
+    d.world.set_texture_budget(1);
+    d.world.set_video_memory_limit(1);
+    d.look(900.0);
+    assert_eq!(d.side(), SIDE);
+}

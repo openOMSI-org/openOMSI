@@ -1208,6 +1208,8 @@ pub(super) struct TexEntry {
     pub(super) squeezed: bool,
     pub(super) near_restore: bool,
     pub(super) far: FarHold,
+    /// Since when only far tiles use it whole (see `World::discard_far_textures`).
+    pub(super) away: Option<std::time::Instant>,
 }
 
 impl TexEntry {
@@ -1226,6 +1228,7 @@ impl TexEntry {
             squeezed: false,
             near_restore: false,
             far: FarHold::No,
+            away: None,
         };
         entry.record_upload(data, scene);
         entry

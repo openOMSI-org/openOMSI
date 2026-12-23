@@ -840,6 +840,7 @@ fn emergency_squeezed_near_texture_needs_budget_for_an_intermediate_mip() {
             squeezed: true,
             near_restore: false,
             far: FarHold::No,
+            away: None,
         },
     );
     let entries = [(0.0, path.clone())];

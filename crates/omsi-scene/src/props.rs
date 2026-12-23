@@ -1202,7 +1202,7 @@ impl World {
         centers: &[DVec3],
         force: bool,
     ) -> usize {
-        self.release_far_textures(scene, centers);
+        self.tend_far_textures(renderer, scene, centers);
         self.texture_budget_pass(
             renderer,
             scene,

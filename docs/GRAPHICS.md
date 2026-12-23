@@ -383,8 +383,9 @@ build). With ANGLE the log names the adapter `ANGLE (…Direct3D11…)`.
   mishandles block formats, at four to eight times the memory.
 - **Far textures**: a compressed texture only tiles 400 m away or more use goes up without its
   finest one or two levels (never under 256 texels a side or eight texels a metre of what it is
-  drawn on) and comes back whole as the bus nears, the idea of OMSI 2's `_#low` copies. It is not
-  tied to how full the card is. `OMSI_NO_FAR_TEXTURES=1` turns it off.
+  drawn on) and comes back whole as the bus nears, the idea of OMSI 2's `_#low` copies. One the bus
+  has left 500 m behind for 20 seconds loses the same levels again. It is not tied to
+  how full the card is. `OMSI_NO_FAR_TEXTURES=1` turns it off.
 - **View distance**: how far round the camera tiles stay loaded (1200 m by default).
 - **Object distance** and **Small objects**: how far and how small objects are still drawn.
 

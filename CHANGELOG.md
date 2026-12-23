@@ -17,9 +17,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Far scenery takes less video memory, like OMSI 2's low-res textures**: a compressed texture
   that only tiles 400 m away or more use goes on the card without the finest one or two levels
   nobody can see from there, and comes back whole as the bus nears, whether the card is full or
-  not. Roads, ground, vehicles and large backdrops stay whole, and nothing already on the card is
-  made smaller. The minute's status line in game.log says how many textures are held back and how
-  much that saves; `OMSI_NO_FAR_TEXTURES=1` turns it off to compare.
+  not. A texture the bus has left 500 m behind for 20 seconds loses the same levels again, as
+  OMSI 2 let go of what it had not drawn for 600 pictures. Roads, ground, vehicles and large
+  backdrops stay whole. The minute's status line in game.log says how many textures are held back
+  and how much that saves; `OMSI_NO_FAR_TEXTURES=1` turns it off to compare.
+- **Material values share their buffers**: each material had a buffer of its own, which takes
+  64 KB of video memory on DirectX 12 for some 200 bytes; now a few hundred share one.
 - **Long sessions no longer degrade for good**: in LAN, waiting passengers are only taken
   over while your bus stands in the stop's box with a door open, the human limit binds
   handovers, and granted passengers who never board are let go out of range instead of
