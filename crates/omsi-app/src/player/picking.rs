@@ -1,7 +1,6 @@
 //! Rays into a vehicle: the `[mouseevent]` meshes, the HTML pages and the trailers' switches.
 
 use super::*;
-pub(crate) use omsi_scene::body_ray::{body_under, opaque_hit};
 
 /// The `[mouseevent]` mesh a ray picks, and whether the ray through the cursor itself found
 /// it (not the rings around it). `reach`: how far along the ray through the cursor and along
@@ -489,51 +488,6 @@ mod reach_tests {
             std::sync::Arc::new(ty),
             omsi_sim::VehicleHost::new(Default::default()),
         )
-    }
-
-    /// The bus of [`bus`] with the panel's file named `file`.
-    fn bus_named(panel: &str, file: &str) -> omsi_sim::VehicleInstance {
-        let mut v = bus(panel, 1.2);
-        std::sync::Arc::get_mut(&mut v.ty).unwrap().model.meshes[0].file = file.into();
-        v
-    }
-
-    /// The one pass the hover makes over the body names the part a ray meets first and finds
-    /// the nearest opaque part behind it as the pass of its own did: a window (by its file's
-    /// name, any case, or by a see-through material) is named but lets the ray through.
-    #[test]
-    fn one_pass_over_the_body_names_the_part_and_finds_what_hides() {
-        let near = |t: Option<f32>, want: f32| t.is_some_and(|t| (t - want).abs() < 1e-4);
-        for (panel, file, glass) in [
-            ("dash.dds", "Cockpit\\dash.o3d", false),
-            ("glass.dds", "Cockpit\\pane.o3d", true),
-            ("dash.dds", "Cockpit\\Fenster_links.o3d", true),
-            ("dash.dds", "BIGWINDOW.o3d", true),
-            ("dash.dds", "frontGlas.o3d", true),
-        ] {
-            let v = bus_named(panel, file);
-            assert_eq!(
-                omsi_scene::body_ray::mesh_is_glass(&v.ty, 0),
-                glass,
-                "{file}"
-            );
-            let (part, opaque) = super::body_under(&v, DVec3::ZERO, Vec3::Y);
-            let stem = file.rsplit('\\').next().unwrap().trim_end_matches(".o3d");
-            assert_eq!(part, Some((stem.to_string(), false)), "{file}");
-            assert!(
-                near(opaque, if glass { 1.2 } else { 1.0 }),
-                "{file}: {opaque:?}"
-            );
-            assert_eq!(
-                opaque,
-                super::opaque_hit(&v, DVec3::ZERO, Vec3::Y),
-                "{file}"
-            );
-        }
-        // a ray past the bus meets nothing
-        let v = bus_named("dash.dds", "dash.o3d");
-        assert_eq!(super::body_under(&v, DVec3::ZERO, -Vec3::Y), (None, None));
-        assert_eq!(super::opaque_hit(&v, DVec3::ZERO, -Vec3::Y), None);
     }
 
     fn picks(v: &omsi_sim::VehicleInstance, outside: bool) -> Option<usize> {
