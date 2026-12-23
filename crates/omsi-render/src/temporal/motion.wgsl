@@ -118,7 +118,7 @@ fn fs_motion(in: MotionIn) -> @location(0) vec4<f32> {
 
 @fragment
 fn fs_motion_test(in: MotionIn) -> @location(0) vec4<f32> {
-    cutout_coverage(in.uv, in.params, camera.lod.x, tree_card_fade(in.world));
+    cutout_coverage(in.uv, in.params, camera.lod.x, tree_card_fade(in.world, in.uv));
     return motion_pixels(in.cur, in.prev);
 }
 
@@ -135,7 +135,7 @@ fn fs_late_motion(in: MotionIn) -> LateMotionOut {
 
 @fragment
 fn fs_late_motion_test(in: MotionIn) -> LateMotionOut {
-    cutout_coverage(in.uv, in.params, camera.lod.x, tree_card_fade(in.world));
+    cutout_coverage(in.uv, in.params, camera.lod.x, tree_card_fade(in.world, in.uv));
     return late(in);
 }
 
