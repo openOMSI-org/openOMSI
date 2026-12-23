@@ -4272,6 +4272,8 @@
 "How many of the passengers who could change to another line do so. Normally 20%": "Wahrscheinlichkeit für mögliche Umstiege; Standard: 20 %"
 "People at a stop raise a hand when their bus comes. Needs the natural passenger animations": "Optionales sichtbares Handzeichen; funktioniert nur mit unterstützten natürlichen Animationen"
 "Passengers signal approaching buses": "Fahrgäste geben herannahenden Bussen ein Handzeichen"
+"Signal only at request stops": "Nur an Bedarfshaltestellen winken"
+"Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve": "Niemand winkt, wo der Bus ohnehin hält: an der ersten und letzten Haltestelle der Fahrt und an denen, die laut Fahrplan immer bedient werden"
 "Multiplayer...": "Mehrspieler..."
 "Connection code or server address": "Verbindungscode oder Serveradresse"
 "Paste connection code": "Verbindungscode einfügen"

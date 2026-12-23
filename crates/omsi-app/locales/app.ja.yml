@@ -3166,6 +3166,8 @@
 "How many of the passengers who could change to another line do so. Normally 20%": "条件を満たす乗り継ぎの確率。既定値は20%"
 "People at a stop raise a hand when their bus comes. Needs the natural passenger animations": "任意の視覚的な合図です。対応する自然なアニメーションでのみ機能します"
 "Passengers signal approaching buses": "乗客が近づくバスに手を挙げて合図する"
+"Signal only at request stops": "リクエスト停留所でのみ合図する"
+"Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve": "バスが必ず停まる停留所では誰も合図しません。便の始発と終点、時刻表で常に停車する停留所が対象です"
 "Multiplayer...": "マルチプレイ..."
 "Connection code or server address": "接続コードまたはサーバーアドレス"
 "Paste connection code": "接続コードを貼り付け"

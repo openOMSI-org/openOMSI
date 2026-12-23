@@ -3127,6 +3127,8 @@
 "How many of the passengers who could change to another line do so. Normally 20%": "Pravděpodobnost možných přestupů; výchozí hodnota 20 %"
 "People at a stop raise a hand when their bus comes. Needs the natural passenger animations": "Volitelné vizuální znamení; funguje pouze s podporovanými přirozenými animacemi"
 "Passengers signal approaching buses": "Cestující dávají znamení přijíždějícím autobusům"
+"Signal only at request stops": "Mávat jen na zastávkách na znamení"
+"Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve": "Nikdo nemává tam, kde autobus staví tak jako tak: na první a poslední zastávce spoje a na těch, které jízdní řád obsluhuje vždy"
 "Multiplayer...": "Multiplayer..."
 "Connection code or server address": "Kód připojení nebo adresa serveru"
 "Paste connection code": "Vložit kód připojení"

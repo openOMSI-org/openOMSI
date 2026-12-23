@@ -4265,6 +4265,8 @@
 "How many of the passengers who could change to another line do so. Normally 20%": "符合条件的换乘概率；默认 20%"
 "People at a stop raise a hand when their bus comes. Needs the natural passenger animations": "可选的视觉招手动作；仅在支持的自然动画下生效"
 "Passengers signal approaching buses": "乘客向驶近的公交车招手示意"
+"Signal only at request stops": "仅在招呼站招手"
+"Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve": "公交车本来就会停的站没有人招手：班次的首站和末站，以及时刻表规定始终停靠的站"
 "Multiplayer...": "多人游戏…"
 "Connection code or server address": "连接码或服务器地址"
 "Paste connection code": "粘贴连接码"

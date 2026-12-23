@@ -3112,6 +3112,8 @@
 "How many of the passengers who could change to another line do so. Normally 20%": "योग्य स्थानांतरण की संभावना; डिफ़ॉल्ट 20%"
 "People at a stop raise a hand when their bus comes. Needs the natural passenger animations": "वैकल्पिक दृश्य संकेत; केवल समर्थित प्राकृतिक एनिमेशन के साथ काम करता है"
 "Passengers signal approaching buses": "यात्री पास आती बसों को हाथ देकर रोकने का संकेत देते हैं"
+"Signal only at request stops": "केवल माँग वाले स्टॉप पर इशारा करें"
+"Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve": "जहाँ बस वैसे भी रुकती है वहाँ कोई इशारा नहीं करता: फेरे का पहला और आखिरी स्टॉप, और वे जहाँ समय-सारणी में बस हमेशा रुकती है"
 "Multiplayer...": "मल्टीप्लेयर..."
 "Connection code or server address": "कनेक्शन कोड या सर्वर पता"
 "Paste connection code": "कनेक्शन कोड पेस्ट करें"

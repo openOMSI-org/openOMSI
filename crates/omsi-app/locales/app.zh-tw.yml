@@ -4272,6 +4272,8 @@
 "How many of the passengers who could change to another line do so. Normally 20%": "符合條件的轉乘機率；預設為 20%"
 "People at a stop raise a hand when their bus comes. Needs the natural passenger animations": "可選的視覺招手動作；僅在支援的自然動畫下生效"
 "Passengers signal approaching buses": "乘客向接近的公車招手示意"
+"Signal only at request stops": "僅在招呼站招手"
+"Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve": "公車本來就會停的站沒有人招手：班次的首站與末站，以及時刻表規定一律停靠的站"
 "Multiplayer...": "多人連線…"
 "Connection code or server address": "連線碼或伺服器位址"
 "Paste connection code": "貼上連線碼"

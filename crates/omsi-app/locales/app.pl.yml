@@ -3377,6 +3377,8 @@
 "How many of the passengers who could change to another line do so. Normally 20%": "Ilu z pasażerów, którzy mogą się przesiąść na inną linię, robi to. Zwykle 20%"
 "People at a stop raise a hand when their bus comes. Needs the natural passenger animations": "Ludzie na przystanku podnoszą rękę, gdy nadjeżdża ich autobus. Wymaga naturalnych animacji pasażerów"
 "Passengers signal approaching buses": "Pasażerowie dają znak nadjeżdżającym autobusom"
+"Signal only at request stops": "Machanie tylko na przystankach na żądanie"
+"Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve": "Nikt nie macha tam, gdzie autobus i tak staje: na pierwszym i ostatnim przystanku kursu oraz na tych, które według rozkładu obsługuje zawsze"
 "Multiplayer...": "Multiplayer..."
 "Connection code or server address": "Kod połączenia lub adres serwera"
 "Paste connection code": "Wklej kod połączenia"

@@ -2820,6 +2820,8 @@
 "How many of the passengers who could change to another line do so. Normally 20%": "Peluang transit yang memenuhi syarat; bawaan 20%"
 "People at a stop raise a hand when their bus comes. Needs the natural passenger animations": "Isyarat visual opsional; hanya berfungsi dengan animasi alami yang didukung"
 "Passengers signal approaching buses": "Penumpang memberi isyarat kepada bus yang mendekat"
+"Signal only at request stops": "Beri isyarat hanya di halte permintaan"
+"Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve": "Tidak ada yang memberi isyarat di halte tempat bus tetap berhenti: halte pertama dan terakhir perjalanan serta yang menurut jadwal selalu dilayani"
 "Multiplayer...": "Multipemain..."
 "Connection code or server address": "Kode koneksi atau alamat server"
 "Paste connection code": "Tempel kode koneksi"

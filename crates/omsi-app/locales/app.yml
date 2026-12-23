@@ -8603,6 +8603,10 @@ _version: 2
   en: "People at a stop raise a hand when their bus comes. Needs the natural passenger animations"
 "Passengers signal approaching buses":
   en: "Passengers signal approaching buses"
+"Signal only at request stops":
+  en: "Signal only at request stops"
+"Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve":
+  en: "Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve"
 "Passengers add weight to the bus":
   en: "Passengers add weight to the bus"
 "A full bus pulls away, brakes and climbs like the heavier vehicle it is. Off: it drives the same, full or empty":

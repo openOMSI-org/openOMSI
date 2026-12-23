@@ -660,3 +660,84 @@ fn only_one_of_the_waiting_group_raises_a_hand() {
     assert_eq!(raised(&mut group, &mut leaders), [11, 1]);
     assert!(group.iter().all(|p| p.hail_target.is_some()));
 }
+
+/// #4969: with `hail_requests_only` nobody signals where the bus stops anyway.
+#[test]
+fn people_signal_at_request_stops_only_when_so_set() {
+    let (mut h, mut bus) = setup("request-stops", None);
+    h.visual_hailing = true;
+    h.pax_mut(0).unwrap().task = Task::WaitingForBus;
+    h.pax_mut(0).unwrap().line = Some(0);
+    h.stops.get_mut(&42).unwrap().lines = vec![(
+        "Elsewhere".into(),
+        ["Elsewhere".into()].into_iter().collect(),
+    )];
+    bus.pos = DVec3::new(-4.0, -20.0, 0.0);
+    bus.speed = 4.0;
+    bus.id = BusId::Player;
+    h.seats.insert(bus.id, vec![false; bus.cabin.seats.len()]);
+    h.last_buses = Arc::new(vec![bus]);
+    h.duty = Some((
+        Arc::new(DutyTrip {
+            name: "trip".into(),
+            departure: 60.0,
+            terminus: "Elsewhere".into(),
+            public: true,
+            stops: vec![(42, "Platform".into(), true)],
+            previous_terminus: None,
+            previous_end: None,
+        }),
+        0,
+        false,
+    ));
+    let mut frame = crate::view_events::PeopleFrame::default();
+    let mut signals = |only: bool, name: &str, anyway: Vec<i64>| {
+        h.hail_requests_only = only;
+        h.duty_stops_anyway = Some((name.into(), 60.0, anyway));
+        h.list_stops_anyway(None);
+        h.snapshot_into(&mut frame);
+        assert!(frame.people[0].hail_target.is_some(), "the bus is seen");
+        frame.people[0].hail_signal_enabled
+    };
+    assert!(signals(false, "trip", vec![42]), "off: everywhere");
+    assert!(!signals(true, "trip", vec![42]), "it stops there anyway");
+    assert!(signals(true, "trip", vec![41, 43]), "a request stop");
+    assert!(signals(true, "another trip", vec![42]), "not this trip's");
+}
+
+/// #4969: that a bus comes in full is seen where it stops anyway too, with signalling on or
+/// off: `hail_requests_only` is about the raised hand alone.
+#[test]
+fn a_full_bus_is_noticed_where_it_stops_anyway() {
+    let (mut h, mut bus) = setup("full-anyway", None);
+    h.pax_mut(0).unwrap().task = Task::WaitingForBus;
+    h.pax_mut(0).unwrap().line = Some(0);
+    h.stops.get_mut(&42).unwrap().lines = vec![(
+        "Elsewhere".into(),
+        ["Elsewhere".into()].into_iter().collect(),
+    )];
+    bus.pos = DVec3::new(-4.0, -20.0, 0.0);
+    bus.speed = 4.0;
+    h.seats.insert(bus.id, vec![true; bus.cabin.seats.len()]);
+    h.stops_anyway.insert(bus.id, vec![42]);
+    h.last_buses = Arc::new(vec![bus]);
+    h.hail_requests_only = true;
+    h.visual_full_bus_reaction = true;
+    let mut frame = crate::view_events::PeopleFrame::default();
+    for hailing in [false, true] {
+        h.visual_hailing = hailing;
+        h.snapshot_into(&mut frame);
+        let p = &frame.people[0];
+        assert!(p.hail_target.is_some() && p.hail_full, "hailing {hailing}");
+        assert!(!p.hail_signal_enabled, "hailing {hailing}");
+        assert_eq!(
+            crate::human::visual_hail_action(
+                p.hail_signal_enabled,
+                p.hail_reaction_enabled,
+                p.hail_full
+            ),
+            (false, true),
+            "hailing {hailing}"
+        );
+    }
+}

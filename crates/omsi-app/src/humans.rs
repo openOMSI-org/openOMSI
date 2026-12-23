@@ -82,6 +82,7 @@ impl Humans {
             0.0
         };
         self.visual_hailing = s.passenger_hailing && enhanced;
+        self.hail_requests_only = s.passenger_hailing_requests;
         self.visual_full_bus_reaction = s.passenger_full_bus_reaction && enhanced;
         self.bad_driving = s.pax_bad_driving;
         self.sign_only = s.pax_need_sign;
@@ -244,6 +245,20 @@ impl Humans {
             }
         };
         self.sim.duty = Some((trip, next, done));
+    }
+
+    /// Where the player's trip stops whoever wants it or not (`PeopleSim::hail_requests_only`),
+    /// looked up once per trip.
+    pub fn note_duty_stops(&mut self, schedule: Option<&omsi_sim::timetable_run::ScheduleSim>) {
+        let trip = (self.sim.duty.as_ref()).filter(|_| self.sim.hail_requests_only);
+        let (Some((trip, ..)), Some(schedule)) = (trip, schedule) else {
+            return;
+        };
+        let known = self.sim.duty_stops_anyway.as_ref();
+        if known.is_none_or(|k| k.0 != trip.name || k.1 != trip.departure) {
+            let stops = schedule.stops_anyway(&trip.name, trip.departure);
+            self.sim.duty_stops_anyway = Some((trip.name.clone(), trip.departure, stops));
+        }
     }
 
     /// The footsteps taken since the last call, for the environment sounds (see

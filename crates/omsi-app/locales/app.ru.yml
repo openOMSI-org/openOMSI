@@ -4271,6 +4271,8 @@
 "How many of the passengers who could change to another line do so. Normally 20%": "Вероятность допустимых пересадок; по умолчанию 20 %"
 "People at a stop raise a hand when their bus comes. Needs the natural passenger animations": "Необязательный визуальный сигнал; работает только с поддерживаемыми естественными анимациями"
 "Passengers signal approaching buses": "Пассажиры подают сигнал приближающимся автобусам"
+"Signal only at request stops": "Подавать знак только на остановках по требованию"
+"Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve": "Никто не подаёт знак там, где автобус и так останавливается: на первой и последней остановке рейса и на тех, что по расписанию обслуживаются всегда"
 "Multiplayer...": "Мультиплеер..."
 "Connection code or server address": "Код подключения или адрес сервера"
 "Paste connection code": "Вставить код подключения"
