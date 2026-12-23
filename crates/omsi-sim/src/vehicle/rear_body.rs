@@ -2,12 +2,11 @@
 //! starting it, stepping it with the front, its collisions, and its pose and wheels for the
 //! scripts.
 
+use super::hits::{Crashes, Section};
 use super::trailer::TrailerPart;
 use super::*;
 
 impl VehicleInstance {
-    /// The player's articulated bus: its one rear section becomes a body of its own once it
-    /// stands behind the front (see `rigid::joint`), moving as the front does.
     /// The rear section, when it runs as a body of its own, and the train's number of its
     /// first axle (the `<n>` of its axles' script variables): for the scene, which tells
     /// each of its tyres what it rolls on, as it does the front's.
@@ -17,6 +16,8 @@ impl VehicleInstance {
         part.body.as_mut().map(|body| (body, first_axle))
     }
 
+    /// The player's articulated bus: its one rear section becomes a body of its own once it
+    /// stands behind the front (see `rigid::joint`), moving as the front does.
     pub(super) fn start_rear_body(&mut self, front: &crate::rigid::RigidBody) {
         if !self.rear_section_body || self.trailers.len() != 1 || self.ty.def.is_rail() {
             return;
@@ -31,9 +32,8 @@ impl VehicleInstance {
             &part.ty.def,
             &part.ty.hub_heights(part.first_axle),
         );
-        // (its one axle is the front-most of its own `.bus`, which `from_definition` takes for
-        // the steer axle: the steering wheel turns the front's alone, and the rear axle's kerb
-        // hits are no steering kick)
+        // (`from_definition` takes the front-most axle of its own `.bus` for the steer axle:
+        // the steering wheel turns the front's alone, and kerb hits here are no steering kick)
         for wheel in &mut body.wheels {
             wheel.steered = false;
         }
@@ -188,9 +188,6 @@ impl VehicleInstance {
         }
     }
 
-    /// The rear section, a body of its own, meets the same obstacles with its own box (the
-    /// front's box is not among them: the sections do not run into each other at the joint).
-    /// (Its hits are answered on its body; the crash reports stay the front's for now.)
     /// Read, the rear section body's brake forces (`Axle_Brakeforce_<n>_L/R` of its axles) go
     /// back to 0 as the front's do: a script sets them each frame it brakes.
     pub(super) fn reset_rear_brake_forces(&mut self) {
@@ -221,35 +218,27 @@ impl VehicleInstance {
         }
     }
 
-    pub(super) fn collide_rear_body(&mut self, front: &mut crate::rigid::RigidBody, dt: f32) {
-        if self.trailers.first().is_none_or(|part| part.body.is_none()) {
-            return;
-        }
-        let joint = self.rear_joint();
-        if let Some(part) = self.trailers.first_mut()
-            && let (Some(rear), Some(bounding_box)) = (part.body.as_mut(), part.ty.def.bounding_box)
-        {
-            let mut probe_box = rear.body_box(bounding_box);
-            probe_box.half += glam::DVec2::splat(1.0);
-            let mut obstacles: Vec<crate::collision::Obb> = Vec::new();
-            if let Some(collision_world) = &self.collision {
-                let solid = rear.body_solid(bounding_box, 0.05);
-                obstacles.extend(collision_world.obstacles_near_solid(&probe_box, Some(&solid)));
-            }
-            obstacles.extend(self.dynamic_boxes.iter().copied());
-            let knocked = self.knocked.clone();
+    /// The rear section, a body of its own, meets the same obstacles with its own box (the
+    /// front's box is not among them: the sections do not run into each other at the joint).
+    /// Returns its crashes, its wheels' among them.
+    pub(super) fn collide_rear_body(
+        &mut self,
+        front: &mut crate::rigid::RigidBody,
+        dt: f32,
+    ) -> Crashes {
+        let mut crashes = Crashes::default();
+        let Some(mut rear) = self.trailers.first_mut().and_then(|part| part.body.take()) else {
+            return crashes;
+        };
+        crashes.add_wheels(&rear.wheel_impacts);
+        if let Some(bounding_box) = self.trailers[0].ty.def.bounding_box {
             let (pushed_from, turned_from) = (rear.position, rear.orientation);
             let joint_at = rear.position
                 + rear
                     .orientation
-                    .mul_vec3(part.coupling_front - rear.cog)
+                    .mul_vec3(self.trailers[0].coupling_front - rear.cog)
                     .as_dvec3();
-            rear.collide(
-                bounding_box,
-                &obstacles,
-                &|index| obstacles[index].id >= 0 && knocked.contains(&obstacles[index].id),
-                dt,
-            );
+            self.meet_obstacles(&mut rear, bounding_box, Section::Rear, dt, &mut crashes);
             // pushed out, it keeps that as a turn about the joint: OMSI 2's model sets it at
             // the coupling after this (`couple_rear_body`), which would take the push back,
             // as Omsi.exe's contacts turn its coupled part and its coupling keeps the turn; and
@@ -266,9 +255,11 @@ impl VehicleInstance {
             // the realistic model's joint closed again by the front alone: what holds the rear
             // section out of the obstacle (pushed or turned) pushes the front through the joint
             if rear.realistic && (rear.position != pushed_from || rear.orientation != turned_from) {
-                joint.close_onto_rear(front, rear);
+                self.rear_joint().close_onto_rear(front, &mut rear);
             }
         }
+        self.trailers[0].body = Some(rear);
+        crashes
     }
 }
 
@@ -332,6 +323,7 @@ impl TrailerPart {
                 })
             })
             .collect();
+        self.tell_own_scripts(main);
         self.update_visuals_only(main, dt, lead);
         for (axle, sides) in wheels.iter().enumerate() {
             for (side, &(spin, travel)) in sides.iter().enumerate() {

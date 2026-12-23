@@ -126,6 +126,9 @@ pub struct TrailerPart {
     /// OMSI 2's model: the force and the roll moment the coupling hands the front in its next
     /// step (see `rigid::joint::Joint::couple_as_omsi`).
     pub(crate) coupling: crate::rigid::joint::CouplingHandover,
+    /// The crash of this step its own scripts are still to be told of: the place on the part
+    /// (its own frame) and the energy (J).
+    pub(super) crash: Option<(Vec3, f32)>,
     /// `Axle_Brakeforce_<axle>_L/R` of this part's axles, in the leading vehicle's scripts.
     pub(super) v_brakes: Vec<Option<omsi_script::VarId>>,
     /// How far the part's origin stands above the ground under its axles (m).
@@ -658,6 +661,7 @@ impl TrailerPart {
             riders: Vec::new(),
             body: None,
             coupling: Default::default(),
+            crash: None,
             text_textures: Vec::new(),
             axle_ids: AxleVarIds::default(),
             skin_rest: Vec::new(),

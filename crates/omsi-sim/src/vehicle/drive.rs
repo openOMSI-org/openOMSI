@@ -1,6 +1,7 @@
 //! The driving physics: the scripts' torque and brakes into the simple or the rigid-body model,
 //! and the wheels, springs and contact back into the scripts' variables.
 
+use super::hits::{Crashes, Section};
 use super::*;
 
 /// Scripts often test a stopped bus with `!Velocity_Ground`, so do not expose tiny solver drift.
@@ -723,132 +724,22 @@ impl VehicleInstance {
         self.reset_rear_brake_forces();
         // a rail vehicle's speed is the rails', not the road tyres'
         self.rail_override(&mut rb, dt, v0, m_wheel, brakes);
-        // what the crashes of this step destroyed, and the worst of them
-        let mut energy = 0.0f32;
-        let mut worst: Option<crate::rigid::Impact> = None;
-        // a wheel stopped by a face it cannot climb (a platform, a step in the road)
-        for hit in &rb.wheel_impacts {
-            if hit.speed < crate::rigid::CRASH_SPEED || hit.energy < 1000.0 {
-                continue;
-            }
-            energy += hit.energy;
-            if worst.map(|w| hit.energy > w.energy).unwrap_or(true) {
-                worst = Some(*hit);
-            }
-        }
-        self.collide_rear_body(&mut rb, dt);
-        // Obstacles: the static boxes around the vehicle and the moving ones, answered with
-        // impulses. The old answer - put the bus back where it was and take its speed - held
-        // it against whatever it touched: it could not slide along a wall or turn away, and
-        // every frame of pushing counted as another crash.
-        if let Some(bb) = self.ty.def.bounding_box {
-            let me = rb.body_box(bb);
-            let mut obstacles: Vec<crate::collision::Obb> = Vec::new();
-            if let Some(cw) = &self.collision {
-                let mut probe_box = me;
-                probe_box.half += glam::DVec2::splat(1.0);
-                // the faces of collision meshes only where they are in the body as it
-                // stands: pitched on a ramp, the plan-view box reaches down to its lowest
-                // corner all along its length and ran into the ramp it drove on
-                let solid = rb.body_solid(bb, 0.05);
-                obstacles.extend(cw.obstacles_near_solid(&probe_box, Some(&solid)));
-            }
-            obstacles.extend(self.dynamic_boxes.iter().copied());
-            let knocked = self.knocked.clone();
+        let mut front_crashes = Crashes::default();
+        front_crashes.add_wheels(&rb.wheel_impacts);
+        let rear_crashes = self.collide_rear_body(&mut rb, dt);
+        if let Some(bounding_box) = self.ty.def.bounding_box {
             let stood = (rb.position, rb.orientation);
-            let impacts = rb.collide(
-                bb,
-                &obstacles,
-                &|i| obstacles[i].id >= 0 && knocked.contains(&obstacles[i].id),
+            self.meet_obstacles(
+                &mut rb,
+                bounding_box,
+                Section::Front,
                 dt,
+                &mut front_crashes,
             );
             self.follow_front_off_an_obstacle(&rb, stood);
-            let touching: Vec<i64> = impacts
-                .iter()
-                .map(|h| &obstacles[h.obstacle])
-                .filter(|o| o.mass > 0.0)
-                .map(|o| o.id)
-                .collect();
-            for hit in &impacts {
-                if hit.broke {
-                    let o = &obstacles[hit.obstacle];
-                    if o.id >= 0 && !self.knocked.contains(&o.id) {
-                        self.knocked.push(o.id);
-                        self.knocked_now.push((o.id, hit.push.as_dvec3()));
-                    }
-                }
-                // a brush that takes less than a kilojoule is no accident (a broken post is), and
-                // a car still inside the bus from the frame before is the same accident
-                let o = &obstacles[hit.obstacle];
-                if hit.speed >= crate::rigid::CRASH_SPEED
-                    && omsi_cfg::flags::OMSI_DEBUG_PHYSICS.is_set()
-                {
-                    log::info!(
-                        "  hit obstacle {} at ({:.1}, {:.1}) z {:.2}..{:.2} half {:.2}x{:.2} heading {:.0}, {:.1} km/h",
-                        o.id,
-                        o.center.x,
-                        o.center.y,
-                        o.z0,
-                        o.z1,
-                        o.half.x,
-                        o.half.y,
-                        o.heading.to_degrees(),
-                        hit.speed * 3.6
-                    );
-                }
-                // into the body (against the way the obstacle was pushed) and how the body
-                // slid past it, in the body's frame: for its dents and scratches
-                let to_body = rb.orientation.inverse();
-                let into = to_body.mul_vec3(-hit.push).normalize_or_zero();
-                let past = o.velocity.as_vec2().extend(0.0);
-                let slide = to_body.mul_vec3(rb.velocity - past);
-                if hit.speed < crate::rigid::CRASH_SPEED
-                    || (hit.energy < 1000.0 && !hit.broke)
-                    || (o.mass > 0.0 && self.touching.contains(&o.id))
-                {
-                    self.scrape(hit.point, into, slide);
-                    // a car the bus leans on is still pushed: handed the push with no energy,
-                    // it moves off at the speed the two close at, with no accident, dent or
-                    // script. Kept back, a car the bus was pushing stood as a wall once its
-                    // first blow had set it sliding at the bus's own speed - the bus froze
-                    // against it or was thrown back.
-                    if hit.speed > 0.0 {
-                        self.hand_on(&rb, o, hit, 0.0);
-                    }
-                    continue;
-                }
-                self.take_hit(hit.point, into, hit.speed, hit.energy, slide);
-                self.hand_on(&rb, o, hit, hit.energy);
-                energy += hit.energy;
-                if worst.map(|w| hit.energy > w.energy).unwrap_or(true) {
-                    worst = Some(*hit);
-                }
-            }
-            self.touching = touching;
         }
         self.couple_rear_body(&mut rb, dt);
-        if let Some(hit) = worst {
-            if omsi_cfg::flags::OMSI_DEBUG_PHYSICS.is_set() {
-                log::info!(
-                    "impact at {:.1} km/h, {:.1} kJ, body point ({:.2}, {:.2}, {:.2}){}",
-                    hit.speed * 3.6,
-                    energy / 1000.0,
-                    hit.point.x,
-                    hit.point.y,
-                    hit.point.z,
-                    if hit.broke { ", a post broke off" } else { "" }
-                );
-            }
-            // `coll_energy` is in kJ: the stock and mod collision scripts compare it with
-            // 100-1000 for the electrics and 1-10 for a lamp - in joules a bump at
-            // walking pace took the electrics out
-            self.host.coll_pos = hit.point.to_array();
-            self.host.coll_energy += energy / 1000.0;
-            self.last_crash += energy;
-            self.last_impact = energy;
-            self.crashes += 1;
-            self.collided = true;
-        }
+        self.report_crashes(front_crashes, rear_crashes);
         self.position = rb.origin();
         let (heading, pitch, bank) = rb.heading_pitch_bank();
         self.heading = heading;

@@ -8,6 +8,13 @@ use super::*;
 /// section's brake force, the rear section's axle (index 2) brake force and the rear wheels'
 /// turning speed.
 fn articulated_program(dir_tag: &str) -> Arc<omsi_script::Program> {
+    program_of(dir_tag, "{frame}\n{end}\n", ARTICULATED_VARIABLES)
+}
+
+const ARTICULATED_VARIABLES: &str = "M_Wheel\nBrakeforce\nAxle_Brakeforce_2_L\nAxle_Brakeforce_2_R\nWheel_RotationSpeed_2_L\nWheel_RotationSpeed_2_R\narticulation_0_damping\nn_Wheel\nAxle_Springfactor_2_L\nAxle_Springfactor_2_R\nAxle_Steering_2_L\nAxle_Steering_2_R\nAxle_Steering_3_L\nAxle_Steering_3_R\nAxle_Suspension_2_L\nAxle_Suspension_2_R\nAxle_SurfaceID_0_L\nAxle_SurfaceID_0_R\nAxle_SurfaceID_1_L\nAxle_SurfaceID_1_R\nAxle_SurfaceID_2_L\nAxle_SurfaceID_2_R\n";
+
+/// A program of `script` with the variables `names` (one a line).
+pub(super) fn program_of(dir_tag: &str, script: &str, names: &str) -> Arc<omsi_script::Program> {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let dir = std::env::temp_dir().join(format!(
         "omsi_rear_section_{dir_tag}_{}_{}",
@@ -15,16 +22,12 @@ fn articulated_program(dir_tag: &str) -> Arc<omsi_script::Program> {
         NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     ));
     std::fs::create_dir_all(&dir).unwrap();
-    let script = dir.join("frame.osc");
-    std::fs::write(&script, "{frame}\n{end}\n").unwrap();
+    let script_file = dir.join("frame.osc");
+    std::fs::write(&script_file, script).unwrap();
     let vars = dir.join("vars.txt");
-    std::fs::write(
-        &vars,
-        "M_Wheel\nBrakeforce\nAxle_Brakeforce_2_L\nAxle_Brakeforce_2_R\nWheel_RotationSpeed_2_L\nWheel_RotationSpeed_2_R\narticulation_0_damping\nn_Wheel\nAxle_Springfactor_2_L\nAxle_Springfactor_2_R\nAxle_Steering_2_L\nAxle_Steering_2_R\nAxle_Steering_3_L\nAxle_Steering_3_R\nAxle_Suspension_2_L\nAxle_Suspension_2_R\nAxle_SurfaceID_0_L\nAxle_SurfaceID_0_R\nAxle_SurfaceID_1_L\nAxle_SurfaceID_1_R\nAxle_SurfaceID_2_L\nAxle_SurfaceID_2_R\n",
-    )
-    .unwrap();
+    std::fs::write(&vars, names).unwrap();
     let program = omsi_script::compile(&omsi_script::CompileInput {
-        scripts: vec![script],
+        scripts: vec![script_file],
         varlists: vec![vars],
         ..Default::default()
     });
@@ -507,7 +510,7 @@ fn depth_inside(
 
 /// The front section turning as tightly as an articulated bus does, on an 11 m radius at full
 /// lock (the 18 m bus's turning circle is about 23 m across its outer front corner).
-fn tight_front() -> VehicleType {
+pub(super) fn tight_front() -> VehicleType {
     let mut front = front_section(true);
     front.def.inv_min_turn_radius = 1.0 / 11.0;
     front
@@ -515,7 +518,7 @@ fn tight_front() -> VehicleType {
 
 /// Where the follower's inner rear wheel runs 10 s into a full-lock bend: a post there stands
 /// where only the rear section passes.
-fn post_where_the_follower_cuts_in(rear: VehicleType) -> DVec3 {
+pub(super) fn post_where_the_follower_cuts_in(rear: VehicleType) -> DVec3 {
     let mut bus = VehicleInstance::new(
         Arc::new(tight_front()),
         VehicleHost::new(Default::default()),
