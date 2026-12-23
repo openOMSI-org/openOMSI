@@ -151,3 +151,88 @@ fn rain_on_the_pane_is_seen_through_a_see_through_layer() {
     let (on_screen, beside) = changed_by_rain(4, false, 0.3);
     assert!(on_screen > 100 && beside > 100, "{on_screen}, {beside}");
 }
+
+/// #4965: the classic pictures laid the snow on the windscreen as if the heater were off.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn the_defroster_thins_the_snow_in_every_picture() {
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let mut r = pollster::block_on(Renderer::new_with(
+        &instance,
+        None,
+        Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+        RenderOptions {
+            msaa: 1,
+            ssao: false,
+            shadow_size: 1024,
+            fxaa: false,
+            render_scale: 1.0,
+            ..Default::default()
+        },
+    ))
+    .expect("test renderer");
+    r.instant_exposure = true;
+    let mut scene = r.new_scene();
+    let film = r.add_material_extra(
+        &mut scene,
+        None,
+        AlphaMode::Blend,
+        [1.0; 4],
+        false,
+        None,
+        None,
+        None,
+        None,
+        [0.0; 3],
+        MaterialExtra {
+            rain_film: true,
+            no_z_write: true,
+            ..Default::default()
+        },
+    );
+    let texel = |rgba: [u8; 4]| omsi_texture::Image {
+        width: 128,
+        height: 128,
+        rgba: rgba.repeat(128 * 128),
+        has_alpha: true,
+    };
+    // (the depth of 0 and a cover of 1, as window_wipers.rs lays them)
+    let mask = r.add_data_texture(&mut scene, &texel([128, 0, 255, 132]));
+    let drops = r.add_data_texture(&mut scene, &texel([0; 4]));
+    let bounds = [-1.0, -1.0, 0.5, 0.5];
+    let snow = r
+        .add_window_wetness_material(&mut scene, film, mask, drops, bounds, true)
+        .unwrap();
+    let mesh = r.add_mesh(&mut scene, &quad(1.0, 0.6));
+    r.add_instance(&mut scene, mesh, DVec3::ZERO, Mat4::IDENTITY, vec![snow]);
+    let camera = Camera {
+        position: DVec3::ZERO,
+        yaw: 0.0,
+        pitch: 0.0,
+        roll: 0.0,
+        fov_deg: 60.0,
+        near: 0.1,
+        far: 100.0,
+    };
+    for enhanced in [false, true] {
+        let mut light = |defrost: f32| {
+            let lighting = Lighting {
+                enhanced,
+                shadows: false,
+                fog_density: 0.0,
+                sky_color: Vec3::ZERO,
+                condensation: [0.0, 0.0, 0.0, defrost * 0.85],
+                glass_defrost: defrost,
+                animation_time: Some(10.0),
+                inside: Some((DVec3::ZERO, 0.0, [8.0, 8.0, 8.0, 0.0, 0.0, 0.0])),
+                ..Default::default()
+            };
+            let image = r
+                .render_to_image(&mut scene, SIZE as u32, SIZE as u32, &camera, &lighting)
+                .unwrap();
+            image.iter().map(|&v| v as u64).sum::<u64>()
+        };
+        let (cold, warm) = (light(0.0), light(1.0));
+        assert!(warm < cold, "enhanced {enhanced}: {cold} cold, {warm} warm");
+    }
+}

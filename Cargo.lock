@@ -4288,6 +4288,7 @@ dependencies = [
 name = "omsi-settings-ui"
 version = "0.1.0"
 dependencies = [
+ "glam",
  "omsi-ui",
  "winit",
 ]

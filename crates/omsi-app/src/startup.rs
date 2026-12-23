@@ -190,7 +190,7 @@ pub(crate) fn find_root() -> Option<PathBuf> {
         first.push(p);
     }
     if let Some(memo) = root_memo() {
-        if let Ok(text) = std::fs::read_to_string(&memo) {
+        if let Ok(text) = omsi_cfg::vfs::read_text(&memo) {
             first.push(PathBuf::from(text.trim()));
         }
     }
