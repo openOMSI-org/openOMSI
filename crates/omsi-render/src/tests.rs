@@ -1730,9 +1730,12 @@ fn presurface_reveals_excavation_before_terrain_is_drawn() {
             } else {
                 "presurface prepass batches"
             };
-            assert!(
+            // Single-sample presurface prefill is exclusive to Apple GPUs.
+            // Still check the excavation pixels on every backend below.
+            assert_eq!(
                 renderer.counts.borrow().get(key).copied().unwrap_or(0.0) > 0.0,
-                "an excavation must not disable depth prefilling for the rest of the view"
+                renderer.options.msaa > 1 || cfg!(target_vendor = "apple"),
+                "unexpected excavation prefill for {msaa}x MSAA"
             );
         }
         if enhanced {

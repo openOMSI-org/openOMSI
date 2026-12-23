@@ -396,6 +396,7 @@ impl Renderer {
         mut draw_list: Vec<u32>,
     ) -> DrawPlan {
         let list = &mut draw_list;
+        list.reserve(visible.len() * 3);
         let (exclude_texture, prepass_on) = (f.exclude_texture, f.prepass_on);
         // Match the camera uniform's Vanilla flag, including fallback rendering.
         let look = Look::of(f.lighting, f.enhanced);
@@ -411,7 +412,6 @@ impl Renderer {
         let main_set = self.main_pass(f);
         let rain_free_set = main_set.rain_free;
         let unlit_set = !main_set.unlit.is_empty();
-        let mut items: Vec<DrawItem> = Vec::new();
         let mut has_presurface = false;
         let mut by_phase: [Vec<(usize, f32, bool)>; RenderPhase::COUNT] =
             std::array::from_fn(|_| Vec::new());
@@ -420,10 +420,6 @@ impl Renderer {
             has_presurface |= inst.presurface;
             by_phase[effective_render_phase(inst) as usize].push(entry);
         }
-        let mut prepass_batches: Vec<Batch> = Vec::new();
-        let mut prefill = None;
-        let mut masked = None;
-        let mut msaa_safe_batches = Vec::new();
         let deferred = has_presurface && f.enhanced;
         let pool = self.encoding_pool.as_ref();
         // Both depth and colour consume the same view's depth bands. Build them
@@ -440,12 +436,13 @@ impl Renderer {
         // ground layers never write depth while composing: an alpha-zero junction
         // texel otherwise blocks a later opaque grass spline and exposes the sky
         // wherever that spline's prepass already rejected the terrain underneath.
-        let mut main_batches: Vec<Batch> = Vec::new();
+        let mut main_batches: Vec<Batch> = Vec::with_capacity(visible.len() * 2);
         let mut presurface_batch_end = 0;
         let mut terrain_blends = 0..0;
         // the blended (and, drawn in model order, all) slots of the vehicle the camera is in
-        let mut cab_batches: Vec<Batch> = Vec::new();
-        let mut cab_items: Vec<DrawItem> = Vec::new();
+        let cab_size = if own.is_some() { 256 } else { 0 };
+        let mut cab_batches = Vec::with_capacity(cab_size);
+        let mut cab_items = Vec::with_capacity(cab_size);
         let mut main_draws = [0usize; 2];
         // Keep mesh/material order here: an excavation's floor is drawn before its
         // invisible cover writes depth. Sorting its blended cover after the terrain
@@ -462,11 +459,17 @@ impl Renderer {
                 *prepass_found.lock().unwrap_or_else(|e| e.into_inner()) = Some(found);
             }
         };
-        in_scope(pool, |scope| {
-            if prepass_on {
-                let take = &take_prepass;
-                scope.spawn(move |_| take());
-            }
+        let blend_by_origin = self.blend_by_origin;
+        let reorder_normal = f.with_overlays
+            && (!prepass_on || (!f.enhanced && (self.options.msaa > 1 || f.puddles_wanted)));
+        let compose = |phases: &[RenderPhase],
+                       list: &mut Vec<u32>,
+                       main_batches: &mut Vec<Batch>,
+                       cab_items: &mut Vec<DrawItem>,
+                       main_draws: &mut [usize; 2]| {
+            let mut items = Vec::new();
+            let mut presurface = 0;
+            let mut terrain = 0..0;
             // OMSI draws each authored world phase as its own opaque/cutout pass followed
             // by that phase's blended draws. Keeping the phase boundary here lets later
             // surface markings compose over spline blends without changing the depth test.
@@ -481,9 +484,9 @@ impl Renderer {
                 |p: RenderPhase| matches!(p, RenderPhase::Normal | RenderPhase::AfterNormal);
             let mut late_blended: Vec<usize> = Vec::new();
             let mut blended: Vec<usize> = Vec::new();
-            for phase in RenderPhase::DRAW_ORDER {
+            for &phase in phases {
                 if phase == RenderPhase::Terrain {
-                    presurface_batch_end = main_batches.len();
+                    presurface = main_batches.len();
                 }
                 // Finish surface composition before committing the fully covered ground
                 // pixels to depth. Doing this in the global prepass (or while blending
@@ -495,11 +498,12 @@ impl Renderer {
                     for v in &by_phase[..RenderPhase::BeforeNormal as usize] {
                         surface_depth_items(scene, v, exclude_texture, &mut items);
                     }
-                    batch_items(scene, &mut items, true, list, &mut main_batches);
+                    batch_items(scene, &mut items, true, list, main_batches);
                 }
                 let visible = &by_phase[phase as usize];
-                items.clear();
+                let opaque_from = main_batches.len();
                 blended.clear();
+                items.clear();
                 opaque_items_parts(
                     pool,
                     scene,
@@ -515,12 +519,8 @@ impl Renderer {
                 if rain_free_set {
                     rain_free(&mut items, scene);
                 }
-                let opaque_from = main_batches.len();
-                batch_items(scene, &mut items, true, list, &mut main_batches);
-                if f.with_overlays
-                    && phase == RenderPhase::Normal
-                    && (!prepass_on || (!f.enhanced && (self.options.msaa > 1 || f.puddles_wanted)))
-                {
+                batch_items(scene, &mut items, true, list, main_batches);
+                if phase == RenderPhase::Normal && reorder_normal {
                     bands().reorder(list, &mut main_batches[opaque_from..], false);
                 }
                 let blends_from = main_batches.len();
@@ -542,7 +542,7 @@ impl Renderer {
                     std::slice::from_ref(&phase)
                 };
                 let holders = phases.iter().flat_map(|p| &by_phase[*p as usize]);
-                let keyed = self.blended_order(scene, f, holders, &blended);
+                let keyed = Self::blended_order(blend_by_origin, scene, f, holders, &blended);
                 items.clear();
                 blended_items(
                     scene,
@@ -554,13 +554,63 @@ impl Renderer {
                     unlit_set,
                     &dry_panes,
                     &mut items,
-                    &mut cab_items,
+                    cab_items,
                 );
                 main_draws[1] += items.len();
-                batch_items(scene, &mut items, false, list, &mut main_batches);
+                batch_items(scene, &mut items, false, list, main_batches);
                 if phase == RenderPhase::Terrain {
-                    terrain_blends = blends_from..main_batches.len();
+                    terrain = blends_from..main_batches.len();
                 }
+            }
+            (presurface, terrain)
+        };
+        // Ground composition and its final depth write are independent of
+        // scenery and vehicles. Keep the last three phases together so their
+        // glass is sorted once, even when the groups are prepared in parallel.
+        let (ground, objects) = RenderPhase::DRAW_ORDER.split_at(RenderPhase::Normal as usize);
+        let normal = by_phase[RenderPhase::Normal as usize].len();
+        let ahead = normal >= 768
+            && visible.len() - normal >= 256
+            && pool.is_some_and(|p| p.current_num_threads() >= 3);
+        let prepared = std::sync::OnceLock::new();
+        let prepare_objects = || {
+            prepared.get_or_init(|| {
+                let mut run = order::ObjectRun::new(normal, cab_size);
+                compose(
+                    objects,
+                    &mut run.entries,
+                    &mut run.batches,
+                    &mut run.cab,
+                    &mut run.count,
+                );
+                run
+            })
+        };
+        in_scope(pool, |scope| {
+            if ahead {
+                let prepare = &prepare_objects;
+                scope.spawn(move |_| {
+                    prepare();
+                });
+            }
+            if prepass_on {
+                let take = &take_prepass;
+                scope.spawn(move |_| take());
+            }
+            let phases = if ahead {
+                ground
+            } else {
+                &RenderPhase::DRAW_ORDER
+            };
+            (presurface_batch_end, terrain_blends) = compose(
+                phases,
+                list,
+                &mut main_batches,
+                &mut cab_items,
+                &mut main_draws,
+            );
+            if ahead {
+                prepare_objects().append(list, &mut main_batches, &mut cab_items, &mut main_draws);
             }
             // Omsi.exe draws the vehicle the camera sits in last of all, with the view mask
             // of its inside (0x6f1520 -> 0x6f0430), after every phase of the map, the other
@@ -569,57 +619,26 @@ impl Renderer {
             // all of that. Its items wait here and are drawn after the coronas and the smoke
             // (see `cab_batches` in the main pass).
             main_draws[1] += cab_items.len();
+            // Isolate the cab from small changes to the number of world draws.
+            if !cab_items.is_empty() && !f.env.no_bundles {
+                list.resize(list.len().next_multiple_of(BUNDLE_ALIGN), 0);
+            }
             batch_items(scene, &mut cab_items, false, list, &mut cab_batches);
             take_prepass();
         });
-        if let Some((
-            pre_list,
-            mut pre_batches,
-            mut pre_prefill,
-            mut safe_batches,
-            mut pre_masked,
-        )) = prepass_found
-            .into_inner()
-            .unwrap_or_else(|e| e.into_inner())
-        {
-            let offset = list.len() as u32;
-            let masked_batches = pre_masked
-                .iter_mut()
-                .flat_map(|(p, c)| p.iter_mut().chain(c.iter_mut()));
-            for b in pre_batches
-                .iter_mut()
-                .chain(pre_prefill.iter_mut().flatten())
-                .chain(&mut safe_batches)
-                .chain(masked_batches)
-            {
-                b.instances = b.instances.start + offset..b.instances.end + offset;
-            }
-            list.extend(pre_list);
-            prepass_batches = pre_batches;
-            prefill = pre_prefill;
-            masked = pre_masked;
-            msaa_safe_batches = safe_batches;
-        }
-        // OMSI_SKIP_PIPE=3,1: leave pipeline kinds out of the main pass (0 opaque, 1 alpha
-        // tested, 2 blended, 3 blended without depth writes, 4 surface depth, 5 terrain
-        // paint; 3 includes its specialized terrain variant) - with
-        // OMSI_GPU_TIMERS_RAW, what each kind costs the GPU
+        let (prepass_batches, prefill, msaa_safe_batches, masked) = depth_plan::append_prepass(
+            list,
+            prepass_found
+                .into_inner()
+                .unwrap_or_else(|e| e.into_inner()),
+        );
         if let Some(skip) = f.env.skip_pipe {
-            let skip: Vec<u8> = skip
-                .split(',')
-                .filter_map(|x| x.trim().parse().ok())
-                .collect();
-            let include = |b: &Batch| {
-                let kind = pipe_kind(b.pipe);
-                !skip.contains(&kind)
-                    && !(kind == PIPE_TERRAIN_PAINT && skip.contains(&PIPE_BLEND_NO_WRITE))
-            };
-            presurface_batch_end = main_batches[..presurface_batch_end]
-                .iter()
-                .filter(|b| include(b))
-                .count();
-            main_batches.retain(include);
-            cab_batches.retain(include);
+            presurface_batch_end = order::filter_pipelines(
+                skip,
+                &mut main_batches,
+                &mut cab_batches,
+                presurface_batch_end,
+            );
         }
         if f.env.debug_draws {
             log::info!(
@@ -657,7 +676,7 @@ impl Renderer {
     /// The order a phase's blended draws are drawn in: (rank, distance, instance), far
     /// to near within a rank.
     fn blended_order<'a>(
-        &self,
+        blend_by_origin: bool,
         scene: &Scene,
         f: &FrameCtx,
         visible: impl Iterator<Item = &'a (usize, f32, bool)>,
@@ -678,7 +697,7 @@ impl Renderer {
         // were left, dark behind the tinted glass, exactly while the car was
         // half out of the picture.
         let mut holders: Vec<DVec3> = Vec::new();
-        if !self.blend_by_origin {
+        if !blend_by_origin {
             for &(i, _, inside) in visible {
                 let inst = &scene.instances[i];
                 if inside && !inst.surface && !holders.contains(&inst.origin) {
@@ -703,7 +722,7 @@ impl Renderer {
         //
         // Only mutually blended draws change composition order here. Opaque depth
         // remains authoritative; the EN92/O530 silhouette A/B was pixel-identical.
-        let near_by_origin = if self.blend_by_origin {
+        let near_by_origin = if blend_by_origin {
             Default::default()
         } else {
             nearest_by_origin(blended.iter().filter_map(|&i| {
@@ -724,7 +743,7 @@ impl Renderer {
                 // ranked with it, it was drawn after everything blended near it - over the
                 // shadow blobs of the buses standing on it. A blob belongs to the ground
                 // under its vehicle too, drawn before the vehicle's glass.
-                let rank = if self.blend_by_origin || inst.surface {
+                let rank = if blend_by_origin || inst.surface {
                     0
                 } else if player == Some(inst.origin) {
                     2
@@ -743,7 +762,7 @@ impl Renderer {
                     // in the horizontal plane (Rust's world axes are x/y horizontal,
                     // z vertical).
                     horizontal_sort_distance(sort_origin, ro, cam_rel)
-                } else if self.blend_by_origin || inst.surface {
+                } else if blend_by_origin || inst.surface {
                     ((inst.origin - ro).as_vec3() - cam_rel).length()
                 } else {
                     near_by_origin

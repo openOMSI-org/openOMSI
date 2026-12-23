@@ -3,6 +3,47 @@
 
 use super::*;
 
+/// The late world phases, prepared before the ground's list length is known.
+pub(super) struct ObjectRun {
+    pub count: [usize; 2],
+    pub entries: Vec<u32>,
+    pub batches: Vec<Batch>,
+    pub cab: Vec<DrawItem>,
+}
+
+impl ObjectRun {
+    pub(super) fn new(normal: usize, cab_size: usize) -> Self {
+        Self {
+            count: [0; 2],
+            entries: Vec::with_capacity(normal * 2),
+            batches: Vec::with_capacity(normal * 2),
+            cab: Vec::with_capacity(cab_size),
+        }
+    }
+
+    pub(super) fn append(
+        &self,
+        list: &mut Vec<u32>,
+        out: &mut Vec<Batch>,
+        cab: &mut Vec<DrawItem>,
+        draws: &mut [usize; 2],
+    ) {
+        // Preserve the alignment of the independently recorded bundles.
+        let at = list.len().next_multiple_of(BUNDLE_ALIGN);
+        list.resize(at, 0);
+        list.extend_from_slice(&self.entries);
+        let from = out.len();
+        out.extend_from_slice(&self.batches);
+        for b in &mut out[from..] {
+            b.instances.start += at as u32;
+            b.instances.end += at as u32;
+        }
+        cab.extend_from_slice(&self.cab);
+        draws[0] += self.count[0];
+        draws[1] += self.count[1];
+    }
+}
+
 /// A depth band rather than exact distance avoids continuous reordering as the camera moves.
 const BAND_METRES: f32 = 32.0;
 
@@ -85,6 +126,34 @@ impl DepthBands {
             }
         }
     }
+}
+
+// OMSI_SKIP_PIPE=3,1: leave pipeline kinds out of the main pass (0 opaque, 1 alpha
+// tested, 2 blended, 3 blended without depth writes, 4 surface depth, 5 terrain
+// paint; 3 includes its specialized terrain variant) - with
+// OMSI_GPU_TIMERS_RAW, what each kind costs the GPU
+pub(super) fn filter_pipelines(
+    skip: &str,
+    main_batches: &mut Vec<Batch>,
+    cab_batches: &mut Vec<Batch>,
+    mut presurface_batch_end: usize,
+) -> usize {
+    let skip: Vec<u8> = skip
+        .split(',')
+        .filter_map(|x| x.trim().parse().ok())
+        .collect();
+    let include = |b: &Batch| {
+        let kind = pipe_kind(b.pipe);
+        !skip.contains(&kind)
+            && !(kind == PIPE_TERRAIN_PAINT && skip.contains(&PIPE_BLEND_NO_WRITE))
+    };
+    presurface_batch_end = main_batches[..presurface_batch_end]
+        .iter()
+        .filter(|b| include(b))
+        .count();
+    main_batches.retain(include);
+    cab_batches.retain(include);
+    presurface_batch_end
 }
 
 #[cfg(test)]
