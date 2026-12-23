@@ -442,6 +442,9 @@ impl Joint {
         // the coupling the front's through the point's whole response (its mass and its
         // inertia), not one axis after the other, each of which disturbed the ones before
         let gap = point_velocity(front, front_arm) - point_velocity(rear, rear_arm);
+        // (OMSI 2 leaves the riders' weight out here, though the section's own step has it, and
+        // so loses part of the drive of a full bus with its engine in the rear section. This
+        // weighs them in, as that step does: what the rear section loses, the front gets)
         let impulse = rear.point_response(rear_arm).inverse().mul_vec3(gap);
         let impulse = if impulse.is_finite() {
             impulse

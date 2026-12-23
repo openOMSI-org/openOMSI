@@ -272,8 +272,6 @@ impl RigidBody {
             + 0.5 * (self.inertia * self.omega * self.omega).element_sum()
     }
 
-    /// Inverse of the effective mass the body shows along world direction `n` at world
-    /// offset `r` from its centre of gravity.
     /// How the velocity (world) of the point at world offset `r` from the centre of gravity
     /// answers a world impulse there, all three components together: its columns are the
     /// point's change of velocity for a unit impulse along x, y and z.
@@ -289,6 +287,8 @@ impl RigidBody {
         glam::Mat3::from_cols(column(Vec3::X), column(Vec3::Y), column(Vec3::Z))
     }
 
+    /// Inverse of the effective mass the body shows along world direction `n` at world
+    /// offset `r` from its centre of gravity.
     pub(super) fn inv_mass_at(&self, r: Vec3, n: Vec3) -> f32 {
         let inv = self.orientation.inverse();
         let (rb, nb) = (inv.mul_vec3(r), inv.mul_vec3(n));

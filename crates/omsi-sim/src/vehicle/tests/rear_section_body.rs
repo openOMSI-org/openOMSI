@@ -194,6 +194,46 @@ fn riders_in_the_rear_section_sink_it_on_its_springs() {
     );
 }
 
+/// What OMSI 2's coupling takes from the rear section's momentum, the front gets in full, with
+/// riders aboard too: a full pusher's drive, which moves the rear section in its own step,
+/// reaches the whole train. (OMSI 2 leaves the riders out of the coupling and loses their
+/// share: with 3 t in a rear section of 7.2 t nearly a third.)
+#[test]
+fn omsis_coupling_hands_the_front_all_the_momentum_a_full_rear_section_loses() {
+    use crate::rigid::joint::Joint;
+    let front_type = front_section(false);
+    let rear_type = super::articulation::swinging_rear();
+    let joint = Joint {
+        front_point: Vec3::new(0.0, -5.2, 0.5),
+        rear_point: Vec3::new(0.0, 5.0, 0.3),
+        character: Some([52.5, -20.0, 20.0, 1.0]),
+        yaw_damping: 0.0,
+    };
+    let dt = 1.0 / 60.0;
+    for riders_kg in [0.0, 3000.0] {
+        let mut front = crate::rigid::RigidBody::from_definition(&front_type.def, &[]);
+        let mut rear = crate::rigid::RigidBody::from_definition(&rear_type.def, &[]);
+        front.place(DVec3::ZERO, 0.0);
+        rear.place(DVec3::new(0.0, -10.0, 0.0), 0.0);
+        let empty_mass = rear.mass;
+        rear.set_load(&[(riders_kg, Vec3::new(0.0, 0.8, 1.2))]);
+        assert_eq!(rear.mass, empty_mass + riders_kg);
+        // its drive made the rear section 3 cm/s faster than the front in its own step
+        front.velocity = Vec3::new(0.0, 8.0, 0.0);
+        rear.velocity = Vec3::new(0.0, 8.03, 0.0);
+        let (force, _) = joint.couple_as_omsi(&front, &mut rear, dt, Vec3::ZERO);
+        let lost = (8.03 - rear.velocity.y) * rear.mass;
+        // (the force is averaged with the frame before's, none here: half of it now, the other
+        // half with the next frame's)
+        let handed_over = 2.0 * force.y * dt;
+        assert!(lost > 50.0, "something to hand over: {lost} N s");
+        assert!(
+            (handed_over - lost).abs() < 0.01 * lost,
+            "{riders_kg} kg aboard: the rear section lost {lost} N s, the front got {handed_over} N s"
+        );
+    }
+}
+
 /// The realistic model carries the rear section's riders where they sit, as the front's body
 /// carries its own: its centre of gravity moves towards them and their inertia adds to its
 /// own. OMSI 2's model takes their weight alone, in both sections. (The rear section carried
