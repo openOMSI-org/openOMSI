@@ -4,25 +4,43 @@
 //! `launcher.json` and `settings.cfg` were left empty, and the next start read every setting
 //! (language, folders, graphics) as its default.
 
-use std::io::Write;
-use std::path::Path;
+use std::fs::File;
+use std::io::{ErrorKind, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{SendError, Sender, channel};
 
 /// Write `bytes` to `path` through a file beside it that is moved into place once it is
 /// complete; on any error the old file is left as it was and the half-written one removed.
 pub fn write_whole(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let mut name = path.file_name().unwrap_or_default().to_os_string();
-    name.push(format!(".tmp{}", std::process::id()));
-    let tmp = path.with_file_name(name);
-    let written = (|| {
-        let mut f = std::fs::File::create(&tmp)?;
-        f.write_all(bytes)?;
-        // (a full disk can report itself only when the data is flushed)
-        f.sync_all()
-    })();
-    let moved = written.and_then(|()| std::fs::rename(&tmp, path));
+    let (file, tmp) = new_beside(path)?;
+    publish(file, &tmp, path, bytes)
+}
+
+/// A new file beside `path`, this call's own: the launcher's requests write from several threads.
+fn new_beside(path: &Path) -> std::io::Result<(File, PathBuf)> {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    loop {
+        let mut name = path.file_name().unwrap_or_default().to_os_string();
+        let n = NEXT.fetch_add(1, Ordering::Relaxed);
+        name.push(format!(".tmp{}-{n}", std::process::id()));
+        let tmp = path.with_file_name(name);
+        match File::create_new(&tmp) {
+            Ok(file) => return Ok((file, tmp)),
+            // (left by a program that was killed and had the same process id)
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+fn publish(mut file: File, tmp: &Path, path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    // (a full disk can report itself only when the data is flushed)
+    let written = file.write_all(bytes).and_then(|()| file.sync_all());
+    drop(file);
+    let moved = written.and_then(|()| std::fs::rename(tmp, path));
     if moved.is_err() {
-        let _ = std::fs::remove_file(&tmp);
+        let _ = std::fs::remove_file(tmp);
     }
     moved
 }
@@ -102,14 +120,46 @@ mod tests {
         let d = dir("fail");
         let p = d.join("launcher.json");
         std::fs::write(&p, "{\"language\":\"zh\"}").unwrap();
-        // the file beside it cannot be made (a folder is in the way), as on a full disk
-        let tmp = d.join(format!("launcher.json.tmp{}", std::process::id()));
-        std::fs::create_dir_all(&tmp).unwrap();
-        assert!(write_whole(&p, b"").is_err());
+        let (file, tmp) = new_beside(&p).unwrap();
+        drop(file);
+        // (opened for reading: the write fails, as on a full disk)
+        assert!(publish(File::open(&tmp).unwrap(), &tmp, &p, b"{}").is_err());
         assert_eq!(
             std::fs::read_to_string(&p).unwrap(),
             "{\"language\":\"zh\"}"
         );
+        assert!(!tmp.exists());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn writes_that_overlap_each_publish_a_whole_file() {
+        let d = dir("overlap");
+        let p = d.join("launcher.json");
+        let (a, a_tmp) = new_beside(&p).unwrap();
+        let (b, b_tmp) = new_beside(&p).unwrap();
+        publish(a, &a_tmp, &p, b"{\"root\":\"AAAA\"}\n").unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&p).unwrap(),
+            "{\"root\":\"AAAA\"}\n"
+        );
+        publish(b, &b_tmp, &p, b"{}\n").unwrap();
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "{}\n");
+        assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_failed_write_leaves_another_writers_file_alone() {
+        let d = dir("others");
+        let p = d.join("launcher.json");
+        let (a, a_tmp) = new_beside(&p).unwrap();
+        let (b, b_tmp) = new_beside(&p).unwrap();
+        drop(b);
+        assert!(publish(File::open(&b_tmp).unwrap(), &b_tmp, &p, b"{}").is_err());
+        assert!(!b_tmp.exists() && a_tmp.exists());
+        publish(a, &a_tmp, &p, b"whole").unwrap();
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "whole");
         let _ = std::fs::remove_dir_all(&d);
     }
 }
