@@ -3280,6 +3280,7 @@
 "Cycle the navigator": "내비게이터 순환"
 "Where am I?": "내가 어디에 있나요?"
 "Save the personnel file": "인사 기록 저장"
+"App shortcuts": "앱 단축키"
 "Reset all app shortcuts": "앱의 모든 단축키 초기화"
 "Put every app shortcut back on its original key (Left on a line resets just that one)": "앱의 모든 단축키를 원래 키로 되돌리기 (줄에서 왼쪽 키는 해당 단축키만 초기화)"
 "Enter to change; Left resets; Delete clears; Esc cancels": "Enter 변경; 왼쪽 초기화; Delete 지우기; Esc 취소"

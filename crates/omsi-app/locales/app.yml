@@ -9470,6 +9470,8 @@ _version: 2
   en: "Where am I?"
 "Save the personnel file":
   en: "Save the personnel file"
+"App shortcuts":
+  en: "App shortcuts"
 "Reset all app shortcuts":
   en: "Reset all app shortcuts"
 "Put every app shortcut back on its original key (Left on a line resets just that one)":

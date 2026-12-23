@@ -99,6 +99,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Cars in tight bends and on small roundabouts no longer brake for the bus behind them**
   (#4973): a car just ahead whose heading had already turned away from yours was taken for one
   crossing your way.
+- **The app's shortcuts are on the launcher's Controls page** (#5092, #5094): *Controls →
+  Keyboard → App shortcuts* lists the timetable window, *Give change* and all the others; a
+  `give_change_…` entry added by name to the bus's keys works as well.
 - **Puddles reflect the scene again in Vanilla and Vanilla+**: since 0.3.60 the water on a wet road
   showed only a flat sky colour, without the trees, buildings and vehicles around it.
 - **Rain on the bus glass looks like rain again in Vanilla and Vanilla+**: at rain quality Medium
