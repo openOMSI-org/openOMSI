@@ -365,3 +365,37 @@ fn display_playback_keeps_pixels_and_msaa_with_bounded_gpu_storage() {
     }
     println!("256 display frames: peak scene textures {peak} bytes; 4x MSAA retained");
 }
+
+#[test]
+fn another_vehicles_new_picture_is_read_beside_the_frame() {
+    let (fixture, world) = Fixture::world();
+    let renderer = renderer();
+    let mut scene = renderer.new_scene();
+    let mut free = world.free_texture_slot("sign".into(), None, true, 1, &[]);
+    let first = fixture.picture("first.png", 32);
+    assert!(!free.read_ahead("first.png", &first));
+    let old = free.load_picture(&renderer, &mut scene, first).unwrap();
+    free.current = Some("first.png".into());
+
+    let next = fixture.picture("next.png", 64);
+    free.read_ahead("next.png", &next);
+    let start = std::time::Instant::now();
+    while free.waits_for("next.png") {
+        assert!(start.elapsed().as_secs() < 10);
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    assert!(!free.read_ahead("next.png", &next));
+    // read already: the file is not needed any more
+    std::fs::remove_file(&next).unwrap();
+    let new = free.load_picture(&renderer, &mut scene, next).unwrap();
+    assert_ne!(new, old);
+    assert_eq!(scene.texture_size_of(new), Some((64, 64)));
+    assert!(free.reading.is_none());
+
+    let missing = fixture.0.join("missing.png");
+    free.read_ahead("missing.png", &missing);
+    while free.waits_for("missing.png") {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    assert!(free.load_picture(&renderer, &mut scene, missing).is_none());
+}

@@ -278,6 +278,7 @@ pub struct FreeTex {
     pub shared: Arc<Mutex<HashMap<PathBuf, (TextureId, usize)>>>,
     pub held: Vec<PathBuf>,
     pub wants_upgrade: Arc<Mutex<Vec<PathBuf>>>,
+    pub(super) reading: Option<crate::vehicle_freetex::Reading>,
 }
 
 impl VariantSlot {
