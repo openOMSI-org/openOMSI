@@ -130,7 +130,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   system no longer refuses textures copied from a computer. An existing install in `Android/media`
   keeps working until it is moved (its `README.txt` says how).
 - **More frames in Enhanced, by day, at night and in the rain**: surfaces that no lamp reaches leave the
-  lamps' work out, by day a headlamp counts only as far as its light can be seen, the rain is drawn
+  lamps' work out, by day a headlamp counts only where its light can be seen, the rain is drawn
   without the snow's work, and the graphics card no longer keeps room for ray tracing where it is off.
   Most helped are integrated graphics.
 - **More frames at night in Vanilla and Vanilla+**: each lamp takes less work per pixel. On an integrated
@@ -181,11 +181,29 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Mirrors lit as the street in Enhanced**: the plainly drawn mirrors take the light of the sky
   you see through the windows. At dusk and at night the road in them was bright and violet, and in
   snow it was too dark.
+- **Trolleybuses: one-way overhead wires**: a map's `trolley.txt` can set `one_way 1` under
+  `[trolley_net]`. A wire then feeds only a trolleybus running in the direction it is drawn in:
+  with the poles on the wire of the opposite direction there is no power until they are put on the
+  right one, a message says so, and raising the poles picks the wire of your direction where one is
+  in reach. AI trolleybuses that end up on the wire of the opposite direction stop and put their
+  poles on the right one as well. Off by default; maps without the line behave as before.
 
 ### Fixes
 
 - **The MileZero volume slider in the game answers where it is drawn**, also with the interface moved to a
   part of the window.
+- **A crash no longer whitens the windscreen or bends the dashboard**: on buses whose windows are all
+  one mesh (the MAN EN92 among them) the windscreen was taken for a side window: it went milky over
+  the driver's view and fell out a second later. It now cracks where it was struck and stays. The
+  steering wheel and the dashboard keep their shape however hard and often the bus is hit; the body
+  round them still dents. The picture no longer stops for a moment at a heavy impact.
+- **Small collisions mark the paint**: a light knock at the rear or a brush along the side now leaves
+  a dark rub mark, 20 to 40 cm long and different each time (realistic damage on).
+- **A crash can leave lamps out and the steering bent**: a headlamp, an indicator or a tail lamp hit
+  close by flickers or goes out, only that one. After a hard blow at the front the steering pulls to
+  the side that was hit, turns slower and less far, and jams once wrecked. The workshop's repair mends
+  both. Each has its own switch under **Realistic damage**, **Lamps that fail** and **Steering
+  damage**, both on.
 - **The cab is no longer pitch dark under a street lamp in Vanilla and Vanilla+**: since 0.3.58
   a pole's lamp was taken for a vehicle's headlight there, so it no longer lit the inside of the
   bus and lit the road a second time. Both are as they were in 0.3.57.

@@ -586,6 +586,9 @@ pub(super) static SETTINGS: &[Setting] = &[
     // Enhanced: road dirt where it lands, in place of the buses' own (#1386)
     switch("procedural_dirt", true),
     switch("realistic_damage", true),
+    switch("damage_lamps", true),
+    switch("damage_steering", true),
+    switch("damage_engine", true),
     // switched in the game's Display menu, as the benchmark recording
     switch(
         "sim_thread",

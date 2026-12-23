@@ -122,6 +122,7 @@ pub struct SmokeParticle {
     /// Half its width (m).
     pub size: f32,
     pub color: [f32; 3],
+    /// Times the picture's own: over 1 a puff hides more than its picture does.
     pub alpha: f32,
     /// The angle its picture is turned by about the line of sight (radians).
     pub spin: f32,
@@ -162,7 +163,7 @@ pub(crate) fn smoke_sprite(p: &SmokeParticle, ro: DVec3) -> Option<GpuCorona> {
     Some(GpuCorona {
         pos: (p.position - ro).as_vec3().to_array(),
         size: p.size,
-        color: [p.color[0], p.color[1], p.color[2], p.alpha.clamp(0.0, 1.0)],
+        color: [p.color[0], p.color[1], p.color[2], p.alpha.max(0.0)],
         dir: [cos, sin, 0.0, 0.0],
         up: [
             ground.map(|g| (g - ro.z) as f32).unwrap_or(0.0),
@@ -677,7 +678,7 @@ impl Renderer {
         }
         scene.grid_filled.clear();
         scene.grid_lights.clear();
-        let exposure = self.tone.exposure.filter(|_| enhanced).map(f32::exp);
+        let exposure = self.shown_exposure().filter(|_| enhanced);
         let mut counts = std::mem::take(&mut scene.grid_counts);
         counts.clear();
         counts.resize(cells, 0);
@@ -773,13 +774,10 @@ impl Renderer {
             // Keep the same cell coverage and light ranking, but prepare the
             // light's invariant data once, and the Y distance once per row.
             let radius2 = radius * radius;
-            let heading = if l.beam != 0.0 {
-                l.direction.truncate().normalize_or_zero()
-            } else {
-                glam::Vec2::ZERO
-            };
             if eye.view_proj.is_none_or(|m| sphere_in_view(&m, p, radius)) {
-                scene.grid_lights.push((p, radius, heading));
+                scene
+                    .grid_lights
+                    .push(LampReach::new(l, p, radius, cam_rel, exposure));
             }
             let spot = l.direction.length_squared() > 1e-6 || classic_road_light(l);
             for y in (y0.max(0.0) as usize)..=(y1.min(side as f32 - 1.0) as usize) {

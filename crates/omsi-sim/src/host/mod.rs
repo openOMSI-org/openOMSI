@@ -218,6 +218,9 @@ macro_rules! callbacks {
                 }
             }
         }
+
+        /// The `(M.V.…)` callbacks this host answers (lower case); anything else reads 0.
+        pub const PROVIDED_CALLBACKS: &[&str] = &[$($n,)*];
     };
 }
 
@@ -663,57 +666,6 @@ impl VehicleHost {
             .and_then(|h| h.bus_stops.get(usize::try_from(index).ok()?))
     }
 }
-
-/// The `(M.V.…)` callbacks this host answers (lower case); anything else reads 0.
-pub const PROVIDED_CALLBACKS: &[&str] = &[
-    "getfontindex",
-    "textlength",
-    "stnewtex",
-    "stlock",
-    "stunlock",
-    "stfilter",
-    "stsetcolor",
-    "stdrawpixel",
-    "stdrawrect",
-    "sttextout",
-    "streadpixel",
-    "stgetr",
-    "stgetg",
-    "stgetb",
-    "stgeta",
-    "stcopycolor",
-    "stloadtex",
-    "getrouteindex",
-    "getrouteterminusindex",
-    "getterminuscode",
-    "getterminusindex",
-    "getterminusstring",
-    "getbusstopcount",
-    "getroutebusstopident",
-    "getbusstopindex",
-    "getbusstopstring",
-    "getdepotstringglobal",
-    "getttlinestring",
-    "getttdelay",
-    "getttbusstopcount",
-    "getttbusstopindex",
-    "gettterminusindex",
-    "getttterminusindex",
-    "getttbusstopname",
-    "getttbusstopdep",
-    "getttbusstoparr",
-    "getheightabovepoint",
-    "gethumancountonpathlink",
-    "gethumancountonseat",
-    "givechangecoin",
-    "nrspecrandom",
-    "getticketname",
-    "gettticketname",
-    "getticketvalue",
-    "getarrbusline",
-    "getarrbusterminus",
-    "getarrbustimediff",
-];
 
 /// A number a script hands a callback, as Omsi.exe takes it: rounded to the nearest
 /// integer, a half to the even one (`fistp` under Delphi's control word; TRoadVehicleInst

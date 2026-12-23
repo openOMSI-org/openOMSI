@@ -8067,6 +8067,8 @@ _version: 2
   en: "the wire ended"
 "pulled down by the rope":
   en: "pulled down by the rope"
+"The poles are on the wire of the opposite direction: put them on the right one":
+  en: "The poles are on the wire of the opposite direction: put them on the right one"
 "Radio {} plays {}":
   en: "Radio {} plays {}"
 "Radio {} plays {} ({status})":
@@ -9386,6 +9388,18 @@ _version: 2
   en: "Realistic damage"
 "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2":
   en: "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2"
+"Lamps that fail":
+  en: "Lamps that fail"
+"A blow close to a headlamp, an indicator or a tail lamp makes it flicker or go out until the bus is repaired":
+  en: "A blow close to a headlamp, an indicator or a tail lamp makes it flicker or go out until the bus is repaired"
+"Steering damage":
+  en: "Steering damage"
+"A hard blow at the front makes the steering pull to one side, turn slower and less far, and jam when it is wrecked, until the bus is repaired":
+  en: "A hard blow at the front makes the steering pull to one side, turn slower and less far, and jam when it is wrecked, until the bus is repaired"
+"Engine damage":
+  en: "Engine damage"
+"A blow near the engine makes it smoke black, stumble and lose power, and give no drive once it is wrecked, until the bus is repaired":
+  en: "A blow near the engine makes it smoke black, stumble and lose power, and give no drive once it is wrecked, until the bus is repaired"
 "Share my bus with other players":
   en: "Share my bus with other players"
 "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent":
