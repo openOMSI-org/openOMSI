@@ -1243,9 +1243,8 @@ impl Settings {
                 "touch_pedal_deadzone" => s.touch_pedal_deadzone = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 0.4)).unwrap_or(s.touch_pedal_deadzone),
                 "touch_camera_mode" => s.touch_camera_mode = match v.to_ascii_lowercase().as_str() { "drag" | "arrows" | "both" => v.to_ascii_lowercase(), _ => s.touch_camera_mode },
                 "touch_camera_return" => s.touch_camera_return = b(v), "touch_steer_calm" => s.touch_steer_calm = b(v),
-                k if omsi_input::touch_hud::TouchHud::KEYS.contains(&k) => s.touch_hud.set(k, v),
                 "touch_door_mode" => s.touch_door_mode = if v.eq_ignore_ascii_case("direct") { "direct" } else { "standard" }.into(), "touch_on_foot_hud" => s.touch_on_foot_hud = b(v),
-                _ => {}
+                k => s.touch_hud.set(k, v),
             }
         }
         if !theme.0 && theme.1 == Some(true) { s.ui_theme = "light".into(); }
@@ -1402,8 +1401,7 @@ impl Settings {
         text.push_str(&format!("vehicle_smoke={}\n", self.vehicle_smoke));
         text.push_str(&format!("touch_door_mode={}\ntouch_camera_mode={}\ntouch_camera_return={}\ntouch_steer_calm={}\n", self.touch_door_mode, self.touch_camera_mode, self.touch_camera_return as u8, self.touch_steer_calm as u8));
         text.push_str(&format!("touch_pedal_length={}\ntouch_pedal_deadzone={}\ntouch_on_foot_hud={}\n{}", self.touch_pedal_length, self.touch_pedal_deadzone, self.touch_on_foot_hud as u8, self.touch_hud.to_text()));
-        text.push_str(&format!("right_stick_look={}\n", self.right_stick_look as u8));
-        text.push_str(&format!("ctrl_background={}\n", self.ctrl_background as u8));
+        text.push_str(&format!("right_stick_look={}\nctrl_background={}\n", self.right_stick_look as u8, self.ctrl_background as u8));
         text.push_str(&format!("ctrl_deadzone={}\n", self.ctrl_deadzone));
         text.push_str(&format!("ctrl_deadzone_axes={}\n", self.ctrl_deadzone_axes));
         text.push_str(&format!("pad_steer_smooth={}\n", self.pad_steer_smooth));
