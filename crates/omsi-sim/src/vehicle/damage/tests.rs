@@ -385,9 +385,16 @@ fn a_damaged_engine_loses_its_power_now_and_then_and_bucks() {
     assert!((40..=115).contains(&longest), "{longest} frames of 20 ms");
     assert!(kicks > 20, "{kicks}");
     v.damage.misfire = 0.2;
-    assert_eq!(v.engine_torque_factor(), 0.0, "never pushed back from a stand");
+    assert_eq!(
+        v.engine_torque_factor(),
+        0.0,
+        "never pushed back from a stand"
+    );
     v.physics.speed = 5.0;
-    assert!(v.engine_torque_factor() < 0.0, "in gear it holds the bus back");
+    assert!(
+        v.engine_torque_factor() < 0.0,
+        "in gear it holds the bus back"
+    );
     v.damage.engine = 0.2;
     for _ in 0..100 {
         v.update_damage(0.02);
