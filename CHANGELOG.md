@@ -117,6 +117,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   from 31 to 18 seconds in Enhanced and from 15 to 6 in Vanilla.
 - **More frames in the rain in Vanilla and Vanilla+**: only what the rain wets is drawn with the wet
   shading. On the same Radeon, a rainy drive in Vanilla went from 25 to 28 fps.
+- **No long frame every minute**: the drive's record for *Optimise for my PC* is written beside the
+  game instead of holding the picture until the disk was done.
 - **Lighter rain and snow in every graphics mode**: the drops and flakes behind the camera and beside
   the picture are no longer worked out, and the drops on the glass and the puddles take less work.
 - **"Place a vehicle..." takes fewer steps**: *Place a vehicle* puts it down as soon as the bus is
