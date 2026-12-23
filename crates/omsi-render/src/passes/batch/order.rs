@@ -6,6 +6,29 @@ use super::*;
 /// A depth band rather than exact distance avoids continuous reordering as the camera moves.
 const BAND_METRES: f32 = 32.0;
 
+/// Partition whole bundles in draw order. Reserve at least one for each
+/// remaining part, including the final part that also draws the cab.
+pub(super) fn balance(
+    cuts: &mut [usize],
+    bundles: usize,
+    cab: usize,
+    weight: impl Fn(usize) -> usize,
+) {
+    debug_assert!(!cuts.is_empty() && cuts.len() <= bundles && cuts[0] == 0);
+    let total = (0..bundles).map(&weight).sum::<usize>() + cab;
+    let mut n = 0;
+    let mut k = 0;
+    for i in 1..cuts.len() {
+        let goal = total * i / cuts.len();
+        let limit = bundles - (cuts.len() - i);
+        while k < limit && (k == cuts[i - 1] || n + weight(k) / 2 < goal) {
+            n += weight(k);
+            k += 1;
+        }
+        cuts[i] = k;
+    }
+}
+
 pub(super) struct DepthBands(HashMap<u32, u32>);
 
 impl DepthBands {
@@ -90,6 +113,24 @@ impl DepthBands {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn splits_keep_every_part_nonempty_even_with_a_large_cab() {
+        for bundles in 2..30 {
+            for parts in 2..=bundles.min(5) {
+                for cab in [0, 100, 10000] {
+                    let mut cuts = vec![0; parts];
+                    balance(&mut cuts, bundles, cab, |k| if k == 1 { 1000 } else { 10 });
+                    cuts.push(bundles);
+                    assert_eq!(cuts[0], 0);
+                    assert!(cuts.windows(2).all(|p| p[0] < p[1]));
+                }
+            }
+        }
+        let mut cuts = [0; 2];
+        balance(&mut cuts, 6, 200, |_| 100);
+        assert_eq!(cuts, [0, 4]);
+    }
 
     fn batch(pipe: u8, i: u32) -> Batch {
         Batch {

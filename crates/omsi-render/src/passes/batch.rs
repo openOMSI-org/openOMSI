@@ -26,6 +26,7 @@ pub(crate) struct DrawPlan {
     pub main_batches: Vec<Batch>,
     /// the blended (and, drawn in model order, all) slots of the vehicle the camera is in
     pub cab_batches: Vec<Batch>,
+    pub cab_bundle: Option<wgpu::RenderBundle>,
     pub prepass_batches: Vec<Batch>,
     pub prefill: Option<Vec<Batch>>,
     pub masked: MaskedPrefill,
@@ -642,6 +643,7 @@ impl Renderer {
             list: draw_list,
             main_batches,
             cab_batches,
+            cab_bundle: None,
             prepass_batches,
             prefill,
             masked,
@@ -929,7 +931,7 @@ impl Renderer {
         &self,
         scene: &Scene,
         f: &FrameCtx,
-        plan: &DrawPlan,
+        plan: &mut DrawPlan,
     ) -> Vec<wgpu::RenderBundle> {
         // OMSI_NO_BUNDLES=1 records the main pass directly, for comparison. (Splitting the
         // pass in two to finish the halves side by side was tried as well: the second half
@@ -977,14 +979,22 @@ impl Renderer {
                     .and_then(|t| mirrors.iter().position(|m| m.0 == t))
                     .map(|k| mirrors.remove(k).1)
             };
-            let mut last = last
+            let (mut last, old_cab) = last
                 .filter(|c| c.mode == mode && c.camera == *camera)
-                .map_or(Vec::new(), |c| c.parts);
+                .map(|c| (c.parts, c.cab))
+                .unwrap_or_default();
+            // The cab has to play after smoke and flares. Record it with the
+            // other chunks, but keep it out of the world's split points.
+            let cab = plan.cab_batches.as_slice();
+            let mut cab_part =
+                old_cab.filter(|p| p.batches == cab && same_resources(scene, cab, &p.resources));
+            let record_cab = (kept || mirror.is_some()) && !cab.is_empty() && cab_part.is_none();
             let mut parts: Vec<Option<BundlePart>> = chunks
                 .iter()
                 .map(|chunk| {
-                    let same =
-                        |p: &BundlePart| p.0 == **chunk && same_resources(scene, chunk, &p.1);
+                    let same = |p: &BundlePart| {
+                        p.batches == **chunk && same_resources(scene, chunk, &p.resources)
+                    };
                     last.iter().position(same).map(|k| last.remove(k))
                 })
                 .collect();
@@ -994,11 +1004,15 @@ impl Renderer {
                     .bundle_stats
                     .set((anew.len(), parts.len() - anew.len()));
             }
-            let recorded = record_bundles(
+            let mut pending = anew.iter().map(|&k| chunks[k]).collect::<Vec<_>>();
+            if record_cab {
+                pending.push(cab);
+            }
+            let mut recorded = record_bundles(
                 &self.device,
                 self.encoding_pool.as_ref(),
                 scene,
-                &anew.iter().map(|&k| chunks[k]).collect::<Vec<_>>(),
+                &pending,
                 pp,
                 camera,
                 format,
@@ -1008,11 +1022,18 @@ impl Renderer {
             if !kept && mirror.is_none() {
                 return recorded.into_iter().flatten().collect();
             }
+            if record_cab {
+                cab_part = recorded
+                    .pop()
+                    .flatten()
+                    .map(|bundle| BundlePart::new(scene, cab, bundle));
+            }
+            plan.cab_bundle = cab_part.as_ref().map(|p| p.bundle.clone());
             for (&k, bundle) in anew.iter().zip(recorded) {
                 let chunk = chunks[k];
-                parts[k] = bundle.map(|b| (chunk.to_vec(), batch_resources(scene, chunk), b));
+                parts[k] = bundle.map(|b| BundlePart::new(scene, chunk, b));
             }
-            let bundles = parts.iter().flatten().map(|p| p.2.clone()).collect();
+            let bundles = parts.iter().flatten().map(|p| p.bundle.clone()).collect();
             // (not when a part could not be recorded: it would be left out frame after frame;
             // and a mirror's or an eye's picture leaves the window's alone - it cleared them,
             // so with the mirrors on the window never kept a bundle)
@@ -1020,6 +1041,7 @@ impl Renderer {
                 let made = MainBundles {
                     mode,
                     camera: camera.clone(),
+                    cab: cab_part,
                     parts,
                 };
                 if let Some(t) = mirror {
@@ -1045,19 +1067,53 @@ pub(crate) struct MainBundles {
     mode: (bool, bool, wgpu::TextureFormat, u32, bool, Weather),
     camera: wgpu::BindGroup,
     parts: Vec<BundlePart>,
+    cab: Option<BundlePart>,
+}
+
+impl MainBundles {
+    pub(super) fn split_points(&self, cuts: &mut [usize], bundles: usize, cab: usize) {
+        if self.parts.len() != bundles {
+            return;
+        }
+        let cab = self.cab.as_ref().map_or(cab, |b| b.weight);
+        order::balance(cuts, bundles, cab, |k| self.parts[k].weight);
+    }
 }
 
 /// A bundle with the batches it was recorded from and what they bound.
-type BundlePart = (Vec<Batch>, Vec<BatchResources>, wgpu::RenderBundle);
+struct BundlePart {
+    batches: Vec<Batch>,
+    resources: Vec<BatchResources>,
+    bundle: wgpu::RenderBundle,
+    weight: usize,
+}
+
+impl BundlePart {
+    fn new(scene: &Scene, batches: &[Batch], bundle: wgpu::RenderBundle) -> Self {
+        // Replaying a bind group involves the textures and samplers too.
+        // Count these changes only when the bundle itself is recorded.
+        let (pipes, binds) = state_changes(&[batches]);
+        Self {
+            batches: batches.to_vec(),
+            resources: batch_resources(scene, batches),
+            bundle,
+            weight: batches.len() + 4 * (binds + pipes),
+        }
+    }
+}
 
 #[cfg(test)]
 impl MainBundles {
+    pub(crate) fn has_cab(&self) -> bool {
+        self.cab.is_some()
+    }
+
     pub(crate) fn weather(&self) -> Weather {
         self.mode.5
     }
 
     pub(crate) fn unlit(&self) -> [bool; 2] {
-        let batches = self.parts.iter().flat_map(|(b, ..)| b);
+        let batches = self.parts.iter().flat_map(|p| &p.batches);
         batches.fold([false; 2], |mut seen, b| {
             seen[(b.pipe & PIPE_UNLIT != 0) as usize] = true;
             seen
@@ -1065,7 +1121,7 @@ impl MainBundles {
     }
 
     pub(crate) fn rain_free(&self) -> bool {
-        let mut batches = self.parts.iter().flat_map(|p| &p.0);
+        let mut batches = self.parts.iter().flat_map(|p| &p.batches);
         batches.any(|b| rain_free_slot(b.pipe))
     }
 }

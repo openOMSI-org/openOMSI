@@ -89,17 +89,58 @@ impl Renderer {
         // depth before cutouts/blends saved more hidden shading than the pass cost.
         let msaa_prepass = plan.msaa_prepass(self, f);
         let presurface_prefill = plan.presurface_prefill(self, f);
-        // GL replays commands through one context; splitting the render pass adds
-        // framebuffer transitions and attachment reloads without parallel GPU execution.
-        let parts = if !cfg!(any(target_os = "macos", target_os = "ios"))
-            && !crate::gl_backend()
-            && main_bundles.len() >= 2
-            && f.env.main_split
-        {
-            main_bundles.len().min(2)
-        } else {
-            1
-        };
+        // A discrete Vulkan GPU can keep the attachments between parts cheaply.
+        // Leave small views, tile renderers and the extra HDR attachments alone.
+        let mut parts = 1;
+        if main_bundles.len() >= 2 && !cfg!(target_vendor = "apple") && !crate::gl_backend() {
+            if f.env.main_split {
+                parts = 2;
+            } else if (f.with_overlays || f.exclude_texture.is_some())
+                && !f.masked_frame
+                && f.projection.is_none()
+                && plan.main_batches.len() >= if f.with_overlays { 2000 } else { 700 }
+                && self
+                    .encoding_pool
+                    .as_ref()
+                    .is_some_and(|p| p.current_num_threads() >= 4)
+            {
+                let info = self.device.adapter_info();
+                if info.backend == wgpu::Backend::Vulkan
+                    && info.device_type == wgpu::DeviceType::DiscreteGpu
+                {
+                    parts = (plan.main_batches.len() / if f.with_overlays { 1100 } else { 500 })
+                        .clamp(2, 5)
+                        .min(main_bundles.len());
+                }
+            }
+        }
+        let mut cuts = [0; 5];
+        if parts > 1 {
+            for i in 1..parts {
+                cuts[i] = i * main_bundles.len() / parts;
+            }
+            // The last part includes the cab. Glass and other blended
+            // surfaces also change materials much more often than terrain.
+            let mut balance = |cache: &super::batch::MainBundles| {
+                cache.split_points(
+                    &mut cuts[..parts],
+                    main_bundles.len(),
+                    plan.cab_batches.len(),
+                );
+            };
+            if f.projection.is_none() && !f.second_eye {
+                if f.with_overlays {
+                    if let Some(cache) = self.history.main_bundles.borrow().as_ref() {
+                        balance(cache);
+                    }
+                } else if let Some(texture) = f.exclude_texture {
+                    let mirrors = self.history.mirror_bundles.borrow();
+                    if let Some((_, cache)) = mirrors.iter().find(|m| m.0 == texture) {
+                        balance(cache);
+                    }
+                }
+            }
+        }
         let mut lead = (parts > 1).then(|| {
             self.device
                 .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -199,7 +240,6 @@ impl Renderer {
                 }
                 _ => &pp.sky_pipeline,
             };
-            let per_part = main_bundles.len().div_ceil(parts.max(1));
             let sky_clear = wgpu::LoadOp::Clear(wgpu::Color {
                 r: sky.x as f64,
                 g: sky.y as f64,
@@ -211,7 +251,7 @@ impl Renderer {
             } else {
                 wgpu::LoadOp::Clear(0.0)
             };
-            let tail = (parts - 1) * per_part;
+            let tail = cuts[parts - 1];
             let mt = MainTargets {
                 draw_view,
                 resolve_view,
@@ -250,7 +290,7 @@ impl Renderer {
                     f,
                     plan,
                     &mt,
-                    &main_bundles[g * per_part..((g + 1) * per_part).min(main_bundles.len())],
+                    &main_bundles[cuts[g]..cuts[g + 1]],
                     first,
                     timers,
                 );
@@ -931,8 +971,12 @@ impl Renderer {
         let coronas_on = scene.corona_count > 0 && !f.env.no_coronas;
         for late in [false, true] {
             if late && !cab_batches.is_empty() {
-                pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
-                encode_batches(pass, scene, cab_batches, |pipe| main_pipeline(pp, pipe));
+                if let Some(bundle) = &plan.cab_bundle {
+                    pass.execute_bundles(std::iter::once(bundle));
+                } else {
+                    pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
+                    encode_batches(pass, scene, cab_batches, |pipe| main_pipeline(pp, pipe));
+                }
             }
             if let Some(cb) = scene.corona_buf.as_ref().filter(|_| coronas_on) {
                 pass.set_pipeline(&pp.corona_pipeline);

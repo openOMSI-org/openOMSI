@@ -371,3 +371,52 @@ fn a_resized_render_texture_redraws_at_the_new_size() {
     let error = pollster::block_on(scope.pop());
     assert!(error.is_none(), "validation error after resize: {error:?}");
 }
+
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn cab_bundle_tracks_material_replacement_and_leaving_the_cab() {
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let mut r = renderer(&instance);
+    let mut w = wall(&r);
+    let camera = Camera {
+        position: DVec3::ZERO,
+        yaw: 0.0,
+        pitch: 0.0,
+        roll: 0.0,
+        fov_deg: 90.0,
+        near: 0.1,
+        far: 200.0,
+    };
+    let mut lighting = Lighting {
+        shadows: false,
+        fog_density: 0.0,
+        inside: Some((DVec3::ZERO, 0.0, [2.0, 6.0, 3.0, 0.0, 0.0, 0.0])),
+        ..Default::default()
+    };
+    let m = r.add_material(
+        &mut w.scene,
+        Some(w.texture),
+        AlphaMode::Opaque,
+        [1.0; 4],
+        true,
+    );
+    let pane = r.add_instance(
+        &mut w.scene,
+        w.mesh,
+        DVec3::ZERO,
+        Mat4::from_translation(Vec3::Y),
+        vec![m],
+    );
+    r.set_ordered(&mut w.scene, pane, true);
+    let red = picture(&mut r, &mut w, &camera, &lighting);
+    assert!(r.history.main_bundles.borrow().as_ref().unwrap().has_cab());
+    assert_eq!(red, picture(&mut r, &mut w, &camera, &lighting));
+    apply(&mut r, &mut w, Change::Texture, &camera, &lighting);
+    let green = picture(&mut r, &mut w, &camera, &lighting);
+    assert_ne!(red, green);
+    r.history.main_bundles.borrow_mut().take();
+    assert_eq!(green, picture(&mut r, &mut w, &camera, &lighting));
+    lighting.inside = None;
+    picture(&mut r, &mut w, &camera, &lighting);
+    assert!(!r.history.main_bundles.borrow().as_ref().unwrap().has_cab());
+}
