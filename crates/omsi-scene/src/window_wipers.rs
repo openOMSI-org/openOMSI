@@ -200,7 +200,8 @@ pub struct WindowWipers {
     films: Vec<Film>,
     snow_panes: Vec<SnowPane>,
     time: f64,
-    runoff: Vec<f32>,
+    /// `drain_water`'s working storage.
+    mobile: Vec<(usize, f32)>,
     /// Cover on un-masked snow panes (0 = manually cleared .. 1 = snow-covered).
     snow_pane_cover: f32,
 }
@@ -474,17 +475,12 @@ impl WindowWipers {
         if !procedural {
             blades.clear();
         }
-        let runoff = if films.is_empty() {
-            Vec::new()
-        } else {
-            vec![0.0; SIZE * SIZE]
-        };
         Self {
             blades,
             films,
             snow_panes,
             time: vehicle.host.clock.run_time,
-            runoff,
+            mobile: Vec::new(),
             snow_pane_cover: 1.0,
         }
     }
@@ -639,7 +635,7 @@ impl WindowWipers {
                             film.bounds,
                             force * 0.12,
                             dt,
-                            &mut self.runoff,
+                            &mut self.mobile,
                         );
                     }
                     let wet = &film.wet;
@@ -1514,8 +1510,9 @@ fn drain_water(
     bounds: [f32; 4],
     velocity: Vec3,
     dt: f32,
-    scratch: &mut [f32],
+    mobile: &mut Vec<(usize, f32)>,
 ) {
+    const RUN: usize = 16;
     let step = (pane_project(velocity, bounds[2] < 0.0)
         * Vec2::new(bounds[2].abs(), bounds[3])
         * (SIZE as f32 * dt))
@@ -1523,49 +1520,44 @@ fn drain_water(
     if step.length_squared() < 1e-8 {
         return;
     }
-    for (dst, &src) in scratch.iter_mut().zip(wet.iter()) {
-        *dst = src.min(1.0);
-    }
-    for y in 0..SIZE {
-        for x in 0..SIZE {
-            let i = y * SIZE + x;
-            let water = (wet[i] - 1.0).max(0.0);
-            if water == 0.0 || !points[i].is_finite() {
-                continue;
-            }
-            let destination = Vec2::new(x as f32, y as f32) + step;
-            let cell = destination.floor();
-            let fraction = destination - cell;
-            for dy in 0..2 {
-                for dx in 0..2 {
-                    let (nx, ny) = (cell.x as i32 + dx, cell.y as i32 + dy);
-                    if nx < 0 || ny < 0 || nx >= SIZE as i32 || ny >= SIZE as i32 {
-                        continue;
-                    }
-                    let j = ny as usize * SIZE + nx as usize;
-                    if !points[j].is_finite()
-                        || (pane_depth(points[j], bounds) - pane_depth(points[i], bounds)).abs()
-                            > 0.1
-                    {
-                        continue;
-                    }
-                    let wx = if dx == 0 {
-                        1.0 - fraction.x
-                    } else {
-                        fraction.x
-                    };
-                    let wy = if dy == 0 {
-                        1.0 - fraction.y
-                    } else {
-                        fraction.y
-                    };
-                    scratch[j] += water * wx * wy;
-                }
+    mobile.clear();
+    for (k, run) in wet.chunks_exact_mut(RUN).enumerate() {
+        // (without a branch, so that it is vectorised: most runs hold no mobile water)
+        if !run.iter().fold(false, |any, &w| any | (w > 1.0)) {
+            continue;
+        }
+        for (i, w) in run.iter_mut().enumerate() {
+            let i = k * RUN + i;
+            if *w > 1.0 && points[i].is_finite() {
+                mobile.push((i, *w - 1.0));
+                *w = 1.0;
             }
         }
     }
-    for (dst, &src) in wet.iter_mut().zip(scratch.iter()) {
-        *dst = src.min(2.0);
+    // (every cell's water moves by the same step: the four cells it falls into and their
+    // shares are the same for all)
+    let cell = step.floor();
+    let part = step - cell;
+    let shares = [
+        (0, 0, (1.0 - part.x) * (1.0 - part.y)),
+        (1, 0, part.x * (1.0 - part.y)),
+        (0, 1, (1.0 - part.x) * part.y),
+        (1, 1, part.x * part.y),
+    ]
+    .map(|(dx, dy, share)| (cell.x as i32 + dx, cell.y as i32 + dy, share));
+    for &(i, water) in mobile.iter() {
+        let depth = pane_depth(points[i], bounds);
+        for &(dx, dy, share) in &shares {
+            let (nx, ny) = ((i % SIZE) as i32 + dx, (i / SIZE) as i32 + dy);
+            if share == 0.0 || nx < 0 || ny < 0 || nx >= SIZE as i32 || ny >= SIZE as i32 {
+                continue;
+            }
+            let j = ny as usize * SIZE + nx as usize;
+            // (false for a cell off the glass too: its depth is not a number)
+            if (pane_depth(points[j], bounds) - depth).abs() <= 0.1 {
+                wet[j] = (wet[j] + water * share).min(2.0);
+            }
+        }
     }
 }
 

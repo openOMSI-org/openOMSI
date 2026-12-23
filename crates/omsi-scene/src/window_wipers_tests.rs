@@ -285,7 +285,7 @@ fn collected_water_moves_down_or_with_airflow_without_moving_pinned_beads() {
         })
         .collect();
     let source = SIZE * 64 + 64;
-    let mut scratch = vec![0.0; SIZE * SIZE];
+    let mut scratch = Vec::new();
     for (velocity, neighbour) in [(-Vec3::Z, source - SIZE), (Vec3::X, source + 1)] {
         let mut wet = vec![0.5; SIZE * SIZE];
         wet[source] = 1.6;
@@ -539,7 +539,7 @@ fn manual_snow_removal_works_without_procedural_rain_masks() {
             under: false,
         }],
         time: 0.0,
-        runoff: Vec::new(),
+        mobile: Vec::new(),
         snow_pane_cover: 1.0,
     };
     let pane = &wipers.snow_panes[0];
