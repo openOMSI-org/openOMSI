@@ -43,6 +43,8 @@ pub const SHORTCUTS: &[Shortcut] = &[
     Shortcut { id: "timetable_camera", label: "Timetable camera", default: "" },
     // (#1266) the passenger compartment to 20 °C at once: no key at first
     Shortcut { id: "cabin_temperature", label: "Passenger compartment to 20 °C", default: "" },
+    // (#1920) the driver raises a hand to the drivers coming the other way: no key at first
+    Shortcut { id: "wave", label: "Wave to other drivers", default: "" },
     Shortcut { id: "devtools", label: "Developer tools", default: "Ctrl+Shift+D" },
     Shortcut { id: "mirror_toggle", label: "Mirror panels", default: "Ctrl+M" },
     Shortcut { id: "mirror_edit", label: "Mirror panel editor", default: "Ctrl+Shift+M" },

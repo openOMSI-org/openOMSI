@@ -3,15 +3,15 @@
 use super::upscaler_device;
 use crate::*;
 
-/// The chosen MSAA is being tried again after a remembered fallback (see `build_with_fallbacks`).
-/// How many times this thread published the adapter's state, its texture options and
-/// its memory and name (tests: other tests open
-/// renderers on their own threads at the same time, so the global value alone races).
 #[cfg(test)]
 thread_local! {
+    /// How many times this thread published the adapter's state, its texture options and
+    /// its memory and name (tests: other tests open
+    /// renderers on their own threads at the same time, so the global value alone races).
     pub(crate) static ADAPTER_PUBLISHED: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
+/// The chosen MSAA is being tried again after a remembered fallback (see `build_with_fallbacks`).
 static MSAA_RETRY: super::auxiliary::AdapterBool = super::auxiliary::AdapterBool::new(5);
 
 impl Renderer {
@@ -1032,7 +1032,12 @@ impl Renderer {
         );
         report(3);
         let (overlay_pipeline_1x, xr_ui_pipeline) = overlays.single_sampled(&device, format);
-        let upscale = upscale::build(&device, format, options.fsr1 || crate::fsr1_enabled());
+        let upscale = upscale::build(
+            &device,
+            format,
+            options.fsr1 || crate::fsr1_enabled(),
+            options.light,
+        );
         // (asked for at the start and refused: not tried again from the menu)
         let fsr_refused = (options.fsr1 || crate::fsr1_enabled()) && upscale.fsr.is_none();
         // (OMSI_FSR1: FSR 1 from the start whatever the settings say - the menu can still turn

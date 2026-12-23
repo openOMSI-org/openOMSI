@@ -260,7 +260,7 @@ fn block(center: DVec2, half: DVec2, heading: f64) -> crate::collision::Obb {
     }
 }
 
-fn with_scenery(t: &mut TrafficSim, boxes: &[crate::collision::Obb]) {
+pub(super) fn with_scenery(t: &mut TrafficSim, boxes: &[crate::collision::Obb]) {
     let mut world = crate::collision::CollisionWorld::default();
     for b in boxes {
         world.add(*b);
@@ -747,7 +747,7 @@ fn a_car_pushed_by_the_bus_never_gains_more_than_the_bus_gave() {
     let along = |t: &TrafficSim| (car(t, id).vehicle.position - start).truncate().dot(d);
     // the bus is a body coasting at 4 m/s with its front against the car's back
     let (mut bus_v, mut bus_at, dt) = (4.0f64, 0.0f64, 0.02f32);
-    let (mut energy, mut car_v, mut fastest) = (0.5 * bus_mass * bus_v * bus_v, 0.0f64, 0.0f64);
+    let (mut energy, mut fastest) = (0.5 * bus_mass * bus_v * bus_v, 0.0f64);
     let mut touching = false;
     for _ in 0..400 {
         let at = along(&t);
@@ -775,7 +775,7 @@ fn a_car_pushed_by_the_bus_never_gains_more_than_the_bus_gave() {
         t.advance(dt, None);
         let now = along(&t);
         bus_at = (bus_at + bus_v * dt as f64).min(now);
-        car_v = (now - at) / dt as f64;
+        let car_v = (now - at) / dt as f64;
         fastest = fastest.max(car_v);
         // a blow only ever takes motion away from the pair (and friction more)
         let after = 0.5 * bus_mass * bus_v * bus_v + 0.5 * car_mass * car_v * car_v;

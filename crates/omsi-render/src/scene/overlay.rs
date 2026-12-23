@@ -316,6 +316,7 @@ impl ObjectRun {
             .0
     }
 
+    #[cfg(test)]
     pub(crate) fn levels_with_caps(
         &mut self,
         origin: [u64; 3],

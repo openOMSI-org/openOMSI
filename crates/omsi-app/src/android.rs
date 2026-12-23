@@ -79,8 +79,8 @@ fn android_main(app: AndroidApp) {
     // the content folder (mods, archives, screenshots): on the shared storage when the
     // app may write there, else in the app's own folder on it
     // (Google Play refuses a game access to all files: its build keeps to the app's own folder
-    // in Android/media, which a cable and the file managers reach without a permission)
-    let shared = if omsi_platform::updater::STORE_BUILD { media_folder().unwrap_or_default() } else { PathBuf::from(SHARED) };
+    // in Android/data, which a computer reaches over USB; Android/media is policed by the media provider)
+    let shared = if omsi_platform::updater::STORE_BUILD { content_folder().unwrap_or_default() } else { PathBuf::from(SHARED) };
     let content = if std::fs::create_dir_all(&shared).is_ok() && is_writable(&shared) {
         shared
     } else {
@@ -88,7 +88,11 @@ fn android_main(app: AndroidApp) {
         app.external_data_path().unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()))
     };
     unsafe { std::env::set_var("OMSI_CONTENT", &content) };
-    let _ = std::fs::write(content.join("README.txt"), README);
+    let legacy = content.to_string_lossy().contains("/Android/media/");
+    if legacy {
+        log::warn!("content in {} (Play install from before the move): {}", content.display(), MOVE_TO_DATA.trim());
+    }
+    let _ = std::fs::write(content.join("README.txt"), if legacy { format!("{README}\n{MOVE_TO_DATA}") } else { README.to_string() });
     // (beside the start, not before it: a folder read and a file written for each of the
     // content folder's folders, on a slow card storage while the screen stayed empty)
     {
@@ -373,6 +377,12 @@ Mods: copy them into openOMSI/Mods (they are installed when the launcher opens),
 a folder or a .zip, .7z or .rar from the launcher's Mods page. Screenshots are written to openOMSI/Screenshots.\n\
 The folders here hold a .nomedia file so that the gallery leaves the game's textures alone:\n\
 they are not photos - deleting them breaks buses and maps.\n";
+
+/// For a Play install from before its folder moved to Android/data (`OmsiActivity.contentFolder`).
+const MOVE_TO_DATA: &str = "This folder is the one openOMSI used before it moved to Android/data/org.openomsi.game/files.\n\
+It is still read while that folder's OMSI 2 has no map, but Android may refuse the game some textures here.\n\
+To move: from a computer over USB, copy everything in this folder into Android/data/org.openomsi.game/files,\n\
+start openOMSI once to check the maps are there, then delete this folder.\n";
 
 /// The launcher page, or the game in the window under it.
 struct Shell {
@@ -773,9 +783,9 @@ fn with_activity<R>(f: impl FnOnce(&mut jni::JNIEnv, &jni::objects::JObject) -> 
 }
 
 #[rustfmt::skip]
-fn media_folder() -> Option<PathBuf> {
+fn content_folder() -> Option<PathBuf> {
     let dir = with_activity(|env, activity| {
-        let s: jni::objects::JString = env.call_method(activity, "mediaFolder", "()Ljava/lang/String;", &[])?.l()?.into();
+        let s: jni::objects::JString = env.call_method(activity, "contentFolder", "()Ljava/lang/String;", &[])?.l()?.into();
         Ok(String::from(env.get_string(&s)?))
     })?;
     (!dir.is_empty()).then(|| PathBuf::from(dir))

@@ -531,8 +531,11 @@ impl AiBody {
         let right = DVec2::new(fwd.y, -fwd.x);
         // the planner's position along the way leads; the body keeps up with it
         let along = (target - self.rear).dot(fwd) as f32;
-        let v = if speed < 0.02 && along.abs() < 0.05 {
+        let reversing = speed < 0.0;
+        let v = if speed.abs() < 0.02 && along.abs() < 0.05 {
             0.0
+        } else if reversing {
+            (speed + 1.5 * along).clamp(speed - 1.0, 0.0)
         } else {
             (speed + 1.5 * along).clamp(0.0, speed + 3.0)
         };
@@ -543,11 +546,15 @@ impl AiBody {
         } else {
             (3.6 + 0.5 * (self.wheelbase - 3.0), 0.45)
         };
-        let look = (base + per_speed * speed.min(20.0)) * self.look_scale.clamp(0.25, 2.0);
-        let g = way(self.rot_long + look).truncate() - self.rear;
-        let alpha = (g.dot(right) as f32)
-            .atan2(g.dot(fwd) as f32)
-            .clamp(-FRAC_PI_2, FRAC_PI_2);
+        let look = (base + per_speed * speed.abs().min(20.0)) * self.look_scale.clamp(0.25, 2.0);
+        let direction = if reversing { -1.0 } else { 1.0 };
+        let g = way(self.rot_long + direction * look).truncate() - self.rear;
+        let alpha = (g.dot(right) as f32).atan2(g.dot(fwd) as f32);
+        let alpha = if reversing {
+            alpha
+        } else {
+            alpha.clamp(-FRAC_PI_2, FRAC_PI_2)
+        };
         let reach = (g.length() as f32).max(1.0);
         // The way itself says how tight it bends here: a junction's turn laid tighter than
         // the model's `[inv_min_turnradius]` still has to be followed - capped at the
@@ -556,8 +563,8 @@ impl AiBody {
         // needs, and a little more, is allowed, and the wheel may turn that much faster.
         let (a, b, c) = (
             way(self.rot_long).truncate(),
-            way(self.rot_long + 0.5 * look).truncate(),
-            way(self.rot_long + look).truncate(),
+            way(self.rot_long + direction * 0.5 * look).truncate(),
+            way(self.rot_long + direction * look).truncate(),
         );
         let (u, w) = (b - a, c - b);
         let turn = (u.x * w.y - u.y * w.x).atan2(u.dot(w)).abs() as f32;

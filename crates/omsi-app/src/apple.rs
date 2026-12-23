@@ -19,7 +19,6 @@ unsafe extern "C" {
     fn openomsi_swift_tilt_value(out: *mut f32) -> i32;
     fn openomsi_swift_haptic(ms: u32);
     fn openomsi_swift_set_clipboard(text: *const c_char) -> i32;
-    fn openomsi_swift_is_phone() -> i32;
     fn openomsi_swift_frame_rate(fps: i32, short: i32);
     /// The screen's last refresh, the time to the next and the time now (seconds); 0 before
     /// the first refresh.
@@ -86,10 +85,6 @@ pub(crate) fn safe_insets() -> (f32, f32, f32, f32) {
     // SAFETY: four writable f32s
     unsafe { openomsi_swift_safe_insets(v.as_mut_ptr()) };
     (v[0], v[1], v[2], v[3])
-}
-
-pub(crate) fn is_phone() -> bool {
-    unsafe { openomsi_swift_is_phone() != 0 }
 }
 
 /// The screen's refresh rate follows the game's frame limit (0: the screen's fastest); a

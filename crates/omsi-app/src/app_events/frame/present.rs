@@ -700,6 +700,7 @@ impl App {
                         on_screen,
                     );
                     self.gfx.mirrors_seen = redraw.seen;
+                    self.gfx.mirrors_planned = redraw.planned;
                     self.gfx.mirrors_drawn += redraw.drawn;
                 }
             }
@@ -727,6 +728,7 @@ impl App {
                         on_screen,
                     );
                     self.gfx.mirrors_seen = redraw.seen;
+                    self.gfx.mirrors_planned = redraw.planned;
                     self.gfx.mirrors_drawn += redraw.drawn;
                 }
                 self.gfx.frozen_mirrors = Some(FrozenMirrors {
@@ -754,9 +756,12 @@ impl App {
                     } else {
                         MIRROR_MAX_HZ_ECO
                     };
-                    MIRROR_RATE
-                        .max(mirrors as f32 * MIRROR_MIN_HZ)
-                        .min(max_hz * self.gfx.mirrors_seen.max(1) as f32)
+                    crate::camera_util::mirror_pictures_rate(
+                        self.gfx.mirrors_seen,
+                        self.gfx.mirrors_planned,
+                        MIRROR_RATE,
+                        max_hz,
+                    )
                 }
             };
             // The desktop camera does not follow the headset. Culling by
@@ -813,6 +818,7 @@ impl App {
                         on_screen,
                     );
                     self.gfx.mirrors_seen = redraw.seen;
+                    self.gfx.mirrors_planned = redraw.planned;
                     self.gfx.mirrors_drawn += redraw.drawn;
                 }
             } else if draw_limit > 0 && (self.cam.in_cab || near) {
@@ -831,6 +837,7 @@ impl App {
                         on_screen,
                     );
                     self.gfx.mirrors_seen = redraw.seen;
+                    self.gfx.mirrors_planned = redraw.planned;
                     self.gfx.mirrors_drawn += redraw.drawn;
                 }
             }
@@ -879,11 +886,11 @@ impl App {
                 .unwrap_or(self.settings.max_fps)
         };
         let asked = max_fps;
-        // (a chip at its smallest render scale still short of the limit: the screen at its
-        // fastest, a late frame shows one short refresh later)
+        // (a chip short of the limit: the screen at its fastest, a late frame shows one short
+        // refresh later - an iPad at 15 ms a frame showed every 15th for 33 ms at 60 Hz)
         crate::platform::screen_rate(
             if asked >= 1000 { 0 } else { asked },
-            self.perf.governor_low > 0,
+            self.perf.governor_low > 0 || self.perf.under_limit >= 2,
         );
         // 0 = the screen's refresh rate: frames the screen never shows only heat the
         // machine (with V-sync off and no limit an M4 drew 300 frames a second in the
@@ -1218,6 +1225,7 @@ fn on_screen_beat(deadline: Instant, period: std::time::Duration) -> Instant {
 }
 
 /// `deadline` moved to the nearest of the instants `at + k * beat`.
+#[cfg(any(target_os = "ios", test))]
 fn snap_to_beat(deadline: Instant, at: Instant, beat: std::time::Duration) -> Instant {
     if beat.is_zero() {
         return deadline;
