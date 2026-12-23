@@ -8,6 +8,17 @@ pub(crate) use omsi_scene::memory_recovery::{
     keep_texture_budget_while_loading, react_to_out_of_memory,
 };
 
+/// A phone's system is short of memory and ends apps next: the textures give way, the far
+/// ones first, and the heap's free pages go back.
+#[cfg_attr(not(any(target_os = "android", target_os = "ios")), allow(dead_code))]
+pub(crate) fn system_short_of_memory(app: Option<&App>) {
+    log::warn!("the system is short of memory");
+    if let Some(world) = app.and_then(|a| a.world.as_ref()) {
+        omsi_scene::memory_recovery::lower_texture_budget(world);
+    }
+    release_free_memory();
+}
+
 /// The textures' own budget in bytes: `OMSI_TEXTURE_MEMORY` (MB), else an eighth of the
 /// machine's memory (2 GB on a 16 GB Mac - Ahlheim's main station needs about 1.5). The
 /// setting is the video memory now, everything on the card (see [`video_memory_limit`]):

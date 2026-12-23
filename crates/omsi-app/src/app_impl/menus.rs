@@ -37,6 +37,14 @@ impl App {
         self.menus.menu_drag = None;
     }
 
+    /// A phone shows something else (a call, the control centre): the drive waits in the menu.
+    pub(crate) fn wait_in_menu(&mut self) {
+        let driving = self.player.is_some() && self.net.lan.is_none();
+        if crate::platform::MOBILE && driving && self.menus.game_menu.is_none() {
+            self.open_game_menu();
+        }
+    }
+
     pub(super) fn toggle_game_menu(&mut self) {
         if self.menus.game_menu.is_some() || self.menus.chooser.is_some() {
             if self.menus.key_capture.is_some() {

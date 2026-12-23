@@ -10,6 +10,13 @@ fn texture_budget_after_oom(budget: u64) -> u64 {
     reduced.max(300_000_000).min(budget)
 }
 
+/// Fewer textures for the rest of the drive, before anything ran out: the quality setting holds.
+pub fn lower_texture_budget(world: &crate::World) {
+    let less = texture_budget_after_oom(world.texture_budget_bytes());
+    world.set_texture_budget(less);
+    log::warn!("textures kept to {:.0} MB from now on", less as f64 / 1e6);
+}
+
 /// How long the textures made smaller after the card ran out of memory take to give their
 /// memory back: no second cut before (the errors of what was being made meanwhile are the
 /// same shortage).

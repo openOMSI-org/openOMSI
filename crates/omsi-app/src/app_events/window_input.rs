@@ -36,6 +36,7 @@ impl App {
         // own keys, a door button, a switch held with the mouse and the mouse
         // steering's throttle went on as well, with the window minimised.
         self.input_lost();
+        self.wait_in_menu();
     }
 
     pub(super) fn key_event(

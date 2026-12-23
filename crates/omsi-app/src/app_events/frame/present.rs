@@ -883,7 +883,7 @@ impl App {
         } else {
             omsi_cfg::flags::OMSI_MAX_FPS
                 .parse::<u32>()
-                .unwrap_or(self.settings.max_fps)
+                .unwrap_or_else(|| crate::platform::frame_limit(self.settings.max_fps))
         };
         let asked = max_fps;
         // (a chip short of the limit: the screen at its fastest, a late frame shows one short

@@ -272,8 +272,9 @@ impl App {
         }
         if let (Some(r), true) = (self.renderer.as_mut(), free) {
             let s = r.dynamic_scale();
-            let aim = crate::platform::MOBILE.then(|| match self.settings.max_fps {
-                1..=60 => self.settings.max_fps as f32,
+            let limit = crate::platform::frame_limit(self.settings.max_fps);
+            let aim = crate::platform::MOBILE.then(|| match limit {
+                1..=60 => limit as f32,
                 _ => 60.0,
             });
             let mut step = render_scale_step(fps, wait_share, aim);

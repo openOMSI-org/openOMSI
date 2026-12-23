@@ -149,6 +149,7 @@ impl ApplicationHandler for App {
         self.gfx.loading.reset_presenter();
         self.input.touch.drop_gpu();
         self.input_lost();
+        self.wait_in_menu();
         self.save_last_situation();
         omsi_cfg::writes_done();
         omsi_platform::diagnostics::save(crate::support_bundle::diagnostics(self));

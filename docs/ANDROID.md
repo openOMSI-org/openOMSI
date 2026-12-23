@@ -184,7 +184,7 @@ The first start on a phone uses lighter defaults:
 
 | Setting | Phone default |
 |---|---|
-| Anti-aliasing | 2x MSAA |
+| Anti-aliasing | Off |
 | Anisotropic filtering | 4x |
 | Ambient occlusion | Off |
 | Shadow map | 1024 |
@@ -194,6 +194,8 @@ The first start on a phone uses lighter defaults:
 | Passengers | 70 % |
 
 Everything can be changed on the launcher's **Settings** page. When the frame rate stays below 40 because the graphics chip is the limit, the 3D picture is drawn smaller in steps (85 %, 70 %, 55 % of the screen), as on a computer.
+
+When the phone reports that it is hot, the game draws at most 30 frames a second until it has cooled down. When the system runs short of memory, textures far from the bus lose resolution for the rest of the drive. When something else comes to the front (a call, the notifications), a single-player drive waits in the game menu.
 
 ## The Google Play version
 
