@@ -90,6 +90,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   round them still dents. The picture no longer stops for a moment at a heavy impact.
 - **Small collisions mark the paint**: a light knock at the rear or a brush along the side now leaves
   a dark rub mark, 20 to 40 cm long and different each time (realistic damage on).
+- **Puddles reflect the scene again in Vanilla and Vanilla+**: since 0.3.60 the water on a wet road
+  showed only a flat sky colour, without the trees, buildings and vehicles around it.
 - **Rain on the bus glass looks like rain again in Vanilla and Vanilla+**: at rain quality Medium
   and High the panes show small drops and runners again instead of big hollow rings; at Low the
   bus's own rain texture stays, with drops a third the size.

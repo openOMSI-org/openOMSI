@@ -274,7 +274,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (164434, 6271803595506618394)
+            (165978, 15071612316196658717)
         );
     }
 
@@ -461,6 +461,7 @@ mod tests {
     /// And the GLASS and WEATHER_GLASS overrides: no glass code in the opaque pipelines, no
     /// pane rain nor condensation in the dry panes' slot.
     /// And a texture-rain film's texture repeated three times, its drops a third the size (#5018).
+    /// And no condensation on the instruments' glass behind the windscreen (#4691).
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -472,7 +473,7 @@ mod tests {
         assert_eq!((scene.len(), fnv1a(&scene)), (193676, 9141820334287357537));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (164434, 6271803595506618394)
+            (165978, 15071612316196658717)
         );
     }
 }

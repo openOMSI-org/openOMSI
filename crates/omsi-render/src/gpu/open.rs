@@ -3,15 +3,15 @@
 use super::upscaler_device;
 use crate::*;
 
-/// The chosen MSAA is being tried again after a remembered fallback (see `build_with_fallbacks`).
-/// How many times this thread published the adapter's state, its texture options and
-/// its memory and name (tests: other tests open
-/// renderers on their own threads at the same time, so the global value alone races).
 #[cfg(test)]
 thread_local! {
+    /// How many times this thread published the adapter's state, its texture options and
+    /// its memory and name (tests: other tests open
+    /// renderers on their own threads at the same time, so the global value alone races).
     pub(crate) static ADAPTER_PUBLISHED: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
+/// The chosen MSAA is being tried again after a remembered fallback (see `build_with_fallbacks`).
 static MSAA_RETRY: super::auxiliary::AdapterBool = super::auxiliary::AdapterBool::new(5);
 
 impl Renderer {

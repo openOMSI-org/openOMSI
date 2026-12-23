@@ -1,7 +1,5 @@
 //! The bus's doors: which keys open which leaves, and the triggers the scripts' doors answer.
 
-use super::*;
-
 pub(crate) use omsi_sim::door_keys::{door_keys, door_trigger_target, trigger_leaves};
 
 /// Which triggers of a door key's group to fire so that its leaves end up together: when
@@ -115,23 +113,6 @@ fn door_group_plan(v: &mut omsi_sim::VehicleInstance, group: &[String]) -> Vec<S
         .filter(|(_, s)| !any_open || **s == Some(true))
         .map(|(n, _)| n.clone())
         .collect()
-}
-
-/// `Digit1`..`Digit9` as 1..9 (`Digit0` and the numpad digits are left for whatever
-/// `Inputs/keyboard.cfg` already puts on them).
-pub(crate) fn digit_of(code: KeyCode) -> Option<usize> {
-    Some(match code {
-        KeyCode::Digit1 => 1,
-        KeyCode::Digit2 => 2,
-        KeyCode::Digit3 => 3,
-        KeyCode::Digit4 => 4,
-        KeyCode::Digit5 => 5,
-        KeyCode::Digit6 => 6,
-        KeyCode::Digit7 => 7,
-        KeyCode::Digit8 => 8,
-        KeyCode::Digit9 => 9,
-        _ => return None,
-    })
 }
 
 // (the game's own door actions by name live with the controllers: `omsi-input`)
