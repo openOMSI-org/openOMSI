@@ -15,7 +15,7 @@ impl World {
     /// together, and the log could not say which.
     pub(super) fn cut_terrain(
         &self,
-        prepared: &mut [Prepared],
+        prepared: &mut Vec<Prepared>,
         staged: &HashMap<(i32, i32), Arc<StagedTile>>,
         layout: &TileLayout,
     ) -> (f64, f64) {
@@ -27,14 +27,23 @@ impl World {
         let check_roads = omsi_cfg::flags::OMSI_CHECK_ROADS.is_set();
         let debug = omsi_cfg::flags::OMSI_DEBUG_SPLINES.is_set();
         let debug_physics = omsi_cfg::flags::OMSI_DEBUG_PHYSICS.is_set();
-        let results: Vec<(Arc<TileSurface>, Option<Image>, Check, usize)> = prepared
+        let results: Vec<Option<(Arc<TileSurface>, Option<Image>, Check, usize)>> = prepared
             .par_iter_mut()
-            .map(|p| self.cut_tile(p, staged, layout, debug_raster, check_roads, debug))
+            .map(|p| {
+                let k = (p.tx, p.ty);
+                let cut = || self.cut_tile(p, staged, layout, debug_raster, check_roads, debug);
+                stage::tile_or_none(k, "cutting", cut)
+            })
             .collect();
         let (mut holes, mut cells) = (0usize, 0usize);
         let mut where_: Vec<(f64, f64, f32)> = Vec::new();
         let (mut tris, mut wheel_meshes) = (0usize, 0usize);
-        for (p, (ts, cut, check, wheels)) in prepared.iter_mut().zip(results) {
+        let mut results = results.into_iter();
+        // (a tile whose cut failed is left out: the others go on)
+        prepared.retain_mut(|p| {
+            let Some((ts, cut, check, wheels)) = results.next().flatten() else {
+                return false;
+            };
             p.cut = cut.map(|c| {
                 if omsi_cfg::flags::OMSI_CUT_PLAIN.is_set() {
                     omsi_texture::gpu::TextureData {
@@ -56,7 +65,8 @@ impl World {
             holes += check.0;
             cells += check.1;
             where_.extend(check.2);
-        }
+            true
+        });
         if debug_physics {
             log::info!(
                 "wheel surfaces: {tris} faces on {} tiles from {wheel_meshes} meshes",
