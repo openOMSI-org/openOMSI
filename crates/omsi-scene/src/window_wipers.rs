@@ -16,6 +16,8 @@ const WIPED_FILM: f32 = -0.04;
 // Snow settles more slowly than rain wets: a heavy snowfall closes a pane in about half
 // a minute, where a downpour soaks it in a few seconds.
 const SNOW_SETTLING: f32 = 0.3;
+/// How often a wiped pane's mask is encoded and uploaded (s).
+const MASK_EVERY: f32 = 1.0 / 30.0;
 
 // Eight codes below zero identify a short-lived residual film, without another texture.
 fn encode_wetness(wet: f32) -> u8 {
@@ -93,6 +95,7 @@ struct Film {
     drops: Drops,
     drops_texture: TextureId,
     paint_phase: f32,
+    mask_phase: f32,
     paint_due: bool,
     painted: bool,
     pending: Option<std::sync::mpsc::Receiver<(Canvas, bool)>>,
@@ -360,6 +363,7 @@ impl WindowWipers {
                         drops,
                         drops_texture,
                         paint_phase: 1.0,
+                        mask_phase: 1.0,
                         paint_due: false,
                         painted: false,
                         pending: None,
@@ -450,6 +454,7 @@ impl WindowWipers {
         let count = films.len();
         for (k, film) in films.iter_mut().enumerate() {
             film.paint_phase = first_paint_phase(k, count);
+            film.mask_phase = film.paint_phase;
         }
         log::debug!(
             "window wipers: {} blades, {} wetness masks, {} panes without one, {} under another",
@@ -483,7 +488,7 @@ impl WindowWipers {
             film.local = false;
             film.enc_key = None;
             // (due at once, paused or not: the cleared pane shows without waiting a repaint)
-            film.paint_phase += 1.0; // (keeps the panes' turns: see `first_paint_phase`)
+            film.mask_phase += 1.0; // (keeps the panes' turns: see `first_paint_phase`)
         }
     }
 
@@ -744,8 +749,7 @@ impl WindowWipers {
             } else {
                 1.0 / 15.0
             };
-            let repaint = repaint_due(&mut film.paint_phase, dt, every);
-            if repaint {
+            if repaint_due(&mut film.paint_phase, dt, every) {
                 if liquid {
                     // Also discard initial seeds which landed outside the mesh's slot.
                     film.drop_strays();
@@ -762,16 +766,18 @@ impl WindowWipers {
             // its wetness advanced has a stale key on re-show, and may then sit at a
             // constant wetness for the rest of the drive — `previous_wetness` alone
             // would never re-encode it.
-            // The mask is encoded and uploaded with the drops, not every frame: at 230 fps
+            // The mask is encoded and uploaded 30 times a second, not every frame: at 230 fps
             // the 16384-pixel encode of each wiped pane was most of what the wipers cost.
+            // (at every rain quality: at 15 the clean glass trailed the blade by centimetres)
             // Skipped frames lose nothing: `local` stays set and a stale key stays
             // different, so the next due frame writes all that changed since.
+            let encode = repaint_due(&mut film.mask_phase, dt, MASK_EVERY);
             let uniform_key = (!film.local).then_some((
                 (film.unwiped * 255.0).round() as u8,
                 encode_wetness(film.unwiped),
             ));
             if film_visible
-                && repaint
+                && encode
                 && (film.local || previous_wetness != film.unwiped || film.enc_key != uniform_key)
             {
                 let key = if film.local { None } else { uniform_key };
