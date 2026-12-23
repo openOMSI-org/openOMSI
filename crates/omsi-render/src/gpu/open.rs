@@ -802,7 +802,11 @@ impl Opened {
             Ok(_) => {}
             Err(_) => pipeline_cache::close(&device),
         }
-        if made.is_ok() {
+        if let Ok(renderer) = &made {
+            // (found too slow before: half a minute at 7 fps went by on the way down from full size)
+            if renderer.options.light {
+                renderer.set_dynamic_scale(LIGHT_MIN_SCALE);
+            }
             report(PIPELINE_BUILD_STEPS);
         }
         made
