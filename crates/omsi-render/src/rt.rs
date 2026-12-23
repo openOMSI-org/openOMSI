@@ -737,6 +737,17 @@ impl Renderer {
         (solid, cut, glass)
     }
 
+    /// True when this frame's temporal prepass wrote motion vectors matching the RT targets.
+    fn rt_motion_ready(&self, temporal_frame: bool, w: u32, h: u32) -> bool {
+        temporal_frame
+            && self.temporal.as_ref().is_some_and(|d| {
+                d.prev_models.is_some()
+                    && d.targets
+                        .as_ref()
+                        .is_some_and(|t| (t.motion.width(), t.motion.height()) == (w, h))
+            })
+    }
+
     /// The frame's ray-tracing input: the instances near the camera with their structures
     /// (made for meshes met for the first time) and the records of their geometries, and the
     /// shaders' parameters. False when there is nothing to trace with.
@@ -754,13 +765,7 @@ impl Renderer {
         grid: [f32; 4],
         temporal_frame: bool,
     ) -> bool {
-        let motion_on = temporal_frame
-            && self.temporal.as_ref().is_some_and(|d| {
-                d.prev_models.is_some()
-                    && d.targets
-                        .as_ref()
-                        .is_some_and(|t| (t.motion.width(), t.motion.height()) == (w, h))
-            });
+        let motion_on = self.rt_motion_ready(temporal_frame, w, h);
         let Some(rt) = self.rt.as_mut() else {
             return false;
         };
@@ -1072,6 +1077,39 @@ impl Renderer {
                 rt.to_build.len()
             );
         }
+        Self::write_rt_params(
+            &self.queue,
+            rt,
+            scene,
+            lighting,
+            cam,
+            view_proj,
+            proj,
+            w,
+            h,
+            dt,
+            grid,
+            frame,
+        );
+        true
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn write_rt_params(
+        queue: &wgpu::Queue,
+        rt: &mut RayTracer,
+        scene: &Scene,
+        lighting: &Lighting,
+        cam: Vec3,
+        view_proj: Mat4,
+        proj: Mat4,
+        w: u32,
+        h: u32,
+        dt: f32,
+        grid: [f32; 4],
+        frame: u64,
+    ) {
+        let ro = scene.render_origin;
         // --- the parameters
         let sun = lighting.sun_dir.normalize_or_zero();
         let sun_on = lighting.casts_sun_shadows();
@@ -1129,13 +1167,10 @@ impl Renderer {
             light_grid: gi::light_grid(scene, grid),
             gi: gi::frame_params(rt, history, frame),
         };
-        self.queue
-            .write_buffer(&rt.params, 0, bytemuck::bytes_of(&p));
+        queue.write_buffer(&rt.params, 0, bytemuck::bytes_of(&p));
         // (the reflections' a-trous passes' steps, `reflect::refl_steps`)
-        self.queue
-            .write_buffer(&rt.steps, 0, &reflect::refl_steps(rt.step_stride));
+        queue.write_buffer(&rt.steps, 0, &reflect::refl_steps(rt.step_stride));
         rt.prev = Some((view_proj, ro, vehicle));
-        true
     }
 
     /// The mean colours of the textures the records name that have none yet (or were replaced).
