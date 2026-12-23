@@ -1,7 +1,7 @@
 //! The articulated bus's rear section as a body of its own: the joint by itself, two bodies
 //! without a bus around them (split from `rear_section_body`, whose fixtures these use).
 
-use super::rear_section_body::{front_section, rear_section};
+use super::rear_section_body::{articulated_bus, frame, front_section, rear_section};
 use super::*;
 use crate::rigid::RigidBody;
 use crate::rigid::joint::Joint;
@@ -159,6 +159,38 @@ fn a_standing_articulated_bus_neither_creeps_nor_rocks_on_a_slope_at_any_step_ra
             pitch.1 - pitch.0 < 0.001,
             "{steps_per_second} steps a second: its nose swung by {}°",
             pitch.1 - pitch.0
+        );
+    }
+}
+
+/// A pusher pulling away lifts its joint, in both models: the drive at the rear section's
+/// wheels turns that section's front end up, and the joint hands the lift on to the front's
+/// tail. No term of its own does this; it comes from where the forces act on the two bodies.
+#[test]
+fn a_pusher_pulling_away_lifts_its_joint() {
+    for realistic in [true, false] {
+        let mut bus = articulated_bus(0.85);
+        bus.rigid.as_mut().unwrap().realistic = realistic;
+        for _ in 0..(10 * 60) {
+            frame(&mut bus, 0.85, 0.0, 0.0, 0.0);
+        }
+        let mut joint_height = |drive_torque: f32, seconds: usize| {
+            for _ in 0..(seconds * 60) {
+                frame(&mut bus, 0.85, 0.0, drive_torque, 0.0);
+            }
+            let front = bus.rigid.as_ref().unwrap();
+            let arm = Vec3::new(0.0, -5.2, 0.5) - front.cog;
+            front.position.z + f64::from(front.orientation.mul_vec3(arm).z)
+        };
+        let (before, standing) = (joint_height(0.0, 1), joint_height(0.0, 1));
+        assert!(
+            (standing - before).abs() < 1e-4,
+            "realistic {realistic}: still settling on its springs, {before} m to {standing} m"
+        );
+        let pulling_away = joint_height(9000.0, 2);
+        assert!(
+            pulling_away - standing > 0.002,
+            "realistic {realistic}: the joint went from {standing} m to {pulling_away} m"
         );
     }
 }
