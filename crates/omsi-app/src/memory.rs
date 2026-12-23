@@ -13,8 +13,10 @@ pub(crate) use omsi_scene::memory_recovery::{
 #[cfg_attr(not(any(target_os = "android", target_os = "ios")), allow(dead_code))]
 pub(crate) fn system_short_of_memory(app: Option<&App>) {
     log::warn!("the system is short of memory");
-    if let Some(world) = app.and_then(|a| a.world.as_ref()) {
-        omsi_scene::memory_recovery::lower_texture_budget(world);
+    if let Some(a) = app
+        && let (Some(w), Some(r), Some(s)) = (&a.world, &a.renderer, &a.scene)
+    {
+        omsi_scene::memory_recovery::hold_card_memory(w, r.gpu_memory(s).total());
     }
     release_free_memory();
 }
