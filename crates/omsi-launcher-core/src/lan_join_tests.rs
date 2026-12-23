@@ -89,6 +89,14 @@ fn a_company_session_passes_its_company_to_the_game() {
         ..base.clone()
     };
     assert_eq!(value(&joining).as_deref(), Some("a1b2c3"));
+    // the duty the owner gives needs the timetable, also with the timetable buses off
+    let off = Duty {
+        schedule: Some(false),
+        ..joining.clone()
+    };
+    let args = duty_args_for_root(&off, Path::new("test-omsi")).unwrap();
+    assert!(args.iter().any(|a| a == "--schedule"));
+    assert!(args.iter().any(|a| a == "--no-timetable-buses"));
     for bad in ["", "  ", "a b", "a;b", "../x", &"a".repeat(65)] {
         let d = Duty {
             company: Some(bad.into()),

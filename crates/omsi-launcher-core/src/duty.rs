@@ -218,7 +218,10 @@ pub(crate) fn duty_args_with_settings(d: &Duty, root: &Path, st: &Value) -> Resu
     }
     // (a duty needs the timetable even with the timetable buses switched off: the game
     // then runs it for the player alone, #1762)
-    let schedule = d.schedule.unwrap_or(true) || d.line.is_some();
+    // (a company's session too: the owner gives a member their line and tour once they are in,
+    // and a game without the timetable answers that it knows no such trip)
+    let company = d.lan.is_some() && d.company.is_some();
+    let schedule = d.schedule.unwrap_or(true) || d.line.is_some() || company;
     if schedule {
         a.push("--schedule".into());
         if d.schedule == Some(false) {
