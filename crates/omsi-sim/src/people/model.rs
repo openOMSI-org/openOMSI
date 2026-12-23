@@ -487,6 +487,9 @@ pub struct PeopleSim {
     /// Optional visual-only response to an approaching full bus.
     pub visual_full_bus_reaction: bool,
     pub bad_driving: bool,
+    /// The passengers go by the player's destination sign alone, as OMSI 2's do: the duty
+    /// fills no bus whose sign is not set (#5047).
+    pub sign_only: bool,
     /// Which doors the passengers may get in through (#3124): as the vehicle says, the
     /// front one only, the first two, or the rear one. Set by the app from the settings.
     pub entry_doors: crate::people::entry_doors::EntryDoors,

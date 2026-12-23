@@ -249,6 +249,8 @@
 "Just walk in": "そのまま乗車"
 "Passengers pay the exact fare": "乗客は運賃をぴったり支払う"
 "Passengers react to bad driving": "乗客が荒い運転に反応する"
+"Passengers board by the destination sign only": "乗客は行先表示だけを見て乗車"
+"They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set": "OMSI 2と同じく、行先表示が目的に合うときだけ乗車します。オフの場合、運用中のバスは行先が未設定でもその路線の乗客を乗せます"
 "They complain about rough driving and may get off at the next stop": "荒い運転に文句を言い、次の停留所で降りることがあります"
 "Arrival announcements at the stop": "停留所到着時の案内放送"
 "On depot files that keep two recordings per stop (the Chinese maps), the arrival one is played as the bus reaches the stop: the IBIS's next stop key, pressed as the driver would": "停留所ごとに2つの音声を持つ車庫ファイル（中国のマップ）では、バスが停留所に着くと到着の音声が流れます。IBISの「次の停留所」キーを、運転士が押すように押します"

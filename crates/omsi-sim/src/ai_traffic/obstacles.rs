@@ -422,12 +422,13 @@ impl TrafficSim {
     /// against that, `AiBody::sweep_clearance`; `usize::MAX` the player's bus), the cars
     /// ahead in its own lane that it follows anyway. Moving vehicles further on are the
     /// lane's gaps' business (`can_merge`, `oncoming_block`).
+    /// The places looked at are `step` m apart (the scenery's every second one).
     /// Returns what is in the way.
     pub fn ghost_blocked(
         &self,
         i: usize,
         way: &dyn Fn(f32) -> DVec3,
-        len: f32,
+        (len, step): (f32, f32),
         feet: &super::foot_grid::Feet,
         skip: &[usize],
         extra: &[Obb],
@@ -508,9 +509,13 @@ impl TrafficSim {
             .filter(|(p, _, _)| (p.truncate() - pos).length() < reach + 3.0)
             .collect();
         let v = st.speed.max(3.0);
-        let mut d = 0.0f32;
         let mut k = 0usize;
-        while d <= len {
+        loop {
+            let d = k as f32 * step;
+            // (a hair over: the last of steps that divide `len` counts)
+            if d > len + step * 1e-3 {
+                break;
+            }
             let g = ghost(d);
             let t = d / v;
             for f in &bodies {
@@ -569,7 +574,6 @@ impl TrafficSim {
                     return Some(format!("the scenery {d:.1} m on"));
                 }
             }
-            d += 1.0;
             k += 1;
         }
         None

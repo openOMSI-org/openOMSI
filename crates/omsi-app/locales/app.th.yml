@@ -248,6 +248,8 @@
 "Just walk in": "ขึ้นรถได้เลย"
 "Passengers pay the exact fare": "ผู้โดยสารจ่ายเงินพอดี"
 "Passengers react to bad driving": "ผู้โดยสารตอบสนองต่อการขับขี่ที่แย่"
+"Passengers board by the destination sign only": "ผู้โดยสารขึ้นรถตามป้ายปลายทางเท่านั้น"
+"They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set": "จะขึ้นรถเมื่อป้ายแสดงปลายทางที่ต้องการเท่านั้น เหมือนใน OMSI 2 หากปิด รถที่กำลังวิ่งตามตารางจะรับผู้โดยสารของสายแม้ยังไม่ได้ตั้งป้าย"
 "They complain about rough driving and may get off at the next stop": "พวกเขาบ่นเรื่องการขับขี่ที่กระชาก และอาจลงที่ป้ายถัดไป"
 "Arrival announcements at the stop": "ประกาศเมื่อถึงป้าย"
 "On depot files that keep two recordings per stop (the Chinese maps), the arrival one is played as the bus reaches the stop: the IBIS's next stop key, pressed as the driver would": "ในไฟล์อู่รถที่เก็บสองเสียงต่อป้าย (แผนที่จีน) เสียงถึงป้ายจะเล่นเมื่อรถบัสถึงป้าย: ปุ่ม 'ป้ายถัดไป' ของ IBIS ถูกกดเหมือนที่คนขับกด"
