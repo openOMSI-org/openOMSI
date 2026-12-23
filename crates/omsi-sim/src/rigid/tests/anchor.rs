@@ -257,6 +257,7 @@ fn a_coupled_part_holds_through_its_joint() {
             rolling: 0.0,
             load: 78_000.0,
             joint_load: 0.0,
+            lever: 0.0,
             spin: 0.0,
             slipping: false,
             inertia_inv: DEFAULT_INERTIA_INV,
@@ -302,6 +303,7 @@ fn a_bus_held_by_its_rear_sections_brakes_stands_still() {
         rolling: 500.0,
         load: 78_000.0,
         joint_load: 0.0,
+        lever: 0.0,
         spin: 0.0,
         slipping: false,
         inertia_inv: DEFAULT_INERTIA_INV,
@@ -467,6 +469,7 @@ fn a_standing_body_is_held_within_its_tyres_grip_along_and_across_together() {
             slide_across: None,
             lateral: true,
             wheel: Some(i),
+            lift: 0.0,
         })
         .collect();
     let standing: Vec<usize> = (0..contacts.len()).collect();
