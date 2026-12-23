@@ -248,6 +248,7 @@ mod clothing_settle_tests {
             why: "",
             puppet,
             remote,
+            carry: Default::default(),
         };
         let mut p = PeopleSim::new(std::path::Path::new("/nonexistent"), 200);
         p.set_clothing_conditions(ClothingConditions::new(20.0, false, false));
