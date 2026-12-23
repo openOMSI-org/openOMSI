@@ -116,7 +116,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   and up to sixteen cores work on the others. On an RX 7900 XT with a 24-thread processor the wait went
   from 31 to 18 seconds in Enhanced and from 15 to 6 in Vanilla.
 - **More frames in the rain in Vanilla and Vanilla+**: only what the rain wets is drawn with the wet
-  shading. On the same Radeon, a rainy drive in Vanilla went from 25 to 28 fps.
+  shading. On the same Radeon, a rainy drive in Vanilla went from 25 to 29 fps.
 - **No long frame every minute**: the drive's record for *Optimise for my PC* is written beside the
   game instead of holding the picture until the disk was done.
 - **No long frame when another bus changes its destination**: its new sign is read from the disk beside
