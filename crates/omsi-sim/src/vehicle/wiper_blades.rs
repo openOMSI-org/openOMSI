@@ -33,16 +33,16 @@ pub fn blades(ty: &VehicleType) -> Arc<Vec<Blade>> {
 }
 
 fn find_blades(ty: &VehicleType) -> Vec<Blade> {
-    let named = keep_blades(ty, &named_blades(ty));
+    let named = keep_blades(ty, named_blades(ty));
     if named.is_empty() {
-        keep_blades(ty, &moved_blades(ty))
+        keep_blades(ty, moved_blades(ty))
     } else {
         named
     }
 }
 
 /// The meshes named as a wiper that a wiper variable turns.
-fn named_blades(ty: &VehicleType) -> Vec<usize> {
+fn named_blades(ty: &VehicleType) -> Vec<Blade> {
     let mut found = Vec::new();
     for (mesh, vm) in ty.meshes.iter().enumerate() {
         let Some(def) = ty.model.meshes.get(vm.def_index) else {
@@ -71,7 +71,7 @@ fn named_blades(ty: &VehicleType) -> Vec<usize> {
         {
             continue;
         }
-        found.push(mesh);
+        found.extend(blade_of(ty, mesh));
     }
     found
 }
@@ -80,8 +80,8 @@ fn named_blades(ty: &VehicleType) -> Vec<usize> {
 /// `Dvorn_schet_R.o3d`, #4924), told by what moves them: OMSI's `wiperpos…` variables turn
 /// the blades, their arms and the washer's water. The water shows only while washing, and a
 /// blade carried by arms turns with them and against them, so it has more turns than they.
-fn moved_blades(ty: &VehicleType) -> Vec<usize> {
-    let mut found: Vec<(usize, usize, f32)> = Vec::new();
+fn moved_blades(ty: &VehicleType) -> Vec<Blade> {
+    let mut found: Vec<(Blade, usize, f32)> = Vec::new();
     for (mesh, vm) in ty.meshes.iter().enumerate() {
         let Some(def) = ty.model.meshes.get(vm.def_index) else {
             continue;
@@ -104,8 +104,8 @@ fn moved_blades(ty: &VehicleType) -> Vec<usize> {
         if turns == 0 || water {
             continue;
         }
-        if let Some([a, b]) = ty.mesh_data(mesh).and_then(|d| rubber_ends(&d.positions)) {
-            found.push((mesh, turns, a.distance(b)));
+        if let Some(blade) = blade_of(ty, mesh) {
+            found.push((blade, turns, blade.ends[0].distance(blade.ends[1])));
         }
     }
     // (a spoiler or a joint that moves with the blade is far shorter)
@@ -116,6 +116,12 @@ fn moved_blades(ty: &VehicleType) -> Vec<usize> {
     found.into_iter().map(|f| f.0).collect()
 }
 
+/// `mesh` as a blade. An AI type keeps no vertices: this reads the mesh from its file.
+fn blade_of(ty: &VehicleType, mesh: usize) -> Option<Blade> {
+    let ends = rubber_ends(&ty.mesh_data(mesh)?.positions)?;
+    Some(Blade { mesh, ends })
+}
+
 /// The two ends of the narrow rubber strip, whatever the mesh is named: a plain principal
 /// axis tilts towards the arm of a combined mesh and clears the glass at that wrong angle.
 /// The axis is kept as a fallback for a mesh made only of rubber.
@@ -123,8 +129,8 @@ fn rubber_ends(points: &[Vec3]) -> Option<[Vec3; 2]> {
     combined_blade_ends(points).or_else(|| blade_ends(points))
 }
 
-/// The blades among `meshes`, each once.
-fn keep_blades(ty: &VehicleType, meshes: &[usize]) -> Vec<Blade> {
+/// The blades among `found`, each once.
+fn keep_blades(ty: &VehicleType, found: Vec<Blade>) -> Vec<Blade> {
     let mut blades = Vec::new();
     // The same ends in vehicle space, parallel to `blades` (their `ends` are mesh-local),
     // and the model mesh each kept blade came from.
@@ -139,15 +145,9 @@ fn keep_blades(ty: &VehicleType, meshes: &[usize]) -> Vec<Blade> {
         .map(|m| ty.model.meshes.get(m.def_index))
         .collect();
     let linked = !omsi_cfg::flags::OMSI_NO_ANIMPARENT.is_set();
-    for &mesh in meshes {
+    for Blade { mesh, ends } in found {
         let vm = &ty.meshes[mesh];
         let Some(def) = ty.model.meshes.get(vm.def_index) else {
-            continue;
-        };
-        let Some(data) = ty.mesh_data(mesh) else {
-            continue;
-        };
-        let Some(ends) = rubber_ends(&data.positions) else {
             continue;
         };
         // The same rubber exported twice (a far LOD of the blade mesh, a blade listed under
