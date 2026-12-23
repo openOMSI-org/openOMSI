@@ -465,23 +465,22 @@ pub(crate) fn rain_free(items: &mut [DrawItem], scene: &Scene) {
     }
 }
 
-/// Whether the panes have no weather the shader would draw: the rain on the traffic's windows
-/// (`pane_rain`, under 0.01 of road wetness) and the condensation on the player's
-/// (`glass_condensation`, every pane's film under 0.001).
-pub(crate) fn panes_dry(wetness: f32, condensation: [f32; 4]) -> bool {
-    wetness.clamp(0.0, 1.0) * 1.3 <= 0.01 && condensation[..3].iter().all(|&c| c <= 0.001)
+/// Whether the panes of the player's vehicle, and all the others, have no weather the shader
+/// would draw: the condensation on the player's (`glass_condensation`, every pane's film under
+/// 0.001) and the rain on the traffic's windows (`pane_rain`, under 0.01 of road wetness; the
+/// player's carry theirs on films of their own).
+pub(crate) fn panes_dry(wetness: f32, condensation: [f32; 4]) -> [bool; 2] {
+    let clear = condensation[..3].iter().all(|&c| c <= 0.001);
+    [clear, clear && wetness.clamp(0.0, 1.0) * 1.3 <= 0.01]
 }
 
 /// While the panes are dry the rich blended draws take `dry_glass_slot`: that code, never run
 /// then, still cost the panes a third of their shading on Apple's GPUs (its registers).
-pub(crate) fn dry_glass(items: &mut [DrawItem], dry: bool) {
-    if !dry {
-        return;
-    }
-    for it in items {
-        if it.pipe & (PIPE_PLAIN | PIPE_DIRT) == PIPE_DIRT && dry_glass_slot(it.pipe & !PIPE_DIRT) {
-            it.pipe &= !PIPE_DIRT;
-        }
+pub(crate) fn dry_glass(pipe: u8) -> u8 {
+    if pipe & (PIPE_PLAIN | PIPE_DIRT) == PIPE_DIRT && dry_glass_slot(pipe & !PIPE_DIRT) {
+        pipe & !PIPE_DIRT
+    } else {
+        pipe
     }
 }
 

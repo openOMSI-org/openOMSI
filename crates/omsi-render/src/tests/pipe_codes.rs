@@ -104,32 +104,18 @@ fn material_order_estimate_preserves_run_boundaries() {
 
 #[test]
 fn only_rich_blended_draws_take_the_dry_panes_slot_and_only_while_dry() {
-    assert!(panes_dry(0.0, [0.0; 4]));
-    assert!(!panes_dry(0.01, [0.0; 4]));
-    assert!(!panes_dry(0.0, [0.0, 0.002, 0.0, 0.0]));
-    let item = |pipe| DrawItem {
-        pipe,
-        mesh: 0,
-        range: 0,
-        material: 0,
-        look: 0,
-        entry: 0,
-    };
+    assert_eq!(panes_dry(0.0, [0.0; 4]), [true; 2]);
+    // (the rain on the player's own panes is on their films)
+    assert_eq!(panes_dry(0.01, [0.0; 4]), [true, false]);
+    assert_eq!(panes_dry(0.0, [0.0, 0.002, 0.0, 0.0]), [false; 2]);
     let rich_blend = pipe_code(PIPE_BLEND, false, true, true, false);
     let plain_blend = pipe_code(PIPE_BLEND, true, true, true, false);
     let rich_opaque = pipe_code(PIPE_OPAQUE, false, true, true, false);
-    let mut items = [item(rich_blend), item(plain_blend), item(rich_opaque)];
-    dry_glass(&mut items, false);
     assert_eq!(
-        items.map(|i| i.pipe),
-        [rich_blend, plain_blend, rich_opaque]
-    );
-    dry_glass(&mut items, true);
-    assert_eq!(
-        items.map(|i| i.pipe),
+        [rich_blend, plain_blend, rich_opaque].map(dry_glass),
         [rich_blend & !PIPE_DIRT, plain_blend, rich_opaque]
     );
-    assert!(dry_glass_slot(items[0].pipe));
+    assert!(dry_glass_slot(dry_glass(rich_blend)));
     // a slot `pipe_code` never gives
     for kind in 0..PIPE_KINDS {
         for no_pbr in [false, true] {

@@ -288,6 +288,7 @@ fn blended_items(
     dirt_on: bool,
     look: Look,
     unlit: bool,
+    dry_panes: &dyn Fn(&Instance) -> bool,
     items: &mut Vec<DrawItem>,
     cab_items: &mut Vec<DrawItem>,
 ) {
@@ -361,14 +362,19 @@ fn blended_items(
                 kind
             };
             let plain = plain_material(kind, mat, look);
+            let pipe = pipe_code(
+                kind,
+                plain,
+                dirt_draw(plain, vehicle, dirt_on),
+                cull,
+                instance_depth_bias(inst, mat),
+            ) | unlit;
             let item = DrawItem {
-                pipe: pipe_code(
-                    kind,
-                    plain,
-                    dirt_draw(plain, vehicle, dirt_on),
-                    cull,
-                    instance_depth_bias(inst, mat),
-                ) | unlit,
+                pipe: if dry_panes(inst) {
+                    dry_glass(pipe)
+                } else {
+                    pipe
+                },
                 mesh: inst.mesh as u32,
                 range: ri as u32,
                 material: mat_id as u32,
@@ -396,7 +402,12 @@ impl Renderer {
         // (the rain's drops on the bodies ride in the same pipelines as the dirt)
         let dirt_on =
             self.vehicle_dirt.list.borrow().iter().any(|v| v.any()) || f.lighting.wetness > 0.0;
-        let dry = f.enhanced && panes_dry(f.lighting.wetness, f.lighting.condensation);
+        let panes_dry = match f.enhanced {
+            true => panes_dry(f.lighting.wetness, f.lighting.condensation),
+            false => [false; 2],
+        };
+        let own = f.lighting.inside.map(|v| v.0);
+        let dry_panes = |inst: &Instance| panes_dry[(own != Some(inst.origin)) as usize];
         let main_set = self.main_pass(f);
         let rain_free_set = main_set.rain_free;
         let unlit_set = !main_set.unlit.is_empty();
@@ -501,7 +512,6 @@ impl Renderer {
                     &mut blended,
                 );
                 main_draws[0] += items.len();
-                dry_glass(&mut items, dry);
                 if rain_free_set {
                     rain_free(&mut items, scene);
                 }
@@ -542,11 +552,11 @@ impl Renderer {
                     dirt_on,
                     look,
                     unlit_set,
+                    &dry_panes,
                     &mut items,
                     &mut cab_items,
                 );
                 main_draws[1] += items.len();
-                dry_glass(&mut items, dry);
                 batch_items(scene, &mut items, false, list, &mut main_batches);
                 if phase == RenderPhase::Terrain {
                     terrain_blends = blends_from..main_batches.len();
@@ -559,7 +569,6 @@ impl Renderer {
             // all of that. Its items wait here and are drawn after the coronas and the smoke
             // (see `cab_batches` in the main pass).
             main_draws[1] += cab_items.len();
-            dry_glass(&mut cab_items, dry);
             batch_items(scene, &mut cab_items, false, list, &mut cab_batches);
             take_prepass();
         });
