@@ -2593,17 +2593,6 @@ fn evdev_axis_code(code: u32) -> bool {
 }
 
 #[cfg(target_os = "linux")]
-fn with_declared<R>(name: &str, f: impl FnOnce(&[u32]) -> R) -> Option<R> {
-    static DECLARED: std::sync::Mutex<Vec<(String, Option<Vec<u32>>)>> =
-        std::sync::Mutex::new(Vec::new());
-    let mut cache = DECLARED.lock().unwrap_or_else(|e| e.into_inner());
-    if !cache.iter().any(|(n, _)| n == name) {
-        cache.push((name.to_string(), declared_buttons(name)));
-    }
-    cache.iter().find(|(n, _)| n == name)?.1.as_deref().map(f)
-}
-
-#[cfg(target_os = "linux")]
 fn declared_button_index(name: &str, code: u32) -> Option<usize> {
     button_slots::with_declared(name, |codes| button_index(codes, code & 0xFFFF)).flatten()
 }

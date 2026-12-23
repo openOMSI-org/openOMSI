@@ -88,10 +88,6 @@ impl App {
             drawn: self.world.is_some() && self.renderer.is_some() && self.scene.is_some(),
         };
         let config = self.args.lan_config();
-        let host = AppLanHost {
-            args: &self.args,
-            world: self.world.as_deref(),
-        };
         if lan.role == omsi_net::Role::Host {
             // (#1464) the buses this session drives: a player who drives another is sent away
             // and told the list, as a dedicated server does with its server.cfg's `vehicles`

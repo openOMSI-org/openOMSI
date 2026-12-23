@@ -4573,6 +4573,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "pax_board_at_standstill"
             | "passenger_connections"
             | "passenger_hailing"
+            | "passenger_hailing_requests"
             | "passenger_full_bus_reaction"
             | "passenger_mass"
             | "passenger_weight_fixed"
@@ -5488,8 +5489,9 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         f("passenger_transfer_percent", 20.0).clamp(0.0, 100.0)
     ));
     text.push_str(&format!(
-        "passenger_hailing={}\n",
-        b("passenger_hailing", false)
+        "passenger_hailing={}\npassenger_hailing_requests={}\n",
+        b("passenger_hailing", false),
+        b("passenger_hailing_requests", false)
     ));
     text.push_str(&format!(
         "passenger_full_bus_reaction={}\n",

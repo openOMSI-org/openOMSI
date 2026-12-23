@@ -30,6 +30,9 @@ pub mod foot_grid;
 #[cfg(test)]
 mod give_way_tests;
 pub mod horn;
+pub mod horn_room;
+#[cfg(test)]
+mod horn_room_tests;
 #[cfg(test)]
 mod junction_tests;
 pub mod junctions;
