@@ -1831,6 +1831,8 @@
 "WebSocket host 3": "WebSocket хост 3"
 "Not set": "Не е зададено"
 "At once": "Веднага"
+"AI driver recklessness": "Безразсъдство на AI шофьорите"
+"Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded": "Изключено запазва обичайното AI шофиране; при по-високи стойности някои шофьори превишават скоростта, минават на късен жълт или червен сигнал, не подават мигач, леко лъкатушат в лентата си или не дават предимство на автобус, потеглящ от спирка. Влиза в сила при следващото зареждане на трафика"
 "AI horn patience": "Търпение на клаксона на AI"
 "No starred map": "Няма любима карта"
 "Number plate...": "Регистрационен номер..."

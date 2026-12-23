@@ -3509,6 +3509,8 @@
 "Fullscreen resolution": "Rozlišení celé obrazovky"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "Vykresluje 3D pohled v této velikosti a zvětšuje jej na obrazovku bez změny rozlišení displeje; projeví se okamžitě"
 "At once": "Okamžitě"
+"AI driver recklessness": "Bezohlednost řidičů AI"
+"Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded": "Vypnuto zachovává běžné chování dopravy AI; vyšší hodnoty způsobí, že někteří řidiči pojedou rychleji, projedou na pozdní žlutou nebo červenou, vynechají směrovky, budou mírně kličkovat ve svém pruhu nebo nedají přednost autobusu vyjíždějícímu ze zastávky. Projeví se při příštím načtení dopravy"
 "AI horn patience": "Trpělivost klaksonu AI"
 "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Jak dlouho řidiči AI čekají, než zatroubí na stojící vozidlo před sebou, a mezi dalšími zatroubeními; 100 % je původní časování"
 "No starred map": "Žádná označená mapa"

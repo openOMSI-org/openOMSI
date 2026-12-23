@@ -4100,6 +4100,8 @@
 "Fullscreen resolution": "Upplösning för helskärm"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "Ritar 3D-vyn i denna storlek och skalar den till skärmen utan att ändra skärmupplösningen; tillämpas omedelbart"
 "At once": "Omedelbart"
+"AI driver recklessness": "AI-förares vårdslöshet"
+"Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded": "Av behåller AI-trafikens normala körsätt; högre värden gör att vissa förare kör för fort, kör mot sent gult eller rött, utelämnar körriktningsvisare, väver lätt inom körfältet eller inte lämnar företräde åt en buss som kör ut från en hållplats. Börjar gälla nästa gång trafiken läses in"
 "AI horn patience": "AI-tutans tålamod"
 "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Hur länge AI-förare väntar innan de tutar på ett stillastående fordon framför dem, och mellan efterföljande tutningar; 100% är den ursprungliga tiden"
 "No starred map": "Ingen stjärnmärkt karta"
