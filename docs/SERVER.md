@@ -6,6 +6,7 @@ To join a server as a player, see [Playing together](MULTIPLAYER.md).
 
 The server is the game itself (`openomsi`) started with `--server`. It has no window, no sound and needs no graphics card.
 It simulates the world, the AI traffic, the timetable buses and the people exactly as a hosting player's game does, and draws nothing.
+Its AI traffic and timetable buses run only within 1.5 km of a player, where somebody can meet them: a bus comes back at the place its timetable gives it when a player gets near. With `share_ai = 1` they all stay on the road.
 
 ## Quick start
 
@@ -206,7 +207,7 @@ The address is shown to whoever asks the server's status.
 | `parked_buses` | `0` | How many uploaded buses stand parked in the world for any player to take ([below](#parked-buses)). 0 to 536. Needs `accept_uploads = 1`. |
 | `share_maps` | `0` (missing: `1`) | A player who joins without the server's map gets it from the server, with everything it uses ([below](#sharing-the-map)). |
 | `share_positions` | `0` | `GET /players` on the web port tells anyone the players' names, buses, lines and positions ([below](#web-endpoints)). |
-| `share_ai` | `0` | `GET /buses` on the web port tells anyone where the AI timetable buses are, with line, tour, trip and destination ([below](#web-endpoints)). No player data. |
+| `share_ai` | `0` | `GET /buses` on the web port tells anyone where the AI timetable buses are, with line, tour, trip and destination ([below](#web-endpoints)). No player data. The server then keeps every AI vehicle on the road, not only those near a player: more CPU. |
 | `allow_player_teleport` | `0` | `1`: every player may teleport their **own** bus (F4 map, navigator map, start points). `0`: only admins and moderators. It never moves another player. |
 | `plugins` | empty | Plugins of the openOMSI plugin catalog the server suggests, by their catalog ids, separated by `;` ([below](#suggested-plugins)). |
 

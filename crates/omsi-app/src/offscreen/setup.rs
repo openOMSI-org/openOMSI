@@ -290,6 +290,8 @@ impl<'a> Offscreen<'a> {
             ground_gap,
             spray,
             real_time,
+            step_ticks: 1,
+            next_ticks: 1,
             recorder,
             profile: Default::default(),
             drive_extremes: super::NO_EXTREMES,

@@ -5,9 +5,20 @@
 use super::*;
 use crate::view_sync::{self, ViewSync};
 
+/// A dedicated server's AI scripts run this often (s): nobody sees or hears its traffic.
+const SERVER_AI_SCRIPTS_EVERY: f32 = 0.06;
+
+/// A dedicated server keeps traffic this near a player (m): beyond the traffic table's reach.
+const SERVER_LIVE_WITHIN: f64 = 1500.0;
+
+/// A dedicated server behind its clock takes steps of up to this many 1/60 s.
+const SERVER_STEP_TICKS: u32 = 4;
+
 impl Offscreen<'_> {
     /// One step, the `i`-th (false: a server was told to stop).
     pub(super) fn step(&mut self, i: usize) -> Result<bool> {
+        self.step_ticks = std::mem::replace(&mut self.next_ticks, 1);
+        self.dt = super::run_dt() * self.step_ticks as f32;
         let mut step = stages::Step { run: self, i };
         Ok(crate::frame_stages::run(&mut step, stages::OFFSCREEN_STEP)?
             == crate::frame_stages::Flow::Go)
@@ -50,7 +61,7 @@ impl Offscreen<'_> {
     /// A dedicated server's clock, its METAR weather, its administration and its status
     /// (false: it was told to stop).
     pub(super) fn server_step(&mut self, i: usize) -> bool {
-        let (args, dt) = (self.args, self.dt);
+        let (args, dt, ticks) = (self.args, self.dt, self.step_ticks);
         let Self {
             ref mut srv_clock,
             ref mut srv_wall,
@@ -82,7 +93,7 @@ impl Offscreen<'_> {
                 .unwrap_or(1.0),
         );
         // a server on the real time (server.cfg): its clock reads this machine's
-        if i.is_multiple_of(super::steps_in(1.0)) && crate::real_time::server_real() {
+        if super::beat(i, ticks, 1.0) && crate::real_time::server_real() {
             if let Some(n) = crate::real_time::now() {
                 let have =
                     (parse_time(&args.time) + *srv_clock + srv_admin.shift).rem_euclid(86400.0);
@@ -220,7 +231,7 @@ impl Offscreen<'_> {
         }
         // what the server holds, every ten minutes: one that grew with every new bus until
         // the kernel stopped it is told apart by which of these grows
-        if i > 0 && i.is_multiple_of(super::steps_in(600.0)) {
+        if i > 0 && super::beat(i, ticks, 600.0) {
             let (served, served_bytes) = omsi_lan::mods::vehicles::served_files_held();
             log::info!(
                 "server memory: {:.0} MB in use; {} players' buses read and held; {served} files served last held ({:.0} MB); textures {:.0} MB",
@@ -230,7 +241,7 @@ impl Offscreen<'_> {
                 renderer.texture_bytes(scene) as f64 / 1e6,
             );
         }
-        if i.is_multiple_of(super::steps_in(1.0)) {
+        if super::beat(i, ticks, 1.0) {
             if let Some(l) = lan_off.as_mut() {
                 crate::server::enforce_vehicles(l);
                 crate::server::tick_status(
@@ -290,7 +301,7 @@ impl Offscreen<'_> {
             }
         }
         if lan_off.is_none() {
-            std::thread::sleep(real_time.wait(Instant::now(), dt));
+            std::thread::sleep(real_time.wait(Instant::now(), super::run_dt()));
         }
         true
     }
@@ -299,6 +310,7 @@ impl Offscreen<'_> {
     pub(super) fn traffic_step(&mut self, i: usize, t_s: f32) -> Result<()> {
         let (args, out, w, h, dt, center) =
             (self.args, self.out, self.w, self.h, self.dt, self.center);
+        let (server, ticks) = (self.server, self.step_ticks);
         let Self {
             ref mut traffic,
             ref mut schedule,
@@ -344,7 +356,7 @@ impl Offscreen<'_> {
                 false,
                 settings.auto_clutch,
             );
-            if i.is_multiple_of(super::steps_in(2.0)) {
+            if super::beat(i, ticks, 2.0) {
                 // (following a car, the population goes with the camera)
                 let pc = if args.follow.is_some() {
                     view_cam.position
@@ -415,7 +427,7 @@ impl Offscreen<'_> {
             if let Some(s) = schedule.as_mut() {
                 // at start, pick up trips that left within the last 20 minutes (a few per
                 // frame until they are all out, as the window does)
-                if i.is_multiple_of(super::steps_in(2.0)) || s.pending() > 0 {
+                if super::beat(i, ticks, 2.0) || s.pending() > 0 {
                     // no timetable vehicle is put into the player's bus or a LAN player's
                     steps::set_keep_clear(t, player.as_ref(), remotes_off);
                     steps::schedule_tick(
@@ -445,6 +457,12 @@ impl Offscreen<'_> {
             }
             t.table_on = capture;
             crate::trolley_net::Source::prepare_ai(t, world);
+            if server {
+                t.scripts_every = SERVER_AI_SCRIPTS_EVERY;
+                // (`share_ai` shows every timetable bus: there they all stay)
+                let all = crate::server::SHARES_AI.load(std::sync::atomic::Ordering::Relaxed);
+                t.live_within = (!all).then_some(SERVER_LIVE_WITHIN);
+            }
             steps::traffic_tick(
                 t,
                 world,
@@ -525,7 +543,7 @@ impl Offscreen<'_> {
     /// The `--drive` test's step while it runs.
     pub(super) fn drive_stage(&mut self, i: usize) {
         if self.player.is_some() && i < self.drive_frames {
-            self.drive_step(i, i as f32 * self.dt);
+            self.drive_step(i, i as f32 * super::run_dt());
         }
     }
 
@@ -957,6 +975,7 @@ impl Offscreen<'_> {
     /// The people: their step, and what it means for the buses and the personnel file.
     pub(super) fn humans_step(&mut self, i: usize) {
         let (args, w, h, dt, view_aspect) = (self.args, self.w, self.h, self.dt, self.view_aspect);
+        let ticks = self.step_ticks;
         let Self {
             ref mut humans_off,
             ref world,
@@ -989,7 +1008,7 @@ impl Offscreen<'_> {
             // player bus on a headless server), so stops on the actual map - which can
             // be thousands of metres away - fall outside the 600 m filter in
             // `populate_with` and are never seeded without this loop.
-            if i.is_multiple_of(super::steps_in(2.0)) {
+            if super::beat(i, ticks, 2.0) {
                 let player_centers: Vec<glam::DVec3> = lan_off
                     .as_ref()
                     .into_iter()
@@ -1071,9 +1090,16 @@ impl Offscreen<'_> {
         }
     }
 
+    /// After a long stage: what the players sent meanwhile goes on to the others now.
+    pub(super) fn lan_pass_on(&mut self) {
+        if let Some(l) = self.lan_off.as_mut() {
+            l.pass_on();
+        }
+    }
+
     /// The LAN session's step (with the clock a host tells the others).
     pub(super) fn lan_step(&mut self) {
-        let (args, dt) = (self.args, self.dt);
+        let (args, dt, server) = (self.args, self.dt, self.server);
         let Self {
             ref mut lan_off,
             ref camera,
@@ -1091,6 +1117,7 @@ impl Offscreen<'_> {
             ref mut humans_off,
             ref mut schedule,
             ref mut real_time,
+            ref mut next_ticks,
             ..
         } = *self;
         if let Some(l) = lan_off.as_mut() {
@@ -1225,7 +1252,14 @@ impl Offscreen<'_> {
                 crate::app_impl::lan_duties::lan_tour_progress(l, &mut h.sim, &mut s.sim);
             }
             // the other games run in real time (see `RealTime`)
-            std::thread::sleep(real_time.wait(Instant::now(), dt));
+            let most = if server && player.is_none() {
+                SERVER_STEP_TICKS
+            } else {
+                1
+            };
+            let (wait, ticks) = real_time.wait_taking(Instant::now(), super::run_dt(), most);
+            *next_ticks = ticks;
+            l.sleep(wait);
         }
     }
 

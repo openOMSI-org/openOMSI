@@ -298,6 +298,7 @@ pub(crate) fn prepare(args: &mut Args, path: &Path) -> Result<ServerCfg> {
     }
     args.passengers = cfg.passengers;
     let _ = SERVER_PASSENGERS.set((cfg.passengers, cfg.passenger_density));
+    SHARES_AI.store(cfg.share_ai, std::sync::atomic::Ordering::Relaxed);
     if cfg.public_address.is_empty() {
         omsi_net::addrs::auto_direct(cfg.web_port);
     }
@@ -340,6 +341,10 @@ pub(crate) fn prepare(args: &mut Args, path: &Path) -> Result<ServerCfg> {
     );
     Ok(cfg)
 }
+
+/// Whether a dedicated server shows its AI timetable buses to anyone (`share_ai`).
+pub(crate) static SHARES_AI: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
 
 /// A dedicated server's people: whether it has any (`passengers`) and its
 /// `passenger_density` (None: the machine's own passengers setting).

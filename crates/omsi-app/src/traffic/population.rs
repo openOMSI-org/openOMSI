@@ -320,7 +320,7 @@ impl Traffic {
         };
         under(p, BURIED)
             && self.sim.every_eye(|v| {
-                !under(v.pos, 0.0) && (p - v.pos).length() > r && self.occluded(world, v, p, r)
+                v.hides_buried(p, r, || under(v.pos, 0.0), || self.occluded(world, v, p, r))
             })
     }
 
@@ -433,9 +433,10 @@ impl Traffic {
             // (not where its lane, of a loaded tile, reaches over a tile the map does not
             // have: Gerolstein's railway north of the station spans three missing tiles, and
             // the S5 vanished just before the station)
-            let unloaded = !flying
+            let unloaded = (!flying
                 && !world.has_ground(p.x, p.y)
-                && !self.over_missing_tile(world, c.state.lane, p);
+                && !self.over_missing_tile(world, c.state.lane, p))
+                || !self.sim.lives_at(p, LIVE_SLACK);
             off_ground += unloaded as usize;
             let random = !c.is_bus() || c.gone;
             let r = (c.state.length as f64 * 0.5).max(2.0);
@@ -849,7 +850,9 @@ impl Traffic {
                     return Verdict::Retry(Retry::NoGap);
                 }
                 // only on loaded ground (a lane's tile may have gone again)
-                if kind != LaneKind::Air && !world.has_ground(r.pos.x, r.pos.y) {
+                if (kind != LaneKind::Air && !world.has_ground(r.pos.x, r.pos.y))
+                    || !self.sim.lives_at(r.pos, 1.0)
+                {
                     return Verdict::Deny(Denial::NoGround);
                 }
                 // (a lane may carry none of the groups that drive now)
@@ -950,7 +953,7 @@ impl Traffic {
             let populations = self.sim.lane_populations();
             let verdicts = decide_batch(&requests, &mut budgets, |r| {
                 let p = r.pos;
-                if !world.has_ground(p.x, p.y) {
+                if !world.has_ground(p.x, p.y) || !self.sim.lives_at(p, 1.0) {
                     return Verdict::Deny(Denial::NoGround);
                 }
                 if !self

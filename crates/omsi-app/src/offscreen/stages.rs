@@ -66,7 +66,7 @@ impl frame_stages::Host<OffscreenStage> for Step<'_, '_> {
     fn run_stage(&mut self, stage: OffscreenStage) -> Result<Flow> {
         use OffscreenStage::*;
         let (run, i) = (&mut *self.run, self.i);
-        let t_s = i as f32 * run.dt;
+        let t_s = i as f32 * super::run_dt();
         match stage {
             Server => {
                 if run.server && !run.server_step(i) {
@@ -74,12 +74,18 @@ impl frame_stages::Host<OffscreenStage> for Step<'_, '_> {
                 }
             }
             Clock => run.clock_step(t_s),
-            Traffic => run.traffic_step(i, t_s)?,
+            Traffic => {
+                run.traffic_step(i, t_s)?;
+                run.lan_pass_on();
+            }
             Startup => run.startup_step(),
             Duty => run.duty_step(),
             Drive => run.drive_stage(i),
             GroundGap => run.ground_gap_step(t_s),
-            Humans => run.humans_step(i),
+            Humans => {
+                run.humans_step(i);
+                run.lan_pass_on();
+            }
             Lan => run.lan_step(),
             Surroundings => run.surroundings_step(),
             Snapshot => run.snapshot_step(t_s)?,

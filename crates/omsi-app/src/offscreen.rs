@@ -88,6 +88,9 @@ struct Offscreen<'a> {
     ground_gap: Option<crate::ground_gap::GroundGap>,
     spray: puddles::Spray,
     real_time: RealTime,
+    /// Steps of 1/60 s this step takes, and the next (a server behind its clock: over one).
+    step_ticks: u32,
+    next_ticks: u32,
     /// `OMSI_RECORD`: the film being written (see `record`).
     recorder: Option<record::Recorder>,
     /// What each stage of the steps took in all (s, see `frame_stages`; logged with
@@ -119,7 +122,8 @@ pub(crate) fn run_offscreen(
     // OMSI_PROFILE: the steps that took long (a stutter the window would show), by name
     let profile = omsi_cfg::flags::OMSI_PROFILE.is_set();
     let mut slow = 0usize;
-    for i in 0..run.total_frames {
+    let mut i = 0;
+    while i < run.total_frames {
         steps += 1;
         let t = std::time::Instant::now();
         let go_on = run.step(i)?;
@@ -131,6 +135,7 @@ pub(crate) fn run_offscreen(
         if !go_on {
             break;
         }
+        i += run.step_ticks as usize;
     }
     if profile {
         log::info!("profile: {slow} offscreen steps over 50 ms of {steps}");
@@ -271,6 +276,11 @@ fn steps_in(secs: f64) -> usize {
     (secs * omsi_sim::tick::RATE_HZ).round().max(1.0) as usize
 }
 
+/// Whether a beat every `secs` falls in the step `i` steps of 1/60 s in, `ticks` of them long.
+fn beat(i: usize, ticks: u32, secs: f64) -> bool {
+    i.next_multiple_of(steps_in(secs)) < i + ticks as usize
+}
+
 /// The offscreen loop's fixed steps kept to the clock when other games take part (a LAN
 /// session, the dedicated server): a step of `dt` every `dt` on the wall, the step's own work
 /// included. A whole step slept after each frame's work made a dedicated server's frames
@@ -293,15 +303,28 @@ impl RealTime {
 
     /// How long to wait at `now`, at the end of a step of `dt` seconds.
     pub(crate) fn wait(&mut self, now: Instant, dt: f32) -> std::time::Duration {
+        self.wait_taking(now, dt, 1).0
+    }
+
+    /// As `wait`, and how many steps of `dt` (`most` at most) the next step takes to catch up.
+    pub(crate) fn wait_taking(
+        &mut self,
+        now: Instant,
+        dt: f32,
+        most: u32,
+    ) -> (std::time::Duration, u32) {
         let dt = std::time::Duration::from_secs_f32(dt);
         let due = self.end.map(|e| e + dt).unwrap_or(now + dt);
+        let behind = now.saturating_duration_since(due).as_secs_f64() / dt.as_secs_f64();
+        let steps = 1 + (behind as u32).min(most.max(1) - 1);
+        let due = due + dt * (steps - 1);
         let due = if now > due + Self::BEHIND_MAX {
             now
         } else {
             due
         };
         self.end = Some(due);
-        due.saturating_duration_since(now)
+        (due.saturating_duration_since(now), steps)
     }
 }
 
@@ -400,5 +423,34 @@ mod tests {
         let (waits, _) = run(&stalled);
         let steady = |w: &Duration| (w.as_secs_f64() - 0.0283).abs() < 0.001;
         assert!(waits[51..].iter().all(steady), "{:?}", &waits[50..60]);
+    }
+
+    #[test]
+    fn a_server_behind_its_clock_takes_longer_steps_and_its_world_keeps_the_pace() {
+        // a step costs 20 ms and 8 ms more a tick: at 1/60 s a step its world ran at 60 %
+        let (mut now, mut pace, mut ticks) = (Instant::now(), RealTime::default(), 1u32);
+        let (t0, mut world, mut longest) = (now, 0.0, 0);
+        for _ in 0..600 {
+            now += Duration::from_millis(20 + 8 * ticks as u64);
+            world += ticks as f64 / 60.0;
+            let (wait, next) = pace.wait_taking(now, 1.0 / 60.0, 4);
+            now += wait;
+            longest = longest.max(next);
+            ticks = next;
+        }
+        let wall = (now - t0).as_secs_f64();
+        assert!((world / wall - 1.0).abs() < 0.05, "{world} s in {wall} s");
+        assert!((2..=4).contains(&longest), "{longest}");
+        // one that keeps up takes single steps
+        let mut pace = RealTime::default();
+        assert_eq!(pace.wait_taking(now, 1.0 / 60.0, 4).1, 1);
+        assert_eq!(pace.wait_taking(now + Duration::from_millis(20), 1.0 / 60.0, 4).1, 1);
+        // and what happens every two seconds still does, whatever the steps' lengths
+        let (mut i, mut beats) = (0, 0);
+        for ticks in (0..1000).map(|k| [1, 4, 3, 2][k % 4]) {
+            beats += super::beat(i, ticks, 2.0) as usize;
+            i += ticks as usize;
+        }
+        assert_eq!(beats, i.div_ceil(120));
     }
 }
