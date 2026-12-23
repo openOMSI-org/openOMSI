@@ -168,13 +168,15 @@ impl RigidBody {
         let mut accel_sum = Vec3::ZERO;
         self.wheel_impacts.clear();
         for _ in 0..substeps {
-            let pending = self.step_slice(h, drive_torque, brake, probe, ground);
+            let mut pending = self.step_slice(h, drive_torque, brake, probe, ground);
             accel_sum += pending.accel_body;
             // what a partner (the joint to a rear section) does to the speed is force on the
             // body too: a pusher's rear section pushes the front
             let before = self.velocity;
             // (a partner stands when the body does, in the same substep)
             self.stood = pending.stands;
+            // (closing the joint turned the body as well as shifting it)
+            pending.rotation = self.orientation;
             partner(self, h);
             let by_partner = self.velocity - before;
             if by_partner != Vec3::ZERO {

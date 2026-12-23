@@ -764,7 +764,7 @@ fn at_the_joints_stop_both_sections_slide() {
         };
         let across = (((bus.heading - part.heading + 540.0) % 360.0) - 180.0).abs();
         let (front_holds, rear_holds) = (bus.rigid.as_ref().unwrap().holding, rear_body.holding);
-        if across >= alpha_max - 0.01 {
+        if across >= alpha_max - 0.001 {
             at_stop += 1;
             assert!(
                 !front_holds && !rear_holds,

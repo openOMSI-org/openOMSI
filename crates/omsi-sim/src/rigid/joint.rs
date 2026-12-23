@@ -79,6 +79,7 @@ pub fn step_train(
     let mut accel_sum = Vec3::ZERO;
     let mut substeps = 0u32;
     let mut on_front = Vec3::ZERO;
+    let mut past_stop = false;
     front.step_with_partner(
         dt,
         front_drive_torque,
@@ -89,6 +90,7 @@ pub fn step_train(
         &mut |front: &mut RigidBody, substep: f32| {
             // where the substep before left the two bodies (both have moved by now), the joint
             // closed again before the rear section's forces are taken there
+            past_stop |= joint.past_alpha_stop(front, rear);
             joint.close(front, rear);
             // OMSI 2: the front's stand test decides for the train, on the rear section's
             // inputs from its slice before; the rear section stands as it decided just now
@@ -116,11 +118,12 @@ pub fn step_train(
         },
     );
     // and where the last substep left them: the frame ends with the joint closed
+    past_stop |= joint.past_alpha_stop(front, rear);
     joint.close(front, rear);
-    // OMSI 2: at the stop of the angle across both sections slide for the frame, they turn on
-    // their moments rather than following their wheels (as Omsi.exe drops the contact state of
-    // both)
-    if !rear.realistic && joint.at_alpha_stop(front, rear) {
+    // OMSI 2: pressed against the stop of the angle across, both sections slide for the frame:
+    // they turn on their moments rather than following their wheels (as Omsi.exe drops the
+    // contact state of both)
+    if past_stop && !rear.realistic {
         front.holding = false;
         rear.holding = false;
     }
@@ -307,13 +310,12 @@ impl Joint {
         [Some(roll_hold), alpha_stop, beta_stop]
     }
 
-    /// Whether a bus joint's angle across stands at its stop, as [`Joint::close`] leaves it
-    /// there (to within its rounding).
-    fn at_alpha_stop(&self, front: &RigidBody, rear: &RigidBody) -> bool {
-        const ROUNDING: f32 = 1e-4;
+    /// Whether a bus joint's angle across went past its stop, where [`Joint::close`] turns the
+    /// bodies back to it.
+    fn past_alpha_stop(&self, front: &RigidBody, rear: &RigidBody) -> bool {
         self.bus_joint()
             && self.character.is_some_and(|[alpha_max, ..]| {
-                angle_across(front, rear).abs() > alpha_max.abs().to_radians() - ROUNDING
+                angle_across(front, rear).abs() > alpha_max.abs().to_radians()
             })
     }
 
