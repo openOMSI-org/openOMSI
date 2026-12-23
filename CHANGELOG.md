@@ -187,6 +187,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   right one, a message says so, and raising the poles picks the wire of your direction where one is
   in reach. AI trolleybuses that end up on the wire of the opposite direction stop and put their
   poles on the right one as well. Off by default; maps without the line behave as before.
+- **Online play: less delay between players on a busy dedicated server**: a server passes each
+  player's position on as it arrives, not once per step of its own simulation, and sends each
+  player one packet with what the others sent. Players far from each other get fewer positions and
+  none of each other's sounds. The other players' buses are shown with a delay that follows the
+  connection. A server runs its AI traffic and timetable buses only within 1.5 km of a player and
+  no longer reads the map's pictures: on Grand Paris-Moulon it starts in under a minute instead of
+  several. Online play moves to LAN protocol 21: players and servers need this version to play
+  together.
 
 ### Fixes
 
