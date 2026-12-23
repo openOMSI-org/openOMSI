@@ -186,7 +186,10 @@ fn picture(look: Look, wetness: f32, second: bool) -> (Vec<u8>, bool) {
         };
         let set = renderer.dry_shading.as_ref().expect("a dry set");
         if wetness > 0.0 {
-            let reflections = renderer.reflection_pass.as_ref();
+            let reflections = renderer
+                .reflection_pass
+                .as_ref()
+                .and_then(|r| r.get(&renderer.device));
             set.make_rainy_now(&renderer.device, full, look, false);
             if let Some(full) = reflections {
                 set.make_rainy_now(&renderer.device, full, look, true);

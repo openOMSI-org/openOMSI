@@ -266,7 +266,9 @@ impl Renderer {
             && scene.materials.iter().any(|m| m.uniform.params2[2] > 0.0)
             && debug_view() == 0.0
             && !env.no_puddle_reflections;
-        let reflection_frame = !enhanced && puddles_wanted && self.reflection_pass.is_some();
+        // (asked for by every classic picture, so that it is there when the rain comes)
+        let reflection_frame =
+            !enhanced && with_overlays && self.reflections().is_some() && puddles_wanted;
         let masked_frame = enhanced || reflection_frame;
         // (the classic picture with the puddles' reflections has its films drawn on its own
         // HDR target and copied from there: the window takes it straight from its present)

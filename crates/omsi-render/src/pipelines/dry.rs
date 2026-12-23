@@ -42,15 +42,15 @@ impl Look {
 }
 
 #[derive(Default)]
-struct Set {
+pub(crate) struct Set {
     asked: AtomicBool,
-    made: Arc<OnceLock<PassPipelines>>,
+    pub(crate) made: Arc<OnceLock<PassPipelines>>,
 }
 
 impl Set {
     /// `job` makes the thread's work, only once: its copies of every pipeline cost a few
     /// microseconds, and several passes of each view ask.
-    fn get<J>(&self, job: impl FnOnce() -> J) -> Option<&PassPipelines>
+    pub(crate) fn get<J>(&self, job: impl FnOnce() -> J) -> Option<&PassPipelines>
     where
         J: FnOnce() -> Option<PassPipelines> + Send + 'static,
     {
@@ -58,7 +58,7 @@ impl Set {
         if !cfg!(test) && !self.asked.swap(true, Ordering::Relaxed) {
             let (made, make) = (self.made.clone(), job());
             let thread = std::thread::Builder::new()
-                .name("renderer dry shading".into())
+                .name("renderer later shading".into())
                 .stack_size(STACK)
                 .spawn(move || {
                     omsi_cfg::par::lower_thread_priority();
@@ -67,7 +67,7 @@ impl Set {
                     }
                 });
             if let Err(e) = thread {
-                log::warn!("renderer: no thread for the dry weather's shading: {e}");
+                log::warn!("renderer: no thread for a later shading: {e}");
             }
         }
         self.made.get()

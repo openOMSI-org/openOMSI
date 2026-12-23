@@ -1253,7 +1253,7 @@ fn terrain_paint_fast_path_preserves_composition() {
                 fn pass(renderer: &mut Renderer, target: u8) -> &mut PassPipelines {
                     match target {
                         0 => renderer.hdr_pass.as_mut().unwrap(),
-                        2 => renderer.reflection_pass.as_mut().unwrap(),
+                        2 => renderer.reflection_pass.as_mut().unwrap().made_mut(),
                         _ => &mut renderer.pass,
                     }
                 }

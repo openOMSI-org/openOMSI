@@ -94,6 +94,10 @@ impl Renderer {
         options: RenderOptions,
     ) -> Result<Opened> {
         let info = adapter.get_info();
+        let options = RenderOptions {
+            in_window: surface.is_some(),
+            ..options
+        };
         let asked_options = options;
         // test hooks for an adapter that cannot be opened: an error, or wgpu going down
         #[cfg(feature = "test-hooks")]

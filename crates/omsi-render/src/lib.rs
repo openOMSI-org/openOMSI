@@ -161,8 +161,8 @@ pub struct Renderer {
     dry_shading: Option<pipelines::dry::DryShading>,
     /// Enhanced colour/mask without desktop ray-reflection surface attachments.
     hdr_eye_pass: Option<PassPipelines>,
-    eye_pipeline_kit: Option<pipelines::passes::EyePipelineKit>,
-    reflection_pass: Option<PassPipelines>,
+    eye_pipeline_kit: Option<pipelines::passes::OwnedPassKit>,
+    reflection_pass: Option<pipelines::passes::ReflectionPass>,
     overlay_pipeline: wgpu::RenderPipeline,
     overlay_layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
@@ -460,6 +460,8 @@ pub struct RenderOptions {
     pub puddle_reflections: bool,
     /// Phones' light mode: a lower smallest render scale, cheaper blended surfaces and upscale.
     pub light: bool,
+    /// Drawn in a window: what it can start without is made on a thread. Set by `open_on`.
+    pub in_window: bool,
     pub max_scene: Option<(u32, u32)>,
     pub detailed_trees: bool,
     /// Vanilla and Vanilla+: the sun's glow (OMSI 2's *Sun glow*, options.cfg `[sunglow]`;
@@ -506,6 +508,7 @@ impl Default for RenderOptions {
             ray_tracing: false,
             rt_gi: false,
             street_light: None,
+            in_window: false,
             light_shadows: 1,
             cloud_shadows: false,
             light_glow: false,
@@ -674,10 +677,15 @@ impl Renderer {
     /// Desktop-only renderers never compile the headset variants.
     pub fn prepare_xr_eye_pipelines(&mut self) {
         if let Some(kit) = self.eye_pipeline_kit.take() {
-            let (pass, prefill) = kit.build(&self.device);
+            let (pass, prefill) = kit.build_eyes(&self.device);
             self.prepass_eye_pipelines = Some(prefill);
             self.hdr_eye_pass = Some(pass);
         }
+    }
+
+    /// The classic pass with the puddles' reflections, once it is made.
+    fn reflections(&self) -> Option<&PassPipelines> {
+        self.reflection_pass.as_ref()?.get(&self.device)
     }
 
     fn main_pass(&self, f: &passes::FrameCtx) -> &PassPipelines {
@@ -689,7 +697,7 @@ impl Renderer {
                 .unwrap();
         }
         let full = if f.reflection_frame {
-            self.reflection_pass.as_ref().unwrap()
+            self.reflections().unwrap()
         } else if f.enhanced {
             self.hdr_pass.as_ref().unwrap()
         } else {
