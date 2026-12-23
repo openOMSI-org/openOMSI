@@ -1007,6 +1007,22 @@ pub(crate) mod tests {
         assert!(!sim.departures[1].spawned, "made ready to run again");
     }
 
+    #[test]
+    fn a_waiting_bus_is_tried_again_sooner_where_traffic_follows_the_players() {
+        let mut sim = schedule();
+        let (world, mut traffic) = (no_world(), no_traffic());
+        tours(&mut sim, &[(36_000.0, "1", None)]);
+        let t = 36_000.5;
+        sim.queue_due(&world, &mut traffic, t, 1.0);
+        assert_eq!(sim.next_pending(), Some(0));
+        sim.settle(0, &Placed::Wait, t);
+        sim.queue_due(&world, &mut traffic, t + 6.0, 1.0);
+        assert!(sim.pending.is_empty(), "half a minute elsewhere");
+        traffic.live_within = Some(1500.0);
+        sim.queue_due(&world, &mut traffic, t + 7.0, 1.0);
+        assert_eq!(sim.next_pending(), Some(0));
+    }
+
     /// A trip that runs in from the map's edge to its first stop is not put out early on a
     /// layover at the start of its track: it comes at its departure time.
     #[test]

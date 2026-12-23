@@ -383,7 +383,13 @@ impl ScheduleSim {
         // tiles brought lanes, or half a minute went by: the waiting departures may be on
         // loaded ground now, and the routes that stopped short may go on
         let grew = traffic.lanes_generation != self.seen_generation;
-        if grew || day_time - self.last_retry >= 30.0 || day_time < self.last_retry {
+        // (traffic that lives near the players only: they move, so sooner)
+        let every = if traffic.live_within.is_some() {
+            5.0
+        } else {
+            30.0
+        };
+        if grew || day_time - self.last_retry >= every || day_time < self.last_retry {
             self.last_retry = day_time;
             for i in std::mem::take(&mut self.waiting) {
                 if !self.pending.contains(&i) {

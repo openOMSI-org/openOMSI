@@ -42,6 +42,9 @@ pub const UNSEEN_SCRIPT_RANGE: f64 = 150.0;
 /// driver's in a bus.
 pub const LAN_EYE_HEIGHT: f64 = 2.5;
 
+/// What is on the road stays this much farther out than `TrafficSim::live_within`.
+pub const LIVE_SLACK: f64 = 1.2;
+
 impl Viewer {
     /// A LAN player's view as the host can tell it (host): from the driver's seat of their
     /// vehicle at `pos`, facing its `heading` (degrees clockwise from north), as wide as the
@@ -77,6 +80,19 @@ impl Viewer {
             return occluded();
         }
         !self.frames(p, r) || occluded()
+    }
+
+    /// As [`Viewer::hides`] for a vehicle deep under the ground (`Traffic::hidden`).
+    pub fn hides_buried(
+        &self,
+        p: DVec3,
+        r: f64,
+        eye_under: impl FnOnce() -> bool,
+        occluded: impl FnOnce() -> bool,
+    ) -> bool {
+        let d = (p - self.pos).length();
+        // (a line of sight costs by the square of its length: none from out of the picture)
+        (d >= NEAR_HIDE && !self.frames(p, r)) || (!eye_under() && d > r && occluded())
     }
 
     /// The view of a camera at `position` looking along `forward`, with a vertical field of
@@ -219,6 +235,15 @@ impl TrafficSim {
             .all(|v| test(v))
     }
 
+    /// Whether traffic may be at `p` (see `live_within`, `slack` times as far out).
+    pub fn lives_at(&self, p: DVec3, slack: f64) -> bool {
+        self.live_within.is_none_or(|r| {
+            self.lan_centers
+                .iter()
+                .any(|c| (*c - p).truncate().length() < r * slack)
+        })
+    }
+
     /// How far the nearest one looking (the player's camera or a LAN player's eye) is from
     /// `p`, None when nobody looks.
     pub fn nearest_eye(&self, p: DVec3) -> Option<f64> {
@@ -280,6 +305,21 @@ mod tests {
     }
 
     #[test]
+    fn a_buried_vehicle_needs_no_line_of_sight_from_an_eye_out_of_range() {
+        let v = Viewer::lan_player(DVec3::ZERO, 0.0);
+        let never = || -> bool { panic!("asked from out of range") };
+        let above = || false;
+        // kilometres away, or behind the player beyond NEAR_HIDE: hidden, nothing asked
+        assert!(v.hides_buried(DVec3::new(0.0, 9000.0, -10.0), 2.5, never, never));
+        assert!(v.hides_buried(DVec3::new(0.0, -500.0, -10.0), 2.5, never, never));
+        // close by: only with the line of sight blocked, from an eye above the ground
+        let near = DVec3::new(0.0, 60.0, -10.0);
+        assert!(v.hides_buried(near, 2.5, above, || true));
+        assert!(!v.hides_buried(near, 2.5, above, || false));
+        assert!(!v.hides_buried(near, 2.5, || true, || true));
+    }
+
+    #[test]
     fn what_a_lan_player_sees_is_not_hidden_by_the_hosts_camera_far_away() {
         let random = super::super::setup::RandomTypes {
             types: Vec::new(),
@@ -323,5 +363,14 @@ mod tests {
         // and the host's own camera still counts where it looks
         t.viewer = Some(camera(DVec3::new(0.0, -500.0, 2.0), DVec3::Y));
         assert!(!t.unseen(down_the_road, 2.5, behind_a_house_from_the_bus));
+        // a dedicated server's traffic lives near its players only, wherever its camera is
+        let far = DVec3::new(0.0, 1600.0, 0.0);
+        assert!(t.lives_at(far, 1.0));
+        t.live_within = Some(1500.0);
+        t.lan_centers = vec![DVec3::ZERO];
+        assert!(t.lives_at(down_the_road, 1.0));
+        assert!(!t.lives_at(far, 1.0) && t.lives_at(far, LIVE_SLACK));
+        t.lan_centers.clear();
+        assert!(!t.lives_at(down_the_road, LIVE_SLACK));
     }
 }

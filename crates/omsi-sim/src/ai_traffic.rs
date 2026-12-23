@@ -406,6 +406,8 @@ pub struct TrafficSim {
     /// LAN play: where the other players look from (host): what they could see, the
     /// population may not be seen doing either (see `TrafficSim::unseen`).
     pub lan_eyes: Vec<Viewer>,
+    /// A dedicated server's traffic lives only this near a player (m; None: everywhere).
+    pub live_within: Option<f64>,
     /// Cars the last `tick` took off the road (their ids): their sounds and pictures are
     /// for the game to let go (see omsi-app's `Traffic::tick`).
     pub retired: Vec<u64>,
@@ -434,6 +436,9 @@ pub struct TrafficSim {
     pub scripts_due: bool,
     /// The step running now runs the scripts (see `scripts_due`).
     pub step_scripts: bool,
+    /// The scripts run at most this often (s; 0: every frame), with the time since.
+    pub scripts_every: f32,
+    scripts_waited: f32,
     /// How far this frame's picture is from the step before the last to the last (0..1).
     pub frame_alpha: f32,
     /// Every car's parts as they stood before the last step, by id (see `fixed_step`).

@@ -52,6 +52,16 @@ pub fn advance_fixed_clock(
     n as u32
 }
 
+/// Whether the scripts, last run `waited` s ago, run now at one run per `every` s.
+fn scripts_run(waited: &mut f32, every: f32) -> bool {
+    // (a hair under counts: three steps of 0.02 s are not quite 0.06 s)
+    if *waited + 1e-4 < every {
+        return false;
+    }
+    *waited = 0.0;
+    true
+}
+
 /// Where one part of a car stood after a step: position, heading, pitch and bank.
 pub type PartPose = (DVec3, f64, f32, f32);
 
@@ -79,7 +89,10 @@ impl TrafficSim {
             if k + 1 + OLDER_STEPS as u32 >= steps {
                 self.remember_poses();
             }
-            self.step_scripts = self.scripts_due && k + 1 == steps;
+            self.scripts_waited += SIM_DT;
+            self.step_scripts = self.scripts_due
+                && k + 1 == steps
+                && scripts_run(&mut self.scripts_waited, self.scripts_every);
             self.hear_horns();
             self.tick(SIM_DT, player);
             for (a, b) in split.iter_mut().zip(self.tick_split) {
@@ -323,6 +336,27 @@ mod tests {
                 .sum();
             assert_eq!(steps, 500, "{fps} fps");
         }
+    }
+
+    #[test]
+    fn scripts_with_a_period_run_once_in_that_many_steps() {
+        let (mut accum, mut waited, mut ran) = (0.0, 0.0f32, 0);
+        for _ in 0..360 {
+            let steps = advance_fixed_clock(
+                &mut accum,
+                1.0 / 60.0,
+                SIM_DT,
+                STEPS_PER_FRAME,
+                MAX_SIM_STEPS,
+            );
+            for k in 0..steps {
+                waited += SIM_DT;
+                ran += (k + 1 == steps && scripts_run(&mut waited, 0.06)) as u32;
+            }
+        }
+        assert_eq!(ran, 100);
+        // no period: whenever they are asked
+        assert!(scripts_run(&mut 0.02, 0.0));
     }
 
     #[test]
