@@ -1,5 +1,5 @@
 //! Far scenery's textures at the detail that can be seen from there. OMSI 2 loads a light copy
-//! of a house's texture (`name#low.dds`) while the house is far and the full one once it is
+//! of a house's texture (`name_#low.dds`) while the house is far and the full one once it is
 //! near ("low-res textures at great distance", on unless `[no_tex_low_high_switch]`). Few mods
 //! bring such copies, but every compressed texture carries its smaller levels: a texture only
 //! far tiles use goes up without the finest ones, and comes back whole as its tile nears.
