@@ -4,6 +4,7 @@
 
 use super::base64;
 use anyhow::{Result, bail};
+use std::io::Cursor;
 
 /// The most bytes of the PNG itself (the same as the public server list's icons, doubled).
 pub const LOGO_MAX_BYTES: usize = 32 * 1024;
@@ -32,6 +33,22 @@ pub fn check_logo(b64: &str) -> Result<(u32, u32)> {
     let h = u32::from_be_bytes([png[20], png[21], png[22], png[23]]);
     if w == 0 || h == 0 || w > LOGO_MAX_SIDE || h > LOGO_MAX_SIDE {
         bail!("The logo is too big");
+    }
+    // Decode the complete image. Checking only IHDR accepts fabricated headers with no
+    // image data; the decoder also checks the PNG chunk structure and image stream.
+    let decoder = png::Decoder::new(Cursor::new(&png));
+    let mut reader = decoder
+        .read_info()
+        .map_err(|_| anyhow::anyhow!("The logo is not a PNG picture"))?;
+    let buffer_size = reader
+        .output_buffer_size()
+        .ok_or_else(|| anyhow::anyhow!("The logo is not a PNG picture"))?;
+    let mut pixels = vec![0; buffer_size];
+    let info = reader
+        .next_frame(&mut pixels)
+        .map_err(|_| anyhow::anyhow!("The logo is not a PNG picture"))?;
+    if info.width != w || info.height != h {
+        bail!("The logo is not a PNG picture");
     }
     Ok((w, h))
 }

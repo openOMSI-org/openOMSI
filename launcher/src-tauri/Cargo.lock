@@ -3093,6 +3093,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "ed25519-dalek",
+ "png 0.18.1",
  "serde",
  "serde_json",
  "sha2 0.11.1",
