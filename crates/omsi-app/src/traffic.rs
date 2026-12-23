@@ -10,6 +10,7 @@ mod bus_hof;
 mod control;
 mod mirror;
 mod parked;
+mod police;
 mod population;
 mod setup;
 #[cfg(test)]
