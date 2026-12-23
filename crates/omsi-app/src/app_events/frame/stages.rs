@@ -177,7 +177,7 @@ impl frame_stages::Stage for WindowStage {
             WheelSurface => StageInfo { takes: &[], ..stage("wheel_surface", P::Sim, Role::Own, super::WheelSurfaceCx::READS, super::WheelSurfaceCx::WRITES, Profile::Key(K::WheelSurface)) },
             Photo => stage("photo", P::Ui, Role::Own, crate::photo::PhotoCx::READS, crate::photo::PhotoCx::WRITES, Profile::Key(K::Photo)),
             Ui => StageInfo { gives: &[Carry::VrNavDisplay], ..stage("ui", P::Ui, Role::Own, &[G::Menus, G::Player, G::Duty, G::People, G::Integrations, G::Input, G::World, G::Clock, G::Weather, G::Traffic, G::Net, G::Sound, G::View, G::Perf], &[G::Ui, G::Gfx, G::Menus], Profile::Inner) },
-            Lighting => StageInfo { takes: &[Carry::Time, Carry::Daylight], gives: &[Carry::Lighting], ..stage("lighting", P::Output, Role::Own, super::present::LightingCx::READS, super::present::LightingCx::WRITES, Profile::Key(K::Lighting)) },
+            Lighting => StageInfo { takes: &[Carry::Time, Carry::Daylight], gives: &[Carry::Lighting], ..stage("lighting", P::Output, Role::Own, &[G::Net, G::World, G::Clock, G::View], super::present::LightingCx::WRITES, Profile::Key(K::Lighting)) },
             TraceLook => StageInfo { takes: &[], ..stage("trace_look", P::Output, Role::Own, super::TraceLookCx::READS, super::TraceLookCx::WRITES, Profile::None) },
             Render => StageInfo { takes: &[Carry::Time, Carry::Lighting, Carry::VrNavDisplay], ..stage("render", P::Output, Role::Picture, &[G::Gfx, G::View, G::Ui, G::Input, G::Menus, G::Clock, G::World, G::Traffic, G::People, G::Duty, G::Net], &[G::Gfx, G::Perf, G::Integrations, G::Player], Profile::Inner) },
         }

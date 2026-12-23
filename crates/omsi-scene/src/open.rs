@@ -239,8 +239,6 @@ impl World {
             waiting_cabins: Mutex::new(HashMap::new()),
             tiles_generation: std::sync::atomic::AtomicU64::new(0),
             light_maps: Mutex::new(HashMap::new()),
-            light_maps_generation: std::sync::atomic::AtomicU64::new(0),
-            light_map_atlas: Mutex::new(None),
             parked_live: std::sync::atomic::AtomicUsize::new(0),
             parked_held: Mutex::new(Default::default()),
             parked_max: super::host::open_settings().max_parked,
@@ -253,6 +251,7 @@ impl World {
                 .collect(),
             signal_routes,
             particle_objects: Mutex::new(HashMap::new()),
+            particle_eye: Mutex::new(None),
             fonts: {
                 // (the fonts' sheets and the vehicles' bitmaps are read through it; a world
                 // opened by a test or a tool has not been through `run`)
@@ -270,6 +269,7 @@ impl World {
             spline_ends: Mutex::new(Default::default()),
             index: Mutex::new(None),
             tile_state: Mutex::new(HashMap::new()),
+            incoming_tile: Mutex::new(None),
             seeded: Mutex::new(Default::default()),
             gpu: Mutex::new(GpuCache::default()),
             missing: Mutex::new(Default::default()),

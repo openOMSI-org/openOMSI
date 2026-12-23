@@ -58,7 +58,7 @@ const CASES: [Change; 12] = [
 ];
 
 /// A wall of small quads, each with a material of its own (so a batch each, and the main
-/// pass in four bundles), one of them textured.
+/// pass in several bundles), one of them textured.
 struct Wall {
     scene: Scene,
     mesh: MeshId,
@@ -193,8 +193,8 @@ fn settle(r: &mut Renderer, w: &mut Wall, camera: &Camera, lighting: &Lighting, 
     picture(r, w, camera, lighting);
     assert_eq!(
         r.history.bundle_stats.get(),
-        (parts, 0),
-        "the first repeat records again to keep what it binds"
+        (0, parts),
+        "a repeated frame records nothing"
     );
 }
 
@@ -239,18 +239,12 @@ fn kept_bundles_draw_what_a_fresh_recording_draws() {
             Change::Nothing | Change::Move | Change::Mirror | Change::MirrorSteady => {
                 assert_eq!(recorded, 0, "{change:?}: nothing to record")
             }
-            // one draw more or less, or another texture or material in one: its part and
-            // those after it again, the ones before it kept
+            // one draw more or less, or another texture or material in one: its part again
+            // (two where a draw leaves one for another), those before and after it kept
             _ => assert!(
-                recorded >= 1,
-                "{change:?}: a changed part must be recorded again"
+                (1..=2).contains(&recorded),
+                "{change:?}: only the changed part must be recorded again, not {recorded}"
             ),
-        }
-        if matches!(change, Change::Add | Change::Texture) {
-            assert!(
-                reused >= 1,
-                "{change:?}: the parts before the change should be kept"
-            );
         }
         if matches!(
             change,

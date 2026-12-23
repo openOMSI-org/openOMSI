@@ -76,7 +76,21 @@ impl WiperField {
 pub(crate) struct DirtState {
     pub(crate) list: std::cell::RefCell<Vec<VehicleDirt>>,
     classic: std::cell::Cell<bool>,
+    /// The dirt's bytes the enhanced uniform holds: each view's are the same as a rule.
+    sent: std::cell::RefCell<Vec<u8>>,
 }
+
+impl DirtState {
+    /// The whole enhanced uniform was written, its dirt with it.
+    pub(crate) fn sent_whole(&self, u: &EnhancedUniform) {
+        let mut sent = self.sent.borrow_mut();
+        sent.clear();
+        sent.extend_from_slice(&bytemuck::bytes_of(u)[DIRT_AT..]);
+    }
+}
+
+/// Where the dirt starts in the enhanced uniform: it is the uniform's last part.
+const DIRT_AT: usize = std::mem::offset_of!(EnhancedUniform, dirt_n);
 
 /// One vehicle's road dirt as the picture lays it out.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -318,15 +332,14 @@ impl Renderer {
     /// `DIRT_VEHICLES_CLASSIC` of them); the rest of the uniform is the enhanced picture's.
     pub(crate) fn write_vehicle_dirt(&self, lighting: &Lighting, ro: DVec3) {
         let p = pack_all(&self.vehicle_dirt.list.borrow(), ro, dirt_weather(lighting));
-        let mut bytes =
-            Vec::with_capacity(16 * (2 + p.rows.len() + p.wipe.len() + p.grid.cells.len()));
+        let mut bytes = Vec::with_capacity(size_of::<EnhancedUniform>() - DIRT_AT);
         bytes.extend_from_slice(bytemuck::bytes_of(&p.n));
         bytes.extend_from_slice(bytemuck::cast_slice(&p.rows));
         bytes.extend_from_slice(bytemuck::cast_slice(&p.wipe));
         bytes.extend_from_slice(bytemuck::bytes_of(&p.grid.at));
         bytes.extend_from_slice(bytemuck::cast_slice(&p.grid.cells));
-        let at = std::mem::offset_of!(EnhancedUniform, dirt_n) as u64;
-        self.queue.write_buffer(&self.tone.enh_buf, at, &bytes);
+        let sent = &self.vehicle_dirt.sent;
+        self.write_changed(&self.tone.enh_buf, DIRT_AT as u64, &bytes, sent);
     }
 }
 

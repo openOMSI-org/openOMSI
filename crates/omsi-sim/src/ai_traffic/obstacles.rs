@@ -354,11 +354,12 @@ impl TrafficSim {
         }
         let hw = car.half_width as f64;
         let mut d = st.front + 0.2;
-        let mut p3 = st.way_point(&self.net, d);
+        let way = st.way(&self.net);
+        let mut p3 = way.point(d);
         while d <= reach {
             // (finer close by, where the gap matters)
             let step = if d < st.front + 20.0 { 0.75 } else { 1.5 };
-            let q3 = st.way_point(&self.net, d + step);
+            let q3 = way.point(d + step);
             let (p, q) = (p3.truncate(), q3.truncate());
             let dir = (q - p).normalize_or_zero();
             let across = DVec2::new(dir.y, -dir.x);
@@ -656,6 +657,7 @@ impl TrafficSim {
         let (bus, touching) = (centre, (half_w + half_width) as f64);
         let centre = centre + (right * (out * widen * 0.5)).extend(0.0);
         let half_w = half_w + (widen * 0.5) as f32;
+        let way = st.way(&self.net);
         let own = player.0 == self.player.map_or(DVec3::NAN, |p| p.0);
         let horizon = if self.player_priority {
             5.0
@@ -664,7 +666,7 @@ impl TrafficSim {
         } else {
             1.5
         };
-        let way_dir = (st.way_point(&self.net, 3.0) - st.way_point(&self.net, 0.0)).truncate();
+        let way_dir = (way.point(3.0) - way.point(0.0)).truncate();
         let ahead = player_reach_ahead(half_len, speed, horizon, fwd, way_dir);
         let behind = half_len as f64 + ((-speed).max(0.0) * horizon) as f64;
         let wide = (half_w + half_width + 0.35) as f64;
@@ -691,7 +693,7 @@ impl TrafficSim {
         let mut d = 0.0f32;
         let mut step = 1.5f32;
         while d <= st.front + look {
-            let p = st.way_point(&self.net, d.max(0.0));
+            let p = way.point(d.max(0.0));
             if inside(p) {
                 // where between the samples the way enters the box: the gap to a standing bus
                 // used to come in steps of a metre and a half (and up to that much too long,
@@ -700,17 +702,15 @@ impl TrafficSim {
                 if d > 0.0 {
                     for _ in 0..5 {
                         let mid = 0.5 * (lo + hi);
-                        if inside(st.way_point(&self.net, mid)) {
+                        if inside(way.point(mid)) {
                             hi = mid;
                         } else {
                             lo = mid;
                         }
                     }
                 }
-                let q = st.way_point(&self.net, hi + 1.0);
-                let dir = (q - st.way_point(&self.net, hi))
-                    .truncate()
-                    .normalize_or_zero();
+                let q = way.point(hi + 1.0);
+                let dir = (q - way.point(hi)).truncate().normalize_or_zero();
                 let along = (fwd.dot(dir) as f32 * speed).max(0.0);
                 return Some(Lead {
                     gap: (hi - st.front).max(0.0),

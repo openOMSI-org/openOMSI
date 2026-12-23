@@ -4815,7 +4815,7 @@
 "Scan a QR code from another phone instead": "სანაცვლოდ QR კოდის სკანირება სხვა ტელეფონიდან"
 
 "Lower texture quality to save video memory": "ტექსტურების ხარისხის შემცირება ვიდეომეხსიერების დასაზოგად"
-"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "ჩართული: როცა ვიდეობარათს მეხსიერება აკლდება, ტექსტურები ბუნდოვანი ხდება ადგილის გასათავისუფლებლად. ჩართვამ შეიძლება სუსტ ვიდეობარათებზე ვიდეომეხსიერების ამოწურვა აიცილოს, ბუნდოვანი ტექსტურების ფასად. გამორთული: ტექსტურები ყოველთვის სრულ ხარისხს ინარჩუნებს."
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures near you always keep their full quality; only those far away are made smaller when the card is full.": "ჩართული: როცა ვიდეობარათს მეხსიერება აკლდება, ტექსტურები ბუნდოვანი ხდება ადგილის გასათავისუფლებლად. ჩართვამ შეიძლება სუსტ ვიდეობარათებზე ვიდეომეხსიერების ამოწურვა აიცილოს, ბუნდოვანი ტექსტურების ფასად. გამორთული: ახლომდებარე ტექსტურები ყოველთვის სრულ ხარისხს ინარჩუნებს; როცა ბარათი სავსეა, მხოლოდ შორეული მცირდება."
 "Community photo by: \"{author}\"": "საზოგადოების ფოტო: „{author}“"
 "Passenger compartment to 20 °C": "სამგზავრო სალონი 20 °C-ზე"
 "Wave to other drivers": "სხვა მძღოლებისთვის ხელის დაქნევა"

@@ -1,3 +1,4 @@
+use super::*;
 use std::{borrow::Cow, collections::HashMap};
 
 const NOTICE_KEYS: &[&str] = &[
@@ -148,6 +149,148 @@ pub(super) fn translated_chat_line(line: &str, lookup: impl Fn(&str) -> Option<S
     translated
         .map(|text| format!("* {text}"))
         .unwrap_or_else(|| line.into())
+}
+
+impl Ui {
+    /// The chat, top left under the notes, as Roblox has it (from the fourth note on they ran
+    /// into it).
+    pub(super) fn draw_chat(
+        &mut self,
+        r: &Renderer,
+        scene: &mut Scene,
+        f: &Frame,
+        s: f32,
+        dt: f32,
+        notes_bottom: f32,
+    ) {
+        let Some(c) = f.chat.as_ref().filter(|_| !self.chat.hidden) else {
+            self.chat.hovered = false;
+            self.chat.rect = [0.0; 4];
+            return;
+        };
+        // (its own size on top of the interface's: Ctrl + the wheel over it)
+        let s = s * f.chat_size.clamp(0.5, 3.0);
+        let px = (17.0 * s) as u32;
+        let lh = px as f32 * 1.35;
+        let x0 = 14.0 * s;
+        let y0 = (96.0 * s).max(notes_bottom + 10.0 * s);
+        let width = (460.0 * s).min(f.width * 0.6);
+        let open = c.typing.is_some();
+        let n = c.lines.len();
+        let end = n.saturating_sub(if open || self.chat.hovered {
+            self.chat.scroll
+        } else {
+            0
+        });
+        let box_h = lh * CHAT_SHOWN as f32 + lh * 1.6;
+        self.chat.rect = [x0 - 6.0 * s, y0 - 6.0 * s, x0 + width, y0 + box_h];
+        self.chat.hovered = self.chat.contains(f.cursor.0, f.cursor.1);
+        let show_box = open || self.chat.hovered;
+        // the lines, newest at the bottom of the history area; a line too long for the box
+        // goes on in rows under it, indented (the oldest line shown may lose its first rows)
+        let indent = 14.0 * s;
+        let mut rows: Vec<(f32, String, [u8; 4])> = Vec::new();
+        {
+            let tc = &self.text;
+            let measure = |t: &str| tc.width_raw(t, px as f32);
+            let language = omsi_ui::i18n::language();
+            let mut i = end;
+            while i > 0 && rows.len() < CHAT_SHOWN {
+                i -= 1;
+                let line = &c.lines[i];
+                let color = if line.starts_with("* ") {
+                    [255, 226, 140, 230]
+                } else {
+                    [255, 255, 255, 230]
+                };
+                let line = self.chat.translations.line(line, &language, |key| {
+                    crate::_rust_i18n_try_translate(&language, key).map(|text| text.into_owned())
+                });
+                for (k, t) in wrap_rows(line.as_ref(), width, indent, &measure)
+                    .into_iter()
+                    .enumerate()
+                    .rev()
+                {
+                    if rows.len() == CHAT_SHOWN {
+                        break;
+                    }
+                    rows.push((if k == 0 { 0.0 } else { indent }, t, color));
+                }
+            }
+            rows.reverse();
+        }
+        let mut y = y0 + lh * (CHAT_SHOWN - rows.len()) as f32;
+        for (dx, text, color) in rows {
+            let l = self.text.label_raw(r, scene, &text, px, color);
+            scene
+                .overlays
+                .push((l.tex, [x0 + dx, y, x0 + dx + l.w as f32, y + l.h as f32]));
+            y += lh;
+        }
+        if show_box {
+            // the input box: shown when the cursor is over the chat or it is typed into
+            let by = y0 + lh * CHAT_SHOWN as f32 + lh * 0.2;
+            let bh = lh * 1.25;
+            self.hud_card(
+                r,
+                scene,
+                [x0 - 4.0 * s, by, x0 + width, by + bh],
+                bh * 0.5,
+                self.text.backdrop,
+                s,
+            );
+            self.chat.caret_t += dt;
+            let caret = if open && (self.chat.caret_t % 1.0) < 0.55 {
+                "|"
+            } else {
+                ""
+            };
+            let (text, color) = match c.typing {
+                Some(t) => (format!("{t}{caret}"), hud::text(self.hud.ink)),
+                None => match &c.open_key {
+                    Some(k) => (
+                        format!("Click here or press {} to chat", k),
+                        hud::text(self.hud.dim),
+                    ),
+                    // chat_open unbound: no "(unbound)" in the hint
+                    None => ("Click here to chat".to_string(), hud::text(self.hud.dim)),
+                },
+            };
+            let text = clip_left(&self.text, &text, px as f32, width - 10.0 * s);
+            let l = self.text.label(r, scene, &text, px, color);
+            let ty = by + (bh - l.h as f32) * 0.5;
+            scene.overlays.push((
+                l.tex,
+                [x0 + 2.0 * s, ty, x0 + 2.0 * s + l.w as f32, ty + l.h as f32],
+            ));
+            if self.chat.scroll > 0 && (open || self.chat.hovered) {
+                let m = self.text.label(
+                    r,
+                    scene,
+                    &omsi_ui::tr("{n} newer below").replace("{n}", &self.chat.scroll.to_string()),
+                    (11.0 * s) as u32,
+                    [200, 200, 200, 200],
+                );
+                scene.overlays.push((
+                    m.tex,
+                    [x0 + width - m.w as f32, by - m.h as f32, x0 + width, by],
+                ));
+            }
+        }
+        if let Some(e) = c.error {
+            let l = self.text.label(
+                r,
+                scene,
+                &format!("{}: {}", omsi_ui::tr("Not sent"), omsi_ui::tr(e)),
+                (12.0 * s) as u32,
+                [255, 150, 150, 220],
+            );
+            let ey = y0 + box_h;
+            scene
+                .overlays
+                .push((l.tex, [x0, ey, x0 + l.w as f32, ey + l.h as f32]));
+        }
+    }
 }
 
 #[cfg(test)]
