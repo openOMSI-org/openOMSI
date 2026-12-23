@@ -182,7 +182,7 @@ impl ApplicationHandler for App {
             WindowEvent::Focused(true) => {
                 self.input.window_focused = true;
                 if let Some(ctl) = self.input.controllers.as_mut() {
-                    ctl.set_focus(true);
+                    ctl.window_focus(true, self.settings.ctrl_background);
                 }
                 self.input_back();
             }

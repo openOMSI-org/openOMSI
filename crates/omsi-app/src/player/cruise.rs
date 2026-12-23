@@ -15,22 +15,33 @@ impl Cruise {
         Cruise { kmh, integral: 0.0 }
     }
 
-    /// A little above the speed the bus only rolls: the engine brake and the retarder do
-    /// their part.
+    /// One continuous demand drives both pedals: positive is throttle, negative is
+    /// brake, and it passes through zero at the target speed. The throttle therefore
+    /// feathers down as the bus reaches the target instead of being cut there and
+    /// stamped back on a moment later, which rocked the bus (#5008). The brake only
+    /// engages once the demand is clearly negative, growing from zero at that point,
+    /// so an overspeed is eased rather than braked against in one frame, and the
+    /// engine brake and the retarder do the rest.
     pub(crate) fn pedals(&mut self, kmh: f32, dt: f32) -> (f32, f32) {
         if !kmh.is_finite() || !dt.is_finite() || dt <= 0.0 {
             return (0.0, 0.0);
         }
         let err = self.kmh - kmh;
-        let pedal = |integral: f32| 0.08 * err + 0.03 * integral;
-        let integral = (self.integral + err * dt).clamp(-10.0, 30.0);
-        // (at full throttle a larger sum would only be the overshoot to come)
-        if err < 0.0 || pedal(integral) < 1.0 {
-            self.integral = integral;
+        self.integral = (self.integral + err * dt).clamp(-10.0, 30.0);
+        let mut u = 0.08 * err + 0.03 * self.integral;
+        // Anti-windup: while the throttle is already saturated, do not pile up more
+        // integral, or the bus keeps full throttle well past the target afterwards.
+        if u > 1.0 && err > 0.0 {
+            self.integral -= err * dt;
+            u = 0.08 * err + 0.03 * self.integral;
         }
-        // Let go over 1 km/h above the set speed: cut at once, the throttle went on and off.
-        let throttle = pedal(self.integral).clamp(0.0, 1.0) * (1.0 + err).clamp(0.0, 1.0);
-        (throttle, (-(err + 1.5) * 0.05).clamp(0.0, 0.4))
+        let throttle = u.clamp(0.0, 1.0);
+        let brake = if u < 0.0 {
+            ((-u - 0.05) * 0.5).clamp(0.0, 0.4)
+        } else {
+            0.0
+        };
+        (throttle, brake)
     }
 
     pub(crate) fn overridden(&mut self) {

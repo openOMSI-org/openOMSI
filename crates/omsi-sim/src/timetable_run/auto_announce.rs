@@ -60,9 +60,9 @@ struct Want {
     at_stop: bool,
     /// The line's start recording (see [`AutoAnnounce::park`]): once played, its route is noted.
     start: bool,
-    /// The recordings the vehicle had played when the key was last pressed for this entry
-    /// without a sign of being heard: one played since (a script that plays a frame later, or
-    /// on the key's release) means it was, and it is not pressed again.
+    /// The recordings the vehicle had played ([`Ibis::fresh_recordings`]) when the key was last
+    /// pressed for this entry without a sign of being heard: one played since (a script that
+    /// plays a frame later) means it was, and it is not pressed again.
     recordings: Option<u64>,
 }
 
@@ -385,7 +385,7 @@ impl AutoAnnounce {
         }
         if want
             .recordings
-            .is_some_and(|before| bus.recordings() > before)
+            .is_some_and(|before| bus.fresh_recordings() > before)
         {
             // (the last press was heard after all: its recording came after it)
             self.played(bus, want);
@@ -425,12 +425,12 @@ impl AutoAnnounce {
         if target - at < 1.5 {
             // (the press itself steps on by one, and plays: heard where the counter moved or a
             // recording was played, whichever the script does)
-            let before = bus.recordings();
+            let (before, fresh) = (bus.recordings(), bus.fresh_recordings());
             if self.press(bus, "IBIS_vor", now) || bus.recordings() > before {
                 self.played(bus, want);
             } else {
                 // (not heard: tried again after a second, unless its recording comes first)
-                want.recordings = Some(before);
+                want.recordings = Some(fresh);
                 self.want = Some(want);
             }
             return;
@@ -538,6 +538,11 @@ trait Ibis {
     fn trigger(&mut self, name: &str) -> bool;
     /// The recordings (`(T.F.…)` triggers) the scripts played so far.
     fn recordings(&self) -> u64;
+    /// The same without the triggers that repeat themselves, as an indicator's does in every
+    /// frame it is on: one of those after a press does not mean the press was heard (#4959).
+    fn fresh_recordings(&self) -> u64 {
+        self.recordings()
+    }
     /// How far the bus has moved from `from` (m) and how fast it goes (km/h): what the
     /// departure announcement is timed by (#1289). None where the bus has no body to measure
     /// (an ibox, a bus without a model): the grace decides then.
@@ -556,7 +561,11 @@ impl Ibis for VehicleInstance {
     }
 
     fn recordings(&self) -> u64 {
-        self.host.file_triggers_fired
+        self.host.file_triggers.fired
+    }
+
+    fn fresh_recordings(&self) -> u64 {
+        self.host.file_triggers.fresh
     }
 
     fn past_stop(&self, from: glam::DVec3) -> (Option<f32>, f32) {

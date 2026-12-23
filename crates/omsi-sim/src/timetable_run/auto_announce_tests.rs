@@ -579,3 +579,55 @@ fn jinhe_city_g91_advances_through_every_stop_on_plain_ibis_vor() {
         now += 5.0;
     }
 }
+
+/// The bus pulls out of a stop with the IBIS at entry 4 and its indicator's sound entry fired
+/// in every frame, as the Jiangjin buses do (#4959): the IBIS takes presses from `heard_at`
+/// (s), and a `late` one plays at the next frame and keeps its counter. Its counter and how
+/// often the next stop's recording played, 8 s later.
+fn departure_with_indicator(heard_at: f64, late: bool) -> (Option<f32>, usize) {
+    use omsi_script::Host;
+
+    let steps = "{trigger:IBIS_vor}\n(L.L.IBIS_ready) 0 >\n{if}\n\
+        (L.L.IBIS_busstop) 1 + (S.L.IBIS_busstop)\n\"next.wav\" (T.F.ev_IBIS_Ansagen)\n\
+        {endif}\n{end}\n";
+    let keeps = "{trigger:IBIS_vor}\n(L.L.IBIS_ready) (S.L.IBIS_pending)\n{end}\n";
+    let script = if late { keeps } else { steps };
+    let vars = "IBIS_RouteIndex\nIBIS_busstop\nIBIS_ready\nIBIS_pending\n";
+    let mut bus = crate::timetable_run::tests::script_test_vehicle(script, vars, "");
+    bus.set_var("IBIS_busstop", 4.0);
+    let mut a = AutoAnnounce::new();
+    a.at_stop = Some(false);
+    a.left(&bus, LAYOUT, 0.0);
+    let mut plays = 0;
+    for f in 0..8 * 60 {
+        let now = f as f64 / 60.0;
+        bus.host.clock.run_time = now;
+        bus.host.fired_file_triggers.clear();
+        bus.set_var("IBIS_ready", if now >= heard_at { 1.0 } else { 0.0 });
+        bus.host.sound_trigger_file("Left_trigger", "0.wav");
+        if bus.var("IBIS_pending") == Some(1.0) {
+            bus.set_var("IBIS_pending", 0.0);
+            bus.host.sound_trigger_file("ev_IBIS_Ansagen", "next.wav");
+        }
+        a.press_step(&mut bus, now);
+        a.watch_step(&mut bus, now);
+        plays += bus
+            .host
+            .fired_file_triggers
+            .iter()
+            .filter(|(name, _)| name == "ev_IBIS_Ansagen")
+            .count();
+    }
+    (bus.var("IBIS_busstop"), plays)
+}
+
+#[test]
+fn an_indicator_is_not_taken_for_the_next_stop_recording() {
+    assert_eq!(departure_with_indicator(0.0, false), (Some(5.0), 1));
+    // (the first press, 4 s after leaving, is not taken: tried again, not given up because
+    // the indicator sounded after it)
+    assert_eq!(departure_with_indicator(5.5, false), (Some(5.0), 1));
+    // (a recording a frame after the press is still told from the indicator: played once)
+    assert_eq!(departure_with_indicator(0.0, true), (Some(4.0), 1));
+    assert_eq!(departure_with_indicator(5.5, true), (Some(4.0), 1));
+}

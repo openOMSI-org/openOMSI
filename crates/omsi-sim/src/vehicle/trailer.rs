@@ -102,6 +102,8 @@ pub struct TrailerPart {
     /// What the part's swing on its springs adds to that this frame (N, down; see
     /// `joint_jolt`): a bump under its axle reaches the part in front through the joint.
     pub(super) joint_jolt: f32,
+    /// How much its tyres' push lightens that load (N per N; see `joint_lever`).
+    pub(super) joint_lever: f32,
     /// Whether the part hangs on the vehicle's own coupling the right way round, the only
     /// joint that hands the front body a load (`joint_load`) and a jolt: also a part whose
     /// centre of gravity stands over or behind its axle, which lays no weight on it but
@@ -259,6 +261,23 @@ pub(super) fn joint_load(def: &omsi_vehicle::Vehicle, coupling_y: f32) -> f32 {
     let weight = def.mass_kg().max(0.0) * 9.81;
     let cog_y = def.cog.map(|c| c[1]).unwrap_or(0.0);
     (weight * (cog_y - axle.long) / (coupling_y - axle.long)).clamp(0.0, weight * 0.5)
+}
+
+/// How much the load a road part on a single axle hangs on its coupling lightens (N) for
+/// every newton its tyres push it forward (down for a pull back, its brakes): the push at
+/// the road and the joint's hold above it turn the part about its axle, the joint's height
+/// over the road over its distance ahead of the axle. Omsi.exe's ball joint between bodies
+/// of their own lifts as a pusher's driven rear axle pulls away (#4936). Zero for a part
+/// that stands on more axles or on rails.
+pub(super) fn joint_lever(def: &omsi_vehicle::Vehicle, coupling: Vec3) -> f32 {
+    let [axle] = def.axles.as_slice() else {
+        return 0.0;
+    };
+    let arm = coupling.y - axle.long;
+    if def.is_rail() || arm <= 0.5 {
+        return 0.0;
+    }
+    (coupling.z / arm).clamp(0.0, 0.5)
 }
 
 /// How much more (N, down; less when negative) a road part on a single axle presses on its
@@ -579,6 +598,11 @@ impl TrailerPart {
             axle_z: None,
             axle_vz: 0.0,
             joint_jolt: 0.0,
+            joint_lever: if joint == 0 && !reversed {
+                joint_lever(&ty.def, coupling_front)
+            } else {
+                0.0
+            },
             drive_spin: 0.0,
             drive_slipping: false,
             rail_bogies: None,

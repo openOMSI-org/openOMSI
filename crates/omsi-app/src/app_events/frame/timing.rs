@@ -211,6 +211,16 @@ impl App {
         }
     }
 
+    pub(super) fn frame_limit(&self) -> u32 {
+        if self.optimiser_holds_frame_rate() {
+            1000
+        } else {
+            omsi_cfg::flags::OMSI_MAX_FPS
+                .parse::<u32>()
+                .unwrap_or_else(|| crate::platform::frame_limit(self.settings.max_fps))
+        }
+    }
+
     /// Five seconds of frames are in: the render scale, and what goes when it is not enough.
     fn governor_reading(&mut self) {
         let fps = self.perf.governor.1 as f32 / self.perf.governor.0;
@@ -219,13 +229,7 @@ impl App {
         // (once two readings fall short of the limit, they stay so for the drive)
         if self.perf.under_limit < 2 {
             // (the limit `frame_pace` keeps to)
-            let limit = if self.optimiser_holds_frame_rate() {
-                0
-            } else {
-                omsi_cfg::flags::OMSI_MAX_FPS
-                    .parse::<u32>()
-                    .unwrap_or(self.settings.max_fps)
-            };
+            let limit = self.frame_limit();
             let short = (1..1000).contains(&limit) && fps < limit as f32 * 0.95;
             self.perf.under_limit = if short { self.perf.under_limit + 1 } else { 0 };
         }

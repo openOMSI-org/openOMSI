@@ -1670,13 +1670,10 @@ impl TrafficSim {
         }
         // Full drivetrain scripts read the ordinary pedals even under AI control. Leaving
         // them at zero keeps fuel injection and the loaded engine sounds at idle.
+        let (throttle, brake) = model::script_pedals(&car.state);
         car.vehicle.set_controls(crate::Controls {
-            throttle: (car.state.cmd / car.state.accel.max(0.1)).clamp(0.0, 1.0),
-            brake: if car.state.held && car.state.speed < 0.3 {
-                1.0
-            } else {
-                (-car.state.cmd / car.state.decel.max(0.5)).clamp(0.0, 1.0)
-            },
+            throttle,
+            brake,
             ..Default::default()
         });
         // An emergency vehicle on an active drive is told `TrafficPriorityWarningNeeded`

@@ -17,6 +17,7 @@ fn a_towed_part_rolling_free_through_a_bend_gains_no_speed() {
         rolling: 0.0,
         load: 60000.0,
         joint_load: 6000.0,
+        lever: 0.0,
         spin: 0.0,
         slipping: false,
         inertia_inv: DEFAULT_INERTIA_INV,
