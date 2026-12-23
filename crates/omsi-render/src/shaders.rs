@@ -274,7 +274,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (167729, 15140803092037980298)
+            (167736, 11725343678392207056)
         );
     }
 
@@ -467,6 +467,7 @@ mod tests {
     /// And the LAMPS override: no lamps' code for the Enhanced surfaces none reaches.
     /// And the SNOW override: no snow code in the rain's pipelines.
     /// And puddles that mirror the street, one-material cars' windows as glass.
+    /// And the defroster on the classic pictures' snow (#4965).
     /// And no condensation on the instruments' glass behind the windscreen (#4691).
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
@@ -476,10 +477,10 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (195469, 12878521747020242855));
+        assert_eq!((scene.len(), fnv1a(&scene)), (196259, 14643760566315471536));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (167729, 15140803092037980298)
+            (167736, 11725343678392207056)
         );
     }
 }

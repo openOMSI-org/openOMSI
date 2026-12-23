@@ -2172,7 +2172,7 @@ mod coplanar;
 mod dry_shading;
 mod fog;
 mod fsr;
-mod headlamp_span;
+mod glare_sight;
 mod instance_layout;
 mod lamp_shadows;
 mod late_motion;
@@ -2191,7 +2191,7 @@ mod rebuild;
 mod snow_track_field;
 mod sun_glow;
 mod transparency;
-mod tree_crown;
+mod tree_crowns;
 mod vanilla_lighting;
 
 mod xr_culling;

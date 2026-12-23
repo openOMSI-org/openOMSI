@@ -887,6 +887,10 @@ impl PeopleSim {
             if let State::Pax(x) = &self.people[i].state {
                 let (at, h, stop) = (x.pos, x.yaw.to_degrees(), x.stop);
                 self.release(i);
+                // (or the stop sends the next one under the bus every frame, #4952)
+                if let Some(s) = stop.and_then(|s| self.stops.get_mut(&s)) {
+                    s.clock_ms = 0.0;
+                }
                 let world = None::<&dyn World>;
                 let _ = world;
                 self.walk_street_plain(i, at, h, stop, &mut gone);

@@ -149,6 +149,18 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **The MileZero volume slider in the game answers where it is drawn**, also with the interface moved to a
   part of the window.
+- **The cab is no longer pitch dark under a street lamp in Vanilla and Vanilla+**: since 0.3.58
+  a pole's lamp was taken for a vehicle's headlight there, so it no longer lit the inside of the
+  bus and lit the road a second time. Both are as they were in 0.3.57.
+- **Cruise control holds the speed without pumping the throttle**
+  ([#5008](https://github.com/openOMSI-org/openOMSI/issues/5008)).
+- **AI cars no longer circle a roundabout for ever**: a car does not turn back onto a lane it has
+  just driven while another way is open, and where the ways on are equally empty it draws one
+  instead of always taking the first
+  ([#5067](https://github.com/openOMSI-org/openOMSI/issues/5067)).
+- **No more endless people at a stop when the bus drives into them**: after somebody waiting is
+  knocked down, nobody new comes to that stop for 10 to 15 seconds
+  ([#4952](https://github.com/openOMSI-org/openOMSI/issues/4952)).
 - **Rain on the bus glass looks like rain again in Vanilla and Vanilla+**: at rain quality Medium
   and High the panes show small drops and runners again instead of big hollow rings; at Low the
   bus's own rain texture stays, with drops a third the size.
@@ -161,8 +173,36 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   to move again.
 - **Grand Paris-Moulon: the SAE login works again**: after the driver PIN and VALIDER, the SAE goes
   on to the service screen instead of jumping back to the first one.
+- **Detailed trees no longer end in a straight line that moves along ahead of the bus**: leaves
+  seen from the side thin out little by little instead of being cut at one angle.
+- **Detailed trees no longer have a black underside**: under a high sun the lower half of a crown
+  was black, cut off along a hard line.
+- **Snow on the bus's glass is seen from both sides again**: panes modelled as two faces showed it
+  from outside only or from the cab only
+  ([#5020](https://github.com/openOMSI-org/openOMSI/issues/5020)).
+- **Clear snow**: side windows cleared by hand no longer show rain drops in the frost, and the snow
+  gathers on them little by little instead of coming back at once.
+- **The windscreen heater thins the snow on the glass in Vanilla and Vanilla+ too**, as it does in
+  Enhanced ([#4965](https://github.com/openOMSI-org/openOMSI/issues/4965)).
+- **Glow of lights**: a lamp just outside the picture no longer throws its glare in through a wall,
+  nor does the glare jump as the lamp comes into the picture
+  ([#5023](https://github.com/openOMSI-org/openOMSI/issues/5023)).
+- **VR and triple screens: the glow of lights is the same in both eyes and on all screens**; the
+  left eye's flickered and showed through houses
+  ([#5048](https://github.com/openOMSI-org/openOMSI/issues/5048)).
 - **Android: no "app not responding" while a drive loads**, and a fix Google Play asked for
   (intent redirection) is in.
+- **"Make them the conductor of my bus" works again**: the player list's button did nothing
+  ([#4913](https://github.com/openOMSI-org/openOMSI/issues/4913)).
+- **A friend's paid bus is drawn at once when you have it too**, also when your copy differs by a
+  file or a paint: it was a grey box for three minutes, then a stand-in without doors and
+  animations. Paid buses are still never passed on
+  ([#5076](https://github.com/openOMSI-org/openOMSI/issues/5076)).
+- **The launcher has the *Driver's body in the cab view* switch**, beside the one for the hands
+  ([#4922](https://github.com/openOMSI-org/openOMSI/issues/4922)).
+- **The OMSI 2 folder chosen in setup.exe counts when its path has accents or Cyrillic letters**;
+  a folder noted by an older installer is read too.
+- **Updates**: releases from 0.3.60 on are checked against their signed list also when going back.
 
 - **Online sessions no longer depend on Cloudflare's free quick tunnels alone**: when the address of
   a host's quick tunnel does not answer, as for everybody on 15 December 2026, the game opens a

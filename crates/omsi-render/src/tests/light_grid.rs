@@ -230,3 +230,23 @@ fn daylight_shortens_a_headlamps_reach() {
     assert!(reaches(30.0, 1.0) && reaches(65.0, 6.0) && reaches(-2.0, 3.0));
     assert!(!reaches(65.0, 4.0) && !reaches(-5.0, 3.0));
 }
+
+/// A street lamp of the classic picture alone was taken for a headlight stand-in: the bus's
+/// body kept it out of the cab, and it lit light-mapped roads a second time.
+#[test]
+fn a_housed_vanilla_lamp_is_the_maps_and_not_a_headlight() {
+    let point = |housed, mode| {
+        let l = PointLight {
+            radius: 12.0,
+            housed,
+            mode,
+            ..Default::default()
+        };
+        gpu_light(&l, Vec3::ZERO).dir
+    };
+    assert_eq!(
+        point(true, LightMode::Vanilla),
+        point(true, LightMode::Both)
+    );
+    assert_eq!(point(false, LightMode::Vanilla)[0], 1.0);
+}

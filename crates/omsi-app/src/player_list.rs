@@ -403,6 +403,12 @@ pub(crate) fn bans(app: &App) -> Vec<BanView> {
     }
 }
 
+/// `take 3#9`: what to do, and to which player.
+fn tagged(arg: &str) -> Option<(&str, Target)> {
+    let (what, tag) = arg.split_once(' ')?;
+    Some((what, Target::parse_tag(tag)?))
+}
+
 /// A line of a page picked: the page to show next (None: back to the game menu).
 pub(crate) fn run(app: &mut App, kind: &ListKind, action: &str) -> Option<ListKind> {
     let (verb, arg) = action.split_once(' ').unwrap_or((action, ""));
@@ -415,8 +421,8 @@ pub(crate) fn run(app: &mut App, kind: &ListKind, action: &str) -> Option<ListKi
                 .or(Some(ListKind::PlayerList))
         }
         "do" => {
-            let (what, tg) = arg.split_once(' ')?;
-            Some(ListKind::PlayerDo(what.to_string(), Target::parse_tag(tg)?))
+            let (what, t) = tagged(arg)?;
+            Some(ListKind::PlayerDo(what.to_string(), t))
         }
         "reason" => {
             REASON.store(
@@ -427,9 +433,8 @@ pub(crate) fn run(app: &mut App, kind: &ListKind, action: &str) -> Option<ListKi
         }
         // (#2859) our bus's conductor: named by us alone, and told to the session
         "crew" => {
-            let t = target()?;
-            let (what, tg) = arg.split_once(' ')?;
-            let peer = Target::parse_tag(tg)?.id;
+            let (what, t) = tagged(arg)?;
+            let peer = t.id;
             let driver = app.net.lan.as_ref().map_or(0, |l| l.my_id);
             if !app
                 .net
@@ -583,6 +588,15 @@ mod tests {
     fn a_vehicle_file_is_shown_by_its_name() {
         assert_eq!(vehicle_name("Vehicles/MAN_SD200/MAN_SD77.bus"), "MAN_SD77");
         assert_eq!(vehicle_name(""), "");
+    }
+
+    #[test]
+    fn an_action_on_a_player_is_read_with_its_target() {
+        let t = Target { id: 3, conn: 9 };
+        for what in ["take", "none", "kick", "ban"] {
+            assert_eq!(tagged(&format!("{what} {}", t.tag())), Some((what, t)));
+        }
+        assert_eq!(tagged(&t.tag()), None);
     }
 
     #[test]

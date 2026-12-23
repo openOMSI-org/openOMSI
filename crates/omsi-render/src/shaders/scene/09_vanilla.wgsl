@@ -99,10 +99,10 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     }
     var tex = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, camera.lod.x + road_mip_bias(in.params2.w, material.extra.x > 0.5)), duv);
     if (RICH && is_snow_pane()) {
-        // (as the enhanced picture lays it, `glass_snow_with`: no cabin air here, so no
-        // defroster, and the height on the glass by the bus's level frame)
+        // (as the enhanced picture lays it, `glass_snow_with`, whose defroster ends at 0.85;
+        // the height on the glass by the bus's level frame)
         let fz = clamp((in.world.z - camera.inside_a.z - camera.inside_c.z) / max(camera.inside_b.w, 0.1), -1.0, 1.0);
-        tex = glass_snow_with(in, film_water, 0.0, fz);
+        tex = glass_snow_with(in, film_water, camera.glass.y * 0.85, fz);
     }
     // (buv above: only the diffuse stage takes the texture transform.)
     if (material.extra.x > 0.5 && material.extra.y > 0.0) {
@@ -136,7 +136,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         let nuv = select(buv, vec2<f32>(in.uv.x, 1.0 - in.uv.y), material.extra.x > 0.5);
         night_sample = sample_nightmap(nuv);
     }
-    tex.a = night_coverage(tex.a, night_sample.a) * tree_card_fade(in.world);
+    tex.a = night_coverage(tex.a, night_sample.a) * tree_card_fade(in.world, in.uv);
     let mode = select(material.params.x, 0.0, OPAQUE_SCENE);
     // Zero final alpha contributes nothing: skip lighting (as Enhanced). Water
     // (ambient.w > 1.5) and pane films (emissive.w > 0.5) can raise alpha later.
