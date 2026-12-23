@@ -589,6 +589,10 @@ _version: 2
   en: "Passengers pay the exact fare"
 "Passengers react to bad driving":
   en: "Passengers react to bad driving"
+"Passengers board by the destination sign only":
+  en: "Passengers board by the destination sign only"
+"They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set":
+  en: "They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set"
 "They complain about rough driving and may get off at the next stop":
   en: "They complain about rough driving and may get off at the next stop"
 "Arrival announcements at the stop":
@@ -9416,6 +9420,10 @@ _version: 2
   en: "AI horn patience"
 "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
   en: "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing"
+"AI driver recklessness":
+  en: "AI driver recklessness"
+"Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded":
+  en: "Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded"
 "No starred map":
   en: "No starred map"
 "Star a map to find it here.":

@@ -3631,6 +3631,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["mirror_hud"] = json!(0);
     ai_settings::defaults(&mut v);
     v["ai_double_parking"] = json!(0.0); // cars stopping with their hazards on (#2372)
+    v["ai_recklessness"] = json!(0.0); // optional AI driver violations (#4901)
     v["ibis_auto_stop"] = json!(false);
     v["pax_bad_driving"] = json!(true);
     v["pax_late_tolerance_min"] = json!(5.0);
@@ -4569,6 +4570,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "mirror_particles"
             | "ibis_auto_stop"
             | "pax_bad_driving"
+            | "pax_need_sign"
             | "pax_no_ticket"
             | "pax_board_when_stopped"
             | "pax_board_at_standstill"
@@ -4587,6 +4589,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             "pax_late_tolerance_min" => v[&k] = json!(finite_in(val, 5.0, 120.0)),
             "pax_stamp_reject_percent" => v[&k] = json!(finite_in(val, 0.0, 10.0)),
             "ai_double_parking" => v[&k] = json!(finite_in(val, 0.0, 100.0)),
+            "ai_recklessness" => v[&k] = json!(finite_in(val, 0.0, 100.0)),
             "head_tracking_source" => v[&k] = json!(head_tracking_source(val)),
             "tobii_edges" => v[&k] = json!(b(val)),
             "head_tracking_smoothing" | "head_tracking_dead_zone" => {
@@ -5491,9 +5494,10 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         f("passenger_transfer_percent", 20.0).clamp(0.0, 100.0)
     ));
     text.push_str(&format!(
-        "passenger_hailing={}\npassenger_hailing_requests={}\n",
+        "passenger_hailing={}\npassenger_hailing_requests={}\npax_need_sign={}\n",
         b("passenger_hailing", false),
-        b("passenger_hailing_requests", false)
+        b("passenger_hailing_requests", false),
+        b("pax_need_sign", false)
     ));
     text.push_str(&format!(
         "passenger_full_bus_reaction={}\n",

@@ -4,6 +4,8 @@ use super::*;
 
 mod environment;
 use environment::{option_set_environment, set_connection_percent};
+mod passengers;
+use passengers::toggle_set_passengers;
 mod tag_preset;
 pub(super) use tag_preset::*;
 
@@ -683,6 +685,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "nav_map_arrows" => s.nav_map_arrows,
         "exact_fare" => s.exact_fare,
         "pax_bad_driving" => s.pax_bad_driving,
+        "pax_need_sign" => s.pax_need_sign,
         "pax_stop_numbers_exact" => s.pax_stop_numbers_exact,
         "auto_announce" => s.auto_announce,
         "announce_arrival" => s.announce_arrival,
@@ -811,17 +814,8 @@ fn toggle_set_gameplay(
             app.settings.passenger_mass = on;
             Some(("passenger_mass", bit))
         }
-        "passenger_hailing" => {
-            app.settings.passenger_hailing = on;
-            if let Some(h) = app.session.humans.as_mut() {
-                h.visual_hailing = on && app.settings.passenger_animation == "enhanced";
-            }
-            Some(("passenger_hailing", bit))
-        }
-        "passenger_hailing_requests" => {
-            app.settings.passenger_hailing_requests = on;
-            (app.session.humans.iter_mut()).for_each(|h| h.hail_requests_only = on);
-            Some(("passenger_hailing_requests", bit))
+        "passenger_hailing" | "passenger_hailing_requests" | "pax_need_sign" => {
+            toggle_set_passengers(app, id, on, bit)
         }
         "passenger_full_bus_reaction" => {
             app.settings.passenger_full_bus_reaction = on;
