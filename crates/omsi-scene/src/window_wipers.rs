@@ -19,7 +19,8 @@ const SNOW_SETTLING: f32 = 0.3;
 
 // Eight codes below zero identify a short-lived residual film, without another texture.
 fn encode_wetness(wet: f32) -> u8 {
-    (wet * (247.0 / 2.0) + 8.0).round() as u8
+    // (not `round`: a library call for each cell on x86-64, and no vectorised loop)
+    (wet * (247.0 / 2.0) + 8.5) as u8
 }
 
 /// Rewrite the mask's wetness channels and return the range of changed rows.
@@ -36,36 +37,22 @@ fn update_wetness_pixels(
     *local = false;
     let uniform = (unwiped * 255.0).round() as u8;
     let uniform_alpha = encode_wetness(unwiped);
-    let set = |px: &mut [u8], alpha: u8| {
-        let changed = px[3] != alpha || px[2] != uniform;
-        px[2] = uniform;
-        px[3] = alpha;
-        changed
-    };
     let (mut first, mut last) = (SIZE, 0);
-    let mut span_idx = 0usize;
-    for y in 0..SIZE {
-        let mut row = false;
-        let mut x = 0usize;
-        while span_idx < spans.len() && spans[span_idx].0 as usize == y {
-            let (_, sx0, sx1) = spans[span_idx];
-            span_idx += 1;
-            let (sx0, sx1) = (sx0 as usize, sx1 as usize);
-            for px in pixels[(y * SIZE + x) * 4..(y * SIZE + sx0) * 4].chunks_exact_mut(4) {
-                row |= set(px, uniform_alpha);
+    let mut spans = spans.iter().peekable();
+    for (y, pixels) in pixels.chunks_exact_mut(SIZE * 4).enumerate() {
+        let mut alpha = [uniform_alpha; SIZE];
+        while let Some(&(_, x0, x1)) = spans.next_if(|s| s.0 as usize == y) {
+            let (x0, x1) = (x0 as usize, x1 as usize);
+            for (a, &w) in alpha[x0..x1].iter_mut().zip(&wet[y * SIZE + x0..]) {
+                *local |= w != unwiped;
+                *a = encode_wetness(w);
             }
-            let (a, b) = (y * SIZE + sx0, y * SIZE + sx1);
-            for (w, px) in wet[a..b]
-                .iter()
-                .zip(pixels[a * 4..b * 4].chunks_exact_mut(4))
-            {
-                *local |= *w != unwiped;
-                row |= set(px, encode_wetness(*w));
-            }
-            x = sx1;
         }
-        for px in pixels[(y * SIZE + x) * 4..(y * SIZE + SIZE) * 4].chunks_exact_mut(4) {
-            row |= set(px, uniform_alpha);
+        let mut row = false;
+        for (px, &a) in pixels.chunks_exact_mut(4).zip(&alpha) {
+            row |= px[2] != uniform || px[3] != a;
+            px[2] = uniform;
+            px[3] = a;
         }
         if row {
             first = first.min(y);
