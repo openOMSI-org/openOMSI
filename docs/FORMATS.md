@@ -668,7 +668,7 @@ It is 0 by default, as OMSI 2 has no input for a joint's damping. A real joint's
 damping grows with the rate and lessens with the angle; a script that follows such a curve sets
 the moment it wants over the joint's rate each frame (we have no measured figure to give). It
 acts where the rear section is a body of its own - the player's bus with a single joint - not
-on AI or remote buses, nor on buses with two joints or lorries pulling more than one trailer.
+on AI or remote buses, nor on buses with two joints.
 
 ### Passenger cabin
 

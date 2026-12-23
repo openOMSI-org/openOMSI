@@ -56,13 +56,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   begins from them, and a setting you change in the menu starts the steps over from it. It
   pauses while *Optimise for my PC* measures.
 - **An articulated bus's rear section is a rigid body of its own**: it runs on its own wheels,
-  springs and tyres, held at the front by the joint, and stops at posts, walls and other vehicles
+  springs and tyres, held at the front by the joint, and runs into posts, walls and other vehicles
   with its own collision box instead of passing through them
   ([#3160](https://github.com/openOMSI-org/openOMSI/issues/3160)). A pusher's rear section pushes the
   front through the joint, and it stands level on its springs as the front does. Scripts read its
   wheels, springs and spring factor as before; a script may damp the joint with
   `articulation_<n>_damping`. AI and online players' buses keep the old rear section, and so do
-  buses with two joints (double-articulated) and lorries pulling more than one trailer.
+  buses with two joints (double-articulated).
 - **openOMSI V2, a new launcher theme**: *Settings → General → Interface → Launcher theme* now
   offers *openOMSI V2* beside Dark, Light and System. It is a deeper graphite look with the
   orange of the openOMSI wordmark for the main action and the current page, hairline edges round
