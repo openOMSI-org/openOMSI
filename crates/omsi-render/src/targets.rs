@@ -786,6 +786,8 @@ pub(crate) struct Upscale {
     /// FSR 1 without its mip bias (OMSI_NO_FSR_MIP_BIAS; the tests compare with it).
     pub(crate) fsr_mip_bias_off: std::cell::Cell<bool>,
     pub(crate) copy_pipeline: wgpu::RenderPipeline,
+    /// A picture already at its target's size, taken over texel for texel.
+    pub(crate) same_pipeline: wgpu::RenderPipeline,
     /// Triple screen: a panel's picture copied 1:1 to its place in the window.
     pub(crate) panel_pipeline: wgpu::RenderPipeline,
     pub(crate) upscale_layout: wgpu::BindGroupLayout,

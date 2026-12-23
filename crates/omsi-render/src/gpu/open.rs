@@ -1088,6 +1088,7 @@ impl Renderer {
                 fsr_raw_bg: Default::default(),
                 fsr_mip_bias_off: Default::default(),
                 copy_pipeline: upscale.copy_pipeline,
+                same_pipeline: upscale.same_pipeline,
                 panel_pipeline: upscale.panel_pipeline,
                 upscale_layout: upscale.layout,
                 upscale_buf: upscale.buf,
