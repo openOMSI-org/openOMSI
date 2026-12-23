@@ -1498,7 +1498,7 @@ impl TrafficSim {
         self.ghost_blocked(
             i,
             &way,
-            until + back + st.front,
+            (until + back + st.front, 1.0),
             feet,
             plan.who.as_slice(),
             extra,

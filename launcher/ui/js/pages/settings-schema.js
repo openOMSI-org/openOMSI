@@ -435,6 +435,7 @@ const gameplay = {
         { type: 'select', key: 'character_models', label: 'Character models', options: [['original', 'Original'], ['improved', 'High quality (improved)']], help: 'High quality draws the people with the Microsoft Rocketbox avatars and their living faces, on this computer only: servers and other players keep their own. They are downloaded once (about 310 MB).' },
         { type: 'toggle', key: 'exact_fare', label: 'Passengers pay the exact fare' },
         { type: 'toggle', key: 'pax_bad_driving', label: 'Passengers react to bad driving' },
+        { type: 'toggle', key: 'pax_need_sign', label: 'Passengers board by the destination sign only', help: 'They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line\'s passengers while its sign is not set' },
         { type: 'toggle', key: 'passenger_connections', label: 'Passenger connections between lines', help: 'Some passengers change to another line instead of ending their trip. Single player only' },
         { type: 'slider', key: 'passenger_transfer_percent', label: 'Connection chance', min: 0, max: 100, step: 5, def: 20, format: (v) => `${v}%`, when: (s) => !!s.passenger_connections },
         { type: 'toggle', key: 'passenger_mass', label: 'Passengers add weight to the bus', help: "A full bus pulls away, brakes and climbs like the heavier vehicle it is. Off: it drives the same, full or empty" },
@@ -474,6 +475,7 @@ const gameplay = {
         { type: 'toggle', key: 'ai_drive_through_parked', label: 'AI drives through cars parked in its lane', help: 'As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it' },
         // (#2372: a honk from behind moves them on)
         { type: 'slider', key: 'ai_double_parking', label: 'Cars double-parked with their hazards on', min: 0, max: 100, step: 5, def: 0, format: (v) => (v > 0 ? `${v} %` : 'Off'), help: 'Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little' },
+        { type: 'slider', key: 'ai_recklessness', label: 'AI driver recklessness', min: 0, max: 100, step: 5, def: 0, format: (v) => (v > 0 ? `${v} %` : 'Off'), help: 'Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded' },
       ],
     },
     {

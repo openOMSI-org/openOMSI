@@ -203,6 +203,8 @@ pub struct AiCar {
     /// A police car on its way to an accident: where it stops (route index, distance along
     /// that lane; `police`).
     pub police: Option<(usize, f32)>,
+    /// Making room for a honking bus at a junction (`horn_room`).
+    pub horn_room: Option<super::horn_room::HornRoom>,
     /// A short, guarded reverse maneuver used to recover from a stationary road blockage.
     pub recovery: super::reversing::Recovery,
 }
@@ -720,6 +722,35 @@ pub fn is_bicycle(def: &omsi_vehicle::Vehicle) -> bool {
     })
 }
 
+/// Small negative command tolerance (m/s²) so asymptotic car-following or speed-limit
+/// settling does not drop cruising bicycles back into coasting, while genuine mild
+/// deceleration still coasts.
+const BICYCLE_COAST_DECEL: f32 = -0.01;
+
+pub(super) fn script_pedals(state: &AiState) -> (f32, f32) {
+    let throttle = (state.cmd / state.accel.max(0.1)).clamp(0.0, 1.0);
+    let brake = if state.held && state.speed < 0.3 {
+        1.0
+    } else {
+        (-state.cmd / state.decel.max(0.5)).clamp(0.0, 1.0)
+    };
+    if !state.is_bicycle {
+        return (throttle, brake);
+    }
+    // A held or braking cyclist coasts. The planner still owns speed and braking;
+    // a rolling bicycle's script needs effort even with zero planned acceleration.
+    if state.held || state.cmd < BICYCLE_COAST_DECEL {
+        return (0.0, brake);
+    }
+    if state.speed > 0.05 {
+        // Script effort reported for TH_Fahrrad in OMSI 2 (#5007); suppress tiny
+        // asymptotic braking so scripts never see positive throttle and brake together.
+        (throttle.max(0.85), 0.0)
+    } else {
+        (throttle, brake)
+    }
+}
+
 #[cfg(test)]
 mod rail_track_tests {
     use super::*;
@@ -858,6 +889,79 @@ mod bicycle_tests {
 }
 
 #[cfg(test)]
+mod pedal_tests {
+    use super::script_pedals;
+    use crate::traffic::AiState;
+
+    #[test]
+    fn only_a_rolling_bicycle_needs_cruise_effort() {
+        let mut state = AiState::new(0, 0.0, 42);
+        state.speed = 4.0;
+        assert_eq!(script_pedals(&state), (0.0, 0.0));
+        state.cmd = state.accel * 0.5;
+        assert_eq!(script_pedals(&state), (0.5, 0.0));
+        state.cmd = -0.02;
+        let (car_thr, car_brk) = script_pedals(&state);
+        assert_eq!(car_thr, 0.0);
+        assert!(car_brk > 0.0);
+
+        state.is_bicycle = true;
+        state.cmd = state.accel;
+        assert_eq!(script_pedals(&state), (1.0, 0.0));
+        state.cmd = 0.0;
+        assert_eq!(script_pedals(&state), (0.85, 0.0));
+
+        // Boundary sweep: genuine mild deceleration coasts without throttle, asymptotic
+        // settling keeps pedalling without simultaneous brake, and both are never positive.
+        for (cmd, expect_pedal) in [
+            (-0.1, false),
+            (-0.051, false),
+            (-0.05, false),
+            (-0.049, false),
+            (-0.02, false),
+            (-0.011, false),
+            (-0.01, true),
+            (-0.009, true),
+            (-0.001, true),
+            (0.0, true),
+            (0.25, true),
+            (state.accel, true),
+        ] {
+            state.cmd = cmd;
+            let (thr, brk) = script_pedals(&state);
+            assert!(
+                !(thr > 0.0 && brk > 0.0),
+                "cmd={cmd}: positive throttle ({thr}) and brake ({brk}) simultaneously"
+            );
+            if expect_pedal {
+                assert!(thr >= 0.85, "cmd={cmd}: expected pedalling, got thr={thr}");
+                assert_eq!(brk, 0.0, "cmd={cmd}: expected zero brake, got brk={brk}");
+            } else {
+                assert_eq!(thr, 0.0, "cmd={cmd}: expected coasting, got thr={thr}");
+                assert!(
+                    brk > 0.0,
+                    "cmd={cmd}: expected positive brake, got brk={brk}"
+                );
+            }
+        }
+
+        state.cmd = state.accel * 0.5;
+        state.held = true;
+        assert_eq!(script_pedals(&state), (0.0, 0.0));
+        state.speed = 0.0;
+        assert_eq!(script_pedals(&state), (0.0, 1.0));
+        state.held = false;
+        assert_eq!(script_pedals(&state), (0.5, 0.0));
+        state.cmd = 0.0;
+        assert_eq!(script_pedals(&state), (0.0, 0.0));
+        state.cmd = -0.005;
+        let (stop_thr, stop_brk) = script_pedals(&state);
+        assert_eq!(stop_thr, 0.0);
+        assert!(stop_brk > 0.0);
+    }
+}
+
+#[cfg(test)]
 mod personality_tests {
     use super::personality;
     use crate::traffic::AiState;
@@ -962,6 +1066,13 @@ impl TrafficSim {
         // heavy vehicles (trucks, vans) cruise slower, which is what gets them overtaken
         let heavy = ty.def.mass > 6.0 || bus.is_some();
         personality(&mut state, seed, heavy, ty.def.rowdy_factor);
+        if bus.is_none()
+            && kind == LaneKind::Street
+            && !is_bicycle(&ty.def)
+            && random::event(seed, 0x5350_4545_4449_4e47, self.recklessness * 0.5)
+        {
+            state.desire *= 1.15;
+        }
         state.reaction = scale_reaction(state.reaction, self.reaction_factor);
         state.max_speed_kmh = if kind == LaneKind::Air {
             AIRCRAFT_KMH
@@ -974,6 +1085,7 @@ impl TrafficSim {
             // took 38-47 on every road, crawling along 80 km/h roads, #327)
             80.0 + (seed % 10) as f32
         } else if kind == LaneKind::Street && is_bicycle(&ty.def) {
+            state.is_bicycle = true;
             // Stock bicycles stay at 15-21 km/h (#327), without capping light motorbikes (#2959).
             15.0 + (seed % 7) as f32
         } else {
@@ -1130,6 +1242,7 @@ impl TrafficSim {
             make_way: None,
             double_park: None,
             police: None,
+            horn_room: None,
             recovery: Default::default(),
             park: None,
             seed,
