@@ -360,6 +360,115 @@ fn a_map_sized_scene_traces_without_device_errors() {
     );
 }
 
+#[test]
+#[ignore = "needs a GPU adapter (rt_check.yml)"]
+fn rt_gi_frames_raise_no_device_error() {
+    let _ = env_logger::builder()
+        .is_test(false)
+        .filter_level(log::LevelFilter::Warn)
+        .try_init();
+    let instance =
+        wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+    let mut renderer = pollster::block_on(Renderer::new_with(
+        &instance,
+        None,
+        Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+        RenderOptions {
+            msaa: 1,
+            ssao: true,
+            shadow_size: 1024,
+            fxaa: true,
+            render_scale: 1.0,
+            ray_tracing: true,
+            rt_gi: true,
+            no_enhanced: false,
+            ..Default::default()
+        },
+    ))
+    .expect("renderer");
+    println!("adapter: {}", renderer.adapter_name);
+    let mut scene = renderer.new_scene();
+    let ground = renderer.add_mesh(
+        &mut scene,
+        &box_mesh(Vec3::new(0.0, 0.0, -0.5), Vec3::new(60.0, 60.0, 0.5)),
+    );
+    let wall = renderer.add_mesh(
+        &mut scene,
+        &box_mesh(Vec3::new(4.0, 12.0, 2.0), Vec3::new(3.0, 0.5, 2.0)),
+    );
+    let roof = renderer.add_mesh(
+        &mut scene,
+        &box_mesh(Vec3::new(0.0, 10.0, 3.8), Vec3::new(6.0, 4.0, 0.2)),
+    );
+    let grey = renderer.add_material(
+        &mut scene,
+        None,
+        AlphaMode::Opaque,
+        [0.5, 0.5, 0.5, 1.0],
+        false,
+    );
+    let red = renderer.add_material(
+        &mut scene,
+        None,
+        AlphaMode::Opaque,
+        [0.85, 0.2, 0.1, 1.0],
+        false,
+    );
+    renderer.add_instance(&mut scene, ground, DVec3::ZERO, Mat4::IDENTITY, vec![grey]);
+    renderer.add_instance(&mut scene, wall, DVec3::ZERO, Mat4::IDENTITY, vec![red]);
+    renderer.add_instance(&mut scene, roof, DVec3::ZERO, Mat4::IDENTITY, vec![grey]);
+    let lighting = Lighting {
+        enhanced: true,
+        shadows: true,
+        wetness: 0.4,
+        sun_dir: Vec3::new(0.4, -0.6, 0.7).normalize(),
+        ..Default::default()
+    };
+    let scopes = [
+        renderer
+            .device
+            .push_error_scope(wgpu::ErrorFilter::Validation),
+        renderer
+            .device
+            .push_error_scope(wgpu::ErrorFilter::OutOfMemory),
+        renderer
+            .device
+            .push_error_scope(wgpu::ErrorFilter::Internal),
+    ];
+    let mut last = Vec::new();
+    for frame in 0..20 {
+        let camera = Camera {
+            position: DVec3::new((frame as f64) * 0.15, 0.0, 2.0),
+            yaw: (frame as f32) * 1.2,
+            pitch: -4.0,
+            roll: 0.0,
+            fov_deg: 70.0,
+            near: 0.1,
+            far: 1000.0,
+        };
+        let t = std::time::Instant::now();
+        last = renderer
+            .render_to_image(&mut scene, 640, 360, &camera, &lighting)
+            .expect("frame");
+        println!(
+            "rt_gi frame {frame}: {:.1} ms",
+            t.elapsed().as_secs_f64() * 1000.0
+        );
+    }
+    let mut errors = Vec::new();
+    for s in scopes.into_iter().rev() {
+        if let Some(e) = pollster::block_on(s.pop()) {
+            errors.push(e.to_string());
+        }
+    }
+    save_picture("rt_gi_smoke", 640, 360, &last);
+    assert!(
+        errors.is_empty(),
+        "device errors:\n{}",
+        errors.join("\n---\n")
+    );
+}
+
 /// RENDER_SMOKE_PNG=<folder>: the last frame written there as PNG (CI keeps it, to compare
 /// the backends and the two renderers by eye)
 fn save_picture(name: &str, w: u32, h: u32, rgba: &[u8]) {
