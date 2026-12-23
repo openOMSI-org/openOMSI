@@ -80,7 +80,7 @@ impl PeopleSim {
             .is_some_and(|s| s.wheelchair);
         let access_door = self.wheelchair(i) || (self.people[i].carry == Carry::Pram && in_bay);
         // a ramp at each side: the one at the side they board by, and its door
-        let ramp_point = (access_door && bn.cabin.access_signals.ramp_doors.len() > 1)
+        let ramp_point = (self.wheelchair(i) && bn.cabin.access_signals.picks_door())
             .then(|| {
                 self.pick_ramp_door(i, bn);
                 self.pax(i).unwrap().access_door_point

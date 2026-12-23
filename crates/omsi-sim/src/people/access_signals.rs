@@ -70,11 +70,16 @@ pub struct AccessSignals {
     /// Both stock chains are complete: the lift (boarding, at the front) and
     /// the automatic ramp (`ramp_pos`, at the middle door) - the stock MAN.
     pub stock_ramp_too: bool,
-    /// The stock MAN's automatic ramp at its door, set by the cabin where
-    /// the lift is the system boarded by: getting off is by this ramp
-    /// (asked out with `ramplift_wunsch`), the lift being the driver's to
-    /// work at the front door (see `ramp_doors`).
-    pub alight_ramp: Option<RampDoor>,
+    /// Where the stock lift's script measures the ground its platform drops
+    /// to (`x y z (M.V.GetHeightAbovePoint) ... (S.L.lift_pos_z_limit)`,
+    /// the stock one just out of the front door), with its section: the
+    /// step left under a lowered platform is read there.
+    pub lift_probe: Option<(usize, Vec3)>,
+    /// The stock MAN's automatic ramp at its own door (the middle one, its
+    /// exits), set by the cabin where the lift is the bus's system: each is
+    /// crossed at its own door, by whichever the driver puts out, and getting
+    /// off asks the ramp out with `ramplift_wunsch` (see `ramp_doors`).
+    pub middle_ramp: Option<RampDoor>,
 }
 
 /// One manual ramp at its door: the door point, where a wheelchair user
@@ -156,6 +161,13 @@ impl AccessSignals {
     /// A declared `[accessible]`, `1` or `0`, earns no warning.
     pub fn warn_undeclared(&self, declared: Option<bool>) -> bool {
         declared.is_none() && self.complete.is_none() && !self.strong.is_empty()
+    }
+
+    /// Whether a wheelchair user picks their door among the bus's systems
+    /// (`PeopleSim::pick_ramp_door`): a ramp at each side, or the stock
+    /// MAN's lift and middle ramp. Otherwise the one system's door is theirs.
+    pub fn picks_door(&self) -> bool {
+        self.ramp_doors.len() > 1 || self.middle_ramp.is_some()
     }
 
     /// The ramp's ready signals (`ramp_ready_signals`), a manual ramp read
@@ -324,6 +336,31 @@ pub fn lift_at_over(var: impl Fn(&str) -> Option<f32>, ground: Option<f32>) -> O
 /// before `(M.V.GetHumanCountOnSeat)` and, before the next such reading,
 /// one of the tip-up seat variables `triggers` names (or its `_pax`). The
 /// stock scripts read the seat, then put the seat down for whoever sits.
+/// The point a lift script measures its platform's drop at: the three
+/// numbers before the `(M.V.GetHeightAbovePoint)` whose reading is stored in
+/// `lift_pos_z_limit` (the stock `1.567 4.824 0.382`).
+fn lift_probe_point(lines: &[String]) -> Option<Vec3> {
+    let tokens: Vec<&str> = lines
+        .iter()
+        .flat_map(|l| l.split('\'').next().unwrap_or("").split_whitespace())
+        .collect();
+    let mut at = None;
+    for (k, tok) in tokens.iter().enumerate() {
+        if tok.eq_ignore_ascii_case("(M.V.GetHeightAbovePoint)") {
+            let n = |j: usize| k.checked_sub(j).and_then(|j| tokens[j].parse::<f32>().ok());
+            at = n(3)
+                .zip(n(2))
+                .zip(n(1))
+                .map(|((x, y), z)| Vec3::new(x, y, z));
+        } else if tok.eq_ignore_ascii_case("(S.L.lift_pos_z_limit)") {
+            return at;
+        } else if tok.starts_with("(S.") || tok.starts_with("{") {
+            at = None;
+        }
+    }
+    None
+}
+
 fn tip_up_numbers(lines: &[String], triggers: &[String]) -> Vec<usize> {
     let tokens: Vec<&str> = lines
         .iter()
@@ -491,6 +528,21 @@ pub fn detect(types: &[&VehicleType]) -> AccessSignals {
     // bounding spheres are let go - a cabin first put together for a
     // timetable bus must name the same accessible door as the player's.
     for (part, ty) in types.iter().enumerate() {
+        if out.lift_probe.is_none()
+            && ty
+                .program
+                .var("lift_pos_z_limit")
+                .is_some_and(|id| ty.program.stores(id))
+        {
+            out.lift_probe = ty
+                .def
+                .scripts
+                .scripts
+                .iter()
+                .filter_map(|path| omsi_cfg::CfgFile::read(path).ok())
+                .find_map(|f| lift_probe_point(&f.lines))
+                .map(|at| (part, at));
+        }
         for (i, mesh) in ty.model.meshes.iter().enumerate() {
             if !ramp_mesh(&mesh.file) {
                 continue;
@@ -944,6 +996,28 @@ mod tests {
         let triggers = ["klappsitzL".to_string(), "klappsitzR1".to_string()];
         // (93: a count kept, no tip-up seat put down by it; 40: not a tip-up seat)
         assert_eq!(tip_up_numbers(&lines, &triggers), [0, 96, 12]);
+    }
+
+    #[test]
+    fn the_lift_drop_is_read_where_the_script_measures_it() {
+        let lines: Vec<String> = [
+            "{macro:lift_calc_z_limit}",
+            "'\tx\ty\tz",
+            "\t1.567\t4.824\t0.382\t(M.V.GetHeightAbovePoint) 0 max 0.3 min (S.L.lift_pos_z_limit)",
+            "\t1.970\t4.824\t0.366\t(M.V.GetHeightAbovePoint) (L.L.lift_pos_z) - (S.L.lift_pos_deckel)",
+            "{end}",
+        ]
+        .map(String::from)
+        .to_vec();
+        assert_eq!(
+            lift_probe_point(&lines),
+            Some(Vec3::new(1.567, 4.824, 0.382))
+        );
+        // a reading stored elsewhere is not the lift's
+        let ramp: Vec<String> = ["2.024 -0.363 0.370 (M.V.GetHeightAbovePoint) (S.L.ramp_rot)"]
+            .map(String::from)
+            .to_vec();
+        assert_eq!(lift_probe_point(&ramp), None);
     }
 
     #[test]

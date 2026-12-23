@@ -32,7 +32,7 @@ impl PeopleSim {
             return;
         }
         if doors.len() < 2 {
-            self.pick_alight_system(i, bn);
+            self.pick_man_system(i, bn);
             return;
         }
         let p = self.pax(i).unwrap();
@@ -90,29 +90,52 @@ impl PeopleSim {
         }
     }
 
-    /// The stock MAN, getting off: the middle ramp, unless the driver offers
-    /// the lift (out and up at the floor, its door open). Picked while they
-    /// ride or wait to get off, never mid-crossing.
-    fn pick_alight_system(&mut self, i: usize, bn: &BusNow) {
+    /// The stock MAN: the lift at the front door, the automatic ramp at the
+    /// middle one, each crossed at its own door. Boarding takes the system the
+    /// driver puts out - the lift down at the ground (or flush), else the ramp
+    /// out with its doorway open - and waits at the lift while neither is;
+    /// getting off takes the lift where the driver offers it (out and up at
+    /// the floor, its door open), else the middle ramp, asked out with
+    /// `ramplift_wunsch`. Picked while they wait (or ride), never mid-crossing.
+    fn pick_man_system(&mut self, i: usize, bn: &BusNow) {
         use super::access_signals::LiftAt;
-        let Some(ramp) = bn.cabin.access_signals.alight_ramp else {
+        let Some(ramp) = bn.cabin.access_signals.middle_ramp else {
             return;
         };
         let p = self.pax(i).unwrap();
-        let alighting = matches!(
-            p.access_phase,
-            AccessPhase::Riding | AccessPhase::WaitingRampAlight
-        );
-        if p.inside != Some(bn.id)
-            || !alighting
-            || p.seat.is_some_and(|k| bn.cabin.bay_path(k).is_some())
-        {
+        let inside = p.inside == Some(bn.id);
+        let boarding = !inside
+            && matches!(
+                p.access_phase,
+                AccessPhase::Idle | AccessPhase::WaitingRampBoard
+            );
+        let alighting = inside
+            && matches!(
+                p.access_phase,
+                AccessPhase::Riding | AccessPhase::WaitingRampAlight
+            );
+        if !(boarding || alighting) || p.seat.is_some_and(|k| bn.cabin.bay_path(k).is_some()) {
             return;
         }
         let lift = bn.cabin.accessible_door_point(p.seat);
-        let lift_offered = matches!(bn.lift_at, Some(LiftAt::Up | LiftAt::Flush))
-            && lift.is_some_and(|point| door_point_open(bn, point));
-        let point = if lift_offered { lift } else { Some(ramp.point) };
+        let lift_open = lift.is_some_and(|point| door_point_open(bn, point));
+        let ramp_out = bn
+            .ramp_doors_ready
+            .get(bn.cabin.access_signals.ramp_doors.len())
+            .copied()
+            .unwrap_or(false)
+            && door_point_open(bn, ramp.point);
+        let point = if boarding {
+            let lift_down = matches!(bn.lift_at, Some(LiftAt::Down | LiftAt::Flush)) && lift_open;
+            if !lift_down && ramp_out {
+                Some(ramp.point)
+            } else {
+                lift
+            }
+        } else {
+            let lift_up = matches!(bn.lift_at, Some(LiftAt::Up | LiftAt::Flush)) && lift_open;
+            if lift_up { lift } else { Some(ramp.point) }
+        };
         self.pax_mut(i).unwrap().access_door_point = point;
     }
 
@@ -128,7 +151,7 @@ impl PeopleSim {
     pub(super) fn ramp_triggers(&self, i: usize, bn: &BusNow) -> Vec<String> {
         let mut triggers: Vec<String> = Vec::new();
         if self.crossing_system_of(i, bn) == RampMode::Ramp
-            && bn.cabin.access_signals.alight_ramp.is_some()
+            && bn.cabin.access_signals.middle_ramp.is_some()
         {
             triggers.push("ramplift_wunsch".to_string());
         } else if !bn.cabin.ramp_trigger.is_empty() {
@@ -147,10 +170,10 @@ impl PeopleSim {
     /// is no way in here), else the bus's ramp.
     pub(super) fn ramp_ready_for(&self, i: usize, bn: &BusNow) -> bool {
         let doors = &bn.cabin.access_signals.ramp_doors;
-        if doors.is_empty() && bn.cabin.access_signals.alight_ramp.is_none() {
+        if doors.is_empty() && bn.cabin.access_signals.middle_ramp.is_none() {
             return bn.ramp_ready;
         }
-        let doors = doors.iter().chain(&bn.cabin.access_signals.alight_ramp);
+        let doors = doors.iter().chain(&bn.cabin.access_signals.middle_ramp);
         self.access_door_point_of(i, bn)
             .and_then(|point| doors.clone().position(|d| d.point == point))
             .and_then(|k| bn.ramp_doors_ready.get(k).copied())
@@ -161,7 +184,7 @@ impl PeopleSim {
 /// The system passenger `p` crosses `bn` by: the ramp where their door is the
 /// stock MAN's middle ramp door, else the bus's own.
 pub(super) fn crossing_system(p: &Pax, bn: &BusNow) -> RampMode {
-    match bn.cabin.access_signals.alight_ramp {
+    match bn.cabin.access_signals.middle_ramp {
         Some(r) if p.access_door_point == Some(r.point) => RampMode::Ramp,
         _ => bn.cabin.ramp_mode,
     }
@@ -331,7 +354,7 @@ mod tests {
         let lift = cabin.entries[0].point.unwrap();
         let ramp = cabin.exits[1].point.unwrap();
         assert_eq!(
-            cabin.access_signals.alight_ramp,
+            cabin.access_signals.middle_ramp,
             Some(RampDoor {
                 point: ramp,
                 ready_var: None
@@ -382,12 +405,50 @@ mod tests {
     }
 
     #[test]
+    fn the_man_is_boarded_by_whichever_system_the_driver_puts_out() {
+        use super::super::access_signals::LiftAt;
+        let (mut h, mut bus, lift, ramp) = man_bus("man-board");
+        {
+            let p = h.pax_mut(0).unwrap();
+            p.inside = None;
+            p.access_phase = AccessPhase::WaitingRampBoard;
+        }
+        bus.entry_open = vec![true, false, false];
+        // the lift out but up, nothing else: they wait at the lift's door
+        bus.lift_at = Some(LiftAt::Up);
+        h.pick_ramp_door(0, &bus);
+        assert_eq!(h.pax(0).unwrap().access_door_point, Some(lift));
+        assert!(
+            !h.access_board_ready(0, &bus),
+            "no boarding up a raised lift"
+        );
+        // the driver forces the middle doors open and the ramp comes out:
+        // over to the middle door, by the ramp - never the front, the lift up
+        bus.exit_open = vec![false, true];
+        bus.ramp_doors_ready = vec![true];
+        h.pick_ramp_door(0, &bus);
+        assert_eq!(h.pax(0).unwrap().access_door_point, Some(ramp));
+        assert_eq!(h.crossing_system_of(0, &bus), RampMode::Ramp);
+        assert!(h.access_board_ready(0, &bus));
+        // the lift lowered to the ground: the front door, by the lift
+        bus.lift_at = Some(LiftAt::Down);
+        h.pick_ramp_door(0, &bus);
+        assert_eq!(h.pax(0).unwrap().access_door_point, Some(lift));
+        assert_eq!(h.crossing_system_of(0, &bus), RampMode::Lift);
+        assert!(h.access_board_ready(0, &bus));
+        // lowered onto a step it cannot reach: the ramp still out takes them
+        bus.lift_at = Some(LiftAt::Stepped);
+        h.pick_ramp_door(0, &bus);
+        assert_eq!(h.pax(0).unwrap().access_door_point, Some(ramp));
+    }
+
+    #[test]
     fn a_lift_only_bus_is_left_by_its_lift() {
         let (mut h, mut bus, lift, _) = man_bus("man-lift-only");
         Arc::get_mut(&mut bus.cabin)
             .unwrap()
             .access_signals
-            .alight_ramp = None;
+            .middle_ramp = None;
         h.pick_ramp_door(0, &bus);
         assert_eq!(h.pax(0).unwrap().access_door_point, Some(lift));
         assert_eq!(h.crossing_system_of(0, &bus), RampMode::Lift);

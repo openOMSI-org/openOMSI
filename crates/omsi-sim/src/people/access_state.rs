@@ -63,10 +63,15 @@ pub fn lift_at_of(v: &VehicleInstance, cabin: &Cabin) -> Option<super::access_si
     if cabin.ramp_mode != RampMode::Lift {
         return None;
     }
+    // the ground where the script measures the drop (the stock lift's
+    // point just out of its door), else under the platform mesh
     let place = &cabin.access_signals.lift_place;
-    let ground = (place.part == 0)
-        .then_some(place.at.zip(v.host.ground_probe.as_ref()))
-        .flatten()
+    let at = match cabin.access_signals.lift_probe {
+        Some((part, at)) => (part == 0).then_some(at),
+        None => (place.part == 0).then_some(place.at).flatten(),
+    };
+    let ground = at
+        .zip(v.host.ground_probe.as_ref())
         .map(|(at, probe)| probe(at.x, at.y, at.z));
     super::access_signals::lift_at_over(|name| access_var(v, cabin, name), ground)
 }
@@ -119,14 +124,14 @@ pub fn ramp_anchor_of(v: &VehicleInstance, cabin: &Cabin) -> Option<Mat4> {
 
 /// Each ramp of a bus with one at each side ready by its own variable
 /// (`AccessSignals::ramp_doors`, in that order), then the stock MAN's middle
-/// ramp (`alight_ramp`); empty where the bus has one system, whose ready is
+/// ramp (`middle_ramp`); empty where the bus has one system, whose ready is
 /// `ramp_ready_of`.
 pub(super) fn ramp_doors_ready_of(v: &VehicleInstance, cabin: &Cabin) -> Vec<bool> {
     cabin
         .access_signals
         .ramp_doors
         .iter()
-        .chain(&cabin.access_signals.alight_ramp)
+        .chain(&cabin.access_signals.middle_ramp)
         .map(|d| {
             super::access_signals::ramp_ready_signals(|n| access_var(v, cabin, n), d.ready_var)
         })

@@ -1059,7 +1059,7 @@ impl Cabin {
             signals.ramp_doors = self.ramp_doors(&signals.manual_ramps);
         }
         if self.ramp_mode == RampMode::Lift && signals.stock_ramp_too {
-            signals.alight_ramp = self.alight_ramp(&signals.ramp_place);
+            signals.middle_ramp = self.middle_ramp(&signals.ramp_place);
         }
         self.access_signals = signals;
     }
@@ -1102,7 +1102,7 @@ impl Cabin {
 
     /// The stock MAN's middle ramp at its door: the exit nearest it, where
     /// that is another doorway than the lift's (else none: the lift both ways).
-    fn alight_ramp(
+    fn middle_ramp(
         &self,
         ramp: &super::access_signals::SystemPlace,
     ) -> Option<super::access_signals::RampDoor> {

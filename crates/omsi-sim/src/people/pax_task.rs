@@ -902,6 +902,17 @@ impl PeopleSim {
                 pp.pax_state = 1.0;
                 return;
             }
+            // at the door, waiting on its system: the driver may put out the
+            // other one (the stock MAN's middle ramp while its lift stays
+            // up) - over to that door
+            if self.wheelchair(i) && bn.cabin.access_signals.picks_door() {
+                let was = p.access_door_point;
+                self.pick_ramp_door(i, bn);
+                if self.pax(i).unwrap().access_door_point != was {
+                    self.pax_mut(i).unwrap().st = 0;
+                    return;
+                }
+            }
             if self.wheelchair(i) && !self.access_board_ready(i, bn) {
                 self.pax_mut(i).unwrap().short = true;
                 return;

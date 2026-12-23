@@ -211,7 +211,7 @@ impl PeopleSim {
     /// bus, the lift down on a ramp bus) counts for nothing here.
     pub fn access_board_ready(&self, i: usize, bn: &BusNow) -> bool {
         use super::access_signals::LiftAt;
-        let ready = match bn.cabin.ramp_mode {
+        let ready = match self.crossing_system_of(i, bn) {
             RampMode::Lift => match bn.lift_at {
                 Some(at) => matches!(at, LiftAt::Down | LiftAt::Flush),
                 None => bn.ramp_ready,
@@ -384,7 +384,7 @@ impl PeopleSim {
             }
         }
         let point = bn.and_then(|bn| {
-            if bn.cabin.access_signals.ramp_doors.len() > 1 {
+            if bn.cabin.access_signals.picks_door() {
                 // a ramp at each side: the one at the side boarded by
                 self.pick_ramp_door(i, bn);
                 self.access_door_point_of(i, bn)
