@@ -44,6 +44,8 @@ mod livery_tests;
 pub mod manners;
 #[cfg(test)]
 mod manners_tests;
+#[cfg(test)]
+mod followed_tests;
 pub mod mirror;
 pub mod model;
 pub mod obstacles;

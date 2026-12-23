@@ -47,6 +47,17 @@ pub fn player_reach_ahead(
         }
 }
 
+/// Whether a car at `rel` from the player's bus centre is ahead of the bus and drives away
+/// from it (`way_dir` within 60 degrees of the line from the bus to the car). In a tight bend
+/// the two headings are further apart than `player_reach_ahead` takes for the same way, and
+/// the stretch ahead of the bus lay over the car it was only following (#4973). A car that
+/// crosses the bus's way or comes towards it does not drive away from it.
+pub fn drives_away_ahead(rel: DVec2, fwd: DVec2, way_dir: DVec2) -> bool {
+    rel.dot(fwd) > 0.0 && way_dir.length() > 0.5 && {
+        way_dir.normalize().dot(rel.normalize_or_zero()) > 0.5
+    }
+}
+
 /// Seconds a car has stood behind one that waits to move over into its lane, and that one has
 /// waited, before the car drives on (`TrafficSim::break_lead_pairs`).
 const MOVE_OVER_PATIENCE: f32 = 8.0;
@@ -648,8 +659,13 @@ impl TrafficSim {
         } else {
             1.5
         };
-        let way_dir = (st.way_point(&self.net, 3.0) - st.way_point(&self.net, 0.0)).truncate();
-        let ahead = player_reach_ahead(half_len, speed, horizon, fwd, way_dir);
+        let from = st.way_point(&self.net, 0.0);
+        let way_dir = (st.way_point(&self.net, 3.0) - from).truncate();
+        let ahead = if drives_away_ahead((from - bus).truncate(), fwd, way_dir) {
+            half_len as f64
+        } else {
+            player_reach_ahead(half_len, speed, horizon, fwd, way_dir)
+        };
         let behind = half_len as f64 + ((-speed).max(0.0) * horizon) as f64;
         let wide = (half_w + half_width + 0.35) as f64;
         let margin = PLAYER_BOX_MARGIN as f64;
