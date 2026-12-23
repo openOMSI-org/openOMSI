@@ -3444,3 +3444,7 @@
 "The wheel drawn as before, with the horn as a button beside it": "Setir digambar seperti dulu, dengan klakson sebagai tombol di sampingnya"
 "The pedals drawn as before": "Pedal digambar seperti dulu"
 "Move the screen controls, change their size, take them off or add the cab panel's buttons": "Pindahkan kontrol layar, ubah ukurannya, lepas, atau tambahkan tombol panel kabin"
+"This key is already used by: {actions}": "Tombol ini sudah dipakai oleh: {actions}"
+"Press it once more to use it anyway, or press another key.": "Tekan sekali lagi untuk tetap memakainya, atau tekan tombol lain."
+"Choose it once more to reset every key.": "Pilih sekali lagi untuk mengatur ulang semua tombol."
+"Every key is back to its default.": "Semua tombol kembali ke bawaan."

@@ -1924,3 +1924,7 @@
 "Start with the engine warm": "Започване със загрят двигател"
 "Start with the air tanks filled": "Започване с пълни въздушни резервоари"
 "The poles are on the wire of the opposite direction: put them on the right one": "Щангите са на проводника за обратната посока: поставете ги на правилния"
+"This key is already used by: {actions}": "Този клавиш вече се използва от: {actions}"
+"Press it once more to use it anyway, or press another key.": "Натиснете го още веднъж, за да го използвате въпреки това, или натиснете друг клавиш."
+"Choose it once more to reset every key.": "Изберете го още веднъж, за да нулирате всички клавиши."
+"Every key is back to its default.": "Всички клавиши са върнати по подразбиране."

@@ -3750,3 +3750,7 @@
 "The wheel drawn as before, with the horn as a button beside it": "Volant jako dříve, s klaksonem jako tlačítkem vedle"
 "The pedals drawn as before": "Pedály jako dříve"
 "Move the screen controls, change their size, take them off or add the cab panel's buttons": "Přesouvejte ovládací prvky na obrazovce, měňte jejich velikost, odebírejte je nebo přidávejte tlačítka z panelu kabiny"
+"This key is already used by: {actions}": "Tuto klávesu už používá: {actions}"
+"Press it once more to use it anyway, or press another key.": "Stiskněte ji znovu, chcete-li ji přesto použít, nebo stiskněte jinou klávesu."
+"Choose it once more to reset every key.": "Zvolte to ještě jednou, chcete-li obnovit všechny klávesy."
+"Every key is back to its default.": "Všechny klávesy jsou zpět na výchozím nastavení."

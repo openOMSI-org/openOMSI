@@ -161,6 +161,10 @@ pub(super) fn keyboard_page(
     }
     match verb {
         "key_events" if matches!(mv, Move::Next) => Some(ListKind::Events),
+        "key_reset" if matches!(mv, Move::Next) => {
+            key_page::reset(app);
+            Some(kind.clone())
+        }
         "keybind" if matches!(mv, Move::Next) => {
             let mut p = arg.split_whitespace();
             let game = p.next() == Some("g");
