@@ -209,6 +209,8 @@ const driving = {
         { type: 'select', key: 'touch_door_mode', label: 'Door buttons', options: [['standard', 'Standard (physical doors)'], ['direct', 'Direct OMSI triggers']], when: mobile },
         { type: 'slider', key: 'touch_pedal_length', label: 'Pedal length', min: 0.8, max: 1.6, step: 0.05, def: 1, format: pct, store: r2, when: mobile },
         { type: 'slider', key: 'touch_pedal_deadzone', label: 'Pedal rest zone (a finger at the foot presses nothing)', min: 0, max: 0.4, step: 0.01, def: 0.15, format: pct, store: r2, when: mobile },
+        { type: 'toggle', key: 'touch_classic_wheel', label: 'Older screen wheel', help: 'The wheel drawn as before, with the horn as a button beside it', when: mobile },
+        { type: 'toggle', key: 'touch_classic_pedals', label: 'Older screen pedals', help: 'The pedals drawn as before', when: mobile },
         { type: 'toggle', key: 'touch_on_foot_hud', label: 'Keep vehicle controls while walking', when: android },
         { type: 'section', title: 'Keyboard & mouse', when: mobile },
         { type: 'select', key: 'drive_keys', label: 'Driving keys', options: [['omsi', 'Custom controls (Controls page)'], ['simple', 'W A S D + arrows'], ['wasd', 'W A S D only'], ['arrows', 'Arrow keys only']] },

@@ -403,12 +403,6 @@ pub(crate) fn bans(app: &App) -> Vec<BanView> {
     }
 }
 
-/// `take 3#9`: what to do, and to which player.
-fn tagged(arg: &str) -> Option<(&str, Target)> {
-    let (what, tag) = arg.split_once(' ')?;
-    Some((what, Target::parse_tag(tag)?))
-}
-
 /// A line of a page picked: the page to show next (None: back to the game menu).
 pub(crate) fn run(app: &mut App, kind: &ListKind, action: &str) -> Option<ListKind> {
     let (verb, arg) = action.split_once(' ').unwrap_or((action, ""));
@@ -421,8 +415,8 @@ pub(crate) fn run(app: &mut App, kind: &ListKind, action: &str) -> Option<ListKi
                 .or(Some(ListKind::PlayerList))
         }
         "do" => {
-            let (what, t) = tagged(arg)?;
-            Some(ListKind::PlayerDo(what.to_string(), t))
+            let (what, tg) = arg.split_once(' ')?;
+            Some(ListKind::PlayerDo(what.to_string(), Target::parse_tag(tg)?))
         }
         "reason" => {
             REASON.store(
@@ -609,15 +603,6 @@ mod tests {
     fn a_vehicle_file_is_shown_by_its_name() {
         assert_eq!(vehicle_name("Vehicles/MAN_SD200/MAN_SD77.bus"), "MAN_SD77");
         assert_eq!(vehicle_name(""), "");
-    }
-
-    #[test]
-    fn an_action_on_a_player_is_read_with_its_target() {
-        let t = Target { id: 3, conn: 9 };
-        for what in ["take", "none", "kick", "ban"] {
-            assert_eq!(tagged(&format!("{what} {}", t.tag())), Some((what, t)));
-        }
-        assert_eq!(tagged(&t.tag()), None);
     }
 
     #[test]

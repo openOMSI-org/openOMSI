@@ -9814,3 +9814,35 @@ _version: 2
   en: "Drag the OMSI 2 folder into {path}."
 "A file manager on the phone cannot write into {path}: copy it from a computer over the USB cable instead.":
   en: "A file manager on the phone cannot write into {path}: copy it from a computer over the USB cable instead."
+"Look ahead":
+  en: "Look ahead"
+"Look left":
+  en: "Look left"
+"Look right":
+  en: "Look right"
+"Hide the controls":
+  en: "Hide the controls"
+"Older screen wheel":
+  en: "Older screen wheel"
+"Older screen pedals":
+  en: "Older screen pedals"
+"Arrange the controls":
+  en: "Arrange the controls"
+"Add a button":
+  en: "Add a button"
+"Reset all":
+  en: "Reset all"
+"Tap again to reset all":
+  en: "Tap again to reset all"
+"Older look":
+  en: "Older look"
+"Cab panel":
+  en: "Cab panel"
+"Drag a control to move it, tap it to change it":
+  en: "Drag a control to move it, tap it to change it"
+"The wheel drawn as before, with the horn as a button beside it":
+  en: "The wheel drawn as before, with the horn as a button beside it"
+"The pedals drawn as before":
+  en: "The pedals drawn as before"
+"Move the screen controls, change their size, take them off or add the cab panel's buttons":
+  en: "Move the screen controls, change their size, take them off or add the cab panel's buttons"

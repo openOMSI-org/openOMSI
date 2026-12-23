@@ -453,6 +453,12 @@ pub(super) static SETTINGS: &[Setting] = &[
     loose_number("touch_pedal_length", 1.0, 0.8, 1.6),
     loose_number("touch_pedal_deadzone", 0.15, 0.0, 0.4),
     switch("touch_on_foot_hud", false),
+    one_of("touch_camera_mode", "both", &["drag", "arrows"]),
+    switch("touch_camera_return", true),
+    switch("touch_steer_calm", true),
+    switch("touch_classic_wheel", false),
+    switch("touch_classic_pedals", false),
+    text("touch_layout", ""),
     // the window's size in pixels, "auto" to fit the screen (#904)
     own(
         "resolution",
