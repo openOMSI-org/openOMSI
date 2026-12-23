@@ -145,10 +145,9 @@ pub fn vehicle_lights(
     if lent_beams && lends_beams(&ty.model) {
         let lamps = headlamps_of_lamps(&ty.model, &v.light_fade, &value_of);
         // (the lamp left of a pair shines no brighter for the other being out)
-        let left = if lamps.len() == 1 && v.lamps_hurt() {
-            0.5
-        } else {
-            1.0
+        let left = match lamps[..] {
+            [(at, ..)] if v.beam_out(Vec3::new(-at.x, at.y, at.z)) => 0.5,
+            _ => 1.0,
         };
         for (at, d, color, share) in lamps {
             let share = share * left;
@@ -170,9 +169,12 @@ pub fn vehicle_lights(
             .iter()
             .map(|t| (&t.ty.model, t.position, t.body_rotation())),
     );
-    for (model, origin, rot) in parts {
+    for (part, (model, origin, rot)) in parts.enumerate() {
         for sp in &model.spotlights_2 {
             for (pos, dir, share) in spotlight_2_lamps(sp, value_of(sp.variable.as_str())) {
+                if part == 0 && v.beam_out(pos) {
+                    continue;
+                }
                 let at = origin + rot.transform_point3(pos).as_dvec3();
                 let d = rot.transform_vector3(dir).normalize_or_zero();
                 push_spot(lights, at, d, level_axis(rot, dir), &sp.values, share);
@@ -204,6 +206,9 @@ pub fn vehicle_lights(
                 .iter()
                 .copied()
             {
+                if part == 0 && v.beam_out(pos) {
+                    continue;
+                }
                 let at = origin + rot.transform_point3(pos).as_dvec3();
                 let d = rot.transform_vector3(local).normalize_or_zero();
                 push_cookie(
