@@ -33,6 +33,36 @@ struct Bot {
     sent: std::collections::VecDeque<(u32, Instant)>,
 }
 
+/// The ages of the others' states at every eighth bot, since the last call.
+fn take_ages(
+    bots: &[Bot],
+    counted: &mut std::collections::HashMap<(usize, u32), u32>,
+    ages: &mut Vec<u128>,
+) {
+    for i in (0..bots.len()).step_by(8) {
+        for p in bots[i].lan.peers() {
+            let Some(theirs) = bots.iter().find(|b| b.pose.name == p.pose.name) else {
+                continue;
+            };
+            let newest = counted.entry((i, p.pose.id)).or_insert(0);
+            for (at, state) in p.history.iter().filter(|(_, s)| s.sent_ms > *newest) {
+                let sent = theirs
+                    .sent
+                    .iter()
+                    .rev()
+                    .find(|(ms, _)| *ms == state.sent_ms);
+                if let Some((_, sent)) = sent {
+                    ages.push(at.saturating_duration_since(*sent).as_millis());
+                }
+            }
+            *newest = p
+                .history
+                .back()
+                .map_or(*newest, |(_, s)| s.sent_ms.max(*newest));
+        }
+    }
+}
+
 fn main() {
     let mut args = std::env::args().skip(1);
     let addr = args.next().unwrap_or_else(|| "127.0.0.1:27015".into());
@@ -269,28 +299,7 @@ fn main() {
                 b.sent.pop_front();
             }
         }
-        for i in (0..bots.len()).step_by(8) {
-            for p in bots[i].lan.peers() {
-                let Some(theirs) = bots.iter().find(|b| b.pose.name == p.pose.name) else {
-                    continue;
-                };
-                let newest = counted.entry((i, p.pose.id)).or_insert(0);
-                for (at, state) in p.history.iter().filter(|(_, s)| s.sent_ms > *newest) {
-                    let sent = theirs
-                        .sent
-                        .iter()
-                        .rev()
-                        .find(|(ms, _)| *ms == state.sent_ms);
-                    if let Some((_, sent)) = sent {
-                        ages.push(at.saturating_duration_since(*sent).as_millis());
-                    }
-                }
-                *newest = p
-                    .history
-                    .back()
-                    .map_or(*newest, |(_, s)| s.sent_ms.max(*newest));
-            }
-        }
+        take_ages(&bots, &mut counted, &mut ages);
         if last.elapsed() >= Duration::from_secs(10) && leader.is_some() && !parked {
             println!(
                 "{:>4} s: {:.0} m of {need:.0} m driven",
