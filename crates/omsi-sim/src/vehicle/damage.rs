@@ -16,6 +16,9 @@ use omsi_model::{ParticleSystemDef, PsValue};
 use omsi_vehicle::GlassKind;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+mod faults;
+pub use faults::{set_lamp_damage, set_steering_damage};
+
 static REALISTIC: AtomicBool = AtomicBool::new(true);
 
 /// Turn the realistic damage on or off for every vehicle (the `realistic_damage` setting).
@@ -102,6 +105,7 @@ pub struct DamageState {
     pub engine: f32,
     /// Panes broken.
     pub panes: u32,
+    faults: faults::Faults,
     scrape: Option<Scrape>,
     /// Shattered panes about to fall out: (mesh, seconds left, where it was hit).
     falling: Vec<(usize, f32, Vec3)>,
@@ -374,6 +378,8 @@ impl VehicleInstance {
         }
         self.break_glass_for_impact(point, speed, energy);
         self.dent_at(point, into, energy, seed);
+        self.break_lamps(point, energy, seed);
+        self.bend_steering(point, energy, seed);
         if spec.scratches {
             let tangent = slide - into * slide.dot(into);
             if tangent.length() > 0.7 {
@@ -563,6 +569,7 @@ impl VehicleInstance {
     /// | `Damage_Misfire` | 1 while the engine misfires |
     /// | `Damage_Repair` | set it to 1 and everything is mended (it goes back to 0) |
     pub(super) fn update_damage(&mut self, dt: f32) {
+        self.damage.faults.tick(dt);
         let table = std::sync::Arc::as_ptr(&self.var_index) as usize;
         let ids = match self.damage.vars {
             Some((t, ids)) if t == table => ids,
@@ -657,7 +664,7 @@ impl VehicleInstance {
     /// Whether the realistic damage left anything to mend.
     pub fn has_damage(&self) -> bool {
         let d = &self.damage;
-        d.engine > 0.0 || d.panes > 0 || d.scratches > 0 || d.body() > 0.0
+        d.engine > 0.0 || d.panes > 0 || d.scratches > 0 || d.body() > 0.0 || d.faults.any()
     }
 
     /// Mend everything: the body, the glass and the engine (the view restores the meshes).

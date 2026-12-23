@@ -327,6 +327,13 @@ scripts (`coll_energy`, `{trigger:collision}`) run the same way either way.
   gives less drive, misfires now and then and smokes out of the engine bay, light grey at
   first, then thick and black. A wrecked engine gives no drive at all. Braking with the engine
   is left as it is.
+- **Lamps.** A `[light_enh_2]` lamp of the vehicle's own model that stands close to a blow
+  flickers, and goes out after a harder one; the scripts' variables stay as they are. The beam of
+  a headlamp goes out with its lamp. Lamps at the driver's place, a coupled part's, those of a
+  `[light_enh]` and light maps are left alone. Off with **Lamps that fail**.
+- **Steering.** A hard blow ahead of the front axle bends the steering: it pulls to the side that
+  was hit, turns slower and loses up to half of its lock, and jams where it stands once wrecked.
+  `[damage_stiffness]` counts here too. Off with **Steering damage**.
 
 The workshop's repair mends all of it.
 

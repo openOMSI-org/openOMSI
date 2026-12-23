@@ -485,6 +485,8 @@ const gameplay = {
         { type: 'toggle', key: 'collision_objects', label: 'Collisions with objects (walls, poles)' },
         { type: 'toggle', key: 'collision_pedestrians', label: 'Collisions with people' },
         { type: 'toggle', key: 'realistic_damage', label: 'Realistic damage' },
+        { type: 'toggle', key: 'damage_lamps', label: 'Lamps that fail', help: 'A blow close to a headlamp, an indicator or a tail lamp makes it flicker or go out until the bus is repaired', when: (s) => !!s.realistic_damage },
+        { type: 'toggle', key: 'damage_steering', label: 'Steering damage', help: 'A hard blow at the front makes the steering pull to one side, turn slower and less far, and jam when it is wrecked, until the bus is repaired', when: (s) => !!s.realistic_damage },
         { type: 'toggle', key: 'use_real_time', label: 'Start at the real time' },
         { type: 'toggle', key: 'use_real_date', label: "Start on today's date" },
         { type: 'toggle', key: 'use_real_year', label: "Keep today's year, even outside the map's years", when: (s) => s.use_real_date },

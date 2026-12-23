@@ -488,3 +488,83 @@ fn impact_with_a_fixed_object_breaks_only_the_nearby_window() {
     assert_eq!(broken[0].energy, 500_000.0);
     assert!(broken[0].point.is_finite());
 }
+
+fn lit_bus() -> VehicleInstance {
+    let mut ty = bare_type();
+    let t = Arc::get_mut(&mut ty).unwrap();
+    let lamp = |x: f32, y: f32| omsi_model::LightEnh2 {
+        pos: [x, y, 0.7],
+        dir: [0.0, y.signum(), 0.0],
+        variable: "1".into(),
+        factor: 1.0,
+        ..Default::default()
+    };
+    t.model.meshes.push(omsi_model::MeshDef {
+        light_enh_2: vec![lamp(0.9, 5.9), lamp(-0.9, 5.9), lamp(0.9, -5.9)],
+        ..Default::default()
+    });
+    VehicleInstance::new(ty, VehicleHost::new(Default::default()))
+}
+
+#[test]
+fn a_blow_puts_out_the_lamp_it_hits_and_no_other() {
+    let mut v = lit_bus();
+    let right = Vec3::new(1.0, 6.0, 0.7);
+    v.take_hit(right, -Vec3::Y, 1.5, 9_000.0, Vec3::ZERO);
+    assert!(!v.lamps_hurt(), "a small knock breaks no lamp");
+    v.take_hit(right, -Vec3::Y, 6.0, 150_000.0, Vec3::ZERO);
+    let levels = |v: &VehicleInstance| [0, 1, 2].map(|k| v.lamp_level(k));
+    assert_eq!(levels(&v), [0.0, 1.0, 1.0]);
+    assert!(v.beam_out(Vec3::new(0.9, 6.0, 0.7)));
+    assert!(!v.beam_out(Vec3::new(-0.9, 6.0, 0.7)));
+    v.repair_damage();
+    assert_eq!(levels(&v), [1.0; 3]);
+}
+
+#[test]
+fn a_lamp_hit_less_hard_flickers() {
+    let mut v = lit_bus();
+    v.damage.faults.lamps = vec![0.6, 0.0, 0.0];
+    let (mut dark, mut lit) = (0, 0);
+    for _ in 0..600 {
+        v.update_damage(0.05);
+        if v.lamp_level(0) < 0.5 {
+            dark += 1;
+        } else {
+            lit += 1;
+        }
+        assert_eq!(v.lamp_level(1), 1.0);
+    }
+    assert!(dark > 60 && lit > dark, "{dark} dark, {lit} lit");
+}
+
+#[test]
+fn a_hard_blow_at_the_front_makes_the_steering_pull_and_then_jam() {
+    let mut v = lit_bus();
+    let settle = |v: &mut VehicleInstance, asked: f32| {
+        (0..400).fold(0.0, |_, _| v.damaged_steering(asked, 0.02))
+    };
+    let hit = |v: &mut VehicleInstance, y: f32, energy: f32| {
+        v.take_hit(
+            Vec3::new(1.1, y, 0.8),
+            -Vec3::Y * y.signum(),
+            8.0,
+            energy,
+            Vec3::ZERO,
+        );
+    };
+    hit(&mut v, -6.0, 500_000.0);
+    hit(&mut v, 6.0, 30_000.0);
+    assert_eq!(settle(&mut v, 0.0), 0.0, "not from behind, nor a knock");
+    hit(&mut v, 6.0, 340_000.0);
+    let pulls = settle(&mut v, 0.0);
+    assert!((0.02..0.08).contains(&pulls), "to the side hit: {pulls}");
+    let lock = settle(&mut v, -1.0);
+    assert!((-0.85..-0.6).contains(&lock), "less lock: {lock}");
+    let straight = settle(&mut v, -pulls / 0.75);
+    assert!(straight.abs() < 0.01, "can be held straight: {straight}");
+    hit(&mut v, 6.0, 900_000.0);
+    assert_eq!(settle(&mut v, 1.0), straight, "jammed where it stood");
+    v.repair_damage();
+    assert_eq!(settle(&mut v, 1.0), 1.0);
+}

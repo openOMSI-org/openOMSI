@@ -22,7 +22,7 @@ pub use pax_vars::PaxVars;
 mod reload;
 pub use damage::{
     BodyMark, BrokenGlass, DamageState, DynamicImpact, VehicleDent, VehicleScratch,
-    realistic_damage, set_realistic_damage,
+    realistic_damage, set_lamp_damage, set_realistic_damage, set_steering_damage,
 };
 mod cab_wheel;
 pub use cab_wheel::{CAB_WHEEL_MIN_FACTOR, cab_wheel_scale, is_cab_wheel_anim};

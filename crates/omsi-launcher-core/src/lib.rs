@@ -3659,6 +3659,8 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
         ("collision_objects", json!(true)),
         ("collision_pedestrians", json!(true)),
         ("realistic_damage", json!(true)),
+        ("damage_lamps", json!(true)),
+        ("damage_steering", json!(true)),
         ("head_movement", json!(true)),
         ("driverview_smooth", json!(true)),
         ("hands_in_cab", json!(false)),
@@ -4027,6 +4029,8 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "collision_objects"
             | "collision_pedestrians"
             | "realistic_damage"
+            | "damage_lamps"
+            | "damage_steering"
             | "head_movement"
             | "driverview_smooth"
             | "hands_in_cab"
@@ -5416,8 +5420,10 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     text.push_str(&format!("road_snow={}\n", b("road_snow", false)));
     text.push_str(&format!("procedural_dirt={}\n", b("procedural_dirt", true)));
     text.push_str(&format!(
-        "realistic_damage={}\nsim_thread={}\nbench_log={}\nrear_door_boarding={}\ntexture_vram_saver={}\n",
+        "realistic_damage={}\ndamage_lamps={}\ndamage_steering={}\nsim_thread={}\nbench_log={}\nrear_door_boarding={}\ntexture_vram_saver={}\n",
         b("realistic_damage", true),
+        b("damage_lamps", true),
+        b("damage_steering", true),
         b("sim_thread", false),
         b("bench_log", false),
         b("rear_door_boarding", false),
