@@ -43,8 +43,23 @@ fn threads() -> usize {
 }
 
 pub(crate) fn compile_all<'a, T: Send>(device: &wgpu::Device, jobs: Vec<Job<'a, T>>) -> Vec<T> {
+    compile_on(threads(), || (), device, jobs)
+}
+
+/// `compile_all` beside the running game: on half the cores, and those give way to its frames.
+pub(crate) fn compile_later<'a, T: Send>(device: &wgpu::Device, jobs: Vec<Job<'a, T>>) -> Vec<T> {
+    let threads = (threads() / 2).clamp(1, 4);
+    compile_on(threads, omsi_cfg::par::lower_thread_priority, device, jobs)
+}
+
+fn compile_on<'a, T: Send>(
+    threads: usize,
+    worker_start: fn(),
+    device: &wgpu::Device,
+    jobs: Vec<Job<'a, T>>,
+) -> Vec<T> {
     let n = jobs.len();
-    let threads = threads().min(n);
+    let threads = threads.min(n);
     if threads <= 1 {
         return jobs.into_iter().map(|job| job()).collect();
     }
@@ -71,6 +86,7 @@ pub(crate) fn compile_all<'a, T: Send>(device: &wgpu::Device, jobs: Vec<Job<'a, 
                     .name(format!("renderer pipelines {i}"))
                     .stack_size(STACK)
                     .spawn_scoped(s, move || {
+                        worker_start();
                         crate::with_auxiliary_context(context, || {
                             let scopes = scoped.then(|| {
                                 [

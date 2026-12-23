@@ -2,7 +2,7 @@
 //! the target, enhanced into the high-range picture, and vanilla with reflections.
 
 use super::coronas::{ADDITIVE, ALPHA_BLEND, Coronas, Precip, SCREEN};
-use super::parallel::{Job, compile_all};
+use super::parallel::{Job, catching, compile_all, compile_later};
 use super::scene::SceneBase;
 use super::sky::SkyPipelineBase;
 use crate::*;
@@ -386,11 +386,16 @@ impl ReflectionPass {
             self.set.get(|| {
                 let (kit, device) = (self.kit.clone(), device.clone());
                 move || {
-                    crate::gpu::optional_pipeline(&device, "the puddles' reflections", || {
-                        kit.on(&device).build_reflections(|_, jobs| {
-                            jobs.into_iter().map(|job| job()).collect()
+                    // (the helpers' errors come back in `caught`, this thread's in `made`)
+                    let (made, caught) = catching(|| {
+                        crate::gpu::optional_pipeline(&device, "the puddles' reflections", || {
+                            kit.on(&device).build_reflections(compile_later)
                         })
-                    })
+                    });
+                    if let Some(e) = caught.first() {
+                        log::warn!("renderer: the puddles' reflections left out: {e}");
+                    }
+                    made.filter(|_| caught.is_empty())
                 }
             })
         })

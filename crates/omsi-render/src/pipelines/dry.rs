@@ -5,7 +5,7 @@
 //! does not wet keep the dry shading (`rain_free`). Under Enhanced's snow the rain's code is left
 //! out (`WET`).
 
-use super::parallel::STACK;
+use super::parallel::{Job, STACK, compile_later};
 use super::passes::{Made, own_shader, plain_variants, take_scene};
 use super::scene::SceneBase;
 use crate::*;
@@ -275,26 +275,53 @@ impl DryShading {
     }
 }
 
+/// The pipelines of `slots`, or none of them once the driver fails on one.
+fn make_slots(
+    device: &wgpu::Device,
+    slots: impl Iterator<Item = usize>,
+    make: impl Fn(usize) -> wgpu::RenderPipeline + Sync,
+) -> Option<Vec<Made>> {
+    let failed = AtomicBool::new(false);
+    let one = |i| {
+        if failed.load(Ordering::Relaxed) {
+            return None;
+        }
+        let made = crate::gpu::optional_pipeline(device, "the later shading", || make(i));
+        failed.fetch_or(made.is_none(), Ordering::Relaxed);
+        made
+    };
+    let one = &one;
+    let jobs = slots.map(|i| Box::new(move || one(i)) as Job<Made>);
+    let made = compile_later(device, jobs.collect());
+    made.iter().all(|m| m.is_some()).then_some(made)
+}
+
+fn own_slots(fs: &str) -> impl Iterator<Item = usize> {
+    (0..SceneBase::PIPELINES).filter(move |&i| own_shader(i, true, fs))
+}
+
 fn make_unlit(
     mut scene: SceneBase,
     device: &wgpu::Device,
     lit: &PassPipelines,
     msaa: u32,
 ) -> Option<PassPipelines> {
+    let started = std::time::Instant::now();
     match lit.weather {
         Weather::Rain => scene.rain = Some(Look::Unlit),
         Weather::Snow => scene.snow = Some(Look::Unlit),
         _ => scene.dry = Some(Look::Unlit),
     }
-    let mut own: Vec<Made> = Vec::new();
-    for i in (0..SceneBase::PIPELINES).filter(|&i| own_shader(i, true, "fs_enhanced")) {
-        own.push(Some(crate::gpu::optional_pipeline(
-            device,
-            "the unlit shading",
-            || scene.pipeline_at_for(device, HDR_FORMAT, "fs_enhanced", msaa, i, rt_gbuf(), false),
-        )?));
-    }
-    let unlit = take_scene(&mut own.into_iter(), false, "fs_enhanced");
+    let fs = "fs_enhanced";
+    let own = make_slots(device, own_slots(fs), |i| {
+        scene.pipeline_at_for(device, HDR_FORMAT, fs, msaa, i, rt_gbuf(), false)
+    })?;
+    let unlit = take_scene(&mut own.into_iter(), false, fs);
+    log::info!(
+        "renderer: the unlit shading for {:?} weather made in {:.1} s",
+        lit.weather,
+        started.elapsed().as_secs_f32()
+    );
     Some(PassPipelines {
         unlit,
         ..lit.clone()
@@ -323,13 +350,9 @@ fn make_rainy(
     // (Enhanced wets every surface)
     let rain_free = look != Look::Enhanced;
     scene.rain = Some(look);
-    let mut own: Vec<Made> = Vec::new();
-    for i in (0..SceneBase::PIPELINES).filter(|&i| own_shader(i, true, fs)) {
-        let p = crate::gpu::optional_pipeline(device, "the rainy shading", || {
-            scene.pipeline_at_for(device, format, fs, msaa, i, rt_gbuf(), false)
-        });
-        own.push(Some(p?));
-    }
+    let own = make_slots(device, own_slots(fs), |i| {
+        scene.pipeline_at_for(device, format, fs, msaa, i, rt_gbuf(), false)
+    })?;
     let mut set = PassPipelines {
         weather: Weather::Rain,
         rain_free,
@@ -337,11 +360,13 @@ fn make_rainy(
         ..full.clone()
     };
     (scene.rain, scene.dry) = (None, Some(look));
-    for i in (0..SceneBase::PIPELINES).filter(|&i| rain_free && rain_free_slot(i as u8)) {
-        set.pipelines[i] = crate::gpu::optional_pipeline(device, "the rainy shading", || {
-            let plain = i | PIPE_PLAIN as usize;
-            scene.pipeline_at_for(device, format, fs, msaa, plain, rt_gbuf(), false)
-        })?;
+    let free = || (0..SceneBase::PIPELINES).filter(|&i| rain_free && rain_free_slot(i as u8));
+    let dry = make_slots(device, free(), |i| {
+        let plain = i | PIPE_PLAIN as usize;
+        scene.pipeline_at_for(device, format, fs, msaa, plain, rt_gbuf(), false)
+    })?;
+    for (i, p) in free().zip(dry.into_iter().flatten()) {
+        set.pipelines[i] = p;
     }
     log::info!(
         "renderer: the rain's shading ({look:?}) made in {:.1} s",
@@ -369,13 +394,9 @@ fn make(
     } else {
         (format, "fs_main")
     };
-    let mut made: Vec<Made> = Vec::new();
-    for i in (0..SceneBase::PIPELINES).filter(|&i| own_shader(i, true, fs)) {
-        let p = crate::gpu::optional_pipeline(device, "the later shading", || {
-            scene.pipeline_at_for(device, format, fs, msaa, i, rt_gbuf(), false)
-        });
-        made.push(Some(p?));
-    }
+    let made = make_slots(device, own_slots(fs), |i| {
+        scene.pipeline_at_for(device, format, fs, msaa, i, rt_gbuf(), false)
+    })?;
     let pipelines = take_scene(&mut made.into_iter(), false, fs);
     log::info!(
         "renderer: the shading for {weather:?} weather ({look:?}) made in {:.1} s",
