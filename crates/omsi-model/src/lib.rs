@@ -856,8 +856,8 @@ impl Model {
         TextTexture {
             variable: r.str().to_string(),
             font: r.str().to_string(),
-            width: r.i32(),
-            height: r.i32(),
+            width: screens::texture_side(r),
+            height: screens::texture_side(r),
             full_color: Self::text_full_color(r),
             color: r.f32s::<3>(),
             orientation: 0,
@@ -927,13 +927,13 @@ impl Model {
                 self.ctc_textures.push((a, b));
             }
             "scripttexture" => {
-                let w = r.i32();
-                let h = r.i32();
+                let w = screens::texture_side(r);
+                let h = screens::texture_side(r);
                 self.script_textures.push((w, h));
             }
             "htmltexture" => {
-                let width = r.i32();
-                let height = r.i32();
+                let width = screens::texture_side(r);
+                let height = screens::texture_side(r);
                 let path = r.str().to_string();
                 let lit = Self::take_lit_flag(r);
                 let script_index = self.reserve_script_texture(width, height);
