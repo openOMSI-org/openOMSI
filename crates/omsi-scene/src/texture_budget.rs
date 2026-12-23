@@ -538,6 +538,7 @@ pub(super) fn texture_budget_entries(
     states: &HashMap<(i32, i32), TileState>,
     gpu: &GpuCache,
     centers: &[DVec3],
+    incoming: Option<(i32, i32)>,
 ) -> (Vec<(f64, PathBuf)>, hashbrown::HashSet<PathBuf>) {
     let ts = tile_size();
     let tile_distance = |k: &(i32, i32)| -> f64 {
@@ -615,10 +616,12 @@ pub(super) fn texture_budget_entries(
         }
     }
     ground_is_near(&gpu, &mut near);
+    // (ranked the farthest of all, a tile next to the bus gave up its detail first)
+    let unplaced = incoming.map_or(f64::MAX, |k| tile_distance(&k));
     let entries: Vec<(f64, PathBuf)> = gpu
         .textures
         .iter()
-        .map(|(p, e)| (near.get(&e.id).copied().unwrap_or(f64::MAX), p.clone()))
+        .map(|(p, e)| (near.get(&e.id).copied().unwrap_or(unplaced), p.clone()))
         .collect();
     (entries, spline_textures)
 }

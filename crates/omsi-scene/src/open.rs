@@ -269,6 +269,7 @@ impl World {
             spline_ends: Mutex::new(Default::default()),
             index: Mutex::new(None),
             tile_state: Mutex::new(HashMap::new()),
+            incoming_tile: Mutex::new(None),
             seeded: Mutex::new(Default::default()),
             gpu: Mutex::new(GpuCache::default()),
             missing: Mutex::new(Default::default()),

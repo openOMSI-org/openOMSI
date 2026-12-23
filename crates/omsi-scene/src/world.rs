@@ -196,6 +196,9 @@ pub struct World {
     pub(super) index: Mutex<Option<Arc<MapIndex>>>,
     /// What each loaded tile added (see [`TileState`]).
     pub tile_state: Mutex<HashMap<(i32, i32), TileState>>,
+    /// The tile the streamer left half uploaded: its textures are on the card before
+    /// `tile_state` names it.
+    pub(super) incoming_tile: Mutex<Option<(i32, i32)>>,
     /// Tiles that have been loaded at least once: their lanes, light programs and parked
     /// cars are in the lists for good.
     pub(super) seeded: Mutex<hashbrown::HashSet<(i32, i32)>>,

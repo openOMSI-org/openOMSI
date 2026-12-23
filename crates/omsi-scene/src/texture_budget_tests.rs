@@ -1313,3 +1313,40 @@ fn a_vehicle_texture_halved_at_load_waits_for_its_upgrade_not_a_restore() {
     // the upgrade has landed without bringing it back: the restore goes on
     assert_eq!(queue(&mut gpu, &none).0, 1);
 }
+
+#[test]
+fn a_tile_on_its_way_in_ranks_its_textures_by_its_own_distance() {
+    let tex = |id| TexEntry {
+        id,
+        alpha: false,
+        users: 1,
+        texels: 1024 * 1024,
+        bytes: 5_500_000,
+        full_bytes: 5_500_000,
+        format: omsi_texture::PixelFormat::Rgba8,
+        dropped: 0,
+        retry_after: None,
+        tries: Default::default(),
+        squeezed: false,
+        near_restore: false,
+    };
+    let (placed, unplaced) = (PathBuf::from("placed.dds"), PathBuf::from("unplaced.dds"));
+    let mut gpu = GpuCache::default();
+    gpu.textures.insert(placed.clone(), tex(0));
+    gpu.textures.insert(unplaced.clone(), tex(1));
+    let mut states = HashMap::new();
+    let mut far = TileState::default();
+    far.gpu.shared_textures.push(placed.clone());
+    states.insert((0, 10), far);
+    let bus = [DVec3::new(tile_size() / 2.0, tile_size() / 2.0, 0.0)];
+    let rank = |incoming| {
+        let (entries, _) = texture_budget_entries(&states, &gpu, &bus, incoming);
+        let of = |p: &PathBuf| entries.iter().find(|e| e.1 == *p).unwrap().0;
+        (of(&placed), of(&unplaced))
+    };
+    let (far, unknown) = rank(None);
+    assert!(far > 2000.0 && unknown == f64::MAX);
+    assert_eq!(rank(Some((0, 0))), (far, 0.0), "the bus stands in it");
+    let (_, nearer) = rank(Some((0, 2)));
+    assert!(nearer > 0.0 && nearer < far, "{nearer}");
+}

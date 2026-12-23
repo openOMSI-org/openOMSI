@@ -1351,7 +1351,9 @@ impl World {
         {
             return 0;
         }
-        let (mut entries, spline_textures) = texture_budget_entries(&states, &gpu, centers);
+        let incoming = *self.incoming_tile.lock();
+        let (mut entries, spline_textures) =
+            texture_budget_entries(&states, &gpu, centers, incoming);
         drop(states);
         let mut shrunk: Vec<TextureId> = Vec::new();
         let mut restoring = 0usize;

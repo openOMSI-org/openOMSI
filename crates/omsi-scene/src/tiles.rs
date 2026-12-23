@@ -371,6 +371,7 @@ impl Streamer {
         let t0 = std::time::Instant::now();
         let mut uploaded = 0usize;
         let mut freed_types = false;
+        *self.world.incoming_tile.lock() = None;
         while let Some(mut p) = self.queue.pop_front() {
             let key = p.key();
             let distance = Self::nearest(centers, key.0, key.1);
@@ -412,6 +413,7 @@ impl Streamer {
                 self.worst_upload_ms = self.worst_upload_ms.max(ms);
             }
             if !ready {
+                *self.world.incoming_tile.lock() = Some(key);
                 self.queue.push_front(p);
                 break;
             }
