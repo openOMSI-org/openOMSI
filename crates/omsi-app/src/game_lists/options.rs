@@ -18,9 +18,6 @@ pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
             None
         };
     }
-    if verb.starts_with("veh_") {
-        return super::bus_state::now(app, verb);
-    }
     if verb.starts_with("tag_") {
         let rb = app.player.as_ref()?.vehicle.rigid.as_ref()?;
         if verb == "tag_preset" {
@@ -126,6 +123,7 @@ pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
         "temp" => app.session.weather.as_ref()?.temp.0,
         "wind_speed" => app.session.weather.as_ref()?.wind.1,
         "wind_dir" => app.session.weather.as_ref()?.wind.0.rem_euclid(360.0),
+        _ if verb.starts_with("veh_") => return super::bus_state::now(app, verb),
         _ => return environment::option_now_more(app, verb),
     })
 }
@@ -653,6 +651,9 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "coll_objects" => s.collision_objects,
         "coll_vehicles" => s.collision_vehicles,
         "realistic_damage" => s.realistic_damage,
+        "damage_lamps" => s.damage_lamps,
+        "damage_steering" => s.damage_steering,
+        "damage_engine" => s.damage_engine,
         "mouse" => app.input.mouse_drive,
         "mouse_right" => s.mouse_right_off,
         "mouse_smooth" => s.mouse_smooth,
@@ -913,10 +914,8 @@ fn toggle_set_gameplay(
             app.settings.collision_vehicles = on;
             Some(("collision_vehicles", bit))
         }
-        "realistic_damage" => {
-            app.settings.realistic_damage = on;
-            omsi_sim::vehicle::set_realistic_damage(on);
-            Some(("realistic_damage", bit))
+        "realistic_damage" | "damage_lamps" | "damage_steering" | "damage_engine" => {
+            Some((app.settings.set_damage(id, on), bit))
         }
         "mouse" => {
             // (as the O key does it: switched off from the menu, the brake the mouse held

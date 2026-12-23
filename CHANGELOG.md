@@ -102,9 +102,27 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Android (Google Play): the game's files go in `Android/data/<package>/files`**, where the
   system no longer refuses textures copied from a computer. An existing install in `Android/media`
   keeps working until it is moved (its `README.txt` says how).
+- **Trolleybuses: one-way overhead wires**: a map's `trolley.txt` can set `one_way 1` under
+  `[trolley_net]`. A wire then feeds only a trolleybus running in the direction it is drawn in:
+  with the poles on the wire of the opposite direction there is no power until they are put on the
+  right one, a message says so, and raising the poles picks the wire of your direction where one is
+  in reach. AI trolleybuses that end up on the wire of the opposite direction stop and put their
+  poles on the right one as well. Off by default; maps without the line behave as before.
 
 ### Fixes
 
+- **A crash no longer whitens the windscreen or bends the dashboard**: on buses whose windows are all
+  one mesh (the MAN EN92 among them) the windscreen was taken for a side window: it went milky over
+  the driver's view and fell out a second later. It now cracks where it was struck and stays. The
+  steering wheel and the dashboard keep their shape however hard and often the bus is hit; the body
+  round them still dents. The picture no longer stops for a moment at a heavy impact.
+- **Small collisions mark the paint**: a light knock at the rear or a brush along the side now leaves
+  a dark rub mark, 20 to 40 cm long and different each time (realistic damage on).
+- **A crash can leave lamps out and the steering bent**: a headlamp, an indicator or a tail lamp hit
+  close by flickers or goes out, only that one. After a hard blow at the front the steering pulls to
+  the side that was hit, turns slower and less far, and jams once wrecked. The workshop's repair mends
+  both. Each has its own switch under **Realistic damage**, **Lamps that fail** and **Steering
+  damage**, both on.
 - **The cab is no longer pitch dark under a street lamp in Vanilla and Vanilla+**: since 0.3.58
   a pole's lamp was taken for a vehicle's headlight there, so it no longer lit the inside of the
   bus and lit the road a second time. Both are as they were in 0.3.57.

@@ -17,3 +17,17 @@ pub(crate) fn pax_rules_text(v: &Value) -> String {
         num(v, "ai_recklessness", 0.0).clamp(0.0, 100.0)
     )
 }
+
+pub(crate) fn damage_text(v: &Value) -> String {
+    [
+        "realistic_damage",
+        "damage_lamps",
+        "damage_steering",
+        "damage_engine",
+    ]
+    .map(|key| {
+        let on = v.get(key).and_then(|x| x.as_bool()).unwrap_or(true);
+        format!("{key}={}\n", on as u8)
+    })
+    .concat()
+}

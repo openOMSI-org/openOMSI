@@ -489,6 +489,12 @@ impl BusService {
         }
     }
 
+    /// Standing with the doors shut until it is time: at a stop ahead of its departure (its
+    /// layover above all), or at the end of a trip with the next one still to come.
+    pub fn rests(&self) -> bool {
+        matches!(self.phase, Phase::Waiting | Phase::TripDone)
+    }
+
     pub fn trip_done(&self) -> bool {
         self.phase == Phase::TripDone
     }
