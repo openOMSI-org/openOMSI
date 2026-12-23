@@ -179,8 +179,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "procedural_dirt", "Road dirt on the vehicles", "The vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus's own dirt, as in OMSI 2").filter(|_| shown("procedural_dirt")),
     ]
         .into_iter()
-        .flatten()
-        .collect();
+        .flatten().collect();
     add_graphics_action_rows(app, &file, &mut graphics);
     let mut display = vec![
         switch_row(

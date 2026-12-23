@@ -3630,8 +3630,6 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["mirror_particles"] = json!(false);
     v["mirror_hud"] = json!(0);
     ai_settings::defaults(&mut v);
-    v["ai_double_parking"] = json!(0.0); // cars stopping with their hazards on (#2372)
-    v["ai_recklessness"] = json!(0.0); // optional AI driver violations (#4901)
     v["ibis_auto_stop"] = json!(false);
     v["pax_bad_driving"] = json!(true);
     v["pax_late_tolerance_min"] = json!(5.0);

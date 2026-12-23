@@ -20,6 +20,8 @@ pub(crate) fn defaults(v: &mut Value) {
     for k in SWITCHES {
         v[k] = json!(false);
     }
+    v["ai_double_parking"] = json!(0.0); // cars stopping with their hazards on (#2372)
+    v["ai_recklessness"] = json!(0.0); // optional AI driver violations (#4901)
 }
 
 /// Their lines in the settings file.

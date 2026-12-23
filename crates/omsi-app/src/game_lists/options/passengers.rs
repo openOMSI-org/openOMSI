@@ -26,6 +26,11 @@ pub(super) fn toggle_set_passengers(
             (app.session.humans.iter_mut()).for_each(|h| h.sign_only = on);
             Some(("pax_need_sign", bit))
         }
+        "pax_belongings" => {
+            app.settings.pax_belongings = on;
+            (app.session.humans.iter_mut()).for_each(|h| h.belongings = on);
+            Some(("pax_belongings", bit))
+        }
         _ => None,
     }
 }

@@ -818,7 +818,7 @@ fn toggle_set_gameplay(
             app.settings.passenger_mass = on;
             Some(("passenger_mass", bit))
         }
-        "passenger_hailing" | "passenger_hailing_requests" | "pax_need_sign" => {
+        "passenger_hailing" | "passenger_hailing_requests" | "pax_need_sign" | "pax_belongings" => {
             toggle_set_passengers(app, id, on, bit)
         }
         "passenger_full_bus_reaction" => {
@@ -834,11 +834,6 @@ fn toggle_set_gameplay(
                 h.short_rides_stand = on;
             }
             Some(("pax_short_rides_stand", bit))
-        }
-        "pax_belongings" => {
-            app.settings.pax_belongings = on;
-            let _ = app.session.humans.as_mut().map(|h| h.belongings = on);
-            Some(("pax_belongings", bit))
         }
         "navigator" => {
             if app.vr_active() {
