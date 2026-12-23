@@ -157,6 +157,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The cab is no longer pitch dark under a street lamp in Vanilla and Vanilla+**: since 0.3.58
   a pole's lamp was taken for a vehicle's headlight there, so it no longer lit the inside of the
   bus and lit the road a second time. Both are as they were in 0.3.57.
+- **The sun no longer shines through the bus's roof in Vanilla and Vanilla+**
+  ([#5058](https://github.com/openOMSI-org/openOMSI/issues/5058)): its glow kept the strength it had
+  when the sun was last in the picture.
 - **Cruise control holds the speed without pumping the throttle**
   ([#5008](https://github.com/openOMSI-org/openOMSI/issues/5008)).
 - **AI cars no longer circle a roundabout for ever**: a car does not turn back onto a lane it has
