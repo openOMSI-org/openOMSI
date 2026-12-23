@@ -11,3 +11,4 @@ serde_json.workspace = true
 anyhow.workspace = true
 ed25519-dalek = { version = "3", default-features = false, features = ["zeroize"] }
 sha2.workspace = true
+png = "0.18"

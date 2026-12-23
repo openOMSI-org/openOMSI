@@ -59,7 +59,8 @@ fn logo_is_checked() {
     assert!(check_logo("").is_err());
     assert!(check_logo("not base64!").is_err());
     assert!(check_logo(&base64::encode(b"GIF89a-not-a-png-at-all-here")).is_err());
-    assert!(check_logo(&png_header(256, 256, 0)).is_ok());
+    // A plausible IHDR is not enough: the PNG must contain a valid image stream and IEND.
+    assert!(check_logo(&png_header(256, 256, 0)).is_err());
     assert!(check_logo(&png_header(257, 10, 0)).is_err());
     assert!(check_logo(&png_header(0, 10, 0)).is_err());
     assert!(check_logo(&png_header(10, 10, LOGO_MAX_BYTES)).is_err());
@@ -298,15 +299,47 @@ fn a_broken_file_is_an_error_not_an_empty_list() {
 }
 
 #[test]
-fn a_hand_edited_company_that_cannot_be_made_right_is_kept_as_it_is() {
+fn a_hand_edited_company_that_cannot_be_made_right_is_rejected() {
     let p = tmp("hand");
     std::fs::write(
         &p,
         r#"{"schema":1,"companies":[{"id":"x","name":"A","fleet":[{"bus":"a.bus","number":"1"},{"bus":"b.bus","number":"1"}]}]}"#,
     )
     .unwrap();
-    // (two buses with one number: sanitising fails, and the fleet is not lost)
-    assert_eq!(load_from(&p).unwrap().companies[0].fleet.len(), 2);
+    let error = load_from(&p).unwrap_err().to_string();
+    assert!(error.contains("invalid company at index 0"), "{error}");
+    assert!(error.contains(&p.display().to_string()), "{error}");
+}
+
+#[test]
+fn concurrent_process_updates_do_not_lose_changes() {
+    const WORKER: &str = "OMSI_COMPANY_UPDATE_WORKER";
+    if let Ok(path) = std::env::var(WORKER) {
+        let path = std::path::PathBuf::from(path);
+        for i in 0..12 {
+            update_in(&path, |s| s.create(&format!("worker-{i}"))).unwrap();
+        }
+        return;
+    }
+
+    let p = tmp("multi-process");
+    let _ = std::fs::remove_file(&p);
+    let exe = std::env::current_exe().unwrap();
+    let spawn = || {
+        std::process::Command::new(&exe)
+            .args([
+                "--exact",
+                "tests::concurrent_process_updates_do_not_lose_changes",
+            ])
+            .env(WORKER, &p)
+            .spawn()
+            .unwrap()
+    };
+    let mut a = spawn();
+    let mut b = spawn();
+    assert!(a.wait().unwrap().success());
+    assert!(b.wait().unwrap().success());
+    assert_eq!(load_from(&p).unwrap().companies.len(), 24);
 }
 
 mod session_start {
