@@ -885,6 +885,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             admin_list: None,
             list_kind: None,
             key_capture: None,
+            key_ask: None,
             ctrl_add_action: false,
             menu_prev_pause: false,
             // (as the last session left it, #1164)

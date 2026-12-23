@@ -3780,3 +3780,7 @@
 "The wheel drawn as before, with the horn as a button beside it": "以前の描き方のハンドルで、警笛は横のボタンになります"
 "The pedals drawn as before": "以前の描き方のペダル"
 "Move the screen controls, change their size, take them off or add the cab panel's buttons": "画面の操作部品の移動、大きさの変更、削除や、運転台パネルのボタンの追加ができます"
+"This key is already used by: {actions}": "このキーはすでに使われています: {actions}"
+"Press it once more to use it anyway, or press another key.": "それでも使う場合はもう一度押すか、別のキーを押してください。"
+"Choose it once more to reset every key.": "すべてのキーをリセットするにはもう一度選んでください。"
+"Every key is back to its default.": "すべてのキーが既定に戻りました。"

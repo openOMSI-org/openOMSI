@@ -1915,3 +1915,7 @@
 "People at a stop raise a hand when their bus comes. Needs the natural passenger animations": "Хората на спирката вдигат ръка, когато идва техният автобус. Изисква естествените анимации на пътниците"
 "People at a stop show that they saw it when their bus comes in full. Needs the natural passenger animations": "Хората на спирката реагират, когато автобусът им идва пълен. Изисква естествените анимации на пътниците"
 "The poles are on the wire of the opposite direction: put them on the right one": "Щангите са на проводника за обратната посока: поставете ги на правилния"
+"This key is already used by: {actions}": "Този клавиш вече се използва от: {actions}"
+"Press it once more to use it anyway, or press another key.": "Натиснете го още веднъж, за да го използвате въпреки това, или натиснете друг клавиш."
+"Choose it once more to reset every key.": "Изберете го още веднъж, за да нулирате всички клавиши."
+"Every key is back to its default.": "Всички клавиши са върнати по подразбиране."

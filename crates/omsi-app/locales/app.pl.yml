@@ -3992,3 +3992,7 @@
 "The wheel drawn as before, with the horn as a button beside it": "Kierownica jak dawniej, z klaksonem jako przyciskiem obok"
 "The pedals drawn as before": "Pedały jak dawniej"
 "Move the screen controls, change their size, take them off or add the cab panel's buttons": "Przesuwaj elementy sterowania na ekranie, zmieniaj ich rozmiar, usuwaj je lub dodawaj przyciski z panelu kabiny"
+"This key is already used by: {actions}": "Ten klawisz jest już używany przez: {actions}"
+"Press it once more to use it anyway, or press another key.": "Naciśnij go jeszcze raz, aby mimo to go użyć, albo naciśnij inny klawisz."
+"Choose it once more to reset every key.": "Wybierz to jeszcze raz, aby przywrócić wszystkie klawisze."
+"Every key is back to its default.": "Wszystkie klawisze mają znów ustawienia domyślne."
