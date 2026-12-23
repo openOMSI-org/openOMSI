@@ -480,8 +480,12 @@ impl Streamer {
             }
             self.prepare_secs += secs;
             self.stats.add_prepared(&stats);
-            self.queue
-                .extend(prepared.into_iter().map(|p| self.world.begin_upload(p)));
+            for p in prepared {
+                let mut u = self.world.begin_upload(p);
+                let away = Self::nearest(centers, u.prepared.tx, u.prepared.ty);
+                self.world.hold_far_textures(&mut u, away);
+                self.queue.push_back(u);
+            }
         }
         let t0 = std::time::Instant::now();
         let mut uploaded = 0usize;

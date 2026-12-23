@@ -1028,6 +1028,8 @@ pub struct PendingUpload {
     pub(super) types: Vec<Arc<ObjectType>>,
     pub(super) tg: TileGpu,
     pub(super) placing: Placing,
+    /// A far tile: what its textures are drawn on (see `far_textures`).
+    pub(super) far: Option<Extents>,
 }
 
 /// How far [`World::place_step`] got with a tile, and what it made so far.
@@ -1205,6 +1207,7 @@ pub(super) struct TexEntry {
     pub(super) tries: RestoreTries,
     pub(super) squeezed: bool,
     pub(super) near_restore: bool,
+    pub(super) far: FarHold,
 }
 
 impl TexEntry {
@@ -1222,6 +1225,7 @@ impl TexEntry {
             tries: Default::default(),
             squeezed: false,
             near_restore: false,
+            far: FarHold::No,
         };
         entry.record_upload(data, scene);
         entry
@@ -1240,6 +1244,9 @@ impl TexEntry {
             self.dropped = self.dropped.max(1);
         }
         self.squeezed &= self.dropped > 0;
+        if self.dropped == 0 {
+            self.far = FarHold::No;
+        }
     }
 }
 

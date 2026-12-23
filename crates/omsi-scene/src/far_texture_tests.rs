@@ -1,0 +1,206 @@
+//! A far tile put up and driven up to, through the upload and the budget a drive uses.
+use super::*;
+
+const SIDE: u32 = 1024;
+
+fn blocks(side: u32) -> TextureData {
+    let levels = (0..omsi_texture::gpu::mip_count(side, side))
+        .map(|l| {
+            let n = (side >> l).max(1).div_ceil(4) as usize;
+            vec![0x55; n * n * 8]
+        })
+        .collect();
+    TextureData {
+        width: side,
+        height: side,
+        format: omsi_texture::PixelFormat::Bc1,
+        levels,
+        has_alpha: false,
+        gpu_mips: false,
+    }
+}
+
+/// The same picture as a DXT1 file with its levels, for the worker that reads it again.
+fn write_dds(path: &Path, t: &TextureData) {
+    let mut h = [0u32; 32];
+    h[0] = u32::from_le_bytes(*b"DDS ");
+    (h[1], h[2], h[3], h[4]) = (124, 0xA1007, t.height, t.width);
+    (h[5], h[7]) = (t.levels[0].len() as u32, t.levels.len() as u32);
+    (h[19], h[20], h[21]) = (32, 4, u32::from_le_bytes(*b"DXT1"));
+    h[27] = 0x40_1008;
+    let mut out: Vec<u8> = h.iter().flat_map(|v| v.to_le_bytes()).collect();
+    t.levels.iter().for_each(|l| out.extend_from_slice(l));
+    std::fs::write(path, out).unwrap();
+}
+
+struct Drive {
+    _fixture: Fixture,
+    world: World,
+    renderer: Renderer,
+    scene: Scene,
+    path: PathBuf,
+}
+
+impl Drive {
+    /// Tile (4, 0) with one object `size` metres large, put up from `away` metres.
+    fn new(size: f32, away: f64) -> Self {
+        let (fixture, world) = Fixture::world();
+        std::fs::write(
+            fixture.0.join("house.sco"),
+            "[friendlyname]\nHouse\n[mesh]\nhouse.x\n",
+        )
+        .unwrap();
+        let mesh = format!(
+            r#"xof 0303txt 0032
+            Mesh house {{
+                3; 0;0;2;, {size};0;2;, 0;{size};2;;
+                1; 3;0,1,2;;
+                MeshTextureCoords {{3;0;0;,1;0;,0;1;;}}
+                MeshMaterialList {{1;1;0;; Material {{1;1;1;1;;0;0;0;0;;0;0;0;; TextureFilename {{"House.dds";}} }}}}
+            }}"#
+        );
+        std::fs::write(fixture.0.join("house.x"), mesh).unwrap();
+        let picture = blocks(SIDE);
+        let path = fixture.0.join("House.dds");
+        write_dds(&path, &picture);
+        let object = world.object_type("house.sco").unwrap();
+        let renderer = renderer();
+        let mut scene = renderer.new_scene();
+        world.set_texture_budget(500_000_000);
+        world.set_texture_memory_saver(false);
+        let found = omsi_texture::find_texture("House.dds", &[fixture.0.as_path()]).unwrap();
+        let mut upload = world.begin_upload(prepared(object, found.clone(), picture));
+        world.hold_far_textures(&mut upload, away);
+        while !world.upload_step(&renderer, &mut scene, &mut upload, None) {}
+        while !world.place_step(&renderer, &mut scene, &mut upload, None) {}
+        world.commit_upload(upload, &mut LoadStats::default());
+        Self {
+            _fixture: fixture,
+            world,
+            renderer,
+            scene,
+            path: found,
+        }
+    }
+
+    fn side(&self) -> u32 {
+        let id = self.world.gpu.lock().textures[&self.path].id;
+        self.scene.texture_size_of(id).unwrap().0
+    }
+
+    /// The budget's look and the upgrades of a few frames, a second later, from `x`.
+    fn look(&mut self, x: f64) {
+        self.world.budget_checked.lock().far = FarLook::default();
+        let centers = [DVec3::new(x, 150.0, 0.0)];
+        self.world
+            .update_texture_budget(&self.renderer, &mut self.scene, &centers, true);
+        self.world
+            .apply_texture_upgrades(&self.renderer, &mut self.scene, None);
+        let t = std::time::Instant::now();
+        while !self.world.upgrades_pending.lock().is_empty() && t.elapsed().as_secs() < 20 {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            self.world
+                .apply_texture_upgrades(&self.renderer, &mut self.scene, None);
+        }
+    }
+}
+
+fn prepared(object: Arc<ObjectType>, path: PathBuf, picture: TextureData) -> Prepared {
+    Prepared {
+        tx: 4,
+        ty: 0,
+        terrain: None,
+        hole_walls: MeshData::default(),
+        paint_masks: Vec::new(),
+        paint: Vec::new(),
+        wall_paint: Vec::new(),
+        water: None,
+        ground_splines: Vec::new(),
+        splines: Vec::new(),
+        objects: vec![PlacedObject {
+            ot: object,
+            pos: DVec3::new(1350.0, 150.0, 0.0),
+            xf: Mat4::IDENTITY,
+            lamp: None,
+            map_id: 1,
+            key: 1,
+            controller: None,
+            strings: Vec::new(),
+            warped: None,
+            var_parent: None,
+            parked: false,
+            editable: false,
+            script: None,
+        }],
+        trees: Vec::new(),
+        origin: DVec3::new(1200.0, 0.0, 0.0),
+        light_map: None,
+        cut: None,
+        images: Arc::new(HashMap::from_iter([(path, Arc::new(picture))])),
+    }
+}
+
+/// Tile (4, 0) is 1050 m from x = 150 and 300 m from x = 900.
+#[test]
+fn a_far_houses_texture_goes_up_light_and_is_whole_again_before_the_bus_is_there() {
+    let mut d = Drive::new(12.0, 1050.0);
+    assert_eq!(d.side(), 256);
+    let bytes = d.renderer.texture_bytes(&d.scene);
+    // the budget leaves it alone while it is far, however often it looks
+    d.look(150.0);
+    d.look(200.0);
+    assert_eq!(d.side(), 256);
+    assert_eq!(d.renderer.texture_bytes(&d.scene), bytes);
+    d.look(900.0);
+    assert_eq!(d.side(), SIDE);
+    assert_eq!(
+        d.world.gpu.lock().textures[&d.path].far,
+        FarHold::No,
+        "nothing left to bring back"
+    );
+}
+
+/// The lasting blur of #3888: the card's count over its bound, so that no room ever shows.
+#[test]
+fn a_held_texture_comes_back_on_a_full_card_too() {
+    let mut d = Drive::new(12.0, 1050.0);
+    d.world.set_texture_budget(1);
+    d.world.set_video_memory_limit(1);
+    d.look(900.0);
+    assert_eq!(d.side(), SIDE);
+}
+
+#[test]
+fn near_tiles_and_large_things_keep_every_level() {
+    assert_eq!(Drive::new(12.0, 300.0).side(), SIDE, "a near tile");
+    assert_eq!(Drive::new(400.0, 1050.0).side(), SIDE, "a backdrop");
+    // 85 m across: 512 texels would be six a metre
+    assert_eq!(Drive::new(60.0, 1050.0).side(), SIDE, "a hall");
+}
+
+/// The rule itself: at most two levels, no side under 256, eight texels a metre.
+#[test]
+fn only_levels_nobody_sees_from_there_are_left_out() {
+    assert_eq!(unseen_levels(&blocks(2048), 10.0), 2);
+    assert_eq!(unseen_levels(&blocks(2048), 100.0), 1);
+    assert_eq!(unseen_levels(&blocks(2048), 200.0), 0);
+    assert_eq!(unseen_levels(&blocks(512), 1.0), 1);
+    assert_eq!(unseen_levels(&blocks(256), 1.0), 0);
+    assert_eq!(unseen_levels(&blocks(2048), f32::INFINITY), 0);
+    assert_eq!(unseen_levels(&data(1024), 1.0), 0, "one level only");
+}
+
+/// A texture no placed tile uses (its tile still going up) waits, but not for good.
+#[test]
+fn a_held_texture_nobody_claims_comes_back() {
+    let mut d = Drive::new(12.0, 1050.0);
+    d.world.tile_state.lock().clear();
+    d.look(150.0);
+    assert_eq!(d.side(), 256);
+    let long_ago = std::time::Instant::now()
+        .checked_sub(std::time::Duration::from_secs(11))
+        .unwrap();
+    d.world.gpu.lock().textures.get_mut(&d.path).unwrap().far = FarHold::Held(long_ago);
+    d.look(150.0);
+    assert_eq!(d.side(), SIDE);
+}

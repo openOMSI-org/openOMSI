@@ -839,6 +839,7 @@ fn emergency_squeezed_near_texture_needs_budget_for_an_intermediate_mip() {
             tries: Default::default(),
             squeezed: true,
             near_restore: false,
+            far: FarHold::No,
         },
     );
     let entries = [(0.0, path.clone())];
@@ -1251,3 +1252,6 @@ fn a_vehicle_texture_halved_at_load_waits_for_its_upgrade_not_a_restore() {
     // the upgrade has landed without bringing it back: the restore goes on
     assert_eq!(queue(&mut gpu, &none).0, 1);
 }
+
+#[path = "far_texture_tests.rs"]
+mod far_texture_tests;

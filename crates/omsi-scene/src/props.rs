@@ -1000,15 +1000,15 @@ impl World {
             // the texture is still up under that name (it may have gone meanwhile)
             let vid = self.vehicle_textures.lock().get(&path).map(|e| e.0);
             let found = match vid {
-                Some(id) => Some((id, false, false)),
+                Some(id) => Some((id, false, false, false)),
                 None => self
                     .gpu
                     .lock()
                     .textures
                     .get(&path)
-                    .map(|e| (e.id, e.near_restore, e.squeezed)),
+                    .map(|e| (e.id, e.near_restore, e.squeezed, e.far == FarHold::Due)),
             };
-            let Some((id, near, squeezed)) = found else {
+            let Some((id, near, squeezed, far_due)) = found else {
                 continue;
             };
             if data.levels.is_empty() {
@@ -1047,7 +1047,9 @@ impl World {
             };
             let before = scene.texture_bytes_of(id);
             let player_texture = vid.is_some() && self.player_textures.lock().contains(&path);
-            let allowed = if keep_whole || player_texture {
+            let allowed = if keep_whole && far_due {
+                u64::MAX
+            } else if keep_whole || player_texture {
                 // Player textures are exempt from the soft texture budget, not the
                 // card's hard allocation bound (the old image is still resident).
                 card_near_room(video_limit, card)
@@ -1200,6 +1202,7 @@ impl World {
         centers: &[DVec3],
         force: bool,
     ) -> usize {
+        self.release_far_textures(scene, centers);
         self.texture_budget_pass(
             renderer,
             scene,
@@ -1903,6 +1906,7 @@ pub(super) struct BudgetMemo {
     /// squeezed while the budget was over (see `World::texture_budget_pass`), less what the
     /// ones swapped in since took of it.
     pub(super) far_room: u64,
+    pub(super) far: FarLook,
     /// The last full look found nothing to do, with these tiles (`World::tiles_generation`),
     /// these bytes in use (within a hundredth of the budget below: the textures compressed
     /// on the workers come in one by one and change it a little all the time) and the

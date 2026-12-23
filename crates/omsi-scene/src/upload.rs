@@ -833,6 +833,7 @@ impl World {
             types,
             tg: TileGpu::default(),
             placing: Placing::default(),
+            far: None,
         }
     }
 
@@ -855,15 +856,19 @@ impl World {
             if let Some(path) = u.textures.pop() {
                 if !gpu.textures.contains_key(&path) {
                     if let Some(img) = u.prepared.images.get(&path) {
-                        let id = gpu.add_data(renderer, scene, img);
+                        let less = u.held_back(&path, img);
+                        let id = gpu.add_data(renderer, scene, less.as_ref().unwrap_or(img));
                         // (the PBR maps beside it: only the textures decoded on the spot had
                         // them, the ones the tile's preparation brought - nearly all of a
                         // map's - were drawn flat)
                         if !path.to_string_lossy().ends_with("#bump") {
                             attach_pbr(renderer, scene, &path, id);
                         }
-                        gpu.textures
-                            .insert(path.clone(), TexEntry::uploaded(id, img, scene));
+                        let mut entry = TexEntry::uploaded(id, img, scene);
+                        if less.is_some() && entry.dropped > 0 {
+                            entry.far = FarHold::Held(t_item);
+                        }
+                        gpu.textures.insert(path.clone(), entry);
                         // the tile holds the texture until its object types take it over
                         if slow && t_item.elapsed().as_millis() > 8 {
                             log::info!(

@@ -288,6 +288,7 @@ pub(super) fn queue_whole_restores(
         .iter()
         .filter(|(p, e)| {
             e.dropped > 0
+                && !matches!(e.far, FarHold::Held(_))
                 && !e.tries.parked()
                 && e.retry_after.is_none_or(|t| t <= now)
                 && !pending.contains(*p)
@@ -476,13 +477,18 @@ impl World {
             .load(std::sync::atomic::Ordering::Relaxed);
         let in_use = self.budget_checked.lock().in_use;
         let card = renderer.gpu_memory(scene);
-        let (reduced, whole) = {
+        let (reduced, whole, (held, saved)) = {
             let g = self.gpu.lock();
             let scenery = g.textures.values().filter(|e| e.dropped > 0).count();
-            (scenery + g.vehicle_restores.len(), g.keep_whole)
+            let far = far_savings(&g);
+            (
+                scenery + g.vehicle_restores.len() - far.0,
+                g.keep_whole,
+                far,
+            )
         };
         format!(
-            "texture budget {:.0} of {:.0} MB, card {:.0} of {:.0} MB (textures {:.0}, meshes {:.0}, rest {:.0}{}{}), {reduced} textures reduced{}",
+            "texture budget {:.0} of {:.0} MB, card {:.0} of {:.0} MB (textures {:.0}, meshes {:.0}, rest {:.0}{}{}), {reduced} textures reduced{}, {held} far ones lighter by {:.0} MB",
             mb(in_use),
             mb(self.texture_budget_bytes()),
             mb(card.total()),
@@ -494,7 +500,8 @@ impl World {
             card.budget
                 .map(|b| format!(", driver budget {:.0} MB", mb(b)))
                 .unwrap_or_default(),
-            if whole { ", kept whole" } else { "" }
+            if whole { ", kept whole" } else { "" },
+            mb(saved)
         )
     }
 

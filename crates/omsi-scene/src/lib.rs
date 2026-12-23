@@ -55,6 +55,7 @@ pub mod window_wipers;
 
 mod batching;
 mod cut_terrain;
+mod far_textures;
 mod lightmaps;
 mod mirror_glass;
 mod open;
@@ -96,6 +97,7 @@ pub mod tiles;
 mod vehicles;
 
 pub use batching::*;
+use far_textures::*;
 use lanes::*;
 use lightmaps::*;
 pub use mirror_glass::*;

@@ -14,6 +14,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   The view distance is capped at 1200 m wherever it comes from (an old larger value is read
   as 1200 m). New *Force minimum loading (9 tiles)* setting keeps only your tile and its
   eight neighbours, whatever the view distance says.
+- **Far scenery takes less video memory, like OMSI 2's low-res textures**: a compressed texture
+  that only tiles 400 m away or more use goes on the card without the finest one or two levels
+  nobody can see from there, and comes back whole as the bus nears, whether the card is full or
+  not. Roads, ground, vehicles and large backdrops stay whole, and nothing already on the card is
+  made smaller. The minute's status line in game.log says how many textures are held back and how
+  much that saves; `OMSI_NO_FAR_TEXTURES=1` turns it off to compare.
 - **Long sessions no longer degrade for good**: in LAN, waiting passengers are only taken
   over while your bus stands in the stop's box with a door open, the human limit binds
   handovers, and granted passengers who never board are let go out of range instead of
