@@ -169,14 +169,7 @@ impl Renderer {
             options
         };
         // a small or shared graphics chip gets a lighter picture (see `lighter_picture`)
-        GL_BACKEND.store(
-            info.backend == wgpu::Backend::Gl,
-            std::sync::atomic::Ordering::Relaxed,
-        );
-        AMD_VULKAN.store(
-            info.backend == wgpu::Backend::Vulkan && info.vendor == 0x1002,
-            std::sync::atomic::Ordering::Relaxed,
-        );
+        note_driver(&info);
         MULTISAMPLED_SHADING.store(
             !cfg!(any(target_os = "android", target_vendor = "apple"))
                 && info.backend != wgpu::Backend::Gl
@@ -387,6 +380,17 @@ impl Renderer {
             name,
         })
     }
+}
+
+fn note_driver(info: &wgpu::AdapterInfo) {
+    use crate::pipelines::parallel::{ONE_AT_A_TIME, crashes_compiling};
+    use std::sync::atomic::Ordering::Relaxed;
+    GL_BACKEND.store(info.backend == wgpu::Backend::Gl, Relaxed);
+    AMD_VULKAN.store(
+        info.backend == wgpu::Backend::Vulkan && info.vendor == 0x1002,
+        Relaxed,
+    );
+    ONE_AT_A_TIME.store(crashes_compiling(info), Relaxed);
 }
 
 fn log_adapter_capabilities(adapter: &wgpu::Adapter, info: &wgpu::AdapterInfo) {
