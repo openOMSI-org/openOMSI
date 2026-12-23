@@ -3206,6 +3206,8 @@
 "Fullscreen resolution": "Độ phân giải toàn màn hình"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "Vẽ khung nhìn 3D ở kích thước này và thu phóng lên màn hình mà không đổi độ phân giải màn hình; áp dụng ngay"
 "At once": "Ngay lập tức"
+"AI driver recklessness": "Mức độ liều lĩnh của tài xế AI"
+"Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded": "Tắt sẽ giữ cách lái xe AI bình thường; giá trị cao hơn khiến một số tài xế chạy quá tốc độ, vượt đèn vàng muộn hoặc đèn đỏ, không bật xi-nhan, lạng nhẹ trong làn đường hoặc không nhường xe buýt rời bến. Có hiệu lực khi tải giao thông lần tiếp theo"
 "AI horn patience": "Độ kiên nhẫn bấm còi AI"
 "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Thời gian tài xế AI chờ trước khi bấm còi xe đứng trước họ và giữa các lần bấm sau; 100% là thời gian gốc"
 "No starred map": "Không có bản đồ gắn sao"

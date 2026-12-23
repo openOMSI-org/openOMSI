@@ -141,6 +141,17 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   front bumps came through at 0.55. With the realistic model's developer flag, a rear wheel's
   kerb hit no longer kicks the steering wheel either.
 
+### Fixes
+
+- **A force feedback wheel no longer stays stiff after, or while, another window is in front, with
+  "Keep driving in the background" on**: Windows gives the wheel its own centring spring back when
+  the game's window loses the front, and the game, which keeps the wheel in that mode, never
+  switched it off again - a Logitech G29 stayed stiff until the game was restarted. The game now
+  takes the wheel again at once when its window loses the front, a tenth of a second, half a
+  second and two and a half seconds after that, and at once when it returns: centring off, its
+  steering force and shaking started again. A steering force stopped because the wheel had to be
+  taken again after a failed read is started again as well.
+
 ## 0.3.60
 
 **Driving feels closer to OMSI 2.** Tyre grip now responds more accurately to the road

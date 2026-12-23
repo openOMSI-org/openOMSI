@@ -3551,6 +3551,8 @@
 "Fullscreen resolution": "フルスクリーン解像度"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "3Dビューをこのサイズで描画し、ディスプレイの解像度を変更せずに画面へ拡大します。すぐに適用されます"
 "At once": "すぐに適用"
+"AI driver recklessness": "AI ドライバーの無謀さ"
+"Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded": "オフでは通常のAI運転を維持します。値を上げると、一部の運転手が速度超過をしたり、黄色信号の終わりや赤信号で進んだり、方向指示器を出さなかったり、車線内で軽く蛇行したり、停留所を発車するバスに道を譲らなくなったりします。交通を次に読み込んだときに適用されます"
 "AI horn patience": "AIのクラクションまでの忍耐"
 "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "前方に停車している車両にクラクションを鳴らすまでの待ち時間と、その後の間隔です。100%が元のタイミングです"
 "No starred map": "スター付きのマップはありません"

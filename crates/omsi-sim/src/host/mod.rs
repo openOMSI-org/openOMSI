@@ -9,6 +9,7 @@ use parking_lot::Mutex;
 use std::sync::Arc;
 
 mod draw;
+mod file_triggers;
 mod info;
 
 /// How many stops a page's departures are kept for at the same time (`omsi.getDepartures`).
@@ -123,9 +124,9 @@ pub struct VehicleHost {
     pub fired_trigger_vars: Vec<(String, Vec<f32>)>,
     /// `(T.F.name)` triggers of this frame: (trigger, sound file relative to the sound folder).
     pub fired_file_triggers: Vec<(String, String)>,
-    /// How many `(T.F.name)` triggers fired since the vehicle was made (never cleared): a
+    /// The count of the `(T.F.name)` triggers since the vehicle was made (never cleared): a
     /// key's press is seen to have played a recording, whenever its frame's list is taken.
-    pub file_triggers_fired: u64,
+    pub file_triggers: file_triggers::FileTriggers,
     pub messages: Vec<String>,
     /// The latest `$msg` and the play time (`SimClock::run_time`) it was last said at: OMSI
     /// writes the latest on the screen, and the game shows the player's bus's as a note
@@ -816,7 +817,7 @@ impl Host for VehicleHost {
         }
         self.fired_file_triggers
             .push((name.to_string(), file.to_string()));
-        self.file_triggers_fired += 1;
+        self.file_triggers.count(name, file, self.clock.run_time);
     }
     fn sound_trigger(&mut self, name: &str, _id: NameId) {
         if self.remote_sound_triggers {
@@ -1062,7 +1063,7 @@ mod tests {
             .map(|f| ("ann".to_string(), f.to_string()))
             .to_vec();
         assert_eq!(h.fired_file_triggers, want);
-        assert_eq!(h.file_triggers_fired, 3);
+        assert_eq!(h.file_triggers.fired, 3);
         // (the second blank in a row changes nothing for the other players' copy)
         assert_eq!(h.network_sound_triggers.len(), 2);
     }

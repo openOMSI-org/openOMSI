@@ -3629,6 +3629,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["mirror_hud"] = json!(0);
     ai_settings::defaults(&mut v);
     v["ai_double_parking"] = json!(0.0); // cars stopping with their hazards on (#2372)
+    v["ai_recklessness"] = json!(0.0); // optional AI driver violations (#4901)
     v["ibis_auto_stop"] = json!(false);
     v["pax_bad_driving"] = json!(true);
     v["pax_late_tolerance_min"] = json!(5.0);
@@ -4589,6 +4590,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             "pax_late_tolerance_min" => v[&k] = json!(finite_in(val, 5.0, 120.0)),
             "pax_stamp_reject_percent" => v[&k] = json!(finite_in(val, 0.0, 10.0)),
             "ai_double_parking" => v[&k] = json!(finite_in(val, 0.0, 100.0)),
+            "ai_recklessness" => v[&k] = json!(finite_in(val, 0.0, 100.0)),
             "head_tracking_source" => v[&k] = json!(head_tracking_source(val)),
             "tobii_edges" => v[&k] = json!(b(val)),
             "head_tracking_smoothing" | "head_tracking_dead_zone" => {

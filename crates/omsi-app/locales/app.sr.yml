@@ -4657,6 +4657,8 @@
 "Fullscreen resolution": "Резолуција преко целог екрана"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "Црта 3Д приказ у овој величини и развлачи га на екран без промене резолуције екрана; примењује се одмах"
 "At once": "Одмах"
+"AI driver recklessness": "Безобзирност возача ВИ"
+"Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded": "Искључено задржава уобичајену вожњу ВИ саобраћаја; веће вредности доводе до тога да неки возачи возе брже, прођу на касно жуто или црвено, не укључе показиваче правца, благо вијугају у својој траци или не уступе пут аутобусу који полази са стајалишта. Примењује се при следећем учитавању саобраћаја"
 "AI horn patience": "Стрпљење сирене АИ-ја"
 "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Колико дуго АИ возачи чекају пре него што затрубе возилу које стоји испред њих и између наредних труба; 100% је изворно време"
 "No starred map": "Нема означених мапа"
