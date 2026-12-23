@@ -268,6 +268,7 @@ impl App {
         for (from, text) in cmds {
             self.lan_command(from, &text);
         }
+        self.company_tick();
         crate::admin_panel::tick(self);
         crate::player_list::tick(self);
         self.tick_voice(dt);
@@ -353,6 +354,21 @@ impl App {
     /// (`omsi_lan::commands::Command`), carried out here.
     pub(crate) fn lan_command(&mut self, from: u32, text: &str) {
         use omsi_lan::commands::Command;
+        if text.starts_with("company-") {
+            self.company_command(from, text);
+            return;
+        }
+        if from != 1
+            && self.args.company.is_some()
+            && self
+                .net
+                .lan
+                .as_ref()
+                .is_some_and(|lan| lan.role == omsi_net::Role::Host)
+            && !self.company_allows(from)
+        {
+            return;
+        }
         if let Some(request) = text.strip_prefix("pax_request ") {
             self.receive_passenger_door_request(from, request);
             return;

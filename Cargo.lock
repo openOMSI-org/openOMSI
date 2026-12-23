@@ -3591,6 +3591,7 @@ dependencies = [
  "omsi-bench",
  "omsi-career",
  "omsi-cfg",
+ "omsi-company",
  "omsi-content",
  "omsi-geometry",
  "omsi-guard",
@@ -3734,6 +3735,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "omsi-company"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "ed25519-dalek",
+ "png",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "omsi-content"
 version = "0.1.0"
 dependencies = [
@@ -3860,6 +3873,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "omsi-cfg",
+ "omsi-company",
  "omsi-launcher-core",
  "omsi-net",
  "omsi-photos",
@@ -3880,8 +3894,10 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "libc",
+ "log",
  "mlua",
  "omsi-cfg",
+ "omsi-company",
  "omsi-content",
  "omsi-map",
  "omsi-model",
@@ -3897,6 +3913,7 @@ dependencies = [
  "sevenz-rust2",
  "sha2",
  "unrar-rs",
+ "ureq",
  "windows",
  "winresource",
  "zip",

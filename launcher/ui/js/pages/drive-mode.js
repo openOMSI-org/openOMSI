@@ -1,8 +1,8 @@
-import { html, useState } from '../../vendor/preact-htm.js';
+import { html, useEffect, useState } from '../../vendor/preact-htm.js';
 import { useStore, toast } from '../store.js';
 import { t } from '../i18n.js';
 import { call } from '../api.js';
-import { choose, mapName } from '../data.js';
+import { choose, loadCompanies, mapName } from '../data.js';
 import { Button, Notice } from '../ui.js';
 import { Icon } from '../icons.js';
 import { JoinSessionDialog } from './join-session.js';
@@ -19,6 +19,10 @@ export function DriveMode() {
   const s = useStore();
   const [joining, setJoining] = useState(false);
   const mode = s.choice.lan_mode;
+  useEffect(() => {
+    if (s.companies == null) loadCompanies();
+  }, []);
+  const companies = s.companies || [];
   const session = (s.poll.instances || []).filter((i) => i.running !== false)
     .map((i) => i.lan_status).find((x) => x?.role === 'host');
   // (a running game that was to host and could not: its status says why - without it the page
@@ -60,6 +64,15 @@ export function DriveMode() {
       <input id="drive-session-buses" type="text" class="input" value=${s.choice.session_buses || ''}
         placeholder=${t('every bus')} title=${t('The buses your players may drive, separated by ; : their folders such as MAN_SD200, or a bus file such as Vehicles/MAN_SD200/MAN_SD77.bus. A player who drives another bus is sent away and told the list. Empty: every bus.')}
         onInput=${(e) => choose({ session_buses: e.currentTarget.value })} />
+    </div>`}
+    ${(mode === 'host' || mode === 'join') && companies.length > 0 && html`<div class="drive-session-buses row wrap">
+      <label class="small muted" for="drive-session-company">${t('Company of this session')}</label>
+      <select id="drive-session-company" class="input" value=${s.choice.company || ''}
+        title=${t('Hosting: only the company’s members may stay, each with the bus and the line the owner gave them. Joining: you come in as a member of that company.')}
+        onChange=${(e) => choose({ company: e.currentTarget.value })}>
+        <option value="">${t('No company')}</option>
+        ${companies.map((c) => html`<option value=${c.id} selected=${c.id === s.choice.company}>${c.name}</option>`)}
+      </select>
     </div>`}
     ${(mode === 'host' || session) && html`<${Notice} icon="users">${t("As the host, your game receives your players' driver names, network addresses, chat and voice. You are responsible for what you keep of it, such as logs and bans.")}</${Notice}>`}
     ${mode !== 'join' && session?.code && html`<div class="drive-session">

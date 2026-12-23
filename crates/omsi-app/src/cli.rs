@@ -100,6 +100,11 @@ pub(crate) struct Args {
     /// takes its list from server.cfg's `vehicles` instead.
     #[arg(long)]
     pub(crate) session_buses: Option<String>,
+    /// A company of `companies.json` (its id): when you host a session, only the company's
+    /// members may stay, each with the bus and line the owner gave them; when you join one,
+    /// you come in as the member you are of that company.
+    #[arg(long)]
+    pub(crate) company: Option<String>,
     /// Dedicated server: host a session from this server.cfg (written with the defaults when
     /// missing), with no window, no sound and no graphics card.
     #[arg(long)]
