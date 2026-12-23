@@ -175,13 +175,38 @@ impl App {
             if let Some(r) = self.renderer.as_mut() {
                 r.set_driving_motion_blur(blur_amount);
             }
+            let limit = self.frame_limit();
+            let period = self.present_period(limit);
+            // The mirrors only draw to their own textures. When the GPU
+            // falls behind, submit them before waiting for the window so
+            // their CPU work overlaps the previous frame's GPU work.
+            let early = period.is_some()
+                && self.perf.short_on_time()
+                && self.photo.is_none()
+                && self
+                    .perf
+                    .frame_deadline
+                    .is_some_and(|(_, p)| Some(p) == period);
+            if early {
+                self.frame_mirrors(time.raw_dt, lighting);
+            }
             let (frame, view, shown_nothing) = self.frame_acquire(&mut reconfigure);
             let presented = frame.is_some();
             match view {
-                Some(view) => self.frame_draw(time.raw_dt, lighting, vr_nav_display, frame, view),
-                None => self.frame_hidden(time.now),
+                Some(view) => self.frame_draw(
+                    (!early).then_some(time.raw_dt),
+                    lighting,
+                    vr_nav_display,
+                    frame,
+                    view,
+                    period.filter(|_| presented),
+                ),
+                None => {
+                    self.perf.present_at = None;
+                    self.frame_hidden(time.now);
+                }
             }
-            self.frame_pace(time.now, shown_nothing, presented);
+            self.frame_pace(time.now, shown_nothing, presented, limit);
             // (what the sim thread stepped meanwhile is back before the frame is counted or
             // the session finished, see `sim_thread`)
             self.join_sim_thread();
@@ -374,15 +399,34 @@ impl App {
         (frame, view, shown_nothing)
     }
 
+    fn present_period(&self, limit: u32) -> Option<std::time::Duration> {
+        let s = self.gfx.surface.as_ref()?;
+        let r = self.renderer.as_ref()?;
+        (cfg!(windows)
+            && !self.vr_active()
+            && !self.settings.vsync
+            && (1..1000).contains(&limit)
+            && s.frame_generation_kind().is_none()
+            && matches!(
+                s.config.present_mode,
+                wgpu::PresentMode::AutoNoVsync
+                    | wgpu::PresentMode::Immediate
+                    | wgpu::PresentMode::Mailbox
+            )
+            && r.device.adapter_info().backend == wgpu::Backend::Vulkan)
+            .then(|| std::time::Duration::from_secs_f64(1.0 / limit as f64))
+    }
+
     /// The mirrors, the headset's picture, the mirror panels, the window's picture and the
     /// on-screen controls, and the picture shown.
     fn frame_draw(
         &mut self,
-        raw_dt: f32,
+        mirror_dt: Option<f32>,
         lighting: &omsi_render::Lighting,
         vr_nav_display: Option<crate::vr_navigator::Display>,
         frame: Option<omsi_render::WindowFrame>,
         view: wgpu::TextureView,
+        period: Option<std::time::Duration>,
     ) {
         #[cfg(not(windows))]
         let _ = vr_nav_display;
@@ -392,8 +436,8 @@ impl App {
         // left out and the panel had no photo in it - the window flashed black)
         let photo = self.photo.is_some() && self.shell.opaque;
         let clean = self.clean_screen_shown();
-        if !photo {
-            self.frame_mirrors(raw_dt, lighting);
+        if let Some(dt) = mirror_dt.filter(|_| !photo) {
+            self.frame_mirrors(dt, lighting);
         }
         let (Some(s), Some(r), Some(scene), Some(cam), Some(win)) = (
             self.gfx.surface.as_ref(),
@@ -520,6 +564,38 @@ impl App {
                 crate::profile_keys::ProfKey::Gpu,
                 __t.elapsed().as_secs_f64(),
             );
+        }
+        // Even frame starts can still give a long/short pair on screen (a
+        // mirror draw, then none). Space the finished pictures using the
+        // limiter's idle time. Leave synced and generated frames alone.
+        let previous = self.perf.present_at.take();
+        if let Some(period) = period {
+            let submitted = Instant::now();
+            let at = present_target(
+                previous.filter(|_| !self.perf.short_on_time()),
+                self.perf.frame_deadline,
+                submitted,
+                period,
+                |timeout| {
+                    let start = Instant::now();
+                    let ready = gpu_ready_by(&r.device, submitted + timeout);
+                    let end = Instant::now();
+                    self.perf.profile.add(
+                        crate::profile_keys::ProfKey::Gpu,
+                        (end - start).as_secs_f64(),
+                    );
+                    ready
+                },
+            );
+            self.perf.present_at = Some(at);
+            let ready = Instant::now();
+            if at > ready {
+                wait_until(at);
+                self.perf.profile.add(
+                    crate::profile_keys::ProfKey::Limiter,
+                    ready.elapsed().as_secs_f64(),
+                );
+            }
         }
         let __t = Instant::now();
         match frame {
@@ -700,6 +776,7 @@ impl App {
                         on_screen,
                     );
                     self.gfx.mirrors_seen = redraw.seen;
+                    self.gfx.mirrors_planned = redraw.planned;
                     self.gfx.mirrors_drawn += redraw.drawn;
                 }
             }
@@ -727,6 +804,7 @@ impl App {
                         on_screen,
                     );
                     self.gfx.mirrors_seen = redraw.seen;
+                    self.gfx.mirrors_planned = redraw.planned;
                     self.gfx.mirrors_drawn += redraw.drawn;
                 }
                 self.gfx.frozen_mirrors = Some(FrozenMirrors {
@@ -754,9 +832,12 @@ impl App {
                     } else {
                         MIRROR_MAX_HZ_ECO
                     };
-                    MIRROR_RATE
-                        .max(mirrors as f32 * MIRROR_MIN_HZ)
-                        .min(max_hz * self.gfx.mirrors_seen.max(1) as f32)
+                    crate::camera_util::mirror_pictures_rate(
+                        self.gfx.mirrors_seen,
+                        self.gfx.mirrors_planned,
+                        MIRROR_RATE,
+                        max_hz,
+                    )
                 }
             };
             // The desktop camera does not follow the headset. Culling by
@@ -813,6 +894,7 @@ impl App {
                         on_screen,
                     );
                     self.gfx.mirrors_seen = redraw.seen;
+                    self.gfx.mirrors_planned = redraw.planned;
                     self.gfx.mirrors_drawn += redraw.drawn;
                 }
             } else if draw_limit > 0 && (self.cam.in_cab || near) {
@@ -831,6 +913,7 @@ impl App {
                         on_screen,
                     );
                     self.gfx.mirrors_seen = redraw.seen;
+                    self.gfx.mirrors_planned = redraw.planned;
                     self.gfx.mirrors_drawn += redraw.drawn;
                 }
             }
@@ -865,19 +948,19 @@ impl App {
         }
     }
 
-    /// The frame rate's limit: the rest of the frame's time slept. `presented`: the frame
-    /// went to the window's surface (with V-sync its present already waits for the screen).
-    fn frame_pace(&mut self, now: Instant, shown_nothing: bool, presented: bool) {
-        // max_fps (the original's [maxFPS]; OMSI_MAX_FPS for a test): the rest of
-        // the frame's time is slept, not spun, so a limit gives the CPU back
-        // (and keeps a laptop cool enough not to slow itself down)
-        let max_fps = if self.optimiser_holds_frame_rate() {
+    fn frame_limit(&self) -> u32 {
+        if self.optimiser_holds_frame_rate() {
             1000
         } else {
             omsi_cfg::flags::OMSI_MAX_FPS
                 .parse::<u32>()
                 .unwrap_or(self.settings.max_fps)
-        };
+        }
+    }
+
+    /// The frame rate's limit: the rest of the frame's time slept. `presented`: the frame
+    /// went to the window's surface (with V-sync its present already waits for the screen).
+    fn frame_pace(&mut self, now: Instant, shown_nothing: bool, presented: bool, max_fps: u32) {
         let asked = max_fps;
         // (a chip short of the limit: the screen at its fastest, a late frame shows one short
         // refresh later - an iPad at 15 ms a frame showed every 15th for 33 ms at 60 Hz)
@@ -941,14 +1024,24 @@ impl App {
             });
         if max_fps > 0 && !vr_active && !vsync_paces {
             let __t = Instant::now();
-            pace_until(
-                now,
-                std::time::Duration::from_secs_f64(1.0 / max_fps as f64),
+            let period = std::time::Duration::from_secs_f64(1.0 / max_fps as f64);
+            let deadline = on_screen_beat(
+                next_deadline(self.perf.frame_deadline, now, __t, period),
+                period,
             );
+            let paced = self.perf.present_at.is_some()
+                && self.perf.frame_deadline.is_some_and(|(_, p)| p == period);
+            self.perf
+                .record_slack(paced.then(|| deadline.saturating_duration_since(__t)));
+            self.perf.frame_deadline = Some((deadline, period));
+            wait_until(deadline);
             self.perf.profile.add(
                 crate::profile_keys::ProfKey::Limiter,
                 __t.elapsed().as_secs_f64(),
             );
+        } else {
+            self.perf.record_slack(None);
+            self.perf.frame_deadline = None;
         }
     }
 
@@ -1173,18 +1266,62 @@ impl App {
     }
 }
 
-/// Waits for the next frame's deadline (see [`next_deadline`]).
-fn pace_until(frame_start: Instant, period: std::time::Duration) {
+/// A timed wgpu Wait can assert if another thread retires the last
+/// submission between its fence read and its empty-queue check. Poll
+/// without a wait index and sleep between checks while there's room.
+fn gpu_ready_by(device: &wgpu::Device, deadline: Instant) -> Option<Instant> {
+    let step = std::time::Duration::from_micros(400);
+    while Instant::now() < deadline {
+        if device.poll(wgpu::PollType::Poll).ok()?.is_queue_empty() {
+            let now = Instant::now();
+            return (now <= deadline).then_some(now);
+        }
+        if deadline.saturating_duration_since(Instant::now()) <= step {
+            break;
+        }
+        std::thread::sleep(step);
+    }
+    None
+}
+
+/// On Vulkan a present can sit behind several milliseconds of GPU work.
+/// Pacing the CPU submissions alone leaves that variation on screen. Within
+/// the current frame's remaining time, see when the picture is ready, then
+/// aim one period after the last one. Save 1 ms for present itself and
+/// never hold a finished picture back more than 3 ms to match a slow one.
+fn present_target(
+    previous: Option<Instant>,
+    boundary: Option<(Instant, std::time::Duration)>,
+    submitted: Instant,
+    period: std::time::Duration,
+    finish: impl FnOnce(std::time::Duration) -> Option<Instant>,
+) -> Instant {
     use std::time::Duration;
-    static NEXT: parking_lot::Mutex<Option<(Instant, Duration)>> = parking_lot::Mutex::new(None);
+    let (Some(last), Some((start, old_period))) = (previous, boundary) else {
+        return submitted;
+    };
+    if old_period != period {
+        return submitted;
+    }
+    let latest = start + period.saturating_sub(Duration::from_millis(1));
+    if submitted >= latest {
+        return submitted;
+    }
+    // Don't wait a whole low-FPS period for a stalled device. On timeout
+    // go straight to present and start afresh with the next picture.
+    let budget = (latest - submitted).min(Duration::from_millis(16));
+    let Some(ready) = finish(budget) else {
+        return submitted;
+    };
+    (last + period)
+        .min(latest)
+        .min(ready + Duration::from_millis(3))
+        .max(ready)
+}
+
+fn wait_until(deadline: Instant) {
+    use std::time::Duration;
     static LATE_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1_000_000);
-    let mut next = NEXT.lock();
-    let deadline = on_screen_beat(
-        next_deadline(*next, frame_start, Instant::now(), period),
-        period,
-    );
-    *next = Some((deadline, period));
-    drop(next);
     let late = LATE_NS.load(std::sync::atomic::Ordering::Relaxed);
     let margin = Duration::from_nanos(late.min(1_000_000));
     if let Some(rest) = deadline.checked_duration_since(Instant::now()) {
@@ -1218,6 +1355,7 @@ fn on_screen_beat(deadline: Instant, period: std::time::Duration) -> Instant {
 }
 
 /// `deadline` moved to the nearest of the instants `at + k * beat`.
+#[cfg(any(target_os = "ios", test))]
 fn snap_to_beat(deadline: Instant, at: Instant, beat: std::time::Duration) -> Instant {
     if beat.is_zero() {
         return deadline;
@@ -1258,8 +1396,68 @@ fn next_deadline(
 
 #[cfg(test)]
 mod pace_tests {
-    use super::{next_deadline, snap_to_beat};
+    use super::{next_deadline, present_target, snap_to_beat};
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn alternating_render_times_keep_even_presents_and_frame_starts() {
+        let ms = Duration::from_millis;
+        let period = ms(16);
+        let start = Instant::now();
+        let mut boundary = None;
+        let mut previous = None;
+        for i in 0..12 {
+            let frame = start + period * i;
+            let submitted = frame + ms(5);
+            let ready = frame + if i % 2 == 0 { ms(12) } else { ms(9) };
+            let at = present_target(previous, boundary, submitted, period, |timeout| {
+                assert_eq!(timeout, ms(10));
+                Some(ready)
+            });
+            if i >= 2 {
+                assert_eq!(at, frame + ms(12));
+            }
+            // The time spent waiting before present comes out of the same period.
+            let next = next_deadline(boundary, frame, at + ms(1), period);
+            assert_eq!(next, frame + period);
+            previous = Some(at);
+            boundary = Some((next, period));
+        }
+    }
+
+    #[test]
+    fn an_early_present_can_only_spend_spare_time() {
+        let ms = Duration::from_millis;
+        let t = Instant::now();
+        let p = ms(16);
+        let boundary = Some((t + p, p));
+        let target = |last, ready| {
+            present_target(Some(t + ms(last)), boundary, t + ms(18), p, |_| {
+                Some(t + ms(ready))
+            })
+        };
+        assert_eq!(target(9, 19), t + ms(22)); // at most 3 ms, even after a slow frame
+        assert_eq!(target(16, 30), t + ms(31)); // leave time for present
+        assert_eq!(target(16, 32), t + ms(32)); // no time left
+        assert_eq!(target(5, 25), t + ms(25)); // already late
+        let ready = t + ms(20);
+        let skip = |_| panic!("no GPU wait due");
+        assert_eq!(
+            present_target(Some(t + ms(6)), boundary, ready, ms(20), skip),
+            ready
+        );
+        assert_eq!(present_target(None, boundary, ready, p, skip), ready);
+        assert_eq!(present_target(Some(t + ms(6)), None, ready, p, skip), ready);
+        assert_eq!(
+            present_target(Some(t), boundary, t + ms(31), p, skip),
+            t + ms(31)
+        );
+        let timeout = present_target(Some(t), Some((t, ms(50))), ready, ms(50), |budget| {
+            assert_eq!(budget, ms(16));
+            None
+        });
+        assert_eq!(timeout, ready);
+    }
 
     /// A deadline goes to the screen's nearest refresh, before or after the last one seen.
     #[test]

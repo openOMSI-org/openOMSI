@@ -680,23 +680,35 @@ pub fn load_gpu_cached(
 /// GPU makes (what the renderer did before). The flag says [`load_gpu`] would give a
 /// compressed texture, worth doing on a worker and swapping in.
 pub fn load_gpu_fast(path: &Path) -> Result<(TextureData, bool), TextureError> {
+    load_fast_with::<()>(path, None).map(|(t, worth, _)| (t, worth))
+}
+
+/// The file may have been rewritten by an external display generator.
+/// Only reuse pixels when the source still matches byte for byte.
+pub(crate) fn load_fast_with<T>(
+    path: &Path,
+    ready: Option<(Vec<u8>, Image, Option<T>)>,
+) -> Result<(TextureData, bool, Option<T>), TextureError> {
     let bytes = omsi_cfg::vfs::read(path)
         .map_err(|e| TextureError::Decode(path.to_path_buf(), e.to_string()))?;
     let o = gpu_options();
     if let Some(data) = crate::ktx::native_texture(&bytes, o) {
-        return Ok((data, false));
+        return Ok((data, false, None));
     }
     if o.bc {
         if let Some((_, w, h, count, _)) = dds_blocks(&bytes) {
             // a chain the file has is taken as it is; a missing one is made in RGBA first
             if w % 4 == 0 && h % 4 == 0 && (count > 1 || mip_count(w, h) == 1) {
-                return load_gpu_bytes(&bytes, path, o).map(|(t, _)| (t, false));
+                return load_gpu_bytes(&bytes, path, o).map(|(t, _)| (t, false, None));
             }
         }
     }
-    let img = crate::decode_bytes(&bytes, path)?;
+    let (img, upload) = match ready {
+        Some((source, img, upload)) if source == bytes => (img, upload),
+        _ => (crate::decode_bytes(&bytes, path)?, None),
+    };
     if mobile_ktx_fallback(&bytes) {
-        return Ok((TextureData::from_image(img), false));
+        return Ok((TextureData::from_image(img), false, None));
     }
     let texels = img.width as u64 * img.height as u64;
     let dxt = bytes.starts_with(b"DDS ") && dds_blocks(&bytes).is_some();
@@ -704,7 +716,7 @@ pub fn load_gpu_fast(path: &Path) -> Result<(TextureData, bool), TextureError> {
         && (dxt || o.compress)
         && block_size(img.width, img.height).is_some()
         && texels >= MIN_COMPRESS_TEXELS;
-    Ok((TextureData::from_image(img), worth))
+    Ok((TextureData::from_image(img), worth, upload))
 }
 
 /// An RGBA texture at half its size (a quarter of the memory), for the while before its

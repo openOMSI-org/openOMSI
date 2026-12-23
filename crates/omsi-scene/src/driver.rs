@@ -51,6 +51,7 @@ use std::sync::Arc;
 mod cab_fold;
 mod car;
 mod rig;
+mod wave;
 pub use car::{DriverCar, PartCar, SnapshotBus};
 
 use rig::*;
@@ -324,6 +325,7 @@ pub struct DriverFigure {
     /// working it is doing.
     shifter: Option<Shifter>,
     shift: ShiftState,
+    wave: wave::Wave,
 }
 
 /// The upper-arm and forearm bone slots of each side (0 left, 1 right) in `Posed::bones`,
@@ -587,6 +589,7 @@ impl DriverFigure {
             blend: Default::default(),
             shifter: None,
             shift: ShiftState::default(),
+            wave: Default::default(),
             cab: None,
         };
         f.seat_in(v, seat);
@@ -619,6 +622,7 @@ impl DriverFigure {
         self.wheel = find_wheel(v, hip);
         self.shifter = find_shifter(v, hip, seat.rot);
         self.shift = ShiftState::default();
+        self.wave = Default::default();
         let r = self
             .wheel
             .as_ref()
@@ -774,6 +778,7 @@ impl DriverFigure {
         if self.settled {
             self.update_shift(v, dt);
         }
+        self.wave.advance(dt);
         if let Some(theta) = self.wheel_angle(v) {
             self.steer_hands(theta, if self.settled { dt } else { 0.0 });
         }
@@ -955,7 +960,9 @@ impl DriverFigure {
         }
         self.skins
             .resize_with(self.ty.meshes.len(), Default::default);
-        let open = [0, 1].map(|k| self.hands[k].open().max(self.shift_open(k)));
+        let mut open = [0, 1].map(|k| self.hands[k].open().max(self.shift_open(k)));
+        let waves = &mut open[self.waving_hand()];
+        *waves = waves.max(self.wave.raised());
         for (k, m) in self.ty.meshes.iter().enumerate() {
             let (pos, nrm) = &mut self.skins[k];
             if open.iter().any(|&o| o > 0.01) {
@@ -1315,6 +1322,12 @@ impl DriverFigure {
                     palm = q * Vec3::Y;
                 }
             }
+            if k == self.waving_hand() {
+                let side = if k == 1 { 1.0 } else { -1.0 };
+                let across = fwd.cross(Vec3::Z) * (0.14 * side);
+                let shoulder = self.hip + fwd * self.slide + Vec3::Z * 0.55 + across;
+                (tube, dir, palm) = self.wave.carry(k, shoulder, fwd, (tube, dir, palm));
+            }
             // the hand turns into its new frame over a moment, not in one frame
             let (dir, palm) = match self.frames[k] {
                 Some((d0, p0)) if dt > 0.0 => {
@@ -1467,6 +1480,7 @@ impl DriverFigure {
         if let Some(sh) = &self.shifter {
             a[sh.hand] = self.shift.w > 0.0;
         }
+        a[self.waving_hand()] |= self.wave.raised() > 0.0;
         a
     }
 

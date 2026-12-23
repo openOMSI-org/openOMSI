@@ -570,6 +570,8 @@ struct Contact {
     lateral: bool,
     /// The wheel it is (None: a coupled part's joint).
     wheel: Option<usize>,
+    /// The force up at the contact per newton passed along it (a coupled part's joint).
+    lift: f32,
 }
 
 impl Contact {
@@ -637,6 +639,8 @@ pub struct CoupledPart {
     pub load: f32,
     /// The weight it hangs on the coupling (N), pressing the body down there.
     pub joint_load: f32,
+    /// How much its tyres' push along the body lifts the body at the coupling (N per N).
+    pub lever: f32,
     /// The turning of its driven wheels (rad/s), whether they spin (or slide) against the
     /// road, and their axle's `achse_inertia_inv` (see [`CoupledPart::drive_step`]).
     pub spin: f32,

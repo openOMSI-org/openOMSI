@@ -59,6 +59,7 @@ fn a_move_is_proven_only_with_the_secret_and_a_challenge_for_that_address() {
 #[test]
 fn a_nonce_overheard_does_not_move_a_player_but_its_own_game_does() {
     let mut host = LanSession::host(28250, "host", WorldInfo::default(), true).unwrap();
+    host.plain = true;
     let port = host.local_addr().unwrap().port();
     let mut c = LanSession::join(
         &format!("127.0.0.1:{port}"),
@@ -67,6 +68,7 @@ fn a_nonce_overheard_does_not_move_a_player_but_its_own_game_does() {
         Duration::from_millis(10),
     )
     .unwrap();
+    c.plain = true;
     c.heartbeat = 0.05;
     let t0 = Instant::now();
     while !host.peers.get(&c.my_id).is_some_and(|p| p.settled)
@@ -132,6 +134,7 @@ fn a_nonce_overheard_does_not_move_a_player_but_its_own_game_does() {
 #[test]
 fn a_game_reconnecting_with_several_addresses_answers_the_hosts_challenge() {
     let mut host = LanSession::host(28260, "host", WorldInfo::default(), true).unwrap();
+    host.plain = true;
     let port = host.local_addr().unwrap().port();
     let spare = raw();
     let addrs = vec![
@@ -139,6 +142,7 @@ fn a_game_reconnecting_with_several_addresses_answers_the_hosts_challenge() {
         spare.local_addr().unwrap(),
     ];
     let mut c = LanSession::join_addr(addrs, None, "c", WorldInfo::default()).unwrap();
+    c.plain = true;
     c.heartbeat = 0.05;
     let t0 = Instant::now();
     while c.rebind_secret.is_none() && t0.elapsed() < Duration::from_secs(5) {
@@ -164,6 +168,7 @@ fn a_game_reconnecting_with_several_addresses_answers_the_hosts_challenge() {
 #[test]
 fn a_hello_overheard_before_the_player_settles_does_not_get_the_secret() {
     let mut host = LanSession::host(28270, "host", WorldInfo::default(), true).unwrap();
+    host.plain = true;
     let real = raw();
     let first = knock(&real, &mut host, Some(0x4444)).unwrap();
     assert!(
@@ -239,6 +244,7 @@ fn a_ban_holds_the_address_as_well_as_the_nonce() {
 #[test]
 fn a_banned_player_stays_out_with_a_new_game_and_a_new_connection() {
     let mut host = LanSession::host(28240, "host", WorldInfo::default(), true).unwrap();
+    host.plain = true;
     let first = raw();
     let _a = crate::ws::GatewayClient::register(
         first.local_addr().unwrap(),
@@ -310,6 +316,7 @@ fn knock_hw(
 fn a_banned_machine_stays_out_whatever_the_game_calls_itself() {
     let hw = |n: u8| format!("{:032x}", 0xabcd_0000u128 + n as u128);
     let mut host = LanSession::host(28290, "host", WorldInfo::default(), true).unwrap();
+    host.plain = true;
     let first = raw();
     let welcome = knock_hw(&first, &mut host, 0x1111, "Griefer", &hw(1)).unwrap();
     assert!(welcome.starts_with("WELCOME|"), "{welcome}");
@@ -381,6 +388,7 @@ fn a_banned_machine_stays_out_whatever_the_game_calls_itself() {
 fn a_host_with_a_realm_sends_it_and_lets_in_a_player_who_sends_no_identifier() {
     let realm = "cd".repeat(16);
     let mut host = LanSession::host(28330, "host", WorldInfo::default(), true).unwrap();
+    host.plain = true;
     host.set_ban_realm(&realm);
     let s = raw();
     let port = host.local_addr().unwrap().port();

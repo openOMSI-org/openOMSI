@@ -50,10 +50,12 @@ pub enum Denial {
     Expired,
     /// A LAN client: the host decides the population.
     NotHost,
+    /// The lane has reached the congestion density limit.
+    LaneFull,
 }
 
 impl Denial {
-    pub const COUNT: usize = 7;
+    pub const COUNT: usize = 8;
 }
 
 /// Not now: asked again at a later pass.

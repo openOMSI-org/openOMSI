@@ -158,6 +158,12 @@ pub fn mirror_draw_plan(
     order.into_iter().map(|k| plan[k]).collect()
 }
 
+/// Mirror pictures a second: at most `max_hz` for each picture of a round (`planned`, the
+/// mirrors in the picture and those they show), and `pictures` in all: a target, which `mirror_updates`' whole pictures a frame can pass.
+pub fn mirror_pictures_rate(seen: usize, planned: usize, pictures: f32, max_hz: f32) -> f32 {
+    pictures.min(max_hz * planned.max(seen).max(1) as f32)
+}
+
 /// Last redraw order by camera index, independent of changes to the visible set.
 #[derive(Default)]
 pub struct MirrorRefresh {
@@ -576,7 +582,7 @@ pub fn mirror_glass_footprint_px(
 
 #[cfg(test)]
 mod tests {
-    use glam::{DVec3, Mat4, Vec3};
+    use glam::{DVec3, Mat4};
 
     /// Pitch for a ray going down or up by `deg` degrees, seen from a few headings.
     #[test]
@@ -683,6 +689,28 @@ mod tests {
         assert_eq!(refresh.choose(plan.clone(), 12), plan);
         assert!(refresh.choose(plan, 0).is_empty());
         assert!(refresh.choose(Vec::new(), 1).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod pictures_rate_tests {
+    use super::mirror_pictures_rate as rate;
+
+    #[test]
+    fn a_mirror_showing_another_keeps_its_refresh_rate() {
+        assert_eq!(rate(1, 2, 75.0, 30.0), 60.0);
+        assert_eq!(rate(1, 1, 75.0, 30.0), 30.0);
+        assert_eq!(rate(0, 0, 75.0, 30.0), 30.0);
+    }
+
+    #[test]
+    fn the_requested_rate_never_passes_the_target() {
+        for seen in 0..10 {
+            for planned in 0..16 {
+                assert!(rate(seen, planned, 75.0, 30.0) <= 75.0);
+            }
+        }
+        assert_eq!(rate(2, 4, 75.0, 30.0), 75.0);
     }
 }
 

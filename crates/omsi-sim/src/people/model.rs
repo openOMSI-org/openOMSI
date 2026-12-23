@@ -120,6 +120,8 @@ pub struct Person {
     pub ty: Arc<HumanType>,
     /// Clothing variant (`HumanType::variant_texture`).
     pub variant: usize,
+    /// The randomly selected everyday variant to return to when weather clothing no longer applies.
+    pub base_variant: usize,
     pub position: DVec3,
     pub heading: f64,
     /// Heading in the bus frame while inside one.
@@ -256,6 +258,15 @@ pub type WallCell = (f64, Vec<(Block, f64, f64)>);
 pub struct PeopleSim {
     pub types: Vec<Arc<HumanType>>,
     pub people: Vec<Person>,
+    pub clothing_conditions: ClothingConditions,
+    /// Other conditions asked for, and since when (`time`): taken only once they have lasted
+    /// `CLOTHING_SETTLE` seconds, so rain that starts and stops does not dress the crowd
+    /// back and forth.
+    pub clothing_wanted: Option<(ClothingConditions, f64)>,
+    /// People may still wear what the conditions before asked for: changed a few at a time.
+    pub clothing_dirty: bool,
+    /// Whether real conditions have been given yet (the first are taken as they are).
+    pub clothing_known: bool,
     pub rng: u64,
     pub next_id: u32,
     /// Seconds since the start.
@@ -466,9 +477,19 @@ pub struct PeopleSim {
     pub transfer_percent: f32,
     /// Compute visual-only boarding signals when requested by this client.
     pub visual_hailing: bool,
+    /// Signal only where the bus stops on request (#4969), see `stops_anyway`.
+    pub hail_requests_only: bool,
+    /// The stops each bus calls at whether anybody wants it or not, as of the last
+    /// `gather_buses` (kept with `hail_requests_only` alone).
+    pub stops_anyway: HashMap<BusId, Vec<i64>>,
+    /// Those of the player's trip (its name and departure), set by the app.
+    pub duty_stops_anyway: Option<(String, f64, Vec<i64>)>,
     /// Optional visual-only response to an approaching full bus.
     pub visual_full_bus_reaction: bool,
     pub bad_driving: bool,
+    /// The passengers go by the player's destination sign alone, as OMSI 2's do: the duty
+    /// fills no bus whose sign is not set (#5047).
+    pub sign_only: bool,
     /// Which doors the passengers may get in through (#3124): as the vehicle says, the
     /// front one only, the first two, or the rear one. Set by the app from the settings.
     pub entry_doors: crate::people::entry_doors::EntryDoors,

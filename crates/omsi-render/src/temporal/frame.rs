@@ -104,6 +104,7 @@ pub(crate) struct TemporalState {
     /// For frame generation: the window's picture before the HUD, two in turn (on Windows the
     /// swap chain may still read the last one while the next is drawn; on a Mac they are this
     /// frame's and the last one's), and the frame the newest was drawn in (a Mac's).
+    #[cfg(any(windows, target_os = "macos"))]
     hudless: Vec<(wgpu::Texture, wgpu::TextureView)>,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     hudless_frame: Option<u64>,
@@ -157,6 +158,7 @@ pub(crate) fn temporal_mip_bias(render_w: u32, full_w: u32, extra: f32) -> f32 {
 
 /// A picture of the window's size and format for frame generation: a plain UNORM resource (the
 /// sRGB-encoded numbers, as the upscaler's input), drawn through the renderer's sRGB view.
+#[cfg(any(windows, target_os = "macos"))]
 fn hudless_target(
     device: &wgpu::Device,
     (width, height): (u32, u32),
@@ -356,6 +358,7 @@ impl Renderer {
                     prev_entries: 0,
                     prev: None,
                     frame: 0,
+                    #[cfg(any(windows, target_os = "macos"))]
                     hudless: Vec::new(),
                     hudless_frame: None,
                 });

@@ -3311,6 +3311,15 @@ fn street_light(x: &str) -> &'static str {
     }
 }
 
+/// The phones' light mode: `on` or `off`, else `auto`.
+pub fn light_mode(x: &str) -> &'static str {
+    match x.trim().to_ascii_lowercase().as_str() {
+        "on" | "1" | "true" => "on",
+        "off" | "0" | "false" => "off",
+        _ => "auto",
+    }
+}
+
 /// The rain's quality: `medium` or `low`, else `high` (as the game's `settings::rain_quality`).
 fn rain_quality(x: &str) -> &'static str {
     match x.trim().to_ascii_lowercase().as_str() {
@@ -3460,6 +3469,8 @@ fn graphics_and_interface_defaults(v: &mut Value) {
     v["fsr_sharpness"] = json!(0.8);
     v["dlss_sharpness"] = json!(DLSS_SHARPNESS);
     v["street_light"] = json!("off");
+    v["light_mode"] = json!("auto");
+    v["light_auto_found"] = json!(false);
     v["ray_tracing"] = json!(false);
     v["rt_gi"] = json!(false);
     v["light_shadows"] = json!("off");
@@ -3534,7 +3545,7 @@ fn finite_in(val: &str, def: f64, max: f64) -> f64 {
 }
 
 pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
-    let mut v = json!({ "msaa": 2, "anisotropy": 8, "ssao": true, "ssao_cheap": false, "shadows": true, "shadow_size": 2048, "navigator": true, "ui_opacity": 0.85, "navigator_corner": "bottom-left", "boarding": "auto", "detail_textures": true, "exact_fare": true, "enhanced": false, "graphics": "vanilla_plus", "fullscreen": false, "vsync": true, "volume": 0.6, "drive_keys": "simple", "shortcuts": "", "render_scale": "auto", "view_distance": "auto", "language": "ENG", "video_memory": 0, "texture_compression": true, "gpu_texture_compression": true, "chat": true, "tooltips": true, "name_tags": true, "show_fps": false, "clouds": true, "cloud_quality": "high", "rain_quality": "high", "pax_density": 1.0, "vol_ai": 1.0, "vol_scenery": 1.0, "ambient": true, "vol_ambient": 0.8, "mirror_size": 256, "doppler": true, "driver": true, "max_fps": 0, "min_fps": 0, "min_obj_size": 0.013, "max_obj_dist": "auto" });
+    let mut v = json!({ "msaa": 2, "anisotropy": 8, "ssao": true, "ssao_cheap": false, "shadows": true, "shadow_size": 2048, "navigator": true, "ui_opacity": 0.85, "navigator_corner": "bottom-left", "boarding": "auto", "detail_textures": true, "exact_fare": false, "enhanced": false, "graphics": "vanilla_plus", "fullscreen": false, "vsync": true, "volume": 0.6, "drive_keys": "simple", "shortcuts": "", "render_scale": "auto", "view_distance": "auto", "language": "ENG", "video_memory": 0, "texture_compression": true, "gpu_texture_compression": true, "chat": true, "tooltips": true, "name_tags": true, "show_fps": false, "clouds": true, "cloud_quality": "high", "rain_quality": "high", "pax_density": 1.0, "vol_ai": 1.0, "vol_scenery": 1.0, "ambient": true, "vol_ambient": 0.8, "mirror_size": 256, "doppler": true, "driver": true, "max_fps": 0, "min_fps": 0, "min_obj_size": 0.013, "max_obj_dist": "auto" });
     v["rear_door_boarding"] = json!(false);
     // (#2037: five speakers for the [3d] sounds - set apart, the `json!` above is already as
     // deep as the macro may go)
@@ -3618,6 +3629,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["mirror_hud"] = json!(0);
     ai_settings::defaults(&mut v);
     v["ai_double_parking"] = json!(0.0); // cars stopping with their hazards on (#2372)
+    v["ai_recklessness"] = json!(0.0); // optional AI driver violations (#4901)
     v["ibis_auto_stop"] = json!(false);
     v["pax_bad_driving"] = json!(true);
     v["pax_late_tolerance_min"] = json!(5.0);
@@ -3928,6 +3940,8 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             "mirror_quality" => v[&k] = json!(mirror_quality(val)),
             "cloud_quality" => v[&k] = json!(cloud_quality(val)),
             "street_light" => v[&k] = json!(street_light(val)),
+            "light_mode" => v[&k] = json!(light_mode(val)),
+            "light_auto_found" => v[&k] = json!(b(val)),
             "ray_tracing" | "rt" => v["ray_tracing"] = json!(b(val)),
             "rt_gi" => v[&k] = json!(b(val)),
             "light_shadows" => v[&k] = json!(light_shadows(val)),
@@ -4317,18 +4331,8 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
                         .unwrap_or(0.0)
                 )
             }
-            "colour_grade" | "colour_saturation" | "colour_contrast" | "tone_mapping" => {
+            "colour_grade" | "colour_saturation" | "colour_contrast" | "tone_mapping" | "brightness" => {
                 read_colour_setting(&mut v, &k, val)
-            }
-            "brightness" => {
-                v[&k] = json!(
-                    val.trim()
-                        .parse::<f64>()
-                        .ok()
-                        .filter(|x| x.is_finite())
-                        .map(|x| x.clamp(0.0, 2.0))
-                        .unwrap_or(1.0)
-                )
             }
             "nightmap_glow" => {
                 v[&k] = json!(
@@ -4560,11 +4564,13 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "mirror_particles"
             | "ibis_auto_stop"
             | "pax_bad_driving"
+            | "pax_need_sign"
             | "pax_no_ticket"
             | "pax_board_when_stopped"
             | "pax_board_at_standstill"
             | "passenger_connections"
             | "passenger_hailing"
+            | "passenger_hailing_requests"
             | "passenger_full_bus_reaction"
             | "passenger_mass"
             | "passenger_weight_fixed"
@@ -4577,6 +4583,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             "pax_late_tolerance_min" => v[&k] = json!(finite_in(val, 5.0, 120.0)),
             "pax_stamp_reject_percent" => v[&k] = json!(finite_in(val, 0.0, 10.0)),
             "ai_double_parking" => v[&k] = json!(finite_in(val, 0.0, 100.0)),
+            "ai_recklessness" => v[&k] = json!(finite_in(val, 0.0, 100.0)),
             "head_tracking_source" => v[&k] = json!(head_tracking_source(val)),
             "tobii_edges" => v[&k] = json!(b(val)),
             "head_tracking_smoothing" | "head_tracking_dead_zone" => {
@@ -4902,6 +4909,18 @@ fn gpu_texture_settings(v: &Value) -> String {
     )
 }
 
+fn push_light_mode(text: &mut String, v: &Value, auto_found: u8) {
+    let mode = v
+        .get("light_mode")
+        .and_then(|x| x.as_str())
+        .unwrap_or("auto");
+    text.push_str(&format!(
+        "light_mode={}\nlight_auto_found={}\n",
+        light_mode(mode),
+        auto_found
+    ));
+}
+
 pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     let b = |k: &str, d: bool| v.get(k).and_then(|x| x.as_bool()).unwrap_or(d) as u8;
     // a number, also as the string a select gives
@@ -4940,7 +4959,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         v.get("boarding").and_then(|x| x.as_str()).unwrap_or("auto"),
         b("detail_textures", true),
         b("ground_bump", false),
-        b("exact_fare", true),
+        b("exact_fare", false),
         matches!(graphics, "enhanced" | "enhanced_plus") as u8,
         match graphics {
             "enhanced_plus" => "enhanced",
@@ -5320,6 +5339,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
                 .unwrap_or("off")
         )
     ));
+    push_light_mode(&mut text, v, b("light_auto_found", false));
     // (experimental: the traced global illumination, with the ray tracing)
     text.push_str(&format!("rt_gi={}\n", b("rt_gi", false)));
     text.push_str(&format!(
@@ -5498,8 +5518,10 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         f("passenger_transfer_percent", 20.0).clamp(0.0, 100.0)
     ));
     text.push_str(&format!(
-        "passenger_hailing={}\n",
-        b("passenger_hailing", false)
+        "passenger_hailing={}\npassenger_hailing_requests={}\npax_need_sign={}\n",
+        b("passenger_hailing", false),
+        b("passenger_hailing_requests", false),
+        b("pax_need_sign", false)
     ));
     text.push_str(&format!(
         "passenger_full_bus_reaction={}\n",

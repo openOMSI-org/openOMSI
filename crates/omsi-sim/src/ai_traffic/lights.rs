@@ -19,6 +19,9 @@ pub fn tail_parts(v: &crate::VehicleInstance, rear: f32) -> Vec<TailPart> {
         .collect()
 }
 
+/// How long after it comes on a red still counts as late for a reckless driver (s).
+const LATE_RED_SECONDS: f64 = 1.0;
+
 impl TrafficSim {
     /// The lights of the lanes a vehicle's sections still stand on (#3248): asked until its
     /// last section has left a light's lane, not only while its front is on it - the
@@ -113,11 +116,15 @@ impl TrafficSim {
     /// red-and-yellow or yellow (0x710ee0 marks its path 1, 3 or 4 from the phase byte
     /// 0x688a58 derives) holds a car whose front has not reached the light's path yet, at
     /// the path's start; once its front is on the path the light no longer holds it.
-    /// There is no choice at yellow: the car brakes for it as for red, and one too close
-    /// to stop goes on only because its front gets over the line first. (openOMSI had a
+    /// With recklessness off, there is no choice at yellow: the car brakes for it as for
+    /// red, and one too close to stop goes on only because its front gets over the line
+    /// first. (openOMSI had a
     /// comfortable stop at yellow with a random few going on, a memory that carried a car
     /// that went on yellow through the red, and a car that could not stop at 6.4 m/s² ran
-    /// the red - AI cars ran red lights, #818.) The light of the lane the car is on does
+    /// the red - AI cars ran red lights, #818.) At higher settings selected street cars
+    /// may proceed close to the line;
+    /// junction claims and collision avoidance still govern the movement. The light of the
+    /// lane the car is on does
     /// not hold it (the search's first segment, 0x716970 `local_1b1`).
     pub fn light_stop(&mut self, i: usize, way: &[(usize, f32)]) -> Option<f32> {
         let front = self.cars[i].state.front;
@@ -135,7 +142,31 @@ impl TrafficSim {
                 continue;
             };
             let aspect = TrafficLightController::aspect(ctl.state(li));
-            if light_holds(aspect, d - front) {
+            let gap = d - front;
+            let car = &self.cars[i];
+            // Calculate the probability of a reckless driver running yellow or late red lights based on vehicle type, lane kind, and distance gap.
+            let reckless_probability = if car.bus.is_none()
+                && self.net.lanes[car.state.lane].kind == LaneKind::Street
+                && (0.0..=12.0).contains(&gap)
+            {
+                match aspect {
+                    Aspect::Yellow => self.recklessness * 0.15,
+                    // only a red that has just come on, never one that has stood a while
+                    // or red-and-yellow before the green
+                    Aspect::Red
+                        if self.recklessness > 0.0
+                            && ctl.turned_red_within(li, LATE_RED_SECONDS) =>
+                    {
+                        self.recklessness * 0.025
+                    }
+                    _ => 0.0,
+                }
+            } else {
+                0.0
+            };
+            let event_id = 0x5245_444c_4947_4854 ^ ((c as u64) << 32) ^ (li as u64);
+            let runs_light = random::event(car.seed, event_id, reckless_probability);
+            if light_holds(aspect, gap) && !runs_light {
                 stop = Some(d);
                 break;
             }
