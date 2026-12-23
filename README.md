@@ -261,6 +261,9 @@ Some ideas and fixes in openOMSI date back to the public work of
 [neoOMSI](https://github.com/neoOMSI/neoOMSI): their reports and pull requests pointed at
 bugs and features that we then implemented in our own code. Thank you.
 
+Multiplayer relay [hosted on CubePath](https://cubepath.com/?utm_source=openomsi&utm_medium=referral&utm_campaign=opensource):<br>
+<a href="https://cubepath.com/?utm_source=openomsi&utm_medium=referral&utm_campaign=opensource"><img alt="CubePath" src="https://cdn.cubepath.com/img/uploads/c4a0164f-d147-4789-a6e2-018661a3f5d2.png" width="110"></a>
+
 ## License
 
 See [NOTICE.md](NOTICE.md) for the project attribution and third-party notice index, and [CONTRIBUTORS.md](CONTRIBUTORS.md) for contributor recognition.
