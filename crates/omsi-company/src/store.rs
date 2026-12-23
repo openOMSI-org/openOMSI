@@ -34,7 +34,7 @@ pub fn load_from(p: &Path) -> Result<Store> {
     }
 }
 
-/// Serialize the launcher and game writers in this process.
+/// Serialize updates in this process as well as across the launcher and game processes.
 static WRITE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// Load the companies, change them with `f` and save them, the whole way under one lock.

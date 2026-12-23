@@ -3740,6 +3740,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "ed25519-dalek",
+ "png",
  "serde",
  "serde_json",
  "sha2",
