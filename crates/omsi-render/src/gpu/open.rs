@@ -1066,6 +1066,14 @@ impl Renderer {
             ..options
         };
         let gpu_timers = GpuTimers::for_views(&device, !leave_out_enhanced);
+        // Four helpers plus the caller cover the large Vulkan colour pass
+        // and its shadow map. Leave room for the simulation and the driver.
+        let worker_limit =
+            if cfg!(windows) && device.adapter_info().backend == wgpu::Backend::Vulkan {
+                4
+            } else {
+                8
+            };
         // GLES cannot reliably read the depth buffer (the same limitation as SSAO).
         let puddles = build_puddle_pipelines(&device, &scene, &options, !leave_out_enhanced);
         let rt = options.ray_tracing.then(|| rt::RayTracer::new(&device));
@@ -1258,7 +1266,7 @@ impl Renderer {
                 let workers = std::thread::available_parallelism()
                     .map(|n| n.get() / 2)
                     .unwrap_or(2)
-                    .clamp(2, 8);
+                    .clamp(2, worker_limit);
                 rayon::ThreadPoolBuilder::new()
                     .num_threads(workers)
                     .thread_name(|i| format!("omsi-render-{i}"))

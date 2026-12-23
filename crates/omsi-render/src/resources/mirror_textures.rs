@@ -67,6 +67,9 @@ impl Renderer {
         aspect: f32,
     ) {
         if items.len() > 1 {
+            // The union test runs before the first view's normal prepare.
+            // Include this frame's moving vehicles and any new instances.
+            Self::prepare_bounds(scene);
             let cams: Vec<Camera> = items.iter().map(|(_, c)| *c).collect();
             self.cull_restrict = Some(self.mirror_candidates(scene, &cams, aspect));
         }

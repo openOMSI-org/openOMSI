@@ -241,7 +241,9 @@ impl Renderer {
                     // uploaded merged - the meshes of one vehicle or person sit next to each
                     // other, and neighbouring vehicles are sent together with whatever lies
                     // between them when that is not much.
-                    const MERGE_GAP: u32 = 4096;
+                    // Each unused slot costs 96 bytes of staging and PCIe traffic.
+                    // Bridge small holes but avoid copying whole static city blocks.
+                    const MERGE_GAP: u32 = 512;
                     scene.changed.sort_unstable_by_key(|&i| {
                         scene.instances.get(i).map(|x| x.base).unwrap_or(u32::MAX)
                     });

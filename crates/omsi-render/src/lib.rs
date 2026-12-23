@@ -302,10 +302,8 @@ pub struct Renderer {
     cull_restrict: Option<Vec<usize>>,
     _device_poller: Option<DevicePoller>,
     /// Vertex data of changed meshes (skinned people, the driver) waiting for the next
-    /// picture: (mesh, bytes). Written with one staging buffer and a copy each at the start
-    /// of the frame - a `write_buffer` per mesh made wgpu create a staging buffer for every
-    /// one of them, forty a frame with a crowd at a stop.
-    pending_meshes: std::cell::RefCell<Vec<(MeshId, Vec<u8>)>>,
+    /// picture. Keep the latest pose in its original allocation until upload.
+    pending_meshes: std::cell::RefCell<Vec<(MeshId, Vec<Vertex>)>>,
     /// Meshes posed on the GPU this frame, to be dispatched before the passes that draw
     /// them (see `Renderer::pose_skinned_mesh`).
     pending_skin: std::cell::RefCell<Vec<MeshId>>,

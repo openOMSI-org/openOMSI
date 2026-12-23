@@ -105,13 +105,13 @@ impl DMat {
 
     /// D3DXMatrixMultiply(out, self, b): `self` first, then `b`.
     pub fn mul(&self, b: &DMat) -> DMat {
-        let mut o = [[0.0f32; 4]; 4];
-        for (i, row) in o.iter_mut().enumerate() {
-            for (j, v) in row.iter_mut().enumerate() {
-                *v = (0..4).map(|k| self.0[i][k] * b.0[k][j]).sum();
-            }
-        }
-        DMat(o)
+        // Each bone combines several transforms. Compute all four columns
+        // together, keeping the scalar sum's order within every lane.
+        let [x, y, z, w] = b.0.map(Vec4::from_array);
+        DMat(
+            self.0
+                .map(|r| (x * r[0] + y * r[1] + z * r[2] + w * r[3]).to_array()),
+        )
     }
 
     /// A point through the matrix (D3DXVec3TransformCoord).
@@ -664,6 +664,21 @@ impl OmsiAnim {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn row_products_match_scalar_sums() {
+        let a = DMat::rot_axis(Vec3::new(1.0, -2.0, 3.0), 0.7);
+        let b = DMat::translation(Vec3::new(1.2, 0.5, -4.7));
+        for (a, b) in [(a, b), (b, a), (a, a), (b, b)] {
+            let got = a.mul(&b);
+            for i in 0..4 {
+                for j in 0..4 {
+                    let expected: f32 = (0..4).map(|k| a.0[i][k] * b.0[k][j]).sum();
+                    assert_eq!(got.0[i][j], expected);
+                }
+            }
+        }
+    }
 
     fn rig() -> OmsiRig {
         let def = Human {

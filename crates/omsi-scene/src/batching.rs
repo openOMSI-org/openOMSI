@@ -2,6 +2,20 @@
 use super::*;
 use crate::spline_layers::SplineLayer;
 
+/// Consecutive profiles often describe different faces of the same rail or kerb.
+/// Once the road and paint are separate, join only contiguous runs of the same
+/// slot. Even blended profiles then keep their original triangle order.
+pub(super) fn join_spline_ranges(mesh: &mut MeshData) {
+    mesh.ranges.dedup_by(|next, prev| {
+        if next.2 == prev.2 && prev.0 + prev.1 == next.0 {
+            prev.1 += next.1;
+            true
+        } else {
+            false
+        }
+    });
+}
+
 /// Short static spline segments with matching materials share a mesh within a 48 m cell.
 /// Their coordinates, material order, terrain mapping and shadow flag stay intact; long segments retain
 /// their own culling bounds. The original meshes remain in the staging/collision data.
