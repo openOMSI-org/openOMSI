@@ -479,7 +479,7 @@ pub struct PeopleSim {
     pub visual_hailing: bool,
     /// The timetable buses standing with their doors shut until it is time (a layover, or
     /// early at a stop): nobody waves at them (#5006), but a full one is still seen to be full.
-    /// As of the last `gather_buses`.
+    /// As of the last `gather_buses`; empty without `visual_hailing`.
     pub resting_buses: HashSet<BusId>,
     /// Signal only where the bus stops on request (#4969), see `stops_anyway`.
     pub hail_requests_only: bool,

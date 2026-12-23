@@ -794,6 +794,23 @@ fn a_full_bus_on_its_break_is_seen_to_be_full() {
     }
 }
 
+/// #5006: the buses on their break are listed only while signalling is on; switched off, the
+/// next step empties the list.
+#[test]
+fn buses_on_their_break_are_listed_only_with_signalling_on() {
+    let (mut h, bus) = resting_setup("resting-listed");
+    h.note_rest(bus.id, || panic!("not asked with signalling off"));
+    assert!(h.resting_buses.is_empty());
+    h.visual_hailing = true;
+    h.note_rest(bus.id, || false);
+    assert!(h.resting_buses.is_empty(), "not on its break");
+    h.note_rest(bus.id, || true);
+    assert!(h.resting_buses.contains(&bus.id));
+    h.visual_hailing = false;
+    h.gather_buses(&crate::world_data::WorldData::default(), None, None);
+    assert!(h.resting_buses.is_empty(), "nothing left from before");
+}
+
 /// Person 0 waiting for a bus that stands at their stop.
 fn resting_setup(name: &str) -> (PeopleSim, BusNow) {
     let (mut h, mut bus) = setup(name, None);
