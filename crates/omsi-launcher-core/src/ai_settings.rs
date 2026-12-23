@@ -6,13 +6,15 @@ use serde_json::{Value, json};
 ///   times (off: at every stop, as in OMSI; #1773);
 /// - `ai_never_wait_early`: nor at those, only at its layover and its last stop (#4557);
 /// - `ai_queue_styles`: the drivers' own patience in a queue for a full stop (#4680);
+/// - `ai_overtake_buses`: cars overtake a slow bus on the move (#1575);
 /// - `ai_drive_through_parked`: the AI drives on through a parked car standing in its lane,
 ///   as Omsi.exe's does, for maps with cars left in the lane where there is no way round
 ///   (off: it stops behind it and goes round it).
-pub(crate) const SWITCHES: [&str; 4] = [
+pub(crate) const SWITCHES: [&str; 5] = [
     "ai_wait_timed_stops_only",
     "ai_never_wait_early",
     "ai_queue_styles",
+    "ai_overtake_buses",
     "ai_drive_through_parked",
 ];
 

@@ -4051,6 +4051,8 @@
 "Timetable buses ahead of time never wait on their way": "Dienstregelingsbussen die te vroeg zijn wachten onderweg nooit"
 "Bus drivers differ in how long they queue for a stop": "Buschauffeurs wachten verschillend lang in de rij voor een halte"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Elke chauffeur wacht in de rij voor een drukke halte zo lang als zijn geduld toelaat en opent dan de deuren waar de bus staat; een vertraagde bus wacht korter"
+"AI cars overtake a slow bus": "AI-auto's halen een langzame bus in"
+"On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "Op een weg met één rijstrook per richting haalt een auto een langzame bus in als de andere kant lang genoeg vrij is. Uit: hij wacht tot de bus stopt"
 "AI drives through cars parked in its lane": "AI rijdt door auto's die op zijn rijstrook geparkeerd staan"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Zoals in OMSI 2: voor kaarten met auto's midden op de weg waar je niet omheen kunt. Uit: de AI stopt achter zo'n auto en rijdt eromheen"
 "Delete this map?": "Deze kaart verwijderen?"

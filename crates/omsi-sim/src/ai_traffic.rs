@@ -50,6 +50,9 @@ mod manners_tests;
 pub mod mirror;
 pub mod model;
 pub mod obstacles;
+pub mod overtake;
+#[cfg(test)]
+mod overtake_tests;
 pub mod parked;
 pub mod planning;
 pub mod police;
@@ -351,6 +354,8 @@ pub struct TrafficSim {
     pub double_parking: f32,
     /// How often random AI drivers take a reckless action (0 preserves ordinary driving).
     pub recklessness: f32,
+    /// Cars overtaking a bus on the move (`ai_overtake_buses`, off by default; #1575).
+    pub overtaking: overtake::Overtaking,
     /// The horns of the buses people drive, one stream for whoever answers them (the people
     /// waiting at stops, the double-parked cars; fed by the app each step), the last press
     /// the cars have heard, and the presses this step's cars hear (`fixed_step`).

@@ -199,8 +199,10 @@ impl TrafficSim {
             out.park = self.park_step(i);
         }
         self.pull_out_step(i, ts);
-        self.guard_pass(i, &ts.by_lane);
-        self.finish_pass(i);
+        if !self.overtake_step(i, ts) {
+            self.guard_pass(i, &ts.by_lane);
+            self.finish_pass(i);
+        }
         let car = &self.cars[i];
         let mut why = if car.state.change.is_some() {
             "change"
@@ -278,6 +280,9 @@ impl TrafficSim {
                 } else {
                     let way_now = self.way_lanes(&self.cars[i].state, 120.0);
                     self.plan_pass(i, sc, &way_now, ts);
+                    if self.cars[i].passing.is_none() {
+                        self.plan_overtake(i, sc, ts);
+                    }
                     if self.cars[i].passing.is_some() {
                         why = "pass";
                     }
@@ -811,7 +816,7 @@ impl TrafficSim {
     /// A pass on the other half of the road: given up before it got out (held there for
     /// long), cleared once the car stands behind what it gave up going round, back into the
     /// lane once past.
-    fn finish_pass(&mut self, i: usize) {
+    pub(super) fn finish_pass(&mut self, i: usize) {
         let car = &mut self.cars[i];
         let Some(mut p) = car.passing else { return };
         if !p.aborted

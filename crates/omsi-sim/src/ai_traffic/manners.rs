@@ -184,6 +184,10 @@ impl TrafficSim {
             let st = &mut self.cars[i].state;
             st.speed_cap = Some(st.speed_cap.map_or(squeeze, |c| c.min(squeeze)));
         }
+        if let Some(cap) = self.overtaking_cap(i, ts) {
+            let st = &mut self.cars[i].state;
+            st.speed_cap = Some(st.speed_cap.map_or(cap, |c| c.min(cap)));
+        }
         let body = self.lead_body(lead, max_body);
         self.keep_back_from_heavy(i, body);
         self.warn_of_jam(i, ts.dt, body);

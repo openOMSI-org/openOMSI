@@ -1915,3 +1915,5 @@
 "People at a stop raise a hand when their bus comes. Needs the natural passenger animations": "Хората на спирката вдигат ръка, когато идва техният автобус. Изисква естествените анимации на пътниците"
 "People at a stop show that they saw it when their bus comes in full. Needs the natural passenger animations": "Хората на спирката реагират, когато автобусът им идва пълен. Изисква естествените анимации на пътниците"
 "The poles are on the wire of the opposite direction: put them on the right one": "Щангите са на проводника за обратната посока: поставете ги на правилния"
+"AI cars overtake a slow bus": "Колите на ИИ изпреварват бавен автобус"
+"On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "На път с една лента във всяка посока кола зад бавен автобус го изпреварва, когато насрещната страна е свободна достатъчно дълго. Изключено: изчаква автобусът да спре"
