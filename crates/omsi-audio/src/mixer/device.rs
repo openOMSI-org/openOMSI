@@ -14,6 +14,20 @@ use std::time::{Duration, Instant};
 /// leaving the device (cpal's timestamps), written once to the log.
 static CALL_FRAMES: AtomicU32 = AtomicU32::new(0);
 static OUT_LATENCY_US: AtomicU32 = AtomicU32::new(0);
+static AWAY: AtomicBool = AtomicBool::new(false);
+
+/// A phone put the app into the background, or brought it back: Android goes on playing
+/// an app it no longer shows.
+pub fn set_away(away: bool) {
+    AWAY.store(away, Ordering::Relaxed);
+}
+
+/// What the device plays: the mix, or silence while the app is away or the mixer is held.
+fn fill<R>(data: &mut [f32], away: bool, mix: impl FnOnce(&mut [f32]) -> Option<R>) {
+    if away || mix(data).is_none() {
+        data.fill(0.0);
+    }
+}
 
 /// The engine's end of the device thread.
 pub(super) struct DeviceThread {
@@ -183,13 +197,13 @@ fn open_default(
                 OUT_LATENCY_US.store(d.as_micros() as u32, Ordering::Relaxed);
             }
             CALL_FRAMES.store((data.len() / ch) as u32, Ordering::Relaxed);
-            let mixed = cell.try_with(|m| {
-                m.adopt_reverb(&mut spare);
-                m.render(data)
+            // shortcut: the stream runs on in silence, pause it once a phone is there to try it
+            fill(data, AWAY.load(Ordering::Relaxed), |data| {
+                cell.try_with(|m| {
+                    m.adopt_reverb(&mut spare);
+                    m.render(data)
+                })
             });
-            if mixed.is_none() {
-                data.fill(0.0);
-            }
         },
         move |e| {
             // (cpal grows a low-latency stream's buffer after an underrun itself: opening the
@@ -353,6 +367,20 @@ impl StreamErrors {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_app_in_the_background_is_silent_and_mixes_nothing() {
+        let (mut data, mixed) = ([0.5f32; 4], std::cell::Cell::new(0));
+        let mix = |d: &mut [f32]| {
+            mixed.set(mixed.get() + 1);
+            d.fill(1.0);
+            Some(())
+        };
+        fill(&mut data, true, mix);
+        assert_eq!((data, mixed.get()), ([0.0; 4], 0));
+        fill(&mut data, false, mix);
+        assert_eq!((data, mixed.get()), ([1.0; 4], 1));
+    }
 
     /// A driver failing on every poll for two seconds, 20 000 times a second, as in #4598:
     /// one line, the count with the next one five seconds on, and one request for a new

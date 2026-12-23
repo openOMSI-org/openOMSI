@@ -144,6 +144,7 @@ impl ApplicationHandler for App {
     /// `resumed`), the fingers and the held keys are let go.
     fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
         self.gfx.surface = None;
+        omsi_audio::mixer::set_away(true);
         self.gfx.loading.release_native();
         self.gfx.loading.reset_presenter();
         self.input.touch.drop_gpu();
