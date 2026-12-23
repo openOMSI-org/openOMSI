@@ -536,7 +536,7 @@ pub struct Settings {
     pub pad_buttons: bool,
     /// With a wheel steering, Left/Right switch the interior cameras as without one (as in
     /// Omsi.exe, whose view_interiorcam keys, 0x706a3c, ask for no controller), instead of
-    /// turning the head (a glance), #1345; on by default since #2164.
+    /// turning the head (a glance), #1345; off by default.
     pub arrows_switch_cams: bool, pub arrow_look_stays: bool,
     /// Game controllers switched off, by name (`|` between them).
     pub ctrl_off: String,
