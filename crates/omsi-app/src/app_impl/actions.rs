@@ -274,9 +274,22 @@ impl App {
                 self.cam.ego = true;
                 self.service_msg = Some(("On foot: W A S D walk, Shift runs, right mouse button looks (F1 back to the bus)".into(), 5.0));
             }
-            "view_set_driver" => self.view = "driver".into(),
-            "view_set_passenger" => self.view = "pax".into(),
-            "view_set_outside" => self.view = "outside".into(),
+            "view_set_driver" | "view_set_passenger" | "view_set_outside" => {
+                self.cam.cinema = None;
+                self.view = match name {
+                    "view_set_driver" => "driver",
+                    "view_set_passenger" => "pax",
+                    _ => "outside",
+                }
+                .into();
+            }
+            "view_cinema" => {
+                self.cam.cinema = match self.cam.cinema {
+                    Some(_) => None,
+                    None => Some(crate::cinematic::Director::new()),
+                };
+                self.view = "outside".into();
+            }
             // the cabin (the driver's or the passenger's) and the outside, one press apart:
             // what a single button on a controller wants. `view_toggle_viewpoint` is the
             // four-mode cycle, with the map in it, and stays where it is.
@@ -290,6 +303,7 @@ impl App {
                 }
             }
             "view_set_map" => {
+                self.cam.cinema = None;
                 // OMSI's map view (F4) is a camera flown over the map; the city map of the
                 // navigator stays on Shift+M
                 if self.view != "free" {

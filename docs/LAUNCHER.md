@@ -467,6 +467,7 @@ Column *Game controllers*. **Set up a wheel or pedals** opens Controls → Game 
 | Head moves with the bus (`head_movement`) | | on |
 | Camera glides between viewpoints (`driverview_smooth`) | | on |
 | Driver's hands in the cab view (`hands_in_cab`) | | off |
+| Driver's body in the cab view (`body_in_cab`) | only the head hidden | off |
 | Driver sits as in OMSI 2 (`driver_like_omsi`) | | off |
 | Right mouse button turns the view (`alt_view`) | off: right zooms as in OMSI, the wheel button turns | on |
 | Mirror panels on the screen (`mirror_hud`) | first panels for a bus without a layout: Off, Left, Right, Left and right, Left right and front | Off |
@@ -599,6 +600,9 @@ OMSI's own options.
 | Collisions with objects (`collision_objects`) | walls, poles, bridges; off is OMSI's `no_collision` | on |
 | Collisions with people (`collision_pedestrians`) | | on |
 | Realistic damage (`realistic_damage`) | dents, scratches, broken glass, an engine that runs worse and smokes; off is as in OMSI 2 | on |
+| Lamps that fail (`damage_lamps`) | with realistic damage: a lamp hit close by flickers or goes out until the bus is repaired | on |
+| Steering damage (`damage_steering`) | with realistic damage: after a hard blow at the front the steering pulls, turns slower and less far, and jams once wrecked | on |
+| Engine damage (`damage_engine`) | with realistic damage: an engine hit close by smokes black, stumbles and loses power, and gives no drive once wrecked | on |
 | Start at the real time (`use_real_time`) | | off |
 | Start on today's date (`use_real_date`) | | off |
 | Keep today's year (`use_real_year`) | even outside the map's years | off |

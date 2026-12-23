@@ -1599,7 +1599,7 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
                     crate::game_panels::view_editor::open(app);
                     return None;
                 }
-                "mirror_hud_edit" if step => {
+                "mirror_hud_edit" | "touch_edit" if step => {
                     app.page_action(verb);
                     return None;
                 }

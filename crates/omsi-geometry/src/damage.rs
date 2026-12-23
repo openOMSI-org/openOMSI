@@ -7,12 +7,14 @@
 //! replay or seen by a LAN guest gets the same damage.
 
 use crate::MeshData;
-use glam::{Vec2, Vec3};
+use glam::{Mat4, Vec2, Vec3};
 
-/// Material slots of a crack or scratch overlay (`ranges`' third field).
+/// Material slots of a crack or scratch overlay (`ranges`' third field; only scratches have
+/// the last).
 pub const SLOT_DARK: u32 = 0;
 pub const SLOT_BRIGHT: u32 = 1;
 pub const SLOT_FROST: u32 = 2;
+pub const SLOT_RUB: u32 = 3;
 
 /// A blow that pushes a body in, in the frame of the mesh it is applied to.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -28,6 +30,25 @@ pub struct Dent {
     /// How far any vertex may be from where the model has it, all blows together (m).
     pub max_depth: f32,
     pub seed: u32,
+    /// The driver's place, when the vehicle has one.
+    pub keep: Option<KeepOut>,
+}
+
+/// A box of the vehicle's frame no dent reaches into: what stands in it stays, and what
+/// stands round it is never pushed further than the box is away.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct KeepOut {
+    /// From the dented mesh's frame to the vehicle's.
+    pub to_vehicle: Mat4,
+    pub lo: Vec3,
+    pub hi: Vec3,
+}
+
+impl KeepOut {
+    fn gap(&self, p: Vec3) -> f32 {
+        let p = self.to_vehicle.transform_point3(p);
+        p.distance(p.clamp(self.lo, self.hi))
+    }
 }
 
 fn hash(x: i32, y: i32, z: i32, seed: u32) -> f32 {
@@ -86,8 +107,9 @@ pub fn dent_offset(dent: &Dent, p: Vec3) -> Vec3 {
 }
 
 /// Push `mesh` in by `dent`. `rest` is the mesh as the model has it (the same vertices):
-/// no vertex is taken further from its place there than `max_depth`, and the normals of
-/// the vertices still in their place keep the model's own. False when nothing moved.
+/// no vertex is taken further from its place there than `max_depth` and `keep` allow, and
+/// the normals of the vertices still in their place keep the model's own. False when
+/// nothing moved.
 pub fn apply_dent(mesh: &mut MeshData, rest: Option<&MeshData>, dent: &Dent) -> bool {
     if !(dent.depth > 0.0 && dent.radius > 0.0)
         || !dent.point.is_finite()
@@ -103,13 +125,14 @@ pub fn apply_dent(mesh: &mut MeshData, rest: Option<&MeshData>, dent: &Dent) -> 
         if off.length_squared() < 1e-10 {
             continue;
         }
+        let (place, cap) = match rest {
+            Some(r) => (r.positions[i], dent.max_depth.max(0.0)),
+            None => (*p, f32::MAX),
+        };
+        let cap = dent.keep.map_or(cap, |k| cap.min(k.gap(place)));
         let mut moved = *p + off;
-        if let Some(r) = rest {
-            let from = moved - r.positions[i];
-            let cap = dent.max_depth.max(0.0);
-            if from.length() > cap {
-                moved = r.positions[i] + from.normalize_or_zero() * cap;
-            }
+        if moved.distance(place) > cap {
+            moved = place + (moved - place).normalize_or_zero() * cap;
         }
         if moved.distance_squared(*p) > 1e-12 {
             *p = moved;
@@ -191,6 +214,8 @@ fn clip_polygon_to_triangle(polygon: &[Vec2], triangle: [Vec2; 3]) -> Vec<Vec2> 
 /// curved windscreen's triangles stand off the frame's plane).
 struct PaneTri {
     flat: [Vec2; 3],
+    /// The least and greatest corner of `flat`, a millimetre wider than it.
+    bounds: (Vec2, Vec2),
     normal: Vec3,
     point: Vec3,
 }
@@ -380,8 +405,14 @@ impl Pane {
                 {
                     return None;
                 }
+                let flat = [flat(a), flat(b), flat(c)];
+                let edge = Vec2::splat(0.001);
                 Some(PaneTri {
-                    flat: [flat(a), flat(b), flat(c)],
+                    flat,
+                    bounds: (
+                        flat[0].min(flat[1]).min(flat[2]) - edge,
+                        flat[0].max(flat[1]).max(flat[2]) + edge,
+                    ),
                     normal: n,
                     point: a,
                 })
@@ -419,7 +450,14 @@ impl Pane {
 
     /// A polygon of the flat frame clipped to the pane and added as faces of `slot`.
     fn push_polygon(&self, out: &mut Layers, polygon: &[Vec2], slot: u32, offset: f32) {
+        let (lo, hi) = polygon.iter().fold(
+            (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)),
+            |(lo, hi), p| (lo.min(*p), hi.max(*p)),
+        );
         for t in &self.tris {
+            if lo.cmpgt(t.bounds.1).any() || hi.cmplt(t.bounds.0).any() {
+                continue;
+            }
             let clipped = clip_polygon_to_triangle(polygon, t.flat);
             if clipped.len() < 3 {
                 continue;
@@ -461,7 +499,7 @@ impl Pane {
 struct Layers {
     positions: Vec<Vec3>,
     normals: Vec<Vec3>,
-    slots: [Vec<u32>; 3],
+    slots: [Vec<u32>; 4],
 }
 
 impl Layers {
@@ -471,7 +509,7 @@ impl Layers {
             self.positions.push(*p);
             self.normals.push(normal);
         }
-        let list = &mut self.slots[slot.min(2) as usize];
+        let list = &mut self.slots[slot.min(3) as usize];
         for i in 1..points.len() as u32 - 1 {
             list.extend([base, base + i, base + i + 1]);
         }
@@ -773,9 +811,10 @@ fn ray_surface(
     best.map(|(t, n)| (origin + dir * t, n))
 }
 
-/// The overlay of a scratch on `surface`: a faint scuffed band and a few fine score lines
-/// in it, some bright (bare metal), some dark (gouged paint), each following the surface's
-/// curve. Empty where the scratch finds no outside surface of the mesh.
+/// The overlay of a scratch on `surface`: a faint scuffed band, a few fine score lines in it,
+/// some bright (bare metal), some dark (gouged paint), and a dark rub mark 20 to 40 cm long
+/// somewhere along it, each following the surface's curve. Empty where the scratch finds no
+/// outside surface of the mesh.
 pub fn scratch_mesh(surface: &MeshData, s: &Scratch) -> MeshData {
     let length = s.from.distance(s.to);
     let outward = s.outward.normalize_or_zero();
@@ -834,6 +873,25 @@ pub fn scratch_mesh(surface: &MeshData, s: &Scratch) -> MeshData {
         let start = 0.18 * rng.f();
         let end = 1.0 - 0.18 * rng.f();
         lines.push((offset, width, slot, start, end, 0.0014 + 0.0001 * k as f32));
+    }
+    // (thin see-through streaks one over another: dark in the middle, ragged at the edges)
+    let rub = ((0.2 + 0.2 * rng.f()) / length).min(1.0);
+    let rub_start = (1.0 - rub) * rng.f();
+    let rub_width = 0.06 + 0.06 * rng.f();
+    let streaks = 22 + (rng.f() * 14.0) as usize;
+    for k in 0..streaks {
+        let offset = rub_width * 0.25 * (rng.s() + rng.s());
+        let width = 0.005 + 0.022 * rng.f();
+        let start = rub_start + rub * 0.45 * rng.f();
+        let end = rub_start + rub * (1.0 - 0.45 * rng.f());
+        lines.push((
+            offset,
+            width,
+            SLOT_RUB,
+            start,
+            end,
+            0.002 + 0.00005 * k as f32,
+        ));
     }
     for (offset, width, slot, start, end, lift) in lines {
         let wobble_seed = rng.0;
@@ -905,6 +963,7 @@ mod tests {
             radius: 0.5,
             max_depth: 0.35,
             seed: 3,
+            keep: None,
         };
         assert!(apply_dent(&mut m, Some(&rest), &dent));
         let centre = m.positions[20 * 41 + 20];
@@ -929,12 +988,53 @@ mod tests {
             radius: 0.6,
             max_depth: 0.3,
             seed: 1,
+            keep: None,
         };
         for _ in 0..5 {
             apply_dent(&mut m, Some(&rest), &dent);
         }
         let centre = m.positions[10 * 21 + 10];
         assert!((centre.y - 0.3).abs() < 1e-3, "{centre:?}");
+    }
+
+    #[test]
+    fn no_number_of_blows_pushes_a_panel_into_the_drivers_place() {
+        // the panel's frame stands two metres up the vehicle, the driver's place 12 cm behind it
+        let to_vehicle = Mat4::from_translation(Vec3::new(0.0, 0.0, 2.0));
+        let keep = KeepOut {
+            to_vehicle,
+            lo: Vec3::new(-0.4, 0.12, 1.6),
+            hi: Vec3::new(0.4, 1.0, 2.4),
+        };
+        let mut panel = quad_pane(1.0, 40);
+        let rest = panel.clone();
+        let mut wheel = quad_pane(0.25, 8);
+        for p in &mut wheel.positions {
+            p.y += 0.3;
+        }
+        let round = wheel.clone();
+        for seed in 0..10 {
+            let dent = Dent {
+                point: Vec3::new(0.05 * seed as f32 - 0.2, 0.0, 0.0),
+                push: Vec3::Y,
+                depth: 0.35,
+                radius: 1.6,
+                max_depth: 0.35,
+                seed,
+                keep: Some(keep),
+            };
+            apply_dent(&mut panel, Some(&rest), &dent);
+            assert!(!apply_dent(&mut wheel, Some(&round), &dent));
+        }
+        assert_eq!(wheel.positions, round.positions);
+        let deep = |k: usize| panel.positions[k].distance(rest.positions[k]);
+        let middle = deep(20 * 41 + 20);
+        assert!(middle > 0.1 && middle <= 0.1201, "{middle}");
+        assert!(deep(20 * 41 + 38) > 0.3, "beside the driver it goes in");
+        assert!(panel.positions.iter().all(|p| {
+            let q = to_vehicle.transform_point3(*p);
+            !(q.cmpgt(keep.lo + 1e-3).all() && q.cmplt(keep.hi - 1e-3).all())
+        }));
     }
 
     #[test]
@@ -946,6 +1046,7 @@ mod tests {
             radius: 0.8,
             max_depth: 0.35,
             seed: 9,
+            keep: None,
         };
         let p = Vec3::new(0.31, 0.0, 0.12);
         assert_eq!(dent_offset(&dent, p), dent_offset(&dent, p));
@@ -1001,6 +1102,23 @@ mod tests {
         // the net reaches the far corner from the blow
         assert!(m.positions.iter().any(|p| p.x < -0.45 && p.z < -0.45));
         assert!(m.ranges.iter().any(|r| r.2 == SLOT_FROST));
+    }
+
+    #[test]
+    fn passing_over_far_triangles_changes_no_crack() {
+        let mesh = quad_pane(0.6, 8);
+        let near = Pane::around(&mesh, Vec3::new(0.3, 0.0, -0.2)).unwrap();
+        let mut all = Pane::around(&mesh, Vec3::new(0.3, 0.0, -0.2)).unwrap();
+        for t in &mut all.tris {
+            t.bounds = (Vec2::splat(f32::MIN), Vec2::splat(f32::MAX));
+        }
+        let shatter = |pane: &Pane| {
+            let mut out = Layers::default();
+            tempered(pane, &mut out, &mut Rng::new(5), 1.2);
+            out.finish()
+        };
+        let (near, all) = (shatter(&near), shatter(&all));
+        assert!(near.positions == all.positions && near.indices == all.indices);
     }
 
     #[test]
@@ -1072,5 +1190,36 @@ mod tests {
             ..s
         };
         assert!(scratch_mesh(&m, &inside).indices.is_empty());
+    }
+
+    #[test]
+    fn a_scratch_carries_one_dark_rub_mark_of_20_to_40_cm() {
+        let m = quad_pane(1.0, 20);
+        let mut lengths = Vec::new();
+        for seed in 1..40 {
+            let s = Scratch {
+                from: Vec3::new(-0.5, 0.0, 0.0),
+                to: Vec3::new(0.5, 0.0, 0.0),
+                outward: -Vec3::Y,
+                width: 0.04,
+                seed: seed * 0x9e37,
+            };
+            let out = scratch_mesh(&m, &s);
+            let &(first, count, _) = out.ranges.iter().find(|r| r.2 == SLOT_RUB).unwrap();
+            let rub = &out.indices[first as usize..(first + count) as usize];
+            let at = |i: &u32| out.positions[*i as usize];
+            let (lo, hi) = rub.iter().map(at).fold(
+                (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)),
+                |(lo, hi), p| (lo.min(p), hi.max(p)),
+            );
+            let size = hi - lo;
+            assert!((0.12..=0.41).contains(&size.x), "{size:?}");
+            assert!((0.03..=0.15).contains(&size.z), "{size:?}");
+            lengths.push(size.x);
+        }
+        let (short, long) = lengths
+            .iter()
+            .fold((f32::MAX, 0.0f32), |(a, b), &l| (a.min(l), b.max(l)));
+        assert!(long - short > 0.08, "all alike: {short} {long}");
     }
 }

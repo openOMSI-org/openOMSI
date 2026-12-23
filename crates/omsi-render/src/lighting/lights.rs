@@ -122,6 +122,7 @@ pub struct SmokeParticle {
     /// Half its width (m).
     pub size: f32,
     pub color: [f32; 3],
+    /// Times the picture's own: over 1 a puff hides more than its picture does.
     pub alpha: f32,
     /// The angle its picture is turned by about the line of sight (radians).
     pub spin: f32,
@@ -162,7 +163,7 @@ pub(crate) fn smoke_sprite(p: &SmokeParticle, ro: DVec3) -> Option<GpuCorona> {
     Some(GpuCorona {
         pos: (p.position - ro).as_vec3().to_array(),
         size: p.size,
-        color: [p.color[0], p.color[1], p.color[2], p.alpha.clamp(0.0, 1.0)],
+        color: [p.color[0], p.color[1], p.color[2], p.alpha.max(0.0)],
         dir: [cos, sin, 0.0, 0.0],
         up: [
             ground.map(|g| (g - ro.z) as f32).unwrap_or(0.0),
@@ -575,7 +576,7 @@ pub(crate) fn gpu_light(l: &PointLight, p: Vec3) -> GpuPointLight {
     let spot = l.direction.length_squared() > 1e-6;
     let dir = if spot {
         l.direction.normalize().extend(l.cone[1]).to_array()
-    } else if l.mode == LightMode::Vanilla {
+    } else if l.mode == LightMode::Vanilla && !l.housed {
         // (a vehicle's headlight stand-in: lights a light-mapped road too, see
         // shader.wgsl point_lights)
         [1.0, 0.0, 0.0, -2.0]
