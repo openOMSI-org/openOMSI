@@ -505,6 +505,8 @@ impl Renderer {
             .errors
             .out_of_memory
             .load(std::sync::atomic::Ordering::Relaxed);
+        // (the app hands the game's smoke picture over once, at the start)
+        let smoke = self.lights.smoke_bind_group.clone();
         *self = Renderer {
             adapter,
             mesh_pages,
@@ -515,6 +517,7 @@ impl Renderer {
             upscaler_retried,
             ..built
         };
+        self.lights.smoke_bind_group = smoke;
         self.errors.rejected.set(rejected);
         if pending_oom {
             self.errors
@@ -1159,7 +1162,8 @@ impl Renderer {
             && (shadow_batches.iter().map(|b| b.len()).sum::<usize>() + plan.prepass_batches.len()
                 > 64
                 || !main_parts.is_empty()
-                || (!cfg!(any(target_os = "macos", target_os = "ios")) && main_bundles.len() >= 2));
+                || (!cfg!(any(target_os = "macos", target_os = "ios"))
+                    && plan.main_batches.len() >= 500));
         // Keep post work in the existing command buffer on GL, where the
         // backend replays the buffers serially through its context.
         if big && !gl_backend() && !f.env.no_post_split {
@@ -1176,7 +1180,7 @@ impl Renderer {
         self.encode_temporal_glass_mask(&mut enc.picture, scene, &f, &plan);
         self.encode_temporal_late_motion(&mut enc.picture, scene, &f, &plan);
         self.encode_temporal_mask(&mut enc.picture, scene, &f, &plan);
-        self.encode_rain_film(&mut enc.picture, scene, &f, &plan, puddles_on);
+        self.encode_rain_film(&mut enc.picture, scene, &f, &plan, puddles_on, &mut timers);
         self.encode_classic_present(&mut enc.picture, scene, &f, puddles_on);
         if f.enhanced {
             self.encode_post(&mut enc.picture, scene, &f, puddles_on, &mut timers);

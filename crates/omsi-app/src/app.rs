@@ -126,6 +126,7 @@ impl App {
     }
 
     pub(crate) fn resumed_impl(&mut self, event_loop: &ActiveEventLoop) {
+        omsi_audio::mixer::set_away(false);
         crate::frame_stages::log_order();
         if let Some(window) = self.window.clone() {
             if self.gfx.bootstrap.is_some() {

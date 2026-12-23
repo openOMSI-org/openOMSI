@@ -13,7 +13,6 @@
 
 mod admin;
 mod admin_panel;
-mod auto_announce;
 mod cab_wheel_shake;
 mod player_list;
 mod voice_chat;
@@ -860,6 +859,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             dropdown: None,
             vehicle_meta: std::collections::HashMap::new(),
             vehicle_about: std::collections::HashMap::new(),
+            place_list: Default::default(),
             hud: None,
             navigator: None,
             menu: None,
@@ -885,6 +885,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             admin_list: None,
             list_kind: None,
             key_capture: None,
+            key_ask: None,
             ctrl_add_action: false,
             menu_prev_pause: false,
             // (as the last session left it, #1164)
@@ -917,6 +918,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             view_yaw: 0.0,
             view_fov: None,
             head_idle_hold: Default::default(),
+            eyes: Default::default(),
             ego: false,
             free_ride: Default::default(),
             flashlight: false,

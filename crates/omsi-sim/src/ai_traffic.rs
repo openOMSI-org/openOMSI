@@ -211,6 +211,8 @@ pub struct TrafficSim {
     pub lights_only: bool,
     pub spawn_radius: f64,
     pub time: f32,
+    /// What `time` cannot hold of the seconds summed (see `omsi_cfg::add_seconds`).
+    time_rest: f64,
     /// Where the camera is (the window sets it before `sync`): far cars show their script
     /// textures as stand-ins.
     pub camera: Option<DVec3>,

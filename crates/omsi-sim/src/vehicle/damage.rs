@@ -679,7 +679,8 @@ impl VehicleInstance {
     pub fn repair_damage(&mut self) {
         if let Some(i) = self.damage.smoke {
             if let Some(e) = self.particles.emitters.get_mut(i) {
-                e.def.freq = (PsValue::Const(0.0), PsValue::Const(0.0));
+                std::sync::Arc::make_mut(&mut e.def).freq =
+                    (PsValue::Const(0.0), PsValue::Const(0.0));
             }
         }
         self.damage = DamageState {
@@ -792,7 +793,7 @@ impl VehicleInstance {
         // grey wisps (oil on the hot exhaust) going to thick black smoke
         let burnt = burnt(h);
         let grey = 0.4 - 0.38 * burnt;
-        let def = &mut self.particles.emitters[index].def;
+        let def = std::sync::Arc::make_mut(&mut self.particles.emitters[index].def);
         def.freq = (PsValue::Const(freq), PsValue::Const(0.0));
         def.rgb = [
             (PsValue::Const(grey), PsValue::Const(0.0)),

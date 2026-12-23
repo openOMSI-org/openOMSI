@@ -110,7 +110,44 @@ fn display_png(path: &Path, left: usize) -> Option<(Vec<u8>, Image)> {
     Some((bytes, img))
 }
 
+/// A picture read by a worker: its data once read, None in it for a file that cannot be.
+#[derive(Clone)]
+pub(super) struct Reading {
+    name: String,
+    path: PathBuf,
+    data: Arc<std::sync::OnceLock<Option<(Arc<TextureData>, bool)>>>,
+}
+
 impl FreeTex {
+    /// Whether the picture `name` is still being read (see `read_ahead`).
+    pub fn waits_for(&self, name: &str) -> bool {
+        self.reading
+            .as_ref()
+            .is_some_and(|r| r.name == name && r.data.get().is_none())
+    }
+
+    /// Have a worker read the picture `name` at `path`; true while the slot should go on
+    /// showing the one it has. The player's own displays and a first picture do not wait.
+    pub fn read_ahead(&mut self, name: &str, path: &Path) -> bool {
+        if self.is_player || self.current.is_none() || self.shared.lock().contains_key(path) {
+            return false;
+        }
+        if self.reading.as_ref().is_none_or(|r| r.path != path) {
+            let reading = Reading {
+                name: name.to_owned(),
+                path: path.to_owned(),
+                data: Default::default(),
+            };
+            let (textures, data) = (self.textures.clone(), reading.data.clone());
+            let path = reading.path.clone();
+            crate::threads::background_pool().spawn(move || {
+                let _ = data.set(textures.get_gpu_fast(&path));
+            });
+            self.reading = Some(reading);
+        }
+        self.waits_for(name)
+    }
+
     pub fn load_picture(
         &mut self,
         renderer: &Renderer,
@@ -133,7 +170,11 @@ impl FreeTex {
             }
             e.0
         } else {
-            let (img, worth, upload) = self.textures.get_gpu_fast_with(&path, ready)?;
+            let read = self.reading.take_if(|r| r.path == path);
+            let (img, worth, upload) = match read.and_then(|r| r.data.get().cloned()) {
+                Some(read) => read.map(|(img, worth)| (img, worth, None))?,
+                None => self.textures.get_gpu_fast_with(&path, ready)?,
+            };
             let id = if let Some(id) = self.spare.pop() {
                 renderer.replace_texture(scene, id, &img);
                 id
@@ -280,6 +321,7 @@ impl World {
             shared: self.vehicle_textures.clone(),
             held: Vec::new(),
             wants_upgrade: self.freetex_upgrades.clone(),
+            reading: None,
         }
     }
 }

@@ -108,27 +108,93 @@ fn texture_budget_shrinks_far_scenery_before_near_scenery() {
 }
 
 #[test]
-fn with_the_memory_saver_off_no_texture_loses_a_level_however_far_over_the_budget() {
+fn with_the_memory_saver_off_only_a_full_card_takes_from_the_far_scenery() {
     let (_fixture, world) = Fixture::world();
     let renderer = renderer();
     let mut scene = renderer.new_scene();
-    let (_, near) = scenery(&world, &renderer, &mut scene, "near.png", (0, 0));
-    let (_, far) = scenery(&world, &renderer, &mut scene, "far.png", (4, 0));
+    let (near_path, near) = scenery(&world, &renderer, &mut scene, "near.png", (0, 0));
+    let (far_path, far) = scenery(&world, &renderer, &mut scene, "far.png", (4, 0));
     let centers = [DVec3::new(150.0, 150.0, 0.0)];
     world.set_texture_budget(500_000);
-    world.set_video_memory_limit(1);
     world.set_texture_memory_saver(false);
     assert_eq!(
         world.update_texture_budget(&renderer, &mut scene, &centers, true),
-        0
+        0,
+        "the texture budget alone takes nothing"
+    );
+    assert!(world.textures_over_budget());
+    // (the card is looked at in steps of 32 MiB)
+    renderer.add_texture_data(&mut scene, &data(4096));
+    world.set_video_memory_limit(1);
+    assert_eq!(
+        world.update_texture_budget(&renderer, &mut scene, &centers, true),
+        1
     );
     assert_eq!(scene.texture_size_of(near), Some((1024, 1024)));
+    assert_eq!(scene.texture_size_of(far), Some((256, 256)));
+
+    // the player drives to the far one: it goes back whole although the card is still full
+    let there = [DVec3::new(4.5 * tile_size(), 150.0, 0.0)];
+    world.update_texture_budget(&renderer, &mut scene, &there, true);
+    assert_eq!(
+        std::mem::take(&mut world.gpu.lock().wants_restore),
+        vec![far_path.clone()]
+    );
+    world
+        .upgrades_done
+        .lock()
+        .push((far_path, Arc::new(data(1024)), None));
+    world.apply_texture_upgrades(&renderer, &mut scene, None);
     assert_eq!(scene.texture_size_of(far), Some((1024, 1024)));
-    assert!(world.textures_over_budget());
-    world.set_texture_memory_saver(true);
-    assert!(world.update_texture_budget(&renderer, &mut scene, &centers, true) > 0);
-    assert!(scene.texture_size_of(far).is_some_and(|(w, _)| w < 1024));
     assert!(scene.texture_size_of(near).is_some_and(|(w, _)| w < 1024));
+
+    // room again: what stayed far comes back too
+    world.set_video_memory_limit(0);
+    world.update_texture_budget(&renderer, &mut scene, &there, true);
+    assert_eq!(world.gpu.lock().wants_restore, vec![near_path]);
+}
+
+#[test]
+fn with_the_memory_saver_off_a_full_card_spares_the_vehicles_nearby() {
+    let (_fixture, world) = Fixture::world();
+    let renderer = renderer();
+    let mut scene = renderer.new_scene();
+    let mesh = renderer.add_mesh(&mut scene, &Default::default());
+    let mut vehicle = |name: &str, x: f64| {
+        let path = world.root.join(name);
+        let id = renderer.add_texture_data(&mut scene, &data(4096));
+        world.vehicle_textures.lock().insert(path.clone(), (id, 1));
+        let m = renderer.add_material(&mut scene, Some(id), AlphaMode::Opaque, [1.0; 4], false);
+        let at = DVec3::new(x, 0.0, 0.0);
+        let i = renderer.add_instance(&mut scene, mesh, at, Mat4::IDENTITY, vec![m]);
+        (path, id, i)
+    };
+    let (_, near, _) = vehicle("near-bus.png", 100.0);
+    let (path, far, instance) = vehicle("far-bus.png", 400.0);
+    let centers = [DVec3::ZERO];
+    world.set_texture_budget(100_000_000);
+    world.set_video_memory_limit(1);
+    world.set_texture_memory_saver(false);
+    world.update_texture_budget(&renderer, &mut scene, &centers, true);
+    assert_eq!(scene.texture_size_of(near), Some((4096, 4096)));
+    assert_eq!(scene.texture_size_of(far), Some((2048, 2048)));
+
+    scene.instances[instance].origin.x = 120.0;
+    for e in world.gpu.lock().vehicle_restores.values_mut() {
+        e.retry_after = std::time::Instant::now();
+    }
+    world.update_texture_budget(&renderer, &mut scene, &centers, true);
+    assert_eq!(
+        std::mem::take(&mut world.gpu.lock().wants_restore),
+        vec![path.clone()]
+    );
+    world
+        .upgrades_done
+        .lock()
+        .push((path, Arc::new(data(4096)), None));
+    world.apply_texture_upgrades(&renderer, &mut scene, None);
+    assert_eq!(scene.texture_size_of(far), Some((4096, 4096)));
+    assert!(world.gpu.lock().vehicle_restores.is_empty());
 }
 
 #[test]
@@ -183,12 +249,11 @@ fn a_real_out_of_memory_error_cuts_the_budget_even_with_textures_kept_whole() {
 }
 
 #[test]
-fn with_textures_kept_whole_an_upgrade_without_hard_room_waits_and_nothing_shrinks() {
+fn with_textures_kept_whole_an_upgrade_without_hard_room_waits() {
     let (_fixture, world) = Fixture::world();
     let renderer = renderer();
     let mut scene = renderer.new_scene();
     let (path, id) = scenery(&world, &renderer, &mut scene, "half.png", (0, 0));
-    let (_, other) = scenery(&world, &renderer, &mut scene, "other.png", (4, 0));
     let original = Arc::new(data(1024));
     assert!(renderer.drop_top_levels(&mut scene, id, 1));
     world
@@ -206,10 +271,7 @@ fn with_textures_kept_whole_an_upgrade_without_hard_room_waits_and_nothing_shrin
         .lock()
         .push((path.clone(), original, None));
     world.apply_texture_upgrades(&renderer, &mut scene, None);
-    let centers = [DVec3::new(150.0, 150.0, 0.0)];
-    world.update_texture_budget(&renderer, &mut scene, &centers, true);
     assert_eq!(scene.texture_size_of(id), Some((512, 512)));
-    assert_eq!(scene.texture_size_of(other), Some((1024, 1024)));
 }
 
 #[test]
@@ -1250,4 +1312,41 @@ fn a_vehicle_texture_halved_at_load_waits_for_its_upgrade_not_a_restore() {
     assert_eq!(queue(&mut gpu, &pending), (0, false));
     // the upgrade has landed without bringing it back: the restore goes on
     assert_eq!(queue(&mut gpu, &none).0, 1);
+}
+
+#[test]
+fn a_tile_on_its_way_in_ranks_its_textures_by_its_own_distance() {
+    let tex = |id| TexEntry {
+        id,
+        alpha: false,
+        users: 1,
+        texels: 1024 * 1024,
+        bytes: 5_500_000,
+        full_bytes: 5_500_000,
+        format: omsi_texture::PixelFormat::Rgba8,
+        dropped: 0,
+        retry_after: None,
+        tries: Default::default(),
+        squeezed: false,
+        near_restore: false,
+    };
+    let (placed, unplaced) = (PathBuf::from("placed.dds"), PathBuf::from("unplaced.dds"));
+    let mut gpu = GpuCache::default();
+    gpu.textures.insert(placed.clone(), tex(0));
+    gpu.textures.insert(unplaced.clone(), tex(1));
+    let mut states = HashMap::new();
+    let mut far = TileState::default();
+    far.gpu.shared_textures.push(placed.clone());
+    states.insert((0, 10), far);
+    let bus = [DVec3::new(tile_size() / 2.0, tile_size() / 2.0, 0.0)];
+    let rank = |incoming| {
+        let (entries, _) = texture_budget_entries(&states, &gpu, &bus, incoming);
+        let of = |p: &PathBuf| entries.iter().find(|e| e.1 == *p).unwrap().0;
+        (of(&placed), of(&unplaced))
+    };
+    let (far, unknown) = rank(None);
+    assert!(far > 2000.0 && unknown == f64::MAX);
+    assert_eq!(rank(Some((0, 0))), (far, 0.0), "the bus stands in it");
+    let (_, nearer) = rank(Some((0, 2)));
+    assert!(nearer > 0.0 && nearer < far, "{nearer}");
 }

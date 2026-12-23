@@ -765,8 +765,10 @@ fn enhanced_sky(in: VsOut, screen: bool) -> vec4<f32> {
 // The meter's correction is left out (by day a few tenths of a stop at most).
 fn mirror_tone(color: vec3<f32>, contrast: f32) -> vec3<f32> {
     let knee = 0.66;
-    let x = max(color, vec3<f32>(0.0));
-    let y = 0.18 * pow(x / 0.18 + vec3<f32>(1e-7), vec3<f32>(contrast));
+    let u = log2(max(color, vec3<f32>(0.0)) / 0.18 + vec3<f32>(1e-7));
+    let under = max(-u, vec3<f32>(0.0));
+    let ease = vec3<f32>(1.0) - min(under * 0.5, vec3<f32>(1.0));
+    let y = 0.18 * exp2(contrast * u + 0.75 * max(contrast - 1.0, 0.0) * (under - vec3<f32>(1.0) + ease * ease));
     let peak = max(y.r, max(y.g, y.b));
     if (peak <= knee) {
         return y;

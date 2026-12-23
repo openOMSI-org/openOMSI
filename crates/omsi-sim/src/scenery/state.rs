@@ -66,6 +66,8 @@ pub struct SceneryObject {
     /// stands and faces for them.
     pub lua: Option<Arc<ObjectLua>>,
     pub heading: f32,
+    /// A trolley switch's display: its `Trolley_Frog_State`, `_Straight` and `_Changed`.
+    pub frog: Option<[Option<omsi_script::VarId>; 3]>,
 }
 
 /// The scripts of an object type and how they run (see `docs/OBJECT_SCRIPTS.md`).
@@ -90,6 +92,14 @@ impl SceneryObject {
         inst: SceneryInstance,
         night_map_mode: i32,
     ) -> SceneryObject {
+        let frog = inst.program.var("Trolley_Frog_State").map(|state| {
+            let var = |name| inst.program.var(name);
+            [
+                Some(state),
+                var("Trolley_Frog_Straight"),
+                var("Trolley_Frog_Changed"),
+            ]
+        });
         SceneryObject {
             key,
             map_id,
@@ -111,6 +121,7 @@ impl SceneryObject {
             use_: InUse::new(night_map_mode, map_id as u64),
             lua: None,
             heading: 0.0,
+            frog,
         }
     }
 }
@@ -646,15 +657,17 @@ fn gather(
             o.inst.host.html_departures_gen = inputs.departures_gen;
         }
     }
-    if o.inst.program.var("Trolley_Frog_State").is_some() {
+    if let Some(frog) = o.frog {
         let shown = inputs.trolley_net.and_then(|net| {
             net.switch_for_display(o.pos, &o.inst.state.str_vars)
                 .and_then(|switch| net.switch_display(switch))
         });
         let (state, straight, since) = shown.unwrap_or((0.0, 0.0, 1.0e6));
-        o.inst.set_var("Trolley_Frog_State", state);
-        o.inst.set_var("Trolley_Frog_Straight", straight);
-        o.inst.set_var("Trolley_Frog_Changed", since);
+        for (id, v) in frog.into_iter().zip([state, straight, since]) {
+            if let Some(i) = id {
+                o.inst.state.vars[i as usize] = v;
+            }
+        }
     }
     vars
 }
