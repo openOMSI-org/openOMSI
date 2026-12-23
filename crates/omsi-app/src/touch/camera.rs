@@ -9,19 +9,13 @@ impl Touch {
     }
 
     /// (Persistent yaw delta, temporary yaw offset), in degrees.
-    pub(crate) fn camera_step(
-        &mut self,
-        dt: f32,
-        arrows: bool,
-        auto_return: bool,
-        active: bool,
-    ) -> (f32, f32) {
+    pub(crate) fn camera_step(&mut self, dt: f32, auto_return: bool, active: bool) -> (f32, f32) {
         if !self.enabled {
             // Disabling touch must not leave a stale temporary angle behind.
             self.clear_camera_arrows();
             return (0.0, 0.0);
         }
-        if !arrows || !active || self.hidden {
+        if !active || self.hidden {
             self.clear_camera_arrows();
             return (0.0, 0.0);
         }

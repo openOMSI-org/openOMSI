@@ -338,15 +338,7 @@ pub struct TimetableRow {
     pub state: u8,
 }
 
-/// A drop-down open over a row of a settings window: the entries, the one the keyboard is
-/// on, the first one shown and the one in force now.
-pub struct DropdownView<'a> {
-    pub row: usize,
-    pub items: Vec<&'a str>,
-    pub sel: usize,
-    pub top: usize,
-    pub current: Option<usize>,
-}
+pub use omsi_settings_ui::menu::Dropdown as DropdownView;
 
 /// Everything the interface draws in a frame.
 pub struct Frame<'a> {
