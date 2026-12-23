@@ -8,6 +8,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Nine tiles by default, like OMSI 2**: with *View distance* on *Default*, only your tile and
+  its eight neighbours are loaded, for less video memory and lighter loading. It was 1200 m;
+  choose 600, 900 or 1200 m to see farther. A distance you had chosen yourself is kept.
 - **Neighbouring tiles, like OMSI 2**: the map now loads as a square of 1 to 3 neighbouring
   tiles in each direction (9 to 49 tiles), adapting down under frame-rate or video-memory
   pressure and back up when there is room, instead of a circle that could hold far more.

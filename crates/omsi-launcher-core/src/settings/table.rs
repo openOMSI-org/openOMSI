@@ -58,7 +58,7 @@ pub(super) static SETTINGS: &[Setting] = &[
             _ => "auto".to_string(),
         },
     ),
-    // metres, or "auto" (the game's 1200 m, which is the most it takes); whole ones, as the page's select has them
+    // metres, or "auto" (the game's 300 m); 1200 at most, whole ones, as the page's select has them
     own(
         "view_distance",
         || json!("auto"),

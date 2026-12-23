@@ -117,7 +117,7 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("60", "60 fps"),
         ],
         "view_distance" => vec![
-            ("auto", "Default (1200 m)"),
+            ("auto", "Default (300 m)"),
             ("300", "300 m"),
             ("600", "600 m"),
             ("900", "900 m"),

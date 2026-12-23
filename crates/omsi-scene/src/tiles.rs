@@ -39,6 +39,10 @@ fn loader_pool() -> &'static rayon::ThreadPool {
 /// texture whole) is what pushed long sessions over the card's memory for good.
 pub const MAX_VIEW_DISTANCE: f64 = 1200.0;
 
+/// The view distance (m) nobody has set: one neighbouring tile, nine in all, which is what
+/// OMSI 2 starts from and what its options go back to. More is the player's choice.
+pub const DEFAULT_VIEW_DISTANCE: f64 = 300.0;
+
 /// Neighbouring tiles kept around a centre for a view distance, OMSI 2's way: a square
 /// of `2n+1` tiles a side. 1, 2 or 3 neighbours are 9, 25 or 49 tiles of 300x300 m.
 pub fn neighbours_for_distance(distance: f64) -> u8 {
@@ -923,6 +927,7 @@ mod tests {
     #[test]
     fn neighbouring_tiles_are_a_square_of_nine_to_forty_nine() {
         assert_eq!(neighbours_for_distance(300.0), 1);
+        assert_eq!(neighbours_for_distance(DEFAULT_VIEW_DISTANCE), 1);
         assert_eq!(neighbours_for_distance(600.0), 2);
         assert_eq!(neighbours_for_distance(1200.0), 3);
         let c = [tile_of(&DVec3::new(150.0, 150.0, 0.0))];
