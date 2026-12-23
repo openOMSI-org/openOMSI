@@ -149,6 +149,7 @@ impl ApplicationHandler for App {
         self.input.touch.drop_gpu();
         self.input_lost();
         self.save_last_situation();
+        omsi_cfg::writes_done();
         omsi_platform::diagnostics::save(crate::support_bundle::diagnostics(self));
         // (a phone's app in the background is often ended without `exiting`)
         omsi_render::pipeline_cache::save();
@@ -397,6 +398,7 @@ impl ApplicationHandler for App {
         // (OMSI_PROFILE: the summary when the player closes the game, not only after --exit-after)
         self.finish_reports();
         crate::game_lists::flush_settings(true);
+        omsi_cfg::writes_done();
         self.abort_optimiser();
         self.finish_session();
         // (with the pipelines made since the start: puddles, Enhanced+)
