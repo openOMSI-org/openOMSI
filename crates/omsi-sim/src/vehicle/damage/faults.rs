@@ -78,11 +78,13 @@ impl VehicleInstance {
             return;
         }
         let reach = ((energy / 60_000.0).sqrt() * 0.5).clamp(0.3, 1.2);
-        let cockpit = self.cockpit();
+        // (well inside the driver's place: on some buses its edge is a hand from a headlamp)
+        let edge = Vec3::new(0.2, 0.2, 0.0);
+        let cockpit = self.cockpit().map(|(lo, hi)| (lo + edge, hi - edge));
         let places = self.lamp_places();
         for (k, p) in places.iter().enumerate() {
             let d = p.distance(point);
-            let dashboard = cockpit.is_some_and(|(lo, hi)| p.clamp(lo, hi) == *p);
+            let dashboard = cockpit.is_some_and(|(lo, hi)| p.cmpge(lo).all() && p.cmple(hi).all());
             if !(d < reach) || dashboard {
                 continue;
             }
