@@ -11,6 +11,7 @@
 
 mod device;
 mod render;
+pub use device::set_away;
 
 use glam::Vec3;
 use hashbrown::HashMap;

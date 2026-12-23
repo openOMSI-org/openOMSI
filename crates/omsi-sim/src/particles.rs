@@ -105,7 +105,7 @@ impl Particle {
 
 #[derive(Debug, Clone)]
 pub struct Emitter {
-    pub def: ParticleSystemDef,
+    pub def: std::sync::Arc<ParticleSystemDef>,
     pub particles: Vec<Particle>,
     /// Particles owed from fractions of frames.
     carry: f32,
@@ -145,7 +145,7 @@ impl ParticleSet {
             emitters: defs
                 .into_iter()
                 .map(|def| Emitter {
-                    def,
+                    def: def.into(),
                     particles: Vec::new(),
                     carry: 0.0,
                     burst_done: false,
@@ -168,7 +168,8 @@ impl ParticleSet {
             def: ParticleSystemDef {
                 attach: None,
                 ..def
-            },
+            }
+            .into(),
             particles: Vec::new(),
             carry: 0.0,
             burst_done: false,
@@ -182,7 +183,7 @@ impl ParticleSet {
     pub fn particles(&self) -> impl Iterator<Item = (&Particle, &ParticleSystemDef)> {
         self.emitters
             .iter()
-            .flat_map(|e| e.particles.iter().map(move |p| (p, &e.def)))
+            .flat_map(|e| e.particles.iter().map(move |p| (p, &*e.def)))
     }
 
     /// -1..1
@@ -229,6 +230,8 @@ impl ParticleSet {
             let mut ended = Vec::new();
             {
                 let e = &mut self.emitters[i];
+                // (an emitter's particles share their brake: one `powf` for the lot)
+                let mut slowed = (f32::NAN, 0.0);
                 e.particles.retain_mut(|p| {
                     p.age += dt;
                     if p.age >= p.life {
@@ -237,8 +240,10 @@ impl ParticleSet {
                     }
                     // (braked against the air, which moves with the wind: smoke drifts off
                     // with it - it rose straight up in a gale, #1798)
-                    p.vel =
-                        wind + (p.vel - wind) * p.brake.clamp(BRAKE_MIN, 1.5).powf(dt * BRAKE_RATE);
+                    if p.brake != slowed.0 {
+                        slowed = (p.brake, p.brake.clamp(BRAKE_MIN, 1.5).powf(dt * BRAKE_RATE));
+                    }
+                    p.vel = wind + (p.vel - wind) * slowed.1;
                     p.vel.z -= 9.81 * p.gravity * dt;
                     p.pos += p.vel.as_dvec3() * dt as f64;
                     true

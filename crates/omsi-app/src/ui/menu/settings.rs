@@ -20,8 +20,8 @@ impl Ui {
         // are for the mouse - and then all but that line is taken away again, see `menu_peek`)
         let begin = scene.overlays.len();
         let mut peek: Option<(std::ops::Range<usize>, [f32; 4])> = None;
-        let dim = self.text.plate(r, scene, 6);
-        let sep = self.text.plate(r, scene, 9);
+        let dim = self.text.solid(r, scene, DIM);
+        let sep = self.text.solid(r, scene, HAIRLINE);
         scene.overlays.push((dim, [0.0, 0.0, f.width, f.height]));
         let none: Vec<String> = Vec::new();
         let (titles, active) = match f.menu_tabs.as_ref() {

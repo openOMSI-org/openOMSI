@@ -154,7 +154,7 @@ impl Situation {
         for u in t.encode_utf16() {
             bytes.extend_from_slice(&u.to_le_bytes());
         }
-        std::fs::write(path, bytes)
+        omsi_cfg::write_whole(path, &bytes)
     }
 
     pub fn load(path: &Path) -> Result<Situation, omsi_cfg::CfgError> {

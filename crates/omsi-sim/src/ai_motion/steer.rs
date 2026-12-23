@@ -28,11 +28,10 @@ impl AiBody {
     }
 
     /// What pure pursuit steers for (1/m) with the rear axle exactly on its way, heading
-    /// along it: the circle through the way here and the aim point `look` ahead.
-    pub(super) fn chord_curvature(&self, look: f32, way: &dyn Fn(f32) -> DVec3) -> f32 {
-        let p = way(self.rot_long).truncate();
+    /// along it: the circle through the way here, `p`, and the point `aim` on it ahead.
+    pub(super) fn chord_curvature(&self, p: DVec2, aim: DVec2, way: &dyn Fn(f32) -> DVec3) -> f32 {
         let t = way(self.rot_long + 0.5).truncate() - way(self.rot_long - 0.5).truncate();
-        let g = way(self.rot_long + look).truncate() - p;
+        let g = aim - p;
         if t.length() < 1e-3 || g.length() < 1e-3 {
             return 0.0;
         }

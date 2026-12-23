@@ -2,11 +2,13 @@
 
 openOMSI runs on iPhone, iPad and Mac with a launcher made for Apple's systems. This page covers getting OMSI 2 onto the device, where files go, how the launcher is laid out, and what is still missing. The developer part at the end explains how the apps are built and released.
 
+**iPhone and iPad:** [download openOMSI on the App Store](https://apps.apple.com/app/id6846588736).
+
 ## Requirements
 
 | Device | Needed |
 |---|---|
-| iPhone, iPad | iOS / iPadOS 18 or newer |
+| iPhone, iPad | iOS / iPadOS 18.0 or newer |
 | Mac | macOS 15 or newer |
 | All | A complete copy of a PC installation of OMSI 2 |
 

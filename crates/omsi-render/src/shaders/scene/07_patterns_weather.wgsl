@@ -39,6 +39,8 @@ fn vnoise_f(p: vec2<f32>, freq: f32, offset: vec2<f32>) -> f32 {
 }
 
 
+// Enough to break a texture's repeats; at 0.42 clean asphalt wore clouds of smoke.
+const DETAIL_CONTRAST: f32 = 0.16;
 fn detail_noise(p: vec2<f32>, near: f32) -> f32 {
     // Anti-alias: point-sampling a lattice this fine aliases wherever one pixel's
     // footprint spans more than about one cell of it - looking down a street at a

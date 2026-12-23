@@ -42,7 +42,7 @@ fn passenger_animation_is_saved_and_restored() {
             .lines()
             .filter(|l| l.starts_with("version="))
             .collect::<Vec<_>>(),
-        ["version=6"]
+        ["version=7"]
     );
     assert_eq!(
         settings_from_text(Some(&saved))["passenger_animation"],
