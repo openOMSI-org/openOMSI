@@ -880,8 +880,9 @@ OMSI_TROLLEY_FILE=trolley.txt OMSI_TROLLEY_UP=1 OMSI_DEBUG_TROLLEY=1 OMSI_AUTOPI
 * Only the player's bus takes its drive from the wire. The poles of an AI vehicle with
   `[trolley_pole]` blocks follow the wire, but it drives as any other AI vehicle.
   With `one_way 1`, an AI trolleybus whose poles are on the wire of the opposite direction stops.
-  Its poles come down and go up on the wire of its own direction. With none in reach it goes on
-  with the poles down.
+  Its poles come down and go up on the wire of its own direction. With none in reach, or after
+  20 s, it goes on with the poles down. That differs from the player's bus, which has no power, on
+  purpose: nobody could free an AI vehicle, and it would block the road for good.
 * Crossings of two wires are found from the geometry so a script can react. Nothing else of them
   is modelled, and a shoe never jumps from one wire to the other.
 * The game draws poles as plain booms with a rope, not as any bus's model. A model with its own
