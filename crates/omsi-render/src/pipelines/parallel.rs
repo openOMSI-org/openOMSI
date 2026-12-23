@@ -65,6 +65,11 @@ pub(crate) fn compile_all<'a, T: Send>(device: &wgpu::Device, jobs: Vec<Job<'a, 
 
 /// `compile_all` beside the running game: on half the cores, and those give way to its frames.
 pub(crate) fn compile_later<'a, T: Send>(device: &wgpu::Device, jobs: Vec<Job<'a, T>>) -> Vec<T> {
+    // (every later set has a thread of its own, and two may be asked for at once)
+    static LATER: Mutex<()> = Mutex::new(());
+    let _alone = ONE_AT_A_TIME
+        .load(Ordering::Relaxed)
+        .then(|| LATER.lock().unwrap_or_else(|e| e.into_inner()));
     let threads = (threads() / 2).clamp(1, 4);
     compile_on(threads, omsi_cfg::par::lower_thread_priority, device, jobs)
 }
