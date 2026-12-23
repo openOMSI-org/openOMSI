@@ -799,8 +799,8 @@ impl TrafficSim {
             return light;
         };
         let Some(r) = self.emergency.reservations.iter_mut().find(|r| {
-            (r.owner == id && r.movement.contains(&lane))
-                || (r.leaders.contains(&id) && r.group.binary_search(&lane).is_ok())
+            // (the light may be on a stop line's own path, before the movement)
+            (r.owner == id || r.leaders.contains(&id)) && r.group.binary_search(&lane).is_ok()
         }) else {
             return light;
         };
