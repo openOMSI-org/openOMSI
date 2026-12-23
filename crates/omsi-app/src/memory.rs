@@ -1,12 +1,25 @@
 //! What the machine has and gives back: physical memory, the texture budget, and returning freed memory to the system.
 
 use super::*;
-pub use omsi_platform::memory::release_free_memory;
 pub(crate) use omsi_platform::memory::{available_memory, physical_memory, process_memory};
+pub use omsi_platform::memory::{release_free_memory, short_of_memory};
 
 pub(crate) use omsi_scene::memory_recovery::{
     keep_texture_budget_while_loading, react_to_out_of_memory,
 };
+
+/// A phone's system is short of memory and ends apps next: the textures give way, the far
+/// ones first, and the heap's free pages go back.
+#[cfg_attr(not(any(target_os = "android", target_os = "ios")), allow(dead_code))]
+pub(crate) fn system_short_of_memory(app: Option<&App>) {
+    log::warn!("the system is short of memory");
+    if let Some(a) = app
+        && let (Some(w), Some(r), Some(s)) = (&a.world, &a.renderer, &a.scene)
+    {
+        omsi_scene::memory_recovery::hold_card_memory(w, r.gpu_memory(s).total());
+    }
+    release_free_memory();
+}
 
 /// The textures' own budget in bytes: `OMSI_TEXTURE_MEMORY` (MB), else an eighth of the
 /// machine's memory (2 GB on a 16 GB Mac - Ahlheim's main station needs about 1.5). The

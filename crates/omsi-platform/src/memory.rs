@@ -84,6 +84,36 @@ pub fn available_memory() -> Option<u64> {
     }
 }
 
+/// Android is about to end apps for want of memory: since Android 14 it no longer says so.
+/// At most once a minute, the time what was given up needs to show, and no more once giving up
+/// did not help.
+pub fn short_of_memory() -> bool {
+    static TOLD: std::sync::Mutex<Option<(std::time::Instant, u64)>> = std::sync::Mutex::new(None);
+    if !cfg!(target_os = "android") {
+        return false;
+    }
+    let (Some(free), Some(all)) = (available_memory(), physical_memory()) else {
+        return false;
+    };
+    let mut told = TOLD.lock().unwrap_or_else(|e| e.into_inner());
+    let last = told.map(|(at, free)| (at.elapsed().as_secs(), free));
+    let tell = give_up_more(last, free, all);
+    if tell {
+        *told = Some((std::time::Instant::now(), free));
+    }
+    tell
+}
+
+/// `last`: the seconds since memory was given up, and what was free then.
+fn give_up_more(last: Option<(u64, u64)>, free: u64, physical: u64) -> bool {
+    nearly_full(free, physical)
+        && last.is_none_or(|(ago, then)| ago >= 60 && free > then + physical / 100)
+}
+
+fn nearly_full(available: u64, physical: u64) -> bool {
+    available < physical / 12
+}
+
 /// Bytes of memory this process holds in RAM (its resident set, `VmRSS`). Linux and Android
 /// only; None elsewhere.
 pub fn process_memory() -> Option<u64> {
@@ -147,6 +177,24 @@ pub fn release_free_memory() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_phone_with_a_quarter_free_is_not_short() {
+        let gb = 1 << 30;
+        assert!(!super::nearly_full(gb * 3 / 2, 6 * gb));
+        assert!(super::nearly_full(gb / 3, 6 * gb));
+    }
+
+    #[test]
+    fn a_phone_another_app_fills_is_asked_for_memory_once() {
+        let mb = 1u64 << 20;
+        let more = |last, free| super::give_up_more(last, free * mb, 6000 * mb);
+        assert!(more(None, 300));
+        assert!(!more(Some((59, 300 * mb)), 450), "too early to tell");
+        assert!(more(Some((60, 300 * mb)), 450), "it helped, and not enough");
+        assert!(!more(Some((600, 300 * mb)), 310), "it did not help");
+        assert!(!more(None, 1500));
+    }
+
     #[test]
     fn proc_fields_are_read_in_kb() {
         let meminfo =

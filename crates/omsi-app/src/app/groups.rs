@@ -400,6 +400,8 @@ pub(crate) struct ViewState {
     pub(crate) view_yaw: f32,
     pub(crate) view_fov: Option<f32>,
     pub(crate) orbit: f32,
+    /// The cinematic camera, while it films the bus from the outside view.
+    pub(crate) cinema: Option<crate::cinematic::Director>,
 }
 
 /// What the player's hands and head do: the keys and buttons held, the cursor, mouse and

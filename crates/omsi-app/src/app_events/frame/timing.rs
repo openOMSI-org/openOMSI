@@ -211,21 +211,28 @@ impl App {
         }
     }
 
+    pub(super) fn frame_limit(&self) -> u32 {
+        if self.optimiser_holds_frame_rate() {
+            1000
+        } else {
+            omsi_cfg::flags::OMSI_MAX_FPS
+                .parse::<u32>()
+                .unwrap_or_else(|| crate::platform::frame_limit(self.settings.max_fps))
+        }
+    }
+
     /// Five seconds of frames are in: the render scale, and what goes when it is not enough.
     fn governor_reading(&mut self) {
         let fps = self.perf.governor.1 as f32 / self.perf.governor.0;
         let wait_share = self.perf.governor.2 / self.perf.governor.0;
         self.perf.governor = (0.0, 0, 0.0);
+        if crate::memory::short_of_memory() {
+            crate::memory::system_short_of_memory(Some(self));
+        }
         // (once two readings fall short of the limit, they stay so for the drive)
         if self.perf.under_limit < 2 {
             // (the limit `frame_pace` keeps to)
-            let limit = if self.optimiser_holds_frame_rate() {
-                0
-            } else {
-                omsi_cfg::flags::OMSI_MAX_FPS
-                    .parse::<u32>()
-                    .unwrap_or(self.settings.max_fps)
-            };
+            let limit = self.frame_limit();
             let short = (1..1000).contains(&limit) && fps < limit as f32 * 0.95;
             self.perf.under_limit = if short { self.perf.under_limit + 1 } else { 0 };
         }
@@ -257,7 +264,7 @@ impl App {
             }
         }
         let free = self.settings.scene_render_scale() <= 0.0
-            && (self.settings.max_fps == 0 || self.settings.max_fps >= 50)
+            && (self.settings.light() || self.settings.max_fps == 0 || self.settings.max_fps >= 50)
             && !omsi_cfg::flags::OMSI_FIXED_SCALE.is_set()
             && !self.optimiser_holds_frame_rate();
         if let Some(r) = self
@@ -272,8 +279,9 @@ impl App {
         }
         if let (Some(r), true) = (self.renderer.as_mut(), free) {
             let s = r.dynamic_scale();
-            let aim = crate::platform::MOBILE.then(|| match self.settings.max_fps {
-                1..=60 => self.settings.max_fps as f32,
+            let limit = crate::platform::frame_limit(self.settings.max_fps);
+            let aim = crate::platform::MOBILE.then(|| match limit {
+                1..=60 => limit as f32,
                 _ => 60.0,
             });
             let mut step = render_scale_step(fps, wait_share, aim);
@@ -290,7 +298,9 @@ impl App {
             static WENT_UP: AtomicBool = AtomicBool::new(false);
             if WENT_UP.load(Relaxed) {
                 UP_NEEDED.store(
-                    if step < 0.0 {
+                    if step < 0.0 && crate::platform::MOBILE {
+                        24
+                    } else if step < 0.0 {
                         UP_NEEDED.load(Relaxed).saturating_mul(2).min(24)
                     } else {
                         2
@@ -303,7 +313,9 @@ impl App {
             } else {
                 0
             };
-            if step > 0.0 && ups < UP_NEEDED.load(Relaxed) {
+            // (a hot phone's lower limit is there to cool it, not for a larger picture)
+            let hot = limit != self.settings.max_fps;
+            if step > 0.0 && (hot || ups < UP_NEEDED.load(Relaxed)) {
                 step = 0.0;
             }
             UP_READINGS.store(if step > 0.0 { 0 } else { ups }, Relaxed);

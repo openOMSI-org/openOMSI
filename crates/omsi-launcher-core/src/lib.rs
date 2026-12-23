@@ -2681,9 +2681,9 @@ fn level_of(xp: i64) -> (i64, i64) {
 
 /// Where a driver's personnel file is written: the content folder's `Drivers` (the
 /// original installation is only ever read).
-fn driver_write_path(root: &Path, name: &str) -> PathBuf {
+fn driver_write_path(name: &str) -> PathBuf {
     content_dir()
-        .unwrap_or_else(|| root.to_path_buf())
+        .unwrap_or_else(|| data_dir().join("content"))
         .join("Drivers")
         .join(format!("{name}.odr"))
 }
@@ -2691,7 +2691,7 @@ fn driver_write_path(root: &Path, name: &str) -> PathBuf {
 /// Where a driver's personnel file is read: the content folder's copy once the game has
 /// written one, else the original installation's (the stock `OMSI-Fan.odr`).
 fn driver_read_path(root: &Path, name: &str) -> PathBuf {
-    let own = driver_write_path(root, name);
+    let own = driver_write_path(name);
     if own.exists() {
         own
     } else {
@@ -2812,7 +2812,7 @@ pub fn create_profile(name: &str, sex: &str) -> Result<Profile> {
     if name.is_empty() || name.contains(['/', '\\', ':']) {
         return Err(anyhow!(i18n::tr("the name must be a plain file name")));
     }
-    let file = driver_write_path(&root, name);
+    let file = driver_write_path(name);
     if let Some(dir) = file.parent() {
         std::fs::create_dir_all(dir)?;
     }
@@ -2869,7 +2869,7 @@ pub fn delete_profile(name: &str) -> Result<()> {
         return Err(anyhow!(i18n::tr("the name must be a plain file name")));
     }
     let root = root()?;
-    let file = driver_write_path(&root, name);
+    let file = driver_write_path(name);
     if file.exists() {
         std::fs::remove_file(&file)?;
     } else if root

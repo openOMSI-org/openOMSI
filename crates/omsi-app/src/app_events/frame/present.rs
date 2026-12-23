@@ -948,16 +948,6 @@ impl App {
         }
     }
 
-    fn frame_limit(&self) -> u32 {
-        if self.optimiser_holds_frame_rate() {
-            1000
-        } else {
-            omsi_cfg::flags::OMSI_MAX_FPS
-                .parse::<u32>()
-                .unwrap_or(self.settings.max_fps)
-        }
-    }
-
     /// The frame rate's limit: the rest of the frame's time slept. `presented`: the frame
     /// went to the window's surface (with V-sync its present already waits for the screen).
     fn frame_pace(&mut self, now: Instant, shown_nothing: bool, presented: bool, max_fps: u32) {

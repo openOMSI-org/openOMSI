@@ -3190,6 +3190,7 @@ name = "omsi-platform"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "libc",
  "log",
  "omsi-cfg",
  "omsi-launcher-core",

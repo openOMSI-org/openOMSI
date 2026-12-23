@@ -9090,6 +9090,8 @@ _version: 2
   en: "No accident to report"
 "Stop and switch on the hazard lights first":
   en: "Stop and switch on the hazard lights first"
+"The police are on their way":
+  en: "The police are on their way"
 "The police have taken up the accident":
   en: "The police have taken up the accident"
 "You left the scene of the accident without calling the police":
@@ -9424,6 +9426,10 @@ _version: 2
   en: "AI horn patience"
 "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
   en: "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing"
+"AI driver recklessness":
+  en: "AI driver recklessness"
+"Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded":
+  en: "Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded"
 "No starred map":
   en: "No starred map"
 "Star a map to find it here.":
@@ -9848,3 +9854,35 @@ _version: 2
 
 "PBR Neutral":
   en: "PBR Neutral"
+"Look ahead":
+  en: "Look ahead"
+"Look left":
+  en: "Look left"
+"Look right":
+  en: "Look right"
+"Hide the controls":
+  en: "Hide the controls"
+"Older screen wheel":
+  en: "Older screen wheel"
+"Older screen pedals":
+  en: "Older screen pedals"
+"Arrange the controls":
+  en: "Arrange the controls"
+"Add a button":
+  en: "Add a button"
+"Reset all":
+  en: "Reset all"
+"Tap again to reset all":
+  en: "Tap again to reset all"
+"Older look":
+  en: "Older look"
+"Cab panel":
+  en: "Cab panel"
+"Drag a control to move it, tap it to change it":
+  en: "Drag a control to move it, tap it to change it"
+"The wheel drawn as before, with the horn as a button beside it":
+  en: "The wheel drawn as before, with the horn as a button beside it"
+"The pedals drawn as before":
+  en: "The pedals drawn as before"
+"Move the screen controls, change their size, take them off or add the cab panel's buttons":
+  en: "Move the screen controls, change their size, take them off or add the cab panel's buttons"

@@ -194,6 +194,9 @@ pub(super) static SETTINGS: &[Setting] = &[
             speed.unwrap_or(1.0).clamp(1.0, 30.0).to_string()
         },
     ),
+    text("ws_host_1", ""),
+    text("ws_host_2", ""),
+    text("ws_host_3", ""),
     switch("machine_translation", false),
     one_of("shadow_casters", "all", &["omsi"]),
     switch("shadow_blobs", true),
@@ -307,6 +310,8 @@ pub(super) static SETTINGS: &[Setting] = &[
     number("colour_contrast", 1.0, 0.5, 1.5),
     // 0 follows the environment
     number("tone_mapping", 0.0, 0.0, 3.0),
+    switch("driving_motion_blur", false),
+    number("driving_motion_blur_intensity", 0.5, 0.0, 1.0),
     number("ui_scale", 1.0, 0.5, 2.0),
     switch("ui_scale_window", true),
     number("chat_size", 1.0, 0.5, 3.0),
@@ -458,6 +463,12 @@ pub(super) static SETTINGS: &[Setting] = &[
     loose_number("touch_pedal_length", 1.0, 0.8, 1.6),
     loose_number("touch_pedal_deadzone", 0.15, 0.0, 0.4),
     switch("touch_on_foot_hud", false),
+    one_of("touch_camera_mode", "both", &["drag", "arrows"]),
+    switch("touch_camera_return", true),
+    switch("touch_steer_calm", true),
+    switch("touch_classic_wheel", false),
+    switch("touch_classic_pedals", false),
+    text("touch_layout", ""),
     // the window's size in pixels, "auto" to fit the screen (#904)
     own(
         "resolution",
@@ -503,6 +514,8 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("light_glow", false),
     switch("volumetric_fog", true),
     word("rain_quality", "high", rain_quality),
+    switch("tyre_dust", false),
+    switch("auto_lighten", true),
     word("vehicle_smoke", "all", vehicle_smoke),
     word("puddles", "high", puddles),
     word("shadow_distance", "normal", shadow_distance),
@@ -628,6 +641,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     number("pax_stamp_reject_percent", 0.0, 0.0, 10.0),
     // cars stopping with their hazards on (#2372)
     number("ai_double_parking", 0.0, 0.0, 100.0),
+    number("ai_recklessness", 0.0, 0.0, 100.0),
     word("pax_free_drive", "auto", free_drive),
     switch("pax_board_when_stopped", false),
     switch("pax_board_at_standstill", false),

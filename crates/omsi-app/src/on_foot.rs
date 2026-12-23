@@ -1710,7 +1710,13 @@ fn walk_cabin(cx: &OnFootCx, f: &mut OnFoot, h: &Humans, bus: BusId, local: glam
             .cabin_doors(bus)
             .into_iter()
             .find(|(inside, _, side, open)| {
-                *open && (inside.truncate() - l.truncate()).length() < 1.0 && step.x * side > 0.0005
+                *open
+                    && (inside.truncate() - l.truncate()).length() < 1.0
+                    && step.x * side > 0.0005
+                    && omsi_sim::people::doorway::walks_through(
+                        DVec2::new(*side as f64, 0.0),
+                        step.as_dvec2(),
+                    )
             });
         if let Some((_, outside, _, _)) = out {
             let z = cx
@@ -1739,7 +1745,8 @@ fn enter_open_door(f: &mut OnFoot, h: &Humans) -> bool {
             let Some((wi, _)) = h.cabin_world(bus, inside) else {
                 continue;
             };
-            if (wi.truncate() - outside.truncate()).dot(f.vel) > 0.0 {
+            let through = wi.truncate() - outside.truncate();
+            if omsi_sim::people::doorway::walks_through(through, f.vel) {
                 // up the step into the bus, walked
                 f.transit = Some(Transit::walk(f.pos, wi, Some((bus, inside))));
                 f.lift = 0.0;

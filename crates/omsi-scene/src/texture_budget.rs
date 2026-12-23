@@ -452,6 +452,11 @@ impl World {
             .store(bytes, std::sync::atomic::Ordering::Relaxed);
     }
 
+    pub(crate) fn video_memory_limit_bytes(&self) -> u64 {
+        self.video_memory_limit
+            .load(std::sync::atomic::Ordering::Relaxed)
+    }
+
     /// The textures' budget now (bytes, 0 = none).
     pub fn texture_budget_bytes(&self) -> u64 {
         self.texture_limit

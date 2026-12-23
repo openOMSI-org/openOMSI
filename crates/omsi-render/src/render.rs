@@ -505,6 +505,8 @@ impl Renderer {
             .errors
             .out_of_memory
             .load(std::sync::atomic::Ordering::Relaxed);
+        // (the app hands the game's smoke picture over once, at the start)
+        let smoke = self.lights.smoke_bind_group.clone();
         *self = Renderer {
             adapter,
             mesh_pages,
@@ -515,6 +517,7 @@ impl Renderer {
             upscaler_retried,
             ..built
         };
+        self.lights.smoke_bind_group = smoke;
         self.errors.rejected.set(rejected);
         if pending_oom {
             self.errors

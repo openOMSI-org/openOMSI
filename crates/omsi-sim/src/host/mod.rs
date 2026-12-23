@@ -218,6 +218,9 @@ macro_rules! callbacks {
                 }
             }
         }
+
+        /// The `(M.V.…)` callbacks this host answers (lower case); anything else reads 0.
+        pub const PROVIDED_CALLBACKS: &[&str] = &[$($n,)*];
     };
 }
 
@@ -664,57 +667,6 @@ impl VehicleHost {
     }
 }
 
-/// The `(M.V.…)` callbacks this host answers (lower case); anything else reads 0.
-pub const PROVIDED_CALLBACKS: &[&str] = &[
-    "getfontindex",
-    "textlength",
-    "stnewtex",
-    "stlock",
-    "stunlock",
-    "stfilter",
-    "stsetcolor",
-    "stdrawpixel",
-    "stdrawrect",
-    "sttextout",
-    "streadpixel",
-    "stgetr",
-    "stgetg",
-    "stgetb",
-    "stgeta",
-    "stcopycolor",
-    "stloadtex",
-    "getrouteindex",
-    "getrouteterminusindex",
-    "getterminuscode",
-    "getterminusindex",
-    "getterminusstring",
-    "getbusstopcount",
-    "getroutebusstopident",
-    "getbusstopindex",
-    "getbusstopstring",
-    "getdepotstringglobal",
-    "getttlinestring",
-    "getttdelay",
-    "getttbusstopcount",
-    "getttbusstopindex",
-    "gettterminusindex",
-    "getttterminusindex",
-    "getttbusstopname",
-    "getttbusstopdep",
-    "getttbusstoparr",
-    "getheightabovepoint",
-    "gethumancountonpathlink",
-    "gethumancountonseat",
-    "givechangecoin",
-    "nrspecrandom",
-    "getticketname",
-    "gettticketname",
-    "getticketvalue",
-    "getarrbusline",
-    "getarrbusterminus",
-    "getarrbustimediff",
-];
-
 /// A number a script hands a callback, as Omsi.exe takes it: rounded to the nearest
 /// integer, a half to the even one (`fistp` under Delphi's control word; TRoadVehicleInst
 /// 0x7d28c4 and TComplMapObjInst 0x7bb10c convert every argument with sub_404c7c), not cut
@@ -755,7 +707,7 @@ impl Host for VehicleHost {
         if debug_text() && omsi_script::compile::with_lower(name, |l| l.starts_with("st")) {
             log::info!(
                 "callback {name} stack {:?} strings {:?}",
-                &stacks.st[..stacks.st.len().min(8)],
+                stacks.floats(),
                 stacks.sst.last()
             );
         }
@@ -894,7 +846,7 @@ mod tests {
             host.callback("No_Such_Callback", 5, &mut stacks, &mut state);
         }
         assert_eq!(host.unknown_callbacks(), ["no_such_callback".to_string()]);
-        assert_eq!(stacks.st[..3], [0.0; 3]);
+        assert_eq!(stacks.floats()[..3], [0.0; 3]);
     }
 
     /// The latest `$msg` stays fresh for a while after the script last said it, also when
@@ -1222,7 +1174,8 @@ mod tests {
             }
             host.callback(name, 0, &mut stacks, &mut state);
             assert_eq!(
-                stacks.st, [0.0; 8],
+                stacks.floats(),
+                [0.0; 8],
                 "{name} must still consume its arguments"
             );
         }
@@ -1235,7 +1188,7 @@ mod tests {
         }
         stacks.push_str("local text must not be drawn".into());
         host.callback("STTextOut", 0, &mut stacks, &mut state);
-        assert_eq!(stacks.st, [0.0; 8]);
+        assert_eq!(stacks.floats(), [0.0; 8]);
         assert!(stacks.sst.iter().all(String::is_empty));
         let texture = &host.script_textures[0];
         assert_eq!(texture.rgba, [1, 2, 3, 4, 5, 6, 7, 8]);

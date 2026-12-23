@@ -36,6 +36,7 @@ export const SHORTCUTS = [
   ['view_passenger', 'Passenger view', 'F2'],
   ['view_outside', 'Outside view', 'F3'],
   ['view_free', 'Free camera', 'F4'],
+  ['view_cinematic', 'Cinematic camera', 'Ctrl+F3'],
   ['service', 'Put the bus into service', 'Shift+U'],
   ['pantograph', 'Pantograph', 'Shift+P'],
   ['radio_next', 'Next radio station', 'Shift+R'],

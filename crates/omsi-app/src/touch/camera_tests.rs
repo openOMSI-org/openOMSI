@@ -28,6 +28,6 @@ fn disabled_touch_clears_the_temporary_arrow_angle() {
     let mut touch = Touch::new();
     touch.camera_offset = 40.0;
     touch.enabled = false;
-    assert_eq!(touch.camera_step(0.1, true, true, true), (0.0, 0.0));
+    assert_eq!(touch.camera_step(0.1, true, true), (0.0, 0.0));
     assert_eq!(touch.camera_offset, 0.0);
 }

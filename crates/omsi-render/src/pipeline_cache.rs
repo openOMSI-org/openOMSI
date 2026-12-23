@@ -35,7 +35,28 @@ const LATER_CHECKPOINT: Duration = Duration::from_secs(15);
 /// a fallback, or a second renderer, replaces it - the other one's pipelines are made without).
 /// (Devices compare with their instance since the fork's oo/device-eq: two instances' devices
 /// had the same ids, and a test's device took another's cache, "PipelineCache does not exist".)
-static SLOT: Mutex<Option<Slot>> = Mutex::new(None);
+static SLOTS: Mutex<Slots> = Mutex::new(Slots([None, None]));
+
+/// The window's renderer and one without a window: the phone's launcher keeps its preview while
+/// the game is driven, and with one place for both the game's later shaders were never kept.
+struct Slots([Option<Slot>; 2]);
+
+impl Slots {
+    fn of(&mut self, device: &wgpu::Device) -> Option<usize> {
+        self.0
+            .iter()
+            .position(|s| s.as_ref().is_some_and(|s| &s.device == device))
+    }
+
+    /// Write `i`'s cache, unless the other one, which shares its file, holds more.
+    fn write(&mut self, i: usize) {
+        let size = |s: &Slot| s.cache.get_data().map_or(0, |d| d.len());
+        let other = self.0[1 - i].as_ref().map(|o| (o.path.clone(), size(o)));
+        if let Some(s) = self.0[i].as_mut() {
+            write(s, other.filter(|o| o.0 == s.path).map_or(0, |o| o.1));
+        }
+    }
+}
 
 /// Whether to ask the device for the feature.
 pub(crate) fn wanted(adapter: &wgpu::Adapter) -> wgpu::Features {
@@ -60,8 +81,9 @@ fn file_name(backend: wgpu::Backend, vendor: u32, device: u32) -> String {
 }
 
 /// Open the cache of a device made with [`wanted`]'s feature, from last run's file.
-pub(crate) fn open(device: &wgpu::Device, info: &wgpu::AdapterInfo) {
-    let mut slot = SLOT.lock().unwrap_or_else(|e| e.into_inner());
+pub(crate) fn open(device: &wgpu::Device, info: &wgpu::AdapterInfo, window: bool) {
+    let mut slots = SLOTS.lock().unwrap_or_else(|e| e.into_inner());
+    let slot = &mut slots.0[usize::from(!window)];
     *slot = None;
     if !device.features().contains(wgpu::Features::PIPELINE_CACHE) {
         return;
@@ -108,11 +130,12 @@ pub(crate) fn open(device: &wgpu::Device, info: &wgpu::AdapterInfo) {
 /// hang, #1708) nothing of it was kept - the cache was written only once every pipeline was
 /// there, and each start began from nothing again.
 pub(crate) fn get(device: &wgpu::Device) -> Option<wgpu::PipelineCache> {
-    let mut slot = SLOT.lock().unwrap_or_else(|e| e.into_inner());
-    let s = slot.as_mut().filter(|s| &s.device == device)?;
+    let mut slots = SLOTS.lock().unwrap_or_else(|e| e.into_inner());
+    let i = slots.of(device)?;
+    let s = slots.0[i].as_ref()?;
     let cache = s.cache.clone();
     if s.written.elapsed() >= s.checkpoint {
-        write(s);
+        slots.write(i);
     }
     Some(cache)
 }
@@ -120,18 +143,21 @@ pub(crate) fn get(device: &wgpu::Device) -> Option<wgpu::PipelineCache> {
 /// Write the cache to its file (after the pipelines were made, and at the end of the game, for
 /// the ones made later: puddles, Enhanced+). Nothing happens without a cache.
 pub fn save() {
-    let mut slot = SLOT.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(s) = slot.as_mut() else { return };
-    s.checkpoint = LATER_CHECKPOINT;
-    write(s);
+    let mut slots = SLOTS.lock().unwrap_or_else(|e| e.into_inner());
+    for i in 0..slots.0.len() {
+        if let Some(s) = slots.0[i].as_mut() {
+            s.checkpoint = LATER_CHECKPOINT;
+            slots.write(i);
+        }
+    }
 }
 
-fn write(s: &mut Slot) {
+fn write(s: &mut Slot, other: usize) {
     s.written = Instant::now();
     let Some(data) = s.cache.get_data() else {
         return;
     };
-    if data.is_empty() {
+    if data.is_empty() || data.len() < other {
         return;
     }
     match write_if_changed(&s.path, &data, &mut s.on_disk) {
@@ -207,9 +233,9 @@ fn remove_stale_temporaries(path: &Path) {
 
 /// Forget `device`'s cache (the device is lost or failed to make the renderer).
 pub(crate) fn close(device: &wgpu::Device) {
-    let mut slot = SLOT.lock().unwrap_or_else(|e| e.into_inner());
-    if slot.as_ref().is_some_and(|s| &s.device == device) {
-        *slot = None;
+    let mut slots = SLOTS.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(i) = slots.of(device) {
+        slots.0[i] = None;
     }
 }
 
@@ -344,6 +370,50 @@ mod tests {
             ]
         );
         assert!(file.exists());
+    }
+
+    /// Skipped on an adapter without the feature.
+    #[test]
+    fn the_preview_and_the_game_keep_a_cache_each() {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let Ok(adapter) = pollster::block_on(instance.request_adapter(&Default::default())) else {
+            return;
+        };
+        if super::wanted(&adapter).is_empty() {
+            return;
+        }
+        let dir = Dir::new("two-devices");
+        let path = dir.0.join("p.bin");
+        let slot = || {
+            let (device, _) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+                required_features: super::wanted(&adapter),
+                ..Default::default()
+            }))
+            .expect("device");
+            // SAFETY: no data
+            let cache = unsafe {
+                device.create_pipeline_cache(&wgpu::PipelineCacheDescriptor {
+                    label: None,
+                    data: None,
+                    fallback: true,
+                })
+            };
+            Slot {
+                device,
+                cache,
+                path: path.clone(),
+                written: Instant::now(),
+                checkpoint: CHECKPOINT,
+                on_disk: None,
+            }
+        };
+        let (game, preview) = (slot(), slot());
+        let (a, b) = (game.device.clone(), preview.device.clone());
+        let mut slots = Slots([Some(game), Some(preview)]);
+        assert_eq!((slots.of(&a), slots.of(&b)), (Some(0), Some(1)));
+        let s = slots.0[1].as_mut().unwrap();
+        super::write(s, usize::MAX);
+        assert!(!path.exists(), "the fuller cache of the other stays");
     }
 
     #[test]

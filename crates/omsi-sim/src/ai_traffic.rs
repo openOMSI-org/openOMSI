@@ -54,9 +54,14 @@ pub mod model;
 pub mod obstacles;
 pub mod parked;
 pub mod planning;
+pub mod police;
+#[cfg(test)]
+mod police_tests;
 #[cfg(test)]
 mod population_tests;
 pub mod random;
+#[cfg(test)]
+mod reckless_tests;
 #[cfg(test)]
 mod request_tests;
 pub mod reversing;
@@ -68,6 +73,7 @@ pub(crate) mod service_tests;
 pub mod setup;
 #[cfg(test)]
 mod signal_tests;
+mod signals;
 pub mod stats;
 #[cfg(test)]
 mod tests;
@@ -347,6 +353,8 @@ pub struct TrafficSim {
     /// How often cars stop in the road with their hazards on (0 never, 1 the most;
     /// `double_park`).
     pub double_parking: f32,
+    /// How often random AI drivers take a reckless action (0 preserves ordinary driving).
+    pub recklessness: f32,
     /// The horns of the buses people drive, one stream for whoever answers them (the people
     /// waiting at stops, the double-parked cars; fed by the app each step), the last press
     /// the cars have heard, and the presses this step's cars hear (`fixed_step`).
@@ -404,6 +412,7 @@ pub struct TrafficSim {
     /// for the game to let go (see omsi-app's `Traffic::tick`).
     pub retired: Vec<u64>,
     pub accident: accident::Accidents,
+    pub police: police::Police,
     /// The cars that honked since the game last asked (`horn`): id and whether it is a heavy
     /// vehicle. The stock cars' sounds have nothing on `ev_AI_Horn`, so the game plays
     /// OMSI's own AI horn for them.

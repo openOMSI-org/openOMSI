@@ -96,3 +96,21 @@ fn the_launchers_traffic_and_touch_settings_are_in_the_game() {
         assert!((now - value).abs() < 1e-4, "{verb}: {now}, not {value}");
     }
 }
+
+#[test]
+fn ai_recklessness_is_visible_and_editable_in_game_settings() {
+    let mut app = crate::assemble_app(
+        <crate::cli::Args as Parser>::parse_from(["openomsi"]),
+        Default::default(),
+    );
+    assert_eq!(app.settings.ai_recklessness, 0.0);
+    let pages = crate::game_lists::menu_pages::options_pages(&app);
+    assert!(
+        pages
+            .iter()
+            .any(|page| { page.1.iter().any(|(_, action)| action == "ai_recklessness") })
+    );
+
+    assert!(option_do(&mut app, "ai_recklessness", "", Move::To(1.0)));
+    assert_eq!(app.settings.ai_recklessness, 100.0);
+}

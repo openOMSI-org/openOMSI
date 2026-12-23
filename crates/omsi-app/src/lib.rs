@@ -152,6 +152,7 @@ mod app_events;
 #[rustfmt::skip]
 mod bus_service;
 mod camera_util;
+mod cinematic;
 // the game controllers, their mappings and force feedback (`omsi-input`), at their old paths
 use omsi_input::{controllers, gamepad_profile, hpattern};
 mod cli;
@@ -930,6 +931,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             zoom_hold: Default::default(),
             cam_zooms: Default::default(),
             orbit: ORBIT_DEFAULT,
+            cinema: None,
         },
         ui,
         perf: PerfState::new(input_script, fps_t),

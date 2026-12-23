@@ -249,6 +249,8 @@ struct SettingsPage: View {
                 SettingSelect(label: "Door buttons", key: "touch_door_mode", options: [("standard", "Standard (physical doors)"), ("direct", "Direct OMSI triggers")])
                 SettingSlider(label: "Pedal length", key: "touch_pedal_length", range: 0.8 ... 1.6, step: 0.05, fallback: 1, round: 0.01) { pct($0) }
                 SettingSlider(label: "Pedal rest zone (a finger at the foot presses nothing)", key: "touch_pedal_deadzone", range: 0 ... 0.4, step: 0.01, fallback: 0.15, round: 0.01) { pct($0) }
+                SettingToggle(label: "Older screen wheel", key: "touch_classic_wheel")
+                SettingToggle(label: "Older screen pedals", key: "touch_classic_pedals")
                 SectionTitle("Keyboard & mouse").padding(.top, 8)
             }
             SettingSelect(label: "Driving keys", key: "drive_keys", options: [("omsi", "Custom controls (Controls page)"), ("simple", "W A S D + arrows"), ("wasd", "W A S D only"), ("arrows", "Arrow keys only")], fallback: "simple")

@@ -77,6 +77,8 @@ impl Set {
                     omsi_cfg::par::lower_thread_priority();
                     if let Some(p) = make() {
                         let _ = made.set(p);
+                        // (a phone ends the app without a word: half a minute's compiling was lost)
+                        crate::pipeline_cache::save();
                     }
                 });
             if let Err(e) = thread {

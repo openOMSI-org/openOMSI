@@ -46,6 +46,28 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   as the wet road round them, instead of dark stains like oil.
 - **Car windows look like glass** (Enhanced): the stock cars' windows let you see through them and
   mirror a little, instead of a white or grey sheet.
+- **Phones and tablets: arrange the driving controls yourself**: *Arrange the controls* (in the
+  cab panel, or in the game menu under *Controls*) lets you drag every control to where you want
+  it, make it smaller or larger, take it off the screen, or put any button of the cab panel
+  straight onto it. The arrangement is kept on the device.
+- **Phones and tablets: the older wheel and pedals are back as a choice**: *Settings → Driving →
+  Touch controls → Older screen wheel* and *Older screen pedals*, each on its own. The older wheel
+  has its horn button beside it again. The current look stays the default.
+- **Phones: larger menus with room for their content**: texts and buttons of the game menu are a
+  fifth larger. Held across, the settings use the whole screen: their pages stand in a list on the
+  left, the search is in the title's row, and descriptions are no longer cut short. Drop-down
+  lists open over the middle of the screen, lists run on after a swipe, and a slider's knob is
+  easier to take.
+- **Cinematic camera**: `Ctrl+F3` films your bus like a TV crew: static cameras beside the road ahead
+  that pan as the bus passes, low chase shots, and a slow orbit while it stands at a stop, with a
+  cut every few seconds. The cameras keep out of buildings and the ground.
+- **The police come to an accident**: *Call the police* now sends a police car. It sets off out of
+  sight, the traffic makes way for it, and it stops short of the scene with its hazard lights on.
+  The vehicles you hit stay where they are until it is done (about 45 seconds), then everybody
+  drives on; you may leave as soon as you have called. The car is the map's own police car where
+  its traffic has one, else the VW T3 police van of OMSI 2 (which has no siren sound and a blue
+  light that does not flash). Without either, or when no car can get there, the accident is
+  cleared as before. In LAN play every player sees the car the host sends.
 - **Minimum frame rate**: *Settings → Graphics → Display → Minimum frame rate* (Off, 30, 45, 50
   or 60 fps; Off by default, and then nothing changes). Under the rate you chose, the game lowers
   the costly graphics one step at a time while you drive - mirrors drawn less often, fewer light
@@ -253,8 +275,6 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The sun no longer shines through the bus's roof in Vanilla and Vanilla+**
   ([#5058](https://github.com/openOMSI-org/openOMSI/issues/5058)): its glow kept the strength it had
   when the sun was last in the picture.
-- **Cruise control holds the speed without pumping the throttle**
-  ([#5008](https://github.com/openOMSI-org/openOMSI/issues/5008)).
 - **AI cars no longer circle a roundabout for ever**: a car does not turn back onto a lane it has
   just driven while another way is open, and where the ways on are equally empty it draws one
   instead of always taking the first
@@ -262,6 +282,16 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **No more endless people at a stop when the bus drives into them**: after somebody waiting is
   knocked down, nobody new comes to that stop for 10 to 15 seconds
   ([#4952](https://github.com/openOMSI-org/openOMSI/issues/4952)).
+- **Phones and tablets: turning the wheel no longer turns the camera**: a thumb that came down just
+  beside or below the wheel took the camera. That room now belongs to the wheel; a short tap there
+  still presses the switch behind it.
+- **Phones and tablets: *look straight ahead* is a button at the top again**, beside the camera
+  button; it had moved into the cab panel.
+- **Touch settings changed in the game menu are kept**: the camera mode, the camera's return and
+  the calmer wheel went back to what they were at the next start.
+- **Emergency vehicles at red lights**: at junctions whose light hangs on a stop line path of its
+  own, as in Spandau, an ambulance with its siren on waited for green. It now crosses the red
+  carefully, as at the other junctions.
 - **Puddles reflect the scene again in Vanilla and Vanilla+**: since 0.3.60 the water on a wet road
   showed only a flat sky colour, without the trees, buildings and vehicles around it.
 - **Rain on the bus glass looks like rain again in Vanilla and Vanilla+**: at rain quality Medium
@@ -295,8 +325,6 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   ([#5048](https://github.com/openOMSI-org/openOMSI/issues/5048)).
 - **Android: no "app not responding" while a drive loads**, and a fix Google Play asked for
   (intent redirection) is in.
-- **"Make them the conductor of my bus" works again**: the player list's button did nothing
-  ([#4913](https://github.com/openOMSI-org/openOMSI/issues/4913)).
 - **A friend's paid bus is drawn at once when you have it too**, also when your copy differs by a
   file or a paint: it was a grey box for three minutes, then a stand-in without doors and
   animations. Paid buses are still never passed on

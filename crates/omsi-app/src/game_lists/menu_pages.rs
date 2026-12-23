@@ -317,7 +317,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         .into_iter()
         .flatten()
         .collect();
-    controls.extend(touch_control_rows(app, &file));
+    controls.splice(0..0, touch_control_rows(app, &file));
     let interface: Vec<(String, String)> = vec![
         pick("language", "Language", "The language of the game's interface"),
         pick("ui_theme", "Interface theme", "The colours used by the game's interface, map and pause menu"),
@@ -890,6 +890,7 @@ fn traffic_rows(app: &App, file: &serde_json::Value, later: &str) -> Vec<(String
     let pct = |v: f32| format!("{:.0} %", v * 100.0);
     [
         pick("ai_unsched_factor", "Random traffic", later),
+        slider_row(app, "ai_recklessness", "AI driver recklessness", "Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded", &|v| if v < 1.0 { "Off".to_string() } else { format!("{v:.0}%") }),
         pick("ai_traffic_00", "Traffic at 00:00", later),
         pick("ai_traffic_06", "Traffic at 06:00", later),
         pick("ai_traffic_09", "Traffic at 09:00", later),
@@ -912,7 +913,7 @@ fn touch_control_rows(app: &App, file: &serde_json::Value) -> Vec<(String, Strin
         return Vec::new();
     }
     let pct = |v: f32| format!("{:.0} %", v * 100.0);
-    [
+    let mut rows: Vec<_> = [
         switch_row(
             app,
             "touch_steer_calm",
@@ -934,10 +935,26 @@ fn touch_control_rows(app: &App, file: &serde_json::Value) -> Vec<(String, Strin
             "Keep vehicle controls while walking",
             "",
         ),
+        switch_row(
+            app,
+            "touch_classic_wheel",
+            "Older screen wheel",
+            "The wheel drawn as before, with the horn as a button beside it",
+        ),
+        switch_row(
+            app,
+            "touch_classic_pedals",
+            "Older screen pedals",
+            "The pedals drawn as before",
+        ),
     ]
     .into_iter()
     .flatten()
-    .collect()
+    .collect();
+    if app.player.is_some() {
+        rows.push(button("Arrange the controls", "Open", "Move the screen controls, change their size, take them off or add the cab panel's buttons", "touch_edit"));
+    }
+    rows
 }
 
 fn touch_camera_rows(app: &App) -> Vec<(String, String)> {

@@ -818,11 +818,13 @@ fn package_definitions(root: &Path, package: &str) -> std::collections::HashSet<
 /// is only asked for files the owner's pack does not have. (A vehicle definition it shares
 /// with the owner's pack replaces the owner's all the same: see [`resolve_path`].)
 fn overlays_package(over: &Path, owner: &Path, package: &str) -> bool {
-    type Key = (PathBuf, PathBuf, String);
+    // (the generation: a pack installed while the game runs changes the answer)
+    type Key = (u64, PathBuf, PathBuf, String);
     static CACHE: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<Key, bool>>> =
         std::sync::OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
     let key = (
+        content_generation(),
         over.to_path_buf(),
         owner.to_path_buf(),
         package.to_ascii_lowercase(),
