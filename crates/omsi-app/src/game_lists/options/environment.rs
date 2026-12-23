@@ -89,6 +89,10 @@ pub(super) fn option_set_environment(
             app.settings.nightmap_glow = v.clamp(0.0, 4.0);
             Some(("nightmap_glow", app.settings.nightmap_glow.to_string()))
         }
+        "ai_recklessness" => {
+            app.settings.ai_recklessness = v.round().clamp(0.0, 100.0);
+            Some(("ai_recklessness", app.settings.ai_recklessness.to_string()))
+        }
         "driving_motion_blur_intensity" => {
             app.settings.driving_motion_blur_intensity = v.clamp(0.0, 1.0);
             Some((
@@ -122,6 +126,8 @@ pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
         "touch_camera_arrows" => s.touch_camera_mode != "drag",
         "touch_camera_return" => s.touch_camera_return,
         "touch_steer_calm" => s.touch_steer_calm,
+        "touch_classic_wheel" => s.touch_hud.classic_wheel,
+        "touch_classic_pedals" => s.touch_hud.classic_pedals,
         "metar_sun_sync" => s.metar_sun_sync,
         "notes_tickets_right" => s.notes_tickets_right,
         "window_frost" => s.window_frost,
@@ -164,6 +170,14 @@ pub(super) fn toggle_set_more(
         "touch_steer_calm" => {
             app.settings.touch_steer_calm = on;
             Some(("touch_steer_calm", bit))
+        }
+        "touch_classic_wheel" => {
+            app.settings.touch_hud.classic_wheel = on;
+            Some(("touch_classic_wheel", bit))
+        }
+        "touch_classic_pedals" => {
+            app.settings.touch_hud.classic_pedals = on;
+            Some(("touch_classic_pedals", bit))
         }
         "arrow_look_stays" => {
             app.settings.arrow_look_stays = on;
@@ -211,6 +225,7 @@ pub(super) fn option_now_more(app: &App, verb: &str) -> Option<f32> {
     let s = &app.settings;
     Some(match verb {
         "nightmap_glow" => s.nightmap_glow,
+        "ai_recklessness" => s.ai_recklessness,
         "driving_motion_blur_intensity" => s.driving_motion_blur_intensity,
         "vol_announce" => s.vol_announce,
         "vol_own_bus" => s.vol_own_bus,

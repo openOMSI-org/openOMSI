@@ -43,6 +43,8 @@ pub const SHORTCUTS: &[Shortcut] = &[
     Shortcut { id: "timetable_camera", label: "Timetable camera", default: "" },
     // (#1266) the passenger compartment to 20 °C at once: no key at first
     Shortcut { id: "cabin_temperature", label: "Passenger compartment to 20 °C", default: "" },
+    // (#1920) the driver raises a hand to the drivers coming the other way: no key at first
+    Shortcut { id: "wave", label: "Wave to other drivers", default: "" },
     Shortcut { id: "devtools", label: "Developer tools", default: "Ctrl+Shift+D" },
     Shortcut { id: "mirror_toggle", label: "Mirror panels", default: "Ctrl+M" },
     Shortcut { id: "mirror_edit", label: "Mirror panel editor", default: "Ctrl+Shift+M" },
@@ -56,6 +58,7 @@ pub const SHORTCUTS: &[Shortcut] = &[
     Shortcut { id: "view_passenger", label: "Passenger view", default: "F2" },
     Shortcut { id: "view_outside", label: "Outside view", default: "F3" },
     Shortcut { id: "view_free", label: "Free camera", default: "F4" },
+    Shortcut { id: "view_cinematic", label: "Cinematic camera", default: "Ctrl+F3" },
     Shortcut { id: "service", label: "Put the bus into service", default: "Shift+U" },
     Shortcut { id: "pantograph", label: "Pantograph", default: "Shift+P" },
     Shortcut { id: "radio_next", label: "Next radio station", default: "Shift+R" },
@@ -360,6 +363,19 @@ mod tests {
         let b = Bindings::parse("pause=Ctrl+Q;editor=Ctrl+Q");
         assert!(b.matches("pause", scan("Q"), chord(false, true, false)));
         assert!(b.chord("editor").is_none());
+    }
+
+    #[test]
+    fn cinematic_camera_gives_way_to_a_players_ctrl_f3() {
+        let scan = |name: &str| keys::scan_code(name).unwrap();
+        let ctrl = chord(false, true, false);
+        assert!(Bindings::parse("").matches("view_cinematic", scan("F3"), ctrl));
+        let b = Bindings::parse("pause=Ctrl+F3");
+        assert!(b.matches("pause", scan("F3"), ctrl));
+        assert!(b.chord("view_cinematic").is_none());
+        let b = Bindings::parse("view_cinematic=Ctrl+F7");
+        assert!(b.matches("view_cinematic", scan("F7"), ctrl));
+        assert!(!b.matches("view_cinematic", scan("F3"), ctrl));
     }
 
     #[test]

@@ -467,6 +467,7 @@ Column *Game controllers*. **Set up a wheel or pedals** opens Controls → Game 
 | Head moves with the bus (`head_movement`) | | on |
 | Camera glides between viewpoints (`driverview_smooth`) | | on |
 | Driver's hands in the cab view (`hands_in_cab`) | | off |
+| Driver's body in the cab view (`body_in_cab`) | only the head hidden | off |
 | Driver sits as in OMSI 2 (`driver_like_omsi`) | | off |
 | Right mouse button turns the view (`alt_view`) | off: right zooms as in OMSI, the wheel button turns | on |
 | Mirror panels on the screen (`mirror_hud`) | first panels for a bus without a layout: Off, Left, Right, Left and right, Left right and front | Off |
@@ -543,11 +544,13 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 | Standing passengers (`standing_chance`) | Never, 5 % to Always | 5 % |
 | Passenger animations (`passenger_animation`) | Original OMSI, or Natural (procedural, with IK) | Original OMSI |
 | Character models (`character_models`) | Original, or High quality (Rocketbox avatars) | Original |
-| Passengers pay the exact fare (`exact_fare`) | off: they overpay and need change | on |
+| Passengers pay the exact fare (`exact_fare`) | off: they overpay and need change, as in OMSI | off |
 | Passengers react to bad driving (`pax_bad_driving`) | complaints, getting off early | on |
+| Passengers board by the destination sign only (`pax_need_sign`) | the duty alone fills no bus, as in OMSI 2 | off |
 | Passenger connections between lines (`passenger_connections`) | onward trips, single player only | off |
 | Connection chance (`passenger_transfer_percent`) | 0–100 % | 20 % |
 | Passengers signal approaching buses (`passenger_hailing`) | with natural animations | off |
+| Signal only at request stops (`passenger_hailing_requests`) | not where the timetable has the bus stop anyway | off |
 | Passengers react to full buses (`passenger_full_bus_reaction`) | | off |
 | Passengers add weight to the bus (`passenger_mass`) | each rider's weight on the bus's physics, as in OMSI 2, see below | on |
 | Passenger weight (`passenger_weight_kg`) | for passengers whose `.hum` gives no `[mass]`, 40–120 kg | 75 kg |
@@ -597,6 +600,9 @@ OMSI's own options.
 | Collisions with objects (`collision_objects`) | walls, poles, bridges; off is OMSI's `no_collision` | on |
 | Collisions with people (`collision_pedestrians`) | | on |
 | Realistic damage (`realistic_damage`) | dents, scratches, broken glass, an engine that runs worse and smokes; off is as in OMSI 2 | on |
+| Lamps that fail (`damage_lamps`) | with realistic damage: a lamp hit close by flickers or goes out until the bus is repaired | on |
+| Steering damage (`damage_steering`) | with realistic damage: after a hard blow at the front the steering pulls, turns slower and less far, and jams once wrecked | on |
+| Engine damage (`damage_engine`) | with realistic damage: an engine hit close by smokes black, stumbles and loses power, and gives no drive once wrecked | on |
 | Start at the real time (`use_real_time`) | | off |
 | Start on today's date (`use_real_date`) | | off |
 | Keep today's year (`use_real_year`) | even outside the map's years | off |

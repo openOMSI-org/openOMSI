@@ -187,7 +187,7 @@ impl ApplicationHandler for App {
             WindowEvent::Focused(true) => {
                 self.input.window_focused = true;
                 if let Some(ctl) = self.input.controllers.as_mut() {
-                    ctl.set_focus(true);
+                    ctl.window_focus(true, self.settings.ctrl_background);
                 }
                 self.input_back();
             }
@@ -196,7 +196,7 @@ impl ApplicationHandler for App {
                 self.input.window_focused = false;
                 self.input.touch.clear_camera_arrows();
                 if let Some(ctl) = self.input.controllers.as_mut() {
-                    ctl.set_focus(self.settings.ctrl_background);
+                    ctl.window_focus(false, self.settings.ctrl_background);
                 }
                 #[cfg(windows)]
                 {

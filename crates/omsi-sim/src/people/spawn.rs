@@ -5,6 +5,10 @@ use super::*;
 
 /// How far the player can see somebody standing (`seen`).
 const SEEN_REACH: f64 = 230.0;
+/// From this far off a new stroller may walk in even where the player looks: a person is
+/// about a hundredth of the picture's height there. On a long straight street everything
+/// ahead is in view, and with nobody let in there the pavements ahead stayed empty.
+pub(super) const STROLL_IN_VIEW: f64 = 150.0;
 
 fn select_spawn_variants(
     variants: &[usize],
@@ -127,6 +131,7 @@ impl PeopleSim {
             pardon_max: 0,
             shut_doors: Default::default(),
             started: false,
+            strolling: false,
             ped: None,
             bodies: BodyOps::default(),
             served_stop: None,
@@ -198,8 +203,13 @@ impl PeopleSim {
             free_drive_fill: crate::people::free_drive::FreeDriveFill::Auto,
             transfer_percent: 0.0,
             visual_hailing: false,
+            resting_buses: HashSet::new(),
+            hail_requests_only: false,
+            stops_anyway: HashMap::new(),
+            duty_stops_anyway: None,
             visual_full_bus_reaction: false,
             bad_driving: true,
+            sign_only: false,
             entry_doors: Default::default(),
             no_ticket: false,
             fares_no_ticket: 0,
@@ -399,6 +409,13 @@ impl PeopleSim {
                 dist < 3.0 || d.dot(e.fwd) / dist > e.cos_half
             }
         }
+    }
+
+    /// Whether the player would notice a stroller put down at `p`: in view, and near enough
+    /// to make out. Until the first strollers are out nobody has seen the street without them.
+    pub fn stroller_noticed(&self, p: DVec3) -> bool {
+        let from = self.eye.map_or(self.center, |e| e.pos);
+        self.strolling && self.seen(p) && (p - from).length() < STROLL_IN_VIEW
     }
 
     /// Could another LAN player see somebody standing at `p` (host)? Their view is not known
@@ -887,6 +904,10 @@ impl PeopleSim {
             if let State::Pax(x) = &self.people[i].state {
                 let (at, h, stop) = (x.pos, x.yaw.to_degrees(), x.stop);
                 self.release(i);
+                // (or the stop sends the next one under the bus every frame, #4952)
+                if let Some(s) = stop.and_then(|s| self.stops.get_mut(&s)) {
+                    s.clock_ms = 0.0;
+                }
                 let world = None::<&dyn World>;
                 let _ = world;
                 self.walk_street_plain(i, at, h, stop, &mut gone);

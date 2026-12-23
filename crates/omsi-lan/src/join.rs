@@ -94,6 +94,28 @@ fn cooldown(failures: u32) -> Duration {
         .min(ADDRESS_COOLDOWN_MAX)
 }
 
+/// A session at `addr` (a host on openOMSI's relay) when it answers over UDP within 4 s;
+/// `session`: the code's, when there is one.
+pub(crate) fn over_udp(
+    addr: &str,
+    name: &str,
+    world: omsi_net::WorldInfo,
+    planned: &omsi_net::Pose,
+    session: Option<u64>,
+) -> Option<omsi_net::LanSession> {
+    let wait = Duration::from_secs(4);
+    let mut s = omsi_net::LanSession::join(addr, name, world, wait).ok()?;
+    if let Some(session) = session {
+        s = s.of_session(session);
+    }
+    let started = Instant::now();
+    while started.elapsed() < wait && s.welcome.is_none() && s.rejected.is_none() {
+        s.tick(0.02, planned);
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    (s.welcome.is_some() || s.rejected.is_some()).then_some(s)
+}
+
 /// Joining game: in through the host's tunnel. `lookup` gives the host's newest signed post
 /// (`omsi_net::bridge::lookup_tunnel`), `connect` joins through an address.
 ///
@@ -581,7 +603,7 @@ mod tests {
             let (_, from) = refusing.recv_from(&mut [0u8; 4096]).unwrap();
             refusing
                 .send_to(
-                    format!("REJECT|{}|server full", omsi_net::PROTOCOL).as_bytes(),
+                    format!("REJECT|{}|server full", omsi_net::PROTOCOL - 1).as_bytes(),
                     from,
                 )
                 .unwrap();

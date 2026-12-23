@@ -201,7 +201,8 @@ pub struct Lighting {
     /// Frost on the player's bus's panes in freezing weather (0..1): the same film slots the
     /// rain drops use, cleared as the cabin warms and the defroster blows.
     pub glass_frost: f32,
-    /// How far the defroster has cleared the windscreen (0..1), for the frost's clear patch.
+    /// How far the defroster has cleared the windscreen (0..1), for the frost's clear patch
+    /// and the classic pictures' snow.
     pub glass_defrost: f32,
     /// The pitch and roll of `inside` as sin, cos, sin, cos (its `body_rotation`'s): the
     /// condensation is laid on its panes in the bus's own frame, so it stays on the glass on

@@ -660,6 +660,7 @@ impl MaterialUniform {
     /// bit, a pane (`emissive.w`, or what the enhanced shader takes for `glass`: blended,
     /// no depth write, with an envmap or a transmap, not terrain nor a screen) or a snow pane
     /// (`wipe_bounds.w`).
+    #[cfg(test)]
     pub(crate) fn is_rich(&self) -> bool {
         self.is_rich_in(false)
     }

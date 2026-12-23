@@ -502,7 +502,7 @@ impl Warm {
 fn reserve_figure_bytes(decoded: &std::sync::atomic::AtomicUsize, bytes: usize) -> bool {
     use std::sync::atomic::Ordering;
     decoded
-        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |used| {
+        .try_update(Ordering::Relaxed, Ordering::Relaxed, |used| {
             used.checked_add(bytes)
                 .filter(|&next| next <= FIGURES_AHEAD_BYTES)
         })

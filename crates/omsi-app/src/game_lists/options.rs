@@ -4,6 +4,8 @@ use super::*;
 
 mod environment;
 use environment::{option_set_environment, set_connection_percent};
+mod passengers;
+use passengers::toggle_set_passengers;
 mod tag_preset;
 pub(super) use tag_preset::*;
 
@@ -600,6 +602,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
     Some(match id {
         "passenger_connections" => s.passenger_connections,
         "passenger_hailing" => s.passenger_hailing,
+        "passenger_hailing_requests" => s.passenger_hailing_requests,
         "passenger_mass" => s.passenger_mass,
         "passenger_full_bus_reaction" => s.passenger_full_bus_reaction,
         "pax_short_rides_stand" => s.pax_short_rides_stand,
@@ -644,6 +647,9 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "coll_objects" => s.collision_objects,
         "coll_vehicles" => s.collision_vehicles,
         "realistic_damage" => s.realistic_damage,
+        "damage_lamps" => s.damage_lamps,
+        "damage_steering" => s.damage_steering,
+        "damage_engine" => s.damage_engine,
         "mouse" => app.input.mouse_drive,
         "mouse_right" => s.mouse_right_off,
         "mouse_smooth" => s.mouse_smooth,
@@ -682,6 +688,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "nav_map_arrows" => s.nav_map_arrows,
         "exact_fare" => s.exact_fare,
         "pax_bad_driving" => s.pax_bad_driving,
+        "pax_need_sign" => s.pax_need_sign,
         "pax_stop_numbers_exact" => s.pax_stop_numbers_exact,
         "auto_announce" => s.auto_announce,
         "announce_arrival" => s.announce_arrival,
@@ -810,12 +817,8 @@ fn toggle_set_gameplay(
             app.settings.passenger_mass = on;
             Some(("passenger_mass", bit))
         }
-        "passenger_hailing" => {
-            app.settings.passenger_hailing = on;
-            if let Some(h) = app.session.humans.as_mut() {
-                h.visual_hailing = on && app.settings.passenger_animation == "enhanced";
-            }
-            Some(("passenger_hailing", bit))
+        "passenger_hailing" | "passenger_hailing_requests" | "pax_need_sign" => {
+            toggle_set_passengers(app, id, on, bit)
         }
         "passenger_full_bus_reaction" => {
             app.settings.passenger_full_bus_reaction = on;
@@ -907,10 +910,8 @@ fn toggle_set_gameplay(
             app.settings.collision_vehicles = on;
             Some(("collision_vehicles", bit))
         }
-        "realistic_damage" => {
-            app.settings.realistic_damage = on;
-            omsi_sim::vehicle::set_realistic_damage(on);
-            Some(("realistic_damage", bit))
+        "realistic_damage" | "damage_lamps" | "damage_steering" | "damage_engine" => {
+            Some((app.settings.set_damage(id, on), bit))
         }
         "mouse" => {
             // (as the O key does it: switched off from the menu, the brake the mouse held

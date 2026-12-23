@@ -15,7 +15,8 @@ fn main() {
     let hash = git(&["rev-parse", "--short", "HEAD"]).unwrap_or_else(|| "unknown".into());
     let date =
         git(&["log", "-1", "--format=%cd", "--date=format:%Y-%m-%d %H:%M"]).unwrap_or_default();
-    let dirty = git(&["status", "--porcelain"])
+    // Without the option `status` rewrites .git/index, and the next cargo command builds it all again.
+    let dirty = git(&["--no-optional-locks", "status", "--porcelain"])
         .map(|s| !s.trim().is_empty())
         .unwrap_or(false);
     println!(

@@ -62,6 +62,7 @@ pub(crate) struct Shell {
     pub(crate) process_prompt: Option<u64>,
     pub(crate) process_dialog: crate::process_permissions::DialogState,
     pub(crate) ui: Ui,
+    pub(crate) fling: omsi_ui::fling::Fling,
     pub(crate) pause_category: pause::navigation::Category,
     pub(crate) pause_online: omsi_multiplayer_ui::State,
     pub(crate) quick_edit: bool,
@@ -137,6 +138,7 @@ impl Shell {
             process_prompt: None,
             process_dialog: Default::default(),
             ui,
+            fling: Default::default(),
             pause_category: Default::default(),
             pause_online: Default::default(),
             quick_edit: false,
@@ -178,6 +180,7 @@ impl Shell {
         }
         self.scale = next_scale;
         self.ui.input.touch = crate::platform::touch_controls();
+        self.ui.input.wheel.y += self.fling.step(dt);
         self.ui.begin(
             Vec2::new(width / self.scale, height / self.scale),
             self.scale,
@@ -218,6 +221,7 @@ impl Shell {
             self.ui.focus = None;
         }
         self.drawn = None;
+        self.fling = Default::default();
         self.over_ui = false;
         self.ui.discard_input();
         self.ui.input.down = false;

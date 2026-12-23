@@ -18,6 +18,7 @@ mod nvidia_dlss;
 mod protocol;
 mod service;
 mod webkit;
+mod webview2;
 
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 
@@ -112,12 +113,20 @@ fn open_window(
     } else {
         profile
     };
+    // (wry's own defaults are replaced by these, so they are repeated)
+    let args = safe.then_some("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-gpu --disable-gpu-compositing");
+    #[cfg(windows)]
+    {
+        let dir = (profile.clone()).or_else(|| app.path().app_local_data_dir().ok());
+        if let Some(env) = dir.and_then(|dir| webview2::environment(&dir, args)) {
+            builder = builder.with_environment(env);
+        }
+    }
     if let Some(dir) = profile {
         builder = builder.data_directory(dir);
     }
-    if safe {
-        // (wry's own defaults are replaced by these, so they are repeated)
-        builder = builder.additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-gpu --disable-gpu-compositing");
+    if let Some(args) = args {
+        builder = builder.additional_browser_args(args);
     }
     builder
         .title("openOMSI")

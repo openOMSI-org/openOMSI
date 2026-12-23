@@ -365,12 +365,15 @@ fn detailed_trees() -> bool {
 fn tree_crown_normal(local: vec3<f32>, m: mat4x4<f32>, up: vec3<f32>) -> vec3<f32> {
     let pivot = select(0.28, material.sway.y, material.sway.x > 0.5);
     let centre = mix(pivot, select(1.0, material.sway.z, material.sway.x > 0.5), 0.45);
-    let out = (m * vec4<f32>(local.x, local.y, local.z - centre, 0.0)).xyz;
+    // (never downwards: against `up` it cancels out and flips, a black edge across the crown)
+    let out = (m * vec4<f32>(local.x, local.y, max(local.z - centre, 0.0), 0.0)).xyz;
     let crown = smoothstep(pivot * 0.5, pivot + 0.1, local.z);
     return safe_normal(mix(up, safe_normal(out), 0.65 * crown));
 }
 
-fn tree_card_fade(world: vec3<f32>) -> f32 {
+// How much of a leaf picture seen side-on is left: it thins out leaf by leaf towards its edge
+// on view. Cut at one angle, it ended in a straight line that moved along ahead of the bus.
+fn tree_card_fade(world: vec3<f32>, uv: vec2<f32>) -> f32 {
     // Shrubs and hedges bend from the ground (up to 3 m in foliage_sway).
     // Keep their long side visible between the short crosswise cards.
     let crown_mesh = material.sway.x > 0.5 && material.sway.z - material.sway.y > 3.0;
@@ -385,7 +388,19 @@ fn tree_card_fade(world: vec3<f32>) -> f32 {
     let n = normalize(c);
     let upright = smoothstep(0.6, 0.9, length(n.xy));
     let facing = abs(dot(normalize(n.xy + vec2<f32>(1e-6, 0.0)), normalize(v)));
-    return mix(1.0, smoothstep(0.3, 0.62, facing), upright);
+    let left = mix(1.0, smoothstep(0.1, 0.5, facing), upright);
+    if (left <= 0.0 || left >= 1.0) {
+        return left;
+    }
+    let cell = uv * 32.0;
+    let c0 = floor(cell);
+    let k = smoothstep(vec2<f32>(0.0), vec2<f32>(1.0), cell - c0);
+    let leaf = mix(
+        mix(hash_cell(c0, 64.0), hash_cell(c0 + vec2<f32>(1.0, 0.0), 64.0), k.x),
+        mix(hash_cell(c0 + vec2<f32>(0.0, 1.0), 64.0), hash_cell(c0 + vec2<f32>(1.0), 64.0), k.x),
+        k.y,
+    );
+    return smoothstep(leaf - 0.05, leaf + 0.05, left);
 }
 
 fn scene_vertex(in: VsIn, classic_lighting: bool) -> FsIn {

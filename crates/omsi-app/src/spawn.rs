@@ -430,7 +430,7 @@ pub(crate) fn spawn_player_prepared(
     // withdrawn, and a `realistic_road_physics=1` saved by an older build is not read:
     // only the developer flag `OMSI_REALISTIC_ROAD=1` still selects the other model)
     omsi_sim::rigid::set_realistic_default(false);
-    omsi_sim::vehicle::set_realistic_damage(loaded.realistic_damage);
+    loaded.apply_damage();
     // (the cab's steering wheel turned as far as the player's own, if asked: this bus only)
     vehicle.set_cab_wheel_rotation(loaded.cab_wheel_rotation);
     let objects = loaded.collision_objects;
@@ -569,6 +569,8 @@ pub(crate) fn spawn_player_prepared(
         matches!(args.view.as_str(), "driver" | "pax"),
         world.settings.rain_quality(),
     );
+    p.render
+        .prepare_displays(world, renderer, scene, &p.vehicle);
     // The sounds the scripts asked for while the bus was being set up ({init}, the state it
     // is put in - cold, ready, the situation's) are not played: the first frame played them
     // all, an engine stopping as every session began (#1198). Omsi.exe puts a bus down silent.

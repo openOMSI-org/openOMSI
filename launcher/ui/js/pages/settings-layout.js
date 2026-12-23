@@ -17,7 +17,7 @@ const groups = {
     ['touch', 'Touch controls', '#Touch_controls touch_*'],
   ],
   camera: [
-    ['view', "Driver's view", 'look_* right_stick_look hands_in_cab alt_view mirror_hud precision_zoom zoom_* flashlight_cursor'],
+    ['view', "Driver's view", 'look_* right_stick_look hands_in_cab body_in_cab alt_view mirror_hud precision_zoom zoom_* flashlight_cursor'],
     ['seat', 'Seat position', '#Seat_position seat_*'],
     ['movement', 'A head at rest', '#A_head_at_rest head_idle* steer_look* head_movement driverview_smooth'],
     ['outside', 'Outside views', 'camera_collision driver'],
@@ -33,7 +33,7 @@ const groups = {
   gameplay: [
     ['passengers', 'Passengers', 'boarding standing_chance passenger_* character_models exact_fare pax_* auto_announce'],
     ['traffic', 'Traffic', '#Traffic ai_*'],
-    ['simulation', 'Simulation', 'maintenance collision_* realistic_damage use_real_* time_* metar_sync metar_sun_sync get_up full_tank trip_summary'],
+    ['simulation', 'Simulation', 'maintenance collision_* realistic_damage damage_* use_real_* time_* metar_sync metar_sun_sync get_up full_tank trip_summary'],
   ],
   general: [
     ['appearance', 'Interface', '@theme @launcher_layout @launcher_size language machine_translation launcher_rest ui_* tooltips'],

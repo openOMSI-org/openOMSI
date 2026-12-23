@@ -589,6 +589,10 @@ _version: 2
   en: "Passengers pay the exact fare"
 "Passengers react to bad driving":
   en: "Passengers react to bad driving"
+"Passengers board by the destination sign only":
+  en: "Passengers board by the destination sign only"
+"They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set":
+  en: "They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set"
 "They complain about rough driving and may get off at the next stop":
   en: "They complain about rough driving and may get off at the next stop"
 "Arrival announcements at the stop":
@@ -8063,6 +8067,8 @@ _version: 2
   en: "the wire ended"
 "pulled down by the rope":
   en: "pulled down by the rope"
+"The poles are on the wire of the opposite direction: put them on the right one":
+  en: "The poles are on the wire of the opposite direction: put them on the right one"
 "Radio {} plays {}":
   en: "Radio {} plays {}"
 "Radio {} plays {} ({status})":
@@ -8403,8 +8409,8 @@ _version: 2
   en: "Max"
 "Enhanced: the sun's shadows, the ambient occlusion and the reflections traced with hardware ray queries, where the card has them; the heaviest option (takes effect when the game starts the next time)":
   en: "Enhanced: the sun's shadows, the ambient occlusion and the reflections traced with hardware ray queries, where the card has them; the heaviest option (takes effect when the game starts the next time)"
-"Enhanced: which lights cast shadows - the street lamps and the vehicles' headlamps, or every light: spots along their own axis and the lamps that shine every way in cube maps. Cached maps, a few passes a frame":
-  en: "Enhanced: which lights cast shadows - the street lamps and the vehicles' headlamps, or every light: spots along their own axis and the lamps that shine every way in cube maps. Cached maps, a few passes a frame"
+"With Enhanced graphics: which lights cast shadows, the street lamps and headlamps or every light. The more lights, the more work for the graphics card":
+  en: "With Enhanced graphics: which lights cast shadows, the street lamps and headlamps or every light. The more lights, the more work for the graphics card"
 "Enhanced: the clouds' shadow moving over the land and the sun's shafts through the gaps of a broken sky":
   en: "Enhanced: the clouds' shadow moving over the land and the sun's shafts through the gaps of a broken sky"
 "Enhanced: the glare round bright lights and the lamps' halo in the night air":
@@ -8589,24 +8595,28 @@ _version: 2
   en: "Flashlight off"
 "Connection chance":
   en: "Connection chance"
-"Optional onward trips in single player only; disabled in multiplayer":
-  en: "Optional onward trips in single player only; disabled in multiplayer"
+"Some passengers change to another line instead of ending their trip. Single player only":
+  en: "Some passengers change to another line instead of ending their trip. Single player only"
 "Passenger connections between lines":
   en: "Passenger connections between lines"
-"Probability for eligible transfers; default 20%":
-  en: "Probability for eligible transfers; default 20%"
-"Optional visual hailing; only effective with supported natural animations":
-  en: "Optional visual hailing; only effective with supported natural animations"
+"How many of the passengers who could change to another line do so. Normally 20%":
+  en: "How many of the passengers who could change to another line do so. Normally 20%"
+"People at a stop raise a hand when their bus comes. Needs the natural passenger animations":
+  en: "People at a stop raise a hand when their bus comes. Needs the natural passenger animations"
 "Passengers signal approaching buses":
   en: "Passengers signal approaching buses"
+"Signal only at request stops":
+  en: "Signal only at request stops"
+"Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve":
+  en: "Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve"
 "Passengers add weight to the bus":
   en: "Passengers add weight to the bus"
-"Each rider's weight, from their .hum file, is added to the bus where they sit or stand: a full bus pulls away, brakes and climbs as the heavier vehicle it is; off, the bus weighs what its file says":
-  en: "Each rider's weight, from their .hum file, is added to the bus where they sit or stand: a full bus pulls away, brakes and climbs as the heavier vehicle it is; off, the bus weighs what its file says"
+"A full bus pulls away, brakes and climbs like the heavier vehicle it is. Off: it drives the same, full or empty":
+  en: "A full bus pulls away, brakes and climbs like the heavier vehicle it is. Off: it drives the same, full or empty"
 "Passenger weight":
   en: "Passenger weight"
-"For passengers whose file gives no weight; default 75 kg":
-  en: "For passengers whose file gives no weight; default 75 kg"
+"Used for passengers who come without a weight of their own. Normally 75 kg":
+  en: "Used for passengers who come without a weight of their own. Normally 75 kg"
 "Multiplayer...":
   en: "Multiplayer..."
 "Connection code or server address":
@@ -8665,8 +8675,8 @@ _version: 2
   en: "The room's map could not be loaded:"
 "This room does not allow your current vehicle. Joining may disconnect you.":
   en: "This room does not allow your current vehicle. Joining may disconnect you."
-"Optional visual acknowledgement when an approaching compatible bus is at passenger capacity":
-  en: "Optional visual acknowledgement when an approaching compatible bus is at passenger capacity"
+"People at a stop show that they saw it when their bus comes in full. Needs the natural passenger animations":
+  en: "People at a stop show that they saw it when their bus comes in full. Needs the natural passenger animations"
 "Short rides stand by a door":
   en: "Short rides stand by a door"
 "Passengers with no set stop who ride only a few kilometres take a free standing place near an exit rather than a seat":
@@ -9078,6 +9088,8 @@ _version: 2
   en: "No accident to report"
 "Stop and switch on the hazard lights first":
   en: "Stop and switch on the hazard lights first"
+"The police are on their way":
+  en: "The police are on their way"
 "The police have taken up the accident":
   en: "The police have taken up the accident"
 "You left the scene of the accident without calling the police":
@@ -9376,6 +9388,18 @@ _version: 2
   en: "Realistic damage"
 "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2":
   en: "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2"
+"Lamps that fail":
+  en: "Lamps that fail"
+"A blow close to a headlamp, an indicator or a tail lamp makes it flicker or go out until the bus is repaired":
+  en: "A blow close to a headlamp, an indicator or a tail lamp makes it flicker or go out until the bus is repaired"
+"Steering damage":
+  en: "Steering damage"
+"A hard blow at the front makes the steering pull to one side, turn slower and less far, and jam when it is wrecked, until the bus is repaired":
+  en: "A hard blow at the front makes the steering pull to one side, turn slower and less far, and jam when it is wrecked, until the bus is repaired"
+"Engine damage":
+  en: "Engine damage"
+"A blow near the engine makes it smoke black, stumble and lose power, and give no drive once it is wrecked, until the bus is repaired":
+  en: "A blow near the engine makes it smoke black, stumble and lose power, and give no drive once it is wrecked, until the bus is repaired"
 "Share my bus with other players":
   en: "Share my bus with other players"
 "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent":
@@ -9412,6 +9436,10 @@ _version: 2
   en: "AI horn patience"
 "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
   en: "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing"
+"AI driver recklessness":
+  en: "AI driver recklessness"
+"Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded":
+  en: "Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded"
 "No starred map":
   en: "No starred map"
 "Star a map to find it here.":
@@ -9720,6 +9748,8 @@ _version: 2
   en: "Community photo by: \"{author}\""
 "Passenger compartment to 20 °C":
   en: "Passenger compartment to 20 °C"
+"Wave to other drivers":
+  en: "Wave to other drivers"
 "Passenger compartment set to 20 °C":
   en: "Passenger compartment set to 20 °C"
 "Previous stop":
@@ -9798,3 +9828,35 @@ _version: 2
   en: "Drag the OMSI 2 folder into {path}."
 "A file manager on the phone cannot write into {path}: copy it from a computer over the USB cable instead.":
   en: "A file manager on the phone cannot write into {path}: copy it from a computer over the USB cable instead."
+"Look ahead":
+  en: "Look ahead"
+"Look left":
+  en: "Look left"
+"Look right":
+  en: "Look right"
+"Hide the controls":
+  en: "Hide the controls"
+"Older screen wheel":
+  en: "Older screen wheel"
+"Older screen pedals":
+  en: "Older screen pedals"
+"Arrange the controls":
+  en: "Arrange the controls"
+"Add a button":
+  en: "Add a button"
+"Reset all":
+  en: "Reset all"
+"Tap again to reset all":
+  en: "Tap again to reset all"
+"Older look":
+  en: "Older look"
+"Cab panel":
+  en: "Cab panel"
+"Drag a control to move it, tap it to change it":
+  en: "Drag a control to move it, tap it to change it"
+"The wheel drawn as before, with the horn as a button beside it":
+  en: "The wheel drawn as before, with the horn as a button beside it"
+"The pedals drawn as before":
+  en: "The pedals drawn as before"
+"Move the screen controls, change their size, take them off or add the cab panel's buttons":
+  en: "Move the screen controls, change their size, take them off or add the cab panel's buttons"
