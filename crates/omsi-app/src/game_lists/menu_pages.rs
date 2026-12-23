@@ -16,6 +16,19 @@ fn fullscreen_resolution_row(file: &serde_json::Value) -> Option<(String, String
     .filter(|_| cfg!(target_os = "macos"))
 }
 
+fn collision_rows(app: &App) -> [Option<(String, String)>; 7] {
+    let s = &app.settings;
+    [
+        switch_row(app, "coll_objects", "Collisions with objects", "Enables/disables collisions with objects such as buildings, streetlights, etc."),
+        switch_row(app, "coll_vehicles", "Collisions with vehicles", "Enables/Disables Collisions with Other Vehicles"),
+        switch_row(app, "realistic_damage", "Realistic damage", "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2"),
+        switch_row(app, "damage_lamps", "Lamps that fail", "A blow close to a headlamp, an indicator or a tail lamp makes it flicker or go out until the bus is repaired").filter(|_| s.realistic_damage),
+        switch_row(app, "damage_steering", "Steering damage", "A hard blow at the front makes the steering pull to one side, turn slower and less far, and jam when it is wrecked, until the bus is repaired").filter(|_| s.realistic_damage),
+        switch_row(app, "damage_engine", "Engine damage", "A blow near the engine makes it smoke black, stumble and lose power, and give no drive once it is wrecked, until the bus is repaired").filter(|_| s.realistic_damage),
+        switch_row(app, "collision_pedestrians", "Collisions with people", "Enables/disables knocking down people"),
+    ]
+}
+
 fn plugin_ws_rows(app: &App) -> Vec<(String, String)> {
     let host = |n: usize, name: &str, key: &str| {
         let (val, editing) = match n {
@@ -67,8 +80,9 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
     let pct = |v: f32| format!("{:.0} %", v * 100.0);
     let cm = |v: f32| format!("{:+.0} cm", v * 100.0);
     let later = "Takes effect when the game starts the next time";
-    let shown = |key: &str| shown_in_mode(session_mode(app), key);
-    let game: Vec<(String, String)> = vec![
+    let mode = session_mode(app);
+    let shown = |key: &str| shown_in_mode(mode, key);
+    let game: Vec<(String, String)> = [
         switch_row(app, "navigator", "Navigator", "Enables/Disables the Minimap"),
         switch_row(app, "nav_ai", "AI vehicles on the map", "Shows/hides the other (AI) vehicles on the Minimap and the city map"),
         switch_row(app, "nav_ai_cars", "Cars on the map too", "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars").filter(|_| s.nav_ai),
@@ -81,10 +95,10 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "nav_map_arrows", "Map-placed route arrows", ""),
         pick("navigator_corner", "Corner", later),
         switch_row(app, "get_up", "Ability to get up (Ctrl+Shift+G)", "Allows you to get out of the car and explore the world"),
-        switch_row(app, "coll_objects", "Collisions with objects", "Enables/disables collisions with objects such as buildings, streetlights, etc."),
-        switch_row(app, "coll_vehicles", "Collisions with vehicles", "Enables/Disables Collisions with Other Vehicles"),
-        switch_row(app, "realistic_damage", "Realistic damage", "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2"),
-        switch_row(app, "collision_pedestrians", "Collisions with people", "Enables/disables knocking down people"),
+    ]
+        .into_iter()
+        .chain(collision_rows(app))
+        .chain([
         switch_row(app, "timetable_win", "Timetable window (Insert)", "Displays a list of all stops (only when a tour is active)"),
         switch_row(app, "trip_summary", "Trip summary", "At the end of each trip: its stops with the times planned and driven, to copy or to save"),
         switch_row(app, "info_bar", "Information bar (Shift+Y)", "Displays information such as the time, speed, and other details at the top of the screen"),
@@ -121,8 +135,8 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         pick("ai_max_parked", "Parked cars", later),
         pick("ai_max_humans", "People at once", later),
         pick("parked_buses_drawn", "Parked buses on a server", "How many of the buses parked near you are drawn; fewer take less memory"),
-    ]
-        .into_iter().flatten().collect();
+        ])
+        .flatten().collect();
     let mut graphics: Vec<(String, String)> = vec![
         pick("graphics", "Graphics", later),
         preset_row(&file, "Quality preset", "Sets the graphics mode and most of the options at once, from Low (Vanilla) to Ultra (Enhanced with everything on)"),

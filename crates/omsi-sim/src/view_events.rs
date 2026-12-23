@@ -413,7 +413,9 @@ impl crate::people::PeopleSim {
                     hail_bus: hail.map(|(bus, _, _, _)| bus),
                     hail_full: hail.is_some_and(|(_, _, _, full)| full),
                     hail_signal_enabled: self.visual_hailing
-                        && hail.is_none_or(|(bus, _, _, _)| self.signals_to(i, bus)),
+                        && hail.is_none_or(|(bus, _, _, _)| {
+                            !self.resting_buses.contains(&bus) && self.signals_to(i, bus)
+                        }),
                     hail_reaction_enabled: self.visual_full_bus_reaction,
                     carry: p.carry,
                     debug: debug.then(|| {

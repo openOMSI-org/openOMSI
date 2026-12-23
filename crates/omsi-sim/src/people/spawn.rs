@@ -201,6 +201,7 @@ impl PeopleSim {
             transfer_percent: 0.0,
             visual_hailing: false,
             belongings: false,
+            resting_buses: HashSet::new(),
             hail_requests_only: false,
             stops_anyway: HashMap::new(),
             duty_stops_anyway: None,

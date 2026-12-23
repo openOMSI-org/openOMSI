@@ -119,6 +119,8 @@ mod schedule_paper {
 mod real_time;
 #[rustfmt::skip]
 mod settings;
+#[path = "settings/damage.rs"]
+mod settings_damage;
 #[rustfmt::skip]
 mod shell;
 #[rustfmt::skip]
