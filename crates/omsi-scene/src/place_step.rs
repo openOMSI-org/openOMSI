@@ -546,13 +546,14 @@ impl World {
         // instead, it stood over the ground the editor had aligned to it (the
         // footways of Spandau's Hansastr. lie at the ground's height), and under
         // every kerb and footway edge one saw into the hole cut beneath it (#823).
-        for (data, phase) in [
+        for (mut data, phase) in [
             (road, RenderPhase::Spline),
             (paint, RenderPhase::BeforeNormal),
         ] {
             if data.is_empty() {
                 continue;
             }
+            join_spline_ranges(&mut data);
             let id = gpu.add_mesh(renderer, scene, &data);
             tg.meshes.push(id);
             scene.meshes[id].source = Some(st.def.path.display().to_string());
