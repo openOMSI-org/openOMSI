@@ -14,7 +14,7 @@ struct RtParams {
     size: vec4<f32>,
     // xy the projection's depth coefficients, z the traced range (m), w the AO radius (m)
     proj: vec4<f32>,
-    // x history usable, y the history's least weight, z debug view, w frames accumulated at most
+    // x history usable, y 1 when prepass motion vectors are bound, z debug view, w frames accumulated at most
     temporal: vec4<f32>,
     // the player's vehicle now: xyz its origin, w its heading (rad); and a frame ago (in this
     // frame's render-origin coordinates); its box half extents (w: 1 = there is one) and centre
