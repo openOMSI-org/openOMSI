@@ -157,6 +157,8 @@ mod no_ticket_tests;
 #[rustfmt::skip]
 mod late_tolerance_tests;
 #[cfg(test)]
+mod stroller_tests;
+#[cfg(test)]
 mod stuck_tests;
 #[cfg(test)]
 #[rustfmt::skip]

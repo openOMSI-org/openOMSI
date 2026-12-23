@@ -7,7 +7,7 @@ use std::path::Path;
 
 /// An empty world: the fixture adds the wall and the two thin parked boxes.
 #[derive(Default)]
-struct Bare {
+pub(super) struct Bare {
     collision: Arc<crate::collision::CollisionWorld>,
     parked: Arc<Vec<crate::collision::Obb>>,
     objects: crate::world_data::ObjectPlaces,

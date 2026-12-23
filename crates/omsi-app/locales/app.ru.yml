@@ -4004,6 +4004,7 @@
 "the wire is out of the boom's reach": "провод вне досягаемости штанги"
 "the wire ended": "провод закончился"
 "pulled down by the rope": "стянута канатом"
+"The poles are on the wire of the opposite direction: put them on the right one": "Штанги на проводе противоположного направления: поставьте их на правильный"
 "Radio {} plays {}": "Радио {}: играет {}"
 "Radio {} plays {} ({status})": "Радио {}: играет {} ({status})"
 "Radio volume {:.0} %": "Громкость радио {:.0} %"

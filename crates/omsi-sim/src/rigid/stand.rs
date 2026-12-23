@@ -36,6 +36,7 @@ impl RigidBody {
         standing: &[usize],
         outer: Vec3,
         rot: Quat,
+        mass_per_step: f32,
     ) -> bool {
         if self.realistic {
             return false;
@@ -62,6 +63,16 @@ impl RigidBody {
             outer.dot(rot.mul_vec3(Vec3::Y)),
             outer.dot(rot.mul_vec3(Vec3::X)),
         );
+        // STANDING lets a tyre use static friction while it is still rolling at up to
+        // 0.54 km/h. Enter the whole-body hold only when the brakes can also take up
+        // the remaining momentum this substep. Until then hold_long limits the force.
+        // Once held, the centre of gravity can swing with the pitch over stationary tyres.
+        if !self.stood {
+            let stop = push.x + self.forward_speed() * mass_per_step;
+            if stop.abs() > brakes || Vec2::new(stop, push.y).length() > grip {
+                return false;
+            }
+        }
         push.x.abs() <= brakes && push.y.abs() <= across && push.length() <= grip
     }
 

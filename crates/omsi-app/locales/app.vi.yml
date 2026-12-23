@@ -2555,6 +2555,7 @@
 "the wire is out of the boom's reach": "dây nằm ngoài tầm với của cần"
 "the wire ended": "dây đã hết"
 "pulled down by the rope": "bị kéo xuống bằng dây kéo"
+"The poles are on the wire of the opposite direction: put them on the right one": "Các cần đang ở trên dây của chiều ngược lại: hãy đặt chúng lên đúng dây"
 "Radio {} plays {}": "Radio {} đang phát {}"
 "Radio {} plays {} ({status})": "Radio {} đang phát {} ({status})"
 "Radio volume {:.0} %": "Âm lượng radio {:.0} %"
