@@ -306,6 +306,8 @@ pub struct PeopleSim {
     pub shut_doors: super::door_complaints::ShutDoors,
     /// The first populate put people at the stops; later stops fill on foot when in sight.
     pub started: bool,
+    /// The first strollers are out; later ones come in where the player doesn't notice.
+    pub strolling: bool,
     pub ped: Option<PedNet>,
     /// What the renderer has to follow (see `bodies`).
     pub bodies: BodyOps,

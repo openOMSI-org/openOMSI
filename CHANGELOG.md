@@ -258,6 +258,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Mirrors lit as the street in Enhanced**: the plainly drawn mirrors take the light of the sky
   you see through the windows. At dusk and at night the road in them was bright and violet, and in
   snow it was too dark.
+- **Trolleybuses: one-way overhead wires**: a map's `trolley.txt` can set `one_way 1` under
+  `[trolley_net]`. A wire then feeds only a trolleybus running in the direction it is drawn in:
+  with the poles on the wire of the opposite direction there is no power until they are put on the
+  right one, a message says so, and raising the poles picks the wire of your direction where one is
+  in reach. AI trolleybuses that end up on the wire of the opposite direction stop and put their
+  poles on the right one as well. Off by default; maps without the line behave as before.
 
 ### Fixes
 

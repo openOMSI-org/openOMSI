@@ -1349,6 +1349,60 @@ fn ai_trolley_poles_follow_the_wire_as_the_vehicle_moves_sideways() {
     assert!((v.var(azimuth).unwrap() - before).abs() > 5.0);
 }
 
+/// An AI trolleybus on the wire of the opposite direction has no current: it stands, and its
+/// poles go to the wire of its own direction, or stay down where there is none in reach.
+#[test]
+fn an_ai_trolleybus_leaves_the_wire_of_the_opposite_direction() {
+    use omsi_trolley::{PoleDef, PoleMode, TrolleyDef, WireNet};
+
+    let run = |one_way: u8, beside: &str| {
+        let mut ty = coupling_test_type(None);
+        Arc::get_mut(&mut ty).unwrap().def.trolley = TrolleyDef {
+            poles: [-1, 1]
+                .into_iter()
+                .map(|side| PoleDef {
+                    side,
+                    base: Vec3::new(0.3 * side as f32, -0.5, 3.0),
+                    length: 6.5,
+                    ..Default::default()
+                })
+                .collect(),
+            ..Default::default()
+        };
+        let mut v = VehicleInstance::new(ty, VehicleHost::new(Default::default()));
+        v.heading = 90.0;
+        let net = |one_way: u8, beside: &str| {
+            Some(Arc::new(WireNet::parse(&format!(
+                "[trolley_net]\none_way {one_way}\n[trolley_section]\nid 1\nlive 1\n\
+                 [trolley_span]\nsection 1\np 100 0 5.5\np -100 0 5.5\n{beside}"
+            ))))
+        };
+        let dt = 1.0 / 60.0;
+        // (up on the wire while it still feeds both ways)
+        v.attach_wires(net(0, beside));
+        for _ in 0..300 {
+            v.update_ai(dt, &Default::default());
+        }
+        assert!(!v.ai_without_current());
+        v.attach_wires(net(one_way, beside));
+        let mut stood = 0;
+        for _ in 0..1800 {
+            v.update_ai(dt, &Default::default());
+            stood += v.ai_without_current() as usize;
+        }
+        assert!(!v.ai_without_current());
+        let g = v.trolley.as_ref().unwrap();
+        let on = |m| g.rig.poles.iter().all(|p| p.mode == m);
+        (stood, on(PoleMode::OnWire), on(PoleMode::Down))
+    };
+    assert_eq!(run(0, ""), (0, true, false));
+    let (stood, _, down) = run(1, "");
+    assert!(stood > 0 && down);
+    let own = "[trolley_span]\nsection 1\np -100 -1.5 5.5\np 100 -1.5 5.5\n";
+    let (stood, on_wire, _) = run(1, own);
+    assert!(stood > 0 && on_wire);
+}
+
 /// An AI vehicle's wheels turn at its speed over their own axle's size, the inner and the
 /// outer wheel of a bend alike (Omsi.exe 0x7debb0: 2·v/d rad/s for both wheels of an axle).
 #[test]

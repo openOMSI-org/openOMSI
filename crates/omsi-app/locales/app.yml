@@ -8067,6 +8067,8 @@ _version: 2
   en: "the wire ended"
 "pulled down by the rope":
   en: "pulled down by the rope"
+"The poles are on the wire of the opposite direction: put them on the right one":
+  en: "The poles are on the wire of the opposite direction: put them on the right one"
 "Radio {} plays {}":
   en: "Radio {} plays {}"
 "Radio {} plays {} ({status})":

@@ -528,33 +528,29 @@ impl PeopleSim {
         let crowd = (lanes.len() as f32 / 120.0).clamp(0.6, 3.0);
         let target =
             (self.pedestrians as f32 * crowd * self.density.clamp(0.0, 3.0)).round() as usize;
-        // (0x62463c: walking the pavements only while fewer than half the pool do, and never
-        // past the pool)
-        let target = target.min(self.max_people / 2).min(
-            (self.max_people
-                + self
-                    .people
-                    .iter()
-                    .filter(|p| matches!(p.state, State::Strolling(_)))
-                    .count())
-            .saturating_sub(self.pool_used()),
-        );
+        // (0x62463c: walking the pavements only while fewer than half the pool do; around each
+        // player, when a LAN host keeps people around several)
+        let target = target.min(self.max_people / 2);
         let have = self
             .people
             .iter()
             .filter(|p| matches!(p.state, State::Strolling(_)))
-            // (around this player only, when a LAN host keeps people around several)
-            .filter(|p| {
-                self.lan_centers.is_empty() || (p.position - center).length() < STROLL_RADIUS
-            })
+            // (around this player only: the ones left behind a moving bus stay out some
+            // way past this distance, and counted here they kept the street ahead empty)
+            .filter(|p| (p.position - center).length() < STROLL_RADIUS)
             .count();
-        if have < target && !lanes.is_empty() {
-            for _ in 0..(target - have).min(4) {
+        // (never past the pool: `spawn` would take somebody else away for a stroller)
+        let missing = target
+            .saturating_sub(have)
+            .min(self.max_people.saturating_sub(self.pool_used()));
+        if missing > 0 && !lanes.is_empty() {
+            let tries = if self.strolling { 4 } else { usize::MAX };
+            for _ in 0..missing.min(tries) {
                 let lane = lanes[(self.rand() as usize) % lanes.len()];
                 let len = net.lanes[lane].length();
                 let s = (self.rand_f() as f32 * (len - 1.0)).max(0.5);
                 let (p, h) = net.lanes[lane].at(s);
-                if self.seen(p)
+                if self.stroller_noticed(p)
                     || (p - center).length() < 20.0
                     || (p - center).length() > STROLL_RADIUS * 0.9
                     || !world.has_ground(p.x, p.y)
@@ -579,6 +575,8 @@ impl PeopleSim {
                 }
             }
         }
+        // (also when there was nobody to place: a later fill must not happen in full view)
+        self.strolling = true;
         // OMSI_PAX_CROSS=x,y: a few pedestrians sent across the signalised crossing nearest that point
         if let Some((x, y)) = omsi_cfg::flags::OMSI_PAX_CROSS.var().and_then(|v| {
             let mut it = v.split(',').filter_map(|t| t.trim().parse::<f64>().ok());
