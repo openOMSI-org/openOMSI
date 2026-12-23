@@ -182,7 +182,7 @@ pub(crate) struct FrameCtx<'a> {
     pub reflection_frame: bool,
     /// No rain, wet or snow to shade (pipelines/dry.rs `dry_frame`).
     pub dry: Option<crate::pipelines::dry::Look>,
-    /// Rain that leaves some surfaces dry (`rainy_frame`).
+    /// Rain without snow (`rainy_frame`).
     pub rainy: Option<crate::pipelines::dry::Look>,
     pub masked_frame: bool,
     /// The classic pictures' window: the sun's glow drawn, its sight counted

@@ -107,8 +107,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Android (Google Play): the game's files go in `Android/data/<package>/files`**, where the
   system no longer refuses textures copied from a computer. An existing install in `Android/media`
   keeps working until it is moved (its `README.txt` says how).
-- **More frames by day in Enhanced**: surfaces that no lamp reaches leave the lamps' work out, and by day
-  a headlamp counts only as far as its light can be seen. Most helped are integrated graphics.
+- **More frames in Enhanced, by day, at night and in the rain**: surfaces that no lamp reaches leave the
+  lamps' work out, by day a headlamp counts only as far as its light can be seen, the rain is drawn
+  without the snow's work, and the graphics card no longer keeps room for ray tracing where it is off.
+  Most helped are integrated graphics.
 - **More frames at night in Vanilla and Vanilla+**: each lamp takes less work per pixel. On an integrated
   Radeon at 1280x720, a night drive in Vanilla went from 27 to 33 fps.
 - **The first start after an update waits less for its shaders**: those of the puddles' reflections in

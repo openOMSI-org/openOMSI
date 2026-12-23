@@ -274,7 +274,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (167944, 7024258959669267808)
+            (167969, 9780697776348717978)
         );
     }
 
@@ -470,6 +470,7 @@ mod tests {
     /// And the defroster on the classic pictures' snow (#4965).
     /// And no condensation on the instruments' glass behind the windscreen (#4691).
     /// And one shadow filter for the sun and the moon, the light summed before the lamps.
+    /// And Enhanced's snow leaves out with `SNOW`.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -481,7 +482,7 @@ mod tests {
         assert_eq!((scene.len(), fnv1a(&scene)), (196890, 15491875051012957835));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (167944, 7024258959669267808)
+            (167969, 9780697776348717978)
         );
     }
 }

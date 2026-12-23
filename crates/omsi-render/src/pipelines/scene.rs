@@ -318,7 +318,11 @@ impl SceneBase {
                 .contains(&Some(super::dry::Look::Classic))
                 .then_some(("CLASSIC", 1.0)),
         )
-        .chain((self.dry == Some(super::dry::Look::Unlit)).then_some(("LAMPS", 0.0)))
+        .chain(
+            [self.dry, self.rain]
+                .contains(&Some(super::dry::Look::Unlit))
+                .then_some(("LAMPS", 0.0)),
+        )
         .chain(self.trees.iter().copied())
         .collect();
         if crate::gl_backend() {

@@ -565,19 +565,19 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // as OMSI 2 does: see the vanilla shader, #879)
     let snow_ok = outside * select(1.0, 0.0, in.params2.w > 1.5 || material.ambient.w > 0.5);
     // a carriageway under snow that builds up: its own cover, ruts and tracks (road_snow.wgsl)
-    let carriageway = !DRY && !terrain && material.params2.z > 0.0 && road_snow_dynamic();
+    let carriageway = !DRY && SNOW && !terrain && material.params2.z > 0.0 && road_snow_dynamic();
     var rs = vec3<f32>(0.0);
     if (carriageway && snow_ok > 0.0) {
         rs = road_snow(in.world);
     }
     // a vehicle's part: the snow its own roof has gathered, where that is kept (another
     // player's bus keeps the weather's)
-    let vehicle = !DRY && vehicle_snow_kept(in.params2.w);
+    let vehicle = !DRY && SNOW && vehicle_snow_kept(in.params2.w);
     var on_vehicle = 0.0;
     if (vehicle && snow_ok > 0.0) {
         on_vehicle = vehicle_snow(in.params2.w, in.local);
     }
-    let snow = select(select(select(enh.weather.y, rs.x, carriageway), on_vehicle, vehicle) * snow_ok, 0.0, DRY);
+    let snow = select(select(select(enh.weather.y, rs.x, carriageway), on_vehicle, vehicle) * snow_ok, 0.0, DRY || !SNOW);
     if (rs.y > 0.0) {
         // the slush in the ruts and the tracks: wet and grey, darker than the snow, glossy
         let slush = rs.y * snow_ok;

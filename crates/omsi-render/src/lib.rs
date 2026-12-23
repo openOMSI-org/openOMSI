@@ -126,8 +126,7 @@ struct PostPipelines {
 /// the high-range one of the enhanced path.
 #[derive(Clone)]
 struct PassPipelines {
-    /// `pipelines` are the dry weather's (pipelines/dry.rs).
-    dry: bool,
+    weather: pipelines::dry::Weather,
     /// The same without the lamps' code (`PIPE_UNLIT`), once made.
     unlit: Vec<wgpu::RenderPipeline>,
     /// The `rain_free_slot`s hold the dry shading (else they share the full one).

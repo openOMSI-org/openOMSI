@@ -123,7 +123,7 @@ fn take(made: &mut impl Iterator<Item = Made>, scene: &str) -> PassPipelines {
             (Some(seen), Some(all)) => Some([seen, all]),
             _ => None,
         },
-        dry: false,
+        weather: Default::default(),
         unlit: Vec::new(),
         rain_free: false,
     }

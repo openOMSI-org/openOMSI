@@ -2,7 +2,7 @@
 //! (see `Batch`), in the authored world phases and far to near for the blended draws.
 
 use super::*;
-use crate::pipelines::dry::Look;
+use crate::pipelines::dry::{Look, Weather};
 
 mod depth_plan;
 mod order;
@@ -957,7 +957,7 @@ impl Renderer {
                 format,
                 self.options.msaa,
                 rt_gbuf() && !f.eye_color,
-                pp.dry,
+                pp.weather,
             );
             let chunks = bundle_chunks(scene, batches);
             let mut mirrors = self.history.mirror_bundles.borrow_mut();
@@ -1033,7 +1033,7 @@ impl Renderer {
 
 /// The window's main-pass bundles as last recorded and what they were recorded from.
 pub(crate) struct MainBundles {
-    mode: (bool, bool, wgpu::TextureFormat, u32, bool, bool),
+    mode: (bool, bool, wgpu::TextureFormat, u32, bool, Weather),
     camera: wgpu::BindGroup,
     parts: Vec<BundlePart>,
 }
@@ -1043,7 +1043,7 @@ type BundlePart = (Vec<Batch>, Vec<BatchResources>, wgpu::RenderBundle);
 
 #[cfg(test)]
 impl MainBundles {
-    pub(crate) fn dry(&self) -> bool {
+    pub(crate) fn weather(&self) -> Weather {
         self.mode.5
     }
 

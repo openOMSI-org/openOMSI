@@ -1,7 +1,7 @@
 //! The dry weather's shading (pipelines/dry.rs) draws the picture the full one draws.
 
 use super::*;
-use crate::pipelines::dry::{Look, dry_frame, rainy_frame};
+use crate::pipelines::dry::{Look, Weather, dry_frame, rainy_frame};
 
 #[test]
 fn only_a_frame_without_rain_or_snow_is_dry() {
@@ -34,19 +34,20 @@ fn only_a_frame_without_rain_or_snow_is_dry() {
 }
 
 #[test]
-fn only_rain_without_snow_outside_enhanced_leaves_surfaces_dry() {
+fn only_rain_without_snow_takes_the_rains_shading() {
     let rain = Lighting {
         classic: true,
         wetness: 0.4,
         ..Default::default()
     };
     assert_eq!(rainy_frame(&rain, false), Some(Look::Classic));
-    assert_eq!(rainy_frame(&rain, true), None);
+    assert_eq!(rainy_frame(&rain, true), Some(Look::Enhanced));
     let mut plain = rain.clone();
     plain.classic = false;
     assert_eq!(rainy_frame(&plain, false), Some(Look::Plain));
     plain.snow = 0.1;
     assert_eq!(rainy_frame(&plain, false), None);
+    assert_eq!(rainy_frame(&plain, true), None);
     let mut dry = rain.clone();
     dry.wetness = 0.0;
     assert_eq!(rainy_frame(&dry, false), None);
@@ -215,7 +216,10 @@ fn picture(look: Look, wetness: f32, second: bool) -> (Vec<u8>, bool) {
         let seen = recorded.as_ref().map(|b| b.unlit());
         assert_eq!(seen, Some([true; 2]), "both kinds of surface are there");
     }
-    let taken = recorded.as_ref().is_some_and(|b| b.dry() || b.rain_free());
+    let taken = recorded.as_ref().is_some_and(|b| match b.weather() {
+        Weather::Rain => enhanced || b.rain_free(),
+        weather => weather == Weather::Dry,
+    });
     (rgba, taken)
 }
 
@@ -228,6 +232,7 @@ fn dry_shading_draws_the_full_shadings_picture() {
         (Look::Enhanced, 0.0),
         (Look::Classic, 0.7),
         (Look::Plain, 0.7),
+        (Look::Enhanced, 0.7),
     ] {
         let (full, was_dry) = picture(look, wetness, false);
         assert!(!was_dry);
