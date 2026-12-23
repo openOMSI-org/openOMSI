@@ -1430,6 +1430,29 @@ fn wipe(
     water > 0.0
 }
 
+/// How far `p` lies ahead of the blade at `current` whose ends moved by `motion`; none
+/// beside it, behind it or off the sweep's plane.
+fn ridge_distance(p: Vec3, current: [Vec3; 2], motion: [Vec3; 2], normal: Vec3) -> Option<f32> {
+    if !p.is_finite() {
+        return None;
+    }
+    let edge = current[1] - current[0];
+    let length2 = edge.length_squared();
+    let t = (p - current[0]).dot(edge) / length2;
+    if !(0.0..=1.0).contains(&t) {
+        return None;
+    }
+    let d = p - current[0] - edge * t;
+    if d.dot(normal).abs() > 0.1 {
+        return None;
+    }
+    let motion = motion[0].lerp(motion[1], t);
+    let across = motion - edge * (motion.dot(edge) / length2);
+    // The un-normalized direction already decides the side: cells behind the blade need
+    // no normalization at all.
+    (d.dot(across) > 0.0).then(|| d.dot(across.normalize_or_zero()))
+}
+
 /// Move collected water to the leading side of the blade. The bounded ridge holds
 /// a little water; excess runs off, rather than growing an opaque wall indefinitely.
 fn push_water(
@@ -1462,36 +1485,30 @@ fn push_water(
     let hi = pixel(current[0].max(current[1]) + Vec3::splat(WIDTH))
         .ceil()
         .clamp(Vec2::ZERO, Vec2::splat((SIZE - 1) as f32));
-    // The blade ends' own motion: the per-cell motion below is its lerp by the cell's
+    // The blade ends' own motion: the per-cell motion is its lerp by the cell's
     // position along the blade, so the end differences are worked out once, not per cell.
-    let motion0 = current[0] - previous[0];
-    let motion1 = current[1] - previous[1];
+    let motion = [current[0] - previous[0], current[1] - previous[1]];
+    // Of a slanted blade's box only the cells along it are visited: none further than this
+    // from it in the pane's plane passes `ridge_distance` (0.1 m off a leaning sweep plane
+    // shows as `lean` of that here).
+    let lean = pane_project(normal, bounds[2] < 0.0).length();
+    let reach = Vec2::new(bounds[2].abs(), bounds[3]) * (SIZE as f32 * (WIDTH + 0.11 * lean)) + 1.0;
+    let (a, b) = (pixel(current[0]), pixel(current[1]));
     for y in lo.y as usize..=hi.y as usize {
-        for x in lo.x as usize..=hi.x as usize {
+        let (mut from, mut to) = (0.0, 1.0);
+        if (b.y - a.y).abs() > 1e-3 {
+            let row = y as f32 + 0.5 - a.y;
+            from = ((row - reach.y) / (b.y - a.y)).clamp(0.0, 1.0);
+            to = ((row + reach.y) / (b.y - a.y)).clamp(0.0, 1.0);
+        }
+        let (from, to) = (a.x + (b.x - a.x) * from, a.x + (b.x - a.x) * to);
+        let left = (from.min(to) - reach.x).max(lo.x);
+        let right = (from.max(to) + reach.x).min(hi.x);
+        for x in left as usize..=right as usize {
             let i = y * SIZE + x;
-            let p = points[i];
-            if !p.is_finite() {
+            let Some(distance) = ridge_distance(points[i], current, motion, normal) else {
                 continue;
-            }
-            let t = (p - current[0]).dot(edge) / length2;
-            if !(0.0..=1.0).contains(&t) {
-                continue;
-            }
-            let d = p - current[0] - edge * t;
-            // The cheap plane test first: most cells in the box lie off the sweep plane,
-            // and only cells on it can be in the ridge band at all.
-            if d.dot(normal).abs() > 0.1 {
-                continue;
-            }
-            let motion = motion0.lerp(motion1, t);
-            let across = motion - edge * (motion.dot(edge) / length2);
-            // The ridge is ahead of the blade: the signed distance to it must be
-            // positive (`clear` is never negative), which the un-normalized direction
-            // already decides — cells behind the blade need no normalization at all.
-            if d.dot(across) <= 0.0 {
-                continue;
-            }
-            let distance = d.dot(across.normalize_or_zero());
+            };
             if distance > clear && distance < WIDTH {
                 // Values above one mark mobile water, even when the wiped
                 // pane carried only a few newly landed drops.

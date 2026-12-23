@@ -274,6 +274,38 @@ fn scanline_wipe_matches_the_box_scan() {
 }
 
 #[test]
+fn a_blade_at_any_slant_has_its_whole_ridge_ahead_of_it() {
+    let bounds = [0.0, 0.0, 1.0, 1.0];
+    let points: Vec<_> = (0..SIZE * SIZE)
+        .map(|i| {
+            let (x, y) = ((i % SIZE) as f32 + 0.5, (i / SIZE) as f32 + 0.5);
+            Vec3::new(x / SIZE as f32, 0.0, y / SIZE as f32)
+        })
+        .collect();
+    let blade = |degrees: f32| {
+        let (sin, cos) = degrees.to_radians().sin_cos();
+        [0.1, 0.45].map(|r| Vec3::new(0.5 + cos * r, 0.0, 0.5 + sin * r))
+    };
+    for angle in (0..360).step_by(5) {
+        for turn in [-0.4, 0.4] {
+            let (previous, current) = (blade(angle as f32), blade(angle as f32 + turn));
+            let motion = [current[0] - previous[0], current[1] - previous[1]];
+            let mut wet = vec![0.0; SIZE * SIZE];
+            push_water(&mut wet, &points, bounds, previous, current, Vec3::Y, 1.0);
+            let mut ridge = 0;
+            for (p, w) in points.iter().zip(&wet) {
+                let distance = ridge_distance(*p, current, motion, Vec3::Y).unwrap_or(0.0);
+                if (0.0091..0.0179).contains(&distance) {
+                    assert!(*w > 1.0, "{angle} degrees, {turn}: a gap at {p}");
+                    ridge += 1;
+                }
+            }
+            assert!(ridge > 20, "{angle} degrees: {ridge} cells");
+        }
+    }
+}
+
+#[test]
 fn collected_water_moves_down_or_with_airflow_without_moving_pinned_beads() {
     let points: Vec<_> = (0..SIZE * SIZE)
         .map(|i| {
