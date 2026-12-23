@@ -519,7 +519,11 @@ fn exec_cold(s: &mut Stacks, op: &Op, p: &Program, state: &mut State, host: &mut
         Op::StrConcat => {
             // `b a $+`: a appended to b, then a dropped
             let (a, b) = s.sst.split_at_mut(1);
-            b[0].push_str(&a[0]);
+            let mut room = MAX_STR.saturating_sub(b[0].len()).min(a[0].len());
+            while !a[0].is_char_boundary(room) {
+                room -= 1;
+            }
+            b[0].push_str(&a[0][..room]);
             s.drop_str();
         }
         Op::StrEq | Op::StrLt | Op::StrGt | Op::StrLe | Op::StrGe => {
@@ -670,7 +674,11 @@ enum Align {
     Center,
 }
 
+/// A script's string grows to this many bytes at most: a width of 1e9 took a gigabyte.
+const MAX_STR: usize = 1 << 20;
+
 fn set_length(s: &str, n: usize, align: Align) -> String {
+    let n = n.min(MAX_STR);
     let chars: Vec<char> = s.chars().collect();
     if chars.len() >= n {
         return match align {
@@ -706,7 +714,7 @@ fn int_to_str_enh(v: f32, fmt: &str) -> String {
     if rest.is_empty() {
         return "ERROR".into();
     }
-    let width = rest.trim().parse::<i64>().unwrap_or(0).max(0) as usize;
+    let width = (rest.trim().parse::<i64>().unwrap_or(0).max(0) as usize).min(MAX_STR);
     if width == 0 {
         return String::new();
     }
@@ -852,6 +860,18 @@ mod str_op_tests {
             Op::Push(v) => s.push(*v),
             _ => unreachable!(),
         }
+    }
+
+    #[test]
+    fn a_string_is_held_to_its_limit() {
+        assert_eq!(set_length("ab", 1_000_000_000, Align::Left).len(), MAX_STR);
+        assert_eq!(int_to_str_enh(7.0, " 99999999999").len(), MAX_STR);
+        let p = Program::default();
+        let (mut s, mut state) = (Stacks::default(), State::new(&p));
+        s.push_str("é".repeat(MAX_STR / 2 - 1));
+        s.push_str("aéb".into());
+        exec_op(&mut s, &Op::StrConcat, &p, &mut state, &mut NullHost);
+        assert_eq!(s.sst[0].len(), MAX_STR - 1);
     }
 
     /// Random runs of string operations leave the stacks and the string variables as the
