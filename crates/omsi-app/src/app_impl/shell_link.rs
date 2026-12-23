@@ -79,6 +79,8 @@ impl App {
                 self.settings.ui_scale,
                 self.settings.ui_scale_window,
             );
+        let touch = crate::platform::touch_controls();
+        let scale = scale * omsi_settings_ui::phone_zoom(glam::Vec2::new(w, h) / scale, touch);
         self.fix_pause_focus();
         if self.menus.chooser.is_some()
             && crate::game_lists::bus_preview::is_vehicle_list(self.menus.list_kind.as_ref())
