@@ -887,7 +887,7 @@ impl Renderer {
         let cu = self.camera_uniform(scene, f, sh, vp_mat, &lamp_mats);
         self.queue
             .write_buffer(&self.camera_buf, 0, bytemuck::bytes_of(&cu));
-        if let Some(m) = sh.precip {
+        if let Some(m) = sh.precip.and_then(RoofMap::drawn) {
             self.write_precip_camera(&cu, m);
         }
         if rt_frame {

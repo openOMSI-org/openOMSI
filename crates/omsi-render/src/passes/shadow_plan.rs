@@ -27,7 +27,7 @@ pub(crate) struct ShadowPlan {
     pub light_view_proj_close: Mat4,
     /// The precipitation's roof map this frame (`passes::precip_map`): the window's own
     /// frame while it rains or snows.
-    pub precip: Option<Mat4>,
+    pub precip: Option<RoofMap>,
 }
 
 /// The light matrix of a cascade: an orthographic box `range` metres either side of the
@@ -563,7 +563,7 @@ impl Renderer {
             && projection.is_none()
             && f.exclude_texture.is_none()
             && !f.env.no_precip_roof)
-            .then(|| precip_matrix(cam_rel));
+            .then(|| self.shadows.precip.plan(cam_rel, scene.render_origin));
         ShadowPlan {
             precip,
             moon_shadows,
@@ -597,6 +597,7 @@ impl Renderer {
             self.shadows.cabin_motion.borrow_mut().update(scene, cabin);
         }
         let motion = self.shadows.cabin_motion.borrow();
+        let precip_box = sh.precip.and_then(RoofMap::drawn);
         let search = CasterSearch {
             scene,
             camera: f.camera,
@@ -616,7 +617,7 @@ impl Renderer {
                 sh.draw_shadows && sh.redraw_far,
                 sh.draw_shadows,
             ],
-            precip_box: sh.precip,
+            precip_box,
             lamp_shadows,
             lamp_union: LampShadow::union_sphere(lamp_shadows),
             still: &motion.still,
@@ -635,7 +636,7 @@ impl Renderer {
                 .unwrap_or(3.0),
         };
         let active = search.active;
-        if active.iter().any(|a| *a) || !lamp_shadows.is_empty() || sh.precip.is_some() {
+        if active.iter().any(|a| *a) || !lamp_shadows.is_empty() || precip_box.is_some() {
             let n = scene.instances.len();
             let parts = instance_parts(self.encoding_pool.as_ref(), n);
             let chunk = n.div_ceil(parts).div_ceil(CULL_BLOCK) * CULL_BLOCK;
