@@ -186,12 +186,6 @@ fn fs_copy(in: VsOut) -> @location(0) vec4<f32> {
 }
 
 @fragment
-fn fs_same(in: VsOut) -> @location(0) vec4<f32> {
-    // (already at the window's size: `fs_main` read nine texels to give this one back)
-    return vec4<f32>(textureLoad(t_src, vec2<i32>(in.clip.xy), 0).rgb, 1.0);
-}
-
-@fragment
 fn fs_panel(in: VsOut) -> @location(0) vec4<f32> {
     // Triple screen: one panel's picture 1:1 at its place in the window (src.z: its left
     // edge in window pixels).

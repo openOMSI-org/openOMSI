@@ -6,7 +6,6 @@ pub(crate) struct Upscale {
     pub upscale_pipeline: wgpu::RenderPipeline,
     pub fsr: Option<Fsr1>,
     pub copy_pipeline: wgpu::RenderPipeline,
-    pub same_pipeline: wgpu::RenderPipeline,
     pub panel_pipeline: wgpu::RenderPipeline,
     pub layout: wgpu::BindGroupLayout,
     pub buf: wgpu::Buffer,
@@ -27,7 +26,6 @@ impl Upscale {
             fsr_raw_bg: Default::default(),
             fsr_mip_bias_off: Default::default(),
             copy_pipeline: self.copy_pipeline,
-            same_pipeline: self.same_pipeline,
             panel_pipeline: self.panel_pipeline,
             upscale_layout: self.layout,
             upscale_buf: self.buf,
@@ -77,7 +75,6 @@ pub(crate) fn build(
     };
     let upscale_pipeline = upscale_pipeline_for(if light { "fs_bilinear" } else { "fs_main" });
     let copy_pipeline = upscale_pipeline_for("fs_copy");
-    let same_pipeline = upscale_pipeline_for("fs_same");
     // Keep the experimental shader off the default code path: some mobile/GL drivers
     // fail during shader compilation, even if a compiled pipeline is never drawn.
     let fsr = use_fsr1
@@ -89,7 +86,6 @@ pub(crate) fn build(
         upscale_pipeline,
         fsr,
         copy_pipeline,
-        same_pipeline,
         panel_pipeline,
         layout: upscale_layout,
         buf: upscale_buf,

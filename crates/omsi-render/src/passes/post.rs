@@ -494,14 +494,7 @@ impl Renderer {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            let same = (width, height) == (f.target.texture().width(), full_h)
-                && !f.vanilla_fxaa
-                && f.motion_blur <= 0.0;
-            pass.set_pipeline(if same {
-                &self.scale.same_pipeline
-            } else {
-                &self.scale.upscale_pipeline
-            });
+            pass.set_pipeline(&self.scale.upscale_pipeline);
             pass.set_bind_group(0, bg, &[]);
             pass.draw(0..3, 0..1);
             if !overlays.is_empty() {
