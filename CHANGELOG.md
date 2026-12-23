@@ -273,6 +273,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The app's shortcuts are on the launcher's Controls page** (#5092, #5094): *Controls →
   Keyboard → App shortcuts* lists the timetable window, *Give change* and all the others; a
   `give_change_…` entry added by name to the bus's keys works as well.
+- **The navigator and the information bar show a stop request on more buses**: on buses whose
+  scripts keep it under a name of their own (the Citaro C2 among them) the sign never came up.
 - **The MileZero volume slider in the game answers where it is drawn**, also with the interface moved to a
   part of the window.
 - **A crash no longer whitens the windscreen or bends the dashboard**: on buses whose windows are all
