@@ -641,6 +641,24 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     } else if (!thin && !glass) {
         rough = rough_aa(rough, n);
     }
+    // --- the sun and the moon: their shadow filter runs first, while few values are kept over it
+    let s = camera.sun_dir.xyz;
+    let nl = dot(n, s);
+    let beam = sun_beam_share();
+    var cloud = 1.0;
+    if (enh.lights.w > 0.0 && ((max(enh.sun.r, enh.sun.g) > 1e-5 && (nl > 0.0 || thin)) || beam < 0.999)) {
+        cloud = cloud_shadow_ratio(in.world);
+    }
+    var direct = vec3<f32>(0.0);
+    let sunlit = enh.lights.w > 0.0 && max(enh.sun.r, enh.sun.g) > 1e-5 && (nl > 0.0 || thin);
+    let em = enh.moon_light.rgb;
+    let nlm = dot(n, enh.moon.xyz);
+    let moonlit = max(em.r, em.g) > 1e-9 && (nlm > 0.0 || thin);
+    // (the maps are drawn along the sun or along the moon: one filter for both)
+    var soft = 1.0;
+    if ((sunlit && !(glass && nl > 0.0)) || (moonlit && enh.moon_light.w > 0.5)) {
+        soft = sun_shadow_soft(in.world, n, thin);
+    }
     // Apply the user control once to probe, local bounce and traced reflections.
     let env_share = select(1.0, camera.cam_pos.w, reflective_env || glass);
     var sf: Surface;
@@ -671,23 +689,6 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // so that the fallback can compile fs_enhanced too.
     let surface_rt = rt_at(in.clip.xy, in.world);
     // --- the sun
-    let s = camera.sun_dir.xyz;
-    let nl = dot(n, s);
-    let beam = sun_beam_share();
-    var cloud = 1.0;
-    if (enh.lights.w > 0.0 && ((max(enh.sun.r, enh.sun.g) > 1e-5 && (nl > 0.0 || thin)) || beam < 0.999)) {
-        cloud = cloud_shadow_ratio(in.world);
-    }
-    var direct = vec3<f32>(0.0);
-    let sunlit = enh.lights.w > 0.0 && max(enh.sun.r, enh.sun.g) > 1e-5 && (nl > 0.0 || thin);
-    let em = enh.moon_light.rgb;
-    let nlm = dot(n, enh.moon.xyz);
-    let moonlit = max(em.r, em.g) > 1e-9 && (nlm > 0.0 || thin);
-    // (the maps are drawn along the sun or along the moon: one filter for both)
-    var soft = 1.0;
-    if ((sunlit && !(glass && nl > 0.0)) || (moonlit && enh.moon_light.w > 0.5)) {
-        soft = sun_shadow_soft(in.world, n, thin);
-    }
     if (sunlit) {
         var shadow = 0.0;
         // (Enhanced+ without a traced shadow for the surface: the far map's as well, below -
