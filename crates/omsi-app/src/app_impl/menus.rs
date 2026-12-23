@@ -583,8 +583,7 @@ impl App {
                         4.0,
                     ));
                 } else {
-                    // (as the launcher's bus step: the manufacturer, then the type)
-                    self.open_list(crate::game_lists::ListKind::PlaceMaker);
+                    crate::game_lists::place_list::show(self);
                 }
             }
             "couple" => {

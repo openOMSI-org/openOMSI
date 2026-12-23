@@ -51,15 +51,51 @@ pub fn neighbours_for_distance(distance: f64) -> u8 {
     }
 }
 
-/// Is tile (tx, ty) within `neighbours` tiles of any centre, in every direction (the
-/// square OMSI 2 loads, not a circle)?
-pub fn in_neighbour_square(centers: &[DVec3], tx: i32, ty: i32, neighbours: u8) -> bool {
+/// The most tiles kept at once, however many centres there are: the 49 of the farthest view,
+/// and the row and column more that a camera standing in the next tile adds. The count was
+/// a centre's alone, so a free camera far from the bus doubled it and a LAN host kept 49 tiles
+/// for every player. Only the nine around each centre, the ground under it, go over this.
+pub const MOST_TILES: usize = 64;
+
+fn tile_of(c: &DVec3) -> (i32, i32) {
     let ts = tile_size();
-    let n = neighbours as i32;
-    centers.iter().any(|c| {
-        let (cx, cy) = ((c.x / ts).floor() as i32, (c.y / ts).floor() as i32);
-        (tx - cx).abs() <= n && (ty - cy).abs() <= n
-    })
+    ((c.x / ts).floor() as i32, (c.y / ts).floor() as i32)
+}
+
+/// Is tile (tx, ty) within its number of `neighbours` of any centre, in every direction (the
+/// square OMSI 2 loads, not a circle)?
+pub fn in_neighbour_square(centers: &[(i32, i32)], tx: i32, ty: i32, neighbours: &[u8]) -> bool {
+    centers
+        .iter()
+        .zip(neighbours)
+        .any(|((cx, cy), n)| (tx - cx).abs() <= *n as i32 && (ty - cy).abs() <= *n as i32)
+}
+
+/// How many tiles those squares are together.
+fn square_tiles(centers: &[(i32, i32)], neighbours: &[u8]) -> usize {
+    let mut all = hashbrown::HashSet::new();
+    for ((cx, cy), n) in centers.iter().zip(neighbours) {
+        let n = *n as i32;
+        all.extend((cx - n..=cx + n).flat_map(|x| (cy - n..=cy + n).map(move |y| (x, y))));
+    }
+    all.len()
+}
+
+/// The neighbours each centre gets of `level`: one for all of them, then a ring more in turn
+/// while the tiles stay within [`MOST_TILES`]. The camera and the bus come first in `centers`,
+/// so the others, which only need the ground for the traffic round them, give way.
+fn shared_neighbours(centers: &[(i32, i32)], level: u8) -> Vec<u8> {
+    let mut given = vec![1; centers.len()];
+    for n in 2..=level {
+        for i in 0..centers.len() {
+            // (centres in one tile are one: the second costs nothing)
+            let had = std::mem::replace(&mut given[i], n);
+            if had + 1 < n || square_tiles(centers, &given) > MOST_TILES {
+                given[i] = had;
+            }
+        }
+    }
+    given
 }
 
 /// One step of the dynamic neighbour count, with hysteresis: pressure (low frame rate
@@ -131,22 +167,23 @@ fn initial_stall_due(
 
 /// Loads the tiles around a few points as they move (the camera, and the player's bus,
 /// which must not lose the ground under it when the free camera flies off), like OMSI's
-/// tile streaming: the tiles within `load_radius` of any of them are read, tessellated and
+/// tile streaming: the neighbouring tiles of any of them are read, tessellated and
 /// placed on a worker thread (a few at a time, nearest first), put on the GPU a little each
-/// frame, and the tiles beyond `unload_radius` of all of them are taken away again, so the
+/// frame, and the tiles that are no neighbours any more are taken away again, so the
 /// memory a map needs is bounded by the view distance and not by the size of the map.
 pub struct Streamer {
     world: std::sync::Arc<crate::World>,
     tiles: Vec<(i32, i32, PathBuf)>,
     /// Indices into `tiles`, including duplicate coordinates, in map-file order.
     tile_lookup: hashbrown::HashMap<(i32, i32), Vec<usize>>,
-    pub load_radius: f64,
-    pub unload_radius: f64,
     /// Neighbouring tiles kept now (1..=3, see `neighbours_for_distance`), the most the
     /// view distance allows, and whether the minimum (1, nine tiles) is forced.
     neighbours: u8,
     max_neighbours: u8,
     force_minimum: bool,
+    /// The centres' tiles, the neighbours each gets (see `shared_neighbours`) and the level
+    /// they were worked out for.
+    around: (Vec<(i32, i32)>, Vec<u8>, u8),
     pressure_since: Option<std::time::Instant>,
     relief_since: Option<std::time::Instant>,
     level_changed: std::time::Instant,
@@ -193,6 +230,8 @@ pub struct Streamer {
     lists_due: Option<std::time::Instant>,
     /// Loaded tiles to be read again (see `reload`).
     stale: hashbrown::HashSet<(i32, i32)>,
+    /// When it last looked for tiles to load and to take away; `None`: look now.
+    looked: Option<std::time::Instant>,
 }
 
 /// How long the lists of the world (`World::refresh_tile_lists`) may leave out tiles that
@@ -200,14 +239,38 @@ pub struct Streamer {
 /// Berlin-Spandau, and while driving a tile came in every few frames.
 const LISTS_AFTER_LOADS: std::time::Duration = std::time::Duration::from_millis(400);
 
+/// How often the streamer looks for tiles to load or to take away while none comes or goes.
+const LOOK_EVERY: std::time::Duration = std::time::Duration::from_millis(100);
+
+/// What a tile this close to the edge of the load radius (m) may take of one frame: it is
+/// barely in view, and the bus needs seconds to come any nearer.
+const EDGE: f64 = 150.0;
+const EDGE_BUDGET: std::time::Duration = std::time::Duration::from_millis(2);
+
+/// The share of a frame for a tile at `distance`, `waiting` tiles in the queue with it.
+fn upload_budget(
+    budget: std::time::Duration,
+    distance: f64,
+    load_radius: f64,
+    waiting: usize,
+) -> std::time::Duration {
+    // (more than a batch waiting: they come in faster than they go up)
+    if distance > load_radius - EDGE && waiting <= BATCH {
+        budget.min(EDGE_BUDGET)
+    } else {
+        budget
+    }
+}
+
+/// Tiles the worker prepares at a time while the game runs.
+const BATCH: usize = 3;
+
 impl Streamer {
-    /// Start streaming around `centers`: the tiles within `initial_radius` of them form the
-    /// first area, which is what the loading screen waits for.
+    /// Start streaming around `centers`: the neighbouring tiles of them form the first area, which is what the loading screen waits for.
     pub fn new(
         world: std::sync::Arc<crate::World>,
         centers: &[DVec3],
         load_radius: f64,
-        initial_radius: f64,
         force_minimum: bool,
         relieve: fn(),
     ) -> Streamer {
@@ -222,8 +285,6 @@ impl Streamer {
             world,
             tiles,
             tile_lookup,
-            load_radius,
-            unload_radius: load_radius + tile_size() * 1.5,
             neighbours: if force_minimum {
                 1
             } else {
@@ -231,6 +292,7 @@ impl Streamer {
             },
             max_neighbours: neighbours_for_distance(load_radius),
             force_minimum,
+            around: Default::default(),
             pressure_since: None,
             relief_since: None,
             level_changed: std::time::Instant::now(),
@@ -261,12 +323,13 @@ impl Streamer {
             relieve,
             lists_due: None,
             stale: Default::default(),
+            looked: None,
         };
-        let _ = initial_radius;
+        s.look_around(centers);
         let first: hashbrown::HashSet<(i32, i32)> = s
             .tiles
             .iter()
-            .filter(|t| in_neighbour_square(centers, t.0, t.1, s.neighbours))
+            .filter(|t| in_neighbour_square(&s.around.0, t.0, t.1, &s.around.1))
             .map(|t| (t.0, t.1))
             .collect();
         log::info!(
@@ -276,7 +339,7 @@ impl Streamer {
             centers.len(),
             s.tiles
                 .iter()
-                .filter(|t| in_neighbour_square(centers, t.0, t.1, s.neighbours))
+                .filter(|t| in_neighbour_square(&s.around.0, t.0, t.1, &s.around.1))
                 .count(),
             first.len()
         );
@@ -314,6 +377,7 @@ impl Streamer {
                 self.world.loaded_tiles()
             }
         };
+        self.looked = None;
         for k in &keys {
             self.failed.remove(k);
             if !self.requested.contains(k) {
@@ -342,7 +406,7 @@ impl Streamer {
         )
         .into_iter()
         .map(|i| &self.tiles[i])
-        .filter(|t| in_neighbour_square(centers, t.0, t.1, self.neighbours))
+        .filter(|t| in_neighbour_square(&self.around.0, t.0, t.1, &self.around.1))
         .collect();
         // (the area the parked cars of the options' cap are spread over)
         self.world.set_parked_area(in_range.len());
@@ -357,6 +421,22 @@ impl Streamer {
             .collect();
         out.sort_by(|a, b| a.0.total_cmp(&b.0));
         out
+    }
+
+    /// Work the neighbours out again when a centre went to another tile or the level changed.
+    fn look_around(&mut self, centers: &[DVec3]) {
+        let at = || centers.iter().map(tile_of);
+        if self.around.2 != self.neighbours || !self.around.0.iter().copied().eq(at()) {
+            let at: Vec<_> = at().collect();
+            let given = shared_neighbours(&at, self.neighbours);
+            self.around = (at, given, self.neighbours);
+            self.looked = None;
+        }
+    }
+
+    /// Where the square of tiles ends ahead (m); nine tiles have no edge that is far enough.
+    fn edge(&self) -> f64 {
+        self.neighbours.max(2) as f64 * tile_size()
     }
 
     /// Neighbouring tiles kept now (1..=3); nine, 25 or 49 tiles a centre.
@@ -388,8 +468,10 @@ impl Streamer {
         } else {
             60.0
         };
-        let pressure = fps < 30.0 || vram_share.is_some_and(|v| v > 0.92);
-        let relief = fps > 55.0 && vram_share.is_none_or(|v| v < 0.75);
+        // (OMSI 2 takes tiles away under 15 fps and adds them over 20 unless told otherwise; the
+        // gap is wider here, as each step is up to 24 tiles, and a game held to 30 fps is not slow)
+        let pressure = fps < 25.0 || vram_share.is_some_and(|v| v > 0.92);
+        let relief = fps > 40.0 && vram_share.is_none_or(|v| v < 0.75);
         if pressure {
             self.pressure_since.get_or_insert(now);
             self.relief_since = None;
@@ -443,8 +525,10 @@ impl Streamer {
     ) -> bool {
         let mut changed = false;
         let first_area = self.initial.is_some();
+        self.look_around(centers);
         while let Ok((asked, prepared, stats, secs)) = self.rx.try_recv() {
             self.inflight = false;
+            self.looked = None;
             if let Some((keys, started)) = self.inflight_batch.take() {
                 let elapsed = started.elapsed().as_secs_f64();
                 if elapsed >= 2.0 {
@@ -490,9 +574,15 @@ impl Streamer {
         let t0 = std::time::Instant::now();
         let mut uploaded = 0usize;
         let mut freed_types = false;
-        let deadline = t0 + budget;
+        *self.world.incoming_tile.lock() = None;
         while let Some(mut p) = self.queue.pop_front() {
             let key = p.key();
+            let distance = Self::nearest(centers, key.0, key.1);
+            let share = if first_area {
+                budget
+            } else {
+                upload_budget(budget, distance, self.edge(), self.queue.len() + 1)
+            };
             let initial = self
                 .initial
                 .as_ref()
@@ -501,7 +591,7 @@ impl Streamer {
             if initial && self.initial_upload.as_ref().map(|(k, _)| *k) != Some(key) {
                 self.initial_upload = Some((key, std::time::Instant::now()));
             }
-            if !initial && !in_neighbour_square(centers, key.0, key.1, self.neighbours) {
+            if !initial && !in_neighbour_square(&self.around.0, key.0, key.1, &self.around.1) {
                 // gone out of range while it was being prepared: what it already holds on
                 // the GPU goes back with it
                 self.requested.remove(&key);
@@ -509,24 +599,24 @@ impl Streamer {
                 changed = true;
                 continue;
             }
+            if uploaded > 0 && t0.elapsed() >= share {
+                self.queue.push_front(p);
+                break;
+            }
             let t = std::time::Instant::now();
             // its new textures and object types first, then the tile itself, a little a frame
             let ready = self
                 .world
-                .upload_step(renderer, scene, &mut p, Some(deadline))
+                .upload_step(renderer, scene, &mut p, Some(t0 + share))
                 && self
                     .world
-                    .place_step(renderer, scene, &mut p, Some(deadline));
+                    .place_step(renderer, scene, &mut p, Some(t0 + share));
             let ms = t.elapsed().as_secs_f64() * 1000.0;
-            if self
-                .initial
-                .as_ref()
-                .map(|(_, done)| *done > 0)
-                .unwrap_or(true)
-            {
+            if !first_area {
                 self.worst_upload_ms = self.worst_upload_ms.max(ms);
             }
             if !ready {
+                *self.world.incoming_tile.lock() = Some(key);
                 self.queue.push_front(p);
                 break;
             }
@@ -566,11 +656,11 @@ impl Streamer {
             }
             changed = true;
             uploaded += 1;
-            if t0.elapsed() >= budget {
-                break;
-            }
         }
         let t_upload = t0.elapsed();
+        let look = self.initial.is_some()
+            || changed
+            || self.looked.is_none_or(|t| t.elapsed() >= LOOK_EVERY);
         let mut unloaded = 0usize;
         if self
             .initial
@@ -591,9 +681,9 @@ impl Streamer {
         // as fit in the budget (at least one a frame): a camera jump across a big map had
         // 42 tiles taken away in one frame of 400 ms. Unloading gets its own share of the
         // budget, so that a busy upload queue cannot hold the memory of the old area.
-        if self.initial.is_none() {
+        if self.initial.is_none() && look {
             let now = std::time::Instant::now();
-            let unload_deadline = deadline.max(now + budget / 2);
+            let unload_deadline = now + budget / 2;
             let loaded = self.world.loaded_tiles();
             if !self.stale.is_empty() {
                 let now_loaded: hashbrown::HashSet<(i32, i32)> = loaded.iter().copied().collect();
@@ -604,7 +694,7 @@ impl Streamer {
                 .filter(|k| !self.requested.contains(k))
                 .map(|k| (Self::nearest(centers, k.0, k.1), k))
                 .filter(|(_, k)| {
-                    !in_neighbour_square(centers, k.0, k.1, self.neighbours)
+                    !in_neighbour_square(&self.around.0, k.0, k.1, &self.around.1)
                         || self.stale.contains(k)
                 })
                 .collect();
@@ -637,9 +727,15 @@ impl Streamer {
         if changed {
             self.lists_due.get_or_insert_with(std::time::Instant::now);
         }
+        // (at most as long again while tiles are going up: not in the same frame)
+        let wait = if t_upload.as_millis() == 0 {
+            LISTS_AFTER_LOADS
+        } else {
+            LISTS_AFTER_LOADS * 2
+        };
         let lists_now = self
             .lists_due
-            .is_some_and(|t| unloaded > 0 || first_area || t.elapsed() >= LISTS_AFTER_LOADS);
+            .is_some_and(|t| unloaded > 0 || first_area || t.elapsed() >= wait);
         if lists_now {
             self.lists_due = None;
             self.world.refresh_tile_lists();
@@ -682,7 +778,7 @@ impl Streamer {
             }
         }
         let total = t0.elapsed();
-        if self.initial.is_none() && total.as_secs_f64() * 1000.0 > 16.0 {
+        if !first_area && total.as_secs_f64() * 1000.0 > 16.0 {
             self.slow_frames += 1;
             if omsi_cfg::flags::OMSI_PROFILE.is_set() {
                 log::info!(
@@ -694,7 +790,7 @@ impl Streamer {
                 );
             }
         }
-        if self.initial.is_none() {
+        if !first_area {
             self.worst_frame_ms = self.worst_frame_ms.max(total.as_secs_f64() * 1000.0);
         }
 
@@ -757,12 +853,17 @@ impl Streamer {
             }
         }
 
-        if !self.inflight {
+        self.looked = match (look, changed) {
+            (_, true) => None,
+            (true, false) => Some(std::time::Instant::now()),
+            (false, false) => self.looked,
+        };
+        if !self.inflight && look {
             let missing = self.missing(centers);
             if !missing.is_empty() {
                 // the first area in bigger bites (the loading screen shows the progress),
                 // then a few tiles at a time
-                let n = if self.initial.is_some() { 6 } else { 3 };
+                let n = if self.initial.is_some() { 6 } else { BATCH };
                 let batch: Vec<(i32, i32, PathBuf)> =
                     missing.into_iter().take(n).map(|(_, t)| t).collect();
                 let keys: Vec<(i32, i32)> = batch.iter().map(|t| (t.0, t.1)).collect();
@@ -824,14 +925,34 @@ mod tests {
         assert_eq!(neighbours_for_distance(300.0), 1);
         assert_eq!(neighbours_for_distance(600.0), 2);
         assert_eq!(neighbours_for_distance(1200.0), 3);
-        let c = [DVec3::new(150.0, 150.0, 0.0)];
+        let c = [tile_of(&DVec3::new(150.0, 150.0, 0.0))];
         for (n, want) in [(1u8, 9usize), (2, 25), (3, 49)] {
             let got = (-4..=4)
                 .flat_map(|x| (-4..=4).map(move |y| (x, y)))
-                .filter(|(x, y)| in_neighbour_square(&c, *x, *y, n))
+                .filter(|(x, y)| in_neighbour_square(&c, *x, *y, &[n]))
                 .count();
             assert_eq!(got, want, "{n} neighbours");
         }
+    }
+
+    #[test]
+    fn however_many_centres_the_tiles_stay_within_the_limit() {
+        let tiles = |c: &[(i32, i32)], level| {
+            let given = shared_neighbours(c, level);
+            (square_tiles(c, &given), given)
+        };
+        assert_eq!(tiles(&[(0, 0)], 3), (49, vec![3]));
+        // the camera beside the bus, over a tile's corner
+        assert_eq!(tiles(&[(0, 0), (1, 1)], 3), (62, vec![3, 3]));
+        assert_eq!(tiles(&[(0, 0), (0, 0)], 1), (9, vec![1, 1]));
+        // it flew off: 98 without the limit
+        assert_eq!(tiles(&[(0, 0), (50, 0)], 3), (50, vec![2, 2]));
+        // a LAN host's camera and bus, and three players elsewhere: 196 without it
+        let lan = [(0, 0), (0, 0), (50, 0), (0, 50), (50, 50)];
+        assert_eq!(tiles(&lan, 3), (52, vec![2, 2, 1, 1, 1]));
+        // the ground under each is never given up
+        let many: Vec<_> = (0..9).map(|i| (i * 10, 0)).collect();
+        assert_eq!(tiles(&many, 3), (81, vec![1; 9]));
     }
 
     #[test]
@@ -847,6 +968,16 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn only_a_tile_at_the_edge_of_the_view_gets_the_small_share() {
+        let full = std::time::Duration::from_millis(6);
+        assert_eq!(upload_budget(full, 1190.0, 1200.0, 1), EDGE_BUDGET);
+        assert_eq!(upload_budget(full, 900.0, 1200.0, 1), full);
+        assert_eq!(upload_budget(full, 1190.0, 1200.0, BATCH + 1), full);
+        let small = std::time::Duration::from_millis(1);
+        assert_eq!(upload_budget(small, 1190.0, 1200.0, 1), small);
+    }
 
     #[test]
     fn first_area_stall_log_is_delayed_and_rate_limited() {

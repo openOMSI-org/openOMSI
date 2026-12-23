@@ -528,3 +528,93 @@ fn walker_pose_follows_moving_bus() {
     assert_eq!(pose.z, 1.25);
     assert!(pose.aboard.is_none());
 }
+
+fn tick_app(app: &mut crate::App, dt: f32) {
+    super::tick(&mut OnFootCx::of(&mut app.parts()), dt);
+}
+
+fn walking_app(f: OnFoot) -> crate::App {
+    use clap::Parser;
+    let mut app = crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
+    app.view = "foot".into();
+    app.paused = false;
+    app.session.on_foot = Some(f);
+    app
+}
+
+#[test]
+fn the_keys_walk_and_turn_the_walker() {
+    let mut app = walking_app(walker());
+    app.input
+        .keys
+        .extend([KeyCode::KeyW, KeyCode::ArrowRight, KeyCode::ArrowUp]);
+    for _ in 0..10 {
+        tick_app(&mut app, 0.1);
+    }
+    let f = app.session.on_foot.as_ref().unwrap();
+    assert!((f.yaw - 90.0).abs() < 0.01, "{}", f.yaw);
+    assert!((f.pitch - 60.0).abs() < 0.01, "{}", f.pitch);
+    assert!((f.heading - 90.0).abs() < 25.0, "{}", f.heading);
+    assert!(
+        f.pos.x > 0.3 && f.pos.y > 0.3 && f.pos.z == 0.0,
+        "{}",
+        f.pos
+    );
+    let at = f.pos;
+
+    app.paused = true;
+    tick_app(&mut app, 0.1);
+    assert_eq!(app.session.on_foot.as_ref().unwrap().pos, at, "paused");
+    app.paused = false;
+    app.session.on_foot.as_mut().unwrap().cam = FootCam::Free;
+    tick_app(&mut app, 0.1);
+    assert_eq!(
+        app.session.on_foot.as_ref().unwrap().pos,
+        at,
+        "the camera flies"
+    );
+}
+
+#[test]
+fn a_jump_comes_down_again() {
+    let mut app = walking_app(OnFoot {
+        vz: 3.0,
+        ..walker()
+    });
+    tick_app(&mut app, 0.1);
+    assert!(app.session.on_foot.as_ref().unwrap().lift > 0.1);
+    for _ in 0..10 {
+        tick_app(&mut app, 0.1);
+    }
+    let f = app.session.on_foot.as_ref().unwrap();
+    assert_eq!((f.lift, f.vz), (0.0, 0.0));
+}
+
+/// A step taken by itself ends where it leads, and at a driver's place at the wheel the
+/// frame after.
+#[test]
+fn a_step_to_the_wheel_ends_at_the_wheel() {
+    let mut app = walking_app(OnFoot {
+        transit: Some(Transit {
+            then: Then::Wheel,
+            ..Transit::walk(DVec3::ZERO, DVec3::new(0.0, 1.0, 0.5), None)
+        }),
+        ..walker()
+    });
+    app.input.keys.insert(KeyCode::KeyS);
+    app.player = Some(crate::spawn::test_player(
+        crate::schedule::tests::script_test_vehicle("", "", ""),
+        vec![],
+    ));
+    tick_app(&mut app, 0.1);
+    let f = app.session.on_foot.as_ref().unwrap();
+    assert!(f.pos.y > 0.0 && f.pos.y < 1.0 && f.transit.is_some());
+    app.input.keys.clear();
+    tick_app(&mut app, 60.0);
+    let f = app.session.on_foot.as_ref().unwrap();
+    assert_eq!(f.pos, DVec3::new(0.0, 1.0, 0.5));
+    assert!(f.transit.is_none() && f.arrive == Some(Then::Wheel));
+    tick_app(&mut app, 0.1);
+    assert!(app.session.on_foot.is_none());
+    assert_eq!(app.view, "driver");
+}

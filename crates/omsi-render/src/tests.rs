@@ -1253,7 +1253,7 @@ fn terrain_paint_fast_path_preserves_composition() {
                 fn pass(renderer: &mut Renderer, target: u8) -> &mut PassPipelines {
                     match target {
                         0 => renderer.hdr_pass.as_mut().unwrap(),
-                        2 => renderer.reflection_pass.as_mut().unwrap(),
+                        2 => renderer.reflection_pass.as_mut().unwrap().made_mut(),
                         _ => &mut renderer.pass,
                     }
                 }
@@ -2169,8 +2169,10 @@ fn flares_show_through_the_glass_of_the_vehicle_the_camera_is_in() {
 // (the rest of the renderer's tests, in a file of their own for the size budget)
 mod bundles;
 mod coplanar;
+mod dry_shading;
 mod fog;
 mod fsr;
+mod glare_sight;
 mod instance_layout;
 mod lamp_shadows;
 mod late_motion;
@@ -2189,6 +2191,7 @@ mod rebuild;
 mod snow_track_field;
 mod sun_glow;
 mod transparency;
+mod tree_crowns;
 mod vanilla_lighting;
 
 mod xr_culling;

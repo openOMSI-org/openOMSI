@@ -3362,7 +3362,7 @@
 "Scan a QR code from another phone instead": "สแกนคิวอาร์โค้ดจากโทรศัพท์เครื่องอื่นแทน"
 
 "Lower texture quality to save video memory": "ลดคุณภาพเท็กซ์เจอร์เพื่อประหยัดหน่วยความจำวิดีโอ"
-"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "เปิด: เมื่อการ์ดจอมีหน่วยความจำไม่พอ เท็กซ์เจอร์จะถูกทำให้เบลอลงเพื่อเพิ่มพื้นที่ การเปิดอาจช่วยไม่ให้หน่วยความจำวิดีโอหมดบนการ์ดจอขนาดเล็ก แลกกับเท็กซ์เจอร์ที่เบลอ ปิด: เท็กซ์เจอร์คงคุณภาพเต็มเสมอ"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures near you always keep their full quality; only those far away are made smaller when the card is full.": "เปิด: เมื่อการ์ดจอมีหน่วยความจำไม่พอ เท็กซ์เจอร์จะถูกทำให้เบลอลงเพื่อเพิ่มพื้นที่ การเปิดอาจช่วยไม่ให้หน่วยความจำวิดีโอหมดบนการ์ดจอขนาดเล็ก แลกกับเท็กซ์เจอร์ที่เบลอ ปิด: เท็กซ์เจอร์ที่อยู่ใกล้คงคุณภาพเต็มเสมอ เฉพาะที่อยู่ไกลจะถูกลดขนาดเมื่อหน่วยความจำการ์ดเต็ม"
 "Community photo by: \"{author}\"": "ภาพจากชุมชนโดย: “{author}”"
 "Passenger compartment to 20 °C": "ห้องผู้โดยสารเป็น 20 °C"
 "Wave to other drivers": "โบกมือให้คนขับคนอื่น"

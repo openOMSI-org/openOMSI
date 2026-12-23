@@ -18,6 +18,7 @@ struct Slot {
     path: PathBuf,
     /// When the cache was last written (or opened): see `get`.
     written: Instant,
+    checkpoint: Duration,
     /// Digest of what the file holds, as read at `open` or as last written by this run. `save`
     /// writes when the driver's data differs from it - not when only its size does, which says
     /// nothing: a recompiled pipeline can change a blob and leave its length alone.
@@ -26,6 +27,9 @@ struct Slot {
 
 /// How often the cache is written while pipelines are being made (see `get`).
 const CHECKPOINT: Duration = Duration::from_secs(2);
+/// The same once the renderer stands: the later sets are made beside the running game, and each
+/// write is the whole cache, tens of MB.
+const LATER_CHECKPOINT: Duration = Duration::from_secs(15);
 
 /// The cache of the device last opened (one game renderer at a time; a device opened again after
 /// a fallback, or a second renderer, replaces it - the other one's pipelines are made without).
@@ -93,6 +97,7 @@ pub(crate) fn open(device: &wgpu::Device, info: &wgpu::AdapterInfo) {
         cache,
         path,
         written: Instant::now(),
+        checkpoint: CHECKPOINT,
         on_disk,
     });
 }
@@ -106,10 +111,8 @@ pub(crate) fn get(device: &wgpu::Device) -> Option<wgpu::PipelineCache> {
     let mut slot = SLOT.lock().unwrap_or_else(|e| e.into_inner());
     let s = slot.as_mut().filter(|s| &s.device == device)?;
     let cache = s.cache.clone();
-    if s.written.elapsed() >= CHECKPOINT {
-        s.written = Instant::now();
-        drop(slot);
-        save();
+    if s.written.elapsed() >= s.checkpoint {
+        write(s);
     }
     Some(cache)
 }
@@ -119,6 +122,11 @@ pub(crate) fn get(device: &wgpu::Device) -> Option<wgpu::PipelineCache> {
 pub fn save() {
     let mut slot = SLOT.lock().unwrap_or_else(|e| e.into_inner());
     let Some(s) = slot.as_mut() else { return };
+    s.checkpoint = LATER_CHECKPOINT;
+    write(s);
+}
+
+fn write(s: &mut Slot) {
     s.written = Instant::now();
     let Some(data) = s.cache.get_data() else {
         return;

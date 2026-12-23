@@ -3,6 +3,30 @@
 
 use crate::*;
 
+impl Scene {
+    /// The textures of what is drawn within `radius` metres of any of `centers`.
+    pub fn textures_within(
+        &self,
+        centers: &[glam::DVec3],
+        radius: f64,
+    ) -> hashbrown::HashSet<TextureId> {
+        self.instances
+            .iter()
+            .filter(|i| {
+                let reach = radius + f64::from(i.object_radius);
+                (i.visible || i.mirror_only)
+                    && centers
+                        .iter()
+                        .any(|c| c.distance_squared(i.origin) < reach * reach)
+            })
+            .flat_map(|i| &i.materials)
+            .filter_map(|m| self.materials.get(*m))
+            .flat_map(|m| m.textures())
+            .flatten()
+            .collect()
+    }
+}
+
 impl Renderer {
     pub fn new_scene(&self) -> Scene {
         static SERIAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
@@ -73,6 +97,7 @@ impl Renderer {
             last_grid: Vec::new(),
             grid_scratch: Vec::new(),
             grid_filled: Vec::new(),
+            grid_lights: Vec::new(),
             grid_sent: Vec::new(),
             grid_counts: Vec::new(),
             grid_strength: Vec::new(),
@@ -118,6 +143,29 @@ impl Renderer {
         transform: Mat4,
         materials: Vec<MaterialId>,
     ) -> usize {
+        self.push_instance(scene, mesh, origin, transform, materials, false)
+    }
+
+    pub fn add_surface_instance(
+        &self,
+        scene: &mut Scene,
+        mesh: MeshId,
+        origin: DVec3,
+        transform: Mat4,
+        materials: Vec<MaterialId>,
+    ) -> usize {
+        self.push_instance(scene, mesh, origin, transform, materials, true)
+    }
+
+    fn push_instance(
+        &self,
+        scene: &mut Scene,
+        mesh: MeshId,
+        origin: DVec3,
+        transform: Mat4,
+        materials: Vec<MaterialId>,
+        surface: bool,
+    ) -> usize {
         let slots = scene.meshes[mesh]
             .ranges
             .iter()
@@ -130,6 +178,7 @@ impl Renderer {
         let key = crate::frame_plan::origin_key(origin);
         let alpha: Vec<_> = materials
             .iter()
+            .filter(|_| !surface)
             .map(|&id| {
                 scene
                     .materials
@@ -166,10 +215,10 @@ impl Renderer {
             interior_lamps: 0,
             base: 0,
             bounds: InstanceBounds::default(),
-            surface: false,
+            surface,
             presurface: false,
             render_phase: RenderPhase::Normal,
-            surface_bias: false,
+            surface_bias: surface,
             blend_sort_origin: None,
             lod: (0.0, f32::MAX),
             blob: false,
@@ -182,83 +231,7 @@ impl Renderer {
             mirror_only: false,
             omsi_caster: false,
             ordered: false,
-            casts_shadow: true,
-            shadow_owner: None,
-            roof: None,
-            roof_snow: None,
-        });
-        let idx = scene.instances.len() - 1;
-        if scene.bounds_known.get(mesh).copied().unwrap_or(false) {
-            scene.bounds_users.push(idx);
-        }
-        scene.update_active_film(idx);
-        idx
-    }
-
-    pub fn add_surface_instance(
-        &self,
-        scene: &mut Scene,
-        mesh: MeshId,
-        origin: DVec3,
-        transform: Mat4,
-        materials: Vec<MaterialId>,
-    ) -> usize {
-        let slots = scene.meshes[mesh]
-            .ranges
-            .iter()
-            .map(|r| r.2)
-            .max()
-            .map(|m| m as usize + 1)
-            .unwrap_or(1);
-        let draw_order = scene.next_instance_order;
-        scene.next_instance_order += 1;
-        let key = crate::frame_plan::origin_key(origin);
-        let (slot_levels, slot_depth_caps, slot_depth_floors) =
-            scene.object_run.levels_for_materials_with_depth_planes(
-                key,
-                draw_order,
-                mesh,
-                transform,
-                &scene.meshes[mesh].flats,
-                slots,
-                &[],
-                &scene.meshes[mesh].depth_normals,
-            );
-        scene.instances.push(Instance {
-            draw_order,
-            slot_levels,
-            slot_depth_floors,
-            slot_depth_caps,
-            mesh,
-            transform,
-            origin,
-            materials,
-            slot_alpha: vec![1.0; slots],
-            slot_light: vec![1.0; slots],
-            slot_night: vec![1.0; slots],
-            visible: true,
-            slot_uv: vec![[0.0; 2]; slots],
-            interior: 0.0,
-            interior_lamps: 0,
-            base: 0,
-            bounds: InstanceBounds::default(),
-            surface: true,
-            presurface: false,
-            render_phase: RenderPhase::Normal,
-            surface_bias: true,
-            blend_sort_origin: None,
-            lod: (0.0, f32::MAX),
-            blob: false,
-            ground_layer: false,
-            decal: false,
-            object_radius: 0.0,
-            detail: 1.0,
-            any_distance: false,
-            near_only: None,
-            mirror_only: false,
-            omsi_caster: false,
-            ordered: false,
-            casts_shadow: false,
+            casts_shadow: !surface,
             shadow_owner: None,
             roof: None,
             roof_snow: None,

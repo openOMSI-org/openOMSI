@@ -14,6 +14,11 @@ const TRAFFIC_CURVE_OPTIONS: [(&str, &str); 13] = [
     ("300", "300%"),
 ];
 
+const TOUCH_DOOR_OPTIONS: [(&str, &str); 2] = [
+    ("standard", "Standard (physical doors)"),
+    ("direct", "Direct OMSI triggers"),
+];
+
 pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
     match key {
         "cloud_quality" => vec![("high", "High"), ("low", "Low")],
@@ -30,6 +35,7 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("far", "Far"),
             ("farthest", "Farthest"),
         ],
+        "touch_door_mode" => TOUCH_DOOR_OPTIONS.to_vec(),
         "graphics" => vec![
             ("vanilla", "Vanilla (as OMSI 2)"),
             ("vanilla_plus", "Vanilla+"),
@@ -190,6 +196,7 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
         ],
         "navigator_corner" => vec![
             ("top-left", "Top left"),
+            ("top-center", "Centre"),
             ("top-right", "Top right"),
             ("bottom-left", "Bottom left"),
             ("bottom-right", "Bottom right"),

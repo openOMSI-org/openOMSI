@@ -3653,7 +3653,7 @@
 "Scan a QR code from another phone instead": "Замест гэтага адсканаваць QR-код з іншага тэлефона"
 
 "Lower texture quality to save video memory": "Зніжаць якасць тэкстур дзеля эканоміі відэапамяці"
-"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Укл.: калі відэакарце не хапае памяці, тэкстуры становяцца больш размытымі, каб вызваліць месца. Уключэнне можа ўберагчы слабыя відэакарты ад недахопу відэапамяці коштам размытых тэкстур. Выкл.: тэкстуры заўсёды захоўваюць поўную якасць."
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures near you always keep their full quality; only those far away are made smaller when the card is full.": "Укл.: калі відэакарце не хапае памяці, тэкстуры становяцца больш размытымі, каб вызваліць месца. Уключэнне можа ўберагчы слабыя відэакарты ад недахопу відэапамяці коштам размытых тэкстур. Выкл.: тэкстуры побач з вамі заўсёды захоўваюць поўную якасць; калі відэакарта запоўнена, памяншаюцца толькі далёкія."
 "Community photo by: \"{author}\"": "Фота супольнасці: «{author}»"
 "Passenger compartment to 20 °C": "Салон да 20 °C"
 "Wave to other drivers": "Памахаць іншым кіроўцам"

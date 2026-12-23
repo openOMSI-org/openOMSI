@@ -147,42 +147,7 @@ impl App {
         if self.perf.total_frames > 60 {
             if raw_dt > 0.05 {
                 self.perf.spikes += 1;
-                // a player's log says where a slow frame went too, at most every 10 s
-                let due = self
-                    .perf
-                    .stutter_logged
-                    .is_none_or(|t| t.elapsed().as_secs() >= 10);
-                if profiling || due {
-                    self.perf.stutter_logged = Some(Instant::now());
-                    // where the slow frame went: the stages that took more than 2 ms,
-                    // and what no stage accounts for (waiting for the window, the
-                    // system, other processes)
-                    let mut parts: Vec<(&'static str, f64)> = self
-                        .perf
-                        .profile
-                        .iter()
-                        .map(|(k, v)| (k.name(), v - self.perf.profile_prev.get(k)))
-                        .collect();
-                    let staged: f64 = parts
-                        .iter()
-                        .filter(|(k, _)| !k.contains('.'))
-                        .map(|p| p.1)
-                        .sum();
-                    parts.retain(|p| p.1 > 0.002);
-                    parts.sort_by(|a, b| b.1.total_cmp(&a.1));
-                    let list: Vec<String> = parts
-                        .iter()
-                        .map(|(k, v)| format!("{k} {:.0}", v * 1000.0))
-                        .collect();
-                    log::info!(
-                        "stutter: frame {} took {:.0} ms ({}; outside the stages {:.0} ms; view {})",
-                        self.perf.total_frames,
-                        raw_dt * 1000.0,
-                        list.join(", "),
-                        (raw_dt as f64 - staged).max(0.0) * 1000.0,
-                        self.view
-                    );
-                }
+                self.log_stutter(raw_dt, profiling);
             }
             self.perf.worst_ms = self.perf.worst_ms.max(raw_dt * 1000.0);
             // Reduce resolution only when slow frames spend substantial time waiting
@@ -197,162 +162,204 @@ impl App {
             self.perf.governor.0 += raw_dt;
             self.perf.governor.1 += 1;
             if self.perf.governor.0 >= 5.0 {
-                let fps = self.perf.governor.1 as f32 / self.perf.governor.0;
-                let wait_share = self.perf.governor.2 / self.perf.governor.0;
-                self.perf.governor = (0.0, 0, 0.0);
-                // (once two readings fall short of the limit, they stay so for the drive)
-                if self.perf.under_limit < 2 {
-                    // (the limit `frame_pace` keeps to)
-                    let limit = if self.optimiser_holds_frame_rate() {
-                        0
+                self.governor_reading();
+            }
+        }
+        // every frame: a stutter's stages are this frame's, with or without profiling
+        self.perf.profile_prev.clone_from(&self.perf.profile);
+        let dt = self.perf.steady.step(raw_dt.min(0.1) as f64) as f32;
+        self.last = now;
+        Some(FrameTime { now, raw_dt, dt })
+    }
+
+    fn log_stutter(&mut self, raw_dt: f32, profiling: bool) {
+        // a player's log says where a slow frame went too, at most every 10 s
+        let due = self
+            .perf
+            .stutter_logged
+            .is_none_or(|t| t.elapsed().as_secs() >= 10);
+        if profiling || due {
+            self.perf.stutter_logged = Some(Instant::now());
+            // where the slow frame went: the stages that took more than 2 ms,
+            // and what no stage accounts for (waiting for the window, the
+            // system, other processes)
+            let mut parts: Vec<(&'static str, f64)> = self
+                .perf
+                .profile
+                .iter()
+                .map(|(k, v)| (k.name(), v - self.perf.profile_prev.get(k)))
+                .collect();
+            let staged: f64 = parts
+                .iter()
+                .filter(|(k, _)| !k.contains('.'))
+                .map(|p| p.1)
+                .sum();
+            parts.retain(|p| p.1 > 0.002);
+            parts.sort_by(|a, b| b.1.total_cmp(&a.1));
+            let list: Vec<String> = parts
+                .iter()
+                .map(|(k, v)| format!("{k} {:.0}", v * 1000.0))
+                .collect();
+            log::info!(
+                "stutter: frame {} took {:.0} ms ({}; outside the stages {:.0} ms; view {})",
+                self.perf.total_frames,
+                raw_dt * 1000.0,
+                list.join(", "),
+                (raw_dt as f64 - staged).max(0.0) * 1000.0,
+                self.view
+            );
+        }
+    }
+
+    /// Five seconds of frames are in: the render scale, and what goes when it is not enough.
+    fn governor_reading(&mut self) {
+        let fps = self.perf.governor.1 as f32 / self.perf.governor.0;
+        let wait_share = self.perf.governor.2 / self.perf.governor.0;
+        self.perf.governor = (0.0, 0, 0.0);
+        // (once two readings fall short of the limit, they stay so for the drive)
+        if self.perf.under_limit < 2 {
+            // (the limit `frame_pace` keeps to)
+            let limit = if self.optimiser_holds_frame_rate() {
+                0
+            } else {
+                omsi_cfg::flags::OMSI_MAX_FPS
+                    .parse::<u32>()
+                    .unwrap_or(self.settings.max_fps)
+            };
+            let short = (1..1000).contains(&limit) && fps < limit as f32 * 0.95;
+            self.perf.under_limit = if short { self.perf.under_limit + 1 } else { 0 };
+        }
+        // Frame generation under Apple's 30 drawn frames a second: its generated frames
+        // cost the card more than they bring (an M2 at 2940x1846: 35 a second fell to 13
+        // with it). Off for this drive, as SSAO below.
+        let settled = self
+            .perf
+            .generation_since
+            .is_some_and(|t| t.elapsed().as_secs_f32() >= GENERATION_SETTLE);
+        if self.perf.generation_too_slow < GENERATION_SLOW_READINGS
+            && settled
+            && self.settings.auto_lighten
+        {
+            self.perf.generation_too_slow = if fps < 30.0 {
+                self.perf.generation_too_slow + 1
+            } else {
+                0
+            };
+            if self.perf.generation_too_slow >= GENERATION_SLOW_READINGS {
+                log::warn!(
+                    "frame rate {fps:.0} fps with frame generation: frame generation off to keep up"
+                );
+                let what = "frame generation off";
+                self.service_msg = Some((
+                    format!("The graphics card cannot keep up: {what} for this drive"),
+                    4.0,
+                ));
+            }
+        }
+        let free = self.settings.scene_render_scale() <= 0.0
+            && (self.settings.max_fps == 0 || self.settings.max_fps >= 50)
+            && !omsi_cfg::flags::OMSI_FIXED_SCALE.is_set()
+            && !self.optimiser_holds_frame_rate();
+        if let Some(r) = self
+            .renderer
+            .as_mut()
+            .filter(|r| !free && r.dynamic_scale() < 1.0)
+        {
+            r.set_dynamic_scale(1.0);
+            log::info!(
+                "the 3D picture is drawn at the full size of the window again (render scale no longer automatic)"
+            );
+        }
+        if let (Some(r), true) = (self.renderer.as_mut(), free) {
+            let s = r.dynamic_scale();
+            let aim = crate::platform::MOBILE.then(|| match self.settings.max_fps {
+                1..=60 => self.settings.max_fps as f32,
+                _ => 60.0,
+            });
+            let mut step = render_scale_step(fps, wait_share, aim);
+            // (up only after two readings in a row ask for it, 10 s: a step down
+            // takes the wait for the card away, and the next reading alone asked
+            // to go up again - a step up and down every 10 s, each one new targets
+            // and a full upload of the instances, a stutter every time)
+            // A step up that the next reading takes back doubles the readings the next
+            // step up waits for (up to two minutes); one that holds brings them back to
+            // two. A card at its limit went 85-100-85 % every 10 s for minutes (#2295).
+            use std::sync::atomic::{AtomicBool, AtomicU8, Ordering::Relaxed};
+            static UP_READINGS: AtomicU8 = AtomicU8::new(0);
+            static UP_NEEDED: AtomicU8 = AtomicU8::new(2);
+            static WENT_UP: AtomicBool = AtomicBool::new(false);
+            if WENT_UP.load(Relaxed) {
+                UP_NEEDED.store(
+                    if step < 0.0 {
+                        UP_NEEDED.load(Relaxed).saturating_mul(2).min(24)
                     } else {
-                        omsi_cfg::flags::OMSI_MAX_FPS
-                            .parse::<u32>()
-                            .unwrap_or(self.settings.max_fps)
-                    };
-                    let short = (1..1000).contains(&limit) && fps < limit as f32 * 0.95;
-                    self.perf.under_limit = if short { self.perf.under_limit + 1 } else { 0 };
+                        2
+                    },
+                    Relaxed,
+                );
+            }
+            let ups = if step > 0.0 {
+                UP_READINGS.load(Relaxed).saturating_add(1)
+            } else {
+                0
+            };
+            if step > 0.0 && ups < UP_NEEDED.load(Relaxed) {
+                step = 0.0;
+            }
+            UP_READINGS.store(if step > 0.0 { 0 } else { ups }, Relaxed);
+            r.set_dynamic_scale(s + step);
+            WENT_UP.store(r.dynamic_scale() > s + 1e-3, Relaxed);
+            if (r.dynamic_scale() - s).abs() > 1e-3 {
+                log::info!(
+                    "frame rate {fps:.0} fps (presentation wait {:.0}%): the 3D picture is drawn at {:.0} % of the window now",
+                    wait_share * 100.0,
+                    r.dynamic_scale() * 100.0
+                );
+                self.perf.governor_low = 0;
+            } else if step < 0.0 {
+                // at the smallest scale and still waiting for the card: after
+                // two such readings the picture gets lighter itself (a weak or
+                // old graphics chip keeps a playable frame rate)
+                // (not on a reading taken with frame generation on: it goes first, and
+                // its slow frames once took SSAO and the shadows along with it)
+                if self.perf.generation_since.is_none() {
+                    self.perf.governor_low += 1;
                 }
-                // Frame generation under Apple's 30 drawn frames a second: its generated frames
-                // cost the card more than they bring (an M2 at 2940x1846: 35 a second fell to 13
-                // with it). Off for this drive, as SSAO below.
-                let settled = self
-                    .perf
-                    .generation_since
-                    .is_some_and(|t| t.elapsed().as_secs_f32() >= GENERATION_SETTLE);
-                if self.perf.generation_too_slow < GENERATION_SLOW_READINGS
-                    && settled
-                    && self.settings.auto_lighten
+                static FOUND: AtomicBool = AtomicBool::new(false);
+                if !FOUND.load(Relaxed)
+                    && finds_slow(
+                        crate::platform::MOBILE,
+                        self.settings.light_auto_open(),
+                        self.perf.governor_low,
+                        fps,
+                        aim.unwrap_or(60.0),
+                    )
                 {
-                    self.perf.generation_too_slow = if fps < 30.0 {
-                        self.perf.generation_too_slow + 1
-                    } else {
-                        0
-                    };
-                    if self.perf.generation_too_slow >= GENERATION_SLOW_READINGS {
+                    // once a run; the drive keeps its look, the flag counts from the next start
+                    FOUND.store(true, Relaxed);
+                    log::warn!(
+                        "frame rate {fps:.0} fps at the smallest render scale: light mode from the next start"
+                    );
+                    crate::settings::light::save_found();
+                }
+                if lightens(self.settings.auto_lighten, self.perf.governor_low, fps) {
+                    self.perf.governor_low = 0;
+                    // (SSAO, for this drive only; the sun's shadows stay as set:
+                    // turned off here, every tree and object stopped casting one
+                    // part-way through a drive, #4040)
+                    let what = r.lighten();
+                    if let Some(what) = what {
                         log::warn!(
-                            "frame rate {fps:.0} fps with frame generation: frame generation off to keep up"
+                            "frame rate {fps:.0} fps at the smallest render scale: {what} to keep up"
                         );
-                        let what = "frame generation off";
                         self.service_msg = Some((
                             format!("The graphics card cannot keep up: {what} for this drive"),
                             4.0,
                         ));
                     }
                 }
-                let free = self.settings.scene_render_scale() <= 0.0
-                    && (self.settings.max_fps == 0 || self.settings.max_fps >= 50)
-                    && !omsi_cfg::flags::OMSI_FIXED_SCALE.is_set()
-                    && !self.optimiser_holds_frame_rate();
-                if let Some(r) = self
-                    .renderer
-                    .as_mut()
-                    .filter(|r| !free && r.dynamic_scale() < 1.0)
-                {
-                    r.set_dynamic_scale(1.0);
-                    log::info!(
-                        "the 3D picture is drawn at the full size of the window again (render scale no longer automatic)"
-                    );
-                }
-                if let (Some(r), true) = (self.renderer.as_mut(), free) {
-                    let s = r.dynamic_scale();
-                    let aim = crate::platform::MOBILE.then(|| match self.settings.max_fps {
-                        1..=60 => self.settings.max_fps as f32,
-                        _ => 60.0,
-                    });
-                    let mut step = render_scale_step(fps, wait_share, aim);
-                    // (up only after two readings in a row ask for it, 10 s: a step down
-                    // takes the wait for the card away, and the next reading alone asked
-                    // to go up again - a step up and down every 10 s, each one new targets
-                    // and a full upload of the instances, a stutter every time)
-                    // A step up that the next reading takes back doubles the readings the next
-                    // step up waits for (up to two minutes); one that holds brings them back to
-                    // two. A card at its limit went 85-100-85 % every 10 s for minutes (#2295).
-                    use std::sync::atomic::{AtomicBool, AtomicU8, Ordering::Relaxed};
-                    static UP_READINGS: AtomicU8 = AtomicU8::new(0);
-                    static UP_NEEDED: AtomicU8 = AtomicU8::new(2);
-                    static WENT_UP: AtomicBool = AtomicBool::new(false);
-                    if WENT_UP.load(Relaxed) {
-                        UP_NEEDED.store(
-                            if step < 0.0 {
-                                UP_NEEDED.load(Relaxed).saturating_mul(2).min(24)
-                            } else {
-                                2
-                            },
-                            Relaxed,
-                        );
-                    }
-                    let ups = if step > 0.0 {
-                        UP_READINGS.load(Relaxed).saturating_add(1)
-                    } else {
-                        0
-                    };
-                    if step > 0.0 && ups < UP_NEEDED.load(Relaxed) {
-                        step = 0.0;
-                    }
-                    UP_READINGS.store(if step > 0.0 { 0 } else { ups }, Relaxed);
-                    r.set_dynamic_scale(s + step);
-                    WENT_UP.store(r.dynamic_scale() > s + 1e-3, Relaxed);
-                    if (r.dynamic_scale() - s).abs() > 1e-3 {
-                        log::info!(
-                            "frame rate {fps:.0} fps (presentation wait {:.0}%): the 3D picture is drawn at {:.0} % of the window now",
-                            wait_share * 100.0,
-                            r.dynamic_scale() * 100.0
-                        );
-                        self.perf.governor_low = 0;
-                    } else if step < 0.0 {
-                        // at the smallest scale and still waiting for the card: after
-                        // two such readings the picture gets lighter itself (a weak or
-                        // old graphics chip keeps a playable frame rate)
-                        // (not on a reading taken with frame generation on: it goes first, and
-                        // its slow frames once took SSAO and the shadows along with it)
-                        if self.perf.generation_since.is_none() {
-                            self.perf.governor_low += 1;
-                        }
-                        static FOUND: AtomicBool = AtomicBool::new(false);
-                        if !FOUND.load(Relaxed)
-                            && finds_slow(
-                                crate::platform::MOBILE,
-                                self.settings.light_auto_open(),
-                                self.perf.governor_low,
-                                fps,
-                                aim.unwrap_or(60.0),
-                            )
-                        {
-                            // once a run; the drive keeps its look, the flag counts from the next start
-                            FOUND.store(true, Relaxed);
-                            log::warn!(
-                                "frame rate {fps:.0} fps at the smallest render scale: light mode from the next start"
-                            );
-                            crate::settings::light::save_found();
-                        }
-                        if lightens(self.settings.auto_lighten, self.perf.governor_low, fps) {
-                            self.perf.governor_low = 0;
-                            // (SSAO, for this drive only; the sun's shadows stay as set:
-                            // turned off here, every tree and object stopped casting one
-                            // part-way through a drive, #4040)
-                            let what = r.lighten();
-                            if let Some(what) = what {
-                                log::warn!(
-                                    "frame rate {fps:.0} fps at the smallest render scale: {what} to keep up"
-                                );
-                                self.service_msg = Some((
-                                    format!(
-                                        "The graphics card cannot keep up: {what} for this drive"
-                                    ),
-                                    4.0,
-                                ));
-                            }
-                        }
-                    }
-                }
             }
         }
-        // every frame: a stutter's stages are this frame's, with or without profiling
-        self.perf.profile_prev.clone_from(&self.perf.profile);
-        let dt = raw_dt.min(0.1);
-        self.last = now;
-        Some(FrameTime { now, raw_dt, dt })
     }
 
     /// The start menu (drawn here, nothing else this frame) and the map's first area still

@@ -153,7 +153,7 @@ against the public key built into the programs (`UPDATE_KEY` in
 `crates/omsi-platform/src/updater/signed.rs`). Without the secret, or with a key that does not
 match, the release job stops before anything is published.
 
-The updater installs a release newer than itself only when:
+The updater installs a release from 0.3.60 on (the first signed one) only when:
 
 1. the manifest is there and its signature holds against the built-in key;
 2. it names that version and this platform's file, with the size and SHA-256 GitHub lists;
@@ -162,9 +162,9 @@ The updater installs a release newer than itself only when:
 
 Then the files are swapped in as before (the old ones set aside, put back on any failure, the
 new program's self-test first). This holds when the GitHub API cannot be reached too: the
-manifest is then fetched from github.com by its name. Going back to an older stable release
-(when the installed one is listed as broken) may take a release made before the manifests; it
-still needs GitHub's SHA-256.
+manifest is then fetched from github.com by its name. It holds as well when going back to an
+older stable release (when the installed one is listed as broken); one made before 0.3.60 has no
+manifest and needs GitHub's SHA-256.
 
 To make a new key pair (replacing the key means a release with the new public key first,
 signed with the old one):

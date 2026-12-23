@@ -165,10 +165,12 @@ impl App {
                 top: d.top,
                 current: d.current,
             }),
-            key: format!("{:?}", self.menus.list_kind)
-                .chars()
-                .filter(|c| c.is_alphanumeric())
-                .collect(),
+            key: self
+                .menus
+                .list_kind
+                .as_ref()
+                .map(ListKind::key)
+                .unwrap_or_default(),
         });
         let view = PauseView {
             paused: self.paused,
@@ -343,6 +345,7 @@ impl App {
                     }
                     self.menu_choose(event_loop, k);
                 }
+                Action::PlaceNow(k) => crate::game_lists::place_quick::place_now(self, k),
                 Action::PauseCategory(category) => {
                     if self.menus.game_menu.is_some() {
                         if category == self.shell.pause_category
@@ -426,7 +429,6 @@ mod pause_navigation_tests {
         for kind in [
             ListKind::Liveries,
             ListKind::PlaceMaker,
-            ListKind::PlaceType("maker".into()),
             ListKind::PlaceLivery("bus".into()),
             ListKind::PlaceHof("bus".into(), "paint".into()),
         ] {

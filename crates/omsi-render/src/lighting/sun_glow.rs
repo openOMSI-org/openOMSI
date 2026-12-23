@@ -27,7 +27,7 @@ pub(crate) struct SunSight {
     waiting: bool,
     ready: Arc<std::sync::atomic::AtomicBool>,
     failed: Arc<std::sync::atomic::AtomicBool>,
-    /// How much of the sun is in sight (0..1) as last read; the sun off the screen keeps it.
+    /// How much of the sun is in sight (0..1) as last read; the sun behind the eye keeps it.
     pub(crate) seen: f32,
 }
 

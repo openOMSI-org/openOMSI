@@ -83,6 +83,7 @@ fn step_body(net: &Network, dt: f32, scripts: bool, profile: bool, w: &mut BodyW
     }
     let trail = &*trail;
     let behind = |d: f64| rail_behind(trail, state, net, d);
+    let way = state.way(net);
     // (watched near the scenery, and where it got to for the planner's next step)
     let link = guard.step(
         body,
@@ -91,7 +92,7 @@ fn step_body(net: &Network, dt: f32, scripts: bool, profile: bool, w: &mut BodyW
             if rail && d < 0.0 {
                 behind(-d as f64)
             } else {
-                state.way_point(net, d)
+                way.point(d)
             }
         },
         ground
@@ -159,7 +160,7 @@ impl TrafficSim {
             return;
         }
         let t_start = std::time::Instant::now();
-        self.time += dt;
+        omsi_cfg::add_seconds(&mut self.time, &mut self.time_rest, dt);
         self.day_time += dt as f64 * self.time_scale;
         self.last_dt = dt;
         self.held_at_red = 0;

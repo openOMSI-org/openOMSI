@@ -4813,7 +4813,7 @@
 "Scan a QR code from another phone instead": "Stattdessen einen QR-Code von einem anderen Telefon scannen"
 
 "Lower texture quality to save video memory": "Texturqualität senken, um Grafikspeicher zu sparen"
-"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "An: Wird der Speicher der Grafikkarte knapp, werden Texturen unschärfer, um Platz zu schaffen. Das kann auf kleinen Grafikkarten verhindern, dass der Grafikspeicher ausgeht, kostet aber scharfe Texturen. Aus: Texturen behalten immer ihre volle Qualität."
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures near you always keep their full quality; only those far away are made smaller when the card is full.": "An: Wird der Speicher der Grafikkarte knapp, werden Texturen unschärfer, um Platz zu schaffen. Das kann auf kleinen Grafikkarten verhindern, dass der Grafikspeicher ausgeht, kostet aber scharfe Texturen. Aus: Texturen in der Nähe behalten immer ihre volle Qualität; nur weit entfernte werden verkleinert, wenn die Karte voll ist."
 "Community photo by: \"{author}\"": "Community-Foto von: „{author}“"
 "Passenger compartment to 20 °C": "Fahrgastraum auf 20 °C"
 "Wave to other drivers": "Andere Fahrer grüßen"

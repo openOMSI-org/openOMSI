@@ -1601,18 +1601,11 @@ impl Renderer {
         }
         let mut n = 0;
         for m in scene.materials.iter_mut() {
-            let uses = [
-                m.texture,
-                m.nightmap,
-                m.lightmap,
-                m.envmap.map(|e| e.0),
-                m.transmap.map(|t| t.0),
-                m.env_mask,
-                m.bump.map(|b| b.0),
-            ]
-            .iter()
-            .flatten()
-            .any(|&t| set.get(t).copied().unwrap_or(false));
+            let uses = m
+                .textures()
+                .into_iter()
+                .flatten()
+                .any(|t| set.get(t).copied().unwrap_or(false));
             if !uses {
                 continue;
             }

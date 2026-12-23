@@ -6,8 +6,8 @@ use crate::*;
 #[cfg(test)]
 thread_local! {
     /// How many times this thread published the adapter's state, its texture options and
-    /// its memory and name (tests: other tests open
-    /// renderers on their own threads at the same time, so the global value alone races).
+    /// its memory and name (other tests open renderers on their own threads at the same
+    /// time, so the global value alone races).
     pub(crate) static ADAPTER_PUBLISHED: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
@@ -62,7 +62,13 @@ impl Renderer {
             wgpu::DeviceType::VirtualGpu | wgpu::DeviceType::Other => 2,
             wgpu::DeviceType::Cpu => 3,
         };
-        v.sort_by_key(rank);
+        let asked = omsi_cfg::flags::OMSI_ADAPTER.var().map(str::to_lowercase);
+        let other = |a: &wgpu::Adapter| {
+            asked
+                .as_ref()
+                .is_some_and(|n| !a.get_info().name.to_lowercase().contains(n))
+        };
+        v.sort_by_key(|a| (other(a), rank(a)));
         v
     }
 
@@ -88,6 +94,12 @@ impl Renderer {
         options: RenderOptions,
     ) -> Result<Opened> {
         let info = adapter.get_info();
+        let options = RenderOptions {
+            // (not on a phone: a shader its driver fails on must fail while the pipelines are
+            // built, where the basic ones replace it)
+            in_window: surface.is_some() && !cfg!(any(target_os = "android", target_os = "ios")),
+            ..options
+        };
         let asked_options = options;
         // test hooks for an adapter that cannot be opened: an error, or wgpu going down
         #[cfg(feature = "test-hooks")]
@@ -157,14 +169,7 @@ impl Renderer {
             options
         };
         // a small or shared graphics chip gets a lighter picture (see `lighter_picture`)
-        GL_BACKEND.store(
-            info.backend == wgpu::Backend::Gl,
-            std::sync::atomic::Ordering::Relaxed,
-        );
-        AMD_VULKAN.store(
-            info.backend == wgpu::Backend::Vulkan && info.vendor == 0x1002,
-            std::sync::atomic::Ordering::Relaxed,
-        );
+        note_driver(&info);
         MULTISAMPLED_SHADING.store(
             !cfg!(any(target_os = "android", target_vendor = "apple"))
                 && info.backend != wgpu::Backend::Gl
@@ -375,6 +380,17 @@ impl Renderer {
             name,
         })
     }
+}
+
+fn note_driver(info: &wgpu::AdapterInfo) {
+    use crate::pipelines::parallel::{ONE_AT_A_TIME, crashes_compiling};
+    use std::sync::atomic::Ordering::Relaxed;
+    GL_BACKEND.store(info.backend == wgpu::Backend::Gl, Relaxed);
+    AMD_VULKAN.store(
+        info.backend == wgpu::Backend::Vulkan && info.vendor == 0x1002,
+        Relaxed,
+    );
+    ONE_AT_A_TIME.store(crashes_compiling(info), Relaxed);
 }
 
 fn log_adapter_capabilities(adapter: &wgpu::Adapter, info: &wgpu::AdapterInfo) {
@@ -999,8 +1015,6 @@ impl Renderer {
             sky: &sky_pipelines,
             msaa,
         };
-        let eye_pipeline_kit =
-            (!leave_out_enhanced && options.ray_tracing).then(|| passes::EyePipelineKit::new(&kit));
         let passes = kit.build(format, hdr_format, &options);
         report(2);
         let (sky_sampler, sky_mesh) = sky::dome(&device, &queue);
@@ -1069,20 +1083,7 @@ impl Renderer {
                 depth: None,
                 msaa_targets: HashMap::new(),
             },
-            scale: Upscale {
-                upscale_pipeline: upscale.upscale_pipeline,
-                fsr: upscale.fsr,
-                fsr_target: std::cell::RefCell::new(Vec::new()),
-                fsr_refused,
-                upscaler_asked,
-                fsr_raw_bg: Default::default(),
-                fsr_mip_bias_off: Default::default(),
-                copy_pipeline: upscale.copy_pipeline,
-                panel_pipeline: upscale.panel_pipeline,
-                upscale_layout: upscale.layout,
-                upscale_buf: upscale.buf,
-                dynamic_scale: std::cell::Cell::new(1.0),
-            },
+            scale: upscale.into_scale(fsr_refused, upscaler_asked),
             sky: SkyRes {
                 sky_lut: enhanced.sky_lut,
                 cloud_field: FieldState::default(),
@@ -1110,6 +1111,7 @@ impl Renderer {
                 lm_atlas: scene.lm_atlas,
                 lm_uniform: scene.lm_uniform,
                 lm_place: std::cell::Cell::new((0.0, 0.0, 0.0)),
+                lm_held: Default::default(),
                 snow_track: std::cell::RefCell::new(scene.snow_track),
                 snow_track_made: std::cell::Cell::new(0),
                 snow_track_uniform: scene.snow_track_uniform,
@@ -1176,6 +1178,7 @@ impl Renderer {
             mirror_sampler: defaults.mirror_sampler,
             address_next: std::cell::Cell::new(TexAddressing::Wrap),
             vehicle_dirt: Default::default(),
+            places_sent: Default::default(),
             light_map_next: std::cell::Cell::new(false),
             puddles,
             texture_aspect: None,
@@ -1221,8 +1224,9 @@ impl Renderer {
             material_layout: scene.material_layout,
             pass: passes.pass,
             hdr_pass: passes.hdr_pass,
+            dry_shading: passes.dry_shading,
             hdr_eye_pass: passes.hdr_eye_pass,
-            eye_pipeline_kit,
+            eye_pipeline_kit: passes.eye_pipeline_kit,
             reflection_pass: passes.reflection_pass,
             overlay_pipeline: overlays.pipeline,
             overlay_layout: overlays.layout,

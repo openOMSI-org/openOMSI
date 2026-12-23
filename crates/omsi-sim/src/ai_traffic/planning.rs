@@ -1159,8 +1159,9 @@ impl TrafficSim {
                 }
                 break;
             }
+            let way = hyp.way(&self.net);
             let c = car.body.sweep_clearance(
-                &|d| hyp.way_point(&self.net, d),
+                &|d| way.point(d),
                 st.speed,
                 st.reaction,
                 accel,
@@ -1485,11 +1486,10 @@ impl TrafficSim {
                 target * (1.0 - smooth((d - until) / back))
             }
         };
+        let base = base.way(net);
         let way = |d: f32| {
-            let p = base.way_point(net, d);
-            let dir = (base.way_point(net, d + 1.0) - p)
-                .truncate()
-                .normalize_or_zero();
+            let p = base.point(d);
+            let dir = (base.point(d + 1.0) - p).truncate().normalize_or_zero();
             p + DVec3::new(dir.y, -dir.x, 0.0) * lat(d) as f64
         };
         self.ghost_blocked(

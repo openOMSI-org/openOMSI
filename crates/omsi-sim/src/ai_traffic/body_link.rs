@@ -55,7 +55,8 @@ pub fn project(
 ) -> Option<Projection> {
     let rot = body.rotation_long();
     let at = body.rotation_at();
-    let point = |d: f32| state.way_point(net, rot + d);
+    let way = state.way(net);
+    let point = |d: f32| way.point(rot + d);
     // the nearest sample, then the nearest point of the pieces on either side of it
     let n = ((WINDOW_BACK + WINDOW_AHEAD) / SAMPLE).round() as usize;
     let mut best = (f64::MAX, 0usize);

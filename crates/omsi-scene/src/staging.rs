@@ -1,11 +1,26 @@
 //! Object, spline and tile staging types: what a tile is read into before it is placed.
 use super::*;
 
+/// A `[sound]` config's file and, once read, what it holds (none: unreadable).
+pub struct SoundFile {
+    pub path: PathBuf,
+    pub(crate) cfg: std::sync::OnceLock<Option<Arc<omsi_vehicle::SoundCfg>>>,
+}
+
+impl From<PathBuf> for SoundFile {
+    fn from(path: PathBuf) -> SoundFile {
+        SoundFile {
+            path,
+            cfg: Default::default(),
+        }
+    }
+}
+
 /// A loaded scenery object type: model meshes + material descriptions.
 pub struct ObjectType {
     pub sco: SceneryObject,
     /// The `[sound]` config's file, found the first time it is needed.
-    pub sound_path: std::sync::OnceLock<Option<PathBuf>>,
+    pub sound_path: std::sync::OnceLock<Option<SoundFile>>,
     pub model: Model,
     pub model_dir: PathBuf,
     /// LOD 0 meshes (mesh data, o3d materials, model material overrides).
@@ -456,7 +471,7 @@ pub struct LightObject {
     pub animated: bool,
     /// `[sound]` of the lamp (a crossing's bell, `bue_anlage1`), resolved, and its sounds
     /// once the listener is near (shared by the copies of the list, like `script`).
-    pub sound: Option<PathBuf>,
+    pub sound: Option<Arc<SoundFile>>,
     pub sounds: Arc<Mutex<Option<omsi_audio::SoundSet>>>,
     pub shown: Option<u64>,
     pub texts: Vec<(TextureId, omsi_sim::texttex::TextTextureState)>,
@@ -1032,13 +1047,22 @@ pub struct PendingUpload {
     pub(super) far: Option<Extents>,
 }
 
+/// The ground of a tile being placed, for the painted layers that go on it.
+#[derive(Clone, Copy)]
+pub(super) struct PlacedGround {
+    pub(super) mesh: MeshId,
+    pub(super) walls: Option<MeshId>,
+    pub(super) light_map: Option<TextureId>,
+}
+
 /// How far [`World::place_step`] got with a tile, and what it made so far.
 #[derive(Default)]
 pub(super) struct Placing {
     /// 0: the ground, 1: splines, 2: trees, 3: objects, 4: done.
     pub(super) phase: u8,
-    /// The next spline or tree of the phase.
+    /// The next ground layer, spline or tree of the phase.
     pub(super) next: usize,
+    pub(super) placed_ground: Option<PlacedGround>,
     pub(super) ground_next: usize,
     pub(super) night_slots: Vec<(usize, usize, MaterialId, MaterialId)>,
     pub(super) night_modes: Vec<NightMode>,
@@ -1189,6 +1213,8 @@ pub(super) struct VehicleRestore {
     pub(super) bytes: u64,
     pub(super) retry_after: std::time::Instant,
     pub(super) tries: RestoreTries,
+    /// On its way back for a vehicle that came near: room on the card or not.
+    pub(super) near: bool,
 }
 
 pub(super) struct TexEntry {

@@ -3362,7 +3362,7 @@
 "Scan a QR code from another phone instead": "Pindai kode QR dari ponsel lain sebagai gantinya"
 
 "Lower texture quality to save video memory": "Turunkan kualitas tekstur untuk menghemat memori video"
-"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Aktif: saat kartu grafis kekurangan memori, tekstur dibuat lebih buram untuk memberi ruang. Mengaktifkannya dapat mencegah kehabisan memori video pada kartu grafis kecil, dengan harga tekstur yang buram. Nonaktif: tekstur selalu mempertahankan kualitas penuh."
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures near you always keep their full quality; only those far away are made smaller when the card is full.": "Aktif: saat kartu grafis kekurangan memori, tekstur dibuat lebih buram untuk memberi ruang. Mengaktifkannya dapat mencegah kehabisan memori video pada kartu grafis kecil, dengan harga tekstur yang buram. Nonaktif: tekstur di dekat Anda selalu mempertahankan kualitas penuh; hanya yang jauh diperkecil saat kartu penuh."
 "Community photo by: \"{author}\"": "Foto komunitas oleh: “{author}”"
 "Passenger compartment to 20 °C": "Kabin penumpang ke 20 °C"
 "Wave to other drivers": "Lambaikan tangan ke pengemudi lain"

@@ -577,9 +577,9 @@ impl World {
         Some(top.lerp(bottom, fy))
     }
 
-    /// Fill the light map atlas with the 5x5 tiles around `eye` (when it moved to another
-    /// tile or tiles came or went): the splines and `[LightMapMapping]` objects are lit by it
-    /// at night as the terrain is.
+    /// Keep the light map atlas filled with the 5x5 tiles around `eye` (the renderer writes
+    /// the slots whose picture changed, and all of them once it was rebuilt): the splines and
+    /// `[LightMapMapping]` objects are lit by it at night as the terrain is.
     pub fn update_light_map_atlas(&self, renderer: &Renderer, eye: DVec3) {
         // (`OMSI_NO_LIGHT_MAP=1`: the tiles' night light maps left out, for an A/B)
         if omsi_cfg::flags::OMSI_NO_LIGHT_MAP.is_set() {
@@ -587,24 +587,13 @@ impl World {
         }
         let ts = tile_size();
         let centre = ((eye.x / ts).floor() as i32, (eye.y / ts).floor() as i32);
-        let generation = self
-            .light_maps_generation
-            .load(std::sync::atomic::Ordering::Relaxed);
-        let mut last = self.light_map_atlas.lock();
-        if *last == Some((centre, generation)) {
-            return;
-        }
-        *last = Some((centre, generation));
         let n = omsi_render::LM_ATLAS_TILES as i32;
         let maps = self.light_maps.lock();
         for row in 0..n {
             for col in 0..n {
                 // column from the west, row from the north
                 let key = (centre.0 - n / 2 + col, centre.1 + n / 2 - row);
-                renderer.set_light_map_tile(
-                    (col as u32, row as u32),
-                    maps.get(&key).map(|a| a.as_ref()),
-                );
+                renderer.set_light_map_tile((col as u32, row as u32), maps.get(&key));
             }
         }
         let sw = (
@@ -662,9 +651,10 @@ impl World {
         }
         // (the scripted object whose variables an emitter reads: the first of its id, as a
         // search would find it, with its variables before this frame's scripts ran)
+        let eye = *self.particle_eye.lock();
         for list in objs.values_mut() {
             for po in list.iter_mut() {
-                if (po.pos - center).length() > 1500.0 {
+                if (po.pos - center).length() > 1500.0 || eye.is_some_and(|e| po.at_rest(e)) {
                     continue;
                 }
                 let value = |n: &str| scripts.watched_var(po.map_id, n).unwrap_or(0.0);
@@ -839,7 +829,7 @@ impl World {
         for lamp in self.light_objects.lock().iter() {
             // (only the lamps that have a sound, and near enough to hear: a city map has
             // nearly a thousand lamps, and going through all of them took 1.8 ms a frame)
-            let Some(path) = lamp.sound.as_ref() else {
+            let Some(file) = lamp.sound.as_ref() else {
                 continue;
             };
             let Some(script) = lamp.script.and_then(|k| lamps.get_mut(k)) else {
@@ -861,7 +851,7 @@ impl World {
                 self.object_sounds(
                     a,
                     &mut sounds,
-                    path,
+                    file,
                     dist,
                     muffled,
                     lamp.pos,
@@ -980,7 +970,7 @@ impl World {
             let near = dist < SOUND_REACH_MAX as f64 || v.sounds.is_some();
             if let (Some(a), true) = (audio, near) {
                 let ty = v.ty.clone();
-                let path = ty.sound_path.get_or_init(|| {
+                let file = ty.sound_path.get_or_init(|| {
                     let rel = ty.sco.sound.as_ref()?;
                     let dir = ty
                         .sco
@@ -988,13 +978,13 @@ impl World {
                         .parent()
                         .map(|p| p.to_path_buf())
                         .unwrap_or_default();
-                    Some(omsi_cfg::resolve_path(&dir, rel))
+                    Some(omsi_cfg::resolve_path(&dir, rel).into())
                 });
-                if let Some(path) = path {
+                if let Some(file) = file {
                     self.object_sounds(
                         a,
                         &mut v.sounds,
-                        path,
+                        file,
                         dist,
                         muffled,
                         v.pos,
@@ -1171,7 +1161,7 @@ impl World {
         }
     }
 
-    /// Play a scenery object's `[sound]` (the config at `path`) while the listener is within
+    /// Play a scenery object's `[sound]` (the config `file`) while the listener is within
     /// its reach (`sound_reach`): loaded when it comes near, faded out and stopped when it
     /// goes.
     #[allow(clippy::too_many_arguments)]
@@ -1179,7 +1169,7 @@ impl World {
         &self,
         a: &omsi_audio::AudioEngine,
         sounds: &mut Option<omsi_audio::SoundSet>,
-        path: &Path,
+        file: &SoundFile,
         dist: f64,
         muffled: bool,
         pos: DVec3,
@@ -1188,13 +1178,10 @@ impl World {
         fired: &[String],
     ) {
         // read once per file, the clips in the background (see AudioEngine::clips_ready)
-        // (looked up before anything is allocated: this runs every frame for every object
-        // that sounds within reach)
-        let known = self.sound_cfgs.lock().get(path).cloned();
-        let cfg = match known {
-            Some(c) => c,
-            None => self
-                .sound_cfgs
+        // (kept with the file: this runs every frame for every object within reach)
+        let path = file.path.as_path();
+        let cfg = file.cfg.get_or_init(|| {
+            self.sound_cfgs
                 .lock()
                 .entry(path.to_path_buf())
                 .or_insert_with(|| {
@@ -1203,8 +1190,8 @@ impl World {
                         .ok()
                         .map(Arc::new)
                 })
-                .clone(),
-        };
+                .clone()
+        });
         let reach = cfg.as_deref().map_or(SOUND_REACH_MIN, sound_reach);
         if dist >= reach as f64 {
             if let Some(mut ss) = sounds.take() {
@@ -1215,14 +1202,14 @@ impl World {
         if sounds.is_none() {
             if let Some(cfg) = cfg {
                 let sdir = path.parent().map(|p| p.to_path_buf()).unwrap_or_default();
-                if a.clips_ready(&omsi_audio::SoundSet::clip_paths(&cfg, &sdir)) {
+                if a.clips_ready(&omsi_audio::SoundSet::clip_paths(cfg, &sdir)) {
                     log::info!(
                         "scenery sound {}: {} sounds ({:.0} m away)",
                         path.display(),
                         cfg.sounds.len(),
                         dist
                     );
-                    let mut ss = omsi_audio::SoundSet::new_scenery(a, &cfg, &sdir);
+                    let mut ss = omsi_audio::SoundSet::new_scenery(a, cfg, &sdir);
                     ss.master = self.settings.sound_scenery();
                     *sounds = Some(ss);
                 }

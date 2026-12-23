@@ -3361,7 +3361,7 @@
 "Scan a QR code from another phone instead": "Mag-scan na lang ng QR code mula sa ibang telepono"
 
 "Lower texture quality to save video memory": "Babaan ang kalidad ng texture para makatipid ng video memory"
-"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Naka-on: kapag kinakapos sa memory ang graphics card, pinalalabo ang mga texture para magkaroon ng puwang. Ang pag-on nito ay maaaring makaiwas sa pagkaubos ng video memory sa maliliit na graphics card, kapalit ng malalabong texture. Naka-off: laging buo ang kalidad ng mga texture."
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures near you always keep their full quality; only those far away are made smaller when the card is full.": "Naka-on: kapag kinakapos sa memory ang graphics card, pinalalabo ang mga texture para magkaroon ng puwang. Ang pag-on nito ay maaaring makaiwas sa pagkaubos ng video memory sa maliliit na graphics card, kapalit ng malalabong texture. Naka-off: laging buo ang kalidad ng mga malapit na texture; ang malalayo lang ang pinaliliit kapag puno na ang card."
 "Community photo by: \"{author}\"": "Larawan ng komunidad mula kay: “{author}”"
 "Passenger compartment to 20 °C": "Kompartment ng pasahero sa 20 °C"
 "Wave to other drivers": "Kumaway sa ibang drayber"

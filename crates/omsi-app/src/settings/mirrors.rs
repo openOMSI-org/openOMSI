@@ -6,6 +6,7 @@ use super::Settings;
 /// kept per `.bus` file in `~/.openomsi/mirrors.cfg` as `<bus file>|<mirror>=<yaw>,<pitch>`.
 #[rustfmt::skip]
 pub fn mirror_offsets(bus: &std::path::Path) -> Vec<[f32; 2]> {
+    omsi_cfg::writes_done();
     let key = bus.to_string_lossy().to_ascii_lowercase();
     let Some(p) = Settings::path().map(|p| p.with_file_name("mirrors.cfg")) else { return Vec::new() };
     let text = std::fs::read_to_string(p).unwrap_or_default();
@@ -29,6 +30,7 @@ pub fn mirror_offsets(bus: &std::path::Path) -> Vec<[f32; 2]> {
 /// turns on lines `<bus>|s<n>=x,y,z` (a build that knows only turns skips them).
 #[rustfmt::skip]
 pub fn mirror_shifts(bus: &std::path::Path) -> Vec<[f32; 3]> {
+    omsi_cfg::writes_done();
     let key = bus.to_string_lossy().to_ascii_lowercase();
     let Some(p) = Settings::path().map(|p| p.with_file_name("mirrors.cfg")) else { return Vec::new() };
     let text = std::fs::read_to_string(p).unwrap_or_default();
@@ -53,6 +55,7 @@ pub fn mirror_shifts(bus: &std::path::Path) -> Vec<[f32; 3]> {
 /// `<bus>|f<n>=degrees` of the same file.
 #[rustfmt::skip]
 pub fn mirror_fovs(bus: &std::path::Path) -> Vec<f32> {
+    omsi_cfg::writes_done();
     let key = bus.to_string_lossy().to_ascii_lowercase();
     let Some(p) = Settings::path().map(|p| p.with_file_name("mirrors.cfg")) else { return Vec::new() };
     let text = std::fs::read_to_string(p).unwrap_or_default();
@@ -79,29 +82,32 @@ pub fn mirror_fovs(bus: &std::path::Path) -> Vec<f32> {
 pub fn save_mirror_state(bus: &std::path::Path, offsets: &[[f32; 2]], shifts: &[[f32; 3]], fovs: &[f32]) {
     let key = bus.to_string_lossy().to_ascii_lowercase();
     let Some(p) = Settings::path().map(|p| p.with_file_name("mirrors.cfg")) else { return };
-    let text = std::fs::read_to_string(&p).unwrap_or_default();
-    let mut lines: Vec<String> = text
-        .lines()
-        .filter(|l| l.rsplit_once('=').and_then(|(k, _)| k.rsplit_once('|')).is_none_or(|(f, _)| f.trim().to_ascii_lowercase() != key))
-        .map(str::to_string)
-        .collect();
-    for (i, o) in offsets.iter().enumerate() {
-        if o[0].abs() > 0.01 || o[1].abs() > 0.01 {
-            lines.push(format!("{}|{i}={:.1},{:.1}", bus.to_string_lossy(), o[0], o[1]));
+    let (bus, offsets, shifts, fovs) = (bus.to_path_buf(), offsets.to_vec(), shifts.to_vec(), fovs.to_vec());
+    omsi_cfg::write_later(move || {
+        let text = std::fs::read_to_string(&p).unwrap_or_default();
+        let mut lines: Vec<String> = text
+            .lines()
+            .filter(|l| l.rsplit_once('=').and_then(|(k, _)| k.rsplit_once('|')).is_none_or(|(f, _)| f.trim().to_ascii_lowercase() != key))
+            .map(str::to_string)
+            .collect();
+        for (i, o) in offsets.iter().enumerate() {
+            if o[0].abs() > 0.01 || o[1].abs() > 0.01 {
+                lines.push(format!("{}|{i}={:.1},{:.1}", bus.to_string_lossy(), o[0], o[1]));
+            }
         }
-    }
-    for (i, s) in shifts.iter().enumerate() {
-        if s.iter().any(|v| v.abs() > 0.002) {
-            lines.push(format!("{}|s{i}={:.3},{:.3},{:.3}", bus.to_string_lossy(), s[0], s[1], s[2]));
+        for (i, s) in shifts.iter().enumerate() {
+            if s.iter().any(|v| v.abs() > 0.002) {
+                lines.push(format!("{}|s{i}={:.3},{:.3},{:.3}", bus.to_string_lossy(), s[0], s[1], s[2]));
+            }
         }
-    }
-    for (i, d) in fovs.iter().enumerate() {
-        if d.abs() > 0.05 {
-            lines.push(format!("{}|f{i}={:.1}", bus.to_string_lossy(), d));
+        for (i, d) in fovs.iter().enumerate() {
+            if d.abs() > 0.05 {
+                lines.push(format!("{}|f{i}={:.1}", bus.to_string_lossy(), d));
+            }
         }
-    }
-    if let Some(d) = p.parent() {
-        let _ = std::fs::create_dir_all(d);
-    }
-    let _ = std::fs::write(&p, lines.join("\n") + "\n");
+        if let Some(d) = p.parent() {
+            let _ = std::fs::create_dir_all(d);
+        }
+        let _ = omsi_cfg::write_whole(&p, (lines.join("\n") + "\n").as_bytes());
+    });
 }

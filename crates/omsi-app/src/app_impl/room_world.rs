@@ -86,7 +86,6 @@ impl App {
                     world.clone(),
                     &start_centers(&self.args, &camera, Some(&world)),
                     distance,
-                    700.0,
                     self.settings.force_minimum_loading,
                     crate::release_free_memory,
                 ));

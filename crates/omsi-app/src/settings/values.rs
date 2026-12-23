@@ -100,3 +100,21 @@ impl Settings {
         [1.5e6, 0.01, 0.1, 1.0, 10.0][self.maintenance.min(4) as usize]
     }
 }
+
+pub(super) fn bounded_float(value: &str, min: f32, max: f32, fallback: f32) -> f32 {
+    value
+        .parse::<f32>()
+        .ok()
+        .filter(|v| v.is_finite())
+        .map(|v| v.clamp(min, max))
+        .unwrap_or(fallback)
+}
+
+/// A share up to 2 (1 is full) as older files say it, or a percentage.
+pub(super) fn head_tracking_sens(value: &str, fallback: f32) -> f32 {
+    match value.parse::<f32>() {
+        Ok(x) if x.is_finite() && x <= 2.0 => x * 100.0,
+        Ok(x) if x.is_finite() => x.min(100.0),
+        _ => fallback,
+    }
+}

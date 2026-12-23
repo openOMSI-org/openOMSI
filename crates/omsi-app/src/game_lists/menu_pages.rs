@@ -3,7 +3,9 @@
 use super::*;
 
 mod vehicle;
+mod world;
 use vehicle::vehicle_pages;
+pub(super) use world::world_pages;
 
 /// macOS only: the fullscreen picture's own render resolution (#4300).
 fn fullscreen_resolution_row(file: &serde_json::Value) -> Option<(String, String)> {
@@ -18,20 +20,12 @@ fn fullscreen_resolution_row(file: &serde_json::Value) -> Option<(String, String
 
 fn plugin_ws_rows(app: &App) -> Vec<(String, String)> {
     let host = |n: usize, name: &str, key: &str| {
-        let (val, editing) = match n {
-            0 => (
-                &app.settings.ws_host_1,
-                app.menus.menu_edit_ws_host == Some(0),
-            ),
-            1 => (
-                &app.settings.ws_host_2,
-                app.menus.menu_edit_ws_host == Some(1),
-            ),
-            _ => (
-                &app.settings.ws_host_3,
-                app.menus.menu_edit_ws_host == Some(2),
-            ),
-        };
+        let val = [
+            &app.settings.ws_host_1,
+            &app.settings.ws_host_2,
+            &app.settings.ws_host_3,
+        ][n];
+        let editing = app.menus.menu_edit_ws_host == Some(n);
         let typed = if editing {
             let mut s = app.menus.menu_edit.clone().unwrap_or_default();
             if s.is_empty() {
@@ -60,6 +54,7 @@ fn plugin_ws_rows(app: &App) -> Vec<(String, String)> {
         host(2, "WebSocket host 3", "ws_host_3_edit"),
     ]
 }
+
 pub(super) fn options_pages(app: &App) -> Vec<Page> {
     let s = &app.settings;
     let file = settings_file();
@@ -69,7 +64,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
     let later = "Takes effect when the game starts the next time";
     let mode = session_mode(app);
     let shown = |key: &str| shown_in_mode(mode, key);
-    let game: Vec<(String, String)> = vec![
+    let mut game: Vec<(String, String)> = vec![
         switch_row(app, "navigator", "Navigator", "Enables/Disables the Minimap"),
         switch_row(app, "nav_ai", "AI vehicles on the map", "Shows/hides the other (AI) vehicles on the Minimap and the city map"),
         switch_row(app, "nav_ai_cars", "Cars on the map too", "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars").filter(|_| s.nav_ai),
@@ -80,6 +75,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "nav_widget", "Navigator as a widget", "Drag the Minimap anywhere and change its size at its bottom right corner"),
         switch_row(app, "nav_dynamic_arrows", "Dynamic route arrows", "Shows OMSI 2's route arrows over the road"),
         switch_row(app, "nav_map_arrows", "Map-placed route arrows", ""),
+        slider_row(app, "nav_size", "Navigator size", "", &pct),
         pick("navigator_corner", "Corner", later),
         switch_row(app, "get_up", "Ability to get up (Ctrl+Shift+G)", "Allows you to get out of the car and explore the world"),
         switch_row(app, "coll_objects", "Collisions with objects", "Enables/disables collisions with objects such as buildings, streetlights, etc."),
@@ -109,20 +105,12 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "announce_approach", "…the next stop on the way in", "A city that announces before the stop rather than when pulling out: the next stop's recording is played a distance before it, once a stop").filter(|_| s.auto_announce),
         slider_row(app, "announce_approach_m", "Approach distance", "How far before the stop the approach announcement plays; two stops closer together than twice this announce halfway between them", &|v| format!("{v:.0} m")).filter(|_| s.auto_announce && s.announce_approach),
         pick("boarding", "Boarding", "How passengers get their tickets"),
+        switch_row(app, "rear_door_boarding", "Rear door boarding", "Passengers get in at the rear and middle doors too: each walks to the nearest door on their side of the bus and asks for it, instead of queueing at the front. Open that door as usual (its key, all doors, or the door release)"),
         pick("standing_chance", "Standing passengers", "The chance a passenger stands although a seat is free"),
         pick("maintenance", "Maintenance", later),
-        pick("ai_unsched_factor", "Random traffic", later),
-        pick("ai_traffic_00", "Traffic at 00:00", later),
-        pick("ai_traffic_06", "Traffic at 06:00", later),
-        pick("ai_traffic_09", "Traffic at 09:00", later),
-        pick("ai_traffic_15", "Traffic at 15:00", later),
-        pick("ai_traffic_18", "Traffic at 18:00", later),
-        pick("ai_max_scheduled", "Timetable vehicles", later),
-        pick("ai_max_parked", "Parked cars", later),
-        pick("ai_max_humans", "People at once", later),
-        pick("parked_buses_drawn", "Parked buses on a server", "How many of the buses parked near you are drawn; fewer take less memory"),
     ]
         .into_iter().flatten().collect();
+    game.extend(traffic_rows(app, &file, later));
     let mut graphics: Vec<(String, String)> = vec![
         pick("graphics", "Graphics", later),
         preset_row(&file, "Quality preset", "Sets the graphics mode and most of the options at once, from Low (Vanilla) to Ultra (Enhanced with everything on)"),
@@ -139,6 +127,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "ssao_cheap", "Lightweight ambient occlusion (SSAO)", "Takes effect when the game starts the next time").filter(|_| shown("ssao") && s.ssao && !s.ray_tracing()),
         switch_row(app, "auto_lighten", "Lighten the picture when the card is slow", "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate"),
         pick("shadow_casters", "Shadows cast by", later).filter(|_| s.shadows),
+        pick("shadow_distance", "Shadow distance", later).filter(|_| s.shadows),
         switch_row(app, "detail_textures", "Detail texturing up close", "The ground and large walls get fine grain when close").filter(|_| shown("detail_textures")), switch_row(app, "ground_bump", "Ground bump from texture", "Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass").filter(|_| shown("ground_bump")),
         slider_row(app, "brightness", "Brightness", "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look", &|v| format!("{:.0} %", v * 100.0)),
         slider_row(app, "night_brightness", "Night brightness", "Enhanced graphics: how much brighter the night is shown", &|v| if v < 0.01 { "Off".to_string() } else { format!("+{v:.2}") }).filter(|_| shown("night_brightness")), slider_row(app, "nightmap_glow", "Nightmap glow", "Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps", &|v| if v < 0.01 { "Off".to_string() } else { format!("{v:.2}") }).filter(|_| shown("nightmap_glow")),
@@ -174,9 +163,10 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
             "fullscreen",
             "Fullscreen",
             "Switches the window between windowed and fullscreen",
-        ),
+        )
+        .filter(|_| !crate::platform::MOBILE),
         fullscreen_resolution_row(&file),
-        pick("resolution", "Window size", later),
+        pick("resolution", "Window size", later).filter(|_| !crate::platform::MOBILE),
         hud_safe_area_row(app),
         switch_row(
             app,
@@ -207,7 +197,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "mirror_hud_blinkers", "Mirror panels with the indicators", "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them"),
         pick("video_memory", "Video memory", later),
         switch_row(app, "force_minimum_loading", "Force minimum loading (9 tiles)", "Only the tile you are on and its eight neighbours stay loaded, whatever the view distance says: the least memory and loading work possible. From the next start"),
-        switch_row(app, "texture_vram_saver", "Lower texture quality to save video memory", "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality."),
+        switch_row(app, "texture_vram_saver", "Lower texture quality to save video memory", "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures near you always keep their full quality; only those far away are made smaller when the card is full."),
         switch_row(app, "texture_compression", "Compress textures on loading", later),
         switch_row(app, "gpu_texture_compression", "GPU texture compression (BC/ASTC/ETC2)", "Takes effect when the game starts the next time"),
         (!omsi_launcher_lib::graphics_profiles().is_empty()).then(|| opens("Load graphics profile", "Applies a graphics profile saved in the launcher", "gfxprofile")),
@@ -297,7 +287,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
             .flatten(),
         );
     }
-    let controls: Vec<(String, String)> = vec![
+    let mut controls: Vec<(String, String)> = vec![
         pick("drive_keys", "Driving keys", "Which keys drive the vehicle"),
         switch_row(app, "mouse", "Steering with the mouse", "Steer and control the pedals using the mouse"),
         switch_row(app, "mouse_right", "A right click ends the mouse steering", "As in OMSI; off: the right button only looks round"),
@@ -310,7 +300,6 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "steering_linear", "Steering linearity (keys at OMSI's steady pace)", "Keyboard steering at OMSI's steady pace"),
         switch_row(app, "old_steering", "Old Steering (the wheel stays, turn it back yourself)", "The wheel stays where the keys left it"),
         switch_row(app, "red_steer_spd", "Dynamic steering (slower keys at speed, OMSI's redSteerSpd)", "The steering keys act slower at speed"),
-        (crate::platform::MOBILE || app.input.touch.enabled).then(|| switch_row(app, "touch_steer_calm", "Calmer screen wheel at speed", "The screen wheel and tilt steering turn the bus less the faster it goes")).flatten(),
         switch_row(app, "ff", "Force feedback and vibration", "Enable force feedback for the steering wheel and vibration for controllers"),
         switch_row(app, "ff_invert", "Invert force feedback by default", "For wheels without a saved direction"),
         slider_row(app, "wheel_range", "Wheel rotation", "The steering wheel's own rotation, lock to lock", &|v| format!("{v:.0}°")),
@@ -328,6 +317,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         .into_iter()
         .flatten()
         .collect();
+    controls.extend(touch_control_rows(app, &file));
     let interface: Vec<(String, String)> = vec![
         pick("language", "Language", "The language of the game's interface"),
         pick("ui_theme", "Interface theme", "The colours used by the game's interface, map and pause menu"),
@@ -545,443 +535,6 @@ pub(crate) fn tag_axle_available(app: &App) -> bool {
                 .max()
                 .is_some_and(|last| last >= 2)
         })
-}
-
-pub(super) fn world_pages(app: &App) -> Vec<Page> {
-    let client = app
-        .net
-        .lan
-        .as_ref()
-        .is_some_and(|l| l.role == omsi_net::Role::Client);
-    let pct = |v: f32| format!("{:.0} %", v * 100.0);
-    let mut time: Vec<(String, String)> = Vec::new();
-    let mut weather: Vec<(String, String)> = Vec::new();
-    let mut climate: Vec<(String, String)> = Vec::new();
-    let mut tools: Vec<(String, String)> = Vec::new();
-    if !client {
-        let t = app.clock.time;
-        time.extend(switch_row(
-            app,
-            "time_sync",
-            "Real-time sync",
-            "The game follows your device's date and time",
-        ));
-        if app.real_time_locked() {
-            let (d, m) = app.clock.day_month();
-            let text = format!(
-                "{:04}-{m:02}-{d:02}  {}",
-                app.clock.year,
-                crate::units::ClockFormat::now().time(t, true)
-            );
-            time.push((
-                row(
-                    "Date and time",
-                    'i',
-                    &text,
-                    "Synchronized with the real time",
-                    None,
-                ),
-                "noop".to_string(),
-            ));
-        } else {
-            // the exact time: typed as hours, minutes and seconds
-            match app.menus.menu_edit.as_ref() {
-                Some(d) => {
-                    let mut c: Vec<char> = d.chars().collect();
-                    c.resize(6, '_');
-                    let typed = format!("{}{}:{}{}:{}{} (24h)", c[0], c[1], c[2], c[3], c[4], c[5]);
-                    time.push((
-                        row(
-                            "Exact time",
-                            'E',
-                            &typed,
-                            "Press Enter to change, Esc to cancel",
-                            None,
-                        ),
-                        "time_edit".to_string(),
-                    ));
-                }
-                None => {
-                    let secs = crate::units::ClockFormat::now().time(t, true);
-                    time.push((
-                        row(
-                            "Exact time",
-                            'e',
-                            &secs,
-                            "Change the current time (Press Enter to change)",
-                            None,
-                        ),
-                        "time_edit".to_string(),
-                    ));
-                }
-            }
-            time.extend(slider_row(
-                app,
-                "hour",
-                "Hour",
-                "Set the hour of the day directly",
-                &|v| crate::units::ClockFormat::now().time(v as f64 * 3600.0, false),
-            ));
-            time.extend(slider_row(
-                app,
-                "minute",
-                "Minute",
-                "Set the minute directly",
-                &|v| format!("{:02}", v as i64),
-            ));
-            // (forwards and back by a tap: the typed time wants Enter and the held keys Ctrl+Shift+Page Up,
-            // neither of which a phone has)
-            for (name, text, secs) in [
-                ("Clock -1 hour", "-1 h", -3600),
-                ("Clock -10 minutes", "-10 min", -600),
-                ("Clock -1 minute", "-1 min", -60),
-                ("Clock -1 second", "-1 s", -1),
-                ("Clock +1 second", "+1 s", 1),
-                ("Clock +1 minute", "+1 min", 60),
-                ("Clock +10 minutes", "+10 min", 600),
-                ("Clock +1 hour", "+1 h", 3600),
-            ] {
-                time.push(button(
-                    name,
-                    text,
-                    "Move the clock.",
-                    &format!("clock_shift {secs}"),
-                ));
-            }
-            for (name, secs) in [
-                ("Morning", 6 * 3600),
-                ("Noon", 12 * 3600),
-                ("Evening", 18 * 3600),
-                ("Night", 23 * 3600),
-            ] {
-                time.push(button(
-                    name,
-                    &crate::units::ClockFormat::now().time(secs as f64, false),
-                    "Jump to this time of day.",
-                    &format!("clock_set {secs}"),
-                ));
-            }
-            // the date: by a day, a week or a month, the time of day kept (the timetable's
-            // day, the season and the map's chrono changes follow it as at midnight)
-            let (d, m) = app.clock.day_month();
-            let date = format!("{:04}-{m:02}-{d:02}", app.clock.year);
-            time.push((
-                row(
-                    "Date",
-                    'd',
-                    &date,
-                    "The day the timetable, the season and the map's changes follow",
-                    None,
-                ),
-                "date".to_string(),
-            ));
-            for (name, text, secs) in [
-                ("Date -1 month", "-1 month", app.clock.months_away(-1)),
-                ("Date -1 week", "-1 week", -7.0 * 86400.0),
-                ("Date -1 day", "-1 day", -86400.0),
-                ("Date +1 day", "+1 day", 86400.0),
-                ("Date +1 week", "+1 week", 7.0 * 86400.0),
-                ("Date +1 month", "+1 month", app.clock.months_away(1)),
-            ] {
-                time.push(button(
-                    name,
-                    text,
-                    "Move the date.",
-                    &format!("clock_shift {secs}"),
-                ));
-            }
-            if let (Some(_), Some(p)) = (app.session.duty.as_ref(), app.player.as_ref()) {
-                let d = p.vehicle.host.tt_delay as f64;
-                if d.abs() >= 1.0 {
-                    let text = format!(
-                        "{}{}:{:02}",
-                        if d < 0.0 { "-" } else { "+" },
-                        (d.abs() / 60.0) as i64,
-                        d.abs() as i64 % 60
-                    );
-                    time.push(button(
-                        "On time with the timetable",
-                        &text,
-                        "Move the clock so that the vehicle is on time",
-                        "clock_ontime",
-                    ));
-                }
-            }
-            if app.net.lan.is_none() {
-                time.extend(slider_row(
-                    app,
-                    "speed",
-                    "Time speed",
-                    "How fast the world's clock runs",
-                    &|v| format!("x{v}"),
-                ));
-            }
-        }
-        weather.extend(switch_row(
-            app,
-            "metar_sync",
-            "METAR sync",
-            "The weather follows the real METAR report",
-        ));
-        if app.net.lan.is_none() {
-            weather.extend(switch_row(
-                app,
-                "metar_sun_sync",
-                "Sync sunrise and sunset with METAR",
-                "Sync sunrise and sunset with METAR",
-            ));
-        }
-        let src = if app.settings.metar_station.is_empty() {
-            format!("{} ({})", app.metar_station(), omsi_ui::tr("automatic"))
-        } else {
-            app.metar_station()
-        };
-        weather.push((
-            row(
-                "METAR source",
-                'o',
-                &src,
-                "The airport used for real weather.",
-                None,
-            ),
-            "metar_src".to_string(),
-        ));
-        let typed = if app.menus.menu_edit_icao {
-            let mut s = app.menus.menu_edit.clone().unwrap_or_default();
-            while s.len() < 4 {
-                s.push('_');
-            }
-            format!("{s}  ({})", omsi_ui::tr("typing"))
-        } else {
-            app.metar_station()
-        };
-        weather.push((
-            row(
-                "ICAO",
-                if app.menus.menu_edit_icao { 'E' } else { 'e' },
-                &typed,
-                "Enter any 4-letter ICAO station.",
-                None,
-            ),
-            "metar_icao_edit".to_string(),
-        ));
-        if app.metar_locked() {
-            weather.push(button(
-                "METAR report",
-                "Refresh now",
-                "Fetch the selected station again without waiting for the next automatic update.",
-                "metar_refresh",
-            ));
-        } else {
-            weather.push(button(
-                "METAR report",
-                "Load once",
-                "Load the selected station once without enabling continuous METAR sync.",
-                "metar_once",
-            ));
-        }
-        weather.push((
-            row(
-                "Preset",
-                'o',
-                &weather_shown(app),
-                "A ready-made weather",
-                None,
-            ),
-            "weather".to_string(),
-        ));
-        if !app.metar_locked() {
-            weather.push(button(
-                "Custom weather",
-                "Edit current",
-                "Freeze the weather currently in force and edit it as a custom weather.",
-                "weather_custom",
-            ));
-        }
-        // how much of the sky is covered: a slider, as the launcher's panel has it (the five
-        // cloud types are the points it runs between)
-        weather.extend(slider_row(
-            app,
-            "cloud_cover",
-            "Cloud cover",
-            "How much of the sky the clouds cover.",
-            &|v| {
-                if v <= 0.0 {
-                    omsi_ui::tr("Clear sky").into_owned()
-                } else {
-                    format!("{:.0} %", v * 100.0)
-                }
-            },
-        ));
-        weather.extend(slider_row(
-            app,
-            "visibility",
-            "Visibility",
-            "How far one can see; less is fog.",
-            &|v| {
-                if v >= 1000.0 {
-                    format!("{:.1} km", v / 1000.0)
-                } else {
-                    format!("{} m", v as i64)
-                }
-            },
-        ));
-        let kind = app
-            .session
-            .weather
-            .as_ref()
-            .map(|w| {
-                (w.precip.first().copied().unwrap_or(0.0).max(0.0) as usize)
-                    .min(PRECIP_KINDS.len() - 1)
-            })
-            .unwrap_or(0);
-        weather.push((
-            row(
-                "Precipitation",
-                'o',
-                PRECIP_KINDS[kind],
-                "Rain or snow.",
-                None,
-            ),
-            "precipkind".to_string(),
-        ));
-        weather.extend(slider_row(
-            app,
-            "rain_amt",
-            "Precipitation strength",
-            "How hard it rains or snows.",
-            &pct,
-        ));
-        weather.extend(slider_row(
-            app,
-            "wet",
-            "Wet roads",
-            "How wet the roads are now (they dry in the sun, wet in the rain).",
-            &pct,
-        ));
-        weather.extend(switch_row(
-            app,
-            "snow_cover",
-            "Snow cover",
-            "Snow lying on the world and ground.",
-        ));
-        weather.extend(switch_row(
-            app,
-            "snow_road",
-            "Snow on road",
-            "Treat the road surface as snow-covered.",
-        ));
-        climate.extend(slider_row(
-            app,
-            "temp",
-            "Temperature",
-            "The air temperature.",
-            &|v| format!("{} °C", v as i64),
-        ));
-        let dew_temp = app
-            .session
-            .weather
-            .as_ref()
-            .map(|w| w.temp.0)
-            .unwrap_or(15.0);
-        climate.extend(slider_row(
-            app,
-            "humidity",
-            "Humidity",
-            "Relative humidity of the air.",
-            &|v| {
-                format!(
-                    "{:.0} % | {}",
-                    v,
-                    omsi_ui::tr("dew point {t} °C").replace(
-                        "{t}",
-                        &format!("{:.0}", crate::weather_setup::dew_point_c(dew_temp, v))
-                    )
-                )
-            },
-        ));
-        climate.extend(slider_row(
-            app,
-            "wind_speed",
-            "Wind speed",
-            "How fast the wind blows; it drives the clouds.",
-            &|v| format!("{} m/s", v as i64),
-        ));
-        climate.extend(slider_row(
-            app,
-            "wind_dir",
-            "Wind direction",
-            "The direction of the wind in degrees (0 is north).",
-            &|v| format!("{}°", v as i64),
-        ));
-        // the METAR sync on: only its own rows stay (the weather is the report's)
-        if app.metar_locked() {
-            weather.retain(|r| {
-                matches!(
-                    r.1.as_str(),
-                    "metar_sync"
-                        | "metar_sun_sync"
-                        | "metar_src"
-                        | "metar_icao_edit"
-                        | "metar_refresh"
-                )
-            });
-            climate.clear();
-        }
-        tools.push(button(
-            "Object editor",
-            "Open",
-            "Place and move objects in the world.",
-            "editor",
-        ));
-    }
-    let mut people: Vec<(String, String)> = Vec::new();
-    people.extend(slider_row(
-        app,
-        "traffic",
-        "Traffic",
-        "How many vehicles drive around the map.",
-        &|v| omsi_ui::tr("{n} vehicles").replace("{n}", &(v as i64).to_string()),
-    ));
-    if !client && app.session.traffic.is_some() {
-        people.push(button(
-            "Clear AI traffic",
-            "Clear",
-            "Remove the current AI cars from the road; random traffic will return automatically.",
-            "traffic_clear",
-        ));
-        people.push(button("Set to the time it is now", "Refresh", "Put the timetable buses out again for the time it is now, and the people waiting at the stops anew.", "refresh_now"));
-    }
-    people.extend(slider_row(
-        app,
-        "pax",
-        "Passengers",
-        "How many passengers wait at the stops and ride.",
-        &pct,
-    ));
-    vec![
-        (
-            "Time",
-            sectioned_rows(
-                time,
-                "Clock and time speed",
-                &[
-                    ("clock_shift -3600", "Quick time changes"),
-                    ("clock_set 21600", "Time presets"),
-                    ("date", "Date"),
-                    ("noop", "Date"),
-                    ("clock_ontime", "Timetable"),
-                    ("speed", "Time speed"),
-                ],
-            ),
-        ),
-        ("Weather", weather_rows(weather, climate)),
-        (
-            "Traffic and people",
-            sectioned_rows(people, "Traffic", &[("pax", "Passengers")]),
-        ),
-        ("Tools", tools),
-    ]
 }
 
 /// The pages of the settings window `kind` (empty ones left out) and the one shown.
@@ -1248,18 +801,18 @@ fn head_tracking_rows(app: &App, pct: &dyn Fn(f32) -> String) -> Vec<Option<(Str
         switch_row(app, "tobii_edges", "Look further at the screen's edges (Tobii)", "A look at the left or right edge of the screen turns the view further that way").filter(|_| s.head_tracking && s.head_tracking_source != "opentrack"),
         slider_row(app, "head_tracking_smoothing", "Smoothing", "Steadies the view against the tracker's trembling; big turns still follow at once (0 %: it only glides between the tracker's poses). For opentrack, choose its Accela filter there", pct).filter(|_| s.head_tracking && s.head_tracking_source != "opentrack"),
         slider_row(app, "head_tracking_dead_zone", "Dead zone", "Head movements smaller than this leave the view where it is, wherever you look", &|v| format!("{v:.2}°")).filter(|_| s.head_tracking && s.head_tracking_source != "opentrack"),
-        slider_row(app, "head_tracking_yaw_sens", "TrackIR yaw sensitivity", "Left / right head movement. 100% is 1:1; the low end is deliberately finer.", &|v| format!("{v:.0}%")),
-        slider_row(app, "head_tracking_pitch_sens", "TrackIR pitch sensitivity", "Up / down head movement. 100% is 1:1; the low end is deliberately finer.", &|v| format!("{v:.0}%")),
-        slider_row(app, "head_tracking_roll_sens", "TrackIR roll sensitivity", "Head tilt. 100% is 1:1; the low end is deliberately finer.", &|v| format!("{v:.0}%")),
-        slider_row(app, "head_tracking_x_sens", "TrackIR X sensitivity", "Move your head left / right. 100% is 1:1; the low end is deliberately finer.", &|v| format!("{v:.0}%")),
-        slider_row(app, "head_tracking_y_sens", "TrackIR Y sensitivity", "Move your head up / down. 100% is 1:1; the low end is deliberately finer.", &|v| format!("{v:.0}%")),
-        slider_row(app, "head_tracking_z_sens", "TrackIR Z sensitivity", "Move your head forward / back. 100% is 1:1; the low end is deliberately finer.", &|v| format!("{v:.0}%")),
-        switch_row(app, "head_tracking_invert_yaw", "Invert TrackIR yaw", "Reverse left / right head rotation"),
-        switch_row(app, "head_tracking_invert_pitch", "Invert TrackIR pitch", "Reverse up / down head rotation"),
-        switch_row(app, "head_tracking_invert_roll", "Invert TrackIR roll", "Reverse head tilt"),
-        switch_row(app, "head_tracking_invert_x", "Invert TrackIR X", "Reverse left / right head movement"),
-        switch_row(app, "head_tracking_invert_y", "Invert TrackIR Y", "Reverse up / down head movement"),
-        switch_row(app, "head_tracking_invert_z", "Invert TrackIR Z", "Reverse forward / back head movement"),
+        slider_row(app, "head_tracking_yaw_sens", "TrackIR yaw sensitivity", "Left / right head movement. 100% is 1:1; the low end is deliberately finer.", &|v| format!("{v:.0}%")).filter(|_| s.head_tracking),
+        slider_row(app, "head_tracking_pitch_sens", "TrackIR pitch sensitivity", "Up / down head movement. 100% is 1:1; the low end is deliberately finer.", &|v| format!("{v:.0}%")).filter(|_| s.head_tracking),
+        slider_row(app, "head_tracking_roll_sens", "TrackIR roll sensitivity", "Head tilt. 100% is 1:1; the low end is deliberately finer.", &|v| format!("{v:.0}%")).filter(|_| s.head_tracking),
+        slider_row(app, "head_tracking_x_sens", "TrackIR X sensitivity", "Move your head left / right. 100% is 1:1; the low end is deliberately finer.", &|v| format!("{v:.0}%")).filter(|_| s.head_tracking),
+        slider_row(app, "head_tracking_y_sens", "TrackIR Y sensitivity", "Move your head up / down. 100% is 1:1; the low end is deliberately finer.", &|v| format!("{v:.0}%")).filter(|_| s.head_tracking),
+        slider_row(app, "head_tracking_z_sens", "TrackIR Z sensitivity", "Move your head forward / back. 100% is 1:1; the low end is deliberately finer.", &|v| format!("{v:.0}%")).filter(|_| s.head_tracking),
+        switch_row(app, "head_tracking_invert_yaw", "Invert TrackIR yaw", "Reverse left / right head rotation").filter(|_| s.head_tracking),
+        switch_row(app, "head_tracking_invert_pitch", "Invert TrackIR pitch", "Reverse up / down head rotation").filter(|_| s.head_tracking),
+        switch_row(app, "head_tracking_invert_roll", "Invert TrackIR roll", "Reverse head tilt").filter(|_| s.head_tracking),
+        switch_row(app, "head_tracking_invert_x", "Invert TrackIR X", "Reverse left / right head movement").filter(|_| s.head_tracking),
+        switch_row(app, "head_tracking_invert_y", "Invert TrackIR Y", "Reverse up / down head movement").filter(|_| s.head_tracking),
+        switch_row(app, "head_tracking_invert_z", "Invert TrackIR Z", "Reverse forward / back head movement").filter(|_| s.head_tracking),
     ]
 }
 
@@ -1330,6 +883,61 @@ fn triple_rows(app: &App) -> Vec<Option<(String, String)>> {
             &|v| format!("{v:.0} mm"),
         ),
     ]
+}
+
+fn traffic_rows(app: &App, file: &serde_json::Value, later: &str) -> Vec<(String, String)> {
+    let pick = |key: &str, name: &str, desc: &str| select_row(file, key, name, desc);
+    let pct = |v: f32| format!("{:.0} %", v * 100.0);
+    [
+        pick("ai_unsched_factor", "Random traffic", later),
+        pick("ai_traffic_00", "Traffic at 00:00", later),
+        pick("ai_traffic_06", "Traffic at 06:00", later),
+        pick("ai_traffic_09", "Traffic at 09:00", later),
+        pick("ai_traffic_15", "Traffic at 15:00", later),
+        pick("ai_traffic_18", "Traffic at 18:00", later),
+        slider_row(app, "ai_reaction", "AI reaction time", "", &pct),
+        slider_row(app, "ai_honk_factor", "AI horn patience", "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing", &pct),
+        pick("ai_max_scheduled", "Timetable vehicles", later),
+        pick("ai_max_parked", "Parked cars", later),
+        pick("ai_max_humans", "People at once", later),
+        pick("parked_buses_drawn", "Parked buses on a server", "How many of the buses parked near you are drawn; fewer take less memory"),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+fn touch_control_rows(app: &App, file: &serde_json::Value) -> Vec<(String, String)> {
+    if !crate::platform::MOBILE && !app.input.touch.enabled {
+        return Vec::new();
+    }
+    let pct = |v: f32| format!("{:.0} %", v * 100.0);
+    [
+        switch_row(
+            app,
+            "touch_steer_calm",
+            "Calmer screen wheel at speed",
+            "The screen wheel and tilt steering turn the bus less the faster it goes",
+        ),
+        slider_row(app, "touch_pedal_length", "Pedal length", "", &pct),
+        slider_row(
+            app,
+            "touch_pedal_deadzone",
+            "Pedal rest zone (a finger at the foot presses nothing)",
+            "",
+            &pct,
+        ),
+        select_row(file, "touch_door_mode", "Door buttons", ""),
+        switch_row(
+            app,
+            "touch_on_foot_hud",
+            "Keep vehicle controls while walking",
+            "",
+        ),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 fn touch_camera_rows(app: &App) -> Vec<(String, String)> {

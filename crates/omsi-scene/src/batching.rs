@@ -179,7 +179,8 @@ pub struct GpuCache {
     /// Pictures read on the thread that draws are read the quick way (a window's frames;
     /// an offscreen load compresses them at once).
     pub(super) fast_loads: bool,
-    /// No texture loses resolution to save video memory (see `World::set_texture_memory_saver`).
+    /// No near texture loses resolution to save video memory (see
+    /// `World::set_texture_memory_saver`).
     pub(super) keep_whole: bool,
     /// Where the camera looks (unit x/y), for ranking textures behind it first to
     /// shrink and last to restore; None: no direction known.
@@ -210,6 +211,7 @@ impl GpuCache {
                 bytes,
                 retry_after: std::time::Instant::now(),
                 tries: Default::default(),
+                near: false,
             });
         if e.id != id {
             *e = VehicleRestore {
@@ -218,6 +220,7 @@ impl GpuCache {
                 bytes,
                 retry_after: std::time::Instant::now(),
                 tries: Default::default(),
+                near: false,
             };
         }
         e.retry_after = std::time::Instant::now() + std::time::Duration::from_secs(5);

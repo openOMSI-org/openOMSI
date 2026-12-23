@@ -161,13 +161,37 @@ fn a_far_houses_texture_goes_up_light_and_is_whole_again_before_the_bus_is_there
 }
 
 /// The lasting blur of #3888: the card's count over its bound, so that no room ever shows.
+/// From 150 m to 400 m it waits for room, nearer it does not.
 #[test]
-fn a_held_texture_comes_back_on_a_full_card_too() {
+fn a_held_texture_comes_back_beside_the_bus_on_a_full_card_too() {
     let mut d = Drive::new(12.0, 1050.0);
     d.world.set_texture_budget(1);
     d.world.set_video_memory_limit(1);
     d.look(900.0);
+    assert_eq!(d.side(), 256);
+    d.look(1100.0);
     assert_eq!(d.side(), SIDE);
+    // the card has room again
+    let mut d = Drive::new(12.0, 1050.0);
+    d.world.set_video_memory_limit(1);
+    d.look(900.0);
+    assert_eq!(d.side(), 256);
+    d.world.set_video_memory_limit(0);
+    d.look(900.0);
+    assert_eq!(d.side(), SIDE);
+}
+
+/// A whole texture 300 m away: only a full card takes from it.
+#[test]
+fn a_full_card_takes_from_a_hundred_and_fifty_metres_on() {
+    let mut d = Drive::new(12.0, 300.0);
+    d.look(900.0);
+    assert_eq!(d.side(), SIDE);
+    d.world.set_video_memory_limit(1);
+    d.look(1100.0);
+    assert_eq!(d.side(), SIDE, "100 m");
+    d.look(900.0);
+    assert_eq!(d.side(), 256, "300 m");
 }
 
 #[test]
@@ -227,9 +251,6 @@ fn a_texture_the_bus_left_behind_is_let_go_of_and_comes_back() {
     assert!(d.renderer.texture_bytes(&d.scene) < whole);
     d.look(150.0);
     assert_eq!(d.side(), 256);
-    // (a full card too)
-    d.world.set_texture_budget(1);
-    d.world.set_video_memory_limit(1);
     d.look(900.0);
     assert_eq!(d.side(), SIDE);
 }

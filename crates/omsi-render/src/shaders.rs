@@ -274,7 +274,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (165978, 15071612316196658717)
+            (168099, 10843791437557834514)
         );
     }
 
@@ -461,9 +461,20 @@ mod tests {
     /// And the GLASS and WEATHER_GLASS overrides: no glass code in the opaque pipelines, no
     /// pane rain nor condensation in the dry panes' slot.
     /// And a texture-rain film's texture repeated three times, its drops a third the size (#5018).
+    /// And the DRY override: no rain, wet road or snow code in dry weather's pipelines, no
+    /// transparency's code on the classic picture's opaque surfaces, its colours encoded once.
+    /// And the environment map of the classic and plain pictures behind RICH.
+    /// And the LAMPS override: no lamps' code for the Enhanced surfaces none reaches.
+    /// And the SNOW override: no snow code in the rain's pipelines.
+    /// And puddles that mirror the street, one-material cars' windows as glass.
+    /// And the defroster on the classic pictures' snow (#4965).
     /// And no condensation on the instruments' glass behind the windscreen (#4691).
     /// And the saloon lamps taking the material's colour, so an untextured tinted prop
     /// keeps its colour inside the bus instead of washing to white (#484).
+    /// And one shadow filter for the sun and the moon, the light summed before the lamps.
+    /// And Enhanced's snow leaves out with `SNOW`.
+    /// And that filter called before the surface's reflectance is worked out.
+    /// And the WET override: no rain in the shading of Enhanced's snow.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -472,10 +483,10 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (193904, 15566686597733595415));
+        assert_eq!((scene.len(), fnv1a(&scene)), (197229, 13157775045159516134));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (165978, 15071612316196658717)
+            (168099, 10843791437557834514)
         );
     }
 }

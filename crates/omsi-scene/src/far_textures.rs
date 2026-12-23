@@ -5,9 +5,10 @@
 //! its tile nears. OMSI 2 also let go of a texture not drawn for 600 pictures; here one the bus
 //! has left behind loses the same levels again.
 //!
-//! Nothing here depends on how full the card is. A texture held back is given its full size
-//! when it is due, room or not, as it would have had it from the start: waiting for room is
-//! what left textures blurred for good (#3888).
+//! Nothing here depends on how full the card is: from [`HELD_FROM`] on it is always done. A card
+//! over its memory takes from 150 m on as well (`World::texture_budget_pass`), so what is due
+//! comes back while there is room, and from 150 m on room or not: waiting for room beside the
+//! bus is what left textures blurred for good (#3888).
 use super::*;
 
 /// A tile at least this far (m) has its textures held back; nearer, they are due.
@@ -34,7 +35,7 @@ pub(super) enum FarHold {
     #[default]
     No,
     Held(std::time::Instant),
-    /// Something near uses it now: it comes back whole, room or not.
+    /// Something near uses it now: it comes back whole.
     Due,
 }
 
@@ -227,6 +228,8 @@ impl World {
                 }
             }
         }
+        // (the budget looks again at once, though nothing it goes by has changed)
+        memo.idle &= due.is_empty();
         for p in due {
             if let Some(e) = gpu.textures.get_mut(&p) {
                 e.far = FarHold::Due;

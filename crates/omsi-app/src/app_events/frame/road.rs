@@ -167,11 +167,6 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
         }
         // the AI's lights (and a bus's saloon lamps, which its scripts switch with
         // them): by Omsi.exe's daylight under the weather, below 0.75 (0x7d9128)
-        let daylight = omsi_sim::Daylight::compute_with_location(
-            &*cx.clock.clock,
-            cx.weather.envir.as_ref(),
-            cx.weather.sky.metar_sun.coordinates(),
-        );
         steps::set_ai_daylight(t, daylight);
         let __t2 = Instant::now();
         let rail = cx
