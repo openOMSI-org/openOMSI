@@ -65,7 +65,7 @@ jobs:
       OPENOMSI_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       OPENOMSI_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       OPENOMSI_ASC_ISSUER: ${{ secrets.ASC_ISSUER_ID }}
-      OPENOMSI_MAC_ARCHS: arm64 x86_64
+      OPENOMSI_MAC_ARCHS: ${{ github.event_name == 'pull_request' && 'arm64' || 'arm64 x86_64' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -73,10 +73,15 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-ios, aarch64-apple-ios-sim, aarch64-apple-darwin, x86_64-apple-darwin
+      # This workflow never runs on a push to main: it reads the cache of release.yml's macos
+      # job (arm64), which is only found with the same workspaces.
       - uses: Swatinem/rust-cache@v2
         with:
-          key: apple-${{ matrix.platform }}
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          shared-key: aarch64-apple-darwin-macos
+          save-if: false
+          workspaces: |
+            . -> target
+            launcher/src-tauri -> target
       - name: Tools
         run: |
           brew install xcodegen
@@ -157,7 +162,7 @@ jobs:
           v="$(sh scripts/version.sh)"
           if [ -f dist/apple/openOMSI.ipa ]; then cp dist/apple/openOMSI.ipa "out/openOMSI-$v-ios.ipa"; fi
           if [ -f dist/apple/store/openOMSI.pkg ]; then cp dist/apple/store/openOMSI.pkg "out/openOMSI-$v-macos-app-store.pkg"; fi
-          if [ -d dist/apple/openOMSI.app ]; then ditto -c -k --keepParent dist/apple/openOMSI.app "out/openOMSI-$v-macos-universal.zip"; fi
+          if [ -d dist/apple/openOMSI.app ]; then ditto -c -k --keepParent dist/apple/openOMSI.app "out/openOMSI-$v-macos-${{ github.event_name == 'pull_request' && 'arm64' || 'universal' }}.zip"; fi
       - uses: actions/upload-artifact@v7
         with:
           retention-days: 14

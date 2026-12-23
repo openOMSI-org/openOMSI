@@ -1367,7 +1367,10 @@ impl PluginIo for Io<'_> {
         if app.net.lan.is_some() {
             return false;
         }
-        if app.paused != on {
+        if app.menus.game_menu.is_some() {
+            // (the menu holds the world still: this is for when it closes)
+            app.menus.menu_prev_pause = on;
+        } else if app.paused != on {
             app.toggle_pause();
         }
         app.paused == on

@@ -1225,6 +1225,7 @@ fn on_screen_beat(deadline: Instant, period: std::time::Duration) -> Instant {
 }
 
 /// `deadline` moved to the nearest of the instants `at + k * beat`.
+#[cfg(any(target_os = "ios", test))]
 fn snap_to_beat(deadline: Instant, at: Instant, beat: std::time::Duration) -> Instant {
     if beat.is_zero() {
         return deadline;

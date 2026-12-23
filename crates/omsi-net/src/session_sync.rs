@@ -493,6 +493,23 @@ impl LanSession {
             framed.extend_from_slice(data);
         }
         let data = if framed.is_empty() { data } else { &framed };
+        match self.secure.borrow_mut().seal(data, to) {
+            Some(sealed) => self.send_plain(&sealed, to),
+            None if self.may_be_plain(data) => self.send_plain(data, to),
+            None => {}
+        }
+    }
+
+    /// The answer to a search, and a game of another version turned away (`secure`).
+    fn may_be_plain(&self, data: &[u8]) -> bool {
+        #[cfg(test)]
+        if self.plain {
+            return true;
+        }
+        self.role == Role::Host && (data.starts_with(b"HERE|") || data.starts_with(b"REJECT|"))
+    }
+
+    pub(super) fn send_plain(&self, data: &[u8], to: SocketAddr) {
         if self.socket.send_to(data, to).is_ok() {
             self.sent.set(self.sent.get() + data.len() as u64);
         }

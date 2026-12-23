@@ -100,3 +100,27 @@ fn all_passenger_options_remain_independent_across_both_writers() {
         }
     }
 }
+
+/// Off unless asked for, and kept by the game's and the launcher's writer alike.
+#[test]
+fn passenger_hailing_requests_is_off_at_first_and_survives_both_settings_writers() {
+    let key = "passenger_hailing_requests";
+    assert!(!Settings::from_text("version=1\n").passenger_hailing_requests);
+    for phone in [false, true] {
+        assert_eq!(
+            omsi_launcher_lib::settings_from_text_on(None, phone)[key],
+            false
+        );
+        for on in [true, false] {
+            let settings = Settings {
+                passenger_hailing_requests: on,
+                ..Default::default()
+            };
+            let native = settings.to_text();
+            let launcher = omsi_launcher_lib::settings_from_text_on(Some(&native), phone);
+            assert_eq!(launcher[key], on);
+            let text = omsi_launcher_lib::settings_to_text(&launcher, Some(&native));
+            assert_eq!(Settings::from_text(&text).passenger_hailing_requests, on);
+        }
+    }
+}

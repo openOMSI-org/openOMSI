@@ -250,6 +250,7 @@ fn clearing_the_waiting_keeps_riders_avatars_and_strollers() {
             lane: None,
             was_near: false,
             near: false,
+            out_of_reach: 0.0,
             clock_ms: 0.0,
             want: 0,
             factor: 1.0,

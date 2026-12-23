@@ -96,11 +96,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 ### Fixes
 
 - **Phones and tablets: turning the wheel no longer turns the camera**: a thumb that came down just
-  beside or below the wheel took the camera. That room now belongs to the wheel.
+  beside or below the wheel took the camera. That room now belongs to the wheel; a short tap there
+  still presses the switch behind it.
 - **Phones and tablets: *look straight ahead* is a button at the top again**, beside the camera
   button; it had moved into the cab panel.
 - **Touch settings changed in the game menu are kept**: the camera mode, the camera's return and
   the calmer wheel went back to what they were at the next start.
+- **Puddles reflect the scene again in Vanilla and Vanilla+**: since 0.3.60 the water on a wet road
+  showed only a flat sky colour, without the trees, buildings and vehicles around it.
 - **Rain on the bus glass looks like rain again in Vanilla and Vanilla+**: at rain quality Medium
   and High the panes show small drops and runners again instead of big hollow rings; at Low the
   bus's own rain texture stays, with drops a third the size.

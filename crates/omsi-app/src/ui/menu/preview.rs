@@ -74,7 +74,7 @@ impl Ui {
         let rpx = (13.0 * s) as u32;
         let lh = 24.0 * s;
         let mut top = cy + 10.0 * s;
-        top = self.draw_preview_time_nav(r, scene, f, p, px0, px1, pad, top, s, &over);
+        top = self.draw_preview_time_nav(r, scene, p, px0, px1, pad, top, s, &over);
         let n = p.rows.len();
         if let (Some(chosen), Some(button)) = (p.chosen, p.button.as_ref()) {
             // the stops to start from: the one chosen marked, a click chooses another
@@ -257,7 +257,6 @@ impl Ui {
         &mut self,
         r: &Renderer,
         scene: &mut Scene,
-        f: &Frame,
         p: &super::super::Preview,
         px0: f32,
         px1: f32,

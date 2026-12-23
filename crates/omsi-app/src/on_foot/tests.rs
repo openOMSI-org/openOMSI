@@ -63,7 +63,7 @@ fn reboarding_restores_the_look_but_a_new_bus_starts_fresh() {
     assert_eq!(app.cam.look, (0.0, 0.0));
 
     {
-        let mut player = crate::app::PlayerPart {
+        let player = crate::app::PlayerPart {
             player: &mut app.player,
             placed: &mut app.session.placed,
             seat_bus: &mut app.session.seat_bus,
