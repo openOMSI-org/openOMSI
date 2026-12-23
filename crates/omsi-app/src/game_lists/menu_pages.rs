@@ -121,9 +121,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         pick("ai_max_humans", "People at once", later),
         pick("parked_buses_drawn", "Parked buses on a server", "How many of the buses parked near you are drawn; fewer take less memory"),
     ]
-        .into_iter()
-        .flatten()
-        .collect();
+        .into_iter().flatten().collect();
     let mut graphics: Vec<(String, String)> = vec![
         pick("graphics", "Graphics", later),
         preset_row(&file, "Quality preset", "Sets the graphics mode and most of the options at once, from Low (Vanilla) to Ultra (Enhanced with everything on)"),

@@ -4,6 +4,8 @@ use super::*;
 
 mod environment;
 use environment::{option_set_environment, set_connection_percent};
+mod passengers;
+use passengers::toggle_set_passengers;
 mod tag_preset;
 pub(super) use tag_preset::*;
 
@@ -812,17 +814,8 @@ fn toggle_set_gameplay(
             app.settings.passenger_mass = on;
             Some(("passenger_mass", bit))
         }
-        "passenger_hailing" => {
-            app.settings.passenger_hailing = on;
-            if let Some(h) = app.session.humans.as_mut() {
-                h.visual_hailing = on && app.settings.passenger_animation == "enhanced";
-            }
-            Some(("passenger_hailing", bit))
-        }
-        "passenger_hailing_requests" => {
-            app.settings.passenger_hailing_requests = on;
-            (app.session.humans.iter_mut()).for_each(|h| h.hail_requests_only = on);
-            Some(("passenger_hailing_requests", bit))
+        "passenger_hailing" | "passenger_hailing_requests" | "pax_need_sign" => {
+            toggle_set_passengers(app, id, on, bit)
         }
         "passenger_full_bus_reaction" => {
             app.settings.passenger_full_bus_reaction = on;
@@ -1104,11 +1097,6 @@ fn toggle_set_environment_and_graphics(
         "pax_bad_driving" => {
             app.settings.pax_bad_driving = on;
             Some(("pax_bad_driving", bit))
-        }
-        "pax_need_sign" => {
-            app.settings.pax_need_sign = on;
-            (app.session.humans.iter_mut()).for_each(|h| h.sign_only = on);
-            Some(("pax_need_sign", bit))
         }
         "pax_stop_numbers_exact" => {
             app.settings.pax_stop_numbers_exact = on;
