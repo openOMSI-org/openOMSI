@@ -1230,6 +1230,7 @@ pub(crate) fn set_identity_to_player_vehicle(
 }
 
 // the settings windows (options, vehicle, world), one concern a file
+mod bus_state;
 mod clock_lines;
 mod dropdowns;
 mod duty;

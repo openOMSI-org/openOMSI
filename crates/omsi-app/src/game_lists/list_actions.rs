@@ -119,7 +119,7 @@ pub(super) fn vehicle_page(
     arg: &str,
     mv: Move,
 ) -> Option<ListKind> {
-    if verb.starts_with("tag_") && option_do(app, verb, arg, mv) {
+    if (verb.starts_with("tag_") || verb.starts_with("veh_")) && option_do(app, verb, arg, mv) {
         return Some(kind.clone());
     }
     if matches!(mv, Move::Next) {
