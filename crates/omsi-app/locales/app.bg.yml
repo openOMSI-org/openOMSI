@@ -1915,3 +1915,5 @@
 "People at a stop raise a hand when their bus comes. Needs the natural passenger animations": "Хората на спирката вдигат ръка, когато идва техният автобус. Изисква естествените анимации на пътниците"
 "People at a stop show that they saw it when their bus comes in full. Needs the natural passenger animations": "Хората на спирката реагират, когато автобусът им идва пълен. Изисква естествените анимации на пътниците"
 "The poles are on the wire of the opposite direction: put them on the right one": "Щангите са на проводника за обратната посока: поставете ги на правилния"
+"A profile keeps every key and every controller setting. Before each drive the launcher switches to the bus's own profile, or to the default one.": "Профилът пази всички клавиши и всички настройки на контролерите. Преди всяко каране стартерът превключва на профила на автобуса или на този по подразбиране."
+"Profile {name} in use": "Използва се профил {name}"

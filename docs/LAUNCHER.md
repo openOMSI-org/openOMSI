@@ -177,6 +177,9 @@ default for every bus, and a bus can have its own (**Use for {bus}**). Before ea
 launcher switches to the bus's profile, or to the default one. Profiles can be duplicated,
 renamed and deleted.
 
+In the game, **Options > Controls** lists the profiles too: switching one on puts its keys and
+controllers in use at once, without leaving the drive.
+
 ### Game controllers
 
 Wheels, pedals, joysticks and button boxes, as OMSI's `gamectrler.cfg` has them. A gamepad works
