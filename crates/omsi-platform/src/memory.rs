@@ -96,6 +96,9 @@ pub fn short_of_memory() -> bool {
         return false;
     };
     let mut told = TOLD.lock().unwrap_or_else(|e| e.into_inner());
+    if recovered(free, all) {
+        *told = None;
+    }
     let last = told.map(|(at, free)| (at.elapsed().as_secs(), free));
     let tell = give_up_more(last, free, all);
     if tell {
@@ -108,6 +111,11 @@ pub fn short_of_memory() -> bool {
 fn give_up_more(last: Option<(u64, u64)>, free: u64, physical: u64) -> bool {
     nearly_full(free, physical)
         && last.is_none_or(|(ago, then)| ago >= 60 && free > then + physical / 100)
+}
+
+/// Well clear of [`nearly_full`]: the next shortage is a new one.
+fn recovered(available: u64, physical: u64) -> bool {
+    available > physical / 6
 }
 
 fn nearly_full(available: u64, physical: u64) -> bool {
@@ -182,6 +190,8 @@ mod tests {
         let gb = 1 << 30;
         assert!(!super::nearly_full(gb * 3 / 2, 6 * gb));
         assert!(super::nearly_full(gb / 3, 6 * gb));
+        assert!(super::recovered(gb * 3 / 2, 6 * gb));
+        assert!(!super::recovered(gb * 3 / 4, 6 * gb), "barely better");
     }
 
     #[test]

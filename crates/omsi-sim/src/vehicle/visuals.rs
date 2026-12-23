@@ -262,7 +262,10 @@ impl VehicleInstance {
                         None => value(part, &l.variable),
                     };
                     // (a factor of 0 keeps the lamp dark, as in OMSI: #3716)
-                    let target = (v * l.factor).clamp(0.0, 2.0);
+                    let mut target = (v * l.factor).clamp(0.0, 2.0);
+                    if part.is_none() {
+                        target *= self.lamp_level(k);
+                    }
                     // (a NaN stays NaN through clamp: the lamp's glow was drawn black on Windows)
                     let target = if target.is_finite() { target } else { 0.0 };
                     if fades.len() <= k {
@@ -327,6 +330,7 @@ impl VehicleInstance {
             for (t, set) in self.trailers.iter_mut().zip(parts) {
                 t.particles = set;
             }
+            self.blacken_smoke();
         }
     }
 

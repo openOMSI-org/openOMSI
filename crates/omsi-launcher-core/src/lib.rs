@@ -2682,10 +2682,13 @@ fn level_of(xp: i64) -> (i64, i64) {
 /// Where a driver's personnel file is written: the content folder's `Drivers` (the
 /// original installation is only ever read).
 fn driver_write_path(name: &str) -> PathBuf {
+    own_drivers_dir().join(format!("{name}.odr"))
+}
+
+fn own_drivers_dir() -> PathBuf {
     content_dir()
         .unwrap_or_else(|| data_dir().join("content"))
         .join("Drivers")
-        .join(format!("{name}.odr"))
 }
 
 /// Where a driver's personnel file is read: the content folder's copy once the game has
@@ -2717,9 +2720,7 @@ pub fn list_profiles() -> Result<Vec<String>> {
             .unwrap_or_default()
     };
     let mut names = odr_names(root.join("Drivers"));
-    if let Some(c) = content_dir() {
-        names.extend(odr_names(c.join("Drivers")));
-    }
+    names.extend(odr_names(own_drivers_dir()));
     for s in sessions() {
         if !names.iter().any(|n| n.eq_ignore_ascii_case(&s.driver)) {
             names.push(s.driver.clone());

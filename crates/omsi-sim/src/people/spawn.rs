@@ -203,6 +203,7 @@ impl PeopleSim {
             free_drive_fill: crate::people::free_drive::FreeDriveFill::Auto,
             transfer_percent: 0.0,
             visual_hailing: false,
+            resting_buses: HashSet::new(),
             hail_requests_only: false,
             stops_anyway: HashMap::new(),
             duty_stops_anyway: None,

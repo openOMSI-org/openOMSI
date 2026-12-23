@@ -312,19 +312,33 @@ scripts (`coll_energy`, `{trigger:collision}`) run the same way either way.
 - **Dents.** The body crumples round the blow: a rounded hollow, deepest in the middle, with
   the ripples a buckled panel shows. Every mesh the blow reaches moves by the same amount, so
   the seams between panels stay closed. Blows add up, but no panel is pushed in further than
-  `[damage_max_depth]`. The player's bus and the AI vehicles are dented alike.
+  `[damage_max_depth]`. The player's bus and the AI vehicles are dented alike. The driver's
+  place keeps its shape however often the bus crashes: a box round the steering wheel (the
+  mesh turned by `Axle_Steering_*`; without one, where the driver's camera has it), from
+  behind the seat to the windscreen, with every part whose middle is in it.
+  The body round it is never pushed further than up to that box.
 - **Scratches.** Sliding along a wall, a post or another vehicle leaves a scratch along the
   paint, as long as the slide went on: a scuffed band with bare metal and gouged paint in it.
-  It follows the curve of the body. A light knock without a slide scuffs the spot.
+  It follows the curve of the body. Each scratch also carries a dark rub mark, 20 to 40 cm
+  long, of a random size and place. A light knock without a slide leaves such a mark on the
+  spot. Wheels (meshes turned by `Wheel_Rotation_*`) take none.
 - **Glass.** A windscreen is laminated: it cracks in a web round a crushed spot and stays in
   its frame. A side or rear window is tempered: it crumbles into small cubes over the whole
   pane, and most of the time it falls out a moment later, its crumbs dropping to the road.
   openOMSI takes a pane named like a windscreen, or one facing forward at the front, for a
   windscreen, and any other pane for tempered glass.
 - **Engine.** Where the engine's place is known, a blow near it damages it. A damaged engine
-  gives less drive, misfires now and then and smokes out of the engine bay, light grey at
-  first, then thick and black. A wrecked engine gives no drive at all. Braking with the engine
-  is left as it is.
+  gives less drive, stumbles, loses its power for a second or two now and then, and smokes out of the engine bay, grey at first,
+  then thick and black, and so does its exhaust (a `[smoke]` whose rate is an `auspuff...` or
+  `exhaust...` variable). A wrecked engine gives no drive at all. Braking with the engine
+  is left as it is. Off with **Engine damage**.
+- **Lamps.** A `[light_enh_2]` lamp of the vehicle's own model that stands close to a blow
+  flickers, and goes out after a harder one; the scripts' variables stay as they are. The beam of
+  a headlamp goes out with its lamp. Lamps at the driver's place, a coupled part's, those of a
+  `[light_enh]` and light maps are left alone. Off with **Lamps that fail**.
+- **Steering.** A hard blow ahead of the front axle bends the steering: it pulls to the side that
+  was hit, turns slower and loses up to half of its lock, and jams where it stands once wrecked.
+  `[damage_stiffness]` counts here too. Off with **Steering damage**.
 
 The workshop's repair mends all of it.
 
@@ -354,7 +368,7 @@ A vehicle works without any of them. OMSI 2 skips them.
 | `[damage_engine]` + x, y, z | `.bus`, `.ovh` | Where the engine is, in the vehicle's frame (x right, y forward, z up, metres). |
 | `[damage_engine_none]` | `.bus`, `.ovh` | No engine to damage. |
 | `[damage_engine_toughness]` + a number | `.bus`, `.ovh` | `2`: the engine takes half the damage from the same blow. The default is `1`. |
-| `[damage_smoke]` + x, y, z | `.bus`, `.ovh` | Where a damaged engine's smoke leaves the body. Without it, the smoke comes out of the end of the body the engine sits near, or from under the floor. |
+| `[damage_smoke]` + x, y, z | `.bus`, `.ovh` | Where a damaged engine's smoke leaves the body. Without it, the smoke comes out of the end of the body whose third the engine is in, or from under the side. |
 
 A mesh is named by its file (`Fenster_vorne.o3d`; the folder is optional) or its
 `[mesh_ident]`. For example:
