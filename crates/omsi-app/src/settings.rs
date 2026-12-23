@@ -68,8 +68,6 @@ pub struct Settings {
     /// Independent opt-in full-bus visual reaction; off by default.
     pub passenger_full_bus_reaction: bool,
     pub pax_short_rides_stand: bool,
-    /// Passengers carry bags, push prams, use canes, rollators and wheelchairs.
-    pub pax_belongings: bool,
     /// The photo mode's panel: "simple" (a few settings, the look) or "advanced" (a camera's
     /// body: the exposure triangle, metering, white balance in kelvin, tilt-shift, ...).
     pub photo_mode: String,
@@ -83,7 +81,7 @@ pub struct Settings {
     /// Passengers pay the exact fare (no change to give at the cash desk). Off by default:
     /// they put down money as in OMSI, most often more than the fare (#2741).
     pub exact_fare: bool,
-    pub pax_bad_driving: bool, pub pax_need_sign: bool,
+    pub pax_bad_driving: bool, pub pax_need_sign: bool, pub pax_belongings: bool,
     /// Which doors the passengers may get in through (#3124): `as_bus` (as the vehicle
     /// says), `first` (the front door only), `first_two`, or `last` (the rear door only).
     pub pax_entry_doors: String,
@@ -996,13 +994,12 @@ impl Settings {
                 k if s.read_passenger_mass(k, v) => {}
                 "passenger_full_bus_reaction" => s.passenger_full_bus_reaction = b(v),
                 "pax_short_rides_stand" => s.pax_short_rides_stand = b(v),
-                "pax_belongings" => s.pax_belongings = b(v),
                 "passenger_animation" => s.passenger_animation = if v.eq_ignore_ascii_case("enhanced") { "enhanced" } else { "original" }.into(),
                 "character_models" => s.character_models = if v.eq_ignore_ascii_case("improved") { "improved" } else { "original" }.into(),
                 "detail_textures" | "fractal" => s.detail_textures = b(v),
                 "ground_bump" => s.ground_bump = b(v),
                 "exact_fare" => s.exact_fare = b(v),
-                "pax_bad_driving" => s.pax_bad_driving = b(v), "pax_need_sign" => s.pax_need_sign = b(v),
+                "pax_bad_driving" => s.pax_bad_driving = b(v), "pax_need_sign" => s.pax_need_sign = b(v), "pax_belongings" => s.pax_belongings = b(v),
                 "pax_entry_doors" => s.pax_entry_doors = omsi_sim::people::entry_doors::EntryDoors::from_setting(v).writing().to_string(),
                 "pax_no_ticket" => s.pax_no_ticket = b(v),
                 "pax_stamp_reject_percent" => s.pax_stamp_reject_percent = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 10.0)).unwrap_or(0.0),
@@ -1372,7 +1369,7 @@ impl Settings {
         text.push_str(&format!("upscaler={}\nupscale_quality={}\nframe_generation={}\nfsr_quality={}\nfsr_sharpness={}\ndlss_sharpness={}\n", self.upscaler, self.upscale_quality, self.frame_generation, self.fsr_quality, self.fsr_sharpness, self.dlss_sharpness));
         text.push_str(&format!("road_glare={}\ntraffic_headlights={}\n", self.road_glare, self.traffic_headlights));
         text.push_str(&format!("mouse_pedal_strength={}\n", self.mouse_pedal_strength));
-        text.push_str(&format!("pax_bad_driving={}\npax_need_sign={}\n", self.pax_bad_driving as u8, self.pax_need_sign as u8));
+        text.push_str(&format!("pax_bad_driving={}\npax_need_sign={}\npax_belongings={}\n", self.pax_bad_driving as u8, self.pax_need_sign as u8, self.pax_belongings as u8));
         text.push_str(&format!("ibis_auto_stop={}\n", self.ibis_auto_stop as u8));
         text.push_str(&format!("pax_no_ticket={}\n", self.pax_no_ticket as u8));
         text.push_str(&format!("pax_late_tolerance_min={}\npax_stamp_reject_percent={}\nai_double_parking={}\nai_recklessness={}\n", self.pax_late_tolerance_min, self.pax_stamp_reject_percent, self.ai_double_parking, self.ai_recklessness));
@@ -1446,7 +1443,6 @@ impl Settings {
         self.write_passenger_mass(&mut text);
         text.push_str(&format!("passenger_full_bus_reaction={}\n", self.passenger_full_bus_reaction as u8));
         text.push_str(&format!("pax_short_rides_stand={}\n", self.pax_short_rides_stand as u8));
-        text.push_str(&format!("pax_belongings={}\n", self.pax_belongings as u8));
         text.push_str(&format!("photo_mode={}\n", self.photo_mode));
         text.push_str(&format!("character_models={}\n", self.character_models));
         text.push_str(&format!("units={}\n", self.units));
