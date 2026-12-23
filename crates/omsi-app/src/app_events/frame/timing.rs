@@ -264,7 +264,7 @@ impl App {
             }
         }
         let free = self.settings.scene_render_scale() <= 0.0
-            && (self.settings.max_fps == 0 || self.settings.max_fps >= 50)
+            && (self.settings.light() || self.settings.max_fps == 0 || self.settings.max_fps >= 50)
             && !omsi_cfg::flags::OMSI_FIXED_SCALE.is_set()
             && !self.optimiser_holds_frame_rate();
         if let Some(r) = self
