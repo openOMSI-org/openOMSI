@@ -213,13 +213,10 @@ pub struct Settings {
     pub collision_objects: bool,
     /// `[no_collision_pedastrians]` off: people are knocked down.
     pub collision_pedestrians: bool,
-    /// Realistic damage (on by default): dents, scratches, broken glass, an engine that runs
-    /// worse and smokes once hit (see `omsi_sim::vehicle::damage`). Off, vehicles take no
-    /// damage, as in OMSI 2.
+    /// Realistic damage (on by default; off, none, as in OMSI 2; see `omsi_sim::vehicle::damage`).
     pub realistic_damage: bool,
-    /// With it: lamps flicker or go out, and the steering suffers from hard blows.
-    pub damage_lamps: bool,
-    pub damage_steering: bool,
+    /// With it, lamps that fail and a steering that suffers (both on by default).
+    pub damage_lamps: bool, pub damage_steering: bool,
     /// `[driverview_moving]`: the driver's head moves with the bus (braking, bends, bumps).
     pub head_movement: bool,
     /// The interior camera glides between viewpoints (OMSI's `[driverview_smooth]`).
@@ -1606,8 +1603,6 @@ mod renderer_migration_tests;
 
 #[path = "settings/mirrors.rs"]
 mod mirrors;
-#[path = "settings/damage.rs"]
-mod damage;
 pub use mirrors::{mirror_fovs, mirror_offsets, mirror_shifts, save_mirror_state};
 
 #[path = "settings/resolution.rs"]

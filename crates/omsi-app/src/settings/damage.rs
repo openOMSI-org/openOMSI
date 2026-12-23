@@ -1,4 +1,4 @@
-use super::Settings;
+use crate::settings::Settings;
 use omsi_sim::vehicle::{set_lamp_damage, set_realistic_damage, set_steering_damage};
 
 impl Settings {
