@@ -168,6 +168,7 @@ impl TrafficSim {
             lights_only: false,
             spawn_radius: BASE_SPAWN_RADIUS,
             time: 0.0,
+            time_rest: 0.0,
             camera: None,
             lights,
             controller_of_object,

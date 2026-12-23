@@ -160,7 +160,7 @@ impl TrafficSim {
             return;
         }
         let t_start = std::time::Instant::now();
-        self.time += dt;
+        omsi_cfg::add_seconds(&mut self.time, &mut self.time_rest, dt);
         self.day_time += dt as f64 * self.time_scale;
         self.last_dt = dt;
         self.held_at_red = 0;

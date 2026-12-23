@@ -56,7 +56,7 @@ pub use listings::{
     ListingsSeen, content_added_at, content_changed, content_generation, surely_missing,
 };
 pub use mods::{mod_dirs, mount_mod_dirs};
-pub use number::{parse_f32, parse_f64, parse_i32, parse_i64};
+pub use number::{add_seconds, parse_f32, parse_f64, parse_i32, parse_i64};
 pub use vfs::{add_content_zip, mount_zip};
 use walk::{pop_within, resolve_existing};
 pub use whole_file::{write_later, write_whole, writes_done};
