@@ -28,6 +28,7 @@ export async function boot() {
   reconcileTheme(b.settings);
   await applyTheme();
   if (b.root) {
+    loadLines();
     loadContent();
     readAhead();
     loadDepot();
@@ -90,14 +91,14 @@ export function applyTheme() {
 }
 
 export async function loadContent() {
-  const errors = { ...S.errors };
-  const [maps, weather] = await Promise.all([
-    call('maps').catch((e) => ((errors.maps = e.message), [])),
-    call('weather').catch((e) => ((errors.weather = e.message), [])),
-  ]);
+  const list = (what) => call(what).catch((e) => (set({ errors: { ...S.errors, [what]: e.message } }), []));
   // (a weather's name comes in English where OMSI has none in the interface's language: the
   // interface's tables translate it further)
-  set({ maps, weather: weather.map((w) => ({ ...w, name: t(w.name) })), errors });
+  list('weather').then((weather) => {
+    set({ weather: weather.map((w) => ({ ...w, name: t(w.name) })) });
+    fixChoice();
+  });
+  set({ maps: await list('maps') });
   fixChoice();
   loadLines();
   loadSituations();
@@ -382,6 +383,20 @@ export function choose(patch) {
   else if (c.hof !== before.hof || c.hof_manual !== before.hof_manual) loadIbis();
 }
 
+/** The lines as the launcher core packs them (`pack_lines`): each trip's stops, made when asked for. */
+export function unpackLines(packed) {
+  // (a page's mock data are the plain list)
+  if (!packed?.runs) return packed;
+  const { lines, patterns, runs } = packed;
+  let i = 0;
+  for (const trip of lines.flatMap((l) => l.tours).flatMap((tour) => tour.trips)) {
+    const stops = patterns[runs[i++]];
+    const get = () => stops.map(([name, after]) => ({ name, arr: trip.departure + after, dep: trip.departure + after }));
+    Object.defineProperty(trip, 'stops', { get, enumerable: true });
+  }
+  return lines;
+}
+
 export async function loadLines() {
   const c = S.choice;
   if (!c?.map) return;
@@ -389,7 +404,7 @@ export async function loadLines() {
   if (S.lines.key === key && (S.lines.list || S.lines.loading)) return;
   set({ lines: { key, list: S.lines.key.split('|')[0] === c.map ? S.lines.list : null, loading: true, error: null } });
   try {
-    const list = await call('lines', { map: c.map, date: c.date });
+    const list = unpackLines(await call('lines', { map: c.map, date: c.date }));
     if (S.lines.key !== key) return;
     set({ lines: { key, list, loading: false, error: null } });
     // a line or tour that is not there on this date gives way to the first one

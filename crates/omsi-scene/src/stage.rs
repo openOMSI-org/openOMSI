@@ -381,7 +381,9 @@ impl World {
                         path.file_name().unwrap_or_default().to_string_lossy()
                     );
                 }
-                let staged = Arc::new(self.stage_tile(k.0, k.1, path, &index));
+                let staged =
+                    tile_or_none(*k, "reading", || self.stage_tile(k.0, k.1, path, &index));
+                let staged = Arc::new(staged?);
                 let secs = started.elapsed().as_secs_f64();
                 if initial_diag {
                     if secs >= 2.0 {
@@ -414,16 +416,19 @@ impl World {
             })
             .collect();
         // what this batch works with, held here: the cache may drop entries meanwhile
+        // (and what was read again is freed once the lock is let go: the frame waits for it)
+        let mut replaced = Vec::new();
         let staged: HashMap<(i32, i32), Arc<StagedTile>> = {
             let mut cache = self.staged.lock();
             for (k, st) in fresh {
-                cache.insert(k, st);
+                replaced.extend(cache.insert(k, st));
             }
             wanted
                 .iter()
                 .filter_map(|k| cache.get(k).map(|s| (*k, s.clone())))
                 .collect()
         };
+        drop(replaced);
         let t2 = std::time::Instant::now();
         if initial_diag {
             log::info!(
@@ -443,7 +448,8 @@ impl World {
                 if initial_diag {
                     log::info!("tile loading: placing tile {},{}", k.0, k.1);
                 }
-                let out = self.place_tile(*k, &staged, &layout, &stats);
+                let placed = || self.place_tile(*k, &staged, &layout, &stats);
+                let out = tile_or_none(*k, "placing", placed).flatten();
                 let secs = started.elapsed().as_secs_f64();
                 if initial_diag {
                     if secs >= 2.0 {
@@ -604,7 +610,12 @@ impl World {
                 keep.extend(layout.sources_of(q).iter().copied());
             }
         }
-        self.staged.lock().retain(|k, _| keep.contains(k));
+        let gone: Vec<_> = self
+            .staged
+            .lock()
+            .extract_if(|k, _| !keep.contains(k))
+            .collect();
+        crate::threads::drop_later(gone);
     }
 
     /// The staged tiles `key` depends on, from `staged`.
@@ -1280,9 +1291,24 @@ fn hidden_off_tile(absolute: bool, tree: bool, pos: [f64; 3]) -> bool {
     !inside && (!absolute || tree)
 }
 
+/// What `make` gives for tile `k`, or None when it panics (a damaged file): the other tiles
+/// of its batch are still made.
+pub(super) fn tile_or_none<R>(k: (i32, i32), what: &str, make: impl FnOnce() -> R) -> Option<R> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(make))
+        .inspect_err(|_| log::error!("tile streaming: {what} tile {},{} failed", k.0, k.1))
+        .ok()
+}
+
 #[cfg(test)]
 mod off_tile_tests {
     use super::hidden_off_tile;
+
+    #[test]
+    fn a_tile_that_panics_gives_nothing() {
+        assert_eq!(super::tile_or_none((0, 0), "reading", || 1), Some(1));
+        let damaged = || -> u8 { panic!("a damaged file") };
+        assert_eq!(super::tile_or_none((0, 0), "reading", damaged), None);
+    }
 
     #[test]
     fn off_tile_records_trees_always_crossings_only_on_terrain() {

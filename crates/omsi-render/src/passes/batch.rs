@@ -2,6 +2,7 @@
 //! (see `Batch`), in the authored world phases and far to near for the blended draws.
 
 use super::*;
+use crate::pipelines::dry::{Look, Weather};
 
 mod depth_plan;
 mod order;
@@ -178,7 +179,8 @@ fn opaque_items(
     visible: &[(usize, f32, bool)],
     exclude_texture: Option<TextureId>,
     dirt_on: bool,
-    classic: bool,
+    look: Look,
+    unlit: bool,
     items: &mut Vec<DrawItem>,
     blended: &mut Vec<usize>,
 ) {
@@ -190,6 +192,7 @@ fn opaque_items(
         }
         let mut has_blend = false;
         let cull = culls_back_faces(scene, inst);
+        let unlit = unlit_code(scene, inst, unlit);
         for (ri, (_, _, slot)) in scene.meshes[inst.mesh].ranges.iter().enumerate() {
             let mat_id = inst.materials.get(*slot as usize).copied().unwrap_or(0);
             let Some(mat) = scene.materials.get(mat_id) else {
@@ -205,7 +208,7 @@ fn opaque_items(
             if exclude_texture.is_some_and(|t| mat.uses_texture(t)) {
                 continue;
             }
-            let plain = plain_material(kind, mat, classic);
+            let plain = plain_material(kind, mat, look);
             items.push(DrawItem {
                 pipe: pipe_code(
                     kind,
@@ -213,7 +216,7 @@ fn opaque_items(
                     dirt_draw(plain, inst.vehicle_part(), dirt_on),
                     cull,
                     instance_depth_bias(inst, mat),
-                ),
+                ) | unlit,
                 mesh: inst.mesh as u32,
                 range: ri as u32,
                 material: mat_id as u32,
@@ -234,7 +237,8 @@ fn opaque_items_parts(
     visible: &[(usize, f32, bool)],
     exclude_texture: Option<TextureId>,
     dirt_on: bool,
-    classic: bool,
+    look: Look,
+    unlit: bool,
     items: &mut Vec<DrawItem>,
     blended: &mut Vec<usize>,
 ) {
@@ -248,7 +252,8 @@ fn opaque_items_parts(
             visible,
             exclude_texture,
             dirt_on,
-            classic,
+            look,
+            unlit,
             items,
             blended,
         );
@@ -261,7 +266,8 @@ fn opaque_items_parts(
             &visible[(k * chunk).min(visible.len())..((k + 1) * chunk).min(visible.len())],
             exclude_texture,
             dirt_on,
-            classic,
+            look,
+            unlit,
             &mut i,
             &mut b,
         );
@@ -280,7 +286,9 @@ fn blended_items(
     exclude_texture: Option<TextureId>,
     frost_on: bool,
     dirt_on: bool,
-    classic: bool,
+    look: Look,
+    unlit: bool,
+    dry_panes: &dyn Fn(&Instance) -> bool,
     items: &mut Vec<DrawItem>,
     cab_items: &mut Vec<DrawItem>,
 ) {
@@ -288,6 +296,7 @@ fn blended_items(
         let inst = &scene.instances[i];
         let cull = culls_back_faces(scene, inst);
         let vehicle = inst.vehicle_part();
+        let unlit = unlit_code(scene, inst, unlit);
         let surface_no_write = world_surface_phase(inst.render_phase) && !inst.presurface;
         let target = if rank == 2 {
             &mut *cab_items
@@ -352,15 +361,20 @@ fn blended_items(
             } else {
                 kind
             };
-            let plain = plain_material(kind, mat, classic);
+            let plain = plain_material(kind, mat, look);
+            let pipe = pipe_code(
+                kind,
+                plain,
+                dirt_draw(plain, vehicle, dirt_on),
+                cull,
+                instance_depth_bias(inst, mat),
+            ) | unlit;
             let item = DrawItem {
-                pipe: pipe_code(
-                    kind,
-                    plain,
-                    dirt_draw(plain, vehicle, dirt_on),
-                    cull,
-                    instance_depth_bias(inst, mat),
-                ),
+                pipe: if dry_panes(inst) {
+                    dry_glass(pipe)
+                } else {
+                    pipe
+                },
                 mesh: inst.mesh as u32,
                 range: ri as u32,
                 material: mat_id as u32,
@@ -384,15 +398,28 @@ impl Renderer {
         let list = &mut draw_list;
         let (exclude_texture, prepass_on) = (f.exclude_texture, f.prepass_on);
         // Match the camera uniform's Vanilla flag, including fallback rendering.
-        let classic = f.lighting.classic && !f.enhanced;
+        let look = Look::of(f.lighting, f.enhanced);
         // (the rain's drops on the bodies ride in the same pipelines as the dirt)
         let dirt_on =
             self.vehicle_dirt.list.borrow().iter().any(|v| v.any()) || f.lighting.wetness > 0.0;
-        let dry = f.enhanced && panes_dry(f.lighting.wetness, f.lighting.condensation);
+        let panes_dry = match f.enhanced {
+            true => panes_dry(f.lighting.wetness, f.lighting.condensation),
+            false => [false; 2],
+        };
+        let own = f.lighting.inside.map(|v| v.0);
+        let dry_panes = |inst: &Instance| panes_dry[(own != Some(inst.origin)) as usize];
+        let main_set = self.main_pass(f);
+        let rain_free_set = main_set.rain_free;
+        let unlit_set = !main_set.unlit.is_empty();
         let mut items: Vec<DrawItem> = Vec::new();
-        let has_presurface = visible
-            .iter()
-            .any(|&(i, _, _)| scene.instances[i].presurface);
+        let mut has_presurface = false;
+        let mut by_phase: [Vec<(usize, f32, bool)>; RenderPhase::COUNT] =
+            std::array::from_fn(|_| Vec::new());
+        for &entry in visible {
+            let inst = &scene.instances[entry.0];
+            has_presurface |= inst.presurface;
+            by_phase[effective_render_phase(inst) as usize].push(entry);
+        }
         let mut prepass_batches: Vec<Batch> = Vec::new();
         let mut prefill = None;
         let mut masked = None;
@@ -440,12 +467,6 @@ impl Renderer {
                 let take = &take_prepass;
                 scope.spawn(move |_| take());
             }
-            let mut by_phase: [Vec<(usize, f32, bool)>; RenderPhase::COUNT] =
-                std::array::from_fn(|_| Vec::new());
-            for &entry in visible {
-                let phase = effective_render_phase(&scene.instances[entry.0]);
-                by_phase[phase as usize].push(entry);
-            }
             // OMSI draws each authored world phase as its own opaque/cutout pass followed
             // by that phase's blended draws. Keeping the phase boundary here lets later
             // surface markings compose over spline blends without changing the depth test.
@@ -485,12 +506,15 @@ impl Renderer {
                     visible,
                     exclude_texture,
                     dirt_on,
-                    classic,
+                    look,
+                    unlit_set,
                     &mut items,
                     &mut blended,
                 );
                 main_draws[0] += items.len();
-                dry_glass(&mut items, dry);
+                if rain_free_set {
+                    rain_free(&mut items, scene);
+                }
                 let opaque_from = main_batches.len();
                 batch_items(scene, &mut items, true, list, &mut main_batches);
                 if f.with_overlays
@@ -526,12 +550,13 @@ impl Renderer {
                     exclude_texture,
                     f.with_overlays && f.lighting.glass_frost > 0.001,
                     dirt_on,
-                    classic,
+                    look,
+                    unlit_set,
+                    &dry_panes,
                     &mut items,
                     &mut cab_items,
                 );
                 main_draws[1] += items.len();
-                dry_glass(&mut items, dry);
                 batch_items(scene, &mut items, false, list, &mut main_batches);
                 if phase == RenderPhase::Terrain {
                     terrain_blends = blends_from..main_batches.len();
@@ -544,7 +569,6 @@ impl Renderer {
             // all of that. Its items wait here and are drawn after the coronas and the smoke
             // (see `cab_batches` in the main pass).
             main_draws[1] += cab_items.len();
-            dry_glass(&mut cab_items, dry);
             batch_items(scene, &mut cab_items, false, list, &mut cab_batches);
             take_prepass();
         });
@@ -680,7 +704,7 @@ impl Renderer {
         // Only mutually blended draws change composition order here. Opaque depth
         // remains authoritative; the EN92/O530 silhouette A/B was pixel-identical.
         let near_by_origin = if self.blend_by_origin {
-            HashMap::new()
+            Default::default()
         } else {
             nearest_by_origin(blended.iter().filter_map(|&i| {
                 let inst = &scene.instances[i];
@@ -822,8 +846,7 @@ impl Renderer {
                 .count() as f64;
             // the state the main pass's bundles set (each part starts afresh), and what an
             // order by material within the opaque runs would set instead
-            let (pipes, binds) =
-                state_changes(&bundle_chunks(self.encoding_pool.as_ref(), main_batches));
+            let (pipes, binds) = state_changes(&bundle_chunks(scene, main_batches));
             *c.entry("main pipeline switches").or_default() += pipes as f64;
             *c.entry("main material binds").or_default() += binds as f64;
             let (pipes_m, binds_m) = state_changes_by_material(main_batches);
@@ -913,7 +936,7 @@ impl Renderer {
         // has to load the first one's targets back into the GPU's tile memory, which cost
         // more GPU time than it saved on the CPU.)
         if !f.env.no_bundles {
-            let pp = self.main_pass(f.enhanced, f.reflection_frame, f.eye_color);
+            let pp = self.main_pass(f);
             let format = if f.masked_frame {
                 HDR_FORMAT
             } else {
@@ -930,8 +953,7 @@ impl Renderer {
             // only which draws to make, and what the draws read (the instances' places, the
             // draw list) is in buffers written every frame. A view standing still - the bus
             // at a stop - recorded the same thousand draws anew every frame. This goes by
-            // part: when only the last parts changed (the blended draws, re-sorted as the
-            // traffic moves, come last), the parts before them are kept.
+            // part (see `BUNDLE_ALIGN`): only those with a changed draw are recorded again.
             // The mirrors' the same, each its own (by its picture's texture): two or three
             // mirror pictures a frame recorded some 1.5 ms of bundles each.
             let kept = f.with_overlays && f.projection.is_none() && !f.second_eye;
@@ -944,93 +966,74 @@ impl Renderer {
                 format,
                 self.options.msaa,
                 rt_gbuf() && !f.eye_color,
+                pp.weather,
             );
-            let chunks = bundle_chunks(self.encoding_pool.as_ref(), batches);
-            let mut reuse: Vec<Option<wgpu::RenderBundle>> = vec![None; chunks.len()];
-            // (what a part binds is kept once its batches repeat: while driving they change every frame)
-            let mut repeated = vec![false; chunks.len()];
-            let mirrors = self.history.mirror_bundles.borrow();
-            let window = kept.then(|| self.history.main_bundles.borrow());
-            let last = match &window {
-                Some(w) => w.as_ref(),
-                None => mirror.and_then(|t| mirrors.iter().find(|m| m.0 == t).map(|m| &m.1)),
+            let chunks = bundle_chunks(scene, batches);
+            let mut mirrors = self.history.mirror_bundles.borrow_mut();
+            let last = if kept {
+                self.history.main_bundles.borrow_mut().take()
+            } else {
+                mirror
+                    .and_then(|t| mirrors.iter().position(|m| m.0 == t))
+                    .map(|k| mirrors.remove(k).1)
             };
-            {
-                if let Some(c) = last {
-                    if c.mode == mode && c.camera == *camera {
-                        for (k, chunk) in chunks.iter().enumerate() {
-                            if let Some((_, r, bundle)) =
-                                c.parts.get(k).filter(|(b, ..)| *b == **chunk)
-                            {
-                                repeated[k] = true;
-                                if r.as_ref().is_some_and(|r| same_resources(scene, chunk, r)) {
-                                    reuse[k] = Some(bundle.clone());
-                                }
-                            }
-                        }
-                        if reuse.iter().all(Option::is_some) && c.parts.len() == chunks.len() {
-                            if kept {
-                                self.history.bundle_stats.set((0, reuse.len()));
-                            }
-                            return reuse.into_iter().flatten().collect();
-                        }
-                    }
-                }
-            }
-            let kept_parts = reuse.iter().filter(|b| b.is_some()).count();
+            let mut last = last
+                .filter(|c| c.mode == mode && c.camera == *camera)
+                .map_or(Vec::new(), |c| c.parts);
+            let mut parts: Vec<Option<BundlePart>> = chunks
+                .iter()
+                .map(|chunk| {
+                    let same =
+                        |p: &BundlePart| p.0 == **chunk && same_resources(scene, chunk, &p.1);
+                    last.iter().position(same).map(|k| last.remove(k))
+                })
+                .collect();
+            let anew: Vec<usize> = (0..parts.len()).filter(|&k| parts[k].is_none()).collect();
             if f.with_overlays {
                 self.history
                     .bundle_stats
-                    .set((chunks.len() - kept_parts, kept_parts));
+                    .set((anew.len(), parts.len() - anew.len()));
             }
-            let bundles = record_bundles(
+            let recorded = record_bundles(
                 &self.device,
                 self.encoding_pool.as_ref(),
                 scene,
-                &chunks,
-                &reuse,
+                &anew.iter().map(|&k| chunks[k]).collect::<Vec<_>>(),
                 pp,
                 camera,
                 format,
                 self.options.msaa,
                 rt_gbuf() && !f.eye_color,
             );
+            if !kept && mirror.is_none() {
+                return recorded.into_iter().flatten().collect();
+            }
+            for (&k, bundle) in anew.iter().zip(recorded) {
+                let chunk = chunks[k];
+                parts[k] = bundle.map(|b| (chunk.to_vec(), batch_resources(scene, chunk), b));
+            }
+            let bundles = parts.iter().flatten().map(|p| p.2.clone()).collect();
             // (not when a part could not be recorded: it would be left out frame after frame;
             // and a mirror's or an eye's picture leaves the window's alone - it cleared them,
             // so with the mirrors on the window never kept a bundle)
-            drop((window, mirrors));
-            let whole = bundles.iter().all(Option::is_some);
-            let made = || MainBundles {
-                mode,
-                camera: camera.clone(),
-                parts: chunks
-                    .iter()
-                    .zip(&bundles)
-                    .zip(&repeated)
-                    .map(|((chunk, b), &again)| {
-                        (
-                            chunk.to_vec(),
-                            again.then(|| batch_resources(scene, chunk)),
-                            b.clone().expect("whole"),
-                        )
-                    })
-                    .collect(),
-            };
-            if kept {
-                *self.history.main_bundles.borrow_mut() = whole.then(made);
-            } else if let Some(t) = mirror {
-                let mut mirrors = self.history.mirror_bundles.borrow_mut();
-                mirrors.retain(|m| m.0 != t);
-                if whole {
+            if let Some(parts) = parts.into_iter().collect() {
+                let made = MainBundles {
+                    mode,
+                    camera: camera.clone(),
+                    parts,
+                };
+                if let Some(t) = mirror {
                     // (a few: a bus has some mirrors, and a texture of one gone stays no longer
                     // than it takes the others to come round)
                     if mirrors.len() >= 8 {
                         mirrors.remove(0);
                     }
-                    mirrors.push((t, made()));
+                    mirrors.push((t, made));
+                } else {
+                    *self.history.main_bundles.borrow_mut() = Some(made);
                 }
             }
-            bundles.into_iter().flatten().collect()
+            bundles
         } else {
             Vec::new()
         }
@@ -1039,10 +1042,32 @@ impl Renderer {
 
 /// The window's main-pass bundles as last recorded and what they were recorded from.
 pub(crate) struct MainBundles {
-    mode: (bool, bool, wgpu::TextureFormat, u32, bool),
+    mode: (bool, bool, wgpu::TextureFormat, u32, bool, Weather),
     camera: wgpu::BindGroup,
-    /// each bundle with the batches it was recorded from and what they bound (once they repeat)
-    parts: Vec<(Vec<Batch>, Option<Vec<BatchResources>>, wgpu::RenderBundle)>,
+    parts: Vec<BundlePart>,
+}
+
+/// A bundle with the batches it was recorded from and what they bound.
+type BundlePart = (Vec<Batch>, Vec<BatchResources>, wgpu::RenderBundle);
+
+#[cfg(test)]
+impl MainBundles {
+    pub(crate) fn weather(&self) -> Weather {
+        self.mode.5
+    }
+
+    pub(crate) fn unlit(&self) -> [bool; 2] {
+        let batches = self.parts.iter().flat_map(|(b, ..)| b);
+        batches.fold([false; 2], |mut seen, b| {
+            seen[(b.pipe & PIPE_UNLIT != 0) as usize] = true;
+            seen
+        })
+    }
+
+    pub(crate) fn rain_free(&self) -> bool {
+        let mut batches = self.parts.iter().flat_map(|p| &p.0);
+        batches.any(|b| rain_free_slot(b.pipe))
+    }
 }
 
 /// What a recorded batch binds: its mesh's buffers and place in them, and its material's
@@ -1154,6 +1179,7 @@ mod tests {
             &[(inst, 10.0, false)],
             None,
             false,
+            crate::pipelines::dry::Look::Plain,
             false,
             &mut items,
             &mut blended,
@@ -1354,13 +1380,23 @@ mod tests {
             .unwrap();
         let key = |d: &super::DrawItem| (d.pipe, d.mesh, d.range, d.material, d.look, d.entry);
         let (mut a, mut ab, mut b, mut bb) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-        super::opaque_items(&scene, &visible, None, false, false, &mut a, &mut ab);
+        super::opaque_items(
+            &scene,
+            &visible,
+            None,
+            false,
+            crate::pipelines::dry::Look::Plain,
+            false,
+            &mut a,
+            &mut ab,
+        );
         super::opaque_items_parts(
             Some(&pool),
             &scene,
             &visible,
             None,
             false,
+            crate::pipelines::dry::Look::Plain,
             false,
             &mut b,
             &mut bb,

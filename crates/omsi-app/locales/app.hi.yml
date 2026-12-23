@@ -3661,7 +3661,7 @@
 "Scan a QR code from another phone instead": "इसके बजाय किसी दूसरे फ़ोन से QR कोड स्कैन करें"
 
 "Lower texture quality to save video memory": "वीडियो मेमोरी बचाने के लिए टेक्सचर की गुणवत्ता घटाएँ"
-"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "चालू: जब ग्राफ़िक्स कार्ड की मेमोरी कम पड़ती है, तो जगह बनाने के लिए टेक्सचर धुंधले कर दिए जाते हैं। इसे चालू करने से छोटे ग्राफ़िक्स कार्ड पर वीडियो मेमोरी खत्म होने से बचा जा सकता है, पर टेक्सचर धुंधले होंगे। बंद: टेक्सचर हमेशा पूरी गुणवत्ता में रहते हैं।"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures near you always keep their full quality; only those far away are made smaller when the card is full.": "चालू: जब ग्राफ़िक्स कार्ड की मेमोरी कम पड़ती है, तो जगह बनाने के लिए टेक्सचर धुंधले कर दिए जाते हैं। इसे चालू करने से छोटे ग्राफ़िक्स कार्ड पर वीडियो मेमोरी खत्म होने से बचा जा सकता है, पर टेक्सचर धुंधले होंगे। बंद: पास के टेक्सचर हमेशा पूरी गुणवत्ता में रहते हैं; कार्ड भर जाने पर केवल दूर के टेक्सचर छोटे किए जाते हैं।"
 "Community photo by: \"{author}\"": "समुदाय की फ़ोटो: “{author}”"
 "Passenger compartment to 20 °C": "यात्री डिब्बा 20 °C पर"
 "Wave to other drivers": "दूसरे ड्राइवरों को हाथ हिलाएँ"

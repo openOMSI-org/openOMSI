@@ -340,7 +340,7 @@ pub(crate) struct Player {
     pub(crate) plugin_hold: Option<(omsi_plugin::HeldControls, f32)>,
     pub(crate) trolley_sound: omsi_audio::trolley::TrolleySound,
     /// The stop announcements the game presses the IBIS on for (see `auto_announce`).
-    pub(crate) announce: crate::auto_announce::AutoAnnounce,
+    pub(crate) announce: omsi_sim::timetable_run::auto_announce::AutoAnnounce,
 }
 
 // Putting a bus into service (Shift+U, `--autostart`) is `omsi_sim::startup`: it presses

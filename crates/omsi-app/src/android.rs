@@ -253,42 +253,15 @@ pub(crate) fn prop(name: &str) -> String {
     unsafe { std::ffi::CStr::from_ptr(buf.as_ptr()) }.to_string_lossy().into_owned()
 }
 
-/// `AThermal_getCurrentThermalStatus` (Android 11 and later, looked up at run time: the app
-/// runs from Android 8) and whether the battery saver is on.
+/// The phone's heat (see `omsi_platform::heat`) and whether the battery saver is on.
 #[rustfmt::skip]
 pub(crate) fn thermal() -> (&'static str, bool) {
-    type Acquire = unsafe extern "C" fn() -> *mut std::ffi::c_void;
-    type Status = unsafe extern "C" fn(*mut std::ffi::c_void) -> i32;
-    static MANAGER: std::sync::OnceLock<Option<(usize, Status)>> = std::sync::OnceLock::new();
     let saver = with_activity(|env, activity| {
         let service = env.new_string("power")?;
         let power = env.call_method(activity, "getSystemService", "(Ljava/lang/String;)Ljava/lang/Object;", &[(&service).into()])?.l()?;
         env.call_method(&power, "isPowerSaveMode", "()Z", &[])?.z()
     }).unwrap_or(false);
-    let found = MANAGER.get_or_init(|| unsafe {
-        let lib = libc::dlopen(c"libandroid.so".as_ptr(), libc::RTLD_NOW);
-        if lib.is_null() {
-            return None;
-        }
-        let (acquire, status) = (libc::dlsym(lib, c"AThermal_acquireManager".as_ptr()), libc::dlsym(lib, c"AThermal_getCurrentThermalStatus".as_ptr()));
-        if acquire.is_null() || status.is_null() {
-            return None;
-        }
-        let manager = std::mem::transmute::<*mut libc::c_void, Acquire>(acquire)();
-        (!manager.is_null()).then(|| (manager as usize, std::mem::transmute::<*mut libc::c_void, Status>(status)))
-    });
-    let Some((manager, status)) = *found else { return ("unknown", saver) };
-    let name = match unsafe { status(manager as *mut std::ffi::c_void) } {
-        0 => "none",
-        1 => "light",
-        2 => "moderate",
-        3 => "severe",
-        4 => "critical",
-        5 => "emergency",
-        6 => "shutdown",
-        _ => "unknown",
-    };
-    (name, saver)
+    (omsi_platform::heat::status(), saver)
 }
 
 /// When the app's previous run closed while a drive was going (a game started from the
@@ -547,8 +520,7 @@ impl ApplicationHandler for Shell {
     }
 
     fn memory_warning(&mut self, _event_loop: &ActiveEventLoop) {
-        log::warn!("the system is short of memory");
-        crate::memory::release_free_memory();
+        crate::memory::system_short_of_memory(self.game.as_deref());
     }
 
     fn exiting(&mut self, event_loop: &ActiveEventLoop) {

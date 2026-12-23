@@ -232,6 +232,12 @@ impl Renderer {
             let size = if inst.object_radius > 0.0 {
                 let scale = Self::instance_scale(scene, inst);
                 let radius = inst.object_radius * scale;
+                let key = [
+                    inst.origin.x.to_bits(),
+                    inst.origin.y.to_bits(),
+                    inst.origin.z.to_bits(),
+                    radius.to_bits() as u64,
+                ];
                 let ov = view.transform_point3((inst.origin - scene.render_origin).as_vec3());
                 let (od, oz) = (ov.length(), -ov.z);
                 // performance_maxObjDist, by the distance and by the depth
@@ -249,21 +255,21 @@ impl Renderer {
                 // one size for the whole object, held while it moves less than
                 // 6 % (the view's jitter); every mesh and level of it computes
                 // the same key and the same size, so they decide alike
-                let key = [
-                    inst.origin.x.to_bits(),
-                    inst.origin.y.to_bits(),
-                    inst.origin.z.to_bits(),
-                    radius.to_bits() as u64,
-                ];
-                let fresh = object_screen_size(radius, od, fov_y);
-                let size = match sizes_before.get(&key) {
-                    Some(&last) if fresh > last * 0.94 && fresh < last * 1.06 => last,
-                    _ => fresh,
-                };
-                if main_view {
-                    sizes.push((key, size));
+                match sizes.last() {
+                    // (an object's meshes follow each other)
+                    Some(&(k, size)) if k == key => size,
+                    _ => {
+                        let fresh = object_screen_size(radius, od, fov_y);
+                        let size = match sizes_before.get(&key) {
+                            Some(&last) if fresh > last * 0.94 && fresh < last * 1.06 => last,
+                            _ => fresh,
+                        };
+                        if main_view {
+                            sizes.push((key, size));
+                        }
+                        size
+                    }
                 }
-                size
             } else if m.bounds_radius > 0.0 {
                 object_screen_size(r, v.length(), fov_y)
             } else {

@@ -59,6 +59,13 @@ def read_yml(path):
     return table
 
 
+def swift_literal(t):
+    try:
+        return json.loads(f'"{t}"')
+    except ValueError:
+        return t
+
+
 def swift_texts():
     texts = set()
     lit = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
@@ -68,7 +75,7 @@ def swift_texts():
                 for m in lit.finditer(open(os.path.join(d, f), encoding="utf-8").read()):
                     t = m.group(1)
                     if "\\(" not in t and t.strip():
-                        texts.add(t.encode().decode("unicode_escape") if "\\" in t else t)
+                        texts.add(swift_literal(t))
     return texts
 
 
@@ -79,7 +86,7 @@ def write(strings, out=OUT):
 
 
 def game_languages():
-    return re.findall(r'^    \("[A-Z]{3}", "[^"]*", "([^"]+)"', open(LANGS, encoding="utf-8").read(), re.M)
+    return re.findall(r'^    \(\s*"[A-Z]{3}",\s*"[^"]*",\s*"([^"]+)"', open(LANGS, encoding="utf-8").read(), re.M)
 
 
 def write_plists(langs):
