@@ -222,6 +222,7 @@ impl PeopleSim {
             lane,
             was_near: false,
             near: false,
+            out_of_reach: 0.0,
             clock_ms: 0.0,
             want: 0,
             factor: 1.0,
@@ -288,14 +289,28 @@ impl PeopleSim {
             *counts.entry(h.0).or_default() += 1;
         }
         for id in ids {
-            let near = {
+            // (a stop near a player stays near until no player has been within reach of it
+            // for `FAR_AFTER`, a little further out than where it became near: going far
+            // takes its waiting people away and coming near puts new ones out, so a player
+            // on the edge of the range, or a LAN player's place missing for a frame or two
+            // between their updates, had the people of a stop taken away and put out
+            // again and again, #4135)
+            let (near, out_of_reach) = {
                 let s = &self.stops[&id];
-                self.anchors().any(|c| (s.pos - c).length() < STOP_RANGE)
+                let reach = if s.near {
+                    STOP_RANGE + STOP_RANGE_KEEP
+                } else {
+                    STOP_RANGE
+                };
+                let within = self.anchors().any(|c| (s.pos - c).length() < reach);
+                let out = if within { 0.0 } else { s.out_of_reach + dt };
+                (within || (s.near && out < FAR_AFTER), out)
             };
             let changed = {
                 let s = self.stops.get_mut(&id).unwrap();
                 s.was_near = s.near;
                 s.near = near;
+                s.out_of_reach = if near { out_of_reach } else { 0.0 };
                 s.was_near != s.near
             };
             if !near {

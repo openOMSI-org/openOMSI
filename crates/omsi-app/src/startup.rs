@@ -82,6 +82,7 @@ pub(crate) fn process_instructions() -> Option<u64> {
     }
 }
 
+#[cfg(test)]
 pub(crate) fn shift_held_now(keys: &hashbrown::HashSet<KeyCode>) -> bool {
     keys.contains(&KeyCode::ShiftLeft) || keys.contains(&KeyCode::ShiftRight)
 }

@@ -74,7 +74,6 @@ omsi-loading = { path = "../omsi-loading", features = ["presentation"] }
 omsi-settings-ui = { path = "../omsi-settings-ui" }
 omsi-multiplayer-ui = { path = "../omsi-multiplayer-ui" }
 omsi-launcher-core = { path = "../omsi-launcher-core" }
-omsi-launcher-api = { path = "../omsi-launcher-api" }
 omsi-launcher-model = { path = "../omsi-launcher-model" }
 serde.workspace = true
 hashbrown.workspace = true
@@ -92,6 +91,9 @@ rust-i18n = "4"
 zip.workspace = true
 # the launcher preview's pictures: a JPEG encoder a few times faster than image's
 jpeg-encoder = { version = "0.7.1", features = ["simd"] }
+
+[target.'cfg(any(target_os = "macos", target_os = "ios", target_os = "android"))'.dependencies]
+omsi-launcher-api = { path = "../omsi-launcher-api" }
 
 # the desktop's clipboard and file dialogs (a phone has neither in this form; an iPhone's
 # come from the Swift side, see `apple`)

@@ -1187,7 +1187,12 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         // forward - what lies behind goes soft, in the tone mapping (post.wgsl `misted`) -
         // and half is refracted and reflected every way, a milky veil lit by the street
         // through the glass and, the part the droplets send back, by the cabin
-        let fog = glass_condensation(in.world, n) * cover;
+        // (not on the instruments' glass, #4691: it faces into the cabin, inside the skin;
+        // the film is not worked out there at all)
+        var fog = 0.0;
+        if (!cabin_glass(in.world, base_normal)) {
+            fog = glass_condensation(in.world, n) * cover;
+        }
         glass_fog = fog;
         if (fog > 0.001) {
             // (of the widely scattered half, some 30 % goes back: a fully misted pane sends
