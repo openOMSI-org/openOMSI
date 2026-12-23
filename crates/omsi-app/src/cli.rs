@@ -68,6 +68,18 @@ pub(crate) struct Args {
     /// Saved situations retain their cabin temperature.
     #[arg(long)]
     pub(crate) comfortable_cabin_on_start: bool,
+    /// Start a new drive with the cabin at this temperature (°C); before
+    /// `--comfortable-cabin-on-start`'s 22 °C (#3452).
+    #[arg(long, allow_hyphen_values = true)]
+    pub(crate) start_cabin_temp: Option<f32>,
+    /// Start a new drive with the engine's coolant at this temperature (°C), on a bus whose
+    /// scripts work one out.
+    #[arg(long, allow_hyphen_values = true)]
+    pub(crate) start_coolant_temp: Option<f32>,
+    /// Start a new drive with the air system's reservoirs filled to this pressure (bar), on a
+    /// bus with one.
+    #[arg(long)]
+    pub(crate) start_air_bar: Option<f32>,
     /// An on-foot start defers the adjustment until its first placed bus loads.
     #[arg(skip)]
     pub(crate) pending_cabin_temperature: Arc<std::sync::atomic::AtomicBool>,
