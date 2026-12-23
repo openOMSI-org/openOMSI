@@ -117,6 +117,7 @@ pub mod pose_facts;
 #[rustfmt::skip]
 pub mod money;
 pub mod make_room;
+pub mod aisle_room;
 #[rustfmt::skip]
 pub mod world;
 #[cfg(test)]
@@ -143,6 +144,8 @@ mod desk_ticket_tests;
 mod destination_tests;
 #[cfg(test)]
 mod make_room_tests;
+#[cfg(test)]
+mod aisle_room_tests;
 #[cfg(test)]
 #[rustfmt::skip]
 mod entry_doors_tests;

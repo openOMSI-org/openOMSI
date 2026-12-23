@@ -593,6 +593,10 @@ _version: 2
   en: "Passengers board by the destination sign only"
 "They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set":
   en: "They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set"
+"Riders in the aisle make way":
+  en: "Riders in the aisle make way"
+"People standing in the bus step aside for those getting off, where there is room, and go back to their place":
+  en: "People standing in the bus step aside for those getting off, where there is room, and go back to their place"
 "They complain about rough driving and may get off at the next stop":
   en: "They complain about rough driving and may get off at the next stop"
 "Arrival announcements at the stop":

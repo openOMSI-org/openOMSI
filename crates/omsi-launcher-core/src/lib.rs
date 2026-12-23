@@ -4545,8 +4545,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "mouse_pedals"
             | "blinker_cancel"
             | "touch_on_foot_hud" => v[&k] = json!(b(val)),
-            "nav_light" => v[&k] = json!(b(val)),
-            "nav_classic_2d" => v[&k] = json!(b(val)),
+            "nav_light" | "nav_classic_2d" => v[&k] = json!(b(val)),
             "info_bar" | "disable_plugins" => v[&k] = json!(b(val)),
             "info_size" | "timetable_size" | "perf_size" => {
                 v[&k] = json!(
@@ -4575,6 +4574,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "ibis_auto_stop"
             | "pax_bad_driving"
             | "pax_need_sign"
+            | "pax_make_way"
             | "pax_no_ticket"
             | "pax_board_when_stopped"
             | "pax_board_at_standstill"
@@ -5498,10 +5498,11 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         f("passenger_transfer_percent", 20.0).clamp(0.0, 100.0)
     ));
     text.push_str(&format!(
-        "passenger_hailing={}\npassenger_hailing_requests={}\npax_need_sign={}\n",
+        "passenger_hailing={}\npassenger_hailing_requests={}\npax_need_sign={}\npax_make_way={}\n",
         b("passenger_hailing", false),
         b("passenger_hailing_requests", false),
-        b("pax_need_sign", false)
+        b("pax_need_sign", false),
+        b("pax_make_way", false)
     ));
     text.push_str(&format!(
         "passenger_full_bus_reaction={}\n",
