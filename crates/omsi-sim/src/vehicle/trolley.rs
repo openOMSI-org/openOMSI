@@ -6,6 +6,9 @@
 use super::*;
 use omsi_trolley::{RigInput, RopeCmd, TrolleyDef, TrolleyRig, WireNet};
 
+/// An AI vehicle gives up putting its poles on the right wire after this long (s).
+const AI_REPOLE_SECS: f32 = 20.0;
+
 pub struct TrolleyGear {
     pub rig: TrolleyRig,
     def: Arc<TrolleyDef>,
@@ -18,6 +21,9 @@ pub struct TrolleyGear {
     pub auto_raise_for: f32,
     /// When a scripted AI vehicle can try to put its poles up again.
     ai_raise_retry: f32,
+    /// An AI vehicle whose poles are on the wire of the opposite direction stands without
+    /// current until they are off it: how long it has stood (s).
+    ai_repoling: Option<f32>,
     /// Take the poles down by themselves for this many seconds (the player's shortcut).
     pub auto_lower_for: f32,
     /// Wheel torque of this step when a modelled drive supplies it (Nm).
@@ -133,6 +139,7 @@ impl TrolleyGear {
             net: None,
             auto_raise_for: 0.0,
             ai_raise_retry: 0.0,
+            ai_repoling: None,
             auto_lower_for: 0.0,
             ropes: vec![RopeCmd::Idle; def.poles.len()],
             torque: None,
@@ -466,7 +473,10 @@ impl VehicleInstance {
                             0.0,
                             p.def.length as f64,
                         );
-                !net.candidates(tip, 3.5).is_empty()
+                let fwd = rot * glam::DVec3::Y;
+                net.candidates(tip, 3.5)
+                    .iter()
+                    .any(|(c, _)| net.feeds_along(c, fwd))
             };
             if !down.iter().all(|p| reaches(p)) {
                 return false;
@@ -566,6 +576,15 @@ impl VehicleInstance {
         else {
             return;
         };
+        // (not while they are already coming down after a failed try)
+        if g.rig.wrong_way && g.ai_repoling.is_none() && g.auto_lower_for <= 0.0 {
+            g.ai_repoling = Some(0.0);
+        }
+        if g.ai_repoling.is_some() {
+            self.repole_ai(dt);
+            self.step_trolley_gear(dt, true);
+            return;
+        }
         g.ai_raise_retry -= dt;
         // Retry at intervals while detached. The reach check keeps the poles down
         // until there is wire close enough again.
@@ -580,6 +599,52 @@ impl VehicleInstance {
             }
         }
         self.step_trolley_gear(dt, true);
+    }
+
+    /// An AI vehicle on the wire of the opposite direction (`one_way 1`): it has no current, so
+    /// it stops (see `ai_without_current`), its poles come down, and they go up on the wire of
+    /// its own direction. With none in reach it goes on with the poles down, as an AI vehicle
+    /// away from the wire does, so that it does not hold up the road for good.
+    fn repole_ai(&mut self, dt: f32) {
+        use omsi_trolley::PoleMode;
+        let stands = self.physics.speed.abs() < 0.3;
+        let Some(g) = self.trolley.as_deref_mut() else {
+            return;
+        };
+        let Some(stood) = g.ai_repoling.as_mut().filter(|_| stands) else {
+            return;
+        };
+        *stood += dt;
+        let late = *stood > AI_REPOLE_SECS;
+        if g.rig.wrong_way || late {
+            // (after a failed try not at once again: it would stop at every step)
+            if late {
+                g.ai_repoling = None;
+                g.ai_raise_retry = AI_REPOLE_SECS;
+            }
+            if g.auto_lower_for <= 0.0 {
+                self.trolley_take_off();
+            }
+            return;
+        }
+        if g.rig.poles.iter().all(|p| p.mode == PoleMode::OnWire) {
+            g.ai_repoling = None;
+        } else if g.auto_raise_for <= 0.0
+            && g.rig.poles.iter().all(|p| p.mode == PoleMode::Down)
+            && !self.trolley_put_on(true)
+        {
+            if let Some(g) = self.trolley.as_deref_mut() {
+                g.ai_repoling = None;
+            }
+        }
+    }
+
+    /// An AI vehicle that has no current, because its poles are on the wire of the opposite
+    /// direction: the traffic stops it until they are off it.
+    pub fn ai_without_current(&self) -> bool {
+        self.trolley
+            .as_ref()
+            .is_some_and(|g| g.ai_repoling.is_some())
     }
 
     /// Run the trolley gear one physics step, before the scripts' torque is read.
