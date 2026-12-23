@@ -13,6 +13,7 @@ mod model_variables;
 mod nf6d;
 mod rail_power;
 mod rear_section_body;
+mod rear_section_coupling;
 mod rear_section_hits;
 mod rear_section_wheels;
 mod scripts_acceleration;

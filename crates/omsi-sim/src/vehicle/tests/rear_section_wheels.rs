@@ -1,6 +1,6 @@
 //! The articulated bus's rear section as a body of its own: its wheels, springs and steering
 //! as the scripts see them and set them (split from `rear_section_body`, which keeps the
-//! joint, the coupling and the stand; the fixtures are its own).
+//! joint and the stand; the fixtures are its own).
 
 use super::rear_section_body::{
     ARTICULATED_VARIABLES, articulated_bus, frame, front_section, program_of, rear_section,
