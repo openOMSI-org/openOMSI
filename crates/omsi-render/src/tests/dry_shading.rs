@@ -1,7 +1,7 @@
 //! The dry weather's shading (pipelines/dry.rs) draws the picture the full one draws.
 
 use super::*;
-use crate::pipelines::dry::{Look, Weather, dry_frame, rainy_frame};
+use crate::pipelines::dry::{Look, Weather, dry_frame, rainy_frame, snowy_frame};
 
 #[test]
 fn only_a_frame_without_rain_or_snow_is_dry() {
@@ -53,8 +53,26 @@ fn only_rain_without_snow_takes_the_rains_shading() {
     assert_eq!(rainy_frame(&dry, false), None);
 }
 
+#[test]
+fn only_enhanced_snow_without_rain_takes_the_snows_shading() {
+    let snow = |snow: f32, wetness: f32| Lighting {
+        snow,
+        wetness,
+        road_snow: Some(0.5),
+        ..Default::default()
+    };
+    assert!(snowy_frame(&snow(0.4, 0.0), true));
+    assert!(!snowy_frame(&snow(0.4, 0.0), false));
+    // (a full cover takes no wetness, a thin one does)
+    assert!(snowy_frame(&snow(1.0, 0.4), true));
+    assert!(!snowy_frame(&snow(0.4, 0.4), true));
+    let mut dry = snow(0.0, 0.0);
+    dry.road_snow = None;
+    assert!(!snowy_frame(&dry, true));
+}
+
 /// The test scene, and whether draws took the second set (asked for with `second`).
-fn picture(look: Look, wetness: f32, second: bool) -> (Vec<u8>, bool) {
+fn picture(look: Look, wetness: f32, snow: f32, second: bool) -> (Vec<u8>, bool) {
     let enhanced = look == Look::Enhanced;
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
     let mut renderer = pollster::block_on(Renderer::new_with(
@@ -174,7 +192,7 @@ fn picture(look: Look, wetness: f32, second: bool) -> (Vec<u8>, bool) {
         classic: look == Look::Classic,
         enhanced,
         wetness,
-        snow: 0.0,
+        snow,
         road_snow: None,
         fog_density: 0.03,
         ..Default::default()
@@ -186,7 +204,9 @@ fn picture(look: Look, wetness: f32, second: bool) -> (Vec<u8>, bool) {
             &renderer.pass
         };
         let set = renderer.dry_shading.as_ref().expect("a dry set");
-        if wetness > 0.0 {
+        if snow > 0.0 {
+            set.make_snowy_now(&renderer.device, full);
+        } else if wetness > 0.0 {
             let reflections = renderer
                 .reflection_pass
                 .as_ref()
@@ -218,7 +238,7 @@ fn picture(look: Look, wetness: f32, second: bool) -> (Vec<u8>, bool) {
     }
     let taken = recorded.as_ref().is_some_and(|b| match b.weather() {
         Weather::Rain => enhanced || b.rain_free(),
-        weather => weather == Weather::Dry,
+        weather => weather != Weather::Any,
     });
     (rgba, taken)
 }
@@ -226,23 +246,28 @@ fn picture(look: Look, wetness: f32, second: bool) -> (Vec<u8>, bool) {
 #[test]
 #[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
 fn dry_shading_draws_the_full_shadings_picture() {
-    for (look, wetness) in [
-        (Look::Classic, 0.0),
-        (Look::Plain, 0.0),
-        (Look::Enhanced, 0.0),
-        (Look::Classic, 0.7),
-        (Look::Plain, 0.7),
-        (Look::Enhanced, 0.7),
+    for (look, wetness, snow) in [
+        (Look::Classic, 0.0, 0.0),
+        (Look::Plain, 0.0, 0.0),
+        (Look::Enhanced, 0.0, 0.0),
+        (Look::Classic, 0.7, 0.0),
+        (Look::Plain, 0.7, 0.0),
+        (Look::Enhanced, 0.7, 0.0),
+        (Look::Enhanced, 0.0, 0.6),
+        (Look::Enhanced, 0.7, 1.0),
     ] {
-        let (full, was_dry) = picture(look, wetness, false);
+        let (full, was_dry) = picture(look, wetness, snow, false);
         assert!(!was_dry);
-        let (dry, was_dry) = picture(look, wetness, true);
-        assert!(was_dry, "the dry set drew nothing ({look:?}, {wetness})");
+        let (dry, was_dry) = picture(look, wetness, snow, true);
+        assert!(
+            was_dry,
+            "the dry set drew nothing ({look:?}, {wetness}, {snow})"
+        );
         let colours: std::collections::HashSet<&[u8]> = full.chunks(4).collect();
         assert!(colours.len() > 50, "an empty picture proves nothing");
         let most = full.iter().zip(&dry).map(|(a, b)| a.abs_diff(*b)).max();
         let differ = full.iter().zip(&dry).filter(|(a, b)| a != b).count();
-        eprintln!("{look:?} {wetness}: at most {most:?} apart, {differ} values differ");
+        eprintln!("{look:?} {wetness} {snow}: at most {most:?} apart, {differ} values differ");
         // (one code value: the compilers contract the fog's mix differently)
         assert!(most <= Some(1));
     }

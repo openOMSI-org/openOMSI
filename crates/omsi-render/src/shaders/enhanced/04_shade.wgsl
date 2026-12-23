@@ -157,7 +157,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     var drops = VehicleDrops(vec3<f32>(0.0), vec3<f32>(0.0), 0.0, 0.0);
     // Derivatives must precede the per-fragment distance and coverage tests.
     // The weather switch and material classification are uniform for a draw.
-    if (DIRT && !ALPHA_TEST && !DRY && camera.shadow.w > 0.0) {
+    if (DIRT && !ALPHA_TEST && !DRY && WET && camera.shadow.w > 0.0) {
         drop_dw = mat2x3<f32>(dpdx(in.world), dpdy(in.world));
         let drop_dl = mat2x3<f32>(dpdx(in.local), dpdy(in.local));
         if (is_mirror) {
@@ -480,7 +480,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // A painted layer that opted in with `[wet]` (extra.x 1.5) wets only where its
     // brush mask laid down the road; `[moisture]` paint keeps its former whole film.
     let paint_cover = select(1.0, tex.a, material.extra.x > 1.25 && mode > 1.5);
-    let wet_soaked = select(camera.shadow.w * material.params2.z * paint_cover * rain_reach * dry_snow, 0.0, DRY);
+    let wet_soaked = select(camera.shadow.w * material.params2.z * paint_cover * rain_reach * dry_snow, 0.0, DRY || !WET);
     // (the lanes' wheel tracks: water stands in them, and they dry first - `rut_water`)
     var ruts = vec2<f32>(0.0);
     if (wet_soaked > 0.0 && !terrain && distance(in.world.xy, camera.cam_pos.xy) < 90.0) {
@@ -489,8 +489,8 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         // in less water still has the water standing in its ruts in a downpour)
         ruts = rut_water(in.world, lane_ruts(in.world.xy), camera.shadow.w * rain_reach * dry_snow);
     }
-    let wet_road = select(wet_soaked * (1.0 - 0.6 * ruts.y), 0.0, DRY);
-    let wet_any = select(camera.shadow.w * rain_reach * select(0.35, 0.0, glass) * dry_snow, 0.0, DRY);
+    let wet_road = select(wet_soaked * (1.0 - 0.6 * ruts.y), 0.0, DRY || !WET);
+    let wet_any = select(camera.shadow.w * rain_reach * select(0.35, 0.0, glass) * dry_snow, 0.0, DRY || !WET);
     var puddle = 0.0;
     if (wet_road > 0.0) {
         albedo = albedo * mix(1.0, 0.5, wet_road);

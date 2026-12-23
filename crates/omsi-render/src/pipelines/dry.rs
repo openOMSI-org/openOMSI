@@ -2,7 +2,8 @@
 //! code compiled out (`DRY` in the scene shader). Made on a thread of its own the first time a
 //! dry frame asks for it; until then, and whenever it rains or snows, the full shading draws.
 //! In the rain the snow's code is left out (`SNOW`) and, outside Enhanced, the surfaces the rain
-//! does not wet keep the dry shading (`rain_free`).
+//! does not wet keep the dry shading (`rain_free`). Under Enhanced's snow the rain's code is left
+//! out (`WET`).
 
 use super::parallel::STACK;
 use super::passes::{Made, own_shader, plain_variants, take_scene};
@@ -19,6 +20,8 @@ pub(crate) struct DryShading {
     /// The rain's shading by `rain_set`, the dry one in the `rain_free_slot`s of the classic and
     /// the plain picture.
     rain_sets: [Set; 7],
+    /// Enhanced's snow: where a lamp reaches, and elsewhere.
+    snow_sets: [Set; 2],
 }
 
 /// The weather a set of pipelines leaves code out for.
@@ -28,6 +31,7 @@ pub(crate) enum Weather {
     Any,
     Dry,
     Rain,
+    Snow,
 }
 
 /// The pictures with a dry set of their own.
@@ -101,6 +105,12 @@ pub(crate) fn rainy_frame(l: &Lighting, enhanced: bool) -> Option<Look> {
     (l.wetness > 0.0 && !snows(l, look)).then_some(look)
 }
 
+/// Whether the frame is Enhanced's snow without rain or wet: under a full cover (`snow` 1) the
+/// shading takes no wetness.
+pub(crate) fn snowy_frame(l: &Lighting, enhanced: bool) -> bool {
+    enhanced && snows(l, Look::Enhanced) && (l.wetness <= 0.0 || l.snow >= 1.0)
+}
+
 impl DryShading {
     pub(crate) fn new(
         scene: &SceneBase,
@@ -120,6 +130,7 @@ impl DryShading {
             format,
             sets: Default::default(),
             rain_sets: Default::default(),
+            snow_sets: Default::default(),
         })
     }
 
@@ -133,7 +144,7 @@ impl DryShading {
         let (msaa, format) = (self.msaa, self.format);
         let dry = self.sets[look as usize].get(|| {
             let (scene, device, full) = (self.scene.clone(), device.clone(), full.clone());
-            move || make(scene, &device, &full, msaa, format, look)
+            move || make(scene, &device, &full, msaa, format, look, Weather::Dry)
         })?;
         if look != Look::Enhanced {
             return Some(dry);
@@ -176,10 +187,53 @@ impl DryShading {
         Some(self.unlit(set, device, rainy))
     }
 
+    /// The set for a `snowy_frame` standing in for `full`, once it is made.
+    pub(crate) fn get_snowy(
+        &self,
+        device: &wgpu::Device,
+        full: &PassPipelines,
+    ) -> Option<&PassPipelines> {
+        let (msaa, format) = (self.msaa, self.format);
+        let [lit, unlit] = &self.snow_sets;
+        let lit = lit.get(|| {
+            let (scene, device, full) = (self.scene.clone(), device.clone(), full.clone());
+            let (look, weather) = (Look::Enhanced, Weather::Snow);
+            move || make(scene, &device, &full, msaa, format, look, weather)
+        })?;
+        Some(self.unlit(unlit, device, lit))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn make_snowy_now(&self, device: &wgpu::Device, full: &PassPipelines) {
+        let (scene, look) = (self.scene.clone(), Look::Enhanced);
+        let p = make(
+            scene,
+            device,
+            full,
+            self.msaa,
+            self.format,
+            look,
+            Weather::Snow,
+        );
+        let [lit, unlit] = &self.snow_sets;
+        let _ = lit.made.set(p.expect("the snow's shading"));
+        let lit = lit.made.get().unwrap();
+        let p = make_unlit(self.scene.clone(), device, lit, self.msaa);
+        let _ = unlit.made.set(p.expect("the unlit shading"));
+    }
+
     #[cfg(test)]
     pub(crate) fn make_now(&self, device: &wgpu::Device, full: &PassPipelines, look: Look) {
         let scene = self.scene.clone();
-        let p = make(scene, device, full, self.msaa, self.format, look);
+        let p = make(
+            scene,
+            device,
+            full,
+            self.msaa,
+            self.format,
+            look,
+            Weather::Dry,
+        );
         let _ = self.sets[look as usize]
             .made
             .set(p.expect("the dry shading"));
@@ -229,6 +283,7 @@ fn make_unlit(
 ) -> Option<PassPipelines> {
     match lit.weather {
         Weather::Rain => scene.rain = Some(Look::Unlit),
+        Weather::Snow => scene.snow = Some(Look::Unlit),
         _ => scene.dry = Some(Look::Unlit),
     }
     let mut own: Vec<Made> = Vec::new();
@@ -302,9 +357,13 @@ fn make(
     msaa: u32,
     format: wgpu::TextureFormat,
     look: Look,
+    weather: Weather,
 ) -> Option<PassPipelines> {
     let started = std::time::Instant::now();
-    scene.dry = Some(look);
+    match weather {
+        Weather::Snow => scene.snow = Some(look),
+        _ => scene.dry = Some(look),
+    }
     let (format, fs) = if look == Look::Enhanced {
         (HDR_FORMAT, "fs_enhanced")
     } else {
@@ -312,18 +371,18 @@ fn make(
     };
     let mut made: Vec<Made> = Vec::new();
     for i in (0..SceneBase::PIPELINES).filter(|&i| own_shader(i, true, fs)) {
-        let p = crate::gpu::optional_pipeline(device, "the dry weather's shading", || {
+        let p = crate::gpu::optional_pipeline(device, "the later shading", || {
             scene.pipeline_at_for(device, format, fs, msaa, i, rt_gbuf(), false)
         });
         made.push(Some(p?));
     }
     let pipelines = take_scene(&mut made.into_iter(), false, fs);
     log::info!(
-        "renderer: the dry weather's shading ({look:?}) made in {:.1} s",
+        "renderer: the shading for {weather:?} weather ({look:?}) made in {:.1} s",
         started.elapsed().as_secs_f32()
     );
     Some(PassPipelines {
-        weather: Weather::Dry,
+        weather,
         pipelines,
         ..full.clone()
     })

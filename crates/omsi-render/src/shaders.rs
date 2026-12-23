@@ -274,7 +274,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (168068, 14968347181319112019)
+            (168099, 10843791437557834514)
         );
     }
 
@@ -472,6 +472,7 @@ mod tests {
     /// And one shadow filter for the sun and the moon, the light summed before the lamps.
     /// And Enhanced's snow leaves out with `SNOW`.
     /// And that filter called before the surface's reflectance is worked out.
+    /// And the WET override: no rain in the shading of Enhanced's snow.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -480,10 +481,10 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (196890, 15491875051012957835));
+        assert_eq!((scene.len(), fnv1a(&scene)), (197001, 9689473724070198052));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (168068, 14968347181319112019)
+            (168099, 10843791437557834514)
         );
     }
 }

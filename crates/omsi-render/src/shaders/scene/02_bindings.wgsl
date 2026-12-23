@@ -24,6 +24,8 @@ override WEATHER_GLASS: bool = true;
 override DRY: bool = false;
 // false: a frame of rain without snow (`rainy_frame`), its snow code left out.
 override SNOW: bool = true;
+// false: a frame of snow without rain or wet (`snowy_frame`), their code left out.
+override WET: bool = true;
 // false: an Enhanced surface no lamp reaches (`Renderer::reached`), its registers left out.
 override LAMPS: bool = true;
 // true: the classic picture; false in the full shading leaves it to the camera.
