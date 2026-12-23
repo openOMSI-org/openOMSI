@@ -9,6 +9,12 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+/// Meshes of one wiper lie at most this far apart (m).
+const TOUCHING: f32 = 0.15;
+/// Of two meshes of one wiper that turn alike, one under this share of the other's length is
+/// its arm.
+const CLEARLY_SHORTER: f32 = 0.8;
+
 /// A wiper blade: its mesh and the two ends of its rubber, in the mesh's own frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Blade {
@@ -79,7 +85,9 @@ fn named_blades(ty: &VehicleType) -> Vec<Blade> {
 /// The blades of a bus whose meshes are named in another language (`wycieraczkaL.o3d`,
 /// `Dvorn_schet_R.o3d`, #4924), told by what moves them: OMSI's `wiperpos…` variables turn
 /// the blades, their arms and the washer's water. The water shows only while washing, and a
-/// blade carried by arms turns with them and against them, so it has more turns than they.
+/// blade carried by arms turns with them and against them, so it has more turns than they,
+/// or is the longer where they turn alike. Only what lies on each other is compared: the two
+/// wipers of a bus may be built each their own way (the Citelis).
 fn moved_blades(ty: &VehicleType) -> Vec<Blade> {
     let mut found: Vec<(Blade, usize, f32)> = Vec::new();
     for (mesh, vm) in ty.meshes.iter().enumerate() {
@@ -111,9 +119,35 @@ fn moved_blades(ty: &VehicleType) -> Vec<Blade> {
     // (a spoiler or a joint that moves with the blade is far shorter)
     let longest = found.iter().map(|f| f.2).fold(0.0, f32::max);
     found.retain(|f| f.2 > longest * 0.5);
-    let turns = found.iter().map(|f| f.1).max().unwrap_or(0);
-    found.retain(|f| f.1 == turns);
-    found.into_iter().map(|f| f.0).collect()
+    let placed = |b: &Blade| b.ends.map(|e| ty.meshes[b.mesh].pivot.transform_point3(e));
+    let is_arm = |(arm, turns, length): &(Blade, usize, f32)| {
+        found.iter().any(|(blade, more, longer)| {
+            (more > turns || (more == turns && *length < longer * CLEARLY_SHORTER))
+                && segment_distance(placed(arm), placed(blade)) < TOUCHING
+        })
+    };
+    found.iter().filter(|f| !is_arm(f)).map(|f| f.0).collect()
+}
+
+/// The shortest distance between two segments.
+fn segment_distance([a, b]: [Vec3; 2], [c, d]: [Vec3; 2]) -> f32 {
+    let to = |p: Vec3, [a, b]: [Vec3; 2]| {
+        let t = (p - a).dot(b - a) / a.distance_squared(b).max(1e-12);
+        p.distance(a.lerp(b, t.clamp(0.0, 1.0)))
+    };
+    let ends = to(a, [c, d])
+        .min(to(b, [c, d]))
+        .min(to(c, [a, b]))
+        .min(to(d, [a, b]));
+    // (nearest away from all four ends: where their lines pass each other)
+    let (u, v, w) = (b - a, d - c, c - a);
+    let n = u.cross(v);
+    let n2 = n.length_squared();
+    let (s, t) = (w.cross(v).dot(n) / n2, w.cross(u).dot(n) / n2);
+    if n2 > 1e-12 && (0.0..=1.0).contains(&s) && (0.0..=1.0).contains(&t) {
+        return ends.min(w.dot(n).abs() / n2.sqrt());
+    }
+    ends
 }
 
 /// `mesh` as a blade. An AI type keeps no vertices: this reads the mesh from its file.
@@ -594,6 +628,62 @@ mod tests {
         find_blades(&bus(meshes)).iter().map(|b| b.mesh).collect()
     }
 
+    /// `found`, each mesh moved to its place (m) by its pivot.
+    fn found_at(meshes: &[(&str, &[&str], f32, Option<&str>)], places: &[Vec3]) -> Vec<usize> {
+        let mut ty = bus(meshes);
+        for (i, (vm, place)) in ty.meshes.iter_mut().zip(places).enumerate() {
+            vm.pivot = Mat4::from_translation(*place - Vec3::new(i as f32, 5.0, 1.0));
+        }
+        find_blades(&ty).iter().map(|b| b.mesh).collect()
+    }
+
+    #[test]
+    fn the_shortest_distance_of_two_segments() {
+        let x = [Vec3::ZERO, Vec3::X];
+        let cases = [
+            // crossing over the middle, beside an end, parallel, in one line
+            ([Vec3::new(0.5, -1.0, 0.1), Vec3::new(0.5, 1.0, 0.1)], 0.1),
+            ([Vec3::new(1.3, -1.0, 0.0), Vec3::new(1.3, 1.0, 0.0)], 0.3),
+            ([Vec3::new(0.2, 0.2, 0.0), Vec3::new(3.0, 0.2, 0.0)], 0.2),
+            ([Vec3::new(1.5, 0.0, 0.0), Vec3::new(3.0, 0.0, 0.0)], 0.5),
+        ];
+        for (other, want) in cases {
+            assert!(
+                (segment_distance(x, other) - want).abs() < 1e-5,
+                "{other:?}"
+            );
+            assert!(
+                (segment_distance(other, x) - want).abs() < 1e-5,
+                "{other:?}"
+            );
+        }
+    }
+
+    /// The Irisbus Citelis: its left blade is turned twice, its right one once as the arms are.
+    #[test]
+    fn each_wiper_of_a_bus_keeps_its_own_blade() {
+        let citelis = found_at(
+            &[
+                ("Essuie_glace_g1.o3d", &["wiperpos_l"], 0.78, None),
+                (
+                    "Essuie_glace_g2.o3d",
+                    &["wiperpos_l", "wiperpos_l"],
+                    1.01,
+                    None,
+                ),
+                ("Essuie_glace_d1.o3d", &["wiperpos_r"], 0.63, None),
+                ("Essuie_glace_d2.o3d", &["wiperpos_r"], 1.07, None),
+            ],
+            &[
+                Vec3::new(-0.6, 5.0, 0.8),
+                Vec3::new(-0.6, 5.05, 1.1),
+                Vec3::new(0.6, 5.0, 0.8),
+                Vec3::new(0.6, 5.05, 1.1),
+            ],
+        );
+        assert_eq!(citelis, [1, 3]);
+    }
+
     /// The meshes of real buses, as their model files list them (#4924).
     #[test]
     fn blades_named_in_another_language_are_found_by_what_moves_them() {
@@ -612,16 +702,23 @@ mod tests {
         ]);
         assert_eq!(jelcz, [0, 1]);
         // Urbino III: two arms (ramie) carry each blade (pioro).
-        let urbino = found(&[
-            ("Wycieraczki_Ramie_Lb1.o3d", &["wiperpos"], 0.74, None),
-            ("Wycieraczki_Ramie_Lb2.o3d", &["wiperpos"], 0.74, None),
-            (
-                "Wycieraczki_Pioro_L.o3d",
-                &["wiperpos", "wiperpos"],
-                0.76,
-                None,
-            ),
-        ]);
+        let urbino = found_at(
+            &[
+                ("Wycieraczki_Ramie_Lb1.o3d", &["wiperpos"], 0.74, None),
+                ("Wycieraczki_Ramie_Lb2.o3d", &["wiperpos"], 0.74, None),
+                (
+                    "Wycieraczki_Pioro_L.o3d",
+                    &["wiperpos", "wiperpos"],
+                    0.76,
+                    None,
+                ),
+            ],
+            &[
+                Vec3::new(-0.05, 5.0, 0.8),
+                Vec3::new(0.05, 5.0, 0.8),
+                Vec3::new(0.0, 5.05, 1.1),
+            ],
+        );
         assert_eq!(urbino, [2]);
         // Sprinter: a spoiler on each blade.
         let sprinter = found(&[
