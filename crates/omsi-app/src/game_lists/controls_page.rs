@@ -2,7 +2,7 @@
 //! of the launcher's Controls page, to change between them without leaving the game (#3449).
 
 use super::{App, HEADING, opens, row};
-use omsi_launcher_core::input_profiles;
+use omsi_launcher_lib::input_profiles;
 use serde_json::Value;
 
 const ABOUT: &str = "A profile keeps every key and every controller setting. Before each drive the launcher switches to the bus's own profile, or to the default one.";

@@ -563,7 +563,8 @@ fn write_keyboard_cfg(_app: &App, cfg: &omsi_content::KeyboardCfg) -> Result<(),
 }
 
 impl App {
-    fn install_keyboard_cfg(&mut self, cfg: omsi_content::KeyboardCfg) {
+    /// The keys of `cfg` in use from now on.
+    fn use_keyboard_cfg(&mut self, cfg: omsi_content::KeyboardCfg) {
         let runtime = cfg.with_game_defaults().with_vr_defaults();
         self.input.game_keys = runtime.game.clone();
         if let Some(p) = self.player.as_mut() {
@@ -572,6 +573,10 @@ impl App {
         self.input.own_keys = crate::startup::own_keys(&self.args.root);
         self.input.own_shift =
             crate::startup::own_bindings(&self.args.root, omsi_content::input::KEY_SHIFT);
+    }
+
+    fn install_keyboard_cfg(&mut self, cfg: omsi_content::KeyboardCfg) {
+        self.use_keyboard_cfg(cfg);
         // A key changed by the player must win over the ready-made W/A/S/D or arrow
         // presets just as a key changed on the launcher's Controls page does.
         self.args.drive_keys = "omsi".into();
