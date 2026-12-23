@@ -816,9 +816,7 @@ fn toggle_set_gameplay(
         }
         "pax_belongings" => {
             app.settings.pax_belongings = on;
-            if let Some(h) = app.session.humans.as_mut() {
-                h.belongings = on;
-            }
+            let _ = app.session.humans.as_mut().map(|h| h.belongings = on);
             Some(("pax_belongings", bit))
         }
         "navigator" => {
