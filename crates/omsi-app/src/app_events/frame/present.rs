@@ -6,7 +6,7 @@ use super::*;
 crate::app::stage_ctx!(
     /// The lighting stage's part of the game.
     LightingCx {
-        reads: [net, world, clock],
+        reads: [net, world, clock, view],
         writes: [weather, player]
     }
 );
