@@ -88,9 +88,18 @@ Section "!openOMSI" SecGame
   ; the OMSI 2 folder the player chose: the game and the launcher look there first
   ; (an empty choice leaves it to their own search: Steam libraries, the usual folders)
   ${If} $Omsi2Dir != ""
+    ClearErrors
     FileOpen $0 "$PROFILE\.openomsi-root" w
     ${IfNot} ${Errors}
-      FileWrite $0 "$Omsi2Dir"
+      ; in UTF-8, as the game reads it (FileWrite converts to the Windows code page)
+      StrCpy $1 $Omsi2Dir
+      System::Call 'kernel32::WideCharToMultiByte(i 65001, i 0, w r1, i -1, p 0, i 0, p 0, p 0) i .r2'
+      System::Alloc $2
+      Pop $3
+      System::Call 'kernel32::WideCharToMultiByte(i 65001, i 0, w r1, i -1, p r3, i r2, p 0, p 0)'
+      IntOp $2 $2 - 1
+      System::Call 'kernel32::WriteFile(p r0, p r3, i r2, *i .r4, p 0)'
+      System::Free $3
       FileClose $0
     ${EndIf}
   ${EndIf}
@@ -173,8 +182,18 @@ Function .onInit
     ClearErrors
     FileOpen $0 "$PROFILE\.openomsi-root" r
     ${IfNot} ${Errors}
-      FileRead $0 $Omsi2Dir
+      System::Alloc 4096
+      Pop $1
+      System::Call 'kernel32::ReadFile(p r0, p r1, i 4095, *i .r2, p 0)'
+      System::Call 'kernel32::MultiByteToWideChar(i 65001, i 8, p r1, i -1, w .r3, i ${NSIS_MAX_STRLEN}) i .r2'
+      System::Free $1
+      ; (not UTF-8: written by an older installer, in the Windows code page)
+      ${If} $2 == 0
+        FileSeek $0 0
+        FileRead $0 $3
+      ${EndIf}
       FileClose $0
+      StrCpy $Omsi2Dir $3
     ${EndIf}
   ${EndIf}
   ${If} $Omsi2Dir == ""

@@ -311,7 +311,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
             .flatten(),
         );
     }
-    let controls: Vec<(String, String)> = vec![
+    let mut controls: Vec<(String, String)> = vec![
         pick("drive_keys", "Driving keys", "Which keys drive the vehicle"),
         switch_row(app, "mouse", "Steering with the mouse", "Steer and control the pedals using the mouse"),
         switch_row(app, "mouse_right", "A right click ends the mouse steering", "As in OMSI; off: the right button only looks round"),
@@ -324,7 +324,6 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "steering_linear", "Steering linearity (keys at OMSI's steady pace)", "Keyboard steering at OMSI's steady pace"),
         switch_row(app, "old_steering", "Old Steering (the wheel stays, turn it back yourself)", "The wheel stays where the keys left it"),
         switch_row(app, "red_steer_spd", "Dynamic steering (slower keys at speed, OMSI's redSteerSpd)", "The steering keys act slower at speed"),
-        (crate::platform::MOBILE || app.input.touch.enabled).then(|| switch_row(app, "touch_steer_calm", "Calmer screen wheel at speed", "The screen wheel and tilt steering turn the bus less the faster it goes")).flatten(),
         switch_row(app, "ff", "Force feedback and vibration", "Enable force feedback for the steering wheel and vibration for controllers"),
         switch_row(app, "ff_invert", "Invert force feedback by default", "For wheels without a saved direction"),
         slider_row(app, "wheel_range", "Wheel rotation", "The steering wheel's own rotation, lock to lock", &|v| format!("{v:.0}°")),
@@ -342,6 +341,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         .into_iter()
         .flatten()
         .collect();
+    controls.splice(0..0, touch_control_rows(app));
     let interface: Vec<(String, String)> = vec![
         pick("language", "Language", "The language of the game's interface"),
         pick("ui_theme", "Interface theme", "The colours used by the game's interface, map and pause menu"),
@@ -1292,6 +1292,39 @@ fn triple_rows(app: &App) -> Vec<Option<(String, String)>> {
             &|v| format!("{v:.0} mm"),
         ),
     ]
+}
+
+fn touch_control_rows(app: &App) -> Vec<(String, String)> {
+    if !crate::platform::MOBILE && !app.input.touch.enabled {
+        return Vec::new();
+    }
+    let mut rows: Vec<_> = [
+        switch_row(
+            app,
+            "touch_steer_calm",
+            "Calmer screen wheel at speed",
+            "The screen wheel and tilt steering turn the bus less the faster it goes",
+        ),
+        switch_row(
+            app,
+            "touch_classic_wheel",
+            "Older screen wheel",
+            "The wheel drawn as before, with the horn as a button beside it",
+        ),
+        switch_row(
+            app,
+            "touch_classic_pedals",
+            "Older screen pedals",
+            "The pedals drawn as before",
+        ),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    if app.player.is_some() {
+        rows.push(button("Arrange the controls", "Open", "Move the screen controls, change their size, take them off or add the cab panel's buttons", "touch_edit"));
+    }
+    rows
 }
 
 fn touch_camera_rows(app: &App) -> Vec<(String, String)> {

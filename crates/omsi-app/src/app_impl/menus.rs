@@ -641,6 +641,10 @@ impl App {
             "view_editor" => crate::game_panels::view_editor::open(self),
             "setvars" => crate::game_panels::setvar_editor::open(self),
             "refresh_now" => crate::admin::refresh_for_the_time(self),
+            "touch_edit" => {
+                self.close_game_menu();
+                self.touch_edit_start();
+            }
             "mirror_hud_edit" => {
                 self.close_game_menu();
                 self.view = "driver".into();
