@@ -111,7 +111,19 @@ fn kb_field(text: &str, key: &str) -> Option<u64> {
 /// Give the heap's free pages back to the system, on a thread of its own (the allocator
 /// keeps what was freed for later, and it counts as the game's memory until then).
 pub fn release_free_memory() {
-    #[cfg(target_os = "macos")]
+    #[cfg(target_os = "android")]
+    {
+        unsafe extern "C" {
+            fn mallopt(option: i32, value: i32) -> i32;
+        }
+        let _ = std::thread::Builder::new()
+            .name("heap relief".into())
+            .spawn(|| {
+                // SAFETY: M_PURGE (-101, Android 9 on) only returns free pages
+                unsafe { mallopt(-101, 0) };
+            });
+    }
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
         unsafe extern "C" {
             fn malloc_zone_pressure_relief(zone: *mut std::ffi::c_void, goal: usize) -> usize;
