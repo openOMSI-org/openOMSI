@@ -2552,6 +2552,7 @@
 "the wire is out of the boom's reach": "lampas na sa abot ng pole ang wire"
 "the wire ended": "natapos ang wire"
 "pulled down by the rope": "hinila pababa ng lubid"
+"The poles are on the wire of the opposite direction: put them on the right one": "Nasa wire ng kasalungat na direksyon ang mga pole: ilagay ang mga ito sa tamang wire"
 "Radio {} plays {}": "Radyo {}: {}"
 "Radio {} plays {} ({status})": "Radyo {}: {} ({status})"
 "Radio volume {:.0} %": "Lakas ng radyo {:.0} %"

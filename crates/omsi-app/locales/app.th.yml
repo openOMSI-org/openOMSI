@@ -2553,6 +2553,7 @@
 "the wire is out of the boom's reach": "สายไฟอยู่นอกระยะของก้านเสา"
 "the wire ended": "สายไฟสิ้นสุดแล้ว"
 "pulled down by the rope": "ถูกดึงลงด้วยเชือก"
+"The poles are on the wire of the opposite direction: put them on the right one": "เสาอยู่บนสายไฟของทิศทางตรงข้าม: วางเสาบนสายไฟที่ถูกต้อง"
 "Radio {} plays {}": "วิทยุ {} กำลังเล่น {}"
 "Radio {} plays {} ({status})": "วิทยุ {} กำลังเล่น {} ({status})"
 "Radio volume {:.0} %": "ระดับเสียงวิทยุ {:.0} %"

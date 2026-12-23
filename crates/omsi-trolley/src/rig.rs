@@ -417,12 +417,14 @@ impl TrolleyRig {
             }
         }
         // (the boom trails its shoe, so from the shoe to the hinge is the way the vehicle goes,
-        // in a tight bend too, where the body's heading runs well ahead of the wire's)
-        let wrong_way = self.poles.iter().any(|p| {
-            p.mode == PoleMode::OnWire
-                && p.contact
-                    .is_some_and(|c| !net.feeds_along(&c, p.base_at(inp.pos, &inp.rot) - p.tip))
-        });
+        // in a tight bend too, where the body's heading runs well ahead of the wire's; a network
+        // without one-way spans has no wrong wire to look for)
+        let wrong_way = net.one_way
+            && self.poles.iter().any(|p| {
+                p.mode == PoleMode::OnWire
+                    && p.contact
+                        .is_some_and(|c| !net.feeds_along(&c, p.base_at(inp.pos, &inp.rot) - p.tip))
+            });
         if wrong_way && !self.wrong_way {
             self.notes.push(
                 "The poles are on the wire of the opposite direction: put them on the right one"

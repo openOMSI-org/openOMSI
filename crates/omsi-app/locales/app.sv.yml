@@ -3449,6 +3449,7 @@
 "the wire is out of the boom's reach": "ledningen är utom räckhåll för strömavtagaren"
 "the wire ended": "ledningen tog slut"
 "pulled down by the rope": "nerdragen av linan"
+"The poles are on the wire of the opposite direction: put them on the right one": "Strömavtagarna ligger på ledningen för motsatt riktning: lägg dem på rätt ledning"
 "Radio {} plays {}": "Radio {} spelar {}"
 "Radio {} plays {} ({status})": "Radio {} spelar {} ({status})"
 "Radio volume {:.0} %": "Radiovolym {:.0} %"

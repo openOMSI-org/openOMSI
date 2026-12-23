@@ -2845,6 +2845,7 @@
 "the wire is out of the boom's reach": "तार पोल की पहुँच से बाहर है"
 "the wire ended": "तार खत्म हो गया"
 "pulled down by the rope": "रस्सी से नीचे खींचा गया"
+"The poles are on the wire of the opposite direction: put them on the right one": "पोल विपरीत दिशा के तार पर हैं: उन्हें सही तार पर लगाएँ"
 "Radio {} plays {}": "रेडियो {} पर {} चल रहा है"
 "Radio {} plays {} ({status})": "रेडियो {} पर {} चल रहा है ({status})"
 "Radio volume {:.0} %": "रेडियो वॉल्यूम {:.0} %"

@@ -2553,6 +2553,7 @@
 "the wire is out of the boom's reach": "kabel di luar jangkauan tiang"
 "the wire ended": "kabel berakhir"
 "pulled down by the rope": "ditarik turun oleh tali"
+"The poles are on the wire of the opposite direction: put them on the right one": "Tiang berada di kabel arah berlawanan: pindahkan ke kabel yang benar"
 "Radio {} plays {}": "Radio {} memutar {}"
 "Radio {} plays {} ({status})": "Radio {} memutar {} ({status})"
 "Radio volume {:.0} %": "Volume radio {:.0} %"

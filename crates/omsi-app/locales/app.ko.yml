@@ -2604,6 +2604,7 @@
 "the wire is out of the boom's reach": "가선이 집전봉이 닿는 범위를 벗어났습니다"
 "the wire ended": "가선이 끝났습니다"
 "pulled down by the rope": "줄에 당겨 내려졌습니다"
+"The poles are on the wire of the opposite direction: put them on the right one": "집전봉이 반대 방향 가선에 올라가 있습니다: 올바른 가선에 올리세요"
 "Radio {} plays {}": "라디오 {}: {}"
 "Radio {} plays {} ({status})": "라디오 {}: {} ({status})"
 "Radio volume {:.0} %": "라디오 음량 {:.0} %"
