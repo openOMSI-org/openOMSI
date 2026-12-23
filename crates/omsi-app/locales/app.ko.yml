@@ -3495,3 +3495,7 @@
 "The wheel drawn as before, with the horn as a button beside it": "이전처럼 그린 핸들, 경적은 옆의 버튼"
 "The pedals drawn as before": "이전처럼 그린 페달"
 "Move the screen controls, change their size, take them off or add the cab panel's buttons": "화면 조작부를 옮기고, 크기를 바꾸고, 없애거나 운전석 패널 버튼을 추가합니다"
+"This key is already used by: {actions}": "이 키는 이미 사용 중입니다: {actions}"
+"Press it once more to use it anyway, or press another key.": "그래도 사용하려면 한 번 더 누르거나 다른 키를 누르세요."
+"Choose it once more to reset every key.": "모든 키를 초기화하려면 한 번 더 선택하세요."
+"Every key is back to its default.": "모든 키가 기본값으로 돌아갔습니다."

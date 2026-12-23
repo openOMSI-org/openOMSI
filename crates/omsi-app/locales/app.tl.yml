@@ -3443,3 +3443,7 @@
 "The wheel drawn as before, with the horn as a button beside it": "Ang manibela gaya ng dati, may busina bilang button sa tabi"
 "The pedals drawn as before": "Ang mga pedal gaya ng dati"
 "Move the screen controls, change their size, take them off or add the cab panel's buttons": "Ilipat ang mga kontrol sa screen, baguhin ang laki, alisin, o idagdag ang mga button ng panel ng cab"
+"This key is already used by: {actions}": "Ginagamit na ang key na ito ng: {actions}"
+"Press it once more to use it anyway, or press another key.": "Pindutin ulit ito para gamitin pa rin, o pumindot ng ibang key."
+"Choose it once more to reset every key.": "Piliin ulit ito para i-reset ang lahat ng key."
+"Every key is back to its default.": "Bumalik na sa default ang lahat ng key."
