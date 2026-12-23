@@ -17,9 +17,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Long sessions no longer degrade for good**: in LAN, waiting passengers are only taken
   over while your bus stands in the stop's box with a door open, the human limit binds
   handovers, and granted passengers who never board are let go out of range instead of
-  being simulated for the whole session. Textures kept whole still give way above the
-  card's hard memory cap, textures behind the camera shrink first under pressure, and
-  mirrors draw at most one picture a frame when the frame rate collapses.
+  being simulated for the whole session. With *Lower texture quality to save video
+  memory* on, textures behind the camera shrink first under pressure, and mirrors draw at
+  most one picture a frame when the frame rate collapses.
 
 - **Minimum frame rate**: *Settings → Graphics → Display → Minimum frame rate* (Off, 30, 45, 50
   or 60 fps; Off by default, and then nothing changes). Under the rate you chose, the game lowers

@@ -858,7 +858,8 @@ fn settings_keep_what_the_page_does_not_manage() {
     let old = "# mine\nversion=2\nmsaa=1\nview_distance=1500\nlang=de\ntexmemlimit=401.0\nfuture_switch=7\nOMSI_Thing = on\nfractal=0\n";
     let v = settings_from_text(Some(old));
     assert_eq!(v["msaa"], 1);
-    assert_eq!(v["view_distance"], "1500");
+    // (a view distance over the cap is read as the cap)
+    assert_eq!(v["view_distance"], "1200");
     assert_eq!(v["language"], "DEU");
     // (OMSI's texture budget is not the video memory: Automatic)
     assert_eq!(v["video_memory"], 0);
@@ -867,13 +868,13 @@ fn settings_keep_what_the_page_does_not_manage() {
     assert_eq!(v["detail_textures"], false);
     // the page changes a few things (its selects give strings) and saves
     let mut page = v.clone();
-    page["view_distance"] = json!("2000");
+    page["view_distance"] = json!("900");
     page["language"] = json!("FRA");
     page["video_memory"] = json!("3000");
     page["texture_compression"] = json!(false);
     let text = settings_to_text(&page, Some(old));
     for line in [
-        "view_distance=2000",
+        "view_distance=900",
         "language=FRA",
         "video_memory=3000",
         "texture_compression=0",
@@ -904,7 +905,7 @@ fn settings_keep_what_the_page_does_not_manage() {
     assert_eq!(keys.len(), unique.len(), "a key written twice:\n{text}");
     // and it reads back as saved
     let back = settings_from_text(Some(&text));
-    assert_eq!(back["view_distance"], "2000");
+    assert_eq!(back["view_distance"], "900");
     assert_eq!(back["language"], "FRA");
     assert_eq!(back["video_memory"], 3000);
     assert_eq!(back["texture_compression"], false);

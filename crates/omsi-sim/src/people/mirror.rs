@@ -414,19 +414,20 @@ impl PeopleSim {
         true
     }
 
+    /// The client's turn once the buses are registered at their stops: ask for the people
+    /// our bus can take, and let go of those left behind.
+    pub fn claim_waiting(&mut self) {
+        self.claim_at_stop();
+        self.mirror_cleanup();
+    }
+
     /// The host's people waiting at the stop our bus stands at (client): ask for them.
     /// Only while the bus is stopped in that stop's box with an entry door open: claiming
     /// from up to 60 m away, rolling past, took over everybody at every nearby platform,
     /// and whoever did not board then waited (and was ticked) for the rest of the session.
     /// At most as many as the pool has room for are asked for at once.
-    pub fn claim_waiting(&mut self, buses: &[BusNow]) {
-        if !self.mirror {
-            return;
-        }
-        let Some(bus) = buses.iter().find(|b| b.id == BusId::Player) else {
-            return;
-        };
-        if bus.speed.abs() > 0.5 || !bus.entry_open.iter().any(|open| *open) {
+    fn claim_at_stop(&mut self) {
+        if !self.mirror || !self.player_takes_on {
             return;
         }
         let now = self.time;
@@ -478,7 +479,7 @@ impl PeopleSim {
     /// mirror used to skip: a granted person who never boarded, and a mirrored waiting
     /// person whose stop is out of range, are let go instead of being ticked for ever.
     /// Somebody aboard or walking to our bus is never touched.
-    pub fn mirror_cleanup(&mut self) {
+    fn mirror_cleanup(&mut self) {
         if !self.mirror {
             return;
         }

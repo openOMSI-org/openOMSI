@@ -138,6 +138,9 @@ impl PeopleSim {
     /// odometers of the buses.
     pub fn register_buses(&mut self, buses: &[BusNow], dt: f32) -> HashMap<BusId, BusAtStops> {
         let mut out: HashMap<BusId, BusAtStops> = HashMap::new();
+        self.player_takes_on = buses.iter().any(|b| {
+            b.id == BusId::Player && b.speed.abs() <= 0.5 && b.entry_open.iter().any(|open| *open)
+        });
         for s in self.stops.values_mut() {
             s.buses.clear();
         }

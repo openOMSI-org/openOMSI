@@ -1319,10 +1319,7 @@ impl World {
             texture_usage
         };
         memo.in_use = usage;
-        // Kept whole is a quality choice, not a licence to page: below the card's hard
-        // cap nothing shrinks, above it the far (and behind-the-camera) textures give
-        // way like the saver's, or the resident set stays over the cap for good.
-        if gpu.keep_whole && (card_cap == 0 || card.total() <= card_cap) {
+        if gpu.keep_whole {
             memo.checked = Some(t0);
             return queue_whole_restores(&mut gpu, scene, (&pending, &player), any_dropped, t0);
         }

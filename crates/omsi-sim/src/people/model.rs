@@ -552,6 +552,8 @@ pub struct PeopleSim {
     /// each was last asked for.
     pub claims_out: Vec<u32>,
     pub claimed: HashMap<u32, f64>,
+    /// The player's bus stands with an entry door open (`register_buses`).
+    pub player_takes_on: bool,
     /// The host's people waiting at a stop (client): (stop, waiting place).
     pub mirror_wait: HashMap<u32, (i64, usize)>,
     /// How the player's bus is driven, for its riders' complaints.

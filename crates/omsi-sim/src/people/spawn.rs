@@ -229,6 +229,7 @@ impl PeopleSim {
             placed_now: Vec::new(),
             claims_out: Vec::new(),
             claimed: HashMap::new(),
+            player_takes_on: false,
             mirror_wait: HashMap::new(),
             comfort: RideComfort::default(),
             handed: Vec::new(),
