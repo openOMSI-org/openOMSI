@@ -1455,7 +1455,7 @@ impl World {
                 }
             }
             // Distant vehicles' textures can shrink after scenery textures.
-            if over > 0 && shrunk.len() < 96 && !cut_short {
+            if over > 0 && shrunk.len() < max_shrinks && !cut_short {
                 let mut own: Vec<(PathBuf, TextureId, u64)> = self
                     .vehicle_textures
                     .lock()
@@ -1486,7 +1486,7 @@ impl World {
                     }
                 }
             }
-            if !whole && over > card_part && shrunk.len() < 96 && !cut_short {
+            if !whole && over > card_part && shrunk.len() < max_shrinks && !cut_short {
                 let mut emergency: Vec<(TextureId, PathBuf, bool)> = entries
                     .iter()
                     .filter_map(|(_, p)| gpu.textures.get(p).map(|e| (e.id, p.clone(), true)))
