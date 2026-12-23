@@ -11,6 +11,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Cinematic camera**: `Ctrl+F3` films your bus like a TV crew: static cameras beside the road ahead
   that pan as the bus passes, low chase shots, and a slow orbit while it stands at a stop, with a
   cut every few seconds. The cameras keep out of buildings and the ground.
+- **The police come to an accident**: *Call the police* now sends a police car. It sets off out of
+  sight, the traffic makes way for it, and it stops short of the scene with its hazard lights on.
+  The vehicles you hit stay where they are until it is done (about 45 seconds), then everybody
+  drives on; you may leave as soon as you have called. The car is the map's own police car where
+  its traffic has one, else the VW T3 police van of OMSI 2 (which has no siren sound and a blue
+  light that does not flash). Without either, or when no car can get there, the accident is
+  cleared as before. In LAN play every player sees the car the host sends.
 - **Minimum frame rate**: *Settings → Graphics → Display → Minimum frame rate* (Off, 30, 45, 50
   or 60 fps; Off by default, and then nothing changes). Under the rate you chose, the game lowers
   the costly graphics one step at a time while you drive - mirrors drawn less often, fewer light
@@ -86,6 +93,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Emergency vehicles at red lights**: at junctions whose light hangs on a stop line path of its
+  own, as in Spandau, an ambulance with its siren on waited for green. It now crosses the red
+  carefully, as at the other junctions.
 - **Puddles reflect the scene again in Vanilla and Vanilla+**: since 0.3.60 the water on a wet road
   showed only a flat sky colour, without the trees, buildings and vehicles around it.
 - **Rain on the bus glass looks like rain again in Vanilla and Vanilla+**: at rain quality Medium
@@ -131,6 +141,17 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   steering wheel at full strength while it was turned, and with the steering centred every bus's
   front bumps came through at 0.55. With the realistic model's developer flag, a rear wheel's
   kerb hit no longer kicks the steering wheel either.
+
+### Fixes
+
+- **A force feedback wheel no longer stays stiff after, or while, another window is in front, with
+  "Keep driving in the background" on**: Windows gives the wheel its own centring spring back when
+  the game's window loses the front, and the game, which keeps the wheel in that mode, never
+  switched it off again - a Logitech G29 stayed stiff until the game was restarted. The game now
+  takes the wheel again at once when its window loses the front, a tenth of a second, half a
+  second and two and a half seconds after that, and at once when it returns: centring off, its
+  steering force and shaking started again. A steering force stopped because the wheel had to be
+  taken again after a failed read is started again as well.
 
 ## 0.3.60
 

@@ -373,6 +373,20 @@ fn a_new_session_starts_with_nothing_owed() {
     assert!(!s.client.accident_open());
 }
 
+/// No police come for a client that left: its accident ends at once.
+#[test]
+fn the_cars_of_a_client_that_left_drive_on_at_once() {
+    let f = Fixture::new();
+    let mut s = Session::new(&f);
+    s.host.police.available = true;
+    s.hit();
+    s.run(0.2, &mut lossless);
+    assert!(s.loose());
+    s.host.accident_to_players(&[], DT);
+    assert!(!s.loose());
+    assert!(s.host.police.waiting().is_empty());
+}
+
 /// Every message goes out as a LAN command and reads back as itself.
 #[test]
 fn the_messages_read_back_from_their_commands() {
