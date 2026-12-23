@@ -95,7 +95,9 @@ impl Renderer {
     ) -> Result<Opened> {
         let info = adapter.get_info();
         let options = RenderOptions {
-            in_window: surface.is_some(),
+            // (not on a phone: a shader its driver fails on must fail while the pipelines are
+            // built, where the basic ones replace it)
+            in_window: surface.is_some() && !cfg!(any(target_os = "android", target_os = "ios")),
             ..options
         };
         let asked_options = options;
