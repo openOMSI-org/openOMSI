@@ -144,11 +144,11 @@ fn resolved_parent(defs: &[Option<&omsi_model::MeshDef>], i: usize) -> Option<us
 /// `i`'s resolved parent chain, nearest first, cut where a loop closes.
 fn parent_chain(defs: &[Option<&omsi_model::MeshDef>], i: usize, linked: bool) -> Vec<usize> {
     let mut chain = Vec::new();
+    if !linked {
+        return chain;
+    }
     let mut cur = i;
-    while linked {
-        let Some(p) = resolved_parent(defs, cur) else {
-            break;
-        };
+    while let Some(p) = resolved_parent(defs, cur) {
         if p == cur || chain.contains(&p) {
             break;
         }

@@ -175,9 +175,18 @@ pub(crate) fn smoke_sprite(p: &SmokeParticle, ro: DVec3) -> Option<GpuCorona> {
     })
 }
 
-/// The light map atlas: tiles a side and pixels a tile.
-pub const LM_ATLAS_TILES: u32 = 5;
-pub const LM_TILE_PX: u32 = 256;
+/// The four side planes of a picture (normals inwards, of unit length).
+pub(crate) fn picture_sides(view_proj: Mat4) -> [Vec4; 4] {
+    let (x, y, w) = (view_proj.row(0), view_proj.row(1), view_proj.row(3));
+    [w + x, w - x, w + y, w - y].map(|p| p / p.truncate().length().max(1e-12))
+}
+
+/// Whether a puff at `pos`, `d2` from the eye squared, may show between the `sides`. Its
+/// radius is its quad's corner in corona.wgsl, never under 0.002 of its distance.
+pub(crate) fn puff_in_picture(sides: &[Vec4; 4], pos: Vec3, size: f32, d2: f64) -> bool {
+    let r = size.max(d2.sqrt() as f32 * 0.002) * 1.3;
+    sides.iter().all(|p| p.dot(pos.extend(1.0)) >= -r)
+}
 
 /// The snow track field (road_snow.wgsl): texels a side, and the metres it spans before it
 /// wraps around (12.5 cm a texel), in tiles of `SNOW_TRACK_TILE` texels a side. It is a
@@ -668,6 +677,8 @@ impl Renderer {
             grid[base..base + LIGHT_CELL_CAP].fill(u32::MAX);
         }
         scene.grid_filled.clear();
+        scene.grid_lights.clear();
+        let exposure = self.shown_exposure().filter(|_| enhanced);
         let mut counts = std::mem::take(&mut scene.grid_counts);
         counts.clear();
         counts.resize(cells, 0);
@@ -717,10 +728,11 @@ impl Renderer {
                 continue;
             }
             let p = (l.position - ro).as_vec3();
-            let x0 = ((p.x - l.radius - origin[0]) / LIGHT_CELL).floor();
-            let x1 = ((p.x + l.radius - origin[0]) / LIGHT_CELL).floor();
-            let y0 = ((p.y - l.radius - origin[1]) / LIGHT_CELL).floor();
-            let y1 = ((p.y + l.radius - origin[1]) / LIGHT_CELL).floor();
+            let radius = exposure.map_or(l.radius, |e| shown_radius(l, e));
+            let x0 = ((p.x - radius - origin[0]) / LIGHT_CELL).floor();
+            let x1 = ((p.x + radius - origin[0]) / LIGHT_CELL).floor();
+            let y0 = ((p.y - radius - origin[1]) / LIGHT_CELL).floor();
+            let y1 = ((p.y + radius - origin[1]) / LIGHT_CELL).floor();
             if x1 < 0.0 || y1 < 0.0 || x0 >= side as f32 || y0 >= side as f32 {
                 continue;
             }
@@ -761,7 +773,12 @@ impl Renderer {
             }
             // Keep the same cell coverage and light ranking, but prepare the
             // light's invariant data once, and the Y distance once per row.
-            let radius2 = l.radius * l.radius;
+            let radius2 = radius * radius;
+            if eye.view_proj.is_none_or(|m| sphere_in_view(&m, p, radius)) {
+                scene
+                    .grid_lights
+                    .push(LampReach::new(l, p, radius, cam_rel, exposure));
+            }
             let spot = l.direction.length_squared() > 1e-6 || classic_road_light(l);
             for y in (y0.max(0.0) as usize)..=(y1.min(side as f32 - 1.0) as usize) {
                 let row_y = origin[1] + (y as f32 + 0.5) * LIGHT_CELL;
@@ -974,20 +991,26 @@ impl Renderer {
     }
 
     /// Upload this frame's smoke particles, farthest first (they are blended over each other).
-    pub(crate) fn prepare_smoke(&self, scene: &mut Scene, eye: DVec3) {
+    /// `seen`: the picture's view-projection, whose sides leave out the puffs beside it.
+    pub(crate) fn prepare_smoke(&self, scene: &mut Scene, eye: DVec3, seen: Option<Mat4>) {
         let ro = scene.render_origin;
+        let sides = seen.map(picture_sides);
         // (the order is sorted as keys with the sprite's place in the list, the sprites
         // gathered after: sorting the 80-byte sprites themselves moved them about many
-        // times over, for the window's picture and again for each mirror; a stable sort of
-        // the same keys gives the same order)
+        // times over, for the window's picture and again for each mirror)
         let (mut sprites, mut order, mut data) = std::mem::take(&mut scene.smoke_scratch);
         sprites.clear();
         sprites.extend(scene.smoke.iter().filter_map(|p| {
-            smoke_sprite(p, ro).map(|g| (-(p.position - eye).length_squared(), g))
+            let d2 = (p.position - eye).length_squared();
+            if sides.is_some_and(|s| !puff_in_picture(&s, (p.position - ro).as_vec3(), p.size, d2))
+            {
+                return None;
+            }
+            smoke_sprite(p, ro).map(|g| (-d2, g))
         }));
         order.clear();
         order.extend(sprites.iter().enumerate().map(|(i, (d, _))| (*d, i as u32)));
-        order.sort_by(|a, b| a.0.total_cmp(&b.0));
+        order.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         data.clear();
         data.extend(order.iter().map(|&(_, i)| sprites[i as usize].1));
         scene.smoke_count = data.len() as u32;
@@ -1024,46 +1047,6 @@ impl Renderer {
         scene.smoke_sent.extend_from_slice(bytes);
     }
 
-    /// Put a tile's light map into its place of the atlas (`slot`: column from the west, row
-    /// from the north, 0..5); a picture of another size is scaled to 256 px.
-    pub fn set_light_map_tile(&self, slot: (u32, u32), img: Option<&omsi_texture::Image>) {
-        let n = LM_TILE_PX as usize;
-        let mut px = vec![0u8; n * n * 4];
-        if let Some(img) = img.filter(|i| i.width > 0 && i.height > 0) {
-            for y in 0..n {
-                for x in 0..n {
-                    let sx = x * img.width as usize / n;
-                    let sy = y * img.height as usize / n;
-                    let o = (sy * img.width as usize + sx) * 4;
-                    px[(y * n + x) * 4..(y * n + x) * 4 + 4].copy_from_slice(&img.rgba[o..o + 4]);
-                }
-            }
-        }
-        self.queue.write_texture(
-            wgpu::TexelCopyTextureInfo {
-                texture: &self.lights.lm_atlas,
-                mip_level: 0,
-                origin: wgpu::Origin3d {
-                    x: slot.0 * LM_TILE_PX,
-                    y: slot.1 * LM_TILE_PX,
-                    z: 0,
-                },
-                aspect: wgpu::TextureAspect::All,
-            },
-            &px,
-            wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(LM_TILE_PX * 4),
-                rows_per_image: None,
-            },
-            wgpu::Extent3d {
-                width: LM_TILE_PX,
-                height: LM_TILE_PX,
-                depth_or_array_layers: 1,
-            },
-        );
-    }
-
     /// Write whole rows of a tile of the snow track field (road_snow.wgsl): tile `tile`
     /// (column + row * tiles a side), its rows from `row` on, `rgba` holding them (each
     /// `SNOW_TRACK_TILE` texels of 4 bytes; rows along world y, see the shader).
@@ -1098,11 +1081,6 @@ impl Renderer {
             offset,
             &rgba[..rows as usize * row_bytes],
         );
-    }
-
-    /// Where the light map atlas lies: its south-west corner (world x, y) and its side (m).
-    pub fn set_light_map_place(&self, x: f64, y: f64, side: f64) {
-        self.lights.lm_place.set((x, y, side));
     }
 
     /// Register picture `id` for coronas (`Corona::texture`): a light's own bitmap, whose
@@ -1338,6 +1316,8 @@ pub(crate) struct LightRes {
     pub(crate) lm_atlas_view: wgpu::TextureView,
     pub(crate) lm_uniform: wgpu::Buffer,
     pub(crate) lm_place: std::cell::Cell<(f64, f64, f64)>,
+    /// The picture each slot of the atlas holds (none: an empty slot), once it was written.
+    pub(crate) lm_held: std::cell::RefCell<LightMapSlots>,
     /// The snow track field around the camera (road_snow.wgsl) and its place and state: a
     /// token until the roads' snow first sends it rows, the field from then on, and how many
     /// times it was made (a scene's camera bind group is made again when it changes).

@@ -1,7 +1,7 @@
 //! Depot files that keep two recordings per stop: the "next stop is …" one that is heard
 //! when the bus leaves a stop, and the "… arrived" one. OMSI 2's IBIS scripts step their stop
 //! counter on by themselves only on leaving a stop, so the second recording is never played
-//! unless the key at the stop is pressed - the game does that (`omsi_app::auto_announce`).
+//! unless the key at the stop is pressed - the game does that (`super::auto_announce`).
 //! This module says which entries of a depot file's `[infosystem_busstop_list]` are one
 //! stop's two recordings, and where its first "next stop is …" one stands.
 
@@ -424,7 +424,7 @@ pub fn quiet(keys: Keys, pairs: usize) -> Option<QuietReason> {
 /// recording once more on the way in, `approach_m` metres before the stop.
 ///
 /// The departure one is the scripts' own step; the game only makes it up where a script does
-/// not take it (see `omsi_app::auto_announce`), and turning it off leaves those scripts to
+/// not take it (see `super::auto_announce`), and turning it off leaves those scripts to
 /// their silence.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Policy {

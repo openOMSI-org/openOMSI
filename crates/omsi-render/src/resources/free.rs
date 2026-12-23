@@ -113,6 +113,7 @@ impl Renderer {
             (f.bind_group.clone(), f.buf.clone())
         };
         let look = scene.intern_look(0);
+        let uniform = <MaterialUniform as bytemuck::Zeroable>::zeroed();
         scene.materials[id] = Material {
             texture: None,
             alpha: AlphaMode::Opaque,
@@ -130,7 +131,8 @@ impl Renderer {
             emissive: [0.0; 3],
             transmap: None,
             address: TexAddressing::Wrap,
-            uniform: <MaterialUniform as bytemuck::Zeroable>::zeroed(),
+            plain: plain_looks(&uniform),
+            uniform,
             buf,
             bind_group,
             look,

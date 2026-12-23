@@ -421,11 +421,15 @@ pub struct Navigator {
     entries: Vec<destination::EntryMarker>,
     route_mesh_history: [Option<(
         (u64, u64, DVec2, usize, u64, f32),
-        std::sync::Arc<[omsi_ui::paint::Vertex]>,
+        Vec<omsi_ui::paint::Vertex>,
         u32,
     )>; 2],
     route_mesh_generation: [u64; 2],
     route_mesh_uploaded: Option<(usize, u64)>,
+    /// The last picture's shapes, kept for their room.
+    painter: Painter,
+    /// The street lane the bus is on, where and in which networks it was looked for.
+    bus_lane: Option<(DVec3, (u64, u64), Option<usize>)>,
     completed_stops: Vec<NavStop>,
     trip_completed: bool,
     /// Per lane of the traffic: how congested it is (0 free … 1 standing), smoothed.
@@ -577,7 +581,7 @@ fn draw_every(now: u32, frame_dt: f32) -> u32 {
     if ideal > n - 1.0 - 0.08 && ideal <= n + 0.08 {
         return now;
     }
-    (ideal.ceil() as u32).clamp(1, 4)
+    (ideal.ceil() as u32).clamp(1, 8)
 }
 
 const MAX_ZOOM: f64 = 320.0;
@@ -665,6 +669,8 @@ impl Navigator {
             route_mesh_history: [None, None],
             route_mesh_generation: [0; 2],
             route_mesh_uploaded: None,
+            painter: Painter::new(),
+            bus_lane: None,
             completed_stops: Vec::new(),
             trip_completed: false,
             congestion: HashMap::new(),

@@ -171,6 +171,22 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
             "Repairs the current vehicle",
             "repair",
         ));
+        // (#3452: the bus made ready by hand - set to a value, the scripts carry on from it)
+        service.extend(slider_row(
+            app,
+            "veh_cabin",
+            "Cabin temperature",
+            "The air inside the bus; heating and the weather change it again from there",
+            &|v| format!("{v:.0} °C"),
+        ));
+        service.extend(slider_row(
+            app,
+            "veh_coolant",
+            "Coolant temperature",
+            "The engine's coolant; a running engine warms it, a stopped one cools down",
+            &|v| format!("{v:.0} °C"),
+        ));
+        service.extend(slider_row(app, "veh_air", "Air pressure", "The air system's reservoirs; the compressor fills them, the brakes and doors use the air", &|v| format!("{v:.1} bar")));
         service.push(button(
             "Put back on its wheels",
             "Reset",

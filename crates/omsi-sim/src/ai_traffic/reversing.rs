@@ -414,7 +414,7 @@ mod tests {
         body.place(&way, None, None, 0.0);
         body.step(1.0, -1.0, &way, None, None);
         assert!(body.position.y < -0.5);
-        assert!(body.heading.abs() < 1.0);
+        assert!(crate::traffic::wrap_deg(body.heading as f32).abs() < 1.0);
     }
 
     /// An obstacle placed into the real reverse path during an active maneuver makes

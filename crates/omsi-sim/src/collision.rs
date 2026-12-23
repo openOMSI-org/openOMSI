@@ -144,6 +144,11 @@ impl Obb {
         if self.z1 <= o.z0 || o.z1 <= self.z0 {
             return None;
         }
+        // (too far apart to touch however they are turned, with room for rounding)
+        let reach = self.radius() + o.radius() + 0.01;
+        if (self.center - o.center).length_squared() > reach * reach {
+            return None;
+        }
         let mut best: Option<(f64, DVec2)> = None;
         for axis in self.axes().into_iter().chain(o.axes()) {
             let (min_a, max_a) = self.interval(axis);
@@ -1027,6 +1032,26 @@ mod ray_tests {
         let s = square(0.0, 0.0, 0.0).separation(&square(3.0, 0.0, 45.0));
         assert!((s - (2.0 - 2f64.sqrt())).abs() < 1e-9, "{s}");
         assert!((s - square(3.0, 0.0, 45.0).separation(&square(0.0, 0.0, 0.0))).abs() < 1e-12);
+    }
+
+    /// Boxes passed over as too far apart are ones the separating axes find apart.
+    #[test]
+    fn contact_is_found_wherever_the_boxes_overlap() {
+        let mut touching = 0;
+        for k in 0..5000 {
+            let at = |n: i32| (k * n % 97) as f64 / 97.0;
+            let bus = Obb::vehicle(DVec2::ZERO, at(13) * 360.0, 7.0, 5.0, 1.25);
+            let other = Obb {
+                center: DVec2::new(at(29) * 24.0 - 12.0, at(41) * 24.0 - 12.0),
+                half: DVec2::new(0.05 + at(7) * 3.0, 0.05 + at(3) * 6.0),
+                heading: at(59) * std::f64::consts::TAU,
+                ..bus
+            };
+            let apart = bus.separation(&other);
+            assert_eq!(bus.contact(&other).is_some(), apart < 0.0, "{apart}");
+            touching += (apart < 0.0) as i32;
+        }
+        assert!(touching > 500, "{touching}");
     }
 
     #[test]

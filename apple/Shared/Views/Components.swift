@@ -317,6 +317,7 @@ struct SliderField: View {
     var range: ClosedRange<Double>
     var step: Double
     var format: (Double) -> String
+    var help: String? = nil
     var commit: (Double) -> Void
     @State private var dragging: Double?
 
@@ -332,6 +333,9 @@ struct SliderField: View {
                 if let d = dragging { commit(d) }
                 dragging = nil
             })
+            if let help {
+                Text(help).font(.inter(12)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(.vertical, 4)
     }
@@ -399,10 +403,11 @@ struct SettingSlider: View {
     var round: Double? = nil
     var zeroBelow: Double? = nil
     var also: [String: Any] = [:]
+    var help: String? = nil
     var format: (Double) -> String = { String(format: "%.2f", $0) }
 
     var body: some View {
-        SliderField(label: label, value: store.setting(key)?.double ?? fallback, range: range, step: step, format: format) { v in
+        SliderField(label: label, value: store.setting(key)?.double ?? fallback, range: range, step: step, format: format, help: help.map { NSLocalizedString($0, comment: "") }) { v in
             let q = round ?? step
             let kept = v < (zeroBelow ?? -.infinity) ? 0 : ((v / q).rounded() * q * 10000).rounded() / 10000
             if also.isEmpty { store.set(key, kept) } else { store.act("settings", ["values": also.merging([key: kept]) { $1 }]) }

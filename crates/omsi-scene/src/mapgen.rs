@@ -27,7 +27,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
 mod street_rims;
-use street_rims::{distance_to_outside, seal_hairlines};
+use street_rims::{distance_to_outside, fill_nodes, seal_hairlines};
 
 /// What one object type contributes, in its own frame.
 #[derive(Default)]
@@ -881,8 +881,11 @@ pub(crate) fn iso_fill(
     iso: f32,
     out: &mut Vec<Vec2>,
 ) {
-    let at = |x: usize, y: usize| v[y * nx + x];
+    if nx < 2 {
+        return;
+    }
     for y in 0..ny.saturating_sub(1) {
+        let (low, high) = (&v[y * nx..(y + 1) * nx], &v[(y + 1) * nx..(y + 2) * nx]);
         let mut run: Option<usize> = None;
         let flush = |run: &mut Option<usize>, x_end: usize, out: &mut Vec<Vec2>| {
             if let Some(x0) = run.take() {
@@ -891,19 +894,21 @@ pub(crate) fn iso_fill(
                 out.extend([a, Vec2::new(b.x, a.y), b, a, b, Vec2::new(a.x, b.y)]);
             }
         };
-        for x in 0..nx.saturating_sub(1) {
-            let c = [at(x, y), at(x + 1, y), at(x + 1, y + 1), at(x, y + 1)];
-            let inside = c.map(|k| k >= iso);
-            if inside.iter().all(|i| *i) {
+        let (mut a, mut d) = (low[0] >= iso, high[0] >= iso);
+        for x in 0..nx - 1 {
+            let inside = [a, low[x + 1] >= iso, high[x + 1] >= iso, d];
+            (a, d) = (inside[1], inside[2]);
+            if inside == [true; 4] {
                 if run.is_none() {
                     run = Some(x);
                 }
                 continue;
             }
             flush(&mut run, x, out);
-            if !inside.iter().any(|i| *i) {
+            if inside == [false; 4] {
                 continue;
             }
+            let c = [low[x], low[x + 1], high[x + 1], high[x]];
             let corners = [
                 Vec2::new(0.0, 0.0),
                 Vec2::new(1.0, 0.0),
@@ -1278,28 +1283,16 @@ fn inner_streets(l: &Layers) -> Vec<Vec2> {
                                 continue;
                             }
                             let (t, is_road) = &tris[i as usize];
-                            let sg = (t[1] - t[0]).perp_dot(t[2] - t[0]).signum();
-                            let (lo, hi) = (
-                                t[0].min(t[1]).min(t[2]) - org,
-                                t[0].max(t[1]).max(t[2]) - org,
-                            );
-                            let x0 = ((lo.x / RIM_CELL).floor().max(0.0) as usize).min(n);
-                            let y0 = ((lo.y / RIM_CELL).floor().max(0.0) as usize).min(n);
-                            let x1 = ((hi.x / RIM_CELL).ceil().max(0.0) as usize).min(n - 1);
-                            let y1 = ((hi.y / RIM_CELL).ceil().max(0.0) as usize).min(n - 1);
-                            for y in y0..=y1 {
-                                for x in x0..=x1 {
-                                    let q = org + Vec2::new(x as f32, y as f32) * RIM_CELL;
-                                    let e = |u: Vec2, v: Vec2| {
-                                        (v - u).perp_dot(q - u) * sg / (v - u).length().max(1e-4)
-                                            >= -0.15
-                                    };
-                                    if e(t[0], t[1]) && e(t[1], t[2]) && e(t[2], t[0]) {
-                                        inside[y * n + x] = true;
-                                        carriageway[y * n + x] |= *is_road;
+                            fill_nodes(t, org, n, |at, row| {
+                                for (d, on) in inside[at..].iter_mut().zip(row) {
+                                    *d |= *on;
+                                }
+                                if *is_road {
+                                    for (d, on) in carriageway[at..].iter_mut().zip(row) {
+                                        *d |= *on;
                                     }
                                 }
-                            }
+                            });
                         }
                     }
                 }
