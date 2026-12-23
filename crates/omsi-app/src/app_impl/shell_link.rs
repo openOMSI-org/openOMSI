@@ -130,13 +130,19 @@ impl App {
             .admin_list
             .as_ref()
             .unwrap_or(&self.menus.vehicle_list);
-        let (kind, head, preview) = crate::game_lists::menu_extras(
+        let (kind, mut head, preview) = crate::game_lists::menu_extras(
             self.menus.list_kind.as_ref(),
             self.menus.admin_list.as_deref(),
             self.menus.chooser,
             crate::duty_book::timetable(self),
             self.clock.time,
         );
+        // (the menu covers the game's message cards: the key page says them under its title)
+        if let (Some(ListKind::Keyboard(_)), Some(head), Some((msg, _))) =
+            (&self.menus.list_kind, &mut head, &self.service_msg)
+        {
+            head.1.clone_from(msg);
+        }
         let remote_admin = crate::admin_panel::remote(self);
         let kind = pause_kind(self.menus.list_kind.as_ref(), kind, remote_admin);
         let badge = match self.menus.list_kind.as_ref() {
