@@ -57,6 +57,7 @@ impl World {
         tiles: &[(i32, i32, PathBuf)],
     ) -> Result<LoadStats> {
         let t0 = std::time::Instant::now();
+        self.gpu.lock().unseen = omsi_render::no_device(&renderer.device);
         // OMSI_BATCH=n: prepare the tiles a few at a time, as the window's streaming does
         let batch = omsi_cfg::flags::OMSI_BATCH
             .parse::<usize>()

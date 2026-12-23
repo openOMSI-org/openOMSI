@@ -554,7 +554,7 @@ impl World {
     // decoded here instead of on the thread that draws. A big batch (a whole map at
     // once) decodes them as it uploads instead: all at once they would not fit.
     fn decode_wanted_textures(&self, prepared: &mut [Prepared]) {
-        if prepared.len() <= 16 {
+        if prepared.len() <= 16 && !self.gpu.lock().unseen {
             for p in prepared.iter_mut() {
                 for o in p.objects.iter_mut() {
                     let freetex =

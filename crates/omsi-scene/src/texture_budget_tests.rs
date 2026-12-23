@@ -1350,3 +1350,20 @@ fn a_tile_on_its_way_in_ranks_its_textures_by_its_own_distance() {
     let (_, nearer) = rank(Some((0, 2)));
     assert!(nearer > 0.0 && nearer < far, "{nearer}");
 }
+
+#[test]
+fn on_no_device_a_scenery_picture_is_not_read() {
+    let (_fixture, world) = Fixture::world();
+    let renderer = renderer();
+    let mut scene = renderer.new_scene();
+    let mut tga = vec![0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 4, 0, 24, 0];
+    tga.extend([200u8; 48]);
+    std::fs::write(world.root.join("wall.tga"), tga).unwrap();
+    let dirs = [world.root.clone()];
+    assert!(omsi_texture::find_texture("wall.tga", &[dirs[0].as_path()]).is_some());
+    let mut gpu = world.gpu.lock();
+    let none = Default::default();
+    let found = gpu.texture(&renderer, &mut scene, "wall.tga", &dirs, &none);
+    assert!(found.is_none());
+    assert_eq!(gpu.sync_decodes, 0);
+}
