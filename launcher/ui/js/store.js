@@ -20,6 +20,8 @@ export const S = {
   depotSel: null,
   depotGroups: [],
   depotGroup: remembered('depot-group', ''),
+  companies: null,
+  companySel: null,
   hof: '',
   ibis: null,
   situations: [],

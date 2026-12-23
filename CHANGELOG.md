@@ -8,6 +8,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Companies in the launcher**: a new *Companies* page (under Play) lets you create your own bus
+  company on your computer, with a name, a logo, a colour, a fleet (each bus with its livery and
+  fleet number) and the lines it runs, with their days and hours. A company can be exported to a
+  `.omsicompany` file and imported again. It is the first part of [#1072](https://github.com/openOMSI-org/openOMSI/issues/1072) and
+  does not touch online play.
 - **Minimum frame rate**: *Settings → Graphics → Display → Minimum frame rate* (Off, 30, 45, 50
   or 60 fps; Off by default, and then nothing changes). Under the rate you chose, the game lowers
   the costly graphics one step at a time while you drive - mirrors drawn less often, fewer light

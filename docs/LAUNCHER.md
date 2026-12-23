@@ -10,7 +10,7 @@ The menu on the left groups the pages:
 
 | Group | Pages |
 | --- | --- |
-| **Play** | Drive, Depot, Servers, Running games |
+| **Play** | Drive, Depot, Companies, Servers, Running games |
 | **Content** | Mods, Plugins, Timetable, Add-ons |
 | **Options** | Settings, Controls, Setup |
 | **Help** | Tutorials, Troubleshooting |
@@ -100,6 +100,31 @@ to the next.
 Each bus shows its dirt and its faults, with **Refuel**, **Wash**, **Repair** and **Repair all**,
 and its **Recent runs**. Parts never wear out with **Maintenance** set to *Infinite* (the
 default): choose *Normal* in **Settings → Gameplay** so that bulbs blow and doors wear as in OMSI.
+
+## Companies
+
+Your own bus companies, saved on this computer (`companies.json` in the openOMSI data folder). A
+company is made here, before any multiplayer: playing together still needs one player to host a
+session, as before.
+
+- **New company** asks for a name (48 characters at most). Each company has:
+  - a **picture** (the logo): any picture file; the launcher shrinks it to a small square PNG,
+    and **Remove the picture** takes it away,
+  - a **colour** and a **description**,
+  - a **fleet**: **Add a bus** picks a bus the way the Depot does. Each bus has its livery, a
+    fleet number (one of the numbers the bus offers, or typed when it offers none; two buses of
+    a company never share one) and a name of the company's own. A bus you do not have installed
+    stays in the fleet and says *not installed*,
+  - **lines**: a map, a line, a tour (empty: every tour of the line), the days of the week and
+    the first and last departure. A last departure before the first runs past midnight.
+- **Export the company...** writes the company as a `.omsicompany` file into a folder you
+  choose. **Import...** reads one back as a new company, so a company can be kept, moved to
+  another computer or sent to a friend. The file is checked as it is read: a picture that is not
+  a small PNG, a bus path that leaves the game folder or a company of a newer openOMSI is refused.
+- **Delete the company** removes it from this computer only.
+
+This page is the first part of [the companies idea](https://github.com/openOMSI-org/openOMSI/issues/1072): members, invitation codes and
+putting a company to use in a multiplayer session are not part of it.
 
 ## Servers
 

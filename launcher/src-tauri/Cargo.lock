@@ -3033,6 +3033,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "omsi-company"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "png 0.18.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "omsi-content"
 version = "0.1.0"
 dependencies = [
@@ -3059,6 +3069,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "omsi-cfg",
+ "omsi-company",
  "omsi-launcher-core",
  "omsi-net",
  "omsi-photos",
@@ -3081,6 +3092,7 @@ dependencies = [
  "libc",
  "mlua",
  "omsi-cfg",
+ "omsi-company",
  "omsi-content",
  "omsi-map",
  "omsi-model",
