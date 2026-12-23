@@ -207,7 +207,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   system no longer refuses textures copied from a computer. An existing install in `Android/media`
   keeps working until it is moved (its `README.txt` says how).
 - **More frames in Enhanced, by day, at night and in the rain**: surfaces that no lamp reaches leave the
-  lamps' work out, by day a headlamp counts only as far as its light can be seen, the rain is drawn
+  lamps' work out, by day a headlamp counts only where its light can be seen, the rain is drawn
   without the snow's work, and the graphics card no longer keeps room for ray tracing where it is off.
   Most helped are integrated graphics.
 - **More frames at night in Vanilla and Vanilla+**: each lamp takes less work per pixel. On an integrated

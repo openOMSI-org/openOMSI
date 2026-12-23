@@ -678,7 +678,7 @@ impl Renderer {
         }
         scene.grid_filled.clear();
         scene.grid_lights.clear();
-        let exposure = self.tone.exposure.filter(|_| enhanced).map(f32::exp);
+        let exposure = self.shown_exposure().filter(|_| enhanced);
         let mut counts = std::mem::take(&mut scene.grid_counts);
         counts.clear();
         counts.resize(cells, 0);
@@ -774,13 +774,10 @@ impl Renderer {
             // Keep the same cell coverage and light ranking, but prepare the
             // light's invariant data once, and the Y distance once per row.
             let radius2 = radius * radius;
-            let heading = if l.beam != 0.0 {
-                l.direction.truncate().normalize_or_zero()
-            } else {
-                glam::Vec2::ZERO
-            };
             if eye.view_proj.is_none_or(|m| sphere_in_view(&m, p, radius)) {
-                scene.grid_lights.push((p, radius, heading));
+                scene
+                    .grid_lights
+                    .push(LampReach::new(l, p, radius, cam_rel, exposure));
             }
             let spot = l.direction.length_squared() > 1e-6 || classic_road_light(l);
             for y in (y0.max(0.0) as usize)..=(y1.min(side as f32 - 1.0) as usize) {
