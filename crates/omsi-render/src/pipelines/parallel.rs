@@ -35,7 +35,7 @@ fn threads() -> usize {
     let most = if cfg!(any(target_os = "android", target_os = "ios")) {
         4
     } else {
-        8
+        16
     };
     std::thread::available_parallelism()
         .map_or(1, |n| n.get())
