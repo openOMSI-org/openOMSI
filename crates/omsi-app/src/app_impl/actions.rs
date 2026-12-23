@@ -241,6 +241,7 @@ impl App {
             "open_menu" => self.toggle_game_menu(),
             "screenshot" => self.take_screenshot(),
             "flashlight" => self.toggle_flashlight(),
+            "wave" => self.wave_to_drivers(),
             "headlight_flash" => self.tap_headlight_flash(),
             "cruise_control" => self.toggle_cruise(),
             "clean_screen" => self.toggle_clean_screen(),

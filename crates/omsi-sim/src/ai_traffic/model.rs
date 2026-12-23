@@ -200,6 +200,8 @@ pub struct AiCar {
     pub make_way: Option<super::emergency::MakeWay>,
     /// Stopped (or stopping) in the road with its hazards on (`double_park`).
     pub double_park: Option<super::double_park::DoublePark>,
+    /// Making room for a honking bus at a junction (`horn_room`).
+    pub horn_room: Option<super::horn_room::HornRoom>,
     /// A short, guarded reverse maneuver used to recover from a stationary road blockage.
     pub recovery: super::reversing::Recovery,
 }
@@ -1125,6 +1127,7 @@ impl TrafficSim {
             horn: Default::default(),
             make_way: None,
             double_park: None,
+            horn_room: None,
             recovery: Default::default(),
             park: None,
             seed,

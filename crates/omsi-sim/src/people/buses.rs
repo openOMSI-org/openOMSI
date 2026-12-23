@@ -319,6 +319,7 @@ impl PeopleSim {
     ) -> Vec<BusNow> {
         // (the waiting people's answer to the horns, once a step, #3440)
         self.make_room(world, traffic.map(|t| &t.horns));
+        self.list_stops_anyway(traffic);
         let mut out = Vec::new();
         let stops: Vec<(i64, DVec3, f64)> =
             world.bus_stops().iter().map(|s| (s.0, s.1, s.2)).collect();

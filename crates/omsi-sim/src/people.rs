@@ -57,6 +57,8 @@ use std::sync::Arc;
 pub mod model;
 #[rustfmt::skip]
 pub mod free_drive;
+
+pub mod request_stops;
 #[rustfmt::skip]
 pub mod cabin;
 #[rustfmt::skip]
@@ -82,6 +84,7 @@ pub mod load;
 pub use load::{PassengerWeight, SectionLoads};
 #[rustfmt::skip]
 pub mod avatar;
+pub mod seat_look;
 #[rustfmt::skip]
 pub mod mirror;
 #[rustfmt::skip]

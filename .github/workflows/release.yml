@@ -144,7 +144,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ env.TARGET }}
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          # only what pull requests restore: every system's cache exceeds GitHub's 10 GB
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.arch == 'x64' }}
           workspaces: |
             . -> target
             launcher/src-tauri -> target
@@ -436,7 +437,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ env.OPENOMSI_TARGET }}
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.arch == 'arm64' }}
           workspaces: |
             . -> target
             launcher/src-tauri -> target
@@ -481,7 +482,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.arch == 'x64' }}
           workspaces: |
             . -> target
             launcher/src-tauri -> target
