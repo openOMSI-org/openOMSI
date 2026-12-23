@@ -4331,9 +4331,8 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
                         .unwrap_or(0.0)
                 )
             }
-            "colour_grade" | "colour_saturation" | "colour_contrast" | "tone_mapping" | "brightness" => {
-                read_colour_setting(&mut v, &k, val)
-            }
+            "colour_grade" | "colour_saturation" | "colour_contrast" | "tone_mapping"
+            | "brightness" => read_colour_setting(&mut v, &k, val),
             "nightmap_glow" => {
                 v[&k] = json!(
                     val.trim()

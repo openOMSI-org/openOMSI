@@ -417,11 +417,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
     pages
 }
 
-fn extend_display_controls(
-    app: &App,
-    enhanced: bool,
-    display: &mut Vec<Option<(String, String)>>,
-) {
+fn extend_display_controls(app: &App, enhanced: bool, display: &mut Vec<Option<(String, String)>>) {
     if app.settings.triple.enabled {
         display.extend(triple_rows(app));
     }
