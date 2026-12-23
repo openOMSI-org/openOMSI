@@ -92,10 +92,12 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "exact_fare", "Passengers pay the exact fare", "No change is given at the cash desk"),
         switch_row(app, "full_tank", "Start with a full tank", "Each new bus starts with its tank full (many maps have no petrol station); a saved situation keeps its own"),
         switch_row(app, "pax_bad_driving", "Passengers react to bad driving", "They complain about rough driving and may get off at the next stop"),
+        switch_row(app, "pax_need_sign", "Passengers board by the destination sign only", "They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set"),
         switch_row(app, "pax_stop_numbers_exact", "Read the map's passenger numbers exactly", "Passengers: a stop the map gives 0.7 to keeps 0.7 people instead of being rounded up to 1 before the density multiplies, so a quiet hour (density under 1) can leave a stop empty; off: OMSI 2's own rounding"),
         switch_row(app, "passenger_connections", "Passenger connections between lines", "Some passengers change to another line instead of ending their trip. Single player only"),
         slider_row(app, "passenger_transfer_percent", "Connection chance", "How many of the passengers who could change to another line do so. Normally 20%", &|v|format!("{v:.0}%")).filter(|_|s.passenger_connections),
         switch_row(app, "passenger_hailing", "Passengers signal approaching buses", "People at a stop raise a hand when their bus comes. Needs the natural passenger animations"),
+        switch_row(app, "passenger_hailing_requests", "Signal only at request stops", "Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve").filter(|_| s.passenger_hailing),
         switch_row(app, "passenger_mass", "Passengers add weight to the bus", "A full bus pulls away, brakes and climbs like the heavier vehicle it is. Off: it drives the same, full or empty"),
         slider_row(app, "passenger_weight_kg", "Passenger weight", "Used for passengers who come without a weight of their own. Normally 75 kg", &|v| format!("{v:.0} kg")).filter(|_| s.passenger_mass),
         switch_row(app, "passenger_full_bus_reaction", "Passengers react to full buses", "People at a stop show that they saw it when their bus comes in full. Needs the natural passenger animations"),
@@ -119,9 +121,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         pick("ai_max_humans", "People at once", later),
         pick("parked_buses_drawn", "Parked buses on a server", "How many of the buses parked near you are drawn; fewer take less memory"),
     ]
-        .into_iter()
-        .flatten()
-        .collect();
+        .into_iter().flatten().collect();
     let mut graphics: Vec<(String, String)> = vec![
         pick("graphics", "Graphics", later),
         preset_row(&file, "Quality preset", "Sets the graphics mode and most of the options at once, from Low (Vanilla) to Ultra (Enhanced with everything on)"),

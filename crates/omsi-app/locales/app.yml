@@ -589,6 +589,10 @@ _version: 2
   en: "Passengers pay the exact fare"
 "Passengers react to bad driving":
   en: "Passengers react to bad driving"
+"Passengers board by the destination sign only":
+  en: "Passengers board by the destination sign only"
+"They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set":
+  en: "They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set"
 "They complain about rough driving and may get off at the next stop":
   en: "They complain about rough driving and may get off at the next stop"
 "Arrival announcements at the stop":
@@ -8601,6 +8605,10 @@ _version: 2
   en: "People at a stop raise a hand when their bus comes. Needs the natural passenger animations"
 "Passengers signal approaching buses":
   en: "Passengers signal approaching buses"
+"Signal only at request stops":
+  en: "Signal only at request stops"
+"Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve":
+  en: "Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve"
 "Passengers add weight to the bus":
   en: "Passengers add weight to the bus"
 "A full bus pulls away, brakes and climbs like the heavier vehicle it is. Off: it drives the same, full or empty":

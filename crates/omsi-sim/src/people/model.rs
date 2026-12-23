@@ -477,9 +477,19 @@ pub struct PeopleSim {
     pub transfer_percent: f32,
     /// Compute visual-only boarding signals when requested by this client.
     pub visual_hailing: bool,
+    /// Signal only where the bus stops on request (#4969), see `stops_anyway`.
+    pub hail_requests_only: bool,
+    /// The stops each bus calls at whether anybody wants it or not, as of the last
+    /// `gather_buses` (kept with `hail_requests_only` alone).
+    pub stops_anyway: HashMap<BusId, Vec<i64>>,
+    /// Those of the player's trip (its name and departure), set by the app.
+    pub duty_stops_anyway: Option<(String, f64, Vec<i64>)>,
     /// Optional visual-only response to an approaching full bus.
     pub visual_full_bus_reaction: bool,
     pub bad_driving: bool,
+    /// The passengers go by the player's destination sign alone, as OMSI 2's do: the duty
+    /// fills no bus whose sign is not set (#5047).
+    pub sign_only: bool,
     /// Which doors the passengers may get in through (#3124): as the vehicle says, the
     /// front one only, the first two, or the rear one. Set by the app from the settings.
     pub entry_doors: crate::people::entry_doors::EntryDoors,
