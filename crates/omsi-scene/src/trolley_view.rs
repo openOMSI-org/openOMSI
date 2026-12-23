@@ -5,7 +5,7 @@
 use crate::arc_fx::ArcFx;
 use glam::{DVec3, Mat4, Vec2, Vec3};
 use omsi_geometry::MeshData;
-use omsi_render::{AlphaMode, Corona, MaterialId, MeshId, PointLight, Renderer, Scene};
+use omsi_render::{AlphaMode, Corona, MaterialId, MeshId, Renderer, Scene};
 use omsi_sim::VehicleInstance;
 use omsi_trolley::{PoleMode, Spark, WireNet};
 use std::sync::Arc;
@@ -466,11 +466,7 @@ impl TrolleyView {
     pub fn push_effects(&self, scene: &mut Scene, vehicle: &VehicleInstance) {
         let (particles, flashes) = self.arc_fx.counts();
         if omsi_cfg::flags::OMSI_DEBUG_TROLLEY.is_set() && (particles != 0 || flashes != 0) {
-            log::info!(
-                "trolley effects: {} sparks, {} flashes",
-                particles,
-                flashes
-            );
+            log::info!("trolley effects: {} sparks, {} flashes", particles, flashes);
         }
         // the frogs' lamps: green with the tongue straight, amber to the branch
         for f in &self.frogs {

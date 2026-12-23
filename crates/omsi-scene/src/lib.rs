@@ -30,6 +30,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 pub mod arc_fx;
+pub mod body_ray;
 pub mod camera_arm;
 mod crossing;
 pub mod driver;

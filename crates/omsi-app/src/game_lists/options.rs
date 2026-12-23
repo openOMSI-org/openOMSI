@@ -1116,6 +1116,13 @@ fn toggle_set_environment_and_graphics(
     }
 }
 
+/// Say that the setting `key` just changed counts from the next start.
+fn from_the_next_start(app: &mut App, key: &'static str) -> &'static str {
+    let msg = omsi_ui::tr("Takes effect when the game starts the next time").into_owned();
+    app.service_msg = Some((msg, 5.0));
+    key
+}
+
 /// `toggle_set`'s second half: the picture, the screens and VR, sound, the controls and the
 /// interface (`bit` is the switch's value as kept).
 fn toggle_set_graphics_and_controls(
@@ -1235,11 +1242,7 @@ fn toggle_set_graphics_and_controls(
         }
         "gpu_texture_compression" => {
             app.settings.gpu_texture_compression = on;
-            app.service_msg = Some((
-                omsi_ui::tr("Takes effect when the game starts the next time").into_owned(),
-                5.0,
-            ));
-            Some(("gpu_texture_compression", bit))
+            Some((from_the_next_start(app, "gpu_texture_compression"), bit))
         }
         "texture_vram_saver" => {
             app.settings.texture_vram_saver = on;
@@ -1250,11 +1253,7 @@ fn toggle_set_graphics_and_controls(
         }
         "force_minimum_loading" => {
             app.settings.force_minimum_loading = on;
-            app.service_msg = Some((
-                omsi_ui::tr("Takes effect when the game starts the next time").into_owned(),
-                5.0,
-            ));
-            Some(("force_minimum_loading", bit))
+            Some((from_the_next_start(app, "force_minimum_loading"), bit))
         }
         "driver" => {
             app.settings.driver = on;

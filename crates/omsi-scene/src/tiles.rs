@@ -401,7 +401,8 @@ impl Streamer {
             self.relief_since = None;
         }
         let since = |t: Option<std::time::Instant>| {
-            t.map(|t| now.duration_since(t).as_secs_f32()).unwrap_or(0.0)
+            t.map(|t| now.duration_since(t).as_secs_f32())
+                .unwrap_or(0.0)
         };
         let level = adapt_neighbours(
             self.neighbours,
@@ -598,7 +599,10 @@ impl Streamer {
                 .into_iter()
                 .filter(|k| !self.requested.contains(k))
                 .map(|k| (Self::nearest(centers, k.0, k.1), k))
-                .filter(|(_, k)| !in_neighbour_square(centers, k.0, k.1, self.neighbours) || self.stale.contains(k))
+                .filter(|(_, k)| {
+                    !in_neighbour_square(centers, k.0, k.1, self.neighbours)
+                        || self.stale.contains(k)
+                })
                 .collect();
             far.sort_by(|a, b| b.0.total_cmp(&a.0));
             for (_, key) in far {

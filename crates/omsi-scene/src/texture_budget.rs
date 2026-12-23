@@ -103,6 +103,11 @@ pub(super) fn queued_upgrades(wants_upgrade: &[PathBuf]) -> hashbrown::HashSet<&
 }
 
 impl World {
+    /// Where the camera looks (unit x/y), for the texture budget's ranking.
+    pub fn set_camera_forward(&self, forward: Option<(f64, f64)>) {
+        self.gpu.lock().camera_forward = forward;
+    }
+
     /// A worker can finish after the budget has changed. Keep the resident image and
     /// retry later rather than repeatedly allocating the same or a smaller image.
     pub(super) fn defer_texture_restore(&self, path: &Path, miss: RestoreMiss, rooms: (u64, u64)) {

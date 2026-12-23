@@ -214,6 +214,11 @@ fn light_naming_parents(tile: &Tile) -> HashSet<i64> {
 }
 
 impl MapIndex {
+    /// A master row `id` was read (`row_master_valid`): one valid master keeps the id.
+    fn note_row_master(&mut self, id: i64, valid: bool) {
+        *self.row_master_valid.entry(id).or_insert(false) |= valid;
+    }
+
     /// Record a stop object's numbers, read the way `numbers` says (#3154).
     fn add_stop(&mut self, id: i64, strings: &[String], numbers: StopNumbers) {
         self.stop_weights
@@ -307,10 +312,7 @@ impl MapIndex {
                 for a in &tile.spline_attachments {
                     if a.repeater.is_none() {
                         let valid = !row_starts_before_its_spline(a, &tile.splines);
-                        part.row_master_valid
-                            .entry(a.id)
-                            .and_modify(|v| *v |= valid)
-                            .or_insert(valid);
+                        part.note_row_master(a.id, valid);
                     }
                     let Some(s) = tile.splines.get(a.spline_index.max(0) as usize) else {
                         continue;
@@ -487,11 +489,7 @@ impl MapIndex {
                     index.stop_length.extend(p.stop_length);
                     index.traffic_light_parents.extend(p.traffic_light_parents);
                     for (id, valid) in p.row_master_valid {
-                        index
-                            .row_master_valid
-                            .entry(id)
-                            .and_modify(|v| *v |= valid)
-                            .or_insert(valid);
+                        index.note_row_master(id, valid);
                     }
                     for (f, (n, t)) in p.files {
                         index.files.entry(f).or_insert((0, t)).0 += n;
@@ -1657,7 +1655,10 @@ mod tests {
             ..row(32.0, 128.0, -32.0, None)
         };
         let s = spline(1, 0, 0, 100.0);
-        assert!(row_starts_before_its_spline(&master, std::slice::from_ref(&s)));
+        assert!(row_starts_before_its_spline(
+            &master,
+            std::slice::from_ref(&s)
+        ));
         let repeater = SplineAttachment {
             repeater: Some((3, 1)),
             ..master.clone()
@@ -1670,7 +1671,10 @@ mod tests {
         ix.row_master_valid.insert(master.id, false);
         assert!(placed(&ix).is_empty(), "rejected master cannot reappear");
         ix.tiles_failed = 1;
-        assert!(!placed(&ix).is_empty(), "incomplete map index is conservative");
+        assert!(
+            !placed(&ix).is_empty(),
+            "incomplete map index is conservative"
+        );
         ix.tiles_failed = 0;
         ix.row_master_valid.insert(master.id, true);
         assert!(!placed(&ix).is_empty(), "valid duplicate preserves the row");

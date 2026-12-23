@@ -1193,11 +1193,6 @@ impl World {
     /// and the centers (within 25 m) stay the same: once a texture had lost a level, the
     /// whole scan, its sort and the restores' search ran every second for good, standing
     /// still included. The shrinking stops after 2 ms of it and goes on next frame.
-    /// Where the camera looks (unit x/y), for the texture budget's ranking.
-    pub fn set_camera_forward(&self, forward: Option<(f64, f64)>) {
-        self.gpu.lock().camera_forward = forward;
-    }
-
     pub fn update_texture_budget(
         &self,
         renderer: &Renderer,

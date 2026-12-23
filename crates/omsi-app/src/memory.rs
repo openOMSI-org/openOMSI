@@ -79,8 +79,7 @@ pub(crate) fn video_memory_limit(settings: &settings::Settings) -> u64 {
     let limit = bounded_video_memory(requested, card);
     // The effective limit is recalculated every time, but identical clamp notices
     // should not flood the log on every frame. Reset when the request fits again.
-    static LAST_CLAMP: std::sync::Mutex<ClampNotice> =
-        std::sync::Mutex::new(ClampNotice(None));
+    static LAST_CLAMP: std::sync::Mutex<ClampNotice> = std::sync::Mutex::new(ClampNotice(None));
     let should_log = LAST_CLAMP
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())

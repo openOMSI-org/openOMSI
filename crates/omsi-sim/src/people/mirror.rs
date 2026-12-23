@@ -483,11 +483,7 @@ impl PeopleSim {
             return;
         }
         let anchors: Vec<DVec3> = self.anchors().collect();
-        let out_of_range = |pos: DVec3| {
-            !anchors
-                .iter()
-                .any(|c| (pos - *c).length() < STOP_RANGE)
-        };
+        let out_of_range = |pos: DVec3| !anchors.iter().any(|c| (pos - *c).length() < STOP_RANGE);
         let mut i = 0;
         while i < self.people.len() {
             let p = &self.people[i];

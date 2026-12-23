@@ -185,11 +185,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
             "Three physical screen projections; OpenXR takes priority",
         ),
     ];
-    // (the rig's own settings only while it is on)
-    if app.settings.triple.enabled {
-        display.extend(triple_rows(app));
-    }
-    display.extend(display_colour_rows(app, shown("colour_grade")));
+    display.extend(display_extra_rows(app, shown("colour_grade")));
     let display: Vec<(String, String)> = display.into_iter().chain([
         switch_row(app, "vsync", "V-sync", "Waits for the screen's refresh"),
         pick("max_fps", "Frame limit", "Frames a second at most"),
@@ -422,13 +418,18 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
     pages
 }
 
-/// The post-processing controls are only relevant to the Enhanced renderer.
-fn display_colour_rows(app: &App, enhanced: bool) -> Vec<Option<(String, String)>> {
+/// The display rows that are not always there: the triple screen rig's own settings while it
+/// is on, and the post-processing controls, which only the Enhanced renderer has.
+fn display_extra_rows(app: &App, enhanced: bool) -> Vec<Option<(String, String)>> {
+    let mut rows = Vec::new();
+    if app.settings.triple.enabled {
+        rows.extend(triple_rows(app));
+    }
     if !enhanced {
-        return Vec::new();
+        return rows;
     }
     let pct = |v: f32| format!("{:.0} %", v * 100.0);
-    vec![
+    rows.extend([
         slider_row(
             app,
             "colour_grade",
@@ -465,7 +466,8 @@ fn display_colour_rows(app: &App, enhanced: bool) -> Vec<Option<(String, String)
                 .into_owned()
             },
         ),
-    ]
+    ]);
+    rows
 }
 
 /// Splice the upscaler and motion-blur rows in. (Edits confirm via the Resume popup.)
