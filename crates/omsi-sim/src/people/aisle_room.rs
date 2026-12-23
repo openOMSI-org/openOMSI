@@ -102,6 +102,9 @@ impl PeopleSim {
                 },
                 _ => continue,
             };
+            if now.is_none() && debug_pax() {
+                log::info!("t={:.1} pax #{} makes way", self.time, self.people[i].id);
+            }
             self.step_aside(i, a, place.rot, dt);
         }
     }
@@ -158,7 +161,7 @@ impl PeopleSim {
     /// Whether rider `i` can stand at `at` of the bus, on the deck of `home`.
     fn free_at(&self, i: usize, bn: &BusNow, home: DVec3, at: DVec2) -> bool {
         let same_deck = |z: f64| (z - home.z).abs() < DECK;
-        if (at.x - bn.centre.x).abs() > bn.half.x - FROM_WALL {
+        if !in_section(bn, home, at) {
             return false;
         }
         let seat = (bn.cabin.seats.iter()).any(|s| {
@@ -204,6 +207,18 @@ impl PeopleSim {
         p.aside = Some(a);
         self.asides += 1;
     }
+}
+
+/// Whether `at` is clear of the walls, front and rear ends included, of the section of the bus
+/// `home` is in: an articulated bus has a box for each. A place nearer to a wall than that
+/// (a rider leaning on the rear window) may be left along the wall, not towards it.
+fn in_section(bn: &BusNow, home: DVec3, at: DVec2) -> bool {
+    let rear = (bn.trailers.iter()).rfind(|t| behind(t, home.y as f32) >= 0.5);
+    let (centre, half) = rear.map_or((bn.centre, bn.half), |t| {
+        (t.centre + t.offset.truncate().as_dvec2(), t.half)
+    });
+    let room = (half - DVec2::splat(FROM_WALL)).max((home.truncate() - centre).abs());
+    (at - centre).abs().cmple(room + DVec2::splat(1e-6)).all()
 }
 
 /// Whether somebody whose place is `home` is in the way of `l`, and the side of the way they

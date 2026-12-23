@@ -131,3 +131,61 @@ fn a_rider_who_leaves_forgets_the_step() {
     a.step(0.1);
     assert_eq!(a.rider().aside, None);
 }
+
+/// Somebody crossing the bus to a door beside its rear end: a rider there steps forward, not
+/// through the end wall, and stays where a seat leaves no room forward either.
+#[test]
+fn a_rider_at_the_end_wall_does_not_step_through_it() {
+    for (dir, seat_ahead) in [(0.0, false), (0.5, false), (0.0, true)] {
+        let mut a = Aisle::new(&format!("aisle-end-{dir}-{seat_ahead}"), 0.0);
+        let home = DVec3::new(0.0, -5.5, 0.5);
+        a.home = home;
+        a.people.pax_mut(0).unwrap().pos = home;
+        let place = a.people.pax(0).unwrap().seat.unwrap();
+        let cabin = Arc::get_mut(&mut a.buses[0].cabin).unwrap();
+        cabin.seats[place].pos = home.as_vec3();
+        if seat_ahead {
+            let mut seat = cabin.seats[0].clone();
+            seat.seated = true;
+            seat.pos = Vec3::new(0.0, -4.9, 0.9);
+            cabin.seats.push(seat);
+        }
+        // (straight across the bus, or aslant: 4 cm in front of the rider's middle, whose
+        // own side of the way is therefore the one of the wall)
+        let way = DVec2::new(1.0, dir).normalize();
+        let from = home.truncate() - way * 0.9 + DVec2::new(-way.y, way.x) * 0.04;
+        let leaver = a.people.pax_mut(1).unwrap();
+        leaver.pt = None;
+        leaver.pos = from.extend(0.5);
+        leaver.yaw = way.x.atan2(way.y);
+        a.people.aisle_room = true;
+        a.step(2.0);
+        let at = a.rider().pos;
+        if seat_ahead {
+            assert_eq!(at, home, "no room on either side");
+        } else {
+            assert!(at.y > home.y + 0.3, "forward, off the wall: {at}");
+        }
+    }
+}
+
+/// In the rear section of an articulated bus the section's own ends count.
+#[test]
+fn the_rear_section_has_its_own_walls() {
+    let mut bus = player_bus("aisle-rear");
+    bus.trailers.push(PartFrame {
+        pos: DVec3::ZERO,
+        rot: Mat4::IDENTITY,
+        heading: 0.0,
+        offset: Vec3::new(0.0, -10.0, 0.0),
+        joint_y: -6.0,
+        half: DVec2::new(1.25, 3.5),
+        centre: DVec2::ZERO,
+    });
+    let home = DVec3::new(0.0, -12.0, 0.5);
+    assert!(in_section(&bus, home, DVec2::new(0.0, -13.1)));
+    assert!(!in_section(&bus, home, DVec2::new(0.0, -13.3)));
+    assert!(!in_section(&bus, home, DVec2::new(1.0, -12.0)));
+    let front = DVec3::new(0.0, 5.0, 0.5);
+    assert!(!in_section(&bus, front, DVec2::new(0.0, 5.8)));
+}
