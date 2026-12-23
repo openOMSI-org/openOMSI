@@ -3531,6 +3531,12 @@ _version: 2
   en: "This key is already used by: {actions}"
 "Both will react to it. Press another key, or use it anyway.":
   en: "Both will react to it. Press another key, or use it anyway."
+"Press it once more to use it anyway, or press another key.":
+  en: "Press it once more to use it anyway, or press another key."
+"Choose it once more to reset every key.":
+  en: "Choose it once more to reset every key."
+"Every key is back to its default.":
+  en: "Every key is back to its default."
 "Hold Shift, Ctrl or Alt for a combination, or press one alone to bind it. Escape cancels; Backspace or Delete clears the key.":
   en: "Hold Shift, Ctrl or Alt for a combination, or press one alone to bind it. Escape cancels; Backspace or Delete clears the key."
 "Add a key binding":
@@ -9742,8 +9748,8 @@ _version: 2
 
 "Lower texture quality to save video memory":
   en: "Lower texture quality to save video memory"
-"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.":
-  en: "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality."
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures near you always keep their full quality; only those far away are made smaller when the card is full.":
+  en: "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures near you always keep their full quality; only those far away are made smaller when the card is full."
 "Community photo by: \"{author}\"":
   en: "Community photo by: \"{author}\""
 "Passenger compartment to 20 °C":
@@ -9828,6 +9834,22 @@ _version: 2
   en: "Drag the OMSI 2 folder into {path}."
 "A file manager on the phone cannot write into {path}: copy it from a computer over the USB cable instead.":
   en: "A file manager on the phone cannot write into {path}: copy it from a computer over the USB cable instead."
+"Cabin temperature":
+  en: "Cabin temperature"
+"Coolant temperature":
+  en: "Coolant temperature"
+"Air pressure":
+  en: "Air pressure"
+"The air inside the bus; heating and the weather change it again from there":
+  en: "The air inside the bus; heating and the weather change it again from there"
+"The engine's coolant; a running engine warms it, a stopped one cools down":
+  en: "The engine's coolant; a running engine warms it, a stopped one cools down"
+"The air system's reservoirs; the compressor fills them, the brakes and doors use the air":
+  en: "The air system's reservoirs; the compressor fills them, the brakes and doors use the air"
+"Start with the engine warm":
+  en: "Start with the engine warm"
+"Start with the air tanks filled":
+  en: "Start with the air tanks filled"
 "Look ahead":
   en: "Look ahead"
 "Look left":

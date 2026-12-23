@@ -9,6 +9,7 @@ use omsi_launcher_lib::optimise::{
 pub(crate) struct SessionLog {
     id: u64,
     rec: Recorder,
+    writing: Option<std::thread::JoinHandle<()>>,
 }
 
 fn unix_ms() -> u64 {
@@ -65,23 +66,28 @@ impl crate::App {
 
     /// `clean`: the game closes normally; a record left unclean marks a crash.
     pub(crate) fn write_session_log(&mut self, clean: bool) {
-        let log = &self.perf.optimiser.log;
+        let log = &mut self.perf.optimiser.log;
         if log.id == 0 || log.rec.seconds() < 1.0 {
             return;
         }
+        if !clean && log.writing.as_ref().is_some_and(|w| !w.is_finished()) {
+            return;
+        }
+        // (joined first: an older record must not land on the closing one)
+        if let Some(w) = log.writing.take() {
+            let _ = w.join();
+        }
+        let id = log.id;
         let (width, height) = self
             .window
             .as_ref()
             .map_or((0, 0), |w| (w.inner_size().width, w.inner_size().height));
         let refresh = self.refresh_hz();
         let mut s = Session {
-            id: log.id,
+            id,
             end: unix_ms() / 1000,
             clean,
             mode: crate::game_lists::session_mode(self).to_string(),
-            settings: crate::game_lists::saved_settings()
-                .map(|v| optimise::graphics_snapshot(&v))
-                .unwrap_or_default(),
             width,
             height,
             render_scale: self
@@ -89,13 +95,28 @@ impl crate::App {
                 .as_ref()
                 .map_or(1.0, |r| r.scene_scale(width, height)),
             refresh,
-            target: optimise::target_for(optimise::chosen_target(), refresh),
             incidents: self.incidents(),
             ..Default::default()
         };
-        log.rec.fill(&mut s);
-        if let Err(e) = optimise::record(&s) {
-            log::warn!("the session's summary was not written ({e:#})");
+        self.perf.optimiser.log.rec.fill(&mut s);
+        // (here, not in `write`: two threads changing the settings file would lose a change)
+        crate::game_lists::flush_settings(true);
+        let mut write = move || {
+            s.target = optimise::target_for(optimise::chosen_target(), refresh);
+            s.settings = omsi_launcher_lib::get_settings()
+                .map(|v| optimise::graphics_snapshot(&v))
+                .unwrap_or_default();
+            if let Err(e) = optimise::record(&s) {
+                log::warn!("the session's summary was not written ({e:#})");
+            }
+        };
+        if clean {
+            return write();
         }
+        // The write waits for the disk: on the frame's thread it was one long frame a minute.
+        self.perf.optimiser.log.writing = std::thread::Builder::new()
+            .name("session-log".into())
+            .spawn(write)
+            .ok();
     }
 }

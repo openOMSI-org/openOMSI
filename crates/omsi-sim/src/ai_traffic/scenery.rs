@@ -620,7 +620,8 @@ impl TrafficSim {
         let st = &car.state;
         let road_z = car.body.position.z;
         let (shape, poses) = Shape::of(&car.vehicle, (st.front, st.rear, car.half_width), road_z);
-        let way = |d: f32| st.way_point(&self.net, d);
+        let way = st.way(&self.net);
+        let way = |d: f32| way.point(d);
         // (further than a standing car looks: its reach covers only the first few pieces)
         let mut left: Vec<Obb> = self
             .scenery_near_way(i, world, RUN_MAX)
@@ -676,11 +677,12 @@ impl TrafficSim {
         let road_z = car.body.position.z;
         let (shape, poses) = Shape::of(&car.vehicle, (st.front, st.rear, car.half_width), road_z);
         let reach = scenery_reach(st);
+        let way = st.way(net);
         let hit = first_contact(
             &car.body,
             &shape,
             &poses,
-            &|d| st.way_point(net, d),
+            &|d| way.point(d),
             road_z,
             st.speed,
             reach,
@@ -771,13 +773,11 @@ impl TrafficSim {
             })
             .collect();
         let mut out: Vec<Obb> = Vec::new();
+        let way = st.way(&self.net);
         let behind = -(st.rear + 2.0 + 12.0 * car.vehicle.trailers.len() as f32);
         let mut d = behind;
         while d < reach + st.front {
-            let (p, q) = (
-                st.way_point(&self.net, d),
-                st.way_point(&self.net, d + 10.0),
-            );
+            let (p, q) = (way.point(d), way.point(d + 10.0));
             let along = (q - p).truncate();
             let chunk = Obb {
                 center: (p.truncate() + q.truncate()) * 0.5,
@@ -861,7 +861,8 @@ impl TrafficSim {
             }
             let mut alt = st.clone();
             alt.nudge_to(to, ramp);
-            let way = |d: f32| alt.way_point(&self.net, d);
+            let way = alt.way(&self.net);
+            let way = |d: f32| way.point(d);
             let clear = first_contact(
                 &car.body, shape, poses, &way, road_z, st.speed, reach, near, false,
             )
