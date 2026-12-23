@@ -194,3 +194,145 @@ fn a_pusher_pulling_away_lifts_its_joint() {
         );
     }
 }
+
+/// The test bus in OMSI 2's model on a road that climbs `grade` along the way it stands,
+/// settled on its springs with its brakes on.
+fn settled_bus(grade: f64) -> VehicleInstance {
+    let mut bus = VehicleInstance::new(
+        Arc::new(front_section(true)),
+        VehicleHost::new(Default::default()),
+    );
+    bus.contact = Some(Arc::new(move |_x, y, _top| crate::rigid::GroundProbe {
+        below: Some(grade * y),
+        above: None,
+    }));
+    bus.attach_trailer(Arc::new(rear_section(true)));
+    bus.enable_rigid_body();
+    bus.rigid.as_mut().unwrap().realistic = false;
+    for _ in 0..(8 * SUBSTEPS_PER_SECOND) {
+        substep(&mut bus, 30_000.0, 15_000.0, 0.0);
+    }
+    bus
+}
+
+/// One substep a step, so that every substep shows by itself.
+const SUBSTEPS_PER_SECOND: usize = 240;
+
+/// One substep with `front_brake` newtons on the front section and `rear_brake` on each of
+/// the rear section's two wheels.
+fn substep(bus: &mut VehicleInstance, front_brake: f32, rear_brake: f32, steering: f32) {
+    bus.rigid.as_mut().unwrap().friction = 0.85;
+    bus.set_var("Brakeforce", front_brake);
+    bus.set_var("Axle_Brakeforce_2_L", rear_brake);
+    bus.set_var("Axle_Brakeforce_2_R", rear_brake);
+    bus.set_controls(crate::Controls {
+        steering,
+        ..Default::default()
+    });
+    bus.update(1.0 / SUBSTEPS_PER_SECOND as f32);
+}
+
+/// What the train weighs (kg) and what its wheels' rolling holds (N).
+fn weight_and_rolling(bus: &mut VehicleInstance) -> (f32, f32) {
+    let rolling = bus.ty.def.rolling_resistance + bus.trailers[0].ty.def.rolling_resistance;
+    let rear_mass = bus.rear_section_body_mut().unwrap().0.mass;
+    (bus.rigid.as_ref().unwrap().mass + rear_mass, rolling)
+}
+
+/// Braked lightly down a slope of 2 %, the articulated bus rolls on until the brakes of both
+/// sections can stop both sections within one substep, and only then is held; from there it
+/// stays. (Counting the front section's weight alone held it from two thirds more speed.)
+#[test]
+fn an_articulated_bus_rolls_to_rest_downhill_before_it_is_held() {
+    let mut bus = settled_bus(-0.02);
+    let (mass, rolling) = weight_and_rolling(&mut bus);
+    let speed = |bus: &VehicleInstance| bus.rigid.as_ref().unwrap().forward_speed();
+    for _ in 0..(20 * SUBSTEPS_PER_SECOND) {
+        if speed(&bus) > 0.25 {
+            break;
+        }
+        substep(&mut bus, 0.0, 0.0, 0.0);
+    }
+    assert!(speed(&bus) > 0.25, "it does not roll: {} m/s", speed(&bus));
+    let (front_brake, rear_brake) = (4_000.0, 1_500.0);
+    let left_over = front_brake + 2.0 * rear_brake + rolling - mass * 9.81 * 0.02;
+    let one_substep = left_over / mass / SUBSTEPS_PER_SECOND as f32;
+    let mut held_from = None;
+    for _ in 0..(10 * SUBSTEPS_PER_SECOND) {
+        let before = speed(&bus);
+        substep(&mut bus, front_brake, rear_brake, 0.0);
+        if bus.rigid.as_ref().unwrap().stood {
+            held_from = Some(before);
+            break;
+        }
+    }
+    let held_from = held_from.expect("it came to rest");
+    assert!(
+        held_from.abs() < one_substep * 1.3,
+        "held from {held_from} m/s, its brakes take off {one_substep} m/s in a substep"
+    );
+    for _ in 0..(5 * SUBSTEPS_PER_SECOND) {
+        substep(&mut bus, front_brake, rear_brake, 0.0);
+    }
+    let stopped = bus.rigid.as_ref().unwrap().position;
+    for _ in 0..(30 * SUBSTEPS_PER_SECOND) {
+        substep(&mut bus, front_brake, rear_brake, 0.0);
+    }
+    let front = bus.rigid.as_ref().unwrap();
+    let crept = (front.position - stopped).length();
+    assert!(front.stood && crept < 0.001, "crept {crept} m downhill");
+}
+
+/// Braked lightly on the level, forwards and backwards, straight and with the joint at an
+/// angle, no substep takes more speed off the bus than its brakes give: it comes to rest
+/// without a dead stop.
+#[test]
+fn an_articulated_bus_comes_to_rest_without_a_dead_stop() {
+    for (steering, backwards) in [(0.0, false), (0.0, true), (0.7, false), (0.7, true)] {
+        let mut bus = settled_bus(0.0);
+        let (mass, rolling) = weight_and_rolling(&mut bus);
+        // rolling forwards round the bend, until the joint stands at its angle
+        for _ in 0..(if steering == 0.0 { 1 } else { 8 } * SUBSTEPS_PER_SECOND) {
+            let on = |body: &mut RigidBody| {
+                body.velocity = body.orientation.mul_vec3(Vec3::Y) * 1.5;
+            };
+            on(bus.rigid.as_mut().unwrap());
+            on(bus.rear_section_body_mut().unwrap().0);
+            substep(&mut bus, 0.0, 0.0, steering);
+        }
+        let angle = bus.trailers[0].heading - bus.heading;
+        let angle = (angle + 540.0).rem_euclid(360.0) - 180.0;
+        assert!((angle.abs() > 8.0) == (steering != 0.0), "at {angle} deg");
+        let way = if backwards { -0.3 } else { 0.3 };
+        let start = |body: &mut RigidBody| {
+            body.velocity = body.orientation.mul_vec3(Vec3::Y) * way;
+            body.omega *= way / 1.5;
+        };
+        start(bus.rigid.as_mut().unwrap());
+        start(bus.rear_section_body_mut().unwrap().0);
+        let (front_brake, rear_brake) = (3_000.0, 1_000.0);
+        let one_substep =
+            (front_brake + 2.0 * rear_brake + rolling) / mass / SUBSTEPS_PER_SECOND as f32;
+        let mut hardest = 0.0f32;
+        for count in 0..(6 * SUBSTEPS_PER_SECOND) {
+            let before = bus.rigid.as_ref().unwrap().forward_speed();
+            substep(&mut bus, front_brake, rear_brake, steering);
+            let front = bus.rigid.as_ref().unwrap();
+            // (the first tenth of a second: the brakes take hold)
+            if count > SUBSTEPS_PER_SECOND / 10 {
+                hardest = hardest.max((front.forward_speed() - before).abs());
+            }
+        }
+        let front = bus.rigid.as_ref().unwrap();
+        assert!(
+            front.stood && front.forward_speed().abs() < 1e-3,
+            "steering {steering}, backwards {backwards}: it still rolls at {} m/s",
+            front.forward_speed()
+        );
+        assert!(
+            hardest < one_substep * 3.0,
+            "steering {steering}, backwards {backwards}: {hardest} m/s off in one substep, \
+             its brakes give {one_substep}"
+        );
+    }
+}

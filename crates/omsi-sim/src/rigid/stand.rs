@@ -44,6 +44,7 @@ impl RigidBody {
         self.wheels.iter_mut().for_each(|w| w.anchor = None);
         let mut inputs = StandInputs {
             push: outer,
+            momentum: self.forward_speed() * mass_per_step,
             ..Default::default()
         };
         for c in contacts {
@@ -82,6 +83,7 @@ impl RigidBody {
         // so it held a pusher until its own brakes gave)
         if let Some(rear) = rear {
             inputs.push += rear.push;
+            inputs.momentum += rear.momentum;
             inputs.brakes += rear.brakes;
             inputs.across += rear.across;
             inputs.grip += rear.grip;
@@ -92,10 +94,11 @@ impl RigidBody {
         );
         // STANDING lets a tyre use static friction while it is still rolling at up to
         // 0.54 km/h. Enter the whole-body hold only when the brakes can also take up
-        // the remaining momentum this substep. Until then hold_long limits the force.
+        // the remaining momentum this substep, the rear section's as the front's. Until then
+        // hold_long limits the force.
         // Once held, the centre of gravity can swing with the pitch over stationary tyres.
         if !self.stood {
-            let stop = push.x + self.forward_speed() * mass_per_step;
+            let stop = push.x + inputs.momentum;
             if stop.abs() > inputs.brakes || Vec2::new(stop, push.y).length() > inputs.grip {
                 return false;
             }

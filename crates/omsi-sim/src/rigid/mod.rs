@@ -552,6 +552,9 @@ pub fn wheel_rest_loads(def: &Vehicle) -> Vec<f32> {
 pub(crate) struct StandInputs {
     /// What pushes the body (N, world): its drive, the slope, its rolling wheels.
     pub push: Vec3,
+    /// What it takes to stop the body within the substep (N), along its own way: that is the
+    /// way its brakes work, however the joint stands.
+    pub momentum: f32,
     /// What its brakes bear along it (N).
     pub brakes: f32,
     /// What its tyres grip across it (N).
