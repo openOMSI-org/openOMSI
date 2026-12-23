@@ -1,7 +1,7 @@
 """Profile AD283 in the driver seat at Tai Po Market on NTE v2.
 
 Run with --root PATH_TO_OMSI --exe PATH_TO_OPENOMSI --name LABEL.
-Use a new label for each sample. Run binaries in A B B A order.
+Use a new label for each sample. Run binaries in A B B A order per backend.
 """
 
 import argparse
@@ -16,6 +16,7 @@ def main():
     parser.add_argument("--root", required=True, type=Path)
     parser.add_argument("--exe", default=Path("target/release/openomsi.exe"), type=Path)
     parser.add_argument("--name", required=True)
+    parser.add_argument("--backend", choices=("vulkan", "dx12"), default="vulkan")
     parser.add_argument("--seconds", default=100, type=int)
     args = parser.parse_args()
     if not args.name or not args.name.replace("-", "").replace("_", "").isalnum():
@@ -46,7 +47,7 @@ def main():
         encoding="utf-8",
     )
     env = dict(
-        os.environ, OMSI_USER_DIR=str(folder), OMSI_BACKEND="vulkan",
+        os.environ, OMSI_USER_DIR=str(folder), OMSI_BACKEND=args.backend,
         OMSI_GRAPHICS="vanilla_plus", OMSI_SEED="1", OMSI_BACKGROUND="1",
         RUST_LOG="info", OMSI_NO_UPDATE="1", OMSI_MAX_FPS="1000",
         OMSI_FIXED_SCALE="1", OMSI_PROFILE="1", OMSI_INPUT="t=99999 key .",
@@ -59,6 +60,8 @@ def main():
     if "Tai Po - Tai Po Market Stn. (71A,71K,74K,275/S)" not in text or "fleet number 'AD283 HA 9203'" not in text:
         raise SystemExit(f"Could not verify the bus and spawn in {log}")
     data = json.loads(profile.read_text(encoding="utf-8"))
+    if not data["adapter"].lower().endswith(f"({args.backend})"):
+        raise SystemExit(f"Requested {args.backend}, got {data['adapter']} in {profile}")
     summary = data["summary"]
     if summary["frame_limit_reached"] or summary["measured_seconds"] < 40:
         raise SystemExit(f"Frame cap or short measurement in {profile}")
