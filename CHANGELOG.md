@@ -117,6 +117,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   from 31 to 18 seconds in Enhanced and from 15 to 6 in Vanilla.
 - **More frames in the rain in Vanilla and Vanilla+**: only what the rain wets is drawn with the wet
   shading. On the same Radeon, a rainy drive in Vanilla went from 25 to 28 fps.
+- **Lighter rain and snow in every graphics mode**: the drops and flakes behind the camera and beside
+  the picture are no longer worked out, and the drops on the glass and the puddles take less work.
 - **"Place a vehicle..." takes fewer steps**: *Place a vehicle* puts it down as soon as the bus is
   chosen (a random livery, the map's depot file, an automatic number plate), the buses starred in the
   launcher come first, the liveries can be searched, and *Back* returns to the step before.

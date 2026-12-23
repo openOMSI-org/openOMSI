@@ -1,6 +1,7 @@
 //! The WGSL modules as each device gets them: the parts joined, and rewritten where a
 //! backend cannot take them as they are (OpenGL, no storage buffers, phone compilers).
 
+use crate::precip_field::whole_cells;
 use crate::*;
 
 /// The scene shader: the vanilla path and the enhanced fragment shader in one module.
@@ -627,7 +628,8 @@ pub(crate) fn snowfall_flakes(s: f32) -> ([u32; 3], f32) {
             (70000.0 * k) as u32,
             (55000.0 * k) as u32,
             (25000.0 * k) as u32,
-        ],
+        ]
+        .map(whole_cells),
         0.0006 + 0.0034 * s * s,
     )
 }
@@ -666,6 +668,7 @@ pub(crate) fn rainfall_drops(r: f32, quality: u8) -> [u32; 4] {
         (60000.0 * k) as u32,
         (25000.0 * k) as u32,
     ]
+    .map(whole_cells)
 }
 
 /// Enhanced: the lamps' light in the fog over the drawn picture (`fog_lamps.wgsl`; not

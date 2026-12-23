@@ -443,26 +443,11 @@ fn glass_drops(a: ptr<function, DropAcc>, b: PaneBase, p: PaneProj, w: f32, wet:
     // all fewer in the runners' fresh
     // tracks and under the bank
     let room = (1.0 - (*a).track) * (1.0 - bank) * w;
-    for (var layer = 0; layer < 4; layer = layer + 1) {
-        let fl = f32(layer);
-        var cell = 0.0068;
-        var r0 = 0.001;
-        var occ = 0.85 * smoothstep(0.02, 0.25, wet);
-        if (layer == 1) {
-            cell = 0.0108;
-            r0 = 0.0016;
-            occ = 0.75 * smoothstep(0.05, 0.4, wet);
-        } else if (layer == 2) {
-            cell = 0.016;
-            r0 = 0.0024;
-            occ = 0.6 * smoothstep(0.15, 0.6, wet);
-        } else if (layer == 3) {
-            cell = 0.023;
-            r0 = 0.0034;
-            occ = 0.4 * smoothstep(0.35, 0.9, wet);
-        }
-        glass_bead(a, p, fl, cell, occ * room, r0, size, t, b.px_area);
-    }
+    // (written out: in a loop the drivers work out each layer's constant turn at every pixel)
+    glass_bead(a, p, 0.0, 0.0068, 0.85 * smoothstep(0.02, 0.25, wet) * room, 0.001, size, t, b.px_area);
+    glass_bead(a, p, 1.0, 0.0108, 0.75 * smoothstep(0.05, 0.4, wet) * room, 0.0016, size, t, b.px_area);
+    glass_bead(a, p, 2.0, 0.016, 0.6 * smoothstep(0.15, 0.6, wet) * room, 0.0024, size, t, b.px_area);
+    glass_bead(a, p, 3.0, 0.023, 0.4 * smoothstep(0.35, 0.9, wet) * room, 0.0034, size, t, b.px_area);
 }
 
 // The material is a roof hatch's rain film (`MaterialExtra::roof_hatch`: `sway.w` -1, #3490).

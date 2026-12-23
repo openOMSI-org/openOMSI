@@ -2,6 +2,7 @@
 //! picture itself with the sky, the smoke, the snowfall, the coronas and the cab.
 
 use super::*;
+use crate::precip_field::{self, whole_cells};
 
 /// Where the main pass draws, and how its targets start.
 struct MainTargets<'t> {
@@ -786,6 +787,16 @@ impl Renderer {
                 pass.draw(0..6, 0..scene.smoke_count);
             }
         }
+        let (at, origin) = ((f.camera.position - f.ro).as_vec3(), f.ro.truncate());
+        let eye = precip_field::Eye {
+            view_proj: match f.projection {
+                Some(p) => p * Mat4::look_to_rh(at, f.camera.forward(), f.camera.up()),
+                None => f.camera.view_proj(f.aspect, f.ro),
+            },
+            at,
+            // (as `CameraUniform::world_origin` has it)
+            world: at.truncate() + origin.map(|v| v.rem_euclid(1000.0)).as_vec2(),
+        };
         // the snowfall, every flake worked out on the GPU (snow.wgsl), over the world and
         // under the cab of the vehicle the camera is in
         if let Some(snow) = pp
@@ -793,12 +804,13 @@ impl Renderer {
             .as_ref()
             .filter(|_| particles && lighting.snowfall > 0.01 && !f.env.no_snowfall)
         {
+            let wind = lighting.wind.truncate();
             let (mut counts, mean) = snowfall_flakes(lighting.snowfall);
             // (the enhanced snowfall's flakes are drawn as their shapes, and as many as the
             // `rain_quality` setting asks for; beyond them its veil)
             let veil = if f.enhanced {
                 let k = [0.5, 0.75, 1.0][scene.rainfall.quality.min(2) as usize];
-                counts = counts.map(|n| (n as f32 * k) as u32);
+                counts = counts.map(|n| whole_cells((n as f32 * k) as u32));
                 veil_panels(scene.rainfall.quality)
             } else {
                 0
@@ -819,7 +831,24 @@ impl Renderer {
             pass.set_pipeline(snow);
             pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
             pass.set_bind_group(1, &self.lights.snow_bind_group, &[]);
-            pass.draw(0..6, 0..flakes + veil);
+            let layers = [(4.0, -2.5, 5.5), (10.0, -3.0, 9.0), (24.0, -3.0, 16.0)];
+            // (a flake's sway and flutter, its size, and the gusts)
+            let margin = 0.5 + 0.5 * wind.length();
+            let mut first = 0;
+            for ((half, bottom, top), count) in layers.into_iter().zip(counts) {
+                let layer = precip_field::Layer {
+                    drops: first..first + count,
+                    half,
+                    bottom,
+                    top,
+                    reach: f32::MAX,
+                    drift: wind * 0.6 * u.wind[3],
+                    margin,
+                };
+                precip_field::seen(&eye, &layer, |flakes| pass.draw(0..4, flakes));
+                first += count;
+            }
+            pass.draw(0..4, flakes..flakes + veil);
         }
         // the rainfall, as the snowfall (rain.wgsl)
         let rf = scene.rainfall;
@@ -828,6 +857,7 @@ impl Renderer {
             .as_ref()
             .filter(|_| particles && rf.rate > 0.001 && lighting.snowfall <= 0.01 && !f.env.no_rain)
         {
+            let wind = rf.wind.truncate();
             let counts = rainfall_drops(rf.rate, rf.quality);
             let veil = if f.enhanced {
                 veil_panels(rf.quality)
@@ -869,7 +899,32 @@ impl Renderer {
             pass.set_pipeline(rain);
             pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
             pass.set_bind_group(1, &self.lights.rain_bind_group, &[]);
-            pass.draw(0..4, 0..counts.iter().sum::<u32>() + veil);
+            let outer = if f.enhanced { 48.0 } else { 32.0 };
+            // (a streak's length and the gusts; the splashes stay where they land)
+            let margin = 0.5 + 0.75 * wind.length() + (rf.wind - rf.eye_velocity).length() / 70.0;
+            let still = glam::Vec2::ZERO;
+            let layers = [
+                (5.0, -2.5, 6.0, 5.0, wind, margin),
+                (14.0, -3.0, 12.0, 14.0, wind, margin),
+                (outer, -3.0, 22.0, f32::MAX, wind, margin),
+                (14.0, -300.0, 50.0, 16.0, still, 0.2),
+            ];
+            let mut first = 0;
+            for ((half, bottom, top, reach, wind, margin), count) in layers.into_iter().zip(counts)
+            {
+                let layer = precip_field::Layer {
+                    drops: first..first + count,
+                    half,
+                    bottom,
+                    top,
+                    reach,
+                    drift: wind * u.wind[3],
+                    margin,
+                };
+                precip_field::seen(&eye, &layer, |drops| pass.draw(0..4, drops));
+                first += count;
+            }
+            pass.draw(0..4, first..first + veil);
         }
         // light coronas, additive: the world's, then the vehicle the camera is in -
         // drawn over them as Omsi.exe draws it last (see `cab_items`) - then its own

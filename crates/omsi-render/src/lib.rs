@@ -39,6 +39,7 @@ mod lighting;
 pub mod pipeline_cache;
 mod pipelines;
 mod precip;
+mod precip_field;
 mod puddles;
 mod render;
 mod resources;
