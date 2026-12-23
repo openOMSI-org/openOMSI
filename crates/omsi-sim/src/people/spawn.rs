@@ -198,6 +198,7 @@ impl PeopleSim {
             free_drive_fill: crate::people::free_drive::FreeDriveFill::Auto,
             transfer_percent: 0.0,
             visual_hailing: false,
+            resting_buses: HashSet::new(),
             hail_requests_only: false,
             stops_anyway: HashMap::new(),
             duty_stops_anyway: None,
@@ -891,6 +892,10 @@ impl PeopleSim {
             if let State::Pax(x) = &self.people[i].state {
                 let (at, h, stop) = (x.pos, x.yaw.to_degrees(), x.stop);
                 self.release(i);
+                // (or the stop sends the next one under the bus every frame, #4952)
+                if let Some(s) = stop.and_then(|s| self.stops.get_mut(&s)) {
+                    s.clock_ms = 0.0;
+                }
                 let world = None::<&dyn World>;
                 let _ = world;
                 self.walk_street_plain(i, at, h, stop, &mut gone);

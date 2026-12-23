@@ -184,12 +184,14 @@ fn rain_film_slot(
 }
 
 impl SnowPane {
-    fn material(&self, liquid: bool, cover: f32) -> MaterialId {
-        if liquid || cover < 0.5 {
-            self.rain
-        } else {
-            self.snow
-        }
+    fn material(&self, liquid: bool) -> MaterialId {
+        if liquid { self.rain } else { self.snow }
+    }
+
+    /// How much of its script's wetness the pane shows as snow: what has gathered since it was
+    /// cleared by hand, and nothing under another layer (`under_layers`).
+    fn snow_share(&self, cover: f32) -> f32 {
+        if self.under { 0.0 } else { cover }
     }
 }
 
@@ -432,15 +434,21 @@ impl WindowWipers {
                     .and_then(|data| film_points_in_cab(&data, p.slot, None))
             })
             .collect();
-        let layers: Vec<(usize, &[Vec3], [f32; 4])> = films
+        let faces = |mesh: usize, slot, bounds: [f32; 4]| {
+            vehicle.ty.mesh_data(mesh).map_or(0.0, |data| {
+                glass_faces(&data, slot, vehicle.mesh_transforms[mesh], bounds[2] < 0.0)
+            })
+        };
+        let layers: Vec<Layer> = films
             .iter()
-            .map(|f| (f.mesh, f.points.as_slice(), f.bounds))
-            .chain(
-                snow_panes
-                    .iter()
-                    .zip(&pane_points)
-                    .filter_map(|(p, pts)| pts.as_ref().map(|(v, b)| (p.mesh, v.as_slice(), *b))),
-            )
+            .map(|f| {
+                let faces = faces(f.mesh, f.slot, f.bounds);
+                (f.mesh, f.points.as_slice(), f.bounds, faces)
+            })
+            .chain(snow_panes.iter().zip(&pane_points).filter_map(|(p, pts)| {
+                let (v, b) = pts.as_ref()?;
+                Some((p.mesh, v.as_slice(), *b, faces(p.mesh, p.slot, *b)))
+            }))
             .collect();
         let mut under = under_layers(&layers, &vehicle.mesh_transforms).into_iter();
         for film in &mut films {
@@ -529,23 +537,19 @@ impl WindowWipers {
         }
         for pane in &self.snow_panes {
             let inst = instances[pane.mesh];
-            let material = pane.material(liquid, self.snow_pane_cover);
+            let material = pane.material(liquid);
             if scene.instances[inst].materials.get(pane.slot) != Some(&material) {
                 renderer.set_material(scene, inst, pane.slot, material);
             }
-            // (the snow lies once, on the outer layer: see `under_layers`)
-            if !liquid && pane.under {
+            let share = pane.snow_share(self.snow_pane_cover);
+            if !liquid && share < 1.0 {
                 let mut alpha = scene.instances[inst].slot_alpha.clone();
-                if alpha.get(pane.slot).is_some_and(|a| *a != 0.0) {
-                    alpha[pane.slot] = 0.0;
+                let props = &vehicle.mesh_props[pane.mesh];
+                let wanted = props.slot_alpha.get(pane.slot).copied().unwrap_or(1.0) * share;
+                if alpha.get(pane.slot).is_some_and(|a| *a != wanted) {
+                    alpha[pane.slot] = wanted;
                     let visible = scene.instances[inst].visible;
-                    renderer.set_params(
-                        scene,
-                        inst,
-                        &alpha,
-                        visible,
-                        &vehicle.mesh_props[pane.mesh].slot_uv,
-                    );
+                    renderer.set_params(scene, inst, &alpha, visible, &props.slot_uv);
                 }
             }
         }
@@ -1099,69 +1103,6 @@ fn wipe_drops(film: &mut Film, previous: [Vec3; 2], current: [Vec3; 2]) {
 #[cfg(test)]
 fn film_points(data: &MeshData, slot: usize) -> Option<(Vec<Vec3>, [f32; 4])> {
     film_points_in_cab(data, slot, None)
-}
-
-/// Which of the rain films' layers lie under another one. A bus's glass is often two meshes,
-/// its outer face and its inner one, each with its films, and the two split the glass into
-/// their slots each their own way (the EN92's windscreen: the wipers' fields on the outer
-/// one, a band across on the inner). The rain drawn on both hardly showed it; the snow, a
-/// layer of its own cover on each, was twice as thick where the two overlapped and showed
-/// every edge where they split the glass differently - straight seams over the windscreen.
-/// The snow lies once, on the outer face. A layer is under when most of its glass has
-/// another layer's within five centimetres in front of it (further from the vehicle's
-/// middle along the pane's depth), or at the same depth on a layer listed before it.
-/// `layers`: each one's mesh, its points on the pane's grid and their bounds
-/// (`film_points_in_cab`).
-fn under_layers(layers: &[(usize, &[Vec3], [f32; 4])], transforms: &[glam::Mat4]) -> Vec<bool> {
-    let world = |mesh: usize| {
-        transforms
-            .get(mesh)
-            .copied()
-            .unwrap_or(glam::Mat4::IDENTITY)
-    };
-    layers
-        .iter()
-        .enumerate()
-        .map(|(i, &(mi, pi, bi))| {
-            let to_vehicle = world(mi);
-            let others: Vec<(usize, glam::Mat4, glam::Mat4, &[Vec3], [f32; 4])> = layers
-                .iter()
-                .enumerate()
-                .filter(|&(j, &(_, _, bj))| j != i && (bj[2] < 0.0) == (bi[2] < 0.0))
-                .map(|(j, &(mj, pj, bj))| (j, world(mj).inverse() * to_vehicle, world(mj), pj, bj))
-                .collect();
-            if others.is_empty() {
-                return false;
-            }
-            let (mut glass, mut covered) = (0usize, 0usize);
-            // (every other point of the grid each way: a quarter of them tell it)
-            for y in (0..SIZE).step_by(2) {
-                for x in (0..SIZE).step_by(2) {
-                    let p = pi[y * SIZE + x];
-                    if !p.is_finite() {
-                        continue;
-                    }
-                    glass += 1;
-                    let depth = pane_depth(to_vehicle.transform_point3(p), bi).abs();
-                    let over = others.iter().any(|&(j, to_j, from_j, pj, bj)| {
-                        let q = to_j.transform_point3(p);
-                        let px = pane_pixel(q, bj).floor();
-                        if px.x < 0.0 || px.y < 0.0 || px.x >= SIZE as f32 || px.y >= SIZE as f32 {
-                            return false;
-                        }
-                        let o = pj[px.y as usize * SIZE + px.x as usize];
-                        if !o.is_finite() || (pane_depth(o, bj) - pane_depth(q, bj)).abs() > 0.05 {
-                            return false;
-                        }
-                        let other = pane_depth(from_j.transform_point3(o), bi).abs();
-                        other > depth + 0.003 || (other >= depth - 0.003 && j < i)
-                    });
-                    covered += usize::from(over);
-                }
-            }
-            glass > 0 && covered * 2 > glass
-        })
-        .collect()
 }
 
 fn film_points_in_cab(
@@ -1759,6 +1700,9 @@ impl SweepTriangle {
         enter <= leave
     }
 }
+
+mod snow_layers;
+use snow_layers::{Layer, glass_faces, under_layers};
 
 #[cfg(test)]
 #[path = "window_wipers_tests.rs"]

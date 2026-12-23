@@ -29,6 +29,7 @@ pub mod instances;
 pub mod map_uses;
 mod milezero_settings;
 mod setting_defaults;
+mod touch_settings;
 use setting_defaults::{added_switch, shared_defaults};
 pub mod min_fps;
 pub mod mods;
@@ -170,7 +171,7 @@ fn find_root(configured: &str) -> Option<PathBuf> {
     if let Some(p) = omsi_cfg::flags::OMSI_ROOT.live_os() {
         first.push(PathBuf::from(p));
     }
-    if let Ok(t) = std::fs::read_to_string(home().join(".openomsi-root")) {
+    if let Ok(t) = omsi_cfg::vfs::read_text(&home().join(".openomsi-root")) {
         first.push(PathBuf::from(t.trim()));
     }
     // searching the disk costs a moment: once per process is enough (until the settings
@@ -3590,6 +3591,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["discord_app_id"] = json!("");
     shared_defaults(&mut v);
     milezero_settings::defaults(&mut v);
+    touch_settings::defaults(&mut v);
     v["remote_cockpit"] = json!(false);
     v["remote_cockpit_port"] = json!(8642);
     // the launcher gives the graphics card up while a game runs (off: it stays drawn)
@@ -3629,6 +3631,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["mirror_hud"] = json!(0);
     ai_settings::defaults(&mut v);
     v["ai_double_parking"] = json!(0.0); // cars stopping with their hazards on (#2372)
+    v["ai_recklessness"] = json!(0.0); // optional AI driver violations (#4901)
     v["ibis_auto_stop"] = json!(false);
     v["pax_bad_driving"] = json!(true);
     v["pax_late_tolerance_min"] = json!(5.0);
@@ -3659,6 +3662,9 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
         ("collision_objects", json!(true)),
         ("collision_pedestrians", json!(true)),
         ("realistic_damage", json!(true)),
+        ("damage_lamps", json!(true)),
+        ("damage_steering", json!(true)),
+        ("damage_engine", json!(true)),
         ("head_movement", json!(true)),
         ("driverview_smooth", json!(true)),
         ("hands_in_cab", json!(false)),
@@ -3812,7 +3818,8 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
         };
         let (k, val) = (setting_key(k), val.trim());
         let b = |x: &str| matches!(x.to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes");
-        if traffic_schedule::read_setting(&mut v, &k, val) {
+        if traffic_schedule::read_setting(&mut v, &k, val) || touch_settings::read(&mut v, &k, val)
+        {
             continue;
         }
         match k.as_str() {
@@ -4034,6 +4041,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "driver_like_omsi"
             | "alt_view"
             | "precision_zoom" => v[&k] = json!(b(val)),
+            x if x.starts_with("damage_") => v[&k] = json!(b(val)),
             "maintenance" | "ai_unsched_factor" | "ai_reaction" | "ai_honk_factor"
             | "ai_max_scheduled" | "standing_chance" => {
                 v[&k] = json!(
@@ -4585,6 +4593,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             "pax_late_tolerance_min" => v[&k] = json!(finite_in(val, 5.0, 120.0)),
             "pax_stamp_reject_percent" => v[&k] = json!(finite_in(val, 0.0, 10.0)),
             "ai_double_parking" => v[&k] = json!(finite_in(val, 0.0, 100.0)),
+            "ai_recklessness" => v[&k] = json!(finite_in(val, 0.0, 100.0)),
             "head_tracking_source" => v[&k] = json!(head_tracking_source(val)),
             "tobii_edges" => v[&k] = json!(b(val)),
             "head_tracking_smoothing" | "head_tracking_dead_zone" => {
@@ -5416,9 +5425,9 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     text.push_str(&format!("sun_glow={}\n", b("sun_glow", true)));
     text.push_str(&format!("road_snow={}\n", b("road_snow", false)));
     text.push_str(&format!("procedural_dirt={}\n", b("procedural_dirt", true)));
+    text.push_str(&settings_text::damage_text(v));
     text.push_str(&format!(
-        "realistic_damage={}\nsim_thread={}\nbench_log={}\nrear_door_boarding={}\ntexture_vram_saver={}\n",
-        b("realistic_damage", true),
+        "sim_thread={}\nbench_log={}\nrear_door_boarding={}\ntexture_vram_saver={}\n",
         b("sim_thread", false),
         b("bench_log", false),
         b("rear_door_boarding", false),
@@ -5444,6 +5453,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         f("vol_ambient", 0.8).clamp(0.0, 1.0)
     ));
     text.push_str(&milezero_settings::to_text(v));
+    text.push_str(&touch_settings::to_text(v));
     text.push_str(&format!(
         "radio_speaker={}\nradio_hiss={}\nradio_dropouts={}\n",
         f("radio_speaker", 0.0).clamp(0.0, 1.0),

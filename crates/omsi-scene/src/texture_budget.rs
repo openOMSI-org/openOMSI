@@ -462,6 +462,24 @@ impl World {
             .load(std::sync::atomic::Ordering::Relaxed)
     }
 
+    /// Leave the same headroom as a restore, plus room for the transfer itself.
+    pub(crate) fn display_upload_room(&self, renderer: &Renderer, scene: &Scene) -> u64 {
+        if self.textures_over_budget()
+            || renderer.device.adapter_info().backend != wgpu::Backend::Vulkan
+        {
+            return 0;
+        }
+        let card = renderer.gpu_memory(scene);
+        let limit = self
+            .video_memory_limit
+            .load(std::sync::atomic::Ordering::Relaxed);
+        if card.cap(limit) == 0 {
+            return 0;
+        }
+        (texture_restore_room(self.texture_budget_bytes(), card.textures, limit, card) / 2)
+            .min(48 << 20)
+    }
+
     /// The minute's status line in game.log: the budget, what fills the card (the driver's
     /// count where it tells one) and how many textures are below their full size.
     pub fn texture_budget_summary(&self, renderer: &Renderer, scene: &Scene) -> String {

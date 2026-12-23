@@ -302,7 +302,7 @@ jobs:
           $lnk = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\openOMSI.lnk"
           $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\openOMSI"
           $desk = [Environment]::GetFolderPath("Desktop") + "\openOMSI.lnk"
-          $omsi2 = "$env:RUNNER_TEMP\OMSI2"
+          $omsi2 = "$env:RUNNER_TEMP\OMSI2-é-Ж"
           New-Item -ItemType Directory -Force $omsi2 | Out-Null
           Set-Content "$omsi2\Omsi.exe" "not the real one"
           Start-Process -Wait "out/openOMSI-$env:OPENOMSI_VERSION-windows-x64-setup.exe" -ArgumentList "/S", "/OMSI2=$omsi2", "/D=$dir"

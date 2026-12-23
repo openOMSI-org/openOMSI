@@ -943,6 +943,27 @@ fn the_same_copy_here_is_known_without_fetching() {
     assert!(local_copy(&root, &format!("v1-{}", "2".repeat(64)), bus, &paint).is_err());
 }
 
+/// Another version of a bus that is kept back (`guard`) never comes: this machine's copy of it
+/// is drawn at once. A free bus is still asked for by its content.
+#[test]
+fn a_bus_nobody_sends_is_drawn_from_the_other_version_here() {
+    let root = temp("kept-here");
+    for name in ["KeptHere", "FreeHere"] {
+        let dir = root.join("Vehicles").join(name);
+        std::fs::create_dir_all(dir.join("model")).unwrap();
+        std::fs::write(dir.join("b.bus"), "[model]\nmodel\\model.cfg\n").unwrap();
+        std::fs::write(dir.join("model/model.cfg"), "").unwrap();
+    }
+    std::fs::write(root.join("Vehicles/KeptHere/openomsi-noshare.txt"), "").unwrap();
+    omsi_cfg::add_content_root(root.clone());
+    let theirs = format!("v1-{}", "3".repeat(64));
+    let got = local_copy(&root, &theirs, "Vehicles/KeptHere/b.bus", "Their paint");
+    assert!(got.is_ok_and(|p| p.ends_with("Vehicles/KeptHere/b.bus")));
+    let free = local_copy(&root, &theirs, "Vehicles/FreeHere/b.bus", "Their paint");
+    assert_eq!(free, Err("the copy here is another version".to_string()));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 #[test]
 fn the_same_bytes_refused_under_another_name_do_not_cost_a_bus_its_own_file() {
     let store = temp("poison");

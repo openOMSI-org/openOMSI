@@ -208,6 +208,8 @@ const driving = {
         { type: 'select', key: 'touch_door_mode', label: 'Door buttons', options: [['standard', 'Standard (physical doors)'], ['direct', 'Direct OMSI triggers']], when: mobile },
         { type: 'slider', key: 'touch_pedal_length', label: 'Pedal length', min: 0.8, max: 1.6, step: 0.05, def: 1, format: pct, store: r2, when: mobile },
         { type: 'slider', key: 'touch_pedal_deadzone', label: 'Pedal rest zone (a finger at the foot presses nothing)', min: 0, max: 0.4, step: 0.01, def: 0.15, format: pct, store: r2, when: mobile },
+        { type: 'toggle', key: 'touch_classic_wheel', label: 'Older screen wheel', help: 'The wheel drawn as before, with the horn as a button beside it', when: mobile },
+        { type: 'toggle', key: 'touch_classic_pedals', label: 'Older screen pedals', help: 'The pedals drawn as before', when: mobile },
         { type: 'toggle', key: 'touch_on_foot_hud', label: 'Keep vehicle controls while walking', when: android },
         { type: 'section', title: 'Keyboard & mouse', when: mobile },
         { type: 'select', key: 'drive_keys', label: 'Driving keys', options: [['omsi', 'Custom controls (Controls page)'], ['simple', 'W A S D + arrows'], ['wasd', 'W A S D only'], ['arrows', 'Arrow keys only']] },
@@ -475,6 +477,7 @@ const gameplay = {
         { type: 'toggle', key: 'ai_drive_through_parked', label: 'AI drives through cars parked in its lane', help: 'As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it' },
         // (#2372: a honk from behind moves them on)
         { type: 'slider', key: 'ai_double_parking', label: 'Cars double-parked with their hazards on', min: 0, max: 100, step: 5, def: 0, format: (v) => (v > 0 ? `${v} %` : 'Off'), help: 'Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little' },
+        { type: 'slider', key: 'ai_recklessness', label: 'AI driver recklessness', min: 0, max: 100, step: 5, def: 0, format: (v) => (v > 0 ? `${v} %` : 'Off'), help: 'Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded' },
       ],
     },
     {
@@ -486,6 +489,9 @@ const gameplay = {
         { type: 'toggle', key: 'collision_objects', label: 'Collisions with objects (walls, poles)' },
         { type: 'toggle', key: 'collision_pedestrians', label: 'Collisions with people' },
         { type: 'toggle', key: 'realistic_damage', label: 'Realistic damage' },
+        { type: 'toggle', key: 'damage_lamps', label: 'Lamps that fail', help: 'A blow close to a headlamp, an indicator or a tail lamp makes it flicker or go out until the bus is repaired', when: (s) => !!s.realistic_damage },
+        { type: 'toggle', key: 'damage_steering', label: 'Steering damage', help: 'A hard blow at the front makes the steering pull to one side, turn slower and less far, and jam when it is wrecked, until the bus is repaired', when: (s) => !!s.realistic_damage },
+        { type: 'toggle', key: 'damage_engine', label: 'Engine damage', help: 'A blow near the engine makes it smoke black, stumble and lose power, and give no drive once it is wrecked, until the bus is repaired', when: (s) => !!s.realistic_damage },
         { type: 'toggle', key: 'use_real_time', label: 'Start at the real time' },
         { type: 'toggle', key: 'use_real_date', label: "Start on today's date" },
         { type: 'toggle', key: 'use_real_year', label: "Keep today's year, even outside the map's years", when: (s) => s.use_real_date },

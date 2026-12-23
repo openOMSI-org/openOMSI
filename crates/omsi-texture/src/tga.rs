@@ -79,6 +79,29 @@ pub fn decode(b: &[u8]) -> Result<Image, String> {
         raw.extend_from_slice(&src[..(n * px_bytes).min(src.len())]);
     }
     raw.resize(n * px_bytes, 0);
+    // A script can replace a whole display in one tick. For BGRA, reuse the
+    // decoded rows instead of allocating another full-size picture.
+    if base == 2 && bpp == 32 && !right_left {
+        for pixel in raw.chunks_exact_mut(4) {
+            pixel.swap(0, 2);
+        }
+        if !top_down {
+            let stride = width * 4;
+            let (top, bottom) = raw.split_at_mut(height / 2 * stride);
+            for (a, b) in top
+                .chunks_exact_mut(stride)
+                .zip(bottom.rchunks_exact_mut(stride))
+            {
+                a.swap_with_slice(b);
+            }
+        }
+        return Ok(Image {
+            width: width as u32,
+            height: height as u32,
+            rgba: raw,
+            has_alpha: true,
+        });
+    }
     let to_rgba = |p: &[u8], bits: usize| -> [u8; 4] {
         match bits {
             32 => [p[2], p[1], p[0], p[3]],

@@ -7,6 +7,8 @@ use omsi_render::{Corona, LightMode, Lighting, PointLight, Scene};
 
 use omsi_sim::{Daylight, VehicleInstance};
 
+#[cfg(test)]
+mod broken_lamp_tests;
 mod vehicle;
 
 pub(crate) use vehicle::CookieFades;

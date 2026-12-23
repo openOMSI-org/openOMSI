@@ -247,6 +247,7 @@ impl FreeBuilt {
 
 #[derive(Clone)]
 pub struct FreeTex {
+    pub(super) ahead: Option<Arc<crate::vehicle_freetex::DisplayPictures>>,
     pub(super) player_textures: Arc<Mutex<hashbrown::HashSet<PathBuf>>>,
     pub(super) is_player: bool,
     /// Remote pixels override local path lookup, even before the first image arrives.

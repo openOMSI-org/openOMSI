@@ -310,6 +310,14 @@ impl PeopleSim {
         self.request_stop(*id, Some(name), None)
     }
 
+    /// Bus `id` goes on the list of those on their break if it `rests`. Only the raised hand
+    /// asks for that list: with signalling off it stays empty, and `rests` is not asked.
+    pub(super) fn note_rest(&mut self, id: BusId, rests: impl FnOnce() -> bool) {
+        if self.visual_hailing && rests() {
+            self.resting_buses.insert(id);
+        }
+    }
+
     /// The buses passengers deal with this frame.
     pub fn gather_buses(
         &mut self,
@@ -319,6 +327,7 @@ impl PeopleSim {
     ) -> Vec<BusNow> {
         // (the waiting people's answer to the horns, once a step, #3440)
         self.make_room(world, traffic.map(|t| &t.horns));
+        self.resting_buses.clear();
         self.list_stops_anyway(traffic);
         let mut out = Vec::new();
         let stops: Vec<(i64, DVec3, f64)> =
@@ -456,6 +465,9 @@ impl PeopleSim {
                 };
                 let speed = c.state.speed as f64;
                 let boarding = c.at_station() && speed.abs() < 0.3;
+                self.note_rest(BusId::Ai(c.id), || {
+                    speed.abs() < 0.3 && c.bus.as_ref().is_some_and(|b| b.rests())
+                });
                 // The timetable identifies the platform exactly. The closest stop object
                 // can belong to the other side of the road or a BRT platform across the
                 // median, and must not replace the service's actual stop (#3123).

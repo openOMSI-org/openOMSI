@@ -533,6 +533,7 @@ impl TrafficSim {
     ) -> (Option<f32>, (&'static str, f32)) {
         // (and where it stops in the road with its hazards on, #2372)
         let (stop_at, why) = self.double_park_stop(i, ts, (stop_at, why));
+        let (stop_at, why) = self.police_stop(i, (stop_at, why));
         let Some(world) = self.occluders.clone() else {
             return (stop_at, why);
         };
