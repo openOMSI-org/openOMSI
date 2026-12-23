@@ -9394,6 +9394,10 @@ _version: 2
   en: "Steering damage"
 "A hard blow at the front makes the steering pull to one side, turn slower and less far, and jam when it is wrecked, until the bus is repaired":
   en: "A hard blow at the front makes the steering pull to one side, turn slower and less far, and jam when it is wrecked, until the bus is repaired"
+"Engine damage":
+  en: "Engine damage"
+"A blow near the engine makes it smoke black, stumble and lose power, and give no drive once it is wrecked, until the bus is repaired":
+  en: "A blow near the engine makes it smoke black, stumble and lose power, and give no drive once it is wrecked, until the bus is repaired"
 "Share my bus with other players":
   en: "Share my bus with other players"
 "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent":

@@ -649,6 +649,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "realistic_damage" => s.realistic_damage,
         "damage_lamps" => s.damage_lamps,
         "damage_steering" => s.damage_steering,
+        "damage_engine" => s.damage_engine,
         "mouse" => app.input.mouse_drive,
         "mouse_right" => s.mouse_right_off,
         "mouse_smooth" => s.mouse_smooth,
@@ -909,7 +910,7 @@ fn toggle_set_gameplay(
             app.settings.collision_vehicles = on;
             Some(("collision_vehicles", bit))
         }
-        "realistic_damage" | "damage_lamps" | "damage_steering" => {
+        "realistic_damage" | "damage_lamps" | "damage_steering" | "damage_engine" => {
             Some((app.settings.set_damage(id, on), bit))
         }
         "mouse" => {

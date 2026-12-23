@@ -4089,6 +4089,8 @@
 "A blow close to a headlamp, an indicator or a tail lamp makes it flicker or go out until the bus is repaired": "En smäll nära en strålkastare, en blinkers eller ett bakljus får lampan att flimra eller slockna tills bussen är reparerad"
 "Steering damage": "Skador på styrningen"
 "A hard blow at the front makes the steering pull to one side, turn slower and less far, and jam when it is wrecked, until the bus is repaired": "Efter en hård smäll framtill drar styrningen åt ena sidan, svänger långsammare och mindre och låser sig när den är förstörd, tills bussen är reparerad"
+"Engine damage": "Motorskador"
+"A blow near the engine makes it smoke black, stumble and lose power, and give no drive once it is wrecked, until the bus is repaired": "En stöt nära motorn får den att ryka svart, hacka och tappa kraft, och den driver inte längre bussen när den är förstörd, tills bussen repareras"
 "Share my bus with other players": "Dela min buss med andra spelare"
 "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent": "Spelare på servern ser din buss som den är: dess filer skickas till servern, som skickar dem vidare. En buss med skyddade (betalda) modeller, eller där upphovspersonen lagt en noshare-fil i mappen, skickas aldrig"
 "Your bus is not sent to the other players ({why}): they see a stand-in in its place": "Din buss skickas inte till de andra spelarna ({why}): de ser en ersättare i dess ställe"

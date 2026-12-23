@@ -4642,6 +4642,8 @@
 "A blow close to a headlamp, an indicator or a tail lamp makes it flicker or go out until the bus is repaired": "Un choc près d'un phare, d'un clignotant ou d'un feu arrière le fait vaciller ou s'éteindre jusqu'à la réparation du bus"
 "Steering damage": "Direction abîmée"
 "A hard blow at the front makes the steering pull to one side, turn slower and less far, and jam when it is wrecked, until the bus is repaired": "Après un gros choc à l'avant, la direction tire d'un côté, tourne moins vite et moins loin, et se bloque une fois détruite, jusqu'à la réparation du bus"
+"Engine damage": "Dégâts moteur"
+"A blow near the engine makes it smoke black, stumble and lose power, and give no drive once it is wrecked, until the bus is repaired": "Un choc près du moteur le fait fumer noir, avoir des ratés et perdre de la puissance, et il n'entraîne plus le bus une fois détruit, jusqu'à la réparation du bus"
 "Share my bus with other players": "Partager mon bus avec les autres joueurs"
 "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent": "Les joueurs du serveur voient votre bus tel qu'il est : ses fichiers vont au serveur, qui les transmet. Un bus aux modèles protégés (payants), ou dont l'auteur a mis un fichier noshare dans son dossier, n'est jamais envoyé"
 "Your bus is not sent to the other players ({why}): they see a stand-in in its place": "Votre bus n'est pas envoyé aux autres joueurs ({why}) : ils voient un remplaçant à sa place"

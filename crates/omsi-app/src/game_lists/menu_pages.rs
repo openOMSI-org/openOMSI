@@ -16,7 +16,7 @@ fn fullscreen_resolution_row(file: &serde_json::Value) -> Option<(String, String
     .filter(|_| cfg!(target_os = "macos"))
 }
 
-fn collision_rows(app: &App) -> [Option<(String, String)>; 6] {
+fn collision_rows(app: &App) -> [Option<(String, String)>; 7] {
     let s = &app.settings;
     [
         switch_row(app, "coll_objects", "Collisions with objects", "Enables/disables collisions with objects such as buildings, streetlights, etc."),
@@ -24,6 +24,7 @@ fn collision_rows(app: &App) -> [Option<(String, String)>; 6] {
         switch_row(app, "realistic_damage", "Realistic damage", "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2"),
         switch_row(app, "damage_lamps", "Lamps that fail", "A blow close to a headlamp, an indicator or a tail lamp makes it flicker or go out until the bus is repaired").filter(|_| s.realistic_damage),
         switch_row(app, "damage_steering", "Steering damage", "A hard blow at the front makes the steering pull to one side, turn slower and less far, and jam when it is wrecked, until the bus is repaired").filter(|_| s.realistic_damage),
+        switch_row(app, "damage_engine", "Engine damage", "A blow near the engine makes it smoke black, stumble and lose power, and give no drive once it is wrecked, until the bus is repaired").filter(|_| s.realistic_damage),
         switch_row(app, "collision_pedestrians", "Collisions with people", "Enables/disables knocking down people"),
     ]
 }

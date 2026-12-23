@@ -4666,6 +4666,8 @@
 "A blow close to a headlamp, an indicator or a tail lamp makes it flicker or go out until the bus is repaired": "前照灯、转向灯或尾灯附近受到撞击后会闪烁或熄灭，直到巴士修复"
 "Steering damage": "转向损坏"
 "A hard blow at the front makes the steering pull to one side, turn slower and less far, and jam when it is wrecked, until the bus is repaired": "车头受到猛烈撞击后，方向盘会偏向一侧，转动变慢且幅度变小，完全损毁时会卡死，直到巴士修复"
+"Engine damage": "发动机损坏"
+"A blow near the engine makes it smoke black, stumble and lose power, and give no drive once it is wrecked, until the bus is repaired": "发动机附近受到撞击后会冒黑烟、顿挫并失去动力，彻底损坏后不再驱动巴士，直到巴士修好"
 "Share my bus with other players": "与其他玩家共享我的巴士"
 "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent": "服务器上的玩家会看到你巴士的原样:它的文件会发送到服务器,由服务器转交给其他人。带有受保护(付费)模型的巴士,或作者在其文件夹中放了 noshare 文件的巴士,永远不会发送"
 "Your bus is not sent to the other players ({why}): they see a stand-in in its place": "你的巴士未发送给其他玩家({why}):他们会看到替代车辆"

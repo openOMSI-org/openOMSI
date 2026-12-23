@@ -364,6 +364,88 @@ fn an_engine_hit_runs_worse_and_smokes() {
 }
 
 #[test]
+fn a_damaged_engine_loses_its_power_now_and_then_and_bucks() {
+    let mut ty = bare_type();
+    Arc::get_mut(&mut ty).unwrap().def.damage.engine =
+        omsi_vehicle::EnginePlace::At([0.0, -5.2, 0.8]);
+    let mut v = VehicleInstance::new(ty, VehicleHost::new(Default::default()));
+    v.damage.engine = 0.7;
+    let full = v.engine_torque_factor();
+    let (mut without, mut kicks, mut longest, mut run) = (0, 0, 0, 0);
+    for _ in 0..6000 {
+        v.update_damage(0.02);
+        let weak = v.engine_torque_factor() < 0.2 * full;
+        without += weak as u32;
+        kicks += (!weak && v.damage.misfire > 0.0 && run > 0) as u32;
+        run = if v.damage.misfire > 0.0 { run + 1 } else { 0 };
+        longest = longest.max(run);
+    }
+    let share = without as f32 / 6000.0;
+    assert!((0.05..0.3).contains(&share), "without power {share}");
+    assert!((40..=100).contains(&longest), "{longest} frames of 20 ms");
+    assert!(kicks > 20, "{kicks}");
+    v.damage.engine = 0.2;
+    for _ in 0..100 {
+        v.update_damage(0.02);
+        assert_eq!(v.damage.misfire, 0.0, "a light knock only takes some drive");
+    }
+}
+
+#[test]
+fn the_engines_smoke_leaves_outside_the_body() {
+    let outlet = |y: f32| {
+        let mut ty = bare_type();
+        Arc::get_mut(&mut ty).unwrap().def.damage.engine =
+            omsi_vehicle::EnginePlace::At([-0.3, y, 0.6]);
+        let v = VehicleInstance::new(ty, VehicleHost::new(Default::default()));
+        v.smoke_outlet(v.engine_place().unwrap()).0
+    };
+    assert!(outlet(-3.0).y < -6.0, "3 m from the rear, as in the EN92");
+    assert!(outlet(4.0).y > 6.0);
+    assert!(outlet(0.0).x < -1.25, "under the floor: out at the side");
+}
+
+#[test]
+fn a_damaged_engine_blackens_its_exhaust_and_nothing_else() {
+    let mut ty = bare_type();
+    Arc::get_mut(&mut ty).unwrap().def.damage.engine =
+        omsi_vehicle::EnginePlace::At([0.0, -5.2, 0.8]);
+    let mut v = VehicleInstance::new(ty, VehicleHost::new(Default::default()));
+    let puff = |freq: &str| {
+        let white = || (PsValue::Const(0.7), PsValue::Const(0.0));
+        ParticleSystemDef {
+            freq: (PsValue::Var(freq.into()), PsValue::Const(0.0)),
+            life: (PsValue::Const(9.0), PsValue::Const(0.0)),
+            alpha_initial: (PsValue::Const(0.5), PsValue::Const(0.0)),
+            rgb: [white(), white(), white()],
+            ..Default::default()
+        }
+    };
+    let names = ["auspuff_freq", "Exhaust_freq", "tire_wet_freq"];
+    v.particles = crate::particles::ParticleSet::new(names.map(puff).to_vec(), 7);
+    let mut look = |engine: f32| {
+        v.damage.engine = engine;
+        for e in &mut v.particles.emitters {
+            e.particles.clear();
+        }
+        let one = |_: &str| 1.0;
+        v.particles.update(1.0, DVec3::ZERO, Mat4::IDENTITY, &one);
+        v.blacken_smoke();
+        [0, 1, 2].map(|i| {
+            let p = &v.particles.emitters[i].particles[0];
+            (p.color[0], p.alpha())
+        })
+    };
+    let sound = look(0.0);
+    assert_eq!(sound, [(0.7, 0.5); 3]);
+    let hurt = look(0.8);
+    for (color, alpha) in &hurt[..2] {
+        assert!(*color < 0.05 && *alpha > 1.0, "{color} {alpha}");
+    }
+    assert_eq!(hurt[2], sound[2], "the wheels' spray stays as it is");
+}
+
+#[test]
 fn without_a_known_engine_place_there_is_no_engine_damage() {
     let mut ty = bare_type();
     Arc::get_mut(&mut ty).unwrap().def.damage.engine = omsi_vehicle::EnginePlace::Auto;

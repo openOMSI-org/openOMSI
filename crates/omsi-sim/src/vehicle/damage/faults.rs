@@ -1,11 +1,13 @@
 //! What a blow leaves broken for the driver: lamps that flicker or go out, and a steering
 //! that pulls to one side, turns slowly and jams once wrecked. Each has its own setting
-//! under the realistic damage (`damage_lamps`, `damage_steering`).
+//! under the realistic damage (`damage_lamps`, `damage_steering`), as the engine has
+//! (`damage_engine`).
 
 use super::*;
 
 static LAMPS: AtomicBool = AtomicBool::new(true);
 static STEERING: AtomicBool = AtomicBool::new(true);
+static ENGINE: AtomicBool = AtomicBool::new(true);
 
 /// Turn the lamps' damage on or off for every vehicle. Off, broken lamps light again.
 pub fn set_lamp_damage(on: bool) {
@@ -15,6 +17,11 @@ pub fn set_lamp_damage(on: bool) {
 /// Turn the steering's damage on or off for every vehicle. Off, it steers as if sound.
 pub fn set_steering_damage(on: bool) {
     STEERING.store(on, Ordering::Relaxed);
+}
+
+/// Turn the engine's damage on or off for every vehicle. Off, it runs as if sound.
+pub fn set_engine_damage(on: bool) {
+    ENGINE.store(on, Ordering::Relaxed);
 }
 
 /// A lamp hurt this much flickers; at 1 it is out.
@@ -138,6 +145,15 @@ impl VehicleInstance {
         f.stands
     }
 
+    /// How hurt the engine runs (0 sound .. 1 wrecked): 0 with its damage switched off.
+    pub(super) fn engine_hurt(&self) -> f32 {
+        if self.damage_on() && ENGINE.load(Ordering::Relaxed) {
+            self.damage.engine
+        } else {
+            0.0
+        }
+    }
+
     /// What is left of the light of the vehicle's `k`-th `[light_enh_2]` (0..1).
     pub(in crate::vehicle) fn lamp_level(&self, k: usize) -> f32 {
         let f = &self.damage.faults;
@@ -160,7 +176,7 @@ impl VehicleInstance {
     }
 
     /// Whether any of the vehicle's lamps is broken or flickers.
-    pub fn lamps_hurt(&self) -> bool {
+    pub(super) fn lamps_hurt(&self) -> bool {
         !self.damage.faults.lamps.is_empty()
     }
 

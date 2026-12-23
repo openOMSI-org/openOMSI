@@ -3589,6 +3589,8 @@
 "A blow close to a headlamp, an indicator or a tail lamp makes it flicker or go out until the bus is repaired": "Удар поруч із фарою, поворотником або заднім ліхтарем змушує їх блимати або гаснути, доки автобус не відремонтують"
 "Steering damage": "Пошкодження кермового керування"
 "A hard blow at the front makes the steering pull to one side, turn slower and less far, and jam when it is wrecked, until the bus is repaired": "Після сильного удару спереду кермо тягне вбік, воно повертається повільніше й на менший кут, а після повного руйнування заклинює, доки автобус не відремонтують"
+"Engine damage": "Пошкодження двигуна"
+"A blow near the engine makes it smoke black, stumble and lose power, and give no drive once it is wrecked, until the bus is repaired": "Після удару поруч із двигуном він димить чорним, працює з перебоями і втрачає потужність, а зруйнований більше не тягне автобус, доки автобус не відремонтують"
 "Share my bus with other players": "Ділитися моїм автобусом з іншими гравцями"
 "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent": "Гравці на сервері бачать ваш автобус таким, який він є: його файли надсилаються на сервер, який передає їх далі. Автобус із захищеними (платними) моделями або з файлом noshare від автора в теці не надсилається ніколи"
 "Your bus is not sent to the other players ({why}): they see a stand-in in its place": "Ваш автобус не надіслано іншим гравцям ({why}): вони бачать на його місці заміну"

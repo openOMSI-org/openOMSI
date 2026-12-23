@@ -3664,6 +3664,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
         ("realistic_damage", json!(true)),
         ("damage_lamps", json!(true)),
         ("damage_steering", json!(true)),
+        ("damage_engine", json!(true)),
         ("head_movement", json!(true)),
         ("driverview_smooth", json!(true)),
         ("hands_in_cab", json!(false)),
@@ -4033,8 +4034,6 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "collision_objects"
             | "collision_pedestrians"
             | "realistic_damage"
-            | "damage_lamps"
-            | "damage_steering"
             | "head_movement"
             | "driverview_smooth"
             | "hands_in_cab"
@@ -4042,6 +4041,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "driver_like_omsi"
             | "alt_view"
             | "precision_zoom" => v[&k] = json!(b(val)),
+            x if x.starts_with("damage_") => v[&k] = json!(b(val)),
             "maintenance" | "ai_unsched_factor" | "ai_reaction" | "ai_honk_factor"
             | "ai_max_scheduled" | "standing_chance" => {
                 v[&k] = json!(

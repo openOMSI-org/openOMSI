@@ -17,7 +17,7 @@ use omsi_vehicle::GlassKind;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 mod faults;
-pub use faults::{set_lamp_damage, set_steering_damage};
+pub use faults::{set_engine_damage, set_lamp_damage, set_steering_damage};
 
 static REALISTIC: AtomicBool = AtomicBool::new(true);
 
@@ -126,6 +126,12 @@ pub struct DamageState {
     /// [`DAMAGE_VARS`]); every vehicle runs this each frame, and by name it was a dozen
     /// hash look-ups a car.
     vars: Option<(usize, [Option<omsi_script::VarId>; DAMAGE_VARS.len()])>,
+}
+
+/// How black an engine this damaged smokes (0..1): wholly well before it gives up, so that
+/// the bus still drives and trails it.
+fn burnt(engine: f32) -> f32 {
+    ((engine - 0.25) / 0.35).clamp(0.0, 1.0)
 }
 
 /// The scripts' damage variables, lower case, in the order `update_damage` uses them.
@@ -696,10 +702,10 @@ impl VehicleInstance {
     /// sound, less and less as it is hit, nothing once wrecked, and a stumble now and then
     /// when it misfires.
     pub fn engine_torque_factor(&self) -> f32 {
-        if !self.damage_on() || self.damage.engine <= 0.0 {
+        let h = self.engine_hurt();
+        if h <= 0.0 {
             return 1.0;
         }
-        let h = self.damage.engine;
         if h >= 0.98 {
             return 0.0;
         }
@@ -709,8 +715,10 @@ impl VehicleInstance {
             0.95 - (h - 0.2) * 1.05
         };
         let base = base.clamp(0.0, 1.0);
-        if self.damage.misfire > 0.0 {
-            base * 0.25
+        // (a long one bucks: the drive cuts in and out until the last of it)
+        let left = self.damage.misfire;
+        if left > 0.0 && (left < 0.3 || (left * 3.0).fract() > 0.4) {
+            base * 0.1
         } else {
             base
         }
@@ -723,21 +731,21 @@ impl VehicleInstance {
     }
 
     fn update_engine_damage(&mut self, dt: f32) {
-        let h = if self.damage_on() {
-            self.damage.engine
-        } else {
-            0.0
-        };
+        let h = self.engine_hurt();
         let running = self.engine_running();
-        // misfires
-        if h > 0.45 && running {
+        // misfires: mostly a stumble, now and then a second or two without power
+        if h > 0.3 && running {
             self.damage.misfire = (self.damage.misfire - dt).max(0.0);
             self.damage.misfire_wait -= dt;
             if self.damage.misfire_wait <= 0.0 {
                 let r = self.damage.rand();
-                self.damage.misfire = 0.08 + 0.17 * r;
+                self.damage.misfire = if r < 0.3 {
+                    0.8 + 4.0 * r
+                } else {
+                    0.1 + 0.2 * r
+                };
                 let r = self.damage.rand();
-                self.damage.misfire_wait = (0.3 + 2.7 * r) * (1.4 - h);
+                self.damage.misfire_wait = self.damage.misfire + (0.5 + 4.0 * r) * (1.5 - h);
             }
         } else {
             self.damage.misfire = 0.0;
@@ -756,12 +764,12 @@ impl VehicleInstance {
                 let i = self.particles.push(ParticleSystemDef {
                     pos: pos.to_array(),
                     dir: dir.to_array(),
-                    velocity: (PsValue::Const(0.9), PsValue::Const(0.4)),
-                    life: (PsValue::Const(3.5), PsValue::Const(1.0)),
+                    velocity: (PsValue::Const(1.4), PsValue::Const(0.4)),
+                    life: (PsValue::Const(5.0), PsValue::Const(1.0)),
                     brake: (PsValue::Const(0.97), PsValue::Const(0.01)),
-                    gravity: (PsValue::Const(-0.06), PsValue::Const(0.02)),
-                    size_start: (PsValue::Const(0.3), PsValue::Const(0.1)),
-                    size_grow: (PsValue::Const(0.75), PsValue::Const(0.25)),
+                    gravity: (PsValue::Const(-0.09), PsValue::Const(0.02)),
+                    size_start: (PsValue::Const(0.6), PsValue::Const(0.1)),
+                    size_grow: (PsValue::Const(1.0), PsValue::Const(0.25)),
                     calc_dist: 400.0,
                     ..Default::default()
                 });
@@ -773,24 +781,48 @@ impl VehicleInstance {
         let freq = if h <= 0.25 {
             0.0
         } else {
-            (2.0 + 14.0 * k) * if running { 1.0 } else { 0.35 }
+            let puff = if self.damage.misfire > 0.0 { 1.5 } else { 1.0 };
+            (2.0 + 16.0 * k) * if running { puff } else { 0.35 }
         };
-        // light grey wisps (oil on the hot exhaust) going to thick black smoke
-        let grey = 0.62 - 0.54 * k;
+        // grey wisps (oil on the hot exhaust) going to thick black smoke
+        let burnt = burnt(h);
+        let grey = 0.4 - 0.38 * burnt;
         let def = &mut self.particles.emitters[index].def;
         def.freq = (PsValue::Const(freq), PsValue::Const(0.0));
         def.rgb = [
-            (PsValue::Const(grey), PsValue::Const(0.03)),
-            (PsValue::Const(grey), PsValue::Const(0.03)),
-            (PsValue::Const(grey * 0.97), PsValue::Const(0.03)),
+            (PsValue::Const(grey), PsValue::Const(0.0)),
+            (PsValue::Const(grey), PsValue::Const(0.0)),
+            (PsValue::Const(grey * 0.97), PsValue::Const(0.0)),
         ];
-        def.alpha_initial = (PsValue::Const(0.3 + 0.45 * k), PsValue::Const(0.08));
+        def.alpha_initial = (PsValue::Const(0.3 + 0.7 * burnt), PsValue::Const(0.08));
         def.alpha_final = (PsValue::Const(0.0), PsValue::Const(0.0));
     }
 
+    /// A damaged engine's puffs of this frame are thicker, and its exhaust's black.
+    pub(super) fn blacken_smoke(&mut self) {
+        let burnt = burnt(self.engine_hurt());
+        if burnt <= 0.0 {
+            return;
+        }
+        let own = self.damage.smoke;
+        for (i, e) in self.particles.emitters.iter_mut().enumerate() {
+            let exhaust = crate::particles::is_exhaust(&e.def);
+            if !exhaust && Some(i) != own {
+                continue;
+            }
+            for p in e.particles.iter_mut().filter(|p| p.age == 0.0) {
+                if exhaust {
+                    p.color = p.color.map(|c| c + (0.03 - c) * burnt);
+                }
+                let thick = if exhaust { 2.5 } else { 3.5 };
+                p.dense = 1.0 + thick * burnt;
+            }
+        }
+    }
+
     /// Where a damaged engine's smoke leaves the body: the file's `[damage_smoke]`, else
-    /// out of the end of the body an engine sits near (its hatch, its grille), else from
-    /// under the floor over it.
+    /// out of the end whose third of the body the engine is in (its hatch, its grille),
+    /// else from under the side. Always outside: the body would hide it.
     fn smoke_outlet(&self, engine: Vec3) -> (Vec3, Vec3) {
         if let Some(p) = self.ty.def.damage.smoke {
             return (Vec3::from(p), Vec3::Z);
@@ -798,20 +830,22 @@ impl VehicleInstance {
         let bb = self.damage_box();
         let (front, rear) = (bb[4] + bb[1] * 0.5, bb[4] - bb[1] * 0.5);
         let bottom = bb[5] - bb[2] * 0.5;
-        if rear + 1.8 > engine.y {
+        let third = bb[1] / 3.0;
+        if engine.y < rear + third {
             (
-                Vec3::new(engine.x, rear + 0.1, engine.z),
+                Vec3::new(engine.x, rear - 0.05, engine.z),
                 Vec3::new(0.0, -0.35, 1.0).normalize(),
             )
-        } else if front - 1.8 < engine.y {
+        } else if engine.y > front - third {
             (
-                Vec3::new(engine.x, front - 0.1, engine.z),
+                Vec3::new(engine.x, front + 0.05, engine.z),
                 Vec3::new(0.0, 0.35, 1.0).normalize(),
             )
         } else {
+            let side = if engine.x < 0.0 { -1.0 } else { 1.0 };
             (
-                Vec3::new(engine.x, engine.y, bottom + 0.15),
-                Vec3::new(0.3, 0.0, -0.2).normalize(),
+                Vec3::new(bb[3] + side * (bb[0] * 0.5 + 0.05), engine.y, bottom + 0.15),
+                Vec3::new(side * 0.35, 0.0, 1.0).normalize(),
             )
         }
     }

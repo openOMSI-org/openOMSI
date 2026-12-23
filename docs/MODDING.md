@@ -324,9 +324,10 @@ scripts (`coll_energy`, `{trigger:collision}`) run the same way either way.
   openOMSI takes a pane named like a windscreen, or one facing forward at the front, for a
   windscreen, and any other pane for tempered glass.
 - **Engine.** Where the engine's place is known, a blow near it damages it. A damaged engine
-  gives less drive, misfires now and then and smokes out of the engine bay, light grey at
-  first, then thick and black. A wrecked engine gives no drive at all. Braking with the engine
-  is left as it is.
+  gives less drive, stumbles, loses its power for a second or two now and then, and smokes out of the engine bay, grey at first,
+  then thick and black, and so does its exhaust (a `[smoke]` whose rate is an `auspuff...` or
+  `exhaust...` variable). A wrecked engine gives no drive at all. Braking with the engine
+  is left as it is. Off with **Engine damage**.
 - **Lamps.** A `[light_enh_2]` lamp of the vehicle's own model that stands close to a blow
   flickers, and goes out after a harder one; the scripts' variables stay as they are. The beam of
   a headlamp goes out with its lamp. Lamps at the driver's place, a coupled part's, those of a
@@ -363,7 +364,7 @@ A vehicle works without any of them. OMSI 2 skips them.
 | `[damage_engine]` + x, y, z | `.bus`, `.ovh` | Where the engine is, in the vehicle's frame (x right, y forward, z up, metres). |
 | `[damage_engine_none]` | `.bus`, `.ovh` | No engine to damage. |
 | `[damage_engine_toughness]` + a number | `.bus`, `.ovh` | `2`: the engine takes half the damage from the same blow. The default is `1`. |
-| `[damage_smoke]` + x, y, z | `.bus`, `.ovh` | Where a damaged engine's smoke leaves the body. Without it, the smoke comes out of the end of the body the engine sits near, or from under the floor. |
+| `[damage_smoke]` + x, y, z | `.bus`, `.ovh` | Where a damaged engine's smoke leaves the body. Without it, the smoke comes out of the end of the body whose third the engine is in, or from under the side. |
 
 A mesh is named by its file (`Fenster_vorne.o3d`; the folder is optional) or its
 `[mesh_ident]`. For example:

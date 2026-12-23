@@ -330,6 +330,7 @@ impl VehicleInstance {
             for (t, set) in self.trailers.iter_mut().zip(parts) {
                 t.particles = set;
             }
+            self.blacken_smoke();
         }
     }
 

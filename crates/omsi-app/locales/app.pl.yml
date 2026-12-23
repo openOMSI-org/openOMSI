@@ -3748,6 +3748,8 @@
 "A blow close to a headlamp, an indicator or a tail lamp makes it flicker or go out until the bus is repaired": "Uderzenie blisko reflektora, kierunkowskazu lub tylnej lampy sprawia, że migocze lub gaśnie do czasu naprawy autobusu"
 "Steering damage": "Uszkodzenia układu kierowniczego"
 "A hard blow at the front makes the steering pull to one side, turn slower and less far, and jam when it is wrecked, until the bus is repaired": "Po silnym uderzeniu z przodu kierownica ściąga na bok, obraca się wolniej i w mniejszym zakresie, a po zniszczeniu blokuje się do czasu naprawy autobusu"
+"Engine damage": "Uszkodzenia silnika"
+"A blow near the engine makes it smoke black, stumble and lose power, and give no drive once it is wrecked, until the bus is repaired": "Uderzenie blisko silnika sprawia, że dymi on na czarno, przerywa i traci moc, a zniszczony nie napędza już autobusu, aż do naprawy autobusu"
 "Share my bus with other players": "Udostępniaj mój autobus innym graczom"
 "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent": "Gracze na serwerze widzą twój autobus takim, jaki jest: jego pliki trafiają na serwer, który przekazuje je dalej. Autobus z chronionymi (płatnymi) modelami lub z plikiem noshare od autora w folderze nigdy nie jest wysyłany"
 "Your bus is not sent to the other players ({why}): they see a stand-in in its place": "Twój autobus nie został wysłany innym graczom ({why}): widzą w jego miejscu zastępstwo"
