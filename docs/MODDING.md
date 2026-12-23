@@ -317,7 +317,7 @@ scripts (`coll_energy`, `{trigger:collision}`) run the same way either way.
   paint, as long as the slide went on: a scuffed band with bare metal and gouged paint in it.
   It follows the curve of the body. Each scratch also carries a dark rub mark, 20 to 40 cm
   long, of a random size and place. A light knock without a slide leaves such a mark on the
-  spot.
+  spot. Wheels (meshes turned by `Wheel_Rotation_*`) take none.
 - **Glass.** A windscreen is laminated: it cracks in a web round a crushed spot and stays in
   its frame. A side or rear window is tempered: it crumbles into small cubes over the whole
   pane, and most of the time it falls out a moment later, its crumbs dropping to the road.

@@ -451,6 +451,40 @@ fn a_small_knock_rubs_the_paint_where_it_hit() {
 }
 
 #[test]
+fn a_rub_beside_a_wheel_marks_the_body_and_not_the_wheel() {
+    let mut ty = bare_type();
+    let t = Arc::get_mut(&mut ty).unwrap();
+    add_mesh(
+        t,
+        "body.o3d",
+        Vec3::new(-1.2, -6.0, 0.3),
+        Vec3::new(1.2, 6.0, 3.0),
+    );
+    add_mesh(
+        t,
+        "wheel.o3d",
+        Vec3::new(0.9, 2.5, 0.0),
+        Vec3::new(1.2, 3.5, 1.0),
+    );
+    t.model.meshes[1].animations.push(omsi_model::Animation {
+        variable: "Wheel_Rotation_0_R".into(),
+        ..Default::default()
+    });
+    let mut v = VehicleInstance::new(ty, VehicleHost::new(Default::default()));
+    let side = Vec3::new(1.2, 3.0, 0.6);
+    v.take_hit(side, Vec3::NEG_X, 0.6, 2_000.0, Vec3::ZERO);
+    let marked: Vec<usize> = v
+        .take_body_marks()
+        .iter()
+        .filter_map(|m| match m {
+            BodyMark::Scratch(s) => Some(s.mesh),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(marked, [0]);
+}
+
+#[test]
 fn impact_with_a_fixed_object_breaks_only_the_nearby_window() {
     let mut ty = coupling_test_type(None);
     let ty_mut = Arc::get_mut(&mut ty).unwrap();

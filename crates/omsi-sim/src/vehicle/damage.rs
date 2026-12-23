@@ -482,6 +482,7 @@ impl VehicleInstance {
             .filter(|&i| {
                 self.ty.meshes[i].skin.is_empty()
                     && !is_shadow_mesh(&self.ty, i)
+                    && !is_wheel(&self.ty, i)
                     && !self.is_glass(i)
             })
             .filter_map(|i| {
@@ -981,6 +982,16 @@ impl VehicleInstance {
     pub fn take_body_marks(&mut self) -> Vec<BodyMark> {
         std::mem::take(&mut self.marks).into()
     }
+}
+
+// (a wheel is one mesh, tyre and rim: a mark would run across both)
+fn is_wheel(ty: &VehicleType, mesh: usize) -> bool {
+    let def = &ty.model.meshes[ty.meshes[mesh].def_index];
+    def.animations.iter().any(|a| {
+        a.variable
+            .to_ascii_lowercase()
+            .starts_with("wheel_rotation_")
+    })
 }
 
 pub(super) fn is_glass_mesh(ty: &VehicleType, mesh: &VehicleMesh) -> bool {
