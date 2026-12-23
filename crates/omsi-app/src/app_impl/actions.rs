@@ -241,6 +241,7 @@ impl App {
             "open_menu" => self.toggle_game_menu(),
             "screenshot" => self.take_screenshot(),
             "flashlight" => self.toggle_flashlight(),
+            "wave" => self.wave_to_drivers(),
             "headlight_flash" => self.tap_headlight_flash(),
             "cruise_control" => self.toggle_cruise(),
             "clean_screen" => self.toggle_clean_screen(),
@@ -722,11 +723,12 @@ impl App {
             self.service_msg = Some(("A LAN session cannot be paused".into(), 3.0));
             return;
         }
-        self.paused = !self.paused;
+        // (the world stands still behind the game menu, and closing it gives back the state
+        // it was opened in: P set the traffic going behind the open menu, #5027)
         if self.menus.game_menu.is_some() {
-            // Keep the state a menu close should restore in step with P.
-            self.menus.menu_prev_pause = self.paused;
+            return;
         }
+        self.paused = !self.paused;
     }
 
     /// OMSI's `screenshot`: the picture into the content folder's `Screenshots`, named by the

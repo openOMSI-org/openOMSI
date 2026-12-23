@@ -209,6 +209,12 @@ How it works in play:
 
 A player on foot can ride in another player's bus. To ask for a door, stand within 3.2 m of an entry point outside a bus (or an exit point inside the bus you ride) and press `Ctrl+Alt+S`. The request goes to the bus's owner, or to the host for an AI bus. The key is **Passenger: request entry / exit** in **Controls**.
 
+### Encryption
+
+Positions, chat and voice are encrypted between each player and the host, whichever way the connection goes: the data with ChaCha20-Poly1305, after an X25519 agreement that the host signs with Ed25519. The host can read them: its game runs the session. [The relay's page](RELAY.md#how-a-session-is-encrypted) says how it works and where its limits are.
+
+A game without this encryption cannot join, and is told to update.
+
 ### The host's mods
 
 What the host's session uses beyond the OMSI 2 folder itself is offered to joining players: its map, bus, objects, splines, AI vehicles and people from the content folder or archives.
@@ -268,6 +274,7 @@ Over the internet, no VPN and no port forwarding is needed:
 1. The host asks its router to forward the port (UPnP).
 2. Both games learn their public address (STUN) and meet through a public message relay that passes only the addresses (UDP hole punching).
 3. If that fails, the joining game uses the host's free Cloudflare quick tunnel. The game downloads `cloudflared` itself the first time it hosts. If the quick tunnel does not answer within about a minute, the host gets a backup address (`https://p-….openomsi.net`) instead.
+   With the environment variable `OMSI_RELAY=relay.openomsi.net:27000` the host uses openOMSI's own relay first, which carries the game's UDP datagrams, and Cloudflare only when the relay does not answer. This is a test for now. [What the relay does with your data](RELAY.md).
 
 If nothing answers within 10 seconds, the joining game gives up and says why that may be.
 

@@ -610,6 +610,7 @@ comparing the two.
 | `OMSI_NO_SURF` | flag | Every road as smooth as before (no surface texture) (A/B). |
 | `OMSI_NO_WHEEL_SLIP` | flag | Every wheel grips, as before wheels turned on their own (A/B). |
 | `OMSI_OLD_WORLD_GRID` | flag | Maps with world coordinates take the one tile size of 371.9 m (comparison). |
+| `OMSI_RELAY` | host:port | An openOMSI relay (`relay.openomsi.net:27000`): a hosted session is reached through it before a Cloudflare tunnel is tried. |
 | `OMSI_ROAD_CUT` | flag | Take the ground away under every road surface (Omsi.exe does not). |
 | `OMSI_TERRAIN_ALIGN` | flag | Align the terrain to the splines again at load (A/B; Omsi.exe does not). |
 | `OMSI_TUNNEL_URL` | URL; default: built-in | Base URL of the service that opens a backup tunnel when the quick tunnel does not answer. |

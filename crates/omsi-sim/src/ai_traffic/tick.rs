@@ -703,6 +703,7 @@ impl TrafficSim {
             merge_wait,
             park,
             make_way,
+            horn_room,
         } = self.steer_sideways(i, ts, &scene);
         let (way, light, yield_at) = self.right_of_way(i, ts, lead, reservations);
         self.speed_this_tick(i, &way, ts, lead, max_body);
@@ -713,7 +714,7 @@ impl TrafficSim {
             lead,
             light,
             yield_at,
-            [merge_wait, make_way],
+            [merge_wait, make_way, horn_room],
             keep_back,
         );
         let (stop_at, why) = self.service_and_park(i, ts, &way, kerb_swerve, park, stop_at, why);
@@ -1159,10 +1160,11 @@ impl TrafficSim {
         lead: LeadOf,
         light: Option<f32>,
         yield_at: Option<f32>,
-        [merge_wait, make_way]: [Option<f32>; 2],
+        [merge_wait, make_way, horn_room]: [Option<f32>; 3],
         keep_back: Option<f32>,
     ) -> (Option<f32>, (&'static str, f32)) {
         let (debug, dt) = (ts.debug, ts.dt);
+        let (light, yield_at, horn_room) = self.horn_room_hold(i, way, light, yield_at, horn_room);
         let for_people = if self.net.lanes[self.cars[i].state.lane].kind == LaneKind::Air {
             None
         } else {
@@ -1212,6 +1214,7 @@ impl TrafficSim {
             parked_wait,
             let_out,
             make_way,
+            horn_room,
         ]
         .into_iter()
         .flatten()
@@ -1226,6 +1229,7 @@ impl TrafficSim {
             ("pull_out", parked_wait),
             ("let_out", let_out),
             ("emergency", make_way),
+            ("horn_room", horn_room),
         ] {
             if let Some(v) = v {
                 if v < why.1 {

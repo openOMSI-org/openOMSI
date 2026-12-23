@@ -1433,9 +1433,10 @@ impl Mirror {
                 }
             }
             let (line, destination) = (&meta.line, &meta.destination);
-            if !line.is_empty() && destination.starts_with('#') && destination != "#-1" {
+            if names_a_destination(meta) {
                 let hof = mirror_hof(&mut m.hofs, world, &car.vehicle.ty, &meta.hof);
-                if let Some(k) = car.vehicle.ty.program.str_var("Linie") {
+                if let (false, Some(k)) = (line.is_empty(), car.vehicle.ty.program.str_var("Linie"))
+                {
                     car.vehicle.state.str_vars[k as usize] = line.clone();
                 }
                 show_car_destination(&mut car.vehicle, hof.as_deref(), line, destination);
@@ -1773,8 +1774,7 @@ fn mirror_hof(
         || crate::find_hof_named(named, world, ty),
     )
 }
-pub(crate) use display::car_meta;
-use display::show_car_destination;
+pub(crate) use display::{car_meta, names_a_destination, show_car_destination};
 
 mod context;
 mod lifecycle;

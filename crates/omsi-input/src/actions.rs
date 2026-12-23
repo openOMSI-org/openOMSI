@@ -12,6 +12,7 @@ pub fn is_game_action(name: &str) -> bool {
                 | "screenshot"
                 | "photo_mode"
                 | "flashlight"
+                | "wave"
                 | "headlight_flash"
                 | "cruise_control"
                 | "clean_screen"
