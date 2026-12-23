@@ -144,6 +144,11 @@ impl PeopleSim {
             under_bus: hashbrown::HashSet::new(),
             stop_request: false,
             ai_stop_requests: Vec::new(),
+            pram_request: false,
+            ai_pram_requests: Vec::new(),
+            ramp_request: Vec::new(),
+            ai_ramp_requests: Vec::new(),
+            tip_up_held: HashMap::new(),
             tickets_sold: 0,
             ticket_cash: 0.0,
             sales: Vec::new(),
@@ -201,6 +206,7 @@ impl PeopleSim {
             hail_requests_only: false,
             stops_anyway: HashMap::new(),
             duty_stops_anyway: None,
+            belongings: false,
             visual_full_bus_reaction: false,
             bad_driving: true,
             sign_only: false,
@@ -484,7 +490,26 @@ impl PeopleSim {
             .iter()
             .map(|(p, t)| (p.to_path_buf(), *t))
             .collect();
-        let cabin = Cabin::load_train(&parts).map(Arc::new);
+        let cabin = Cabin::load_train(&parts).map(|mut cabin| {
+            // the vocabulary the bus already speaks, and recognition of a
+            // complete system where nothing is declared (once: cached here)
+            let types: Vec<&crate::VehicleType> = std::iter::once(&*v.ty)
+                .chain(v.trailers.iter().map(|t| &*t.ty))
+                .collect();
+            let signals = super::access_signals::detect(&types);
+            let declared =
+                super::cabin::declared_accessible(types.iter().map(|ty| &ty.def.accessible));
+            let ramp_declared = types.iter().any(|ty| ty.def.accessible_ramp.is_some());
+            let name =
+                v.ty.def
+                    .path
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned();
+            cabin.apply_access_signals(signals, declared, ramp_declared, &name);
+            Arc::new(cabin)
+        });
         if let Some(c) = cabin.as_ref().filter(|c| c.parts.len() > 1) {
             log::info!(
                 "passenger cabin of {}: {} sections joined ({} places, {} entries, {} exits, {} path points)",
@@ -665,6 +690,8 @@ impl PeopleSim {
         let age = ty.def.age.map(|a| a as f32).unwrap_or(40.0);
         let id = self.next_id;
         self.next_id += 1;
+        let carry = self.pick_carry(id, &ty, age);
+        let pace = pace * carry.pace();
         // (the meshes and instances come when the view catches up: `view_sync::apply_people`)
         self.bodies.ops.push(BodyOp::Spawn {
             id,
@@ -715,6 +742,7 @@ impl PeopleSim {
             why: "",
             puppet: None,
             remote: false,
+            carry,
         });
         Some(self.people.len() - 1)
     }
@@ -999,11 +1027,82 @@ impl PeopleSim {
                 self.free_seat(id, k);
                 break;
             };
+            let mut k = k;
+            if self.people[i].carry == Carry::Wheelchair && !cabin.accessible {
+                // a wheelchair user is never put aboard a bus that does not declare
+                // itself accessible, however they came to be seeded in it
+                self.people[i].carry = Carry::None;
+            } else if self.people[i].carry == Carry::Wheelchair && cabin.has_bay() {
+                // a declared bay is the wheelchair user's place, and the only one: no
+                // bay free, they ride without the wheelchair, as with no room by a door
+                match self.reserve_bay(id, &cabin.seats, &off) {
+                    Some(bay) => {
+                        self.free_seat(id, k);
+                        k = bay;
+                        if let Some(p) = self.pax_mut(i) {
+                            p.seat = Some(k);
+                            p.access_phase = AccessPhase::Riding;
+                        }
+                    }
+                    None => self.people[i].carry = Carry::None,
+                }
+            } else if self.people[i].carry == Carry::Pram && cabin.has_bay() {
+                // a pram seeded aboard rides in the bay where one is declared, as
+                // boarding does; no bay free, the standing place by a door, and
+                // neither free, they ride without the pram
+                match self
+                    .reserve_bay(id, &cabin.seats, &off)
+                    .or_else(|| self.reserve_room(Carry::Pram, id, &cabin.seats, &off, &cabin))
+                {
+                    Some(by_door) => {
+                        self.free_seat(id, k);
+                        k = by_door;
+                        if let Some(p) = self.pax_mut(i) {
+                            p.seat = Some(k);
+                        }
+                    }
+                    None => self.people[i].carry = Carry::None,
+                }
+            } else if self.people[i].carry == Carry::Rollator && !cabin.seats[k].seated {
+                // a rollator user sits with it folded away where a seat is free,
+                // rather than stand in the aisle with it; never the bay
+                if let Some(sit) = self.reserve_sitting(id, &cabin.seats, &off) {
+                    if cabin.seats[sit].seated {
+                        self.free_seat(id, k);
+                        k = sit;
+                        if let Some(p) = self.pax_mut(i) {
+                            p.seat = Some(k);
+                        }
+                    } else {
+                        self.free_seat(id, sit);
+                    }
+                }
+            } else if self.people[i].carry.needs_space() && cabin.seats[k].seated {
+                // a pram or a wheelchair stands by a door; no such place free, they have neither
+                match self.reserve_room(self.people[i].carry, id, &cabin.seats, &off, &cabin) {
+                    Some(by_door) => {
+                        self.free_seat(id, k);
+                        k = by_door;
+                        if let Some(p) = self.pax_mut(i) {
+                            p.seat = Some(k);
+                        }
+                    }
+                    None => self.people[i].carry = Carry::None,
+                }
+            }
             let s = cabin.seats[k].clone();
-            let seatheight = self.people[i].ty.def.seat_height;
+            let (seatheight, carry) = (self.people[i].ty.def.seat_height, self.people[i].carry);
             if let Some(p) = self.pax_mut(i) {
                 p.task = Task::SittingInBus;
                 p.st = 0;
+                // seeded aboard a wheelchair or pram user: out by the
+                // accessible door, as if they had boarded by it
+                if carry == Carry::Wheelchair || (carry == Carry::Pram && s.wheelchair) {
+                    p.access_door_point = cabin.accessible_door_point(Some(k));
+                    if carry == Carry::Wheelchair {
+                        p.access_phase = AccessPhase::Riding;
+                    }
+                }
                 if s.seated {
                     p.seat_h = s.height;
                     p.pos = (s.pos - Vec3::Z * seatheight).as_dvec3();
@@ -1011,7 +1110,7 @@ impl PeopleSim {
                 } else {
                     p.pos = s.pos.as_dvec3();
                 }
-                p.yaw = (s.rot as f64).to_radians();
+                p.yaw = super::belongings::riding_yaw(carry, &s, &cabin);
             }
             self.people[i].place = Place::Bus(id, s.pos);
         }

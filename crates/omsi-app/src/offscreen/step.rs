@@ -666,6 +666,34 @@ impl Offscreen<'_> {
                 })
             })
             .unwrap_or(0.0);
+        // `drive_doors_at=S`: every door key pressed once at S (the doors opened at a stop);
+        // `drive_doors_switch=T`: a trigger a second before, as the stop brake (`bus_dooraft`)
+        // that the SD200's and the NL202's doors wait for
+        let setvar = |key: &str| {
+            args.setvar.as_ref().and_then(|s| {
+                s.split(',')
+                    .find_map(|kv| kv.strip_prefix(key).map(str::to_string))
+            })
+        };
+        if let Some(at) = setvar("drive_doors_at=").and_then(|v| v.parse::<f32>().ok()) {
+            let now = |at: f32| t_s >= at && t_s - dt < at;
+            let mut keys = Vec::new();
+            if now(at - 1.0) {
+                keys.extend(setvar("drive_doors_switch="));
+            }
+            if now(at) {
+                let switch = setvar("drive_doors_switch=");
+                keys.extend(
+                    omsi_sim::door_keys::door_keys(&player.vehicle.ty.clone())
+                        .concat()
+                        .into_iter()
+                        .filter(|k| Some(k) != switch.as_ref()),
+                );
+            }
+            for name in keys {
+                player.vehicle.trigger(&name);
+            }
+        }
         let braking = t_s >= brake_at || t_s < brake_until;
         let throttle = if braking || t_s < throttle_from {
             0.0
@@ -1066,6 +1094,16 @@ impl Offscreen<'_> {
             if std::mem::take(&mut h.stop_request) {
                 if let Some(p) = player.as_mut() {
                     p.vehicle.trigger("int_haltewunsch");
+                }
+            }
+            if std::mem::take(&mut h.pram_request) {
+                if let Some(p) = player.as_mut() {
+                    p.vehicle.trigger(omsi_sim::people::belongings::PRAM_BUTTON);
+                }
+            }
+            for trigger in std::mem::take(&mut h.ramp_request) {
+                if let Some(p) = player.as_mut() {
+                    omsi_sim::people::access_signals::fire_access_trigger(&mut p.vehicle, &trigger);
                 }
             }
         }

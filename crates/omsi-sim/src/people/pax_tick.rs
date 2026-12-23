@@ -54,6 +54,7 @@ impl PeopleSim {
             entry.fill(false);
             exit.fill(false);
         }
+        self.keep_tip_up_seats_folded(buses, bus_ix);
         self.check_ticket_inspection(buses, bus_ix, world, remove);
         // (`remove` as a mask, brought up to date with what was added to it before each
         // look: a search of the list per person was quadratic)
@@ -161,6 +162,10 @@ impl PeopleSim {
             if let BusId::Ai(id) = b {
                 let (entry_busy, exit_busy) = self.pax_busy.get(b).cloned().unwrap_or_default();
                 let places = self.pax_places.get(b).cloned().unwrap_or_default();
+                let ramp_req = buses
+                    .iter()
+                    .find(|bn| bn.id == *b)
+                    .is_some_and(|bn| self.ramp_wanted(bn));
                 self.ai_requests.push((
                     *id,
                     DoorWants {
@@ -169,6 +174,7 @@ impl PeopleSim {
                         entry_busy,
                         exit_busy,
                         places,
+                        ramp_req,
                     },
                 ));
             }
@@ -332,6 +338,7 @@ impl PeopleSim {
         bus_ix: &HashMap<BusId, usize>,
     ) {
         let p0 = self.pax(i).unwrap().clone();
+        let carry_pace = self.people[i].carry.pace() as f32;
         let bn_in = p0.inside.and_then(|b| bus_ix.get(&b).map(|k| &buses[*k]));
         let bn_t = p0.bus.and_then(|b| bus_ix.get(&b).map(|k| &buses[*k]));
         // the path point walked to is the target
@@ -394,25 +401,37 @@ impl PeopleSim {
         let mut st = p0.st;
         let mut pt = p0.pt;
         let mut link = p0.link;
+        // a wheelchair user on their bay's `[wheelchair_path]` walks its points in
+        // order, not the routing tables': the way in the mod declared, clear of the
+        // seats and the cash desk
+        let mut access_step = p0.access_step;
+        let mut access_path = p0.access_path.clone();
         match st {
             5 => {
                 if p0.pt == p0.pt_target && dist <= 0.7 && p0.short {
                     st = 6;
                 } else if dist <= 0.1 {
-                    let next = match (p0.pt, p0.pt_target, bn_in) {
-                        (Some(a), Some(b), Some(bn)) => bn.cabin.route_next(a, b),
-                        _ => None,
-                    };
-                    match next {
-                        Some((n, l)) => {
-                            pt = Some(n);
-                            link = Some(l);
-                            if let Some(bn) = bn_in {
-                                step_pack = bn.cabin.link_pack.get(l).copied().flatten();
-                                room = bn.cabin.link_room.get(l).copied().unwrap_or(2.0);
+                    if let Some((&n, rest)) = access_path.split_first() {
+                        pt = Some(n);
+                        link = None;
+                        access_path = rest.to_vec();
+                        access_step += 1;
+                    } else {
+                        let next = match (p0.pt, p0.pt_target, bn_in) {
+                            (Some(a), Some(b), Some(bn)) => bn.cabin.route_next(a, b),
+                            _ => None,
+                        };
+                        match next {
+                            Some((n, l)) => {
+                                pt = Some(n);
+                                link = Some(l);
+                                if let Some(bn) = bn_in {
+                                    step_pack = bn.cabin.link_pack.get(l).copied().flatten();
+                                    room = bn.cabin.link_room.get(l).copied().unwrap_or(2.0);
+                                }
                             }
+                            None => st = 7,
                         }
-                        None => st = 7,
                     }
                 }
             }
@@ -450,12 +469,14 @@ impl PeopleSim {
                 f
             }
         };
+        let wheelchair = self.people[i].carry == Carry::Wheelchair;
         let p = self.pax_mut(i).unwrap();
         // Inside a bus, people going opposite ways along the aisle or the stairs stood face to
         // face for good (the whole upper deck of a double-decker on its way out, the people
         // coming up stopped on the stairs): held up for two seconds, they squeeze past for a
         // second and a half, as the people on the pavements do.
-        if p.inside.is_some() {
+        // (a wheelchair does not squeeze past anybody: it waits, and they make room)
+        if p.inside.is_some() && !wheelchair {
             if p.squeeze > 0.0 {
                 p.squeeze -= dt;
                 block = 0;
@@ -477,6 +498,8 @@ impl PeopleSim {
         p.st = st;
         p.pt = pt;
         p.link = link;
+        p.access_path = access_path;
+        p.access_step = access_step;
         p.room = room;
         p.step_pack = step_pack;
         p.clamp = false;
@@ -497,7 +520,16 @@ impl PeopleSim {
                 let h = d.truncate().length();
                 slope = if h > 0.0 { d.z / h } else { f64::INFINITY };
             }
-            p.speed_des = if block < 2 { p.walk_speed } else { 0.0 };
+            p.speed_des = if block < 2 {
+                p.walk_speed * carry_pace
+            } else {
+                0.0
+            };
+            // crossing the ramp or lift and the bus moved, or the door shut: stop
+            // where they are until it is safe again, never teleported on
+            if bn_in.is_some_and(|bn| crossing_held(p, bn)) {
+                p.speed_des = 0.0;
+            }
         } else if st == 3 || st == 7 {
             head_des = p.target_yaw;
         } else if st == 9 {
@@ -561,6 +593,7 @@ impl PeopleSim {
             };
         }
         p.pos += step;
+        follow_platform(p, bn_in);
         if p.inside.is_none() && p.pax_state != 2.0 && waiting_height.is_none() {
             if let Some(stop) = p.stop {
                 if let Some(s) = self.stops.get(&stop) {

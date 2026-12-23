@@ -218,6 +218,36 @@ pub struct Pax {
     /// Late for a bus pulling in to the stop: walking up to it, then hurrying for it (see
     /// `runners`).
     pub late: Option<Late>,
+    /// When they last pressed the pram button (`PeopleSim::press_pram_button`).
+    pub pram_pressed: f64,
+    /// The wheelchair boarding/alighting state (`access`): waiting for the ramp,
+    /// crossing on it, riding in the bay.
+    pub access_phase: AccessPhase,
+    /// Since when (`time`) they have waited for the ramp at a stop; none while the
+    /// bus is still coming in, so the wait only counts where it could be answered.
+    pub access_since: Option<f64>,
+    /// The door crossed by: an entry index while boarding, an exit index while
+    /// getting off (the entry index again where that door is no exit).
+    pub access_door: Option<usize>,
+    /// The path point of the door they boarded by, kept for the whole
+    /// ride: where they came in is where they get out, by the same system
+    /// and the same door in reverse, whatever other door opens or other
+    /// system stands ready during the trip.
+    pub access_door_point: Option<usize>,
+    /// The `[wheelchair_path]` points still to walk, in order (the bay's path boarding,
+    /// reversed getting off); empty on the ordinary path network.
+    pub access_path: Vec<usize>,
+    /// How many of the path's points have been walked to (the lift platform carries
+    /// them over the first two, `access`).
+    pub access_step: usize,
+    /// Where on the lift platform they stand, in the platform mesh's frame, taken as
+    /// they step onto it; the platform then carries them (`access`).
+    pub access_anchor: Option<Vec3>,
+    /// When they last asked for the ramp (`PeopleSim::press_ramp_button`).
+    pub ramp_pressed: f64,
+    /// They gave up waiting for the ramp to get off here: no new attempt until the
+    /// bus has driven on and stopped again.
+    pub access_hold: bool,
 }
 
 impl Pax {
@@ -295,6 +325,16 @@ impl Pax {
             bad_at: [0.0; 3],
             moved: 0.0,
             late: None,
+            pram_pressed: f64::NEG_INFINITY,
+            access_phase: AccessPhase::Idle,
+            access_since: None,
+            access_door: None,
+            access_door_point: None,
+            access_path: Vec::new(),
+            access_step: 0,
+            access_anchor: None,
+            ramp_pressed: f64::NEG_INFINITY,
+            access_hold: false,
         }
     }
 
@@ -960,6 +1000,13 @@ pub fn holds_bus(x: &Pax, bus: BusId) -> Option<Option<i64>> {
     }
     match x.task {
         Task::InBusToExit if x.inside == Some(bus) => Some(None),
+        // a wheelchair user crossing the ramp or lift into the bus: it waits for them
+        // as it does for somebody on the way out
+        Task::InBusToPlace
+            if x.inside == Some(bus) && x.access_phase == AccessPhase::CrossingBoard =>
+        {
+            Some(None)
+        }
         // (somebody late who has hurried for longer than a bus waits: not any more)
         Task::WalkingToBus => x.late.is_none_or(|l| l.holds()).then_some(x.stop),
         Task::ToBus | Task::WalkingToBusstop

@@ -68,6 +68,7 @@ pub(crate) fn setup(name: &str, trailer: Option<f32>) -> (PeopleSim, BusNow) {
         why: "",
         puppet: None,
         remote: false,
+        carry: Default::default(),
     });
     h.stops.insert(
         42,
@@ -105,6 +106,10 @@ pub(crate) fn setup(name: &str, trailer: Option<f32>) -> (PeopleSim, BusNow) {
         }),
         entry_open: vec![false; cabin.entries.len()],
         exit_open: vec![false; cabin.exits.len()],
+        ramp_ready: true,
+        ramp_doors_ready: Vec::new(),
+        ramp_anchor: None,
+        lift_at: None,
         cabin,
         pos: DVec3::ZERO,
         rot: Mat4::IDENTITY,

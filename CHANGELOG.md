@@ -69,6 +69,56 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   dragging the view and looking for the reset button. They work beside the held camera arrows:
   a tap chooses a camera, holding an arrow looks around
   ([#571](https://github.com/openOMSI-org/openOMSI/issues/571)).
+- **Passengers with luggage and mobility aids**: some people now carry shopping bags, a handbag, a
+  backpack, a briefcase or a suitcase, and a few walk with a cane or a rollator, push a pram or
+  ride a wheelchair, each in one of several colours. They walk slower and do not run for the bus.
+  A pram or a wheelchair waits standing at the stop, rides in a standing place by a door, and
+  presses the bus's pram button (`door_kinderwagenwunsch`) to get off. A wheelchair user only
+  boards an accessible bus: one whose mod declares it (`[accessible]` in the `.bus`
+  file, see Modding), or one whose ramp/lift system is complete and working already -
+  the stock MAN `ramplift.osc` chain, or a manual `cp_rampa_*` ramp that reports
+  itself open - which is recognised with no declaration, so the original buses need no
+  edit; an undeclared bus with anything less is let go and they wait for the next one,
+  and an explicit `[accessible] 0` always wins. On by default; the
+  setting sits with the other passenger options. A mod can now declare the whole boarding:
+  a wheelchair bay (`{wheelchair}` on a standing `[passpos]`, taken by nobody else, and the
+  only place a wheelchair user takes where one is declared), its dedicated way in and out
+  (`[wheelchair_path]` from the accessible door to the bay, walked reversed to get off, no
+  validator or cash desk on it), and a ramp or lift (`[accessible_ramp]` 1 or 2) the
+  passenger asks for with the mod's trigger and `PAX_Ramp_Req` and crosses only once the
+  script reports `PAX_Ramp_Ready`, the bus still and the door open - waiting in the bay to
+  get off, giving up after 45 seconds rather than crossing without it, and carried in
+  height and heading by a declared lift platform mesh, standing on the platform while
+  it travels and crossing only at its ends; the ramp door is kept clear of other
+  passengers during the crossing, and getting off is by that same door, never a nearer
+  stair door. An accessible bus declaring no bay
+  keeps the standing place by a door, as before. The ramp vocabulary existing mods already
+  speak is recognised beside the new contract: the stock MAN `ramplift_wunsch` trigger and
+  `ramp_pos` / `lift_pos_x`/`lift_pos_z`, the Brazilian manual ramp's `cp_rampa_open`, a
+  `*_pcd_request` request button fired with the ask, and `klappsitz*` tip-up seats folded
+  when the bay is reserved; a bus that looks accessible but has no complete system and
+  declares nothing earns a log warning suggesting `[accessible] 1`, and still takes no
+  wheelchair user until it does. On a bus carrying both a lift and a ramp (the stock
+  MAN: lift at the front door, ramp at the middle), the chosen system governs the
+  whole crossing - its door, its trigger and its own ready stages, boarding down at
+  the ground and alighting up at the floor with the passenger carried on the
+  platform between, flush where the ground stands at the floor - and the other
+  system is neither asked out nor believed; where a wheelchair user came in is
+  where they get out, by the same door and system in reverse. That door is the
+  whole doorway: on the stock MAN, whose front leaves have a button each and
+  whose lift stands between them, opening only the front leaf boards by the
+  lift just as opening both does.
+  Of the mobility aids a wheelchair is the most common (2% of adults, 3% of the
+  over-65s), then a pram (1% of adults), then a rollator (0.3% of adults, 2% of the
+  over-65s); a cane is as before. A pram rides in a declared wheelchair bay until a
+  wheelchair user needs it, then gives way to a standing place by a door (or a seat,
+  pram folded) while the wheelchair user takes the bay; with no bay declared a pram
+  keeps its standing place by a door. A rollator user sits with it folded away where a
+  seat is free and never takes the bay.
+  Extra prop models are drop-in: a `<piece>__<variant>.glb` dropped into
+  `~/.openomsi/props` (for example `wheelchair__esportiva.glb`) joins that piece's
+  rotation at the next start with no configuration, each person keeping the variant
+  their id picks; see *Passenger prop models* in Modding for the sizes and anchors.
 - **The Alt menu's route arrows tile switches both kinds of arrows**, and so does its key: the dynamic
   ones and the ones the map's author placed. It switched the dynamic ones only.
 - ***Driver sits as in OMSI 2* now gives the pose of OMSI 2**: the driver sits straight with the forearms

@@ -14,7 +14,7 @@ pub(crate) fn shared_defaults(v: &mut Value) {
 pub(crate) fn added_switch(key: &str) -> bool {
     matches!(
         key,
-        "ssao_cheap" | "share_my_bus" | "sun_glow" | "bench_log"
+        "ssao_cheap" | "share_my_bus" | "sun_glow" | "bench_log" | "pax_belongings"
     )
 }
 
@@ -46,6 +46,8 @@ fn voice_defaults(v: &mut Value) {
 
 // Keep independent opt-in defaults shared by desktop and phone settings.
 fn passenger_defaults(v: &mut Value) {
+    // bags, prams and mobility aids (#4836)
+    v["pax_belongings"] = json!(true);
     v["passenger_connections"] = json!(false);
     v["passenger_transfer_percent"] = json!(20.0);
     v["passenger_hailing"] = json!(false);

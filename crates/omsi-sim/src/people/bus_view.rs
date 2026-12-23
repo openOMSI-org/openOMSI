@@ -44,6 +44,14 @@ pub struct CabinView {
     /// Its entries' and exits' doors open (`PeopleSim::doors_open`).
     pub entry_open: Vec<bool>,
     pub exit_open: Vec<bool>,
+    /// Its ramp or lift ready to cross, and the lift platform's transform in the
+    /// cabin frame (`ramp_ready_of`, `ramp_anchor_of`).
+    pub ramp_ready: bool,
+    /// Each ramp's own ready where the bus has one at each side
+    /// (`ramp_doors_ready_of`): empty, the ramp's is `ramp_ready`.
+    pub ramp_doors_ready: Vec<bool>,
+    pub ramp_anchor: Option<Mat4>,
+    pub lift_at: Option<super::access_signals::LiftAt>,
     /// Its rear sections (`part_frames`) and the places switched off (`places_off`).
     pub trailers: Vec<PartFrame>,
     pub places_off: Vec<bool>,
@@ -58,6 +66,10 @@ impl PeopleSim {
             CabinView {
                 entry_open,
                 exit_open,
+                ramp_ready: ramp_ready_of(v, cabin),
+                ramp_doors_ready: ramp_doors_ready_of(v, cabin),
+                ramp_anchor: ramp_anchor_of(v, cabin),
+                lift_at: lift_at_of(v, cabin),
                 trailers: part_frames(v, cabin),
                 places_off: places_off(v, cabin),
             }

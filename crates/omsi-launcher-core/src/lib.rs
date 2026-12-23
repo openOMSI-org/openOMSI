@@ -5544,9 +5544,9 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         b("passenger_weight_fixed", false),
         f("passenger_weight_spread", 0.0).clamp(0.0, 50.0)
     ));
+    let (rides, carry) = (b("pax_short_rides_stand", false), b("pax_belongings", true));
     text.push_str(&format!(
-        "pax_short_rides_stand={}\n",
-        b("pax_short_rides_stand", false)
+        "pax_short_rides_stand={rides}\npax_belongings={carry}\n"
     ));
     let ed = entry_doors_setting(v.get("pax_entry_doors").and_then(|x| x.as_str()));
     text.push_str(&format!(

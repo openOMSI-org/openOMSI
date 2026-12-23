@@ -128,16 +128,17 @@ pub fn builtin_vars(root: &Path) -> Vec<String> {
         v.push(format!("PAX_Entry{a}_Busy"));
         v.push(format!("PAX_Exit{a}_Busy"));
     }
+    // the ramp or lift (openOMSI's): the engine asks `PAX_Ramp_Req`, the script
+    // answers `PAX_Ramp_Ready` - last, so no variable above moves
+    v.extend(["PAX_Ramp_Req".into(), "PAX_Ramp_Ready".into()]);
     v
 }
-
 pub fn has_program_varlist(root: &Path) -> bool {
     omsi_cfg::vfs::is_file(&omsi_cfg::resolve_path(
         root,
         "program/varlist_roadvehicle.txt",
     ))
 }
-
 pub fn builtin_str_vars(root: &Path) -> Vec<String> {
     match omsi_cfg::CfgFile::read(omsi_cfg::resolve_path(
         root,
@@ -160,7 +161,6 @@ pub fn builtin_str_vars(root: &Path) -> Vec<String> {
         ],
     }
 }
-
 /// A bone of a `[smoothskin]` mesh: the model mesh whose animation moves it (`[setbone]
 /// name id`, the id counting the meshes of the model's first level of detail - the GN92's and
 /// the O530G's joint dummies `Gelenk_A`-`D` are its first four) and the weights of the o3d

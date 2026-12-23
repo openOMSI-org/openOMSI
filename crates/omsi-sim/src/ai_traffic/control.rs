@@ -412,6 +412,21 @@ impl TrafficSim {
             c.vehicle.trigger("int_haltewunsch");
         }
     }
+
+    /// A rider of the timetable bus `id` with a pram or a wheelchair pressed the pram button.
+    pub fn request_pram(&mut self, id: u64) {
+        if let Some(c) = self.cars.iter_mut().find(|c| c.id == id) {
+            c.vehicle.trigger(crate::people::belongings::PRAM_BUTTON);
+        }
+    }
+
+    /// A wheelchair user of the timetable bus `id` asked for its ramp or lift: the
+    /// trigger the bus declares (`[accessible_ramp_trigger]`, `ramplift_wunsch`).
+    pub fn request_ramp(&mut self, id: u64, trigger: &str) {
+        if let Some(c) = self.cars.iter_mut().find(|c| c.id == id) {
+            crate::people::access_signals::fire_access_trigger(&mut c.vehicle, trigger);
+        }
+    }
 }
 
 pub(super) fn impact_zones(

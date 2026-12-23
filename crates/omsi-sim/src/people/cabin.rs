@@ -75,10 +75,345 @@ pub struct Seat {
     pub taken_var: Option<String>,
     /// The sections it lies in that people walk between (see `Cabin::groups`).
     pub group: usize,
+    /// A wheelchair bay (`{wheelchair}` on a standing `[passpos]`): a wheelchair
+    /// user's place - where the cabin declares any bay they take nothing else - and
+    /// a pram's until a wheelchair user needs it. Nobody else takes it.
+    pub wheelchair: bool,
+    /// A preferential seat: `{preferential}` on a seated `[passpos]` (see `reserve_place_as`).
+    pub preferential: bool,
+    /// The section of the cabin it is in (0 the front one, see `Cabin::parts`).
+    pub part: usize,
+}
+
+/// How a wheelchair gets into an accessible bus (`[accessible_ramp]` in the `.bus`
+/// file): level boarding, or the mod's own ramp or lift, which its script deploys and
+/// reports ready (`PAX_Ramp_Ready`) before anybody crosses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RampMode {
+    #[default]
+    StepFree,
+    Ramp,
+    Lift,
+}
+
+impl RampMode {
+    /// The `[accessible_ramp]` value: 1 a ramp, 2 a lift, 0 (and anything else, warned
+    /// about) step-free.
+    pub fn from_declared(v: i32) -> RampMode {
+        match v {
+            1 => RampMode::Ramp,
+            2 => RampMode::Lift,
+            0 => RampMode::StepFree,
+            other => {
+                log::warn!(
+                    "[accessible_ramp] {other}: not 0 (step-free), 1 (ramp) or 2 (lift); \
+                     taken as step-free"
+                );
+                RampMode::StepFree
+            }
+        }
+    }
+
+    /// Whether crossing waits for the script's `PAX_Ramp_Ready`.
+    pub fn needs_ready(self) -> bool {
+        self != RampMode::StepFree
+    }
+}
+
+/// A checked `[wheelchair_path]`: the path points from the accessible door to the bay
+/// it serves (`bay`, an index into `Cabin::seats`), and that door among the cabin's
+/// entries and exits (either may be absent where the mod declares the door in one list
+/// only; that direction then keeps its ordinary choice).
+#[derive(Debug, Clone)]
+pub struct WheelchairPath {
+    pub bay: usize,
+    pub points: Vec<usize>,
+    pub entry: Option<usize>,
+    pub exit: Option<usize>,
+}
+
+/// Whether a vehicle whose `.bus` file does not declare `[accessible]` counts as
+/// wheelchair-accessible on the declaration alone. Decided 2026-12-21: it does not -
+/// a wheelchair user lets such a bus go, unless its accessibility system is complete
+/// and working already (the stock `ramplift.osc` chain, a working manual ramp: see
+/// `access_signals`), which is recognised with no declaration. Flip this one line
+/// to change the default for undeclared vehicles with no complete system.
+pub const ACCESSIBLE_WHEN_UNDECLARED: bool = false;
+
+/// The `[accessible]` declaration of a train of sections as one word: any section
+/// declaring `1` makes it accessible, else any declaring `0` is the author's word,
+/// else nothing is declared.
+pub fn declared_accessible<'a>(declared: impl Iterator<Item = &'a Option<bool>>) -> Option<bool> {
+    let mut any_false = false;
+    for d in declared {
+        match d {
+            Some(true) => return Some(true),
+            Some(false) => any_false = true,
+            None => {}
+        }
+    }
+    any_false.then_some(false)
+}
+
+/// The accessibility of a train of sections from their `[accessible]` declarations: one
+/// section declaring itself accessible (the one with the accessible door and bay, on an
+/// articulated bus often the rear one) makes the bus accessible; sections declaring
+/// only `0`, or none declaring anything, follow `ACCESSIBLE_WHEN_UNDECLARED`.
+pub fn accessible_declared<'a>(declared: impl Iterator<Item = &'a Option<bool>>) -> bool {
+    let mut any = false;
+    for d in declared {
+        match d {
+            Some(true) => return true,
+            Some(false) => any = true,
+            None => {}
+        }
+    }
+    if any {
+        false
+    } else {
+        ACCESSIBLE_WHEN_UNDECLARED
+    }
+}
+
+/// A `[wheelchair_path]` as its section declared it, before checking: its points (the
+/// merged cabin's, none where the file names a point the section's paths do not have),
+/// the section's door points, and its bays (indices into the cabin's seats).
+struct RawWheelchairPath {
+    points: Vec<Option<usize>>,
+    doors: Vec<usize>,
+    bays: Vec<usize>,
+}
+
+/// The `[wheelchair_path]`s that hold up, each tied to the bay nearest its last point.
+/// One that does not is warned about with its reason and dropped: its bay stays
+/// reservable, and a wheelchair user then walks the ordinary path network to it, so a
+/// broken declaration never strands anybody - it only loses the dedicated way in.
+fn checked_wheelchair_paths(
+    raw: Vec<RawWheelchairPath>,
+    points: &[Vec3],
+    seats: &[Seat],
+    entries: &[Door],
+    exits: &[Door],
+) -> Vec<WheelchairPath> {
+    let mut out = Vec::new();
+    for path in raw {
+        let reject = |why: &str| {
+            log::warn!("[wheelchair_path] {:?} ignored: {why}", path.points);
+        };
+        if path.points.len() < 2 {
+            reject("fewer than two path points (the door and the bay at least)");
+            continue;
+        }
+        let Some(pts) = path.points.iter().copied().collect::<Option<Vec<usize>>>() else {
+            reject("a path point the section's paths.cfg does not have");
+            continue;
+        };
+        if !path.doors.contains(&pts[0]) {
+            reject("its first point is no [entry] or [exit] of its section");
+            continue;
+        }
+        let at = |i: usize| points[i];
+        if pts.iter().any(|&i| !at(i).is_finite()) {
+            reject("a path point that is not finite");
+            continue;
+        }
+        // (the points are the cabin's own, so they lie inside it by construction; what
+        // a declaration can still get wrong is a jump across the saloon, through the
+        // seats and the walls between)
+        if pts.windows(2).any(|w| at(w[0]).distance(at(w[1])) > 3.0) {
+            reject("consecutive points more than 3 m apart");
+            continue;
+        }
+        let last = at(*pts.last().unwrap());
+        let bay = path
+            .bays
+            .iter()
+            .copied()
+            .filter(|&k| seats[k].pos.distance(last) <= 1.5)
+            .min_by(|&a, &b| {
+                seats[a]
+                    .pos
+                    .distance(last)
+                    .total_cmp(&seats[b].pos.distance(last))
+            });
+        let Some(bay) = bay else {
+            reject("its last point is within 1.5 m of no {wheelchair} bay of its section");
+            continue;
+        };
+        out.push(WheelchairPath {
+            bay,
+            entry: entries.iter().position(|d| d.point == Some(pts[0])),
+            exit: exits.iter().position(|d| d.point == Some(pts[0])),
+            points: pts,
+        });
+    }
+    out
+}
+
+/// The ramp declaration of a train of sections: the mode of the first section that
+/// declares itself accessible and declares a mode, else step-free; the platform mesh
+/// and the trigger of that section, else of the first accessible section declaring
+/// each, else the default trigger.
+fn ramp_declaration(parts: &[TrainPart<'_>]) -> (RampMode, Option<String>, String, bool) {
+    let accessible = |def: &omsi_vehicle::Vehicle| def.accessible == Some(true);
+    let source = parts
+        .iter()
+        .find(|(def, ..)| accessible(def) && def.accessible_ramp.is_some())
+        .or_else(|| parts.iter().find(|(def, ..)| accessible(def)))
+        .or_else(|| parts.first());
+    let mode = source
+        .and_then(|(def, ..)| def.accessible_ramp)
+        .map(RampMode::from_declared)
+        .unwrap_or_default();
+    let pick = |get: &dyn Fn(&omsi_vehicle::Vehicle) -> &Option<String>| {
+        source.and_then(|(def, ..)| get(def).clone()).or_else(|| {
+            parts
+                .iter()
+                .filter(|(def, ..)| accessible(def))
+                .find_map(|(def, ..)| get(def).clone())
+        })
+    };
+    let platform = pick(&|def| &def.accessible_platform);
+    let declared_trigger = pick(&|def| &def.accessible_ramp_trigger);
+    let trigger_declared = declared_trigger.is_some();
+    let trigger = declared_trigger.unwrap_or_else(|| "ramplift_wunsch".to_string());
+    (mode, platform, trigger, trigger_declared)
+}
+
+/// Where a passenger stands at the cash desk, its path point, and the heading (bus
+/// frame) they face: between the desk top, where the money goes, and the driver.
+fn cabin_desk(
+    data: &PassengerCabin,
+    points: &[Vec3],
+    entries: &[Door],
+) -> Option<(Vec3, Option<usize>, f64)> {
+    data.ticket_sales.first().map(|ts| {
+        let top = Vec3::from(ts.pos);
+        let by_point = usize::try_from(ts.path_point)
+            .ok()
+            .and_then(|i| points.get(i).map(|p| (i, *p)))
+            .filter(|(_, p)| (top.truncate() - p.truncate()).length() < 3.0);
+        let (stand, pi) = match by_point {
+            Some((i, p)) => (p, Some(i)),
+            None => {
+                // no usable path point: the nearest one on the entry floor, else the floor by the desk
+                let floor = entries.first().map(|e| e.inside.z).unwrap_or(0.4);
+                let near = points
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, p)| (p.z - floor).abs() < 0.6)
+                    .min_by(|a, b| {
+                        (a.1.truncate() - top.truncate())
+                            .length()
+                            .total_cmp(&(b.1.truncate() - top.truncate()).length())
+                    });
+                match near {
+                    Some((i, p)) => (*p, Some(i)),
+                    None => (Vec3::new(top.x + 0.4, top.y, floor), None),
+                }
+            }
+        };
+        let target = match data.driver_positions.first() {
+            Some(d) => (top + Vec3::from(d.pos)) * 0.5,
+            None => top,
+        };
+        let d = target - stand;
+        let face = if d.truncate().length() > 0.05 {
+            (d.x as f64).atan2(d.y as f64).to_degrees()
+        } else {
+            -90.0
+        };
+        (stand, pi, face)
+    })
+}
+
+/// The cabin's places, from every section's `[passpos]` in the unfolded frame.
+pub(super) fn cabin_seats(
+    places: &[(omsi_vehicle::cabin::PassPos, Vec3, usize, usize, usize)],
+) -> Vec<Seat> {
+    places
+        .iter()
+        .map(|(p, offset, omsi_seat, group, part)| {
+            let pos = Vec3::from(p.pos) + *offset;
+            let seated = p.height > 0.01;
+            if p.wheelchair && seated {
+                log::warn!(
+                    "{{wheelchair}} on a seated [passpos] (seat height {}): ignored - a \
+                     wheelchair bay is a standing place, seat height 0",
+                    p.height
+                );
+            }
+            if p.preferential && !seated {
+                log::warn!("{{preferential}} on a standing [passpos]: ignored, it marks a seat");
+            }
+            let floor = if seated {
+                let r = p.rot.to_radians();
+                Vec3::new(
+                    pos.x + r.sin() * SEAT_FRONT,
+                    pos.y + r.cos() * SEAT_FRONT,
+                    pos.z - p.height,
+                )
+            } else {
+                pos
+            };
+            Seat {
+                pos,
+                floor,
+                rot: p.rot,
+                seated,
+                height: p.height,
+                omsi_seat: *omsi_seat,
+                switch_var: p.switch_var.clone(),
+                taken_var: p.taken_var.clone(),
+                group: *group,
+                wheelchair: p.wheelchair && !seated,
+                preferential: p.preferential && seated,
+                part: *part,
+            }
+        })
+        .collect()
 }
 
 /// What passengers need to know about one vehicle type's cabin.
 pub struct Cabin {
+    /// This bus takes a wheelchair user on: the mod declares it accessible
+    /// (`[accessible]` in the `.bus` file of one of its sections), or its
+    /// accessibility system is complete and working and was recognised with
+    /// no declaration (see `apply_access_signals`). Undeclared with no
+    /// complete system, and `[accessible] 0`, do not.
+    pub accessible: bool,
+    /// How a wheelchair gets in (`[accessible_ramp]` of the section that declares the
+    /// bus accessible, the first such section that declares a mode; step-free where
+    /// none does).
+    pub ramp_mode: RampMode,
+    /// The `[mesh_ident]` of the lift platform (`[accessible_platform]`), where declared.
+    pub platform_mesh: Option<String>,
+    /// The trigger fired to ask for the ramp or lift (`[accessible_ramp_trigger]`,
+    /// else the stock MAN NL/NG `ramplift.osc` trigger `ramplift_wunsch`, so a
+    /// stock bus answers with no declaration beyond `[accessible]`).
+    pub ramp_trigger: String,
+    /// The mod named the trigger itself (`[accessible_ramp_trigger]`): the
+    /// stock default `ramplift_wunsch` deploys the ramp only, so on a lift
+    /// bus it is not fired where the mod did not name it.
+    pub ramp_trigger_declared: bool,
+    /// The accessibility vocabulary the mod already speaks (`*_pcd_request`,
+    /// `klappsitz*`, stock/Brazilian ramp signals), detected when the cabin is
+    /// put together; see `access_signals`. Empty until then, and on a bus
+    /// showing none of it.
+    pub access_signals: super::access_signals::AccessSignals,
+    /// The accessible entry/exit where no bay path names one: the entry
+    /// nearest the chosen system (the lift's or the ramp's own place,
+    /// see `access_signals`), and the exit only where that same door is
+    /// declared an exit too, set when the signals are taken in. A
+    /// wheelchair user boards and alights by that one door - never by a
+    /// stair door that happens to be nearer, and never by the other
+    /// system's door.
+    pub access_entry: Option<usize>,
+    pub access_exit: Option<usize>,
+    /// The checked `[wheelchair_path]`s, by the bay each serves. A bay without one is
+    /// still reserved for a wheelchair user, who then walks the ordinary path network
+    /// to it.
+    pub wheelchair_paths: Vec<WheelchairPath>,
     pub data: PassengerCabin,
     pub graph: PathGraph,
     pub links: Vec<(i32, i32, bool)>,
@@ -323,7 +658,8 @@ impl Cabin {
         // group)
         let mut entry_points: Vec<EntryPoint> = Vec::new();
         let mut exit_points: Vec<(i32, f32, usize, (usize, usize))> = Vec::new();
-        let mut places: Vec<(omsi_vehicle::cabin::PassPos, Vec3, usize, usize)> = Vec::new();
+        let mut places: Vec<(omsi_vehicle::cabin::PassPos, Vec3, usize, usize, usize)> = Vec::new();
+        let mut raw_paths: Vec<RawWheelchairPath> = Vec::new();
         let mut group = 0usize;
         let mut point_group: Vec<usize> = Vec::new();
         // (the script seat numbers of the sections in front)
@@ -437,14 +773,39 @@ impl Cabin {
                     .enumerate()
                     .map(|(n, e)| (shift(*e), half, group, (cabin_parts.len(), n))),
             );
+            let place_base = places.len();
             places.extend(cab.pass_positions.iter().map(|p| {
                 (
                     turn_place(p, turned),
                     *offset,
                     seat_base + p.file_index,
                     group,
+                    cabin_parts.len(),
                 )
             }));
+            // this section's `[wheelchair_path]`s, with its doors and bays to check them
+            // against once every section is in (the points already the merged cabin's)
+            if !cab.wheelchair_paths.is_empty() {
+                let doors: Vec<usize> = cab
+                    .entries
+                    .iter()
+                    .map(|e| e.path_point)
+                    .chain(cab.exits.iter().copied())
+                    .filter_map(valid)
+                    .collect();
+                let bays: Vec<usize> = cab
+                    .pass_positions
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, p)| p.wheelchair && p.height <= 0.01)
+                    .map(|(n, _)| place_base + n)
+                    .collect();
+                raw_paths.extend(cab.wheelchair_paths.iter().map(|path| RawWheelchairPath {
+                    points: path.iter().map(|i| valid(*i)).collect(),
+                    doors: doors.clone(),
+                    bays: bays.clone(),
+                }));
+            }
             stampers.extend(
                 cab.stampers
                     .iter()
@@ -541,72 +902,12 @@ impl Cabin {
                 _ => -1.0,
             };
         }
-        let desk = data.ticket_sales.first().map(|ts| {
-            let top = Vec3::from(ts.pos);
-            let by_point = usize::try_from(ts.path_point)
-                .ok()
-                .and_then(|i| points.get(i).map(|p| (i, *p)))
-                .filter(|(_, p)| (top.truncate() - p.truncate()).length() < 3.0);
-            let (stand, pi) = match by_point {
-                Some((i, p)) => (p, Some(i)),
-                None => {
-                    // no usable path point: the nearest one on the entry floor, else the floor by the desk
-                    let floor = entries.first().map(|e| e.inside.z).unwrap_or(0.4);
-                    let near = points
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, p)| (p.z - floor).abs() < 0.6)
-                        .min_by(|a, b| {
-                            (a.1.truncate() - top.truncate())
-                                .length()
-                                .total_cmp(&(b.1.truncate() - top.truncate()).length())
-                        });
-                    match near {
-                        Some((i, p)) => (*p, Some(i)),
-                        None => (Vec3::new(top.x + 0.4, top.y, floor), None),
-                    }
-                }
-            };
-            let target = match data.driver_positions.first() {
-                Some(d) => (top + Vec3::from(d.pos)) * 0.5,
-                None => top,
-            };
-            let d = target - stand;
-            let face = if d.truncate().length() > 0.05 {
-                (d.x as f64).atan2(d.y as f64).to_degrees()
-            } else {
-                -90.0
-            };
-            (stand, pi, face)
-        });
-        let seats = places
-            .iter()
-            .map(|(p, offset, omsi_seat, group)| {
-                let pos = Vec3::from(p.pos) + *offset;
-                let seated = p.height > 0.01;
-                let floor = if seated {
-                    let r = p.rot.to_radians();
-                    Vec3::new(
-                        pos.x + r.sin() * SEAT_FRONT,
-                        pos.y + r.cos() * SEAT_FRONT,
-                        pos.z - p.height,
-                    )
-                } else {
-                    pos
-                };
-                Seat {
-                    pos,
-                    floor,
-                    rot: p.rot,
-                    seated,
-                    height: p.height,
-                    omsi_seat: *omsi_seat,
-                    switch_var: p.switch_var.clone(),
-                    taken_var: p.taken_var.clone(),
-                    group: *group,
-                }
-            })
-            .collect();
+        let desk = cabin_desk(&data, &points, &entries);
+        let seats = cabin_seats(&places);
+        let wheelchair_paths =
+            checked_wheelchair_paths(raw_paths, &points, &seats, &entries, &exits);
+        let (ramp_mode, platform_mesh, ramp_trigger, ramp_trigger_declared) =
+            ramp_declaration(parts);
         let routes = build_routes(graph.points.len(), &links);
         let point_of = |i: i32| usize::try_from(i).ok().filter(|i| *i < graph.points.len());
         let sale = data
@@ -620,6 +921,15 @@ impl Cabin {
             .map(|m| (Vec3::from(m.pos), m.var, m.parent.clone()));
         let change_point = data.change_points.last().map(|m| Vec3::from(m.pos));
         Some(Cabin {
+            accessible: accessible_declared(parts.iter().map(|(def, ..)| &def.accessible)),
+            ramp_mode,
+            platform_mesh,
+            ramp_trigger,
+            ramp_trigger_declared,
+            access_signals: Default::default(),
+            access_entry: None,
+            access_exit: None,
+            wheelchair_paths,
             data,
             graph,
             links,
@@ -642,9 +952,255 @@ impl Cabin {
         })
     }
 
+    /// Take in the accessibility vocabulary the bus already speaks, detected
+    /// from its sections' types (`access_signals::detect`), once, when the
+    /// cabin is put together - the cabin is cached, so the log lines below
+    /// are said once per vehicle. A complete system on a bus declaring
+    /// nothing is recognised as accessible, with its ramp or lift mode
+    /// inferred and no bay invented (the standing place by a door is used,
+    /// as on a declared bus with no bay). Strong signs of an incomplete
+    /// system earn one warning suggesting `[accessible] 1`. An explicit
+    /// `[accessible] 0` is never overruled.
+    pub fn apply_access_signals(
+        &mut self,
+        signals: super::access_signals::AccessSignals,
+        declared: Option<bool>,
+        ramp_declared: bool,
+        name: &str,
+    ) {
+        if let Some(system) = signals.recognised(declared) {
+            self.accessible = true;
+            if !ramp_declared {
+                self.ramp_mode = if system.is_lift() {
+                    RampMode::Lift
+                } else {
+                    RampMode::Ramp
+                };
+            }
+            log::info!(
+                "{name}: recognised as wheelchair-accessible by {} - no [accessible] declared, none needed",
+                system.label()
+            );
+        } else if signals.warn_undeclared(declared) {
+            log::warn!(
+                "{name}: shows {} but declares no [accessible] and has no complete                  ramp/lift system, so wheelchair users let it go; declare [accessible] 1                  (and a bay) if it is meant to take them",
+                signals.strong.join(", ")
+            );
+        } else if declared == Some(true) && !ramp_declared {
+            // declared accessible with a complete system but no mode: wait for
+            // its ramp or lift rather than boarding step-free through it
+            if let Some(system) = signals.complete {
+                self.ramp_mode = if system.is_lift() {
+                    RampMode::Lift
+                } else {
+                    RampMode::Ramp
+                };
+            }
+        }
+        // The chosen system governs the whole crossing: its platform, its
+        // door, and (below) its trigger. A bus carrying both systems -
+        // the stock MAN's front lift and middle ramp - boards by the one
+        // the mode names, and the other's place is never consulted.
+        let place = match self.ramp_mode {
+            RampMode::Lift => Some(&signals.lift_place),
+            RampMode::Ramp => Some(&signals.ramp_place),
+            RampMode::StepFree => None,
+        };
+        if let Some(place) = place {
+            if self.platform_mesh.is_none() {
+                self.platform_mesh = place.platform_mesh.clone();
+            }
+            if let Some(at) = place.at {
+                // the system's centre, carried from its section's frame
+                // into the cabin's
+                let at = self
+                    .parts
+                    .get(place.part)
+                    .map(|part| turn_point(at, part.turned) + part.offset)
+                    .unwrap_or(at);
+                let nearest = |doors: &[Door]| {
+                    doors
+                        .iter()
+                        .enumerate()
+                        .min_by(|(_, a), (_, b)| {
+                            a.inside.distance(at).total_cmp(&b.inside.distance(at))
+                        })
+                        .map(|(k, _)| k)
+                };
+                // Where they board is where they get off: one physical
+                // door, the entry nearest the system, and the exit only
+                // where that door is declared an exit too. The stock MAN
+                // declares entries at the front (the lift) and exits at
+                // the middle (the ramp): the nearest exit sent alighting
+                // to the ramp door. With no exit there, alighting is by
+                // the entry door itself (see `access`).
+                self.access_entry = nearest(&self.entries);
+                self.access_exit = match self.access_entry {
+                    Some(k) => {
+                        let door = &self.entries[k];
+                        self.exits.iter().position(|e| {
+                            (door.point.is_some() && e.point == door.point)
+                                || e.inside.distance(door.inside) < 0.9
+                        })
+                    }
+                    None => nearest(&self.exits),
+                };
+            }
+        }
+        // the stock default trigger deploys the stock ramp only: on a lift
+        // bus whose mod did not name a trigger, firing it would ask the
+        // other system out while boarding by this one
+        if self.ramp_mode == RampMode::Lift && !self.ramp_trigger_declared {
+            self.ramp_trigger.clear();
+        }
+        let mut signals = signals;
+        signals.tip_up_seats = self.tip_up_seats(&signals.tip_up_numbers);
+        if self.ramp_mode == RampMode::Ramp && signals.manual_ramps.len() > 1 {
+            signals.ramp_doors = self.ramp_doors(&signals.manual_ramps);
+        }
+        if self.ramp_mode == RampMode::Lift && signals.stock_ramp_too {
+            signals.middle_ramp = self.middle_ramp(&signals.ramp_place);
+        }
+        self.access_signals = signals;
+    }
+
+    /// A manual ramp at each side, each at the door nearest it (the entry,
+    /// else the exit): the Millennium's left ramp at its BRT door, its right
+    /// one at the street door. Where two ramps come to one door, one is kept.
+    fn ramp_doors(
+        &self,
+        ramps: &[super::access_signals::SystemPlace],
+    ) -> Vec<super::access_signals::RampDoor> {
+        let mut out: Vec<super::access_signals::RampDoor> = Vec::new();
+        for ramp in ramps {
+            let Some(at) = ramp.at else {
+                continue;
+            };
+            let at = self
+                .parts
+                .get(ramp.part)
+                .map(|part| turn_point(at, part.turned) + part.offset)
+                .unwrap_or(at);
+            let nearest = |doors: &[Door]| {
+                doors
+                    .iter()
+                    .filter(|d| d.point.is_some())
+                    .min_by(|a, b| a.inside.distance(at).total_cmp(&b.inside.distance(at)))
+                    .and_then(|d| d.point)
+            };
+            if let Some(point) = nearest(&self.entries).or_else(|| nearest(&self.exits))
+                && !out.iter().any(|d| d.point == point)
+            {
+                out.push(super::access_signals::RampDoor {
+                    point,
+                    ready_var: ramp.ready_var,
+                });
+            }
+        }
+        out
+    }
+
+    /// The stock MAN's middle ramp at its door: the exit nearest it, where
+    /// that is another doorway than the lift's (else none: the lift both ways).
+    fn middle_ramp(
+        &self,
+        ramp: &super::access_signals::SystemPlace,
+    ) -> Option<super::access_signals::RampDoor> {
+        let at = ramp.at?;
+        let at = self
+            .parts
+            .get(ramp.part)
+            .map(|part| turn_point(at, part.turned) + part.offset)
+            .unwrap_or(at);
+        let point = self
+            .exits
+            .iter()
+            .filter(|d| d.point.is_some())
+            .min_by(|a, b| a.inside.distance(at).total_cmp(&b.inside.distance(at)))?
+            .point?;
+        (self.accessible_door_point(None) != Some(point)).then_some(
+            super::access_signals::RampDoor {
+                point,
+                ready_var: None,
+            },
+        )
+    }
+
+    /// The seats the tip-up seat scripts read (by script number), each with
+    /// the wheelchair bay nearest it.
+    fn tip_up_seats(&self, numbers: &[usize]) -> Vec<(usize, usize)> {
+        let bays: Vec<usize> = (0..self.seats.len())
+            .filter(|&k| self.seats[k].wheelchair)
+            .collect();
+        (0..self.seats.len())
+            .filter(|&k| self.seats[k].seated && numbers.contains(&self.seats[k].omsi_seat))
+            .filter_map(|k| {
+                let at = self.seats[k].floor;
+                let bay = bays.iter().copied().min_by(|&a, &b| {
+                    self.seats[a]
+                        .floor
+                        .distance(at)
+                        .total_cmp(&self.seats[b].floor.distance(at))
+                })?;
+                Some((k, bay))
+            })
+            .collect()
+    }
+
     /// Every point of the path network (Omsi.exe's list +0xc of the paths).
     pub fn all_points(&self) -> Vec<Option<usize>> {
         (0..self.graph.points.len()).map(Some).collect()
+    }
+
+    /// Whether the cabin declares a wheelchair bay (`{wheelchair}`): where it does, a
+    /// wheelchair user takes a bay and nothing else; where it does not, an accessible
+    /// bus keeps the old behaviour (a standing place by a door).
+    pub fn has_bay(&self) -> bool {
+        self.seats.iter().any(|s| s.wheelchair)
+    }
+
+    /// The checked `[wheelchair_path]` serving place `seat`, where one was declared.
+    pub fn bay_path(&self, seat: usize) -> Option<&WheelchairPath> {
+        self.wheelchair_paths.iter().find(|p| p.bay == seat)
+    }
+
+    /// The path point of the accessible door for place `seat`: the bay
+    /// path's door, else the door by the chosen system. Boarding and
+    /// alighting are by this one door, in reverse, by the same system -
+    /// entry, exit, or both as the cabin declares it.
+    pub fn accessible_door_point(&self, seat: Option<usize>) -> Option<usize> {
+        if let Some(path) = seat.and_then(|k| self.bay_path(k)) {
+            return path.points.first().copied();
+        }
+        self.access_entry
+            .and_then(|k| self.entries.get(k))
+            .and_then(|d| d.point)
+            .or_else(|| {
+                self.access_exit
+                    .and_then(|k| self.exits.get(k))
+                    .and_then(|d| d.point)
+            })
+    }
+
+    /// The entry a wheelchair user with place `seat` boards by: the entry
+    /// at the accessible door point, where that door is declared an
+    /// entry. None: the door is exit-only, or no restriction.
+    pub fn accessible_entry(&self, seat: Option<usize>) -> Option<usize> {
+        match self.accessible_door_point(seat) {
+            Some(point) => self.entries.iter().position(|d| d.point == Some(point)),
+            None => self.access_entry,
+        }
+    }
+
+    /// The exit they get off by, likewise: the exit at the same door
+    /// point they boarded by, where that door is declared an exit. None:
+    /// they get off by the entry door itself - never by a nearer stair
+    /// door, and never by the other system's door.
+    pub fn accessible_exit(&self, seat: Option<usize>) -> Option<usize> {
+        match self.accessible_door_point(seat) {
+            Some(point) => self.exits.iter().position(|d| d.point == Some(point)),
+            None => self.access_exit,
+        }
     }
 }
 
@@ -661,6 +1217,20 @@ pub struct BusNow {
     pub speed: f64,
     pub entry_open: Vec<bool>,
     pub exit_open: Vec<bool>,
+    /// The ramp or lift is ready to cross (`PAX_Ramp_Ready` as the script reports it;
+    /// always true step-free, always false where a ramp/lift bus's script never
+    /// reports it - its wheelchair users then wait, and give up, rather than cross
+    /// onto a ramp that may not be there).
+    pub ramp_ready: bool,
+    /// Each ramp's own ready where the bus has one at each side
+    /// (`ramp_doors_ready_of`): empty, the ramp's is `ramp_ready`.
+    pub ramp_doors_ready: Vec<bool>,
+    /// The lift platform mesh's transform in the cabin frame this frame
+    /// (`[accessible_platform]`), where the mod declares one and it was found.
+    pub ramp_anchor: Option<Mat4>,
+    /// Where the lift platform stands (`lift_at_of`), on a lift bus that
+    /// reports it: down at the ground, up at the floor, or in transit.
+    pub lift_at: Option<super::access_signals::LiftAt>,
     /// The doors a walker may use (another player's bus: its doors as they are, while
     /// `entry_open` stays shut for the passengers here); None: as `entry_open`/`exit_open`.
     pub walk_open: Option<(Vec<bool>, Vec<bool>)>,

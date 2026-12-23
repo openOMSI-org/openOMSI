@@ -555,6 +555,7 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 | Passengers add weight to the bus (`passenger_mass`) | each rider's weight on the bus's physics, as in OMSI 2, see below | on |
 | Passenger weight (`passenger_weight_kg`) | for passengers whose `.hum` gives no `[mass]`, 40–120 kg | 75 kg |
 | Short rides stand by a door (`pax_short_rides_stand`) | | off |
+| Passengers with luggage and mobility aids (`pax_belongings`) | bags, backpacks, suitcases, canes, rollators, prams and wheelchairs; prams and wheelchairs press the pram button (`door_kinderwagenwunsch`) | on |
 | Arrival announcements at the stop (`auto_announce`) | depot files with two recordings per stop | off |
 | How many passengers (`pax_density`) | 0–200 % | 100 % |
 | Ability to get up (`get_up`) | `Ctrl+Shift+G` gets up and walks | off |
@@ -567,6 +568,13 @@ they blink, look about, smile when they pay and move their lips. It is drawn on 
 only; where people go, sit and pay does not change, and in multiplayer the others see their own
 people. The avatars are downloaded once (about 310 MB, into `~/.openomsi/avatars`); until then
 the people stay the content's own.
+
+**Passengers with luggage and mobility aids** gives some people a bag, a backpack, a briefcase or
+a suitcase, and a few a cane, a rollator, a pram or a wheelchair, in several colours. They walk
+slower; a pram or a wheelchair rides in a standing place by a door, and a wheelchair waits for
+the next bus when there is none (the SD200 double-deckers have none). The models come from the
+props pack in `~/.openomsi/props` ([credits](../tools/props/README.md#credits)); without it they
+are drawn with simple shapes.
 
 ### Traffic
 

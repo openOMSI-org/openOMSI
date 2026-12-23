@@ -120,6 +120,7 @@ impl PeopleSim {
 
     /// Report the waiting and alighting passengers to the bus script, the way OMSI does.
     pub fn write_pax_vars(&self, b: &mut VehicleInstance) {
+        let cabin = self.cabin_made(b);
         let doors = DoorWants {
             entry_req: self.entry_req.clone(),
             exit_req: self.exit_req.clone(),
@@ -130,8 +131,18 @@ impl PeopleSim {
                 .get(&BusId::Player)
                 .cloned()
                 .unwrap_or_default(),
+            ramp_req: cabin.as_ref().is_some_and(|cabin| {
+                cabin.ramp_mode.needs_ready()
+                    && self.people.iter().any(|p| match &p.state {
+                        State::Pax(x) => {
+                            (x.bus == Some(BusId::Player) || x.inside == Some(BusId::Player))
+                                && x.access_phase.wants_ramp()
+                        }
+                        _ => false,
+                    })
+            }),
         };
-        match self.cabin_made(b) {
+        match cabin {
             Some(cabin) => Self::write_door_requests_cabin(b, &doors, &cabin),
             None => Self::write_door_requests(b, &doors),
         }
@@ -229,6 +240,12 @@ impl PeopleSim {
     /// `int_haltewunsch` on.
     pub fn take_ai_stop_requests(&mut self) -> Vec<u64> {
         std::mem::take(&mut self.ai_stop_requests)
+    }
+
+    /// Timetable buses whose rider with a pram or a wheelchair pressed the pram button, for
+    /// the traffic to fire `door_kinderwagenwunsch` on.
+    pub fn take_ai_pram_requests(&mut self) -> Vec<u64> {
+        std::mem::take(&mut self.ai_pram_requests)
     }
 
     /// A line for the HUD about something that just happened.

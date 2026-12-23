@@ -3264,6 +3264,7 @@ dependencies = [
  "omsi-world",
  "parking_lot 0.13.0",
  "rayon",
+ "serde_json",
 ]
 
 [[package]]

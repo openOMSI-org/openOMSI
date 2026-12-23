@@ -462,6 +462,8 @@ mod tests {
     /// pane rain nor condensation in the dry panes' slot.
     /// And a texture-rain film's texture repeated three times, its drops a third the size (#5018).
     /// And no condensation on the instruments' glass behind the windscreen (#4691).
+    /// And the saloon lamps taking the material's colour, so an untextured tinted prop
+    /// keeps its colour inside the bus instead of washing to white (#484).
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -470,7 +472,7 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (193676, 9141820334287357537));
+        assert_eq!((scene.len(), fnv1a(&scene)), (193904, 15566686597733595415));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
             (165978, 15071612316196658717)

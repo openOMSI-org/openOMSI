@@ -587,6 +587,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "passenger_mass" => s.passenger_mass,
         "passenger_full_bus_reaction" => s.passenger_full_bus_reaction,
         "pax_short_rides_stand" => s.pax_short_rides_stand,
+        "pax_belongings" => s.pax_belongings,
         "navigator" => {
             if app.vr_active() {
                 app.vr_nav_profile().enabled
@@ -812,6 +813,13 @@ fn toggle_set_gameplay(
                 h.short_rides_stand = on;
             }
             Some(("pax_short_rides_stand", bit))
+        }
+        "pax_belongings" => {
+            app.settings.pax_belongings = on;
+            if let Some(h) = app.session.humans.as_mut() {
+                h.belongings = on;
+            }
+            Some(("pax_belongings", bit))
         }
         "navigator" => {
             if app.vr_active() {

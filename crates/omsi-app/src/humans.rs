@@ -100,6 +100,7 @@ impl Humans {
         self.rear_door_boarding = s.rear_door_boarding;
         self.stand_chance = s.standing_chance;
         self.short_rides_stand = s.pax_short_rides_stand;
+        self.belongings = s.pax_belongings;
         self.voices = match s.pax_voices.as_str() {
             "off" => 2,
             "tickets" => 1,

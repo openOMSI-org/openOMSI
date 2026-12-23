@@ -1,7 +1,7 @@
 //! Passengers' tasks (sub_62e42c): setting one up and what each task does every frame.
 
-use super::entry_doors::EntryDoors;
-use super::pax_stops::entry_on_platform;
+pub(super) use super::pax_stops::away_point;
+use super::pax_stops::{away_from_side, entry_on_platform, scan_roll};
 use super::*;
 
 const SHORT_RIDE_KM: f32 = 3.0;
@@ -70,9 +70,20 @@ impl PeopleSim {
                 let sp = stop
                     .zip(spot)
                     .and_then(|(s, k)| self.stops.get(&s).and_then(|s| s.spots.get(k)).cloned());
+                let stop_z = stop
+                    .and_then(|s| self.stops.get(&s))
+                    .map_or(0.0, |s| s.pos.z);
+                let stands = self.people[i].carry.stands();
                 let p = self.pax_mut(i).unwrap();
                 p.st = 0;
                 match sp {
+                    // (no standing place was free: by the bench, in their chair or at their pram)
+                    Some(sp) if sp.height != 0.0 && stands => {
+                        p.pos =
+                            DVec3::new(sp.pos.x, sp.pos.y, super::pax::place_floor(&sp, stop_z));
+                        p.yaw = sp.face.to_radians();
+                        p.pax_state = 0.0;
+                    }
                     Some(sp) if sp.height != 0.0 => {
                         p.seat_h = sp.height;
                         p.pos = sp.pos - DVec3::Z * seatheight as f64;
@@ -115,6 +126,7 @@ impl PeopleSim {
                 }
                 self.pax_mut(i).unwrap().spot = None;
                 self.choose_entry(i, buses, bus_ix);
+                self.access_start_boarding(i, buses, bus_ix);
                 let p = self.pax_mut(i).unwrap();
                 p.target_bus = true;
                 p.st = 1;
@@ -138,10 +150,20 @@ impl PeopleSim {
                     .seat
                     .and_then(|k| bn.cabin.seats.get(k))
                     .and_then(|s| bn.cabin.omsi_nearest(s.pos, &all, false, true, None, None));
+                let entry_door = self.pax(i).unwrap().door;
+                let wheelchair = self.wheelchair(i);
                 let p = self.pax_mut(i).unwrap();
                 p.pax_state = 1.0;
                 p.km_start = km;
                 p.door = None;
+                if wheelchair {
+                    p.access_phase = AccessPhase::CrossingBoard;
+                    p.access_since = None;
+                    p.access_door = entry_door;
+                    if p.access_door_point.is_none() {
+                        p.access_door_point = bn.cabin.accessible_door_point(p.seat);
+                    }
+                }
                 // into the bus's frame
                 let local = bn.to_local(p.pos);
                 p.yaw = wrap(p.yaw - bn.heading_at(local).to_radians());
@@ -170,78 +192,41 @@ impl PeopleSim {
                     p.ticket = TICKET_NONE;
                 }
                 let ticket = p.ticket;
-                match ticket {
-                    TICKET_STAMP => {
-                        p.stamper = bn.cabin.nearest_stamper(local);
-                        p.pt_target = p.stamper.and_then(|k| bn.cabin.stampers[k].0);
-                    }
-                    TICKET_BUY => {
-                        p.pt_target = bn.cabin.in_group(
-                            vec![bn.cabin.sale.and_then(|s| s.0)],
-                            bn.cabin.group_at(p.pt),
-                        )[0]
-                    }
-                    _ => self.route_to_place(i, bn),
+                // on the bay's path the ticket counts as dealt with: no validator
+                // or cash desk across the saloon for a wheelchair
+                if wheelchair {
+                    self.capture_platform(i, bn);
                 }
-                let p = self.pax_mut(i).unwrap();
-                if p.pt_target.is_none() {
-                    // (no path point at the device: straight on to the place)
-                    p.ticket = TICKET_NONE;
-                    self.route_to_place(i, bn);
+                if wheelchair && self.fill_access_path(i, bn, false) {
+                    self.pax_mut(i).unwrap().ticket = TICKET_NONE;
+                } else {
+                    let p = self.pax_mut(i).unwrap();
+                    match ticket {
+                        TICKET_STAMP => {
+                            p.stamper = bn.cabin.nearest_stamper(local);
+                            p.pt_target = p.stamper.and_then(|k| bn.cabin.stampers[k].0);
+                        }
+                        TICKET_BUY => {
+                            p.pt_target = bn.cabin.in_group(
+                                vec![bn.cabin.sale.and_then(|s| s.0)],
+                                bn.cabin.group_at(p.pt),
+                            )[0]
+                        }
+                        _ => self.route_to_place(i, bn),
+                    }
+                    let p = self.pax_mut(i).unwrap();
+                    if p.pt_target.is_none() {
+                        // (no path point at the device: straight on to the place)
+                        p.ticket = TICKET_NONE;
+                        self.route_to_place(i, bn);
+                    }
                 }
             }
-            Task::InBusToExit => {
-                let bus = self.pax(i).unwrap().bus.or(self.pax(i).unwrap().inside);
-                let Some(bn) = bus.and_then(|b| bus_ix.get(&b).map(|k| &buses[*k])) else {
-                    return;
-                };
-                // the stop button: the player's bus gets it here, a timetable bus its own
-                // request (the app presses `int_haltewunsch` on it)
-                match bn.id {
-                    BusId::Player => self.stop_request = true,
-                    BusId::Ai(id) => {
-                        if !self.ai_stop_requests.contains(&id) {
-                            self.ai_stop_requests.push(id);
-                        }
-                    }
-                }
-                let seat = self.pax(i).unwrap().seat;
-                let all = bn.cabin.all_points();
-                let from = seat
-                    .and_then(|k| bn.cabin.seats.get(k))
-                    .map(|s| s.pos)
-                    .unwrap_or(self.pax(i).unwrap().pos.as_vec3());
-                let start = bn.cabin.omsi_nearest(from, &all, false, true, None, None);
-                let exits = bn.cabin.exit_points();
-                let p = self.pax_mut(i).unwrap();
-                p.pax_state = 1.0;
-                p.pt = start;
-                if let Some(q) = start.and_then(|k| bn.cabin.graph.points.get(k)) {
-                    p.pos = q.as_dvec3();
-                }
-                let here = p.pos.as_vec3();
-                // the nearest exit (sub_62a49c / sub_62a5a8), of the sections they are in
-                let exits = bn.cabin.in_group(exits, bn.cabin.group_at(start));
-                p.pt_target = bn
-                    .cabin
-                    .omsi_nearest(here, &exits, false, false, None, None);
-                p.door = p
-                    .pt_target
-                    .and_then(|t| exits.iter().position(|e| *e == Some(t)));
-                if let Some(d) = p.door {
-                    if let Some((_, x)) = self.pax_req.get_mut(&bn.id) {
-                        if let Some(r) = x.get_mut(d) {
-                            *r = true;
-                        }
-                    }
-                }
-                let p = self.pax_mut(i).unwrap();
-                p.st = 5;
-                if let Some(k) = p.seat.take() {
-                    self.free_seat(bn.id, k);
-                }
-            }
+            Task::InBusToExit => self.set_task_to_exit(i, buses, bus_ix),
             Task::WalkingToBusstop => {
+                if self.wheelchair(i) {
+                    access_reset(self.pax_mut(i).unwrap());
+                }
                 let r = self.rand_f() as f32;
                 let stop = self.pax(i).unwrap().stop;
                 {
@@ -251,9 +236,13 @@ impl PeopleSim {
                     p.ride_km = r * 19.0 + 1.0;
                 }
                 // a free waiting place (sub_61fed0)
+                let stand = self.people[i].carry.stands();
+                if stand {
+                    self.stand_up_from_bench(i);
+                }
                 let spot = match (stop, self.pax(i).unwrap().spot) {
                     (_, Some(k)) => Some(k),
-                    (Some(s), None) => self.take_spot(s),
+                    (Some(s), None) => self.take_spot(s, stand),
                     _ => None,
                 };
                 let sp = stop
@@ -302,6 +291,10 @@ impl PeopleSim {
                     .seat
                     .and_then(|k| bn.cabin.seats.get(k))
                     .cloned();
+                let (wheelchair, carry) = (self.wheelchair(i), self.people[i].carry);
+                let yaw = seat
+                    .as_ref()
+                    .map(|s| super::belongings::riding_yaw(carry, s, &bn.cabin));
                 let p = self.pax_mut(i).unwrap();
                 p.st = 0;
                 if let Some(s) = seat {
@@ -313,137 +306,154 @@ impl PeopleSim {
                         p.pos = s.pos.as_dvec3();
                         p.pax_state = 0.0;
                     }
-                    p.yaw = (s.rot as f64).to_radians();
+                    p.yaw = yaw.unwrap_or_else(|| (s.rot as f64).to_radians());
                 }
                 p.room = OUTSIDE_ROOM;
                 p.reach = false;
                 p.look_driver = false;
+                if wheelchair {
+                    p.access_phase = AccessPhase::Riding;
+                    p.access_since = None;
+                    p.access_path.clear();
+                    p.access_anchor = None;
+                }
             }
             Task::Nothing => {}
         }
     }
 
-    /// sub_625b98: the entry to walk to, every frame on the way (the nearest open one or
-    /// one with a button; one selling tickets for a buyer), and its index for the request.
-    pub fn choose_entry(&mut self, i: usize, buses: &[BusNow], bus_ix: &HashMap<BusId, usize>) {
-        let p = self.pax(i).unwrap().clone();
-        let Some(bn) = p.bus.and_then(|b| bus_ix.get(&b).map(|k| &buses[*k])) else {
+    /// `Task::InBusToExit` set up: the stop asked for, the nearest exit of their
+    /// sections - and a wheelchair user waiting in the bay for the ramp instead of
+    /// walking to it (see `access_alight_wait`).
+    fn set_task_to_exit(&mut self, i: usize, buses: &[BusNow], bus_ix: &HashMap<BusId, usize>) {
+        let bus = self.pax(i).unwrap().bus.or(self.pax(i).unwrap().inside);
+        let Some(bn) = bus.and_then(|b| bus_ix.get(&b).map(|k| &buses[*k])) else {
             return;
         };
-        let here = match p.inside {
-            Some(_) => p.pos.as_vec3(),
-            None => bn.to_local(p.pos),
+        // the stop button: the player's bus gets it here, a timetable bus its own
+        // request (the app presses `int_haltewunsch` on it). A wheelchair user
+        // presses the wheelchair stop button where the bus has one
+        // (`*_pcd_request`, which asks for the stop itself)
+        let pcd = &bn.cabin.access_signals.pcd_triggers;
+        if self.wheelchair(i) && !pcd.is_empty() {
+            let pcd = pcd.clone();
+            self.queue_triggers(bn.id, &pcd);
+        } else {
+            match bn.id {
+                BusId::Player => self.stop_request = true,
+                BusId::Ai(id) => {
+                    if !self.ai_stop_requests.contains(&id) {
+                        self.ai_stop_requests.push(id);
+                    }
+                }
+            }
+        }
+        self.press_pram_button(i, bn.id);
+        // getting off by which system (a ramp at each side, the stock MAN's
+        // middle ramp), before the system is asked out
+        self.pick_ramp_door(i, bn);
+        if self.wheelchair(i) && bn.cabin.ramp_mode.needs_ready() {
+            self.press_ramp_button(i, bn);
+        }
+        let seat = self.pax(i).unwrap().seat;
+        let all = bn.cabin.all_points();
+        let from = seat
+            .and_then(|k| bn.cabin.seats.get(k))
+            .map(|s| s.pos)
+            .unwrap_or(self.pax(i).unwrap().pos.as_vec3());
+        let start = bn.cabin.omsi_nearest(from, &all, false, true, None, None);
+        let exits = bn.cabin.exit_points();
+        let wheelchair = self.wheelchair(i);
+        let p = self.pax_mut(i).unwrap();
+        p.pax_state = 1.0;
+        p.pt = start;
+        // a wheelchair user waits in the bay for the ramp, not snapped to the
+        // nearest path point and out into the aisle
+        if !wheelchair {
+            if let Some(q) = start.and_then(|k| bn.cabin.graph.points.get(k)) {
+                p.pos = q.as_dvec3();
+            }
+        }
+        let here = p.pos.as_vec3();
+        // the nearest exit (sub_62a49c / sub_62a5a8), of the sections they are in
+        let exits = bn.cabin.in_group(exits, bn.cabin.group_at(start));
+        // A wheelchair user - and a pram in the bay - gets off where they
+        // came in: the same door point, by the same system in reverse,
+        // even where that door is declared an entry only (the stock
+        // MAN's front lift door, its exits standing at the middle ramp).
+        // Anybody else keeps off that door while a crossing uses it.
+        let in_bay = seat
+            .and_then(|k| bn.cabin.seats.get(k))
+            .is_some_and(|s| s.wheelchair);
+        let pram_bay = self.people[i].carry == Carry::Pram && in_bay;
+        let own_point = (wheelchair || pram_bay)
+            .then(|| self.access_door_point_of(i, bn))
+            .flatten();
+        let busy_exit = if wheelchair || pram_bay {
+            None
+        } else {
+            self.access_exit_busy(bn)
         };
-        // (the doors of the sections of the place reserved)
-        let group = p.seat.and_then(|k| bn.cabin.seats.get(k)).map(|s| s.group);
-        let side = p
-            .stop
-            .and_then(|stop| self.preferred_entry_side(stop, bn, p.pos));
-        // Never select the opposite doors just because they are closer or open:
-        // on central BRT platforms this sent people straight through the bus.
-        // (#3124) the doors the player's bus lets the passengers in through, and none
-        // other - a line boarding at the front door only leaves the rest of them shut to
-        // the people, however near or however open they are. AI and remote buses keep
-        // their own door choices.
-        let is_player = bn.id == BusId::Player;
-        let is_inspector = p.is_inspector;
-        let doors = self.entry_doors;
-        let entry_count = bn.cabin.entries.len();
-        let group_entries = bn.cabin.in_group(bn.cabin.entry_points(), group);
-        let has_allowed = group_entries.iter().enumerate().any(|(k, point)| {
-            point.is_some()
-                && bn
-                    .cabin
-                    .entries
-                    .get(k)
-                    .is_some_and(|door| entry_on_platform(side, door.side))
-                && (is_inspector || doors.allows(k, entry_count))
-        });
-        let list: Vec<_> = group_entries
+        let exits: Vec<_> = exits
             .into_iter()
             .enumerate()
             .map(|(k, point)| {
-                if bn
-                    .cabin
-                    .entries
-                    .get(k)
-                    .is_some_and(|door| entry_on_platform(side, door.side))
-                    && (!is_player || is_inspector || !has_allowed || doors.allows(k, entry_count))
-                {
-                    point
-                } else {
+                if own_point.is_some() {
+                    (bn.cabin.exits.get(k).and_then(|d| d.point) == own_point)
+                        .then_some(point)
+                        .flatten()
+                } else if busy_exit == Some(k) && bn.cabin.exits.len() > 1 {
                     None
+                } else {
+                    point
                 }
             })
             .collect();
-        let flags = bn.cabin.entry_flags();
-        let open: Vec<bool> = (0..list.len())
-            .map(|k| bn.entry_open.get(k).copied().unwrap_or(false))
-            .collect();
-        let is_buying = p.ticket == TICKET_BUY;
-        // A buyer skips the `{noticketsale}` doors only as `omsi_nearest` does (sub_625b98
-        // asks sub_72506c to avoid them for a passenger in state 3): with every door that sells shut and no
-        // button, Omsi.exe searches again without it and the buyer walks to an open door
-        // that sells none (#3759: they went to the shut front door while the rear stood
-        // open). Only the player's own door set (#3124, not Omsi.exe's) keeps them off
-        // those doors for good.
-        let restrict_noticketsale = is_buying && is_player && doors != EntryDoors::AsBus;
-        let search_list: Vec<_> = if restrict_noticketsale {
-            list.iter()
-                .enumerate()
-                .map(|(k, pt)| {
-                    if flags.get(k).is_some_and(|f| f.0) {
-                        None
-                    } else {
-                        *pt
-                    }
-                })
-                .collect()
-        } else {
-            list.clone()
-        };
-        // ... unless that leaves the buyer no door at all (`last` on a bus whose rear door
-        // sells no tickets): then they go to an allowed door as anybody else would, instead
-        // of never boarding.
-        let search_list = if restrict_noticketsale && search_list.iter().all(Option::is_none) {
-            list.clone()
-        } else {
-            search_list
-        };
-        // Rear door boarding (#4055): the doors past the front one count too, open or shut,
-        // so the nearest one wins instead of the queue filing to the front. A door that stays
-        // shut while another of the bus is open - a bus whose script never opens it - sends
-        // the passenger back to the open doors after half the `DOOR_GIVE_UP` wait, so the
-        // option cannot leave anybody standing at a door that will not open.
-        let pt = if self.rear_door_boarding {
-            let fallback = p
-                .door_since
-                .is_some_and(|since| self.time - since > DOOR_GIVE_UP * 0.5);
-            bn.cabin
-                .entry_nearest(here, &search_list, is_buying, &flags, &open, fallback)
-        } else {
-            bn.cabin
-                .omsi_nearest(
-                    here,
-                    &search_list,
-                    is_buying,
-                    false,
-                    Some(&flags),
-                    Some(&open),
-                )
-                .or_else(|| {
-                    bn.cabin
-                        .omsi_nearest(here, &search_list, is_buying, false, Some(&flags), None)
-                })
-        };
         let p = self.pax_mut(i).unwrap();
-        if let Some(q) = pt.and_then(|k| bn.cabin.graph.points.get(k)) {
-            p.target = q.as_dvec3();
-            p.target_bus = true;
+        p.pt_target = own_point.or_else(|| {
+            bn.cabin
+                .omsi_nearest(here, &exits, false, false, None, None)
+        });
+        p.door = match own_point {
+            // the exit at that door where it is one, else its entry
+            Some(point) => bn
+                .cabin
+                .exits
+                .iter()
+                .position(|d| d.point == Some(point))
+                .or_else(|| bn.cabin.entries.iter().position(|d| d.point == Some(point))),
+            None => p
+                .pt_target
+                .and_then(|t| exits.iter().position(|e| *e == Some(t))),
+        };
+        if own_point.is_some() {
+            self.request_access_door(i, bn);
+        } else if let Some(d) = self.pax(i).unwrap().door {
+            if let Some((_, x)) = self.pax_req.get_mut(&bn.id) {
+                if let Some(r) = x.get_mut(d) {
+                    *r = true;
+                }
+            }
         }
-        p.door = pt.and_then(|t| list.iter().position(|e| *e == Some(t)));
+        let p = self.pax_mut(i).unwrap();
+        if own_point.is_some() {
+            p.access_door_point = own_point;
+        }
+        if wheelchair {
+            // the bay stays theirs until the crossing starts, and the
+            // door they came in by stays theirs for the way out
+            p.st = 0;
+            p.pax_state = 0.0;
+            p.access_phase = AccessPhase::WaitingRampAlight;
+            p.access_since = None;
+            p.access_door = p.door;
+        } else {
+            p.st = 5;
+            if let Some(k) = p.seat.take() {
+                self.free_seat(bn.id, k);
+            }
+        }
     }
-
     /// sub_62a628: along the paths to the place reserved.
     pub fn route_to_place(&mut self, i: usize, bn: &BusNow) {
         let all = bn.cabin.all_points();
@@ -569,13 +579,52 @@ impl PeopleSim {
                             .collect();
                         let short =
                             self.short_rides_stand && short_ride(p.dest.as_deref(), p.ride_km);
-                        let place = if short {
+                        let carry = self.people[i].carry;
+                        let place = if carry == Carry::Wheelchair {
+                            if !bn.cabin.accessible {
+                                None
+                            } else if bn.cabin.has_bay() {
+                                // the bay is the only place, with priority over a
+                                // pram riding in it: taken by another wheelchair
+                                // (or a pram with nowhere to go), they wait
+                                self.reserve_bay_priority(bn, &off)
+                            } else {
+                                // no bay declared: the old standing place by a door
+                                self.reserve_room(carry, bn.id, &bn.cabin.seats, &off, &bn.cabin)
+                            }
+                        } else if carry == Carry::Pram && bn.cabin.has_bay() {
+                            // a pram rides in the bay where one is declared, until a
+                            // wheelchair user needs it; taken, the standing place by
+                            // a door as before
+                            self.reserve_bay(bn.id, &bn.cabin.seats, &off).or_else(|| {
+                                self.reserve_room(carry, bn.id, &bn.cabin.seats, &off, &bn.cabin)
+                            })
+                        } else if carry.needs_space() {
+                            self.reserve_room(carry, bn.id, &bn.cabin.seats, &off, &bn.cabin)
+                        } else if carry == Carry::Rollator {
+                            // a rollator is folded away beside a seat, not walked
+                            // down the aisle: a seat first, never the bay
+                            self.reserve_sitting(bn.id, &bn.cabin.seats, &off)
+                        } else if short {
                             self.reserve_by_a_door(bn.id, &bn.cabin.seats, &off, &bn.cabin.exits)
                         } else {
                             None
                         };
                         if let Some(k) =
-                            place.or_else(|| self.reserve_place(bn.id, &bn.cabin.seats, &off))
+                            // a wheelchair needs a standing place: no room, it waits as for a full bus
+                            place.or_else(|| {
+                                let priority = self.wants_priority_seat(i);
+                                (self.people[i].carry != Carry::Wheelchair)
+                                    .then(|| {
+                                        self.reserve_place_as(
+                                            bn.id,
+                                            &bn.cabin.seats,
+                                            &off,
+                                            priority,
+                                        )
+                                    })
+                                    .flatten()
+                            })
                         {
                             self.pax_mut(i).unwrap().seat = Some(k);
                             if !self.pax(i).unwrap().is_inspector {
@@ -622,6 +671,15 @@ impl PeopleSim {
             }
             Task::SittingInBus => {
                 let Some(b) = p.inside else { return };
+                // they gave up waiting for the ramp to get off at the last stop:
+                // no new attempt until the bus has driven on and stopped again
+                if p.access_hold {
+                    if bn.is_some_and(|bn| bn.speed.abs() > 1.0) {
+                        self.pax_mut(i).unwrap().access_hold = false;
+                    } else {
+                        return;
+                    }
+                }
                 // (a rider a saved game put aboard: going where the trip's people go, once
                 // the player has a duty)
                 if p.restored && p.dest.is_none() && b == BusId::Player && self.duty.is_some() {
@@ -706,15 +764,41 @@ impl PeopleSim {
             self.set_task(i, Task::WalkingToBusstop, buses, bus_ix, world);
             return;
         };
-        let door_x = p
-            .door
-            .and_then(|d| bn.cabin.entries.get(d))
-            .map(|e| e.inside.x)
-            .unwrap_or(0.0);
-        let open = p
-            .door
-            .map(|d| bn.entry_open.get(d).copied().unwrap_or(false))
-            .unwrap_or(false);
+        // a wheelchair user (or a pram for the bay) boards by the
+        // accessible door point, read in whichever list declares it -
+        // an exit-only door is open by its exit state, and the other
+        // system's door standing open is not this one
+        let in_bay = p
+            .seat
+            .and_then(|k| bn.cabin.seats.get(k))
+            .is_some_and(|s| s.wheelchair);
+        let own_point = if self.wheelchair(i) || (self.people[i].carry == Carry::Pram && in_bay) {
+            self.access_door_point_of(i, bn)
+        } else {
+            None
+        };
+        let door_x = match own_point {
+            Some(point) => bn
+                .cabin
+                .entries
+                .iter()
+                .chain(&bn.cabin.exits)
+                .find(|d| d.point == Some(point))
+                .map(|d| d.inside.x)
+                .unwrap_or(0.0),
+            None => p
+                .door
+                .and_then(|d| bn.cabin.entries.get(d))
+                .map(|e| e.inside.x)
+                .unwrap_or(0.0),
+        };
+        let open = match own_point {
+            Some(point) => door_point_open(bn, point),
+            None => p
+                .door
+                .map(|d| bn.entry_open.get(d).copied().unwrap_or(false))
+                .unwrap_or(false),
+        };
         {
             let pp = self.pax_mut(i).unwrap();
             pp.clamp = true;
@@ -728,13 +812,19 @@ impl PeopleSim {
         }
         // a shut door is asked for, from the moment they stand at it
         if p.st == 3 || p.st == 2 {
-            if let Some(d) = p.door {
+            if own_point.is_some() {
+                self.request_access_door(i, bn);
+            } else if let Some(d) = p.door {
                 if let Some((e, _)) = self.pax_req.get_mut(&bn.id) {
                     if let Some(r) = e.get_mut(d) {
                         *r = true;
                     }
                 }
             }
+            if bn.speed.abs() < 1.0 {
+                self.press_pram_button(i, bn.id);
+            }
+            self.access_at_door(i, bn);
         }
         if p.seat.is_none() {
             self.set_task(i, Task::WalkingToBusstop, buses, bus_ix, world);
@@ -752,8 +842,10 @@ impl PeopleSim {
             && open
             && p.door_since
                 .is_some_and(|s| self.time - s > DOOR_GIVE_UP * 0.5);
-        let at_shut_door =
-            p.st == 2 && (!bn.entry_open.iter().any(|o| *o) || (self.rear_door_boarding && !open));
+        let at_shut_door = p.st == 2
+            && p.access_phase != AccessPhase::WaitingRampBoard
+            && !open
+            && (!bn.entry_open.iter().any(|o| *o) || (self.rear_door_boarding && !open));
         let (since, give_up) = if walking_to_open_fallback {
             (p.door_since, false)
         } else {
@@ -779,6 +871,9 @@ impl PeopleSim {
             self.set_task(i, Task::WalkingToBusstop, buses, bus_ix, world);
             return;
         }
+        if self.access_board_give_up(i, bn, buses, bus_ix, world) {
+            return;
+        }
         let stop = p.stop;
         let ok = bn.speed.abs() < 3.0
             && stop.is_some_and(|s| self.in_stop_box(s, bn.id))
@@ -786,16 +881,44 @@ impl PeopleSim {
         if ok {
             if p.st != 3 {
                 self.choose_entry(i, buses, bus_ix);
-                let open = self
-                    .pax(i)
-                    .unwrap()
-                    .door
-                    .map(|d| bn.entry_open.get(d).copied().unwrap_or(false))
-                    .unwrap_or(false);
+                let open = if own_point.is_some() || self.wheelchair(i) {
+                    self.access_door_open(i, bn)
+                } else {
+                    self.pax(i)
+                        .unwrap()
+                        .door
+                        .map(|d| bn.entry_open.get(d).copied().unwrap_or(false))
+                        .unwrap_or(false)
+                };
+                // short of the door until still, open and ramp ready; and
+                // short of the ramp door while a wheelchair crossing uses it
+                let at_busy_door = !self.wheelchair(i)
+                    && self.pax(i).unwrap().door.is_some()
+                    && self.pax(i).unwrap().door == self.access_entry_busy(bn);
+                let hold = (self.wheelchair(i) && !self.access_board_ready(i, bn)) || at_busy_door;
                 let pp = self.pax_mut(i).unwrap();
-                pp.short = !open;
+                pp.short = !open || hold;
                 pp.st = 1;
                 pp.pax_state = 1.0;
+                return;
+            }
+            // at the door, waiting on its system: the driver may put out the
+            // other one (the stock MAN's middle ramp while its lift stays
+            // up) - over to that door
+            if self.wheelchair(i) && bn.cabin.access_signals.picks_door() {
+                let was = p.access_door_point;
+                self.pick_ramp_door(i, bn);
+                if self.pax(i).unwrap().access_door_point != was {
+                    self.pax_mut(i).unwrap().st = 0;
+                    return;
+                }
+            }
+            if self.wheelchair(i) && !self.access_board_ready(i, bn) {
+                self.pax_mut(i).unwrap().short = true;
+                return;
+            }
+            if !self.wheelchair(i) && p.door.is_some() && p.door == self.access_entry_busy(bn) {
+                self.pax_mut(i).unwrap().short = true;
                 return;
             }
             // in the doorway, but the plugins have not had their say about the ticket yet
@@ -815,7 +938,11 @@ impl PeopleSim {
         if let Some(k) = p.seat {
             self.free_seat(bn.id, k);
         }
-        self.pax_mut(i).unwrap().seat = None;
+        {
+            let pp = self.pax_mut(i).unwrap();
+            pp.seat = None;
+            access_reset(pp);
+        }
         if bn.speed.abs() >= 3.0 {
             self.set_task(i, Task::ToBus, buses, bus_ix, world);
         } else {
@@ -924,18 +1051,64 @@ impl PeopleSim {
         if bn.speed.abs() >= 1.0 {
             self.pax_mut(i).unwrap().timer = 1.0;
         }
-        let door_open = p
-            .door
-            .map(|d| bn.exit_open.get(d).copied().unwrap_or(false))
-            .unwrap_or(false);
-        let may_leave = door_open && (reg.next.is_some() || p.complaint == 3);
+        if self.access_alight_wait(i, bn, &reg, buses, bus_ix, world) {
+            return;
+        }
+        // a wheelchair user (or a pram from the bay) leaves by the door
+        // they came in by, read in whichever list declares it; and only
+        // once the chosen system is at the alighting end - a lift down
+        // or flush, a ramp ready - never onto a platform still up or
+        // travelling because the door point was reached first
+        // a pram only where it rode in the bay and came in by that door
+        // (the point is remembered then); any other pram is ordinary
+        let own_point = if self.wheelchair(i) {
+            self.access_door_point_of(i, bn)
+        } else if self.people[i].carry == Carry::Pram {
+            p.access_door_point
+        } else {
+            None
+        };
+        let door_open = match own_point {
+            Some(point) => door_point_open(bn, point),
+            None => p
+                .door
+                .map(|d| bn.exit_open.get(d).copied().unwrap_or(false))
+                .unwrap_or(false),
+        };
+        let system_ready = if self.wheelchair(i) {
+            use super::access_signals::LiftAt;
+            match self.crossing_system_of(i, bn) {
+                RampMode::Lift => match bn.lift_at {
+                    Some(at) => matches!(at, LiftAt::Down | LiftAt::Flush),
+                    None => bn.ramp_ready,
+                },
+                RampMode::Ramp | RampMode::StepFree => self.ramp_ready_for(i, bn),
+            }
+        } else {
+            true
+        };
+        let at_busy_door = self.people[i].carry != Carry::Wheelchair
+            && own_point.is_none()
+            && p.door.is_some()
+            && p.door == self.access_exit_busy(bn);
+        let may_leave =
+            door_open && system_ready && (reg.next.is_some() || p.complaint == 3) && !at_busy_door;
         self.pax_mut(i).unwrap().short = !may_leave;
         let out = p.st == 7 && bn.speed.abs() < 1.0 && may_leave;
         if !out {
+            // (the stock door scripts take the pram button only with the doors released)
+            if bn.speed.abs() < 1.0 {
+                self.press_pram_button(i, b);
+            }
             if reg.next.is_none() {
                 if bn.id == BusId::Player {
                     self.stop_request = true;
                 }
+                return;
+            }
+            // crossing out on the bay's path: the accessible door, no other
+            if p.access_phase == AccessPhase::CrossingAlight && !p.access_path.is_empty() {
+                self.request_access_door(i, bn);
                 return;
             }
             if p.timer < 0.0 {
@@ -947,6 +1120,8 @@ impl PeopleSim {
                 // frame from the nearest point, and whoever had left a point was pulled back
                 // to it - the people coming down from the upper deck never got off the stairs.
                 self.pax_mut(i).unwrap().timer = 1.0;
+                let carry = self.people[i].carry;
+                let busy_door = self.access_exit_busy(bn);
                 let all = bn.cabin.all_points();
                 let pp = self.pax_mut(i).unwrap();
                 let here = pp.pos.as_vec3();
@@ -956,6 +1131,29 @@ impl PeopleSim {
                         .or_else(|| bn.cabin.omsi_nearest(here, &all, false, false, None, None)),
                 );
                 let exits = bn.cabin.in_group(bn.cabin.exit_points(), group);
+                // never reroute a wheelchair user (or a pram from the bay)
+                // to another door - not a nearer stair door, not the other
+                // system's door standing open - and keep everybody else
+                // off their door while a crossing uses it
+                let own = (carry == Carry::Wheelchair || carry == Carry::Pram)
+                    .then_some(own_point)
+                    .flatten();
+                let busy_exit = if own.is_none() { busy_door } else { None };
+                let exits: Vec<_> = exits
+                    .into_iter()
+                    .enumerate()
+                    .map(|(k, point)| {
+                        if own.is_some() {
+                            (bn.cabin.exits.get(k).and_then(|d| d.point) == own)
+                                .then_some(point)
+                                .flatten()
+                        } else if busy_exit == Some(k) && bn.cabin.exits.len() > 1 {
+                            None
+                        } else {
+                            point
+                        }
+                    })
+                    .collect();
                 let open: Vec<bool> = (0..exits.len())
                     .map(|k| bn.exit_open.get(k).copied().unwrap_or(false))
                     .collect();
@@ -963,14 +1161,16 @@ impl PeopleSim {
                 // first of the list: the people of the whole saloon gathered at one door while
                 // the others stood empty, #1149)
                 let any_open = open.iter().zip(&exits).any(|(o, e)| *o && e.is_some());
-                let target = bn.cabin.omsi_nearest(
-                    here,
-                    &exits,
-                    false,
-                    false,
-                    None,
-                    any_open.then_some(open.as_slice()),
-                );
+                let target = own.or_else(|| {
+                    bn.cabin.omsi_nearest(
+                        here,
+                        &exits,
+                        false,
+                        false,
+                        None,
+                        any_open.then_some(open.as_slice()),
+                    )
+                });
                 if pp.st == 5 {
                     // walking: on from the point walked to, towards the new door (Omsi.exe
                     // changes only the target and the door)
@@ -980,14 +1180,24 @@ impl PeopleSim {
                     pp.pt_target = target;
                     pp.st = 5;
                 }
-                pp.door = pp
-                    .pt_target
-                    .and_then(|t| exits.iter().position(|e| *e == Some(t)));
+                pp.door = match own {
+                    Some(point) => bn
+                        .cabin
+                        .exits
+                        .iter()
+                        .position(|d| d.point == Some(point))
+                        .or_else(|| bn.cabin.entries.iter().position(|d| d.point == Some(point))),
+                    None => pp
+                        .pt_target
+                        .and_then(|t| exits.iter().position(|e| *e == Some(t))),
+                };
             }
             if bn.id == BusId::Player {
                 self.stop_request = true;
             }
-            if let Some(d) = self.pax(i).unwrap().door {
+            if own_point.is_some() {
+                self.request_access_door(i, bn);
+            } else if let Some(d) = self.pax(i).unwrap().door {
                 if let Some((_, x)) = self.pax_req.get_mut(&b) {
                     if let Some(r) = x.get_mut(d) {
                         *r = true;
@@ -1022,6 +1232,7 @@ impl PeopleSim {
         };
         let stop = reg.next;
         let pp = self.pax_mut(i).unwrap();
+        access_reset(pp);
         pp.inside = None;
         pp.pos = w;
         pp.yaw = h.to_radians();
@@ -1273,73 +1484,6 @@ impl PeopleSim {
     }
 }
 
-/// The heading (degrees, 0 along +y) of somebody stepping out at `at` of a bus standing at
-/// `bus` with its front along `fwd`: straight away from the side of the bus they are on.
-/// `h` when they are not beside it (on its axis).
-pub fn away_from_side(bus: DVec3, fwd: DVec2, at: DVec3, h: f64) -> f64 {
-    let d = (at - bus).truncate();
-    let side = d - fwd * d.dot(fwd);
-    if side.length() < 0.1 {
-        return h;
-    }
-    side.x.atan2(side.y).to_degrees().rem_euclid(360.0)
-}
-
-#[cfg(test)]
-mod away_tests {
-    use super::*;
-
-    #[test]
-    fn people_getting_off_face_away_from_the_bus() {
-        // a bus heading north (+y): its right-hand doors open to the east
-        let h = away_from_side(
-            DVec3::ZERO,
-            DVec2::new(0.0, 1.0),
-            DVec3::new(1.4, 3.0, 0.0),
-            0.0,
-        );
-        assert!((h - 90.0).abs() < 1e-6, "{h}");
-        // heading east (+x), doors on the right open to the south
-        let h = away_from_side(
-            DVec3::new(10.0, 10.0, 0.0),
-            DVec2::new(1.0, 0.0),
-            DVec3::new(7.0, 8.6, 0.0),
-            0.0,
-        );
-        assert!((h - 180.0).abs() < 1e-6, "{h}");
-        // left-hand doors (driving on the left): to the west of a bus heading north
-        let h = away_from_side(
-            DVec3::ZERO,
-            DVec2::new(0.0, 1.0),
-            DVec3::new(-1.4, -2.0, 0.0),
-            0.0,
-        );
-        assert!((h - 270.0).abs() < 1e-6, "{h}");
-    }
-}
-
-/// Where somebody off a bus walks to where no pavement is: 2.5 to 5 m out from the door
-/// (`out`: away from the bus's side, unit) and up to 7 m to either side along the bus
-/// (`along`, unit), by the person's number, so that a busload spreads out instead of
-/// crowding the doorway.
-pub fn away_point(door: DVec3, out: DVec3, along: DVec3, id: u32) -> DVec3 {
-    let r = |k: u32| {
-        (id.wrapping_mul(2_654_435_761)
-            .wrapping_add(k.wrapping_mul(40_503))
-            % 1000) as f64
-            / 1000.0
-    };
-    door + out * (2.5 + 2.5 * r(1)) + along * (14.0 * r(2) - 7.0)
-}
-
 #[cfg(test)]
 #[path = "connection_tests.rs"]
 mod connection_tests;
-
-/// A number in [0, 1) for passenger `i`'s `tries`-th scan at `time` (#1435).
-fn scan_roll(i: usize, tries: u8, time: f64) -> f32 {
-    let mut h = ((i as u64) << 8 | tries as u64) ^ time.to_bits();
-    h = h.wrapping_mul(0x9E37_79B9_7F4A_7C15);
-    h ^= h >> 31;
-    (h >> 40) as f32 / (1u64 << 24) as f32
-}
