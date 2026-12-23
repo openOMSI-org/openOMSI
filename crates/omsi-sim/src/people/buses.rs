@@ -366,7 +366,9 @@ impl PeopleSim {
             };
             // Free drive still boards by the displayed terminus (Omsi.exe's sub_61c33c);
             // requiring a duty left everyone waiting with the doors open (#1627).
-            let takes = match &self.duty {
+            // (by the sign alone when so set - of a bus that says what it shows)
+            let by_sign = self.sign_only && b.terminus.is_some();
+            let takes = match self.duty.as_ref().filter(|_| !by_sign) {
                 Some((trip, next, done)) => Takes::Duty {
                     trip: trip.clone(),
                     next: *next,

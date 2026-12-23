@@ -546,6 +546,7 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 | Character models (`character_models`) | Original, or High quality (Rocketbox avatars) | Original |
 | Passengers pay the exact fare (`exact_fare`) | off: they overpay and need change, as in OMSI | off |
 | Passengers react to bad driving (`pax_bad_driving`) | complaints, getting off early | on |
+| Passengers board by the destination sign only (`pax_need_sign`) | the duty alone fills no bus, as in OMSI 2 | off |
 | Passenger connections between lines (`passenger_connections`) | onward trips, single player only | off |
 | Connection chance (`passenger_transfer_percent`) | 0–100 % | 20 % |
 | Passengers signal approaching buses (`passenger_hailing`) | with natural animations | off |

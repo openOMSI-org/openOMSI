@@ -617,6 +617,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("full_tank", true),
     switch("ibis_auto_stop", false),
     switch("pax_bad_driving", true),
+    switch("pax_need_sign", false),
     number("pax_late_tolerance_min", 5.0, 0.0, 120.0),
     number("pax_stamp_reject_percent", 0.0, 0.0, 10.0),
     // cars stopping with their hazards on (#2372)

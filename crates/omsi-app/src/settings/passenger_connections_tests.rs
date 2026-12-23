@@ -124,3 +124,27 @@ fn passenger_hailing_requests_is_off_at_first_and_survives_both_settings_writers
         }
     }
 }
+
+/// Off unless asked for, and kept by the game's and the launcher's writer alike.
+#[test]
+fn pax_need_sign_is_off_at_first_and_survives_both_settings_writers() {
+    let key = "pax_need_sign";
+    assert!(!Settings::from_text("version=1\n").pax_need_sign);
+    for phone in [false, true] {
+        assert_eq!(
+            omsi_launcher_lib::settings_from_text_on(None, phone)[key],
+            false
+        );
+        for on in [true, false] {
+            let settings = Settings {
+                pax_need_sign: on,
+                ..Default::default()
+            };
+            let native = settings.to_text();
+            let launcher = omsi_launcher_lib::settings_from_text_on(Some(&native), phone);
+            assert_eq!(launcher[key], on);
+            let text = omsi_launcher_lib::settings_to_text(&launcher, Some(&native));
+            assert_eq!(Settings::from_text(&text).pax_need_sign, on);
+        }
+    }
+}
