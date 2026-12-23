@@ -57,6 +57,8 @@ use std::sync::Arc;
 pub mod model;
 #[rustfmt::skip]
 pub mod free_drive;
+
+pub mod request_stops;
 #[rustfmt::skip]
 pub mod cabin;
 #[rustfmt::skip]
