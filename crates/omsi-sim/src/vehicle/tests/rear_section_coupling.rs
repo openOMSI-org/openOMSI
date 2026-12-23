@@ -1,23 +1,23 @@
-//! The articulated bus's rear section as a body of its own: OMSI 2's coupling by itself, two
-//! bodies and the joint without a bus around them (split from `rear_section_body`, whose
-//! fixtures these use).
+//! The articulated bus's rear section as a body of its own: the joint by itself, two bodies
+//! without a bus around them (split from `rear_section_body`, whose fixtures these use).
 
 use super::rear_section_body::{front_section, rear_section};
 use super::*;
+use crate::rigid::RigidBody;
 use crate::rigid::joint::Joint;
 
 /// A coupling of type 0, and one without `[coupling_front_character]` (Omsi.exe's objects
-/// start zeroed: the type reads 0), is a lorry's, free about every axis: OMSI 2's coupling
-/// leaves the part its own roll. A bus joint (type 1) holds it to the front's.
+/// start zeroed: the type reads 0), is a lorry's, free about every axis: the joint leaves the
+/// part its own roll. A bus joint (type 1) holds it to the front's.
 #[test]
 fn a_lorrys_coupling_leaves_the_part_its_own_roll() {
     let rear_type = rear_section(false);
     let front_type = front_section(false);
     let roll_after = |character: Option<[f32; 4]>| {
-        let mut front = crate::rigid::RigidBody::from_definition(&front_type.def, &[]);
-        let mut rear = crate::rigid::RigidBody::from_definition(&rear_type.def, &[]);
+        let mut front = RigidBody::from_definition(&front_type.def, &[]);
+        let mut rear = RigidBody::from_definition(&rear_type.def, &[]);
         front.place(DVec3::ZERO, 0.0);
-        rear.place(DVec3::new(0.0, -10.0, 0.0), 0.0);
+        rear.place(DVec3::new(0.0, -10.2, 0.0), 0.0);
         rear.orientation = (rear.orientation * glam::Quat::from_rotation_y(0.08)).normalize();
         let joint = Joint {
             front_point: Vec3::new(0.0, -5.2, 0.5),
@@ -25,116 +25,31 @@ fn a_lorrys_coupling_leaves_the_part_its_own_roll() {
             character,
             yaw_damping: 0.0,
         };
-        joint.couple_as_omsi(&front, &mut rear, 1.0 / 60.0, Vec3::ZERO);
+        assert_eq!(joint.bus_joint(), character.is_some_and(|c| c[3] != 0.0));
+        joint.solve(&mut front, &mut rear);
+        joint.close(&mut front, &mut rear);
         let right = rear.orientation.mul_vec3(Vec3::X);
         -right.dot(front.orientation.mul_vec3(Vec3::Z)).asin()
     };
-    assert!(
-        !Joint {
-            front_point: Vec3::ZERO,
-            rear_point: Vec3::ZERO,
-            character: None,
-            yaw_damping: 0.0
-        }
-        .bus_joint()
+    let (none, lorry, bus) = (
+        roll_after(None),
+        roll_after(Some([52.5, -20.0, 20.0, 0.0])),
+        roll_after(Some([52.5, -20.0, 20.0, 1.0])),
     );
-    assert!(
-        (roll_after(None) - 0.08).abs() < 1e-3,
-        "no keyword: {}",
-        roll_after(None)
-    );
-    assert!((roll_after(Some([52.5, -20.0, 20.0, 0.0])) - 0.08).abs() < 1e-3);
-    assert!(roll_after(Some([52.5, -20.0, 20.0, 1.0])).abs() < 1e-3);
+    // (closing the joint's points turns both a little: it is off the middle of both)
+    assert!((none - 0.08).abs() < 5e-3, "no keyword: {none}");
+    assert!((lorry - 0.08).abs() < 5e-3, "type 0: {lorry}");
+    assert!(bus.abs() < 1e-3, "type 1: {bus}");
 }
 
-/// OMSI 2's coupling makes the rear section's speed at the coupling the front's in all three
-/// components at once, as Omsi.exe does: with the impulse through the point's whole response
-/// to an impulse there (its mass and its inertia together), worked out here from the GN92's
-/// figures as Omsi.exe works it out. Done one axis after another, the vertical correction left
-/// about 8 % of itself in the speed along the bus (the rear section's pitch ties the two).
+/// The joint makes the two sections' speeds at the coupling one in the substep they came
+/// apart in, and what one gains the other gives: the momentum of both together, straight and
+/// turning, stays what it was, with riders aboard too. So a full pusher's drive, which moves
+/// the rear section in its own step, reaches the whole train at once. (OMSI 2 changes the rear
+/// section's speed alone and hands the front the force a frame later, and leaves the riders'
+/// weight out of it.)
 #[test]
-fn omsis_coupling_matches_the_speed_at_the_coupling_in_all_three_components_at_once() {
-    let front_type = front_section(false);
-    let rear_type = super::articulation::swinging_rear();
-    let mut front = crate::rigid::RigidBody::from_definition(&front_type.def, &[]);
-    let mut rear = crate::rigid::RigidBody::from_definition(&rear_type.def, &[]);
-    front.place(DVec3::ZERO, 0.0);
-    rear.place(DVec3::new(0.0, -10.0, 0.0), 0.0);
-    let joint = Joint {
-        front_point: Vec3::new(0.0, -5.2, 0.5),
-        rear_point: Vec3::new(0.0, 5.0, 0.3),
-        character: Some([52.5, -20.0, 20.0, 1.0]),
-        yaw_damping: 0.0,
-    };
-    // the front rolls on at 8 m/s; the rear section at the coupling 4 cm/s up and 3 cm/s
-    // slower (no speed across: nothing that would roll it, whose rate the coupling keeps;
-    // and within OMSI 2's cap of 1e5 N on the force it hands over)
-    front.velocity = Vec3::new(0.0, 8.0, 0.0);
-    rear.velocity = Vec3::new(0.0, 7.97, 0.04);
-    // where the coupling put it, before its speed is set
-    let mut placed = rear.clone();
-    joint.couple_as_omsi(&front, &mut placed, 0.0, Vec3::ZERO);
-    (placed.velocity, placed.omega) = (rear.velocity, rear.omega);
-    let arm = placed
-        .orientation
-        .mul_vec3(joint.rear_point - placed.cog)
-        .as_dvec3();
-    // the reference: the point's response to a unit impulse along each axis (f64), inverted
-    let (mass, inertia) = (placed.mass as f64, placed.inertia.as_dvec3());
-    let (turn, back) = (
-        placed.orientation.as_dquat(),
-        placed.orientation.inverse().as_dquat(),
-    );
-    let column = |axis: DVec3| {
-        let spin = turn.mul_vec3(back.mul_vec3(arm).cross(back.mul_vec3(axis)) / inertia);
-        axis / mass + spin.cross(arm)
-    };
-    let response = glam::DMat3::from_cols(column(DVec3::X), column(DVec3::Y), column(DVec3::Z));
-    let front_arm = front
-        .orientation
-        .mul_vec3(joint.front_point - front.cog)
-        .as_dvec3();
-    let front_speed = front.velocity.as_dvec3()
-        + front
-            .orientation
-            .as_dquat()
-            .mul_vec3(front.omega.as_dvec3())
-            .cross(front_arm);
-    let rear_speed = placed.velocity.as_dvec3() + turn.mul_vec3(placed.omega.as_dvec3()).cross(arm);
-    let expected = response.inverse().mul_vec3(front_speed - rear_speed);
-    let dt = 1.0 / 60.0;
-    let (force, _) = joint.couple_as_omsi(&front, &mut rear, dt, Vec3::ZERO);
-    // its speed at the coupling is the front's, every component
-    let speed_after = rear.velocity.as_dvec3()
-        + rear
-            .orientation
-            .as_dquat()
-            .mul_vec3(rear.omega.as_dvec3())
-            .cross(arm);
-    assert!(
-        (speed_after - front_speed).length() < 1e-4,
-        "{speed_after} m/s at the coupling, the front's {front_speed} m/s"
-    );
-    // the impulse is Omsi.exe's, and the front takes it as a force averaged with the frame
-    // before's (none here)
-    let impulse = (rear.velocity - placed.velocity).as_dvec3() * mass;
-    assert!(
-        (impulse - expected).length() < 1e-3 * expected.length(),
-        "{impulse} N s, {expected} N s expected"
-    );
-    let handed = -expected / dt as f64 / 2.0;
-    assert!(
-        (force.as_dvec3() - handed).length() < 1e-3 * handed.length(),
-        "{force} N handed over, {handed} N expected"
-    );
-}
-
-/// What OMSI 2's coupling takes from the rear section's momentum, the front gets in full, with
-/// riders aboard too: a full pusher's drive, which moves the rear section in its own step,
-/// reaches the whole train. (OMSI 2 leaves the riders out of the coupling and loses their
-/// share: with 3 t in a rear section of 7.2 t nearly a third.)
-#[test]
-fn omsis_coupling_hands_the_front_all_the_momentum_a_full_rear_section_loses() {
+fn the_joint_hands_the_front_at_once_what_the_rear_section_gives() {
     let front_type = front_section(false);
     let rear_type = super::articulation::swinging_rear();
     let joint = Joint {
@@ -143,27 +58,107 @@ fn omsis_coupling_hands_the_front_all_the_momentum_a_full_rear_section_loses() {
         character: Some([52.5, -20.0, 20.0, 1.0]),
         yaw_damping: 0.0,
     };
-    let dt = 1.0 / 60.0;
     for riders_kg in [0.0, 3000.0] {
-        let mut front = crate::rigid::RigidBody::from_definition(&front_type.def, &[]);
-        let mut rear = crate::rigid::RigidBody::from_definition(&rear_type.def, &[]);
+        let mut front = RigidBody::from_definition(&front_type.def, &[]);
+        let mut rear = RigidBody::from_definition(&rear_type.def, &[]);
         front.place(DVec3::ZERO, 0.0);
-        rear.place(DVec3::new(0.0, -10.0, 0.0), 0.0);
+        rear.place(DVec3::new(0.0, -10.2, 0.2), 0.0);
         let empty_mass = rear.mass;
         rear.set_load(&[(riders_kg, Vec3::new(0.0, 0.8, 1.2))]);
         assert_eq!(rear.mass, empty_mass + riders_kg);
-        // its drive made the rear section 3 cm/s faster than the front in its own step
+        // (the two points at one place, as every substep finds them)
+        joint.close(&mut front, &mut rear);
+        // its drive made the rear section 3 cm/s faster than the front in its own step, its
+        // springs 4 cm/s upwards and the bend 5 cm/s to the side
         front.velocity = Vec3::new(0.0, 8.0, 0.0);
-        rear.velocity = Vec3::new(0.0, 8.03, 0.0);
-        let (force, _) = joint.couple_as_omsi(&front, &mut rear, dt, Vec3::ZERO);
-        let lost = (8.03 - rear.velocity.y) * rear.mass;
-        // (the force is averaged with the frame before's, none here: half of it now, the other
-        // half with the next frame's)
-        let handed_over = 2.0 * force.y * dt;
-        assert!(lost > 50.0, "something to hand over: {lost} N s");
+        rear.velocity = Vec3::new(0.05, 8.03, 0.04);
+        let momentum = |body: &RigidBody| {
+            let turning = body
+                .orientation
+                .mul_vec3(body.inertia * body.omega)
+                .as_dvec3();
+            let straight = body.velocity.as_dvec3() * f64::from(body.mass);
+            (straight, turning + body.position.cross(straight))
+        };
+        let of_both = |front: &RigidBody, rear: &RigidBody| {
+            let ((front_straight, front_turning), (rear_straight, rear_turning)) =
+                (momentum(front), momentum(rear));
+            (front_straight + rear_straight, front_turning + rear_turning)
+        };
+        let before = of_both(&front, &rear);
+        let front_before = momentum(&front).0;
+        let on_front = joint.solve(&mut front, &mut rear).as_dvec3();
+        let after = of_both(&front, &rear);
         assert!(
-            (handed_over - lost).abs() < 0.01 * lost,
-            "{riders_kg} kg aboard: the rear section lost {lost} N s, the front got {handed_over} N s"
+            on_front.y > 50.0,
+            "the rear section pushes: {on_front} N s on the front"
+        );
+        assert!(
+            (momentum(&front).0 - front_before - on_front).length() < 0.05,
+            "the front took {} N s, {on_front} N s said",
+            momentum(&front).0 - front_before
+        );
+        assert!(
+            (after.0 - before.0).length() < 0.05 && (after.1 - before.1).length() < 0.5,
+            "{riders_kg} kg aboard: from {before:?} to {after:?}"
+        );
+        let speed_at = |body: &RigidBody, point: Vec3| {
+            let arm = body.orientation.mul_vec3(point - body.cog);
+            body.velocity + body.orientation.mul_vec3(body.omega).cross(arm)
+        };
+        let apart = speed_at(&rear, joint.rear_point) - speed_at(&front, joint.front_point);
+        assert!(
+            apart.length() < 1e-3,
+            "{riders_kg} kg aboard: {apart} m/s apart at the coupling"
+        );
+    }
+}
+
+/// OMSI 2's model: a braked articulated bus on a slope stands, at 60, 120 and 240 steps a
+/// second alike. Once it has settled on its springs it neither creeps nor rocks. (A joint that
+/// acted along the world's vertical, across what holds the standing sections, walked it down a
+/// tenth by 11 mm an hour; one whose force reached the front a step late rocked it up to 4°
+/// at 240 steps.)
+#[test]
+fn a_standing_articulated_bus_neither_creeps_nor_rocks_on_a_slope_at_any_step_rate() {
+    for steps_per_second in [60.0f32, 120.0, 240.0] {
+        let mut bus = VehicleInstance::new(
+            Arc::new(front_section(true)),
+            VehicleHost::new(Default::default()),
+        );
+        bus.contact = Some(Arc::new(|_x, y, _top| crate::rigid::GroundProbe {
+            below: Some(0.1 * y),
+            above: None,
+        }));
+        bus.attach_trailer(Arc::new(rear_section(true)));
+        bus.enable_rigid_body();
+        bus.rigid.as_mut().unwrap().realistic = false;
+        let (mut settled_at, mut crept, mut pitch) = (None, 0.0f64, (f32::MAX, f32::MIN));
+        for step in 0..(80.0 * steps_per_second) as usize {
+            bus.rigid.as_mut().unwrap().friction = 0.85;
+            bus.set_var("Brakeforce", 30_000.0);
+            bus.set_var("Axle_Brakeforce_2_L", 15_000.0);
+            bus.set_var("Axle_Brakeforce_2_R", 15_000.0);
+            bus.set_controls(crate::Controls::default());
+            bus.update(1.0 / steps_per_second);
+            if (step as f32) < 20.0 * steps_per_second {
+                continue;
+            }
+            let front = bus.rigid.as_ref().unwrap();
+            let place = *settled_at.get_or_insert(front.position);
+            crept = crept.max((front.position - place).length());
+            let nose = front.orientation.mul_vec3(Vec3::Y).z.asin().to_degrees();
+            pitch = (pitch.0.min(nose), pitch.1.max(nose));
+        }
+        assert!(
+            crept < 2e-5,
+            "{steps_per_second} steps a second: it moved {} mm in a minute",
+            crept * 1000.0
+        );
+        assert!(
+            pitch.1 - pitch.0 < 0.001,
+            "{steps_per_second} steps a second: its nose swung by {}°",
+            pitch.1 - pitch.0
         );
     }
 }

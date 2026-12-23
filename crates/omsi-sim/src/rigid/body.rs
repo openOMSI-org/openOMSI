@@ -163,7 +163,7 @@ impl RigidBody {
             friction: 0.85,
             wheel_impacts: Vec::new(),
             coupled: Vec::new(),
-            partner_push: None,
+            rear_stand: None,
             front_stands: None,
             stand_inputs: None,
             spawned_inside: None,
@@ -374,13 +374,6 @@ impl RigidBody {
         let (air_force, air_torque) = self.air_and_road(rot, h);
         force += air_force;
         let mut torque = air_torque; // body frame
-        // what a rear section body pushes it with at the joint, with its own forces: its
-        // stand sees it as it sees its own wheels' drive (OMSI 2's model)
-        if let Some(push) = self.partner_push {
-            force += push.force;
-            torque += push.at.cross(rot.inverse().mul_vec3(push.force));
-            torque.y += push.twist;
-        }
         // Every driven wheel of the train takes its share of `M_Wheel`. A body without
         // driven wheels of its own (a pusher's front section) was pushed by nothing: the
         // count was clamped to one and the torque went to wheels that do not drive.
@@ -741,16 +734,7 @@ impl RigidBody {
         let along = force.dot(train_axis);
         let acc =
             (force - train_axis * along) / self.mass + train_axis * (along / (self.mass + towed));
-        // (a body that stands holds what the rear section pushes it with across the road: it
-        // does not move with it, so it does not feel it either; the joint's load up and down
-        // it carries)
-        let held = match self.partner_push {
-            Some(push) if stands => Vec3::new(push.force.x, push.force.y, 0.0) / self.mass,
-            _ => Vec3::ZERO,
-        };
-        let accel_body = rot
-            .inverse()
-            .mul_vec3(acc - held - Vec3::new(0.0, 0.0, -9.81));
+        let accel_body = rot.inverse().mul_vec3(acc - Vec3::new(0.0, 0.0, -9.81));
         self.velocity += acc * h;
         let iw = self.inertia * self.omega;
         let omega_dot = (torque - self.omega.cross(iw)) / self.inertia;

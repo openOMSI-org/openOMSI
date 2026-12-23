@@ -546,20 +546,6 @@ pub fn wheel_rest_loads(def: &Vehicle) -> Vec<f32> {
     loads.into_iter().map(|l| l as f32).collect()
 }
 
-/// What OMSI 2's coupling hands a front body for its next step (see `RigidBody::partner_push`).
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct PartnerPush {
-    /// The force at the joint (N, world).
-    pub force: Vec3,
-    /// The joint from the centre of gravity (m, body frame).
-    pub at: Vec3,
-    /// The roll moment about the body's length (N·m).
-    pub twist: f32,
-    /// The rear section's stand inputs from its last substep, for the front's stand test,
-    /// which decides for the whole train (see `RigidBody::stands`).
-    pub rear_stand: Option<StandInputs>,
-}
-
 /// What a body pushes with and what its wheels bear, for a stand test (see
 /// `RigidBody::stands`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -800,18 +786,17 @@ pub struct RigidBody {
     /// The parts coupled behind (see [`CoupledPart`]); `drive_torque` is shared by their
     /// driven wheels and the body's own.
     pub coupled: Vec<CoupledPart>,
-    /// OMSI 2's model: the force (N, world) and the roll moment (N·m, about the body's length)
-    /// a rear section body hands the front at the joint (body frame offset from the centre of
-    /// gravity), taken in every slice of the step with the body's own forces, so that its stand
-    /// sees them (`rigid::joint::CouplingHandover`).
-    pub(crate) partner_push: Option<PartnerPush>,
+    /// OMSI 2's model, a front section: the stand inputs of the rear section body coupled to it
+    /// from that body's last substep, for its stand test, which decides for the whole train
+    /// (see `RigidBody::stands`).
+    pub(crate) rear_stand: Option<StandInputs>,
     /// OMSI 2's model, a rear section body: whether the front it is coupled to stands, as
     /// the front's stand test decided for the train in this substep. It stands with the
     /// front and never on its own, as Omsi.exe's coupled part takes its leader's stand and
     /// is otherwise kept from standing. `None` for a body that decides its stand itself.
     pub(crate) front_stands: Option<bool>,
     /// A rear section's stand inputs from its last substep, standing or not, for the
-    /// front's stand test (`PartnerPush::rear_stand`).
+    /// front's stand test (`rear_stand`).
     pub(crate) stand_inputs: Option<StandInputs>,
     /// Obstacles (by id) the body was put down inside: left alone until it is out of them
     /// (a bus spawned in a shelter's or a depot hall's box was held there for good - every

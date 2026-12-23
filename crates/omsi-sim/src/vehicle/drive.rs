@@ -705,11 +705,10 @@ impl VehicleInstance {
             // Omsi.exe does: `rigid::ground_omsi`)
             match self.trailers.first_mut().and_then(|t| t.body.take()) {
                 Some(rear) => {
-                    let (rear, coupling, joint_side) =
+                    let (rear, joint_side) =
                         self.step_with_rear_body(&mut rb, rear, dt, m_wheel, brakes, steer, probe);
                     let part = &mut self.trailers[0];
-                    (part.body, part.coupling, part.joint_side) =
-                        (Some(rear), coupling, joint_side);
+                    (part.body, part.joint_side) = (Some(rear), joint_side);
                 }
                 None => rb.step_sided(dt, m_wheel, brakes, steer, probe, self.contact.as_deref()),
             }
@@ -738,7 +737,6 @@ impl VehicleInstance {
             );
             self.follow_front_off_an_obstacle(&rb, stood);
         }
-        self.couple_rear_body(&mut rb, dt);
         self.report_crashes(front_crashes, rear_crashes);
         self.position = rb.origin();
         let (heading, pitch, bank) = rb.heading_pitch_bank();

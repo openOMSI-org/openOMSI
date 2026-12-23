@@ -68,23 +68,20 @@ impl RigidBody {
             self.stand_inputs = Some(inputs);
             return front && !self.wheels.is_empty();
         }
-        let rear = self
-            .partner_push
-            .and_then(|push| push.rear_stand.map(|rear| (push.force, rear)));
+        let rear = self.rear_stand;
         // the train stands only when all its wheels stand, the rear section's as the front's
         // (one still rolling has its brake already in the push), and one of them is braked
         if !inputs.wheels_stand
-            || rear.is_some_and(|(_, rear)| !rear.wheels_stand)
-            || !(inputs.braked || rear.is_some_and(|(_, rear)| rear.braked))
+            || rear.is_some_and(|rear| !rear.wheels_stand)
+            || !(inputs.braked || rear.is_some_and(|rear| rear.braked))
         {
             return false;
         }
-        // with a rear section, the whole train's push and wheels; the coupling's force is the
-        // train's own and drops out (OMSI 2's model; Omsi.exe's front sees the rear section
-        // only through the coupling's force, which is nothing while both stand, so it held a
-        // pusher until its own brakes gave)
-        if let Some((coupling, rear)) = rear {
-            inputs.push += rear.push - coupling;
+        // with a rear section, the whole train's push and wheels (Omsi.exe's front sees the
+        // rear section only through the coupling's force, which is nothing while both stand,
+        // so it held a pusher until its own brakes gave)
+        if let Some(rear) = rear {
+            inputs.push += rear.push;
             inputs.brakes += rear.brakes;
             inputs.across += rear.across;
             inputs.grip += rear.grip;

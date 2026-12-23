@@ -53,15 +53,12 @@ impl VehicleInstance {
         body.velocity = front.velocity;
         part.wheels_shown = body.wheels.iter().map(|wheel| wheel.turned).collect();
         part.body = Some(body);
-        // (a share of the train's stand from a body before this one is no share of this one)
-        part.coupling.rear_stand = None;
     }
 
     /// The front and the rear section through one step, the joint holding them together:
     /// the rear's inputs from the scripts (its brakes, its share of the drive, its springs,
-    /// the joint's damping), then [`crate::rigid::joint::step_train`]. Returns the rear body,
-    /// what OMSI 2's coupling hands the front next step and what the joint pushed the
-    /// front with across (as the follower's `joint_side` was).
+    /// the joint's damping), then [`crate::rigid::joint::step_train`]. Returns the rear body
+    /// and what the joint pushed the front with across (as the follower's `joint_side` was).
     #[allow(clippy::too_many_arguments)]
     pub(super) fn step_with_rear_body(
         &self,
@@ -72,11 +69,7 @@ impl VehicleInstance {
         brakes: &[f32],
         steer: f32,
         probe: &dyn Fn(f64, f64, f64) -> crate::rigid::GroundProbe,
-    ) -> (
-        crate::rigid::RigidBody,
-        crate::rigid::joint::CouplingHandover,
-        Vec3,
-    ) {
+    ) -> (crate::rigid::RigidBody, Vec3) {
         let part = &self.trailers[0];
         let rear_brake: Vec<f32> = part
             .v_brakes
@@ -128,7 +121,6 @@ impl VehicleInstance {
             rear.set_load(&part.riders);
         }
         let joint = self.rear_joint();
-        let mut handover = part.coupling;
         // (the rear section's turning line, from the front's steering and the joint's angle as
         // they stand, as the follower took it)
         let curvature = part.body_curvature(
@@ -154,9 +146,8 @@ impl VehicleInstance {
             },
             probe,
             self.contact.as_deref(),
-            &mut handover,
         );
-        (rear, handover, Vec3::new(on_front.x, on_front.y, 0.0))
+        (rear, Vec3::new(on_front.x, on_front.y, 0.0))
     }
 
     /// The joint between the front and the rear section body: its two points, its limits and
@@ -176,19 +167,6 @@ impl VehicleInstance {
         }
     }
 
-    /// OMSI 2's model: the rear section body set at the coupling once both sections met what
-    /// stands in their way (`rigid::joint::couple_after_contacts`).
-    pub(super) fn couple_rear_body(&mut self, front: &mut crate::rigid::RigidBody, dt: f32) {
-        if self.trailers.first().is_none_or(|part| part.body.is_none()) {
-            return;
-        }
-        let joint = self.rear_joint();
-        let part = &mut self.trailers[0];
-        if let Some(rear) = part.body.as_mut() {
-            crate::rigid::joint::couple_after_contacts(front, rear, &joint, dt, &mut part.coupling);
-        }
-    }
-
     /// Read, the rear section body's brake forces (`Axle_Brakeforce_<n>_L/R` of its axles) go
     /// back to 0 as the front's do: a script sets them each frame it brakes.
     pub(super) fn reset_rear_brake_forces(&mut self) {
@@ -200,8 +178,7 @@ impl VehicleInstance {
         }
     }
 
-    /// The front pushed out of an obstacle (it stood at `stood` before): the realistic model's
-    /// joint closed again by the rear section alone, so what holds the front out pulls the
+    /// The front pushed out of an obstacle (it stood at `stood` before): the joint closed again by the rear section alone, so what holds the front out pulls the
     /// rear section along through the joint.
     pub(super) fn follow_front_off_an_obstacle(
         &mut self,
@@ -214,7 +191,7 @@ impl VehicleInstance {
             return;
         }
         let joint = self.rear_joint();
-        if let Some(rear) = self.trailers[0].body.as_mut().filter(|rear| rear.realistic) {
+        if let Some(rear) = self.trailers[0].body.as_mut() {
             joint.close_onto_front(front, rear);
         }
     }
@@ -240,10 +217,9 @@ impl VehicleInstance {
                     .mul_vec3(self.trailers[0].coupling_front - rear.cog)
                     .as_dvec3();
             self.meet_obstacles(&mut rear, bounding_box, Section::Rear, dt, &mut crashes);
-            // pushed out, it keeps that as a turn about the joint: OMSI 2's model sets it at
-            // the coupling after this (`couple_rear_body`), which would take the push back,
-            // as Omsi.exe's contacts turn its coupled part and its coupling keeps the turn; and
-            // the realistic model's joint would pull it back across the push
+            // pushed out, it keeps that as a turn about the joint, as Omsi.exe's contacts turn
+            // its coupled part and its coupling keeps the turn: the joint would pull it back
+            // across the push
             if rear.position != pushed_from {
                 let (from, to) = (
                     (pushed_from - joint_at).truncate(),
@@ -253,9 +229,11 @@ impl VehicleInstance {
                 rear.orientation =
                     (glam::Quat::from_rotation_z(turn) * rear.orientation).normalize();
             }
-            // the realistic model's joint closed again by the front alone: what holds the rear
-            // section out of the obstacle (pushed or turned) pushes the front through the joint
-            if rear.realistic && (rear.position != pushed_from || rear.orientation != turned_from) {
+            // the joint closed again by the front alone: what holds the rear section out of the
+            // obstacle (pushed or turned) pushes the front through the joint; what the obstacle
+            // took of its speed the joint shares between both in the next step's first substep,
+            // before either moves on
+            if rear.position != pushed_from || rear.orientation != turned_from {
                 self.rear_joint().close_onto_rear(front, &rear);
             }
         }

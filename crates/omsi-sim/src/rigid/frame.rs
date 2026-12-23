@@ -28,6 +28,7 @@ impl RigidBody {
         probe: &dyn Fn(f64, f64, f64) -> GroundProbe,
         ground: Option<&dyn Ground>,
     ) {
+        self.rear_stand = None;
         self.step_with_partner(
             dt,
             drive_torque,
@@ -172,6 +173,8 @@ impl RigidBody {
             // what a partner (the joint to a rear section) does to the speed is force on the
             // body too: a pusher's rear section pushes the front
             let before = self.velocity;
+            // (a partner stands when the body does, in the same substep)
+            self.stood = pending.stands;
             partner(self, h);
             let by_partner = self.velocity - before;
             if by_partner != Vec3::ZERO {

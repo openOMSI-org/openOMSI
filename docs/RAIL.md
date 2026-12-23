@@ -404,9 +404,9 @@ With the flag, everything comes from the vehicle's own file and the map:
   that stands is held as a whole, as in OMSI 2.
 * **The joint of an articulated bus.** The rear section, a rigid body of its own in both models,
   is held at the front by a ball joint that acts on both sections alike, its roll the front's and
-  its angles within `[coupling_front_character]`. With the setting off, the rear section is coupled
-  as Omsi.exe couples it: set at the joint after its own step, the front taking the coupling's
-  force a frame later.
+  its angles within `[coupling_front_character]`. (Omsi.exe sets the rear section at the coupling
+  after its own step and hands the front the force one simulation step late, which makes the bus
+  shake under full braking.)
 
 For rail vehicles the same setting turns on the pantograph contact and the body on its springs
 (see [Pantographs](#with-realistic-road-physics)).

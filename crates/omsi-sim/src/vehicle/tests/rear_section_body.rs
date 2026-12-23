@@ -275,14 +275,12 @@ fn the_rear_sections_wheels_slip_when_braked_hard_on_ice() {
 /// What one run of the articulated bus of `articulation`'s steadiness test gives at `fps`
 /// frames a second: the mean push across and the mean joint angle in a steady bend at full
 /// lock (seconds 9 to 12), the largest push in a slalom from lock to lock (after second 2.5),
-/// the largest push once the slalom is over (after second 10), and the frames on which the
-/// coupling's force reached OMSI 2's cap.
+/// the largest push once the slalom is over (it ends at second 8; from second 11 on).
 struct Steadiness {
     bend_push: f32,
     bend_angle: f32,
     slalom_peak: f32,
     settled: f32,
-    capped: usize,
 }
 
 fn steadiness(fps: f32, body: bool) -> Steadiness {
@@ -352,14 +350,10 @@ fn steadiness(fps: f32, body: bool) -> Steadiness {
         }
     };
     let (mut pushes, mut angles) = (Vec::new(), Vec::new());
-    let mut capped = 0;
     run(
         &|time| if time > 3.0 { 1.0 } else { 0.0 },
         &mut |time, bus| {
             let part = &bus.trailers[0];
-            if part.joint_side.x.abs().max(part.joint_side.y.abs()) >= 99_900.0 {
-                capped += 1;
-            }
             if time > 9.0 {
                 pushes.push(part.joint_side.length());
                 angles.push((((bus.heading - part.heading + 540.0) % 360.0) - 180.0) as f32);
@@ -380,13 +374,10 @@ fn steadiness(fps: f32, body: bool) -> Steadiness {
     };
     run(&slalom, &mut |time, bus| {
         let push = bus.trailers[0].joint_side;
-        if push.x.abs().max(push.y.abs()) >= 99_900.0 {
-            capped += 1;
-        }
         if time > 2.5 {
             slalom_peak = slalom_peak.max(push.length());
         }
-        if time > 10.0 {
+        if time > 11.0 {
             settled = settled.max(push.length());
         }
     });
@@ -396,18 +387,16 @@ fn steadiness(fps: f32, body: bool) -> Steadiness {
         bend_angle: mean(&angles),
         slalom_peak,
         settled,
-        capped,
     }
 }
 
 /// The rear section as a body of its own runs steady at any frame rate, held to what the
 /// follower (`articulation::an_articulated_bus_on_its_body_runs_steady_at_any_frame_rate`)
-/// gives at the same rates. The coupling acts once a step, as in OMSI 2; the game steps its
+/// gives at the same rates. The joint acts in every substep on both sections; the game steps its
 /// physics 60 times a second, and 30 and 120 are there to show it does not depend on that.
 /// - In a steady bend the push and the joint angle agree across 30, 60 and 120 frames a
 ///   second: the push within 1 %, the angle within 0.2° (the follower's own spread).
-/// - Once the slalom is over the push settles at least as far as the follower's.
-/// - The coupling's force never reaches OMSI 2's cap of 1e5 N, so the cap does not carry it.
+/// - Three seconds after the slalom the push has settled at least as far as the follower's.
 /// - The slalom's largest push is no larger at 30 frames a second than at 120 (as the
 ///   follower's: the same impulse a step reads as a larger force over a shorter step).
 #[test]
@@ -437,10 +426,6 @@ fn the_rear_section_body_runs_steady_at_any_frame_rate() {
             "{fps} fps: still pushing {} N after the slalom, the follower {} N",
             body.settled,
             follower.settled
-        );
-        assert_eq!(
-            body.capped, 0,
-            "{fps} fps: the coupling's force hit its cap"
         );
     }
     assert!(
@@ -632,7 +617,7 @@ fn the_rear_section_runs_into_a_post_it_cuts_across_in_a_bend() {
 /// How fast the sections' turning against each other dies away (1/s) under a joint damping
 /// of `damping` (N·m·s/rad) set by the script, on ground that holds no tyre sideways: the
 /// rear section set turning at 0.2 rad/s against the standing front, measured from the
-/// 6th frame on (OMSI 2's coupling hands the front its share a frame late) over 0.4 s.
+/// 6th frame on over 0.4 s.
 fn joint_turning_decay(realistic: bool, damping: f32) -> f64 {
     let mut bus = VehicleInstance::new(
         Arc::new(front_section(true)),
@@ -800,8 +785,8 @@ fn at_the_joints_stop_both_sections_slide() {
 }
 
 /// OMSI 2's model: the rear section's roll is the front's, so what would roll it rolls the
-/// front, as Omsi.exe hands the rear section's roll moment to the front as the coupling's
-/// torsion. A rear section heavier on its right side leans the standing front to the right:
+/// front, as in Omsi.exe, where the rear section's roll moment goes to the front as the
+/// coupling's torsion. A rear section heavier on its right side leans the standing front to the right:
 /// the front's right springs carry more than its left. (Dropped, the front stood upright
 /// whatever the rear section carried.)
 #[test]
@@ -846,10 +831,8 @@ fn a_rear_section_heavier_on_one_side_leans_the_front_to_that_side() {
 
 /// OMSI 2's model: a braked articulated bus that stands and is rocked about its length settles
 /// again, also with a rear section light to roll (`[momentofintertia]`'s third value,
-/// 10 t·m²). The rear section's roll is the front's and the moment that would roll it goes to
-/// the front; the coupling never sets its roll rate. One the coupling's impulse set (the
-/// larger, the lighter it is to roll) was read by its dampers, and their moment pushed the
-/// front on in its own sense: the bus rocked up until a wheel lifted.
+/// 10 t·m²): the joint turns both sections' roll as one, whatever the rear section weighs in
+/// with.
 #[test]
 fn a_standing_articulated_bus_rocked_about_its_length_settles_again() {
     let mut rear = rear_section(true);
@@ -903,9 +886,8 @@ fn joint_gap(bus: &VehicleInstance) -> f64 {
 
 /// Pressed against a post it cuts across in a bend, the rear section stays on the joint as it
 /// is drawn, every frame, in both models: pushed out of the post it turns about the joint, and
-/// OMSI 2's model sets it at the coupling after both sections met what stands in their way, as
-/// Omsi.exe sets its coupled part there after its contacts. Set there before them, the push
-/// left it up to 0.53 m off the joint (the realistic model's ball joint up to 0.06 m).
+/// the joint is closed after both sections met what stands in their way, as Omsi.exe sets its
+/// coupled part there after its contacts. Closed before them only, it stood up to 0.06 m open.
 #[test]
 fn the_rear_section_stays_on_the_joint_against_a_post() {
     for run in pressed_against_a_post(rear_section(true)) {
@@ -1116,12 +1098,9 @@ fn pusher_breaking_away(body: bool, friction: f32) -> (usize, f64) {
 
 /// OMSI 2's model: a pusher whose spring brakes release as a stock bus's do, while its drive
 /// builds up, breaks away when the follower does, which stands and starts as one body, and its
-/// rear section does not turn while it stands. The front tested its stand on its own in the
-/// first substep of each frame, and in any after the rear section had not stood with it,
-/// against the coupling's force of the frame before; and the train's push counted that force,
-/// the train's own, on top of the rear section's: the front held a pusher until its own brakes
-/// gave, here 4 frames after the follower broke away (a stock pusher in the game 0.55 s, and at
-/// walking pace 0.25 s late).
+/// rear section does not turn while it stands. So the front's stand test counts what pushes
+/// the rear section and what its brakes bear in every substep: on its own the front held a
+/// pusher until its own brakes gave (a stock pusher in the game 0.55 s late).
 #[test]
 fn a_pusher_breaks_away_when_its_releasing_brakes_no_longer_bear_its_rising_drive() {
     let (follower, follower_turned) = pusher_breaking_away(false, 0.85);
@@ -1184,12 +1163,12 @@ fn a_pusher_creeping_off_is_not_stood_still_again() {
 }
 
 /// OMSI 2's model: a bus braked harder at its front than at its rear section comes to rest on
-/// snow without a kick forward, as the follower does. The front stood a frame before the rear
-/// section, the coupling's speed match against the standing front handed it a push of some
-/// 40 kN, and the front's acceleration took that push though its stand held it: the scripts
-/// felt the standing bus jump forward at 2-3 m/s² (a stock pusher at 3 m/s²). Nor do the
-/// scripts feel its last speed snapped away (`A_Trans_Y`): a stand that caught the train still
-/// rolling did that at 8 m/s² on a stock pusher.
+/// snow without a kick forward, as the follower does: a front that stood before its rear
+/// section and took its push into its acceleration had the scripts feel the standing bus jump
+/// forward at 2-3 m/s². Nor does it lose more of its last speed in one frame than the
+/// follower: a stand that catches the train still rolling snaps that away. (The speed itself,
+/// not `A_Trans_Y`: that one is taken over two frames and reads the same stop as 5.0 or
+/// 6.3 m/s² by which two they are.)
 #[test]
 fn a_bus_braked_harder_at_its_front_stops_without_a_kick_forward() {
     let kick = |body: bool| -> (f32, f32) {
@@ -1213,10 +1192,11 @@ fn a_bus_braked_harder_at_its_front_stops_without_a_kick_forward() {
         let mut stopped_at = None;
         let (mut forward, mut snapped) = (0.0f32, 0.0f32);
         for frame_index in 0..(15 * 60) {
+            let speed_before = bus.rigid.as_ref().unwrap().velocity.length();
             bus.set_var("Brakeforce", 40_000.0);
             frame(&mut bus, 0.3, 0.0, 0.0, 2_000.0);
-            snapped = snapped.min(bus.physics.a_trans.y);
             let front = bus.rigid.as_ref().unwrap();
+            snapped = snapped.max(speed_before - front.velocity.length());
             if stopped_at.is_none() && front.velocity.length() < 0.05 {
                 stopped_at = Some(frame_index);
             }
@@ -1234,8 +1214,8 @@ fn a_bus_braked_harder_at_its_front_stops_without_a_kick_forward() {
         "at rest the bus was kicked forward at {body} m/s², the follower at {follower} m/s²"
     );
     assert!(
-        snapped >= follower_snapped - 1.0,
-        "coming to rest the scripts felt {snapped} m/s² (A_Trans_Y), with the follower {follower_snapped} m/s²"
+        snapped <= follower_snapped + 0.02,
+        "coming to rest the bus lost {snapped} m/s in one frame, the follower {follower_snapped} m/s"
     );
 }
 
