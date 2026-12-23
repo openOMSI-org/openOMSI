@@ -484,7 +484,7 @@ fn a_standing_body_is_held_within_its_tyres_grip_along_and_across_together() {
     ] {
         let push = rot.mul_vec3(Vec3::new(across, along, 0.0)) * grip;
         assert_eq!(
-            rb.stands(&contacts, &standing, push, rot),
+            rb.stands(&contacts, &standing, push, rot, rb.mass * 240.0),
             held,
             "pushed {along} of the grip along, {across} across"
         );
