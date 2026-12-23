@@ -615,6 +615,16 @@ impl BusService {
             || (early > EARLY_STOP_SHORT && self.serve_early.contains(&stop.id))
     }
 
+    /// The stops it calls at on any day, early or late (see `must_serve`), and the one it
+    /// stands at already (`arrive` ends the layover of a trip's first stop).
+    pub fn stops_anyway(&self) -> Vec<i64> {
+        let sure = self.layover || self.phase != Phase::Running;
+        let front = self.stops.front().filter(|_| sure).map(|s| s.id);
+        let mut stops = self.always.clone();
+        stops.extend(front.into_iter().chain(self.last_stop));
+        stops
+    }
+
     /// Whether the bus waits at its front stop for the departure time. True at the trip's
     /// first stop (a layover), at its last, at a station on a railway (a train keeps to its
     /// times), at a stop the timetable wrote a time for (`schedule::TripTimes::holds`), and

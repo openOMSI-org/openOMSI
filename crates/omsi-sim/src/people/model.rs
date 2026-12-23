@@ -481,6 +481,13 @@ pub struct PeopleSim {
     /// early at a stop): nobody waves at them (#5006), but a full one is still seen to be full.
     /// As of the last `gather_buses`.
     pub resting_buses: HashSet<BusId>,
+    /// Signal only where the bus stops on request (#4969), see `stops_anyway`.
+    pub hail_requests_only: bool,
+    /// The stops each bus calls at whether anybody wants it or not, as of the last
+    /// `gather_buses` (kept with `hail_requests_only` alone).
+    pub stops_anyway: HashMap<BusId, Vec<i64>>,
+    /// Those of the player's trip (its name and departure), set by the app.
+    pub duty_stops_anyway: Option<(String, f64, Vec<i64>)>,
     /// Optional visual-only response to an approaching full bus.
     pub visual_full_bus_reaction: bool,
     pub bad_driving: bool,

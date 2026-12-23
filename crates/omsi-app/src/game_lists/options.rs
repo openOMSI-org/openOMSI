@@ -600,6 +600,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
     Some(match id {
         "passenger_connections" => s.passenger_connections,
         "passenger_hailing" => s.passenger_hailing,
+        "passenger_hailing_requests" => s.passenger_hailing_requests,
         "passenger_mass" => s.passenger_mass,
         "passenger_full_bus_reaction" => s.passenger_full_bus_reaction,
         "pax_short_rides_stand" => s.pax_short_rides_stand,
@@ -816,6 +817,11 @@ fn toggle_set_gameplay(
                 h.visual_hailing = on && app.settings.passenger_animation == "enhanced";
             }
             Some(("passenger_hailing", bit))
+        }
+        "passenger_hailing_requests" => {
+            app.settings.passenger_hailing_requests = on;
+            (app.session.humans.iter_mut()).for_each(|h| h.hail_requests_only = on);
+            Some(("passenger_hailing_requests", bit))
         }
         "passenger_full_bus_reaction" => {
             app.settings.passenger_full_bus_reaction = on;

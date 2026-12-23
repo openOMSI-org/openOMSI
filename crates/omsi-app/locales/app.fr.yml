@@ -4270,6 +4270,8 @@
 "How many of the passengers who could change to another line do so. Normally 20%": "Probabilité des correspondances possibles ; valeur par défaut : 20 %"
 "People at a stop raise a hand when their bus comes. Needs the natural passenger animations": "Signe visuel facultatif ; fonctionne uniquement avec les animations naturelles compatibles"
 "Passengers signal approaching buses": "Les passagers font signe aux bus qui approchent"
+"Signal only at request stops": "Faire signe uniquement aux arrêts à la demande"
+"Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve": "Personne ne fait signe là où le bus s'arrête de toute façon : au premier et au dernier arrêt du trajet et à ceux que l'horaire dessert toujours"
 "Multiplayer...": "Multijoueur..."
 "Connection code or server address": "Code de connexion ou adresse du serveur"
 "Paste connection code": "Coller le code de connexion"

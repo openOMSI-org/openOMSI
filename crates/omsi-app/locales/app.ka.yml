@@ -4269,6 +4269,8 @@
 "How many of the passengers who could change to another line do so. Normally 20%": "შესაძლო გადაჯდომების ალბათობა; ნაგულისხმევად 20%"
 "People at a stop raise a hand when their bus comes. Needs the natural passenger animations": "არჩევითი ვიზუალური სიგნალი; მუშაობს მხოლოდ მხარდაჭერილი ბუნებრივი ანიმაციებით"
 "Passengers signal approaching buses": "მგზავრები მოახლოებულ ავტობუსებს ხელს უქნევენ"
+"Signal only at request stops": "ნიშნის მიცემა მხოლოდ მოთხოვნით გაჩერებებზე"
+"Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve": "არავინ აძლევს ნიშანს იქ, სადაც ავტობუსი ისედაც ჩერდება: რეისის პირველ და ბოლო გაჩერებაზე და იქ, სადაც განრიგით ყოველთვის ჩერდება"
 "Multiplayer...": "მრავალმოთამაშიანი..."
 "Connection code or server address": "კავშირის კოდი ან სერვერის მისამართი"
 "Paste connection code": "კავშირის კოდის ჩასმა"
