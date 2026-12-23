@@ -638,6 +638,7 @@ pub(crate) struct MenuState {
     /// A binding chosen in the pause menu that is waiting for the next physical key:
     /// (true: [game], false: [vehicles], index in that section).
     pub(crate) key_capture: Option<(bool, usize)>,
+    pub(crate) key_ask: Option<crate::game_lists::key_page::KeyAsk>,
     pub(crate) ctrl_add_action: bool,
     /// Whether the game stood paused before the menu opened (closing it goes back to that).
     pub(crate) menu_prev_pause: bool,

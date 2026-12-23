@@ -3444,3 +3444,7 @@
 "The wheel drawn as before, with the horn as a button beside it": "พวงมาลัยแบบเดิม พร้อมปุ่มแตรอยู่ข้าง ๆ"
 "The pedals drawn as before": "แป้นเหยียบแบบเดิม"
 "Move the screen controls, change their size, take them off or add the cab panel's buttons": "ย้ายปุ่มควบคุมบนจอ ปรับขนาด เอาออก หรือเพิ่มปุ่มจากแผงห้องขับ"
+"This key is already used by: {actions}": "ปุ่มนี้ถูกใช้แล้วโดย: {actions}"
+"Press it once more to use it anyway, or press another key.": "กดอีกครั้งเพื่อใช้ต่อไป หรือกดปุ่มอื่น"
+"Choose it once more to reset every key.": "เลือกอีกครั้งเพื่อรีเซ็ตทุกปุ่ม"
+"Every key is back to its default.": "ทุกปุ่มกลับเป็นค่าเริ่มต้นแล้ว"

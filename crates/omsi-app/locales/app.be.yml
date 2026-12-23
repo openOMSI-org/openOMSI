@@ -3734,3 +3734,7 @@
 "The wheel drawn as before, with the horn as a button beside it": "Руль, як раней, а сігнал — кнопкай побач"
 "The pedals drawn as before": "Педалі, як раней"
 "Move the screen controls, change their size, take them off or add the cab panel's buttons": "Перамяшчайце экраннае кіраванне, змяняйце памер, прыбірайце яго або дадавайце кнопкі панэлі кабіны"
+"This key is already used by: {actions}": "Гэтая клавіша ўжо выкарыстоўваецца: {actions}"
+"Press it once more to use it anyway, or press another key.": "Націсніце яе яшчэ раз, каб усё роўна выкарыстаць, або націсніце іншую клавішу."
+"Choose it once more to reset every key.": "Выберыце яшчэ раз, каб скінуць усе клавішы."
+"Every key is back to its default.": "Усе клавішы вернуты да прадвызначаных."
