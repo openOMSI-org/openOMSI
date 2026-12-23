@@ -103,6 +103,7 @@ pub mod pax_driver;
 #[rustfmt::skip]
 pub mod runners;
 pub mod door_complaints;
+pub mod doorway;
 #[rustfmt::skip]
 pub mod ticket_hook;
 pub(crate) mod ticket_inspection;
