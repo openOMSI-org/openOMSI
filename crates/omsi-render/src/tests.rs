@@ -1222,8 +1222,8 @@ fn terrain_paint_fast_path_preserves_composition() {
                 for &mat in &paint_materials {
                     scene.materials[mat].uniform.ambient[3] = 2.0;
                     renderer.queue.write_buffer(
-                        &scene.materials[mat].buf,
-                        0,
+                        &scene.materials[mat].buf.page,
+                        scene.materials[mat].buf.offset,
                         bytemuck::bytes_of(&scene.materials[mat].uniform),
                     );
                 }

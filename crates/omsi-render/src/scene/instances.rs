@@ -110,6 +110,7 @@ impl Renderer {
             cabin_places: Vec::new(),
             last_lights: Vec::new(),
             bind_groups: HashMap::new(),
+            next_material_slot: None,
             looks: hashbrown::HashMap::new(),
             pbr_maps: HashMap::new(),
             snow_textures: Default::default(),

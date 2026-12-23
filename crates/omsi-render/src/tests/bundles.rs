@@ -68,6 +68,10 @@ struct Wall {
 }
 
 fn wall(r: &Renderer) -> Wall {
+    material_wall(r, true)
+}
+
+fn material_wall(r: &Renderer, shared: bool) -> Wall {
     let mut scene = r.new_scene();
     let h = 0.42;
     let mesh = r.add_mesh(
@@ -107,6 +111,10 @@ fn wall(r: &Renderer) -> Wall {
             (k % 13) as f32 / 12.0,
             1.0,
         ];
+        if !shared {
+            // Reference image with every binding at offset zero in its own buffer.
+            scene.next_material_slot = None;
+        }
         let material = if k == SIDE * SIDE / 2 {
             r.add_material(&mut scene, Some(texture), AlphaMode::Opaque, [1.0; 4], true)
         } else {
@@ -223,6 +231,14 @@ fn kept_bundles_draw_what_a_fresh_recording_draws() {
     let mut before = picture(&mut kept, &mut w, &camera, &lighting);
     let (recorded, reused) = kept.history.bundle_stats.get();
     assert_eq!(reused, 0);
+    {
+        let mut single = material_wall(&fresh, false);
+        assert!(w.scene.materials.iter().any(|m| m.buf.offset != 0));
+        assert!(
+            before == picture(&mut fresh, &mut single, &camera, &lighting),
+            "sharing a uniform buffer must preserve every material's colour"
+        );
+    }
     assert!(
         recorded >= 4,
         "the wall should take four bundles or more, got {recorded}"
