@@ -1519,13 +1519,10 @@ fn cached_bounds_follow_transforms_skinning_and_recycled_resources() {
     let check = |scene: &Scene, i: usize| {
         let inst = &scene.instances[i];
         let expected = InstanceBounds::new(&scene.meshes[inst.mesh], inst.transform);
-        assert_eq!(
-            Renderer::bounding_sphere(scene, inst),
-            (
-                expected.centre + (inst.origin - scene.render_origin).as_vec3(),
-                expected.radius
-            )
-        );
+        let centre = expected.centre + (inst.origin - scene.render_origin).as_vec3();
+        let sphere = Renderer::bounding_sphere(scene, inst);
+        assert_eq!(sphere, (centre, expected.radius));
+        assert_eq!(scene.view_spheres[i], sphere);
         assert_eq!(Renderer::instance_scale(scene, inst), expected.scale);
     };
     renderer.prepare(&mut scene);

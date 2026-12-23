@@ -85,6 +85,7 @@ impl Renderer {
             bounds_users_stale: true,
             bounds_rescan: false,
             bounds_dirty: false,
+            view_spheres: Vec::new(),
             block_bounds: Vec::new(),
             block_dirty: Vec::new(),
             block_cursor: 0,
@@ -583,6 +584,19 @@ impl Renderer {
             .block_bounds
             .resize(blocks, (DVec3::splat(f64::MAX), DVec3::splat(f64::MIN)));
         scene.block_dirty.resize(blocks, false);
+        let origin = scene.render_origin;
+        let sphere = |i: &Instance| {
+            (
+                i.bounds.centre + (i.origin - origin).as_vec3(),
+                i.bounds.radius,
+            )
+        };
+        let refresh = scene.dirty
+            || scene.origin_moved
+            || scene.view_spheres.len() < scene.uploaded_instances;
+        scene
+            .view_spheres
+            .resize(scene.instances.len(), (Vec3::ZERO, 0.0));
         let grow = |bb: &mut (DVec3, DVec3), i: &Instance| {
             let c = i.origin + i.bounds.centre.as_dvec3();
             let r = i.bounds.radius as f64;
@@ -598,11 +612,13 @@ impl Renderer {
                 let i = &mut scene.instances[k];
                 i.bounds = InstanceBounds::new(&scene.meshes[i.mesh], i.transform);
                 grow(&mut scene.block_bounds[k / CULL_BLOCK], i);
+                scene.view_spheres[k] = sphere(i);
             }
             for &idx in &scene.changed {
                 if let Some(i) = scene.instances.get_mut(idx) {
                     i.bounds = InstanceBounds::new(&scene.meshes[i.mesh], i.transform);
                     grow(&mut scene.block_bounds[idx / CULL_BLOCK], i);
+                    scene.view_spheres[idx] = sphere(i);
                     scene.block_dirty[idx / CULL_BLOCK] = true;
                 }
             }
@@ -630,9 +646,15 @@ impl Renderer {
                     if scene.bounds_meshes.get(i.mesh).copied().unwrap_or(false) {
                         i.bounds = InstanceBounds::new(&scene.meshes[i.mesh], i.transform);
                         grow(&mut scene.block_bounds[k / CULL_BLOCK], i);
+                        scene.view_spheres[k] = sphere(i);
                         scene.block_dirty[k / CULL_BLOCK] = true;
                     }
                 }
+            }
+        }
+        if refresh {
+            for (dst, i) in scene.view_spheres.iter_mut().zip(&scene.instances) {
+                *dst = sphere(i);
             }
         }
         if scene.bounds_dirty {

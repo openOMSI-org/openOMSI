@@ -1051,11 +1051,7 @@ impl Renderer {
         // casters of each cascade, the depth prepass and the main pass. The list is built
         // and uploaded before any pass is encoded.
         clock.stage(self, "setup", "mirror.setup");
-        let mut shadow_list: Vec<u32> = Vec::new();
-        let mut shadow_batches = self.plan_shadow_casters(scene, &f, &sh, &mut shadow_list);
-        clock.stage(self, "shadow items", "mirror.shadow items");
-        let visible = self.cull_view(scene, &f, &mut clock);
-        let mut plan = self.batch_draws(scene, &f, &visible, Vec::new());
+        let (visible, mut plan, shadow_batches) = self.plan_draws(scene, &f, &sh, &mut clock);
         if plan.ground.active() {
             // (the frame's uniform was written with the flag off: the base is lit from the ground picture)
             let flag = 1.0f32;
@@ -1065,13 +1061,6 @@ impl Renderer {
                 bytemuck::bytes_of(&flag),
             );
         }
-        // (the shadow casters' entries after the passes' own: the main pass's batches keep
-        // their places in the list while only the shadows change, and its bundles are kept)
-        let at = plan.list.len() as u32;
-        for b in shadow_batches.iter_mut().flatten() {
-            b.instances = b.instances.start + at..b.instances.end + at;
-        }
-        plan.list.extend_from_slice(&shadow_list);
         self.count_draws(
             scene,
             with_overlays,

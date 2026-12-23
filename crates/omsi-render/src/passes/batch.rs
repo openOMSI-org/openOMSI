@@ -19,9 +19,9 @@ fn sort_blended_draws(keyed: &mut [(u8, f32, usize)], draw_order: impl Fn(usize)
 }
 
 /// The batches of the camera's passes (the shadow casters' are planned apart, see
-/// `plan_shadow_casters`).
+/// `plan_draws`).
 pub(crate) struct DrawPlan {
-    /// the frame's draw list: each batch's per-draw entries (the shadow casters' first)
+    /// The frame’s per-draw entries, with the shadow casters appended last.
     pub list: Vec<u32>,
     pub main_batches: Vec<Batch>,
     /// the blended (and, drawn in model order, all) slots of the vehicle the camera is in

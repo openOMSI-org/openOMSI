@@ -328,6 +328,9 @@ pub struct Scene {
     /// A mesh slot was freed or taken by another mesh: its instances' bounds are redone once
     /// by a scan of the whole scene, without counting the slot as reshaped.
     pub(crate) bounds_rescan: bool,
+    /// Tight array for the frustum scan. Most instances fail it without a
+    /// read of the much larger Instance or the mesh it references.
+    pub(crate) view_spheres: Vec<(Vec3, f32)>,
     pub(crate) block_bounds: Vec<(DVec3, DVec3)>,
     pub(crate) block_dirty: Vec<bool>,
     pub(crate) block_cursor: usize,
