@@ -243,6 +243,9 @@ pub struct Pax {
     /// Where on the lift platform they stand, in the platform mesh's frame, taken as
     /// they step onto it; the platform then carries them (`access`).
     pub access_anchor: Option<Vec3>,
+    /// The spots still to walk over the ramp or lift, in the cabin's frame: from outside
+    /// into the saloon before the path points, or out after them (`crossing`).
+    pub access_via: Vec<DVec3>,
     /// When they last asked for the ramp (`PeopleSim::press_ramp_button`).
     pub ramp_pressed: f64,
     /// They gave up waiting for the ramp to get off here: no new attempt until the
@@ -333,6 +336,7 @@ impl Pax {
             access_path: Vec::new(),
             access_step: 0,
             access_anchor: None,
+            access_via: Vec::new(),
             ramp_pressed: f64::NEG_INFINITY,
             access_hold: false,
         }

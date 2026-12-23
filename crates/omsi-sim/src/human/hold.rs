@@ -28,9 +28,14 @@ pub fn torso(bones: &[Affine3A; SLOTS]) -> Affine3A {
 
 /// The whole body moved up by `dz` (m).
 pub fn lift(bones: &mut [Affine3A; SLOTS], dz: f32) {
-    let up = Affine3A::from_translation(Vec3::Z * dz);
+    shift(bones, Vec3::Z * dz);
+}
+
+/// The whole body moved by `by` (m, model frame).
+pub fn shift(bones: &mut [Affine3A; SLOTS], by: Vec3) {
+    let by = Affine3A::from_translation(by);
     for b in bones.iter_mut() {
-        *b = up * *b;
+        *b = by * *b;
     }
 }
 

@@ -194,10 +194,11 @@ impl PeopleSim {
                 let ticket = p.ticket;
                 // on the bay's path the ticket counts as dealt with: no validator
                 // or cash desk across the saloon for a wheelchair
+                let on_path = wheelchair && self.fill_access_path(i, bn, false);
                 if wheelchair {
-                    self.capture_platform(i, bn);
+                    self.way_in(i, bn);
                 }
-                if wheelchair && self.fill_access_path(i, bn, false) {
+                if on_path {
                     self.pax_mut(i).unwrap().ticket = TICKET_NONE;
                 } else {
                     let p = self.pax_mut(i).unwrap();
@@ -316,6 +317,7 @@ impl PeopleSim {
                     p.access_since = None;
                     p.access_path.clear();
                     p.access_anchor = None;
+                    p.access_via.clear();
                 }
             }
             Task::Nothing => {}
@@ -914,7 +916,10 @@ impl PeopleSim {
                 }
             }
             if self.wheelchair(i) && !self.access_board_ready(i, bn) {
-                self.pax_mut(i).unwrap().short = true;
+                // (off the spot the platform comes down on again: `aim_at_way`)
+                let pp = self.pax_mut(i).unwrap();
+                pp.short = true;
+                pp.st = 1;
                 return;
             }
             if !self.wheelchair(i) && p.door.is_some() && p.door == self.access_entry_busy(bn) {

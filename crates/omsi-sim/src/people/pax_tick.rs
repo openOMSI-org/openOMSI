@@ -358,6 +358,13 @@ impl PeopleSim {
                 }
             }
         }
+        // over the ramp or lift: its own spots, not the path point at the door's leaf
+        let via = (p0.st == 5).then(|| next_via(&p0)).flatten();
+        if let Some(spot) = via {
+            target = spot;
+            target_bus = true;
+            walked_to = Some(spot);
+        }
         // walking to a door from outside: keep off the bus side (0x62ad81)
         if p0.clamp && target_bus {
             if let Some(bn) = bn_t {
@@ -406,7 +413,18 @@ impl PeopleSim {
         // seats and the cash desk
         let mut access_step = p0.access_step;
         let mut access_path = p0.access_path.clone();
+        let mut access_via = p0.access_via.clone();
+        let mut on_deck = false;
         match st {
+            5 if via.is_some() => {
+                if dist <= 0.1 {
+                    access_via.remove(0);
+                    if access_via.is_empty() && p0.access_phase == AccessPhase::CrossingAlight {
+                        st = 7;
+                        on_deck = true;
+                    }
+                }
+            }
             5 => {
                 if p0.pt == p0.pt_target && dist <= 0.7 && p0.short {
                     st = 6;
@@ -499,6 +517,7 @@ impl PeopleSim {
         p.pt = pt;
         p.link = link;
         p.access_path = access_path;
+        p.access_via = access_via;
         p.access_step = access_step;
         p.room = room;
         p.step_pack = step_pack;
@@ -594,6 +613,10 @@ impl PeopleSim {
         }
         p.pos += step;
         follow_platform(p, bn_in);
+        if let (true, Some(bn)) = (on_deck, bn_in) {
+            self.capture_platform(i, bn);
+        }
+        let p = self.pax_mut(i).unwrap();
         if p.inside.is_none() && p.pax_state != 2.0 && waiting_height.is_none() {
             if let Some(stop) = p.stop {
                 if let Some(s) = self.stops.get(&stop) {

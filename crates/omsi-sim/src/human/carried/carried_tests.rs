@@ -119,6 +119,11 @@ fn a_piece_at_a_corner_place_is_kept_in_the_saloon() {
     );
     // in the model frame the shift is backwards, towards the saloon
     assert!(d.y < -0.15 && d.x.abs() < 1e-5, "{d:?}");
+    // on the lift's platform or in the doorway the chair stays under its sitter
+    for x in [1.7, 1.226, -1.226] {
+        let d = contain_delta(Vec3::new(0.0, 0.1, 0.0), Vec3::new(x, 4.8, 0.0), 0.0, 0.4);
+        assert_eq!(d, Vec3::ZERO, "x {x}");
+    }
     // the middle of the saloon never shifts anything
     let d = contain_delta(pram, Vec3::ZERO, 0.0, 0.4);
     assert!(d.length() < 1e-6, "{d:?}");

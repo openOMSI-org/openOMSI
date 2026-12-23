@@ -222,6 +222,7 @@ impl PeopleSim {
             && self.access_door_open(i, bn)
             && ready
             && !self.wheelchair_on_the_way(i, bn)
+            && !self.wheelchair_queued_ahead(i, bn)
     }
 
     /// Whether they may cross out of it now, by the same door and system
@@ -515,7 +516,7 @@ impl PeopleSim {
         }
         if reg.next.is_some() && self.access_alight_ready(i, bn) {
             let on_path = self.fill_access_path(i, bn, true);
-            self.capture_platform(i, bn);
+            self.way_out(i, bn, world);
             let pp = self.pax_mut(i).unwrap();
             pp.access_phase = AccessPhase::CrossingAlight;
             pp.access_since = None;
@@ -542,16 +543,6 @@ impl PeopleSim {
         self.request_access_door(i, bn);
         true
     }
-
-    /// Take hold of the lift platform where they stand, so it carries them (`pax_move`).
-    pub fn capture_platform(&mut self, i: usize, bn: &BusNow) {
-        if self.crossing_system_of(i, bn) != RampMode::Lift {
-            return;
-        }
-        let Some(anchor) = bn.ramp_anchor else { return };
-        let p = self.pax_mut(i).unwrap();
-        p.access_anchor = Some(anchor_offset(anchor, p.pos.as_vec3()));
-    }
 }
 
 /// Forget the accessible crossing: back to an ordinary passenger of the bus, or of
@@ -564,128 +555,7 @@ pub fn access_reset(p: &mut Pax) {
     p.access_path.clear();
     p.access_step = 0;
     p.access_anchor = None;
-}
-
-/// Whether a crossing on bus `bn` must stop where it is: the bus moving,
-/// the door crossed by shut again, or the lift platform not yet at the
-/// end the crossing is headed for. It goes on when all are safe, from
-/// the same spot; nobody is teleported and nobody walks on air.
-pub fn crossing_held(p: &Pax, bn: &BusNow) -> bool {
-    use super::access_signals::LiftAt;
-    if bn.speed.abs() > CROSSING_STOP_SPEED {
-        return true;
-    }
-    if !matches!(
-        p.access_phase,
-        AccessPhase::CrossingBoard | AccessPhase::CrossingAlight
-    ) {
-        return false;
-    }
-    // the door crossed by, by its point where known (the entry-only
-    // front lift door alighting as well as boarding), else by its index
-    let point = p
-        .access_door_point
-        .or_else(|| bn.cabin.accessible_door_point(p.seat))
-        .or_else(|| {
-            p.access_door.and_then(|d| {
-                bn.cabin
-                    .entries
-                    .get(d)
-                    .or_else(|| bn.cabin.exits.get(d))
-                    .and_then(|d| d.point)
-            })
-        });
-    let open = point.is_some_and(|point| door_point_open(bn, point));
-    if !open {
-        return true;
-    }
-    // On the lift platform: stand on it while it travels, carried by it
-    // (`follow_platform`). Boarding, the way into the saloon waits for
-    // the platform up at the floor (or flush) while they are on it or
-    // in the doorway - the first points of the bay's path, or within
-    // a platform's length of the door where no path is declared, since
-    // the crossing begins outside the threshold and a hold measured
-    // from inside it alone let them walk in over a platform still
-    // down. Past that they are in the saloon, and the platform being
-    // stowed behind them does not freeze them on the way to the bay.
-    // Alighting, the way off it waits for it down (or flush) near the
-    // door: walking the saloon to the door is not held, and the
-    // platform is raised to meet them first (`access_alight_ready`).
-    if super::ramp_doors::crossing_system(p, bn) == RampMode::Lift {
-        if let Some(at) = bn.lift_at {
-            let boarding = p.access_phase == AccessPhase::CrossingBoard;
-            let arrived = if boarding {
-                matches!(at, LiftAt::Up | LiftAt::Flush)
-            } else {
-                matches!(at, LiftAt::Down | LiftAt::Flush)
-            };
-            if !arrived {
-                let on_path_start = boarding
-                    && p.access_step < 2
-                    && p.seat.is_some_and(|k| bn.cabin.bay_path(k).is_some());
-                let reach = if boarding { 2.2 } else { 1.1 };
-                let near_door = point
-                    .and_then(|point| {
-                        bn.cabin
-                            .entries
-                            .iter()
-                            .chain(&bn.cabin.exits)
-                            .find(|d| d.point == Some(point))
-                    })
-                    .is_some_and(|d| p.pos.as_vec3().distance(d.inside) < reach);
-                if on_path_start || near_door {
-                    return true;
-                }
-            }
-        }
-    }
-    false
-}
-
-/// On the lift platform over the first two points of the way in or out (and
-/// the whole crossing), the platform carries them: height and heading are
-/// the platform's, and while it travels they stand on it, carried sideways
-/// with it rather than walking on air. Past that they are in the saloon (or
-/// out of it) and walk as anybody does.
-pub fn follow_platform(p: &mut Pax, bn_in: Option<&BusNow>) {
-    if p.access_step >= 2
-        && !matches!(
-            p.access_phase,
-            AccessPhase::CrossingBoard | AccessPhase::CrossingAlight
-        )
-    {
-        return;
-    }
-    let (Some(offset), Some(bn)) = (p.access_anchor, bn_in) else {
-        return;
-    };
-    if super::ramp_doors::crossing_system(p, bn) != RampMode::Lift {
-        return;
-    }
-    let Some(anchor) = bn.ramp_anchor else { return };
-    let carried = anchored_pos(anchor, offset);
-    p.pos.z = carried.z as f64;
-    if crossing_held(p, bn) {
-        p.pos.x = carried.x as f64;
-    }
-    p.yaw = anchor_yaw(anchor);
-}
-
-/// Where somebody stands on the lift platform, in the platform mesh's own frame:
-/// the offset the platform then carries (`anchored_pos`).
-pub fn anchor_offset(anchor: Mat4, pos: Vec3) -> Vec3 {
-    anchor.inverse().transform_point3(pos)
-}
-
-/// Where the platform has carried that offset to, in the cabin frame.
-pub fn anchored_pos(anchor: Mat4, offset: Vec3) -> Vec3 {
-    anchor.transform_point3(offset)
-}
-
-/// The heading (radians, bus frame) the platform faces.
-pub fn anchor_yaw(anchor: Mat4) -> f64 {
-    let fwd = anchor.transform_vector3(Vec3::Y);
-    (fwd.x as f64).atan2(fwd.y as f64)
+    p.access_via.clear();
 }
 
 #[cfg(test)]
@@ -770,7 +640,6 @@ mod tests {
         let risen = Mat4::from_translation(Vec3::new(1.0, -2.0, 0.75)) * Mat4::from_rotation_z(0.9);
         let carried = anchored_pos(risen, offset);
         assert!((carried.z - 0.75).abs() < 1e-5);
-        assert!((anchor_yaw(risen) - -0.9).abs() < 1e-5);
     }
 
     #[test]
@@ -1031,12 +900,20 @@ mod tests {
         assert_eq!(h.pax(0).unwrap().task, Task::WalkingToBus);
         assert!(h.pax(0).unwrap().short, "held short of the door");
         assert_eq!(h.ai_ramp_requests, [(3, "ramplift_wunsch".to_string())]);
+        // they wait clear of the ramp, and go to its foot once it is out
+        step(&mut h, &bus);
+        let waits = h.pax(0).unwrap().target.x.abs();
         bus.ramp_ready = true;
+        step(&mut h, &bus);
+        assert!(h.pax(0).unwrap().target.x.abs() + 1.0 < waits);
+        h.pax_mut(0).unwrap().st = 3;
         step(&mut h, &bus);
         let p = h.pax(0).unwrap();
         assert_eq!(p.task, Task::InBusToPlace);
         assert_eq!(p.access_phase, AccessPhase::CrossingBoard);
-        assert_eq!(p.access_path, [3, 4], "in along the declared path");
+        assert_eq!(p.access_via.len(), 1, "over the middle of the doorway");
+        assert_eq!(p.pt, Some(3), "in along the declared path");
+        assert_eq!(p.access_path, [4]);
     }
 
     #[test]
@@ -1219,12 +1096,14 @@ mod tests {
             strong: vec!["the stock ramplift.osc"],
             complete: Some(CompleteSystem::StockLift),
             lift_place: SystemPlace {
+                platform_at: None,
                 ready_var: None,
                 platform_mesh: Some("hublift_2".to_string()),
                 at: Some(front),
                 part: 0,
             },
             ramp_place: SystemPlace {
+                platform_at: None,
                 ready_var: None,
                 platform_mesh: None,
                 at: Some(middle),

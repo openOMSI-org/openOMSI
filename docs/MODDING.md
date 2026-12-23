@@ -851,7 +851,9 @@ lift down at the ground, or by the middle door with the ramp out, whichever
 the driver puts out, and gets off by the ramp (asked out with
 `ramplift_wunsch`) unless the lift is offered. The middle ramp's state never
 reports the lift ready, nor the lift's the ramp. One wheelchair crosses at a
-time. The accessible door is the whole
+time: they wait about two metres out of the doorway, clear of the platform,
+go to its middle once it is down (or to the ramp's foot), ride up with it and
+go straight in through the middle of the doorway. The accessible door is the whole
 doorway: where its leaves are declared separately and worked by separate
 buttons, as the stock MAN's front leaves are, either leaf open is that door
 open - the lift stands between them, and opening only the front leaf boards

@@ -196,6 +196,8 @@ fn push_grips(sh: [Vec3; 2], reach: f32, height: f32, half: f32) -> (f32, f32, f
 /// place against the wall - is shifted inwards by however much of it would cross.
 const SALOON_HALF: f32 = 1.22;
 
+const DOORWAY: f32 = 0.12;
+
 /// How far a piece reaches sideways of its anchor (m), for keeping it in the saloon.
 fn piece_radius(piece: Piece) -> f32 {
     match piece {
@@ -212,14 +214,15 @@ fn piece_radius(piece: Piece) -> f32 {
 /// The shift (in the person's model frame) that keeps a piece anchored at `anchor`
 /// (model frame) inside the saloon, for somebody at bus-frame place `at` facing
 /// `lheading` (radians, 0 forwards): nothing while it fits, inwards by the excess
-/// at a corner place.
+/// at a corner place. Nobody has a place within `DOORWAY` of the bus's side: whoever stands
+/// there is in the doorway, or out of it on the lift's platform, and keeps their piece.
 fn contain_delta(anchor: Vec3, at: Vec3, lheading: f64, radius: f32) -> Vec3 {
     let (sin, cos) = (lheading as f32).sin_cos();
     let fwd = glam::Vec2::new(sin, cos);
     let right = glam::Vec2::new(cos, -sin);
     let bus_x = at.x + right.x * anchor.x + fwd.x * anchor.y;
     let excess = bus_x.abs() + radius - SALOON_HALF;
-    if excess <= 0.0 {
+    if excess <= 0.0 || at.x.abs() > SALOON_HALF - DOORWAY {
         return Vec3::ZERO;
     }
     let shift = glam::Vec2::new(-bus_x.signum() * excess, 0.0);
@@ -382,6 +385,10 @@ pub fn pose(
             Some(at) if speed < 0.15 => {
                 let anchor = Vec3::new(local.w_axis.x, local.w_axis.y, local.w_axis.z);
                 let delta = contain_delta(anchor, at, p.lheading, piece_radius(piece));
+                if piece == Piece::Wheelchair {
+                    // (whoever sits in it goes with it)
+                    hold::shift(bones, delta);
+                }
                 Mat4::from_translation(delta) * local
             }
             _ => local,

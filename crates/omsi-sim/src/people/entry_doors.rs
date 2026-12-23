@@ -110,6 +110,7 @@ impl PeopleSim {
                 if p.access_phase == AccessPhase::WaitingRampBoard {
                     p.access_door = p.door;
                 }
+                self.aim_at_way(i, bn);
                 return;
             }
         }
@@ -230,6 +231,7 @@ impl PeopleSim {
         if p.access_phase == AccessPhase::WaitingRampBoard {
             p.access_door = p.door;
         }
+        self.aim_at_way(i, bn);
     }
 }
 

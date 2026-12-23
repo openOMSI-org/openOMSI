@@ -105,6 +105,8 @@ pub struct SystemPlace {
     /// `Cabin::apply_access_signals`, which carries it into the cabin
     /// frame by the section's offset).
     pub at: Option<Vec3>,
+    /// The centre of the platform mesh itself, likewise: where they stand on it.
+    pub platform_at: Option<Vec3>,
     /// The section carrying the system (0 the front one).
     pub part: usize,
     /// The manual ramp's position variable that moves this mesh (a
@@ -571,6 +573,7 @@ pub fn detect(types: &[&VehicleType]) -> AccessSignals {
                     out.manual_ramps.push(SystemPlace {
                         platform_mesh: mesh.mesh_ident.clone(),
                         at: Some(at),
+                        platform_at: Some(at),
                         part,
                         ready_var: Some(side),
                     });
@@ -585,6 +588,9 @@ pub fn detect(types: &[&VehicleType]) -> AccessSignals {
             };
             if place.platform_mesh.is_none() {
                 place.platform_mesh = mesh.mesh_ident.clone();
+                if place.platform_mesh.is_some() {
+                    place.platform_at = centre();
+                }
             }
             if place.at.is_none() {
                 place.at = centre();
