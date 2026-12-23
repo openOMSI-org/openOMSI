@@ -89,6 +89,10 @@ pub(super) fn option_set_environment(
             app.settings.nightmap_glow = v.clamp(0.0, 4.0);
             Some(("nightmap_glow", app.settings.nightmap_glow.to_string()))
         }
+        "ai_recklessness" => {
+            app.settings.ai_recklessness = v.round().clamp(0.0, 100.0);
+            Some(("ai_recklessness", app.settings.ai_recklessness.to_string()))
+        }
         "driving_motion_blur_intensity" => {
             app.settings.driving_motion_blur_intensity = v.clamp(0.0, 1.0);
             Some((
@@ -260,6 +264,7 @@ pub(super) fn option_now_more(app: &App, verb: &str) -> Option<f32> {
     let s = &app.settings;
     Some(match verb {
         "nightmap_glow" => s.nightmap_glow,
+        "ai_recklessness" => s.ai_recklessness,
         "driving_motion_blur_intensity" => s.driving_motion_blur_intensity,
         "vol_announce" => s.vol_announce,
         "vol_own_bus" => s.vol_own_bus,

@@ -3253,6 +3253,8 @@
 "Fullscreen resolution": "전체 화면 해상도"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "3D 화면을 이 크기로 그리고 디스플레이 해상도를 변경하지 않고 화면에 맞춰 확대합니다. 즉시 적용됩니다"
 "At once": "즉시 적용"
+"AI driver recklessness": "AI 운전자의 난폭 운전"
+"Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded": "끄면 AI가 평소처럼 운전합니다. 값을 높이면 일부 운전자가 과속하거나, 늦은 노란불이나 빨간불에 진행하거나, 방향지시등을 켜지 않거나, 차선 안에서 가볍게 좌우로 움직이거나, 정류장에서 출발하는 버스에 양보하지 않을 수 있습니다. 교통을 다음에 불러올 때 적용됩니다"
 "AI horn patience": "AI 경적 인내심"
 "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "AI 운전자가 앞에 정차한 차량에 경적을 울리기 전 대기 시간과 이후 경적 사이의 간격입니다. 100%가 기본 설정입니다"
 "No starred map": "즐겨찾기한 맵이 없습니다"

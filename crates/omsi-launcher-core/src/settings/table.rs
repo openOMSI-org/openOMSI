@@ -622,6 +622,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     number("pax_stamp_reject_percent", 0.0, 0.0, 10.0),
     // cars stopping with their hazards on (#2372)
     number("ai_double_parking", 0.0, 0.0, 100.0),
+    number("ai_recklessness", 0.0, 0.0, 100.0),
     word("pax_free_drive", "auto", free_drive),
     switch("pax_board_when_stopped", false),
     switch("pax_board_at_standstill", false),
