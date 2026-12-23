@@ -192,7 +192,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   player one packet with what the others sent. Players far from each other get fewer positions and
   none of each other's sounds. The other players' buses are shown with a delay that follows the
   connection. A server runs its AI traffic and timetable buses only within 1.5 km of a player and
-  no longer reads the map's pictures: on Grand Paris-Moulon it starts in under a minute instead of
+  no longer reads the map's pictures: on Grand Paris-Moulon it starts in about a minute instead of
   several. Online play moves to LAN protocol 21: players and servers need this version to play
   together.
 
