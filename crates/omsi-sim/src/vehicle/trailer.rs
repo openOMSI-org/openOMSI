@@ -1371,16 +1371,16 @@ impl TrailerPart {
     fn show_followers_wheels(&mut self, main: &mut VehicleInstance, dt: f32, alpha: f32) {
         // A road part rolls at the speed of the vehicle times the cosine of the joint's
         // angle, a train's car at the leading one's, and each axle's wheels turn by that over
-        // their own size: Omsi.exe 0x7de798 gives a coupled road part that speed (+0x30c),
-        // 0x7def5c a train's car the head's, then 0x7debb0 the wheels 2·v/d. (They all
-        // turned at the vehicle's speed over the part's first axle.)
+        // their own size: Omsi.exe gives a coupled road part that speed, a train's car the
+        // head's, then the wheels 2·v/d. (They all turned at the vehicle's speed over the
+        // part's first axle.)
         let lead_speed = main.physics.velocity_kmh() / 3.6;
         let speed = if main.ty.def.is_rail() {
             lead_speed
         } else {
             part_speed(lead_speed, alpha)
         };
-        // (turned round, its wheels turn the other way, +0x4e0)
+        // (turned round, its wheels turn the other way)
         let speed = if self.reversed { -speed } else { speed };
         let turned = self.odometer / self.wheel_radius;
         let rolled = (turned - self.turned_put) * self.wheel_radius;

@@ -786,9 +786,9 @@ fn at_the_joints_stop_both_sections_slide() {
 
 /// OMSI 2's model: the rear section's roll is the front's, so what would roll it rolls the
 /// front, as in Omsi.exe, where the rear section's roll moment goes to the front as the
-/// coupling's torsion. A rear section heavier on its right side leans the standing front to the right:
-/// the front's right springs carry more than its left. (Dropped, the front stood upright
-/// whatever the rear section carried.)
+/// coupling's torsion. A rear section heavier on its right side leans the standing front to
+/// the right: the front's right springs carry more than its left. (Dropped, the front stood
+/// upright whatever the rear section carried.)
 #[test]
 fn a_rear_section_heavier_on_one_side_leans_the_front_to_that_side() {
     let lean = |centre_of_gravity_right: f32| -> f32 {
@@ -900,9 +900,9 @@ fn the_rear_section_stays_on_the_joint_against_a_post() {
     }
 }
 
-/// At the stop of its angle across (8° here, the bend asks for some 12°) and pressed against a post there, the rear
-/// section stays on the joint and within the stop, in both models: the push turns it about
-/// the joint no further than the stop lets it.
+/// At the stop of its angle across (8° here, the bend asks for some 12°) and pressed against
+/// a post there, the rear section stays on the joint and within the stop, in both models: the
+/// push turns it about the joint no further than the stop lets it.
 #[test]
 fn the_rear_section_stays_on_the_joint_and_within_its_stop_against_a_post() {
     let mut rear = rear_section(true);

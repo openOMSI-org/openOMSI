@@ -178,8 +178,9 @@ impl VehicleInstance {
         }
     }
 
-    /// The front pushed out of an obstacle (it stood at `stood` before): the joint closed again by the rear section alone, so what holds the front out pulls the
-    /// rear section along through the joint.
+    /// The front pushed out of an obstacle (it stood at `stood` before): the joint closed again
+    /// by the rear section alone, so what holds the front out pulls the rear section along
+    /// through the joint.
     pub(super) fn follow_front_off_an_obstacle(
         &mut self,
         front: &crate::rigid::RigidBody,

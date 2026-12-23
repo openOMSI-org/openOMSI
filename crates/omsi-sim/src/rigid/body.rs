@@ -521,7 +521,7 @@ impl RigidBody {
             // the strut's force turns the body about its length from the outer width, not
             // from where the tyre stands (see `RigidWheel::lever`): body x cross body z
             torque += Vec3::new(0.0, -w.lever * strut_force, 0.0);
-            // and OMSI's damper reads the body's speed out there too (0x7e4899: roll rate
+            // and OMSI's damper reads the body's speed out there too (roll rate
             // x maxwidth / 2): the part of it the hub does not see, while the tyre carries
             if tyre_normal_force > 0.0 && !omsi_suspension() {
                 torque.y -= (w.attach.x + w.lever) * w.damper * self.omega.y * w.lever;
@@ -644,7 +644,7 @@ impl RigidBody {
                 lift: d.lever,
             });
         }
-        // Tyre forces as OMSI has them (Omsi.exe 0x7e2dc1..0x7e44ee).
+        // Tyre forces as OMSI has them.
         // Along the tyre: a rolling one passes on the drive and the brake, a slipping one
         // the sliding friction. Tyres that stand hold like static friction - but
         // together: they take up everything else that pushes the body (gravity on a
@@ -796,7 +796,7 @@ impl RigidBody {
     /// Every axle pointed at the centre of a turn of curvature `kappa` (1/m, positive to the
     /// right) on the `[rot_pnt_long]` line, as [`Self::steer_axles`] does for the steering's:
     /// a rear section body takes its own curvature from the joint (`trailer::coupled_curvature`,
-    /// Omsi.exe 0x7e303d).
+    /// as in Omsi.exe).
     pub(crate) fn steer_to_curvature(&mut self, kappa: f32) {
         self.kappa = kappa;
         let front = self

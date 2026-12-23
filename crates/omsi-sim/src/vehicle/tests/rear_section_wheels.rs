@@ -125,9 +125,10 @@ fn the_rear_sections_springs_answer_the_scripts_and_report_their_travel() {
 /// The rear section stands on its springs as the front does and as Omsi.exe stands every
 /// section: each spring's point lies on the model's origin plane under its wheel, its
 /// compression the height of the road (and its roughness) over that point. At rest, in both
-/// models, the origin plane under each axle lies that compression under the road. (The follower stood a rear
-/// section on its hub height less the tyre radius instead: the stock GN92 trail 15 mm higher,
-/// the difference between its `achse_raddurchmesser` / 2 and its wheel's drawn hub.)
+/// models, the origin plane under each axle lies that compression under the road. (The
+/// follower stood a rear section on its hub height less the tyre radius instead: the stock
+/// GN92 trail 15 mm higher, the difference between its `achse_raddurchmesser` / 2 and its
+/// wheel's drawn hub.)
 #[test]
 fn the_rear_section_stands_on_its_springs_as_the_front_does() {
     for realistic in [true, false] {
@@ -317,7 +318,7 @@ fn two_axle_rear() -> VehicleType {
 
 /// A rear section body on two axles points them at the centre of the bend its turning line
 /// runs on, from the front's steering and the joint's angle (as Omsi.exe points a coupled
-/// part's, 0x7e303d, and as the follower did): the axle ahead of its turning line against the
+/// part's, and as the follower did): the axle ahead of its turning line against the
 /// bend's centre one way, the one behind the other, in both models, and its scripts read the
 /// angles (`Axle_Steering_<n>`). They stood straight, `steer_axles(0.0)` every step.
 #[test]

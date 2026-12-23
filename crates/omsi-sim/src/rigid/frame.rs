@@ -104,11 +104,10 @@ impl RigidBody {
                 partner,
             );
             // OMSI damps the body's pitch and roll - never its yaw - by sin(x)/x each frame,
-            // x = 1.5 x sqrt(springs / mass) x frame (Omsi.exe 0x7e4f55..0x7e50b0). Its
-            // frames are OMSI's (its options.cfg caps them at 30 a second): taken per frame
-            // of this game, a machine drawing 150 frames a second damped the body a fifth as
-            // much, and the bus rocked on its springs like a boat. The same damping a second
-            // as OMSI's at 30 frames, however many are drawn:
+            // x = 1.5 x sqrt(springs / mass) x frame. Its frames are OMSI's (its options.cfg caps
+            // them at 30 a second): taken per frame of this game, a machine drawing 150 frames a
+            // second damped the body a fifth as much, and the bus rocked on its springs like a
+            // boat. The same damping a second as OMSI's at 30 frames, however many are drawn:
             let k = body_damping(self.body_freq, dt / slices as f32);
             self.omega.x *= k;
             self.omega.y *= k;
@@ -175,9 +174,9 @@ impl RigidBody {
             let before = self.velocity;
             // (a partner stands when the body does, in the same substep)
             self.stood = pending.stands;
+            partner(self, h);
             // (closing the joint turned the body as well as shifting it)
             pending.rotation = self.orientation;
-            partner(self, h);
             let by_partner = self.velocity - before;
             if by_partner != Vec3::ZERO {
                 accel_sum += self.orientation.inverse().mul_vec3(by_partner / h);

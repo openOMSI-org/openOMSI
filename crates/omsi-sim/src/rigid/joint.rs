@@ -45,7 +45,7 @@ pub struct RearInputs<'a> {
     pub brake: &'a [f32],
     /// The curvature (1/m, positive to the right) its turning line runs on, from the front's
     /// and the joint's angle (`trailer::coupled_curvature`): its axles point at the centre of
-    /// that turn, as Omsi.exe points a coupled part's (0x7e303d).
+    /// that turn, as Omsi.exe points a coupled part's.
     pub curvature: f32,
 }
 
