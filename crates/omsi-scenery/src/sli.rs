@@ -234,8 +234,21 @@ impl Spline {
                 _ => s.unknown_keywords.push((k, r.block_line())),
             }
         }
+        s.only_editor |= drawn_with_helpers_only(&s.textures);
         s
     }
+}
+
+/// Whether a spline has nothing to show but the map editor's own markings (OMSI 2's
+/// `Texture/helper_path_*.bmp`: the green strip with "Hum" and arrows of a people's path, ...).
+/// The stock paths drawn with them are all `[onlyeditor]`; a map's own copy without the line
+/// painted them on the pavement (Podmiejska, #5030).
+fn drawn_with_helpers_only(textures: &[SplineTexture]) -> bool {
+    !textures.is_empty()
+        && textures.iter().all(|t| {
+            let name = t.file.trim().rsplit(['/', '\\']).next().unwrap_or_default();
+            name.to_ascii_lowercase().starts_with("helper_path_")
+        })
 }
 
 #[cfg(test)]
@@ -251,5 +264,26 @@ mod tests {
         assert!(def.textures[0].wet);
         assert!(!def.textures[1].wet);
         assert!(def.unknown_keywords.is_empty());
+    }
+
+    /// A path marked with the editor's helper textures alone is not drawn in the game, with
+    /// `[onlyeditor]` or without; one with a texture of its own is (#5030).
+    #[test]
+    fn a_path_with_only_the_editors_markings_is_editor_only() {
+        let only_editor =
+            |text: &str| Spline::parse(&omsi_cfg::CfgFile::from_str("path.sli", text)).only_editor;
+        let path = "[path]\n1\n0\n0\n2\n2\n";
+        assert!(only_editor(&format!(
+            "[texture]\nhelper_path_hum_2.bmp\n{path}"
+        )));
+        assert!(only_editor(
+            "[texture]\n..\\Texture\\Helper_Path_Hum_1.BMP\n"
+        ));
+        assert!(!only_editor(&format!("[texture]\npavement.bmp\n{path}")));
+        assert!(!only_editor(
+            "[texture]\npavement.bmp\n[texture]\nhelper_path_hum_2.bmp\n"
+        ));
+        assert!(!only_editor(path), "no texture: nothing to go by");
+        assert!(only_editor("[onlyeditor]\n[texture]\npavement.bmp\n"));
     }
 }

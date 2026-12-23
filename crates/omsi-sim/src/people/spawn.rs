@@ -203,6 +203,7 @@ impl PeopleSim {
             duty_stops_anyway: None,
             visual_full_bus_reaction: false,
             bad_driving: true,
+            sign_only: false,
             entry_doors: Default::default(),
             no_ticket: false,
             fares_no_ticket: 0,

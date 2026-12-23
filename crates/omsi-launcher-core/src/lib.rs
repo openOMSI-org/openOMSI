@@ -4570,6 +4570,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "mirror_particles"
             | "ibis_auto_stop"
             | "pax_bad_driving"
+            | "pax_need_sign"
             | "pax_no_ticket"
             | "pax_board_when_stopped"
             | "pax_board_at_standstill"
@@ -5493,9 +5494,10 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         f("passenger_transfer_percent", 20.0).clamp(0.0, 100.0)
     ));
     text.push_str(&format!(
-        "passenger_hailing={}\npassenger_hailing_requests={}\n",
+        "passenger_hailing={}\npassenger_hailing_requests={}\npax_need_sign={}\n",
         b("passenger_hailing", false),
-        b("passenger_hailing_requests", false)
+        b("passenger_hailing_requests", false),
+        b("pax_need_sign", false)
     ));
     text.push_str(&format!(
         "passenger_full_bus_reaction={}\n",
