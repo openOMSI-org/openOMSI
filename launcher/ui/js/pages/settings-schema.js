@@ -435,6 +435,7 @@ const gameplay = {
         { type: 'select', key: 'character_models', label: 'Character models', options: [['original', 'Original'], ['improved', 'High quality (improved)']], help: 'High quality draws the people with the Microsoft Rocketbox avatars and their living faces, on this computer only: servers and other players keep their own. They are downloaded once (about 310 MB).' },
         { type: 'toggle', key: 'exact_fare', label: 'Passengers pay the exact fare' },
         { type: 'toggle', key: 'pax_bad_driving', label: 'Passengers react to bad driving' },
+        { type: 'toggle', key: 'pax_need_sign', label: 'Passengers board by the destination sign only', help: 'They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line\'s passengers while its sign is not set' },
         { type: 'toggle', key: 'passenger_connections', label: 'Passenger connections between lines', help: 'Some passengers change to another line instead of ending their trip. Single player only' },
         { type: 'slider', key: 'passenger_transfer_percent', label: 'Connection chance', min: 0, max: 100, step: 5, def: 20, format: (v) => `${v}%`, when: (s) => !!s.passenger_connections },
         { type: 'toggle', key: 'passenger_mass', label: 'Passengers add weight to the bus', help: "A full bus pulls away, brakes and climbs like the heavier vehicle it is. Off: it drives the same, full or empty" },

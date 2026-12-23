@@ -248,6 +248,8 @@
 "Just walk in": "그냥 탑승"
 "Passengers pay the exact fare": "승객이 정확한 요금 지불"
 "Passengers react to bad driving": "승객이 거친 운전에 반응"
+"Passengers board by the destination sign only": "승객이 행선지 표시만 보고 탑승"
+"They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set": "OMSI 2처럼 표시된 행선지가 맞을 때만 탑승합니다. 끄면 운행 중인 버스는 행선지를 설정하지 않아도 해당 노선 승객을 태웁니다"
 "They complain about rough driving and may get off at the next stop": "거친 운전에 불평하고 다음 정류장에서 내릴 수 있습니다"
 "Arrival announcements at the stop": "정류장 도착 안내 방송"
 "On depot files that keep two recordings per stop (the Chinese maps), the arrival one is played as the bus reaches the stop: the IBIS's next stop key, pressed as the driver would": "정류장마다 두 개의 녹음을 두는 차고 파일(중국 맵)에서는 버스가 정류장에 도착할 때 도착 녹음이 재생됩니다. IBIS의 '다음 정류장' 키를 기사가 누르듯 누릅니다"
