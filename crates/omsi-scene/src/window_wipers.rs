@@ -119,6 +119,11 @@ struct Film {
     drops_texture: TextureId,
     mask_phase: f32,
     mask_due: bool,
+    /// The stamps last handed to the GPU splat: while they are unchanged the
+    /// canvas already holds them, so the pane is not re-splat (and does not
+    /// invalidate mirror visibility) — as the CPU canvas skipped unchanged
+    /// uploads.
+    splatted: Option<Vec<DropStamp>>,
     runoff_time: f32,
     points: Vec<Vec3>,
     /// Contiguous finite-point spans per row (`y, x0, x1`), built once from `points`
@@ -384,6 +389,7 @@ impl WindowWipers {
                         drops_texture,
                         mask_phase: 1.0,
                         mask_due: false,
+                        splatted: None,
                         runoff_time: 0.0,
                         points,
                         spans,
@@ -595,25 +601,29 @@ impl WindowWipers {
                 film.show(renderer, scene, vehicle, instances[film.mesh], liquid);
             }
         }
-        // (hand each due pane's stamps to the GPU splat: the canvas is drawn
-        // there at 512 and never uploaded from the CPU at all)
+        // (hand each changed pane's stamps to the GPU splat: the canvas is
+        // drawn there at 512 and never uploaded from the CPU at all; a pane
+        // whose stamps are unchanged keeps its canvas as it is, with no
+        // re-splat and no mirror-visibility invalidation)
         let mut owned: Vec<(TextureId, Vec2, Vec<DropStamp>)> =
             Vec::with_capacity(self.films.len());
-        for film in &self.films {
-            owned.push((
-                film.drops_texture,
-                film.drops.size(),
-                film.drops
-                    .stamps()
-                    .into_iter()
-                    .map(|s| DropStamp {
-                        a: s.a,
-                        b: s.b,
-                        radius: s.radius,
-                        trail: s.trail,
-                    })
-                    .collect(),
-            ));
+        for film in &mut self.films {
+            let stamps: Vec<DropStamp> = film
+                .drops
+                .stamps()
+                .into_iter()
+                .map(|s| DropStamp {
+                    a: s.a,
+                    b: s.b,
+                    radius: s.radius,
+                    trail: s.trail,
+                })
+                .collect();
+            if film.splatted.as_deref() == Some(stamps.as_slice()) {
+                continue;
+            }
+            owned.push((film.drops_texture, film.drops.size(), stamps.clone()));
+            film.splatted = Some(stamps);
         }
         let batch: Vec<(TextureId, Vec2, &[DropStamp])> = owned
             .iter()

@@ -1,7 +1,7 @@
 //! What the scene's draws are made of on the GPU: meshes, textures, materials, and their
 //! slots let go of and taken over again.
 
-<mod displays;
+mod displays;
 mod drop_splat;
 mod free;
 mod materials;
