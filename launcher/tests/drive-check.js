@@ -605,6 +605,7 @@ async function autoSetup() {
   document.querySelectorAll('.auto-choice')[2]?.click();
   for (const step of ['Next', 'Next', 'Next']) await press(step);
   if (document.querySelector('.auto-result b')?.textContent !== 'High') out.push('the summary is not of the look picked');
+  if (/\d fps/.test(document.querySelector('.dialog').textContent)) out.push('the summary promises a frame rate');
   await press('Use these settings');
   if (S.settings.min_fps !== 45 || document.querySelector('.dialog')) out.push('the settings were not taken');
   set({ settings: before, autoSetup: false });

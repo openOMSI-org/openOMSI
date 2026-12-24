@@ -63,16 +63,17 @@ function ComputerLine({ found }) {
 }
 
 function Summary({ plan, look }) {
-  const graphics = plan.changes;
+  // the minimum frame rate would read as a promise
+  const changes = plan.changes.filter((c) => c.key !== 'min_fps');
   return html`<div class="stack">
     <div class="auto-result">
       <b>${t(plan.preset)}</b>
       <span>${t(LOOKS.find(([id]) => id === look)[3])}</span>
     </div>
     <p class="muted small">${t('Your next drive measures the real frame rate for about a minute and corrects the graphics if needed. You can go back to your current settings at any time.')}</p>
-    ${graphics.length
-      ? html`<details><summary>${t('{n} settings change', { n: graphics.length })}</summary>
-          <ul class="muted small auto-changes">${graphics.map((c) => html`<li key=${c.key}>${settingName(c.key)}: ${c.from == null ? '' : `${settingShown(c.key, c.from)} → `}${settingShown(c.key, c.to)}</li>`)}</ul>
+    ${changes.length
+      ? html`<details><summary>${t('{n} settings change', { n: changes.length })}</summary>
+          <ul class="muted small auto-changes">${changes.map((c) => html`<li key=${c.key}>${settingName(c.key)}: ${c.from == null ? '' : `${settingShown(c.key, c.from)} → `}${settingShown(c.key, c.to)}</li>`)}</ul>
         </details>`
       : html`<div class="muted small">${t('Nothing needed changing')}</div>`}
   </div>`;

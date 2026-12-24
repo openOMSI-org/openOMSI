@@ -220,7 +220,9 @@ struct AutoSetupSheet: View {
     }
 
     private func summary(_ plan: JSON) -> some View {
-        let changes: [JSON] = if case .array(let a) = plan["changes"] ?? .null { a } else { [] }
+        let all: [JSON] = if case .array(let a) = plan["changes"] ?? .null { a } else { [] }
+        // the minimum frame rate would read as a promise
+        let changes = all.filter { $0["key"]?.string != "min_fps" }
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(LocalizedStringKey(plan["preset"]?.string ?? "")).font(.inter(24, .semibold))
