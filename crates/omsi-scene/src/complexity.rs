@@ -49,13 +49,14 @@ pub(super) fn left_out(o: &StagedObject, limit: u8) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::super::staging::Placement;
     use super::super::*;
     use super::*;
 
-    fn object(sco: SceneryObject, detail: u8) -> StagedObject {
-        let ot = Arc::new(ObjectType {
+    /// An object type of nothing but its file.
+    pub(crate) fn object_type(sco: SceneryObject) -> ObjectType {
+        ObjectType {
             sco,
             model: Model::default(),
             meshes: Vec::new(),
@@ -82,7 +83,11 @@ mod tests {
             embedded_lights: Default::default(),
             mesh_spheres: Default::default(),
             crossing_meshes: Default::default(),
-        });
+        }
+    }
+
+    fn object(sco: SceneryObject, detail: u8) -> StagedObject {
+        let ot = Arc::new(object_type(sco));
         StagedObject {
             ot,
             id: 1,

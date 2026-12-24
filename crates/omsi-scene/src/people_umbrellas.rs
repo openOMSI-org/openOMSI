@@ -39,8 +39,11 @@ impl Cover {
         };
         if old && *looks > 0 {
             *looks -= 1;
-            self.seen = Some((p.position, 0.0));
-            self.roof = crate::camera_arm::sheltered(world, p.position);
+            // (not known yet: asked again in a moment)
+            if let Some(roof) = crate::camera_arm::sheltered(world, p.position) {
+                self.seen = Some((p.position, 0.0));
+                self.roof = roof;
+            }
         }
     }
 }
