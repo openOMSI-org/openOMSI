@@ -8,6 +8,7 @@ pub(super) enum Switch {
     Native,
     Idle,
     Requested,
+    Recovering,
     Opened,
     Closing,
     Skip,
@@ -30,7 +31,8 @@ fn manual(v: &VehicleInstance) -> bool {
         && v.has_trigger("door_all_off")
         && v.script_stores(TARGETS[0])
         && v.script_stores(TARGETS[1])
-        && v.var_slot("DoorOpen_Unlocked").is_some()
+        && v.script_stores("DoorOpen_Unlocked")
+        && v.script_stores("door_open_supervisor")
         && v.pax_reports_open("Entry", 0)
         && v.door_anim(0).is_some()
 }
@@ -62,21 +64,35 @@ impl BusService {
         if self.switch == Idle && v.has_door_request() {
             self.switch = Requested;
         }
-        if self.switch != Requested || self.phase_t < 1.0 {
+        if !matches!(self.switch, Requested | Recovering) || self.phase_t < 1.0 {
             return;
         }
         // Never toggle a switch that the script or a previous driver has taken over.
         if self.at_station_side() == 1.0
             || targeted(v)
-            || !shut(v)
             || v.var("CG_active").is_some_and(|x| x > 0.5)
         {
             self.switch = Skip;
             return;
         }
-        if v.var("DoorOpen_Unlocked").is_some_and(|x| x > 0.5) {
+        // An unpressurised leaf may be ajar without a driver request. Let the
+        // compressor and the door script seat it before using the switch.
+        if v.var("door_nopress_state").is_some_and(|x| x > 0.5) {
+            self.switch = Recovering;
+            return;
+        }
+        if !shut(v) {
+            if self.switch != Recovering {
+                self.switch = Skip;
+            }
+            return;
+        }
+        if v.var("DoorOpen_Unlocked").is_some_and(|x| x > 0.5)
+            && v.var("door_open_supervisor").is_some_and(|x| x > 0.5)
+        {
             press(v);
-            self.switch = if targeted(v) { Opened } else { Skip };
+            // A script can defer the target change until its next frame.
+            self.switch = Opened;
         }
     }
 
@@ -87,7 +103,7 @@ impl BusService {
             }
             self.switch = Switch::Closing;
         }
-        self.switch != Switch::Closing || (!targeted(v) && shut(v))
+        matches!(self.switch, Switch::Unknown | Switch::Native) || (!targeted(v) && shut(v))
     }
 }
 
@@ -100,22 +116,18 @@ pub(in crate::ai_traffic) enum Starter {
 }
 
 impl Starter {
-    pub(in crate::ai_traffic) fn for_spawn(v: &mut VehicleInstance) -> Self {
+    pub(in crate::ai_traffic) fn for_spawn(v: &VehicleInstance) -> Self {
         let p = &v.ty.program;
         if !manual(v)
             || !v.script_stores("bremse_p_Tank04")
+            || !v.script_stores("door_nopress_state")
             || p.var("AI_Engine").is_some_and(|id| p.reads(id))
             || !v.has_trigger("kw_m_engine_startbutton")
             || !v.has_trigger("kw_m_engine_startbutton_off")
         {
             return Self::Off;
         }
-        // A newly spawned service is already on the road. Give it the same
-        // charged starting state as a ready bus, once, before the first frame.
-        // Never refill it at stops: its own compressor and leaks take over.
-        if v.var("bremse_p_Tank04").is_some_and(|p| p < 850_000.0) {
-            v.set_air_pressure_bar(8.5);
-        }
+        // Only the vehicle script may charge the reservoirs.
         Self::Ready
     }
 

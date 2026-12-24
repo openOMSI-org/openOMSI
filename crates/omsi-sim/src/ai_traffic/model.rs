@@ -1045,7 +1045,7 @@ impl TrafficSim {
         let starter = bus
             .as_ref()
             .filter(|_| kind == LaneKind::Street)
-            .map(|_| super::bus_service::manual_doors::Starter::for_spawn(&mut vehicle))
+            .map(|_| super::bus_service::manual_doors::Starter::for_spawn(&vehicle))
             .unwrap_or_default();
         let mut state = AiState::new(lane, s, seed);
         state.veh_type = if bus.is_some() {

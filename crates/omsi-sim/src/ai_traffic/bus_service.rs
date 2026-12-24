@@ -886,12 +886,14 @@ impl BusService {
         berths: &mut Berths,
     ) -> Option<f32> {
         self.phase_t += ctx.dt;
-        let parked = self.at_stop()
-            && self.phase != Phase::Closing
-            && st.speed.abs() < 0.01
-            && self.engine_running(ctx.day_time)
-            && self.phase_t >= 3.0;
-        self.starter.step(vehicle, parked, ctx.dt);
+        if !matches!(self.starter, manual_doors::Starter::Off) {
+            let parked = self.at_stop()
+                && self.phase != Phase::Closing
+                && st.speed.abs() < 0.01
+                && self.engine_running(ctx.day_time)
+                && self.phase_t >= 3.0;
+            self.starter.step(vehicle, parked, ctx.dt);
+        }
         self.serve_manual_doors(vehicle, st.speed);
         let here = Some(st.front);
         self.fit_bay_to_kerb(st, vehicle, ctx);

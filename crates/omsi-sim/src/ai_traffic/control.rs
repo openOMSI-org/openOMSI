@@ -23,16 +23,20 @@ impl Removal {
     pub const COUNT: usize = 5;
 }
 
+impl AiCar {
+    /// Release momentary AI controls before the player copies the script state.
+    pub fn prepare_for_player(&mut self) {
+        if let Some(bus) = &mut self.bus {
+            bus.starter.release(&mut self.vehicle);
+        }
+    }
+}
+
 impl TrafficSim {
     /// Take car `i` off the road (`cause`): it leaves the list (the last car takes its
     /// place) and gives up its berths and its place in their queues.
     pub fn take_off(&mut self, i: usize, cause: Removal) -> AiCar {
-        let mut c = self.cars.swap_remove(i);
-        if cause == Removal::TakenOver
-            && let Some(bus) = &mut c.bus
-        {
-            bus.starter.release(&mut c.vehicle);
-        }
+        let c = self.cars.swap_remove(i);
         self.berths.release_car(c.id);
         self.removals[cause as usize] += 1;
         if self.debug_population {
