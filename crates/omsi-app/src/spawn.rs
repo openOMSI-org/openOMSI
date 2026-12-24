@@ -163,10 +163,23 @@ impl PreparedPlayer {
     /// Make its meshes and textures in paint `paint` with `prefetch` (a placement's own,
     /// `World::placement_prefetch`: given to the world only when the vehicle is put down).
     pub(crate) fn prefetch(&mut self, prefetch: scene::VehiclePrefetch, paint: Option<&str>) {
+        self.prefetch_with(prefetch, paint, scene::VehiclePrefetch::prefetch);
+    }
+
+    fn prefetch_with(
+        &mut self,
+        prefetch: scene::VehiclePrefetch,
+        paint: Option<&str>,
+        read: fn(&scene::VehiclePrefetch, &omsi_sim::VehicleType, Option<usize>),
+    ) {
         let scheme = paint_scheme(&self.ty, paint);
-        prefetch.prefetch(&self.ty, scheme);
+        read(&prefetch, &self.ty, scheme);
         for (ty, _) in &self.parts {
-            prefetch.prefetch(ty, scheme.filter(|i| *i < ty.paint_schemes.len()));
+            read(
+                &prefetch,
+                ty,
+                scheme.filter(|i| *i < ty.paint_schemes.len()),
+            );
         }
         self.staged = Some(prefetch);
     }
@@ -263,7 +276,13 @@ pub(crate) fn spawn_player(
     if args.bus.is_none() {
         return Ok(None);
     }
-    spawn_player_prepared(args, world, renderer, scene, PreparedPlayer::load(args)?)
+    let mut prepared = PreparedPlayer::load(args)?;
+    prepared.prefetch_with(
+        world.placement_prefetch(renderer),
+        args.paint.as_deref(),
+        scene::VehiclePrefetch::prefetch_wide,
+    );
+    spawn_player_prepared(args, world, renderer, scene, prepared)
 }
 
 /// `spawn_player` with the vehicle read already (`PreparedPlayer`).
@@ -430,7 +449,7 @@ pub(crate) fn spawn_player_prepared(
     // withdrawn, and a `realistic_road_physics=1` saved by an older build is not read:
     // only the developer flag `OMSI_REALISTIC_ROAD=1` still selects the other model)
     omsi_sim::rigid::set_realistic_default(false);
-    omsi_sim::vehicle::set_realistic_damage(loaded.realistic_damage);
+    loaded.apply_damage();
     // (the cab's steering wheel turned as far as the player's own, if asked: this bus only)
     vehicle.set_cab_wheel_rotation(loaded.cab_wheel_rotation);
     let objects = loaded.collision_objects;
@@ -569,6 +588,8 @@ pub(crate) fn spawn_player_prepared(
         matches!(args.view.as_str(), "driver" | "pax"),
         world.settings.rain_quality(),
     );
+    p.render
+        .prepare_displays(world, renderer, scene, &p.vehicle);
     // The sounds the scripts asked for while the bus was being set up ({init}, the state it
     // is put in - cold, ready, the situation's) are not played: the first frame played them
     // all, an engine stopping as every session began (#1198). Omsi.exe puts a bus down silent.
@@ -584,7 +605,7 @@ pub(crate) fn spawn_player_prepared(
         .pending_cabin_temperature
         .swap(false, std::sync::atomic::Ordering::Relaxed)
     {
-        p.vehicle.set_cabin_temperature(22.0);
+        crate::duty_start::apply_starting_state(args, &mut p.vehicle);
     }
     Ok(Some(p))
 }
@@ -841,7 +862,7 @@ fn new_player(
         panto_fx: Default::default(),
         plugin_hold: None,
         trolley_sound: Default::default(),
-        announce: crate::auto_announce::AutoAnnounce::new(),
+        announce: omsi_sim::timetable_run::auto_announce::AutoAnnounce::new(),
     }
 }
 

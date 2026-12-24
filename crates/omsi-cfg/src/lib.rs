@@ -47,6 +47,7 @@ pub mod transport;
 pub mod upscaler_files;
 pub mod vfs;
 mod walk;
+mod whole_file;
 pub use install_search::find_original_install;
 use listings::dir_listing;
 #[cfg(test)]
@@ -55,9 +56,10 @@ pub use listings::{
     ListingsSeen, content_added_at, content_changed, content_generation, surely_missing,
 };
 pub use mods::{mod_dirs, mount_mod_dirs};
-pub use number::{parse_f32, parse_f64, parse_i32, parse_i64};
+pub use number::{add_seconds, parse_f32, parse_f64, parse_i32, parse_i64};
 pub use vfs::{add_content_zip, mount_zip};
 use walk::{pop_within, resolve_existing};
+pub use whole_file::{write_later, write_whole, writes_done};
 
 /// Decode raw file bytes with OMSI's encoding rules.
 pub fn decode_text(bytes: &[u8]) -> String {
@@ -815,11 +817,13 @@ fn package_definitions(root: &Path, package: &str) -> std::collections::HashSet<
 /// is only asked for files the owner's pack does not have. (A vehicle definition it shares
 /// with the owner's pack replaces the owner's all the same: see [`resolve_path`].)
 fn overlays_package(over: &Path, owner: &Path, package: &str) -> bool {
-    type Key = (PathBuf, PathBuf, String);
+    // (the generation: a pack installed while the game runs changes the answer)
+    type Key = (u64, PathBuf, PathBuf, String);
     static CACHE: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<Key, bool>>> =
         std::sync::OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
     let key = (
+        content_generation(),
         over.to_path_buf(),
         owner.to_path_buf(),
         package.to_ascii_lowercase(),

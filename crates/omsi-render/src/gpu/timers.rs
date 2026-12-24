@@ -239,7 +239,10 @@ pub(crate) fn run_parts<T: Send>(
     };
     pool.in_place_scope(|s| {
         let work = &work;
-        for _ in 1..n {
+        // A helper drains the shared queue, so one per worker is enough even when
+        // culling splits a city into dozens of parts. The caller also drains it.
+        let helpers = (n - 1).min(pool.current_num_threads());
+        for _ in 0..helpers {
             s.spawn(move |_| work());
         }
         work();

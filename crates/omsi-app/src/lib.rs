@@ -13,7 +13,6 @@
 
 mod admin;
 mod admin_panel;
-mod auto_announce;
 mod cab_wheel_shake;
 mod player_list;
 mod voice_chat;
@@ -119,6 +118,8 @@ mod schedule_paper {
 mod real_time;
 #[rustfmt::skip]
 mod settings;
+#[path = "settings/damage.rs"]
+mod settings_damage;
 #[rustfmt::skip]
 mod shell;
 #[rustfmt::skip]
@@ -153,6 +154,7 @@ mod app_events;
 #[rustfmt::skip]
 mod bus_service;
 mod camera_util;
+mod cinematic;
 // the game controllers, their mappings and force feedback (`omsi-input`), at their old paths
 use omsi_input::{controllers, gamepad_profile, hpattern};
 mod cli;
@@ -567,7 +569,7 @@ pub(crate) fn make_app(mut args: Args, server_cfg: Option<server::ServerCfg>) ->
     // the window's simulation beside the picture or inline, for the whole session (an
     // offscreen run - a dedicated server, a picture - steps inline and never asks)
     if args.offscreen.is_none() {
-        let sim_thread = omsi_sim::sim_thread::set_enabled(settings::Settings::load().sim_thread);
+        let sim_thread = omsi_sim::sim_thread::set_enabled({ let s = settings::Settings::load(); s.sim_thread || s.light() });
         log::info!("sim thread: {}", if sim_thread { "the AI traffic, the people and the scenery scripts step beside the picture" } else { "off: every step on the main thread" });
     }
     let _lan_status = lan::StatusFileGuard;
@@ -774,6 +776,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             mirror_budget: 1.0,
             mirror_dt: 0.0,
             mirrors_seen: 2,
+            mirrors_planned: 2,
             mirrors_drawn: 0,
             mirror_panel_cams: Vec::new(),
             frozen_mirrors: None,
@@ -827,7 +830,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             safe_age: 0.0,
             pending_time: None,
             world_day: None,
-            autosave_t: 0.0,
+            autosave: Default::default(),
             pumping: None,
             career: Default::default(),
             depot_base: Default::default(),
@@ -856,6 +859,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             dropdown: None,
             vehicle_meta: std::collections::HashMap::new(),
             vehicle_about: std::collections::HashMap::new(),
+            place_list: Default::default(),
             hud: None,
             navigator: None,
             menu: None,
@@ -881,6 +885,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             admin_list: None,
             list_kind: None,
             key_capture: None,
+            key_ask: None,
             ctrl_add_action: false,
             menu_prev_pause: false,
             // (as the last session left it, #1164)
@@ -913,6 +918,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             view_yaw: 0.0,
             view_fov: None,
             head_idle_hold: Default::default(),
+            eyes: Default::default(),
             ego: false,
             free_ride: Default::default(),
             flashlight: false,
@@ -927,7 +933,9 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             view_zoom: Default::default(),
             zoom_hold: Default::default(),
             cam_zooms: Default::default(),
-            orbit: ORBIT_DEFAULT,
+            orbit: None,
+            cinema: None,
+            replay: Default::default(),
         },
         ui,
         perf: PerfState::new(input_script, fps_t),
@@ -963,7 +971,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             pad_look: [false; 4],
             pad_repeat: Vec::new(),
             pad_voice_radio: false,
-            pad_zoom_hold: false,
+            pad_zoom: [false; 3],
             pad_voice_nearby: false,
             arrow_glance: false,
             headtrack: None,

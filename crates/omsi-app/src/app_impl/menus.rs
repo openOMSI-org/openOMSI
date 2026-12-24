@@ -37,6 +37,14 @@ impl App {
         self.menus.menu_drag = None;
     }
 
+    /// A phone shows something else (a call, the control centre): the drive waits in the menu.
+    pub(crate) fn wait_in_menu(&mut self) {
+        let driving = self.player.is_some() && self.net.lan.is_none();
+        if crate::platform::MOBILE && driving && self.menus.game_menu.is_none() {
+            self.open_game_menu();
+        }
+    }
+
     pub(super) fn toggle_game_menu(&mut self) {
         if self.menus.game_menu.is_some() || self.menus.chooser.is_some() {
             if self.menus.key_capture.is_some() {
@@ -204,7 +212,7 @@ impl App {
             return;
         }
         match code {
-            // Pause changes only the simulation state, even while a menu is open.
+            // The pause key is no key of the menu's own (`toggle_pause` leaves the world still).
             _ if omsi_input::actions::is_pause_key(
                 &self.input.game_keys,
                 code,
@@ -583,8 +591,7 @@ impl App {
                         4.0,
                     ));
                 } else {
-                    // (as the launcher's bus step: the manufacturer, then the type)
-                    self.open_list(crate::game_lists::ListKind::PlaceMaker);
+                    crate::game_lists::place_list::show(self);
                 }
             }
             "couple" => {
@@ -641,6 +648,10 @@ impl App {
             "view_editor" => crate::game_panels::view_editor::open(self),
             "setvars" => crate::game_panels::setvar_editor::open(self),
             "refresh_now" => crate::admin::refresh_for_the_time(self),
+            "touch_edit" => {
+                self.close_game_menu();
+                self.touch_edit_start();
+            }
             "mirror_hud_edit" => {
                 self.close_game_menu();
                 self.view = "driver".into();
@@ -1001,6 +1012,26 @@ mod tests {
             assert!(menu.contains(&("duty", "Line and tour...")));
             assert!(menu.contains(&("endduty", "End the tour")));
             assert!(menu.contains(&("quit", "End the session")));
+        }
+    }
+
+    /// The pause key under the open game menu leaves the world standing, and closing the menu
+    /// gives back the state it was opened in (#5027).
+    #[test]
+    fn the_pause_key_does_not_set_the_world_going_behind_the_menu() {
+        for before in [false, true] {
+            let mut app = crate::assemble_app(Args::parse_from(["openomsi"]), Default::default());
+            app.paused = before;
+            app.open_game_menu();
+            app.menus.game_menu = Some(0);
+            assert!(app.paused);
+            app.toggle_pause();
+            assert!(app.paused, "still paused behind the menu");
+            app.close_game_menu();
+            assert_eq!(app.paused, before);
+            // and with the menu closed the key works as ever
+            app.toggle_pause();
+            assert_eq!(app.paused, !before);
         }
     }
 }

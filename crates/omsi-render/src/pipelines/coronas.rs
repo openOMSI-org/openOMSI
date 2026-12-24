@@ -282,8 +282,6 @@ pub(crate) struct Precip {
     /// The enhanced picture's vertex shader (with its own fragment shaders: the flakes'
     /// and the drops' shapes, the splashes, the far veil).
     vs_enhanced: &'static str,
-    /// Its quads are strips of four vertices (the rain's), not lists of six.
-    strip: bool,
 }
 
 const PREMULTIPLIED_SNOW: wgpu::BlendState = wgpu::BlendState {
@@ -311,7 +309,6 @@ impl Precip {
             ["vs_snow", "vs_snow_enhanced"],
             snow_shader_source(),
             std::mem::size_of::<SnowUniform>(),
-            false,
         )
     }
 
@@ -330,7 +327,6 @@ impl Precip {
             ["vs_rain", "vs_rain_enhanced"],
             rain_shader_source(),
             std::mem::size_of::<RainUniform>(),
-            true,
         )
     }
 
@@ -346,7 +342,6 @@ impl Precip {
         vs: [&'static str; 2],
         source: String,
         size: usize,
-        strip: bool,
     ) -> Precip {
         let shader = compile_shader(
             device,
@@ -413,7 +408,6 @@ impl Precip {
             label,
             vs: vs[0],
             vs_enhanced: vs[1],
-            strip,
         }
     }
 
@@ -442,7 +436,7 @@ impl Precip {
         };
         no_vertex_pipeline(self.label, &self.pl, &self.shader, fs, &targets)
             .vs(vs)
-            .strip(self.strip)
+            .strip()
             .depth(depth_test(wgpu::CompareFunction::GreaterEqual))
             .samples(msaa)
             .create(device)

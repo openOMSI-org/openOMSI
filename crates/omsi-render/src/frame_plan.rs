@@ -1,6 +1,7 @@
 //! What a view draws: the batches of draw items sorted by pipeline and material, the
 //! pipeline kinds, and the render bundles recorded from them.
 
+use crate::pipelines::dry::Look;
 use crate::*;
 
 pub(crate) fn origin_key(origin: DVec3) -> [u64; 3] {
@@ -15,8 +16,8 @@ pub(crate) fn origin_key(origin: DVec3) -> [u64; 3] {
 /// window nearest the camera). Full coordinates and the existing float equality apply.
 pub(crate) fn nearest_by_origin(
     items: impl IntoIterator<Item = (DVec3, f32)>,
-) -> HashMap<[u64; 3], f32> {
-    let mut out: HashMap<[u64; 3], f32> = HashMap::new();
+) -> hashbrown::HashMap<[u64; 3], f32> {
+    let mut out: hashbrown::HashMap<[u64; 3], f32> = Default::default();
     for (origin, d) in items {
         // NaN origins never compared equal in the old lookup either.
         if origin.is_nan() {
@@ -69,7 +70,7 @@ pub(crate) fn batch_items(
 ) {
     // a batch keeps the material of the one before it when they look alike: no rebinding
     let mut last = (u32::MAX, 0);
-    let mut push = |d: &DrawItem, start: u32, list: &Vec<u32>| {
+    let mut push = |d: &DrawItem, start: u32, list: &Vec<u32>, out: &mut Vec<Batch>| {
         if last.0 != d.look {
             last = (d.look, d.material);
         }
@@ -95,37 +96,43 @@ pub(crate) fn batch_items(
         let pipe_shift = look_shift + bits(look);
         if pipe_shift + 8 <= 64 {
             // one number a draw sorts twice as fast as comparing the four fields
-            let mut keys: Vec<(u64, u32, u32)> = items
-                .iter()
-                .map(|d| {
+            thread_local! {
+                static SORT_KEYS: std::cell::RefCell<Vec<(u64, u32, u32)>> =
+                    const { std::cell::RefCell::new(Vec::new()) };
+            }
+            SORT_KEYS.with_borrow_mut(|keys| {
+                keys.clear();
+                keys.reserve(items.len());
+                keys.extend(items.iter().map(|d| {
                     let key = (d.pipe as u64) << pipe_shift
                         | (d.look as u64) << look_shift
                         | (d.mesh as u64) << mesh_shift
                         | d.range as u64;
                     (key, d.entry, d.material)
-                })
-                .collect();
-            keys.sort_unstable_by_key(|k| k.0);
-            let field =
-                |key: u64, from: u32, to: u32| ((key >> from) & ((1 << (to - from)) - 1)) as u32;
-            let mut k = 0;
-            while k < keys.len() {
-                let (key, _, material) = keys[k];
-                let start = list.len() as u32;
-                while k < keys.len() && keys[k].0 == key {
-                    list.push(keys[k].1);
-                    k += 1;
-                }
-                let d = DrawItem {
-                    pipe: (key >> pipe_shift) as u8,
-                    mesh: field(key, mesh_shift, look_shift),
-                    range: field(key, 0, mesh_shift),
-                    material,
-                    look: field(key, look_shift, pipe_shift),
-                    entry: 0,
+                }));
+                keys.sort_unstable_by_key(|k| k.0);
+                let field = |key: u64, from: u32, to: u32| {
+                    ((key >> from) & ((1 << (to - from)) - 1)) as u32
                 };
-                push(&d, start, list);
-            }
+                let mut k = 0;
+                while k < keys.len() {
+                    let (key, _, material) = keys[k];
+                    let d = DrawItem {
+                        pipe: (key >> pipe_shift) as u8,
+                        mesh: field(key, mesh_shift, look_shift),
+                        range: field(key, 0, mesh_shift),
+                        material,
+                        look: field(key, look_shift, pipe_shift),
+                        entry: 0,
+                    };
+                    let start = align_bundle(scene, &d, list, out);
+                    while k < keys.len() && keys[k].0 == key {
+                        list.push(keys[k].1);
+                        k += 1;
+                    }
+                    push(&d, start, list, out);
+                }
+            });
             return;
         }
         items.sort_unstable_by_key(|d| (d.pipe, d.look, d.mesh, d.range));
@@ -133,7 +140,7 @@ pub(crate) fn batch_items(
     let mut k = 0;
     while k < items.len() {
         let d = items[k];
-        let start = list.len() as u32;
+        let start = align_bundle(scene, &d, list, out);
         while k < items.len()
             && (items[k].pipe, items[k].mesh, items[k].range, items[k].look)
                 == (d.pipe, d.mesh, d.range, d.look)
@@ -141,8 +148,42 @@ pub(crate) fn batch_items(
             list.push(items[k].entry);
             k += 1;
         }
-        push(&d, start, list);
+        push(&d, start, list, out);
     }
+}
+
+/// The main pass's bundles are cut before batches picked by what they draw, and the entries
+/// of each start at a multiple of `BUNDLE_ALIGN` in the draw list: a draw come or gone changes
+/// the bundle it is in, and those after it can be kept (`record_main_bundles`). Cut by number,
+/// with the entries packed, all after it were recorded anew in most frames of a drive.
+pub(crate) const BUNDLE_ALIGN: usize = 128;
+/// The fewest batches of a bundle (twice as many on average).
+const BUNDLE_MIN: usize = 128;
+
+/// Where the entries of the next batch, `d`, start in the draw list.
+fn align_bundle(scene: &Scene, d: &DrawItem, list: &mut Vec<u32>, out: &[Batch]) -> u32 {
+    let first = scene.meshes[d.mesh as usize].ranges[d.range as usize].0;
+    if may_start_bundle(d.mesh, first, d.look)
+        && out.len() > BUNDLE_MIN
+        && !out[out.len() - BUNDLE_MIN..]
+            .iter()
+            .any(|b| starts_bundle(scene, b))
+    {
+        list.resize(list.len().next_multiple_of(BUNDLE_ALIGN), 0);
+    }
+    list.len() as u32
+}
+
+fn may_start_bundle(mesh: u32, first: u32, look: u32) -> bool {
+    let h = [mesh, first, look].into_iter().fold(0u32, |h, v| {
+        (h ^ v).wrapping_mul(0x9E37_79B1).rotate_left(15)
+    });
+    h.is_multiple_of(BUNDLE_MIN as u32)
+}
+
+fn starts_bundle(scene: &Scene, b: &Batch) -> bool {
+    (b.instances.start as usize).is_multiple_of(BUNDLE_ALIGN)
+        && may_start_bundle(b.mesh, b.first, scene.materials[b.material as usize].look)
 }
 
 /// The material and look a depth-only draw (shadow map, depth prepass) is batched with: an
@@ -258,10 +299,18 @@ pub(crate) fn state_changes_by_material(batches: &[Batch]) -> (usize, usize) {
             k += 1;
         }
         run.clear();
-        run.extend(batches[start..k].iter().map(|b| (b.material, b.pipe)));
-        run.sort_unstable_by_key(|&(material, pipe)| (pipe_kind(pipe), material, pipe));
-        for &(material, pipe) in &run {
-            count(pipe, material);
+        // Consecutive draws with identical state stay together after sorting.
+        // Only the first can switch a pipeline or a material.
+        for b in &batches[start..k] {
+            let key =
+                ((pipe_kind(b.pipe) as u64) << 40) | ((b.material as u64) << 8) | b.pipe as u64;
+            if run.last() != Some(&key) {
+                run.push(key);
+            }
+        }
+        run.sort_unstable();
+        for &key in &run {
+            count(key as u8, (key >> 8) as u32);
         }
     }
     (pipes, binds)
@@ -393,8 +442,11 @@ pub(crate) const PIPE_PLAIN: u8 = 4;
 /// The bit of a pipeline code for the shading with the road dirt on vehicle parts.
 pub(crate) const PIPE_DIRT: u8 = 8;
 
+/// The bit for the shading without the lamps' code (`PassPipelines::unlit`).
+pub(crate) const PIPE_UNLIT: u8 = 128;
+
 pub(crate) fn pipe_kind(pipe: u8) -> u8 {
-    pipe / 16
+    (pipe & !PIPE_UNLIT) / 16
 }
 
 /// Whether `pipe` is the slot of the rich shading without the panes' weather (`WEATHER_GLASS`):
@@ -408,24 +460,75 @@ pub(crate) fn dry_glass_slot(pipe: u8) -> bool {
         )
 }
 
-/// Whether the panes have no weather the shader would draw: the rain on the traffic's windows
-/// (`pane_rain`, under 0.01 of road wetness) and the condensation on the player's
-/// (`glass_condensation`, every pane's film under 0.001).
-pub(crate) fn panes_dry(wetness: f32, condensation: [f32; 4]) -> bool {
-    wetness.clamp(0.0, 1.0) * 1.3 <= 0.01 && condensation[..3].iter().all(|&c| c <= 0.001)
+/// Whether `pipe` is the slot of an opaque or cut-out draw the rain does not wet: neither the
+/// plain nor the dirt bit, a code `pipe_code` never gives.
+pub(crate) fn rain_free_slot(pipe: u8) -> bool {
+    pipe & (PIPE_PLAIN | PIPE_DIRT) == 0 && matches!(pipe_kind(pipe), PIPE_OPAQUE | PIPE_ALPHA_TEST)
+}
+
+/// In the rain, the plain draws without `[moisture]` and off the vehicles take `rain_free_slot`:
+/// outside Enhanced the rain only wets the others.
+pub(crate) fn rain_free(items: &mut [DrawItem], scene: &Scene) {
+    for it in items {
+        if it.pipe & (PIPE_PLAIN | PIPE_DIRT) == PIPE_PLAIN
+            && rain_free_slot(it.pipe & !PIPE_PLAIN)
+            && scene.materials[it.material as usize].uniform.params2[2] <= 0.0
+        {
+            it.pipe &= !PIPE_PLAIN;
+        }
+    }
+}
+
+/// Whether the panes of the player's vehicle, and all the others, have no weather the shader
+/// would draw: the condensation on the player's (`glass_condensation`, every pane's film under
+/// 0.001) and the rain on the traffic's windows (`pane_rain`, under 0.01 of road wetness; the
+/// player's carry theirs on films of their own).
+pub(crate) fn panes_dry(wetness: f32, condensation: [f32; 4]) -> [bool; 2] {
+    let clear = condensation[..3].iter().all(|&c| c <= 0.001);
+    [clear, clear && wetness.clamp(0.0, 1.0) * 1.3 <= 0.01]
 }
 
 /// While the panes are dry the rich blended draws take `dry_glass_slot`: that code, never run
 /// then, still cost the panes a third of their shading on Apple's GPUs (its registers).
-pub(crate) fn dry_glass(items: &mut [DrawItem], dry: bool) {
-    if !dry {
-        return;
+pub(crate) fn dry_glass(pipe: u8) -> u8 {
+    if pipe & (PIPE_PLAIN | PIPE_DIRT) == PIPE_DIRT && dry_glass_slot(pipe & !PIPE_DIRT) {
+        pipe & !PIPE_DIRT
+    } else {
+        pipe
     }
-    for it in items {
-        if it.pipe & (PIPE_PLAIN | PIPE_DIRT) == PIPE_DIRT && dry_glass_slot(it.pipe & !PIPE_DIRT) {
-            it.pipe &= !PIPE_DIRT;
-        }
-    }
+}
+
+/// Whether `u` is a clear pane as the buses have them: glass with or without an environment map
+/// and none of the features the `PANE` shading leaves out.
+pub(crate) fn simple_pane(u: &MaterialUniform) -> bool {
+    let bits = (u.params2[3] + 0.5) as u32;
+    u.params[0] > 1.5
+        && (u.params[1] == 0.0 || (0.2..0.3).contains(&u.params[1]))
+        && u.extra[0] == 0.0
+        && u.extra[3] == 0.0
+        && u.params2[0] <= 0.5
+        && u.params2[2] <= 0.0
+        && bits & 16 == 0
+        && u.emissive[3] < 1.5
+        && u.emissive[..3].iter().any(|&c| c <= 0.99)
+        && u.bump[1] == 0.0
+        && u.pbr == [0.0; 4]
+        && u.base_color[3] == 0.0
+        && u.emission[3] == 0.0
+        && u.glow[0] <= 0.0
+        && u.ambient[3] <= 1.5
+        && u.sway[0] <= 0.5
+        && u.wipe_bounds[2] == 0.0
+        && u.wipe_bounds[3] >= 0.0
+}
+
+/// `simple_pane` for the Enhanced picture, whose `PANE` shading takes every draw for glass:
+/// only what the full shading takes for glass too (`glass` in enhanced/04_shade.wgsl).
+pub(crate) fn clear_glass(u: &MaterialUniform) -> bool {
+    let named = u.emissive[3] > 0.5;
+    simple_pane(u)
+        && u.flags[0] < 0.5
+        && (named || (u.bump[2] > 0.5 && (u.params2[1] > 0.0 || u.params[2] > 0.5)))
 }
 
 /// Whether the draw takes the shading with the road dirt: the rich shading always, the plain
@@ -438,12 +541,25 @@ pub(crate) fn dirt_draw(plain: bool, vehicle_part: bool, dirt_on: bool) -> bool 
 /// Whether the draw takes the shading without the PBR and glass code: a material with no PBR
 /// data and no glass, for which the full shader gives the same picture (blended ones too: most
 /// of a night's blended draws are plain, and the full shader's registers cost them waves).
-pub(crate) fn plain_material(kind: u8, material: &Material, classic: bool) -> bool {
-    kind != PIPE_SURFACE_DEPTH && !material.uniform.is_rich_in(classic)
+/// Outside Enhanced a `[matl_envmap]` is rich as well: `RICH` holds the reflection there.
+pub(crate) fn plain_material(kind: u8, material: &Material, look: Look) -> bool {
+    debug_assert_eq!(material.plain, plain_looks(&material.uniform));
+    kind != PIPE_SURFACE_DEPTH && material.plain[look as usize]
+}
+
+/// `Material::plain`: worked out once, as it reads the whole uniform.
+pub(crate) fn plain_looks(u: &MaterialUniform) -> [bool; 3] {
+    [Look::Classic, Look::Plain, Look::Enhanced].map(|look| {
+        let mirrors = look != Look::Enhanced && u.params2[1] > 0.0;
+        !mirrors && !u.is_rich_in(look == Look::Classic)
+    })
 }
 
 /// The pipeline of a main-pass batch (`DrawItem::pipe`).
 pub(crate) fn main_pipeline(pp: &PassPipelines, pipe: u8) -> &wgpu::RenderPipeline {
+    if pipe & PIPE_UNLIT != 0 {
+        return &pp.unlit[(pipe & !PIPE_UNLIT) as usize];
+    }
     &pp.pipelines[pipe as usize]
 }
 
@@ -471,46 +587,30 @@ pub(crate) fn culls_back_faces(scene: &Scene, inst: &Instance) -> bool {
     static NO_CULL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     scene.meshes[inst.mesh].one_sided
         && !*NO_CULL.get_or_init(|| omsi_cfg::flags::OMSI_NO_CULL.is_set())
-        && glam::Mat3::from_mat4(inst.transform).determinant() > 0.0
+        && if scene.cache_bounds {
+            inst.bounds.unmirrored
+        } else {
+            unmirrored(inst.transform)
+        }
 }
 
-/// How many bundles `record_bundles` makes of `n` batches (each of the same share).
-pub(crate) fn bundle_parts(pool: Option<&rayon::ThreadPool>, n: usize) -> usize {
-    let max_parts = pool
-        .map(|p| (p.current_num_threads() + 1).clamp(4, 8))
-        .unwrap_or(4);
-    let parts = (n / 250).clamp(1, max_parts);
-    if parts == 1 {
-        1
-    } else {
-        n.div_ceil(n.div_ceil(parts))
-    }
-}
-
-/// The batches each bundle of `record_bundles` is made of, in order.
-pub(crate) fn bundle_chunks<'b>(
-    pool: Option<&rayon::ThreadPool>,
-    batches: &'b [Batch],
-) -> Vec<&'b [Batch]> {
-    let parts = bundle_parts(pool, batches.len());
-    if parts == 1 {
+/// The batches each bundle of `record_bundles` is made of, in order (see `BUNDLE_ALIGN`).
+pub(crate) fn bundle_chunks<'b>(scene: &Scene, batches: &'b [Batch]) -> Vec<&'b [Batch]> {
+    if batches.is_empty() {
         return vec![batches];
     }
-    batches.chunks(batches.len().div_ceil(parts)).collect()
+    batches.chunk_by(|_, b| !starts_bundle(scene, b)).collect()
 }
 
 /// The main pass's batches as render bundles, one per chunk of `bundle_chunks`, recorded on
 /// up to four threads. Checking every draw is the costliest CPU step of a frame; a bundle is
 /// checked when it is made, and the pass that runs it only replays it. The bundles keep the
-/// batches' order (the blended ones are far to near). A chunk with a bundle in `reuse` (the
-/// same batches recorded before) is not recorded again; None where a part could not be
-/// recorded.
+/// batches' order (the blended ones are far to near). None where a part could not be recorded.
 pub(crate) fn record_bundles(
     device: &wgpu::Device,
     pool: Option<&rayon::ThreadPool>,
     scene: &Scene,
     chunks: &[&[Batch]],
-    reuse: &[Option<wgpu::RenderBundle>],
     pp: &PassPipelines,
     camera: &wgpu::BindGroup,
     format: wgpu::TextureFormat,
@@ -567,17 +667,19 @@ pub(crate) fn record_bundles(
             }
         }
     };
-    let part = |k: usize| {
-        reuse
-            .get(k)
-            .cloned()
-            .flatten()
-            .or_else(|| record(chunks[k]))
-    };
-    if chunks.len() == 1 {
-        return vec![part(0)];
+    if chunks.is_empty() {
+        return Vec::new();
     }
-    run_parts(pool, chunks.len(), part)
+    // (a thread per part without a pool)
+    let parts = chunks.len().min(pool.map_or(4, |_| usize::MAX));
+    let share = chunks.len().div_ceil(parts);
+    run_parts(pool, parts, |p| {
+        let of = chunks.iter().skip(p * share).take(share);
+        of.map(|c| record(c)).collect::<Vec<_>>()
+    })
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 /// The sun's and the lamps' shadow maps, their pipelines, and the cascades as last drawn.
@@ -660,6 +762,7 @@ impl MaterialUniform {
     /// bit, a pane (`emissive.w`, or what the enhanced shader takes for `glass`: blended,
     /// no depth write, with an envmap or a transmap, not terrain nor a screen) or a snow pane
     /// (`wipe_bounds.w`).
+    #[cfg(test)]
     pub(crate) fn is_rich(&self) -> bool {
         self.is_rich_in(false)
     }

@@ -1,0 +1,325 @@
+//! The dry weather's shading (pipelines/dry.rs) draws the picture the full one draws.
+
+use super::*;
+use crate::pipelines::dry::{Look, Weather, dry_frame, rainy_frame, snowy_frame};
+
+#[test]
+fn only_a_frame_without_rain_or_snow_is_dry() {
+    let dry = Lighting {
+        classic: true,
+        wetness: 0.0,
+        condensation: [0.0; 4],
+        snow: 0.0,
+        road_snow: None,
+        ..Default::default()
+    };
+    let looks = |l: &Lighting| [dry_frame(l, false), dry_frame(l, true)];
+    assert_eq!(looks(&dry), [Some(Look::Classic), Some(Look::Enhanced)]);
+    let but = |change: fn(&mut Lighting)| {
+        let mut l = dry.clone();
+        change(&mut l);
+        looks(&l).map(|look| look.is_some())
+    };
+    assert_eq!(but(|l| l.wetness = 0.001), [false; 2]);
+    // (misted panes are drawn by the `WEATHER_GLASS` slots, dry or not)
+    assert_eq!(but(|l| l.condensation[1] = 0.1), [true; 2]);
+    // the classic picture draws no snow of its own, a plain one that is not classic does
+    assert_eq!(but(|l| l.snow = 0.1), [true, false]);
+    assert_eq!(but(|l| l.road_snow = Some(0.0)), [true, false]);
+    let mut plain = dry.clone();
+    plain.classic = false;
+    assert_eq!(dry_frame(&plain, false), Some(Look::Plain));
+    plain.snow = 0.1;
+    assert_eq!(dry_frame(&plain, false), None);
+}
+
+#[test]
+fn only_rain_without_snow_takes_the_rains_shading() {
+    let rain = Lighting {
+        classic: true,
+        wetness: 0.4,
+        ..Default::default()
+    };
+    assert_eq!(rainy_frame(&rain, false), Some(Look::Classic));
+    assert_eq!(rainy_frame(&rain, true), Some(Look::Enhanced));
+    let mut plain = rain.clone();
+    plain.classic = false;
+    assert_eq!(rainy_frame(&plain, false), Some(Look::Plain));
+    plain.snow = 0.1;
+    assert_eq!(rainy_frame(&plain, false), None);
+    assert_eq!(rainy_frame(&plain, true), None);
+    let mut dry = rain.clone();
+    dry.wetness = 0.0;
+    assert_eq!(rainy_frame(&dry, false), None);
+}
+
+#[test]
+fn only_enhanced_snow_without_rain_takes_the_snows_shading() {
+    let snow = |snow: f32, wetness: f32| Lighting {
+        snow,
+        wetness,
+        road_snow: Some(0.5),
+        ..Default::default()
+    };
+    assert!(snowy_frame(&snow(0.4, 0.0), true));
+    assert!(!snowy_frame(&snow(0.4, 0.0), false));
+    // (a full cover takes no wetness, a thin one does)
+    assert!(snowy_frame(&snow(1.0, 0.4), true));
+    assert!(!snowy_frame(&snow(0.4, 0.4), true));
+    let mut dry = snow(0.0, 0.0);
+    dry.road_snow = None;
+    assert!(!snowy_frame(&dry, true));
+}
+
+/// The test scene, and whether draws took the second set (asked for with `second`).
+fn picture(look: Look, wetness: f32, snow: f32, second: bool) -> (Vec<u8>, bool) {
+    let enhanced = look == Look::Enhanced;
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let mut renderer = pollster::block_on(Renderer::new_with(
+        &instance,
+        None,
+        Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+        RenderOptions {
+            msaa: 1,
+            ssao: false,
+            shadow_size: 1024,
+            fxaa: false,
+            render_scale: 1.0,
+            min_obj_size: 0.0,
+            ..Default::default()
+        },
+    ))
+    .expect("test renderer");
+    renderer.instant_exposure = true;
+    let mut scene = renderer.new_scene();
+    let texels: Vec<u8> = (0..64u32)
+        .flat_map(|i| {
+            let v = (i * 37 % 200 + 30) as u8;
+            [v, 255 - v, v / 2 + 60, if i % 3 == 0 { 40 } else { 230 }]
+        })
+        .collect();
+    let texture = renderer.add_texture(
+        &mut scene,
+        &omsi_texture::Image {
+            width: 8,
+            height: 8,
+            rgba: texels,
+            has_alpha: true,
+        },
+        false,
+    );
+    let mut materials = Vec::new();
+    for alpha in [AlphaMode::Opaque, AlphaMode::Test, AlphaMode::Blend] {
+        for (night, light, env) in [
+            (None, None, None),
+            (Some(texture), None, None),
+            (None, Some(texture), None),
+            (None, None, Some((texture, 0.4))),
+        ] {
+            materials.push(renderer.add_material_extra(
+                &mut scene,
+                Some(texture),
+                alpha,
+                [0.9, 0.8, 0.7, 0.8],
+                false,
+                None,
+                night,
+                light,
+                env,
+                [0.1, 0.05, 0.0],
+                MaterialExtra::default(),
+            ));
+        }
+        // (a road, which the rain wets)
+        materials.push(renderer.add_material_extra(
+            &mut scene,
+            Some(texture),
+            alpha,
+            [0.5, 0.5, 0.5, 0.8],
+            false,
+            None,
+            None,
+            None,
+            None,
+            [0.0; 3],
+            MaterialExtra {
+                moisture: 1.0,
+                ..Default::default()
+            },
+        ));
+    }
+    // (blended, but no glass: a plain layer, a masked body, a layer that writes no depth)
+    let mask = Some((texture, true));
+    for (mask, no_z_write) in [(None, false), (mask, false), (None, true)] {
+        let layer = renderer.add_material_extra(
+            &mut scene,
+            Some(texture),
+            AlphaMode::Blend,
+            [0.9, 0.8, 0.7, 0.8],
+            false,
+            mask,
+            None,
+            None,
+            None,
+            [0.0; 3],
+            MaterialExtra {
+                no_z_write,
+                ..Default::default()
+            },
+        );
+        let uniform = &scene.materials[layer].uniform;
+        assert!(simple_pane(uniform) && !clear_glass(uniform));
+        materials.push(layer);
+    }
+    // (the panes of a bus: a reflection, a mask; both take the `PANE` shading)
+    for (mask, env) in [(None, Some((texture, 0.4))), (mask, None)] {
+        let pane = renderer.add_material_extra(
+            &mut scene,
+            Some(texture),
+            AlphaMode::Blend,
+            [0.9, 0.8, 0.7, 0.8],
+            false,
+            mask,
+            None,
+            None,
+            env,
+            [0.0; 3],
+            MaterialExtra {
+                glass: true,
+                no_z_write: true,
+                specular: [0.6, 0.6, 0.6, 20.0],
+                ..Default::default()
+            },
+        );
+        let uniform = &scene.materials[pane].uniform;
+        assert!(simple_pane(uniform) && clear_glass(uniform));
+        materials.push(pane);
+    }
+    for (k, material) in materials.into_iter().enumerate() {
+        let (x, z) = ((k % 4) as f32 * 2.0 - 4.0, (k / 4) as f32 * 2.0 - 3.0);
+        let mesh = renderer.add_mesh(
+            &mut scene,
+            &MeshData {
+                positions: vec![
+                    Vec3::new(x, 5.0, z),
+                    Vec3::new(x + 1.9, 5.5, z),
+                    Vec3::new(x + 1.9, 7.0, z + 1.9),
+                    Vec3::new(x, 6.5, z + 1.9),
+                ],
+                normals: vec![Vec3::new(0.2, -0.8, 0.5).normalize(); 4],
+                uvs: vec![
+                    glam::Vec2::ZERO,
+                    glam::Vec2::X,
+                    glam::Vec2::ONE,
+                    glam::Vec2::Y,
+                ],
+                indices: vec![0, 1, 2, 0, 2, 3],
+                ranges: vec![(0, 6, 0)],
+                one_sided: false,
+            },
+        );
+        renderer.add_instance(
+            &mut scene,
+            mesh,
+            DVec3::ZERO,
+            Mat4::IDENTITY,
+            vec![material],
+        );
+    }
+    // (a lamp that reaches some of them)
+    scene.lights = vec![PointLight {
+        position: DVec3::new(-3.0, 4.0, -2.0),
+        radius: 3.0,
+        color: [1.0; 3],
+        intensity: 400.0,
+        mode: LightMode::Both,
+        ..Default::default()
+    }];
+    let lighting = Lighting {
+        classic: look == Look::Classic,
+        enhanced,
+        wetness,
+        snow,
+        road_snow: None,
+        fog_density: 0.03,
+        // (soaked: the player's own bus, whose panes take the `PANE` shading in the rain too)
+        inside: (wetness > 0.8).then_some((DVec3::ZERO, 0.0, [40.0, 40.0, 40.0, 0.0, 0.0, 0.0])),
+        ..Default::default()
+    };
+    if second {
+        let full = if enhanced {
+            renderer.hdr_pass.as_ref().unwrap()
+        } else {
+            &renderer.pass
+        };
+        let set = renderer.dry_shading.as_ref().expect("a dry set");
+        if snow > 0.0 {
+            set.make_snowy_now(&renderer.device, full);
+        } else if wetness > 0.0 {
+            let reflections = renderer
+                .reflection_pass
+                .as_ref()
+                .and_then(|r| r.get(&renderer.device));
+            set.make_rainy_now(&renderer.device, full, look, false);
+            if let Some(full) = reflections {
+                set.make_rainy_now(&renderer.device, full, look, true);
+            }
+        } else {
+            set.make_now(&renderer.device, full, look);
+        }
+    }
+    let camera = Camera {
+        position: DVec3::ZERO,
+        yaw: 0.0,
+        pitch: 0.0,
+        roll: 0.0,
+        fov_deg: 75.0,
+        near: 0.1,
+        far: 100.0,
+    };
+    let rgba = renderer
+        .render_to_image(&mut scene, 128, 128, &camera, &lighting)
+        .unwrap();
+    let recorded = renderer.history.main_bundles.borrow();
+    if second && enhanced {
+        let seen = recorded.as_ref().map(|b| b.unlit());
+        assert_eq!(seen, Some([true; 2]), "both kinds of surface are there");
+    }
+    let taken = recorded.as_ref().is_some_and(|b| match b.weather() {
+        Weather::Rain => enhanced || b.rain_free(),
+        weather => weather != Weather::Any,
+    });
+    (rgba, taken)
+}
+
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn dry_shading_draws_the_full_shadings_picture() {
+    for (look, wetness, snow) in [
+        (Look::Classic, 0.0, 0.0),
+        (Look::Plain, 0.0, 0.0),
+        (Look::Enhanced, 0.0, 0.0),
+        (Look::Classic, 0.7, 0.0),
+        (Look::Plain, 0.7, 0.0),
+        (Look::Classic, 0.9, 0.0),
+        (Look::Plain, 0.9, 0.0),
+        (Look::Enhanced, 0.7, 0.0),
+        (Look::Enhanced, 0.0, 0.6),
+        (Look::Enhanced, 0.7, 1.0),
+    ] {
+        let (full, was_dry) = picture(look, wetness, snow, false);
+        assert!(!was_dry);
+        let (dry, was_dry) = picture(look, wetness, snow, true);
+        assert!(
+            was_dry,
+            "the dry set drew nothing ({look:?}, {wetness}, {snow})"
+        );
+        let colours: std::collections::HashSet<&[u8]> = full.chunks(4).collect();
+        assert!(colours.len() > 50, "an empty picture proves nothing");
+        let most = full.iter().zip(&dry).map(|(a, b)| a.abs_diff(*b)).max();
+        let differ = full.iter().zip(&dry).filter(|(a, b)| a != b).count();
+        eprintln!("{look:?} {wetness} {snow}: at most {most:?} apart, {differ} values differ");
+        // (the compilers contract the fog's mix differently, and a pixel on a drop's rim)
+        assert!(most <= Some(1) || differ < 10);
+    }
+}

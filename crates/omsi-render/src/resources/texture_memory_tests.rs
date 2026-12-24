@@ -164,6 +164,57 @@ fn exhausted_gpu_reuses_preallocated_stand_in_without_new_allocation() {
 }
 
 #[test]
+fn snapshot_upload_reuses_a_matching_texture_and_rebinds_after_resize() {
+    let renderer = renderer(true);
+    let mut scene = renderer.new_scene();
+    let data = picture(8, 8);
+    let id = renderer.add_texture_data(&mut scene, &data);
+    let generation = scene.textures[id].generation;
+    let rgba = &data.levels[0];
+    for mips in [false, true] {
+        assert!(!renderer.update_display(&mut scene, id, (8, 8), rgba, mips));
+        assert_eq!(scene.textures[id].generation, generation);
+    }
+    assert!(renderer.update_display(&mut scene, id, (8, 4), &rgba[..128], true));
+    assert_ne!(scene.textures[id].generation, generation);
+    assert_eq!(scene.texture_size_of(id), Some((8, 4)));
+    assert_eq!(scene.textures[id].texture.mip_level_count(), 4);
+}
+
+#[test]
+fn pending_upload_charges_all_levels_and_falls_back_on_failure() {
+    let renderer = renderer(true);
+    let mut img = omsi_texture::Image {
+        width: 7,
+        height: 5,
+        rgba: vec![255; 7 * 5 * 4],
+        has_alpha: true,
+    };
+    let expected = (7 * 5 + 3 * 2 + 1) * 4;
+    let prepare = |im: &omsi_texture::Image, remaining: &mut u64| {
+        PendingMipUpload::try_new(&renderer.device, &renderer.queue, im, remaining)
+    };
+    let mut remaining = expected - 1;
+    assert!(prepare(&img, &mut remaining).is_none());
+    assert_eq!(remaining, expected - 1);
+    remaining = expected;
+    let limit = AllocationLimit::set(0);
+    assert!(prepare(&img, &mut remaining).is_none());
+    drop(limit);
+    assert_eq!(remaining, expected);
+    let ready = prepare(&img, &mut remaining)
+        .unwrap()
+        .finish(&renderer)
+        .unwrap();
+    assert_eq!(ready.bytes(), expected);
+    assert_eq!(remaining, 0);
+    img.rgba.pop();
+    remaining = expected;
+    assert!(prepare(&img, &mut remaining).is_none());
+    assert_eq!(remaining, expected);
+}
+
+#[test]
 #[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
 fn memory_pressure_keeps_colour_and_cutout_alpha_on_the_gpu() {
     let mut renderer = renderer(false);
@@ -217,6 +268,30 @@ fn memory_pressure_keeps_colour_and_cutout_alpha_on_the_gpu() {
     let before = renderer
         .render_to_image(&mut scene, 64, 64, &camera, &lighting)
         .unwrap();
+    // A picture whose level zero went up on a worker should render the
+    // same cutout, including the coverage-weighted lower levels.
+    let img = omsi_texture::Image {
+        width: data.width,
+        height: data.height,
+        rgba: data.levels[0].clone(),
+        has_alpha: data.has_alpha,
+    };
+    let device = renderer.device.clone();
+    let queue = renderer.queue.clone();
+    let pending = std::thread::spawn(move || {
+        let mut room = 1 << 20;
+        PendingMipUpload::try_new(&device, &queue, &img, &mut room).unwrap()
+    })
+    .join()
+    .unwrap();
+    let prepared = pending.finish(&renderer).unwrap();
+    assert_eq!(prepared.bytes(), data.gpu_bytes());
+    scene.textures[texture] = prepared.0;
+    assert_eq!(renderer.rebind_textures(&mut scene, &[texture]), 1);
+    let staged = renderer
+        .render_to_image(&mut scene, 64, 64, &camera, &lighting)
+        .unwrap();
+    assert!(before.iter().zip(&staged).all(|(a, b)| a.abs_diff(*b) <= 1));
     renderer.free_texture(&mut scene, texture);
     let limit = AllocationLimit::set(1_400);
     assert!(renderer.replace_texture(&mut scene, texture, &data));

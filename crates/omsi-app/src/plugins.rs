@@ -5,9 +5,10 @@
 use omsi_plugin::{GameEvent, HostConfig, InfoValue, PluginIo, Plugins};
 use omsi_script::Host;
 use omsi_script::SysVar;
+use std::sync::Mutex;
 
 /// Load every plugin of every content root; a disabled session never scans those folders.
-pub(crate) fn load(disabled: bool, settings: &crate::settings::Settings) -> Plugins {
+pub(crate) fn load(disabled: bool, settings: &crate::settings::Settings, map: &str) -> Plugins {
     if disabled || omsi_cfg::flags::OMSI_NO_PLUGINS.is_set() {
         if disabled {
             log::info!("plugins disabled for this session (--no-plugins)");
@@ -28,6 +29,12 @@ pub(crate) fn load(disabled: bool, settings: &crate::settings::Settings) -> Plug
     if dirs.is_empty() {
         return Plugins::default();
     }
+    let roots: Vec<std::path::PathBuf> = dirs
+        .iter()
+        .filter_map(|d| d.parent())
+        .map(|r| r.join("logfile.txt"))
+        .collect();
+    let generation = start_session(&LOGFILE, &roots);
     let permissions = std::sync::Arc::new(omsi_plugin::api::process::ProcessPermissions::new(
         crate::lan::data_dir().map(|p| p.join("plugin-process-permissions.json")),
     ));
@@ -36,12 +43,80 @@ pub(crate) fn load(disabled: bool, settings: &crate::settings::Settings) -> Plug
         settings.ws_host_2.clone(),
         settings.ws_host_3.clone(),
     ]);
-    Plugins::load_with_process_permissions(
+    let plugins = Plugins::load_with_process_permissions(
         &dirs,
         &HostConfig::detect(),
         omsi_plugin::api::process::ProcessGrants::from_env(),
         permissions,
-    )
+    );
+    let line = map_loaded_line(map, now_hms());
+    // shortcut: best-effort fixed wait for the plugins' file watchers to open the file (no handshake exists), so a very slow plugin start misses the line
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        append_if_current(&LOGFILE, generation, &roots, &line);
+    });
+    plugins
+}
+
+/// The session generation; held across the header truncation and across each check-and-append.
+static LOGFILE: Mutex<u64> = Mutex::new(0);
+
+fn start_session(state: &Mutex<u64>, files: &[std::path::PathBuf]) -> u64 {
+    let mut generation = state.lock().unwrap_or_else(|e| e.into_inner());
+    *generation += 1;
+    for f in files {
+        if let Err(e) = std::fs::write(f, LOGFILE_HEADER) {
+            log::warn!("{}: {e}", f.display());
+        }
+    }
+    *generation
+}
+
+/// A newer session has truncated the logfile since `generation`: the stale line is dropped.
+fn append_if_current(
+    state: &Mutex<u64>,
+    generation: u64,
+    files: &[std::path::PathBuf],
+    line: &str,
+) {
+    use std::io::Write;
+    let current = state.lock().unwrap_or_else(|e| e.into_inner());
+    if *current != generation {
+        return;
+    }
+    for f in files {
+        let done = std::fs::OpenOptions::new()
+            .append(true)
+            .open(f)
+            .and_then(|mut o| o.write_all(line.as_bytes()));
+        if let Err(e) = done {
+            log::warn!("{}: {e}", f.display());
+        }
+    }
+}
+
+/// OMSI 2's `logfile.txt`, which plugins such as Grand Paris-Moulon's `GPM.dll` watch:
+/// they read only the lines written after they started, and without the map's "map loaded!"
+/// line GPM.dll keeps its SAE on the login screen (#4293).
+const LOGFILE_HEADER: &str =
+    "====================\r\n    Start logging\r\n====================\r\n\r\n";
+
+fn map_loaded_line(map: &str, time: String) -> String {
+    let map = map.replace('/', "\\");
+    let map = if map.to_ascii_lowercase().ends_with(".cfg") {
+        map
+    } else {
+        format!("{map}\\global.cfg")
+    };
+    format!("0 {time} -  -       Information: {map} map loaded!\r\n")
+}
+
+fn now_hms() -> String {
+    let s = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+        % 86_400;
+    format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
 }
 
 /// The game's side of a plugin frame: the whole game (the plugins taken out of it for the
@@ -1292,7 +1367,10 @@ impl PluginIo for Io<'_> {
         if app.net.lan.is_some() {
             return false;
         }
-        if app.paused != on {
+        if app.menus.game_menu.is_some() {
+            // (the menu holds the world still: this is for when it closes)
+            app.menus.menu_prev_pause = on;
+        } else if app.paused != on {
             app.toggle_pause();
         }
         app.paused == on

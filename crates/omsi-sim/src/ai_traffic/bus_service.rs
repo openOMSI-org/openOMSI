@@ -114,6 +114,8 @@ pub enum ServiceFault {
 
 #[derive(Debug, Clone)]
 pub struct BusService {
+    switch: manual_doors::Switch,
+    pub(super) starter: manual_doors::Starter,
     pub stops: VecDeque<Stop>,
     pub phase: Phase,
     /// Seconds in the current phase.
@@ -431,6 +433,8 @@ impl BusService {
 
     pub fn new(stops: Vec<Stop>) -> BusService {
         BusService {
+            switch: Default::default(),
+            starter: Default::default(),
             stops: stops.into(),
             phase: Phase::Running,
             phase_t: 0.0,
@@ -487,6 +491,12 @@ impl BusService {
         } else {
             0.0
         }
+    }
+
+    /// Standing with the doors shut until it is time: at a stop ahead of its departure (its
+    /// layover above all), or at the end of a trip with the next one still to come.
+    pub fn rests(&self) -> bool {
+        matches!(self.phase, Phase::Waiting | Phase::TripDone)
     }
 
     pub fn trip_done(&self) -> bool {
@@ -571,6 +581,7 @@ impl BusService {
         self.near_d = f32::INFINITY;
         self.serve = None;
         self.stops = stops.into();
+        self.switch = Default::default();
         self.phase = Phase::Running;
         self.phase_t = 0.0;
         self.boarding = 0.0;
@@ -592,6 +603,9 @@ impl BusService {
     }
 
     fn set_phase(&mut self, p: Phase) {
+        if p != Phase::Closing {
+            self.switch = Default::default();
+        }
         self.phase = p;
         self.phase_t = 0.0;
         self.pulling_out = false;
@@ -607,6 +621,16 @@ impl BusService {
         last || self.layover
             || self.always.contains(&stop.id)
             || (early > EARLY_STOP_SHORT && self.serve_early.contains(&stop.id))
+    }
+
+    /// The stops it calls at on any day, early or late (see `must_serve`), and the one it
+    /// stands at already (`arrive` ends the layover of a trip's first stop).
+    pub fn stops_anyway(&self) -> Vec<i64> {
+        let sure = self.layover || self.phase != Phase::Running;
+        let front = self.stops.front().filter(|_| sure).map(|s| s.id);
+        let mut stops = self.always.clone();
+        stops.extend(front.into_iter().chain(self.last_stop));
+        stops
     }
 
     /// Whether the bus waits at its front stop for the departure time. True at the trip's
@@ -816,7 +840,20 @@ impl BusService {
     /// after `CLOSE_MIN` as well. A script that has the variable and never answers is waited for
     /// `CLOSE_MAX`: then, with its doors open, the bus stands (it does not drive off with
     /// people in the doorway), else it leaves - both kept as a fault.
-    fn doors_shut(&mut self, vehicle: &VehicleInstance, ctx: &Ctx) -> bool {
+    fn doors_shut(&mut self, vehicle: &mut VehicleInstance, ctx: &Ctx) -> bool {
+        if self.door_failure() {
+            return false;
+        }
+        if !self.manual_closed(vehicle) {
+            if self.phase_t >= DOORS_GIVE_UP {
+                self.switch = manual_doors::Switch::Failed;
+                log::warn!(
+                    "timetable bus {} retired after a door interlock timeout",
+                    ctx.id
+                );
+            }
+            return false;
+        }
         if !script_answers(vehicle) {
             return self.phase_t >= CLOSE_MIN;
         }
@@ -859,6 +896,15 @@ impl BusService {
         berths: &mut Berths,
     ) -> Option<f32> {
         self.phase_t += ctx.dt;
+        if !matches!(self.starter, manual_doors::Starter::Off) {
+            let parked = self.at_stop()
+                && self.phase != Phase::Closing
+                && st.speed.abs() < 0.01
+                && self.engine_running(ctx.day_time)
+                && self.phase_t >= 3.0;
+            self.starter.step(vehicle, parked, ctx.dt);
+        }
+        self.serve_manual_doors(vehicle, st.speed);
         let here = Some(st.front);
         self.fit_bay_to_kerb(st, vehicle, ctx);
         self.keep_berth(st, ctx, berths);
@@ -1370,5 +1416,6 @@ pub fn stop_shift(ty: &crate::VehicleType, rail: bool) -> f32 {
 }
 
 pub(crate) mod kerb;
+pub(super) mod manual_doors;
 #[cfg(test)]
 mod tests;

@@ -316,6 +316,28 @@ fn a_smoke_puffs_picture_turns_with_its_spin() {
 /// z offset where the smoke branch of the shader reads them; none when it is too faint or
 /// wholly under its ground.
 #[test]
+fn smoke_beside_the_picture_is_left_out() {
+    let camera = Camera {
+        position: DVec3::ZERO,
+        yaw: 0.0,
+        pitch: -25.0,
+        roll: 0.0,
+        fov_deg: 60.0,
+        near: 0.1,
+        far: 200.0,
+    };
+    let sides = picture_sides(camera.view_proj(1.0, DVec3::ZERO));
+    let (ahead, side) = (camera.forward() * 10.0, camera.right());
+    let beside = ahead + side * (10.0 * (camera.fov_deg.to_radians() * 0.5).tan() + 5.0);
+    let seen =
+        |pos: Vec3, size| puff_in_picture(&sides, pos, size, pos.as_dvec3().length_squared());
+    assert!(seen(ahead, 0.5));
+    assert!(!seen(-ahead, 0.5));
+    assert!(!seen(beside, 0.5));
+    assert!(seen(beside, 9.0), "a big one reaches in");
+}
+
+#[test]
 fn a_smoke_sprite_carries_its_spin_ground_and_z_offset() {
     let ro = DVec3::new(1000.0, 2000.0, 30.0);
     let p = SmokeParticle {
@@ -1447,6 +1469,14 @@ fn the_glare_goes_by_the_lamps_sight() {
             crate::lighting::GLARE_SIGHT_ROW
         );
         assert!(src.contains(&row), "{name} corona shader: the sight's rows");
+        // (#5015: read in `corona_vertex`, DX12's instance index left out the run's first
+        // instance, and lamps behind walls took the sight of others)
+        assert!(
+            !src.contains("in.iid %")
+                && src.matches("corona_vertex(in, ").count() == 2
+                && src.matches("corona_vertex(in, in.iid,").count() == 2,
+            "{name} corona shader: the instance index must be read in the entry points"
+        );
     }
     let row = format!("const ROW: u32 = {}u;", crate::lighting::GLARE_SIGHT_ROW);
     assert!(include_str!("../glare_sight.wgsl").contains(&row));

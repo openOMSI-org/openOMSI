@@ -18,6 +18,20 @@ override FILM: bool = false;
 override GLASS: bool = true;
 // false: the panes are dry (`dry_glass`): no rain on the traffic's windows, no condensation.
 override WEATHER_GLASS: bool = true;
+// true: a clear pane (`simple_pane`, `clear_glass`), only the code such a pane runs.
+override PANE: bool = false;
+// true: a frame without rain or snow (`dry_frame`).
+// Compiled out, not branched over: the weather's registers alone cost an integrated GPU a
+// fifth of its frame.
+override DRY: bool = false;
+// false: a frame of rain without snow (`rainy_frame`), its snow code left out.
+override SNOW: bool = true;
+// false: a frame of snow without rain or wet (`snowy_frame`), their code left out.
+override WET: bool = true;
+// false: an Enhanced surface no lamp reaches (`Renderer::reached`), its registers left out.
+override LAMPS: bool = true;
+// true: the classic picture; false in the full shading leaves it to the camera.
+override CLASSIC: bool = false;
 // Multisampled cutout pipelines can turn filtered alpha directly into sample coverage.
 override ALPHA_TO_COVERAGE: bool = false;
 override DETAILED_TREES: bool = false;
@@ -220,37 +234,21 @@ fn ao_at(frag: vec2<f32>, world: vec3<f32>) -> f32 {
 }
 
 fn ao_upsampled(frag: vec2<f32>, world: vec3<f32>) -> f32 {
-    let size = vec2<i32>(textureDimensions(t_ao));
+    let size = vec2<f32>(textureDimensions(t_ao));
     let z = (camera.view_proj * vec4<f32>(world, 1.0)).w;
-    let f = frag / ao_divisor() - vec2<f32>(0.5);
-    let base = vec2<i32>(floor(f));
-    let fr = f - floor(f);
     let tol = 0.04 + 0.015 * z;
-    var sum = 0.0;
-    var wsum = 0.0;
-    var best = 1.0;
-    var best_d = 1e9;
-    for (var j = 0; j < 2; j = j + 1) {
-        for (var i = 0; i < 2; i = i + 1) {
-            let c = clamp(base + vec2<i32>(i, j), vec2<i32>(0), size - vec2<i32>(1));
-            let s = textureLoad(t_ao, c, 0);
-            let bw = select(1.0 - fr.x, fr.x, i == 1) * select(1.0 - fr.y, fr.y, j == 1);
-            let dz = abs(s.g - z);
-            let w = bw * (1.0 - smoothstep(0.0, tol, dz)) + 1e-4 * bw;
-            sum = sum + s.r * w;
-            wsum = wsum + w;
-            if (dz < best_d) {
-                best_d = dz;
-                best = s.r;
-            }
-        }
-    }
-    // no AO sample at this surface's depth: the surface is not in the depth prepass (a
-    // door or panel drawn in front of what the AO saw) - the AO behind it must not show
-    if (best_d > tol * 1.5) {
-        return 1.0;
-    }
-    return select(best, sum / wsum, wsum > 0.02);
+    let at = frag / ao_divisor();
+    // (two reads: four cost Apple's chips more than making the occlusion)
+    let mean = textureSampleLevel(t_ao, s_ao, at / size, 0.0).rg;
+    let own = textureLoad(t_ao, vec2<i32>(min(at, size - vec2<f32>(1.0))), 0).rg;
+    // At an edge the filtered read mixes two surfaces: the depths tell this one's share.
+    let apart = mean.g - own.g;
+    let k = (z - own.g) / select(apart, 1.0, abs(apart) < tol * 0.1);
+    let across = abs(apart) >= tol * 0.1 && k > 0.0 && k < 20.0;
+    // (1: a door or a panel that is not in the depth prepass, the AO behind it must not show)
+    var ao = select(1.0, clamp(own.r + (mean.r - own.r) * k, 0.0, 1.0), across);
+    ao = select(ao, own.r, abs(own.g - z) < tol * 1.5);
+    return select(ao, mean.r, abs(mean.g - z) < tol * 0.5);
 }
 // the tile light maps (`.map.LM.bmp`) of the 5x5 tiles around the camera, north up, and where
 // they lie: x, y the south-west corner (render-origin relative), z the side, w 1 when set

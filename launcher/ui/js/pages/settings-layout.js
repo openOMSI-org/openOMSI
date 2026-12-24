@@ -1,9 +1,9 @@
 const groups = {
   graphics: [
-    ['display', 'Display', 'fullscreen fullscreen_resolution resolution vsync max_fps min_fps graphics_api sim_thread'],
+    ['display', 'Display', 'fullscreen fullscreen_resolution resolution vsync max_fps min_fps graphics_api sim_thread auto_lighten software_cursor'],
     ['quality', 'Quality', 'graphics @preset msaa upscaler @nvidia_dlss_install upscale_quality fsr_quality fsr_sharpness dlss_sharpness render_scale anisotropy detail_textures ground_bump led_glow led_mips'],
     ['lighting', 'Lighting', 'ray_tracing shadow_size ssao shadows shadow_casters shadow_distance brightness night_brightness nightmap_glow shadow_blobs reflections road_glare traffic_headlights street_light light_shadows light_glow puddles'],
-    ['weather', 'Weather & effects', 'clouds sun_glow cloud_quality cloud_shadows rain_quality vehicle_smoke window_frost windy_trees stars_twinkle detailed_trees road_snow'],
+    ['weather', 'Weather & effects', 'clouds sun_glow cloud_quality cloud_shadows rain_quality tyre_dust driving_motion_blur* vehicle_smoke window_frost windy_trees stars_twinkle detailed_trees road_snow'],
     ['mirrors', 'Mirrors', 'mirror_*'],
     ['resources', 'World & memory', '#World_&_memory view_distance max_obj_dist min_obj_size video_memory texture_vram_saver texture_compression gpu_texture_compression @optimise'],
     ['profiles', 'Profiles', '#Profiles @profiles'],
@@ -17,7 +17,7 @@ const groups = {
     ['touch', 'Touch controls', '#Touch_controls touch_*'],
   ],
   camera: [
-    ['view', "Driver's view", 'look_* right_stick_look hands_in_cab alt_view mirror_hud precision_zoom zoom_* flashlight_cursor'],
+    ['view', "Driver's view", 'look_* right_stick_look hands_in_cab body_in_cab alt_view mirror_hud precision_zoom zoom_* flashlight_cursor'],
     ['seat', 'Seat position', '#Seat_position seat_*'],
     ['movement', 'A head at rest', '#A_head_at_rest head_idle* steer_look* head_movement driverview_smooth'],
     ['outside', 'Outside views', 'camera_collision driver'],
@@ -32,13 +32,13 @@ const groups = {
   ],
   gameplay: [
     ['passengers', 'Passengers', 'boarding standing_chance passenger_* character_models exact_fare pax_* auto_announce'],
-    ['traffic', 'Traffic', '#Traffic ai_*'],
-    ['simulation', 'Simulation', 'maintenance collision_* realistic_damage use_real_* time_* metar_sync metar_sun_sync get_up full_tank trip_summary'],
+    ['traffic', 'Traffic', '#Traffic ai_* parked_buses_drawn'],
+    ['simulation', 'Simulation', 'maintenance autosave collision_* realistic_damage damage_* use_real_* time_* metar_* get_up full_tank trip_summary'],
   ],
   general: [
     ['appearance', 'Interface', '@theme @launcher_layout @launcher_size language machine_translation launcher_rest ui_* tooltips'],
-    ['hud', 'Information on screen', 'show_fps perf_overlay notes* chat* name_tags photo_mode'],
-    ['online', 'Online', 'discord_* disable_plugins presence hardware_id share_my_bus'],
+    ['hud', 'Information on screen', 'show_fps perf_overlay bench_log info_bar notes* chat* name_tags photo_mode'],
+    ['online', 'Online', 'discord_* disable_plugins ws_host_* remote_cockpit presence hardware_id share_my_bus'],
     ['navigator', 'Navigator', '#Navigator navigator nav_* @corner'],
     ['updates', 'Updates', 'update_* @version'],
     ['support', 'Support & reset', '#Reset #Support @reset @support'],

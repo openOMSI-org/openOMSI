@@ -796,7 +796,7 @@ impl Spray {
                 position: p.pos,
                 size,
                 color,
-                alpha: alpha * strength,
+                alpha: (alpha * strength).min(1.0),
                 ..Default::default()
             });
         }

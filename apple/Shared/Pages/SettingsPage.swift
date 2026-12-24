@@ -110,6 +110,9 @@ struct SettingsPage: View {
             if enhanced {
                 SettingToggle(label: "Real-Time Ray Tracing", key: "ray_tracing", fallback: false)
             }
+            if traced {
+                SettingToggle(label: "Ray-traced global illumination (experimental)", key: "rt_gi", help: "With Real-Time Ray Tracing: the light the surfaces round a point send back to it - a sunlit road brightening a wall, a red bus tinting the pavement, the light through the windows filling the saloon; traced at half size and gathered over a few frames, so it can lag or shimmer in motion")
+            }
             PresetRow(mode: mode)
             OptimiseBlock()
             if !temporalOn {
@@ -140,6 +143,9 @@ struct SettingsPage: View {
                     }
                 }
                 SettingSelect(label: "Shadows cast by", key: "shadow_casters", options: [("all", "Every solid mesh"), ("omsi", "[shadow] meshes, as OMSI")])
+                if store.flag("shadows", true) {
+                    SettingSelect(label: "Shadow distance", key: "shadow_distance", options: [("normal", "Normal"), ("far", "Far"), ("farthest", "Farthest")], help: "How far cars, trees and smaller things cast shadows: Normal 140 m, Far and Farthest up to 700 m (coarser there, and a little slower)", fallback: "normal")
+                }
                 SettingToggle(label: "Detail texturing up close", key: "detail_textures", fallback: true)
             }
             SettingSlider(label: "Brightness", key: "brightness", range: 0 ... 2, step: 0.05, fallback: 1) { String(format: "%.0f %%", $0 * 100) }
@@ -152,6 +158,10 @@ struct SettingsPage: View {
             }
             SettingToggle(label: "OMSI's shadow meshes (under vehicles)", key: "shadow_blobs", fallback: true)
             if !traced { SettingSlider(label: "Reflective objects reflect", key: "reflections", range: 0 ... 1, step: 0.05, fallback: 1) { $0 < 0.005 ? off : pct($0) } }
+            if enhanced {
+                SettingSlider(label: "Road glare", key: "road_glare", range: 0 ... 2, step: 0.05, fallback: 1, help: "Enhanced: highlights of the sun, the headlights and the street lamps on roads and ground; 100% keeps the original appearance.") { pct($0) }
+            }
+            SettingSlider(label: "Traffic headlight brightness", key: "traffic_headlights", range: 0 ... 2, step: 0.05, fallback: 1, help: "All graphics modes: other vehicles' white headlamp glow and beam illumination on the road; does not change the player bus or street lamps.") { pct($0) }
             SettingToggle(label: "Clouds", key: "clouds", fallback: true)
             if enhanced && store.flag("clouds", true) {
                 SettingSelect(label: "Cloud quality", key: "cloud_quality", options: Choices.cloudQuality)
@@ -173,10 +183,12 @@ struct SettingsPage: View {
             SettingToggle(label: "Lights on in a downpour", key: "rain_lights", fallback: true, help: "By day in a heavy rain some of the houses' windows are lit, as it gets dark enough to switch the light on")
             SettingToggle(label: "Frosted windows", key: "window_frost", fallback: false, help: "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again")
             SettingToggle(label: "Windy trees", key: "windy_trees", fallback: true)
+            SettingToggle(label: "Twinkling stars", key: "stars_twinkle", fallback: true, help: "On clear dark nights the stars twinkle and now and then a shooting star crosses the sky (Enhanced graphics)")
             if !enhanced {
                 SettingToggle(label: "Sun glow", key: "sun_glow", fallback: true, help: "Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2")
             }
             SettingToggle(label: "Detailed trees", key: "detailed_trees", fallback: true, help: "Close up, the trees' leaf pictures no longer show as streaks seen from the side, and their crowns get shade; costs a little graphics time")
+            SettingToggle(label: "Road dirt on the vehicles", key: "procedural_dirt", fallback: true, help: "The vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus's own dirt, as in OMSI 2")
             if !classic {
                 SettingToggle(label: "Built-up snow on roads and roofs", key: "road_snow", fallback: false, help: "While it snows, snow builds up on the roads and on the vehicles' roofs, with ruts and tyre tracks, and thaws again; off: the weather's own snow on road, as in OMSI 2")
             }
@@ -202,12 +214,18 @@ struct SettingsPage: View {
             SettingSelect(label: "Small objects", key: "min_obj_size", options: Choices.smallObjects)
             SettingSelect(label: "Mirrors", key: "mirror_size", options: Choices.mirrorSize)
             SettingSelect(label: "Bus mirror refresh", key: "mirror_refresh", options: Choices.mirrorRefresh, fallback: "full", heavy: { $0 == "every" && mirrors != "0" })
+            if phone {
+                SettingSelect(label: "Light mode for slower phones", key: "light_mode", options: Choices.lightMode, fallback: "auto")
+            }
             if enhanced {
                 SettingSelect(label: "Mirror quality", key: "mirror_quality", options: [("standard", "Standard"), ("enhanced", "As the picture (Enhanced)")])
             }
             SettingToggle(label: "Mirror panels every frame", key: "mirror_hud_every_frame")
+            SettingToggle(label: "Mirror panels with the indicators", key: "mirror_hud_blinkers", help: "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them")
+            SettingToggle(label: "Shadows in the mirrors", key: "mirror_shadows")
+            SettingToggle(label: "Smoke and spray in the mirrors", key: "mirror_particles")
             SettingSelect(label: "Video memory", key: "video_memory", options: [("0", "Automatic"), ("1000", "1 GB"), ("1500", "1.5 GB"), ("2000", "2 GB"), ("3000", "3 GB"), ("4000", "4 GB"), ("6000", "6 GB"), ("8000", "8 GB"), ("12000", "12 GB"), ("16000", "16 GB")], help: "Everything the game keeps on the graphics card: textures, models and the picture itself. Automatic is nine tenths of the card.")
-            SettingToggle(label: "Lower texture quality to save video memory", key: "texture_vram_saver", fallback: false, help: "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.")
+            SettingToggle(label: "Lower texture quality to save video memory", key: "texture_vram_saver", fallback: false, help: "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures near you always keep their full quality; only those far away are made smaller when the card is full.")
             SettingToggle(label: "Compress textures on loading", key: "texture_compression", fallback: true)
             SettingToggle(label: "GPU texture compression (BC/ASTC/ETC2)", key: "gpu_texture_compression", fallback: true)
             SectionTitle("Profiles").padding(.top, 8)
@@ -224,6 +242,8 @@ struct SettingsPage: View {
                 SettingSelect(label: "Door buttons", key: "touch_door_mode", options: [("standard", "Standard (physical doors)"), ("direct", "Direct OMSI triggers")])
                 SettingSlider(label: "Pedal length", key: "touch_pedal_length", range: 0.8 ... 1.6, step: 0.05, fallback: 1, round: 0.01) { pct($0) }
                 SettingSlider(label: "Pedal rest zone (a finger at the foot presses nothing)", key: "touch_pedal_deadzone", range: 0 ... 0.4, step: 0.01, fallback: 0.15, round: 0.01) { pct($0) }
+                SettingToggle(label: "Older screen wheel", key: "touch_classic_wheel")
+                SettingToggle(label: "Older screen pedals", key: "touch_classic_pedals")
                 SectionTitle("Keyboard & mouse").padding(.top, 8)
             }
             SettingSelect(label: "Driving keys", key: "drive_keys", options: [("omsi", "Custom controls (Controls page)"), ("simple", "W A S D + arrows"), ("wasd", "W A S D only"), ("arrows", "Arrow keys only")], fallback: "simple")
@@ -253,7 +273,7 @@ struct SettingsPage: View {
             SectionTitle("Wheel and pedals")
             SettingSlider(label: "Wheel rotation", key: "wheel_range", range: 180 ... 1800, step: 30, fallback: 900, round: 1) { deg($0) }
             if !phone {
-                SettingSlider(label: "Full lock at", key: "wheel_lock", range: 0 ... 1800, step: 30, fallback: 0, round: 1, zeroBelow: 45) { $0 < 45 ? "OMSI" : deg($0) }
+                SettingSlider(label: "Full lock at", key: "wheel_lock", range: 0 ... 1800, step: 30, fallback: 0, round: 1, zeroBelow: 45) { $0 == 1 ? "1:1" : $0 < 45 ? "OMSI" : deg($0) }
                 SettingSlider(label: "Cab wheel rotation", key: "cab_wheel_rotation", range: 0 ... 1800, step: 30, fallback: 0, round: 1, zeroBelow: 90) { $0 < 90 ? String(localized: "Automatic") : deg($0) }
                 SettingSlider(label: "Throttle pedal strength", key: "pedal_throttle", range: 0.5 ... 2, step: 0.05, fallback: 1, round: 0.01) { pedal($0) }
                 SettingSlider(label: "Brake pedal strength", key: "pedal_brake", range: 0.5 ... 2, step: 0.05, fallback: 1, round: 0.01) { pedal($0) }
@@ -261,6 +281,9 @@ struct SettingsPage: View {
             SettingToggle(label: "H-pattern shifter: return to neutral when the gear is released", key: "momentary_gears")
             if !phone {
                 SettingToggle(label: "Arrow keys switch the cameras with a wheel too (no glance)", key: "arrows_switch_cams", fallback: false)
+                if !store.flag("arrows_switch_cams") {
+                    SettingToggle(label: "The arrows' view stays", key: "arrow_look_stays", fallback: true, help: "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road")
+                }
                 SettingToggle(label: "Keep driving in the background", key: "ctrl_background")
             }
             SectionTitle("Gamepad").padding(.top, 8)
@@ -309,6 +332,8 @@ struct SettingsPage: View {
             SettingToggle(label: "Head moves with the bus", key: "head_movement", fallback: true)
             SettingToggle(label: "Camera glides between viewpoints", key: "driverview_smooth", fallback: true)
             SettingToggle(label: "Driver's hands in the cab view", key: "hands_in_cab")
+            SettingToggle(label: "Driver's body in the cab view", key: "body_in_cab", help: "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head")
+            SettingSlider(label: "Cab wheel shake", key: "cab_wheel_shake", range: 0 ... 2, step: 0.1, fallback: 0, round: 0.01, help: "How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor") { $0 <= 0 ? off : pct($0) }
             SettingToggle(label: "Driver sits as in OMSI 2", key: "driver_like_omsi")
             if !phone {
                 SettingToggle(label: "Right mouse button turns the view, Shift+right zooms (off: right zooms as in OMSI, the wheel button turns)", key: "alt_view", fallback: true)
@@ -318,6 +343,10 @@ struct SettingsPage: View {
                 SettingToggle(label: "Precision mouse zoom (FOV curve instead of the linear way)", key: "precision_zoom")
                 SettingSlider(label: "Zoom on a key", key: "zoom_hold_amount", range: 0.2 ... 0.8, step: 0.05, fallback: 0.5) { String(format: "%.2f", 1 / max($0, 0.15)).replacingOccurrences(of: #"\.?0+$"#, with: "", options: .regularExpression) + "x" }
                 SettingToggle(label: "Zoom key stays", key: "zoom_hold_latch", help: "One press zooms in, the next zooms out; off: only while the key is held")
+            }
+            SettingToggle(label: "Draw other players' buses in less detail when far away", key: "others_detail", help: "Multiplayer: beyond 120 m, and whenever the frame rate is under 20, other players' buses keep their body but lose the driver figures and destination displays nobody reads from there; they come back in full over 26 fps")
+            if !phone {
+                SettingToggle(label: "Flashlight follows the cursor", key: "flashlight_cursor", help: "With the cursor free (on foot, or in the cab while the mouse does not steer) the flashlight lights where it points; otherwise straight ahead")
             }
         }
     }
@@ -335,6 +364,9 @@ struct SettingsPage: View {
             if !phone {
                 SectionTitle("Head tracking").padding(.top, 8)
                 SettingToggle(label: "Head tracking (native TrackIR / OpenTrack)", key: "head_tracking")
+                if store.flag("head_tracking") {
+                    SettingSelect(label: "Head tracking with", key: "head_tracking_source", options: [("auto", "Automatic"), ("opentrack", "opentrack (UDP 4242)")], fallback: "auto")
+                }
                 SectionTitle("Rotation").padding(.top, 8)
                 trackSlider("yaw", "Yaw sensitivity (left / right)")
                 trackSlider("pitch", "Pitch sensitivity (up / down)")
@@ -376,27 +408,54 @@ struct SettingsPage: View {
 
     // --- sound -----------------------------------------------------------------------------
 
-    private func volume(_ label: LocalizedStringKey, _ key: String, _ fallback: Double) -> some View {
-        SettingSlider(label: label, key: key, range: 0 ... 1, step: 0.01, fallback: fallback, round: 0.01) { pct($0) }
+    private func volume(_ label: LocalizedStringKey, _ key: String, _ fallback: Double, max: Double = 1) -> some View {
+        SettingSlider(label: label, key: key, range: 0 ... max, step: 0.01, fallback: fallback, round: 0.01) { pct($0) }
     }
 
     private var sound: some View {
         Card("Volume") {
             volume("Volume", "volume", 0.6)
+            volume("Announcements", "vol_announce", 1)
+            volume("Own bus", "vol_own_bus", 1)
+            volume("Radio", "vol_radio", 1)
             volume("Traffic", "vol_ai", 1)
             volume("Surroundings", "vol_scenery", 1)
+            volume("Traction", "vol_traction", 1)
+            if !phone {
+                SettingToggle(label: "5.1 sound (five speakers)", key: "audio_surround", help: "On a 5.1 system each sound comes from the speakers where it is: a door from the side it opens on, the engine from behind the cab. Two speakers only: off")
+            }
             SettingToggle(label: "Doppler effect", key: "doppler", fallback: true)
             SettingToggle(label: "Ambience (places, weather, nature, town)", key: "ambient", fallback: true)
             volume("Ambience volume", "vol_ambient", 0.8)
             SettingSelect(label: "Passenger voices", key: "pax_voices", options: [("all", "Greetings and tickets"), ("tickets", "Only the ticket asked for"), ("off", "Silent")])
-            volume("Radio: small speaker", "radio_speaker", 0)
-            volume("Radio: FM hiss", "radio_hiss", 0)
-            volume("Radio: signal dropouts", "radio_dropouts", 0)
+            SectionTitle("Voice chat in multiplayer").padding(.top, 8)
+            SettingToggle(label: "Voice chat", key: "voice_enabled", help: "Hold a talk key to speak: Nearby (V) is heard by players close to you, Radio (B) by everybody in the session. The keys are in Controls. The system asks for the microphone the first time. Nothing is recorded or stored; the microphone is used only while a talk key is held (or always, in the open mode).")
+            if store.flag("voice_enabled") {
+                SettingSelect(label: "Microphone", key: "voice_mode", options: [("ptt", "Push to talk"), ("open", "Open microphone (nearby)")], fallback: "ptt")
+                SettingSlider(label: "Microphone gain", key: "voice_mic_gain", range: 0 ... 4, step: 0.1, fallback: 1, round: 0.1) { pct($0) }
+                if store.setting("voice_mode")?.string == "open" {
+                    SettingSlider(label: "Open microphone: speech threshold", key: "voice_threshold_db", range: -80 ... -10, step: 1, fallback: -45, round: 1) { String(format: "%.0f dB", $0) }
+                }
+                volume("Voices: volume", "voice_volume", 1, max: 2)
+                volume("Voices: nearby players", "voice_volume_nearby", 1, max: 2)
+                volume("Voices: radio", "voice_volume_radio", 1, max: 2)
+                SettingSlider(label: "Nearby voice range when you host", key: "voice_range", range: 10 ... 300, step: 5, fallback: 75, round: 1) { String(format: "%.0f m", $0) }
+                SettingToggle(label: "Show who is talking", key: "voice_talker_list", fallback: true)
+                SettingToggle(label: "Everybody else's voice chat off", key: "voice_all_off", help: "Single players are muted in the pause menu, under Players.")
+            }
         }
     }
 
     private var radio: some View {
         Card("Radio stations") {
+            SettingToggle(label: "MileZero integration", key: "milezero", help: "The MileZero radio over the navigator: what plays, a play button (paused until you press it), song requests; the stream quality follows your connection")
+            if store.flag("milezero") {
+                volume("MileZero volume", "milezero_volume", 0.8)
+            }
+            SectionTitle("Not your thing? Play your own stations").padding(.top, 8)
+            volume("Radio: small speaker", "radio_speaker", 0)
+            volume("Radio: FM hiss", "radio_hiss", 0)
+            volume("Radio: signal dropouts", "radio_dropouts", 0)
             note("A radio's station button n plays the n-th station, a cassette player the first; Shift+R steps through them. An address is an MP3, AAC or Ogg stream or an .m3u/.pls playlist.")
             RadioStations()
         }
@@ -407,11 +466,42 @@ struct SettingsPage: View {
     private var passengers: some View {
         Card("Passengers") {
             SettingSelect(label: "Boarding", key: "boarding", options: [("auto", "Pay and take the ticket"), ("pay", "The driver sells the ticket"), ("walk", "Just walk in")])
+            SettingToggle(label: "Rear door boarding", key: "rear_door_boarding", help: "Passengers get in at the rear and middle doors too: each walks to the nearest door on their side of the bus and asks for it, instead of queueing at the front. Open that door as usual (its key, all doors, or the door release)")
+            SettingSelect(label: "Entry doors", key: "pax_entry_doors", options: [("as_bus", "As the bus says"), ("first", "Front door only"), ("first_two", "First two doors"), ("last", "Rear door only")], fallback: "as_bus")
+            SettingToggle(label: "Passengers wait for open doors", key: "pax_board_when_stopped")
+            if store.flag("pax_board_when_stopped") {
+                SettingToggle(label: "Passengers set off once the bus stands still", key: "pax_board_at_standstill", help: "With Passengers wait for open doors: they walk up as soon as the bus has stopped, while you open the doors, instead of waiting until a door is open")
+            }
+            SettingToggle(label: "Pay without a ticket", key: "pax_no_ticket")
+            SettingSlider(label: "Accepted lateness", key: "pax_late_tolerance_min", range: 0 ... 30, step: 1, fallback: 5) { "\(Int($0)) min" }
+            SettingSlider(label: "Validators reject a valid ticket", key: "pax_stamp_reject_percent", range: 0 ... 10, step: 0.5, fallback: 0, help: "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver") { $0 > 0 ? String(format: "%g %%", $0) : String(localized: "Never") }
+            SettingSelect(label: "Stops fill up in free drive", key: "pax_free_drive", options: [("auto", "Auto"), ("on", "Always"), ("off", "Only for due trips")], fallback: "auto")
             SettingSelect(label: "Standing passengers", key: "standing_chance", options: [("0", "Never"), ("5", "5%"), ("10", "10%"), ("25", "25%"), ("50", "50%"), ("100", "Always")], fallback: "5")
             SettingSelect(label: "Passenger animations", key: "passenger_animation", options: [("original", "Original OMSI"), ("enhanced", "Natural (procedural)")])
             SettingSelect(label: "Character models", key: "character_models", options: [("original", "Original"), ("improved", "High quality (improved)")], help: "High quality draws the people with the Microsoft Rocketbox avatars and their living faces, on this computer only: servers and other players keep their own. They are downloaded once (about 310 MB).")
-            SettingToggle(label: "Passengers pay the exact fare", key: "exact_fare", fallback: true)
+            SettingToggle(label: "Passengers pay the exact fare", key: "exact_fare", fallback: false)
             SettingToggle(label: "Passengers react to bad driving", key: "pax_bad_driving", fallback: true)
+            SettingToggle(label: "Passenger connections between lines", key: "passenger_connections", help: "Optional onward trips in single player only; disabled in multiplayer")
+            if store.flag("passenger_connections") {
+                SettingSlider(label: "Connection chance", key: "passenger_transfer_percent", range: 0 ... 100, step: 5, fallback: 20) { "\(Int($0))%" }
+            }
+            SettingToggle(label: "Passengers add weight to the bus", key: "passenger_mass", fallback: true, help: "Each rider's weight, from their .hum file, is added to the bus where they sit or stand: a full bus pulls away, brakes and climbs as the heavier vehicle it is; off, the bus weighs what its file says")
+            if store.flag("passenger_mass", true) {
+                SettingSlider(label: "Passenger weight", key: "passenger_weight_kg", range: 40 ... 120, step: 5, fallback: 75, help: "For passengers whose file gives no weight; default 75 kg") { "\(Int($0)) kg" }
+            }
+            SettingToggle(label: "Passengers signal approaching buses", key: "passenger_hailing", help: "Optional visual hailing; only effective with supported natural animations")
+            SettingToggle(label: "Passengers react to full buses", key: "passenger_full_bus_reaction", help: "Optional visual acknowledgement when an approaching compatible bus is at passenger capacity")
+            SettingToggle(label: "Short rides stand by a door", key: "pax_short_rides_stand", help: "Passengers with no set stop who ride only a few kilometres take a free standing place near an exit rather than a seat")
+            SettingToggle(label: "IBIS stop follows the duty", key: "ibis_auto_stop")
+            SettingToggle(label: "Arrival announcements at the stop", key: "auto_announce", help: "On depot files that keep two recordings per stop (the Chinese maps), the arrival one is played as the bus reaches the stop: the IBIS's next stop key, pressed as the driver would")
+            if store.flag("auto_announce") {
+                SettingToggle(label: "…the arrival recording at the stop", key: "announce_arrival", fallback: true, help: "The \"… arrived\" half of each stop, pressed as the bus stands at it; off leaves the stops to their scripts")
+                SettingToggle(label: "…the departure recording when pulling out", key: "announce_departure", fallback: true, help: "The \"next stop is …\" half, which the bus's own scripts play; off stops the game making up for a script that does not step its counter")
+                SettingToggle(label: "…the next stop on the way in", key: "announce_approach", help: "A city that announces before the stop rather than when pulling out: the next stop's recording is played a distance before it, once a stop")
+                if store.flag("announce_approach") {
+                    SettingSlider(label: "Approach distance", key: "announce_approach_m", range: 20 ... 500, step: 10, fallback: 120, help: "How far before the stop the approach announcement plays; two stops closer together than twice this announce halfway between them") { "\(Int($0)) m" }
+                }
+            }
             SettingSlider(label: "How many passengers", key: "pax_density", range: 0 ... 2, step: 0.1, fallback: 1, round: 0.01) { pct($0) }
             SettingToggle(label: "Ability to get up (Ctrl+Shift+G)", key: "get_up")
             SettingToggle(label: "Start with a full tank", key: "full_tank", fallback: true)
@@ -425,21 +515,27 @@ struct SettingsPage: View {
             SettingSlider(label: "Traffic at 09:00", key: "ai_traffic_09", range: 0 ... 300, step: 5, fallback: 100) { "\(Int($0))%" }
             SettingSlider(label: "Traffic at 15:00", key: "ai_traffic_15", range: 0 ... 300, step: 5, fallback: 100) { "\(Int($0))%" }
             SettingSlider(label: "Traffic at 18:00", key: "ai_traffic_18", range: 0 ... 300, step: 5, fallback: 100) { "\(Int($0))%" }
+            SettingSlider(label: "AI reaction time", key: "ai_reaction", range: 25 ... 200, step: 5, fallback: 100) { $0 <= 0 ? off : "\(Int($0))%" }
+            SettingSlider(label: "AI horn patience", key: "ai_honk_factor", range: 25 ... 400, step: 5, fallback: 100, help: "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing") { $0 <= 0 ? off : "\(Int($0))%" }
             SettingSelect(label: "Timetable vehicles", key: "ai_max_scheduled", options: [("0", "All"), ("10", "At most 10"), ("25", "At most 25"), ("50", "At most 50")])
             SettingSelect(label: "Parked cars", key: "ai_max_parked", options: [("-1", "None"), ("0", "Every space"), ("35", "At most 35"), ("100", "At most 100"), ("250", "At most 250")], fallback: "0")
             SettingSelect(label: "People at once", key: "ai_max_humans", options: [("50", "50"), ("100", "100"), ("200", "200"), ("400", "400"), ("720", "720"), ("1000", "1000")], fallback: "200")
             SettingToggle(label: "Timetable buses ahead of time wait only at timed stops", key: "ai_wait_timed_stops_only")
             SettingToggle(label: "Timetable buses ahead of time never wait on their way", key: "ai_never_wait_early")
-            SettingToggle(label: "AI drives through cars parked in its lane", key: "ai_drive_through_parked")
+            SettingToggle(label: "Bus drivers differ in how long they queue for a stop", key: "ai_queue_styles", help: "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less")
+            SettingToggle(label: "AI drives through cars parked in its lane", key: "ai_drive_through_parked", help: "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it")
+            SettingSlider(label: "Cars double-parked with their hazards on", key: "ai_double_parking", range: 0 ... 100, step: 5, fallback: 0, help: "Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little") { $0 > 0 ? String(format: "%.0f %%", $0) : off }
         }
     }
 
     private var simulation: some View {
         Card("Simulation") {
             SettingSelect(label: "Maintenance", key: "maintenance", options: [("0", "Infinite (no wear)"), ("1", "Very bad"), ("2", "Bad"), ("3", "Normal"), ("4", "Good")])
+            SettingSelect(label: "Autosave", key: "autosave", options: [("off", "Off"), ("1", "Every minute"), ("3", "Every 3 minutes"), ("5", "Every 5 minutes"), ("10", "Every 10 minutes"), ("stop", "When the bus stops")], fallback: "5", help: "Saves the drive while you play, to continue it from the launcher. Leaving the game always saves it. Not in multiplayer")
             SettingToggle(label: "Collisions with vehicles", key: "collision_vehicles", fallback: true)
             SettingToggle(label: "Collisions with objects (walls, poles)", key: "collision_objects", fallback: true)
             SettingToggle(label: "Collisions with people", key: "collision_pedestrians", fallback: true)
+            SettingToggle(label: "Realistic damage", key: "realistic_damage", fallback: true)
             SettingToggle(label: "Start at the real time", key: "use_real_time")
             SettingToggle(label: "Start on today's date", key: "use_real_date")
             if store.flag("use_real_date") {
@@ -447,6 +543,7 @@ struct SettingsPage: View {
             }
             SettingToggle(label: "Sync the clock with the real time (locks the time)", key: "time_sync")
             SettingToggle(label: "Sync the weather with METAR (locks the weather)", key: "metar_sync")
+            SettingToggle(label: "Sync sunrise and sunset with METAR", key: "metar_sun_sync")
             SettingSelect(label: "Time speed (not in multiplayer or with the real-time sync)", key: "time_speed", options: [("1", "Real time"), ("2", "x2"), ("4", "x4"), ("8", "x8"), ("15", "x15"), ("30", "x30")])
         }
     }
@@ -455,6 +552,8 @@ struct SettingsPage: View {
 
     private var interface: some View {
         Card("Interface & online") {
+            SettingSelect(label: "Units", key: "units", options: [("metric", "Metric (km/h, km, °C)"), ("uk", "British (mph, miles, yards, °C)"), ("us", "American (mph, miles, feet, °F)")], fallback: "metric")
+            SettingSelect(label: "Time format", key: "time_format", options: [("24h", "24-hour"), ("12h", "12-hour (AM/PM)")], fallback: "24h")
             if !languages.isEmpty {
                 SettingSelect(label: "Language", key: "language", options: languages)
             }
@@ -470,7 +569,6 @@ struct SettingsPage: View {
                     SettingToggle(label: "Discord: multiplayer and the number of players", key: "discord_players", fallback: true)
                     SettingToggle(label: "Discord: buttons to the website and the community", key: "discord_buttons", fallback: true)
                 }
-                SettingToggle(label: "Voice chat in multiplayer", key: "voice_enabled", fallback: false, help: "Hold the nearby (V) or radio (B) key to talk. The microphone is used only while a key is held; nothing is recorded")
             }
             SettingToggle(label: "Disable plugins", key: "disable_plugins", fallback: true, help: "Starts the next game without Lua or legacy OMSI plugins, including vehicle plugins. Plugin features will be unavailable. Normal bus scripts still run.")
             SettingSlider(label: "Game interface size", key: "ui_scale", range: 0.5 ... 2, step: 0.05, fallback: 1, round: 0.01) { pct($0) }
@@ -495,6 +593,7 @@ struct SettingsPage: View {
             SettingToggle(label: "AI vehicles on the map", key: "nav_ai", fallback: true)
             if store.flag("nav_ai", true) {
                 SettingToggle(label: "Cars on the map too", key: "nav_ai_cars", fallback: true)
+                SettingToggle(label: "Every timetable bus of the map", key: "nav_ai_all", fallback: true)
             }
             SettingToggle(label: "Map surface under the roads", key: "nav_surface", fallback: true)
             SettingToggle(label: "Light map", key: "nav_light")
@@ -517,6 +616,7 @@ struct SettingsPage: View {
             }
             SettingToggle(label: "Count me in the website's \"playing now\" (anonymous)", key: "presence", fallback: true)
             SettingToggle(label: "Send servers an identifier for bans", key: "hardware_id", fallback: true, help: "Made from this computer's ID, different for each server owner, so servers cannot match you with each other. Some servers turn away players without it.")
+            SettingToggle(label: "Share my bus with other players", key: "share_my_bus", fallback: true, help: "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent")
             HStack {
                 Text("openOMSI \(store.version) (\(store.build))").font(.inter(12)).foregroundStyle(Theme.muted)
                 Spacer()
@@ -602,6 +702,7 @@ enum Choices {
     static let objectDistance = [("auto", "Automatic"), ("300", "300 m"), ("500", "500 m"), ("750", "750 m"), ("900", "900 m"), ("1500", "1500 m"), ("3000", "3000 m")]
     static let smallObjects = [("0.005", "All"), ("0.013", "Normal"), ("0.02", "Fewer (faster)"), ("0.03", "Few (fastest)")]
     static let mirrorSize = [("0", "Off"), ("128", "Low (128)"), ("256", "Normal (256)"), ("512", "High (512)"), ("1024", "Very high (1024)")]
+    static let lightMode = [("auto", "Auto"), ("on", "On"), ("off", "Off")]
     static let mirrorRefresh = [("off", "None (frozen picture)"), ("eco", "Economical"), ("full", "Full"), ("every", "Every frame (smoothest)")]
 
     static let rows: [String: (label: String, options: [(String, String)])] = [
@@ -609,7 +710,7 @@ enum Choices {
         "cloud_quality": ("Cloud quality", cloudQuality), "rain_quality": ("Rain quality", rainQuality), "view_distance": ("View distance", viewDistance),
         "max_obj_dist": ("Object distance", objectDistance), "min_obj_size": ("Small objects", smallObjects), "mirror_size": ("Mirrors", mirrorSize),
         "mirror_refresh": ("Bus mirror refresh", mirrorRefresh), "ssao": ("Ambient occlusion", []), "shadows": ("Sun shadows", []),
-        "sim_thread": ("Simulation on its own thread", []),
+        "light_mode": ("Light mode for slower phones", lightMode), "sim_thread": ("Simulation on its own thread", []),
     ]
 }
 
@@ -695,6 +796,7 @@ struct GraphicsProfiles: View {
     @State private var names: [String] = []
     @State private var selected = ""
     @State private var name = ""
+    @State private var confirmDelete = false
 
     var body: some View {
         VStack(spacing: 8) {
@@ -704,7 +806,7 @@ struct GraphicsProfiles: View {
             HStack {
                 Button { store.act("graphics_profile_load", ["name": selected]) } label: { Label("Load", systemImage: "square.and.arrow.down") }
                     .buttonStyle(.launcher(.plain, wide: true)).disabled(selected.isEmpty)
-                Button { store.act("graphics_profile_delete", ["name": selected]); reload() } label: { Label("Delete", systemImage: "trash") }
+                Button { confirmDelete = true } label: { Label("Delete", systemImage: "trash") }
                     .buttonStyle(.launcher(.danger, wide: true)).disabled(selected.isEmpty)
             }
             HStack {
@@ -714,6 +816,11 @@ struct GraphicsProfiles: View {
             }
         }
         .onAppear(perform: reload)
+        .confirmationDialog("Delete", isPresented: $confirmDelete) {
+            Button("Delete", role: .destructive) { store.act("graphics_profile_delete", ["name": selected]); reload() }
+        } message: {
+            Text(verbatim: selected)
+        }
     }
 
     private func reload() {

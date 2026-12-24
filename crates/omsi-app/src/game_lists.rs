@@ -66,10 +66,9 @@ pub(crate) enum ListKind {
     Hofs,
     /// The map's entry points (the launcher's "Start at"), to put the bus at.
     Spots,
-    /// Placing a vehicle: its manufacturer, then its type (the manufacturer's key), its
-    /// livery, its depot file (bus file; bus file and livery), then its plate (#3003).
+    /// Placing a vehicle: the buses under their makes, then its livery, its depot file (bus
+    /// file; bus file and livery), then its plate (#3003).
     PlaceMaker,
-    PlaceType(String),
     PlaceLivery(String),
     PlaceHof(String, String),
     PlacePlate(String, String, String),
@@ -88,7 +87,7 @@ pub(crate) fn searchable(kind: &ListKind) -> bool {
             | ListKind::Streets
             | ListKind::Destinations
             | ListKind::PlaceMaker
-            | ListKind::PlaceType(_)
+            | ListKind::PlaceLivery(_)
             | ListKind::PlaceHof(..)
             | ListKind::AdminPlayers
     )
@@ -324,7 +323,6 @@ fn bus_label(name: &str) -> String {
         .join(" ")
 }
 
-/// Numbers inside names sort as numbers (DL9 before DL10), case does not matter.
 /// The map's entry points by name, in the order Omsi.exe's list shows them: each name once
 /// with its places in global.cfg's order (an entry point without a name stands alone).
 fn spot_groups(points: &[omsi_map::global::EntryPoint]) -> Vec<(Option<String>, Vec<usize>)> {
@@ -377,6 +375,7 @@ fn spot_taken(app: &App, w: &omsi_scene::World, ep: &omsi_map::global::EntryPoin
             .is_some_and(|t| t.touches(&[body], pos))
 }
 
+/// Numbers inside names sort as numbers (DL9 before DL10), case does not matter.
 fn bus_cmp(a: &str, b: &str) -> std::cmp::Ordering {
     use std::cmp::Ordering;
     let (a, b) = (a.to_lowercase(), b.to_lowercase());
@@ -405,41 +404,6 @@ fn bus_cmp(a: &str, b: &str) -> std::cmp::Ordering {
             }
         }
     }
-}
-
-/// The vehicles of the place list as (manufacturer's key, manufacturer, type, path): on a
-/// server only those it offers (#1183).
-fn place_vehicles(app: &App, unknown: &str) -> Vec<(String, String, String, String)> {
-    let offered = crate::lan::server_offers();
-    app.menus
-        .vehicle_list
-        .iter()
-        .filter(|(_, path)| {
-            offered
-                .as_deref()
-                .is_none_or(|o| crate::lan::offers(o, path))
-        })
-        .map(|(name, path)| {
-            let (maker, ty) = app
-                .menus
-                .vehicle_meta
-                .get(path)
-                .cloned()
-                .unwrap_or_default();
-            let maker = bus_label(&maker);
-            let ty = if ty.trim().is_empty() {
-                bus_label(name)
-            } else {
-                bus_label(&ty)
-            };
-            let shown = if maker.is_empty() {
-                unknown.to_string()
-            } else {
-                maker.clone()
-            };
-            (maker.to_lowercase(), shown, ty, path.clone())
-        })
-        .collect()
 }
 
 /// The livery list's "Original paint": the model's own textures, no paint scheme.
@@ -511,15 +475,12 @@ fn hof_label(p: &std::path::Path) -> String {
     }
 }
 
-/// The time speeds, traffic amounts and passenger shares the options step through.
-const SPEEDS: [f64; 5] = [1.0, 2.0, 4.0, 8.0, 15.0];
+use crate::admin::SPEEDS;
+/// The traffic amounts the options step through.
 pub(crate) const TRAFFIC: [usize; 10] = [0, 10, 20, 30, 50, 80, 120, 160, 220, 300];
 /// The most traffic anything may ask for: the server's `traffic <n>` and server.cfg's
 /// `traffic` alike (#1327).
 pub(crate) const TRAFFIC_MAX: usize = 120;
-const PAX: [f32; 6] = [0.25, 0.5, 0.75, 1.0, 1.5, 2.0];
-/// The pedal strengths the options step through (see `settings::pedal_curve`).
-const PEDAL: [f32; 7] = [0.5, 0.7, 0.85, 1.0, 1.25, 1.5, 2.0];
 
 /// The next of `steps` after `now` (round to the first).
 pub(crate) fn next_step<T: PartialOrd + Copy>(steps: &[T], now: T) -> T {
@@ -563,7 +524,8 @@ fn write_keyboard_cfg(_app: &App, cfg: &omsi_content::KeyboardCfg) -> Result<(),
 }
 
 impl App {
-    fn install_keyboard_cfg(&mut self, cfg: omsi_content::KeyboardCfg) {
+    /// The keys of `cfg` from now on.
+    fn use_keyboard_cfg(&mut self, cfg: omsi_content::KeyboardCfg) {
         let runtime = cfg.with_game_defaults().with_vr_defaults();
         self.input.game_keys = runtime.game.clone();
         if let Some(p) = self.player.as_mut() {
@@ -572,6 +534,10 @@ impl App {
         self.input.own_keys = crate::startup::own_keys(&self.args.root);
         self.input.own_shift =
             crate::startup::own_bindings(&self.args.root, omsi_content::input::KEY_SHIFT);
+    }
+
+    fn install_keyboard_cfg(&mut self, cfg: omsi_content::KeyboardCfg) {
+        self.use_keyboard_cfg(cfg);
         // A key changed by the player must win over the ready-made W/A/S/D or arrow
         // presets just as a key changed on the launcher's Controls page does.
         self.args.drive_keys = "omsi".into();
@@ -581,6 +547,7 @@ impl App {
 
     pub(crate) fn begin_key_capture(&mut self, game: bool, index: usize) {
         self.menus.key_capture = Some((game, index));
+        self.menus.key_ask = None;
         self.service_msg = Some((
             "Press a key for this action (Delete clears it, Esc cancels)".into(),
             5.0,
@@ -608,6 +575,10 @@ impl App {
         } else {
             &mut cfg.vehicles
         };
+        // (a key another action has: asked for once more, as the launcher does, #3449)
+        if key_page::asks_first(self, list, index, scan, chord) {
+            return;
+        }
         let Some(binding) = list.get_mut(index) else {
             self.menus.key_capture = None;
             self.service_msg = Some(("That key entry no longer exists".into(), 3.0));
@@ -670,6 +641,7 @@ fn keyboard_pages(app: &App) -> Vec<Page> {
         "Choose a control supplied by the bus or its mods",
         "key_events",
     )];
+    vehicle.push(key_page::reset_row());
     let mut game = Vec::new();
     for (is_game, bindings, rows) in [
         (false, &cfg.vehicles, &mut vehicle),
@@ -736,407 +708,25 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
         | ListKind::ControllerButtonSettings(..)
         | ListKind::ControllerButton(..)
         | ListKind::ControllerCapture(_) => return crate::game_controller_menu::items(app, kind),
-        ListKind::Controls => {
-            return vec![
-                opens(
-                    "Keyboard",
-                    "Change driving, vehicle, game and camera key bindings",
-                    "keyboard",
-                ),
-                opens(
-                    "Game controllers",
-                    "Configure wheels, pedals, gamepads and force feedback",
-                    "controllers",
-                ),
-            ];
-        }
+        ListKind::Controls => return controls_page::rows(),
         ListKind::Keyboard(tab) => {
             return keyboard_pages(app).swap_remove((*tab).min(2)).1;
         }
-        ListKind::Events => {
-            let names = crate::describe::names(&app.args.root, &app.settings.language);
-            let mut events = names.events();
-            if let Some(p) = app.player.as_ref() {
-                for action in p.vehicle.ty.program.trigger_names() {
-                    if !events.iter().any(|(a, _)| a.eq_ignore_ascii_case(&action)) {
-                        events.push((action.clone(), names.control(&action)));
-                    }
-                }
-            }
-            events.sort_by(|a, b| {
-                a.1.to_ascii_lowercase()
-                    .cmp(&b.1.to_ascii_lowercase())
-                    .then_with(|| a.0.to_ascii_lowercase().cmp(&b.0.to_ascii_lowercase()))
-            });
-            for (action, label) in events {
-                out.push((
-                    format!("{label}  |  KY_{action}"),
-                    format!("key_event {action}"),
-                ));
-            }
-            if out.is_empty() {
-                out.push(("No vehicle events were found".into(), "back".into()));
-            }
-            return out;
-        }
-        ListKind::Lines => {
-            // (#3444) the duty driven: its trips beside it, without ending it
-            out.extend(duty_row(app));
-            if let Some(sch) = crate::duty_book::timetable(app) {
-                let mut lines: Vec<&omsi_timetable::Line> = sch
-                    .data
-                    .lines
-                    .iter()
-                    .filter(|l| {
-                        l.user_allowed
-                            && l.tours
-                                .iter()
-                                .any(|t| tour_listed(sch, &l.name, t, app.clock.time))
-                    })
-                    .collect();
-                lines.sort_by(|a, b| natural(&a.name, &b.name));
-                for l in lines {
-                    out.push((
-                        format!(
-                            "{} {}  ({})",
-                            tr("Line"),
-                            l.name,
-                            tr("{n} tours").replace(
-                                "{n}",
-                                &l.tours
-                                    .iter()
-                                    .filter(|t| tour_listed(sch, &l.name, t, app.clock.time))
-                                    .count()
-                                    .to_string()
-                            )
-                        ),
-                        format!("line {}", l.name),
-                    ));
-                }
-            }
-            if out.is_empty() {
-                out.push((tr("No timetable on this map"), "back".into()));
-            }
-        }
-        ListKind::Tours(line, _) => {
-            if let Some(l) = crate::duty_book::timetable(app)
-                .and_then(|s| s.data.lines.iter().find(|l| l.name == *line))
-            {
-                for t in sorted_tours(l).into_iter().filter(|t| {
-                    crate::duty_book::timetable(app)
-                        .is_some_and(|s| tour_listed(s, line, t, app.clock.time))
-                }) {
-                    // (the tours in order of the time they start)
-                    out.push((
-                        format!("{} {}", tr("Tour"), t.number.trim()),
-                        format!("tour {}\u{1}{}", line, t.number),
-                    ));
-                }
-            }
-        }
-        ListKind::Drivers => {
-            for name in driver_names(app) {
-                let mark = if app
-                    .session
-                    .career
-                    .path
-                    .as_ref()
-                    .and_then(|p| p.file_stem())
-                    .is_some_and(|s| s.to_string_lossy().eq_ignore_ascii_case(&name))
-                {
-                    format!("  {}", tr("(now)"))
-                } else {
-                    String::new()
-                };
-                out.push((format!("{name}{mark}"), format!("driver {name}")));
-            }
-        }
-        ListKind::Destinations => {
-            if let Some(p) = app.player.as_ref().filter(|p| p.vehicle.host.hof.is_some()) {
-                let now = line_shown(&p.vehicle).unwrap_or_else(|| "-".into());
-                out.push((format!("{}: {now}...", tr("Route number")), "routes".into()));
-            }
-            if let Some(hof) = app.player.as_ref().and_then(|p| p.vehicle.host.hof.clone()) {
-                // (in the depot file's order, as OMSI lists them, not alphabetical; picked by
-                // its row, since several may share a name or a code)
-                for (i, t) in hof.termini.iter().enumerate() {
-                    out.push((
-                        format!("{:>3}  {}", t.code, t.menu_name().trim()),
-                        format!("dest {i}"),
-                    ));
-                }
-            }
-            if out.is_empty() {
-                out.push((
-                    tr("This bus has no depot file (.hof) with destinations"),
-                    "back".into(),
-                ));
-            }
-        }
-        ListKind::RouteNumbers => {
-            // any route number, typed as on OMSI's own field (#836): the scripts that read
-            // it (a bus that switches its functions by route number) take what is typed
-            match app.menus.menu_edit.as_ref() {
-                Some(t) => out.push((
-                    format!(
-                        "{}: {t}_  ({})",
-                        tr("Route number"),
-                        tr("Enter sets it, Esc cancels")
-                    ),
-                    "route_type".into(),
-                )),
-                None => out.push((
-                    format!("{}...", tr("Type a route number")),
-                    "route_type".into(),
-                )),
-            }
-            for l in route_numbers(app) {
-                out.push((format!("{} {l}", tr("Route")), format!("route {l}")));
-            }
-            if out.len() == 1 {
-                out.push((
-                    tr("No route numbers in the depot file or the timetable"),
-                    "back".into(),
-                ));
-            }
-        }
-        ListKind::SaveSlots => {
-            match app.menus.menu_edit.as_ref() {
-                Some(t) => out.push((
-                    format!("{}: {t}_  ({})", tr("Name"), tr("Enter saves, Esc cancels")),
-                    "named".into(),
-                )),
-                None => out.push((tr("Save under a name..."), "named".into())),
-            }
-            out.push((tr("A new slot"), "new".into()));
-            for slot in app.save_slots().into_iter().filter(|s| s.editable) {
-                out.push((
-                    format!("{} {}", tr("Save over:"), slot.name),
-                    format!("over {}", slot.file.to_string_lossy()),
-                ));
-            }
-        }
+        ListKind::Events => return list_rows::events(app),
+        ListKind::Lines => out = list_rows::lines(app),
+        ListKind::Tours(line, _) => out = list_rows::tours(app, line),
+        ListKind::Drivers => out = list_rows::drivers(app),
+        ListKind::Destinations => out = list_rows::destinations(app),
+        ListKind::RouteNumbers => out = list_rows::routes(app),
+        ListKind::SaveSlots => out = list_rows::save_slots(app),
         ListKind::LoadSaves => out = load_rows(app.quicksave_file(), app.save_slots()),
-        ListKind::Hofs => {
-            if let Some(p) = app.player.as_ref() {
-                let now = p.vehicle.host.hof.as_ref().map(|h| h.path.clone());
-                let mut files: Vec<(String, std::path::PathBuf)> =
-                    omsi_vehicle::hof::depot_files(p.vehicle.ty.def.dir())
-                        .into_iter()
-                        .map(|f| (hof_label(&f), f))
-                        .collect();
-                // (alphabetical)
-                files.sort_by_key(|(label, _)| label.to_lowercase());
-                for (label, f) in files {
-                    let mark = if now.as_ref() == Some(&f) {
-                        format!("  {}", tr("(now)"))
-                    } else {
-                        String::new()
-                    };
-                    out.push((
-                        format!("{label}{mark}"),
-                        format!("hof {}", f.to_string_lossy()),
-                    ));
-                }
-            }
-            if out.is_empty() {
-                out.push((tr("This bus has no depot files (.hof)"), "back".into()));
-            }
-        }
-        ListKind::Spots => {
-            if let Some(w) = app.world.as_ref() {
-                // (the map's entry points as OMSI's list shows them: a name once, in its
-                // order, and left out where every place of it is taken)
-                for (name, places) in spot_groups(&w.global.entry_points) {
-                    if places
-                        .iter()
-                        .any(|&i| !spot_taken(app, w, &w.global.entry_points[i]))
-                    {
-                        let label = name.unwrap_or_else(|| {
-                            format!(
-                                "{} {}",
-                                tr("entry"),
-                                w.global.entry_points[places[0]].index + 1
-                            )
-                        });
-                        out.push((label, format!("spot {}", places[0])));
-                    }
-                }
-            }
-            if out.is_empty() {
-                out.push((tr("This map has no entry points"), "back".into()));
-            }
-        }
-        ListKind::PlaceMaker => {
-            if search_query(app).trim().is_empty() {
-                let offered = crate::lan::server_offers();
-                let driven = app.args.depot.clone().filter(|_| app.player.is_some());
-                for b in crate::depot_bus::listed().into_iter().filter(|b| {
-                    offered
-                        .as_ref()
-                        .is_none_or(|o| crate::lan::offers(o, &b.bus))
-                        && driven.as_deref() != Some(b.id.as_str())
-                }) {
-                    let plate = if b.plate.trim().is_empty() {
-                        String::new()
-                    } else {
-                        format!("  |  {}", b.plate.trim())
-                    };
-                    out.push((
-                        format!("{} {}{plate}", tr("My depot:"), b.name.trim()),
-                        format!("depot {}", b.id),
-                    ));
-                }
-            }
-            let all = place_vehicles(app, &tr("Unknown manufacturer"));
-            let mut groups: Vec<(String, String, Vec<&(String, String, String, String)>)> =
-                Vec::new();
-            for v in &all {
-                match groups.iter_mut().find(|g| g.0 == v.0) {
-                    Some(g) => g.2.push(v),
-                    None => groups.push((v.0.clone(), v.1.clone(), vec![v])),
-                }
-            }
-            groups.sort_by(|a, b| bus_cmp(&a.1, &b.1).then_with(|| a.0.cmp(&b.0)));
-            let searching = !search_query(app).trim().is_empty();
-            for (key, name, vs) in groups {
-                if searching {
-                    // (searched for: every type, under its manufacturer's name)
-                    for v in vs {
-                        out.push((format!("{name}  |  {}", v.2), format!("bus {}", v.3)));
-                    }
-                } else if vs.len() == 1 {
-                    // (a manufacturer with one type: that type at once)
-                    out.push((
-                        format!("{name}  |  {}", vs[0].2),
-                        format!("bus {}", vs[0].3),
-                    ));
-                } else {
-                    out.push((
-                        format!(
-                            "{name}  ({})",
-                            tr("{n} models").replace("{n}", &vs.len().to_string())
-                        ),
-                        format!("maker {key}"),
-                    ));
-                }
-            }
-        }
-        ListKind::PlaceType(key) => {
-            let all = place_vehicles(app, &tr("Unknown manufacturer"));
-            let mine: Vec<(String, String, String)> = all
-                .iter()
-                .filter(|v| v.0 == *key)
-                .map(|v| {
-                    let name = app
-                        .menus
-                        .vehicle_list
-                        .iter()
-                        .find(|x| x.1 == v.3)
-                        .map(|x| x.0.clone())
-                        .unwrap_or_else(|| v.2.clone());
-                    let ty = app
-                        .menus
-                        .vehicle_meta
-                        .get(&v.3)
-                        .map(|m| m.1.clone())
-                        .unwrap_or_default();
-                    (name, ty, v.3.clone())
-                })
-                .collect();
-            let query = search_query(app);
-            out.extend(place_names::rows(
-                place_names::families(&mine),
-                |label, action| search_matches(label, action, query),
-            ));
-        }
-        ListKind::PlaceLivery(bus) => {
-            out.push((tr("Random livery"), "livery ".into()));
-            // the model's own textures, without a paint scheme: since "Random livery" draws
-            // among the schemes (0.2.46), the bus's main livery could not be had (#2598)
-            // (named as the bus's [friendlyname] names its standard paint, as the launcher does)
-            let standard = app
-                .menus
-                .vehicle_about
-                .get(bus)
-                .map(|a| a.1.clone())
-                .filter(|p| !p.is_empty() && p.as_str() != "<nouse>")
-                .unwrap_or_else(|| tr("Original paint"));
-            out.push((standard, format!("livery {ORIGINAL_PAINT}")));
-            let mut names = bus_def(app, bus).map(|d| liveries(&d)).unwrap_or_default();
-            // (alphabetical)
-            names.sort_by_key(|n| n.to_lowercase());
-            names.dedup();
-            for n in names {
-                out.push((n.clone(), format!("livery {n}")));
-            }
-        }
-        ListKind::PlaceHof(bus, _) => {
-            out.push((tr("The map's depot file"), "placehof ".into()));
-            if let Some(d) = bus_def(app, bus) {
-                let mut files: Vec<(String, String)> = omsi_vehicle::hof::depot_files(d.dir())
-                    .into_iter()
-                    .map(|f| {
-                        (
-                            hof_label(&f),
-                            f.file_name()
-                                .map(|x| x.to_string_lossy().into_owned())
-                                .unwrap_or_default(),
-                        )
-                    })
-                    .collect();
-                // (alphabetical)
-                files.sort_by_key(|(label, _)| label.to_lowercase());
-                for (label, name) in files {
-                    out.push((label, format!("placehof {name}")));
-                }
-            }
-        }
+        ListKind::Hofs => out = list_rows::depot_files(app),
+        ListKind::Spots => out = list_rows::spots(app),
+        ListKind::PlaceMaker => out = place_list::rows(app),
+        ListKind::PlaceLivery(bus) => out = list_rows::paints(app, bus),
+        ListKind::PlaceHof(bus, _) => out = list_rows::place_depot_files(app, bus),
         ListKind::PlacePlate(..) => out.extend(place_plate::rows(app)),
-        ListKind::SwitchTo => {
-            // (the nearest first; the line's action is its place in `placed`)
-            let here = app
-                .player
-                .as_ref()
-                .map(|p| p.vehicle.position)
-                .or_else(|| app.camera.as_ref().map(|c| c.position));
-            let mut rows: Vec<(f64, String, String)> = app
-                .session
-                .placed
-                .iter()
-                .enumerate()
-                .map(|(k, q)| {
-                    let def = &q.vehicle.ty.def;
-                    let name = format!("{} {}", def.manufacturer.trim(), def.type_name.trim())
-                        .trim()
-                        .to_string();
-                    let number = q
-                        .vehicle
-                        .ty
-                        .program
-                        .str_var("number")
-                        .and_then(|i| q.vehicle.state.str_vars.get(i as usize))
-                        .map(|n| n.trim().to_string())
-                        .filter(|n| !n.is_empty());
-                    let dist = here
-                        .map(|h| (q.vehicle.position - h).truncate().length())
-                        .unwrap_or(0.0);
-                    let label = match number {
-                        Some(n) => format!(
-                            "{name}  |  {n}  |  {}",
-                            crate::units::Units::now().distance(dist)
-                        ),
-                        None => format!("{name}  |  {}", crate::units::Units::now().distance(dist)),
-                    };
-                    (dist, label, format!("switchto {k}"))
-                })
-                .collect();
-            rows.sort_by(|a, b| a.0.total_cmp(&b.0));
-            out.extend(rows.into_iter().map(|(_, l, a)| (l, a)));
-            if out.is_empty() {
-                out.push((tr("There is no other vehicle to drive"), "back".into()));
-            }
-        }
+        ListKind::SwitchTo => out = list_rows::other_vehicles(app),
         ListKind::Streets => {
             out = street_rows(
                 app.menus
@@ -1145,26 +735,7 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
                     .map_or(Some(Vec::new()), |n| n.street_names()),
             )
         }
-        ListKind::Numbers => {
-            if let Some(p) = app.player.as_ref() {
-                let mut numbers = fleet_numbers(&p.vehicle);
-                // (in order of the numbers)
-                numbers.sort_by(|a, b| natural(&a.0, &b.0));
-                for (n, reg) in numbers {
-                    out.push((
-                        if reg.is_empty() {
-                            n.clone()
-                        } else {
-                            format!("{n}  ({reg})")
-                        },
-                        format!("number {n}\u{1}{reg}"),
-                    ));
-                }
-            }
-            if out.is_empty() {
-                out.push((tr("This bus has no list of fleet numbers"), "back".into()));
-            }
-        }
+        ListKind::Numbers => out = list_rows::fleet_numbers_of_bus(app),
         ListKind::Plates => out = plates::rows(app),
         ListKind::Liveries => out.extend(app.player.iter().flat_map(|p| {
             liveries::items(
@@ -1175,8 +746,8 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
     }
     if searchable(kind) {
         let query = search_query(app);
-        // (a model's versions are searched together with its name, `place_names::rows`)
-        if !matches!(kind, ListKind::PlaceType(_)) {
+        // (its lines are what the search found, under their makes: `place_list::rows`)
+        if !matches!(kind, ListKind::PlaceMaker) {
             out.retain(|(label, action)| {
                 search_matches(
                     label,
@@ -1455,7 +1026,6 @@ pub(crate) fn menu_extras(
         ListKind::LoadSaves => (MenuKind::List, head("Load a situation..."), None),
         ListKind::Spots => (MenuKind::List, head("Teleport to a start point..."), None),
         ListKind::PlaceMaker
-        | ListKind::PlaceType(_)
         | ListKind::PlaceLivery(_)
         | ListKind::PlaceHof(..)
         | ListKind::PlacePlate(..) => (MenuKind::List, head("Place a vehicle..."), None),
@@ -1500,24 +1070,7 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
         return crate::player_list::back(kind);
     }
     if action == "back" {
-        // Leaving the options with edits pending asks first (a popup, not a page).
-        if matches!(kind, ListKind::Options(_)) && app.menus.graphics_before.is_some() {
-            open_graphics_popup(app);
-            return Some(kind.clone());
-        }
-        return match kind {
-            ListKind::Tours(..) => Some(ListKind::Lines),
-            ListKind::Events => Some(ListKind::Keyboard(0)),
-            ListKind::Keyboard(_) => Some(ListKind::Controls),
-            ListKind::PlaceType(_)
-            | ListKind::PlaceLivery(_)
-            | ListKind::PlaceHof(..)
-            | ListKind::PlacePlate(..) => Some(ListKind::PlaceMaker),
-            ListKind::AdminPlayers | ListKind::AdminClassic => Some(ListKind::Admin),
-            ListKind::AdminPlayer(_) => Some(ListKind::AdminPlayers),
-            ListKind::AdminConfirm(_, t) => Some(ListKind::AdminPlayer(*t)),
-            _ => None,
-        };
+        return list_actions::back(app, kind);
     }
     let (verb, arg) = action.split_once(' ').unwrap_or((action, ""));
     match kind {
@@ -1547,124 +1100,9 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
         // (the server's pages when it no longer lets us administer: back to the game menu)
         ListKind::AdminPlayers | ListKind::AdminPlayer(_) | ListKind::AdminConfirm(..) => None,
         ListKind::Options(_) | ListKind::World(_) => {
-            if verb == "noop" || option_do(app, verb, arg, mv) {
-                return Some(kind.clone());
-            }
-            // (the arrows and a click on a stepper only change values: no buttons)
-            let step = matches!(mv, Move::Next);
-            match verb {
-                "vr_nav_edit" if step && app.vr_active() && app.player.is_some() => {
-                    app.start_vr_nav_edit();
-                    return None;
-                }
-                "vr_nav_reset" if step && app.vr_active() && app.player.is_some() => {
-                    app.vr_nav_adjust("reset", 1.0);
-                    app.menus.list_dirty = true;
-                }
-                // (the preset, the clouds and the precipitation are picked from a drop-down: `App::chooser_pick`)
-                "weather" | "cloudkind" | "precipkind" | "metar_src" | "sel" | "preset"
-                | "gfxprofile" | "reset" => {}
-                "metar_icao_edit" if step => {
-                    if app.menus.menu_edit_icao {
-                        app.apply_icao_edit();
-                    } else {
-                        app.start_icao_edit();
-                    }
-                }
-                "ws_host_1_edit" if step => {
-                    if app.menus.menu_edit_ws_host == Some(0) {
-                        app.apply_ws_host_edit();
-                    } else {
-                        app.start_ws_host_edit(0);
-                    }
-                }
-                "ws_host_2_edit" if step => {
-                    if app.menus.menu_edit_ws_host == Some(1) {
-                        app.apply_ws_host_edit();
-                    } else {
-                        app.start_ws_host_edit(1);
-                    }
-                }
-                "ws_host_3_edit" if step => {
-                    if app.menus.menu_edit_ws_host == Some(2) {
-                        app.apply_ws_host_edit();
-                    } else {
-                        app.start_ws_host_edit(2);
-                    }
-                }
-                "time_edit" | "clock_ontime" | "clock_set" | "clock_shift" if step => {
-                    clock_lines::clock_action(app, verb, arg)
-                }
-                "view_editor" if step => {
-                    crate::game_panels::view_editor::open(app);
-                    return None;
-                }
-                "mirror_hud_edit" if step => {
-                    app.page_action(verb);
-                    return None;
-                }
-                "remote_panel" if step => {
-                    crate::game_panels::remote_panel::open(app);
-                    return None;
-                }
-                "seat_reset" if step => {
-                    // (this bus's views as its .bus file has them again)
-                    app.settings.seat = [0.0; 3];
-                    app.settings.seat_pitch_deg = 0.0;
-                    remember_bus_seat(app);
-                }
-                "traffic_clear" if step => {
-                    crate::admin::clear_ai_traffic(app);
-                }
-                "refresh_now" if step => {
-                    crate::admin::refresh_for_the_time(app);
-                }
-                "optimise" if step => {
-                    app.start_optimiser(omsi_launcher_lib::optimise::chosen_target());
-                    return None;
-                }
-                "optimise_restore" if step => {
-                    app.restore_before_optimising();
-                    app.menus.list_dirty = true;
-                }
-                other if step => {
-                    app.page_action(other);
-                    return None;
-                }
-                _ => {}
-            }
-            Some(kind.clone())
+            list_actions::settings_page(app, kind, verb, arg, mv)
         }
-        ListKind::Vehicle(_) => {
-            if verb.starts_with("tag_") && option_do(app, verb, arg, mv) {
-                return Some(kind.clone());
-            }
-            if matches!(mv, Move::Next) {
-                match verb {
-                    "bus_font_fallback" => {}
-                    "bus_font_refresh" => dropdown_apply(app, "bus_font_refresh"),
-                    "custom_number_edit" => {
-                        if app.menus.menu_edit_number {
-                            app.apply_number_edit();
-                        } else {
-                            app.start_number_edit();
-                        }
-                    }
-                    "custom_ident_edit" => {
-                        if app.menus.menu_edit_ident {
-                            app.apply_ident_edit();
-                        } else {
-                            app.start_ident_edit();
-                        }
-                    }
-                    _ => {
-                        app.page_action(verb);
-                        return None;
-                    }
-                }
-            }
-            Some(kind.clone())
-        }
+        ListKind::Vehicle(_) => list_actions::vehicle_page(app, kind, verb, arg, mv),
         ListKind::Controls => {
             if !matches!(mv, Move::Next) {
                 return Some(kind.clone());
@@ -1672,27 +1110,14 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
             match verb {
                 "keyboard" => Some(ListKind::Keyboard(0)),
                 "controllers" => Some(ListKind::ControllerDevices(0)),
-                _ => Some(kind.clone()),
-            }
-        }
-        ListKind::Keyboard(_) => {
-            if !matches!(mv, Move::Next | Move::Dec) {
-                return Some(kind.clone());
-            }
-            match verb {
-                "key_events" if matches!(mv, Move::Next) => Some(ListKind::Events),
-                "keybind" if matches!(mv, Move::Next) => {
-                    let mut p = arg.split_whitespace();
-                    let game = p.next() == Some("g");
-                    if let Some(index) = p.next().and_then(|n| n.parse::<usize>().ok()) {
-                        app.begin_key_capture(game, index);
-                    }
+                "profile" => {
+                    controls_page::use_profile(app, arg);
                     Some(kind.clone())
                 }
-                _ if shortcuts::run(app, verb, arg, mv) => Some(kind.clone()),
                 _ => Some(kind.clone()),
             }
         }
+        ListKind::Keyboard(_) => list_actions::keyboard_page(app, kind, verb, arg, mv),
         ListKind::Events => {
             if matches!(mv, Move::Next) && verb == "key_event" {
                 app.add_key_event(arg);
@@ -1711,23 +1136,7 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
             _ => None,
         },
         ListKind::Tours(_, pick) => {
-            if let Some((line, tour)) = arg.split_once('\u{1}') {
-                let chosen = pick
-                    .as_ref()
-                    .filter(|p| p.0 == tour)
-                    .map(|p| p.1)
-                    .unwrap_or(0);
-                let trip = pick
-                    .as_ref()
-                    .filter(|p| p.0 == tour)
-                    .map(|p| p.2)
-                    .unwrap_or_else(|| {
-                        crate::duty_book::timetable(app)
-                            .map(|s| s.tour_trip_now(line, tour, app.clock.time))
-                            .unwrap_or(0)
-                    });
-                start_duty_at(app, line, tour, trip, chosen);
-            }
+            list_actions::start_tour(app, pick.as_ref(), arg);
             None
         }
         ListKind::Drivers => {
@@ -1736,77 +1145,23 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
         }
         ListKind::SaveSlots | ListKind::LoadSaves => run_saves(app, kind, verb, arg),
         ListKind::Hofs => {
-            if let Some(p) = app.player.as_mut() {
-                match omsi_vehicle::Hof::load(std::path::Path::new(arg)) {
-                    Ok(h) => {
-                        let name = h.name.clone();
-                        p.vehicle.host.hof = Some(std::sync::Arc::new(h));
-                        p.vehicle.set_yard(&name);
-                        app.service_msg = Some((
-                            omsi_ui::i18n::tr_fill("Depot file: {}", &[("{}", &name.trim())]),
-                            3.0,
-                        ));
-                    }
-                    Err(e) => {
-                        app.service_msg = Some((
-                            omsi_ui::i18n::tr_fill_words(
-                                "Depot file: {e}",
-                                &[("{e}", &e.to_string())],
-                            ),
-                            4.0,
-                        ))
-                    }
-                }
-            }
+            list_actions::take_depot_file(app, arg);
             None
         }
         ListKind::Spots => {
-            let found = app.world.clone().and_then(|w| {
-                let first = arg
-                    .trim()
-                    .parse::<usize>()
-                    .ok()
-                    .filter(|&i| i < w.global.entry_points.len())?;
-                // (the entry points of tiles that are not loaded come from the map index)
-                w.index();
-                // the first place of that name nobody stands on, in global.cfg's order: as
-                // in OMSI, choosing the name again moves the bus on to the next one
-                let (_, places) = spot_groups(&w.global.entry_points)
-                    .into_iter()
-                    .find(|(_, p)| p.contains(&first))?;
-                let free = places
-                    .iter()
-                    .copied()
-                    .find(|&i| !spot_taken(app, &w, &w.global.entry_points[i]))
-                    .unwrap_or(first);
-                w.entry_point_place(&w.global.entry_points[free])
-                    .map(|(pos, rot)| (pos, rot[0]))
-            });
-            match found {
-                Some((pos, heading)) => {
-                    if crate::admin::request_teleport(app, pos, heading) {
-                        app.service_msg = Some((
-                            omsi_ui::tr("The bus stands at the start point").into_owned(),
-                            3.0,
-                        ));
-                        app.service_event("teleport", app.menu_by(), None);
-                    }
-                }
-                None => app.service_msg = Some(("That start point is not in the map".into(), 3.0)),
-            }
+            list_actions::move_to_spot(app, arg);
             None
         }
-        ListKind::PlaceMaker | ListKind::PlaceType(_) if verb == "maker" => {
-            Some(ListKind::PlaceType(arg.to_string()))
+        ListKind::PlaceMaker if place_list::opens(action) => {
+            place_list::toggle(app, action);
+            Some(kind.clone())
         }
         ListKind::PlaceMaker if verb == "depot" => {
             app.close_game_menu();
             app.take_depot_bus(arg.trim());
             None
         }
-        ListKind::PlaceMaker | ListKind::PlaceType(_) => {
-            Some(ListKind::PlaceLivery(arg.to_string()))
-        }
+        ListKind::PlaceMaker => Some(ListKind::PlaceLivery(arg.to_string())),
         ListKind::PlaceLivery(bus) => Some(ListKind::PlaceHof(bus.clone(), arg.to_string())),
         // (then the plate, as OMSI 2 asks for it, #3003)
         ListKind::PlaceHof(bus, paint) => Some(ListKind::PlacePlate(
@@ -1819,49 +1174,13 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
             place_plate::run(app, (&bus, &paint, &hof), verb, arg)
         }
         ListKind::Destinations if verb == "routes" => Some(ListKind::RouteNumbers),
-        ListKind::RouteNumbers if verb == "route_type" => {
-            // the first press starts typing, the next one (Enter) sets what is typed
-            match app.menus.menu_edit.take() {
-                Some(t) => {
-                    set_route_by_hand(app, &t);
-                    None
-                }
-                None => {
-                    app.menus.menu_edit = Some(String::new());
-                    crate::platform::text_input(app.window.as_deref(), true);
-                    Some(ListKind::RouteNumbers)
-                }
-            }
-        }
+        ListKind::RouteNumbers if verb == "route_type" => list_actions::type_route(app),
         ListKind::RouteNumbers => {
             set_route_by_hand(app, arg);
             None
         }
         ListKind::Destinations => {
-            if let Some(p) = app.player.as_mut() {
-                let hof = p.vehicle.host.hof.clone();
-                let ti: usize = arg.trim().parse().unwrap_or(usize::MAX);
-                if let Some((hof, t)) = hof.as_ref().and_then(|h| h.termini.get(ti).map(|t| (h, t)))
-                {
-                    // (the line on the IBIS stays; only the destination changes)
-                    let line = destination_line(&p.vehicle);
-                    let name = t.menu_name();
-                    p.set_destination_by_hand(hof, &line, ti, true);
-                    log::info!(
-                        "destination display set by hand: {} {} (terminus code now {:?})",
-                        t.code,
-                        name.trim(),
-                        p.vehicle.var("IBIS_TerminusCode")
-                    );
-                    app.service_msg = Some((
-                        omsi_ui::i18n::said(
-                            format!("{} {}", omsi_ui::tr("Destination:"), name.trim()),
-                            format!("Destination: {}", name.trim()),
-                        ),
-                        3.0,
-                    ));
-                }
-            }
+            list_actions::show_destination(app, arg);
             None
         }
         ListKind::SwitchTo => {
@@ -1913,19 +1232,28 @@ pub(crate) fn set_identity_to_player_vehicle(
 }
 
 // the settings windows (options, vehicle, world), one concern a file
+mod bus_state;
 mod clock_lines;
+mod controls_page;
 mod dropdowns;
 mod duty;
 mod graphics;
+pub(crate) mod key_page;
+mod list_actions;
+mod list_rows;
 mod liveries;
 mod menu_pages;
 mod options;
 #[cfg(test)]
 mod options_tests;
-pub(crate) mod place_names;
+pub(crate) mod place_list;
+mod place_names;
 pub(crate) mod place_plate;
+pub(crate) mod place_quick;
 mod plates;
 mod rows;
+#[cfg(test)]
+mod rows_tests;
 mod saves;
 mod shortcuts;
 mod streets;
@@ -2250,7 +1578,7 @@ mod tests {
     #[test]
     fn steps_wrap_round() {
         assert_eq!(super::next_step(&super::SPEEDS, 1.0), 2.0);
-        assert_eq!(super::next_step(&super::SPEEDS, 15.0), 1.0);
+        assert_eq!(super::next_step(&super::SPEEDS, 30.0), 1.0);
         assert_eq!(super::next_step(&super::TRAFFIC, 35), 50);
     }
 

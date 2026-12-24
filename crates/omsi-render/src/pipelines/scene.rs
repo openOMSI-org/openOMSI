@@ -22,6 +22,13 @@ pub(crate) struct SceneBase {
     /// The mip bias a road surface samples its texture with, from the player's anisotropic
     /// setting (`road_mip_bias`).
     road_mip_bias: f64,
+    light: bool,
+    /// The shading without the weather's code (`DRY`, see `dry.rs`).
+    pub(crate) dry: Option<super::dry::Look>,
+    /// The shading of a rainy frame without snow (`SNOW` off).
+    pub(crate) rain: Option<super::dry::Look>,
+    /// The shading of a snowy frame without rain (`WET` off).
+    pub(crate) snow: Option<super::dry::Look>,
     pub(crate) trees: &'static [(&'static str, f64)],
 }
 
@@ -247,6 +254,10 @@ impl SceneBase {
             vertex_layout,
             bias,
             road_mip_bias: road_mip_bias(options.anisotropy),
+            light: options.light,
+            dry: None,
+            rain: None,
+            snow: None,
             trees: if options.detailed_trees
                 && !GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed)
             {
@@ -281,6 +292,11 @@ impl SceneBase {
             && !alpha_to_coverage
             && fs != "fs_surface_depth"
             && !crate::gl_backend();
+        // (the full Enhanced shading keeps the whole code: the later sets are held against it)
+        let own_panes = !fs.starts_with("fs_enhanced")
+            || self.dry.is_some()
+            || self.rain.is_some()
+            || self.snow.is_some();
         let mut constants: Vec<(&str, f64)> = [
             ("ALPHA_TEST", if alpha_to_coverage { 1.0 } else { 0.0 }),
             (
@@ -303,6 +319,20 @@ impl SceneBase {
                 .then_some(("GLASS", 0.0)),
         )
         .chain((!weather_glass).then_some(("WEATHER_GLASS", 0.0)))
+        .chain((!weather_glass && own_panes).then_some(("PANE", 1.0)))
+        .chain(self.dry.map(|_| ("DRY", 1.0)))
+        .chain(self.rain.map(|_| ("SNOW", 0.0)))
+        .chain(self.snow.map(|_| ("WET", 0.0)))
+        .chain(
+            [self.dry, self.rain]
+                .contains(&Some(super::dry::Look::Classic))
+                .then_some(("CLASSIC", 1.0)),
+        )
+        .chain(
+            [self.dry, self.rain, self.snow]
+                .contains(&Some(super::dry::Look::Unlit))
+                .then_some(("LAMPS", 0.0)),
+        )
         .chain(self.trees.iter().copied())
         .collect();
         if crate::gl_backend() {
@@ -503,6 +533,8 @@ impl SceneBase {
             f,
             if kind == PIPE_SURFACE_DEPTH {
                 "fs_surface_depth"
+            } else if kind == PIPE_BLEND_NO_WRITE && fs == "fs_main" && self.light && !dry {
+                "fs_cheap_blend"
             } else {
                 fs
             },
@@ -511,7 +543,7 @@ impl SceneBase {
             cull,
             if surface { self.bias } else { 0 },
             kind == PIPE_ALPHA_TEST,
-            kind == PIPE_TERRAIN_PAINT && fs.starts_with("fs_enhanced"),
+            kind == PIPE_TERRAIN_PAINT && fs != "fs_surface_depth",
             !no_pbr,
             dirt,
             samples,

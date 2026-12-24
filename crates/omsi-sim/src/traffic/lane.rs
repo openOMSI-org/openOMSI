@@ -2,6 +2,7 @@
 //! and the builders that lay lanes along arcs and polylines.
 
 use super::*;
+use std::cell::Cell;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LaneKind {
@@ -45,6 +46,8 @@ pub struct Lane {
     /// Heading (degrees, clockwise from north) at each point: the tangent of the spline or
     /// arc the lane was sampled from, not the direction of the chord to the next point.
     pub headings: Vec<f32>,
+    /// The headings as unit vectors, kept for [`Lane::at`].
+    pub(super) dirs: Vec<DVec2>,
     /// Signed curvature at each point (1/m, positive = turning right).
     pub curvature: Vec<f32>,
     /// Cumulative distance at each point.
@@ -187,6 +190,17 @@ impl Lane {
         best
     }
 
+    /// Can any point of the lane lie within `reach` of `p`? The way out to such a point from
+    /// `p` and on to both ends is no longer than the lane and twice `reach`.
+    pub(super) fn may_reach(&self, p: DVec3, reach: f64) -> bool {
+        let (Some(a), Some(b)) = (self.points.first(), self.points.last()) else {
+            return false;
+        };
+        // (in plan: a junction's deformed paths have their heights changed after `refresh`)
+        let ends = (*a - p).truncate().length() + (*b - p).truncate().length();
+        ends <= self.length() as f64 * 1.001 + 2.0 * reach + 0.5
+    }
+
     pub fn length(&self) -> f32 {
         *self.dist.last().unwrap_or(&0.0)
     }
@@ -220,6 +234,21 @@ impl Lane {
 
     /// Segment and fraction along it at distance `s` (clamped to the lane).
     fn locate(&self, s: f32) -> (usize, f32) {
+        self.locate_near(s, &Cell::new(0))
+    }
+
+    /// [`Lane::locate`], looking first at the segment found last (`hint`) and the next one.
+    fn locate_near(&self, s: f32, hint: &Cell<usize>) -> (usize, f32) {
+        let h = hint.get();
+        for i in [h, h + 1] {
+            // (strictly inside: on a sample the search below decides)
+            if let Some(&[d0, d1]) = self.dist.get(i..i + 2) {
+                if d0 < s && s < d1 {
+                    hint.set(i);
+                    return (i, (s - d0) / (d1 - d0));
+                }
+            }
+        }
         // (a position gone NaN takes the lane's start rather than stopping the game)
         let s = if s.is_nan() {
             0.0
@@ -230,6 +259,7 @@ impl Lane {
             Ok(i) => i.min(self.points.len() - 2),
             Err(i) => i.saturating_sub(1).min(self.points.len() - 2),
         };
+        hint.set(i);
         let (d0, d1) = (self.dist[i], self.dist[i + 1]);
         (i, if d1 > d0 { (s - d0) / (d1 - d0) } else { 0.0 })
     }
@@ -239,13 +269,17 @@ impl Lane {
     /// instead of becoming a chain of chords: a car following the chords turned in small
     /// jerks at every sample and at every lane joint.
     pub fn at(&self, s: f32) -> (DVec3, f32) {
+        self.at_near(s, &Cell::new(0))
+    }
+
+    fn at_near(&self, s: f32, hint: &Cell<usize>) -> (DVec3, f32) {
         if self.points.len() < 2 {
             return (
                 self.points.first().copied().unwrap_or(DVec3::ZERO),
                 self.headings.first().copied().unwrap_or(0.0),
             );
         }
-        let (i, t) = self.locate(s);
+        let (i, t) = self.locate_near(s, hint);
         let (h0, h1) = (self.headings[i], self.headings[i + 1]);
         (self.hermite(i, t as f64), h0 + wrap_deg(h1 - h0) * t)
     }
@@ -258,8 +292,7 @@ impl Lane {
         if len < 1e-6 {
             return lin;
         }
-        let d0 = heading_dir(self.headings[i] as f64);
-        let d1 = heading_dir(self.headings[i + 1] as f64);
+        let (d0, d1) = (self.dirs[i], self.dirs[i + 1]);
         // tangents far off the chord (a kink in hand-made samples) would make the curve loop
         let c = chord / len;
         if d0.dot(c) < 0.8 || d1.dot(c) < 0.8 {
@@ -275,7 +308,7 @@ impl Lane {
 
     /// Position and heading at `s`, continued straight along the end tangents beyond either
     /// end of the lane.
-    pub fn at_ext(&self, s: f32) -> (DVec3, f32) {
+    pub(crate) fn at_ext(&self, s: f32, hint: &Cell<usize>) -> (DVec3, f32) {
         if s < 0.0 {
             let h = self.start_heading();
             let d = heading_dir(h as f64) * s as f64;
@@ -285,7 +318,7 @@ impl Lane {
             let d = heading_dir(h as f64) * (s - self.length()) as f64;
             (self.end() + DVec3::new(d.x, d.y, 0.0), h)
         } else {
-            self.at(s)
+            self.at_near(s, hint)
         }
     }
 
@@ -429,6 +462,7 @@ impl LaneBuilder {
         width: f32,
     ) -> Lane {
         let dist = cumulative(&points);
+        let dirs = headings.iter().map(|&h| heading_dir(h as f64)).collect();
         let speed_limit_kmh = if kind == LaneKind::Air {
             AIR_NO_LIMIT_KMH
         } else {
@@ -441,6 +475,7 @@ impl LaneBuilder {
             width,
             points,
             headings,
+            dirs,
             curvature,
             dist,
             speed_limit_kmh,
@@ -518,7 +553,12 @@ fn cumulative(points: &[DVec3]) -> Vec<f32> {
 
 /// An angle difference in degrees brought into -180..180.
 pub fn wrap_deg(d: f32) -> f32 {
-    (d + 180.0).rem_euclid(360.0) - 180.0
+    let turned = d + 180.0;
+    // (nearly every angle is in range already, and the remainder is a slow division)
+    if (0.0..360.0).contains(&turned) {
+        return turned - 180.0;
+    }
+    turned.rem_euclid(360.0) - 180.0
 }
 
 /// Unit vector (east, north) of a heading in degrees.
@@ -545,4 +585,18 @@ pub fn arc_point(start: DVec3, heading_deg: f64, s: f64, radius: f64) -> (DVec2,
         centre + DVec2::new(p.x * ca - p.y * sa, p.x * sa + p.y * ca),
         heading_deg + turn * (s / r).to_degrees(),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_angle_in_range_comes_out_as_the_remainder_does() {
+        for k in -40_000..40_000 {
+            let d = k as f32 * 0.0271;
+            let want = (d + 180.0).rem_euclid(360.0) - 180.0;
+            assert_eq!(wrap_deg(d).to_bits(), want.to_bits(), "{d}");
+        }
+    }
 }

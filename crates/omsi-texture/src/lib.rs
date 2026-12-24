@@ -200,6 +200,9 @@ pub fn decode_bytes(bytes: &[u8], path: &Path) -> Result<Image, TextureError> {
         return tga::decode(bytes).map_err(|e| TextureError::Decode(path.to_path_buf(), e));
     }
     let format = if bytes.starts_with(b"BM") {
+        if let Some(img) = bmp24(bytes) {
+            return Ok(img);
+        }
         image::ImageFormat::Bmp
     } else if bytes.starts_with(&[0xFF, 0xD8]) {
         image::ImageFormat::Jpeg
@@ -289,6 +292,49 @@ fn sniff_other(b: &[u8]) -> Option<image::ImageFormat> {
             return None;
         },
     )
+}
+
+/// Plain bottom-up BGR24 bitmaps can go straight from padded rows to RGBA.
+/// The general decoder otherwise copies every pixel to RGB first, even
+/// when a script switches a megapixel display in the middle of a frame.
+fn bmp24(bytes: &[u8]) -> Option<Image> {
+    use image::ImageDecoder;
+    // One plane, 24 bits, BI_RGB. A negative height means top-down.
+    let header = u32::from_le_bytes(bytes.get(14..18)?.try_into().ok()?);
+    if !matches!(header, 40 | 108 | 124)
+        || bytes.get(26..34)? != [1, 0, 24, 0, 0, 0, 0, 0]
+        || bytes[25] & 0x80 != 0
+    {
+        return None;
+    }
+    let decoder = image::codecs::bmp::BmpDecoder::new(std::io::Cursor::new(bytes)).ok()?;
+    let (width, height) = decoder.dimensions();
+    let (w, h) = (width as usize, height as usize);
+    if !(1..=MAX_DIMENSION).contains(&w) || !(1..=MAX_DIMENSION).contains(&h) {
+        return None;
+    }
+    let offset = u32::from_le_bytes(bytes[10..14].try_into().ok()?) as usize;
+    let stride = (w * 3).next_multiple_of(4);
+    let pixels = bytes.get(offset..)?.get(..stride * h)?;
+    let mut rgba = Vec::new();
+    image::Limits::default().reserve_usize(w * h * 4).ok()?;
+    rgba.try_reserve_exact(w * h * 4).ok()?;
+    rgba.resize(w * h * 4, 0);
+    for (src, dst) in pixels
+        .chunks_exact(stride)
+        .rev()
+        .zip(rgba.chunks_exact_mut(w * 4))
+    {
+        for (bgr, pixel) in src.chunks_exact(3).zip(dst.chunks_exact_mut(4)) {
+            pixel.copy_from_slice(&[bgr[2], bgr[1], bgr[0], 255]);
+        }
+    }
+    Some(Image {
+        width,
+        height,
+        rgba,
+        has_alpha: false,
+    })
 }
 
 /// A copy of a palette bitmap whose colour count (`biClrUsed`, `biClrImportant`) is cut to
@@ -453,7 +499,9 @@ pub fn find_texture(name: &str, dirs: &[&Path]) -> Option<PathBuf> {
     found
 }
 
-fn find_texture_uncached(name: &str, dirs: &[&Path]) -> Option<PathBuf> {
+/// As `find_texture`, without memoizing a speculative lookup before a script
+/// or external display generator has had a chance to create the file.
+pub fn find_texture_uncached(name: &str, dirs: &[&Path]) -> Option<PathBuf> {
     // A name is looked for in the folders the model asks it from and the OMSI `Texture`
     // folder, as Omsi.exe looks for it: one that is nowhere there is missing and its slot is
     // drawn bare. Searching a same-named file in *another* folder (675f3d90, St-Servan's
@@ -842,13 +890,24 @@ impl TextureCache {
     /// [`gpu::load_gpu_fast`]): what was read ahead if there is something, else read now.
     /// The flag says compressing it on a worker is worth it.
     pub fn get_gpu_fast(&self, path: &Path) -> Option<(Arc<TextureData>, bool)> {
+        self.get_gpu_fast_with::<()>(path, None)
+            .map(|(t, worth, _)| (t, worth))
+    }
+
+    /// As `get_gpu_fast` with an optional speculative decode and its source bytes.
+    /// Return the optional worker upload only when those exact pixels win.
+    pub fn get_gpu_fast_with<T>(
+        &self,
+        path: &Path,
+        ready: Option<(Vec<u8>, Image, Option<T>)>,
+    ) -> Option<(Arc<TextureData>, bool, Option<T>)> {
         if let Some(t) = self.gpu.lock().get(path) {
-            return Some((t.clone(), false));
+            return Some((t.clone(), false, None));
         }
-        match gpu::load_gpu_fast(path) {
-            Ok((t, worth)) => {
+        match gpu::load_fast_with(path, ready) {
+            Ok((t, worth, upload)) => {
                 self.alpha.lock().insert(path.to_path_buf(), t.has_alpha);
-                Some((Arc::new(t), worth))
+                Some((Arc::new(t), worth, upload))
             }
             Err(e) => {
                 let mut m = self.misses.lock();

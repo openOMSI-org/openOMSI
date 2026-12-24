@@ -754,17 +754,17 @@ impl Painter {
         if !self.room_for(3) {
             return;
         }
-        let n = 24;
-        for k in 0..n {
-            let a0 = std::f32::consts::TAU * k as f32 / n as f32;
-            let a1 = std::f32::consts::TAU * (k + 1) as f32 / n as f32;
+        static RIM: std::sync::LazyLock<[Vec2; 25]> = std::sync::LazyLock::new(|| {
+            std::array::from_fn(|k| Vec2::from_angle(std::f32::consts::TAU * k as f32 / 24.0))
+        });
+        for rim in RIM.windows(2) {
             if !self.room_for(3) {
                 return;
             }
             self.world_vertices([
                 Self::wv(p, Vec2::ZERO, r_m, r_px, c),
-                Self::wv(p, Vec2::new(a0.cos(), a0.sin()), r_m, r_px, c),
-                Self::wv(p, Vec2::new(a1.cos(), a1.sin()), r_m, r_px, c),
+                Self::wv(p, rim[0], r_m, r_px, c),
+                Self::wv(p, rim[1], r_m, r_px, c),
             ]);
         }
     }

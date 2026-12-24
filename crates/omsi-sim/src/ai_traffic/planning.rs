@@ -103,7 +103,10 @@ impl TrafficSim {
                     let (d, v) = if foreign {
                         (offset + (os - s_from) - o.state.front, 0.0)
                     } else {
-                        (offset + (os - s_from) - o.state.rear, o.state.speed)
+                        (
+                            offset + (os - s_from) - o.state.rear,
+                            o.state.signed_speed(),
+                        )
                     };
                     if best.map(|b| d < b.0).unwrap_or(true) {
                         best = Some((d.max(0.0), v, j));
@@ -737,6 +740,9 @@ impl TrafficSim {
         {
             stop.ri = if added { stop.ri + 2 } else { stop.ri - 2 };
         }
+        if let Some((ri, _)) = car.police.as_mut().filter(|p| p.0 >= at) {
+            *ri = if added { *ri + 2 } else { *ri - 2 };
+        }
     }
 
     /// On a road with one lane each way: pull out onto the other half round something
@@ -954,6 +960,8 @@ impl TrafficSim {
             aborted: false,
             hold: 0.0,
             creep: !rolling,
+            round_player: who == Some(usize::MAX),
+            waits: false,
         };
         let clear_d = probe.clear_at(car.half_width);
         // Time out there: until the car is back far enough to be out of the oncoming
@@ -1022,6 +1030,8 @@ impl TrafficSim {
             aborted: false,
             hold: 0.0,
             creep: !rolling,
+            round_player: who == Some(usize::MAX),
+            waits: false,
         });
         car.state.lateral_target = side * out;
         // pull out over what room there is (from a standstill a car turns out steeply)
@@ -1156,8 +1166,9 @@ impl TrafficSim {
                 }
                 break;
             }
+            let way = hyp.way(&self.net);
             let c = car.body.sweep_clearance(
-                &|d| hyp.way_point(&self.net, d),
+                &|d| way.point(d),
                 st.speed,
                 st.reaction,
                 accel,
@@ -1324,6 +1335,16 @@ impl TrafficSim {
         if p.aborted {
             return;
         }
+        if p.round_player
+            && self.can_give_up_pass(i, &p)
+            && self
+                .player
+                .is_some_and(|b| self.letting_out(i, &b).is_some())
+        {
+            self.give_up_pass(i, p);
+            return;
+        }
+        let car = &self.cars[i];
         let st = &car.state;
         let r = p.clear_at(car.half_width) - st.odometer;
         if r <= 0.0 {
@@ -1347,15 +1368,9 @@ impl TrafficSim {
         else {
             return;
         };
-        // still in its lane far enough for the oncoming car to get by, and able to stop
-        // before the obstacle (a car of two and a half metres needs that much of its lane)
-        let v = st.speed;
-        let stop_d = v * v / (2.0 * 3.5);
-        let shallow = st.lateral * self.net.oncoming_sign() < p.side - car.half_width - 1.45;
-        let abortable = shallow && st.odometer + stop_d + 0.4 < p.block;
         let id = car.id;
         let debug = omsi_cfg::flags::OMSI_DEBUG_TRAFFIC.is_set();
-        if !abortable {
+        if !self.can_give_up_pass(i, &p) {
             if debug && (self.time * 2.0).floor() != ((self.time - self.last_dt) * 2.0).floor() {
                 log::info!(
                     "t={:.1}: car {id} is out passing with car {who} coming in {t:.1} s, {r:.1} m to go ({t_me:.1} s): finishing",
@@ -1364,17 +1379,7 @@ impl TrafficSim {
             }
             return;
         }
-        let odo = st.odometer;
-        let lat = st.lateral;
-        let car = &mut self.cars[i];
-        let mut p = p;
-        p.aborted = true;
-        p.until = odo;
-        // (where it would have waited anyway, if it can stop there)
-        p.hold = (p.block - car.pass_room).max(odo + stop_d);
-        car.passing = Some(p);
-        car.state.lateral_target = 0.0;
-        car.state.lateral_ramp = (lat, 0.0, odo, (p.block - odo - 0.5).clamp(2.0, 8.0));
+        let stop_d = self.give_up_pass(i, p);
         if debug {
             log::info!(
                 "t={:.1}: car {id} gives up passing: car {who} comes in {t:.1} s, it needed {t_me:.1} s more ({r:.1} m); stops within {stop_d:.1} m",
@@ -1482,17 +1487,16 @@ impl TrafficSim {
                 target * (1.0 - smooth((d - until) / back))
             }
         };
+        let base = base.way(net);
         let way = |d: f32| {
-            let p = base.way_point(net, d);
-            let dir = (base.way_point(net, d + 1.0) - p)
-                .truncate()
-                .normalize_or_zero();
+            let p = base.point(d);
+            let dir = (base.point(d + 1.0) - p).truncate().normalize_or_zero();
             p + DVec3::new(dir.y, -dir.x, 0.0) * lat(d) as f64
         };
         self.ghost_blocked(
             i,
             &way,
-            until + back + st.front,
+            (until + back + st.front, 1.0),
             feet,
             plan.who.as_slice(),
             extra,

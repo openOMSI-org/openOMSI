@@ -56,20 +56,34 @@ The on-screen buttons fire the same actions as the keys in `Inputs/keyboard.cfg`
 
 | Where | Controls |
 |---|---|
-| Top left | Game menu, pause, camera, look straight ahead |
-| Top right | Show/hide the controls, cab panel, city map, timetable (on a duty), screenshot |
+| Top left | Game menu, camera, look straight ahead (and the camera arrows, when they are chosen) |
+| Top right | Show/hide the controls, cab panel, city map, timetable (on a duty) |
 | Bottom left | Steering wheel |
 | Above the wheel | Indicator left, hazard lights, indicator right |
-| Beside the wheel | Horn |
+| In the wheel's hub | Horn (beside the wheel with **Older screen wheel**) |
 | Bottom right | Brake and accelerator pedals |
 | Left of the brake | Parking brake, stop brake / door release |
 | Above the pedals | Gearbox and door buttons |
 
 **Camera** cycles driver's view → outside view → passenger view (when the bus has passenger cameras) → driver's view.
 
+### Your own arrangement
+
+**Arrange the controls** in the cab panel, or in the game menu under **Controls**, opens an editor over the driver's view. The game is paused meanwhile, except online.
+
+- **Drag** a control to move it. **Tap** it to choose it: then make it **Smaller** or **Larger**, **Remove** it, or **Reset** it to its own place.
+- **Add a button** puts a removed control back, or any button of the cab panel straight onto the screen.
+- With nothing chosen, **Reset all** (tap twice) puts everything back, the older wheel and pedals included.
+- The horn and the indicators go with the wheel until you move them on their own. The menu button can be moved but not removed.
+
+The places are kept on this device as a share of its screen. They apply while driving, not on foot or in the free camera.
+
+**Older screen wheel** and **Older screen pedals** (**Settings → Driving → Touch controls**, or **Older look** in the editor) draw them as up to version 0.3.60.
+
 ### Steering
 
 - Put a finger on the wheel's rim and turn it. The wheel follows the finger.
+- The room close round the wheel and below it belongs to the wheel as well: a finger there steers and never turns the camera. A short tap there still presses the switch behind it.
 - The drawn wheel turns as far as your wheel settings say: half of **Full lock at** each way, or half of **Wheel rotation** when Full lock at is set to OMSI. With the default 900° this is one and a quarter turns each way.
 - Let go and the wheel comes back by itself, as with the steering keys: slowly when standing, faster when rolling. With **Old Steering** on, it stays where you left it.
 - **Tilt steering** (in the cab panel) steers by tilting the device instead. Hold it like a wheel.
@@ -120,6 +134,7 @@ The tune button at the top right opens the cab panel:
 | Navigator | Shows or hides the navigator |
 | Information bar | Shows or hides the information bar |
 | Tilt steering | Steering by tilting the device |
+| Arrange the controls | Opens the editor of the on-screen controls (see below) |
 
 ### The cab itself
 
@@ -156,6 +171,7 @@ A game controller connected by Bluetooth works as on a computer.
 | Setting | What it does | Default |
 |---|---|---|
 | Door buttons | Standard (physical doors) or Direct OMSI triggers | Standard |
+| Older screen wheel, Older screen pedals | Draw them as up to version 0.3.60 | Off |
 | Pedal length | Height of the on-screen pedals, 80 % to 160 % | 100 % |
 | Pedal rest zone | Share of each pedal at its foot that presses nothing, 0 % to 40 % | 15 % |
 
@@ -184,7 +200,7 @@ The first start on a phone uses lighter defaults:
 
 | Setting | Phone default |
 |---|---|
-| Anti-aliasing | 2x MSAA |
+| Anti-aliasing | Off |
 | Anisotropic filtering | 4x |
 | Ambient occlusion | Off |
 | Shadow map | 1024 |
@@ -195,12 +211,15 @@ The first start on a phone uses lighter defaults:
 
 Everything can be changed on the launcher's **Settings** page. When the frame rate stays below 40 because the graphics chip is the limit, the 3D picture is drawn smaller in steps (85 %, 70 %, 55 % of the screen), as on a computer.
 
+When the phone reports that it is hot, the game draws at most 30 frames a second until it has cooled down. When the system runs short of memory, textures far from the bus lose resolution for the rest of the drive. When something else comes to the front (a call, the notifications), a single-player drive waits in the game menu.
+
 ## The Google Play version
 
 Google Play does not allow a game to read all files or to install its own updates. The Play version differs in two ways:
 
-- Its folder is `Android/media/org.openomsi.game/` in the internal storage, instead of `openOMSI/`. Copy OMSI 2 to `Android/media/org.openomsi.game/OMSI 2`. Mods, archives and screenshots are beside it. Android deletes this folder when the app is uninstalled.
-- Google Play installs its updates.
+- Its folder is `Android/data/org.openomsi.game/files/` in the internal storage, instead of `openOMSI/`. Copy OMSI 2 to `Android/data/org.openomsi.game/files/OMSI 2` from a computer over USB, or on the phone with Android's own Files app, which shows this folder as **openOMSI** in its side menu (other file managers cannot open `Android/data`). The first start lists every way and what it needs. Mods, archives and screenshots are beside it. Android deletes this folder when the app is uninstalled.
+  An install from before this move kept its folder in `Android/media/org.openomsi.game/`. The game still reads it while `Android/data/org.openomsi.game/files/OMSI 2` has no map, and writes these steps into its `README.txt`: from a computer over USB, copy everything in `Android/media/org.openomsi.game/` into `Android/data/org.openomsi.game/files/`, start the game once to check the maps are there, then delete the old folder. In `Android/media` Android may refuse the game textures that another app copied there.
+- Google Play installs its updates. The launcher compares its version with `https://openomsi.org/assets/google-play-version.txt` at its start; when that one is newer, it says so and opens the Play page. The APK on GitHub does not do this.
 
 ## Updates
 
@@ -271,6 +290,8 @@ Set the repository secret `ANDROID_KEYSTORE_B64` (`base64 < android/debug.keysto
 `scripts/build-android.sh play` builds `dist/android/openOMSI-<version>.aab`. It needs `BUNDLETOOL` (the path of bundletool's `.jar`) and the platform `android-36`.
 
 The *Google Play* workflow (`.github/workflows/play.yml`) is started by hand only. Without `upload` the bundle is kept as a file of the run. With `upload` it goes to the chosen test track, after an approval in the `play-store` environment. The version code is the commit count, so Google Play takes one build of each commit.
+
+Once a version is online on Google Play for every player (review done, rollout at 100 %), write its number, for example `0.3.65`, into `static/google-play-version.txt` of [openOMSI-Website](https://github.com/openOMSI-org/openOMSI-Website). Players of older Play versions are then told about it. Not before: the Play page would have nothing newer for them.
 
 One-time setup for `upload`:
 

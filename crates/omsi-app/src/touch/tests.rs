@@ -1,4 +1,5 @@
 use super::{DIRECT_DOOR_GROUPS, direct_door_buttons, touch_lock_angle, touch_steer_gain};
+use std::time::Instant;
 
 #[test]
 fn direct_door_buttons_are_independent_zero_one_and_combined_two_three() {
@@ -228,4 +229,179 @@ fn the_horn_stays_visible_with_tilt_steering() {
     use super::paint::horn_is_the_hub;
     assert!(horn_is_the_hub(&horn, t.wheel_c, false, 20.0));
     assert!(!horn_is_the_hub(&horn, t.wheel_c, true, 20.0));
+}
+
+use omsi_input::touch_hud::{Place, TouchHud};
+
+fn driving() -> super::Touch {
+    let button = |btn, x: f32, y: f32| super::Button {
+        btn,
+        rect: omsi_ui::paint::Rect::new(x - 20.0, y - 20.0, 40.0, 40.0),
+        icon: "",
+        label: String::new(),
+        on: false,
+        round: true,
+    };
+    super::Touch {
+        driving: true,
+        wheel_c: glam::Vec2::new(120.0, 300.0),
+        wheel_r: 80.0,
+        throttle_r: omsi_ui::paint::Rect::new(720.0, 240.0, 60.0, 140.0),
+        buttons: vec![
+            button(super::Btn::Menu, 30.0, 30.0),
+            button(super::Btn::Horn, 120.0, 300.0),
+            button(super::Btn::BlinkLeft, 60.0, 210.0),
+            button(super::Btn::Gear("automatic_N", "N"), 600.0, 200.0),
+            button(super::Btn::Gear("automatic_D", "D"), 660.0, 200.0),
+        ],
+        ..super::Touch::new()
+    }
+}
+
+fn centre(t: &super::Touch, btn: super::Btn) -> glam::Vec2 {
+    let b = t.buttons.iter().find(|b| b.btn == btn).unwrap();
+    b.rect.center()
+}
+
+#[test]
+fn a_moved_wheel_takes_its_horn_and_stalks_along_unless_they_have_their_own_place() {
+    let screen = glam::Vec2::new(800.0, 400.0);
+    let mut hud = TouchHud::default();
+    let at = |x, y| Some(Place::new(glam::Vec2::new(x, y), 1.0));
+    hud.controls.insert("wheel".into(), at(0.5, 0.5));
+    let mut t = driving();
+    t.arrange(&hud, screen);
+    assert_eq!(t.wheel_c, glam::Vec2::new(400.0, 200.0));
+    assert_eq!(centre(&t, super::Btn::Horn), t.wheel_c);
+    assert_eq!(
+        centre(&t, super::Btn::BlinkLeft),
+        glam::Vec2::new(340.0, 110.0)
+    );
+    assert!(
+        !t.boxes().iter().any(|b| b.0 == "horn"),
+        "the hub is the wheel's"
+    );
+
+    hud.controls.insert("horn".into(), at(0.75, 0.5));
+    let mut t = driving();
+    t.arrange(&hud, screen);
+    assert_eq!(centre(&t, super::Btn::Horn), glam::Vec2::new(600.0, 200.0));
+    assert!(t.boxes().iter().any(|b| b.0 == "horn"));
+}
+
+#[test]
+fn a_placed_control_grows_about_its_place_and_stays_on_the_screen() {
+    let screen = glam::Vec2::new(800.0, 400.0);
+    let mut hud = TouchHud::default();
+    let corner = Some(Place::new(glam::Vec2::ZERO, 2.0));
+    hud.controls.insert("gears".into(), corner);
+    hud.controls.insert("wheel".into(), corner);
+    let mut t = driving();
+    t.arrange(&hud, screen);
+    let (_, gears) = t.boxes().into_iter().find(|b| b.0 == "gears").unwrap();
+    assert_eq!(
+        (gears.x, gears.y, gears.w, gears.h),
+        (0.0, 0.0, 200.0, 80.0)
+    );
+    assert_eq!((t.wheel_c, t.wheel_r), (glam::Vec2::splat(160.0), 160.0));
+    let left = centre(&t, super::Btn::BlinkLeft);
+    assert!(left.x >= 40.0 && left.y >= 40.0, "{left}");
+}
+
+#[test]
+fn a_control_taken_off_is_gone_but_the_menu_always_stays() {
+    let mut hud = TouchHud::default();
+    for id in ["throttle", "gears", "menu", "wheel"] {
+        hud.controls.insert(id.into(), None);
+    }
+    let mut t = driving();
+    t.arrange(&hud, glam::Vec2::new(800.0, 400.0));
+    assert_eq!((t.throttle_r.w, t.wheel_r), (0.0, 0.0));
+    let left: Vec<_> = t.boxes().into_iter().map(|b| b.0).collect();
+    assert_eq!(left, ["menu", "horn", "blink_left"]);
+}
+
+#[test]
+fn a_finger_in_the_editor_takes_the_smallest_control_under_it() {
+    let mut t = driving();
+    t.edit = Some(Default::default());
+    let p = glam::Vec2::new(65.0, 225.0);
+    let (id, grip) = t.control_at(p).unwrap();
+    assert_eq!((id, p + grip), ("blink_left", glam::Vec2::new(60.0, 210.0)));
+    assert_eq!(t.control_at(t.wheel_c).unwrap().0, "wheel");
+    assert!(t.control_at(glam::Vec2::new(400.0, 380.0)).is_none());
+}
+
+#[test]
+fn a_finger_beside_or_under_the_wheel_turns_the_wheel_not_the_camera() {
+    let mut t = driving();
+    let near = |t: &super::Touch, x, y| t.by_the_wheel(glam::Vec2::new(x, y));
+    for (x, y) in [(120.0, 185.0), (235.0, 300.0), (5.0, 398.0), (235.0, 398.0)] {
+        assert!(near(&t, x, y), "{x},{y}");
+    }
+    for (x, y) in [
+        (120.0, 170.0),
+        (245.0, 300.0),
+        (245.0, 398.0),
+        (400.0, 200.0),
+    ] {
+        assert!(!near(&t, x, y), "{x},{y}");
+    }
+    t.tilt = true;
+    assert!(!near(&t, 120.0, 300.0));
+    t.tilt = false;
+    t.wheel_r = 0.0;
+    assert!(!near(&t, 120.0, 398.0));
+}
+
+#[test]
+fn only_a_short_tap_beside_the_wheel_is_for_the_switch_behind_it() {
+    let t = driving();
+    let (rim, beside) = (glam::Vec2::new(200.0, 300.0), glam::Vec2::new(230.0, 300.0));
+    assert!(t.on_the_wheel(rim) && t.by_the_wheel(rim));
+    assert!(!t.on_the_wheel(beside) && t.by_the_wheel(beside));
+    let finger = |moved, held| super::Touched {
+        id: 1,
+        start: beside,
+        pos: beside,
+        role: super::Role::Wheel(0.0, 110.0),
+        moved,
+        since: Instant::now() - std::time::Duration::from_millis(held),
+    };
+    assert!(finger(false, 100).tapped());
+    assert!(!finger(true, 100).tapped());
+    assert!(!finger(false, 600).tapped());
+}
+
+#[test]
+fn a_button_of_the_bars_can_be_put_back_after_it_was_taken_off() {
+    use super::Btn;
+    for btn in [
+        Btn::Menu,
+        Btn::Camera,
+        Btn::LookReset,
+        Btn::LookLeft,
+        Btn::LookRight,
+        Btn::Map,
+        Btn::Timetable,
+        Btn::Panel,
+        Btn::Hide,
+        Btn::ParkingBrake,
+        Btn::StopBrake,
+    ] {
+        let id = btn.id().unwrap();
+        assert!(super::editor::STANDARD.iter().any(|s| s.0 == id), "{id}");
+    }
+}
+
+#[test]
+fn the_controls_leave_the_screen_while_the_trip_report_shows() {
+    use clap::Parser;
+    let mut app = crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
+    app.input.touch.enabled = true;
+    app.touch_layout_in(1600.0, 720.0);
+    assert!(!app.input.touch.buttons.is_empty());
+    app.menus.game_panels.trip = Some(omsi_trip_ui::TripReport::new(Default::default(), true));
+    app.touch_layout_in(1600.0, 720.0);
+    assert!(app.input.touch.buttons.is_empty() && !app.input.touch.driving);
 }

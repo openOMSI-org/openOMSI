@@ -176,6 +176,8 @@ pub struct Pax {
     pub scan_fails: u8,
     /// Stepped back from the kerb for the player's horn (#3440).
     pub kerb_room: Option<super::make_room::Room>,
+    /// Stepped aside in the aisle for somebody getting off (#4987).
+    pub aside: Option<super::aisle_room::Aside>,
     /// `HeightOfSeat` (+0x648) and `PAX_State` (+0x64c: 0 stand, 1 walk, 2 sit).
     pub seat_h: f32,
     pub pax_state: f32,
@@ -270,6 +272,7 @@ impl Pax {
             stamper: None,
             scan_fails: 0,
             kerb_room: None,
+            aside: None,
             seat_h: 0.0,
             pax_state: 0.0,
             timer: 0.0,
@@ -392,6 +395,9 @@ pub struct PaxStop {
     /// done (+0xa5 clear).
     pub was_near: bool,
     pub near: bool,
+    /// How long (s) no player has been within reach of it while it is still near
+    /// (`stops_tick`, #4135).
+    pub out_of_reach: f32,
     pub clock_ms: f32,
     pub want: usize,
     pub factor: f32,

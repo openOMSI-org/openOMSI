@@ -242,6 +242,7 @@ impl VehicleInstance {
         self.step_trolley(dt);
         self.step_pantograph(dt);
         let c = self.physics.controls;
+        let steering = self.damaged_steering(c.steering, dt);
         self.put(self.v_throttle, c.throttle);
         self.put(self.v_brake, c.brake);
         self.put(self.v_clutch, c.clutch);
@@ -273,7 +274,7 @@ impl VehicleInstance {
             }
         }
         if self.rigid.is_some() {
-            self.step_rigid(dt, m_wheel, &brakes, c.steering);
+            self.step_rigid(dt, m_wheel, &brakes, steering);
             return;
         }
         let v0 = self.physics.speed;
@@ -285,7 +286,9 @@ impl VehicleInstance {
                 .map(|w| (w.rotation_deg, w.turned))
                 .collect()
         });
+        self.physics.controls.steering = steering;
         let (mut ds, dheading) = self.physics.step(dt, m_wheel, &brakes);
+        self.physics.controls.steering = c.steering;
         for (w, (r, t)) in self
             .physics
             .wheels
@@ -590,6 +593,7 @@ impl VehicleInstance {
                     // heavier with the people aboard as its weight on it)
                     joint_load: (t.joint_load + t.joint_jolt)
                         * (1.0 + t.load_kg / def.mass_kg().max(500.0)),
+                    lever: t.joint_lever,
                     spin: t.drive_spin,
                     slipping: t.drive_slipping,
                     inertia_inv: driven

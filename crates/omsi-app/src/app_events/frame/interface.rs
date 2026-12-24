@@ -134,7 +134,8 @@ impl App {
         // (not under the open game menu: the pause menu's rail covers the left
         // edge, and the navigator's panel stood out from under it)
         let clean = self.clean_screen_shown();
-        let nav_hidden = (!vr_active && self.menus.game_menu.is_some()) || clean;
+        let nav_hidden =
+            (!vr_active && self.menus.game_menu.is_some()) || self.trip_report_shown() || clean;
         // (a plugin's panel for the navigator's board, as tall as it was laid out last: the
         // navigator makes room for it and says where it goes - under its map, or the whole
         // frame for one that fills it, its map where the panel has it)
@@ -155,7 +156,7 @@ impl App {
         // under the game's own interface; not under its menus, nor in VR
         let plugin_focus = crate::plugin_ui::focused(&self.integrations.plugins);
         self.frame_plugin_panels(dt, hud, vr_active);
-        // the game's own panels (the quick menu, the trip summary, ...: `game_panels`)
+        // the game's own panels (the quick menu, the forms, ...: `game_panels`)
         self.frame_game_panels(dt, hud, vr_active);
         // the mirror panels (Ctrl+M): over the picture and the navigator, under the notes
         // and the menus - drawn after them, they covered the pause menu (#1880)
@@ -551,7 +552,7 @@ impl App {
                     .zip(p)
                     .map(|(_, p)| p.vehicle.host.tt_delay as f64),
                 passengers: self.session.humans.as_ref().map(|h| h.riding()),
-                stop_requested: p.is_some_and(|p| navigator::stop_requested(&p.vehicle)),
+                stop_requested: p.is_some_and(|p| p.vehicle.stop_requested()),
                 time: self.clock.time,
                 weekday: self.clock.weekday(),
                 date: self.clock.date_code(),

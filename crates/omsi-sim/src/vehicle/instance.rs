@@ -1,6 +1,10 @@
 //! Making a vehicle instance from its type, restoring its script state, and its text textures.
 
 use super::*;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+// (the address of a local was the seed: the same for every vehicle made from one place)
+static SEEDS: AtomicU64 = AtomicU64::new(0x9e37_79b9_7f4a_7c15);
 
 impl VehicleInstance {
     /// The fleet number the scripts know as `number` (empty for a vehicle without one).
@@ -231,14 +235,12 @@ impl VehicleInstance {
                 .collect();
             offs.iter().sum::<f32>() / offs.len().max(1) as f32
         };
-        let trolley = TrolleyGear::for_type(&ty.def.trolley, std::ptr::addr_of!(host) as u64);
+        let seed = SEEDS.fetch_add(0x9e37_79b9_7f4a_7c15, Ordering::Relaxed);
+        let trolley = TrolleyGear::for_type(&ty.def.trolley, seed);
         let mut instance = VehicleInstance {
             pending_destination: None,
             a_trans: OmsiFrames::default(),
-            particles: ParticleSet::new(
-                ty.model.particle_systems(),
-                std::ptr::addr_of!(host) as u64 ^ 0x9e37_79b9,
-            ),
+            particles: ParticleSet::new(ty.model.particle_systems(), seed ^ 0x9e37_79b9),
             light_fade: Vec::new(),
             v_springfactor,
             v_surface,
@@ -294,9 +296,9 @@ impl VehicleInstance {
             collision: None,
             dynamic_boxes: Vec::new(),
             dynamic_impacts: Vec::new(),
-            marks: Vec::new(),
+            marks: Default::default(),
             damage: DamageState::default(),
-            broken_glass: Vec::new(),
+            broken_glass: Default::default(),
             glass_broken: vec![false; n],
             collided: false,
             last_crash: 0.0,
@@ -334,6 +336,7 @@ impl VehicleInstance {
             sway_cars: Vec::new(),
             active_cab: None,
             program_ids: std::sync::OnceLock::new(),
+            glazed_box: std::sync::OnceLock::new(),
             trolley,
             rail_env: None,
             rail_scripted: false,

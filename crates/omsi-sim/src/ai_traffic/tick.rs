@@ -83,6 +83,7 @@ fn step_body(net: &Network, dt: f32, scripts: bool, profile: bool, w: &mut BodyW
     }
     let trail = &*trail;
     let behind = |d: f64| rail_behind(trail, state, net, d);
+    let way = state.way(net);
     // (watched near the scenery, and where it got to for the planner's next step)
     let link = guard.step(
         body,
@@ -91,7 +92,7 @@ fn step_body(net: &Network, dt: f32, scripts: bool, profile: bool, w: &mut BodyW
             if rail && d < 0.0 {
                 behind(-d as f64)
             } else {
-                state.way_point(net, d)
+                way.point(d)
             }
         },
         ground
@@ -159,7 +160,7 @@ impl TrafficSim {
             return;
         }
         let t_start = std::time::Instant::now();
-        self.time += dt;
+        omsi_cfg::add_seconds(&mut self.time, &mut self.time_rest, dt);
         self.day_time += dt as f64 * self.time_scale;
         self.last_dt = dt;
         self.held_at_red = 0;
@@ -172,6 +173,7 @@ impl TrafficSim {
         self.index_of.clear();
         self.index_of
             .extend(self.cars.iter().enumerate().map(|(i, c)| (c.id, i)));
+        self.police_step(dt);
         let debug = omsi_cfg::flags::OMSI_DEBUG_TRAFFIC.is_set();
         self.stats_before();
         for c in self.cars.iter_mut() {
@@ -674,7 +676,14 @@ impl TrafficSim {
         reservations: &mut ClaimBook,
     ) -> Option<AiFrame> {
         if self.cars[i].body.is_loose() {
+            // knocked loose while backing up: the accident ends the maneuver
+            let car = &mut self.cars[i];
+            car.recovery.active = false;
+            car.state.reverse_target = None;
             return Some(self.stand_loose(i));
+        }
+        if self.cars[i].recovery.active {
+            return self.reverse_car(i, ts);
         }
         let (lead, player, player_standing, max_body) = self.car_lead(i, ts);
         let (lead, parked_ahead, parked_box, kerb_swerve) =
@@ -696,6 +705,7 @@ impl TrafficSim {
             merge_wait,
             park,
             make_way,
+            horn_room,
         } = self.steer_sideways(i, ts, &scene);
         let (way, light, yield_at) = self.right_of_way(i, ts, lead, reservations);
         self.speed_this_tick(i, &way, ts, lead, max_body);
@@ -706,10 +716,14 @@ impl TrafficSim {
             lead,
             light,
             yield_at,
-            [merge_wait, make_way],
+            [merge_wait, make_way, horn_room],
             keep_back,
         );
         let (stop_at, why) = self.service_and_park(i, ts, &way, kerb_swerve, park, stop_at, why);
+        // Use the ordinary retirement path before any movement can be planned.
+        if self.cars[i].bus.as_ref().is_some_and(|s| s.door_failure()) {
+            return None;
+        }
         let (stop_at, why) = self.end_of_way(i, ts, &way, stop_at, why);
         let (stop_at, why) = self.scenery_stop(i, ts, stop_at, why);
         self.drive_car(i, ts, lead, stop_at, why, light, yield_at, merge_wait)
@@ -1018,8 +1032,8 @@ impl TrafficSim {
                 keep_back = Some(st.front + (real - stop_gap).max(0.0) + 0.6);
             }
         }
-        // a pass it gave up: stop where it said it would
-        if let Some(p) = self.cars[i].passing.filter(|p| p.aborted) {
+        // a pass it gave up or holds for the bus: stop where it said it would
+        if let Some(p) = self.cars[i].passing.filter(|p| p.aborted || p.waits) {
             let st = &self.cars[i].state;
             let at = st.front + (p.hold - st.odometer).max(0.0) + 0.6;
             keep_back = Some(keep_back.map(|k| k.min(at)).unwrap_or(at));
@@ -1152,10 +1166,11 @@ impl TrafficSim {
         lead: LeadOf,
         light: Option<f32>,
         yield_at: Option<f32>,
-        [merge_wait, make_way]: [Option<f32>; 2],
+        [merge_wait, make_way, horn_room]: [Option<f32>; 3],
         keep_back: Option<f32>,
     ) -> (Option<f32>, (&'static str, f32)) {
         let (debug, dt) = (ts.debug, ts.dt);
+        let (light, yield_at, horn_room) = self.horn_room_hold(i, way, light, yield_at, horn_room);
         let for_people = if self.net.lanes[self.cars[i].state.lane].kind == LaneKind::Air {
             None
         } else {
@@ -1184,17 +1199,24 @@ impl TrafficSim {
         let people = for_people.map(|x| x.0);
         // a car that has just left its parking space waits a moment before pulling out
         let parked_wait = (self.cars[i].pull_out > 0.0).then(|| self.cars[i].state.front + 0.1);
-        // the player's bus indicating out of its stop. Once the optional lane change has
-        // begun, holding the car here would brake it in the middle of the move; otherwise
-        // it keeps back until the bus is clear, as it did before the switch was added.
-        let let_out =
-            if self.yield_out_lane_change && self.cars[i].state.change.is_some_and(|c| c.bypass) {
-                None
-            } else {
-                self.player
-                    .and_then(|p| self.letting_out(i, &p))
-                    .map(|g| self.cars[i].state.front + (g - 1.0).max(0.0))
-            };
+        // the player's bus indicating out of its stop. Once the lane change for it has begun
+        // (`OMSI_AI_YIELD_OUT_CHANGE` or recklessness, as in `lateral`), holding the car here
+        // would brake it in the middle of the move; otherwise it keeps back until the bus is
+        // clear.
+        let early_out = self.yield_out_lane_change || self.recklessness > 0.0;
+        let let_out = if early_out && self.cars[i].state.change.is_some_and(|c| c.bypass) {
+            None
+        } else {
+            self.player
+                .and_then(|p| self.letting_out(i, &p))
+                .map(|g| self.cars[i].state.front + (g - 1.0).max(0.0))
+        };
+        // a trolleybus on the wire of the opposite direction has no current: it brakes gently to
+        // a stand and stays until its poles are off that wire
+        let no_current = self.cars[i].vehicle.ai_without_current().then(|| {
+            let st = &self.cars[i].state;
+            st.front + 0.1 + st.speed * st.speed / 3.0
+        });
         let stop_at = [
             light,
             yield_at,
@@ -1204,6 +1226,8 @@ impl TrafficSim {
             parked_wait,
             let_out,
             make_way,
+            no_current,
+            horn_room,
         ]
         .into_iter()
         .flatten()
@@ -1218,6 +1242,8 @@ impl TrafficSim {
             ("pull_out", parked_wait),
             ("let_out", let_out),
             ("emergency", make_way),
+            ("no_current", no_current),
+            ("horn_room", horn_room),
         ] {
             if let Some(v) = v {
                 if v < why.1 {
@@ -1325,7 +1351,7 @@ impl TrafficSim {
                 let stops_left = service
                     .as_ref()
                     .map(|b| !b.stops.is_empty() || b.at_stop())
-                    .unwrap_or(false);
+                    .unwrap_or(car.police.is_some());
                 let waited_out = car.stopped > ROUTE_WAIT_MAX
                     && service.as_ref().map(|b| b.route_open).unwrap_or(false);
                 if waited_out && !air {
@@ -1415,6 +1441,7 @@ impl TrafficSim {
         merge_wait: Option<f32>,
     ) -> Option<AiFrame> {
         let (debug, dt) = (ts.debug, ts.dt);
+        let start_reverse = self.may_start_reverse(i, ts, lead, stop_at, why);
         let lead_id = lead
             .and_then(|l| l.1)
             .filter(|&j| j < self.cars.len())
@@ -1498,22 +1525,8 @@ impl TrafficSim {
             "yield" => car.yield_to,
             _ => None,
         };
-        if car.fresh > 0.0 {
-            car.fresh -= dt;
-            // placed moving before a queue or a red light: arrive slower rather than
-            // start with an emergency stop
-            for _ in 0..16 {
-                if car.state.speed < 0.5
-                    || car.state.desired_accel(&self.net, lead_now, stop_at) >= -car.state.decel
-                {
-                    break;
-                }
-                car.state.speed *= 0.8;
-            }
-            if car.state.speed < 0.5 {
-                car.state.speed = 0.0;
-            }
-        }
+        super::reversing::maybe_begin_reverse(car, start_reverse);
+        super::reversing::ease_fresh_car(&self.net, car, dt, lead_now, stop_at);
         car.state.accel_cap = car.creep_cap();
         let (speed_before, lane_now, s_now) = (car.state.speed, car.state.lane, car.state.s);
         if debug && car.stopped > 30.0 {
@@ -1634,14 +1647,7 @@ impl TrafficSim {
         {
             self.first_turner = Some((car.id, self.time));
         }
-        car.state.update_blinker(&self.net);
-        if matches!(
-            car.bus.as_ref().map(|b| b.phase),
-            Some(Phase::Boarding | Phase::Waiting)
-        ) {
-            // waiting at a stop: dark until it is about to pull away
-            car.state.blinker = 0;
-        }
+        super::signals::update_blinker(car, &self.net, self.recklessness);
         if omsi_cfg::flags::OMSI_DEBUG_DOORS.is_set()
             && car.is_bus()
             && (self.time * 2.0).floor() != ((self.time - dt) * 2.0).floor()
@@ -1671,20 +1677,17 @@ impl TrafficSim {
         }
         // Full drivetrain scripts read the ordinary pedals even under AI control. Leaving
         // them at zero keeps fuel injection and the loaded engine sounds at idle.
+        let (throttle, brake) = model::script_pedals(&car.state);
         car.vehicle.set_controls(crate::Controls {
-            throttle: (car.state.cmd / car.state.accel.max(0.1)).clamp(0.0, 1.0),
-            brake: if car.state.held && car.state.speed < 0.3 {
-                1.0
-            } else {
-                (-car.state.cmd / car.state.decel.max(0.5)).clamp(0.0, 1.0)
-            },
+            throttle,
+            brake,
             ..Default::default()
         });
         // An emergency vehicle on an active drive is told `TrafficPriorityWarningNeeded`
         // (`priority_warning`) while it crosses against a red light or has a vehicle in its
         // way close ahead: its script sounds the siren or the horn on it.
         Some(AiFrame {
-            speed: car.state.speed,
+            speed: car.state.signed_speed(),
             odometer: car.state.odometer,
             steer_deg: 0.0,
             blinker: car.state.blinker,

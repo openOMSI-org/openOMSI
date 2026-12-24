@@ -138,3 +138,18 @@ fn somebody_waiting_for_another_line_keeps_quiet() {
     run(&mut h, &buses, &bus_ix, 60.0);
     assert_eq!(h.shut_doors.said, 0);
 }
+
+#[test]
+fn a_rider_ready_to_get_off_keeps_quiet_at_a_red_light() {
+    let (mut h, buses, bus_ix) = standing_shut("light", 1.0);
+    if let State::Pax(x) = &mut h.people[0].state {
+        x.inside = Some(BusId::Player);
+        x.task = Task::InBusToExit;
+        x.st = 7;
+        x.door = Some(0);
+    }
+    h.stops.get_mut(&77).unwrap().buses[0].1 = false;
+    assert!(run(&mut h, &buses, &bus_ix, 60.0).is_empty());
+    h.stops.get_mut(&77).unwrap().buses[0].1 = true;
+    assert!(!run(&mut h, &buses, &bus_ix, 60.0).is_empty());
+}

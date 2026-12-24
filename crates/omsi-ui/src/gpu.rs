@@ -19,20 +19,27 @@ struct Packed {
     mode: [u16; 2],
 }
 
-fn half(v: [f32; 2]) -> [u16; 2] {
-    v.map(|x| half::f16::from_f32(x.clamp(-65504.0, 65504.0)).to_bits())
+/// (all six at once: `half` looks up the processor's instructions on every call)
+fn halves(v: [[f32; 2]; 3]) -> [[u16; 2]; 3] {
+    use half::slice::HalfFloatSliceExt;
+    let mut out = [half::f16::ZERO; 6];
+    out.convert_from_f32_slice(
+        &bytemuck::cast::<_, [f32; 6]>(v).map(|x| x.clamp(-65504.0, 65504.0)),
+    );
+    bytemuck::cast(out.map(half::f16::to_bits))
 }
 
 const PACK_CHUNK: usize = 16384;
 
 fn pack(v: &Vertex) -> Packed {
+    let [ext, width, mode] = halves([v.ext, v.width, v.mode]);
     Packed {
         pos: v.pos,
-        ext: half(v.ext),
-        width: half(v.width),
+        ext,
+        width,
         uv: v.uv,
         color: v.color.map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8),
-        mode: half(v.mode),
+        mode,
     }
 }
 
