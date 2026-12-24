@@ -10020,3 +10020,23 @@ _version: 2
   en: "Lumberjack"
 "Chef":
   en: "Chef"
+"AI driver":
+  en: "AI driver"
+"Give the bus to the AI":
+  en: "Give the bus to the AI"
+"Take the wheel from the AI":
+  en: "Take the wheel from the AI"
+"Give the bus to the AI?":
+  en: "Give the bus to the AI?"
+"The AI drives your trip on from here, with everybody aboard.":
+  en: "The AI drives your trip on from here, with everybody aboard."
+"The bus is off its trip's route: the AI drives it on as a service trip, and your tour ends.":
+  en: "The bus is off its trip's route: the AI drives it on as a service trip, and your tour ends."
+"There is no timetable: the AI drives the bus on as a service trip.":
+  en: "There is no timetable: the AI drives the bus on as a service trip."
+"The AI cannot drive the bus on from here: put it on a street first":
+  en: "The AI cannot drive the bus on from here: put it on a street first"
+"The AI drives now. To take the wheel back, use the AI driver button again":
+  en: "The AI drives now. To take the wheel back, use the AI driver button again"
+"Hand the bus over and back, with everybody aboard":
+  en: "Hand the bus over and back, with everybody aboard"

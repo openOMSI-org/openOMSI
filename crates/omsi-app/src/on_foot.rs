@@ -764,46 +764,69 @@ impl App {
             self.service_msg = Some(("There is no vehicle to remove: you are on foot".into(), 3.0));
             return;
         }
-        // where to stand: by the driver's door, else beside the cab
-        let stand = {
-            let p = self.player.as_ref().unwrap();
-            let v = &p.vehicle;
-            if self.session.humans.is_none() {
-                let mut h =
-                    crate::humans::Humans::new(&self.args.root, &mut self.gfx.sim_view.people);
-                h.avatar_only = true;
-                self.session.humans = Some(h);
-            }
-            let door = self
-                .session
-                .humans
-                .as_mut()
-                .and_then(|h| h.vehicle_driver_door(v));
-            let h = v.heading.to_radians();
-            let (fwd, right) = (DVec2::new(h.sin(), h.cos()), DVec2::new(h.cos(), -h.sin()));
-            let half =
-                v.ty.def
-                    .bounding_box
-                    .map(|b| (b[0] as f64 * 0.5, b[1] as f64 * 0.5 + b[4] as f64))
-                    .unwrap_or((1.25, 5.5));
-            let p = door.unwrap_or_else(|| {
-                let xy = v.position.truncate() + fwd * (half.1 - 1.8) - right * (half.0 + 0.8);
-                DVec3::new(xy.x, xy.y, v.position.z)
-            });
-            let z = self
-                .world
-                .as_ref()
-                .and_then(|w| w.walk_height_near(p.x, p.y, p.z))
-                .unwrap_or(p.z);
-            (DVec3::new(p.x, p.y, z), v.heading)
+        let Some(stand) = self.beside_driver_door() else {
+            return;
         };
-        if let Some(f) = self.session.on_foot.take() {
+        if let (Some(w), Some(h)) = (self.world.clone(), self.session.humans.as_mut()) {
+            h.evict(BusId::Player, &w);
+        }
+        let Some(p) = self.release_player() else {
+            return;
+        };
+        let name = format!("{} {}", p.ty.def.manufacturer, p.ty.def.type_name);
+        self.start_on_foot(stand.0, stand.1);
+        self.service_msg = Some((
+            omsi_ui::i18n::tr_fill(
+                "{} removed: you are on foot (Esc menu: Place a vehicle, or G at a bus's driver's door)",
+                &[("{}", &name.trim())],
+            ),
+            6.0,
+        ));
+    }
+
+    /// On the ground by the driver's door of the own bus, else beside its cab; and the bus's
+    /// heading.
+    pub(crate) fn beside_driver_door(&mut self) -> Option<(DVec3, f64)> {
+        let p = self.player.as_ref()?;
+        let v = &p.vehicle;
+        if self.session.humans.is_none() {
+            let mut h = crate::humans::Humans::new(&self.args.root, &mut self.gfx.sim_view.people);
+            h.avatar_only = true;
+            self.session.humans = Some(h);
+        }
+        let door = self
+            .session
+            .humans
+            .as_mut()
+            .and_then(|h| h.vehicle_driver_door(v));
+        let h = v.heading.to_radians();
+        let (fwd, right) = (DVec2::new(h.sin(), h.cos()), DVec2::new(h.cos(), -h.sin()));
+        let half =
+            v.ty.def
+                .bounding_box
+                .map(|b| (b[0] as f64 * 0.5, b[1] as f64 * 0.5 + b[4] as f64))
+                .unwrap_or((1.25, 5.5));
+        let p = door.unwrap_or_else(|| {
+            let xy = v.position.truncate() + fwd * (half.1 - 1.8) - right * (half.0 + 0.8);
+            DVec3::new(xy.x, xy.y, v.position.z)
+        });
+        let z = self
+            .world
+            .as_ref()
+            .and_then(|w| w.walk_height_near(p.x, p.y, p.z))
+            .unwrap_or(p.z);
+        Some((DVec3::new(p.x, p.y, z), v.heading))
+    }
+
+    /// The player's bus is the player's no more: its sounds, driver and pictures go (who is
+    /// aboard is the caller's matter), and it is given back.
+    pub(crate) fn release_player(&mut self) -> Option<omsi_sim::VehicleInstance> {
+        let mut p = self.player.take()?;
+        if self.session.on_foot.take().is_some() {
             if let Some(h) = self.session.humans.as_mut() {
                 h.avatar_remove(AVATAR_KEY);
             }
-            let _ = f;
         }
-        let mut p = self.player.take().unwrap();
         if let (Some(a), Some(mut ss)) = (self.sound.audio.as_ref(), p.sounds.take()) {
             ss.stop_all(a);
         }
@@ -815,26 +838,12 @@ impl App {
             if let Some(d) = p.driver.take() {
                 d.release(r, scene);
             }
-            if let Some(h) = self.session.humans.as_mut() {
-                h.evict(BusId::Player, &w);
-            }
             w.release_vehicle(r, scene, p.render);
             for t in p.trailer_renders {
                 w.release_vehicle(r, scene, t);
             }
         }
-        let name = format!(
-            "{} {}",
-            p.vehicle.ty.def.manufacturer, p.vehicle.ty.def.type_name
-        );
-        self.start_on_foot(stand.0, stand.1);
-        self.service_msg = Some((
-            omsi_ui::i18n::tr_fill(
-                "{} removed: you are on foot (Esc menu: Place a vehicle, or G at a bus's driver's door)",
-                &[("{}", &name.trim())],
-            ),
-            6.0,
-        ));
+        Some(p.vehicle)
     }
 
     /// On foot at `pos` without a bus of one's own (the vehicle removed, or the session

@@ -28,7 +28,7 @@ impl Category {
     pub fn of(id: &str) -> Option<Self> {
         Some(match id {
             "resume" | "quit" => return None,
-            "tobus" | "map" | "streets" | "duty" | "skipstop" | "endduty" | "police" => {
+            "tobus" | "map" | "streets" | "duty" | "skipstop" | "endduty" | "ai" | "police" => {
                 Self::Driving
             }
             "vehicle" | "world" => Self::World,
@@ -143,6 +143,7 @@ mod tests {
             ("duty", Category::Driving),
             ("skipstop", Category::Driving),
             ("endduty", Category::Driving),
+            ("ai", Category::Driving),
             ("police", Category::Driving),
             ("vehicle", Category::World),
             ("world", Category::World),

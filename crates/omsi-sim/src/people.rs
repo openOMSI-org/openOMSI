@@ -122,6 +122,8 @@ pub mod access_signals;
 mod access_state;
 pub mod belongings;
 pub mod crossing;
+#[cfg(test)]
+mod given_bus_tests;
 mod ramp_doors;
 mod stop_share;
 mod tip_up;

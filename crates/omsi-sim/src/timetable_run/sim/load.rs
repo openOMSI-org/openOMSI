@@ -449,6 +449,11 @@ impl ScheduleSim {
         self.day_base + self.departures[i].time
     }
 
+    /// When departure `i` leaves its first stop, on the clock `day_time` counts on.
+    pub fn departs_at(&self, i: usize) -> f64 {
+        self.dep_time(i)
+    }
+
     /// Move the calendar without rebuilding every intervening day's timetable.
     /// A large date jump needs only the final day's mask and fleet assignment.
     pub(super) fn shift_calendar_days(&mut self, days: i64) {

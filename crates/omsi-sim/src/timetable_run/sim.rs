@@ -9,6 +9,7 @@ mod boards;
 mod choice;
 mod dispatch;
 mod due;
+mod hand_over;
 mod load;
 mod place;
 mod route;
@@ -28,6 +29,7 @@ use std::sync::Arc;
 pub use boards::AiBusRow;
 pub use choice::{depot_file, pool_depot};
 pub use dispatch::{TOUR_ENTRY_LANES, tour_entry};
+pub use hand_over::GivenTrip;
 pub use place::Placing;
 pub use take_on::{TourWay, tour_way};
 

@@ -169,7 +169,7 @@ impl Schedule {
     ) -> Placed {
         let Placing {
             trip_name,
-            stations: _,
+            stations,
             departure,
             leave,
             steps,
@@ -327,7 +327,6 @@ impl Schedule {
         // name ("5 & 5N") only groups the tours
         let line = self.sim.display_line(i);
         let tour = self.sim.departure_tour(i).to_string();
-        let terminus = self.sim.trip_of(i).terminus.clone();
         let Some(ci) = traffic.spawn_bus(
             world,
             lead_ty.clone(),
@@ -380,28 +379,8 @@ impl Schedule {
             traffic.cars[ci].state.length =
                 20.0 * (1 + traffic.cars[ci].vehicle.trailers.len()) as f32;
         }
-        let names = self.sim.trip_stop_names(self.sim.trip_index(i));
-        let names: Vec<&str> = names.iter().map(String::as_str).collect();
-        let stations = trip_stations(&self.sim.trip_of(i));
-        let (first_stop, last_stop) = (stations.first().copied(), stations.last().copied());
-        let (always, early, holds) = self.sim.special_stops(i);
-        let car = &mut traffic.cars[ci];
-        // on its layover while the trip's first station is still ahead of it (it may lie on
-        // a part of the track that is not loaded): it waits there for its departure
-        if let Some(b) = car.bus.as_mut() {
-            b.put_on_trip(first_stop, departure, day_time, s);
-            b.route_open = end < slots.len();
-            b.terminus = terminus.clone();
-            b.last_stop = last_stop;
-            b.always = always;
-            b.serve_early = early;
-            b.holds = holds;
-        }
-        // the bus scripts read the line/terminus for their displays
-        if let Some(i) = ty.program.str_var("Linie") {
-            car.vehicle.state.str_vars[i as usize] = line.clone();
-        }
-        set_ai_destination(&mut car.vehicle, hof.as_deref(), &line, &terminus, &names);
+        self.enter_trip(i, traffic, ci, s, day_time, end < slots.len());
+        let car = &traffic.cars[ci];
         log::info!(
             "scheduled bus: line {line} tour {tour} trip {trip_name} {} #{:?} at {:.1} min, {} stops, at ({:.1}, {:.1}) heading {:.0}{}",
             ty.def.type_name,
@@ -425,8 +404,9 @@ impl Schedule {
             }
         );
         if end < slots.len() {
+            let id = car.id;
             self.sim
-                .carry_later(car.id, steps, end, &stations, &leave, served, station_steps);
+                .carry_later(id, steps, end, &stations, &leave, served, station_steps);
         }
         if profile {
             log::info!(
@@ -438,5 +418,48 @@ impl Schedule {
             );
         }
         Placed::Spawned
+    }
+
+    /// Timetable bus `ci`, put on the road `s` metres into its first lane, is on departure
+    /// `i`'s trip: its terminus, its stops' kinds and its displays. `open`: more of the way
+    /// comes with the tiles.
+    pub(super) fn enter_trip(
+        &self,
+        i: usize,
+        traffic: &mut Traffic,
+        ci: usize,
+        s: f32,
+        day_time: f64,
+        open: bool,
+    ) {
+        let names = self.sim.trip_stop_names(self.sim.trip_index(i));
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        let trip = self.sim.trip_of(i);
+        let stations = trip_stations(&trip);
+        let (line, terminus) = (self.sim.display_line(i), trip.terminus.clone());
+        let (always, early, holds) = self.sim.special_stops(i);
+        let car = &mut traffic.cars[ci];
+        // on its layover while the trip's first station is still ahead of it (it may lie on
+        // a part of the track that is not loaded): it waits there for its departure
+        if let Some(b) = car.bus.as_mut() {
+            b.put_on_trip(
+                stations.first().copied(),
+                self.sim.departs_at(i),
+                day_time,
+                s,
+            );
+            b.route_open = open;
+            b.terminus = terminus.clone();
+            b.last_stop = stations.last().copied();
+            b.always = always;
+            b.serve_early = early;
+            b.holds = holds;
+        }
+        // the bus scripts read the line/terminus for their displays
+        if let Some(k) = car.vehicle.ty.program.str_var("Linie") {
+            car.vehicle.state.str_vars[k as usize] = line.clone();
+        }
+        let hof = car.vehicle.host.hof.clone();
+        set_ai_destination(&mut car.vehicle, hof.as_deref(), &line, &terminus, &names);
     }
 }

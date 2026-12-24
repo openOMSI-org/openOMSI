@@ -685,6 +685,27 @@ impl PeopleSim {
         }
     }
 
+    /// The player gave their bus to the AI: it is the traffic's bus `id` now, with everybody
+    /// aboard, and nobody is seated in it as in one that comes into sight (`seat_ai_riders`).
+    /// Whoever had asked for the next stop asks the AI for it.
+    pub fn give_to_ai(&mut self, id: u64) {
+        let (from, to) = (BusId::Player, BusId::Ai(id));
+        self.remap_bus(from, to);
+        // (the list of buses is filled at the people's next tick: until then the player, who
+        // stands in this one, is not put out of a bus that is not there)
+        for b in Arc::make_mut(&mut self.last_buses) {
+            if b.id == from {
+                b.id = to;
+            }
+        }
+        self.ai_riders_due.insert(id, 0);
+        self.player_cabin = None;
+        self.served_stop = None;
+        if std::mem::take(&mut self.stop_request) {
+            self.ai_stop_requests.push(id);
+        }
+    }
+
     /// Bus `bus` is gone (the player removed it): whoever was in it stands where they were,
     /// on the ground, and walks off.
     pub fn evict(&mut self, bus: BusId, world: &dyn World) {

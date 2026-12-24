@@ -13,6 +13,7 @@ use omsi_plugin::ui::{Align, Element, Kind, Panel, Rgba, RowAlign, UiState, Weig
 use omsi_ui::theme::Palette;
 
 mod dest_form;
+pub(crate) mod hand_over;
 mod move_here;
 mod multiplayer;
 pub(crate) mod radio_panel;
@@ -56,6 +57,8 @@ pub(crate) struct GamePanels {
     /// Where the map camera's click asks to move the bus to.
     pub(crate) move_to: Option<glam::DVec3>,
     pub(crate) take: Option<u64>,
+    /// The bus driven is to go to the AI: what it would do with it.
+    pub(crate) give: Option<hand_over::Offer>,
     /// The AI vehicle the map camera's click asks to take off the road (#1453).
     pub(crate) remove: Option<u64>,
     /// The phone's keyboard was asked up for a field of the panels or the LAN chat line.
@@ -73,6 +76,7 @@ impl GamePanels {
             || self.radio.is_some()
             || self.move_to.is_some()
             || self.take.is_some()
+            || self.give.is_some()
             || self.remove.is_some()
             || self.remote.is_some()
             || self.setvars.is_some()
@@ -276,6 +280,7 @@ impl crate::App {
                 "view" => view_editor::click(self, el),
                 "move" => move_here::click(self, el),
                 "take" => take_control::click(self, el),
+                "give" => hand_over::click(self, el),
                 "remove" => remove_car::click(self, el),
                 "radio" => radio_panel::click(self, el),
                 "remote" => remote_panel::click(self, el),
@@ -327,6 +332,9 @@ impl crate::App {
         }
         take_control::forget_gone(self);
         remove_car::forget_gone(self);
+        if self.player.is_none() {
+            self.menus.game_panels.give = None;
+        }
         let panels: Vec<(&str, Option<Panel>)> = vec![
             (
                 "view",
@@ -370,6 +378,13 @@ impl crate::App {
                     .take
                     .and_then(|id| take_control::name_of(self, id))
                     .map(|n| take_control::panel(&n, pal)),
+            ),
+            (
+                "give",
+                self.menus
+                    .game_panels
+                    .give
+                    .map(|o| hand_over::panel(o, pal)),
             ),
             (
                 "remove",

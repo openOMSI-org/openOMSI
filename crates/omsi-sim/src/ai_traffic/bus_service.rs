@@ -1385,6 +1385,7 @@ pub fn stop_shift(ty: &crate::VehicleType, rail: bool) -> f32 {
     half - hold
 }
 
+pub mod given;
 pub(crate) mod kerb;
 #[cfg(test)]
 mod tests;

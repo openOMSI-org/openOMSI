@@ -187,7 +187,7 @@ impl ScheduleSim {
     /// The player's bus, on the departure of its tour that its duty's trip is (of a night
     /// trip, tonight's 24:30 or yesterday's tour's 00:30, whichever is nearer the timetable's
     /// time), or of a tour standing in for it on a day it does not run (`player_twins`).
-    fn duty_bus(&self, duty: &PlayerDuty, out: &mut TourBuses) {
+    pub(super) fn duty_bus(&self, duty: &PlayerDuty, out: &mut TourBuses) {
         let at = duty.trip().departure;
         let off = |i: usize| (self.departures[i].time - self.last_tod).abs();
         let mut own: Option<usize> = None;

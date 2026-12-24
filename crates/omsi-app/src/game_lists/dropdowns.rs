@@ -580,10 +580,31 @@ pub(super) fn select_state(
     (options, at, cur)
 }
 
-/// The player's driver character: their own figure at the wheel and on foot. (Not offered
-/// where the avatars cannot be downloaded and are not there.)
+/// Whether the driver's character can be chosen: not where the avatars cannot be downloaded
+/// and are not there.
+pub(crate) fn character_offered() -> bool {
+    !cfg!(target_os = "android") || crate::driver::character::known()
+}
+
+/// The options on the page of the driver's character, its list of figures open.
+pub(crate) fn open_character(app: &mut App) {
+    const ROW: &str = "sel driver_character";
+    let pages = pages_of(app, &ListKind::Options(0)).map(|p| p.0);
+    let has = |p: &Page| p.1.iter().any(|r| r.1 == ROW);
+    let tab = pages.and_then(|p| p.iter().position(has)).unwrap_or(0);
+    app.open_list(ListKind::Options(tab));
+    let rows = app.menus.admin_list.as_ref();
+    let Some(k) = rows.and_then(|l| l.iter().position(|r| r.1 == ROW)) else {
+        return;
+    };
+    app.menus.chooser = Some(k);
+    app.menus.dropdown = dropdown_for(app, k, ROW);
+    app.dd_reveal();
+}
+
+/// The player's driver character: their own figure at the wheel and on foot.
 pub(super) fn character_row(app: &App) -> Option<(String, String)> {
-    if cfg!(target_os = "android") && !crate::driver::character::known() {
+    if !character_offered() {
         return None;
     }
     let label = crate::character::name(&app.settings.driver_character)

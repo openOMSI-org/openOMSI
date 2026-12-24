@@ -34,8 +34,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **You crouch and jump for the others to see**: on foot, your character bends its knees, creeps
   along, leaves the ground and lands as you do; before, only your own view moved. Other
   players on foot also move smoothly instead of in small jerks.
+- **Give your bus to the AI, and take it back** (#1027), as in OMSI 2: the robot in the `Alt`
+  menu, or *Give the bus to the AI* in the game menu. On your trip's route the AI drives the trip
+  on, stop by stop, with everybody aboard; away from it, or without a timetable, it drives on as a
+  service trip. The same button takes the wheel again, and a bus taken over keeps its passengers
+  and its switches. Not on somebody else's server.
 - **A quick guide to a bus for wheelchair users**: [five steps](docs/MODDING.md#accessible-buses)
   with a ramp script and a lift script to copy.
+- **The `Alt` menu has the AI driver and your driver's character**; it has three pages now.
 - **Bus stations fill up** (#4935): along a platform laid out as one row of objects, only the
   places by its first object belonged to a stop, and nobody waited at the others. A dedicated
   server found no waiting places there at all, nor at stops hung on a shelter. Where more

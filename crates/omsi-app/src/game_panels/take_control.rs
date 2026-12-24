@@ -206,29 +206,7 @@ fn take(app: &mut crate::App, id: u64) -> anyhow::Result<()> {
         paint,
         hof,
     );
-    let p = &v.ty.program;
-    args.situation_vars = p
-        .var_names
-        .iter()
-        .enumerate()
-        .map(|(i, n)| {
-            (
-                n.clone(),
-                v.state.vars.get(i).copied().unwrap_or(0.0) as f32,
-            )
-        })
-        .collect();
-    args.situation_strvars = p
-        .str_var_names
-        .iter()
-        .enumerate()
-        .map(|(i, n)| {
-            (
-                n.clone(),
-                v.state.str_vars.get(i).cloned().unwrap_or_default(),
-            )
-        })
-        .collect();
+    (args.situation_vars, args.situation_strvars) = v.script_state();
     let tour = app
         .session
         .schedule

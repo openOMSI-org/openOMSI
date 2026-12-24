@@ -7,9 +7,10 @@
 //!
 //! The first page has OMSI's tiles in OMSI's places, those the game has: place, swap, remove
 //! and reset the bus, the timetable, the destination, the repair, the pump and the wash, the
-//! route arrows, the time, the weather, the controls and the statistics; the city map stands
-//! where OMSI's AI driver was. The second has the game menu's own lines (the camera, the
-//! options, saving, screenshots...). A tile whose line the game menu does not offer now is
+//! route arrows, the time, the weather, the controls and the statistics, and the AI driver
+//! (`hand_over`), lit while the AI drives the bus the player is in. The second has the game
+//! menu's own lines (the city map, the camera, the driver's character, the options, saving,
+//! screenshots...), the third the multiplayer session's. A tile whose line the game menu does not offer now is
 //! greyed and takes no clicks. The statistics tile shows the last trip's summary again, or
 //! the personnel file when there is none.
 
@@ -26,12 +27,12 @@ pub(crate) const PER_PAGE: usize = 15;
 const WIDTH: f32 = 5.0 * 84.0 + 4.0 * 4.0 + 2.0 * 10.0;
 
 /// The tiles: id, label, icon - in OMSI's order, five to a row, fifteen to a page.
-pub(crate) const TILES: [(&str, &str, &str); 30] = [
+pub(crate) const TILES: [(&str, &str, &str); 32] = [
     ("place", "Place a vehicle", "omsi_place"),
     ("switch", "Change vehicle", "omsi_switch"),
     ("remove", "Remove vehicle", "omsi_remove"),
     ("reset", "Reset vehicle", "omsi_reset"),
-    ("map", "City map", "omsi_map"),
+    ("ai", "AI driver", "omsi_ai"),
     ("duty", "Timetable", "omsi_duty"),
     ("dest", "Destination", "omsi_dest"),
     ("repair", "Repair", "omsi_repair"),
@@ -43,8 +44,10 @@ pub(crate) const TILES: [(&str, &str, &str); 30] = [
     ("controls", "Controls", "omsi_controls"),
     ("stats", "Statistics", "omsi_stats"),
     // the second page: the game menu's lines
+    ("map", "City map", "omsi_map"),
     ("camera", "Camera", "omsi_camera"),
     ("view_editor", "Seat, view and mirrors", "omsi_view_editor"),
+    ("character", "Driver's character", "omsi_character"),
     ("vehicle", "Vehicle options...", "omsi_vehicle"),
     ("world", "World options...", "omsi_world"),
     ("options", "Options", "omsi_options"),
@@ -55,15 +58,16 @@ pub(crate) const TILES: [(&str, &str, &str); 30] = [
     ("photo", "Photo mode", "omsi_photo"),
     ("skipstop", "Skip the next stop", "omsi_skipstop"),
     ("endduty", "End the tour", "omsi_endduty"),
+    ("radio", "Radio", "omsi_radio"),
+    // the third page: the multiplayer session's
     ("players", "Player list", "omsi_players"),
     ("admin", "Administration", "omsi_admin"),
-    ("radio", "Radio", "omsi_radio"),
 ];
 
 /// The tiles that are the game menu's lines, offered only when it offers them now.
-const MENU_LINES: [&str; 16] = [
+const MENU_LINES: [&str; 17] = [
     "map", "controls", "camera", "vehicle", "world", "options", "tobus", "save", "saveslot",
-    "shot", "photo", "skipstop", "endduty", "players", "admin", "duty",
+    "shot", "photo", "skipstop", "endduty", "players", "admin", "duty", "ai",
 ];
 
 pub(crate) fn pages() -> usize {
@@ -117,6 +121,12 @@ impl TileState {
         }
         if app.player.is_none() || app.session.on_foot.is_some() || app.vr_active() {
             off.push("view_editor");
+        }
+        if super::hand_over::ai_drives(app) {
+            lit.push("ai");
+        }
+        if !crate::game_lists::character_offered() {
+            off.push("character");
         }
         TileState { off, lit }
     }
@@ -351,6 +361,7 @@ fn start(app: &mut crate::App, id: &str, mouse: bool) {
     match id {
         "dest" => super::dest_form::open(app),
         "radio" => super::radio_panel::open(app),
+        "character" => crate::game_lists::open_character(app),
         "arrows" => app.toggle_route_arrows(),
         "time" | "weather" => {
             let tab = crate::game_lists::tab_of(

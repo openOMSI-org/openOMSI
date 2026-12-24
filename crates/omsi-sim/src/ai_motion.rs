@@ -16,6 +16,7 @@ use omsi_vehicle::Vehicle;
 use std::f32::consts::FRAC_PI_2;
 
 mod loose;
+mod stand;
 mod steer;
 
 /// What kind of way the vehicle follows.

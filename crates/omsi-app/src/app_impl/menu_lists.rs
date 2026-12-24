@@ -1019,7 +1019,7 @@ impl App {
     }
 
     /// The drop-down's chosen entry is in view.
-    fn dd_reveal(&mut self) {
+    pub(crate) fn dd_reveal(&mut self) {
         let rows = self.ui.as_ref().map(|u| u.dd_rows).unwrap_or(8).max(1);
         if let Some(d) = self.menus.dropdown.as_mut() {
             if d.sel < d.top {
