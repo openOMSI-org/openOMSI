@@ -3,10 +3,21 @@ use super::*;
 pub(super) fn option_set_environment(
     app: &mut App,
     verb: &str,
-    _arg: &str,
+    arg: &str,
     v: f32,
 ) -> Option<(&'static str, String)> {
     match verb {
+        "ctrl_zone" => {
+            app.settings.ctrl_deadzone_axes = omsi_input::controllers::Zones::with(
+                &app.settings.ctrl_deadzone_axes,
+                arg,
+                (v > -0.005).then_some(v),
+            );
+            Some((
+                "ctrl_deadzone_axes",
+                app.settings.ctrl_deadzone_axes.clone(),
+            ))
+        }
         // the clock set directly: the hour or the minute (the seconds stay)
         "hour" | "minute" => {
             if app
@@ -279,9 +290,13 @@ pub(super) fn toggle_set_more(
 
 /// Sliders added after options.rs reached its size cap, read here from `option_now`'s last arm
 /// (set in `option_set_environment` above).
-pub(super) fn option_now_more(app: &App, verb: &str) -> Option<f32> {
+pub(super) fn option_now_more(app: &App, verb: &str, arg: &str) -> Option<f32> {
     let s = &app.settings;
     Some(match verb {
+        // (below nothing: no zone of its own)
+        "ctrl_zone" => omsi_input::controllers::Zones::parse(&s.ctrl_deadzone_axes)
+            .get(arg)
+            .unwrap_or(-0.01),
         "nightmap_glow" => s.nightmap_glow,
         "ai_recklessness" => s.ai_recklessness,
         "driving_motion_blur_intensity" => s.driving_motion_blur_intensity,

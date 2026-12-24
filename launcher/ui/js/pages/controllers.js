@@ -9,6 +9,7 @@ import { SettingRow, settingRow } from './settings.js';
 import { actionText, actionNamesVersion, padActions, useActionNames, useKeyCatalog, PAD_ACTION_GROUPS } from './actions.js';
 import { SetupWizard, FeedbackTest, useMoving, Meter } from './controller-setup.js';
 import { namesMatch, sameTarget, pressFor, findConnected, findDevice } from './device-match.js';
+import { zoneOf, withZone } from './dead-zones.js';
 
 export { namesMatch, findConnected };
 
@@ -32,6 +33,27 @@ const SHAPES = [
 ];
 const CURVE = 4 | 8 | 0x10;
 const DEAD_ZONE = { type: 'slider', key: 'ctrl_deadzone', label: 'Dead zone', min: 0, max: 0.3, step: 0.01, def: 0, format: (v) => `${Math.round(v * 100)} %`, store: (v) => Math.round(v * 100) / 100 };
+// each axis's own dead zone (#1344); below nothing it follows the general one
+const zoneRow = (axis, label) => ({
+  type: 'slider',
+  key: `ctrl_deadzone_axes ${axis}`,
+  label,
+  help: 'This axis\'s own dead zone; "General" follows the dead zone above',
+  min: -0.01,
+  max: 0.3,
+  step: 0.01,
+  def: -0.01,
+  format: (v) => (v < -0.005 ? t('General') : `${Math.round(v * 100)} %`),
+  get: (s) => zoneOf(s.ctrl_deadzone_axes, axis) ?? -0.01,
+  put: (v, s) => ({ ctrl_deadzone_axes: withZone(s.ctrl_deadzone_axes, axis, v < -0.005 ? null : v) }),
+});
+const AXIS_DEAD_ZONES = [
+  zoneRow('steer', 'Steering dead zone'),
+  zoneRow('throttle', 'Throttle dead zone'),
+  zoneRow('brake', 'Brake dead zone'),
+  zoneRow('clutch', 'Clutch dead zone'),
+  zoneRow('throttlebrake', 'Combined pedals dead zone'),
+];
 const HATS = 128;
 const PAD_WORDS = new Set(['Cross', 'Circle', 'Square', 'Triangle', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right', 'Right stick click', 'View', 'Share']);
 const DIRS = ['Hat {n} up', 'Hat {n} right', 'Hat {n} down', 'Hat {n} left'];
@@ -488,7 +510,7 @@ function AxesCard({ d, live, change, gamepad, setUp }) {
           </div>`;
         })}
       </div>
-      ${!gamepad && html`<div class="stack" style="gap:2px"><${SettingRow} row=${DEAD_ZONE} /><${SettingRow} row=${settingRow('pedal_throttle')} /><${SettingRow} row=${settingRow('pedal_brake')} /></div>`}
+      ${!gamepad && html`<div class="stack" style="gap:2px"><${SettingRow} row=${DEAD_ZONE} />${AXIS_DEAD_ZONES.map((row) => html`<${SettingRow} row=${row} />`)}<${SettingRow} row=${settingRow('pedal_throttle')} /><${SettingRow} row=${settingRow('pedal_brake')} /></div>`}
     </div>
   </${Card}>`;
 }

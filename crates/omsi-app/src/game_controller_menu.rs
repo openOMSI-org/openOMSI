@@ -279,6 +279,23 @@ fn pad_kind(app: &App, connected: &[crate::controllers::Connected]) -> PadKind {
 }
 
 /// The Gamepad page: which pad it is, how its stick steers and what its buttons do.
+/// An axis's own dead zone (#1344): below zero it follows the general one.
+fn zone_row(app: &App, axis: &str, name: &str) -> Option<(String, String)> {
+    crate::game_lists::slider_row(
+        app,
+        &format!("ctrl_zone {axis}"),
+        name,
+        "This axis's own dead zone; \"General\" follows the dead zone above",
+        &|v| {
+            if v < -0.005 {
+                omsi_ui::tr("General").into_owned()
+            } else {
+                format!("{:.0} %", v * 100.0)
+            }
+        },
+    )
+}
+
 fn gamepad_rows(app: &App, connected: &[crate::controllers::Connected]) -> Rows {
     let mut out: Rows = Vec::new();
     out.push(("Controller".into(), HEADING.into()));
@@ -552,6 +569,7 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Rows {
                 out.push(("Steering".into(), HEADING.into()));
                 out.extend([
                     crate::game_lists::slider_row(app, "ctrl_deadzone", "Dead zone", "Ignore movement around the centre or at pedal rest", &|v| format!("{:.0} %", v * 100.0)),
+                    zone_row(app, "steer", "Steering dead zone"),
                     crate::game_lists::switch_row(app, "arrows_switch_cams", "Arrows switch the cameras", "With a wheel, Left/Right change the interior camera as without one, instead of turning the head"),
                     crate::game_lists::switch_row(app, "arrow_look_stays", "The arrows' view stays", "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road").filter(|_| !app.settings.arrows_switch_cams),
                     crate::game_lists::switch_row(app, "ctrl_background", "Keep driving in the background", "The wheel, the pedals and the buttons go on working while another window has the focus"),
@@ -575,6 +593,10 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Rows {
                             "Pedal response",
                             &|v| format!("x{v}"),
                         ),
+                        zone_row(app, "throttle", "Throttle dead zone"),
+                        zone_row(app, "brake", "Brake dead zone"),
+                        zone_row(app, "clutch", "Clutch dead zone"),
+                        zone_row(app, "throttlebrake", "Combined pedals dead zone"),
                     ]
                     .into_iter()
                     .flatten(),
