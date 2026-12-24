@@ -498,7 +498,7 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 | --- | --- | --- |
 | Camera collisions (`camera_collision`) | outside view: objects stop the camera (the ground always does) | on |
 | Driver at the wheel (`driver`) | outside views | on |
-| Driver's character (`driver_character`) | who you are at the wheel and on foot, seen by the other players too: one of 87 of the high quality people, or the map's driver. Not on phones | the map's driver |
+| Driver's character (`driver_character`) | who you are at the wheel and on foot, seen by the other players too: one of 58 of the high quality people, or the map's driver. Not on phones | the map's driver |
 | Head tracking (`head_tracking`) | TrackIR / opentrack, natively | off |
 | Head tracking with (`head_tracking_source`) | Automatic, Tobii eye tracker, opentrack (UDP 4242) | Automatic |
 | Look further at the screen's edges (`tobii_edges`) | Tobii | off |
@@ -583,15 +583,15 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 [Microsoft Rocketbox avatars](https://github.com/microsoft/Microsoft-Rocketbox) with living faces:
 they blink, look about, smile when they pay and move their lips. It is drawn on your computer
 only; where people go, sit and pay does not change, and in multiplayer the others see their own
-people. The avatars are downloaded once (about 310 MB, into `~/.openomsi/avatars`); until then
+people. The avatars are downloaded once (about 250 MB, into `~/.openomsi/avatars`); until then
 the people stay the content's own.
 
 **Passengers with luggage and mobility aids** gives some people a bag, a backpack, a briefcase or
 a suitcase, and a few a cane, a rollator, a pram or a wheelchair, in several colours. They walk
 slower; a pram or a wheelchair rides in a standing place by a door, and a wheelchair waits for
-the next bus when there is none (the SD200 double-deckers have none). The models come from the
-props pack in `~/.openomsi/props` ([credits](../tools/props/README.md#credits)); without it they
-are drawn with simple shapes.
+the next bus when there is none (the SD200 double-deckers have none). There are
+three models of each in the game; more of them, or others in their place, go into
+`~/.openomsi/props` ([how to make them](MODDING.md#passenger-prop-models)).
 
 ### Traffic
 

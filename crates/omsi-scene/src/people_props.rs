@@ -1,11 +1,10 @@
-//! What people carry and move with, as drawn (`omsi_sim::human::carried`). Each piece is a
-//! model of the props folder (`<piece>.glb` and its drop-in variants
-//! `<piece>__<variant>.glb`, already in the piece's frame, see `carried::mesh::build`),
-//! else made from tubes, boxes and rings - one mesh per variant for everybody, the
-//! variant chosen by the person's id, one instance per person, kept for the next person
-//! with the same variant when somebody goes.
+//! What people carry and move with, as drawn (`omsi_sim::human::carried`). Each piece is one
+//! of its models (the game's own and those of the props folder, already in the piece's
+//! frame, see `carried::mesh::build`), else made from tubes, boxes and rings - one mesh per
+//! variant for everybody, the variant chosen by the person's id, one instance per person
+//! and one per wheel, kept for the next person with the same variant when somebody goes.
 
-use glam::Mat4;
+use glam::{Mat4, Vec3};
 use omsi_render::{AlphaMode, MaterialId, MeshId, Renderer, Scene};
 use omsi_sim::human::carried::{
     self, Backs, PIECES, Piece, mesh, mix, piece_on_floor, pieces, variant_index,
@@ -15,13 +14,33 @@ use omsi_sim::view_events::PersonFrame;
 
 pub use carried::{back_of, in_wheelchair, needs_back, pose};
 
+/// A piece of somebody's: the instances of its body and of its wheels, each with its axle.
+struct Drawn {
+    body: usize,
+    wheels: Vec<(Vec3, usize)>,
+}
+
+impl Drawn {
+    fn all(&self) -> impl Iterator<Item = usize> + '_ {
+        std::iter::once(self.body).chain(self.wheels.iter().map(|w| w.1))
+    }
+}
+
+/// One of a piece's models: its body, its wheels, and its sets of materials (one a colour)
+/// when it comes from a model file.
+struct Variant {
+    mesh: MeshId,
+    wheels: Vec<(Vec3, MeshId)>,
+    sets: Option<Vec<Vec<MaterialId>>>,
+}
+
 /// One person's pieces as drawn.
 #[derive(Default)]
 pub struct Worn {
     /// What the instances below were taken for.
     carry: Carry,
     /// The pieces' instances, with the variant each was taken for.
-    inst: [Option<(Piece, usize, usize)>; 2],
+    inst: [Option<(Piece, usize, Drawn)>; 2],
     pub pose: carried::Pose,
     /// Visibility as last given to the renderer.
     shown: [bool; 2],
@@ -31,16 +50,15 @@ pub struct Worn {
 /// gone, kept for the next.
 pub struct Kit {
     /// Each piece's variants - the base model, then the drop-ins by name, or the one
-    /// made-up shape where the props folder has none - each with its own sets of
-    /// materials (one a colour) when it comes from a model file. Loaded once, when the
-    /// piece is first drawn, and shared by everybody with that variant.
-    meshes: [Option<Vec<(MeshId, Option<Vec<Vec<MaterialId>>>)>>; PIECES],
+    /// made-up shape where no model of it can be read. Loaded once, when the piece is
+    /// first drawn, and shared by everybody with that variant.
+    meshes: [Option<Vec<Variant>>; PIECES],
     /// The colours of bags and fabrics, then the dark trims, the metal and the tyres.
     colours: Vec<MaterialId>,
     trims: Vec<MaterialId>,
     /// Instances of people gone, by piece and variant: a spare is only handed to a
     /// person whose id picks that same variant.
-    spare: [Vec<Vec<usize>>; PIECES],
+    spare: [Vec<Vec<Drawn>>; PIECES],
     /// Where the backs of the figures are (see `back_of`).
     pub backs: Backs,
 }
@@ -89,17 +107,17 @@ impl Kit {
         scene: &mut Scene,
         piece: Piece,
         id: u32,
-    ) -> (usize, usize) {
+    ) -> (usize, Drawn) {
         if self.meshes[piece as usize].is_none() {
-            let models = load_models(renderer, scene, piece);
-            self.meshes[piece as usize] = Some(if models.is_empty() {
-                vec![(renderer.add_mesh(scene, &mesh::build(piece)), None)]
-            } else {
-                models
-                    .into_iter()
-                    .map(|(m, sets)| (m, Some(sets)))
-                    .collect()
-            });
+            let mut models = load_models(renderer, scene, piece);
+            if models.is_empty() {
+                models.push(Variant {
+                    mesh: renderer.add_mesh(scene, &mesh::build(piece)),
+                    wheels: Vec::new(),
+                    sets: None,
+                });
+            }
+            self.meshes[piece as usize] = Some(models);
         }
         let variants = self.meshes[piece as usize].as_ref().unwrap();
         let variant = variant_index(id, piece, variants.len());
@@ -107,10 +125,11 @@ impl Kit {
         if spare.len() < variants.len() {
             spare.resize_with(variants.len(), Vec::new);
         }
-        if let Some(inst) = spare[variant].pop() {
-            return (variant, inst);
+        if let Some(drawn) = spare[variant].pop() {
+            return (variant, drawn);
         }
-        let (mesh, own) = variants[variant].clone();
+        let Variant { mesh, wheels, sets } = &variants[variant];
+        let (mesh, wheels, own) = (*mesh, wheels.clone(), sets.clone());
         self.materials(renderer, scene);
         let pick = |n: usize| (mix(id, piece as u64 + 11) % n as u64) as usize;
         let mats = own
@@ -121,21 +140,30 @@ impl Kit {
                     .chain(self.trims.iter().copied())
                     .collect()
             });
-        let inst = renderer.add_instance(scene, mesh, glam::DVec3::ZERO, Mat4::IDENTITY, mats);
+        // (the wheels are left out where the whole piece is, not before it)
         let radius = if piece_on_floor(piece) { 0.9 } else { 0.4 };
-        renderer.set_object_culling(scene, inst, radius, 1.0, false);
-        (variant, inst)
+        let mut add = |mesh| {
+            let mats = mats.clone();
+            let i = renderer.add_instance(scene, mesh, glam::DVec3::ZERO, Mat4::IDENTITY, mats);
+            renderer.set_object_culling(scene, i, radius, 1.0, false);
+            i
+        };
+        let drawn = Drawn {
+            body: add(mesh),
+            wheels: wheels.into_iter().map(|(axle, m)| (axle, add(m))).collect(),
+        };
+        (variant, drawn)
     }
 
     /// Somebody has gone: their pieces hidden (`hidden`) and kept for the next person.
     pub fn give_back(&mut self, worn: &mut Worn, hidden: &mut Vec<usize>) {
-        for (piece, variant, inst) in worn.inst.iter_mut().filter_map(Option::take) {
-            hidden.push(inst);
+        for (piece, variant, drawn) in worn.inst.iter_mut().filter_map(Option::take) {
+            hidden.extend(drawn.all());
             let spare = &mut self.spare[piece as usize];
             if spare.len() <= variant {
                 spare.resize_with(variant + 1, Vec::new);
             }
-            spare[variant].push(inst);
+            spare[variant].push(drawn);
         }
         worn.carry = Carry::None;
         worn.shown = [false; 2];
@@ -171,33 +199,38 @@ impl Kit {
                 if !show {
                     continue;
                 }
-                let (variant, inst) = self.take(renderer, scene, piece, p.id);
-                hidden.retain(|h| *h != inst);
-                worn.inst[k] = Some((piece, variant, inst));
+                let (variant, drawn) = self.take(renderer, scene, piece, p.id);
+                hidden.retain(|h| drawn.all().all(|i| i != *h));
+                worn.inst[k] = Some((piece, variant, drawn));
                 worn.shown[k] = false;
             }
-            let Some((_, _, inst)) = worn.inst[k] else {
+            let Some((_, _, drawn)) = &worn.inst[k] else {
                 continue;
             };
             if show {
-                renderer.set_transform(scene, inst, at, xf * worn.pose.local[k]);
-                renderer.set_interior(scene, inst, interior);
+                let place = xf * worn.pose.local[k];
+                renderer.set_transform(scene, drawn.body, at, place);
+                for (axle, wheel) in &drawn.wheels {
+                    let turned = worn.pose.rolled.wheel(*axle);
+                    renderer.set_transform(scene, *wheel, at, place * turned);
+                }
+                for inst in drawn.all() {
+                    renderer.set_interior(scene, inst, interior);
+                }
             }
             if show != worn.shown[k] {
-                renderer.set_params(scene, inst, &[], show, &[]);
+                for inst in drawn.all() {
+                    renderer.set_params(scene, inst, &[], show, &[]);
+                }
                 worn.shown[k] = show;
             }
         }
     }
 }
 
-/// `piece`'s models from the props folder - the base model and its drop-in variants,
-/// each with a set of materials for each of its colours: none there, the piece is made.
-fn load_models(
-    renderer: &Renderer,
-    scene: &mut Scene,
-    piece: Piece,
-) -> Vec<(MeshId, Vec<Vec<MaterialId>>)> {
+/// `piece`'s models - the base model and its variants, each with a set of materials for each
+/// of its colours: none could be read, the piece is made.
+fn load_models(renderer: &Renderer, scene: &mut Scene, piece: Piece) -> Vec<Variant> {
     carried::model::load(piece)
         .into_iter()
         .map(|m| {
@@ -235,7 +268,15 @@ fn load_models(
             if sets.is_empty() {
                 sets.push(base);
             }
-            (renderer.add_mesh(scene, &m.mesh), sets)
+            Variant {
+                mesh: renderer.add_mesh(scene, &m.mesh),
+                wheels: m
+                    .wheels
+                    .iter()
+                    .map(|(axle, w)| (*axle, renderer.add_mesh(scene, w)))
+                    .collect(),
+                sets: Some(sets),
+            }
         })
         .collect()
 }

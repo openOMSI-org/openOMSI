@@ -4687,8 +4687,8 @@ _version: 2
   en: "Original"
 "High quality (improved)":
   en: "High quality (improved)"
-"High quality draws the people with the Microsoft Rocketbox avatars and their living faces, on this computer only: servers and other players keep their own. They are downloaded once (about 310 MB).":
-  en: "High quality draws the people with the Microsoft Rocketbox avatars and their living faces, on this computer only: servers and other players keep their own. They are downloaded once (about 310 MB)."
+"High quality draws the people with the Microsoft Rocketbox avatars and their living faces, on this computer only: servers and other players keep their own. They are downloaded once (about 250 MB).":
+  en: "High quality draws the people with the Microsoft Rocketbox avatars and their living faces, on this computer only: servers and other players keep their own. They are downloaded once (about 250 MB)."
 "Units":
   en: "Units"
 "Speeds, distances and temperatures in the game's own texts":
@@ -10016,10 +10016,10 @@ _version: 2
   en: "Driver's character"
 "The map's driver":
   en: "The map's driver"
-"Who you are at the wheel and on foot, for the other players too. Always one of the high quality people, whatever the passengers are drawn as; they are downloaded once (about 310 MB)":
-  en: "Who you are at the wheel and on foot, for the other players too. Always one of the high quality people, whatever the passengers are drawn as; they are downloaded once (about 310 MB)"
-"Downloading the characters (about 310 MB): yours appears when they are here":
-  en: "Downloading the characters (about 310 MB): yours appears when they are here"
+"Who you are at the wheel and on foot, for the other players too. Always one of the high quality people, whatever the passengers are drawn as; they are downloaded once (about 250 MB)":
+  en: "Who you are at the wheel and on foot, for the other players too. Always one of the high quality people, whatever the passengers are drawn as; they are downloaded once (about 250 MB)"
+"Downloading the characters (about 250 MB): yours appears when they are here":
+  en: "Downloading the characters (about 250 MB): yours appears when they are here"
 "Man":
   en: "Man"
 "Woman":
@@ -10028,8 +10028,6 @@ _version: 2
   en: "Businessman"
 "Businesswoman":
   en: "Businesswoman"
-"Pilot":
-  en: "Pilot"
 "Police officer":
   en: "Police officer"
 "Security guard":
@@ -10046,8 +10044,6 @@ _version: 2
   en: "Gardener"
 "Lumberjack":
   en: "Lumberjack"
-"Chef":
-  en: "Chef"
 "AI driver":
   en: "AI driver"
 "Give the bus to the AI":

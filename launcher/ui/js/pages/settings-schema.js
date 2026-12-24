@@ -332,7 +332,7 @@ const camera = {
         { type: 'toggle', key: 'camera_collision', label: 'Camera collisions (outside view)' },
         { type: 'toggle', key: 'driver', label: 'Driver at the wheel (outside views)' },
         // (drawn from the same avatars as "High quality" character models, whatever those are set to)
-        { type: 'custom', id: 'driver_character', key: 'driver_character', label: "Driver's character", help: 'Who you are at the wheel and on foot, for the other players too. Always one of the high quality people, whatever the passengers are drawn as; they are downloaded once (about 310 MB)' },
+        { type: 'custom', id: 'driver_character', key: 'driver_character', label: "Driver's character", help: 'Who you are at the wheel and on foot, for the other players too. Always one of the high quality people, whatever the passengers are drawn as; they are downloaded once (about 250 MB)' },
         { type: 'section', title: 'Head tracking' },
         { type: 'toggle', key: 'head_tracking', label: 'Head tracking (native TrackIR / OpenTrack)' },
         // (a Tobii eye tracker read natively, Windows only; "Automatic" takes opentrack while it sends)
@@ -458,8 +458,8 @@ const gameplay = {
         { type: 'select', key: 'pax_free_drive', label: 'Stops fill up in free drive', options: [['auto', 'Auto'], ['on', 'Always'], ['off', 'Only for due trips']] },
         { type: 'select', key: 'standing_chance', label: 'Standing passengers', options: [['0', 'Never'], ['5', '5%'], ['10', '10%'], ['25', '25%'], ['50', '50%'], ['100', 'Always']] },
         { type: 'select', key: 'passenger_animation', label: 'Passenger animations', options: [['original', 'Original OMSI'], ['enhanced', 'Natural (procedural)']] },
-        // (drawn on this computer only; the avatars are downloaded once, about 310 MB)
-        { type: 'select', key: 'character_models', label: 'Character models', options: [['original', 'Original'], ['improved', 'High quality (improved)']], help: 'High quality draws the people with the Microsoft Rocketbox avatars and their living faces, on this computer only: servers and other players keep their own. They are downloaded once (about 310 MB).' },
+        // (drawn on this computer only; the avatars are downloaded once, about 250 MB)
+        { type: 'select', key: 'character_models', label: 'Character models', options: [['original', 'Original'], ['improved', 'High quality (improved)']], help: 'High quality draws the people with the Microsoft Rocketbox avatars and their living faces, on this computer only: servers and other players keep their own. They are downloaded once (about 250 MB).' },
         { type: 'toggle', key: 'exact_fare', label: 'Passengers pay the exact fare' },
         { type: 'toggle', key: 'pax_bad_driving', label: 'Passengers react to bad driving' },
         { type: 'toggle', key: 'pax_need_sign', label: 'Passengers board by the destination sign only', help: 'They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line\'s passengers while its sign is not set' },

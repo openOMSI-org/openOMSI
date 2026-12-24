@@ -1,10 +1,12 @@
-//! A piece's models from the props folder, when there are any: the base model
-//! `<piece>.glb` and every drop-in variant `<piece>__<variant>.glb` beside it (for
-//! example `wheelchair__esportiva.glb`), found by scanning the folder once, when the
-//! view is made (`discover`). No JSON edit is needed for a variant to join the piece's
-//! rotation; `props.json` still declares, per piece, the materials that take a colour
-//! (`tint`) and the colours (`colours`), and may declare the same for one variant under
-//! its file stem (`"wheelchair__esportiva"`), which then wins over the piece's entry.
+//! A piece's models: the base model `<piece>.glb` and its variants
+//! `<piece>__<variant>.glb` (for example `wheelchair__esportiva.glb`). The game has its
+//! own (`assets/props`, in `built_in`); those of the props folder join them, and one of
+//! the same name takes its place. The folder is scanned once, when the view is made
+//! (`discover`). No JSON edit is needed for a variant to join the piece's rotation;
+//! `props.json` declares, per piece, the materials that take a colour (`tint`) and the
+//! colours (`colours`), and may declare the same for one variant under its file stem
+//! (`"wheelchair__esportiva"`), which then wins over the piece's entry; what the folder's
+//! does not declare is as in the game's own.
 //! Height, anchor and facing are not declared at run time: a model is already in its
 //! piece's frame and at its real size when it is dropped in (docs/MODDING.md,
 //! "Passenger prop models"). A file that does not parse, names no known piece or has
@@ -13,11 +15,17 @@
 
 use super::{PIECES, Piece};
 use omsi_geometry::MeshData;
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+mod built_in;
+
 pub struct Model {
+    /// The model but for its wheels.
     pub mesh: MeshData,
+    /// Its wheels, each about its axle, and where that is (see `wheels`).
+    pub wheels: Vec<(glam::Vec3, MeshData)>,
     /// Each material's texture file (none: plain) and colour.
     pub materials: Vec<(Option<PathBuf>, [f32; 4])>,
     /// The materials that take a colour, and the colours.
@@ -25,16 +33,16 @@ pub struct Model {
     pub colours: Vec<[f32; 3]>,
 }
 
-/// The props folder as found once: where it is, each piece's model files (the base
-/// model first, then the variants by file name, so every computer with the same pack
-/// numbers them alike) and `props.json` as read.
+/// The models there are, as found once: where the props folder is, each piece's model
+/// files by name (the base model first, then the variants by file name, so every computer
+/// with the same models numbers them alike) and the folder's `props.json` as read.
 struct Pack {
-    dir: PathBuf,
-    files: [Vec<PathBuf>; PIECES],
+    dir: Option<PathBuf>,
+    files: [Vec<String>; PIECES],
     json: Option<serde_json::Value>,
 }
 
-static PACK: OnceLock<Option<Pack>> = OnceLock::new();
+static PACK: OnceLock<Pack> = OnceLock::new();
 
 /// Scan the props folder, once: the drop-in variants in it join their pieces'
 /// rotation from the start, and a file dropped in later is picked up at the next
@@ -44,33 +52,35 @@ pub fn discover() {
     let _ = pack();
 }
 
-fn pack() -> Option<&'static Pack> {
-    PACK.get_or_init(|| {
-        let dir = props_dir()?;
-        let names: Vec<String> = std::fs::read_dir(&dir)
-            .ok()?
-            .flatten()
-            .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))
-            .filter_map(|e| e.file_name().into_string().ok())
-            .collect();
-        let (found, ignored) = discover_in(names.iter().map(String::as_str));
-        for name in ignored {
-            log::warn!(
-                "props: {}: not a known piece's model (<piece>.glb or \
-                 <piece>__<variant>.glb); ignored",
-                dir.join(name).display()
-            );
-        }
-        let json = std::fs::read_to_string(dir.join("props.json"))
-            .ok()
-            .and_then(|t| serde_json::from_str(&t).ok());
-        Some(Pack {
-            files: found.map(|names| names.into_iter().map(|n| dir.join(n)).collect()),
-            dir,
-            json,
-        })
-    })
-    .as_ref()
+fn pack() -> &'static Pack {
+    PACK.get_or_init(|| scan(props_dir()))
+}
+
+fn scan(dir: Option<PathBuf>) -> Pack {
+    let entries = dir.as_ref().and_then(|d| std::fs::read_dir(d).ok());
+    let names: Vec<String> = entries
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))
+        .filter_map(|e| e.file_name().into_string().ok())
+        .collect();
+    // (the game's own come after the folder's: of two with one name the folder's counts)
+    let own = built_in::MODELS
+        .iter()
+        .map(|m| m.0)
+        .filter(|own| !names.iter().any(|n| n.eq_ignore_ascii_case(own)));
+    let (files, ignored) = discover_in(names.iter().map(String::as_str).chain(own));
+    let json = dir
+        .as_ref()
+        .and_then(|d| std::fs::read_to_string(d.join("props.json")).ok())
+        .and_then(|t| serde_json::from_str(&t).ok());
+    for name in ignored {
+        log::warn!(
+            "props: {name}: not a known piece's model (<piece>.glb or <piece>__<variant>.glb); ignored"
+        );
+    }
+    Pack { dir, files, json }
 }
 
 /// The folder of the pieces' models: `OMSI_PROPS_DIR`, else `props` in the user's folder.
@@ -128,33 +138,32 @@ fn discover_in<'a>(names: impl Iterator<Item = &'a str>) -> ([Vec<String>; PIECE
     (files, ignored)
 }
 
-/// Every model of `piece` in the props folder, base first: empty where the folder or
-/// the piece is missing, or where every file of it failed to parse (each warned
-/// about and left out, the rest still rotate). Called once a piece; the caller keeps
-/// the geometry and shares it among everybody drawn with that variant.
+/// Every model of `piece`, base first: empty only where every file of it failed to parse
+/// (each warned about and left out, the rest still rotate). Called once a piece; the
+/// caller keeps the geometry and shares it among everybody drawn with that variant.
 pub fn load(piece: Piece) -> Vec<Model> {
-    let Some(pack) = pack() else {
-        return Vec::new();
-    };
-    load_from(
-        &pack.dir,
-        &pack.files[piece as usize],
-        pack.json.as_ref(),
-        piece,
-    )
+    load_from(pack(), piece)
 }
 
-fn load_from(
-    dir: &Path,
-    files: &[PathBuf],
-    json: Option<&serde_json::Value>,
-    piece: Piece,
-) -> Vec<Model> {
-    files
+/// The model file `name`: the props folder's, else the game's own.
+fn read(dir: Option<&Path>, name: &str) -> Option<Cow<'static, [u8]>> {
+    if let Some(bytes) = dir.and_then(|d| std::fs::read(d.join(name)).ok()) {
+        return Some(bytes.into());
+    }
+    let own = built_in::MODELS.iter().find(|m| m.0 == name)?;
+    Some(own.1.into())
+}
+
+fn load_from(pack: &Pack, piece: Piece) -> Vec<Model> {
+    static OWN: OnceLock<serde_json::Value> = OnceLock::new();
+    let own = OWN.get_or_init(|| serde_json::from_str(built_in::COLOURS).unwrap_or_default());
+    let dir = pack.dir.as_deref();
+    pack.files[piece as usize]
         .iter()
-        .filter_map(|path| {
-            let bytes = std::fs::read(path).ok()?;
-            let model = match omsi_o3d::parse_mesh(&bytes, path) {
+        .filter_map(|name| {
+            let bytes = read(dir, name)?;
+            let path = dir.unwrap_or(Path::new("")).join(name);
+            let model = match omsi_o3d::parse_mesh(&bytes, &path) {
                 Ok(m) => m,
                 Err(e) => {
                     log::warn!("props: {}: {e}; ignored", path.display());
@@ -166,19 +175,21 @@ fn load_from(
                 .iter()
                 .map(|m| {
                     (
-                        (!m.texture.is_empty()).then(|| dir.join(&m.texture)),
+                        (!m.texture.is_empty()).then(|| path.with_file_name(&m.texture)),
                         m.diffuse,
                     )
                 })
                 .collect();
-            let stem = path
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .unwrap_or_default()
-                .to_ascii_lowercase();
-            let (tint, colours) = palette(json, piece.name(), &stem);
+            let stem = name[..name.len() - ".glb".len()].to_ascii_lowercase();
+            let jsons: Vec<_> = pack.json.iter().chain([own]).collect();
+            let (tint, colours) = palette(&jsons, piece.name(), &stem);
+            let (body, wheels) = super::wheels::cut(model);
             Some(Model {
-                mesh: omsi_geometry::mesh_from_o3d(&model),
+                mesh: omsi_geometry::mesh_from_o3d(&body),
+                wheels: wheels
+                    .iter()
+                    .map(|(axle, m)| (*axle, omsi_geometry::mesh_from_o3d(m)))
+                    .collect(),
                 materials,
                 tint,
                 colours,
@@ -187,20 +198,16 @@ fn load_from(
         .collect()
 }
 
-/// The materials of a model that take a colour and its colours, from `props.json`:
-/// the variant's own entry (`stem`, e.g. `wheelchair__esportiva`) where it declares
-/// them, else the piece's. A pack from before variants declares only the piece's,
-/// which then serves the base model and every variant alike.
-fn palette(
-    json: Option<&serde_json::Value>,
-    piece: &str,
-    stem: &str,
-) -> (Vec<usize>, Vec<[f32; 3]>) {
-    let entry = |key: &str| json.and_then(|j| j.get(key));
+/// The materials of a model that take a colour and its colours, from the first of the
+/// `props.json` that declares them: the variant's own entry (`stem`, e.g.
+/// `wheelchair__esportiva`), else the piece's. A pack from before variants declares only
+/// the piece's, which then serves the base model and every variant alike.
+fn palette(jsons: &[&serde_json::Value], piece: &str, stem: &str) -> (Vec<usize>, Vec<[f32; 3]>) {
     let field = |name: &str| {
-        entry(stem)
-            .and_then(|e| e.get(name))
-            .or_else(|| entry(piece).and_then(|e| e.get(name)))
+        jsons
+            .iter()
+            .flat_map(|j| [j.get(stem), j.get(piece)])
+            .find_map(|e| e?.get(name))
     };
     let tint = field("tint")
         .and_then(|v| v.as_array())
@@ -314,17 +321,21 @@ mod tests {
             "pram": {"tint": [5], "colours": [[0.0, 0.0, 1.0]]}
         });
         // the variant's entry wins over the piece's...
-        let (tint, colours) = palette(Some(&json), "wheelchair", "wheelchair__esportiva");
+        let (tint, colours) = palette(&[&json], "wheelchair", "wheelchair__esportiva");
         assert_eq!(tint, [0, 2]);
         assert_eq!(colours, [[0.0, 1.0, 0.0]]);
         // ...the base model and an undeclared variant take the piece's...
         for stem in ["wheelchair", "wheelchair__dobravel"] {
-            let (tint, colours) = palette(Some(&json), "wheelchair", stem);
+            let (tint, colours) = palette(&[&json], "wheelchair", stem);
             assert_eq!(tint, [1], "{stem}");
             assert_eq!(colours, [[1.0, 0.0, 0.0]], "{stem}");
         }
-        // ...and no props.json at all is no colours, as before
-        assert_eq!(palette(None, "pram", "pram"), (Vec::new(), Vec::new()));
+        // ...what a folder's props.json does not say is as in the next one, the game's...
+        let folder = serde_json::json!({"pram": {"colours": [[1.0, 1.0, 1.0]]}});
+        let both = palette(&[&folder, &json], "pram", "pram");
+        assert_eq!(both, (vec![5], vec![[1.0, 1.0, 1.0]]));
+        // ...and no props.json at all is no colours
+        assert_eq!(palette(&[], "pram", "pram"), (Vec::new(), Vec::new()));
     }
 
     /// A one-triangle glTF (its buffer as a data URI), as a `.glb` file holding it:
@@ -355,28 +366,82 @@ mod tests {
         std::fs::write(dir.join("wheelchair.glb"), triangle()).unwrap();
         std::fs::write(dir.join("wheelchair__quebrada.glb"), b"not a model").unwrap();
         std::fs::write(dir.join("wheelchair__esportiva.glb"), triangle()).unwrap();
-        let names: Vec<String> = std::fs::read_dir(&dir)
-            .unwrap()
-            .flatten()
-            .filter_map(|e| e.file_name().into_string().ok())
-            .collect();
-        let (files, ignored) = discover_in(names.iter().map(String::as_str));
-        assert!(ignored.is_empty());
-        let paths: Vec<PathBuf> = files[Piece::Wheelchair as usize]
-            .iter()
-            .map(|n| dir.join(n))
-            .collect();
-        let json: serde_json::Value =
-            serde_json::json!({"wheelchair": {"tint": [0], "colours": [[1.0, 0.0, 0.0]]}});
-        let models = load_from(&dir, &paths, Some(&json), Piece::Wheelchair);
-        // the broken file is warned about and skipped, no crash; the base model
-        // and the good variant load, in that order, with the piece's colours
-        assert_eq!(models.len(), 2);
-        assert!(models.iter().all(|m| !m.mesh.indices.is_empty()));
+        std::fs::write(
+            dir.join("props.json"),
+            r#"{"wheelchair": {"tint": [0], "colours": [[1.0, 0.0, 0.0]]}}"#,
+        )
+        .unwrap();
+        let pack = scan(Some(dir.clone()));
+        // the folder's join the game's own, those of the same name in their place
+        assert_eq!(
+            pack.files[Piece::Wheelchair as usize],
+            [
+                "wheelchair.glb",
+                "wheelchair__dobravel.glb",
+                "wheelchair__esportiva.glb",
+                "wheelchair__quebrada.glb"
+            ]
+        );
+        // the broken file is warned about and skipped, no crash; the others load, in that
+        // order, with the piece's colours
+        let models = load_from(&pack, Piece::Wheelchair);
+        let triangles: Vec<usize> = models.iter().map(|m| m.mesh.indices.len() / 3).collect();
+        assert_eq!(triangles.len(), 3);
+        assert!(triangles[0] == 1 && triangles[1] > 1000 && triangles[2] == 1);
         assert!(models.iter().all(|m| m.tint == [0]));
-        // a piece whose only file is broken loads nothing: the made-up shape
-        let broken = [dir.join("wheelchair__quebrada.glb")];
-        assert!(load_from(&dir, &broken, None, Piece::Wheelchair).is_empty());
+        assert!(models.iter().all(|m| m.colours == [[1.0, 0.0, 0.0]]));
+        // a piece the folder has nothing of is the game's own
+        assert_eq!(load_from(&pack, Piece::Cane).len(), 3);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The game's own models: three of every piece, at the size and in the frame the hands
+    /// and the floor expect (docs/MODDING.md), their first material the one that is coloured.
+    #[test]
+    fn the_games_own_models_fit_their_pieces() {
+        let pack = scan(None);
+        for piece in Piece::ALL {
+            let models = load_from(&pack, piece);
+            assert_eq!(models.len(), 3, "{piece:?}");
+            let (low, high) = match piece {
+                Piece::Wheelchair => (0.0, 0.92),
+                Piece::Pram => (0.0, 1.03),
+                Piece::Rollator => (0.0, 0.89),
+                Piece::Suitcase => (0.0, 0.96),
+                Piece::Backpack => (-0.30, 0.15),
+                Piece::Cane => (-0.88, 0.02),
+                Piece::Briefcase => (-0.34, 0.0),
+                Piece::Handbag | Piece::ShoppingBag => (-0.42, 0.0),
+            };
+            for (m, name) in models.iter().zip(&pack.files[piece as usize]) {
+                let on_axles = m
+                    .wheels
+                    .iter()
+                    .flat_map(|(axle, w)| w.positions.iter().map(|p| *p + *axle));
+                let all: Vec<_> = m.mesh.positions.iter().copied().chain(on_axles).collect();
+                let z = || all.iter().map(|p| p.z);
+                let (bottom, top) = (z().fold(9.0, f32::min), z().fold(-9.0, f32::max));
+                assert!((bottom - low).abs() < 0.02, "{name}: bottom at {bottom}");
+                assert!((top - high).abs() < 0.02, "{name}: top at {top}");
+                assert_eq!(m.tint, [0], "{name}");
+                // (every wheel stands on the floor and is round about its axle)
+                for (axle, w) in &m.wheels {
+                    let r = |p: &glam::Vec3| p.y.hypot(p.z);
+                    let reach = w.positions.iter().map(r).fold(0.0, f32::max);
+                    assert!((reach - axle.z).abs() < 0.02, "{name}: {axle} {reach}");
+                }
+                let wheels = match (piece, name.contains("tres-rodas")) {
+                    (Piece::Rollator, true) => 3,
+                    (Piece::Wheelchair | Piece::Pram | Piece::Rollator, _) => 4,
+                    (Piece::Suitcase, _) if name.contains("vintage") => 2,
+                    _ => 0,
+                };
+                assert_eq!(m.wheels.len(), wheels, "{name}");
+                assert!(
+                    m.colours.len() > 3 && m.mesh.indices.len() < 3 * 9000,
+                    "{name}"
+                );
+            }
+        }
     }
 }

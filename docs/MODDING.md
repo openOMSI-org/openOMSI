@@ -977,13 +977,13 @@ claims a bay or forces a lift on another player's bus.
 ### Passenger prop models
 
 What passengers carry - bags, a backpack, a briefcase, a suitcase, a cane, a
-rollator, a pram, a wheelchair - is drawn from models in the props folder,
-`~/.openomsi/props` (or the folder `OMSI_PROPS_DIR` names): `<piece>.glb` is a
-piece's base model and `props.json` beside it declares, per piece, the materials
-that take a colour (`tint`) and the colours drawn among (`colours`, linear RGB).
-A piece with no model there is drawn with simple shapes, and with no folder at
-all everything is - the models are purely how it looks, never how anybody
-behaves.
+rollator, a pram, a wheelchair - is drawn from models. The game has three of
+each in it (`assets/props` of the source). Your own go into the props folder,
+`~/.openomsi/props` (or the folder `OMSI_PROPS_DIR` names): they join the game's,
+and one with the same name takes its place. `<piece>.glb` is a piece's base model
+and `props.json` beside it declares, per piece, the materials that take a colour
+(`tint`) and the colours drawn among (`colours`, linear RGB). The models are purely
+how it looks, never how anybody behaves.
 
 Extra models of a piece are drop-in variants: no JSON edit, no registration.
 To add one, in three steps:
@@ -991,21 +991,21 @@ To add one, in three steps:
 1. Make the model a `.glb` in metres, at its real size, already in the piece's
    frame (the table below): the game does not rescale, turn or re-anchor it.
    In glTF coordinates (y up) the piece faces -z; the game reads that as
-   x right, y forward, z up. Keep it light - the stock pack's pieces are
-   600 to 3000 triangles, textures at most 512 px, embedded or beside the file.
+   x right, y forward, z up. Keep it light - the game's own are
+   600 to 8500 triangles, textures at most 512 px, embedded or beside the file.
 2. Name it `<piece>__<variant>.glb` - the piece's name, two underscores, then
    any variant name: `wheelchair__esportiva.glb`, `pram__gemeo.glb`,
    `backpack__couro.glb`. The pieces are `handbag`, `shoppingbag`, `briefcase`,
    `backpack`, `suitcase`, `cane`, `rollator`, `pram` and `wheelchair`.
 3. Drop it into the props folder and start the game. The folder is scanned
-   once at the start; the variant joins the piece's rotation beside the base
-   model (a variant without a base model rotates alone), each person getting
-   the variant their id picks - the same person, the same variant, on every
-   computer in a LAN game with the same pack.
+   once at the start; the variant joins the piece's rotation beside the game's
+   own, each person getting the variant their id picks - the same person, the
+   same variant, on every computer in a LAN game with the same models.
 
-For example, `~/.openomsi/props/wheelchair__esportiva.glb` beside the pack's
-`wheelchair.glb` makes some wheelchair users ride the sports chair and the
-rest the base one, from the next start, with nothing else changed.
+For example, with `~/.openomsi/props/wheelchair__motorizada.glb` one wheelchair
+user in four has that chair and the rest the game's three, from the next start,
+with nothing else changed; named `wheelchair__esportiva.glb` it would take the
+place of the game's sports chair.
 
 | Piece | Height (m) | Anchor: where the origin is, and which way it faces |
 | --- | ---: | --- |
@@ -1022,7 +1022,8 @@ rest the base one, from the next start, with nothing else changed.
 Height, anchor and facing are the model's own, as in the table - `props.json`
 declares only colours at run time. A variant takes its piece's `tint` and
 `colours` unless `props.json` declares its own under its file stem, which then
-wins:
+wins; what your `props.json` does not declare is as in the game's own, which colour
+the first material of the file:
 
 ```json
 {
@@ -1033,10 +1034,14 @@ wins:
 
 A file that does not parse, names no known piece (`skateboard.glb`) or has an
 empty variant (`wheelchair__.glb`) is warned about in the log and ignored; the
-rest of the pack, and the made-up shapes for pieces without a model, carry on
-as before. An old pack with only the base models needs no change. Mind the
-licence of a model you pass on, and credit its author beside it, as the stock
-pack does in its `CREDITS.txt`.
+rest carry on as before. An old pack with only the base models needs no change.
+
+Wheels turn if they are nodes of their own: a node whose name begins with `wheel_` or
+`handrim_`, its origin on the axle, which lies along the glTF x axis as far above the floor
+as the wheel's radius. The game's `wheelchair.glb` is an example (`wheel_left_1`,
+`handrim_left`, ...). Without such nodes the model is drawn in one piece.
+
+Mind the licence of a model you pass on, and credit its author beside it.
 
 ## Blind spot sensors: what the traffic sees
 

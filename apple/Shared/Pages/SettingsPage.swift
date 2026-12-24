@@ -485,7 +485,7 @@ struct SettingsPage: View {
             SettingSelect(label: "Stops fill up in free drive", key: "pax_free_drive", options: [("auto", "Auto"), ("on", "Always"), ("off", "Only for due trips")], fallback: "auto")
             SettingSelect(label: "Standing passengers", key: "standing_chance", options: [("0", "Never"), ("5", "5%"), ("10", "10%"), ("25", "25%"), ("50", "50%"), ("100", "Always")], fallback: "5")
             SettingSelect(label: "Passenger animations", key: "passenger_animation", options: [("original", "Original OMSI"), ("enhanced", "Natural (procedural)")])
-            SettingSelect(label: "Character models", key: "character_models", options: [("original", "Original"), ("improved", "High quality (improved)")], help: "High quality draws the people with the Microsoft Rocketbox avatars and their living faces, on this computer only: servers and other players keep their own. They are downloaded once (about 310 MB).")
+            SettingSelect(label: "Character models", key: "character_models", options: [("original", "Original"), ("improved", "High quality (improved)")], help: "High quality draws the people with the Microsoft Rocketbox avatars and their living faces, on this computer only: servers and other players keep their own. They are downloaded once (about 250 MB).")
             SettingToggle(label: "Passengers pay the exact fare", key: "exact_fare", fallback: false)
             SettingToggle(label: "Passengers react to bad driving", key: "pax_bad_driving", fallback: true)
             SettingToggle(label: "Passenger connections between lines", key: "passenger_connections", help: "Optional onward trips in single player only; disabled in multiplayer")

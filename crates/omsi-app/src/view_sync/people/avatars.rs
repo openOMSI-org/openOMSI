@@ -168,8 +168,10 @@ pub(super) fn clip_pose(
 
 fn weight(id: &str) -> usize {
     match id {
-        "Female_Adult_06" | "Female_Adult_10" | "Female_Adult_16" | "Female_Child_02"
-        | "Male_Adult_15" | "Male_Adult_19" | "Male_Adult_21" => 1,
+        // (the last five and the party dress: only in the pack before, `avatars-2`)
+        "Female_Adult_06" | "Female_Child_02" | "Female_Child_02_b" | "Female_Child_02_c"
+        | "Female_Adult_10" | "Female_Adult_16" | "Male_Adult_15" | "Male_Adult_19"
+        | "Male_Adult_21" => 1,
         _ if id.contains("_Adult_") || id.contains("_Child_") => 10,
         _ if id.starts_with("Business_") => 4,
         _ if id.starts_with("Female_Party_") => 2,
@@ -534,6 +536,8 @@ mod tests {
         assert_eq!(super::weight("Female_Adult_01"), 10);
         assert_eq!(super::weight("Male_Child_01"), 10);
         assert_eq!(super::weight("Female_Child_02"), 1);
+        assert_eq!(super::weight("Female_Child_02_b"), 1);
+        assert_eq!(super::weight("Male_Child_01_c"), 10);
         assert_eq!(super::weight("Male_Adult_19"), 1);
         assert_eq!(super::weight("Pilot_Male_01"), 1);
         assert_eq!(super::weight("Construction_Male_03"), 1);

@@ -25,56 +25,45 @@ const LARGEST: u32 = 1024;
 /// The characters to choose from, by what they are: the name shown, how their files begin and
 /// their numbers. (The children of the pack do not drive; the launcher's list is
 /// `launcher/ui/js/characters.js`.)
-const GROUPS: [(&str, &[(&str, &[u8])]); 14] = [
+const GROUPS: [(&str, &[(&str, &[u8])]); 12] = [
     (
         "Man",
         &[(
             "Male_Adult",
             &[
-                1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
+                1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 20,
             ],
         )],
     ),
     (
         "Woman",
-        &[
-            (
-                "Female_Adult",
-                &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17],
-            ),
-            ("Female_Party", &[1, 2]),
-        ],
+        &[(
+            "Female_Adult",
+            &[1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 17],
+        )],
     ),
     ("Businessman", &[("Business_Male", &[1, 2, 3, 4, 5, 6, 7])]),
     ("Businesswoman", &[("Business_Female", &[1, 2, 3, 4])]),
-    (
-        "Pilot",
-        &[("Pilot_Male", &[1, 2, 3]), ("Pilot_Female", &[1, 2])],
-    ),
-    ("Police officer", &[("Police_Male", &[1, 3, 4, 5, 6, 7])]),
+    ("Police officer", &[("Police_Male", &[1])]),
     (
         "Security guard",
         &[("Security_Male", &[1]), ("Security_Female", &[1])],
     ),
     (
         "Medical staff",
-        &[("Medical_Male", &[1, 2, 3]), ("Medical_Female", &[1, 2, 3])],
+        &[("Medical_Male", &[2]), ("Medical_Female", &[3])],
     ),
     (
         "Construction worker",
         &[
-            ("Construction_Male", &[1, 2, 3, 4, 5, 6, 7, 8]),
+            ("Construction_Male", &[1, 7, 8]),
             ("Construction_Female", &[1]),
         ],
     ),
-    (
-        "Athlete",
-        &[("Sports_Male", &[2, 3, 4]), ("Sports_Female", &[2])],
-    ),
+    ("Athlete", &[("Sports_Male", &[4]), ("Sports_Female", &[2])]),
     ("Courier", &[("Delivery_Male", &[1])]),
     ("Gardener", &[("Gardener_Male", &[1])]),
     ("Lumberjack", &[("Wood_Male", &[1])]),
-    ("Chef", &[("Chef_Female", &[1])]),
 ];
 
 /// Every character: its id, what it is, and which one of those (from 1).
@@ -255,7 +244,7 @@ mod tests {
     #[test]
     fn the_launcher_has_the_same_list() {
         let ours: Vec<String> = all().map(|c| c.0).collect();
-        assert_eq!(ours.len(), 87);
+        assert_eq!(ours.len(), 58);
         let once: std::collections::HashSet<&String> = ours.iter().collect();
         assert_eq!(once.len(), ours.len());
         let js = std::fs::read_to_string(

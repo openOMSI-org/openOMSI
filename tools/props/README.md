@@ -1,8 +1,10 @@
 # Props pack
 
 What passengers carry (the `pax_belongings` setting): bags, backpacks, a briefcase, a suitcase,
-a cane, a rollator, a pram and a wheelchair. The game reads `<piece>.glb` and `props.json` from
-`~/.openomsi/props` (or `OMSI_PROPS_DIR`); a piece missing there is drawn with simple shapes.
+a cane, a rollator, a pram and a wheelchair. The game has models of its own of them
+(`assets/props`); this builds others, from scanned and drawn ones, to put in their place: the
+game reads `<piece>.glb` and `props.json` from `~/.openomsi/props` (or `OMSI_PROPS_DIR`), and
+what is not there is the game's own.
 Extra models are drop-in variants: `<piece>__<variant>.glb` beside the base model (for
 example `wheelchair__esportiva.glb`) joins that piece's rotation at the next start, with
 no `props.json` edit - see *Passenger prop models* in `docs/MODDING.md` for the height

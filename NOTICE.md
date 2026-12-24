@@ -26,7 +26,7 @@ See [CONTRIBUTORS.md](CONTRIBUTORS.md) for community recognition and [dependency
 | Patched GLib | [License](launcher/patches/glib/LICENSE), [copyright](launcher/patches/glib/COPYRIGHT), [patch provenance](launcher/patches/README.md) |
 | HTM | [Apache-2.0 license](launcher/ui/vendor/htm-LICENSE.txt) |
 | Portraits of the driver's characters (`launcher/ui/characters.webp`) | Rendered from the [Microsoft Rocketbox avatars](https://github.com/microsoft/Microsoft-Rocketbox), [MIT notice](launcher/ui/characters-LICENSE.txt) |
-| Props pack (what passengers carry) | [Sketchfab models, CC BY 4.0, with their authors](tools/props/README.md#credits); `CREDITS.txt` in the pack |
+| Models of what passengers carry (`assets/props`) | [Made for openOMSI](assets/props/CREDITS.txt), from code, without anybody else's models or textures |
 | jpeg-encoder | This software is based in part on the work of the Independent JPEG Group. |
 
 Vendor binaries retain their own terms. The applicable pinned SDK licenses, allowlists and packaging configuration must be checked for each release. This index does not grant a linking exception or establish compatibility with proprietary runtimes.

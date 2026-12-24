@@ -609,7 +609,7 @@ pub(super) fn character_row(app: &App) -> Option<(String, String)> {
     }
     let label = crate::character::name(&app.settings.driver_character)
         .unwrap_or_else(|| omsi_ui::tr("The map's driver").into_owned());
-    let desc = "Who you are at the wheel and on foot, for the other players too. Always one of the high quality people, whatever the passengers are drawn as; they are downloaded once (about 310 MB)";
+    let desc = "Who you are at the wheel and on foot, for the other players too. Always one of the high quality people, whatever the passengers are drawn as; they are downloaded once (about 250 MB)";
     let row = row("Driver's character", 'o', &label, desc, None);
     Some((row, "sel driver_character".into()))
 }

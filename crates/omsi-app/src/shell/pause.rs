@@ -22,7 +22,6 @@ use omsi_settings_ui::parse_row;
 use omsi_settings_ui::row::{self, Act};
 use omsi_ui::paint::Align;
 use omsi_ui::{Color, Rect, Weight};
-use std::borrow::Cow;
 
 use super::{Action, Shell};
 use crate::ui::{DropdownView, MenuKind, Preview};

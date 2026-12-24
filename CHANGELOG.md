@@ -25,6 +25,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   with them, each wheel at its own pace in a bend; the feet are on the footrest, and once the
   chair stands the hands go to the lap. Wheelchairs, prams and bags in a bus that did not face
   north were drawn a little beside the person they belong to; no longer.
+- **What passengers carry is modelled**: three kinds each of prams, wheelchairs, rollators, canes,
+  backpacks, shopping bags, handbags, briefcases and suitcases, in several colours, in the game itself.
+  Wheels turn with the way they go, each at its own pace in a bend. Who waits with a suitcase stands it
+  upright beside them, and nobody leans through the back of their wheelchair.
+- **High quality character models are everyday people**: party dress, pilots, chefs, tactical police and
+  the like have left, and the four children come in three sets of clothes each. The download is 250 MB
+  instead of 310; the pack before is used until the new one has been fetched.
 - **Standing passengers sit down once a seat comes free**: when somebody gets up, the nearest of
   those who stand only because the bus was full walks over and takes the seat, people who need
   one first. Who would rather stand, or gets off soon, stays where they are. A
@@ -32,9 +39,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   and for figures whose `.hum` says `[priority_seat]`, and whoever sits there without
   needing it gets up for somebody who does.
 - **Choose your driver's character** (*Settings → Camera → Outside views → Driver's character*,
-  or in the game menu's Camera page): one of 87 people, from a woman in a jacket to a police
+  or in the game menu's Camera page): one of 58 people, from a woman in a jacket to a police
   officer, at the wheel and on foot. Always one of the high quality people, also with
-  *Character models* on *Original*; they are downloaded once (about 310 MB). Online the others see
+  *Character models* on *Original*; they are downloaded once (about 250 MB). Online the others see
   you as who you chose, once they have those people themselves; until then the map's driver
   stands in, as in older versions. Not on phones.
 - **You crouch and jump for the others to see**: on foot, your character bends its knees, creeps
@@ -273,7 +280,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   keeps its standing place by a door. A rollator user sits with it folded away where a
   seat is free and never takes the bay.
   Extra prop models are drop-in: a `<piece>__<variant>.glb` dropped into
-  `~/.openomsi/props` (for example `wheelchair__esportiva.glb`) joins that piece's
+  `~/.openomsi/props` (for example `wheelchair__motorizada.glb`) joins that piece's
   rotation at the next start with no configuration, each person keeping the variant
   their id picks; see *Passenger prop models* in Modding for the sizes and anchors.
 - **The Alt menu's route arrows tile switches both kinds of arrows**, and so does its key: the dynamic

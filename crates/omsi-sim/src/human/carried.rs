@@ -16,6 +16,7 @@ mod carried_tests;
 pub(super) mod chair;
 pub mod mesh;
 pub mod model;
+pub mod wheels;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Piece {
@@ -113,6 +114,8 @@ pub struct Pose {
     pub show: [bool; 2],
     /// Pushing a wheelchair.
     drive: chair::Drive,
+    /// Of a piece on wheels, as they go over the floor.
+    pub rolled: wheels::Rolled,
 }
 
 /// Where the back of a figure is: its depth behind the spine (m, negative) and the height of
@@ -263,13 +266,16 @@ pub fn pose(
     let lap = seated && in_bus.is_some();
     let speed = p.vel.length() as f32;
     let walking = ((speed - 0.15) / 0.5).clamp(0.0, 1.0);
+    let heading = match p.place {
+        Place::Bus(..) => p.lheading,
+        Place::Ground => p.heading,
+    };
+    if !seated {
+        worn.rolled.roll(speed, heading, dt);
+    }
     if p.carry == Carry::Wheelchair && !seated {
         let hips = hold::hips_at(rig, bones);
         hold::lift(bones, WHEELCHAIR_SEAT + CHAIR_HIPS - hips.z);
-        let heading = match p.place {
-            Place::Bus(..) => p.lheading,
-            Place::Ground => p.heading,
-        };
         worn.drive.roll(speed, heading, dt);
         hold::bow(rig, bones, worn.drive.bow(), worn.drive.hands());
     }
@@ -352,11 +358,11 @@ pub fn pose(
                 upright_frame(-down, fwd, grip)
             }
             Piece::Suitcase => {
-                // pulled behind, tilted onto its wheels; standing, upright beside them
-                let target = Vec3::new(s.x + out * 0.1, s.y - 0.1, s.z - reach * 0.95).lerp(
-                    Vec3::new(s.x + out * 0.18, s.y + 0.02, s.z - reach * 0.9),
-                    1.0 - walking,
-                );
+                // pulled behind, tilted onto its wheels; standing, upright beside them, the
+                // hand up at its handle
+                let up = (SUITCASE + 0.06).clamp(s.z - reach * 0.9, s.z - 0.2);
+                let target = Vec3::new(s.x + out * 0.1, s.y - 0.1, s.z - reach * 0.95)
+                    .lerp(Vec3::new(s.x + out * 0.18, s.y + 0.12, up), 1.0 - walking);
                 hold::hold_hand(rig, bones, side, to_model(target), 1.0);
                 let grip = hold::wrist_at(rig, bones, side) - Vec3::Z * 0.06;
                 let toward = (fwd * walking - right * out * (1.0 - walking)).normalize_or(fwd);
@@ -432,7 +438,7 @@ pub(crate) const WHEEL_Z: f32 = 0.3;
 /// The hip joints of whoever sits in it over its seat, and how far its middle is in front of
 /// them; its footrest: how far in front of the seat's middle, how high.
 pub const CHAIR_HIPS: f32 = 0.09;
-pub(crate) const CHAIR_AHEAD: f32 = 0.1;
+pub(crate) const CHAIR_AHEAD: f32 = 0.03;
 pub(crate) const FOOTREST_Y: f32 = 0.42;
 pub(crate) const FOOTREST_Z: f32 = 0.15;
 pub(crate) const RIM_X: f32 = 0.335;
