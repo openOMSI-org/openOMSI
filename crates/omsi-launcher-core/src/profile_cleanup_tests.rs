@@ -209,6 +209,7 @@ fn a_phone_starts_from_the_games_phone_defaults() {
         ("navigator_corner", json!("top-center")),
         ("mirror_refresh", json!("eco")),
         ("detail_textures", json!(false)),
+        ("sim_thread", json!(false)),
     ] {
         assert_eq!(phone[k], x, "{k}");
         assert_eq!(saved[k], x, "{k}");
@@ -235,6 +236,7 @@ fn a_phone_starts_from_the_games_phone_defaults() {
             "shadow_size",
             "mirror_size",
             "max_fps",
+            "sim_thread",
             "max_obj_dist",
             "pax_density",
             "navigator_corner",

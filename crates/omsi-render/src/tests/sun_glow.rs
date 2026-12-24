@@ -107,7 +107,16 @@ fn the_sun_glow_shows_while_the_sun_is_in_sight() {
         h / 2 - (0.08f32.atan().tan() / 35f32.to_radians().tan() * h as f32 * 0.5) as u32,
     );
     let mut results = Vec::new();
-    for (name, left) in [("open", 2.0f32), ("hidden", -100.0), ("half", 0.0)] {
+    // (the last two: the view turned down, the sun some ten degrees over the picture's edge,
+    // where a bus's roof hides it - #5058)
+    for (name, left, pitch) in [
+        ("open", 2.0f32, 0.0f32),
+        ("hidden", -100.0, 0.0),
+        ("half", 0.0, 0.0),
+        ("over the picture, hidden", -100.0, -40.0),
+        ("over the picture, open", 2.0, -40.0),
+    ] {
+        let camera = Camera { pitch, ..camera };
         let mut scene = renderer.new_scene();
         let sky = renderer.add_texture(&mut scene, &px([60, 110, 200, 255]), false);
         renderer.set_sky_textures_vanilla(&mut scene, [sky; 3], None, None, None);
@@ -160,4 +169,6 @@ fn the_sun_glow_shows_while_the_sun_is_in_sight() {
         half_seen > 0.25,
         "half the sun behind the wall's edge: {results:?}"
     );
+    assert!(results[3].1 < 0.05, "the glow came through: {results:?}");
+    assert!(results[4].1 > 0.25, "the glow went: {results:?}");
 }

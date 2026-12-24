@@ -775,6 +775,28 @@ fn freetex_preserves_other_stages_and_per_vehicle_script_textures() {
 }
 
 #[test]
+fn spline_profiles_join_only_across_contiguous_indices_of_the_same_slot() {
+    let mut mesh = MeshData {
+        ranges: vec![
+            (0, 3, 0),
+            (3, 6, 0),
+            (9, 3, 0),
+            (12, 3, 1),
+            (15, 3, 0),
+            (21, 3, 0),
+        ],
+        indices: (0..24).collect(),
+        ..Default::default()
+    };
+    join_spline_ranges(&mut mesh);
+    assert_eq!(
+        mesh.ranges,
+        [(0, 12, 0), (12, 3, 1), (15, 3, 0), (21, 3, 0)]
+    );
+    assert!(mesh.indices.into_iter().eq(0..24));
+}
+
+#[test]
 fn spline_batches_keep_materials_cells_shadows_and_long_segments_separate() {
     use omsi_scenery::sli::SplineTexture;
     let def = |file: &str| Spline {

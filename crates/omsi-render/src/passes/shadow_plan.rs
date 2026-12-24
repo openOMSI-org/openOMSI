@@ -27,7 +27,7 @@ pub(crate) struct ShadowPlan {
     pub light_view_proj_close: Mat4,
     /// The precipitation's roof map this frame (`passes::precip_map`): the window's own
     /// frame while it rains or snows.
-    pub precip: Option<Mat4>,
+    pub precip: Option<RoofMap>,
 }
 
 /// The light matrix of a cascade: an orthographic box `range` metres either side of the
@@ -73,6 +73,319 @@ impl ShadowPhase {
     }
     pub(crate) fn far_due(self) -> bool {
         self.0 % 4 == 1
+    }
+}
+
+/// What casts into which shadow list (`plan_draws`), shared by the worker pool.
+struct CasterSearch<'a> {
+    scene: &'a Scene,
+    camera: &'a Camera,
+    cam_rel: Vec3,
+    lod_fov: f32,
+    /// The near, far and close cascade: range, light matrix, the smallest caster's radius.
+    boxes: [(f32, Mat4, f32); 3],
+    active: [bool; 3],
+    /// The precipitation's roof map: what stands over the ground round the camera.
+    precip_box: Option<Mat4>,
+    lamp_shadows: &'a [LampShadow],
+    /// A sphere round every lamp's reach, tried first: most of the instances in a lit block
+    /// are out of all the forty-four maps' reach at once.
+    lamp_union: Option<(Vec3, f32)>,
+    still: &'a [bool],
+    traced: bool,
+    omsi_shadow_casters: bool,
+    windy: bool,
+    dbg_shadow: bool,
+    dbg_r: f32,
+}
+
+impl CasterSearch<'_> {
+    /// An instance's screen size as the camera pass measures it for the LOD choice.
+    fn lod_size(&self, inst: &Instance) -> f32 {
+        let scale = Renderer::instance_scale(self.scene, inst);
+        let radius = if inst.object_radius > 0.0 {
+            inst.object_radius
+        } else {
+            self.scene.meshes[inst.mesh].bounds_radius
+        } * scale;
+        let distance = ((inst.origin - self.scene.render_origin).as_vec3() - self.cam_rel).length();
+        object_screen_size(radius, distance, self.lod_fov)
+    }
+
+    fn lamp_reach(&self, c: Vec3, r: f32) -> bool {
+        self.lamp_union
+            .is_none_or(|(uc, ur)| (c - uc).length() < ur + r)
+            && self.lamp_shadows.iter().any(|l| l.reaches(c, r))
+    }
+
+    fn reaches_block(&self, c: Vec3, r: f32) -> bool {
+        let in_box = |m: Mat4, range: f32| {
+            let lc = m.project_point3(c);
+            let rr = r / range;
+            lc.x.abs() <= 1.0 + rr && lc.y.abs() <= 1.0 + rr
+        };
+        self.lamp_reach(c, r)
+            || self.precip_box.is_some_and(|pm| in_box(pm, PRECIP_RANGE))
+            || (self.boxes.iter().zip(self.active)).any(|(b, active)| active && in_box(b.1, b.0))
+    }
+
+    /// The casters among the instances of `span`, into the lists.
+    /// (the lists are filled in place, block after block of the instances: a fresh list
+    /// per block was a few hundred small allocations a frame and every item copied twice)
+    /// (`sig`: what each street lamp's tile draws, summed up: the tile is kept while it stays
+    /// the same, see `LampTiles`; bending foliage changes every frame)
+    fn add(
+        &self,
+        span: std::ops::Range<usize>,
+        out: &mut [Vec<DrawItem>],
+        ranges: &mut Vec<(u8, u32, u32, usize, u32)>,
+        sig: &mut LampSigs,
+    ) {
+        let &Self {
+            scene,
+            camera,
+            boxes,
+            active,
+            precip_box,
+            lamp_shadows,
+            still,
+            traced,
+            omsi_shadow_casters,
+            windy,
+            dbg_shadow,
+            dbg_r,
+            ..
+        } = self;
+        let first = span.start;
+        for (at, inst) in scene.instances[span].iter().enumerate() {
+            // (the roof map takes the ground and the roads as well, which cast no shadow:
+            // the splashes land on them, see rain.wgsl `splash`)
+            let caster = inst.casts_shadow && !(omsi_shadow_casters && !inst.omsi_caster);
+            if !inst.visible || (!caster && precip_box.is_none()) {
+                continue;
+            }
+            // a stand-in for far tiles (`set_near_only`) left out of the picture casts no
+            // shadow either: London's bridge lamps, hidden as part of a backdrop, still
+            // threw their shadows on the deck (#1545)
+            if let Some([x0, y0, x1, y1]) = inst.near_only {
+                let c = camera.position;
+                if c.x < x0 || c.x > x1 || c.y < y0 || c.y > y1 {
+                    continue;
+                }
+            }
+            let m = &scene.meshes[inst.mesh];
+            if m.ranges.is_empty() {
+                continue;
+            }
+            let (c, r) = if scene.cache_bounds {
+                scene.view_spheres[first + at]
+            } else {
+                Renderer::bounding_sphere(scene, inst)
+            };
+            if inst.lod.0 > 0.0 || inst.lod.1 < f32::MAX {
+                let size = self.lod_size(inst);
+                if size < inst.lod.0 || (inst.lod.1 < f32::MAX && size >= inst.lod.1) {
+                    if dbg_shadow && r >= dbg_r {
+                        log::info!(
+                            "shadow: mesh r={r:.1} at {:?} is another LOD than the one shown",
+                            inst.origin
+                        );
+                    }
+                    continue;
+                }
+            }
+            // Which maps the instance falls into, before its materials are looked at: on
+            // most frames only the close cascade (30 m round the camera) is drawn, and
+            // most of a city's instances lie outside it - looking up the materials of
+            // every one of them first was most of this planning's time.
+            let lamp_hit = caster
+                && !lamp_shadows.is_empty()
+                && !(m.bounds_radius > 0.0 && m.bounds_radius < 0.1)
+                && self.lamp_reach(c, r);
+            let mut hits = [false; 3];
+            for (cascade, &(range, lvp, min_radius)) in boxes.iter().enumerate() {
+                if !active[cascade] {
+                    continue;
+                }
+                if m.bounds_radius > 0.0 && m.bounds_radius < min_radius {
+                    if dbg_shadow && cascade == 0 && m.bounds_radius >= dbg_r {
+                        log::info!(
+                            "shadow: mesh r={:.1} skipped (ranges {})",
+                            m.bounds_radius,
+                            m.ranges.len()
+                        );
+                    }
+                    continue;
+                }
+                let lc = lvp.project_point3(c);
+                let rr = r / range;
+                if lc.x.abs() > 1.0 + rr || lc.y.abs() > 1.0 + rr {
+                    if dbg_shadow && cascade == 0 && r >= dbg_r {
+                        log::info!(
+                            "shadow: mesh r={r:.1} outside the light box at ({:.2}, {:.2})",
+                            lc.x,
+                            lc.y
+                        );
+                    }
+                    continue;
+                }
+                hits[cascade] = caster;
+            }
+            // (a pole or a sign is no roof: only what is a fair size)
+            let roof_hit = precip_box.is_some_and(|pm| {
+                let lc = pm.project_point3(c);
+                let rr = r / PRECIP_RANGE;
+                !(m.bounds_radius > 0.0 && m.bounds_radius < 0.25)
+                    && lc.x.abs() <= 1.0 + rr
+                    && lc.y.abs() <= 1.0 + rr
+            });
+            if !lamp_hit && !roof_hit && hits == [false; 3] {
+                continue;
+            }
+            ranges.clear();
+            for (ri, (_, _, slot)) in m.ranges.iter().enumerate() {
+                let mat_id = inst.materials.get(*slot as usize).copied().unwrap_or(0);
+                let Some(mat) = scene.materials.get(mat_id) else {
+                    crate::passes::batch::warn_invalid_material(inst.mesh, *slot, mat_id);
+                    continue;
+                };
+                let mut kind = kind_of(mat.alpha);
+                let cut_body = kind == PIPE_BLEND && mat.transmap.is_some() && !mat.no_z_write;
+                if (kind == PIPE_BLEND && !cut_body) || mat.no_z_check {
+                    if dbg_shadow && r >= dbg_r {
+                        log::info!(
+                            "shadow: mesh r={r:.1} at {:?} slot {slot} is blended, never a caster",
+                            inst.origin
+                        );
+                    }
+                    continue;
+                }
+                if cut_body {
+                    kind = PIPE_ALPHA_TEST;
+                }
+                // (Enhanced+: what is solid casts its shadow by the traced rays; the
+                // close and near maps keep the cut-out leaves and fences, whose texels
+                // the rays cannot see. Mirrors read the maps instead of tracing, so
+                // they still need the solid casters there.)
+                if traced && kind == PIPE_OPAQUE {
+                    kind = PIPE_KINDS;
+                }
+                ranges.push((kind, ri as u32, *slot, mat_id, mat.look));
+            }
+            if lamp_hit {
+                // (each lamp's map takes the casters within its own reach: one list
+                // drawn into every map cost each lamp the others' casters as well)
+                for light in lamp_shadows.iter() {
+                    let k = light.slot;
+                    if (light.owner.is_some() && light.owner == inst.shadow_owner)
+                        || !light.reaches(c, r)
+                    {
+                        continue;
+                    }
+                    // (the parts of the vehicle whose headlamps these are cast nothing: the
+                    // lamps stand in them)
+                    if light.hosts && inst.roof.is_some() && (c - light.position).length() < r + 0.4
+                    {
+                        continue;
+                    }
+                    // (a saloon lamp's tile holds what stands still in the vehicle, see `CabinMotion`)
+                    if light.cabin.is_some() && !still.get(first + at).copied().unwrap_or(false) {
+                        continue;
+                    }
+                    for &(kind, ri, slot, mat_id, look) in ranges.iter() {
+                        let kind = if kind == PIPE_KINDS {
+                            PIPE_OPAQUE
+                        } else {
+                            kind
+                        };
+                        let (material, look) = depth_only_material(kind, mat_id, look);
+                        out[3 + k].push(DrawItem {
+                            pipe: kind,
+                            mesh: inst.mesh as u32,
+                            range: ri,
+                            material,
+                            look,
+                            entry: (inst.base + slot) | ((k as u32) << LAMP_ENTRY_BITS),
+                        });
+                        let alpha = inst.slot_alpha.get(slot as usize).copied().unwrap_or(1.0);
+                        sig.add(
+                            k,
+                            lamp_item_hash(
+                                inst,
+                                m.pose,
+                                kind,
+                                ri,
+                                material,
+                                look,
+                                alpha,
+                                light
+                                    .cabin
+                                    .as_ref()
+                                    .map(|c| (&c.to_local, scene.render_origin)),
+                            ),
+                        );
+                        if windy
+                            && scene
+                                .materials
+                                .get(mat_id)
+                                .is_some_and(|m| m.uniform.sway[0] >= 0.5)
+                        {
+                            sig.volatile |= 1u64 << k;
+                        }
+                    }
+                }
+            }
+            if roof_hit {
+                for &(kind, ri, slot, mat_id, look) in ranges.iter() {
+                    let kind = if kind == PIPE_KINDS {
+                        PIPE_OPAQUE
+                    } else {
+                        kind
+                    };
+                    let (material, look) = depth_only_material(kind, mat_id, look);
+                    out[PRECIP_LIST].push(DrawItem {
+                        pipe: kind,
+                        mesh: inst.mesh as u32,
+                        range: ri,
+                        material,
+                        look,
+                        entry: inst.base + slot,
+                    });
+                }
+            }
+            for cascade in 0..3 {
+                if !hits[cascade] {
+                    continue;
+                }
+                if dbg_shadow && cascade == 0 && r >= dbg_r {
+                    log::info!(
+                        "shadow: caster r={r:.1} at {:?} slots {:?}",
+                        inst.origin,
+                        ranges.iter().map(|x| x.0).collect::<Vec<_>>()
+                    );
+                }
+                for &(kind, ri, slot, mat_id, look) in ranges.iter() {
+                    let kind = if kind == PIPE_KINDS {
+                        if cascade != 1 {
+                            continue;
+                        }
+                        PIPE_OPAQUE
+                    } else {
+                        kind
+                    };
+                    // (after the remap: a traced-opaque one is drawn as the opaque it is)
+                    let (material, look) = depth_only_material(kind, mat_id, look);
+                    out[cascade].push(DrawItem {
+                        pipe: kind,
+                        mesh: inst.mesh as u32,
+                        range: ri,
+                        material,
+                        look,
+                        entry: inst.base + slot,
+                    });
+                }
+            }
+        }
     }
 }
 
@@ -243,16 +556,10 @@ impl Renderer {
         }
         let raining = scene.rainfall.rate > 0.001
             && !f.env.no_rain
-            && self
-                .main_pass(f.enhanced, f.reflection_frame, f.eye_color)
-                .rain_fall_pipeline
-                .is_some();
+            && self.main_pass(f).rain_fall_pipeline.is_some();
         let snowing = lighting.snowfall > 0.01
             && !f.env.no_snowfall
-            && self
-                .main_pass(f.enhanced, f.reflection_frame, f.eye_color)
-                .snow_pipeline
-                .is_some();
+            && self.main_pass(f).snow_pipeline.is_some();
         // Preserve roof occlusion even at Low: quality changes particle density,
         // not whether precipitation passes through solid shelter.
         let precip = (precipitation_roof_needed(raining, snowing)
@@ -260,7 +567,7 @@ impl Renderer {
             && projection.is_none()
             && f.exclude_texture.is_none()
             && !f.env.no_precip_roof)
-            .then(|| precip_matrix(cam_rel));
+            .then(|| self.shadows.precip.plan(cam_rel, scene.render_origin));
         ShadowPlan {
             precip,
             moon_shadows,
@@ -274,396 +581,182 @@ impl Renderer {
         }
     }
 
-    /// The shadow casters of each cascade (near, far, close) and of the street lamps'
-    /// maps, as batches over the frame's draw list.
-    pub(crate) fn plan_shadow_casters(
+    /// Plan the view and its shadow maps independently. Only the main thread touches
+    /// the view history and the cabin and lamp caches.
+    pub(crate) fn plan_draws(
         &self,
         scene: &Scene,
         f: &FrameCtx,
         sh: &ShadowPlan,
-        list: &mut Vec<u32>,
-    ) -> [Vec<Batch>; SHADOW_LISTS] {
-        let (camera, cam_rel, rt_frame) = (f.camera, f.cam_rel, f.rt_frame);
-        let mirror_shadow_maps = self.options.mirror_shadows || self.options.mirror_enhanced;
-        let (moon_shadows, draw_shadows, redraw_near, redraw_far) = (
-            sh.moon_shadows,
-            sh.draw_shadows,
-            sh.redraw_near,
-            sh.redraw_far,
-        );
-        let (light_view_proj, light_view_proj_far, light_view_proj_close) = (
-            sh.light_view_proj,
-            sh.light_view_proj_far,
-            sh.light_view_proj_close,
-        );
+        clock: &mut StageClock,
+    ) -> (
+        Vec<(usize, f32, bool)>,
+        DrawPlan,
+        [Vec<Batch>; SHADOW_LISTS],
+    ) {
         let lamp_shadows = &f.lamp_shadows;
-        let debug_draws = f.env.debug_draws;
-        // near, far, close
-        // (3..: each street lamp's map, every caster within that lamp's reach under its head;
-        // a source embedded in a pole's fixture leaves its own fixture out, see `PointLight::shadow_owner`)
-        let mut shadow_batches: [Vec<Batch>; SHADOW_LISTS] = std::array::from_fn(|_| Vec::new());
-        let lamp_reaches = |l: &LampShadow, c: Vec3, r: f32| l.reaches(c, r);
-        // (a sphere round every lamp's reach, tried first: most of the instances in a lit block
-        // are out of all the forty-four maps' reach at once)
-        let lamp_union = LampShadow::union_sphere(lamp_shadows);
-        let lamp_reach = |c: Vec3, r: f32| {
-            lamp_union.is_none_or(|(uc, ur)| (c - uc).length() < ur + r)
-                && lamp_shadows.iter().any(|l| lamp_reaches(l, c, r))
-        };
         // (what stands still in the player's vehicle, for its saloon lamps' tiles)
         if let Some(cabin) = lamp_shadows.iter().find_map(|l| l.cabin.as_ref()) {
             self.shadows.cabin_motion.borrow_mut().update(scene, cabin);
         }
         let motion = self.shadows.cabin_motion.borrow();
-        let still: &[bool] = &motion.still;
-        // an instance's screen size as the camera pass measures it for the LOD choice
-        let lod_fov = camera.fov_deg.to_radians().max(1e-3);
-        let lod_size = |inst: &Instance| -> f32 {
-            let scale = Self::instance_scale(scene, inst);
-            let radius = if inst.object_radius > 0.0 {
-                inst.object_radius
-            } else {
-                scene.meshes[inst.mesh].bounds_radius
-            } * scale;
-            let distance = ((inst.origin - scene.render_origin).as_vec3() - cam_rel).length();
-            object_screen_size(radius, distance, lod_fov)
-        };
-        let active = [
-            draw_shadows && redraw_near,
-            draw_shadows && redraw_far,
-            draw_shadows,
-        ];
-        let boxes = [
-            (SHADOW_RANGE, light_view_proj, 0.4f32),
-            (
-                SHADOW_RANGE_FAR,
-                light_view_proj_far,
-                far_min_radius(self.options.distant_shadows),
+        let precip_box = sh.precip.and_then(RoofMap::drawn);
+        let search = CasterSearch {
+            scene,
+            camera: f.camera,
+            cam_rel: f.cam_rel,
+            lod_fov: f.camera.fov_deg.to_radians().max(1e-3),
+            boxes: [
+                (SHADOW_RANGE, sh.light_view_proj, 0.4f32),
+                (
+                    SHADOW_RANGE_FAR,
+                    sh.light_view_proj_far,
+                    far_min_radius(self.options.distant_shadows),
+                ),
+                (SHADOW_RANGE_CLOSE, sh.light_view_proj_close, 0.1),
+            ],
+            active: [
+                sh.draw_shadows && sh.redraw_near,
+                sh.draw_shadows && sh.redraw_far,
+                sh.draw_shadows,
+            ],
+            precip_box,
+            lamp_shadows,
+            lamp_union: LampShadow::union_sphere(lamp_shadows),
+            still: &motion.still,
+            traced: traced_away_from_maps(
+                f.rt_frame,
+                sh.moon_shadows,
+                self.options.mirror_shadows || self.options.mirror_enhanced,
             ),
-            (SHADOW_RANGE_CLOSE, light_view_proj_close, 0.1),
-        ];
-        // (the precipitation's roof map: what stands over the ground round the camera)
-        let precip_box = sh.precip;
-        let dbg_shadow = f.env.debug_shadow;
-        let dbg_r: f32 = f
-            .env
-            .debug_shadow_r
-            .and_then(|v| v.trim().parse().ok())
-            .unwrap_or(3.0);
-        // (a copy: the casters are gathered on the worker pool, the renderer is not shared)
-        let omsi_shadow_casters = self.options.omsi_shadow_casters;
-        // (the lists are filled in place, block after block of the instances: a fresh list
-        // per block was a few hundred small allocations a frame and every item copied twice)
-        // (what each street lamp's tile draws, summed up: the tile is kept while it stays the
-        // same, see `LampTiles`; bending foliage changes every frame)
-        let windy = f.lighting.windy_trees;
-        let casters = |span: std::ops::Range<usize>,
-                       out: &mut [Vec<DrawItem>; SHADOW_LISTS],
-                       ranges: &mut Vec<(u8, u32, u32, usize, u32)>,
-                       sig: &mut LampSigs| {
-            let first = span.start;
-            for (at, inst) in scene.instances[span].iter().enumerate() {
-                // (the roof map takes the ground and the roads as well, which cast no shadow:
-                // the splashes land on them, see rain.wgsl `splash`)
-                let caster = inst.casts_shadow && !(omsi_shadow_casters && !inst.omsi_caster);
-                if !inst.visible || (!caster && precip_box.is_none()) {
-                    continue;
+            omsi_shadow_casters: self.options.omsi_shadow_casters,
+            windy: f.lighting.windy_trees,
+            dbg_shadow: f.env.debug_shadow,
+            dbg_r: f
+                .env
+                .debug_shadow_r
+                .and_then(|v| v.trim().parse().ok())
+                .unwrap_or(3.0),
+        };
+        let pool = self.encoding_pool.as_ref();
+        let mut shadow_list = Vec::new();
+        let mut batches = std::array::from_fn(|_| Vec::new());
+        let mut sigs = LampSigs::default();
+        let sun_only = lamp_shadows.is_empty() && precip_box.is_none();
+        let debug = f.env.debug_draws;
+        let mut shadows = || {
+            if sun_only {
+                if sh.draw_shadows {
+                    search.gather::<3>(pool, &mut shadow_list, &mut batches, debug);
                 }
-                // a stand-in for far tiles (`set_near_only`) left out of the picture casts no
-                // shadow either: London's bridge lamps, hidden as part of a backdrop, still
-                // threw their shadows on the deck (#1545)
-                if let Some([x0, y0, x1, y1]) = inst.near_only {
-                    let c = camera.position;
-                    if c.x < x0 || c.x > x1 || c.y < y0 || c.y > y1 {
-                        continue;
-                    }
-                }
-                let m = &scene.meshes[inst.mesh];
-                if m.ranges.is_empty() {
-                    continue;
-                }
-                let (c, r) = Self::bounding_sphere(scene, inst);
-                if inst.lod.0 > 0.0 || inst.lod.1 < f32::MAX {
-                    let size = lod_size(inst);
-                    if size < inst.lod.0 || (inst.lod.1 < f32::MAX && size >= inst.lod.1) {
-                        if dbg_shadow && r >= dbg_r {
-                            log::info!(
-                                "shadow: mesh r={r:.1} at {:?} is another LOD than the one shown",
-                                inst.origin
-                            );
-                        }
-                        continue;
-                    }
-                }
-                // Which maps the instance falls into, before its materials are looked at: on
-                // most frames only the close cascade (30 m round the camera) is drawn, and
-                // most of a city's instances lie outside it - looking up the materials of
-                // every one of them first was most of this planning's time.
-                let lamp_hit = caster
-                    && !lamp_shadows.is_empty()
-                    && !(m.bounds_radius > 0.0 && m.bounds_radius < 0.1)
-                    && lamp_reach(c, r);
-                let mut hits = [false; 3];
-                for (cascade, &(range, lvp, min_radius)) in boxes.iter().enumerate() {
-                    if !active[cascade] {
-                        continue;
-                    }
-                    if m.bounds_radius > 0.0 && m.bounds_radius < min_radius {
-                        if dbg_shadow && cascade == 0 && m.bounds_radius >= dbg_r {
-                            log::info!(
-                                "shadow: mesh r={:.1} skipped (ranges {})",
-                                m.bounds_radius,
-                                m.ranges.len()
-                            );
-                        }
-                        continue;
-                    }
-                    let lc = lvp.project_point3(c);
-                    let rr = r / range;
-                    if lc.x.abs() > 1.0 + rr || lc.y.abs() > 1.0 + rr {
-                        if dbg_shadow && cascade == 0 && r >= dbg_r {
-                            log::info!(
-                                "shadow: mesh r={r:.1} outside the light box at ({:.2}, {:.2})",
-                                lc.x,
-                                lc.y
-                            );
-                        }
-                        continue;
-                    }
-                    hits[cascade] = caster;
-                }
-                // (a pole or a sign is no roof: only what is a fair size)
-                let roof_hit = precip_box.is_some_and(|pm| {
-                    let lc = pm.project_point3(c);
-                    let rr = r / PRECIP_RANGE;
-                    !(m.bounds_radius > 0.0 && m.bounds_radius < 0.25)
-                        && lc.x.abs() <= 1.0 + rr
-                        && lc.y.abs() <= 1.0 + rr
-                });
-                if !lamp_hit && !roof_hit && hits == [false; 3] {
-                    continue;
-                }
-                ranges.clear();
-                for (ri, (_, _, slot)) in m.ranges.iter().enumerate() {
-                    let mat_id = inst.materials.get(*slot as usize).copied().unwrap_or(0);
-                    let Some(mat) = scene.materials.get(mat_id) else {
-                        crate::passes::batch::warn_invalid_material(inst.mesh, *slot, mat_id);
-                        continue;
-                    };
-                    let mut kind = kind_of(mat.alpha);
-                    let cut_body = kind == PIPE_BLEND && mat.transmap.is_some() && !mat.no_z_write;
-                    if (kind == PIPE_BLEND && !cut_body) || mat.no_z_check {
-                        if dbg_shadow && r >= dbg_r {
-                            log::info!(
-                                "shadow: mesh r={r:.1} at {:?} slot {slot} is blended, never a caster",
-                                inst.origin
-                            );
-                        }
-                        continue;
-                    }
-                    if cut_body {
-                        kind = PIPE_ALPHA_TEST;
-                    }
-                    // (Enhanced+: what is solid casts its shadow by the traced rays; the
-                    // close and near maps keep the cut-out leaves and fences, whose texels
-                    // the rays cannot see. Mirrors read the maps instead of tracing, so
-                    // they still need the solid casters there.)
-                    if traced_away_from_maps(rt_frame, moon_shadows, mirror_shadow_maps)
-                        && kind == PIPE_OPAQUE
-                    {
-                        kind = PIPE_KINDS;
-                    }
-                    ranges.push((kind, ri as u32, *slot, mat_id, mat.look));
-                }
-                if lamp_hit {
-                    // (each lamp's map takes the casters within its own reach: one list
-                    // drawn into every map cost each lamp the others' casters as well)
-                    for light in lamp_shadows.iter() {
-                        let k = light.slot;
-                        if (light.owner.is_some() && light.owner == inst.shadow_owner)
-                            || !lamp_reaches(light, c, r)
-                        {
-                            continue;
-                        }
-                        // (the parts of the vehicle whose headlamps these are cast nothing: the
-                        // lamps stand in them)
-                        if light.hosts
-                            && inst.roof.is_some()
-                            && (c - light.position).length() < r + 0.4
-                        {
-                            continue;
-                        }
-                        // (a saloon lamp's tile holds what stands still in the vehicle, see `CabinMotion`)
-                        if light.cabin.is_some() && !still.get(first + at).copied().unwrap_or(false)
-                        {
-                            continue;
-                        }
-                        for &(kind, ri, slot, mat_id, look) in ranges.iter() {
-                            let kind = if kind == PIPE_KINDS {
-                                PIPE_OPAQUE
-                            } else {
-                                kind
-                            };
-                            let (material, look) = depth_only_material(kind, mat_id, look);
-                            out[3 + k].push(DrawItem {
-                                pipe: kind,
-                                mesh: inst.mesh as u32,
-                                range: ri,
-                                material,
-                                look,
-                                entry: (inst.base + slot) | ((k as u32) << LAMP_ENTRY_BITS),
-                            });
-                            let alpha = inst.slot_alpha.get(slot as usize).copied().unwrap_or(1.0);
-                            sig.add(
-                                k,
-                                lamp_item_hash(
-                                    inst,
-                                    m.pose,
-                                    kind,
-                                    ri,
-                                    material,
-                                    look,
-                                    alpha,
-                                    light
-                                        .cabin
-                                        .as_ref()
-                                        .map(|c| (&c.to_local, scene.render_origin)),
-                                ),
-                            );
-                            if windy
-                                && scene
-                                    .materials
-                                    .get(mat_id)
-                                    .is_some_and(|m| m.uniform.sway[0] >= 0.5)
-                            {
-                                sig.volatile |= 1u64 << k;
-                            }
-                        }
-                    }
-                }
-                if roof_hit {
-                    for &(kind, ri, slot, mat_id, look) in ranges.iter() {
-                        let kind = if kind == PIPE_KINDS {
-                            PIPE_OPAQUE
-                        } else {
-                            kind
-                        };
-                        let (material, look) = depth_only_material(kind, mat_id, look);
-                        out[PRECIP_LIST].push(DrawItem {
-                            pipe: kind,
-                            mesh: inst.mesh as u32,
-                            range: ri,
-                            material,
-                            look,
-                            entry: inst.base + slot,
-                        });
-                    }
-                }
-                for cascade in 0..3 {
-                    if !hits[cascade] {
-                        continue;
-                    }
-                    if dbg_shadow && cascade == 0 && r >= dbg_r {
-                        log::info!(
-                            "shadow: caster r={r:.1} at {:?} slots {:?}",
-                            inst.origin,
-                            ranges.iter().map(|x| x.0).collect::<Vec<_>>()
-                        );
-                    }
-                    for &(kind, ri, slot, mat_id, look) in ranges.iter() {
-                        let kind = if kind == PIPE_KINDS {
-                            if cascade != 1 {
-                                continue;
-                            }
-                            PIPE_OPAQUE
-                        } else {
-                            kind
-                        };
-                        // (after the remap: a traced-opaque one is drawn as the opaque it is)
-                        let (material, look) = depth_only_material(kind, mat_id, look);
-                        out[cascade].push(DrawItem {
-                            pipe: kind,
-                            mesh: inst.mesh as u32,
-                            range: ri,
-                            material,
-                            look,
-                            entry: inst.base + slot,
-                        });
-                    }
-                }
+            } else {
+                sigs = search.gather::<SHADOW_LISTS>(pool, &mut shadow_list, &mut batches, debug);
             }
         };
-        if active.iter().any(|a| *a) || !lamp_shadows.is_empty() || precip_box.is_some() {
-            let n = scene.instances.len();
-            let parts = instance_parts(self.encoding_pool.as_ref(), n);
-            let chunk = n.div_ceil(parts).div_ceil(CULL_BLOCK) * CULL_BLOCK;
-            let blocks = Self::cull_blocks(scene);
-            let lit = |b: usize| {
-                blocks.as_ref().is_none_or(|bl| {
-                    let (c, r) = bl[b];
-                    lamp_reach(c, r)
-                        || precip_box.is_some_and(|pm| {
-                            let lc = pm.project_point3(c);
-                            let rr = r / PRECIP_RANGE;
-                            lc.x.abs() <= 1.0 + rr && lc.y.abs() <= 1.0 + rr
-                        })
-                        || boxes.iter().enumerate().any(|(k, &(range, lvp, _))| {
-                            let lc = lvp.project_point3(c);
-                            let rr = r / range;
-                            active[k] && lc.x.abs() <= 1.0 + rr && lc.y.abs() <= 1.0 + rr
-                        })
-                })
-            };
-            let mut found: [Vec<DrawItem>; SHADOW_LISTS] = std::array::from_fn(|_| Vec::new());
-            let mut sigs = LampSigs::default();
-            for (part, sig) in run_parts(self.encoding_pool.as_ref(), parts, |p| {
-                let mut out: [Vec<DrawItem>; SHADOW_LISTS] = std::array::from_fn(|_| Vec::new());
-                let mut sig = LampSigs::default();
-                let mut ranges = Vec::new();
-                let end = ((p + 1) * chunk).min(n);
-                let mut b = p * chunk;
-                while b < end {
-                    let next = (b + CULL_BLOCK).min(end);
-                    if lit(b / CULL_BLOCK) {
-                        casters(b..next, &mut out, &mut ranges, &mut sig);
-                    }
-                    b = next;
-                }
-                (out, sig)
-            }) {
-                for (a, b) in found.iter_mut().zip(part) {
-                    a.extend(b);
-                }
-                sigs.merge(&sig);
-            }
-            if !lamp_shadows.is_empty() {
-                let mut tiles = self.shadows.lamp_tiles.get();
-                tiles.frame = sigs;
-                self.shadows.lamp_tiles.set(tiles);
-            }
-            for cascade in 0..SHADOW_LISTS {
-                if cascade < 3 && !active[cascade] {
-                    continue;
-                }
-                if debug_draws {
-                    log::info!("shadow cascade {cascade}: {} draws", found[cascade].len());
-                }
-                batch_items(
-                    scene,
-                    &mut found[cascade],
-                    true,
-                    list,
-                    &mut shadow_batches[cascade],
-                );
-            }
+        let view = |clock: &mut StageClock| {
+            let visible = self.cull_view(scene, f, clock);
+            let plan = self.batch_draws(scene, f, &visible, Vec::new());
+            (visible, plan)
+        };
+        let (visible, mut plan) = if let Some(pool) = pool.filter(|p| {
+            sh.draw_shadows
+                && !f.secondary()
+                && p.current_num_threads() > 1
+                && scene.instances.len() >= 4096
+        }) {
+            // The camera never reads the casters. Charge only the time left waiting for
+            // them to "shadow items" so the stage totals still measure wall time.
+            let result = pool.in_place_scope(|scope| {
+                scope.spawn(move |_| shadows());
+                let result = view(clock);
+                clock.stage(self, "items", "mirror.items");
+                result
+            });
+            clock.stage(self, "shadow items", "mirror.shadow items");
+            result
+        } else {
+            shadows();
+            clock.stage(self, "shadow items", "mirror.shadow items");
+            view(clock)
+        };
+        if !lamp_shadows.is_empty() {
+            let mut tiles = self.shadows.lamp_tiles.get();
+            tiles.frame = sigs;
+            self.shadows.lamp_tiles.set(tiles);
         }
-        if sh.shadows && debug_draws {
+        if sh.shadows && debug {
             log::info!(
                 "shadow passes: {} batches",
-                shadow_batches.iter().map(|b| b.len()).sum::<usize>()
+                batches.iter().map(|b| b.len()).sum::<usize>()
             );
         }
-        shadow_batches
+        // The camera's batches keep their offsets (and bundles) as the cascades alternate.
+        let at = plan.list.len() as u32;
+        for b in batches.iter_mut().flatten() {
+            b.instances = b.instances.start + at..b.instances.end + at;
+        }
+        plan.list.extend(shadow_list);
+        (visible, plan, batches)
+    }
+}
+
+impl CasterSearch<'_> {
+    /// Dry frames without lamp maps need just three vectors per worker result.
+    /// Keep the full set when a lamp or the precipitation roof needs its fixed slot.
+    fn gather<const N: usize>(
+        &self,
+        pool: Option<&rayon::ThreadPool>,
+        list: &mut Vec<u32>,
+        batches: &mut [Vec<Batch>; SHADOW_LISTS],
+        debug: bool,
+    ) -> LampSigs {
+        let n = self.scene.instances.len();
+        let parts = instance_parts(pool, n);
+        let chunk = n.div_ceil(parts).div_ceil(CULL_BLOCK) * CULL_BLOCK;
+        let blocks = Renderer::cull_blocks(self.scene);
+        let mut found: [Vec<DrawItem>; N] = std::array::from_fn(|_| Vec::new());
+        let mut sigs = LampSigs::default();
+        for (part, sig) in run_parts(pool, parts, |p| {
+            let mut out: [Vec<DrawItem>; N] = std::array::from_fn(|k| {
+                if k < 3 && self.active[k] {
+                    Vec::with_capacity(chunk / 8)
+                } else {
+                    Vec::new()
+                }
+            });
+            let mut sig = LampSigs::default();
+            let mut ranges = Vec::new();
+            let end = ((p + 1) * chunk).min(n);
+            let mut b = p * chunk;
+            while b < end {
+                let next = (b + CULL_BLOCK).min(end);
+                if blocks.as_ref().is_none_or(|bl| {
+                    let (c, r) = bl[b / CULL_BLOCK];
+                    self.reaches_block(c, r)
+                }) {
+                    self.add(b..next, &mut out, &mut ranges, &mut sig);
+                }
+                b = next;
+            }
+            (out, sig)
+        }) {
+            for (a, b) in found.iter_mut().zip(part) {
+                a.extend(b);
+            }
+            if N > 3 {
+                sigs.merge(&sig);
+            }
+        }
+        for (cascade, items) in found.iter_mut().enumerate() {
+            if cascade < 3 && !self.active[cascade] {
+                continue;
+            }
+            if debug {
+                log::info!("shadow cascade {cascade}: {} draws", items.len());
+            }
+            batch_items(self.scene, items, true, list, &mut batches[cascade]);
+        }
+        sigs
     }
 }
 

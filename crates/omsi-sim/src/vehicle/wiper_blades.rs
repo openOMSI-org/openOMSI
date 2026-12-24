@@ -9,6 +9,12 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+/// Meshes of one wiper lie at most this far apart (m).
+const TOUCHING: f32 = 0.15;
+/// Of two meshes of one wiper that turn alike, one under this share of the other's length is
+/// its arm.
+const CLEARLY_SHORTER: f32 = 0.8;
+
 /// A wiper blade: its mesh and the two ends of its rubber, in the mesh's own frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Blade {
@@ -18,7 +24,8 @@ pub struct Blade {
 
 /// The wiper blades of `ty`: the meshes a wiper variable turns, named as a wiper (not its
 /// switch, its motor or the washer), a separate blade before an arm the blade is not part
-/// of. Found once per type.
+/// of; where no mesh is named so, the ones that move as a blade does (`moved_blades`).
+/// Found once per type.
 pub fn blades(ty: &VehicleType) -> Arc<Vec<Blade>> {
     static CACHE: std::sync::OnceLock<parking_lot::Mutex<HashMap<PathBuf, Arc<Vec<Blade>>>>> =
         std::sync::OnceLock::new();
@@ -32,20 +39,17 @@ pub fn blades(ty: &VehicleType) -> Arc<Vec<Blade>> {
 }
 
 fn find_blades(ty: &VehicleType) -> Vec<Blade> {
-    let mut blades = Vec::new();
-    // The same ends in vehicle space, parallel to `blades` (their `ends` are mesh-local),
-    // and the model mesh each kept blade came from.
-    let mut placed: Vec<[Vec3; 2]> = Vec::new();
-    let mut kept_defs: Vec<usize> = Vec::new();
-    let mut kept_pivots: Vec<Mat4> = Vec::new();
-    let mut kept_chains: Vec<Vec<usize>> = Vec::new();
-    // The defs in mesh order, for resolving `[animparent]` chains as `link_parents` does.
-    let defs: Vec<Option<&omsi_model::MeshDef>> = ty
-        .meshes
-        .iter()
-        .map(|m| ty.model.meshes.get(m.def_index))
-        .collect();
-    let linked = !omsi_cfg::flags::OMSI_NO_ANIMPARENT.is_set();
+    let named = keep_blades(ty, named_blades(ty));
+    if named.is_empty() {
+        keep_blades(ty, moved_blades(ty))
+    } else {
+        named
+    }
+}
+
+/// The meshes named as a wiper that a wiper variable turns.
+fn named_blades(ty: &VehicleType) -> Vec<Blade> {
+    let mut found = Vec::new();
     for (mesh, vm) in ty.meshes.iter().enumerate() {
         let Some(def) = ty.model.meshes.get(vm.def_index) else {
             continue;
@@ -73,15 +77,111 @@ fn find_blades(ty: &VehicleType) -> Vec<Blade> {
         {
             continue;
         }
-        let Some(data) = ty.mesh_data(mesh) else {
+        found.extend(blade_of(ty, mesh));
+    }
+    found
+}
+
+/// The blades of a bus whose meshes are named in another language (`wycieraczkaL.o3d`,
+/// `Dvorn_schet_R.o3d`, #4924), told by what moves them: OMSI's `wiperpos…` variables turn
+/// the blades, their arms and the washer's water. The water shows only while washing, and a
+/// blade carried by arms turns with them and against them, so it has more turns than they,
+/// or is the longer where they turn alike. Only what lies on each other is compared: the two
+/// wipers of a bus may be built each their own way (the Citelis).
+fn moved_blades(ty: &VehicleType) -> Vec<Blade> {
+    let mut found: Vec<(Blade, usize, f32)> = Vec::new();
+    for (mesh, vm) in ty.meshes.iter().enumerate() {
+        let Some(def) = ty.model.meshes.get(vm.def_index) else {
             continue;
         };
-        // Otherwise find the narrow rubber strip, whatever the mesh is named: a plain
-        // principal axis tilts towards the arm of a combined mesh and clears the glass at
-        // that wrong angle. Keep the axis as a fallback for a mesh made only of rubber.
-        let Some(ends) =
-            combined_blade_ends(&data.positions).or_else(|| blade_ends(&data.positions))
-        else {
+        let turns = def
+            .animations
+            .iter()
+            .filter(|a| {
+                a.variable
+                    .trim()
+                    .to_ascii_lowercase()
+                    .starts_with("wiperpos")
+            })
+            .count();
+        let water = def
+            .visible_any
+            .iter()
+            .flatten()
+            .any(|c| c.variable.to_ascii_lowercase().contains("wash"));
+        if turns == 0 || water {
+            continue;
+        }
+        if let Some(blade) = blade_of(ty, mesh) {
+            found.push((blade, turns, blade.ends[0].distance(blade.ends[1])));
+        }
+    }
+    // (a spoiler or a joint that moves with the blade is far shorter)
+    let longest = found.iter().map(|f| f.2).fold(0.0, f32::max);
+    found.retain(|f| f.2 > longest * 0.5);
+    let placed = |b: &Blade| b.ends.map(|e| ty.meshes[b.mesh].pivot.transform_point3(e));
+    let is_arm = |(arm, turns, length): &(Blade, usize, f32)| {
+        found.iter().any(|(blade, more, longer)| {
+            (more > turns || (more == turns && *length < longer * CLEARLY_SHORTER))
+                && segment_distance(placed(arm), placed(blade)) < TOUCHING
+        })
+    };
+    found.iter().filter(|f| !is_arm(f)).map(|f| f.0).collect()
+}
+
+/// The shortest distance between two segments.
+fn segment_distance([a, b]: [Vec3; 2], [c, d]: [Vec3; 2]) -> f32 {
+    let to = |p: Vec3, [a, b]: [Vec3; 2]| {
+        let t = (p - a).dot(b - a) / a.distance_squared(b).max(1e-12);
+        p.distance(a.lerp(b, t.clamp(0.0, 1.0)))
+    };
+    let ends = to(a, [c, d])
+        .min(to(b, [c, d]))
+        .min(to(c, [a, b]))
+        .min(to(d, [a, b]));
+    // (nearest away from all four ends: where their lines pass each other)
+    let (u, v, w) = (b - a, d - c, c - a);
+    let n = u.cross(v);
+    let n2 = n.length_squared();
+    let (s, t) = (w.cross(v).dot(n) / n2, w.cross(u).dot(n) / n2);
+    if n2 > 1e-12 && (0.0..=1.0).contains(&s) && (0.0..=1.0).contains(&t) {
+        return ends.min(w.dot(n).abs() / n2.sqrt());
+    }
+    ends
+}
+
+/// `mesh` as a blade. An AI type keeps no vertices: this reads the mesh from its file.
+fn blade_of(ty: &VehicleType, mesh: usize) -> Option<Blade> {
+    let ends = rubber_ends(&ty.mesh_data(mesh)?.positions)?;
+    Some(Blade { mesh, ends })
+}
+
+/// The two ends of the narrow rubber strip, whatever the mesh is named: a plain principal
+/// axis tilts towards the arm of a combined mesh and clears the glass at that wrong angle.
+/// The axis is kept as a fallback for a mesh made only of rubber.
+fn rubber_ends(points: &[Vec3]) -> Option<[Vec3; 2]> {
+    combined_blade_ends(points).or_else(|| blade_ends(points))
+}
+
+/// The blades among `found`, each once.
+fn keep_blades(ty: &VehicleType, found: Vec<Blade>) -> Vec<Blade> {
+    let mut blades = Vec::new();
+    // The same ends in vehicle space, parallel to `blades` (their `ends` are mesh-local),
+    // and the model mesh each kept blade came from.
+    let mut placed: Vec<[Vec3; 2]> = Vec::new();
+    let mut kept_defs: Vec<usize> = Vec::new();
+    let mut kept_pivots: Vec<Mat4> = Vec::new();
+    let mut kept_chains: Vec<Vec<usize>> = Vec::new();
+    // The defs in mesh order, for resolving `[animparent]` chains as `link_parents` does.
+    let defs: Vec<Option<&omsi_model::MeshDef>> = ty
+        .meshes
+        .iter()
+        .map(|m| ty.model.meshes.get(m.def_index))
+        .collect();
+    let linked = !omsi_cfg::flags::OMSI_NO_ANIMPARENT.is_set();
+    for Blade { mesh, ends } in found {
+        let vm = &ty.meshes[mesh];
+        let Some(def) = ty.model.meshes.get(vm.def_index) else {
             continue;
         };
         // The same rubber exported twice (a far LOD of the blade mesh, a blade listed under
@@ -144,11 +244,11 @@ fn resolved_parent(defs: &[Option<&omsi_model::MeshDef>], i: usize) -> Option<us
 /// `i`'s resolved parent chain, nearest first, cut where a loop closes.
 fn parent_chain(defs: &[Option<&omsi_model::MeshDef>], i: usize, linked: bool) -> Vec<usize> {
     let mut chain = Vec::new();
+    if !linked {
+        return chain;
+    }
     let mut cur = i;
-    while linked {
-        let Some(p) = resolved_parent(defs, cur) else {
-            break;
-        };
+    while let Some(p) = resolved_parent(defs, cur) {
         if p == cur || chain.contains(&p) {
             break;
         }
@@ -463,5 +563,190 @@ mod tests {
             s.track(pendulum(0.0, 1.2), 1.0, false, 1.0 / 600.0);
         }
         assert!(s.clear < 0.35, "{}", s.clear);
+    }
+
+    /// A bus of straight strips: each mesh's file, the variables that turn it, its length
+    /// (m) and the variable it is shown by.
+    fn bus(meshes: &[(&str, &[&str], f32, Option<&str>)]) -> VehicleType {
+        let mut ty = VehicleType {
+            def: Default::default(),
+            model: Default::default(),
+            model_dir: PathBuf::new(),
+            program: Default::default(),
+            meshes: Vec::new(),
+            lod_meshes: Vec::new(),
+            paint_schemes: Vec::new(),
+            texchanges: Vec::new(),
+            wheel_meshes: Vec::new(),
+            suspension_axles: Vec::new(),
+            missing_packs: Vec::new(),
+            mesh_bounds: Vec::new(),
+            mesh_boxes: Vec::new(),
+        };
+        for (i, (file, turned_by, length, shown_by)) in meshes.iter().enumerate() {
+            let strip = |k: i32| Vec3::new(i as f32, 5.0, 1.0 + length * k as f32 / 20.0);
+            ty.model.meshes.push(omsi_model::MeshDef {
+                file: file.to_string(),
+                animations: turned_by
+                    .iter()
+                    .map(|v| omsi_model::Animation {
+                        variable: v.to_string(),
+                        ..Default::default()
+                    })
+                    .collect(),
+                visible_any: shown_by
+                    .iter()
+                    .map(|v| {
+                        vec![omsi_model::VisibleCond {
+                            variable: v.to_string(),
+                            ..Default::default()
+                        }]
+                    })
+                    .collect(),
+                ..Default::default()
+            });
+            ty.meshes.push(crate::vehicle::VehicleMesh {
+                def_index: i,
+                data: omsi_geometry::MeshData {
+                    positions: (0..=20).map(strip).collect(),
+                    ..Default::default()
+                },
+                file: PathBuf::new(),
+                stamp: 0,
+                materials: Vec::new(),
+                overrides: Vec::new(),
+                pivot: Mat4::IDENTITY,
+                viewpoint: 0,
+                skin: Vec::new(),
+                keep_winding: false,
+            });
+        }
+        ty
+    }
+
+    fn found(meshes: &[(&str, &[&str], f32, Option<&str>)]) -> Vec<usize> {
+        find_blades(&bus(meshes)).iter().map(|b| b.mesh).collect()
+    }
+
+    /// `found`, each mesh moved to its place (m) by its pivot.
+    fn found_at(meshes: &[(&str, &[&str], f32, Option<&str>)], places: &[Vec3]) -> Vec<usize> {
+        let mut ty = bus(meshes);
+        for (i, (vm, place)) in ty.meshes.iter_mut().zip(places).enumerate() {
+            vm.pivot = Mat4::from_translation(*place - Vec3::new(i as f32, 5.0, 1.0));
+        }
+        find_blades(&ty).iter().map(|b| b.mesh).collect()
+    }
+
+    #[test]
+    fn the_shortest_distance_of_two_segments() {
+        let x = [Vec3::ZERO, Vec3::X];
+        let cases = [
+            // crossing over the middle, beside an end, parallel, in one line
+            ([Vec3::new(0.5, -1.0, 0.1), Vec3::new(0.5, 1.0, 0.1)], 0.1),
+            ([Vec3::new(1.3, -1.0, 0.0), Vec3::new(1.3, 1.0, 0.0)], 0.3),
+            ([Vec3::new(0.2, 0.2, 0.0), Vec3::new(3.0, 0.2, 0.0)], 0.2),
+            ([Vec3::new(1.5, 0.0, 0.0), Vec3::new(3.0, 0.0, 0.0)], 0.5),
+        ];
+        for (other, want) in cases {
+            assert!(
+                (segment_distance(x, other) - want).abs() < 1e-5,
+                "{other:?}"
+            );
+            assert!(
+                (segment_distance(other, x) - want).abs() < 1e-5,
+                "{other:?}"
+            );
+        }
+    }
+
+    /// The Irisbus Citelis: its left blade is turned twice, its right one once as the arms are.
+    #[test]
+    fn each_wiper_of_a_bus_keeps_its_own_blade() {
+        let citelis = found_at(
+            &[
+                ("Essuie_glace_g1.o3d", &["wiperpos_l"], 0.78, None),
+                (
+                    "Essuie_glace_g2.o3d",
+                    &["wiperpos_l", "wiperpos_l"],
+                    1.01,
+                    None,
+                ),
+                ("Essuie_glace_d1.o3d", &["wiperpos_r"], 0.63, None),
+                ("Essuie_glace_d2.o3d", &["wiperpos_r"], 1.07, None),
+            ],
+            &[
+                Vec3::new(-0.6, 5.0, 0.8),
+                Vec3::new(-0.6, 5.05, 1.1),
+                Vec3::new(0.6, 5.0, 0.8),
+                Vec3::new(0.6, 5.05, 1.1),
+            ],
+        );
+        assert_eq!(citelis, [1, 3]);
+    }
+
+    /// The meshes of real buses, as their model files list them (#4924).
+    #[test]
+    fn blades_named_in_another_language_are_found_by_what_moves_them() {
+        // Jelcz 120M3: LS and PS are the washer's water.
+        let jelcz = found(&[
+            ("wycieraczkaP.o3d", &["wiperpos_right"], 0.8, None),
+            ("wycieraczkaL.o3d", &["wiperpos_left"], 0.87, None),
+            (
+                "DW.o3d",
+                &["cockpit_wischer_drehschalter", "cockpit_blinkerhebel"],
+                0.3,
+                None,
+            ),
+            ("LS.o3d", &["wiperpos_right"], 0.49, Some("wiper_wash")),
+            ("PS.o3d", &["wiperpos_left"], 0.49, Some("wiper_wash")),
+        ]);
+        assert_eq!(jelcz, [0, 1]);
+        // Urbino III: two arms (ramie) carry each blade (pioro).
+        let urbino = found_at(
+            &[
+                ("Wycieraczki_Ramie_Lb1.o3d", &["wiperpos"], 0.74, None),
+                ("Wycieraczki_Ramie_Lb2.o3d", &["wiperpos"], 0.74, None),
+                (
+                    "Wycieraczki_Pioro_L.o3d",
+                    &["wiperpos", "wiperpos"],
+                    0.76,
+                    None,
+                ),
+            ],
+            &[
+                Vec3::new(-0.05, 5.0, 0.8),
+                Vec3::new(0.05, 5.0, 0.8),
+                Vec3::new(0.0, 5.05, 1.1),
+            ],
+        );
+        assert_eq!(urbino, [2]);
+        // Sprinter: a spoiler on each blade.
+        let sprinter = found(&[
+            ("dv_l.o3d", &["wiperpos"], 0.62, None),
+            ("extra_spoiler_1.o3d", &["wiperpos"], 0.17, None),
+        ]);
+        assert_eq!(sprinter, [0]);
+    }
+
+    #[test]
+    fn a_blade_named_as_a_wiper_is_still_the_only_one() {
+        let man = found(&[
+            (
+                "N92_Wischerblatt_R.o3d",
+                &["wiperpos", "wiperpos"],
+                0.66,
+                None,
+            ),
+            ("N92_Wischerarm_1R.o3d", &["wiperpos"], 0.7, None),
+            (
+                "other.o3d",
+                &["wiperpos", "wiperpos", "wiperpos"],
+                0.7,
+                None,
+            ),
+        ]);
+        assert_eq!(man, [0]);
+        // (nothing a wiper variable moves: no blade)
+        assert!(found(&[("tuer.o3d", &["door_0"], 0.8, None)]).is_empty());
     }
 }

@@ -6,7 +6,7 @@
 //! (`reload::retyped` makes them again).
 
 use super::*;
-use omsi_script::{StrVarId, VarId};
+use omsi_script::{Op, StrVarId, VarId};
 
 /// The vehicle script's inputs to the window condensation model: its cabin temperature and
 /// its front blower. Not its humidity: `heizung.osc` and the scripts made from it breathe
@@ -49,6 +49,8 @@ pub(crate) struct ProgramIds {
     pub(super) magnitola: Option<StrVarId>,
     pub(super) mp3_freq: Option<StrVarId>,
     pub(super) mp3_track: Option<StrVarId>,
+    /// The latched stop request and its lamp (see `stop_requested`).
+    stop_request: [Option<VarId>; 2],
 }
 
 impl ProgramIds {
@@ -79,11 +81,35 @@ impl ProgramIds {
             magnitola: p.str_var("magnitola_1"),
             mp3_freq: p.str_var("mp3_freq"),
             mp3_track: p.str_var("mp3_display_track_name"),
+            stop_request: if owns("haltewunsch") || owns("haltewunschlampe") {
+                [p.var("haltewunsch"), p.var("haltewunschlampe")]
+            } else {
+                [passenger_request_var(p), None]
+            },
         }
     }
 }
 
+/// The first variable the passengers' stop button sets to 1 (the Citaro C2's `C2_CP_Stop`).
+/// Only the first: some scripts go on to set the stop brake there.
+fn passenger_request_var(p: &Program) -> Option<VarId> {
+    let block = p.blocks.get(p.trigger("int_haltewunsch")? as usize)?;
+    block.ops.windows(2).find_map(|w| match w {
+        [Op::Push(v), Op::Store(id)] if *v == 1.0 => Some(*id),
+        _ => None,
+    })
+}
+
 impl VehicleInstance {
+    /// A passenger has asked for the next stop, as the bus's own scripts have it.
+    pub fn stop_requested(&self) -> bool {
+        self.program_ids()
+            .stop_request
+            .iter()
+            .flatten()
+            .any(|&id| self.state.vars[id as usize] > 0.5)
+    }
+
     /// The bus's own cabin air when its scripts keep it (`heizung.osc` and its descendants).
     pub fn scripted_cabin_air(&self) -> Option<ScriptedCabinAir> {
         let ids = self.program_ids();
@@ -164,6 +190,42 @@ mod tests {
         assert_eq!(v.var("Cabinair_absHum"), Some(20.0));
         assert!(v.set_var("cabinair_Vrate_fanheater", 0.0));
         assert_eq!(v.scripted_cabin_air().unwrap().front_air, None);
+    }
+
+    #[test]
+    fn a_stop_request_is_read_from_the_variable_the_bus_keeps_it_in() {
+        let vehicle = |name: &str, src: &str| {
+            let dir = std::env::temp_dir().join(format!("omsi-{name}-{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let script = dir.join("door.osc");
+            std::fs::write(&script, src).unwrap();
+            let program = compile(&CompileInput {
+                scripts: vec![script],
+                declare_unknown: true,
+                ..Default::default()
+            });
+            std::fs::remove_dir_all(dir).unwrap();
+            assert!(program.errors.is_empty(), "{:?}", program.errors);
+            let mut ty = crate::vehicle::tests::coupling_test_type(None);
+            Arc::get_mut(&mut ty).unwrap().program = Arc::new(program);
+            VehicleInstance::new(ty, VehicleHost::new(Default::default()))
+        };
+        let stock = "{trigger:int_haltewunsch}\n1 (S.L.bremse_halte)\n1 (S.L.haltewunsch)\n{end}\n";
+        let c2 = "{trigger:int_haltewunsch}\n(L.L.C2_CP_Stop) 0 =\n{if}\n1 (S.L.C2_CP_Stop)\n\
+                  1 (S.L.bremse_halte)\n{endif}\n{end}\n";
+        for (name, src, var) in [
+            ("stock-request", stock, "haltewunsch"),
+            ("c2-request", c2, "C2_CP_Stop"),
+        ] {
+            let mut v = vehicle(name, src);
+            v.set_var("bremse_halte", 1.0);
+            assert!(!v.stop_requested(), "{name}: the stop brake is no request");
+            v.trigger("int_haltewunsch");
+            assert!(v.stop_requested(), "{name}");
+            v.set_var(var, 0.0);
+            assert!(!v.stop_requested(), "{name}: served");
+        }
+        assert!(!vehicle("no-request", "{init}\n1 (S.L.x)\n{end}\n").stop_requested());
     }
 
     /// The ids are what the names give, for a type that has the variables and one that has not.

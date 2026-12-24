@@ -118,6 +118,22 @@ struct EnhancedOut {
 var<private> rt_gbuf: vec4<f32>;
 var<private> rt_aux: vec4<f32>;
 
+// A blended layer weighs in by its few per cent of reflection: one that hides what lies
+// behind it (an AI car's body) has to take the pixel's surface over as a pane does.
+fn cover_traced(world: vec3<f32>, coverage: f32) {
+    let over = smoothstep(0.5, 1.0, coverage);
+    if (material.params.x < 1.5 || over <= rt_gbuf.w) {
+        return;
+    }
+    // (untraced: 0.2, a wet road's roughness, for what still shines through the layer)
+    var surface = vec2<f32>(length(camera.cam_pos.xyz - world), 0.2);
+    if (rt_gbuf.w > 0.0) {
+        surface = rt_aux.xy / rt_gbuf.w;
+    }
+    rt_gbuf.w = over;
+    rt_aux = vec4<f32>(surface * over, 0.0, over);
+}
+
 fn enhanced_surface(in: FsIn) -> EnhancedOut {
     rt_gbuf = vec4<f32>(0.0);
     rt_aux = vec4<f32>(0.0);
@@ -149,6 +165,7 @@ fn enhanced_surface(in: FsIn) -> EnhancedOut {
     // the brightness for post.wgsl to read back; zero leaves the other mask codes untouched.
     let night_mark = select(0.0, 0.5 + night_glow * 0.39, enh.led.w > 0.001 && night_glow > 0.001);
     out.mask = vec4<f32>(select(min(mist, 0.49), 1.0, screen), select(max(max(led, puddle_weight.y * 0.49), night_mark), screen_code, screen), puddle_weight.x, coverage);
+    //RT cover_traced(in.world, coverage);
     //RT out.gbuf = rt_gbuf;
     //RT out.aux = rt_aux;
     return out;
