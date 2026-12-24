@@ -18,17 +18,37 @@ fn body(
     rotation: glam::Mat4,
     dirt: &RoadDirt,
 ) -> VehicleDirt {
-    let mut axles: Vec<&omsi_vehicle::Axle> = def.axles.iter().collect();
-    axles.sort_by(|a, b| b.long.total_cmp(&a.long));
-    let (front, rear) = (
-        axles.first().map_or(3.0, |a| a.long),
-        axles.last().map_or(-3.0, |a| a.long),
-    );
-    let half_track = axles
-        .iter()
-        .map(|a| a.max_width / 2.0)
-        .fold(0.0f32, f32::max)
-        .max(0.8);
+    let mut top = [f32::NEG_INFINITY; 4];
+    let mut top_len = 0usize;
+    let mut rear = f32::INFINITY;
+    let mut half_track = 0.0f32;
+    let mut wheel_radius = 0.5f32;
+    for a in &def.axles {
+        half_track = half_track.max(a.max_width * 0.5);
+        if a.long < rear {
+            rear = a.long;
+        }
+        if top_len == 0 || a.long.total_cmp(&top[0]).is_gt() {
+            wheel_radius = a.wheel_diameter * 0.5;
+        }
+        let mut pos = top_len.min(4);
+        while pos > 0 && a.long.total_cmp(&top[pos - 1]).is_gt() {
+            if pos < 4 {
+                top[pos] = top[pos - 1];
+            }
+            pos -= 1;
+        }
+        if pos < 4 {
+            top[pos] = a.long;
+        }
+        top_len = (top_len + 1).min(4);
+    }
+    let (front, rear) = if top_len == 0 {
+        (3.0, -3.0)
+    } else {
+        (top[0], rear)
+    };
+    let half_track = half_track.max(0.8);
     // the `.bus`'s `[procedural_dirt_box]` or `[boundingbox]` (sizes, then the middle);
     // without one, round the axles
     let (min, max) = match def.procedural_dirt_box.or(def.bounding_box) {
@@ -42,9 +62,7 @@ fn body(
         ),
     };
     let mut ys = [0.0; 4];
-    for (k, a) in axles.iter().take(4).enumerate() {
-        ys[k] = a.long;
-    }
+    ys[..top_len].copy_from_slice(&top[..top_len]);
     VehicleDirt {
         origin,
         right: rotation.transform_vector3(Vec3::X),
@@ -52,8 +70,8 @@ fn body(
         min,
         max,
         axles: ys,
-        axle_count: axles.len().min(4) as u32,
-        wheel_radius: axles.first().map_or(0.5, |a| a.wheel_diameter / 2.0),
+        axle_count: top_len as u32,
+        wheel_radius,
         half_track,
         spray: dirt.spray,
         film: dirt.film,
@@ -106,19 +124,23 @@ fn forced() -> Option<RoadDirt> {
 }
 
 /// The bodies of `v` and its rear sections, with its dirt.
-fn bodies(v: &VehicleInstance) -> impl Iterator<Item = VehicleDirt> + '_ {
-    let d = forced().unwrap_or(v.road_dirt);
+fn bodies(
+    v: &VehicleInstance,
+    forced_dirt: Option<RoadDirt>,
+) -> impl Iterator<Item = VehicleDirt> + '_ {
+    let d = forced_dirt.unwrap_or(v.road_dirt);
     // (a body whose file says `[procedural_dirt_off]` keeps its own dirt instead)
-    let mut front = body(&v.ty.def, v.position, v.body_rotation(), &d);
-    wiper_fields(v, &mut front);
-    std::iter::once(front)
-        .filter(|_| !v.ty.def.procedural_dirt_off)
-        .chain(
-            v.trailers
-                .iter()
-                .filter(|t| !t.ty.def.procedural_dirt_off)
-                .map(move |t| body(&t.ty.def, t.position, t.body_rotation(), &d)),
-        )
+    let front = (!v.ty.def.procedural_dirt_off).then(|| {
+        let mut f = body(&v.ty.def, v.position, v.body_rotation(), &d);
+        wiper_fields(v, &mut f);
+        f
+    });
+    front.into_iter().chain(
+        v.trailers
+            .iter()
+            .filter(|t| !t.ty.def.procedural_dirt_off)
+            .map(move |t| body(&t.ty.def, t.position, t.body_rotation(), &d)),
+    )
 }
 
 /// One frame: the dirt of the `vehicles` nearest `eye` with any on them, or none (`on`: the
@@ -138,10 +160,10 @@ pub fn frame(r: &Renderer, on: bool, eye: DVec3, vehicles: &[(u64, &VehicleInsta
         r.set_vehicle_dirt(&[]);
         return;
     }
-    let forced = forced().is_some();
+    let forced_dirt = forced();
     let mut dirty: Vec<(f64, &VehicleInstance)> = Vec::new();
     for (_, v) in vehicles {
-        if v.road_dirt.clean() && !forced {
+        if v.road_dirt.clean() && forced_dirt.is_none() {
             v.road_dirt_drawn.store(true, Ordering::Relaxed);
         } else {
             dirty.push((v.position.distance_squared(eye), v));
@@ -151,7 +173,7 @@ pub fn frame(r: &Renderer, on: bool, eye: DVec3, vehicles: &[(u64, &VehicleInsta
     let list = allot(
         dirty.into_iter().map(|(_, v)| v),
         r.vehicle_dirt_room(),
-        |v| bodies(v).filter(VehicleDirt::any).collect(),
+        |v| bodies(v, forced_dirt).filter(VehicleDirt::any).collect(),
     );
     r.set_vehicle_dirt(&list);
 }
@@ -163,8 +185,14 @@ fn allot<'a>(
     room: usize,
     bodies_of: impl Fn(&VehicleInstance) -> Vec<VehicleDirt>,
 ) -> Vec<VehicleDirt> {
-    let mut list: Vec<VehicleDirt> = Vec::new();
+    let mut list: Vec<VehicleDirt> = Vec::with_capacity(room);
     for v in vehicles {
+        if list.len() >= room {
+            let no_bodies = v.ty.def.procedural_dirt_off
+                && v.trailers.iter().all(|t| t.ty.def.procedural_dirt_off);
+            v.road_dirt_drawn.store(no_bodies, Ordering::Relaxed);
+            continue;
+        }
         let b = bodies_of(v);
         let fits = list.len() + b.len() <= room;
         if fits {
