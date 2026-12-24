@@ -12,7 +12,7 @@ use crate::*;
 /// samplers fails the whole module ("Conflicting samplers").
 pub(crate) fn scene_shader_source(gl: bool) -> String {
     let source = scene_shader_for(gl, array_path());
-    // Phones: one hardware 2x2 compare instead of the 4-gather tent, half the GPU time on an A20 Pro.
+    // Phones: one hardware 2x2 compare instead of the soft tent's four, half the GPU time on an A20 Pro.
     let source = if cfg!(any(target_os = "android", target_os = "ios"))
         || omsi_cfg::flags::OMSI_PHONE_SHADOWS.is_set()
     {
@@ -56,12 +56,7 @@ pub(crate) fn classic_unpacked_varyings(source: String) -> String {
 }
 
 pub(crate) fn scene_shader_for(gl: bool, path: ArrayPath) -> String {
-    let src = arrays_as_textures(&scene_shader_text(gl), path);
-    if gl && path.no_storage() {
-        compares_without_gather(&src)
-    } else {
-        src
-    }
+    arrays_as_textures(&scene_shader_text(gl), path)
 }
 
 /// Ray tracing off: no frame is a traced one (`camera.clouds.w` 2 or 3), and what only such
@@ -101,34 +96,6 @@ fn stub_body(src: &str, head: &str, body: &str) -> String {
             .unwrap_or_else(|| panic!("scene shader: {head} has no end"))
         + 2;
     format!("{}{head}\n    {body}\n}}{}", &src[..start], &src[close..])
-}
-
-/// The sun's shadow tent with each gather of four depth comparisons taken as four single
-/// ones. OpenGL without storage buffers is GLES 3.0 or GL 3.3 (ANGLE on Direct3D 11 among
-/// them), which have no textureGather: the scene pipelines failed to compile there ("no
-/// matching overloaded function found") and DirectX 11 drew nothing. Each texel is read at
-/// its centre, where the comparison sampler's filter takes that texel alone.
-pub(crate) fn compares_without_gather(src: &str) -> String {
-    let mut out = src.to_string();
-    for t in ["t_shadow", "t_shadow_far"] {
-        let at = |x: f32, y: f32| {
-            format!(
-                "textureSampleCompareLevel({t}, s_shadow, a + vec2<f32>({x:?}, {y:?}) / dims, zr)"
-            )
-        };
-        let gather = format!("textureGatherCompare({t}, s_shadow, a, zr)");
-        assert!(out.contains(&gather), "scene shader: {gather} not found");
-        // (in the gather's order: (0, 1), (1, 1), (1, 0), (0, 0) of the quad around `a`)
-        let four = format!(
-            "vec4<f32>({}, {}, {}, {})",
-            at(-0.5, 0.5),
-            at(0.5, 0.5),
-            at(0.5, -0.5),
-            at(-0.5, -0.5)
-        );
-        out = out.replace(&gather, &four);
-    }
-    out
 }
 
 /// The scene module with its arrays read as `path` has them (see `ArrayPath`): each

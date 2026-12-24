@@ -202,6 +202,10 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
                     bus: s("bus"),
                     paint: s("paint"),
                     paint_index: None,
+                    setvars: req
+                        .get("setvars")
+                        .and_then(|v| serde_json::from_value(v.clone()).ok())
+                        .unwrap_or_default(),
                     weather: s("weather"),
                     time: f("time", 540.0) as i32,
                     date: s("date"),

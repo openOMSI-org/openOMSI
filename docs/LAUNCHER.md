@@ -495,7 +495,7 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| Camera collisions (`camera_collision`) | outside view | on |
+| Camera collisions (`camera_collision`) | outside view: objects stop the camera (the ground always does) | on |
 | Driver at the wheel (`driver`) | outside views | on |
 | Head tracking (`head_tracking`) | TrackIR / opentrack, natively | off |
 | Head tracking with (`head_tracking_source`) | Automatic, Tobii eye tracker, opentrack (UDP 4242) | Automatic |
@@ -612,6 +612,7 @@ OMSI's own options.
 | Setting | What it does | Default |
 | --- | --- | --- |
 | Maintenance (`maintenance`) | Infinite (no wear), Very bad, Bad, Normal, Good | Infinite |
+| Autosave (`autosave`) | Off, every minute, every 3, 5 or 10 minutes, or when the bus stops (at most once a minute); leaving the game always saves; not in multiplayer | every 5 minutes |
 | Collisions with vehicles (`collision_vehicles`) | impacts deform the struck AI vehicle where its model allows | on |
 | Collisions with objects (`collision_objects`) | walls, poles, bridges; off is OMSI's `no_collision` | on |
 | Collisions with people (`collision_pedestrians`) | | on |
@@ -627,7 +628,8 @@ OMSI's own options.
 | Airport (`metar_station`) | whose METAR report is used | the nearest to the map |
 | Time speed (`time_speed`) | Real time, x2 to x30; not in multiplayer | Real time |
 
-`collision_objects` is taken from OMSI's own options when openOMSI starts the first time.
+`collision_objects` and `autosave` (OMSI's `noAutoSave`) are taken from OMSI's own options when
+openOMSI starts the first time.
 
 ## General settings
 

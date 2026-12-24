@@ -495,6 +495,20 @@ _version: 2
   en: "Simulation"
 "Maintenance":
   en: "Maintenance"
+"Autosave":
+  en: "Autosave"
+"Saves the drive while you play, to continue it from the launcher. Leaving the game always saves it. Not in multiplayer":
+  en: "Saves the drive while you play, to continue it from the launcher. Leaving the game always saves it. Not in multiplayer"
+"Every minute":
+  en: "Every minute"
+"Every 3 minutes":
+  en: "Every 3 minutes"
+"Every 5 minutes":
+  en: "Every 5 minutes"
+"Every 10 minutes":
+  en: "Every 10 minutes"
+"When the bus stops":
+  en: "When the bus stops"
 "Infinite (no wear)":
   en: "Infinite (no wear)"
 "Very bad":
@@ -9910,6 +9924,56 @@ _version: 2
   en: "The pedals drawn as before"
 "Move the screen controls, change their size, take them off or add the cab panel's buttons":
   en: "Move the screen controls, change their size, take them off or add the cab panel's buttons"
+"First class":
+  en: "First class"
+"Right on track":
+  en: "Right on track"
+"Bumpy ride":
+  en: "Bumpy ride"
+"Off course":
+  en: "Off course"
+"Punctuality":
+  en: "Punctuality"
+"Smooth driving":
+  en: "Smooth driving"
+"Safety":
+  en: "Safety"
+"Next time: keep an eye on the departure times":
+  en: "Next time: keep an eye on the departure times"
+"Next time: brake earlier and take the bends more gently":
+  en: "Next time: brake earlier and take the bends more gently"
+"Next time: keep more distance and close the doors before you go":
+  en: "Next time: keep more distance and close the doors before you go"
+"Next time: look after the heating, the saloon lights and a gentle ride":
+  en: "Next time: look after the heating, the saloon lights and a gentle ride"
+"Next time: give the right ticket and the right change":
+  en: "Next time: give the right ticket and the right change"
+"Hard braking":
+  en: "Hard braking"
+"Sharp bends":
+  en: "Sharp bends"
+"Jerky starts":
+  en: "Jerky starts"
+"Not one jolt":
+  en: "Not one jolt"
+"Pedestrians hurt":
+  en: "Pedestrians hurt"
+"Collisions":
+  en: "Collisions"
+"Doors open on the move":
+  en: "Doors open on the move"
+"No incident":
+  en: "No incident"
+"Happy when boarding":
+  en: "Happy when boarding"
+"Upset by the driving":
+  en: "Upset by the driving"
+"Tickets asked for":
+  en: "Tickets asked for"
+"Nothing to judge this time":
+  en: "Nothing to judge this time"
+"average delay":
+  en: "average delay"
 "A new version of openOMSI is available":
   en: "A new version of openOMSI is available"
 "Update the app to get the latest features and fixes.":

@@ -225,11 +225,12 @@ pub(super) fn view_keys(mut cx: ViewKeysCx, dt: f32) {
         }
         // W/S and the wheel pull the outside camera in and out
         if *cx.view.view == "outside" {
+            let orbit = cx.view.cam.orbit_dist(cx.player.player.as_ref());
             if zoom_in || pad_in {
-                cx.view.cam.orbit = (cx.view.cam.orbit - 12.0 * dt).max(ORBIT_MIN);
+                cx.view.cam.orbit = Some((orbit - 12.0 * dt).max(ORBIT_MIN));
             }
             if zoom_out || pad_out {
-                cx.view.cam.orbit = (cx.view.cam.orbit + 12.0 * dt).min(ORBIT_MAX);
+                cx.view.cam.orbit = Some((orbit + 12.0 * dt).min(ORBIT_MAX));
             }
         }
         // Home held recentres the view - unless keyboard.cfg gives it a job (the
@@ -243,7 +244,7 @@ pub(super) fn view_keys(mut cx: ViewKeysCx, dt: f32) {
                 .any(|b| Some(b.scan_code) == crate::keys::dik_code(KeyCode::Home))
         {
             cx.view.cam.look = (0.0, 0.0);
-            cx.view.cam.orbit = ORBIT_DEFAULT;
+            cx.view.cam.orbit = None;
             cx.view.cam.view_zoom.remove(cx.view.view.as_str());
             cx.view.cam.f1_reset = None;
         }

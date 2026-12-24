@@ -890,6 +890,7 @@ fn want_preview(s: &State) {
         bus: c.bus.clone(),
         paint: c.paint.clone(),
         paint_index: None,
+        setvars: c.setvars.clone(),
         weather: c.weather.clone(),
         time: c.time,
         date: c.date.clone(),
