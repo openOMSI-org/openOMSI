@@ -96,37 +96,43 @@ pub(crate) fn batch_items(
         let pipe_shift = look_shift + bits(look);
         if pipe_shift + 8 <= 64 {
             // one number a draw sorts twice as fast as comparing the four fields
-            let mut keys: Vec<(u64, u32, u32)> = items
-                .iter()
-                .map(|d| {
+            thread_local! {
+                static SORT_KEYS: std::cell::RefCell<Vec<(u64, u32, u32)>> =
+                    const { std::cell::RefCell::new(Vec::new()) };
+            }
+            SORT_KEYS.with_borrow_mut(|keys| {
+                keys.clear();
+                keys.reserve(items.len());
+                keys.extend(items.iter().map(|d| {
                     let key = (d.pipe as u64) << pipe_shift
                         | (d.look as u64) << look_shift
                         | (d.mesh as u64) << mesh_shift
                         | d.range as u64;
                     (key, d.entry, d.material)
-                })
-                .collect();
-            keys.sort_unstable_by_key(|k| k.0);
-            let field =
-                |key: u64, from: u32, to: u32| ((key >> from) & ((1 << (to - from)) - 1)) as u32;
-            let mut k = 0;
-            while k < keys.len() {
-                let (key, _, material) = keys[k];
-                let d = DrawItem {
-                    pipe: (key >> pipe_shift) as u8,
-                    mesh: field(key, mesh_shift, look_shift),
-                    range: field(key, 0, mesh_shift),
-                    material,
-                    look: field(key, look_shift, pipe_shift),
-                    entry: 0,
+                }));
+                keys.sort_unstable_by_key(|k| k.0);
+                let field = |key: u64, from: u32, to: u32| {
+                    ((key >> from) & ((1 << (to - from)) - 1)) as u32
                 };
-                let start = align_bundle(scene, &d, list, out);
-                while k < keys.len() && keys[k].0 == key {
-                    list.push(keys[k].1);
-                    k += 1;
+                let mut k = 0;
+                while k < keys.len() {
+                    let (key, _, material) = keys[k];
+                    let d = DrawItem {
+                        pipe: (key >> pipe_shift) as u8,
+                        mesh: field(key, mesh_shift, look_shift),
+                        range: field(key, 0, mesh_shift),
+                        material,
+                        look: field(key, look_shift, pipe_shift),
+                        entry: 0,
+                    };
+                    let start = align_bundle(scene, &d, list, out);
+                    while k < keys.len() && keys[k].0 == key {
+                        list.push(keys[k].1);
+                        k += 1;
+                    }
+                    push(&d, start, list, out);
                 }
-                push(&d, start, list, out);
-            }
+            });
             return;
         }
         items.sort_unstable_by_key(|d| (d.pipe, d.look, d.mesh, d.range));
@@ -150,7 +156,7 @@ pub(crate) fn batch_items(
 /// of each start at a multiple of `BUNDLE_ALIGN` in the draw list: a draw come or gone changes
 /// the bundle it is in, and those after it can be kept (`record_main_bundles`). Cut by number,
 /// with the entries packed, all after it were recorded anew in most frames of a drive.
-const BUNDLE_ALIGN: usize = 128;
+pub(crate) const BUNDLE_ALIGN: usize = 128;
 /// The fewest batches of a bundle (twice as many on average).
 const BUNDLE_MIN: usize = 128;
 
@@ -293,10 +299,18 @@ pub(crate) fn state_changes_by_material(batches: &[Batch]) -> (usize, usize) {
             k += 1;
         }
         run.clear();
-        run.extend(batches[start..k].iter().map(|b| (b.material, b.pipe)));
-        run.sort_unstable_by_key(|&(material, pipe)| (pipe_kind(pipe), material, pipe));
-        for &(material, pipe) in &run {
-            count(pipe, material);
+        // Consecutive draws with identical state stay together after sorting.
+        // Only the first can switch a pipeline or a material.
+        for b in &batches[start..k] {
+            let key =
+                ((pipe_kind(b.pipe) as u64) << 40) | ((b.material as u64) << 8) | b.pipe as u64;
+            if run.last() != Some(&key) {
+                run.push(key);
+            }
+        }
+        run.sort_unstable();
+        for &key in &run {
+            count(key as u8, (key >> 8) as u32);
         }
     }
     (pipes, binds)

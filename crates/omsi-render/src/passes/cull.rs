@@ -182,6 +182,32 @@ impl Renderer {
         };
         let cull_one = |i: usize, sizes: &mut Vec<([u64; 4], f32)>| -> Option<(usize, f32, bool)> {
             let inst = &scene.instances[i];
+            let (c, r) = if scene.cache_bounds {
+                scene.view_spheres[i]
+            } else {
+                Self::bounding_sphere(scene, inst)
+            };
+            let v = view.transform_point3(c);
+            let z = -v.z; // distance along the view direction
+            // camera inside the sphere: drawn whatever the frustum says, but the
+            // object's LOD still chooses (all levels of a building stood in at once)
+            let distance = v.length();
+            let inside = distance <= r;
+            if !inside && z + r < camera.near {
+                return None;
+            }
+            if mirror_leaves_out(main_view, inside, r, z) {
+                return None;
+            }
+            if !inside && (v.x.abs() > z * tan_x + r / cos_x || v.y.abs() > z * tan_y + r / cos_y) {
+                return None;
+            }
+            // (the enhanced sky is not the fog's colour below the horizon: ground
+            // left out for the fog let it show through, road-shaped holes in the
+            // terrain seen from above, so the ground is always drawn there)
+            if !inside && z - r > fog_far && !(enhanced_frame && (inst.surface || r > 100.0)) {
+                return None;
+            }
             let m = &scene.meshes[inst.mesh];
             if m.ranges.is_empty() || !inst.visible || (inst.mirror_only && main_view) {
                 return None;
@@ -194,27 +220,6 @@ impl Renderer {
             }
             // OMSI's `[isshadow]` shadow blobs, switched off (see `RenderOptions::shadow_blobs`)
             if inst.blob && !shadow_blobs {
-                return None;
-            }
-            let (c, r) = Self::bounding_sphere(scene, inst);
-            let v = view.transform_point3(c);
-            let z = -v.z; // distance along the view direction
-            // camera inside the sphere: drawn whatever the frustum says, but the
-            // object's LOD still chooses (all levels of a building stood in at once)
-            let inside = v.length() <= r;
-            if !inside && z + r < camera.near {
-                return None;
-            }
-            // (the enhanced sky is not the fog's colour below the horizon: ground
-            // left out for the fog let it show through, road-shaped holes in the
-            // terrain seen from above, so the ground is always drawn there)
-            if !inside && z - r > fog_far && !(enhanced_frame && (inst.surface || r > 100.0)) {
-                return None;
-            }
-            if mirror_leaves_out(main_view, inside, r, z) {
-                return None;
-            }
-            if !inside && (v.x.abs() > z * tan_x + r / cos_x || v.y.abs() > z * tan_y + r / cos_y) {
                 return None;
             }
             // The screen size: the diameter over the distance to the camera (not the
@@ -271,7 +276,7 @@ impl Renderer {
                     }
                 }
             } else if m.bounds_radius > 0.0 {
-                object_screen_size(r, v.length(), fov_y)
+                object_screen_size(r, distance, fov_y)
             } else {
                 f32::MAX
             };
@@ -354,11 +359,13 @@ impl Renderer {
                 || v.x.abs() > z * tan_x + r / cos_x
                 || v.y.abs() > z * tan_y + r / cos_y)
         };
-        let (mut visible, mut found): (Vec<(usize, f32, bool)>, Vec<([u64; 4], f32)>) =
-            (Vec::new(), Vec::new());
+        let (mut visible, mut found): (Vec<(usize, f32, bool)>, Vec<([u64; 4], f32)>) = (
+            Vec::with_capacity(n / 6),
+            Vec::with_capacity(sizes_before.len()),
+        );
         for (v, sizes) in run_parts(f.pool(self.encoding_pool.as_ref()), parts, |p| {
-            let mut sizes = Vec::new();
-            let mut v = Vec::new();
+            let mut sizes = Vec::with_capacity(sizes_before.len() / parts);
+            let mut v = Vec::with_capacity(chunk / 6);
             let end = ((p + 1) * chunk).min(n);
             let mut b = p * chunk;
             while b < end {
@@ -440,11 +447,12 @@ impl Renderer {
             if !block_ok.is_empty() && !block_ok[i / CULL_BLOCK] {
                 continue;
             }
-            if !inst.visible || scene.meshes[inst.mesh].ranges.is_empty() {
-                continue;
-            }
-            let (c, r) = Self::bounding_sphere(scene, inst);
-            if seen(c, r) {
+            let (c, r) = if scene.cache_bounds {
+                scene.view_spheres[i]
+            } else {
+                Self::bounding_sphere(scene, inst)
+            };
+            if seen(c, r) && inst.visible && !scene.meshes[inst.mesh].ranges.is_empty() {
                 out.push(i);
             }
         }

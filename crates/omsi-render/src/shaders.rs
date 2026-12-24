@@ -475,6 +475,7 @@ mod tests {
     /// And Enhanced's snow leaves out with `SNOW`.
     /// And that filter called before the surface's reflectance is worked out.
     /// And the WET override: no rain in the shading of Enhanced's snow.
+    /// And a pane's own directions as two vectors: the matrix stayed zero on Direct3D 12 (#4924).
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -483,10 +484,26 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (197229, 13157775045159516134));
+        assert_eq!((scene.len(), fnv1a(&scene)), (197626, 4330821648548978812));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
             (168800, 2286720827472795926)
         );
+    }
+
+    /// No struct of the scene shaders holds a matrix of two rows: naga's HLSL writes one into
+    /// a struct through a function that takes the struct by value, so on Direct3D 12 it stayed
+    /// zero and the drops on the bus's own glass could not be seen (#4924).
+    #[test]
+    fn no_struct_holds_a_matrix_of_two_rows() {
+        for src in [super::SCENE, super::ENHANCED] {
+            for body in src.split("struct ").skip(1) {
+                let fields = body.split_once('{').map_or("", |b| b.1);
+                let fields = fields.split_once('}').map_or("", |f| f.0);
+                for column in ["mat2x2", "mat3x2", "mat4x2"] {
+                    assert!(!fields.contains(column), "{column} in: struct {body:.60}");
+                }
+            }
+        }
     }
 }

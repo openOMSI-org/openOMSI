@@ -22,7 +22,7 @@ impl Film {
         &mut self,
         vehicle: &VehicleInstance,
         step: &PaneStep,
-        runoff: &mut Vec<f32>,
+        mobile: &mut Vec<(usize, f32)>,
     ) -> Vec3 {
         let PaneStep {
             dt,
@@ -76,7 +76,7 @@ impl Film {
                     self.bounds,
                     force * 0.12,
                     dt,
-                    runoff,
+                    mobile,
                 );
             }
             let wet = &self.wet;
@@ -217,7 +217,7 @@ impl Film {
         &mut self,
         renderer: &Renderer,
         scene: &mut Scene,
-        visible: bool,
+        (visible, dt): (bool, f32),
         previous_wetness: f32,
     ) {
         let mut rect = None;
@@ -228,13 +228,18 @@ impl Film {
         // its wetness advanced has a stale key on re-show, and may then sit at a
         // constant wetness for the rest of the drive — `previous_wetness` alone
         // would never re-encode it.
+        // The mask is encoded and uploaded 30 times a second, not every frame: at 230 fps
+        // the 16384-pixel encode of each wiped pane was most of what the wipers cost.
+        // (at every rain quality: at 15 the clean glass trailed the blade by centimetres)
+        // Skipped frames lose nothing: `local` stays set and a stale key stays
+        // different, so the next due frame writes all that changed since.
+        let turn = repaint_due(&mut self.mask_phase, dt, MASK_EVERY);
+        let due = take_mask_turn(&mut self.mask_due, turn, visible);
         let uniform_key = (!self.local).then_some((
             (self.unwiped * 255.0).round() as u8,
             encode_wetness(self.unwiped),
         ));
-        if visible
-            && (self.local || previous_wetness != self.unwiped || self.enc_key != uniform_key)
-        {
+        if due && (self.local || previous_wetness != self.unwiped || self.enc_key != uniform_key) {
             let key = if self.local { None } else { uniform_key };
             if !(key.is_some() && self.enc_key == key) {
                 let was_local = self.local;

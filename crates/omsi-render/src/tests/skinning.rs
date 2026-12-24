@@ -208,7 +208,7 @@ fn two_bones() -> [glam::Affine3A; 2] {
     bones
 }
 
-pub(crate) fn noop_renderer() -> Renderer {
+fn noop_renderer() -> Renderer {
     let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
     desc.backends = wgpu::Backends::NOOP;
     desc.backend_options.noop = wgpu::NoopBackendOptions { enable: true };
