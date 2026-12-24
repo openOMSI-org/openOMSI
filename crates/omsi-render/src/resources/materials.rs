@@ -164,6 +164,50 @@ pub enum TexAddressing {
     MirrorOnce,
 }
 
+/// Consecutive materials share one GPU allocation. Each bind group still sees
+/// just its own uniform. No offsets are recycled while an old bundle might
+/// hold the binding. The scene keeps only the page currently being filled.
+#[derive(Clone)]
+pub(crate) struct MaterialSlot {
+    pub(crate) page: wgpu::Buffer,
+    pub(crate) offset: u64,
+}
+
+impl MaterialSlot {
+    const SIZE: u64 = std::mem::size_of::<MaterialUniform>() as u64;
+
+    fn upload(renderer: &Renderer, scene: &mut Scene, uniform: &MaterialUniform) -> Self {
+        let next = scene.next_material_slot.get_or_insert_with(|| {
+            let alignment = renderer.device.limits().min_uniform_buffer_offset_alignment as u64;
+            let stride = Self::SIZE.next_multiple_of(alignment.max(wgpu::COPY_BUFFER_ALIGNMENT));
+            let page = renderer.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("material uniforms"),
+                size: stride * 32,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            (Self { page, offset: 0 }, stride)
+        });
+        let slot = next.0.clone();
+        renderer
+            .queue
+            .write_buffer(&slot.page, slot.offset, bytemuck::bytes_of(uniform));
+        next.0.offset += next.1;
+        if next.0.offset >= slot.page.size() {
+            scene.next_material_slot = None;
+        }
+        slot
+    }
+
+    fn binding(&self) -> wgpu::BindingResource<'_> {
+        wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+            buffer: &self.page,
+            offset: self.offset,
+            size: wgpu::BufferSize::new(Self::SIZE),
+        })
+    }
+}
+
 /// What a material's bind group is made of: its textures (slot and generation), the
 /// sampler and the uniform values.
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -175,11 +219,10 @@ pub(crate) struct BindKey {
     pub(crate) uniform: [u32; 64],
 }
 
+/// (the first fields are what the draw lists read of a draw's material, on one cache line)
+#[repr(C, align(64))]
 pub struct Material {
-    pub texture: Option<TextureId>,
     pub alpha: AlphaMode,
-    pub color: [f32; 4],
-    pub unlit: bool,
     /// `[matl_noZwrite]`: a blended surface (glass, rain film, dirt) that must not write
     /// depth, or everything blended behind it is thrown away - which is what punched holes
     /// into the world seen through a window or a mirror.
@@ -192,6 +235,13 @@ pub struct Material {
     /// `[matl_Zbias]`: a positive bias pulls a decal in front of the coplanar surface
     /// under it (drawn with the depth bias of the road surfaces).
     pub z_bias: i32,
+    /// Materials that draw alike (same textures, sampler and values) share this number.
+    pub(crate) look: u32,
+    /// Per picture (`Look`): is it shaded without the PBR and glass code (`plain_material`)?
+    pub(crate) plain: [bool; 3],
+    pub texture: Option<TextureId>,
+    pub color: [f32; 4],
+    pub unlit: bool,
     pub nightmap: Option<TextureId>,
     pub lightmap: Option<TextureId>,
     pub envmap: Option<(TextureId, f32)>,
@@ -208,10 +258,8 @@ pub struct Material {
     /// Keep the exact material parameters so a CTC texture swap can change only the diffuse
     /// map without losing map lighting, moisture, screen, or other renderer flags.
     pub(crate) uniform: MaterialUniform,
-    pub(crate) buf: wgpu::Buffer,
+    pub(crate) buf: MaterialSlot,
     pub(crate) bind_group: wgpu::BindGroup,
-    /// Materials that draw alike (same textures, sampler and values) share this number.
-    pub(crate) look: u32,
 }
 
 impl Material {
@@ -692,13 +740,7 @@ impl Renderer {
         let (bind_group, buf) = match scene.bind_groups.get(&key) {
             Some((bg, b)) => (bg.clone(), b.clone()),
             None => {
-                let buf = buffer_init(
-                    &self.device,
-                    &self.queue,
-                    None,
-                    bytemuck::bytes_of(&uniform),
-                    wgpu::BufferUsages::UNIFORM,
-                );
+                let buf = MaterialSlot::upload(self, scene, &uniform);
                 let bind_group = self.material_bind_group(
                     &scene.textures,
                     MaterialMaps {
@@ -741,6 +783,7 @@ impl Renderer {
             buf,
             bind_group,
             look,
+            plain: plain_looks(&uniform),
         });
         Some(scene.materials.len() - 1)
     }
@@ -1124,13 +1167,7 @@ impl Renderer {
         let (bind_group, buf) = match scene.bind_groups.get(&key) {
             Some((bg, b)) => (bg.clone(), b.clone()),
             None => {
-                let buf = buffer_init(
-                    &self.device,
-                    &self.queue,
-                    None,
-                    bytemuck::bytes_of(&uniform),
-                    wgpu::BufferUsages::UNIFORM,
-                );
+                let buf = MaterialSlot::upload(self, scene, &uniform);
                 let bind_group = self.material_bind_group(
                     &scene.textures,
                     MaterialMaps {
@@ -1173,6 +1210,7 @@ impl Renderer {
             buf,
             bind_group,
             look,
+            plain: plain_looks(&uniform),
         });
         scene.materials.len() - 1
     }
@@ -1184,7 +1222,7 @@ impl Renderer {
         textures: &[GpuTexture],
         maps: MaterialMaps,
         address: TexAddressing,
-        buf: &wgpu::Buffer,
+        buf: &MaterialSlot,
     ) -> wgpu::BindGroup {
         let view = |t: Option<TextureId>, or: &'_ GpuTexture| -> wgpu::TextureView {
             t.and_then(|t| textures.get(t))
@@ -1222,7 +1260,7 @@ impl Renderer {
                 },
                 wgpu::BindGroupEntry {
                     binding: 2,
-                    resource: buf.as_entire_binding(),
+                    resource: buf.binding(),
                 },
                 wgpu::BindGroupEntry {
                     binding: 3,

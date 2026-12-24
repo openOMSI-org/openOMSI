@@ -458,6 +458,15 @@ fn vs_sun_probe(@builtin(vertex_index) i: u32) -> VsOut {
     clip.z = 0.0;
     out.clip = clip;
     out.dir = pos;
+    // The sun out of the picture ahead: what the picture's edge nearest to it shows answers for
+    // it. Its glow reaches some ten degrees in, and kept as last seen it shone through the roof
+    // of the bus (#5058).
+    let sun = camera.view_proj * vec4<f32>(camera.cam_pos.xyz + s * 4000.0, 1.0);
+    let ndc = sun.xy / max(sun.w, 1e-4);
+    if (sun.w > 0.0 && max(abs(ndc.x), abs(ndc.y)) > 1.0) {
+        out.clip = vec4<f32>(clamp(ndc, vec2<f32>(-0.98), vec2<f32>(0.98)) + c * 0.02, 0.0, 1.0);
+        out.dir = s;
+    }
     return out;
 }
 

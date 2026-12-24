@@ -284,6 +284,7 @@ pub struct Sync {
     receivers: BTreeMap<u32, Receiver>,
     incoming: BTreeMap<(u32, u16), Incoming>,
     clock: f32,
+    clock_rest: f64,
     acc: f32,
     cookie: u64,
     epoch: u64,
@@ -304,6 +305,7 @@ impl Default for Sync {
             receivers: BTreeMap::new(),
             incoming: BTreeMap::new(),
             clock: 0.0,
+            clock_rest: 0.0,
             acc: 0.0,
             cookie: seed,
             epoch: seed,
@@ -399,7 +401,7 @@ impl Sync {
     }
 
     pub fn tick(&mut self, protocol: u8, id: u32, dt: f32) -> Vec<Vec<u8>> {
-        self.clock += dt.clamp(0.0, 0.5);
+        omsi_cfg::add_seconds(&mut self.clock, &mut self.clock_rest, dt.clamp(0.0, 0.5));
         self.acc += dt.clamp(0.0, 0.5);
         if self.acc < 0.05 {
             return Vec::new();

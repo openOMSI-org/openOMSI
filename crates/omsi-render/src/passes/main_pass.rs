@@ -2,6 +2,7 @@
 //! picture itself with the sky, the smoke, the snowfall, the coronas and the cab.
 
 use super::*;
+use crate::precip_field::{self, whole_cells};
 
 /// Where the main pass draws, and how its targets start.
 struct MainTargets<'t> {
@@ -88,17 +89,58 @@ impl Renderer {
         // depth before cutouts/blends saved more hidden shading than the pass cost.
         let msaa_prepass = plan.msaa_prepass(self, f);
         let presurface_prefill = plan.presurface_prefill(self, f);
-        // GL replays commands through one context; splitting the render pass adds
-        // framebuffer transitions and attachment reloads without parallel GPU execution.
-        let parts = if !cfg!(any(target_os = "macos", target_os = "ios"))
-            && !crate::gl_backend()
-            && main_bundles.len() >= 2
-            && f.env.main_split
-        {
-            main_bundles.len().min(2)
-        } else {
-            1
-        };
+        // A discrete Vulkan GPU can keep the attachments between parts cheaply.
+        // Leave small views, tile renderers and the extra HDR attachments alone.
+        let mut parts = 1;
+        if main_bundles.len() >= 2 && !cfg!(target_vendor = "apple") && !crate::gl_backend() {
+            if f.env.main_split {
+                parts = 2;
+            } else if (f.with_overlays || f.exclude_texture.is_some())
+                && !f.masked_frame
+                && f.projection.is_none()
+                && plan.main_batches.len() >= if f.with_overlays { 2000 } else { 700 }
+                && self
+                    .encoding_pool
+                    .as_ref()
+                    .is_some_and(|p| p.current_num_threads() >= 4)
+            {
+                let info = self.device.adapter_info();
+                if info.backend == wgpu::Backend::Vulkan
+                    && info.device_type == wgpu::DeviceType::DiscreteGpu
+                {
+                    parts = (plan.main_batches.len() / if f.with_overlays { 1100 } else { 500 })
+                        .clamp(2, 5)
+                        .min(main_bundles.len());
+                }
+            }
+        }
+        let mut cuts = [0; 5];
+        if parts > 1 {
+            for i in 1..parts {
+                cuts[i] = i * main_bundles.len() / parts;
+            }
+            // The last part includes the cab. Glass and other blended
+            // surfaces also change materials much more often than terrain.
+            let mut balance = |cache: &super::batch::MainBundles| {
+                cache.split_points(
+                    &mut cuts[..parts],
+                    main_bundles.len(),
+                    plan.cab_batches.len(),
+                );
+            };
+            if f.projection.is_none() && !f.second_eye {
+                if f.with_overlays {
+                    if let Some(cache) = self.history.main_bundles.borrow().as_ref() {
+                        balance(cache);
+                    }
+                } else if let Some(texture) = f.exclude_texture {
+                    let mirrors = self.history.mirror_bundles.borrow();
+                    if let Some((_, cache)) = mirrors.iter().find(|m| m.0 == texture) {
+                        balance(cache);
+                    }
+                }
+            }
+        }
         let mut lead = (parts > 1).then(|| {
             self.device
                 .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -183,7 +225,7 @@ impl Renderer {
                         }
                     }
                 };
-            let pp = self.main_pass(enhanced, f.reflection_frame, f.eye_color);
+            let pp = self.main_pass(f);
             // (a mirror of an Enhanced picture, plainly shaded: the window's sky, see
             // `sky_mirror_pipeline`)
             let sky_pipe = match &self.sky.sky_mirror_pipeline {
@@ -198,7 +240,6 @@ impl Renderer {
                 }
                 _ => &pp.sky_pipeline,
             };
-            let per_part = main_bundles.len().div_ceil(parts.max(1));
             let sky_clear = wgpu::LoadOp::Clear(wgpu::Color {
                 r: sky.x as f64,
                 g: sky.y as f64,
@@ -210,7 +251,7 @@ impl Renderer {
             } else {
                 wgpu::LoadOp::Clear(0.0)
             };
-            let tail = (parts - 1) * per_part;
+            let tail = cuts[parts - 1];
             let mt = MainTargets {
                 draw_view,
                 resolve_view,
@@ -249,7 +290,7 @@ impl Renderer {
                     f,
                     plan,
                     &mt,
-                    &main_bundles[g * per_part..((g + 1) * per_part).min(main_bundles.len())],
+                    &main_bundles[cuts[g]..cuts[g + 1]],
                     first,
                     timers,
                 );
@@ -786,6 +827,16 @@ impl Renderer {
                 pass.draw(0..6, 0..scene.smoke_count);
             }
         }
+        let (at, origin) = ((f.camera.position - f.ro).as_vec3(), f.ro.truncate());
+        let eye = precip_field::Eye {
+            view_proj: match f.projection {
+                Some(p) => p * Mat4::look_to_rh(at, f.camera.forward(), f.camera.up()),
+                None => f.camera.view_proj(f.aspect, f.ro),
+            },
+            at,
+            // (as `CameraUniform::world_origin` has it)
+            world: at.truncate() + origin.map(|v| v.rem_euclid(1000.0)).as_vec2(),
+        };
         // the snowfall, every flake worked out on the GPU (snow.wgsl), over the world and
         // under the cab of the vehicle the camera is in
         if let Some(snow) = pp
@@ -793,12 +844,13 @@ impl Renderer {
             .as_ref()
             .filter(|_| particles && lighting.snowfall > 0.01 && !f.env.no_snowfall)
         {
+            let wind = lighting.wind.truncate();
             let (mut counts, mean) = snowfall_flakes(lighting.snowfall);
             // (the enhanced snowfall's flakes are drawn as their shapes, and as many as the
             // `rain_quality` setting asks for; beyond them its veil)
             let veil = if f.enhanced {
                 let k = [0.5, 0.75, 1.0][scene.rainfall.quality.min(2) as usize];
-                counts = counts.map(|n| (n as f32 * k) as u32);
+                counts = counts.map(|n| whole_cells((n as f32 * k) as u32));
                 veil_panels(scene.rainfall.quality)
             } else {
                 0
@@ -819,7 +871,24 @@ impl Renderer {
             pass.set_pipeline(snow);
             pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
             pass.set_bind_group(1, &self.lights.snow_bind_group, &[]);
-            pass.draw(0..6, 0..flakes + veil);
+            let layers = [(4.0, -2.5, 5.5), (10.0, -3.0, 9.0), (24.0, -3.0, 16.0)];
+            // (a flake's sway and flutter, its size, and the gusts)
+            let margin = 0.5 + 0.5 * wind.length();
+            let mut first = 0;
+            for ((half, bottom, top), count) in layers.into_iter().zip(counts) {
+                let layer = precip_field::Layer {
+                    drops: first..first + count,
+                    half,
+                    bottom,
+                    top,
+                    reach: f32::MAX,
+                    drift: wind * 0.6 * u.wind[3],
+                    margin,
+                };
+                precip_field::seen(&eye, &layer, |flakes| pass.draw(0..4, flakes));
+                first += count;
+            }
+            pass.draw(0..4, flakes..flakes + veil);
         }
         // the rainfall, as the snowfall (rain.wgsl)
         let rf = scene.rainfall;
@@ -828,6 +897,7 @@ impl Renderer {
             .as_ref()
             .filter(|_| particles && rf.rate > 0.001 && lighting.snowfall <= 0.01 && !f.env.no_rain)
         {
+            let wind = rf.wind.truncate();
             let counts = rainfall_drops(rf.rate, rf.quality);
             let veil = if f.enhanced {
                 veil_panels(rf.quality)
@@ -869,15 +939,44 @@ impl Renderer {
             pass.set_pipeline(rain);
             pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
             pass.set_bind_group(1, &self.lights.rain_bind_group, &[]);
-            pass.draw(0..4, 0..counts.iter().sum::<u32>() + veil);
+            let outer = if f.enhanced { 48.0 } else { 32.0 };
+            // (a streak's length and the gusts; the splashes stay where they land)
+            let margin = 0.5 + 0.75 * wind.length() + (rf.wind - rf.eye_velocity).length() / 70.0;
+            let still = glam::Vec2::ZERO;
+            let layers = [
+                (5.0, -2.5, 6.0, 5.0, wind, margin),
+                (14.0, -3.0, 12.0, 14.0, wind, margin),
+                (outer, -3.0, 22.0, f32::MAX, wind, margin),
+                (14.0, -300.0, 50.0, 16.0, still, 0.2),
+            ];
+            let mut first = 0;
+            for ((half, bottom, top, reach, wind, margin), count) in layers.into_iter().zip(counts)
+            {
+                let layer = precip_field::Layer {
+                    drops: first..first + count,
+                    half,
+                    bottom,
+                    top,
+                    reach,
+                    drift: wind * u.wind[3],
+                    margin,
+                };
+                precip_field::seen(&eye, &layer, |drops| pass.draw(0..4, drops));
+                first += count;
+            }
+            pass.draw(0..4, first..first + veil);
         }
         // light coronas, additive: the world's, then the vehicle the camera is in -
         // drawn over them as Omsi.exe draws it last (see `cab_items`) - then its own
         let coronas_on = scene.corona_count > 0 && !f.env.no_coronas;
         for late in [false, true] {
             if late && !cab_batches.is_empty() {
-                pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
-                encode_batches(pass, scene, cab_batches, |pipe| main_pipeline(pp, pipe));
+                if let Some(bundle) = &plan.cab_bundle {
+                    pass.execute_bundles(std::iter::once(bundle));
+                } else {
+                    pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
+                    encode_batches(pass, scene, cab_batches, |pipe| main_pipeline(pp, pipe));
+                }
             }
             if let Some(cb) = scene.corona_buf.as_ref().filter(|_| coronas_on) {
                 pass.set_pipeline(&pp.corona_pipeline);

@@ -305,10 +305,13 @@ fn soft_shoulder(x: vec3<f32>) -> vec3<f32> {
 // mapping leaves a sunny street grey and flat, with lifted shadows and no white in it;
 // above the knee the highlights roll off softly, partly per channel (a low sun's sky
 // near the disc runs to a warm white, as on film) and partly by the brightest channel
-// (a lit yellow bus stays yellow), and what lies far above white bleaches out.
+// (a lit yellow bus stays yellow), and what lies far above white bleaches out. Over the two
+// stops under mid grey most of the contrast eases off: the shade keeps its drawing.
 fn natural_tone(color: vec3<f32>, contrast: f32) -> vec3<f32> {
-    let x = max(color, vec3<f32>(0.0));
-    let y = 0.18 * pow(x / 0.18 + vec3<f32>(1e-7), vec3<f32>(contrast));
+    let u = log2(max(color, vec3<f32>(0.0)) / 0.18 + vec3<f32>(1e-7));
+    let under = max(-u, vec3<f32>(0.0));
+    let ease = vec3<f32>(1.0) - min(under * 0.5, vec3<f32>(1.0));
+    let y = 0.18 * exp2(contrast * u + 0.75 * max(contrast - 1.0, 0.0) * (under - vec3<f32>(1.0) + ease * ease));
     let peak = max(y.r, max(y.g, y.b));
     if (peak <= KNEE) {
         return y;

@@ -14,6 +14,17 @@ export function withoutMaker(name, maker) {
   return rest || name;
 }
 
+/** The models of `families` under their makes. (The game's "Place a vehicle" follows the same
+ * rules: crates/omsi-launcher-model/src/bus_list.rs, pinned by tests/fixtures/bus-list.json.) */
+export function byMaker(fams) {
+  const by = new Map();
+  for (const f of fams) {
+    if (!by.has(f.maker)) by.set(f.maker, []);
+    by.get(f.maker).push(f);
+  }
+  return [...by.entries()].map(([maker, fs]) => ({ maker, fams: fs, count: fs.reduce((n, f) => n + f.versions.length, 0) }));
+}
+
 export const isFavourite = (file) => S.favourites.includes(favKey(file));
 
 function takeBus(file) {
@@ -94,14 +105,7 @@ export function BusList() {
     .filter((v) => show !== 'mods' || v.installed)
     .filter((v) => !ql || `${v.name} ${v.manufacturer} ${v.type_name} ${v.folder}`.toLowerCase().includes(ql));
   const fams = useMemo(() => families(list, s.favourites), [list.map((x) => x.file).join('|'), s.favourites]);
-  const makers = useMemo(() => {
-    const by = new Map();
-    for (const f of fams) {
-      if (!by.has(f.maker)) by.set(f.maker, []);
-      by.get(f.maker).push(f);
-    }
-    return [...by.entries()].map(([maker, fs]) => ({ maker, fams: fs, count: fs.reduce((n, f) => n + f.versions.length, 0) }));
-  }, [fams]);
+  const makers = useMemo(() => byMaker(fams), [fams]);
   const chosen = s.choice.bus;
   const [open, setOpen] = useState(() => new Set());
   const box = useRef();

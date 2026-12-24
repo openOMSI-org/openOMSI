@@ -378,7 +378,7 @@ pub fn set_enabled_in(data: &Path, dirs: &[PathBuf], name: &str, on: bool) -> Re
         off.iter().map(|n| format!("{n}\n")).collect::<String>()
     );
     std::fs::create_dir_all(data)?;
-    std::fs::write(data.join(OFF_FILE), text)?;
+    omsi_cfg::write_whole(&data.join(OFF_FILE), text.as_bytes())?;
     Ok(())
 }
 
@@ -528,9 +528,9 @@ pub fn save_settings_in(dirs: &[PathBuf], name: &str, values: &Value) -> Result<
         }
     }
     std::fs::create_dir_all(&data)?;
-    std::fs::write(
-        data.join(SETTINGS_FILE),
-        serde_json::to_string_pretty(&Value::Object(saved))?,
+    omsi_cfg::write_whole(
+        &data.join(SETTINGS_FILE),
+        serde_json::to_string_pretty(&Value::Object(saved))?.as_bytes(),
     )?;
     Ok(())
 }

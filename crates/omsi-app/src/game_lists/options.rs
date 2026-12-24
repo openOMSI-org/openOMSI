@@ -123,6 +123,7 @@ pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
         "temp" => app.session.weather.as_ref()?.temp.0,
         "wind_speed" => app.session.weather.as_ref()?.wind.1,
         "wind_dir" => app.session.weather.as_ref()?.wind.0.rem_euclid(360.0),
+        _ if verb.starts_with("veh_") => return super::bus_state::now(app, verb),
         _ => return environment::option_now_more(app, verb),
     })
 }
@@ -137,6 +138,9 @@ pub(super) fn option_set(
     if let Some(field) = verb.strip_prefix("vr_nav_") {
         app.vr_nav_set(field, v);
         return None; // Stored per bus, never in the desktop settings file.
+    }
+    if verb.starts_with("veh_") {
+        return super::bus_state::set(app, verb, v);
     }
     if verb.starts_with("tag_") {
         if !super::menu_pages::tag_axle_available(app) {

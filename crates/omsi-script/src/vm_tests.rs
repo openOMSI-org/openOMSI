@@ -187,8 +187,36 @@ fn stack_semantics() {
     let mut vm = Vm::new();
     let mut st = State::new(&p);
     vm.run_init(&p, &mut st, &mut NullHost);
-    assert_eq!(vm.stacks.st[..3], [5.0, 0.0, 0.0]);
+    assert_eq!(vm.stacks.floats()[..3], [5.0, 0.0, 0.0]);
     assert_eq!(st.get(p.var("result").unwrap()), 5.0);
+}
+
+/// The ring gives what the stack that moved its eight slots gave, past both of its ends too.
+#[test]
+fn the_float_stack_is_the_one_that_shifted() {
+    let (mut ring, mut old) = (Stacks::default(), [0.0f32; 8]);
+    let mut r: u64 = 0x9E37_79B9_7F4A_7C15;
+    for step in 0..20_000 {
+        r ^= r << 13;
+        r ^= r >> 7;
+        r ^= r << 17;
+        // (forty steps of mostly pushes, then forty of mostly pops: past both ends each time)
+        if r % 64 == 0 {
+            ring.clear();
+            old = [0.0; 8];
+        } else if (r % 4 == 0) != (step / 40 % 2 == 0) {
+            let v = step as f32 + 1.0;
+            ring.push(v);
+            old.copy_within(0..7, 1);
+            old[0] = v;
+        } else {
+            let v = old[0];
+            old.copy_within(1..8, 0);
+            old[7] = 0.0;
+            assert_eq!(ring.pop(), v);
+        }
+        assert_eq!((ring.floats(), ring.top()), (old, old[0]), "step {step}");
+    }
 }
 
 #[test]
@@ -219,7 +247,7 @@ fn control_flow_and_strings() {
     assert_eq!(st.get(p.var("a").unwrap()), 1.0);
     assert_eq!(st.get(p.var("b").unwrap()), 50.0);
     assert_eq!(st.get(p.var("result").unwrap()), 4.0);
-    assert_eq!(vm.stacks.st[0], 7.0);
+    assert_eq!(vm.stacks.top(), 7.0);
 }
 
 #[test]

@@ -4,6 +4,7 @@
 use super::*;
 
 mod actions;
+mod click;
 mod clock;
 mod coupling;
 mod depot;
