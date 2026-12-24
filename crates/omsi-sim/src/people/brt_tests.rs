@@ -835,7 +835,8 @@ fn resting_setup(name: &str) -> (PeopleSim, BusNow) {
 fn the_floor_is_felt_by_the_way_somebody_faces() {
     let (_, mut bus) = setup("sway-facing", None);
     bus.accel = DVec2::new(0.0, -2.0);
-    let near = |a: glam::Vec2, x: f32, y: f32| assert!((a - glam::Vec2::new(x, y)).length() < 1e-5, "{a}");
+    let near =
+        |a: glam::Vec2, x: f32, y: f32| assert!((a - glam::Vec2::new(x, y)).length() < 1e-5, "{a}");
     near(bus.sway_facing(0.0), 0.0, -2.0);
     near(bus.sway_facing(180.0), 0.0, 2.0);
     // facing the bus's right side, its front is on their left

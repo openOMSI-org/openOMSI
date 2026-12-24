@@ -90,7 +90,14 @@ fn an_avatar_made_in_the_cold_wears_everyday_clothes() {
 
     // a pedestrian made now dresses for the cold
     let i = p
-        .spawn_dressed(&world, DVec3::ZERO, 0.0, State::Idle, Some(0), Dress::ForWeather(None))
+        .spawn_dressed(
+            &world,
+            DVec3::ZERO,
+            0.0,
+            State::Idle,
+            Some(0),
+            Dress::ForWeather(None),
+        )
         .unwrap();
     assert_eq!(p.people[i].variant, weather);
 

@@ -315,15 +315,8 @@ impl PeopleSim {
                 }
                 // (or the destination of another route of its service ending where its own
                 // does: a circular's people wait for the stop it ends at)
-                let f = fit(
-                    stop,
-                    s,
-                    p.dest,
-                    termini,
-                    bn.terminus.as_deref()?,
-                    &bn.takes,
-                )
-                .or_else(|| bn.route.as_ref().and_then(|r| r.takes_waiting_for(termini)))?;
+                let f = fit(stop, s, p.dest, termini, bn.terminus.as_deref()?, &bn.takes)
+                    .or_else(|| bn.route.as_ref().and_then(|r| r.takes_waiting_for(termini)))?;
                 Some((*id, f, (bn.pos - p.position).length()))
             })),
         }
