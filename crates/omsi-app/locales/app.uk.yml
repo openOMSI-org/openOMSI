@@ -3800,6 +3800,8 @@
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Кожен водій чекає в черзі до завантаженої зупинки, скільки вистачає терпіння, а потім відчиняє двері там, де стоїть автобус; автобус, що запізнюється, чекає менше"
 "AI cars overtake a slow bus": "Авто ШІ обганяють повільний автобус"
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "На дорозі з однією смугою в кожен бік авто за повільним автобусом обганяє його, коли зустрічний бік достатньо довго вільний. Вимкнено: воно чекає, поки автобус зупиниться"
+"AI bus drivers greet you": "Водії автобусів ШІ вітаються з вами"
+"Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "Водії зустрічних рейсових автобусів підіймають руку під час зустрічі з вами; так робить не кожен водій"
 "AI drives through cars parked in its lane": "ШІ проїжджає крізь авто, припарковані на його смузі"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Як в OMSI 2: для мап, де авто залишені посеред дороги й їх неможливо об'їхати. Якщо вимкнено, ШІ зупиняється за таким авто й об'їжджає його"
 "Delete this map?": "Видалити цю карту?"

@@ -3411,6 +3411,8 @@
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Mỗi tài xế chờ trong hàng vào một trạm đông cho đến khi hết kiên nhẫn, rồi mở cửa ngay chỗ xe đang đứng; xe buýt bị trễ chờ ít hơn"
 "AI cars overtake a slow bus": "Xe AI vượt xe buýt chạy chậm"
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "Trên đường mỗi chiều một làn, xe phía sau xe buýt chạy chậm sẽ vượt khi phía đối diện trống đủ lâu. Tắt: xe chờ đến khi xe buýt dừng"
+"AI bus drivers greet you": "Tài xế xe buýt AI chào bạn"
+"Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "Tài xế các xe buýt theo lịch trình chạy ngược chiều giơ tay chào khi gặp bạn; không phải tài xế nào cũng làm vậy"
 "AI drives through cars parked in its lane": "AI chạy xuyên qua xe đỗ trong làn của nó"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Như trong OMSI 2: dành cho bản đồ có xe bị bỏ lại giữa đường mà không có cách đi vòng. Khi tắt, AI dừng sau xe đó và đi vòng qua"
 "Delete this map?": "Xóa bản đồ này?"

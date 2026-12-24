@@ -4856,6 +4856,8 @@
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "每位司機在擁擠的車站前排隊，等到失去耐心為止，然後在車停的地方開門；誤點的車等得更短"
 "AI cars overtake a slow bus": "AI 車輛超越慢速公車"
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "在每個方向只有一條車道的道路上，跟在慢速公車後面的車輛會在對向空閒時間足夠長時超車。關閉：等到公車停下"
+"AI bus drivers greet you": "AI 公車司機會向你打招呼"
+"Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "對向駛來的班表公車司機與你會車時會舉手致意；並非每位司機都會這樣做"
 "AI drives through cars parked in its lane": "AI 會穿過停在其車道上的車輛"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "與 OMSI 2 相同：適用於道路中央停著車且無法繞行的地圖。關閉時，AI 會停在這類車輛後方並繞過它"
 "Delete this map?": "刪除此地圖？"

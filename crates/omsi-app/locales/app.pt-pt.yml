@@ -4858,6 +4858,8 @@
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Cada motorista espera na fila de uma paragem cheia o que a paciência lhe permitir e depois abre as portas onde o autocarro está; um autocarro atrasado espera menos"
 "AI cars overtake a slow bus": "Os carros da IA ultrapassam um autocarro lento"
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "Numa estrada com uma via por sentido, um carro atrás de um autocarro lento ultrapassa-o quando o outro lado está livre durante tempo suficiente. Desligado: espera que o autocarro pare"
+"AI bus drivers greet you": "Os motoristas de autocarro da IA cumprimentam-no"
+"Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "Os motoristas dos autocarros de carreira que vêm em sentido contrário levantam a mão quando se cruzam consigo; nem todos o fazem"
 "AI drives through cars parked in its lane": "A IA passa através dos carros estacionados na sua faixa"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Como no OMSI 2: para mapas com carros deixados no meio da estrada sem forma de os contornar. Desligado, a IA para atrás desse carro e contorna-o"
 "Delete this map?": "Eliminar este mapa?"
