@@ -716,10 +716,16 @@ fn a_lane_heading_alone_is_the_heading_of_its_point() {
             3.0,
         );
         let mut s = -15.0f32;
+        let last = Default::default();
         while s < lane.length() + 15.0 {
             assert_eq!(
+                lane.at_ext(s, &last),
+                lane.at_ext(s, &Default::default()),
+                "the segment found last changes nothing (radius {radius} at {s})"
+            );
+            assert_eq!(
                 lane.heading_ext(s).to_bits(),
-                lane.at_ext(s).1.to_bits(),
+                lane.at_ext(s, &Default::default()).1.to_bits(),
                 "radius {radius} at {s}"
             );
             s += 0.37;
