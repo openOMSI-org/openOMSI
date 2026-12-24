@@ -246,6 +246,9 @@ impl World {
         if p.terrain.is_none() {
             p.terrain = tile_terrain.as_deref().map(build_terrain_mesh);
         }
+        if let Some(mesh) = p.terrain.as_mut() {
+            omsi_geometry::merge_flat_ground(mesh);
+        }
         p.hole_walls = tile_terrain
             .as_ref()
             .map(|terrain| {

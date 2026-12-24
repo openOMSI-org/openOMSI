@@ -140,10 +140,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the kilometres of the week and the experience. On iOS 26 you can challenge your friends to the
   most stops on time. *Profile → Game Center* shows them all; the runs you have already driven on
   the device count.
-- **More frames on small computers and Macs**: clear bus windows, sun shadows, ambient occlusion
-  and the ground's grain take less work, for the same picture. A MacBook Air M3 draws 34 % more
-  frames in Vanilla+ and 13 % more in Enhanced, a laptop's integrated Radeon 16 % more with the
-  Medium preset and 9 % more in Enhanced.
+- **More frames on small computers, phones and Macs**: clear bus windows, sun shadows, ambient
+  occlusion, flat ground and its grain take less work, for the same picture. A MacBook Air M3 draws
+  34 % more frames in Vanilla+ and 13 % more in Enhanced, a Redmi Note 15 31 % more, a slow
+  integrated Radeon 24 % more with the Medium preset and 14 % more in Enhanced.
 - **More frames on slower processors**: signals, sounds and other scenery whose script would only
   repeat its last answer no longer run it every frame, and AI cars find their way with less work.
   In busy Berlin-Spandau in Vanilla that gives 3 to 7 % more frames.
