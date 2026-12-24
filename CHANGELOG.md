@@ -8,9 +8,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
-- **iPhone and iPad: Game Center achievements**: twelve of them, for kilometres, stops, tickets,
-  hours and levels, a run on time and a smooth run. *Profile → Achievements* shows them; the runs
-  you have already driven on the device count.
+- **iPhone and iPad: Game Center**: twelve achievements, for kilometres, stops, tickets, hours and
+  levels, a run on time and a smooth run, and three leaderboards: the most stops on time in one run,
+  the kilometres of the week and the experience. On iOS 26 you can challenge your friends to the
+  most stops on time. *Profile → Game Center* shows them all; the runs you have already driven on
+  the device count.
 - **Rain, snow and fog cost fewer frames in Enhanced**: the light of the headlights in the air is
   worked out only where the beams are. In the rain at 1440p a Radeon RX 7900 XT draws about 10 %
   more frames at noon, 15 % more in the morning and 12 % more at night.

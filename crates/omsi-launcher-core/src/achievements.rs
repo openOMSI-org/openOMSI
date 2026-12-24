@@ -1,4 +1,5 @@
-//! The player's Game Center achievements, worked out from the sessions the game wrote.
+//! The player's Game Center achievements and leaderboard scores, worked out from the
+//! sessions the game wrote.
 
 use super::{Session, sessions, xp_of};
 use std::collections::BTreeMap;
@@ -44,6 +45,37 @@ fn progress(sessions: &[Session]) -> BTreeMap<String, f64> {
     ]
     .into_iter()
     .map(|(id, part)| (format!("{PREFIX}{id}"), part.clamp(0.0, 1.0) * 100.0))
+    .collect()
+}
+
+/// The leaderboard scores, by Game Center id: the most stops on time in one run ended after
+/// `after` (none without one: a challenge counts every score sent, and an old run is no
+/// attempt at it), the hectometres driven since `week` and the experience. Times in seconds
+/// since 1970.
+pub fn scores(week: u64, after: u64) -> BTreeMap<String, i64> {
+    scores_of(&sessions(), week, after)
+}
+
+fn scores_of(sessions: &[Session], week: u64, after: u64) -> BTreeMap<String, i64> {
+    let on_time = sessions
+        .iter()
+        .filter(|s| s.time > after)
+        .map(|s| i64::from(s.stops - s.early - s.late))
+        .max()
+        .unwrap_or(0);
+    let metres: f64 = sessions
+        .iter()
+        .filter(|s| s.time >= week)
+        .map(|s| s.metres)
+        .sum();
+    [
+        ("on_time", on_time),
+        ("week_km", (metres / 100.0) as i64),
+        ("xp", sessions.iter().map(xp_of).sum()),
+    ]
+    .into_iter()
+    .filter(|(_, score)| *score > 0)
+    .map(|(id, score)| (format!("{PREFIX}leaderboard.{id}"), score))
     .collect()
 }
 
@@ -110,6 +142,32 @@ mod tests {
         }
     }
 
+    #[test]
+    fn scores_count_new_runs_and_this_week_only() {
+        let run = |time, stops, late| Session {
+            time,
+            stops,
+            late,
+            metres: 1_250.0,
+            ..Default::default()
+        };
+        let all = [run(100, 40, 0), run(200, 20, 5), run(300, 12, 0)];
+        let score = |week, after, id: &str| {
+            scores_of(&all, week, after)
+                .get(&format!("{PREFIX}leaderboard.{id}"))
+                .copied()
+        };
+        assert_eq!(score(0, 0, "on_time"), Some(40));
+        assert_eq!(score(0, 100, "on_time"), Some(15));
+        assert_eq!(score(0, 300, "on_time"), None);
+        assert_eq!(score(200, 300, "week_km"), Some(25));
+        assert_eq!(score(301, 0, "week_km"), None);
+        assert_eq!(
+            score(301, 300, "xp"),
+            Some(all.iter().map(xp_of).sum::<i64>())
+        );
+    }
+
     /// Game Center knows only the ids entered in App Store Connect, from this file.
     #[test]
     fn the_app_store_connect_list_has_the_same_achievements() {
@@ -122,5 +180,19 @@ mod tests {
         let points: Vec<i64> = list.iter().map(|a| a["points"].as_i64().unwrap()).collect();
         assert!(points.iter().all(|p| (1..=100).contains(p)));
         assert!(points.iter().sum::<i64>() <= 1000);
+        let boards: serde_json::Value =
+            serde_json::from_str(include_str!("../../../apple/GameCenter/leaderboards.json"))
+                .unwrap();
+        let ids = boards["leaderboards"].as_array().unwrap().iter();
+        let run = Session {
+            time: 1,
+            stops: 1,
+            metres: 1_000.0,
+            ..Default::default()
+        };
+        assert!(
+            ids.map(|b| b["id"].as_str().unwrap())
+                .eq(scores_of(&[run], 0, 0).keys())
+        );
     }
 }
