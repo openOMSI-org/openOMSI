@@ -720,6 +720,10 @@ impl TrafficSim {
             keep_back,
         );
         let (stop_at, why) = self.service_and_park(i, ts, &way, kerb_swerve, park, stop_at, why);
+        // Use the ordinary retirement path before any movement can be planned.
+        if self.cars[i].bus.as_ref().is_some_and(|s| s.door_failure()) {
+            return None;
+        }
         let (stop_at, why) = self.end_of_way(i, ts, &way, stop_at, why);
         let (stop_at, why) = self.scenery_stop(i, ts, stop_at, why);
         self.drive_car(i, ts, lead, stop_at, why, light, yield_at, merge_wait)
@@ -1028,8 +1032,8 @@ impl TrafficSim {
                 keep_back = Some(st.front + (real - stop_gap).max(0.0) + 0.6);
             }
         }
-        // a pass it gave up: stop where it said it would
-        if let Some(p) = self.cars[i].passing.filter(|p| p.aborted) {
+        // a pass it gave up or holds for the bus: stop where it said it would
+        if let Some(p) = self.cars[i].passing.filter(|p| p.aborted || p.waits) {
             let st = &self.cars[i].state;
             let at = st.front + (p.hold - st.odometer).max(0.0) + 0.6;
             keep_back = Some(keep_back.map(|k| k.min(at)).unwrap_or(at));

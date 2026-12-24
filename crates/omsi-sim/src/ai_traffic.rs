@@ -38,7 +38,7 @@ mod junction_tests;
 pub mod junctions;
 pub mod lateral;
 #[cfg(test)]
-mod lateral_tests;
+pub(crate) mod lateral_tests;
 pub mod laws;
 pub mod light_paths;
 pub mod lights;
@@ -50,7 +50,13 @@ mod manners_tests;
 pub mod mirror;
 pub mod model;
 pub mod obstacles;
+pub mod overtake;
+#[cfg(test)]
+mod overtake_tests;
 pub mod parked;
+mod pass_yield;
+#[cfg(test)]
+mod pass_yield_tests;
 pub mod planning;
 pub mod police;
 #[cfg(test)]
@@ -353,6 +359,8 @@ pub struct TrafficSim {
     pub double_parking: f32,
     /// How often random AI drivers take a reckless action (0 preserves ordinary driving).
     pub recklessness: f32,
+    /// Cars overtaking a bus on the move (`ai_overtake_buses`, off by default; #1575).
+    pub overtaking: overtake::Overtaking,
     /// The horns of the buses people drive, one stream for whoever answers them (the people
     /// waiting at stops, the double-parked cars; fed by the app each step), the last press
     /// the cars have heard, and the presses this step's cars hear (`fixed_step`).
@@ -438,6 +446,8 @@ pub struct TrafficSim {
     pub frame_alpha: f32,
     /// Every car's parts as they stood before the last step, by id (see `fixed_step`).
     pub poses: fixed_step::StepPoses,
+    /// Where a replay shows the cars, by id (#902); empty: where they stand.
+    pub replayed: HashMap<u64, Vec<fixed_step::PartPose>>,
     /// The lane changes the cars' ways require and those begun this step (see
     /// `lateral::ChangeClaim`).
     pub change_claims: Vec<lateral::ChangeClaim>,

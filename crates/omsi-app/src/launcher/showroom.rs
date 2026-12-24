@@ -23,6 +23,8 @@ pub struct Look {
     pub paint: String,
     /// An exact scheme chosen from the driven vehicle, before any name lookup.
     pub paint_index: Option<usize>,
+    /// The `[setvar]` values chosen over the paint's.
+    pub setvars: std::collections::BTreeMap<String, String>,
     pub weather: String,
     /// Minutes of the day, and the date.
     pub time: i32,
@@ -456,6 +458,7 @@ impl Showroom {
                         s.bus == w.bus
                             && s.paint == w.paint
                             && s.paint_index == w.paint_index
+                            && s.setvars == w.setvars
                             && s.map == w.map
                             && s.root == w.root
                     })
@@ -548,11 +551,21 @@ impl Showroom {
                 // showed white in the preview, as they did in the game before #3183)
                 let mut host = crate::services::preview_host(start_clock(&args));
                 host.paint_scheme = Some(scheme);
+                let chosen: Vec<(String, f32)> = l2
+                    .setvars
+                    .iter()
+                    .map(|(k, v)| (k.clone(), omsi_cfg::parse_f32(v)))
+                    .collect();
+                host.initial_vars = chosen.clone();
                 let mut vehicle = omsi_sim::VehicleInstance::new(vt.clone(), host);
                 vehicle.apply_paint_vars(scheme);
                 load_coupled_parts(&root, &mut vehicle);
                 for _ in 0..3 {
                     vehicle.update(1.0 / 30.0);
+                }
+                // (again after {init}, which may have written them, as the game's --setvar)
+                for (name, v) in &chosen {
+                    vehicle.set_var_over_scheme(name, *v);
                 }
                 prefetch.prefetch_wide(&vt, scheme);
                 for t in &vehicle.trailers {

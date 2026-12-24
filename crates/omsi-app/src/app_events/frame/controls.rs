@@ -466,8 +466,11 @@ impl App {
                     self.input.pad_voice_nearby = *down;
                     return false;
                 }
-                if n == "view_zoom_hold" {
-                    self.input.pad_zoom_hold = *down;
+                if let Some(k) = ["view_zoom_in", "view_zoom_out", "view_zoom_hold"]
+                    .iter()
+                    .position(|x| *x == n)
+                {
+                    self.input.pad_zoom[k] = *down;
                     return false;
                 }
                 if gear_step(&n).is_some() {

@@ -624,6 +624,8 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("ai_never_wait_early", false),
     // the drivers' own patience in a queue for a full stop (#4680)
     switch("ai_queue_styles", false),
+    // cars overtake a slow bus on the move (#1575)
+    switch("ai_overtake_buses", false),
     // the AI drives on through a parked car standing in its lane, as Omsi.exe's does, for maps
     // with cars left in the lane where there is no way round (off: it stops behind it and
     // goes round it)
@@ -634,6 +636,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("ibis_auto_stop", false),
     switch("pax_bad_driving", true),
     switch("pax_need_sign", false),
+    switch("pax_make_way", false),
     number("pax_late_tolerance_min", 5.0, 0.0, 120.0),
     number("pax_stamp_reject_percent", 0.0, 0.0, 10.0),
     // cars stopping with their hazards on (#2372)
@@ -659,6 +662,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("pax_no_ticket", false),
     // which doors the passengers get in through (#3124): as the vehicle says
     word("pax_entry_doors", "as_bus", entry_doors),
+    word("autosave", "5", autosave),
     switch("announce_arrival", true),
     switch("announce_departure", true),
     switch("announce_approach", false),
