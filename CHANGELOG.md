@@ -192,6 +192,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **Mac App Store: a drive starts.** The game was closed by macOS the moment the launcher started
   it. iPhone, iPad and the Mac download were not affected.
+- **The police come when you call them on more buses and maps**: on buses whose scripts have no
+  hazard switch of the stock name (the Citaro C2 among them) the call was refused with the hazard
+  lights on, and on maps whose streets are laid as invisible lanes (St-Servan) no police car was
+  ever sent. When none can get there, you are now told that the accident is cleared.
 - **The navigator and the information bar show a stop request on more buses**: on buses whose
   scripts keep it under a name of their own (the Citaro C2 among them) the sign never came up.
 - **The MileZero volume slider in the game answers where it is drawn**, also with the interface moved to a
