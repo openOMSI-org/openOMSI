@@ -17,14 +17,14 @@ const ibis = {
 const doors = { name: 'v_drzwi', onboard_computer: false, values: [{ value: '1', paints: ['Glazed doors'] }] };
 
 /** `bus-list.js` with its imports stubbed, the chosen bus carrying `variables`. */
-async function load(variables, setvars = {}) {
+async function load(variables, setvars = {}, { view = (m) => m.BusOptions(), draft } = {}) {
   const source = await readFile(new URL('../ui/js/pages/bus-list.js', import.meta.url), 'utf8');
   const calls = [];
   const services = {
     html: (strings, ...values) => ({ strings, values }),
     S: { favourites: [] },
     useStore: () => ({ choice: { bus: 'Vehicles/Test.bus', paint: '', plate: '', number: '', hof: '', hof_manual: false, setvars }, vehicles: [] }),
-    useState: (initial) => [initial, () => {}],
+    useState: (initial) => [draft ?? initial, () => {}],
     useMemo: (fn) => fn(),
     useEffect: () => {},
     useRef: () => ({ current: null }),
@@ -52,7 +52,7 @@ async function load(variables, setvars = {}) {
       visit(value);
     }
   };
-  visit(module.namespace.BusOptions());
+  visit(view(module.namespace));
   // (a select's [value, label] pairs: the ones whose labels mention `needle`)
   const options = (needle) => values.find((v) => Array.isArray(v) && v.some((o) => Array.isArray(o) && String(o[1]).includes(needle)));
   const call = (arg) => {
@@ -95,4 +95,32 @@ test('the unit picked before is the one the list shows', async () => {
   const { values, options } = await load([ibis], { vis_ibis_type: '1' });
   assert(options('AFR4'));
   assert(values.includes('1'), 'the chosen value is what the select holds');
+});
+
+const field = (variable) => ({ view: (m) => m.SetvarField({ variable }) });
+const plain = (x) => JSON.parse(JSON.stringify(x));
+
+test('the other setvars of the paints are offered beside the onboard computer', async () => {
+  const { values } = await load([ibis, doors]);
+  assert(values.includes('Setvars'));
+  assert(values.some((v) => Array.isArray(v) && v.length === 1 && v[0]?.name === 'v_drzwi'), 'only the variables that are no onboard computer');
+  assert(!(await load([ibis])).values.includes('Setvars'), 'a bus with none has no empty section');
+});
+
+test('a setvar the paints only switch on can be switched off, or left to the paint', async () => {
+  const { options, call } = await load([], { other: '3', v_drzwi: '1' }, field(doors));
+  assert.deepEqual(plain(options('Glazed doors').map(([value]) => value)), ['', '0', '1']);
+  assert.deepEqual(plain(call('0').setvars), { other: '3', v_drzwi: '0' });
+  assert.deepEqual(plain(call('').setvars), { other: '3' }, 'Automatic forgets this variable only');
+});
+
+test('a typed value is kept as the number the game reads, and nothing else is', async () => {
+  const typed = async (draft) => {
+    const { values, calls } = await load([], {}, { ...field(doors), draft });
+    values.filter((v) => typeof v === 'function' && v.name === 'commit')[0]();
+    return plain(calls);
+  };
+  assert.deepEqual(await typed(' 0,5 '), [{ setvars: { v_drzwi: '0.5' } }]);
+  assert.deepEqual(await typed('1.0'), [{ setvars: { v_drzwi: '1' } }]);
+  for (const bad of ['abc', '1,v_other=2', '']) assert.deepEqual(await typed(bad), [], bad);
 });

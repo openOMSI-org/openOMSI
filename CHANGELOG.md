@@ -8,9 +8,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
-- **Autosave: choose how often, or turn it off**: *Gameplay → Simulation → Autosave* saves the
-  drive every minute, every 3, 5 (as before) or 10 minutes, or when the bus stops. *Off* saves only
-  when you leave the game. If you turned the autosave off in OMSI 2, it starts off here too.
+- **Launcher: choose a bus's setvars**: *Vehicle settings & details* lists the variables the bus's
+  repaints set (doors, mirrors, grilles…), each with the values they use or one you type. The bus
+  preview shows the choice. On phones it is the *Setvars* row under *Drive*.
 - **iPhone and iPad: Game Center**: twelve achievements, for kilometres, stops, tickets, hours and
   levels, a run on time and a smooth run, and three leaderboards: the most stops on time in one run,
   the kilometres of the week and the experience. On iOS 26 you can challenge your friends to the
@@ -27,6 +27,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Buildings are matt** (Enhanced): walls and other scenery no longer shine like satin paint because
   of their 3D exporter's default highlight. Scenery with an environment map or PBR maps keeps its
   reflections.
+- **Autosave: choose how often, or turn it off**: *Gameplay → Simulation → Autosave* saves the
+  drive every minute, every 3, 5 (as before) or 10 minutes, or when the bus stops. *Off* saves only
+  when you leave the game. If you turned the autosave off in OMSI 2, it starts off here too.
 - **Trees in sunlight** (Enhanced): a crown no longer has black wedges with straight edges where
   one of its pictures shaded the next, and its far side keeps the light its leaves let through.
 - **Dry roads and pavements are matt** (Enhanced): a low sun in front of the bus no longer turns them
@@ -208,14 +211,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
-- **The last drive is kept when the game's folder takes no file** (Program Files, for example): it
-  is saved in the settings folder instead, like the other saves, and the launcher finds it there.
 - **Cars no longer cut into your bus as you leave a stop**: a car going round your standing bus on the
   other side of the road stops when you drive off beside it, lets you by and moves back in behind
   you. With your indicator on towards the road, the cars behind you no longer start to go round you
   (for up to 20 seconds while you stand).
 - **Mac App Store: a drive starts.** The game was closed by macOS the moment the launcher started
   it. iPhone, iPad and the Mac download were not affected.
+- **The last drive is kept when the game's folder takes no file** (Program Files, for example): it
+  is saved in the settings folder instead, like the other saves, and the launcher finds it there.
 - **The police come when you call them on more buses and maps**: on buses whose scripts have no
   hazard switch of the stock name (the Citaro C2 among them) the call was refused with the hazard
   lights on, and on maps whose streets are laid as invisible lanes (St-Servan) no police car was
