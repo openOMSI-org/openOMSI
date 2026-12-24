@@ -242,6 +242,16 @@ impl App {
             "screenshot" => self.take_screenshot(),
             "flashlight" => self.toggle_flashlight(),
             "wave" => self.wave_to_drivers(),
+            "cabin_temperature" => self.shortcut_services(None, true, false),
+            "timetable" => self.menus.timetable = !self.menus.timetable,
+            "timetable_camera" => {
+                if !self.special_camera(true) {
+                    self.service_msg = Some((
+                        omsi_ui::tr("This bus has no timetable camera").into_owned(),
+                        3.0,
+                    ));
+                }
+            }
             "headlight_flash" => self.tap_headlight_flash(),
             "cruise_control" => self.toggle_cruise(),
             "clean_screen" => self.toggle_clean_screen(),
@@ -274,11 +284,13 @@ impl App {
                 self.cam.ego = true;
                 self.service_msg = Some(("On foot: W A S D walk, Shift runs, right mouse button looks (F1 back to the bus)".into(), 5.0));
             }
-            "view_set_driver" | "view_set_passenger" | "view_set_outside" => {
+            // (without `set`: what the game's own button list gave until 0.3.64)
+            "view_set_driver" | "view_set_passenger" | "view_set_outside" | "view_driver"
+            | "view_passenger" | "view_outside" => {
                 self.cam.cinema = None;
                 self.view = match name {
-                    "view_set_driver" => "driver",
-                    "view_set_passenger" => "pax",
+                    "view_set_driver" | "view_driver" => "driver",
+                    "view_set_passenger" | "view_passenger" => "pax",
                     _ => "outside",
                 }
                 .into();
@@ -498,8 +510,9 @@ impl App {
                 };
                 self.service_msg = Some((msg.into(), 4.0));
             }
-            // the zoom keys work while held: the frame reads them (`view_keys::zoom_keys`)
-            "view_zoom_in" | "view_zoom_out" | "view_zoom_hold" => {}
+            // the zoom and look keys work while held: the frame reads them (`view_keys`)
+            "view_zoom_in" | "view_zoom_out" | "view_zoom_hold" | "view_look_left"
+            | "view_look_right" | "view_look_up" | "view_look_down" => {}
             "toggel_mouse_ctrl" => {
                 self.set_mouse_drive(!self.input.mouse_drive);
                 let msg = if self.input.mouse_drive {

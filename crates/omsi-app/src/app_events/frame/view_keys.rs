@@ -30,11 +30,19 @@ pub(super) fn view_keys(mut cx: ViewKeysCx, dt: f32) {
         // belong to the bus - L is the headlights in Inputs/keyboard.cfg)
         let step = 60.0 * dt;
         let ctrl_alt = mirror_keys(&mut cx, dt);
-        // a controller's look buttons (Settings → Controllers: view_look_*)
+        // the look keys and a controller's look buttons (view_look_*)
+        let [left, right, up, down] = [
+            "view_look_left",
+            "view_look_right",
+            "view_look_up",
+            "view_look_down",
+        ]
+        .map(|a| game_key_held(&cx, a));
+        let pad = cx.input.pad_look;
         cx.view.cam.look.0 +=
-            step * 1.5 * (cx.input.pad_look[1] as i32 - cx.input.pad_look[0] as i32) as f32;
+            step * 1.5 * ((pad[1] || right) as i32 - (pad[0] || left) as i32) as f32;
         cx.view.cam.look.1 = (cx.view.cam.look.1
-            + step * 0.7 * (cx.input.pad_look[2] as i32 - cx.input.pad_look[3] as i32) as f32)
+            + step * 0.7 * ((pad[2] || up) as i32 - (pad[3] || down) as i32) as f32)
             .clamp(-85.0, 85.0);
         // with a wheel steering and the setting off, the arrow keys look around (a glance;
         // in OMSI they switch the cameras with a wheel as without one, the default, #2164)
@@ -206,6 +214,8 @@ pub(super) fn view_keys(mut cx: ViewKeysCx, dt: f32) {
             12,
             74,
         );
+        let zoom_in = zoom_in || cx.input.pad_zoom[0];
+        let zoom_out = zoom_out || cx.input.pad_zoom[1];
         if matches!(cx.view.view.as_str(), "driver" | "pax") {
             if zoom_in {
                 crate::app_impl::zoom_view(cx.view.cam, cx.view.view, 3.0 * dt);
@@ -339,7 +349,8 @@ fn aim_flashlight(cx: &mut ViewKeysCx, size: Option<(u32, u32)>) {
     };
 }
 
-fn zoom_hold_keys(cx: &mut ViewKeysCx, dt: f32) {
+/// Whether a [game] key of `action`, which has none of its own accord, is held.
+fn game_key_held(cx: &ViewKeysCx, action: &str) -> bool {
     let pressed: Vec<i32> = cx
         .input
         .keys
@@ -352,24 +363,21 @@ fn zoom_hold_keys(cx: &mut ViewKeysCx, dt: f32) {
             || cx.input.keys.contains(&KeyCode::ControlRight),
         cx.input.keys.contains(&KeyCode::AltLeft) || cx.input.keys.contains(&KeyCode::AltRight),
     );
-    let bus_keys = cx
-        .player
-        .player
-        .as_ref()
-        .map(|p| p.bindings.as_slice())
-        .unwrap_or_default();
-    let held = cx.input.pad_zoom_hold
-        || zoom_keys(
-            "view_zoom_hold",
-            &pressed,
-            chord,
-            &cx.input.game_keys,
-            bus_keys,
-            &cx.input.own_keys,
-            0,
-            0,
-        )
-        .0;
+    zoom_keys(
+        action,
+        &pressed,
+        chord,
+        &cx.input.game_keys,
+        &[],
+        &cx.input.own_keys,
+        0,
+        0,
+    )
+    .0
+}
+
+fn zoom_hold_keys(cx: &mut ViewKeysCx, dt: f32) {
+    let held = cx.input.pad_zoom_hold || game_key_held(cx, "view_zoom_hold");
     cx.view.cam.zoom_hold.step(
         held,
         cx.common.settings.zoom_hold_amount,
@@ -892,6 +900,31 @@ mod tests {
         app.input.keys.clear();
         frames(&mut app, 40);
         assert_eq!(app.cam.zoom_hold.factor, 1.0);
+    }
+
+    #[test]
+    fn zoom_buttons_and_look_keys_work_while_held() {
+        let mut app = app();
+        let vehicle = crate::schedule::tests::script_test_vehicle("", "", "");
+        app.player = Some(crate::spawn::test_player(vehicle, vec![]));
+        app.view = "outside".into();
+        let orbit = app.cam.orbit;
+        app.input.pad_zoom = [true, false];
+        frames(&mut app, 2);
+        assert!(app.cam.orbit < orbit);
+        app.input.pad_zoom = [false; 2];
+        let orbit = app.cam.orbit;
+        app.view = "driver".into();
+        app.input.game_keys = vec![kb("view_look_right", 44, 0)];
+        let look = app.cam.look.0;
+        app.input.keys.insert(winit::keyboard::KeyCode::KeyZ);
+        frames(&mut app, 2);
+        assert!(app.cam.look.0 > look);
+        assert_eq!(app.cam.orbit, orbit);
+        app.input.keys.clear();
+        let look = app.cam.look.0;
+        frames(&mut app, 2);
+        assert_eq!(app.cam.look.0, look);
     }
 
     #[test]

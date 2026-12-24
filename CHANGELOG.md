@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **More of the game's settings in the launcher**: the microphone, the theme pack, the information bar,
+  driving motion blur, tyre dust, the smoothing and dead zone of a Tobii tracker, the airport of the METAR
+  report, the parked buses of a server and others could only be changed in the game or in the
+  settings file.
 - **iPhone and iPad: Game Center**: twelve achievements, for kilometres, stops, tickets, hours and
   levels, a run on time and a smooth run, and three leaderboards: the most stops on time in one run,
   the kilometres of the week and the experience. On iOS 26 you can challenge your friends to the
@@ -195,6 +199,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **The launcher lists the app shortcuts** (#5094): the timetable window and camera, giving change by its
+  value and waving to other drivers get their keys under *Controls → Keyboard → App shortcuts*; they
+  were only in the game's own menu.
+- **Give change works from a controller button** (#5092), and so do the timetable window and camera,
+  the zoom and the views picked in the game's button list, which did nothing.
+- **Zoom, looking around, the radio, the route arrows and the free camera's keys can be given a key** in
+  the launcher; a key it had taken for the radio without effect now works.
 - **Mac App Store: a drive starts.** The game was closed by macOS the moment the launcher started
   it. iPhone, iPad and the Mac download were not affected.
 - **The navigator and the information bar show a stop request on more buses**: on buses whose

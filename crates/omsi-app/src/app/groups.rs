@@ -439,6 +439,8 @@ pub(crate) struct InputState {
     /// A controller button held for the multiplayer bus radio (`voice_radio`).
     pub(crate) pad_voice_radio: bool,
     pub(crate) pad_zoom_hold: bool,
+    /// A controller button held for zooming in, out (`view_zoom_in`, `view_zoom_out`).
+    pub(crate) pad_zoom: [bool; 2],
     /// The same for the nearby talk key (`voice_nearby`).
     pub(crate) pad_voice_nearby: bool,
     /// The arrow keys turned the head (a glance that comes back when they are let go).
