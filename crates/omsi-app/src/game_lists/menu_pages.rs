@@ -126,6 +126,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
     let mut graphics: Vec<(String, String)> = vec![
         pick("graphics", "Graphics", later),
         preset_row(&file, "Quality preset", "Sets the graphics mode and most of the options at once, from Low (Vanilla) to Ultra (Enhanced with everything on)"),
+        omsi_launcher_lib::auto_setup::computer().is_some().then(|| opens("Set up my game", "Every graphics setting chosen for this device: beautiful, smooth, or a bit of both", "autosetup")),
         app.can_optimise().then(|| button("Optimise for my PC", "Start", "Measures while you drive and adjusts the graphics for a smooth frame rate; your settings are saved first", "optimise")),
         omsi_launcher_lib::optimise::backup().is_some().then(|| button("Restore my previous settings", "Restore", "The graphics settings as they were before the last optimisation", "optimise_restore")),
         pick("msaa", "Anti-aliasing", later).filter(|_| s.temporal_upscaling().is_none()), // (DLSS, FSR 3 and MetalFX take the place of both)

@@ -150,6 +150,7 @@ openomsi --offscreen shot.png --bus Vehicles/MAN_SD200/MAN_SD80.bus --drive 10 -
 | Command | What it does |
 | --- | --- |
 | `openomsi --check <file or folder> [--root <folder>] [--deep]` | load content as the game does and print every warning as JSON (see below) |
+| `openomsi --probe` | measure this computer in about a second (processor, memory, graphics card, screen) and print it as one JSON line; the launcher's *Set up my game* uses it |
 | `openomsi --export-diagnostics <file.zip>` | write a support package and end, without starting the game |
 
 ### Checking content

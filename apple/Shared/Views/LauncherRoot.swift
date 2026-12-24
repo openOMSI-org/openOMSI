@@ -24,6 +24,7 @@ struct LauncherRoot: View {
         .foregroundStyle(Theme.text)
         .tint(Theme.accent)
         .overlay { Dialogs() }
+        .modifier(AutoSetupFirstTime())
         .overlay {
             if store.starting {
                 StartingOverlay()

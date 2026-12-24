@@ -24,6 +24,7 @@ import { continueIsPrimary } from '../pages/drive-classic.js';
 import { GamesPage } from '../pages/games.js';
 import { TutorialsPage } from '../pages/tutorials.js';
 import { SetupPage } from '../pages/setup.js';
+import { AutoSetupOffer } from '../pages/auto-setup.js';
 import { AddonsPage } from '../pages/addons.js';
 import { PluginsPage } from '../pages/plugins.js';
 
@@ -137,6 +138,7 @@ function MobileDrive() {
       </div>
     </section>
     <section class="m-list">
+      <${AutoSetupOffer} />
       <${DriveMode} />
       ${joined && noServerBus() && html`<p class="muted small">${t('The server offers none of the vehicles installed here')}</p>`}
       <div class="m-group">

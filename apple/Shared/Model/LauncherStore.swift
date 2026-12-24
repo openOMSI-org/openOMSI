@@ -301,6 +301,11 @@ final class LauncherStore {
         }
     }
 
+    /// The whole settings as the launcher's core has just saved them.
+    func take(settings: JSON) {
+        if case .object(let o) = settings { act("settings", ["values": o.mapValues(\.any), "replace": true]) }
+    }
+
     func closeOnboarding() {
         onboarding = false
         onboardingStep = 0

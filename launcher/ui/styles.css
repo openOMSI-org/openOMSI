@@ -895,6 +895,30 @@ table.table { width: 100%; border-collapse: collapse; }
 .optimise-result ul { margin: 6px 0 4px; padding-left: 18px; }
 .optimise-suggestion { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; padding: 8px 12px; background: var(--surface); border-radius: var(--radius); }
 .optimise-suggestion > span { flex: 1 1 240px; }
+.auto-block { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 14px; padding: 12px 16px; background: var(--accent-soft); border-radius: var(--radius); }
+.auto-block > .grow { flex: 1 1 260px; }
+.auto-block > .grow span { display: block; }
+.auto-choices { display: flex; flex-direction: column; gap: 8px; }
+.auto-choice { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 58px; padding: 10px 14px; text-align: left; color: var(--text); background: var(--surface-2); border: 2px solid transparent; border-radius: var(--radius); cursor: pointer; }
+.auto-choice:hover { background: var(--surface-3); }
+.auto-choice.on { border-color: var(--accent); background: var(--accent-soft); }
+.auto-choice .icon { flex: none; color: var(--text-2); }
+.auto-choice.on .icon { color: var(--accent); }
+.auto-choice .grow span { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); }
+.auto-fps { flex: none; font-size: 12.5px; color: var(--text-2); }
+@media (max-height: 520px) {
+  .dialog.auto-setup { width: min(860px, 100%); }
+  .auto-setup .stack { gap: 10px; }
+  .auto-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+  .auto-choice { flex-wrap: wrap; align-content: center; gap: 2px 10px; padding: 8px 12px; }
+  .auto-choice > .grow { flex: 1 1 130px; }
+  .auto-fps { flex: 1 0 100%; padding-left: 36px; }
+}
+.auto-computer { display: flex; align-items: center; gap: 8px; }
+.auto-computer .icon { flex: none; color: var(--ok); }
+.auto-result { display: flex; align-items: baseline; gap: 12px; }
+.auto-result b { font-size: 26px; }
+.auto-changes { margin: 8px 0 0; padding-left: 18px; }
 .radio-list { display: flex; flex-direction: column; gap: 8px; padding: 8px 0; container-type: inline-size; }
 .radio-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) minmax(0, 2fr) 30px; gap: 8px; align-items: center; }
 .radio-number { text-align: right; }

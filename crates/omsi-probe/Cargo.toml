@@ -1,0 +1,17 @@
+[package]
+name = "omsi-probe"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Measuring the computer openOMSI runs on: processor, memory, graphics card and screen, for the automatic setup"
+
+[dependencies]
+omsi-cfg = { path = "../omsi-cfg" }
+omsi-platform = { path = "../omsi-platform" }
+omsi-render = { path = "../omsi-render" }
+wgpu.workspace = true
+winit.workspace = true
+pollster.workspace = true
+anyhow.workspace = true
+log.workspace = true
+serde_json.workspace = true

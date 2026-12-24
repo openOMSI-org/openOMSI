@@ -113,6 +113,7 @@ struct SettingsPage: View {
             if traced {
                 SettingToggle(label: "Ray-traced global illumination (experimental)", key: "rt_gi", help: "With Real-Time Ray Tracing: the light the surfaces round a point send back to it - a sunlit road brightening a wall, a red bus tinting the pavement, the light through the windows filling the saloon; traced at half size and gathered over a few frames, so it can lag or shimmer in motion")
             }
+            AutoSetupBlock()
             PresetRow(mode: mode)
             OptimiseBlock()
             if !temporalOn {
