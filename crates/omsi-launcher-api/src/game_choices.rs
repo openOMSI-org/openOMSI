@@ -5,7 +5,15 @@ use super::{Answer, Platform, arg, err, metar_airports};
 use serde_json::{Value, json};
 use std::time::Duration;
 
-pub fn app_shortcuts(p: &dyn Platform, args: &Value) -> Answer {
+pub fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
+    match cmd {
+        "app_shortcuts" => app_shortcuts(p, args),
+        "setting_choices" => setting_choices(p, arg(args, "key")?),
+        _ => ws_host(p, arg(args, "text")?),
+    }
+}
+
+fn app_shortcuts(p: &dyn Platform, args: &Value) -> Answer {
     let req = json!({
         "cmd": "app_shortcuts",
         "text": arg::<String>(args, "text")?,
@@ -21,7 +29,7 @@ pub fn app_shortcuts(p: &dyn Platform, args: &Value) -> Answer {
 }
 
 /// The choices of a setting only this computer knows: `[[value, label], ...]`.
-pub fn setting_choices(p: &dyn Platform, key: String) -> Answer {
+fn setting_choices(p: &dyn Platform, key: String) -> Answer {
     if key == "metar_station" {
         return metar_airports();
     }
@@ -31,7 +39,7 @@ pub fn setting_choices(p: &dyn Platform, key: String) -> Answer {
 }
 
 /// The host of a `wss://` address or a host name a plugin may connect to, as the game keeps it.
-pub fn ws_host(p: &dyn Platform, text: String) -> Answer {
+fn ws_host(p: &dyn Platform, text: String) -> Answer {
     let (head, _) = p.renderer(
         json!({ "cmd": "ws_host", "text": text }),
         Duration::from_secs(30),

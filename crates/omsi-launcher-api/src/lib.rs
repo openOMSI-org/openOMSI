@@ -1173,6 +1173,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         )),
         "update_install" => Ok(updates::install(p)),
         "update_dismiss" => Ok(updates::dismiss()),
+        "store_update" => Ok(json!(updates::in_store())),
         "storage_status" => to_json(core::storage::status()),
         "storage_cleanup" => to_json(core::storage::cleanup(
             &arg::<String>(args, "scope")?,
@@ -1325,9 +1326,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
             p,
             json!({ "lang": arg::<Option<String>>(args, "lang")?, "actions": arg::<Option<Vec<String>>>(args, "actions")?, "vehicles": arg::<Option<Vec<String>>>(args, "vehicles")?, "catalog": arg::<Option<bool>>(args, "catalog")?, "scan": arg::<Option<bool>>(args, "scan")?, "have": arg::<Option<String>>(args, "have")? }),
         ),
-        "app_shortcuts" => game_choices::app_shortcuts(p, args),
-        "setting_choices" => game_choices::setting_choices(p, arg(args, "key")?),
-        "ws_host" => game_choices::ws_host(p, arg(args, "text")?),
+        "app_shortcuts" | "setting_choices" | "ws_host" => game_choices::answer(cmd, args, p),
         "controllers_load" => controllers(p, "load", json!({}), 20),
         "controllers_state" => controllers(
             p,

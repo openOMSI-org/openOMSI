@@ -24,6 +24,8 @@ use std::sync::Arc;
 
 mod only_one;
 use only_one::OnlyOne;
+mod road;
+pub use road::set_snowy_road;
 
 struct RuntimeSound {
     def: SoundEntry,
@@ -614,7 +616,7 @@ impl SoundSet {
             let Some(clip) = s.clip.clone() else { continue };
             s.last_gain = 1.0;
             s.last_pitch = 1.0;
-            let e = ctx.eval(s, var, object_to_world);
+            let e = ctx.eval(s, &|n| road::heard(n, var(n)), object_to_world);
             if e.audible && !e.wrong_view {
                 s.voice = Some(engine.play(clip, ctx.params(s, &e, false, object_to_world)));
             }
@@ -788,7 +790,7 @@ impl SoundSet {
         }
         let (names, values) = self.vars.as_mut().expect("the table of variables");
         values.clear();
-        values.extend(names.iter().map(|n| var(n)));
+        values.extend(names.iter().map(|n| road::heard(n, var(n))));
         let table = Table(values);
         // (how near this object is among those sharing an `[onlyone]` sound)
         let only_one_key = if self.sounds.iter().any(|s| s.only_one.is_some()) {
@@ -849,7 +851,7 @@ impl SoundSet {
             let e = match fired_by {
                 Some(t) => ctx.eval_holding(
                     s,
-                    &|n| at_fire(t, n).or_else(|| var(n)),
+                    &|n| road::heard(n, at_fire(t, n).or_else(|| var(n))),
                     object_to_world,
                     holds,
                 ),
@@ -956,6 +958,7 @@ impl SoundSet {
     /// volume curve that stays at zero or a `[viewpoint]` the camera is not in. A heard one
     /// gives its gain at the listener (after the distance) and its playback rate.
     pub fn report(&self, engine: &AudioEngine, var: &dyn Fn(&str) -> Option<f32>) -> Vec<String> {
+        let var: &dyn Fn(&str) -> Option<f32> = &|n| road::heard(n, var(n));
         let ctx = self.ctx(engine);
         let mut out = Vec::new();
         for s in &self.sounds {
