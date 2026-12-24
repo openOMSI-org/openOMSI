@@ -309,3 +309,127 @@ fn it_is_mirrored_on_a_left_hand_map() {
         assert!(met.is_none(), "{first} m: two cars meet at t={met:?}");
     }
 }
+
+/// An articulated bus is one bus, this player's as well as another player's. One that
+/// indicates towards the oncoming half is about to move over, and is not overtaken.
+#[test]
+fn an_articulated_bus_is_overtaken_unless_it_indicates_out() {
+    let f = Fixture::new();
+    let remote = 7u32;
+    // (whose it is, its indicator, whether a car goes past)
+    for (own, blinker, wanted) in [(true, 0, true), (false, 0, true), (false, 1, false)] {
+        let mut t = traffic(&f, road());
+        t.overtaking.on = true;
+        t.other_blinkers.insert(remote, blinker);
+        let me = add_car(&mut t, &f, 0, 25.0, 0xa1, Some(5.5));
+        let st = &mut car_mut(&mut t, me).state;
+        (st.accel, st.decel, st.lat_accel, st.desire) = (1.8, 2.4, 2.5, 1.0);
+        let (mut y, mut out, mut past) = (70.0f64, false, false);
+        for _ in 0..(60.0 / DT) as usize {
+            y += (5.5 * DT) as f64;
+            let part = |y: f64, half: f32| (DVec3::new(0.0, y, 0.0), 0.0, half, BUS.1, 5.5);
+            let (front, rear) = (part(y, 4.5), part(y - 10.0, 5.0));
+            t.others = if own {
+                vec![(0xFFFF_0001, rear)]
+            } else {
+                vec![(remote, front), (0xFFF0_0000 + remote * 16 + 1, rear)]
+            };
+            t.tick(DT, own.then_some(front));
+            let c = car(&t, me).expect("the car is on the road");
+            let d = (c.vehicle.position - front.0).truncate();
+            let clear = d.x.abs() > (BUS.1 + c.half_width) as f64
+                || d.y > (4.5 + c.state.rear) as f64
+                || d.y < -(15.0 + c.state.front) as f64;
+            assert!(clear, "own {own}: it touches the bus, {d:?} from its front");
+            out |= c.passing.is_some();
+            past |= d.y > (4.5 + c.state.rear) as f64;
+            if past && c.passing.is_none() {
+                break;
+            }
+        }
+        assert_eq!((out, past), (wanted, wanted), "own {own}, {blinker}");
+    }
+}
+
+/// A car taken off the road while it was out does not keep the others behind the bus.
+#[test]
+fn an_overtaking_cut_short_does_not_block_the_next() {
+    let f = Fixture::new();
+    let mut t = traffic(&f, road());
+    t.overtaking.on = true;
+    let gone = overtake::Overtake {
+        whom: overtake::Whom::Player,
+        held: 6.0,
+        planned: 0.0,
+        dropping: false,
+    };
+    t.overtaking.now.insert(0xdead, gone);
+    let run = behind_the_bus(&mut t, &f, 60.0, |_| 5.5, |_| {});
+    assert!(run.out && run.past, "it stays behind the bus");
+    assert!(t.overtaking.now.is_empty());
+}
+
+/// A bus that speeds up to a little less than the car does keeps it beside it for long: the
+/// car does not stay out into what it did not look at when it started, a solid line further
+/// on or somebody coming.
+#[test]
+fn a_bus_nearly_as_fast_does_not_keep_the_car_out() {
+    let f = Fixture::new();
+    let (mut out, mut dropped, mut wrong) = (0, 0, Vec::new());
+    for at in [4.0f32, 7.0, 10.0] {
+        for then in [11.5f32, 12.8] {
+            let speed = move |s: f32| (5.5 + (s - at).max(0.0) * 2.0).min(then);
+            for solid in [250.0f64, 300.0, 350.0, 400.0] {
+                let mut net = net_of(
+                    vec![
+                        street(0.0, 0.0, 0.0, solid),
+                        street(0.0, solid, 0.0, 1500.0 - solid),
+                        street(-3.5, 1500.0, 180.0, 1500.0 - solid),
+                        street(-3.5, solid, 180.0, solid),
+                    ],
+                    &[],
+                );
+                net.lanes[1].no_overtaking = true;
+                let mut t = traffic(&f, net);
+                t.overtaking.on = true;
+                let (mut late, mut drops) = (None, false);
+                let run = drive(&mut t, &f, 45.0, speed, |t| {
+                    drops |= t.overtaking.now.values().any(|o| o.dropping);
+                    let c = &t.cars[0];
+                    let over = c.vehicle.position.y - solid;
+                    if over > 25.0 && c.state.lateral.abs() > 1.5 {
+                        late.get_or_insert(over);
+                    }
+                });
+                out += run.out as u32;
+                dropped += drops as u32;
+                if run.touched.is_some() || late.is_some() {
+                    let touched = run.touched;
+                    wrong.push(format!(
+                        "{at} s, {then} m/s, line at {solid}: {touched:?}, out {late:?} m on"
+                    ));
+                }
+            }
+            for first in [250.0f32, 350.0, 450.0, 550.0] {
+                let mut t = traffic(&f, road());
+                t.overtaking.on = true;
+                add_car(&mut t, &f, 1, 1500.0 - first, 0xb0, Some(13.0));
+                let mut met = None;
+                let run = drive(&mut t, &f, 45.0, speed, |t| {
+                    let feet = t.footprints();
+                    if feet.len() == 2 && feet[0].overlaps(&feet[1], 0.0) {
+                        met.get_or_insert(t.time);
+                    }
+                });
+                if run.touched.is_some() || met.is_some() {
+                    let touched = run.touched;
+                    wrong.push(format!(
+                        "{at} s, {then} m/s, a car at {first}: {touched:?}, met {met:?}"
+                    ));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+    assert!(out > 0 && dropped > 0, "{out} out, {dropped} dropped back");
+}

@@ -3,10 +3,11 @@
 //! half. Going round something that stands is `planning::plan_pass`'s.
 //!
 //! The place where the car is back in is reckoned before it starts, with the bus as fast as
-//! it may get, and stays where it is: the oncoming traffic stops short of it (see
-//! `Passing`). An AI bus being overtaken does not speed up meanwhile. The player's may, so
-//! the pass is watched all the way: the car goes back in only once it is really past, and
-//! where it does not get there it drops back behind the bus.
+//! it may get: the oncoming traffic stops short of it (see `Passing`). An AI bus being
+//! overtaken does not speed up meanwhile. The player's may, so the pass is watched all the
+//! way (`still_past`): the car goes back in only once it is really past, and where that
+//! takes it further than the road and the oncoming traffic allow, it drops back behind the
+//! bus.
 
 use super::planning::{divided_carriageway, pass_time};
 use super::*;
@@ -27,6 +28,30 @@ const PAST: f32 = 4.0;
 const SIGHT_TURN: f32 = 20.0;
 /// How long a car that found no chance waits before it looks again (s).
 const RETRY: f32 = 1.0;
+/// How much slower than the bus a car drops back behind it (m/s).
+const FALL: f32 = 3.0;
+
+/// The ids in `TrafficSim::others` from which on they are not players but parts of one
+/// (`traffic_link` in the game gives them): the other players' rear sections, sixteen ids to
+/// a player, then the vehicles placed by hand, and this player's own rear sections.
+const REAR: u32 = 0xFFF0_0000;
+const PLACED: u32 = 0xFFF8_0000;
+const OWN: u32 = 0xFFFF_0000;
+
+/// Whose vehicle the box `id` of `others` is a part of: an articulated bus or one with a
+/// trailer is one bus to overtake, whichever section the car follows.
+pub fn part_of(id: u32, others: &[(u32, PlayerBox)]) -> Whom {
+    if id >= OWN {
+        return Whom::Player;
+    }
+    if id < REAR {
+        return Whom::Other(id);
+    }
+    let first = id & !15;
+    let front = |o: &&(u32, PlayerBox)| o.0 < REAR && REAR + (o.0 & 0x7FFF) * 16 == first;
+    let towing = others.iter().filter(|_| id < PLACED).find(front);
+    Whom::Other(towing.map_or(first, |o| o.0))
+}
 
 /// Whom a car overtakes.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -45,6 +70,9 @@ pub struct Overtake {
     pub whom: Whom,
     /// The speed the bus was reckoned with (m/s): an AI bus keeps to it.
     pub held: f32,
+    /// The odometer reading by which it was to be past: beyond that the road and the
+    /// oncoming traffic were not looked at when it started.
+    pub planned: f32,
     /// Given up: the car drops back behind the bus, then goes back in.
     pub dropping: bool,
 }
@@ -90,7 +118,17 @@ pub fn time_past(
 
 impl TrafficSim {
     fn overtaken(&self, whom: Whom, ts: &TickScene) -> Option<Seen> {
-        let boxed = |b: &PlayerBox| (b.0, b.2, b.2, b.4);
+        // (all its sections: how far the last of them reaches behind the first)
+        let boxed = |b: &PlayerBox| {
+            let h = b.1.to_radians();
+            let fwd = DVec2::new(h.sin(), h.cos());
+            let parts = ts.others.iter();
+            let rear = parts
+                .filter(|o| part_of(o.0, &ts.others) == whom)
+                .map(|(_, o)| (b.0 - o.0).truncate().dot(fwd) as f32 + o.2)
+                .fold(b.2, f32::max);
+            (b.0, b.2, rear, b.4)
+        };
         match whom {
             Whom::Ai(id) => {
                 let c = self.cars.get(*self.index_of.get(&id)?)?;
@@ -107,7 +145,7 @@ impl TrafficSim {
     pub(super) fn overtaking_cap(&self, i: usize, ts: &TickScene) -> Option<f32> {
         let id = self.cars[i].id;
         if let Some(o) = self.overtaking.now.get(&id).filter(|o| o.dropping) {
-            return Some((self.overtaken(o.whom, ts)?.3 - 3.0).max(0.0));
+            return Some((self.overtaken(o.whom, ts)?.3 - FALL).max(0.0));
         }
         self.overtaking
             .now
@@ -153,7 +191,7 @@ impl TrafficSim {
             .chain(
                 ts.others
                     .iter()
-                    .filter(|o| whom != Whom::Other(o.0))
+                    .filter(|o| part_of(o.0, &ts.others) != whom)
                     .map(|o| &o.1),
             )
             .any(|b| {
@@ -171,15 +209,21 @@ impl TrafficSim {
         let whom = match sc.lead?.1? {
             usize::MAX => {
                 let b = sc.player?;
-                if ts.player.is_some_and(|p| p.0 == b.0) {
-                    // (indicating towards the traffic: it is about to move over itself)
-                    if self.player_signal_age < 1.0 {
-                        return None;
-                    }
+                let whom = if ts.player.is_some_and(|p| p.0 == b.0) {
                     Whom::Player
                 } else {
-                    Whom::Other(ts.others.iter().find(|o| o.1.0 == b.0)?.0)
+                    part_of(ts.others.iter().find(|o| o.1.0 == b.0)?.0, &ts.others)
+                };
+                // (indicating towards the traffic: it is about to move over itself)
+                let out = if self.net.left_hand { 2 } else { 1 };
+                let moves_over = match whom {
+                    Whom::Other(id) => self.other_blinkers.get(&id) == Some(&out),
+                    _ => self.player_signal_age < 1.0,
+                };
+                if moves_over {
+                    return None;
                 }
+                whom
             }
             j => {
                 let c = self.cars.get(j)?;
@@ -234,14 +278,15 @@ impl TrafficSim {
         {
             return;
         }
+        // (forget the cars that are gone first: one removed while it was out would keep the
+        // others behind the bus it was overtaking for good)
+        let (cars, time) = (&self.index_of, self.time);
+        self.overtaking.now.retain(|c, _| cars.contains_key(c));
         let Some((whom, bus)) = self.slow_bus_ahead(i, sc, ts) else {
             return;
         };
         let planned = self.weigh_overtake(i, sc, whom, bus, ts);
-        // (forget the cars that are gone, and look again a little later)
-        let (cars, time) = (&self.index_of, self.time);
         self.overtaking.retry.retain(|_, t| time < *t);
-        self.overtaking.now.retain(|c, _| cars.contains_key(c));
         let (pass, ramp, held) = match planned {
             Ok(p) => p,
             Err(why) => {
@@ -268,6 +313,7 @@ impl TrafficSim {
         let overtake = Overtake {
             whom,
             held,
+            planned: pass.until,
             dropping: false,
         };
         self.overtaking.now.insert(id, overtake);
@@ -428,8 +474,40 @@ impl TrafficSim {
         Ok(())
     }
 
+    /// Where car `i` is past the bus it is out beside (its odometer reading), with the bus as
+    /// fast as it is now, or None where it had better drop back: it has `gain` metres to make
+    /// good and its front is `behind` the bus's tail. A bus that sped up takes it further than
+    /// it looked when it started, so the road and the oncoming traffic are looked at again,
+    /// for as long as it is out.
+    fn still_past(
+        &self,
+        i: usize,
+        p: &Passing,
+        o: &Overtake,
+        (gain, behind, v_bus): (f32, f32, f32),
+        ts: &TickScene,
+    ) -> Option<f32> {
+        let car = &self.cars[i];
+        let st = &car.state;
+        let lane = &self.net.lanes[st.lane];
+        let v_max = (lane.speed_limit_kmh * st.desire).min(st.max_speed_kmh) / 3.6;
+        let (t, x) = time_past(gain, st.speed, v_bus, st.accel * 0.85, v_max, 0.0)?;
+        let until = st.odometer + x;
+        if until <= o.planned {
+            return Some(o.planned);
+        }
+        // (beside the bus, on past it may be the shorter way)
+        let slower = (st.speed - v_bus + FALL).max(0.0) / st.decel.max(1.0);
+        if behind <= 0.0 && t <= slower + (0.5 - behind) / FALL {
+            return Some(until);
+        }
+        let on = Passing { until, ..*p };
+        let open = self.open_stretch(i, x + p.back + st.front).is_ok();
+        (open && !self.somebody_comes(i, &on, o.whom, ts)).then_some(until)
+    }
+
     /// The step of a car overtaking a moving bus: on, back in once it is past, or behind the
-    /// bus again where it does not get past or somebody comes while it still can. False:
+    /// bus again where it does not get past or somebody comes (`still_past`). False:
     /// car `i` overtakes nobody.
     pub(super) fn overtake_step(&mut self, i: usize, ts: &TickScene) -> bool {
         let id = self.cars[i].id;
@@ -479,10 +557,14 @@ impl TrafficSim {
                     // behind one that stands)
                     o.dropping = v_bus > 3.0 || behind > 0.0;
                 } else {
-                    // (once beside the bus, on past it is the shorter way)
-                    let late = odo >= p.until && v_bus > v - 1.0;
                     let coming = behind > 0.0 && self.somebody_comes(i, &p, o.whom, ts);
-                    o.dropping = late || coming;
+                    match self.still_past(i, &p, &o, (room - past, behind, v_bus), ts) {
+                        Some(until) if !coming => {
+                            // (the oncoming traffic goes by this)
+                            self.cars[i].passing = Some(Passing { until, ..p });
+                        }
+                        _ => o.dropping = true,
+                    }
                 }
                 self.overtaking.now.insert(id, o);
                 return true;
