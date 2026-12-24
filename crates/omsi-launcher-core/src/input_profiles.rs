@@ -378,6 +378,20 @@ pub fn switch(name: &str) -> Result<()> {
     no_game_running()?;
     switch_in(&dir()?, rival().as_deref(), name)
 }
+/// The switch made by the running game itself, which reads the files again after it. Another
+/// game would go on with the old profile and save it into the new one's files.
+pub fn switch_from_game(name: &str) -> Result<()> {
+    let running = crate::instances::list().into_iter();
+    if other_game(running.map(|i| (i.pid, i.running)), std::process::id()) {
+        bail!("another game is running: switch the controls profile once it has ended");
+    }
+    switch_in(&dir()?, rival().as_deref(), name)
+}
+
+fn other_game(mut games: impl Iterator<Item = (u32, bool)>, own: u32) -> bool {
+    games.any(|(pid, running)| running && pid != own)
+}
+
 pub fn rename(old: &str, new: &str) -> Result<()> {
     rename_in(&dir()?, old, new)
 }
@@ -457,6 +471,13 @@ mod tests {
         delete_in(&d, "G29").unwrap();
         assert_eq!(list_in(&d)["buses"], json!({}));
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn only_another_running_game_keeps_a_game_from_switching() {
+        assert!(!other_game([(7, true), (8, false)].into_iter(), 7));
+        assert!(other_game([(7, true), (8, true)].into_iter(), 7));
+        assert!(!other_game(std::iter::empty(), 7));
     }
 
     #[test]

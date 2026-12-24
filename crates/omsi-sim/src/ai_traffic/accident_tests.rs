@@ -1,7 +1,7 @@
 //! LAN play: a client's accident is kept by the host, whose traffic is the simulated one,
 //! over a link that loses messages.
 
-use super::accident::{AccidentMsg, HAZARD_HOLD, HazardWatch, police_may_be_called};
+use super::accident::{AccidentMsg, HAZARD_HOLD, HazardWatch, hazard_switch, police_may_be_called};
 use super::body_tests::{Fixture, add_car, car, traffic};
 use super::*;
 use crate::traffic::LaneBuilder;
@@ -497,6 +497,22 @@ fn the_scripts_hazard_switch_decides_where_there_is_one() {
         HazardWatch::default().on(Some(1.0)),
         "switch on, lamps dark"
     );
+}
+
+/// The PDO Citaro C2: no `lights_sw_warnblinker`, no `lights_blinker_l`.
+#[test]
+fn hazards_told_by_the_ai_blinkers_alone_are_on() {
+    let bus = |vars: &'static [(&'static str, f32)]| {
+        hazard_switch(|n| vars.iter().find(|v| v.0 == n).map(|v| v.1))
+    };
+    let watch = HazardWatch::default();
+    let c2 = bus(&[("AI_Blinker_L", 1.0), ("AI_Blinker_R", 1.0)]);
+    assert!(police_may_be_called(c2, 0.0, &watch));
+    assert!(!police_may_be_called(c2, 5.0, &watch), "moving");
+    let left = bus(&[("AI_Blinker_L", 1.0), ("AI_Blinker_R", 0.0)]);
+    assert!(!watch.on(left), "indicating left");
+    let stock = bus(&[("lights_sw_warnblinker", 1.0)]);
+    assert!(watch.on(stock));
 }
 
 /// The host keeps the number of every hit the client may still send, however many others

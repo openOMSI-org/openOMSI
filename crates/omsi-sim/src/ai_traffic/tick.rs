@@ -720,6 +720,10 @@ impl TrafficSim {
             keep_back,
         );
         let (stop_at, why) = self.service_and_park(i, ts, &way, kerb_swerve, park, stop_at, why);
+        // Use the ordinary retirement path before any movement can be planned.
+        if self.cars[i].bus.as_ref().is_some_and(|s| s.door_failure()) {
+            return None;
+        }
         let (stop_at, why) = self.end_of_way(i, ts, &way, stop_at, why);
         let (stop_at, why) = self.scenery_stop(i, ts, stop_at, why);
         self.drive_car(i, ts, lead, stop_at, why, light, yield_at, merge_wait)

@@ -131,6 +131,10 @@ impl TrafficSim {
         let p = &mut self.poses;
         p.shown.clear();
         p.actual.clear();
+        if !self.replayed.is_empty() {
+            self.show_replayed();
+            return;
+        }
         if a >= 1.0 || self.mirror {
             return;
         }
@@ -169,6 +173,28 @@ impl TrafficSim {
             (v.position, v.heading, v.pitch, v.bank) = between(from[0], to[0], w);
             for (j, t) in v.trailers.iter_mut().enumerate() {
                 (t.position, t.heading, t.pitch, t.bank) = between(from[j + 1], to[j + 1], w);
+            }
+        }
+    }
+
+    /// Puts the cars where a replay has them (`replayed`), as `show_between_at` does.
+    fn show_replayed(&mut self) {
+        let p = &mut self.poses;
+        for (i, c) in self.cars.iter_mut().enumerate() {
+            let v = &mut c.vehicle;
+            let Some(at) = self
+                .replayed
+                .get(&c.id)
+                .filter(|at| at.len() == 1 + v.trailers.len())
+            else {
+                continue;
+            };
+            p.shown.push((i, p.actual.len() as u32));
+            p.actual.push((v.position, v.heading, v.pitch, v.bank));
+            (v.position, v.heading, v.pitch, v.bank) = at[0];
+            for (t, &q) in v.trailers.iter_mut().zip(&at[1..]) {
+                p.actual.push((t.position, t.heading, t.pitch, t.bank));
+                (t.position, t.heading, t.pitch, t.bank) = q;
             }
         }
     }
