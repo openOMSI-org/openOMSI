@@ -145,10 +145,12 @@ impl VehicleInstance {
         f.stands
     }
 
-    /// How hurt the engine runs (0 sound .. 1 wrecked): 0 with its damage switched off.
+    /// How hurt the engine runs (0 sound .. 1 wrecked), wherever in the train it is (a
+    /// pusher's is in its rear section): 0 with its damage switched off.
     pub(super) fn engine_hurt(&self) -> f32 {
         if self.damage_on() && ENGINE.load(Ordering::Relaxed) {
-            self.damage.engine
+            let parts = self.trailers.iter().map(|t| t.damage.engine);
+            parts.fold(self.damage.engine, f32::max)
         } else {
             0.0
         }

@@ -44,6 +44,7 @@ mod instance;
 mod light_emitters;
 mod load;
 mod panto;
+mod part_hits;
 mod pose;
 mod program_ids;
 mod props;
