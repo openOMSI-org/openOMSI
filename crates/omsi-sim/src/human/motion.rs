@@ -3,6 +3,9 @@
 
 use super::*;
 
+/// How far the hips go over the leg that carries the weight, standing (m).
+pub(super) const SHIFT: f32 = 0.038;
+
 impl Pose {
     pub fn new(seed: u32) -> Pose {
         let mut p = Pose {
@@ -34,7 +37,9 @@ impl Pose {
             head: Vec2::ZERO,
             glance: Vec2::ZERO,
             glance_t: 0.0,
+            head_v: Vec2::ZERO,
             shift: 0.0,
+            shift_v: 0.0,
             shift_to: 0.0,
             shift_t: 0.0,
             breath: 0.0,
@@ -48,6 +53,13 @@ impl Pose {
             idle_to: Idle::Hang,
             idle_mix: 1.0,
             idle_t: 0.0,
+            seated_from: Seated::Thighs,
+            seated_to: Seated::Thighs,
+            seated_mix: 1.0,
+            seated_t: 0.0,
+            tuck: [0.0; 2],
+            tuck_to: [0.0; 2],
+            life: 0.0,
             catch_ups: 0,
             shuffles: 0,
             landed: false,
@@ -63,6 +75,12 @@ impl Pose {
         p.idle_from = p.idle_to;
         p.idle_t = 12.0 + p.rand() * 28.0;
         p.fidget_t = 8.0 + p.rand() * 10.0;
+        p.life = p.rand() * 600.0;
+        p.seated_to = Seated::pick(p.rand());
+        p.seated_from = p.seated_to;
+        p.seated_t = 15.0 + p.rand() * 40.0;
+        p.tuck_to = p.draw_tuck();
+        p.tuck = p.tuck_to;
         p
     }
 
@@ -192,7 +210,10 @@ impl Pose {
         let (x, y) = if walking {
             let stride = self.speed / (rig.cadence(self.speed) * self.pace * 0.5);
             let beta = stance_fraction(self.speed);
-            (r.x * 0.62, r.y + 0.4 * beta * stride)
+            // (nearly as far in front as it is left behind: set down at 0.4 of the way, the
+            // leg behind could not reach and people walked crouched, the hips 11 cm up and
+            // down and the knee under the load bent 56 degrees)
+            (r.x * 0.62, r.y + 0.47 * beta * stride)
         } else {
             (
                 r.x + SIDE[side] * 0.035 * self.style[2] + self.fidget[side].x,
@@ -219,6 +240,11 @@ impl Pose {
             f.yaw = yaw;
         }
         self.body_floor = 0.0;
+    }
+
+    /// How far a foot on the floor is from under the body (m).
+    pub(super) fn away(&self, f: &Foot) -> f32 {
+        (f.pos - self.origin).truncate().length() as f32
     }
 
     /// Ankle of a planted foot pitched by `pitch` degrees (toes up positive), floor frame.
@@ -405,7 +431,7 @@ impl Pose {
                 && (self.feet[1 - side].planted || run_factor(speed) > 0.5)
             {
                 let from_pitch = if self.feet[side].walk {
-                    toe_pitch(beta, beta, self.walk)
+                    stance_pitch(beta, beta, self.walk, self.away(&self.feet[side]))
                 } else {
                     0.0
                 };
@@ -544,9 +570,15 @@ impl Pose {
         let pull = -input.sway.clamp(Vec2::splat(-4.0), Vec2::splat(4.0));
         let k = 38.0;
         let damp = 7.5;
-        let acc = (pull - self.lean) * k - self.lean_v * damp;
-        self.lean_v += acc * dt;
-        self.lean += self.lean_v * dt;
+        // (in short steps: a figure far away is posed a few times a second, and the spring
+        // swings itself up at so long a one)
+        let steps = (dt / 0.04).ceil().max(1.0);
+        for _ in 0..steps as usize {
+            let h = dt / steps;
+            let acc = (pull - self.lean) * k - self.lean_v * damp;
+            self.lean_v += acc * h;
+            self.lean += self.lean_v * h;
+        }
 
         // the way of standing: kept a while, then another, changed over a second (only while
         // standing: walking, the arms swing)
@@ -556,6 +588,9 @@ impl Pose {
             if self.idle_t <= 0.0 && self.idle_mix >= 1.0 {
                 self.idle_t = 12.0 + self.rand() * 28.0;
                 let next = Idle::pick(self.rand());
+                if next == Idle::Watch {
+                    self.idle_t = 2.6;
+                }
                 if next != self.idle_to {
                     self.idle_from = self.idle_to;
                     self.idle_to = next;
@@ -563,14 +598,40 @@ impl Pose {
                 }
             }
         }
+        // the way of sitting, the same way, a little slower
+        self.seated_mix = approach(self.seated_mix, 1.0, dt / 1.5);
+        if self.sit >= 1.0 {
+            self.seated_t -= dt;
+            if self.seated_t <= 0.0 && self.seated_mix >= 1.0 {
+                self.seated_t = 15.0 + self.rand() * 40.0;
+                self.tuck_to = self.draw_tuck();
+                let next = Seated::pick(self.rand());
+                if next != self.seated_to {
+                    self.seated_from = self.seated_to;
+                    self.seated_to = next;
+                    self.seated_mix = 0.0;
+                }
+            }
+        }
+        for (at, to) in self.tuck.iter_mut().zip(self.tuck_to) {
+            *at += (to - *at) * ease_k(dt, 0.35);
+        }
+        self.life = (self.life + dt) % 3600.0;
         // breathing, weight shifts, fidgeting, glances
         self.breath = (self.breath + dt * TAU / (3.6 + 0.6 * self.style[0])) % (TAU * 64.0);
         self.shift_t -= dt;
         if self.shift_t <= 0.0 {
             self.shift_t = 4.0 + self.rand() * 7.0;
-            self.shift_to = (self.rand() * 2.0 - 1.0) * 0.03 * rig.scale;
+            // (onto one leg or the other, seldom on both alike; mostly over to the other side)
+            let on = (0.45 + 0.55 * self.rand()) * SHIFT * rig.scale;
+            let stay = self.rand() < 0.2;
+            self.shift_to = if (self.shift_to > 0.0) == stay {
+                on
+            } else {
+                -on
+            };
         }
-        self.shift += (self.shift_to - self.shift) * ease_k(dt, 1.2);
+        glide(&mut self.shift, &mut self.shift_v, self.shift_to, 2.2, dt);
         self.fidget_t -= dt;
         if self.fidget_t <= 0.0 {
             self.fidget_t = 9.0 + self.rand() * 14.0;
@@ -583,6 +644,9 @@ impl Pose {
             let walking = self.walk > 0.3;
             self.glance_t = if walking {
                 2.0 + self.rand() * 4.0
+            } else if self.sit > 0.5 {
+                // (out of the window, for longer)
+                2.5 + self.rand() * 8.0
             } else {
                 1.5 + self.rand() * 5.0
             };
@@ -607,21 +671,32 @@ impl Pose {
                 }
             }
             // (on the phone: looking down at it, glancing up now and then)
-            None if self.idle_to == Idle::Phone
-                && self.walk < 0.2
-                && self.sit <= 0.0
-                && self.glance.x.abs() < 40.0 =>
-            {
+            None if self.on_the_phone() && self.glance.x.abs() < 40.0 => {
                 Vec2::new(self.glance.x * 0.15, -32.0)
+            }
+            None if self.idle_to == Idle::Watch && self.walk < 0.2 && self.sit <= 0.0 => {
+                Vec2::new(-14.0, -34.0)
             }
             None if self.walk > 0.3 => Vec2::new(self.glance.x.clamp(-25.0, 25.0), self.glance.y),
             None => self.glance,
         };
-        let step = 220.0 * dt;
-        let k_head = ease_k(dt, 0.14);
-        let want = self.head + (look_to - self.head) * k_head;
-        self.head.x = approach(self.head.x, want.x, step);
-        self.head.y = approach(self.head.y, want.y, step);
+        glide(&mut self.head.x, &mut self.head_v.x, look_to.x, 8.0, dt);
+        glide(&mut self.head.y, &mut self.head_v.y, look_to.y, 8.0, dt);
+    }
+
+    /// Looking down at a phone, standing or sitting.
+    fn on_the_phone(&self) -> bool {
+        if self.sit > 0.5 {
+            self.seated_to == Seated::Phone && self.grip <= 0.0
+        } else {
+            self.idle_to == Idle::Phone && self.walk < 0.2 && self.sit <= 0.0
+        }
+    }
+
+    /// How far back the feet of somebody sitting are drawn (m): seldom side by side. Hardly
+    /// forward, where the seat in front is.
+    fn draw_tuck(&mut self) -> [f32; 2] {
+        [self.rand(), self.rand()].map(|r| 0.12 * r - 0.02)
     }
 
     /// Walking: a foot left too far behind takes its own step now (a quick step when stranded on another floor; see the comment inside).
@@ -643,7 +718,7 @@ impl Pose {
                     continue;
                 }
                 let pitch = if f.walk {
-                    stance_pitch(u, beta, self.walk)
+                    stance_pitch(u, beta, self.walk, self.away(f))
                 } else {
                     0.0
                 };
@@ -728,7 +803,7 @@ impl Pose {
             }
             let u = (self.phase + if side == 0 { 0.0 } else { 0.5 }) % 1.0;
             let pitch = if f.walk && self.gait && u < beta + 0.3 {
-                stance_pitch(u.min(beta), beta, self.walk)
+                stance_pitch(u.min(beta), beta, self.walk, self.away(&f))
             } else {
                 0.0
             };

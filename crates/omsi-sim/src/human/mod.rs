@@ -46,6 +46,8 @@ pub use gesture::accessory_hail_arm;
 pub use hail_look::{FullBusHail, HailLook, hail_look_target, visual_hail_action};
 pub use hail_motion::HailWrist;
 pub mod face;
+#[cfg(test)]
+mod life_tests;
 mod motion;
 mod rig;
 mod skin;
@@ -290,8 +292,10 @@ pub struct Pose {
     head: Vec2,
     glance: Vec2,
     glance_t: f32,
+    head_v: Vec2,
     /// Weight shift: where the pelvis leans (m) and until when.
     shift: f32,
+    shift_v: f32,
     shift_to: f32,
     shift_t: f32,
     breath: f32,
@@ -313,6 +317,16 @@ pub struct Pose {
     idle_to: Idle,
     idle_mix: f32,
     idle_t: f32,
+    /// How they sit (see `Seated`), the same way, and how far back each foot is drawn (m,
+    /// eased) and wants to be.
+    seated_from: Seated,
+    seated_to: Seated,
+    seated_mix: f32,
+    seated_t: f32,
+    tuck: [f32; 2],
+    tuck_to: [f32; 2],
+    /// Seconds of the body's slow drift (see `drift`), begun somewhere else for each.
+    life: f32,
     /// Steps taken to catch up with a foot left behind, and frames a foot had to be pulled
     /// in (for the tests).
     catch_ups: u32,
@@ -337,6 +351,8 @@ pub enum Idle {
     HandOnHip,
     /// Looking at a phone held in the right hand.
     Phone,
+    /// A look at the watch on the left wrist: for a moment only.
+    Watch,
 }
 
 impl Idle {
@@ -347,8 +363,33 @@ impl Idle {
             r if r < 0.52 => Idle::Clasped,
             r if r < 0.64 => Idle::Behind,
             r if r < 0.74 => Idle::Crossed,
-            r if r < 0.88 => Idle::HandOnHip,
-            _ => Idle::Phone,
+            r if r < 0.86 => Idle::HandOnHip,
+            r if r < 0.96 => Idle::Phone,
+            _ => Idle::Watch,
+        }
+    }
+}
+
+/// Ways of sitting, changed like the ways of standing.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Seated {
+    /// A hand on each thigh.
+    Thighs,
+    /// The hands together in the lap.
+    Clasped,
+    /// The arms crossed over the chest.
+    Crossed,
+    /// Looking at a phone held in the right hand, the other on the thigh.
+    Phone,
+}
+
+impl Seated {
+    fn pick(r: f32) -> Seated {
+        match r {
+            r if r < 0.36 => Seated::Thighs,
+            r if r < 0.66 => Seated::Clasped,
+            r if r < 0.78 => Seated::Crossed,
+            _ => Seated::Phone,
         }
     }
 }
@@ -387,6 +428,23 @@ fn approach(x: f32, to: f32, step: f32) -> f32 {
     } else {
         x + step * (to - x).signum()
     }
+}
+
+/// Move `x` (its speed `v`) to `to` as a spring that does not overshoot: it sets off and
+/// arrives softly, however long the step `dt`. `omega`: how quick (1/s).
+fn glide(x: &mut f32, v: &mut f32, to: f32, omega: f32, dt: f32) {
+    let off = *x - to;
+    let j = (*v + omega * off) * dt;
+    let k = (-omega * dt).exp();
+    *x = to + (off + j) * k;
+    *v = (*v - omega * j) * k;
+}
+
+/// The slow drift of a body that nobody holds still, -1 … 1: `t` in seconds, `k` which of
+/// several that do not go together.
+fn drift(t: f32, k: f32) -> f32 {
+    let w = 0.83 + 0.19 * k;
+    ((t * w + k * 1.7).sin() + 0.6 * (t * w * 0.437 + k * 4.1).sin()) / 1.6
 }
 
 /// Exponential smoothing factor for time constant `tau`.
@@ -484,9 +542,12 @@ pub fn run_factor(speed: f32) -> f32 {
 /// Foot pitch while planted during the walk (degrees, toes up positive): the heel strikes
 /// with the toes up and rolls down, the foot lies flat, then the heel rises until the toes
 /// push off.
-fn stance_pitch(u: f32, beta: f32, walk: f32) -> f32 {
+/// `away`: how far the foot is from under the body (m): the heel rises as the leg is left
+/// behind. By the phase alone, somebody who stopped or was pushed stood on the toes with the
+/// knee bent.
+fn stance_pitch(u: f32, beta: f32, walk: f32, away: f32) -> f32 {
     let heel = heel_pitch(walk) * (1.0 - smoothstep(0.0, 0.11, u));
-    heel + toe_pitch(u, beta, walk)
+    heel + toe_pitch(u, beta, walk) * smoothstep(0.1, 0.3, away)
 }
 
 /// Foot pitch at heel strike (degrees, toes up).
@@ -495,9 +556,9 @@ fn heel_pitch(walk: f32) -> f32 {
 }
 
 fn toe_pitch(u: f32, beta: f32, walk: f32) -> f32 {
-    let from = beta - 0.28;
+    let from = beta - 0.32;
     let t = ((u - from) / (beta - from)).clamp(0.0, 1.0);
-    -48.0 * walk.clamp(0.25, 1.0) * t * t
+    -56.0 * walk.clamp(0.25, 1.0) * t.powf(1.6)
 }
 
 /// Limit a rotation to `max` radians.

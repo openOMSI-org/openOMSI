@@ -50,7 +50,7 @@ impl Pose {
             * (0.5 + 0.5 * (2.0 * ph - 0.35).cos());
         let lean_acc = (self.accel * 1.8).clamp(-6.0, 7.0) * walk;
         let pelvis_roll = d(3.5) * sway * intensity * (ph - 0.35).sin()
-            - d(2.2) * (self.shift / (0.03 * rig.scale)) * still * (1.0 - s_ease);
+            - d(3.0) * (self.shift / (motion::SHIFT * rig.scale)) * still * (1.0 - s_ease);
         // the hip of the leg in front leads (about z, counter-clockwise positive)
         let pelvis_yaw = -d(5.0) * intensity * ph.cos();
         // The body turns over its feet: the person's heading turns at once (a corner of the
@@ -86,7 +86,12 @@ impl Pose {
         // swaying with the bus: the body goes with the pull (forwards when it brakes, outwards
         // in a bend), less when holding on or sitting
         let lean_bus = self.lean * (1.0 - 0.4 * self.hold) * (1.0 - 0.4 * s_ease);
-        let bus_shift = Vec3::new(lean_bus.x * 0.012, lean_bus.y * 0.012, 0.0) * (1.0 - s_ease);
+        // (and the knees give)
+        let bus_shift = Vec3::new(
+            lean_bus.x * 0.012,
+            lean_bus.y * 0.012,
+            -0.007 * rig.scale * lean_bus.length().min(4.0),
+        ) * (1.0 - s_ease);
         let stand_z = rig.pelvis.z - 0.004 * rig.scale - 0.012 * walk - 0.035 * rig.scale * run
             + 0.002 * breath * still;
         let stand_c = Vec3::new(
@@ -117,21 +122,11 @@ impl Pose {
         let pelvis_q = Quat::from_rotation_z(pelvis_yaw + body_lag)
             * Quat::from_rotation_y(pelvis_roll)
             * Quat::from_rotation_x(-pelvis_tilt);
-        let reach_max = (rig.thigh + rig.shin) * 0.997;
-        let mut need = 0.0f32;
-        if sit < 0.5 {
-            // (a foot in the air need not be reached)
-            for side in (0..2).filter(|&k| self.feet[k].planted) {
-                let hip_at = pc + pelvis_q * (rig.hip[side] - rig.pelvis);
-                let dv = ankle_t[side] - hip_at;
-                let horiz = dv.truncate().length();
-                if horiz < reach_max {
-                    let max_up = (reach_max * reach_max - horiz * horiz).sqrt();
-                    let over = -dv.z - max_up;
-                    need = need.max(over);
-                }
-            }
-        }
+        let need = if sit < 0.5 {
+            self.hips_too_high(rig, pc, pelvis_q, &ankle_t)
+        } else {
+            0.0
+        };
         let drop = need.clamp(0.0, MAX_DROP).max(self.drop);
         self.drop = drop;
         pc.z -= drop * (1.0 - s_ease);
@@ -144,7 +139,12 @@ impl Pose {
         // no neck bone, and the skin between collar and head, stretched by a head turned
         // 60 degrees on still shoulders, made a twisted, broken neck of every passenger
         // who looked at the driver)
-        let trunk_yaw = -pelvis_yaw * 1.7
+        // (nobody holds quite still: the slow drift of the trunk, less when busy with the hands)
+        let t = self.life;
+        let loose = (1.0 - self.reach) * (1.0 - self.grip) * (1.0 - 0.6 * walk);
+        let drifts = |k: f32, deg: f32| d(deg) * drift(t, k) * loose;
+        let trunk_yaw = drifts(0.0, 1.2)
+            - pelvis_yaw * 1.7
             - d((self.head.x.clamp(-90.0, 90.0) * 0.42).clamp(-30.0, 30.0))
                 * (1.0 - walk)
                 * (1.0 - self.reach)
@@ -152,22 +152,23 @@ impl Pose {
         let trunk_lean = d((3.0 + 2.0 * self.style[3]) * walk + 1.5 * self.style[3] + lean_acc)
             + d(34.0) * bump
             + d(12.0 - 4.0) * s_ease
-            + d(0.7) * breath
+            + d(0.8) * breath
+            + drifts(1.0, 0.8)
+            + self.slouch(s_ease)
+            // (a nod into each step)
+            + d(1.1) * intensity * (2.0 * ph - 0.9).cos()
             + d(lean_bus.y * 2.4)
             + reach_lean * 0.6
             + grip_lean * 0.5;
-        let trunk_side = -pelvis_roll * 0.8 + d(lean_bus.x * 2.4);
+        // (standing on one leg, the shoulders tip the other way: more than level)
+        let trunk_side =
+            -pelvis_roll * (0.8 + 0.55 * still) + drifts(2.0, 0.7) + d(lean_bus.x * 2.4);
         let trunk_q = Quat::from_rotation_z(trunk_yaw)
             * Quat::from_rotation_y(trunk_side)
             * Quat::from_rotation_x(-trunk_lean);
         let trunk_m = pelvis_m * about(rig.waist, trunk_q);
         let trunk_rot = pelvis_q * trunk_q;
-        // the head: level, turned towards what it looks at, within its limits
-        // (it follows half of a deep forward lean)
-        let head_pitch = self.head.y.clamp(-38.0, 28.0) + 4.0 * self.style[1]
-            - 0.5 * trunk_lean.to_degrees().max(0.0);
-        let head_world =
-            yaw_quat(self.head.x.clamp(-72.0, 72.0)) * Quat::from_rotation_x(d(head_pitch));
+        let head_world = self.head_turn(trunk_lean, lean_bus.x, loose);
         let head_rel = limit_quat(trunk_rot.inverse() * head_world, d(45.0));
         let head_m = trunk_m * about(rig.head_pivot, head_rel);
 
@@ -213,7 +214,8 @@ impl Pose {
                 } else {
                     hang.z
                 };
-                let target = Vec3::new(hang.x, hang.y, floor_z);
+                let back = self.tuck[side] * rig.scale * (1.0 - self.grip);
+                let target = Vec3::new(hang.x - flat.x * back, hang.y - flat.y * back, floor_z);
                 ankle_t[side] = ankle_t[side] + (target - ankle_t[side]) * blend;
             }
             let (knee_at, ankle_at, hinge) =
@@ -284,14 +286,20 @@ impl Pose {
             let sh_at = trunk_m.transform_point3(rig.shoulder[side]);
             // the hanging arm: swings against the legs (left arm forward when the right
             // leg is), a little out from the body, the elbow bending more going forward
-            let arm_fwd = if side == 0 { -ph.cos() } else { ph.cos() };
+            // (a little after the leg, the forearm after the upper arm, and one arm more than the
+            // other: together to the instant they marched)
+            let beat = |late: f32| {
+                let c = (ph - late * (1.0 - run)).cos();
+                if side == 0 { -c } else { c }
+            };
+            let arm_fwd = beat(0.22) * (1.0 + 0.22 * s * self.style[2]);
             let swing = arm_amp * arm_fwd - d(3.0) * walk
                 + d(20.0) * bump * (1.0 - s_down)
                 + d(2.0 + 1.5 * self.style[3]);
             let abd = d(9.0 + 1.5 * self.style[0] + 2.0 * walk) + d(0.6) * breath * still;
             // (running: the elbows held bent near a right angle)
             let flex = d(13.0 + 3.0 * self.style[3])
-                + d(16.0) * intensity * (0.5 + 0.5 * arm_fwd)
+                + d(16.0) * intensity * (0.5 + 0.5 * beat(0.6))
                 + d(8.0) * bump
                 + d(62.0) * run;
             let inward = d(16.0);
@@ -302,8 +310,11 @@ impl Pose {
             let c = a * flex.cos() + front * flex.sin();
             let elbow_l = a * rig.upper_arm;
             let wrist_l = elbow_l + c * rig.forearm;
-            let hang_wrist = sh_at + trunk_rot * wrist_l;
-            let hang_elbow = sh_at + trunk_rot * elbow_l;
+            // (an arm hangs: it follows the trunk's turn, only half of its leaning)
+            let turn = Quat::from_rotation_z(pelvis_yaw + body_lag + trunk_yaw);
+            let hang_rot = turn.slerp(trunk_rot, 0.5 + 0.5 * walk);
+            let hang_wrist = sh_at + hang_rot * wrist_l;
+            let hang_elbow = sh_at + hang_rot * elbow_l;
             let hang_pole = hang_elbow - (sh_at + hang_wrist) * 0.5;
             let (target, pole) = self.arm_target(
                 rig, &posed, side, s, sh_at, hang_wrist, hang_pole, pelvis_q, sit,
@@ -322,7 +333,9 @@ impl Pose {
             let c0 = rig.wrist[side] - rig.elbow[side];
             let r_upper = bone_rot(a0, Vec3::Y, a1, f1);
             let r_fore = bone_rot(c0, Vec3::Y, c1, f1_fore);
-            let r_hand = self.hand_rot(side, c0, r_fore);
+            // (the hand trails behind the forearm)
+            let trail = d(9.0) * intensity * (1.0 - run) * beat(1.3);
+            let r_hand = self.hand_rot(side, c0, r_fore, trail);
             out_bones[UPPER[side]] = joint_xf(rig.shoulder[side], sh_at, r_upper);
             out_bones[FORE[side]] = joint_xf(rig.elbow[side], el_at, r_fore);
             out_bones[HAND[side]] = joint_xf(rig.wrist[side], wr_at, r_hand);
@@ -365,7 +378,7 @@ impl Pose {
                 // push-off pitch: drawn flat meanwhile, the ankle leapt 7 cm up and forward
                 // the moment the foot left)
                 let pitch = if f.walk && self.gait && u < beta + 0.3 {
-                    stance_pitch(u.min(beta), beta, walk)
+                    stance_pitch(u.min(beta), beta, walk, self.away(&f))
                 } else {
                     0.0
                 };
@@ -468,6 +481,58 @@ impl Pose {
         pitch
     }
 
+    /// How far the hips, their middle at `pc`, are too high for the legs to reach the feet (m).
+    fn hips_too_high(&self, rig: &Rig, pc: Vec3, pelvis_q: Quat, ankle_t: &[Vec3; 2]) -> f32 {
+        let reach_max = (rig.thigh + rig.shin) * 0.997;
+        let mut need = 0.0f32;
+        // (a foot in the air need not be reached, but the hips are on their way down for a
+        // step about to land, as far as a steady walk needs: only from the landing on,
+        // they fell in a frame)
+        for side in 0..2 {
+            let f = &self.feet[side];
+            let (share, most) = if f.planted {
+                (1.0, f32::MAX)
+            } else if f.walk {
+                (smoothstep(0.6, 1.0, f.t), 0.045 * rig.scale)
+            } else {
+                continue;
+            };
+            let hip_at = pc + pelvis_q * (rig.hip[side] - rig.pelvis);
+            let dv = ankle_t[side] - hip_at;
+            let horiz = dv.truncate().length();
+            if horiz < reach_max {
+                let max_up = (reach_max * reach_max - horiz * horiz).sqrt();
+                let over = -dv.z - max_up;
+                need = need.max((over * share).min(most));
+            }
+        }
+        need
+    }
+
+    /// The head: level, turned towards what it looks at, within its limits, following half of
+    /// a deep forward lean of the trunk (radians); tipped a little to the side it looks to, by
+    /// each one's habit and with the bus (`bus`), drifting as far as the body is `loose`.
+    fn head_turn(&self, trunk_lean: f32, bus: f32, loose: f32) -> Quat {
+        let pitch = self.head.y.clamp(-38.0, 28.0) + 4.0 * self.style[1]
+            - 0.5 * trunk_lean.to_degrees().max(0.0)
+            + drift(self.life, 4.0) * loose;
+        let tilt = 0.05 * self.head.x
+            + 2.0 * self.style[2]
+            + 0.8 * bus
+            + 1.2 * drift(self.life, 3.0) * loose;
+        yaw_quat(self.head.x.clamp(-72.0, 72.0))
+            * Quat::from_rotation_y(tilt.to_radians())
+            * Quat::from_rotation_x(pitch.to_radians())
+    }
+
+    /// How far a body `seated` (0 … 1) is bent forward (radians): some sit upright, some are
+    /// sunk into the seat, or bent over a phone.
+    fn slouch(&self, seated: f32) -> f32 {
+        let deg = 3.5 * self.style[1] + 7.0 * self.seated_weight(Seated::Phone)
+            - 2.0 * self.seated_weight(Seated::Crossed);
+        seated * (1.0 - self.grip) * deg.to_radians()
+    }
+
     /// Where a hand goes and how its elbow points: hanging, on the lap, reaching for the desk
     /// or on the steering wheel.
     #[allow(clippy::too_many_arguments)]
@@ -483,23 +548,56 @@ impl Pose {
         pelvis_q: Quat,
         sit: f32,
     ) -> (Vec3, Vec3) {
-        // seated: hands on the thighs
+        // seated: the person's way of sitting (see `Seated`)
+        let sc = rig.scale;
         let hip_at = posed.hip[side];
         let knee_at = posed.knee[side];
-        let lap = hip_at + (knee_at - hip_at) * 0.55 + Vec3::new(-s * 0.02, 0.0, 0.11 * rig.scale);
-        let lap_pole = pelvis_q * Vec3::new(s * 0.5, -1.0, -0.2);
+        let mid = (posed.hip[0] + posed.hip[1]) * 0.5;
+        let seated = |w: Seated| match w {
+            // (one hand further up the thigh than the other)
+            Seated::Phone if side == 1 => (
+                Vec3::new(mid.x + 0.07 * sc, sh_at.y + 0.34 * sc, sh_at.z - 0.27 * sc),
+                Vec3::new(s, -0.5, -1.0),
+            ),
+            Seated::Thighs | Seated::Phone => (
+                hip_at
+                    + (knee_at - hip_at) * (0.55 + 0.1 * s * self.style[0])
+                    + Vec3::new(-s * 0.02, 0.0, 0.11 * sc),
+                pelvis_q * Vec3::new(s * 0.5, -1.0, -0.2),
+            ),
+            Seated::Clasped => (
+                mid + Vec3::new(s * 0.05 * sc, 0.23 * sc, 0.13 * sc),
+                pelvis_q * Vec3::new(s, -0.6, -0.4),
+            ),
+            Seated::Crossed => (
+                Vec3::new(
+                    mid.x + s * 0.05 * sc,
+                    (mid.y + sh_at.y) * 0.5 + 0.22 * sc,
+                    sh_at.z - 0.25 * sc + if side == 1 { 0.035 } else { 0.0 },
+                ),
+                Vec3::new(s, -0.25, -0.35),
+            ),
+        };
+        let (lap, lap_pole) = {
+            let (from, to) = (seated(self.seated_from), seated(self.seated_to));
+            let m = smoothstep(0.0, 1.0, self.seated_mix);
+            (from.0.lerp(to.0, m), from.1.lerp(to.1, m))
+        };
         let sit_w = smoothstep(0.35, 1.0, sit);
         let mut target = hang_wrist.lerp(lap, sit_w);
         let mut pole = hang_pole.normalize_or(-Vec3::Y).lerp(lap_pole, sit_w);
         // standing still: the person's way of standing (see `Idle`), round the turned hips
         let still = (1.0 - smoothstep(0.05, 0.4, self.walk)) * (1.0 - sit_w);
         if still > 0.0 {
-            let mid = (posed.hip[0] + posed.hip[1]) * 0.5;
             let up = rig.shoulder[side].z - rig.hip[side].z;
             let way = |w: Idle| -> Option<(Vec3, Vec3)> {
-                let sc = rig.scale;
                 let (at, pole) = match w {
                     Idle::Hang => return None,
+                    Idle::Watch if side == 0 => (
+                        Vec3::new(-0.05 * sc, 0.26 * sc, up - 0.26 * sc),
+                        Vec3::new(s, -0.3, -0.5),
+                    ),
+                    Idle::Watch => return None,
                     Idle::Clasped => (
                         Vec3::new(s * 0.035, 0.17, -0.07) * sc,
                         Vec3::new(s, -0.3, -0.6),
@@ -573,8 +671,14 @@ impl Pose {
         (target, pole)
     }
 
+    /// How much of the way of sitting `w` there is now (0 … 1).
+    fn seated_weight(&self, w: Seated) -> f32 {
+        let m = smoothstep(0.0, 1.0, self.seated_mix);
+        (self.seated_from == w) as u8 as f32 * (1.0 - m) + (self.seated_to == w) as u8 as f32 * m
+    }
+
     /// The hand's rotation: the relaxed wrist, or round the steering wheel's rim.
-    fn hand_rot(&self, side: usize, c0: Vec3, r_fore: Mat3A) -> Mat3A {
+    fn hand_rot(&self, side: usize, c0: Vec3, r_fore: Mat3A, trail: f32) -> Mat3A {
         let d = |deg: f32| deg.to_radians();
         // the wrist: relaxed, a little flexed towards the palm (down in the T-pose);
         // flat for the desk
@@ -582,7 +686,7 @@ impl Pose {
             .normalize_or(Vec3::X)
             .cross(-Vec3::Z)
             .normalize_or(Vec3::Y);
-        let wrist_flex = d(10.0) * (1.0 - if side == 1 { self.reach } else { 0.0 });
+        let wrist_flex = (d(10.0) + trail) * (1.0 - if side == 1 { self.reach } else { 0.0 });
         let mut r_hand = r_fore * Mat3A::from_axis_angle(hinge0, wrist_flex);
         if let (true, Some(frames)) = (self.grip > 0.0, self.grip_frame) {
             // round the rim: the knuckles along it, the palm against it (the rest hand

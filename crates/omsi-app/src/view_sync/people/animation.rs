@@ -105,7 +105,10 @@ pub(super) fn bones(p: &PersonFrame, ty: &omsi_sim::human::HumanType, st: &mut P
         seat,
         seat_pelvis,
         reach,
+        // (at the cash desk they look at what their hand does)
+        look: reach.map(|r| r + Vec3::Z * 0.12),
         hold,
+        sway: bus.map_or(glam::Vec2::ZERO, |b| sway_of(b.accel, heading)),
         floor: Some(&sample),
         ..PoseInput::default()
     };
@@ -129,9 +132,29 @@ pub(super) fn bones(p: &PersonFrame, ty: &omsi_sim::human::HumanType, st: &mut P
     posed.bones
 }
 
+/// How the floor of a bus accelerates (`accel`: to its right, forwards; m/s²) as somebody
+/// feels it who faces `heading` (degrees, 0 the way the bus goes, clockwise) in it: to their
+/// right, forwards.
+fn sway_of(accel: glam::DVec2, heading: f64) -> glam::Vec2 {
+    let (s, c) = heading.to_radians().sin_cos();
+    glam::dvec2(accel.x * c - accel.y * s, accel.x * s + accel.y * c).as_vec2()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn braking_is_felt_by_the_way_somebody_faces() {
+        let brakes = glam::dvec2(0.0, -2.0);
+        let near = |a: glam::Vec2, x: f32, y: f32| {
+            assert!((a - glam::vec2(x, y)).length() < 1e-5, "{a}");
+        };
+        near(sway_of(brakes, 0.0), 0.0, -2.0);
+        near(sway_of(brakes, 180.0), 0.0, 2.0);
+        // facing the bus's right side, its front is on their left
+        near(sway_of(brakes, 90.0), 2.0, 0.0);
+    }
 
     #[test]
     fn enhanced_pose_requires_explicit_opt_in() {
