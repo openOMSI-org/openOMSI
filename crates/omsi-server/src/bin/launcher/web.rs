@@ -359,7 +359,10 @@ fn catalog() -> Value {
 /// `text` with the values of `obj`, each checked; the error names the key (`key: why`).
 fn with_values(text: &str, obj: &serde_json::Map<String, Value>) -> Result<String, String> {
     let mut text = text.to_string();
-    for (k, v) in obj {
+    // (in one order, whatever order the page or the JSON library has them in)
+    let mut values: Vec<_> = obj.iter().collect();
+    values.sort_by_key(|(k, _)| *k);
+    for (k, v) in values {
         let s = settings::find(k).ok_or_else(|| format!("{k} is not changed from here"))?;
         let value = match v {
             Value::String(s) => s.clone(),
