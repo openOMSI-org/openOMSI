@@ -248,6 +248,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   while its passengers stayed.
 - **Road dirt no longer covers the wheels**: it was laid out over the turning
   wheels as over the body and hid the rims and tyres. The rain still wets them.
+- **Clouds no longer move in jerks** (Enhanced): in most winds the whole sky
+  moved in steps of over a metre, a few times a second.
 - **Cars no longer cut into your bus as you leave a stop**: a car going round your standing bus on the
   other side of the road stops when you drive off beside it, lets you by and moves back in behind
   you. With your indicator on towards the road, the cars behind you no longer start to go round you
