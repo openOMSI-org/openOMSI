@@ -68,6 +68,10 @@ impl Task {
 /// at the stop (`Pax::door_since`).
 pub const DOOR_GIVE_UP: f64 = 25.0;
 
+/// Seconds they stand at a shut door while another one of the bus is open, with
+/// `rear_door_boarding`: time enough for a door that opens on request.
+pub const OTHER_DOOR_AFTER: f64 = 6.0;
+
 /// Metres before their stop at which the last riders ask for it.
 pub const LATEST_REQUEST: f64 = 100.0;
 

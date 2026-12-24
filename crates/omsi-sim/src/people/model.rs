@@ -521,6 +521,9 @@ pub struct PeopleSim {
     /// get in at any door of the bus on their side of it, not only the front one - each walks
     /// to the nearest and asks for it there.
     pub rear_door_boarding: bool,
+    /// The entries somebody waited at in vain while another was open (`choose_entry`): nobody
+    /// else tries them until they open or the bus leaves (#5190).
+    pub left_shut: HashMap<BusId, Vec<usize>>,
     /// The chance a boarding passenger takes a standing place although a seat is free
     /// (`standing_chance` in the settings).
     pub stand_chance: f32,

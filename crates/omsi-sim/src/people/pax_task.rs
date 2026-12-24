@@ -413,14 +413,37 @@ impl PeopleSim {
         // Rear door boarding (#4055): the doors past the front one count too, open or shut,
         // so the nearest one wins instead of the queue filing to the front. A door that stays
         // shut while another of the bus is open - a bus whose script never opens it - sends
-        // the passenger back to the open doors after half the `DOOR_GIVE_UP` wait, so the
-        // option cannot leave anybody standing at a door that will not open.
+        // the passenger back to the open doors after `OTHER_DOOR_AFTER`, and the others with
+        // them (#5190), so the option cannot leave anybody standing at a door that will not
+        // open.
         let pt = if self.rear_door_boarding {
             let fallback = p
                 .door_since
-                .is_some_and(|since| self.time - since > DOOR_GIVE_UP * 0.5);
-            bn.cabin
-                .entry_nearest(here, &search_list, is_buying, &flags, &open, fallback)
+                .is_some_and(|since| self.time - since > OTHER_DOOR_AFTER);
+            let own = p.door;
+            let entry = |fallback| {
+                bn.cabin
+                    .entry_nearest(here, &search_list, is_buying, &flags, &open, fallback)
+            };
+            let is_shut = |d: &usize| !open.get(*d).copied().unwrap_or(false);
+            let door_of =
+                |pt: Option<usize>| pt.and_then(|t| list.iter().position(|e| *e == Some(t)));
+            let left_shut = self.left_shut.entry(bn.id).or_default();
+            left_shut.retain(is_shut);
+            let pt = entry(fallback);
+            let door = door_of(pt);
+            if fallback {
+                if let Some(d) = own.filter(|d| door.is_some_and(|k| !is_shut(&k)) && is_shut(d)) {
+                    if !left_shut.contains(&d) {
+                        left_shut.push(d);
+                    }
+                }
+                pt
+            } else if door.is_some_and(|d| left_shut.contains(&d)) {
+                entry(true)
+            } else {
+                pt
+            }
         } else {
             bn.cabin
                 .omsi_nearest(
@@ -754,10 +777,11 @@ impl PeopleSim {
         // (with rear door boarding the door they stand at is what counts, #4055: one other
         // door being open does not send them away, but their own staying shut for
         // `DOOR_GIVE_UP` takes them back to the open ones - see `choose_entry`)
-        let walking_to_open_fallback = p.st == 1
+        let walking_to_open_fallback = self.rear_door_boarding
+            && p.st == 1
             && open
             && p.door_since
-                .is_some_and(|s| self.time - s > DOOR_GIVE_UP * 0.5);
+                .is_some_and(|s| self.time - s > OTHER_DOOR_AFTER);
         let at_shut_door =
             p.st == 2 && (!bn.entry_open.iter().any(|o| *o) || (self.rear_door_boarding && !open));
         let (since, give_up) = if walking_to_open_fallback {

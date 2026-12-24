@@ -221,6 +221,7 @@ impl PeopleSim {
             board_at_standstill: false,
             boarding: "auto".into(),
             rear_door_boarding: false,
+            left_shut: HashMap::new(),
             stand_chance: 0.05,
             short_rides_stand: false,
             give_ticket: false,
