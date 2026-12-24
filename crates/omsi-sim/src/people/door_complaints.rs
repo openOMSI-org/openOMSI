@@ -1,7 +1,7 @@
 //! The passengers complain about the doors of the player's bus (#3462): it stands at the stop
 //! and the doors stay shut, a door shuts on somebody getting off, or the bus drives past the
-//! stop somebody asked for. As at the ticket desk, with `Pardon_1`, `Pardon_2` and `Pardon_3`, and as often as the ticket pack's
-//! `whinge_prop` has them grumble.
+//! stop somebody asked for. As at the ticket desk, with `Pardon_1`, `Pardon_2` and `Pardon_3`,
+//! and as often as the ticket pack's `whinge_prop` has them grumble.
 
 use super::*;
 

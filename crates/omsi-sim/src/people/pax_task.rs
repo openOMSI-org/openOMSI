@@ -776,7 +776,7 @@ impl PeopleSim {
         // ten minutes and more).
         // (with rear door boarding the door they stand at is what counts, #4055: one other
         // door being open does not send them away, but their own staying shut for
-        // `DOOR_GIVE_UP` takes them back to the open ones - see `choose_entry`)
+        // `OTHER_DOOR_AFTER` takes them back to the open ones - see `choose_entry`)
         let walking_to_open_fallback = self.rear_door_boarding
             && p.st == 1
             && open
