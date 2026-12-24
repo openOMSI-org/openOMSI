@@ -19,7 +19,7 @@ fn quad(renderer: &mut Renderer, scene: &mut Scene, y: f32, half: f32) -> MeshId
     )
 }
 
-fn batches(far_at: f32) -> (f64, f64) {
+fn draw(far_at: f32, msaa: u32) -> (f64, f64, u32) {
     let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
     descriptor.backends = wgpu::Backends::NOOP;
     descriptor.backend_options.noop = wgpu::NoopBackendOptions { enable: true };
@@ -29,7 +29,7 @@ fn batches(far_at: f32) -> (f64, f64) {
         None,
         Some(wgpu::TextureFormat::Rgba8UnormSrgb),
         RenderOptions {
-            msaa: 4,
+            msaa,
             ssao: true,
             render_scale: 1.0,
             ..Default::default()
@@ -71,11 +71,22 @@ fn batches(far_at: f32) -> (f64, f64) {
     (
         counts.get("prepass batches").copied().unwrap_or(0.0),
         counts.get("main batches").copied().unwrap_or(0.0),
+        renderer.targets.ao.as_ref().unwrap().depth_tex.width(),
     )
 }
 
 #[test]
 fn the_ambient_occlusions_own_prepass_leaves_out_what_lies_past_its_reach() {
+    let batches = |far_at| {
+        let (prepass, main, _) = draw(far_at, 4);
+        (prepass, main)
+    };
     assert_eq!(batches(200.0), (2.0, 2.0));
     assert_eq!(batches(400.0), (1.0, 2.0));
+}
+
+#[test]
+fn the_prepass_is_the_occlusions_size_unless_the_main_pass_shares_its_depth() {
+    assert_eq!(draw(200.0, 4).2, 8);
+    assert_eq!(draw(200.0, 1).2, 16);
 }
