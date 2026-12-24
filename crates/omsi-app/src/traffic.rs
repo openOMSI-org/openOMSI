@@ -118,6 +118,8 @@ pub struct Traffic {
     pub(crate) table_on: bool,
     /// The traffic time the buses' line and destination were last written to the table.
     pub(crate) table_meta_t: f32,
+    /// Fixed-step interpolation lag used by `sync_drawn` so `follow_drawn` can skip unchanged cars.
+    pub(crate) drawn_behind: f32,
 }
 
 impl std::ops::Deref for Traffic {
@@ -158,6 +160,7 @@ impl Traffic {
             table_root: root.to_path_buf(),
             table_on: false,
             table_meta_t: f32::NEG_INFINITY,
+            drawn_behind: 0.0,
         }
     }
 

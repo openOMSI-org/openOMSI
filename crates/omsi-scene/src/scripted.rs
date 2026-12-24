@@ -886,6 +886,7 @@ impl World {
             visible,
             ..
         } = out;
+        let (mut alpha_buf, mut uv_buf, mut emit_buf) = (Vec::new(), Vec::new(), Vec::new());
         for cmd in cmds.iter_mut() {
             let s = match cmd {
                 omsi_sim::scenery::SceneryCmd::Silence(key) => {
@@ -1025,7 +1026,6 @@ impl World {
                     .collect();
                 texture_updates.push((v.ty.clone(), selection, v.instances.clone(), switches));
             }
-            let (mut alpha_buf, mut uv_buf, mut emit_buf) = (Vec::new(), Vec::new(), Vec::new());
             let (xfs, shown) = (
                 &transforms[s.meshes.0 as usize..s.meshes.1 as usize],
                 &visible[s.meshes.0 as usize..s.meshes.1 as usize],

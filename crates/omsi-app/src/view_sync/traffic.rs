@@ -393,7 +393,7 @@ impl Traffic {
     ) {
         // (drawn between the traffic's last two steps, where this frame falls: see
         // `TrafficSim::advance`; back where they stand once drawn)
-        self.sim.show_between();
+        self.sim.show_between_at(self.drawn_behind);
         // where the cars and their meshes are drawn, as data (`FrameSnapshot`)
         self.sim.snapshot_into(&mut self.snapshot);
         self.sync_drivers(view, world, renderer, scene);
@@ -439,12 +439,17 @@ impl Traffic {
             }
             let now = std::iter::once((v.position, v.body_rotation()))
                 .chain(v.trailers.iter().map(|t| (t.position, t.body_rotation())));
+            let mut moved = false;
             for (j, ((part, (position, rot)), render)) in parts
                 .iter()
                 .zip(now)
                 .zip(std::iter::once(&r.body).chain(&r.trailers))
                 .enumerate()
             {
+                if part.position == position && part.rotation == rot {
+                    continue;
+                }
+                moved = true;
                 let turn = rot * part.rotation.inverse();
                 let meshes = snap.meshes(part);
                 for (inst, m) in render.instances.iter().zip(meshes) {
@@ -474,8 +479,10 @@ impl Traffic {
                     );
                 }
             }
-            if let Some(d) = view.drivers.get(&frame.id) {
-                d.follow(renderer, scene, v.position, v.body_rotation());
+            if moved {
+                if let Some(d) = view.drivers.get(&frame.id) {
+                    d.follow(renderer, scene, v.position, v.body_rotation());
+                }
             }
         }
     }
@@ -637,6 +644,23 @@ impl Traffic {
                     }
                 }
             }
+            if !lamp.animated {
+                let mut sig = 0xcbf2_9ce4_8422_2325u64;
+                let mix = |h: &mut u64, x: u64| {
+                    *h = (*h ^ x).wrapping_mul(0x0000_0100_0000_01b3);
+                };
+                mix(&mut sig, state as u64);
+                mix(&mut sig, request as u64);
+                if let Some(s) = lamp.script.and_then(|k| lamps.get(k)) {
+                    for v in &s.state.vars {
+                        mix(&mut sig, v.to_bits() as u64);
+                    }
+                }
+                if lamp.shown == Some(sig) {
+                    continue;
+                }
+                lamp.shown = Some(sig);
+            }
             let scripted = |lamp: &crate::scene::LightObject, var: &str| -> Option<f32> {
                 // Custom signals can shift phases or blink the standard channels (Numazu
                 // pedestrian lamps). Use their script outputs whenever they are available.
@@ -678,21 +702,6 @@ impl Traffic {
                 let v = raw_value(lamp, var);
                 if green && red_on { 0.0 } else { v }
             };
-            if !lamp.animated {
-                use std::hash::{Hash, Hasher};
-                let mut h = std::collections::hash_map::DefaultHasher::new();
-                (state, request).hash(&mut h);
-                if let Some(s) = lamp.script.and_then(|k| lamps.get(k)) {
-                    for v in &s.state.vars {
-                        v.to_bits().hash(&mut h);
-                    }
-                }
-                let sig = h.finish();
-                if lamp.shown == Some(sig) {
-                    continue;
-                }
-                lamp.shown = Some(sig);
-            }
             // Traffic lamps do not enter World's ordinary scripted-object update path.
             // Switch their materials here too, so [matl_item] nightmaps light the LEDs.
             for (inst, slot, base, item, var) in &lamp.variants {

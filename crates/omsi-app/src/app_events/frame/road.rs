@@ -292,6 +292,11 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
         );
         let __t4 = Instant::now();
         t.camera = cx.view.camera.as_ref().map(|c| c.position);
+        t.drawn_behind = drawn_behind(
+            *cx.clock.paused,
+            cx.traffic.pipeline,
+            cx.clock.fixed_tick.behind(),
+        );
         // the view sync of the traffic: before the player and the people move, as the
         // cars that parked leave the traffic here (see `view_sync`)
         view_sync::sync(
@@ -305,6 +310,14 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
             crate::profile_keys::ProfKey::TrafficSync,
             __t4.elapsed().as_secs_f64(),
         );
+    }
+}
+
+fn drawn_behind(paused: bool, pipeline: &crate::sim_thread::Pipeline, behind: f32) -> f32 {
+    if paused {
+        0.0
+    } else {
+        pipeline.traffic_behind(behind)
     }
 }
 

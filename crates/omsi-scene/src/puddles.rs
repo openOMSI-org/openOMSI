@@ -630,16 +630,26 @@ impl Spray {
     }
 
     fn throw(&mut self, dt: f32, tyre: &Tyre, eye: DVec3, water: &dyn Fn(f64, f64, f64) -> Water) {
-        let dist = (tyre.contact - eye).length();
-        if dist > SPAWN_RANGE || !tyre.contact.is_finite() {
+        let dist_sq = (tyre.contact - eye).length_squared();
+        if !(dist_sq <= SPAWN_RANGE * SPAWN_RANGE) || !tyre.contact.is_finite() {
             return;
         }
+        let v = tyre.speed;
+        // Below 1.5 m/s `smoothstep(1.5, 5.0, v)` is 0 and splash needs v > 7.0, so skip the
+        // roof/puddle query and noise evaluation completely for stationary or crawling wheels.
+        if v <= 1.5 {
+            if let Some(state) = self.tyres.get_mut(&tyre.key) {
+                state.seen = true;
+                state.debt = [0.0; 2];
+            }
+            return;
+        }
+        let dist = dist_sq.sqrt();
         let w = water(tyre.contact.x, tyre.contact.y, tyre.contact.z);
         let state = self.tyres.entry(tyre.key).or_default();
         let entered = state.puddle;
         state.puddle = w.puddle;
         state.seen = true;
-        let v = tyre.speed;
         // standing water, more of it deeper in; wet asphalt between the puddles gives nothing
         let puddle = water_spray(&w);
         let is_dust = puddle <= 0.0 && w.dust > 0.0;
