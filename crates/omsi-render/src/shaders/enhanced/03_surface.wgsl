@@ -7,7 +7,8 @@
 // with the rougher surface, and with the patch the pixel covers: farther off, the road's
 // waves and ruts are under the pixel too. A smooth surface is left as it is.
 fn relief_masking(nl: f32, nv: f32, rough: f32, footprint: f32) -> f32 {
-    let s2 = 0.0625 * smoothstep(0.45, 0.85, rough) + 0.02 * smoothstep(0.01, 0.12, footprint) * smoothstep(0.45, 0.7, rough);
+    // (far over such a relief's own spread, 0.06: with that a low sun still whitened dry roads)
+    let s2 = 2.0 * smoothstep(0.45, 0.85, rough) + 0.02 * smoothstep(0.01, 0.12, footprint) * smoothstep(0.45, 0.7, rough);
     if (s2 <= 0.0) {
         return 1.0;
     }

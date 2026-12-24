@@ -163,6 +163,36 @@ export function BusList() {
   </div>`;
 }
 
+/** A `[setvar]` of the bus's repaints: one of the values they give it, or a typed one. */
+export function SetvarField({ variable }) {
+  const setvars = useStore().choice.setvars || {};
+  const value = setvars[variable.name] ?? '';
+  const values = variable.values.some((x) => x.value === '0') ? variable.values : [{ value: '0', paints: [] }, ...variable.values];
+  const typed = values.some((x) => x.value === value) ? '' : value;
+  const [draft, setDraft] = useState(typed);
+  useEffect(() => setDraft(typed), [variable.name, value]);
+  const pick = (next) => {
+    const { [variable.name]: _, ...others } = setvars;
+    choose({ setvars: next === '' ? others : { ...others, [variable.name]: next } });
+  };
+  const commit = () => {
+    const text = draft.trim().replace(',', '.');
+    if (/^[+-]?\d+(\.\d+)?$/.test(text)) pick(String(Number(text)));
+    else if (text === '' && typed) pick('');
+    else setDraft(typed);
+  };
+  const paints = (x) => x.paints.slice(0, 3).join(', ') + (x.paints.length > 3 ? ` +${x.paints.length - 3}` : '');
+  return html`<${Field} label=${variable.name}>
+    <${Select} raw value=${value} options=${[['', t('Automatic')], ...values.map((x) => [x.value, x.paints.length ? `${x.value} - ${paints(x)}` : x.value])]} onChange=${pick} />
+    <${Input} value=${draft} placeholder="Custom" onInput=${setDraft} onChange=${commit} />
+  </${Field}>`;
+}
+
+/** The given `[setvar]` variables of the bus, a field each. */
+export function Setvars({ variables }) {
+  return html`<div class="grid-2">${variables.map((x) => html`<${SetvarField} key=${x.name} variable=${x} />`)}</div>`;
+}
+
 export function BusOptions() {
   const s = useStore();
   const c = s.choice;
@@ -178,6 +208,7 @@ export function BusOptions() {
   // own [setvar], before its {init} - the pack's own [visible] mesh and script swap do the rest.
   const setvars = c.setvars || {};
   const computers = (v.variables || []).filter((x) => x.onboard_computer && x.values.length > 0);
+  const others = (v.variables || []).filter((x) => !x.onboard_computer);
   const pickOnboard = (name, value) => {
     const next = { ...setvars };
     if (value === '') delete next[name];
@@ -219,6 +250,7 @@ export function BusOptions() {
       <${Field} label="Depot file">
         <${Select} raw value=${c.hof_manual ? c.hof : ''} options=${hofs} onChange=${(h) => choose({ hof: h, hof_manual: !!h })} />
       </${Field}>
+      ${others.length > 0 && html`<div class="stack" style="gap:8px"><b>${t('Setvars')}</b><${Setvars} variables=${others} /></div>`}
       ${v.description && html`<p class="dim selectable bus-about">${v.description}</p>`}
       <div class="muted small selectable ellipsis" title=${v.file}>${v.file}</div>
     </div>`}

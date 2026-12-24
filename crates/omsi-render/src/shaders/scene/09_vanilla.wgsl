@@ -80,15 +80,17 @@ fn fs_vanilla_reflections(packed: SceneInput) -> EnhancedOut {
 fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) -> vec4<f32> {
     // (the pane's water, read once for the uses below)
     var film_water = 1.0;
-    if (!OPAQUE_SCENE) {
+    if (PANE) {
+        film_water = in.params.x;
+    } else if (!OPAQUE_SCENE) {
         film_water = window_wetness(in);
     }
-    if (FILM || (RICH && material.emissive.w > 1.5)) {
+    if (!PANE && (FILM || (RICH && material.emissive.w > 1.5))) {
         // a pane's film of water: drops, not the sliding texture (`glass_film_classic`)
         return glass_film_classic(in, film_water);
     }
     var duv = tex_address(in.uv);
-    if (material.extra.x > 0.5) {
+    if (!PANE && material.extra.x > 0.5) {
         // terrain: uv is tile space; the ground texture repeats extra.z times per tile
         duv = in.uv * material.extra.z;
     }
@@ -104,18 +106,18 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     }
     // a PBR set's height map (in its ORM map's alpha, `foo_height`): parallax occlusion
     // mapping, as Enhanced has it (`parallax_uv`)
-    if (RICH && material.pbr.x > 3.5 && material.extra.x < 0.5) {
+    if (RICH && !PANE && material.pbr.x > 3.5 && material.extra.x < 0.5) {
         duv = parallax_uv(duv, in.world, safe_normal(in.normal), normalize(eye - in.world));
     }
     var tex = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, camera.lod.x + road_mip_bias(in.params2.w, material.extra.x > 0.5)), duv);
-    if (RICH && is_snow_pane()) {
+    if (!PANE && is_snow_pane()) {
         // (as the enhanced picture lays it, `glass_snow_with`, whose defroster ends at 0.85;
         // the height on the glass by the bus's level frame)
         let fz = clamp((in.world.z - camera.inside_a.z - camera.inside_c.z) / max(camera.inside_b.w, 0.1), -1.0, 1.0);
         tex = glass_snow_with(in, film_water, camera.glass.y * 0.85, fz);
     }
     // (buv above: only the diffuse stage takes the texture transform.)
-    if (material.extra.x > 0.5 && material.extra.y > 0.0) {
+    if (!PANE && material.extra.x > 0.5 && material.extra.y > 0.0) {
         // the ground texture's detail texture, repeated finer than the texture itself and
         // modulated over it as the original's terrain pass does. The stock detail maps are
         // bright (noise_low averages 242, gras_det 179), so they are meant to be multiplied
@@ -130,7 +132,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         // for terrain the map is the per-tile surface mask in tile space
         let tm = sample_transmap(buv);
         tex.a = select(1.0, tm.a, material.params.w > 0.5);
-        if (material.extra.x > 0.5 && material.params.x > 1.5) {
+        if (!PANE && material.extra.x > 0.5 && material.params.x > 1.5) {
             // A painted ground layer. The brush mask is coarse (0.6-3 m per texel) and
             // binary; the loader smooths it into a soft ramp around a smooth curve
             // (`smooth_paint_mask` in scene.rs). Sharpen only that coverage ramp:
@@ -142,11 +144,13 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // One night-map read supplies both coverage and lighting. Keep the tile map
     // in its north-up UVs; vehicle maps use the unscrolled material UVs.
     var night_sample = vec4<f32>(0.0);
-    if (material.extra.w > 0.5) {
+    if (!PANE && material.extra.w > 0.5) {
         let nuv = select(buv, vec2<f32>(in.uv.x, 1.0 - in.uv.y), material.extra.x > 0.5);
         night_sample = sample_nightmap(nuv);
     }
-    tex.a = night_coverage(tex.a, night_sample.a) * tree_card_fade(in.world, in.uv);
+    if (!PANE) {
+        tex.a = night_coverage(tex.a, night_sample.a) * tree_card_fade(in.world, in.uv);
+    }
     let mode = select(material.params.x, 0.0, OPAQUE_SCENE);
     // Zero final alpha contributes nothing: skip lighting (as Enhanced). Water
     // (ambient.w > 1.5) and pane films (emissive.w > 0.5) can raise alpha later.
@@ -195,20 +199,20 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     var ao = 1.0;
     // (not on a blended surface: the AO is the opaque depth's, and a translucent door
     // showed the shade of what stood behind it)
-    if (camera.clouds.w > 0.5 && mode < 1.5) {
+    if (!PANE && camera.clouds.w > 0.5 && mode < 1.5) {
         ao = ao_at(in.clip.xy, in.world);
     }
     // (and the PBR set's own occlusion map, on the same indirect light)
     ao = ao * pbr.ao;
     var diffuse = camera.sun_color.rgb * camera.sun_dir.w * ndl * shadow + (camera.sky_color.rgb * from_above * (0.6 + 0.4 * shadow) + camera.ambient.xyz) * ao;
     var albedo = tex.rgb;
-    if (RICH && pbr_set(1u)) {
+    if (!PANE && pbr_set(1u)) {
         // [matl_basecolor] or a glTF material's base colour factor: the colour the texture
         // is multiplied with (the colour itself where there is none), as Enhanced has it -
         // without it a model whose colour is the factor alone stood white in these pictures
         albedo = albedo * material.base_color.rgb;
     }
-    if (camera.flags.x > 0.5 && (material.extra.x > 0.5 || in.params2.w > 0.5)) {
+    if (!PANE && camera.flags.x > 0.5 && (material.extra.x > 0.5 || in.params2.w > 0.5)) {
         // detail texturing (setting): procedural grain on the ground and the roads, fading out with distance
         let dist0 = distance(in.world, camera.cam_pos.xyz);
         let k = clamp(1.0 - (dist0 - 25.0) / 120.0, 0.0, 1.0);
@@ -232,7 +236,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // The PBR surface (a roughness or metalness map or factor): metal has no diffuse colour,
     // its reflection takes the texture's; what the specular lobe reflects is not left for the
     // diffuse part (`spec_ms`), so nothing sends out more light than falls on it.
-    let pbr_lit = RICH && pbr.lit > 0.5;
+    let pbr_lit = RICH && !PANE && pbr.lit > 0.5;
     let f0 = mix(vec3<f32>(0.04), albedo * material.color.rgb, pbr.metal);
     let v_eye = safe_normal(eye - in.world);
     let pbr_nv = clamp(dot(n, v_eye), 1e-4, 1.0);
@@ -259,7 +263,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // texture on a green material shows white in the shade, not green.
     let ambient_light = camera.ambient.xyz * ao + in.spot_ambient;
     let mat_light = material.color.rgb * (light - ambient_light) + material.ambient.rgb * ambient_light;
-    let light_mapped = material.params2.x > 0.5 && material.extra.x < 0.5;
+    let light_mapped = !PANE && material.params2.x > 0.5 && material.extra.x < 0.5;
     // The low-range Vanilla+ target has no exposure/tonemapping. Saturate the
     // diffuse light before modulating the texture, as the classic path does:
     // overlapping lamps must not clip a coloured texture into a white patch.
@@ -283,7 +287,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // at 2 of 255 instead of 8.)
     let classic = classic_picture();
     // (the terrain's night map is its tile light map: light, not a glow - see below)
-    let terrain_map = material.params.y < 0.5
+    let terrain_map = !PANE && material.params.y < 0.5
         && material.extra.x > 0.5
         && material.extra.w > 0.5
         && material.extra.w < 1.5;
@@ -363,7 +367,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         lit = lit + tex.rgb * interior_lamps(in.world, n, in.params2.z);
     }
     // (Vanilla+: the map's lamps light the ground, as they light the roads)
-    if (material.extra.w > 0.5 && !terrain_map) {
+    if (!PANE && material.extra.w > 0.5 && !terrain_map) {
         // [matl_nightmap]: self-illumination that fades in with the night
         // terrain: the tile light map in tile space (north at the top row)
         // a [matl_item] night map is switched by its variable (warning lamps, displays):
@@ -376,7 +380,10 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // the encoded colour, so it shows by day and lights up a dark surface fully by night.
     // Enhanced draws them in HDR, where they bloom; this low-range picture holds them at
     // white. Without them, a mod's lamp or display that has only these stayed dark here.
-    let own = own_light(buv, tex.rgb, in.params2.x);
+    var own = vec3<f32>(0.0);
+    if (!PANE) {
+        own = own_light(buv, tex.rgb, in.params2.x);
+    }
     if (!is_encoded && any(own > vec3<f32>(0.0))) {
         let le = srgb_encode(lit);
         lit = srgb_decode(le + srgb_encode(min(own, vec3<f32>(1.0))) * (vec3<f32>(1.0) - le));
@@ -393,14 +400,14 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         // [matl_envmap]: sphere map reflection, masked by the diffuse alpha like the original
         let vdir = normalize(in.world - eye);
         var env_uv = in.env_uv;
-        if (material.bump.y > 0.5) {
+        if (!PANE && material.bump.y > 0.5) {
             env_uv = env_uv + bump_offset(duv);
         }
         // (through `s_ao`, as `glass_blur` reads this texture: OpenGL takes one sampler
         // for a texture in a shader)
         let env = textureSample(t_env, s_ao, env_uv);
         let diffuse_a = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, camera.lod.x), duv).a;
-        if (mode < 1.5) {
+        if (!PANE && mode < 1.5) {
             // rain: a painted body goes darker and glossier when it is wet, so the bus
             // stands out against a grey street instead of fading into it
             let env_night = select(1.0 - 0.85 * clamp(camera.sun_color.w, 0.0, 1.0), 1.0, classic_picture());
@@ -567,13 +574,13 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     if (dirt_pane) {
         a = mix(a, 1.0, dirt.a * 0.85);
     }
-    if (!RICH || !is_snow_pane()) {
+    if (PANE || !is_snow_pane()) {
         a = a * clamp(film_water, 0.0, 1.0);
     }
-    if (mode > 1.5 && min(material.emissive.r, min(material.emissive.g, material.emissive.b)) > 0.99 && material.emissive.w < 1.5) {
+    if (!PANE && mode > 1.5 && min(material.emissive.r, min(material.emissive.g, material.emissive.b)) > 0.99 && material.emissive.w < 1.5) {
         a = encoded_blend_alpha(rgb, a, light);
     }
-    if (RICH && material.emissive.w > 0.5 && material.emissive.w < 1.5) {
+    if (RICH && !PANE && material.emissive.w > 0.5 && material.emissive.w < 1.5) {
         // a pane in the rain without a film of its own (`pane_rain`): the traffic's windows
         let g = pane_rain(in.world, in.local, in.normal);
         if (g.cover > 0.001 || g.veil > 0.001 || g.mist > 0.001) {
@@ -697,7 +704,8 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
             // (only what lies beyond the glass, where the depth prepass tells it: on the cab's
             // own pillar or dashboard the drop shows what is straight behind it, as the
             // enhanced film does, enhanced/07_glass.wgsl)
-            if (camera.clouds.w > 0.5 && camera.clouds.w < 1.5) {
+            // (`<=`: `without_traced` must leave this test, Apple's compiler crashes on the cut-outs without it)
+            if (camera.clouds.w > 0.5 && camera.clouds.w <= 1.5) {
                 let asz = vec2<f32>(textureDimensions(t_ao));
                 let z = textureLoad(t_ao, min(vec2<i32>(uv * asz), vec2<i32>(asz) - vec2<i32>(1)), 0).g;
                 let zg = (camera.view_proj * vec4<f32>(in.world, 1.0)).w;
@@ -773,7 +781,7 @@ fn plain_pbr(in: FsIn, duv: vec2<f32>, geo_n: vec3<f32>) -> PlainPbr {
     var o = PlainPbr(geo_n, rough, 0.0, 1.0, 0.0);
     // (not the terrain, whose uv is tile space, nor a self-lit [matl_noz]-style surface that
     // takes no light at all)
-    if (!RICH || material.extra.x > 0.5 || material.params.y > 0.5) {
+    if (!RICH || PANE || material.extra.x > 0.5 || material.params.y > 0.5) {
         return o;
     }
     if (pbr_normal_flag() > 0.5) {

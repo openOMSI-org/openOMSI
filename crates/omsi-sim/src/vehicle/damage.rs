@@ -983,6 +983,10 @@ impl VehicleInstance {
                 Some((i, self.glass_of(i, Some(point))?))
             })
             .collect::<Vec<_>>();
+        // a tempered pane mostly lets go of its frame a moment after it crumbles (one draw a
+        // blow: a pane's inner and outer faces are often two meshes and must fall together)
+        let falls = self.damage.rand() < 0.7;
+        let delay = 0.25 + 0.9 * self.damage.rand();
         for (i, glass) in nearby {
             self.glass_broken[i] = true;
             self.damage.panes += 1;
@@ -994,9 +998,7 @@ impl VehicleInstance {
                 glass,
                 seed,
             });
-            // a tempered pane mostly lets go of its frame a moment after it crumbles
-            if glass == Glass::Tempered && self.damage.rand() < 0.7 {
-                let delay = 0.25 + 0.9 * self.damage.rand();
+            if glass == Glass::Tempered && falls {
                 self.damage.falling.push((i, delay, point));
             }
         }

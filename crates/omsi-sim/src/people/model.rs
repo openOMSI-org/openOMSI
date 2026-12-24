@@ -361,6 +361,9 @@ pub struct PeopleSim {
     /// for the wrong (ticket selling = points / 2 × asked).
     pub stepped_in: u32,
     pub content: u32,
+    /// Riders of the player's bus who have complained of the driving more than once (nearly
+    /// everybody says the first word).
+    pub upset: u32,
     pub ticket_requests: u32,
     pub ticket_points: u32,
     //sale events to play money sounds
@@ -496,6 +499,10 @@ pub struct PeopleSim {
     /// The passengers go by the player's destination sign alone, as OMSI 2's do: the duty
     /// fills no bus whose sign is not set (#5047).
     pub sign_only: bool,
+    /// The riders standing in the aisle step aside for those getting off (#4987), and how
+    /// many stand aside now (`make_aisle_room`).
+    pub aisle_room: bool,
+    pub asides: usize,
     /// Which doors the passengers may get in through (#3124): as the vehicle says, the
     /// front one only, the first two, or the rear one. Set by the app from the settings.
     pub entry_doors: crate::people::entry_doors::EntryDoors,

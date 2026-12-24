@@ -274,7 +274,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (169005, 14429687322395325849)
+            (169164, 12847326608868974417)
         );
     }
 
@@ -285,7 +285,7 @@ mod tests {
     fn mirror_early_return_applies_wet_film_before_it_leaves() {
         let shader = super::ENHANCED.replace("\r\n", "\n");
         let (_, after) = shader
-            .split_once("if (material.params.y > 0.5) {")
+            .split_once("if (!PANE && material.params.y > 0.5) {")
             .expect("the enhanced shader must have an unlit early-return branch");
         let branch = after
             .split_once("    let outside = weather_outside_n(")
@@ -474,6 +474,14 @@ mod tests {
     /// And that filter called before the surface's reflectance is worked out.
     /// And the WET override: no rain in the shading of Enhanced's snow.
     /// And a pane's own directions as two vectors: the matrix stayed zero on Direct3D 12 (#4924).
+    /// And the classic film keeping its test for the plain ambient occlusion, for Apple's compiler.
+    /// And the PANE override: a clear bus pane's own shading.
+    /// And the shadow tent read with four filtered comparisons.
+    /// And the ambient occlusion read twice, not four times.
+    /// And the ground's grain hashed without integer multiplications.
+    /// And the PANE override in the Enhanced picture too.
+    /// And a low sun's glint kept off dry roads.
+    /// And scenery matt whatever its specular power.
     /// And no rain on the saloon of an articulated bus's rear section (#5118).
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
@@ -483,10 +491,10 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (198608, 11003517353396684478));
+        assert_eq!((scene.len(), fnv1a(&scene)), (200568, 8034321967950612554));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (169005, 14429687322395325849)
+            (169164, 12847326608868974417)
         );
     }
 

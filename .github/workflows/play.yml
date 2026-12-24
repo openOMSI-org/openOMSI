@@ -59,6 +59,8 @@ jobs:
         with:
           distribution: zulu
           java-version: '17'
+      - name: Java tests
+        run: android/tests/run.sh
       - name: Android SDK and bundletool
         run: |
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"

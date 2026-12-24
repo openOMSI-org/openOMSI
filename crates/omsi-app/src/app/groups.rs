@@ -399,9 +399,20 @@ pub(crate) struct ViewState {
     /// look), and its field of view there (None: the camera's own or the setting's).
     pub(crate) view_yaw: f32,
     pub(crate) view_fov: Option<f32>,
-    pub(crate) orbit: f32,
+    /// How far the player set the outside camera (None: the bus's own distance).
+    pub(crate) orbit: Option<f32>,
     /// The cinematic camera, while it films the bus from the outside view.
     pub(crate) cinema: Option<crate::cinematic::Director>,
+    /// The recording of the drive, and the replay while it is shown (#902).
+    pub(crate) replay: crate::app_impl::replay::Replay,
+}
+
+impl ViewState {
+    /// How far the outside camera is asked to stand from the bus.
+    pub(crate) fn orbit_dist(&self, player: Option<&Player>) -> f32 {
+        self.orbit
+            .unwrap_or_else(|| player.map_or(ORBIT_DEFAULT, |p| p.orbit_default()))
+    }
 }
 
 /// What the player's hands and head do: the keys and buttons held, the cursor, mouse and
@@ -438,9 +449,10 @@ pub(crate) struct InputState {
     pub(crate) pad_repeat: Vec<String>,
     /// A controller button held for the multiplayer bus radio (`voice_radio`).
     pub(crate) pad_voice_radio: bool,
-    pub(crate) pad_zoom_hold: bool,
     /// The same for the nearby talk key (`voice_nearby`).
     pub(crate) pad_voice_nearby: bool,
+    /// A controller button held for `view_zoom_in`, `view_zoom_out`, `view_zoom_hold`.
+    pub(crate) pad_zoom: [bool; 3],
     /// The arrow keys turned the head (a glance that comes back when they are let go).
     pub(crate) arrow_glance: bool,
     /// Head tracking (Settings → head tracking), started with the first frame that wants it.
@@ -714,8 +726,7 @@ pub(crate) struct SessionState {
     pub(crate) safe_age: f32,
     /// A time of day the bus's script wrote (`(S.S.Time)`), for the clock at the next frame.
     pub(crate) pending_time: Option<f64>,
-    /// The play time (`clock.run_time`) the last situation was saved at.
-    pub(crate) autosave_t: f64,
+    pub(crate) autosave: crate::app_impl::saves::Autosave,
     /// The fuel pump or the bus wash running (`run_service`).
     pub(crate) pumping: Option<Pumping>,
     /// The driver's personnel file and this session's statistics.

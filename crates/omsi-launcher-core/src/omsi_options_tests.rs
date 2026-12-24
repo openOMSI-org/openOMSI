@@ -59,3 +59,18 @@ fn the_sound_maxcount_is_taken_and_kept() {
     let text = super::settings_to_text(&serde_json::json!({}), None);
     assert!(text.contains("\nsound_maxcount=200\n"));
 }
+
+#[test]
+fn an_autosave_turned_off_in_omsi_stays_off() {
+    let root = std::env::temp_dir().join(format!("omsi-noautosave-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    for (text, want) in [
+        ("[noAutoSave]\r\n", serde_json::json!("off")),
+        ("[sound_doppler]\r\non\r\n", serde_json::Value::Null),
+    ] {
+        std::fs::write(root.join("options.cfg"), text).unwrap();
+        let o = super::omsi_options(&root).unwrap();
+        assert_eq!(o.settings["autosave"], want, "{text}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
