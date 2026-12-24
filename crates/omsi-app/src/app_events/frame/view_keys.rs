@@ -24,7 +24,19 @@ pub(super) fn view_keys(mut cx: ViewKeysCx, dt: f32) {
     aim_flashlight(&mut cx, size);
     // looking around and zooming work in every view, not only the free camera
     crate::app_impl::sync_view_look(cx.view.cam, cx.view.view, cx.player.player.as_ref());
-    zoom_hold_keys(&mut cx, dt);
+    let pressed: Vec<i32> = cx
+        .input
+        .keys
+        .iter()
+        .filter_map(|k| crate::keys::dik_code(*k))
+        .collect();
+    let chord = omsi_content::input::chord(
+        cx.input.keys.contains(&KeyCode::ShiftLeft) || cx.input.keys.contains(&KeyCode::ShiftRight),
+        cx.input.keys.contains(&KeyCode::ControlLeft)
+            || cx.input.keys.contains(&KeyCode::ControlRight),
+        cx.input.keys.contains(&KeyCode::AltLeft) || cx.input.keys.contains(&KeyCode::AltRight),
+    );
+    zoom_hold_keys(&mut cx, &pressed, chord, dt);
     if cx.player.player.is_some() && *cx.view.view != "free" {
         // looking around with the keyboard: Alt + I/J/K/L (the plain letters
         // belong to the bus - L is the headlights in Inputs/keyboard.cfg)
@@ -37,7 +49,7 @@ pub(super) fn view_keys(mut cx: ViewKeysCx, dt: f32) {
             "view_look_up",
             "view_look_down",
         ]
-        .map(|a| game_key_held(&cx, a));
+        .map(|a| game_key_held(&cx, a, &pressed, chord));
         let pad = cx.input.pad_look;
         cx.view.cam.look.0 +=
             step * 1.5 * ((pad[1] || right) as i32 - (pad[0] || left) as i32) as f32;
@@ -175,19 +187,6 @@ pub(super) fn view_keys(mut cx: ViewKeysCx, dt: f32) {
         // of their own, #701) and, outside, the numpad's + and - while no key binding uses
         // them (OMSI's own file has the kickdown and a door on them: the outside camera
         // zoomed whenever they were pressed, #2469, #2322)
-        let pressed: Vec<i32> = cx
-            .input
-            .keys
-            .iter()
-            .filter_map(|k| crate::keys::dik_code(*k))
-            .collect();
-        let chord = omsi_content::input::chord(
-            cx.input.keys.contains(&KeyCode::ShiftLeft)
-                || cx.input.keys.contains(&KeyCode::ShiftRight),
-            cx.input.keys.contains(&KeyCode::ControlLeft)
-                || cx.input.keys.contains(&KeyCode::ControlRight),
-            cx.input.keys.contains(&KeyCode::AltLeft) || cx.input.keys.contains(&KeyCode::AltRight),
-        );
         let bus_keys = cx
             .player
             .player
@@ -350,22 +349,10 @@ fn aim_flashlight(cx: &mut ViewKeysCx, size: Option<(u32, u32)>) {
 }
 
 /// Whether a [game] key of `action`, which has none of its own accord, is held.
-fn game_key_held(cx: &ViewKeysCx, action: &str) -> bool {
-    let pressed: Vec<i32> = cx
-        .input
-        .keys
-        .iter()
-        .filter_map(|k| crate::keys::dik_code(*k))
-        .collect();
-    let chord = omsi_content::input::chord(
-        cx.input.keys.contains(&KeyCode::ShiftLeft) || cx.input.keys.contains(&KeyCode::ShiftRight),
-        cx.input.keys.contains(&KeyCode::ControlLeft)
-            || cx.input.keys.contains(&KeyCode::ControlRight),
-        cx.input.keys.contains(&KeyCode::AltLeft) || cx.input.keys.contains(&KeyCode::AltRight),
-    );
+fn game_key_held(cx: &ViewKeysCx, action: &str, pressed: &[i32], chord: i32) -> bool {
     zoom_keys(
         action,
-        &pressed,
+        pressed,
         chord,
         &cx.input.game_keys,
         &[],
@@ -376,8 +363,8 @@ fn game_key_held(cx: &ViewKeysCx, action: &str) -> bool {
     .0
 }
 
-fn zoom_hold_keys(cx: &mut ViewKeysCx, dt: f32) {
-    let held = cx.input.pad_zoom_hold || game_key_held(cx, "view_zoom_hold");
+fn zoom_hold_keys(cx: &mut ViewKeysCx, pressed: &[i32], chord: i32, dt: f32) {
+    let held = cx.input.pad_zoom_hold || game_key_held(cx, "view_zoom_hold", pressed, chord);
     cx.view.cam.zoom_hold.step(
         held,
         cx.common.settings.zoom_hold_amount,
