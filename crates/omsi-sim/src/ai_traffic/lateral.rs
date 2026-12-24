@@ -366,6 +366,10 @@ impl TrafficSim {
             if d > CLOSING_LOOK {
                 return None;
             }
+            // (planned for want of an open way on: it moves over where it can, #5129)
+            if !lane_open_to(&self.net.lanes[l], st) {
+                return self.open_neighbour(i, d).is_some().then_some(d);
+            }
             d += self.net.lanes[l].length();
             last = l;
         }

@@ -281,7 +281,9 @@ impl Career {
             self.worst_accel = self.worst_accel.max(along.abs()).max(across.abs());
         }
         self.harsh_cool = (self.harsh_cool - dt).max(0.0);
-        self.record_jolt(along, across, v, riders);
+        if !bus.blameless() {
+            self.record_jolt(along, across, v, riders);
+        }
         // see-sawing between throttle and brake
         let c = bus.physics.controls;
         let pedal = if c.throttle > 0.2 {
