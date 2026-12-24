@@ -3,8 +3,8 @@
 
 use super::{DynamicImpact, VehicleInstance};
 use crate::collision::Obb;
-use crate::rigid::{CRASH_SPEED, RESTITUTION};
-use glam::{DVec2, DVec3, Vec2, Vec3};
+use crate::rigid::RESTITUTION;
+use glam::{DVec2, DVec3, Mat4, Vec2, Vec3};
 
 /// The players' keys among the moving obstacles start here, clear of the AI cars' ids.
 const PEER_KEY: u64 = 1 << 40;
@@ -17,6 +17,8 @@ pub struct Peers {
     pub(super) hits: Vec<(u32, DynamicImpact)>,
     /// How long (s) this driver still answers for nothing: another player ran into the bus.
     pub(super) blameless: f32,
+    /// A blow on a rear section, which throws it in the next step.
+    pub(super) thrown: Option<(usize, Blow)>,
 }
 
 pub fn peer_box(body: Obb, velocity: DVec2, mass: f32, player: u32) -> Obb {
@@ -39,6 +41,14 @@ pub struct Blow {
     pub before: f32,
     /// The other bus's mass (kg).
     pub mass: f32,
+}
+
+impl Blow {
+    /// How fast the struck point goes along `push` once the two part, for its inverse mass.
+    pub(super) fn leaves(&self, inv_mass: f32) -> f32 {
+        let e = if self.speed > 1.0 { RESTITUTION } else { 0.0 };
+        (1.0 + e) * self.speed * inv_mass / (inv_mass + 1.0 / self.mass.max(1.0)) + self.before
+    }
 }
 
 /// The other bus is the striker from this part of the closing speed on; around a half (head
@@ -113,56 +123,66 @@ impl VehicleInstance {
         std::mem::take(&mut self.peers.hits)
     }
 
-    /// A point of the world on (or in) this body, in its frame: the other game had it where
-    /// the bus was, or on a rear section, which here hangs on the front one.
-    fn on_body(&self, point: DVec3) -> Vec3 {
-        let bb = self.damage_box();
-        let (half, mid) = (
-            Vec3::new(bb[0], bb[1], bb[2]) * 0.5,
-            Vec3::new(bb[3], bb[4], bb[5]),
-        );
-        self.body_rotation()
-            .inverse()
-            .transform_point3((point - self.position).as_vec3())
-            .clamp(mid - half, mid + half)
+    /// The body of the train nearest to a point of the world (0: the front one) and the point
+    /// on (or in) it: the other game had it where the bus was a moment ago.
+    fn on_train(&self, point: DVec3) -> (usize, DVec3) {
+        let on = |bb: [f32; 6], position: DVec3, turn: Mat4| {
+            let (half, mid) = (
+                Vec3::new(bb[0], bb[1], bb[2]) * 0.5,
+                Vec3::new(bb[3], bb[4], bb[5]),
+            );
+            let p = turn
+                .inverse()
+                .transform_point3((point - position).as_vec3())
+                .clamp(mid - half, mid + half);
+            position + turn.transform_point3(p).as_dvec3()
+        };
+        let front = on(self.damage_box(), self.position, self.body_rotation());
+        let off = |at: DVec3| at.distance_squared(point);
+        self.trailers
+            .iter()
+            .enumerate()
+            .filter_map(|(k, t)| Some((k + 1, on(t.ty.body_box()?, t.position, t.body_rotation()))))
+            .fold((0, front), |a, b| if off(b.1) < off(a.1) { b } else { a })
     }
 
     /// Thrown by another player's bus: up to the speed the two part at, so a bus its own
     /// step already stopped against the other is not thrown twice.
     pub fn thrown_by(&mut self, blow: &Blow) {
         let n = blow.push.as_vec3().with_z(0.0).normalize_or_zero();
-        let e = if blow.speed > 1.0 { RESTITUTION } else { 0.0 };
-        let at = self.position
-            + self
-                .body_rotation()
-                .transform_point3(self.on_body(blow.point))
-                .as_dvec3();
-        let gain =
-            |k: f32| (1.0 + e) * blow.speed * k / (k + 1.0 / blow.mass.max(1.0)) + blow.before;
-        if let Some(rb) = self.rigid.as_mut() {
-            let r = (at - rb.position).as_vec3().with_z(0.0);
-            let k = rb.inv_mass_at(r, n);
-            let now = (rb.velocity + rb.orientation.mul_vec3(rb.omega).cross(r)).dot(n);
-            rb.apply_impulse(r, n * ((gain(k) - now).max(0.0) / k));
-            if blow.speed >= CRASH_SPEED {
-                rb.holding = false;
-            }
-        } else {
+        let (body, at) = self.on_train(blow.point);
+        let rails = self.on_rails();
+        let Some(rb) = self.rigid.as_mut() else {
             let h = self.heading.to_radians();
             let along = Vec3::new(h.sin() as f32, h.cos() as f32, 0.0).dot(n);
             let now = self.physics.speed * along;
             self.physics.speed +=
-                along * (gain(1.0 / self.physics.mass_kg.max(1.0)) - now).max(0.0);
+                along * (blow.leaves(1.0 / self.physics.mass_kg.max(1.0)) - now).max(0.0);
+            return;
+        };
+        let towed = body
+            .checked_sub(1)
+            .filter(|k| !rails && self.trailers[*k].can_be_thrown());
+        if let Some(k) = towed {
+            let (point, push) = (at, n.as_dvec3());
+            self.peers.thrown = Some((
+                k,
+                Blow {
+                    point,
+                    push,
+                    ..*blow
+                },
+            ));
+        } else {
+            rb.thrown(at, n, |m| blow.leaves(m));
         }
     }
 
     /// The dents, scripts and broken glass of a blow given in the world's frame.
     pub fn dented_by(&mut self, point: DVec3, push: DVec3, speed: f32, energy: f32) {
-        let point = self.on_body(point);
-        let push = self
-            .body_rotation()
-            .inverse()
-            .transform_vector3(push.as_vec3());
+        let to_front = self.body_rotation().inverse();
+        let point = to_front.transform_point3((self.on_train(point).1 - self.position).as_vec3());
+        let push = to_front.transform_vector3(push.as_vec3());
         self.receive_dynamic_impact(point, push, speed, energy);
     }
 }

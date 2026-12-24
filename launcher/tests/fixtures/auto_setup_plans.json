@@ -1,0 +1,68 @@
+{
+ "beautiful": {
+  "preset": "Max",
+  "fps": 72,
+  "target": 45,
+  "changes": [
+   {
+    "key": "msaa",
+    "from": 4,
+    "to": 2
+   },
+   {
+    "key": "min_fps",
+    "from": 0,
+    "to": 45
+   },
+   {
+    "key": "mirror_refresh",
+    "from": "full",
+    "to": "eco"
+   }
+  ]
+ },
+ "balanced": {
+  "preset": "Extra",
+  "fps": 96,
+  "target": 60,
+  "changes": [
+   {
+    "key": "msaa",
+    "from": 4,
+    "to": 2
+   },
+   {
+    "key": "min_fps",
+    "from": 0,
+    "to": 45
+   },
+   {
+    "key": "mirror_refresh",
+    "from": "full",
+    "to": "eco"
+   }
+  ]
+ },
+ "smooth": {
+  "preset": "High",
+  "fps": 131,
+  "target": 100,
+  "changes": [
+   {
+    "key": "msaa",
+    "from": 4,
+    "to": 2
+   },
+   {
+    "key": "min_fps",
+    "from": 0,
+    "to": 45
+   },
+   {
+    "key": "mirror_refresh",
+    "from": "full",
+    "to": "eco"
+   }
+  ]
+ }
+}

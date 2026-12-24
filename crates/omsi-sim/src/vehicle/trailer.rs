@@ -170,6 +170,13 @@ pub struct TrailerPart {
     /// rear cab's destination matrix): made with its [`CarRun`](super::CarRun) for a part
     /// that does not share its scripts. Empty otherwise (it shows the leading vehicle's).
     pub script_textures: Vec<crate::scripttex::ScriptTexture>,
+    /// Its own damage and what of it waits for the view, as the vehicle's (see `damage`).
+    pub(super) damage: DamageState,
+    pub(super) marks: std::collections::VecDeque<BodyMark>,
+    pub(super) broken_glass: std::collections::VecDeque<BrokenGlass>,
+    pub(super) glass_broken: Vec<bool>,
+    /// Obstacles it was put down inside (see `RigidBody::spawned_inside`).
+    pub(super) spawned_inside: Option<Vec<i64>>,
 }
 
 /// The leading vehicle's variables a coupled part reads and writes every frame for each of
@@ -330,21 +337,38 @@ pub(super) fn joint_jolt(def: &omsi_vehicle::Vehicle, coupling_y: f32, axle_acce
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Swing {
     /// Turning rate (rad/s, clockwise as the heading); NaN: take what the wheels ask.
-    rate: f64,
+    pub(super) rate: f64,
     /// Where the coupling was and how fast it went (world, m and m/s).
-    coupling: glam::DVec2,
-    coupling_v: Option<glam::DVec2>,
+    pub(super) coupling: glam::DVec2,
+    pub(super) coupling_v: Option<glam::DVec2>,
     /// The coupling's acceleration (m/s², over 50 ms: a difference of differences of the
     /// frames' positions alone shakes with every frame's own length).
     accel: glam::DVec2,
     /// The pivot it left: any other one means the part was put down afresh.
-    pivot: DVec3,
+    pub(super) pivot: DVec3,
 }
 
 /// The impulse OMSI's joint hands the front body is held to 100 kN a direction.
 const JOINT_FORCE_MAX: f32 = 100_000.0;
 
 impl TrailerPart {
+    /// Its mass (kg, the people aboard included) and its inertia about the vertical through
+    /// its centre of gravity (kg m²).
+    pub(super) fn mass_and_yaw_inertia(&self) -> (f64, f64) {
+        let def = &self.ty.def;
+        // yaw takes the second value of `[momentofintertia]`, as the front's body
+        // (`RigidBody::from_definition`)
+        let moi = def.moment_of_inertia;
+        let unit = if moi[0] < 5000.0 { 1000.0 } else { 1.0 };
+        let mass = (def.mass_kg().max(500.0) + self.load_kg.max(0.0)) as f64;
+        (mass, (moi[1] * unit).max(100.0) as f64)
+    }
+
+    /// Whether a blow can turn it about its joint (see `collide_parts`).
+    pub(super) fn can_be_thrown(&self) -> bool {
+        self.ty.def.bounding_box.is_some() && self.pivot.is_some_and(|p| p.is_finite())
+    }
+
     /// The heading (degrees) the part turns to this frame about its coupling `c`, given the
     /// one its wheels ask (`follow`, from the pivot drawn after the coupling) and the road's
     /// friction (`grip`; None: no tyres to speak of - the part follows its wheels, as an AI
@@ -392,14 +416,8 @@ impl TrailerPart {
         }
         s.coupling = at;
         s.coupling_v = Some(v);
-        let def = &self.ty.def;
-        let mass = (def.mass_kg().max(500.0) + self.load_kg.max(0.0)) as f64;
-        // yaw takes the second value of `[momentofintertia]`, as the front's body
-        // (`RigidBody::from_definition`)
-        let moi = def.moment_of_inertia;
-        let unit = if moi[0] < 5000.0 { 1000.0 } else { 1.0 };
-        let inertia_cg = (moi[1] * unit).max(100.0) as f64;
-        let cog_y = def.cog.map(|c| c[1]).unwrap_or(0.0);
+        let (mass, inertia_cg) = self.mass_and_yaw_inertia();
+        let cog_y = self.ty.def.cog.map(|c| c[1]).unwrap_or(0.0);
         let arm_cg = ((self.coupling_front.y - cog_y) as f64).max(0.0);
         let inertia = inertia_cg + mass * arm_cg * arm_cg;
         let d = glam::DVec2::new(h0.sin(), h0.cos());
@@ -643,6 +661,11 @@ impl TrailerPart {
             run: None,
             saved: None,
             script_textures: Vec::new(),
+            damage: DamageState::default(),
+            marks: Default::default(),
+            broken_glass: Default::default(),
+            glass_broken: vec![false; n],
+            spawned_inside: None,
             ty,
         }
     }

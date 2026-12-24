@@ -45,6 +45,7 @@ mod light_emitters;
 mod load;
 mod looks;
 mod panto;
+mod part_hits;
 mod peers;
 pub use peers::{Blow, Peers, crash_energy, crash_toll, peer_box};
 mod pose;

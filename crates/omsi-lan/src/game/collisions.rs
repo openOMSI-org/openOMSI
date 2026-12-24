@@ -255,7 +255,7 @@ pub(super) fn step(
             dt,
         );
         pair.step(
-            gap(&mine[..1], &bodies),
+            gap(mine, &bodies),
             velocity.length() + p.physics.speed.abs() as f64,
             dt,
         );

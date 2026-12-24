@@ -44,6 +44,17 @@ impl Side {
             z: self.bus.position.z,
             heading: self.bus.heading as f32,
             speed_kmh: self.bus.physics.speed * 3.6 + self.boast,
+            rear: self
+                .bus
+                .trailers
+                .iter()
+                .map(|t| omsi_net::PartPose {
+                    x: t.position.x,
+                    y: t.position.y,
+                    z: t.position.z,
+                    heading: t.heading as f32,
+                })
+                .collect(),
             ..Default::default()
         }
     }
@@ -64,11 +75,18 @@ impl Side {
             if !self.game.remotes.contains_key(&pose.id) {
                 let mut rv = walker_remote(&mut self.game, &pose);
                 fit(&mut rv.vehicle);
+                if !pose.rear.is_empty() {
+                    articulate(&mut rv.vehicle);
+                }
                 self.game.remotes.insert(pose.id, rv);
             }
             let rv = self.game.remotes.get_mut(&pose.id).unwrap();
             rv.vehicle.position = DVec3::new(pose.x, pose.y, pose.z);
             rv.vehicle.heading = pose.heading as f64;
+            for (t, rear) in rv.vehicle.trailers.iter_mut().zip(&pose.rear) {
+                let at = DVec3::new(rear.x, rear.y, rear.z);
+                t.set_remote_pose(at, rear.heading as f64, at);
+            }
             rv.last = pose;
         }
         step(&self.lan, &mut self.game, Some(&mut self.bus), DT);
@@ -94,6 +112,15 @@ fn fit(v: &mut VehicleInstance) {
     }
     v.ty = Arc::new(ty);
     v.physics.mass_kg = 10_000.0;
+}
+
+/// A rear section behind `v`, its middle 12 m behind the front one's.
+fn articulate(v: &mut VehicleInstance) {
+    let mut ty = (*v.ty).clone();
+    let joint = |y| Some(omsi_vehicle::vehicle::Coupling { pos: [0.0, y, 0.3] });
+    (ty.def.coupling_front, ty.def.coupling_back) = (joint(6.0), joint(-6.0));
+    v.ty = Arc::new(ty);
+    v.attach_trailer(v.ty.clone());
 }
 
 fn two(apart: f64) -> (Side, Side) {
@@ -283,4 +310,42 @@ fn a_blow_that_cannot_be_is_not_taken() {
     a.bus.update(DT);
     let thrown = a.bus.physics.speed.abs();
     assert!(thrown > 2.0 && thrown < 12.0, "{thrown}");
+}
+
+/// `a` stands across the rear section of `b`'s articulated bus, `x` beside it.
+fn beside_a_rear_section(x: f64) -> (Side, Side) {
+    let (mut a, mut b) = two(20.0);
+    articulate(&mut b.bus);
+    a.bus.position = DVec3::new(x, 7.0, 0.0);
+    a.bus.heading = 90.0;
+    a.bus.enable_rigid_body();
+    run(&mut a, &mut b, GRACE + 2.0);
+    (a, b)
+}
+
+#[test]
+fn a_crash_with_the_rear_section_alone_harms_that_one_in_both_games() {
+    let (mut a, mut b) = beside_a_rear_section(-20.0);
+    a.bus.set_speed(12.0);
+    let start = b.bus.trailers[0].position.x;
+    run(&mut a, &mut b, 3.0);
+    assert_eq!((a.bus.crashes, b.bus.crashes), (1, 1));
+    assert!(b.bus.last_impact > 2.5 * a.bus.last_impact);
+    let (rear, front) = (b.bus.trailers[0].position.x - start, b.bus.position.x);
+    assert!(rear > 0.3 && front.abs() < rear, "{rear} {front}");
+    let copy = &mut a.game.remotes.values_mut().next().unwrap().vehicle;
+    for bus in [&mut b.bus, copy] {
+        assert!(bus.has_damage());
+        bus.detach_last_trailer();
+        assert!(!bus.has_damage(), "the front section is whole");
+    }
+}
+
+#[test]
+fn a_rear_section_inside_another_bus_when_the_grace_ends_does_not_crash() {
+    let (mut a, mut b) = beside_a_rear_section(0.0);
+    assert!(b.bus.peers.boxes.is_empty() && a.bus.peers.boxes.is_empty());
+    b.bus.set_speed(6.0);
+    run(&mut a, &mut b, 3.0);
+    assert_eq!((a.bus.crashes, b.bus.crashes), (0, 0));
 }

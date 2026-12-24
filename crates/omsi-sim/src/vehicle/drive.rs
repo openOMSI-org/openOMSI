@@ -390,7 +390,7 @@ impl VehicleInstance {
                         0.0,
                     );
                     let slide = Vec3::new(0.0, self.physics.speed, 0.0);
-                    self.take_hit(Vec3::from_array(coll_pos), into, speed, taken, slide);
+                    self.take_hit_on_train(Vec3::from_array(coll_pos), into, speed, taken, slide);
                     if hit.mass > 0.0 && hit.id <= -2 && e >= 1000.0 {
                         self.hand_impact(DynamicImpact {
                             obstacle_id: hit.id,
@@ -682,17 +682,13 @@ impl VehicleInstance {
         // a rail vehicle's speed is the rails', not the road tyres'
         self.rail_override(&mut rb, dt, v0, m_wheel, brakes);
         // what the crashes of this step destroyed, and the worst of them
-        let mut energy = 0.0f32;
-        let mut worst: Option<crate::rigid::Impact> = None;
+        let mut crash = part_hits::Crash::default();
         // a wheel stopped by a face it cannot climb (a platform, a step in the road)
         for hit in &rb.wheel_impacts {
             if hit.speed < crate::rigid::CRASH_SPEED || hit.energy < 1000.0 {
                 continue;
             }
-            energy += hit.energy;
-            if worst.map(|w| hit.energy > w.energy).unwrap_or(true) {
-                worst = Some(*hit);
-            }
+            crash.add(*hit);
         }
         // Obstacles: the static boxes around the vehicle and the moving ones, answered with
         // impulses. The old answer - put the bus back where it was and take its speed - held
@@ -711,78 +707,27 @@ impl VehicleInstance {
                 obstacles.extend(cw.obstacles_near_solid(&probe_box, Some(&solid)));
             }
             obstacles.extend(self.dynamic_boxes.iter().chain(&self.peers.boxes).copied());
-            let knocked = self.knocked.clone();
             let impacts = rb.collide(
                 bb,
                 &obstacles,
-                &|i| obstacles[i].id >= 0 && knocked.contains(&obstacles[i].id),
+                &|i| obstacles[i].id >= 0 && self.knocked.contains(&obstacles[i].id),
                 dt,
             );
-            let touching: Vec<i64> = impacts
-                .iter()
-                .map(|h| &obstacles[h.obstacle])
-                .filter(|o| o.mass > 0.0)
-                .map(|o| o.id)
-                .collect();
-            for hit in &impacts {
-                if hit.broke {
-                    let o = &obstacles[hit.obstacle];
-                    if o.id >= 0 && !self.knocked.contains(&o.id) {
-                        self.knocked.push(o.id);
-                        self.knocked_now.push((o.id, hit.push.as_dvec3()));
-                    }
-                }
-                // a brush that takes less than a kilojoule is no accident (a broken post is), and
-                // a car still inside the bus from the frame before is the same accident
-                let o = &obstacles[hit.obstacle];
-                if hit.speed >= crate::rigid::CRASH_SPEED
-                    && omsi_cfg::flags::OMSI_DEBUG_PHYSICS.is_set()
-                {
-                    log::info!(
-                        "  hit obstacle {} at ({:.1}, {:.1}) z {:.2}..{:.2} half {:.2}x{:.2} heading {:.0}, {:.1} km/h",
-                        o.id,
-                        o.center.x,
-                        o.center.y,
-                        o.z0,
-                        o.z1,
-                        o.half.x,
-                        o.half.y,
-                        o.heading.to_degrees(),
-                        hit.speed * 3.6
-                    );
-                }
-                // into the body (against the way the obstacle was pushed) and how the body
-                // slid past it, in the body's frame: for its dents and scratches
-                let to_body = rb.orientation.inverse();
-                let into = to_body.mul_vec3(-hit.push).normalize_or_zero();
-                let past = o.velocity.as_vec2().extend(0.0);
-                let slide = to_body.mul_vec3(rb.velocity - past);
-                if hit.speed < crate::rigid::CRASH_SPEED
-                    || (hit.energy < 1000.0 && !hit.broke)
-                    || (o.mass > 0.0 && self.touching.contains(&o.id))
-                    || self.told_by(o, hit.push.truncate(), hit.speed)
-                {
-                    self.scrape(hit.point, into, slide);
-                    // a car the bus leans on is still pushed: handed the push with no energy,
-                    // it moves off at the speed the two close at, with no accident, dent or
-                    // script. Kept back, a car the bus was pushing stood as a wall once its
-                    // first blow had set it sliding at the bus's own speed - the bus froze
-                    // against it or was thrown back.
-                    if hit.speed > 0.0 {
-                        self.hand_on(&rb, o, hit, 0.0);
-                    }
-                    continue;
-                }
-                let taken = self.taken_of(hit.energy, o, hit.push.truncate(), hit.speed);
-                self.take_hit(hit.point, into, hit.speed, taken, slide);
-                self.hand_on(&rb, o, hit, hit.energy);
-                energy += taken;
-                if worst.map(|w| hit.energy > w.energy).unwrap_or(true) {
-                    worst = Some(*hit);
-                }
-            }
-            self.touching = touching;
+            let body = part_hits::Struck {
+                origin: rb.origin(),
+                orientation: rb.orientation,
+                velocity: rb.velocity,
+                behind: Vec3::ZERO,
+            };
+            self.take_impacts(body, None, &impacts, &obstacles, &mut crash);
         }
+        self.collide_parts(&mut rb, dt, &mut crash);
+        let part_hits::Crash {
+            energy,
+            worst,
+            touching,
+        } = crash;
+        self.touching = touching;
         if let Some(hit) = worst {
             if omsi_cfg::flags::OMSI_DEBUG_PHYSICS.is_set() {
                 log::info!(

@@ -237,6 +237,7 @@ pub(crate) fn apply_lan(
             scene,
             rv.vehicle_mut(),
             &mut v.render,
+            &mut v.trailer_renders,
             scene::DAMAGE_BUDGET,
         );
     }

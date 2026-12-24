@@ -13,6 +13,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the push of any other collision and visible damage on both, more on the one that was run into. Only
   the driver who ran into the other loses points for it. For 10 seconds after you appear or are moved
   to another place nobody can hit you.
+- **Set up my game**: the launcher measures your computer in a second, asks what matters most
+  (beautiful, smooth, or a bit of both), what you drive with and how you like to drive, and chooses
+  every setting. It shows the quality chosen and what changes, your next drive corrects it, and
+  one button brings your own settings back. The game's first start uses the same measurement.
 - **A real report at the end of each trip**: once the bus stands at the terminus, the trip's report
   opens over the whole window. The bus runs along your line, each stop takes the colour of how you
   served it, and the verdict climbs with the mark out of 100: *Off course*, *Bumpy ride*,
@@ -245,6 +249,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Optimise for my PC**: with V-sync on, a screen kept at 60 fps counts as on target. It could
+  measure as 59.9, and the next start then lowered the view distance, the mirrors or the ray tracing
+  for nothing.
+- **Mac, iPhone and iPad launcher**: a message such as *Your previous settings are back* leaves the
+  screen after a few seconds instead of staying until something else changed.
 - **iPhone and iPad: the bus preview stays closed during a drive**: the launcher behind the game opened
   it again while the map was loading, with a second copy of the bus and its own graphics engine, which
   took memory from the game.
@@ -285,6 +294,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   round them still dents. The picture no longer stops for a moment at a heavy impact.
 - **Small collisions mark the paint**: a light knock at the rear or a brush along the side now leaves
   a dark rub mark, 20 to 40 cm long and different each time (realistic damage on).
+- **The rear section of an articulated bus and trailers collide**: on the road they went through
+  walls, posts and cars. They now stop or turn at them, push the front section through the joint,
+  and take their own dents, scratches and broken panes. The rear section of an AI articulated bus
+  shows its marks too.
 - **A crash can leave lamps out and the steering bent**: a headlamp, an indicator or a tail lamp hit
   close by flickers or goes out, only that one. After a hard blow at the front the steering pulls to
   the side that was hit, turns slower and less far, and jams once wrecked. The workshop's repair mends

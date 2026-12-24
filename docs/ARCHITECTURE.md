@@ -64,6 +64,7 @@ Files in, plain data out.
 | `omsi-audio` | The mixer (cpal), WAV, the OMSI sound-config runtime, 3D voices |
 | `omsi-soundscape` | Ambience recordings and rules, scenery sounds, the bus radio |
 | `omsi-photo` | Photo mode: the lens (depth of field, motion samples) and the darkroom |
+| `omsi-probe` | Measuring the computer (processor, memory, graphics card, screen) for the automatic setup (`openomsi --probe`) |
 | `omsi-navigator` | The route map and the full-screen city map, drawn with `omsi-ui` into a renderer texture |
 | `omsi-plugin-ui` | The Lua plugins' panels and notifications |
 | `omsi-multiplayer-ui` | The multiplayer player, world and device-ban panels |

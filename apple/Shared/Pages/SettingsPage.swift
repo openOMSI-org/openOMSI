@@ -106,19 +106,20 @@ struct SettingsPage: View {
         let generators = Choices.temporal(store.setting("frame_generation_choices"))
         let generationOn = temporalOn && generators.contains { $0.0 == store.setting("upscaler")?.string }
         return Card("Graphics") {
-            SettingSelect(label: "Graphics", key: "graphics", options: [("vanilla", "Vanilla (as OMSI 2)"), ("vanilla_plus", "Vanilla+"), ("enhanced", "Enhanced")])
+            SettingSelect(label: "Graphics", key: "graphics", options: Choices.graphics)
             if enhanced {
                 SettingToggle(label: "Real-Time Ray Tracing", key: "ray_tracing", fallback: false)
             }
             if traced {
                 SettingToggle(label: "Ray-traced global illumination (experimental)", key: "rt_gi", help: "With Real-Time Ray Tracing: the light the surfaces round a point send back to it - a sunlit road brightening a wall, a red bus tinting the pavement, the light through the windows filling the saloon; traced at half size and gathered over a few frames, so it can lag or shimmer in motion")
             }
+            AutoSetupBlock()
             PresetRow(mode: mode)
             OptimiseBlock()
             if !temporalOn {
                 SettingSelect(label: "Anti-aliasing", key: "msaa", options: Choices.msaa, heavy: { $0 == "8" && !traced })
             }
-            SettingSelect(label: "Upscaling", key: "upscaler", options: [("default", "Standard (Catmull-Rom)"), ("fsr1", "AMD FSR 1 (experimental)")] + temporal, help: temporal.isEmpty ? nil : "Standard Catmull-Rom or AMD FSR 1 change at once; Apple MetalFX takes the place of the anti-aliasing and the render scale, from the next start")
+            SettingSelect(label: "Upscaling", key: "upscaler", options: Choices.upscaler + temporal, help: temporal.isEmpty ? nil : "Standard Catmull-Rom or AMD FSR 1 change at once; Apple MetalFX takes the place of the anti-aliasing and the render scale, from the next start")
             if temporalOn {
                 SettingSelect(label: "Upscaling quality", key: "upscale_quality", options: Choices.upscaleQuality, help: "Native keeps the window's resolution and only smooths the edges; the lower the quality, the smaller the picture is drawn and the higher the frame rate", fallback: "quality")
             }
@@ -132,7 +133,7 @@ struct SettingsPage: View {
             if !temporalOn {
                 SettingSelect(label: "Render scale", key: "render_scale", options: Choices.renderScale)
             }
-            SettingSelect(label: "Anisotropic", key: "anisotropy", options: [("1", "Off"), ("2", "2x"), ("4", "4x"), ("8", "8x"), ("16", "16x")])
+            SettingSelect(label: "Anisotropic", key: "anisotropy", options: Choices.anisotropy)
             SettingToggle(label: "Sun shadows", key: "shadows", fallback: true, help: "All graphics modes: the sun's shadows, drawn or ray-traced; independent of the quality preset")
             if !classic {
                 SettingSelect(label: "Shadow map", key: "shadow_size", options: Choices.shadowSize)
@@ -168,17 +169,17 @@ struct SettingsPage: View {
             }
             SettingSelect(label: "Rain quality", key: "rain_quality", options: Choices.rainQuality)
             if enhanced && !traced {
-                SettingSelect(label: "Street light", key: "street_light", options: [("auto", "Auto"), ("on", "On"), ("off", "Off")])
+                SettingSelect(label: "Street light", key: "street_light", options: Choices.lightMode)
             }
             if enhanced {
-                SettingSelect(label: "Light has shadows", key: "light_shadows", options: [("off", "Off"), ("street", "Street lamps and vehicles"), ("all", "Every light")])
+                SettingSelect(label: "Light has shadows", key: "light_shadows", options: Choices.lightShadows)
                 SettingToggle(label: "Cloud shadows and light shafts", key: "cloud_shadows", fallback: true)
                 SettingToggle(label: "Glow of lights", key: "light_glow", fallback: true)
                 SettingToggle(label: "Volumetric fog", key: "volumetric_fog", fallback: true)
             }
             SettingSelect(label: "Vehicle smoke", key: "vehicle_smoke", options: [("all", "All vehicles"), ("player", "Player only"), ("off", "Off")], help: "Controls the vehicles' smoke particles, not scenery effects or glowing particles.")
             if (store.setting("reflections")?.double ?? 1) > 0.005 {
-                SettingSelect(label: enhanced ? "Real-Time Reflections" : "Puddles", key: "puddles", options: [("high", "High"), ("low", "Low"), ("off", "Off")])
+                SettingSelect(label: enhanced ? "Real-Time Reflections" : "Puddles", key: "puddles", options: Choices.puddles)
             }
             SettingToggle(label: "Lights on in a downpour", key: "rain_lights", fallback: true, help: "By day in a heavy rain some of the houses' windows are lit, as it gets dark enough to switch the light on")
             SettingToggle(label: "Frosted windows", key: "window_frost", fallback: false, help: "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again")
@@ -218,7 +219,7 @@ struct SettingsPage: View {
                 SettingSelect(label: "Light mode for slower phones", key: "light_mode", options: Choices.lightMode, fallback: "auto")
             }
             if enhanced {
-                SettingSelect(label: "Mirror quality", key: "mirror_quality", options: [("standard", "Standard"), ("enhanced", "As the picture (Enhanced)")])
+                SettingSelect(label: "Mirror quality", key: "mirror_quality", options: Choices.mirrorQuality)
             }
             SettingToggle(label: "Mirror panels every frame", key: "mirror_hud_every_frame")
             SettingToggle(label: "Mirror panels with the indicators", key: "mirror_hud_blinkers", help: "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them")
@@ -507,7 +508,7 @@ struct SettingsPage: View {
             SettingToggle(label: "Start with a full tank", key: "full_tank", fallback: true)
             SettingToggle(label: "Trip summary", key: "trip_summary", fallback: true)
             SectionTitle("Traffic").padding(.top, 8)
-            SettingSelect(label: "Random traffic", key: "ai_unsched_factor", options: [("25", "25%"), ("50", "50%"), ("75", "75%"), ("100", "100%"), ("150", "150%"), ("200", "200%")], fallback: "100")
+            SettingSelect(label: "Random traffic", key: "ai_unsched_factor", options: Choices.traffic, fallback: "100")
             SectionTitle("Traffic by time of day").padding(.top, 8)
             note("Multiplies the map traffic curve, with linear transitions between these times. 100% keeps the map unchanged.")
             SettingSlider(label: "Traffic at 00:00", key: "ai_traffic_00", range: 0 ... 300, step: 5, fallback: 100) { "\(Int($0))%" }
@@ -530,7 +531,7 @@ struct SettingsPage: View {
 
     private var simulation: some View {
         Card("Simulation") {
-            SettingSelect(label: "Maintenance", key: "maintenance", options: [("0", "Infinite (no wear)"), ("1", "Very bad"), ("2", "Bad"), ("3", "Normal"), ("4", "Good")])
+            SettingSelect(label: "Maintenance", key: "maintenance", options: Choices.maintenance)
             SettingSelect(label: "Autosave", key: "autosave", options: [("off", "Off"), ("1", "Every minute"), ("3", "Every 3 minutes"), ("5", "Every 5 minutes"), ("10", "Every 10 minutes"), ("stop", "When the bus stops")], help: "Saves the drive while you play, to continue it from the launcher. Leaving the game always saves it. Not in multiplayer", fallback: "5")
             SettingToggle(label: "Collisions with vehicles", key: "collision_vehicles", fallback: true)
             SettingToggle(label: "Collisions with objects (walls, poles)", key: "collision_objects", fallback: true)
@@ -680,6 +681,14 @@ private func vibration(_ v: Double) -> String { v < 0.01 ? off : abs(v - 1) < 0.
 enum Choices {
     static let minFps = [("0", "Off"), ("30", "30 fps"), ("45", "45 fps"), ("50", "50 fps"), ("60", "60 fps")]
     static let maxFps = [("0", "Screen refresh rate"), ("30", "30 fps"), ("45", "45 fps"), ("60", "60 fps"), ("120", "120 fps"), ("144", "144 fps"), ("1000", "Unlimited")]
+    static let graphics = [("vanilla", "Vanilla (as OMSI 2)"), ("vanilla_plus", "Vanilla+"), ("enhanced", "Enhanced")]
+    static let upscaler = [("default", "Standard (Catmull-Rom)"), ("fsr1", "AMD FSR 1 (experimental)")]
+    static let anisotropy = [("1", "Off"), ("2", "2x"), ("4", "4x"), ("8", "8x"), ("16", "16x")]
+    static let lightShadows = [("off", "Off"), ("street", "Street lamps and vehicles"), ("all", "Every light")]
+    static let puddles = [("high", "High"), ("low", "Low"), ("off", "Off")]
+    static let mirrorQuality = [("standard", "Standard"), ("enhanced", "As the picture (Enhanced)")]
+    static let traffic = [("25", "25%"), ("50", "50%"), ("75", "75%"), ("100", "100%"), ("150", "150%"), ("200", "200%")]
+    static let maintenance = [("0", "Infinite (no wear)"), ("1", "Very bad"), ("2", "Bad"), ("3", "Normal"), ("4", "Good")]
     static let msaa = [("1", "Off"), ("2", "2x MSAA"), ("4", "4x MSAA"), ("8", "8x MSAA")]
     static let renderScale = [("auto", "Auto"), ("1", "100%"), ("0.85", "85%"), ("0.75", "75%"), ("0.67", "67%"), ("0.5", "50%")]
     static let upscaleQuality = [("native", "Native"), ("quality", "Quality"), ("balanced", "Balanced"), ("performance", "Performance"), ("ultra_performance", "Ultra performance")]
@@ -696,6 +705,7 @@ enum Choices {
             }
         }
     }
+    static let everyTemporal = temporal(.array([.string("metalfx"), .string("fsr3"), .string("dlss")]))
     static let shadowSize = [("256", "256"), ("512", "512"), ("1024", "1024"), ("2048", "2048"), ("4096", "4096")]
     static let cloudQuality = [("high", "High"), ("low", "Low")]
     static let rainQuality = [("high", "High"), ("medium", "Medium"), ("low", "Low")]
@@ -712,6 +722,53 @@ enum Choices {
         "max_obj_dist": ("Object distance", objectDistance), "min_obj_size": ("Small objects", smallObjects), "mirror_size": ("Mirrors", mirrorSize),
         "mirror_refresh": ("Bus mirror refresh", mirrorRefresh), "ssao": ("Ambient occlusion", []), "shadows": ("Sun shadows", []),
         "light_mode": ("Light mode for slower phones", lightMode), "sim_thread": ("Simulation on its own thread", []),
+        "graphics": ("Graphics", graphics),
+        "upscaler": ("Upscaling", upscaler + everyTemporal),
+        "anisotropy": ("Anisotropic", anisotropy),
+        "light_shadows": ("Light has shadows", lightShadows),
+        "street_light": ("Street light", lightMode),
+        "mirror_quality": ("Mirror quality", mirrorQuality),
+        "ai_unsched_factor": ("Random traffic", traffic),
+        "maintenance": ("Maintenance", maintenance),
+        "puddles": ("Puddles", puddles),
+        "auto_lighten": ("Lighten the picture when the card is slow", []), "mouse_steering": ("Steering with the mouse", []),
+        "pax_need_sign": ("Passengers board by the destination sign only", []),
+        "ai_max_humans": ("People at once", []),
+        "auto_shift": ("Automated manual gearbox (shifts a manual gearbox for you by the engine speed)", []),
+        "blinker_cancel": ("Indicators cancel themselves (as the bus's script does)", []),
+        "brake_hold": ("The keyboard brake stays on until the throttle (as in OMSI)", []),
+        "cloud_shadows": ("Cloud shadows and light shafts", []),
+        "clouds": ("Clouds", []),
+        "detail_textures": ("Detail texturing up close", []),
+        "detailed_trees": ("Detailed trees", []),
+        "exact_fare": ("Passengers pay the exact fare", []),
+        "ff_enabled": ("Force feedback and vibration", []),
+        "frame_generation": ("Frame generation", [("off", "Off")] + everyTemporal),
+        "full_tank": ("Start with a full tank", []),
+        "ibis_auto_stop": ("IBIS stop follows the duty", []),
+        "light_glow": ("Glow of lights", []),
+        "mouse_hold": ("Hold the cursor while the mouse steers (off: the system's crosshair, kept inside the window whose edges are the lock; Windows, Linux)", []),
+        "mouse_pedals": ("The mouse works the pedals", []),
+        "mouse_smooth": ("Smooth mouse steering (off: the wheel follows the cursor at once, as in OMSI)", []),
+        "nav_dynamic_arrows": ("Dynamic route arrows", []),
+        "old_steering": ("Old Steering (the wheel stays, turn it back yourself)", []),
+        "pad_buttons": ("Default gamepad buttons (indicators, doors, views, gears, menu, pause)", []),
+        "pad_steer_linear": ("Stick steers like a wheel (a wheel seen as a gamepad)", []),
+        "passenger_mass": ("Passengers add weight to the bus", []),
+        "pax_bad_driving": ("Passengers react to bad driving", []),
+        "pax_late_tolerance_min": ("Accepted lateness", []),
+        "ray_tracing": ("Real-Time Ray Tracing", []),
+        "realistic_damage": ("Realistic damage", []),
+        "red_steer_spd": ("Dynamic steering (slower keys at speed, OMSI's redSteerSpd)", []),
+        "reflections": ("Reflective objects reflect", []),
+        "right_stick_look": ("Right stick turns the view", []),
+        "road_glare": ("Road glare", []),
+        "steer_look": ("Driver's view turns with the steering", []),
+        "steering_linear": ("Steering linearity (keys at OMSI's steady pace)", []),
+        "traffic_headlights": ("Traffic headlight brightness", []),
+        "volumetric_fog": ("Volumetric fog", []),
+        "vsync": ("V-sync", []),
+        "windy_trees": ("Windy trees", []),
     ]
 }
 

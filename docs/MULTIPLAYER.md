@@ -262,6 +262,8 @@ never hit.
 - Two buses that stand inside each other after that, or after a bad connection, pass through each
   other until they are clear.
 - A bus that stands is not pushed along by one that leans on it: only a crash moves it.
+- The rear section of an articulated bus counts as well: it runs into the others, and a blow on it
+  dents that section and turns it about its joint.
 - The dents and broken glass show in the games of the two players in the crash, not yet in the
   others'. They go when their driver has the bus repaired.
 - The two players need a version with this setting. The server or host may be older.
