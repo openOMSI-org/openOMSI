@@ -987,7 +987,7 @@ impl Settings {
                 "passenger_full_bus_reaction" => s.passenger_full_bus_reaction = b(v),
                 "pax_short_rides_stand" => s.pax_short_rides_stand = b(v),
                 "passenger_animation" => s.passenger_animation = if v.eq_ignore_ascii_case("enhanced") { "enhanced" } else { "original" }.into(),
-                "character_models" => s.character_models = if v.eq_ignore_ascii_case("improved") { "improved" } else { "original" }.into(),
+                "character_models" => s.character_models = match v.to_ascii_lowercase().as_str() { "improved" => "improved", "mixed" => "mixed", _ => "original" }.into(),
                 "detail_textures" | "fractal" => s.detail_textures = b(v),
                 "ground_bump" => s.ground_bump = b(v),
                 "exact_fare" => s.exact_fare = b(v),
