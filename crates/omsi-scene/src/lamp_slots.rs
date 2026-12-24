@@ -218,3 +218,56 @@ impl LampSlots {
         (alpha, light)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn into_helpers_match_allocating_methods_across_reused_buffers() {
+        let slots = LampSlots {
+            count: 3,
+            alpha: vec![(0, "a0".into()), (2, "a2".into())],
+            light: vec![(1, "l1".into())],
+            uv: vec![
+                (0, Some("ux".into()), None),
+                (2, Some("ux".into()), Some("uy".into())),
+            ],
+            emit: vec![EmitSlot {
+                slot: 1,
+                level: Some("e1".into()),
+                kelvin: Some("k1".into()),
+                filament: None,
+                fade: [0.0, 0.0],
+            }],
+        };
+        let lookup = |name: &str| match name {
+            "a0" => Some(0.25),
+            "a2" => Some(1.5),
+            "l1" => Some(0.0),
+            "ux" => Some(0.4),
+            "uy" => Some(-0.2),
+            "e1" => Some(0.8),
+            "k1" => Some(3200.0),
+            _ => None,
+        };
+        let mut alpha_buf = vec![99.0; 7];
+        slots.alpha_values_into(&lookup, &mut alpha_buf);
+        assert_eq!(alpha_buf, slots.values(&lookup).0);
+
+        let mut uv_buf = vec![[9.0, 9.0]; 5];
+        slots.uv_values_into(&lookup, &mut uv_buf);
+        assert_eq!(uv_buf, slots.uv_values(&lookup));
+
+        let mut emit_buf = vec![-5.0; 6];
+        slots.emit_values_into(&[0.8], &lookup, &mut emit_buf);
+        assert_eq!(emit_buf, slots.emit_values(&[0.8], &lookup));
+
+        let empty_uv = LampSlots {
+            count: 2,
+            ..Default::default()
+        };
+        empty_uv.uv_values_into(&lookup, &mut uv_buf);
+        assert!(uv_buf.is_empty());
+    }
+}

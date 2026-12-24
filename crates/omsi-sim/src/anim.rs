@@ -436,4 +436,79 @@ mod tests {
             vec![None, Some(0), None, Some(2)]
         );
     }
+
+    #[test]
+    fn animator_cache_and_parent_order_match_direct_eval() {
+        let def = MeshDef {
+            animations: vec![
+                Animation {
+                    kind: Some(AnimKind::Rot),
+                    variable: "door".into(),
+                    factor: 90.0,
+                    offset: 10.0,
+                    origins: vec![AnimOrigin::Trans([1.0, 2.0, 0.5]), AnimOrigin::RotY(-90.0)],
+                    ..Default::default()
+                },
+                Animation {
+                    kind: Some(AnimKind::Trans),
+                    variable: "slide".into(),
+                    factor: 0.5,
+                    offset: 0.1,
+                    origins: vec![AnimOrigin::Trans([0.0, -1.0, 0.0])],
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        };
+        let mut anim = MeshAnimator::new(&def, Mat4::IDENTITY, |name| match name {
+            "door" => Some(0),
+            "slide" => Some(1),
+            _ => None,
+        });
+        let expected = |door: f32, slide: f32| {
+            let o0 = origin_matrix(&def.animations[0].origins, Mat4::IDENTITY);
+            let o1 = origin_matrix(&def.animations[1].origins, Mat4::IDENTITY);
+            let a0 = door * 90.0 + 10.0;
+            let a1 = slide * 0.5 + 0.1;
+            let m0 = animation_transform(Some(AnimKind::Rot), o0, o0.inverse(), a0);
+            let m1 = animation_transform(Some(AnimKind::Trans), o1, o1.inverse(), a1);
+            m1 * m0
+        };
+        // First eval populates cache, second hits cache with identical inputs, third updates.
+        for (door, slide) in [
+            (0.0, 0.0),
+            (0.0, 0.0),
+            (0.75, 0.4),
+            (0.75, 0.4),
+            (1.0, -0.2),
+        ] {
+            let got = anim.update(1.0 / 60.0, &[door, slide]);
+            let want = expected(door, slide);
+            assert!(
+                got.abs_diff_eq(want, 1e-5),
+                "mismatch for ({door}, {slide})"
+            );
+        }
+        // Precomputed parent_order matches apply_parents across chains and cycles.
+        let chain = vec![
+            animator(Some(3)),
+            animator(Some(0)),
+            animator(None),
+            animator(Some(2)),
+        ];
+        let base = vec![
+            Mat4::from_translation(Vec3::new(1.0, 0.0, 0.0)),
+            Mat4::from_rotation_z(0.3),
+            Mat4::from_translation(Vec3::new(0.0, 2.0, 0.0)),
+            Mat4::from_rotation_x(-0.4),
+        ];
+        let mut via_apply = base.clone();
+        apply_parents(&chain, &mut via_apply);
+        let order = parent_order(&chain);
+        let mut via_order = base;
+        apply_parent_order(&order, &mut via_order);
+        for (a, b) in via_apply.iter().zip(via_order.iter()) {
+            assert!(a.abs_diff_eq(*b, 1e-6));
+        }
+    }
 }

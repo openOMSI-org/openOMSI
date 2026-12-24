@@ -833,4 +833,86 @@ mod tests {
         };
         assert_eq!(font.text_width("0x1"), font.text_width("0 1"))
     }
+
+    #[test]
+    fn glyph_lookup_and_rasterizer_cover_ascii_unicode_and_blending() {
+        let font = Font {
+            name: "lookup-blend-test".into(),
+            height: 2,
+            gap: 0,
+            chars: vec![
+                FontChar {
+                    ch: 'A',
+                    x0: 0,
+                    x1: 2,
+                    y: 0,
+                },
+                FontChar {
+                    ch: 'ä',
+                    x0: 2,
+                    x1: 4,
+                    y: 0,
+                },
+                FontChar {
+                    ch: ' ',
+                    x0: 4,
+                    x1: 6,
+                    y: 0,
+                },
+            ],
+            ..Default::default()
+        };
+        let (aw, ah) = (6usize, 2usize);
+        let mut color = vec![0u8; aw * ah * 4];
+        let mut alpha = vec![0u8; aw * ah * 4];
+        // 'A': opaque (a=255) on row 0, semi-transparent (a=128) on row 1
+        for x in 0..2 {
+            color[x * 4..x * 4 + 4].copy_from_slice(&[100, 150, 200, 255]);
+            alpha[x * 4] = 255;
+            color[(aw + x) * 4..(aw + x) * 4 + 4].copy_from_slice(&[100, 150, 200, 255]);
+            alpha[(aw + x) * 4] = 128;
+        }
+        // 'ä': opaque green
+        for y in 0..2 {
+            for x in 2..4 {
+                color[(y * aw + x) * 4..(y * aw + x) * 4 + 4].copy_from_slice(&[10, 220, 30, 255]);
+                alpha[(y * aw + x) * 4] = 255;
+            }
+        }
+        let atlas = FontAtlas::new(font, aw as u32, ah as u32, color, alpha);
+        // Lowercase 'a' falls back to 'A', unknown '?' falls back to ' '.
+        assert_eq!(atlas.text_width("aä?"), 6);
+        assert_eq!(atlas.text_width("Aä "), 6);
+
+        // Full-color render: verify opaque fast path and blended alpha path.
+        let img = atlas.render_aligned(
+            "aä",
+            4,
+            2,
+            true,
+            [255, 255, 255],
+            TextAlign {
+                orientation: 1,
+                grid: 1,
+            },
+        );
+        assert_eq!(&img[0..4], &[100, 150, 200, 255]);
+        assert_eq!(&img[8..12], &[10, 220, 30, 255]);
+        assert_eq!(img[(4 * 4) + 3], 128);
+
+        // Tinted render clipped to narrower width (2 px): must not panic and keeps 'a'.
+        let clipped = atlas.render_aligned(
+            "aä",
+            2,
+            2,
+            false,
+            [40, 80, 120],
+            TextAlign {
+                orientation: 1,
+                grid: 1,
+            },
+        );
+        assert_eq!(&clipped[0..4], &[40, 80, 120, 255]);
+        assert_eq!(clipped[(2 * 4) + 3], 128);
+    }
 }

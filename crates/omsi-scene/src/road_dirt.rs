@@ -232,4 +232,40 @@ mod tests {
         assert_eq!(b.spray, 0.5);
         assert_eq!(b.forward, Vec3::Y);
     }
+
+    #[test]
+    fn body_tracks_top_four_axles_and_widest_track_across_six_axles() {
+        let mut def = omsi_vehicle::Vehicle::default();
+        // 6 unsorted axles: widest (2.6) is the rearmost (-4.0, outside top 4);
+        // frontmost (6.2) has diameter 1.2 and is in the middle of the input list.
+        let specs = [
+            (-4.0f32, 2.6f32, 0.8f32),
+            (1.5, 2.0, 0.9),
+            (6.2, 2.2, 1.2),
+            (-1.0, 2.1, 0.85),
+            (3.4, 2.0, 1.0),
+            (0.2, 2.0, 0.95),
+        ];
+        for (long, max_width, wheel_diameter) in specs {
+            def.axles.push(omsi_vehicle::Axle {
+                long,
+                max_width,
+                wheel_diameter,
+                ..Default::default()
+            });
+        }
+        let b = body(
+            &def,
+            DVec3::ZERO,
+            glam::Mat4::IDENTITY,
+            &RoadDirt::default(),
+        );
+        assert_eq!(b.axle_count, 4);
+        assert_eq!(b.axles, [6.2, 3.4, 1.5, 0.2]);
+        assert!((b.wheel_radius - 0.6).abs() < 1e-6);
+        assert!((b.half_track - 1.3).abs() < 1e-6);
+        // Without a bounding box, min.y/max.y wrap [rear - 2.5, front + 2.5].
+        assert!((b.min.y - (-6.5)).abs() < 1e-6);
+        assert!((b.max.y - 8.7).abs() < 1e-6);
+    }
 }

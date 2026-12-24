@@ -1115,4 +1115,45 @@ mod tests {
         assert!((angle_diff(350.0, 10.0) - 20.0).abs() < 1e-9);
         assert!((heading_of(DVec2::new(1.0, 0.0)) - 90.0).abs() < 1e-9);
     }
+
+    #[test]
+    fn rotated_block_and_repeated_steps_stay_deterministic() {
+        let run = || {
+            let bus = Block {
+                center: DVec2::ZERO,
+                half: DVec2::new(1.25, 6.0),
+                heading: std::f64::consts::FRAC_PI_4,
+                vel: DVec2::ZERO,
+            };
+            let mut w = vec![
+                walker(-5.0, -4.5, DVec2::new(1.0, 1.0)),
+                walker(5.0, 4.5, DVec2::new(-1.0, -1.0)),
+                walker(-4.5, 4.5, DVec2::new(1.0, -1.0)),
+            ];
+            let targets = [
+                DVec2::new(5.0, 5.0),
+                DVec2::new(-5.0, -5.0),
+                DVec2::new(5.0, -5.0),
+            ];
+            let p = CrowdParams::default();
+            for _ in 0..180 {
+                for (walker, &target) in w.iter_mut().zip(&targets) {
+                    let d = target - walker.pos;
+                    walker.want = if d.length() > 0.1 {
+                        d.normalize() * 1.3
+                    } else {
+                        DVec2::ZERO
+                    };
+                }
+                step(&mut w, &[bus], &p, 1.0 / 30.0);
+                for walker in &w {
+                    let (_, inside) = bus.closest(walker.pos);
+                    assert!(!inside, "walker entered rotated block at {:?}", walker.pos);
+                }
+            }
+            w.into_iter().map(|x| (x.pos, x.vel)).collect::<Vec<_>>()
+        };
+        // Two consecutive runs reuse thread-local CrowdScratch and must match identically.
+        assert_eq!(run(), run());
+    }
 }

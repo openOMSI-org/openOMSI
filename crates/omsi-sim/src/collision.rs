@@ -1338,4 +1338,41 @@ mod ramp_tests {
         );
         assert!(w.hit(&bus).is_some());
     }
+
+    #[test]
+    fn rotated_obb_overlaps_contact_and_separation_stay_consistent() {
+        for &deg_a in &[0.0f64, 37.0, 90.0, 143.0, 225.0, 315.0] {
+            for &deg_b in &[0.0f64, 28.0, 112.0, 260.0] {
+                let a = Obb::from_box([2.5, 9.0, 3.0, 0.0, 0.0, 1.5], DVec3::ZERO, deg_a);
+                for &(dx, dy) in &[(0.8, 0.5), (2.2, 1.8), (6.5, 6.5)] {
+                    let b = Obb::from_box(
+                        [2.2, 6.0, 2.3, 0.0, 0.0, 1.35],
+                        DVec3::new(dx, dy, 0.0),
+                        deg_b,
+                    );
+                    let ov_ab = a.overlaps(&b);
+                    let ov_ba = b.overlaps(&a);
+                    assert_eq!(ov_ab, ov_ba, "asymmetric overlap for {deg_a}/{deg_b}");
+                    let sep_ab = a.separation(&b);
+                    let sep_ba = b.separation(&a);
+                    assert!((sep_ab - sep_ba).abs() < 1e-9);
+                    let c = a.contact(&b);
+                    assert_eq!(c.is_some(), sep_ab < 0.0, "contact vs separation mismatch");
+                    if let Some(c) = c {
+                        assert!(c.depth > 0.0);
+                        assert!((c.normal.length() - 1.0).abs() < 1e-9);
+                        assert!(c.point.is_finite());
+                        let moved = Obb {
+                            center: a.center + c.normal * (c.depth + 1e-3),
+                            ..a
+                        };
+                        assert!(
+                            !moved.overlaps(&b),
+                            "contact push did not clear overlap for {deg_a}/{deg_b}"
+                        );
+                    }
+                }
+            }
+        }
+    }
 }

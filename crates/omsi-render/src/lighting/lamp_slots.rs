@@ -433,4 +433,25 @@ mod tests {
         // a lamp aimed straight down has no way along the road
         assert!(group_spots(&mut spots[4..]).is_empty());
     }
+
+    #[test]
+    fn frustum_planes_match_direct_view_test_across_grid() {
+        let look = Mat4::look_to_rh(Vec3::new(3.0, -4.0, 2.0), Vec3::Y, Vec3::Z);
+        for vp in [
+            Mat4::perspective_rh(1.2, 1.5, 0.1, 120.0) * look,
+            Mat4::perspective_infinite_reverse_rh(1.2, 1.5, 0.1) * look,
+        ] {
+            let planes = FrustumPlanes::from_view_proj(&vp);
+            for ix in -4..=4 {
+                for iy in -2..=6 {
+                    for iz in -2..=2 {
+                        let c = Vec3::new(ix as f32 * 8.0, iy as f32 * 18.0, iz as f32 * 6.0);
+                        for r in [0.5f32, 3.5, 12.0] {
+                            assert_eq!(planes.contains_sphere(c, r), sphere_in_view(&vp, c, r));
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
