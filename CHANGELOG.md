@@ -24,8 +24,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **A map's own people stay in the picture**: with *High quality* character models, a map that brings figures
   of its own (its `humans.txt` names more than the ones that come with OMSI 2) shows them among the high quality
   ones, half of the people at most. The figures of OMSI 2 itself are still replaced, on every map.
+- **More things in people's hands**: a coffee, a can or a bottle that they drink from now and then, a book
+  or a newspaper that some read instead of looking at a phone (*Natural*), and headphones. One in ten has a
+  drink and one in fourteen wears headphones (*Passengers with luggage and mobility aids*), and everybody in a
+  multiplayer game sees the same.
 - **Arms that know what they hold** (*Natural*): who looks at a phone has one in the hand now, and some
-  talk into it, also walking. New are a hand at the chin, a hand through the hair and the hands on a
+  talk into it, also walking. The phones are of several colours and show a chat, a map, a video,
+  pictures or the news. New are a hand at the chin, a hand through the hair and the hands on a
   backpack's straps; a backpack on the lap is held. Whoever has a bag, a cane or an umbrella in one hand no
   longer crosses the arms through it. Standing riders hold on to the back of the seat beside them, if there
   is one in reach.

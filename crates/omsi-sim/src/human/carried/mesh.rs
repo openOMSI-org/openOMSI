@@ -57,7 +57,8 @@ impl Shape {
                     c + rot * q
                 };
                 let nn = rot * n;
-                let k = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+                // (seen from outside, the corners go the same way round on every side)
+                let k = [(-1.0, -sign), (1.0, -sign), (1.0, sign), (-1.0, sign)]
                     .map(|(a, b)| self.vertex(corner(a, b), nn));
                 self.tri(slot, k[0], k[1], k[2]);
                 self.tri(slot, k[0], k[2], k[3]);
@@ -134,6 +135,23 @@ impl Shape {
             let k = base + 2 * i;
             self.tri(slot, k, k + 2, k + 3);
             self.tri(slot, k, k + 3, k + 1);
+        }
+    }
+
+    /// All of it higher by `dz` (m).
+    pub(super) fn lift(&mut self, dz: f32) {
+        self.pos.iter_mut().for_each(|p| p.z += dz);
+    }
+
+    /// Another shape, moved and turned by `by`.
+    pub(super) fn add(&mut self, other: Shape, by: &Affine3A) {
+        let base = self.pos.len() as u32;
+        self.pos
+            .extend(other.pos.iter().map(|p| by.transform_point3(*p)));
+        self.nrm
+            .extend(other.nrm.iter().map(|n| by.transform_vector3(*n)));
+        for (list, more) in self.idx.iter_mut().zip(other.idx) {
+            list.extend(more.iter().map(|i| i + base));
         }
     }
 

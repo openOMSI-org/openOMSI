@@ -623,7 +623,7 @@ impl Pose {
         let mid = (posed.hip[0] + posed.hip[1]) * 0.5;
         // (a phone at the ear, the elbow down and a little ahead)
         let ear = (
-            sh_at + Vec3::new(-s * 0.055, 0.075, 0.12) * sc,
+            sh_at + Vec3::new(-s * 0.035, 0.075, 0.12) * sc,
             Vec3::new(s * 0.55, 0.35, -1.0),
         );
         let seated = |w: Seated| match w {

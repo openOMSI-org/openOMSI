@@ -133,7 +133,7 @@ pub(super) fn bones(
         };
         mid + (r.pelvis - (r.hip[0] + r.hip[1]) * 0.5) - Vec3::Z * floor_lift
     });
-    let (busy, pack) = carried::hands(p, st.worn.umbrella.held.in_hand(p));
+    let (busy, pack) = carried::hands(p, st.worn.in_hand(p));
     let rail = match (bus, p.place) {
         (Some(b), Place::Bus(_, at)) if hold > 0.0 => {
             rail_for(&ty.rig, busy, seat_backs(b, at, heading))
@@ -184,7 +184,7 @@ pub(super) fn bones(
     }
     // OMSI_TRACE_PAX records the deformed ankles rather than the untouched spawn markers.
     st.ankles = posed.ankle;
-    st.worn.phone.at = carried::phone::place(ty, pose, &posed.bones);
+    st.worn.look_at(p.id, ty, pose, &posed.bones);
     posed.bones
 }
 

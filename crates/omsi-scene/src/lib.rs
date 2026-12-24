@@ -39,6 +39,7 @@ pub mod memory_recovery;
 pub mod money;
 pub mod people_phones;
 pub mod people_props;
+pub mod people_things;
 pub mod people_umbrellas;
 pub mod plugin_cables;
 pub mod plugin_meshes;

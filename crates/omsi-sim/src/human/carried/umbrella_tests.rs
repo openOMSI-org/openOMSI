@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 const DT: f32 = 1.0 / 60.0;
 
-fn somebody() -> PersonFrame {
+pub(in crate::human::carried) fn somebody() -> PersonFrame {
     // (every test its own files: they run at the same time)
     static NO: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let no = NO.fetch_add(1, std::sync::atomic::Ordering::Relaxed);

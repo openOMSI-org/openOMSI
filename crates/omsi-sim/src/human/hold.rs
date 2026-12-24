@@ -120,6 +120,29 @@ pub fn hold_hand(rig: &Rig, bones: &mut [Affine3A; SLOTS], side: usize, target: 
     bones[HAND[side]] = joint_xf(rig.wrist[side], wr, hand);
 }
 
+/// The hand of `side` turned about its wrist: its fingers along `fingers`, its palm facing
+/// `palm` as near as that leaves it.
+pub fn turn_hand(rig: &Rig, bones: &mut [Affine3A; SLOTS], side: usize, fingers: Vec3, palm: Vec3) {
+    let frame = |fingers: Vec3, palm: Vec3| {
+        let y = fingers.try_normalize()?;
+        let z = (palm - y * y.dot(palm)).try_normalize()?;
+        Some(glam::Mat3::from_cols(y.cross(z), y, z))
+    };
+    let hand = bones[HAND[side]];
+    // (the rest hand goes on from the forearm, its palm down)
+    let now = frame(
+        hand.transform_vector3(rig.wrist[side] - rig.elbow[side]),
+        hand.transform_vector3(-Vec3::Z),
+    );
+    let (Some(now), Some(to)) = (now, frame(fingers, palm)) else {
+        return;
+    };
+    let turn = Quat::from_mat3(&(to * now.transpose())).normalize();
+    if turn.is_finite() {
+        bones[HAND[side]] = about(wrist_at(rig, bones, side), turn) * hand;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -170,6 +193,22 @@ mod tests {
                 // (the elbow below the shoulder and the hand, not up in the air)
                 assert!(el.z < sh.z);
             }
+        }
+    }
+
+    #[test]
+    fn a_hand_turns_about_its_wrist() {
+        let r = rig();
+        for side in 0..2 {
+            let mut bones = [Affine3A::from_rotation_z(0.7); SLOTS];
+            let wrist = wrist_at(&r, &bones, side);
+            let (fingers, palm) = (Vec3::new(0.3, 0.9, 0.1).normalize(), Vec3::X);
+            turn_hand(&r, &mut bones, side, fingers, palm);
+            assert!(wrist_at(&r, &bones, side).distance(wrist) < 1e-4);
+            let hand = bones[HAND[side]];
+            let along = hand.transform_vector3(r.wrist[side] - r.elbow[side]);
+            assert!(along.normalize().dot(fingers) > 0.999);
+            assert!(hand.transform_vector3(-Vec3::Z).dot(palm) > 0.9);
         }
     }
 

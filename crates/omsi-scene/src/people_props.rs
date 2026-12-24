@@ -4,17 +4,21 @@
 //! variant for everybody, the variant chosen by the person's id, one instance per person
 //! and one per wheel, kept for the next person with the same variant when somebody goes.
 
-use glam::{Mat4, Vec3};
+use glam::{Affine3A, Mat4, Vec3};
 use omsi_render::{AlphaMode, MaterialId, MeshId, Renderer, Scene};
+use omsi_sim::human::carried::things::Heads;
 use omsi_sim::human::carried::{
     self, Backs, PIECES, Piece, mesh, mix, piece_on_floor, pieces, variant_index,
 };
+use omsi_sim::human::{HumanType, Pose, SLOTS};
 use omsi_sim::people::Carry;
 use omsi_sim::view_events::PersonFrame;
 
 use crate::people_phones::{Phone, Phones};
+use crate::people_things::{Shelf, Things};
 use crate::people_umbrellas::{Umbrella, Umbrellas};
-pub use carried::{back_of, in_wheelchair, needs_back, pose};
+pub use carried::{in_wheelchair, pose};
+use carried::{phone, things};
 
 /// A piece of somebody's: the instances of its body and of its wheels, each with its axle.
 struct Drawn {
@@ -48,6 +52,25 @@ pub struct Worn {
     shown: [bool; 2],
     pub umbrella: Umbrella,
     pub phone: Phone,
+    pub things: Things,
+}
+
+impl Worn {
+    /// The hand that has an umbrella or a drink in it.
+    pub fn in_hand(&self, p: &PersonFrame) -> Option<usize> {
+        let umbrella = self.umbrella.held.in_hand(p);
+        umbrella.or(self.things.held.in_hand())
+    }
+
+    /// The phone, the book or the newspaper that person `id` holds in the pose `body`.
+    pub fn look_at(&mut self, id: u32, ty: &HumanType, body: &Pose, bones: &[Affine3A; SLOTS]) {
+        let read = things::read(id, ty, body, bones);
+        self.things.held.read = read;
+        self.phone.out = match read {
+            Some(_) => None,
+            None => phone::place(ty, body, bones),
+        };
+    }
 }
 
 /// The pieces' meshes and materials, made when first needed, and the instances of people
@@ -63,10 +86,12 @@ pub struct Kit {
     /// Instances of people gone, by piece and variant: a spare is only handed to a
     /// person whose id picks that same variant.
     spare: [Vec<Vec<Drawn>>; PIECES],
-    /// Where the backs of the figures are (see `back_of`).
+    /// Where the backs of the figures are, and their heads (see `measure`).
     pub backs: Backs,
+    pub heads: Heads,
     umbrellas: Umbrellas,
     phones: Phones,
+    shelf: Shelf,
 }
 
 impl Default for Kit {
@@ -80,13 +105,28 @@ impl Default for Kit {
             trims: Vec::new(),
             spare: Default::default(),
             backs: Backs::default(),
+            heads: Heads::default(),
             umbrellas: Umbrellas::default(),
             phones: Phones::default(),
+            shelf: Shelf::default(),
         }
     }
 }
 
 impl Kit {
+    /// Measure the figure `ty` of person `p` where their things ask for it: once a figure.
+    pub fn measure(&mut self, p: &PersonFrame, ty: &HumanType) {
+        let key = ty as *const HumanType as usize;
+        if carried::needs_back(p) {
+            let back = || carried::back_of(ty);
+            self.backs.entry(key).or_insert_with(back);
+        }
+        if things::needs_head(p) {
+            let head = || things::head_of(ty);
+            self.heads.entry(key).or_insert_with(head);
+        }
+    }
+
     fn materials(&mut self, renderer: &Renderer, scene: &mut Scene) {
         if !self.colours.is_empty() {
             return;
@@ -167,6 +207,7 @@ impl Kit {
     pub fn give_back(&mut self, id: u32, worn: &mut Worn, hidden: &mut Vec<usize>) {
         self.umbrellas.give_back(id, &mut worn.umbrella, hidden);
         self.phones.give_back(&mut worn.phone, hidden);
+        self.shelf.give_back(&mut worn.things, hidden);
         self.put_down(worn, hidden);
     }
 
@@ -202,7 +243,9 @@ impl Kit {
             .place(renderer, scene, p, u, at, xf, interior, hidden);
         let drawn = (at, xf, interior);
         self.phones
-            .place(renderer, scene, &mut worn.phone, drawn, hidden);
+            .place(renderer, scene, p.id, &mut worn.phone, drawn, hidden);
+        self.shelf
+            .place(renderer, scene, p.id, &mut worn.things, drawn, hidden);
         if worn.carry != p.carry {
             self.put_down(worn, hidden);
             worn.carry = p.carry;

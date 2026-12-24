@@ -49,13 +49,14 @@ pub fn cloth(id: u32) -> usize {
     (mix(id, 5003) % CLOTHS.len() as u64) as usize
 }
 
-/// Whether person `id` with `carry` owns an umbrella: half of those with a hand for it.
+/// Whether person `id` with `carry` owns an umbrella: half of those with a hand for it (and
+/// no drink in it).
 pub fn owns(id: u32, carry: Carry) -> bool {
     let free = matches!(
         carry,
         Carry::None | Carry::Handbag | Carry::ShoppingBag | Carry::Backpack | Carry::Briefcase
     );
-    free && mix(id, 977) % 100 < 52
+    free && mix(id, 977) % 100 < 52 && super::things::drink(id, carry).is_none()
 }
 
 /// The hand it is held in: the one without the bag, else the left more often - the right is
@@ -306,4 +307,4 @@ pub fn canopy_mesh() -> MeshData {
 
 #[cfg(test)]
 #[path = "umbrella_tests.rs"]
-mod tests;
+pub(super) mod tests;

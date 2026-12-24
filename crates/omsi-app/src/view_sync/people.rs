@@ -29,6 +29,7 @@ mod animation;
 mod avatars;
 pub(crate) use avatars::{set_hour, speak};
 use omsi_scene::people_props as belongings;
+use omsi_sim::human::carried::things;
 
 /// About how long one person's pose and skinning takes (s), and the work worth a helper
 /// of the pool (see `omsi_cfg::par`).
@@ -1053,15 +1054,10 @@ impl PeopleView {
             .zip(&due)
             .filter(|(_, go)| **go)
         {
-            if belongings::needs_back(p) {
-                let ty = st.avatar.as_ref().unwrap_or(&p.ty);
-                self.kit
-                    .backs
-                    .entry(Arc::as_ptr(ty) as usize)
-                    .or_insert_with(|| belongings::back_of(ty));
-            }
+            self.kit.measure(p, st.avatar.as_ref().unwrap_or(&p.ty));
         }
-        let backs = &self.kit.backs;
+        let (backs, heads) = (&self.kit.backs, &self.kit.heads);
+        let carries = frame.umbrellas.is_some();
         let hour = avatars::hour();
         let frame_no = self.sync_frame;
         let pose_one = |(p, st): &mut (&PersonFrame, &mut PersonView)| {
@@ -1078,6 +1074,8 @@ impl PeopleView {
             apply_optional_bus_visual(p, st, &ty, &mut bones, enhanced, camera, dt);
             belongings::pose(p, &ty, &mut bones, &mut st.worn.pose, backs, dt);
             st.worn.umbrella.pose(p, &ty, &mut bones, dt);
+            let held = &mut st.worn.things.held;
+            things::pose(p, &ty, &mut bones, held, heads, carries, dt);
             let (near, face_now, face_was) =
                 update_avatar_face(p, st, &ty, camera, dt, hour, frame_no);
             let PersonView {
