@@ -4998,3 +4998,5 @@
 "Clutch dead zone": "离合器死区"
 "Combined pedals dead zone": "油刹合一踏板死区"
 "This axis's own dead zone; \"General\" follows the dead zone above": "此轴自身的死区；「通用设置」跟随上方的死区"
+"UDP port": "UDP 端口"
+"The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "opentrack「UDP over network」输出发送到的端口；另一个程序需要 4242 时再更改"

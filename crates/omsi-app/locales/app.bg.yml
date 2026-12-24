@@ -2010,3 +2010,5 @@
 "Clutch dead zone": "Мъртва зона на съединителя"
 "Combined pedals dead zone": "Обща мъртва зона на педалите"
 "This axis's own dead zone; \"General\" follows the dead zone above": "Собствена мъртва зона на тази ос; „Общи“ следва мъртвата зона по-горе"
+"UDP port": "UDP порт"
+"The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "Портът, към който изпраща изходът „UDP over network“ на opentrack; променете го, ако друга програма изисква 4242"

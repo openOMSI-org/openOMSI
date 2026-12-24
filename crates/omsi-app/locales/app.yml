@@ -10036,3 +10036,7 @@ _version: 2
   en: "Combined pedals dead zone"
 "This axis's own dead zone; \"General\" follows the dead zone above":
   en: "This axis's own dead zone; \"General\" follows the dead zone above"
+"UDP port":
+  en: "UDP port"
+"The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242":
+  en: "The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242"

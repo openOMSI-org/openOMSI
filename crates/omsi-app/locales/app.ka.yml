@@ -4966,3 +4966,5 @@
 "Clutch dead zone": "კვლაჭის მკვდარი ზონა"
 "Combined pedals dead zone": "გაზისა და მუხრუჭის ერთობლივი მკვდარი ზონა"
 "This axis's own dead zone; \"General\" follows the dead zone above": "ამ ღერძის საკუთარი მკვდარი ზონა; „ზოგადი“ ზემოთ მკვდარ ზონას მიჰყვება"
+"UDP port": "UDP პორტი"
+"The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "პორტი, რომელზეც opentrack-ის „UDP over network“ გამოსავალი იგზავნება; შეცვალეთ, თუ სხვა პროგრამას 4242 სჭირდება"

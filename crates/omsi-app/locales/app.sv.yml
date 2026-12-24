@@ -4414,3 +4414,5 @@
 "Clutch dead zone": "Dödzon för koppling"
 "Combined pedals dead zone": "Dödzon för kombinerade pedaler"
 "This axis's own dead zone; \"General\" follows the dead zone above": "Den här axelns egna dödzon; \"Allmänt\" följer dödzonen ovan"
+"UDP port": "UDP-port"
+"The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "Porten dit opentracks utdata \"UDP over network\" skickar; ändra den när ett annat program behöver 4242"

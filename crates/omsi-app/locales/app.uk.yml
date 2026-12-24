@@ -3917,3 +3917,5 @@
 "Clutch dead zone": "Мертва зона зчеплення"
 "Combined pedals dead zone": "Мертва зона спільних педалей"
 "This axis's own dead zone; \"General\" follows the dead zone above": "Власна мертва зона цієї осі; «Загальні» слідують за мертвою зоною вище"
+"UDP port": "UDP-порт"
+"The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "Порт, на який надсилає вивід opentrack «UDP over network»; змінюйте його, коли іншій програмі потрібен 4242"

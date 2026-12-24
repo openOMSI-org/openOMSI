@@ -3819,3 +3819,5 @@
 "Clutch dead zone": "क्लच डेड ज़ोन"
 "Combined pedals dead zone": "संयुक्त पेडल डेड ज़ोन"
 "This axis's own dead zone; \"General\" follows the dead zone above": "इस एक्सिस का अपना डेड ज़ोन; \"सामान्य\" ऊपर वाले डेड ज़ोन का पालन करता है"
+"UDP port": "UDP पोर्ट"
+"The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "वह पोर्ट जिस पर opentrack का \"UDP over network\" आउटपुट भेजता है; जब कोई दूसरा प्रोग्राम 4242 माँगे तब बदलें"

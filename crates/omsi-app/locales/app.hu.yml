@@ -3820,3 +3820,5 @@
 "Clutch dead zone": "Kuplung holtjáték"
 "Combined pedals dead zone": "Együttes pedál holtjáték"
 "This axis's own dead zone; \"General\" follows the dead zone above": "Ennek a tengelynek a saját holtjátéka; az „Általános” a fenti holtjátékot követi"
+"UDP port": "UDP-port"
+"The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "Az a port, amelyre az opentrack „UDP over network” kimenete küld; módosítsd, ha másik programnak a 4242 kell"

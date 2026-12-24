@@ -3832,3 +3832,5 @@
 "Clutch dead zone": "Debriyaj ölü bölgesi"
 "Combined pedals dead zone": "Birleşik pedal ölü bölgesi"
 "This axis's own dead zone; \"General\" follows the dead zone above": "Bu eksenin kendi ölü bölgesi; \"Genel\" yukarıdaki ölü bölgeyi izler"
+"UDP port": "UDP portu"
+"The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "opentrack'in \"UDP over network\" çıktısının gönderdiği port; başka bir program 4242'ye ihtiyaç duyduğunda değiştirin"

@@ -3528,3 +3528,5 @@
 "Clutch dead zone": "Zon mati klac"
 "Combined pedals dead zone": "Zon mati pedal gabungan"
 "This axis's own dead zone; \"General\" follows the dead zone above": "Zon mati milik paksi ini sendiri; \"Umum\" mengikut zon mati di atas"
+"UDP port": "Port UDP"
+"The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "Port yang dihantar oleh output \"UDP over network\" opentrack; tukar apabila program lain perlukan 4242"

@@ -4974,3 +4974,5 @@
 "Clutch dead zone": "Totzone Kupplung"
 "Combined pedals dead zone": "Totzone kombinierte Pedale"
 "This axis's own dead zone; \"General\" follows the dead zone above": "Eigene Totzone dieser Achse; „Allgemein“ folgt der Totzone oben"
+"UDP port": "UDP-Port"
+"The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "Der Port, an den die Ausgabe „UDP over network“ von opentrack sendet; ändern, wenn ein anderes Programm 4242 braucht"

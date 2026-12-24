@@ -3817,3 +3817,5 @@
 "Clutch dead zone": "Ажыратқыш өлі аймағы"
 "Combined pedals dead zone": "Бірігген педальдар өлі аймағы"
 "This axis's own dead zone; \"General\" follows the dead zone above": "Осы осьтің өз өлі аймағы; «Жалпы» жоғарыдағы өлі аймаққа ілеседі"
+"UDP port": "UDP порты"
+"The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "opentrack «UDP over network» шығысы жіберетін порт; басқа бағдарламаға 4242 керек болса, өзгертіңіз"

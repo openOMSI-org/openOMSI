@@ -681,6 +681,27 @@ pub(super) static SETTINGS: &[Setting] = &[
     word("units", "metric", units),
     // a Tobii eye tracker read natively, beside opentrack (the game's menu switches these)
     word("head_tracking_source", "auto", head_tracking_source),
+    own(
+        "head_tracking_port",
+        || json!("4242"),
+        |x| {
+            json!(
+                x.parse::<u16>()
+                    .ok()
+                    .filter(|p| *p > 0)
+                    .unwrap_or(4242)
+                    .to_string()
+            )
+        },
+        |page| {
+            let port = page.get("head_tracking_port").and_then(|x| {
+                x.as_u64()
+                    .or_else(|| x.as_str().and_then(|s| s.trim().parse().ok()))
+            });
+            let port = port.filter(|p| (1..=65535).contains(p));
+            port.unwrap_or(4242).to_string()
+        },
+    ),
     switch("tobii_edges", false),
     own(
         "head_tracking_smoothing",

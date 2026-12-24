@@ -4966,3 +4966,5 @@
 "Clutch dead zone": "Mrtva zona kvačila"
 "Combined pedals dead zone": "Mrtva zona kombinovanih pedala"
 "This axis's own dead zone; \"General\" follows the dead zone above": "Sopstvena mrtva zona ove ose; „general” prati mrtvu zonu iznad"
+"UDP port": "UDP port"
+"The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "Port na koji opentrack šalje izlaz „UDP over network”; promenite ga kada drugom programu treba 4242"

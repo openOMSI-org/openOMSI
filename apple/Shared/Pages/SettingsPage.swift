@@ -365,7 +365,8 @@ struct SettingsPage: View {
                 SectionTitle("Head tracking").padding(.top, 8)
                 SettingToggle(label: "Head tracking (native TrackIR / OpenTrack)", key: "head_tracking")
                 if store.flag("head_tracking") {
-                    SettingSelect(label: "Head tracking with", key: "head_tracking_source", options: [("auto", "Automatic"), ("opentrack", "opentrack (UDP 4242)")], fallback: "auto")
+                    SettingSelect(label: "Head tracking with", key: "head_tracking_source", options: [("auto", "Automatic"), ("opentrack", "opentrack (UDP)")], fallback: "auto")
+                    SettingSelect(label: "UDP port", key: "head_tracking_port", options: ["4242", "4243", "4244", "4245", "5000", "5005", "5550", "5555"].map { ($0, $0) }, help: "The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242", fallback: "4242")
                 }
                 SectionTitle("Rotation").padding(.top, 8)
                 trackSlider("yaw", "Yaw sensitivity (left / right)")

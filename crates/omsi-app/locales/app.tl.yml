@@ -3527,3 +3527,5 @@
 "Clutch dead zone": "Dead zone ng clutch"
 "Combined pedals dead zone": "Dead zone ng pinagsamang pedal"
 "This axis's own dead zone; \"General\" follows the dead zone above": "Sariling dead zone ng axis na ito; sumusunod ang \"Pangkalahatan\" sa dead zone sa itaas"
+"UDP port": "UDP port"
+"The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "Ang port na pinadadalhan ng output na \"UDP over network\" ng opentrack; palitan kapag kailangan ng ibang programa ang 4242"

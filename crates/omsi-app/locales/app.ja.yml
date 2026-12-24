@@ -3872,3 +3872,5 @@
 "Clutch dead zone": "クラッチのデッドゾーン"
 "Combined pedals dead zone": "アクセルとブレーキ共用のデッドゾーン"
 "This axis's own dead zone; \"General\" follows the dead zone above": "この軸専用のデッドゾーン。「一般」は上のデッドゾーンに従います"
+"UDP port": "UDPポート"
+"The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "opentrackの「UDP over network」出力の送信先ポート。別のプログラムが4242を必要とする場合に変更します"

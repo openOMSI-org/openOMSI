@@ -4966,3 +4966,5 @@
 "Clutch dead zone": "Zona muerta del embrague"
 "Combined pedals dead zone": "Zona muerta de pedales combinados"
 "This axis's own dead zone; \"General\" follows the dead zone above": "Zona muerta propia de este eje; «General» sigue a la zona muerta de arriba"
+"UDP port": "Puerto UDP"
+"The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "Puerto al que envía la salida «UDP over network» de opentrack; cámbialo si otro programa necesita el 4242"

@@ -19,6 +19,10 @@ const TOUCH_DOOR_OPTIONS: [(&str, &str); 2] = [
     ("direct", "Direct OMSI triggers"),
 ];
 
+const HEAD_TRACKING_PORTS: [&str; 8] = [
+    "4242", "4243", "4244", "4245", "5000", "5005", "5550", "5555",
+];
+
 const AUTOSAVE_OPTIONS: [(&str, &str); 6] = [
     ("off", "Off"),
     ("1", "Every minute"),
@@ -243,8 +247,9 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
         "head_tracking_source" => vec![
             ("auto", "Automatic"),
             ("tobii", "Tobii eye tracker"),
-            ("opentrack", "opentrack (UDP 4242)"),
+            ("opentrack", "opentrack (UDP)"),
         ],
+        "head_tracking_port" => HEAD_TRACKING_PORTS.iter().map(|p| (*p, *p)).collect(),
         "pax_voices" => vec![
             ("all", "Greetings and tickets"),
             ("tickets", "Only the ticket asked for"),
