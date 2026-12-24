@@ -3409,6 +3409,8 @@
 "Nothing has been installed since the launcher started.": "ยังไม่มีการติดตั้งอะไรตั้งแต่เปิดตัวเรียกใช้งาน"
 "Bus drivers differ in how long they queue for a stop": "คนขับรถเมล์รอคิวเข้าป้ายนานไม่เท่ากัน"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "คนขับแต่ละคนรอคิวเข้าป้ายที่แออัดได้นานเท่าที่ความอดทนมี แล้วเปิดประตูตรงที่รถจอดอยู่ รถที่ล่าช้าจะรอน้อยกว่า"
+"AI cars overtake a slow bus": "รถ AI แซงรถบัสที่วิ่งช้า"
+"On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "บนถนนที่มีหนึ่งช่องทางต่อทิศทาง รถที่อยู่หลังรถบัสที่วิ่งช้าจะแซงเมื่อฝั่งตรงข้ามว่างนานพอ ปิด: รถจะรอจนกว่ารถบัสจะจอด"
 "AI drives through cars parked in its lane": "AI ขับทะลุรถที่จอดอยู่ในเลนของตน"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "เหมือนใน OMSI 2: สำหรับแผนที่ที่มีรถจอดทิ้งไว้กลางถนนและไม่มีทางอ้อม หากปิด AI จะหยุดหลังรถคันนั้นแล้วขับอ้อมไป"
 "Delete this map?": "ลบแผนที่นี้หรือไม่?"
