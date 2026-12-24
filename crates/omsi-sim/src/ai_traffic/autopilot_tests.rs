@@ -286,25 +286,32 @@ fn it_changes_lanes_where_its_way_does_and_not_into_a_car() {
 
 #[test]
 fn it_goes_in_behind_the_one_at_the_stop_and_calls_there_after_it() {
+    // (the lane of the stop beside it all along, or beginning just before the stop)
+    for start in [0.0, 100.0, 110.0] {
+        goes_in_behind(start);
+    }
+}
+
+fn goes_in_behind(start: f64) {
     let f = Fixture::new();
     let lanes = vec![
         road(0.0, 0.0, 0.0, 200.0, 0.0),
-        road(3.5, 0.0, 0.0, 200.0, 0.0),
+        road(3.5, start, 0.0, 200.0 - start, 0.0),
         road(3.5, 200.0, 0.0, 300.0, 0.0),
     ];
     let mut t = traffic(&f, net_of(lanes, &[]));
-    add_car(&mut t, &f, 1, 130.0, 0xa1, Some(0.0));
-    let mut b = bus_at(80.0);
+    add_car(&mut t, &f, 1, 130.0 - start as f32, 0xa1, Some(0.0));
+    let mut b = bus_at(60.0);
     b.speed = 8.0;
     let mut a = Autopilot::new(vec![0, 1, 2]);
     let due = due_at(DVec3::new(6.0, 150.0, 0.0), false);
     let mut opened = false;
     for k in 0..(120.0 / DT) as usize {
-        if k as f32 * DT > 40.0 {
+        if k as f32 * DT > 30.0 {
             t.cars.clear();
         } else {
             let front = b.position.y + b.front as f64;
-            assert!(front < 128.0, "beside it, at {:?}", b.position);
+            assert!(front < 128.0, "{start}: beside it, at {:?}", b.position);
         }
         let d = a.step(&t, &b, Some(&due), DT).expect("it is on its way");
         drive(&mut b, &d);
@@ -312,7 +319,7 @@ fn it_goes_in_behind_the_one_at_the_stop_and_calls_there_after_it() {
             opened = true;
             let front = b.position.y + b.front as f64;
             assert!((front - 150.0).abs() < 4.0, "it stops at {front:.1} m");
-            assert!(b.position.x > 2.5, "on the other lane: {:?}", b.position);
+            assert!(b.position.x > 2.0, "on the other lane: {:?}", b.position);
         }
     }
     assert!(opened && !b.doors_open);

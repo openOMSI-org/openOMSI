@@ -44,6 +44,8 @@ const NO_DOORS: f32 = 45.0;
 /// Seconds it stands beside the lane of its stop, waiting for a gap, before it calls there
 /// from where it is.
 const NO_GAP: f32 = 40.0;
+/// From this far before a lane change it keeps behind who is on the other lane (m).
+const BEFORE: f32 = 60.0;
 /// How far round it goes to be on its way again after a lane change it missed (m).
 const ROUND: f32 = 250.0;
 /// Seconds it stands where the lanes it knows of end before it hands the bus back.
@@ -234,14 +236,18 @@ impl Autopilot {
             self.phase = Phase::Driving;
         }
         let v = bus.speed.max(0.0);
-        let waits = way.waits.is_some() && v < 0.1;
-        self.waited = if waits { self.waited + dt } else { 0.0 };
+        // (its front is over before it is: until it is on the new lane it is not at a stop there)
+        let over = way.waits.is_some() || way.changes.iter().any(|c| c.from < 1.0);
+        if !over && way.behind.is_none() {
+            self.waited = 0.0;
+        } else if v < 0.1 {
+            self.waited += dt;
+        }
+        let patient = self.waited < NO_GAP;
         let stop = due
             .filter(|s| self.served != Some(s.call))
             .and_then(|s| self.stop_ahead(&t.net, s, &way.lanes, bus));
-        // (its platform is beside the lane it still waits to get onto)
-        let beside = way.waits.is_some() && self.waited < NO_GAP;
-        if stop.is_some_and(|gap| gap < 2.5) && v < 0.1 && !beside {
+        if stop.is_some_and(|gap| gap < 2.5) && v < 0.1 && !(over && patient) {
             self.phase = Phase::Open(0.0);
             self.no_doors = 0.0;
         }
@@ -256,7 +262,7 @@ impl Autopilot {
             // (and a second behind one that drives)
             target = target.min(slow_to(speed, gap - 3.0 - speed, FIRM));
         }
-        if let Some((gap, speed)) = way.behind {
+        if let Some((gap, speed)) = way.behind.filter(|_| patient) {
             target = target.min(slow_to(speed, gap - 3.0, FIRM));
         }
         if let Some((gap, _)) = way.waits {
@@ -320,15 +326,15 @@ impl Autopilot {
                     break;
                 }
                 let to = net.beside_s(last, l, at);
-                let taken = if from < 1.0 {
-                    beside(t, bus, last, l, to)
+                let taken = if from < BEFORE {
+                    beside(t, bus, last, l, to - from)
                 } else {
                     Beside::Free
                 };
-                if taken != Beside::Free {
-                    if let Beside::Behind(gap, speed) = taken {
-                        out.behind = Some((gap, speed));
-                    }
+                if let Beside::Behind(gap, speed) = taken {
+                    out.behind = Some((gap, speed));
+                }
+                if from < 1.0 && taken != Beside::Free {
                     let gap = net.route_change_wait_distance(last, l, at);
                     out.waits = Some((gap, side));
                     break;
@@ -534,7 +540,7 @@ fn beside(t: &TrafficSim, bus: &Bus, from: usize, to: usize, s: f32) -> Beside {
         if clear {
             continue;
         }
-        if ahead < -3.0 {
+        if ahead < -bus.front {
             return Beside::Taken;
         }
         let nearer = !matches!(out, Beside::Behind(gap, _) if gap < ahead);
