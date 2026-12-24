@@ -581,6 +581,7 @@ fn manual_snow_removal_works_without_procedural_rain_masks() {
         }],
         time: 0.0,
         mobile: Vec::new(),
+        mesh_cache: Vec::new(),
         snow_pane_cover: 1.0,
     };
     let pane = &wipers.snow_panes[0];
