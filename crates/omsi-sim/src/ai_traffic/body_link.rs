@@ -58,19 +58,19 @@ pub fn project(
     let way = state.way(net);
     let point = |d: f32| way.point(rot + d);
     // the nearest sample, then the nearest point of the pieces on either side of it
-    let n = ((WINDOW_BACK + WINDOW_AHEAD) / SAMPLE).round() as usize;
+    const N: usize = ((WINDOW_BACK + WINDOW_AHEAD) / SAMPLE) as usize;
+    let mut samples = [DVec3::ZERO; N + 1];
     let mut best = (f64::MAX, 0usize);
-    let samples: Vec<DVec3> = (0..=n)
-        .map(|k| point(-WINDOW_BACK + k as f32 * SAMPLE))
-        .collect();
-    for (k, p) in samples.iter().enumerate() {
+    for (k, slot) in samples.iter_mut().enumerate() {
+        let p = point(-WINDOW_BACK + k as f32 * SAMPLE);
+        *slot = p;
         let d = (p.truncate() - at).length_squared();
         if d < best.0 {
             best = (d, k);
         }
     }
     let k = best.1;
-    if k == 0 || k == n {
+    if k == 0 || k == N {
         // (at the window's end: the nearest point of the way lies beyond it)
         return None;
     }

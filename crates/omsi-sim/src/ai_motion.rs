@@ -649,33 +649,42 @@ impl AiBody {
         let origin = self.position.truncate();
         // the way's own height at each axle: the road the map says is there (where nothing
         // is drawn under a wheel, and what tells another level from this one)
-        let mut axle_z = vec![f64::NAN; self.axle_count];
-        if self.contact_z.len() != self.wheels.len() {
-            self.contact_z = vec![f64::NAN; self.wheels.len()];
+        let mut axle_z_buf = [f64::NAN; 8];
+        let mut axle_z_vec;
+        let axle_z: &mut [f64] = if self.axle_count <= axle_z_buf.len() {
+            &mut axle_z_buf[..self.axle_count]
+        } else {
+            axle_z_vec = vec![f64::NAN; self.axle_count];
+            &mut axle_z_vec
+        };
+        let nw = self.wheels.len();
+        if self.contact_z.len() != nw {
+            self.contact_z = vec![f64::NAN; nw];
         }
-        let mut contacts: Vec<(f32, f32, f64)> = Vec::with_capacity(self.wheels.len());
-        // per wheel: no face near its lane's height, and the face found deeper down
-        let mut hung: Vec<bool> = Vec::with_capacity(self.wheels.len());
-        let mut low: Vec<Option<f64>> = Vec::with_capacity(self.wheels.len());
+        let mut contacts_buf = [(0.0f32, 0.0f32, 0.0f64); 16];
+        let mut contacts_vec;
+        let contacts: &mut [(f32, f32, f64)] = if nw <= contacts_buf.len() {
+            &mut contacts_buf[..nw]
+        } else {
+            contacts_vec = vec![(0.0, 0.0, 0.0); nw];
+            &mut contacts_vec
+        };
+        let mut low_buf = [None::<f64>; 16];
+        let mut low_vec;
+        let low: &mut [Option<f64>] = if nw <= low_buf.len() {
+            &mut low_buf[..nw]
+        } else {
+            low_vec = vec![None; nw];
+            &mut low_vec
+        };
+        let mut all_hung = true;
+        let mut any_low = false;
         for (k, w) in self.wheels.iter().enumerate() {
             if axle_z[w.axle].is_nan() {
                 axle_z[w.axle] = way(w.long).z;
             }
             let path_z = axle_z[w.axle];
             let p = origin + right * w.lat as f64 + fwd * w.long as f64;
-            // What the wheel stands on, as Omsi.exe stands an AI car's wheels: its AI cars
-            // are bodies on the same wheel physics as the player's bus (0x7d5124 ->
-            // 0x7e2574), asking the ground under each wheel (0x7aec3c -> 0x7a0814): a ray
-            // from 3 m over the wheel (0x7c40c8 adds 3 to z) down into the terrain, the
-            // splines and the first mesh of the `[surface]` objects, and the highest face it
-            // meets is the ground. Each wheel on its own face: a car on a cambered road, a
-            // kerb or a junction plate tilted on a hill leans with it. (Kept to the lane's
-            // height, the least of an axle's wheels and only a few centimetres off that,
-            // every car stood up to 5 cm in the asphalt wherever the road was drawn higher
-            // than its lane or one wheel stood lower than the other, and one whose lane ran
-            // under the drawn road drove through it with only its roof showing.) The ray
-            // starts over the wheel's last contact, or over the lane where it has none yet.
-            // Without the world's faces, the plain height sampler.
             let last = self.contact_z[k];
             let from = if last.is_finite() && (last - path_z).abs() < AI_RAY_UP {
                 last.max(path_z)
@@ -697,17 +706,16 @@ impl AiBody {
                     None,
                 ),
             };
-            low.push(deeper);
-            contacts.push((w.lat, w.long, drawn.unwrap_or(path_z)));
-            hung.push(drawn.is_none());
+            low[k] = deeper;
+            contacts[k] = (w.lat, w.long, drawn.unwrap_or(path_z));
+            all_hung &= drawn.is_none();
+            any_low |= deeper.is_some();
         }
         // A wheel hangs over a drop on its spring while the others carry the car; with no
         // wheel near its lane's height the car has nothing to hang from and comes down onto
-        // what is drawn under it, as Omsi.exe's wheel physics drops it. (Kept at the lane's
-        // height, a car whose junction's paths ran half a metre over the drawn road drove
-        // through the junction in the air, #876.)
-        if hung.iter().all(|h| *h) && low.iter().any(|l| l.is_some()) {
-            for (c, l) in contacts.iter_mut().zip(&low) {
+        // what is drawn under it, as Omsi.exe's wheel physics drops it.
+        if all_hung && any_low {
+            for (c, l) in contacts.iter_mut().zip(low.iter()) {
                 if let Some(z) = l {
                     c.2 = *z;
                 }
@@ -727,7 +735,7 @@ impl AiBody {
             )
         });
         let (mut sll, mut slh, mut stt, mut sth) = (0.0, 0.0, 0.0, 0.0);
-        for c in &contacts {
+        for c in contacts.iter() {
             let (dl, dt_, dh) = (c.1 as f64 - ml, c.0 as f64 - mt, c.2 - mh);
             sll += dl * dl;
             slh += dl * dh;
@@ -808,7 +816,7 @@ impl AiBody {
         self.pitch_deg = self.pitch.to_degrees();
         self.bank_deg = self.roll.to_degrees();
         let (tp, tr) = (self.pitch.tan(), self.roll.tan());
-        for (w, c) in self.wheels.iter().zip(&contacts) {
+        for (w, c) in self.wheels.iter().zip(contacts.iter()) {
             let body = self.z + (w.long * tp - w.lat * tr) as f64;
             if let Some(s) = self.suspension.get_mut(w.axle) {
                 s[w.side] = ((body - c.2) as f32).clamp(-0.15, 0.15);
