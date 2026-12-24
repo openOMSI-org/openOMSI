@@ -15,6 +15,8 @@ pub struct Peers {
     /// Players this bus has just had an accident with: touching them again is the same one.
     pub settled: Vec<u32>,
     pub(super) hits: Vec<(u32, DynamicImpact)>,
+    /// How long (s) this driver still answers for nothing: another player ran into the bus.
+    pub(super) blameless: f32,
 }
 
 pub fn peer_box(body: Obb, velocity: DVec2, mass: f32, player: u32) -> Obb {
@@ -42,6 +44,9 @@ pub struct Blow {
 /// The other bus is the striker from this part of the closing speed on; around a half (head
 /// on) both are.
 const STRIKER: f32 = 0.6;
+
+/// The jolt of a blow and what it throws the bus into are over after this time (s).
+const BLAMELESS: f32 = 2.0;
 
 /// The part of the closing `speed` that `o` brought, pushed along `push` by the hit.
 fn brought_by(o: &Obb, push: Vec2, speed: f32) -> f32 {
@@ -90,6 +95,18 @@ impl VehicleInstance {
             Some(_) => {}
             None => self.dynamic_impacts.push(impact),
         }
+    }
+
+    /// The other player's bus brought `brought` (0..1) of the closing speed of a crash.
+    pub fn run_into_by_player(&mut self, brought: f32) {
+        if brought > STRIKER {
+            self.peers.blameless = BLAMELESS;
+        }
+    }
+
+    /// Another player has just run into this bus: its driver loses no points for it.
+    pub fn blameless(&self) -> bool {
+        self.peers.blameless > 0.0
     }
 
     pub fn take_peer_hits(&mut self) -> Vec<(u32, DynamicImpact)> {

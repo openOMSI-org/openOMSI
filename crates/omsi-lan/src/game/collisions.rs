@@ -248,9 +248,14 @@ struct Bump {
 }
 
 impl Bump {
+    /// The part of the closing speed the struck bus brought.
+    fn own(&self) -> f32 {
+        (-self.before / self.speed).clamp(0.0, 1.0)
+    }
+
     /// What the striking and the struck bus take of the crash.
     fn tolls(&self) -> (f32, f32) {
-        let own = (-self.before / self.speed).clamp(0.0, 1.0);
+        let own = self.own();
         (crash_toll(own), crash_toll(1.0 - own))
     }
 
@@ -336,6 +341,7 @@ pub fn on_command(
     if pair.settled <= 0.0 {
         let (striker, struck) = bump.tolls();
         p.dented_by(bump.point, bump.push, bump.speed, energy * struck);
+        p.run_into_by_player(1.0 - bump.own());
         rv.vehicle
             .dented_by(bump.point, -bump.push, bump.speed, energy * striker);
         log::info!(

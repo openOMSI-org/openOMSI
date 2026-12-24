@@ -115,11 +115,14 @@ fn a_crash_harms_both_buses_once_and_throws_the_struck_one() {
     run(&mut a, &mut b, GRACE + 2.0);
     assert!(a.game.collisions.take_began() && !a.game.collisions.take_began());
     a.bus.set_speed(12.0);
-    let mut thrown = 0.0f32;
+    let (mut thrown, mut blameless) = (0.0f32, false);
     for _ in 0..90 {
         run(&mut a, &mut b, DT * 1.5);
         thrown = thrown.max(b.bus.physics.speed);
+        blameless |= b.bus.blameless();
+        assert!(!a.bus.blameless());
     }
+    assert!(blameless && !b.bus.blameless());
     assert_eq!((a.bus.crashes, b.bus.crashes), (1, 1));
     // (the one run into takes three times as much, in both games)
     for (striker, struck) in [(&a.bus, a.copy()), (b.copy(), &b.bus), (&a.bus, &b.bus)] {
@@ -148,6 +151,7 @@ fn two_that_meet_head_on_are_hurt_alike() {
     for _ in 0..120 {
         run(&mut a, &mut b, DT * 1.5);
         assert!(a.bus.physics.speed.abs().max(b.bus.physics.speed.abs()) < 8.5);
+        assert!(!a.bus.blameless() && !b.bus.blameless());
     }
     assert_eq!((a.bus.crashes, b.bus.crashes), (1, 1));
     let ratio = a.bus.last_impact / b.bus.last_impact;

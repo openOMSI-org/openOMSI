@@ -293,7 +293,7 @@ pub(crate) fn career_step(
     if tick {
         career.tick(dt, &p.vehicle, riders);
     }
-    if crash > 0.0 {
+    if crash > 0.0 && !p.vehicle.blameless() {
         career.crashed(crash, p.vehicle.physics.velocity_kmh() / 3.6);
     }
     crash

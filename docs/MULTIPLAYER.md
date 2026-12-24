@@ -251,7 +251,8 @@ To keep your bus to yourself, turn off **Share my bus with other players** (laun
 Players' buses pass through each other unless both players turn on *Settings → Interface →
 Collisions with other players* (in the launcher: *General → Online*). It is off at first. Two
 players who both have it on can crash into each other: both buses take the damage and the push of
-any other collision, and it counts in the personnel file. The bus that was run into is damaged more
+any other collision. Only the driver who ran into the other loses points for it, in the personnel
+file and the trip's report; two that meet head on both do. The bus that was run into is damaged more
 than the one that ran into it; two that meet head on are damaged alike. Players who leave it off are
 never hit.
 
