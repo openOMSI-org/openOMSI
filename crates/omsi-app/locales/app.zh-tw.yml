@@ -5041,3 +5041,7 @@
 "Date of birth": "出生日期"
 "Hired: {date}": "到職日期：{date}"
 "That is no date of birth": "這不是出生日期"
+"Live timetable prediction": "即時時刻表預測"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "依據目前車速、道路速限、紅綠燈與路況壅塞，每 5 秒（及重新規劃路線時）預測所有站點的預計到站時間，而非使用地圖內建時刻表"
+"Bus max speed limit": "巴士最高速限"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "即時時刻表預測中巴士可達到的最高車速（視車型與國家/地區而定）；預設 80 km/h"

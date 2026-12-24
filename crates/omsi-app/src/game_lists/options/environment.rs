@@ -358,3 +358,12 @@ fn set_graphics_brightness(app: &mut App, verb: &str, v: f32) -> Option<(&'stati
         _ => None,
     }
 }
+
+/// How far before the stop the approach announcement plays (#4033).
+pub(super) fn set_announce_approach(app: &mut App, v: f32) -> Option<(&'static str, String)> {
+    app.settings.announce_approach_m = v.clamp(0.0, 1000.0);
+    Some((
+        "announce_approach_m",
+        app.settings.announce_approach_m.to_string(),
+    ))
+}

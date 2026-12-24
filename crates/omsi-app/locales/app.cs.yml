@@ -3908,3 +3908,7 @@
 "Date of birth": "Datum narození"
 "Hired: {date}": "Nástup: {date}"
 "That is no date of birth": "To není datum narození"
+"Live timetable prediction": "Živá předpověď jízdního řádu"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Předpovídá očekávané časy příjezdu na všechny zastávky každých 5 s (a při přepočtu trasy) podle aktuální rychlosti, rychlostních limitů, semaforů a hustoty dopravy místo jízdního řádu mapy"
+"Bus max speed limit": "Maximální rychlost autobusu"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Maximální rychlost, které může autobus dosáhnout při živé předpovědi jízdního řádu (závisí na modelu autobusu a zemi); výchozí 80 km/h"

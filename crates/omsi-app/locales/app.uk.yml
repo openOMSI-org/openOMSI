@@ -3991,3 +3991,7 @@
 "Date of birth": "Дата народження"
 "Hired: {date}": "Дата прийняття: {date}"
 "That is no date of birth": "Це не дата народження"
+"Live timetable prediction": "Живий прогноз розкладу"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Прогнозує очікуваний час прибуття на всі зупинки кожні 5 с (і при зміні маршруту) за поточною швидкістю, обмеженнями швидкості, світлофорами та заторами замість розкладу карти"
+"Bus max speed limit": "Макс. обмеження швидкості автобуса"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Максимальна швидкість, яку автобус може розвивати в живому прогнозі розкладу (залежить від моделі автобуса та країни); за замовчуванням 80 км/год"

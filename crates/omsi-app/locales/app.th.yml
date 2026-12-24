@@ -3602,3 +3602,7 @@
 "Date of birth": "วันเกิด"
 "Hired: {date}": "เริ่มงาน: {date}"
 "That is no date of birth": "นั่นไม่ใช่วันเกิด"
+"Live timetable prediction": "คาดการณ์ตารางเดินรถแบบเรียลไทม์"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "คำนวณเวลาถึงที่คาดไว้สำหรับทุกป้ายทุก 5 วินาที (และเมื่อคำนวณเส้นทางใหม่) จากความเร็วปัจจุบัน ขีดจำกัดความเร็ว ไฟจราจร และสภาพการจราจรแทนตารางเวลาของแผนที่"
+"Bus max speed limit": "ความเร็วสูงสุดของรถโดยสาร"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "ความเร็วสูงสุดที่รถโดยสารสามารถทำความเร็วได้ในการคาดการณ์ตารางเดินรถ (ขึ้นอยู่กับรุ่นรถและประเทศ); ค่าเริ่มต้น 80 กม./ชม."

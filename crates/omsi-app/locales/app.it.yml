@@ -3911,3 +3911,7 @@
 "Date of birth": "Data di nascita"
 "Hired: {date}": "Assunzione: {date}"
 "That is no date of birth": "Questa non è una data di nascita"
+"Live timetable prediction": "Previsione orario in tempo reale"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Prevede gli orari di arrivo stimati per tutte le fermate ogni 5 s (e al ricalcolo del percorso) in base a velocità attuale, limiti di velocità, semafori e traffico invece che dall'orario della mappa"
+"Bus max speed limit": "Limite di velocità massima del bus"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Velocità massima che l'autobus può raggiungere nelle previsioni orario in tempo reale (dipende dal modello di bus e dal paese); predefinito 80 km/h"
