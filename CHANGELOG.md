@@ -353,6 +353,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Plugins: `red_light` is heard only when the bus drove past the red light**, not when the light
   was merely lost from sight, at a fork or as the bus swung out
   ([#5182](https://github.com/openOMSI-org/openOMSI/issues/5182)).
+- **Launcher: a repaint whose .cti file was edited is read again**: the list of repaints stayed as
+  it was until a file was added to the folder or taken from it
+  ([#4107](https://github.com/openOMSI-org/openOMSI/issues/4107)).
 - **The OMSI 2 folder chosen in setup.exe counts when its path has accents or Cyrillic letters**;
   a folder noted by an older installer is read too.
 - **Updates**: releases from 0.3.60 on are checked against their signed list also when going back.
