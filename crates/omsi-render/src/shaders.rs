@@ -274,7 +274,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (168810, 892624170407216373)
+            (168959, 12431018401693887854)
         );
     }
 
@@ -480,6 +480,8 @@ mod tests {
     /// And the ambient occlusion read twice, not four times.
     /// And the ground's grain hashed without integer multiplications.
     /// And the PANE override in the Enhanced picture too.
+    /// And a low sun's glint kept off dry roads.
+    /// And scenery matt whatever its specular power.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -491,7 +493,7 @@ mod tests {
         assert_eq!((scene.len(), fnv1a(&scene)), (199358, 5936593373501825472));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (168810, 892624170407216373)
+            (168959, 12431018401693887854)
         );
     }
 
