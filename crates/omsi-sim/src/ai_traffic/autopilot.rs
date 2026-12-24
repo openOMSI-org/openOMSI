@@ -46,6 +46,9 @@ const NO_DOORS: f32 = 45.0;
 /// Seconds it stands beside the lane of its stop, waiting for a gap, before it calls there
 /// from where it is.
 const NO_GAP: f32 = 40.0;
+/// The same with nobody in the way: it came to the stop before it was over on its lane, and
+/// standing there it does not get over either.
+const NO_ROOM: f32 = 2.0;
 /// From this far before a lane change it keeps behind who is on the other lane (m).
 const BEFORE: f32 = 60.0;
 /// This far beyond the ends of a lane it looks for others on it (m).
@@ -234,6 +237,8 @@ pub struct Autopilot {
     ended: f32,
     /// Seconds it has stood waiting for a gap.
     waited: f32,
+    /// Seconds it has stood short of its new lane with nobody in the way.
+    short: f32,
     last: Drive,
 }
 
@@ -248,6 +253,7 @@ impl Autopilot {
             no_doors: 0.0,
             ended: 0.0,
             waited: 0.0,
+            short: 0.0,
             last: Drive::default(),
         }
     }
@@ -305,7 +311,10 @@ impl Autopilot {
         } else if v < 0.1 {
             self.waited += dt;
         }
-        let patient = self.waited < NO_GAP;
+        let held = way.waits.is_some() || way.behind.is_some();
+        let stands_short = over && !held && v < 0.1;
+        self.short = if stands_short { self.short + dt } else { 0.0 };
+        let patient = self.waited < NO_GAP && self.short < NO_ROOM;
         let stop = due
             .filter(|s| self.served != Some(s.call))
             .and_then(|s| self.stop_ahead(&t.net, s, &way.lanes, bus));

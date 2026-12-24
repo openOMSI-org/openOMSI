@@ -365,6 +365,33 @@ fn it_does_not_turn_towards_who_stands_beside_it() {
     assert!(got.y > 250.0, "it only got to {got:?}");
 }
 
+/// At the stop, but not yet over on its lane, with nobody in the way: standing it does not
+/// get there, so it opens the doors soon and does not wait for a gap.
+#[test]
+fn it_does_not_wait_for_a_gap_with_nobody_there() {
+    let f = Fixture::new();
+    let lanes = vec![
+        road(0.0, 0.0, 0.0, 200.0, 0.0),
+        road(3.5, 0.0, 0.0, 200.0, 0.0),
+        road(3.5, 200.0, 0.0, 300.0, 0.0),
+    ];
+    let t = traffic(&f, net_of(lanes, &[]));
+    let due = due_at(DVec3::new(6.0, 102.0, 0.0), false);
+    let mut b = bus_at(95.0);
+    let mut a = Autopilot::new(vec![0, 1, 2]);
+    let mut opened = None;
+    for k in 0..(60.0 / DT) as usize {
+        let d = a.step(&t, &b, Some(&due), DT).expect("it is on its way");
+        drive(&mut b, &d);
+        if b.doors_open && opened.is_none() {
+            opened = Some(k as f32 * DT);
+        }
+    }
+    let opened = opened.expect("the doors never opened");
+    assert!(opened < 15.0, "the doors opened after {opened:.0} s");
+    assert!(b.position.y > 150.0, "it is still at {:?}", b.position);
+}
+
 #[test]
 fn it_goes_on_after_a_lane_change_it_missed() {
     let f = Fixture::new();
