@@ -4551,8 +4551,6 @@
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Cada conductor espera a la cua d'una parada plena el que li duri la paciència i després obre les portes on és l'autobús; un autobús amb retard espera menys"
 "AI cars overtake a slow bus": "Els cotxes de la IA avancen un autobús lent"
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "En una carretera d'un carril per sentit, un cotxe darrere d'un autobús lent l'avança quan l'altre costat està lliure prou estona. Desactivat: espera que l'autobús s'aturi"
-"AI bus drivers greet you": "Els conductors d'autobús de la IA et saluden"
-"Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "Els conductors dels autobusos de línia que vénen de cara et saluden amb la mà quan us creueu; no ho fan tots"
 "AI drives through cars parked in its lane": "La IA passa a través dels cotxes aparcats al seu carril"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Com a OMSI 2: per a mapes amb cotxes deixats al mig de la calçada on no es poden esquivar. Desactivat, la IA s'atura darrere d'aquest cotxe i el rodeja"
 "Delete this map?": "Voleu suprimir aquest mapa?"

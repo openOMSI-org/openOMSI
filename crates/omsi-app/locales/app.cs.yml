@@ -3717,8 +3717,6 @@
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Každý řidič čeká ve frontě na plnou zastávku, dokud mu vydrží trpělivost, a pak otevře dveře tam, kde autobus stojí; zpožděný autobus čeká kratší dobu"
 "AI cars overtake a slow bus": "Auta AI předjíždějí pomalý autobus"
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "Na silnici s jedním pruhem v každém směru auto za pomalým autobusem autobus předjede, když je protější strana dost dlouho volná. Vypnuto: čeká, až autobus zastaví"
-"AI bus drivers greet you": "Řidiči AI autobusů vás zdraví"
-"Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "Řidiči protijedoucích linkových autobusů vás při míjení pozdraví zvednutou rukou; nedělá to každý řidič"
 "AI drives through cars parked in its lane": "AI projíždí auty zaparkovanými v jejím pruhu"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Jako v OMSI 2: pro mapy s auty ponechanými uprostřed silnice, kde je nelze objet. Vypnuto: AI zastaví za takovým autem a objede ho"
 "Delete this map?": "Smazat tuto mapu?"

@@ -4303,8 +4303,6 @@
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Varje förare väntar i kön till en full hållplats så länge tålamodet räcker och öppnar sedan dörrarna där bussen står; en försenad buss väntar kortare"
 "AI cars overtake a slow bus": "AI-bilar kör om en långsam buss"
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "På en väg med ett körfält i varje riktning kör en bil bakom en långsam buss om den när andra sidan är fri tillräckligt länge. Av: den väntar tills bussen stannar"
-"AI bus drivers greet you": "AI-bussförare hälsar på dig"
-"Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "Förare av mötande tidtabellsbussar lyfter handen när ni möts; alla förare gör det inte"
 "AI drives through cars parked in its lane": "AI kör igenom bilar som står parkerade i dess fil"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Som i OMSI 2: för kartor med bilar som står mitt i körbanan där det inte går att köra runt. Av: AI stannar bakom en sådan bil och kör runt den"
 "Delete this map?": "Ta bort den här kartan?"
