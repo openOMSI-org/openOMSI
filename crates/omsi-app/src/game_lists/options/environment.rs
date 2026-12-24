@@ -315,6 +315,47 @@ pub(super) fn set_connection_percent(app: &mut App, value: f32) -> Option<(&'sta
     ))
 }
 
+/// Live picture sliders; no renderer rebuild is needed.
+fn set_graphics_brightness(app: &mut App, verb: &str, v: f32) -> Option<(&'static str, String)> {
+    match verb {
+        "colour_grade" => {
+            app.settings.colour_grade = v.clamp(0.0, 1.0);
+            Some(("colour_grade", app.settings.colour_grade.to_string()))
+        }
+        "colour_saturation" => {
+            app.settings.colour_saturation = v.clamp(0.0, 2.0);
+            Some((
+                "colour_saturation",
+                app.settings.colour_saturation.to_string(),
+            ))
+        }
+        "colour_contrast" => {
+            app.settings.colour_contrast = v.clamp(0.5, 1.5);
+            Some(("colour_contrast", app.settings.colour_contrast.to_string()))
+        }
+        "tone_mapping" => {
+            app.settings.tone_mapping = v.clamp(0.0, 3.0).round();
+            Some(("tone_mapping", app.settings.tone_mapping.to_string()))
+        }
+        "brightness" => {
+            app.settings.brightness = v.clamp(0.0, 2.0);
+            Some(("brightness", app.settings.brightness.to_string()))
+        }
+        "road_glare" => {
+            app.settings.road_glare = v.clamp(0.0, 2.0);
+            Some(("road_glare", app.settings.road_glare.to_string()))
+        }
+        "traffic_headlights" => {
+            app.settings.traffic_headlights = v.clamp(0.0, 2.0);
+            Some((
+                "traffic_headlights",
+                app.settings.traffic_headlights.to_string(),
+            ))
+        }
+        _ => None,
+    }
+}
+
 /// How far before the stop the approach announcement plays (#4033).
 pub(super) fn set_announce_approach(app: &mut App, v: f32) -> Option<(&'static str, String)> {
     app.settings.announce_approach_m = v.clamp(0.0, 1000.0);
