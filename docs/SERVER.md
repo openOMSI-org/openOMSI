@@ -167,8 +167,18 @@ Admins change it while the server runs with `passengers <factor>`. Nobody alread
 | `web_port` | `27025` | TCP port of the web gateway: status, icon, WebSocket players, web panel. If it is taken, the server picks another and logs which. |
 | `max_players` | `16` | Player limit, 1 to 64. |
 | `tunnel` | `1` | Start a free Cloudflare quick tunnel in front of the web port and print its `https://….trycloudflare.com` address. The game downloads `cloudflared` if needed. If the address does not answer, the server prints a backup one (`https://p-….openomsi.net`), where the web panel does not work. |
+| `relay` | `0` | `1`: put the public address on [openOMSI's own relay](RELAY.md) instead of a quick tunnel; `host:port`: on a relay of your own that you trust ([below](#relay)). Needs `tunnel = 1`. |
 | `public_address` | empty | Where players reach the web port without the tunnel ([below](#public-address)). |
 | `gateway_proxy_header` | `x-forwarded-for` | How a reverse proxy on this machine names a WebSocket player's address: `x-forwarded-for` or `cf-connecting-ip` ([below](#behind-a-reverse-proxy)). |
+
+#### Relay
+
+With `relay = 1` players who cannot reach the server's ports come in through openOMSI's relay. It carries the game's UDP datagrams, so a lost one does not hold up the others, as it does in a quick tunnel.
+
+- The relay is in Barcelona. Far from there, the quick tunnel may be the shorter way.
+- Its places and its monthly traffic are limited. When it takes no session or does not answer, the server uses the quick tunnel.
+- The web panel does not work at the relay's address.
+- The address changes when the server starts again.
 
 #### Public address
 

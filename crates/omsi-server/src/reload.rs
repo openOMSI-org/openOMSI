@@ -104,6 +104,7 @@ pub fn restart_required(old: &ServerCfg, next: &ServerCfg) -> Vec<&'static str> 
         web_port,
         max_players,
         tunnel,
+        relay,
         public_address,
         radius,
         icon,
