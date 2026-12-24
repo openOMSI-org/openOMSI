@@ -4651,3 +4651,7 @@
 "Close openOMSI completely and start it again: it looks there only when it starts.": "Tanqueu openOMSI del tot i torneu-lo a obrir: només hi mira en iniciar-se."
 "The Files app cannot be opened on this phone. Choose another way.": "No es pot obrir l'app Fitxers en aquest telèfon. Trieu una altra manera."
 "Ways to copy OMSI 2 onto this device": "Maneres de copiar OMSI 2 en aquest dispositiu"
+"Live timetable prediction": "Predicció d'horari en directe"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Prediu les hores d'arribada previstes per a totes les parades cada 5 s (i en recalcular la ruta) segons la velocitat actual, els límits de velocitat, els semàfors i la congestió en lloc de l'horari del mapa"
+"Bus max speed limit": "Límit de velocitat màxima del bus"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Velocitat màxima que pot assolir l'autobús en les prediccions d'horari en directe (depèn del model de bus i del país); per defecte 80 km/h"

@@ -4964,3 +4964,7 @@
 "Close openOMSI completely and start it again: it looks there only when it starts.": "Schließe openOMSI vollständig und starte es neu: Es sieht dort nur beim Start nach."
 "The Files app cannot be opened on this phone. Choose another way.": "Die App Dateien lässt sich auf diesem Handy nicht öffnen. Wähle einen anderen Weg."
 "Ways to copy OMSI 2 onto this device": "Wege, OMSI 2 auf dieses Gerät zu kopieren"
+"Live timetable prediction": "Live-Fahrplanvorhersage"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Berechnet die erwarteten Ankunftszeiten für alle Haltestellen alle 5 s (und bei Neuberechnung der Route) aus aktueller Geschwindigkeit, Tempolimits, Ampeln und Staus statt aus dem Fahrplan der Karte"
+"Bus max speed limit": "Höchstgeschwindigkeit des Busses"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Höchstgeschwindigkeit, die der Bus in der Live-Fahrplanvorhersage erreichen kann (abhängig von Busmodell und Land); Standard 80 km/h"

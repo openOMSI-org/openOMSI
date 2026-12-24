@@ -4986,3 +4986,7 @@
 "Close openOMSI completely and start it again: it looks there only when it starts.": "Полностью закройте openOMSI и запустите снова: туда он смотрит только при запуске."
 "The Files app cannot be opened on this phone. Choose another way.": "На этом телефоне не удаётся открыть приложение «Файлы». Выберите другой способ."
 "Ways to copy OMSI 2 onto this device": "Способы скопировать OMSI 2 на это устройство"
+"Live timetable prediction": "Живой прогноз расписания"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Прогнозирует ожидаемое время прибытия на все остановки каждые 5 с (и при перестроении маршрута) по текущей скорости, ограничениям скорости, светофорам и пробкам вместо расписания карты"
+"Bus max speed limit": "Макс. ограничение скорости автобуса"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Максимальная скорость, которую автобус может развивать в живом прогнозе расписания (зависит от модели автобуса и страны); по умолчанию 80 км/ч"

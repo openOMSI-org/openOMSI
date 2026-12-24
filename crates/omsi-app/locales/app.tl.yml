@@ -3516,3 +3516,7 @@
 "Close openOMSI completely and start it again: it looks there only when it starts.": "Isara nang tuluyan ang openOMSI at buksan ulit: tumitingin lang ito roon sa pagsisimula."
 "The Files app cannot be opened on this phone. Choose another way.": "Hindi mabuksan ang Files app sa teleponong ito. Pumili ng ibang paraan."
 "Ways to copy OMSI 2 onto this device": "Mga paraan para kopyahin ang OMSI 2 sa device na ito"
+"Live timetable prediction": "Live na hula ng timetable"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Hinuhulaan ang inaasahang oras ng pagdating sa lahat ng hintuan bawat 5 s (at kapag nag-reroute) mula sa kasalukuyang bilis, speed limit ng daan, traffic light, at trapiko sa halip na timetable ng mapa"
+"Bus max speed limit": "Pinakamataas na bilis ng bus"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Pinakamataas na bilis na maaaring abutin ng bus sa live na hula ng timetable (depende sa modelo ng bus at bansa); default 80 km/h"
