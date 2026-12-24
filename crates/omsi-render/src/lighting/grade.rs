@@ -162,7 +162,7 @@ pub(crate) fn neutral_for_tests() -> NeutralGrade {
 
 /// The grade for the light of the moment.
 pub(crate) fn color_grade(l: &Lighting) -> ColorGrade {
-    if !grade_on() || NEUTRAL.load(std::sync::atomic::Ordering::Relaxed) {
+    if grade_strength(l) == 0.0 {
         return ColorGrade::NEUTRAL;
     }
     let alt = l
@@ -192,13 +192,32 @@ pub(crate) fn color_grade(l: &Lighting) -> ColorGrade {
     // own light), not towards blue
     let veil = (fog * 0.6 + rain * 0.25) * (0.4 + 0.6 * day);
     g.lift = g.lift * (1.0 - 0.5 * grey) + Vec3::splat(0.012 * veil);
-    g
+    let strength = grade_strength(l);
+    if strength == 1.0 {
+        g
+    } else {
+        ColorGrade::NEUTRAL.lerp(&g, strength)
+    }
+}
+
+pub(crate) fn grade_strength(l: &Lighting) -> f32 {
+    if !grade_on() || NEUTRAL.load(std::sync::atomic::Ordering::Relaxed) {
+        0.0
+    } else {
+        l.colour_grade.clamp(0.0, 1.0)
+    }
 }
 
 /// The tone curve's number for post.wgsl `tone_curve` (0 natural, 1 AgX, 2 PBR Neutral).
-pub(crate) fn tone_curve_choice() -> f32 {
+pub(crate) fn tone_curve_choice(setting: f32) -> f32 {
     if NEUTRAL.load(std::sync::atomic::Ordering::Relaxed) {
         return 0.0;
+    }
+    match setting.round() as i32 {
+        1 => return 0.0,
+        2 => return 1.0,
+        3 => return 2.0,
+        _ => {}
     }
     static C: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
     *C.get_or_init(
@@ -222,6 +241,16 @@ fn grade_on() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn zero_strength_disables_the_entire_automatic_grade() {
+        let lighting = Lighting {
+            colour_grade: 0.0,
+            ..Default::default()
+        };
+        assert_eq!(grade_strength(&lighting), 0.0);
+        assert_eq!(color_grade(&lighting), ColorGrade::NEUTRAL);
+    }
 
     #[test]
     fn white_balance_keeps_the_luminance() {
