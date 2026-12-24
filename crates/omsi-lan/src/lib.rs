@@ -31,6 +31,8 @@ pub mod remote_load;
 pub mod server_cfg;
 pub mod spawn;
 pub mod sync;
+#[cfg(test)]
+mod test_packs;
 
 use std::path::PathBuf;
 

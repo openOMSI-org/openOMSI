@@ -10,6 +10,9 @@ use std::sync::{
 };
 use unicode_normalization::UnicodeNormalization;
 
+mod vehicles;
+pub use vehicles::{mount_vehicle_packs, mount_vehicle_packs_with};
+
 static NEXT_DEPENDENCY_MOUNT: AtomicU64 = AtomicU64::new(1);
 static MAP_ALIASES: std::sync::RwLock<Vec<MapAliasScope>> = std::sync::RwLock::new(Vec::new());
 struct MapAliasScope {

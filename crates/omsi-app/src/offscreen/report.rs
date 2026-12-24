@@ -250,7 +250,11 @@ impl Offscreen<'_> {
                     st.mipmaps
                 );
             }
-            if let Some(dir) = omsi_cfg::flags::OMSI_DUMP_SCRIPTTEX.var() {
+            // (a display may show a picture of an encrypted pack)
+            if let Some(dir) = omsi_cfg::flags::OMSI_DUMP_SCRIPTTEX
+                .var()
+                .filter(|_| omsi_cfg::vfs::protected_reads() == 0)
+            {
                 dump_display_textures(&player.vehicle, Path::new(&dir));
             }
             log::info!(

@@ -525,6 +525,10 @@ fn bases() -> Vec<PathBuf> {
     if let Ok(r) = root() {
         v.push(r);
     }
+    // buses in publisher packs, after every plain folder, as the game mounts them
+    if let Some(c) = content_dir() {
+        v.extend(omsi_cfg::publisher::mount_vehicle_packs(&c, &v));
+    }
     v
 }
 
@@ -1665,6 +1669,10 @@ pub fn list_vehicles_progress(
                 subs.sort();
                 stamped.extend(subs);
             }
+        }
+        // (what a bus of an encrypted pack says is not written into the index)
+        if dirs.iter().any(|d| omsi_cfg::vfs::in_encrypted_pack(d)) {
+            return read_vehicle_folder(folder, dirs, lang).0;
         }
         index::cached(key, index::folder_stamp(&stamped), || {
             read_vehicle_folder(folder, dirs, lang)

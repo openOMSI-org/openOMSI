@@ -88,6 +88,8 @@ fn map_depot_source(map: &Path, name: &str) -> Option<PathBuf> {
         .flat_map(|d| omsi_cfg::vfs::read_dir_paths(d))
         .find(|p| is_hof(p) && hof_is_called(p, name))
         .or_else(|| omsi_vehicle::hof::depot_anywhere(name).map(|h| h.path))
+        // (a depot file of an encrypted pack is not copied out of it)
+        .filter(|p| !omsi_cfg::vfs::is_sealed(p))
 }
 
 fn copy_to_shared(content: &Path, file_name: &str, bytes: &[u8]) -> Result<Option<String>> {

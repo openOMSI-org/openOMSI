@@ -659,11 +659,32 @@ impl VerifiedPack {
         keys: &dyn KeyStore,
         fetch: &Fetch,
     ) -> Result<Self> {
+        let pack = Self::open_checked(root, trusted, keys, fetch)?;
+        pack.verify_once()?;
+        Ok(pack)
+    }
+
+    /// [`Self::open_unlocked`] without first reading every file of the pack. The manifest's
+    /// signature and the entitlement are checked here, and [`Self::read`] still authenticates
+    /// each asset in full before returning it: a missing or changed file fails that read. For
+    /// opening at start-up, where a scan of every installed pack would be felt.
+    pub fn open_on_read(
+        root: &Path,
+        trusted: &TrustedPublishers,
+        keys: &dyn KeyStore,
+    ) -> Result<Self> {
+        Self::open_checked(root, trusted, keys, &revocation::fetch_https())
+    }
+
+    fn open_checked(
+        root: &Path,
+        trusted: &TrustedPublishers,
+        keys: &dyn KeyStore,
+        fetch: &Fetch,
+    ) -> Result<Self> {
         let manifest = load_manifest(root, trusted)?;
         if manifest.key_id.is_none() {
-            let pack = Self::new(root, manifest, None)?;
-            pack.verify_once()?;
-            return Ok(pack);
+            return Self::new(root, manifest, None);
         }
         let unsigned_key = manifest.key_id.as_deref().unwrap_or_default();
         let scope = entitlement_scope(&manifest, unsigned_key)?;
@@ -679,9 +700,7 @@ impl VerifiedPack {
         }
         let content_key = Zeroizing::new(entitlement.content_key);
         drop(entitlement);
-        let pack = Self::new(root, manifest, Some(*content_key))?;
-        pack.verify_once()?;
-        Ok(pack)
+        Self::new(root, manifest, Some(*content_key))
     }
 
     fn new(root: &Path, manifest: Manifest, content_key: Option<[u8; 32]>) -> Result<Self> {

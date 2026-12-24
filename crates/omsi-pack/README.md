@@ -82,6 +82,10 @@ explicit distribution channel. After a purchase decision, the publisher makes an
 `--licence-id <id>` for a per-sale pack and refuses an ID that differs from the manifest's, so
 one buyer's licence can't be issued for another buyer's pack.
 
+`omsi-pack build` packs a folder through the same API. `open_on_read` opens a pack without reading
+every file first (signature, entitlement and revocation are checked; `read` authenticates each
+asset), which the game uses for the vehicle packs it mounts at start.
+
 The player imports the pack directory, verifies and unlocks an entitlement with `unlock`, and
 mounts it with `VerifiedPack::open_unlocked`. The latter re-verifies every chunk before returning;
 `VerifiedPack::read` releases one authenticated asset at a time. `VerifiedPack::open_for_authoring`

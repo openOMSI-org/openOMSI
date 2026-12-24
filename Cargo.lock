@@ -3835,6 +3835,7 @@ dependencies = [
  "omsi-model",
  "omsi-net",
  "omsi-o3d",
+ "omsi-pack",
  "omsi-script",
  "omsi-serverlist",
  "omsi-sim",

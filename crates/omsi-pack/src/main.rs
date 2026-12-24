@@ -17,6 +17,8 @@ use ring::{
 };
 use zeroize::Zeroizing;
 
+mod build_command;
+
 const PRIVATE_KEY_LIMIT: usize = 16 * 1024;
 const CONTENT_KEY_LENGTH: usize = 32;
 const ENTITLEMENT_LIMIT: usize = 64 * 1024;
@@ -44,6 +46,7 @@ fn run() -> Result<(), String> {
                 revocation.as_ref(),
             )
         }
+        Some("build") => build_command::build(&args[2..]),
         Some("revocation-key") if args.len() == 3 => revocation_key(Path::new(&args[2])),
         Some("unlock") if args.len() == 5 => unlock_pack(
             Path::new(&args[2]),
@@ -51,7 +54,7 @@ fn run() -> Result<(), String> {
             Path::new(&args[4]),
         ),
         Some("inspect") if args.len() == 4 => inspect_pack(Path::new(&args[2]), Path::new(&args[3])),
-        _ => Err("usage: omsi-pack keygen <signing.pk8> <Publishers.json> <publisher-id> | issue <pack.oopp> <signing.pk8> <pack-key.bin> <expires-unix> <entitlement.json> [--licence-id <id>] [--revocation-url <https-url> --revocation-key <hex> --revocation-id <id>] | revocation-key <list-key.jwk> | unlock <pack.oopp> <entitlement.json> <Publishers.json> | inspect <pack.oopp> <Publishers.json>".into()),
+        _ => Err("usage: omsi-pack keygen <signing.pk8> <Publishers.json> <publisher-id> | issue <pack.oopp> <signing.pk8> <pack-key.bin> <expires-unix> <entitlement.json> [--licence-id <id>] [--revocation-url <https-url> --revocation-key <hex> --revocation-id <id>] | revocation-key <list-key.jwk> | build <folder> <out.oopp> <signing.pk8> <publisher-id> <pack-id> <version> [--encrypt <pack-key.bin>] [--licence-id <id>] [--author <name>] | unlock <pack.oopp> <entitlement.json> <Publishers.json> | inspect <pack.oopp> <Publishers.json>".into()),
     }
 }
 

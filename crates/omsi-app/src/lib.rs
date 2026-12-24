@@ -545,6 +545,10 @@ pub(crate) fn prepare(mut args: Args, bare: bool) -> Result<Option<(Args, Option
         omsi_cfg::vfs::mount_dir_zips(&c.join("Archives"));
     }
     omsi_cfg::add_content_root(args.root.clone());
+    // vehicles in installed publisher packs: their own folders only, searched after all else
+    if let Some(c) = content_dir() {
+        omsi_cfg::publisher::mount_vehicle_packs(&c, &omsi_cfg::content_roots());
+    }
     if args.list_maps {
         for m in server::installed_maps() {
             println!("{m}");

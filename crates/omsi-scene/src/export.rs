@@ -17,12 +17,15 @@ struct Prim {
     name: String,
 }
 
-/// Write `out` from the vehicle as it stands now. `scheme` is the paint scheme index.
+/// Write `out` from the vehicle as it stands now. `scheme` is the paint scheme index, and
+/// `protected` what [`omsi_cfg::vfs::protected_reads`] said before the vehicle was loaded:
+/// nothing that took a file of an encrypted publisher pack is written.
 pub fn export_glb(
     root: &Path,
     vt: &VehicleType,
     vehicle: &VehicleInstance,
     scheme: Option<usize>,
+    protected: u64,
     out: &Path,
 ) -> Result<()> {
     let textures = omsi_texture::TextureCache::new();
@@ -325,6 +328,12 @@ pub fn export_glb(
     file.extend_from_slice(&(bin.len() as u32).to_le_bytes());
     file.extend_from_slice(&0x004E4942u32.to_le_bytes());
     file.extend_from_slice(&bin);
+    // (asked last, after every mesh, texture and configuration file has been read)
+    if omsi_cfg::vfs::protected_reads() != protected {
+        anyhow::bail!(
+            "this vehicle uses files of an encrypted publisher pack, so it cannot be exported"
+        );
+    }
     if let Some(d) = out.parent() {
         std::fs::create_dir_all(d).ok();
     }
@@ -346,3 +355,7 @@ fn bytemuck_cast2(v: &[[f32; 2]]) -> &[u8] {
 fn bytemuck_u32(v: &[u32]) -> &[u8] {
     unsafe { std::slice::from_raw_parts(v.as_ptr() as *const u8, v.len() * 4) }
 }
+
+#[cfg(test)]
+#[path = "export_tests.rs"]
+mod tests;

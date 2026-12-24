@@ -31,6 +31,7 @@ pub(crate) fn run_export(args: &Args, out: &PathBuf) -> Result<()> {
         .clone()
         .ok_or_else(|| anyhow!("--export-glb needs --bus"))?;
     let path = player_bus_path(&args.root, &bus)?;
+    let protected = omsi_cfg::vfs::protected_reads();
     let vt = Arc::new(omsi_sim::VehicleType::load(&args.root, &path)?);
     let scheme = paint_scheme(&vt, args.paint.as_deref());
     preview_weather();
@@ -43,7 +44,7 @@ pub(crate) fn run_export(args: &Args, out: &PathBuf) -> Result<()> {
     for _ in 0..3 {
         vehicle.update(1.0 / 30.0);
     }
-    export::export_glb(&args.root, &vt, &vehicle, scheme, out)
+    export::export_glb(&args.root, &vt, &vehicle, scheme, protected, out)
 }
 
 /// Does the vehicle's box overlap one of the loaded `[petrolstation]` or `[depot]` objects?

@@ -918,7 +918,10 @@ impl World {
                     let (w, h) = (st.def.width.max(1) as u32, st.def.height.max(1) as u32);
                     if let Some(rgba) = st.pending.take() {
                         // OMSI_DUMP_SCENERY_TEXT=<dir>: the pictures as drawn
-                        if let Some(dir) = omsi_cfg::flags::OMSI_DUMP_SCENERY_TEXT.os() {
+                        if let Some(dir) = omsi_cfg::flags::OMSI_DUMP_SCENERY_TEXT
+                            .os()
+                            .filter(|_| omsi_cfg::vfs::protected_reads() == 0)
+                        {
                             let path =
                                 std::path::Path::new(&dir).join(format!("text_{}.png", v.map_id));
                             log::info!(
