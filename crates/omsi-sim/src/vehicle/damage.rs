@@ -679,7 +679,8 @@ impl VehicleInstance {
     pub fn repair_damage(&mut self) {
         if let Some(i) = self.damage.smoke {
             if let Some(e) = self.particles.emitters.get_mut(i) {
-                e.def.freq = (PsValue::Const(0.0), PsValue::Const(0.0));
+                std::sync::Arc::make_mut(&mut e.def).freq =
+                    (PsValue::Const(0.0), PsValue::Const(0.0));
             }
         }
         self.damage = DamageState {
@@ -792,7 +793,7 @@ impl VehicleInstance {
         // grey wisps (oil on the hot exhaust) going to thick black smoke
         let burnt = burnt(h);
         let grey = 0.4 - 0.38 * burnt;
-        let def = &mut self.particles.emitters[index].def;
+        let def = std::sync::Arc::make_mut(&mut self.particles.emitters[index].def);
         def.freq = (PsValue::Const(freq), PsValue::Const(0.0));
         def.rgb = [
             (PsValue::Const(grey), PsValue::Const(0.0)),
@@ -982,6 +983,10 @@ impl VehicleInstance {
                 Some((i, self.glass_of(i, Some(point))?))
             })
             .collect::<Vec<_>>();
+        // a tempered pane mostly lets go of its frame a moment after it crumbles (one draw a
+        // blow: a pane's inner and outer faces are often two meshes and must fall together)
+        let falls = self.damage.rand() < 0.7;
+        let delay = 0.25 + 0.9 * self.damage.rand();
         for (i, glass) in nearby {
             self.glass_broken[i] = true;
             self.damage.panes += 1;
@@ -993,9 +998,7 @@ impl VehicleInstance {
                 glass,
                 seed,
             });
-            // a tempered pane mostly lets go of its frame a moment after it crumbles
-            if glass == Glass::Tempered && self.damage.rand() < 0.7 {
-                let delay = 0.25 + 0.9 * self.damage.rand();
+            if glass == Glass::Tempered && falls {
                 self.damage.falling.push((i, delay, point));
             }
         }

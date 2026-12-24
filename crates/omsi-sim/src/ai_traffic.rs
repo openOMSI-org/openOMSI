@@ -38,7 +38,7 @@ mod junction_tests;
 pub mod junctions;
 pub mod lateral;
 #[cfg(test)]
-mod lateral_tests;
+pub(crate) mod lateral_tests;
 pub mod laws;
 pub mod light_paths;
 pub mod lights;
@@ -208,6 +208,8 @@ pub struct TrafficSim {
     pub lights_only: bool,
     pub spawn_radius: f64,
     pub time: f32,
+    /// What `time` cannot hold of the seconds summed (see `omsi_cfg::add_seconds`).
+    time_rest: f64,
     /// Where the camera is (the window sets it before `sync`): far cars show their script
     /// textures as stand-ins.
     pub camera: Option<DVec3>,
@@ -436,6 +438,8 @@ pub struct TrafficSim {
     pub frame_alpha: f32,
     /// Every car's parts as they stood before the last step, by id (see `fixed_step`).
     pub poses: fixed_step::StepPoses,
+    /// Where a replay shows the cars, by id (#902); empty: where they stand.
+    pub replayed: HashMap<u64, Vec<fixed_step::PartPose>>,
     /// The lane changes the cars' ways require and those begun this step (see
     /// `lateral::ChangeClaim`).
     pub change_claims: Vec<lateral::ChangeClaim>,

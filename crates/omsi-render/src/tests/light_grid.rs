@@ -193,6 +193,80 @@ fn full_cell_eviction_keeps_classic_road_lights_ahead_of_map_lamps() {
     assert!(reds[..VANILLA_CELL_CAP - 1].iter().all(|&r| r == 0.2));
 }
 
+/// By day a headlamp's cells end where its light no longer shows; at night it keeps its range.
+/// What lies behind the lamp or past that range takes the shading without lamps.
+#[test]
+fn daylight_shortens_a_headlamps_reach() {
+    let lamp = PointLight {
+        position: DVec3::ZERO,
+        radius: 60.0,
+        color: [1.0; 3],
+        intensity: 600.0,
+        direction: Vec3::Y,
+        beam: 1.0,
+        mode: LightMode::Enhanced,
+        ..Default::default()
+    };
+    let reach = |exposure| crate::lighting::shown_radius(&lamp, exposure);
+    assert_eq!(reach(100.0), 60.0);
+    assert!(reach(0.1) < 15.0 && reach(0.1) > 5.0);
+    let street = PointLight { beam: 0.0, ..lamp };
+    assert_eq!(crate::lighting::shown_radius(&street, 0.1), 60.0);
+
+    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+    descriptor.backends = wgpu::Backends::NOOP;
+    descriptor.backend_options.noop = wgpu::NoopBackendOptions { enable: true };
+    let renderer = pollster::block_on(Renderer::new_with(
+        &wgpu::Instance::new(descriptor),
+        None,
+        Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+        RenderOptions::default(),
+    ))
+    .expect("noop renderer");
+    let mut scene = renderer.new_scene();
+    scene.lights = vec![lamp];
+    renderer.prepare_lights(&mut scene, &LightEye::at(Vec3::ZERO), true, false);
+    let reaches = |y, r| lamp_reaches(&scene, Vec3::new(0.0, y, 0.0), r, Lit::Scenery);
+    assert!(reaches(30.0, 1.0) && reaches(65.0, 6.0) && reaches(-2.0, 3.0));
+    assert!(!reaches(65.0, 4.0) && !reaches(-5.0, 3.0));
+    let at = |x, z, r| lamp_reaches(&scene, Vec3::new(x, 20.0, z), r, Lit::Scenery);
+    assert!(at(19.0, 0.0, 0.5) && at(-24.0, 0.0, 3.0) && !at(24.0, 0.0, 2.0));
+    assert!(at(0.0, 3.0, 3.0) && !at(0.0, 5.0, 3.0));
+}
+
+/// By day a headlamp that shines towards the camera lights the road alone, for its glints; one
+/// seen from behind lights what stands close in front of it, and vehicles further on. At night
+/// it lights all.
+#[test]
+fn daylight_drowns_a_headlamps_light() {
+    let lamp = PointLight {
+        position: DVec3::ZERO,
+        radius: 60.0,
+        color: [1.0; 3],
+        intensity: 300.0,
+        direction: Vec3::Y,
+        beam: 1.0,
+        mode: LightMode::Enhanced,
+        ..Default::default()
+    };
+    let draws = [
+        (10.0, Lit::Ground),
+        (38.0, Lit::Scenery),
+        (10.0, Lit::Road),
+        (-2.0, Lit::Vehicle),
+        (38.0, Lit::Vehicle),
+        (10.0, Lit::Scenery),
+    ];
+    let lit = |camera_y, exposure| {
+        let camera = Vec3::new(0.0, camera_y, 1.0);
+        let l = LampReach::new(&lamp, Vec3::ZERO, 40.0, camera, Some(exposure));
+        draws.map(|(y, on)| l.lights(Vec3::new(0.0, y, 0.0), 5.0, on))
+    };
+    assert_eq!(lit(-3.0, 2.0), [false, false, false, false, true, true]);
+    assert_eq!(lit(30.0, 2.0), [false, false, true, false, false, false]);
+    assert_eq!(lit(-3.0, 100.0), [true; 6]);
+}
+
 /// A street lamp of the classic picture alone was taken for a headlight stand-in: the bus's
 /// body kept it out of the cab, and it lit light-mapped roads a second time.
 #[test]

@@ -123,6 +123,7 @@ pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
         "temp" => app.session.weather.as_ref()?.temp.0,
         "wind_speed" => app.session.weather.as_ref()?.wind.1,
         "wind_dir" => app.session.weather.as_ref()?.wind.0.rem_euclid(360.0),
+        _ if verb.starts_with("veh_") => return super::bus_state::now(app, verb),
         _ => return environment::option_now_more(app, verb),
     })
 }
@@ -137,6 +138,9 @@ pub(super) fn option_set(
     if let Some(field) = verb.strip_prefix("vr_nav_") {
         app.vr_nav_set(field, v);
         return None; // Stored per bus, never in the desktop settings file.
+    }
+    if verb.starts_with("veh_") {
+        return super::bus_state::set(app, verb, v);
     }
     if verb.starts_with("tag_") {
         if !super::menu_pages::tag_axle_available(app) {
@@ -689,6 +693,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "exact_fare" => s.exact_fare,
         "pax_bad_driving" => s.pax_bad_driving,
         "pax_need_sign" => s.pax_need_sign,
+        "pax_make_way" => s.pax_make_way,
         "pax_stop_numbers_exact" => s.pax_stop_numbers_exact,
         "auto_announce" => s.auto_announce,
         "announce_arrival" => s.announce_arrival,
@@ -817,7 +822,7 @@ fn toggle_set_gameplay(
             app.settings.passenger_mass = on;
             Some(("passenger_mass", bit))
         }
-        "passenger_hailing" | "passenger_hailing_requests" | "pax_need_sign" => {
+        "passenger_hailing" | "passenger_hailing_requests" | "pax_need_sign" | "pax_make_way" => {
             toggle_set_passengers(app, id, on, bit)
         }
         "passenger_full_bus_reaction" => {

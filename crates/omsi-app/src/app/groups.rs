@@ -183,6 +183,8 @@ pub(crate) struct PerfState {
     pub(crate) under_limit: u8,
     /// Cumulative presentation wait at the previous frame, independent of OMSI_PROFILE.
     pub(crate) governor_wait_prev: f64,
+    /// The simulation's steps where V-sync paces the frames.
+    pub(crate) steady: crate::app_events::SteadySteps,
     /// OMSI_PROFILE: the first frame of play (the map loaded), which the warm-up counts from.
     pub(crate) play_started: Option<Instant>,
     /// OMSI_PROFILE: process CPU seconds, time and frame count once the start-up is over,
@@ -272,6 +274,7 @@ impl PerfState {
             governor_low: 0,
             under_limit: 0,
             governor_wait_prev: 0.0,
+            steady: Default::default(),
             play_started: None,
             cpu_mark: None,
             thread_cpu_mark: None,
@@ -351,6 +354,7 @@ pub(crate) struct ViewState {
     /// The idle head sway waiting where it is while the cursor is on a control
     /// (see `head_idle::Hold`).
     pub(crate) head_idle_hold: crate::head_idle::Hold,
+    pub(crate) eyes: crate::app_events::EyeBlend,
     /// OMSI's pedestrian ("ego") view: the free camera walking at eye height on whatever
     /// people stand on (`view_set_ego`, F11).
     pub(crate) ego: bool,
@@ -398,6 +402,8 @@ pub(crate) struct ViewState {
     pub(crate) orbit: f32,
     /// The cinematic camera, while it films the bus from the outside view.
     pub(crate) cinema: Option<crate::cinematic::Director>,
+    /// The recording of the drive, and the replay while it is shown (#902).
+    pub(crate) replay: crate::app_impl::replay::Replay,
 }
 
 /// What the player's hands and head do: the keys and buttons held, the cursor, mouse and
@@ -557,6 +563,8 @@ pub(crate) struct MenuState {
     pub(crate) online_weather: std::cell::OnceCell<Vec<(String, String)>>,
     /// (manufacturer, type) of each vehicle of `vehicle_list`, by its path.
     pub(crate) vehicle_meta: std::collections::HashMap<String, (String, String)>,
+    /// What is open in the list of the vehicles to place, and the line last chosen in it.
+    pub(crate) place_list: crate::game_lists::place_list::State,
     /// (description, standard paint's name) of each vehicle of `vehicle_list`, by its path.
     pub(crate) vehicle_about: std::collections::HashMap<String, (String, String)>,
     pub(crate) hud: Option<hud::Hud>,
@@ -638,6 +646,7 @@ pub(crate) struct MenuState {
     /// A binding chosen in the pause menu that is waiting for the next physical key:
     /// (true: [game], false: [vehicles], index in that section).
     pub(crate) key_capture: Option<(bool, usize)>,
+    pub(crate) key_ask: Option<crate::game_lists::key_page::KeyAsk>,
     pub(crate) ctrl_add_action: bool,
     /// Whether the game stood paused before the menu opened (closing it goes back to that).
     pub(crate) menu_prev_pause: bool,

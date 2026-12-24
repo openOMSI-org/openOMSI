@@ -31,10 +31,12 @@ pub(super) struct GiTargets {
     /// reaches the surface) and the surfaces they left (x view depth, zw normal).
     raw: wgpu::TextureView,
     meta: wgpu::TextureView,
-    /// The history and its surfaces (x view depth, y frames, zw normal), this frame's and last
-    /// frame's by turns.
+    /// The history and its surfaces (x view depth, y frames, zw normal), and its moments
+    /// (x luminance mean, y luminance 2nd moment, z mean hit distance, w variance), this
+    /// frame's and last frame's by turns.
     hist: [wgpu::TextureView; 2],
     histm: [wgpu::TextureView; 2],
+    moments: [wgpu::TextureView; 2],
     /// The a-trous passes' two textures by turns (the last leaves the result in `b`).
     a: wgpu::TextureView,
     b: wgpu::TextureView,
@@ -148,8 +150,8 @@ impl GiPipes {
             entries: &[
                 params,
                 texture_entry(2, wgpu::TextureSampleType::Depth),
-                texture_entry(5, unfilt),
-                texture_entry(6, unfilt),
+                texture_entry(5, filt),
+                texture_entry(6, filt),
                 texture_entry(7, unfilt),
                 texture_entry(8, unfilt),
                 storage_texture(9),
@@ -162,6 +164,15 @@ impl GiPipes {
                         has_dynamic_offset: true,
                         min_binding_size: wgpu::BufferSize::new(16),
                     },
+                    count: None,
+                },
+                texture_entry(12, unfilt),
+                storage_texture(13),
+                texture_entry(14, unfilt),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 15,
+                    visibility: wgpu::ShaderStages::COMPUTE,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                     count: None,
                 },
             ],
@@ -313,6 +324,7 @@ impl RayTracer {
                 mk("rt gi history surfaces", half),
                 mk("rt gi history surfaces", half),
             ],
+            moments: [mk("rt gi moments", half), mk("rt gi moments", half)],
             a: mk("rt gi filter", half),
             b: mk("rt gi filter", half),
             full: mk("rt gi", (w, h)),
@@ -341,12 +353,22 @@ impl Renderer {
         queries: Option<&wgpu::QuerySet>,
         timed: &mut Vec<&'static str>,
     ) {
+        let motion_tex = self
+            .temporal
+            .as_ref()
+            .and_then(|d| d.targets.as_ref())
+            .map(|t| t.motion_view.clone());
+        let fallback_motion = self.black_texture.view.clone();
         let (Some(rt), Some(ao)) = (self.rt.as_mut(), self.targets.ao.as_ref()) else {
             return;
         };
         if !rt.gi_on {
             return;
         }
+        let motion = motion_tex
+            .as_ref()
+            .filter(|_| rt.motion_on)
+            .unwrap_or(&fallback_motion);
         let (Some(g), Some(pipes)) = (rt.gi.as_mut(), rt.gi_pipes.as_ref()) else {
             return;
         };
@@ -363,8 +385,10 @@ impl Renderer {
                 rt.bind_gen,
                 vec![
                     depth.clone(),
+                    motion.clone(),
                     g.raw.clone(),
                     g.hist[0].clone(),
+                    g.moments[0].clone(),
                     g.full.clone(),
                 ],
             ),
@@ -442,8 +466,10 @@ impl Renderer {
                           cur: &wgpu::TextureView,
                           prev: &wgpu::TextureView,
                           prev_m: &wgpu::TextureView,
+                          prev_mom: &wgpu::TextureView,
                           out: &wgpu::TextureView,
-                          out_m: &wgpu::TextureView| {
+                          out_m: &wgpu::TextureView,
+                          out_mom: &wgpu::TextureView| {
                 let view = |binding, v| wgpu::BindGroupEntry {
                     binding,
                     resource: wgpu::BindingResource::TextureView(v),
@@ -471,20 +497,28 @@ impl Renderer {
                                 size: wgpu::BufferSize::new(16),
                             }),
                         },
+                        view(12, prev_mom),
+                        view(13, out_mom),
+                        view(14, motion),
+                        wgpu::BindGroupEntry {
+                            binding: 15,
+                            resource: wgpu::BindingResource::Sampler(&self.tone.lin_sampler),
+                        },
                     ],
                 })
             };
             let sp = &rt.spare[2];
             let per = |p: usize| {
                 let (h, hm, phm) = (&g.hist[p], &g.histm[p], &g.histm[1 - p]);
+                let (mom, pmom) = (&g.moments[p], &g.moments[1 - p]);
                 [
                     trace.clone(),
-                    dgroup(&g.meta, &g.raw, &g.hist[1 - p], phm, h, hm),
-                    dgroup(hm, h, &g.raw, phm, &g.a, sp),
-                    dgroup(hm, &g.a, &g.raw, phm, &g.b, sp),
-                    dgroup(hm, &g.b, &g.raw, phm, &g.a, sp),
-                    dgroup(hm, &g.a, &g.raw, phm, &g.b, sp),
-                    dgroup(hm, &g.b, &g.raw, phm, &g.full, sp),
+                    dgroup(&g.meta, &g.raw, &g.hist[1 - p], phm, pmom, h, hm, mom),
+                    dgroup(hm, h, &g.raw, phm, mom, &g.a, sp, sp),
+                    dgroup(hm, &g.a, &g.raw, phm, mom, &g.b, sp, sp),
+                    dgroup(hm, &g.b, &g.raw, phm, mom, &g.a, sp, sp),
+                    dgroup(hm, &g.a, &g.raw, phm, mom, &g.b, sp, sp),
+                    dgroup(hm, &g.b, &g.raw, phm, mom, &g.full, sp, sp),
                 ]
             };
             rt.gi_groups = Some((key, [per(0), per(1)]));

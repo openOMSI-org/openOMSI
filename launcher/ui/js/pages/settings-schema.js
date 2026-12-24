@@ -150,6 +150,7 @@ const graphics = {
         { type: 'select', key: 'puddles', label: 'Puddles', options: [['high', 'High'], ['low', 'Low'], ['off', 'Off']], when: (s) => !enhanced(s) && Number(s.reflections ?? 1) > 0.005 },
         { type: 'select', key: 'puddles', label: 'Real-Time Reflections', options: [['high', 'High'], ['low', 'Low'], ['off', 'Off']], when: (s) => enhanced(s) && (traced(s) || Number(s.reflections ?? 1) > 0.005) },
         { type: 'toggle', key: 'window_frost', label: 'Frosted windows', help: 'In freezing weather the bus\'s panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again' },
+        { type: 'toggle', key: 'rain_lights', label: 'Lights on in a downpour', help: "By day in a heavy rain some of the houses' windows are lit, as it gets dark enough to switch the light on" },
         { type: 'toggle', key: 'windy_trees', label: 'Windy trees' },
         { type: 'toggle', key: 'stars_twinkle', label: 'Twinkling stars', help: 'On clear dark nights the stars twinkle and now and then a shooting star crosses the sky (Enhanced graphics)' },
         { type: 'toggle', key: 'sun_glow', label: 'Sun glow', help: 'Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2', when: (s) => !enhanced(s) },
@@ -162,9 +163,9 @@ const graphics = {
     {
       title: 'Display',
       rows: [
-        { type: 'toggle', key: 'fullscreen', label: 'Fullscreen' },
+        { type: 'toggle', key: 'fullscreen', label: 'Fullscreen', when: (s, p) => !mobile(s, p) },
         { type: 'select', key: 'fullscreen_resolution', label: 'Fullscreen resolution', options: RESOLUTIONS, help: 'Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once', when: (s, p) => p === 'macos' },
-        { type: 'select', key: 'resolution', label: 'Window size', options: RESOLUTIONS },
+        { type: 'select', key: 'resolution', label: 'Window size', options: RESOLUTIONS, when: (s, p) => !mobile(s, p) },
         { type: 'toggle', key: 'hud_safe_area', label: '16:9 HUD safe area', help: 'Centre the interface in a 16:9 area in very wide windows; off: OMSI 2\'s interface, anchored to the window edges', when: (s, p) => !mobile(s, p) },
         { type: 'toggle', key: 'vsync', label: 'V-sync' },
         { type: 'toggle', key: 'sim_thread', label: 'Simulation on its own thread' },
@@ -186,7 +187,7 @@ const graphics = {
         { type: 'toggle', key: 'mirror_shadows', label: 'Shadows in the mirrors' },
         { type: 'toggle', key: 'mirror_particles', label: 'Smoke and spray in the mirrors' },
         { type: 'select', key: 'video_memory', label: 'Video memory', options: videoMemory, help: 'Everything the game keeps on the graphics card: textures, models and the picture itself. Automatic is nine tenths of the card.' },
-        { type: 'toggle', key: 'texture_vram_saver', label: 'Lower texture quality to save video memory', help: 'On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.' },
+        { type: 'toggle', key: 'texture_vram_saver', label: 'Lower texture quality to save video memory', help: 'On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures near you always keep their full quality; only those far away are made smaller when the card is full.' },
         { type: 'toggle', key: 'texture_compression', label: 'Compress textures on loading' },
         // (off: block formats decoded on loading, for a driver that mishandles them)
         { type: 'toggle', key: 'gpu_texture_compression', label: 'GPU texture compression (BC/ASTC/ETC2)' },
@@ -238,7 +239,7 @@ const driving = {
         // the wheel's own rotation, and how much of it is the bus's full lock (a real bus:
         // about two and a half turns)
         { type: 'slider', key: 'wheel_range', label: 'Wheel rotation', min: 180, max: 1800, step: 30, def: 900, format: deg, store: round },
-        { type: 'slider', key: 'wheel_lock', label: 'Full lock at', min: 0, max: 1800, step: 30, def: 0, format: (v) => (v < 45 ? t('OMSI') : deg(v)), store: (v) => (v < 45 ? 0 : Math.round(v)) },
+        { type: 'slider', key: 'wheel_lock', label: 'Full lock at', min: 0, max: 1800, step: 30, def: 0, format: (v) => (v < 1 ? t('OMSI') : v < 45 ? '1:1' : deg(v)), store: (v) => (v < 1 ? 0 : v < 45 ? 1 : Math.round(v)) },
         // how far the cab's own steering wheel model turns (0: as the bus's animation)
         { type: 'slider', key: 'cab_wheel_rotation', label: 'Cab wheel rotation', min: 0, max: 1800, step: 30, def: 0, format: (v) => (v < 90 ? t('Automatic') : deg(v)), store: (v) => (v < 90 ? 0 : Math.round(v)), help: "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation." },
         { type: 'slider', key: 'pedal_throttle', label: 'Throttle pedal strength', min: 0.5, max: 2, step: 0.05, def: 1, format: pedal, store: r2 },
@@ -299,6 +300,7 @@ const camera = {
         { type: 'toggle', key: 'driverview_smooth', label: 'Camera glides between viewpoints' },
         { type: 'toggle', key: 'hands_in_cab', label: "Driver's hands in the cab view" },
         { type: 'toggle', key: 'body_in_cab', label: "Driver's body in the cab view", help: "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head" },
+        { type: 'slider', key: 'cab_wheel_shake', label: "Cab wheel shake", help: "How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor", min: 0, max: 2, step: 0.1, def: 0, format: (v) => (v <= 0 ? t('Off') : pct(v)), store: r2 },
         { type: 'toggle', key: 'driver_like_omsi', label: 'Driver sits as in OMSI 2' },
         { type: 'toggle', key: 'alt_view', label: 'Right mouse button turns the view, Shift+right zooms (off: right zooms as in OMSI, the wheel button turns)' },
         { type: 'select', key: 'mirror_hud', label: 'Mirror panels on the screen', options: [['0', 'Off'], ['2', 'Left mirror'], ['1', 'Right mirror'], ['3', 'Left and right'], ['7', 'Left, right and front']] },
@@ -378,6 +380,8 @@ const sound = {
         vol('vol_radio', 'Radio', 1),
         vol('vol_ai', 'Traffic', 1),
         vol('vol_scenery', 'Surroundings', 1),
+        vol('vol_traction', 'Traction', 1),
+        { type: 'toggle', key: 'audio_surround', label: "5.1 sound (five speakers)", help: "On a 5.1 system each sound comes from the speakers where it is: a door from the side it opens on, the engine from behind the cab. Two speakers only: off" },
         { type: 'toggle', key: 'doppler', label: 'Doppler effect' },
         { type: 'toggle', key: 'ambient', label: 'Ambience (places, weather, nature, town)' },
         vol('vol_ambient', 'Ambience volume', 0.8),
@@ -438,6 +442,7 @@ const gameplay = {
         { type: 'toggle', key: 'exact_fare', label: 'Passengers pay the exact fare' },
         { type: 'toggle', key: 'pax_bad_driving', label: 'Passengers react to bad driving' },
         { type: 'toggle', key: 'pax_need_sign', label: 'Passengers board by the destination sign only', help: 'They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line\'s passengers while its sign is not set' },
+        { type: 'toggle', key: 'pax_make_way', label: 'Riders in the aisle make way', help: 'People standing in the bus step aside for those getting off, where there is room, and go back to their place' },
         { type: 'toggle', key: 'passenger_connections', label: 'Passenger connections between lines', help: 'Some passengers change to another line instead of ending their trip. Single player only' },
         { type: 'slider', key: 'passenger_transfer_percent', label: 'Connection chance', min: 0, max: 100, step: 5, def: 20, format: (v) => `${v}%`, when: (s) => !!s.passenger_connections },
         { type: 'toggle', key: 'passenger_mass', label: 'Passengers add weight to the bus', help: "A full bus pulls away, brakes and climbs like the heavier vehicle it is. Off: it drives the same, full or empty" },
@@ -448,6 +453,10 @@ const gameplay = {
         { type: 'toggle', key: 'pax_short_rides_stand', label: 'Short rides stand by a door', help: 'Passengers with no set stop who ride only a few kilometres take a free standing place near an exit rather than a seat' },
         { type: 'toggle', key: 'ibis_auto_stop', label: 'IBIS stop follows the duty' },
         { type: 'toggle', key: 'auto_announce', label: 'Arrival announcements at the stop', help: 'On depot files that keep two recordings per stop (the Chinese maps), the arrival one is played as the bus reaches the stop: the IBIS\'s next stop key, pressed as the driver would' },
+        { type: 'toggle', key: 'announce_arrival', label: "…the arrival recording at the stop", help: "The \"… arrived\" half of each stop, pressed as the bus stands at it; off leaves the stops to their scripts", when: (s) => !!s.auto_announce },
+        { type: 'toggle', key: 'announce_departure', label: "…the departure recording when pulling out", help: "The \"next stop is …\" half, which the bus's own scripts play; off stops the game making up for a script that does not step its counter", when: (s) => !!s.auto_announce },
+        { type: 'toggle', key: 'announce_approach', label: "…the next stop on the way in", help: "A city that announces before the stop rather than when pulling out: the next stop's recording is played a distance before it, once a stop", when: (s) => !!s.auto_announce },
+        { type: 'slider', key: 'announce_approach_m', label: "Approach distance", help: "How far before the stop the approach announcement plays; two stops closer together than twice this announce halfway between them", min: 20, max: 500, step: 10, def: 120, format: (v) => `${v} m`, store: round, when: (s) => !!s.auto_announce && !!s.announce_approach },
         { type: 'slider', key: 'pax_density', label: 'How many passengers', min: 0, max: 2, step: 0.1, def: 1, format: pct, store: r2 },
         { type: 'toggle', key: 'get_up', label: 'Ability to get up (Ctrl+Shift+G)' },
         { type: 'toggle', key: 'full_tank', label: 'Start with a full tank' },
@@ -523,7 +532,7 @@ const general = {
         // (texts nobody has translated: translated on this machine)
         { type: 'toggle', key: 'machine_translation', label: 'Translate the remaining texts automatically (offline, downloads 620 MB once)' },
         { type: 'toggle', key: 'launcher_rest', label: 'The launcher rests while a game runs (gives the graphics card to the game)' },
-        { type: 'toggle', key: 'discord_status', label: 'Discord Rich Presence', help: 'Shows the launcher or your map, bus, line and multiplayer status in Discord.' },
+        { type: 'toggle', key: 'discord_status', label: 'Discord Rich Presence', help: 'Shows the launcher or your map, bus, line and multiplayer status in Discord.', when: (s, p) => !mobile(s, p) },
         { type: 'toggle', key: 'discord_map', label: 'Discord: the map', when: (s) => s.discord_status === true },
         { type: 'toggle', key: 'discord_bus', label: 'Discord: the bus', when: (s) => s.discord_status === true },
         { type: 'toggle', key: 'discord_line', label: 'Discord: the line and tour', when: (s) => s.discord_status === true },

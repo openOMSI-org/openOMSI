@@ -295,6 +295,28 @@ fn a_severe_accident_marks_named_glass_meshes_broken_once() {
 }
 
 #[test]
+fn both_faces_of_a_shattered_pane_fall_together_or_stay() {
+    let mut ty = bare_type();
+    let t = Arc::get_mut(&mut ty).unwrap();
+    let (lo, hi) = (Vec3::new(1.15, 3.0, 1.0), Vec3::new(1.25, 4.0, 2.0));
+    add_mesh(t, "windows_ext.o3d", lo, hi);
+    add_mesh(t, "windows_int.o3d", lo, hi);
+    let mut fell = [0; 3];
+    for seed in 1..200u32 {
+        let mut v = VehicleInstance::new(ty.clone(), VehicleHost::new(Default::default()));
+        v.damage.rng = seed.wrapping_mul(0x9e37_79b9);
+        v.break_glass_for_impact(Vec3::new(1.2, 3.5, 1.5), 9.0, 30_000.0);
+        assert_eq!(v.take_broken_glass().len(), 2);
+        fell[v.damage.falling.len()] += 1;
+        if let [a, b] = v.damage.falling[..] {
+            assert_eq!(a.1, b.1, "at the same moment");
+        }
+    }
+    assert_eq!(fell[1], 0, "one face left hanging: {fell:?}");
+    assert!(fell[0] > 0 && fell[2] > fell[0], "{fell:?}");
+}
+
+#[test]
 fn a_shattered_side_window_falls_out_and_scatters_its_crumbs() {
     let mut ty = bare_type();
     let t = Arc::get_mut(&mut ty).unwrap();

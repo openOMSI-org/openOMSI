@@ -48,7 +48,8 @@ const STRAT_H: f32 = 20_000.0;
 const STRAT_W: f32 = 6000.0;
 /// Its colour: small droplets scatter blue more than red.
 const STRAT_ANGSTROM: f32 = 1.6;
-const OZONE: Vec3 = Vec3::new(0.650e-6, 1.881e-6, 0.085e-6);
+/// (red at `WAVELENGTHS`' 615 nm: the usual 680 nm value, 0.65e-6, made the blue hour purple)
+const OZONE: Vec3 = Vec3::new(2.4e-6, 1.881e-6, 0.085e-6);
 /// The wavelengths the three channels stand for (nm), for the aerosol's colour.
 const WAVELENGTHS: Vec3 = Vec3::new(615.0, 550.0, 465.0);
 /// The eye height the sky is seen from (m): the horizon dips a little below zero.
@@ -1028,11 +1029,11 @@ pub fn exposure_for(e_ref: f32) -> f32 {
 /// adapts to an overcast or a storm's gloom as to any light, but not all the way - a grey
 /// day looks darker than a sunny one, and a storm by day several times darker again. The
 /// exposure is set this share of the way back down from what `exposure_for` would adapt to.
-pub const WEATHER_DARKEN: f32 = 0.45;
+pub const WEATHER_DARKEN: f32 = 0.35;
 
 /// The weather's dimming of the natural light `e_nat` against the clear sky's `e_clear` at
 /// a sun `sun_z` high, as a factor on the exposure: 1 under a clear sky (and by night, when
-/// the lamps decide), down to about a fifth under a heavy storm by day.
+/// the lamps decide), down to about a third under a heavy storm by day.
 pub fn weather_dimming(e_nat: f32, e_clear: f32, sun_z: f32) -> f32 {
     let day = smoothstep(-0.1, 0.05, sun_z);
     let ratio = (e_nat / e_clear.max(1e-9)).clamp(0.005, 1.0);
@@ -1050,11 +1051,11 @@ pub fn twilight_dimming(sun_z: f32) -> f32 {
 
 /// A downpour's own gloom by day on top of its clouds' (`weather_dimming`): the curtain of
 /// water between the eye and the sky takes the light again - a cloudburst at noon is a
-/// dusk, the street lamps' sensors switch on. 1 without rain and by night, some 0.3 at
+/// dusk, the street lamps' sensors switch on. 1 without rain and by night, some 0.55 at
 /// the heaviest rain (0..1).
 pub fn rain_gloom(rain: f32, sun_z: f32) -> f32 {
     let day = smoothstep(-0.1, 0.05, sun_z);
-    1.0 - 0.7 * rain.clamp(0.0, 1.0).powf(1.3) * day
+    1.0 - 0.45 * rain.clamp(0.0, 1.0).powf(1.3) * day
 }
 
 /// The eye's key (see `exposure_for`) for the adapting irradiance `e` (1 = 10 000 lux): the
@@ -1156,11 +1157,15 @@ mod tests {
             ..Default::default()
         });
         assert!(lum(dusk.sun) < 1e-3, "{:?}", dusk.sun);
-        assert!(
-            dusk.sky_horizontal.z > dusk.sky_horizontal.x,
-            "{:?}",
-            dusk.sky_horizontal
-        );
+        // (ozone takes the red as well as the green out of it: blue, not purple)
+        for el in [-2.0, -4.0, -7.0] {
+            let sky = SkyState::compute(&SkyInput {
+                sun_dir: sun_at(el),
+                ..Default::default()
+            })
+            .sky_horizontal;
+            assert!(sky.z > sky.y && sky.y > sky.x, "{el}: {sky:?}");
+        }
         let night = SkyState::compute(&SkyInput {
             sun_dir: sun_at(-30.0),
             ..Default::default()

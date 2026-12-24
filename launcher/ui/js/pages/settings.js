@@ -150,7 +150,7 @@ const CUSTOM = {
   preset: () => html`<${PresetRow} />`,
   optimise: () => html`<${OptimiseBlock} />`,
   nvidia_dlss_install: () => html`<${NvidiaDlssInstall} />`,
-  profiles: () => html`<${ProfilesBlock} />`,
+  profiles: ({ ask }) => html`<${ProfilesBlock} ask=${ask} />`,
   theme: () => html`<${ThemeRow} />`,
   launcher_layout: () => !onPhone && html`<${LauncherLayoutRow} />`,
   launcher_size: ({ compact }) => inTauri && html`<${LauncherSizeRow} compact=${compact} />`,
@@ -251,7 +251,7 @@ export function PresetRow() {
 }
 
 /** Save, load, share and delete the graphics settings as named profiles. */
-function ProfilesBlock() {
+function ProfilesBlock({ ask }) {
   const [names, setNames] = useState(null);
   const [sel, setSel] = useState('');
   const [name, setName] = useState('');
@@ -282,7 +282,7 @@ function ProfilesBlock() {
     setMsg(t('Loaded "{name}".', { name: sel }));
   };
   const remove = async () => {
-    if (!sel) return;
+    if (!sel || !(await ask({ title: 'Delete', text: `"${sel}"`, yes: 'Delete', danger: true }))) return;
     try {
       await call('graphics_profile_delete', { name: sel });
       setMsg(t('Deleted "{name}".', { name: sel }));
@@ -399,19 +399,20 @@ function LauncherSizeRow({ compact }) {
 
 const CORNERS = [
   ['top-left', 'Top left'],
+  ['top-center', 'Centre'],
   ['top-right', 'Top right'],
   ['bottom-left', 'Bottom left'],
   ['bottom-right', 'Bottom right'],
 ];
 
-/** Where the navigator sits: a little screen with four corners to click. */
+/** Where the navigator sits: a little screen with its places to click. */
 function CornerRow() {
   const cur = S.settings.navigator_corner || 'bottom-left';
   return html`<div class="setting-row">
     <${Name} label="Corner" />
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;width:110px;height:64px;padding:5px;border-radius:6px;border:1px solid var(--line);background:var(--surface-2)">
+    <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px;width:110px;height:64px;padding:5px;border-radius:6px;border:1px solid var(--line);background:var(--surface-2)">
       ${CORNERS.map(([v, label]) => html`<button type="button" title=${t(label)} aria-label=${t(label)} aria-pressed=${cur === v}
-        style=${`border:0;border-radius:3px;cursor:pointer;background:${cur === v ? 'var(--accent)' : 'var(--surface-3)'}`}
+        style=${`grid-column:span ${v.startsWith('top') ? 2 : 3};border:0;border-radius:3px;cursor:pointer;background:${cur === v ? 'var(--accent)' : 'var(--surface-3)'}`}
         onClick=${() => saveSettings({ navigator_corner: v })}></button>`)}
     </div>
   </div>`;

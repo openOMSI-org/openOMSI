@@ -130,13 +130,20 @@ impl App {
             .admin_list
             .as_ref()
             .unwrap_or(&self.menus.vehicle_list);
-        let (kind, head, preview) = crate::game_lists::menu_extras(
+        let (kind, mut head, preview) = crate::game_lists::menu_extras(
             self.menus.list_kind.as_ref(),
             self.menus.admin_list.as_deref(),
             self.menus.chooser,
             crate::duty_book::timetable(self),
             self.clock.time,
         );
+        // (the menu covers the game's message cards: the pages of the controls and of the keys
+        // say them under their title)
+        if let (Some(ListKind::Controls | ListKind::Keyboard(_)), Some(head), Some((msg, _))) =
+            (&self.menus.list_kind, &mut head, &self.service_msg)
+        {
+            head.1.clone_from(msg);
+        }
         let remote_admin = crate::admin_panel::remote(self);
         let kind = pause_kind(self.menus.list_kind.as_ref(), kind, remote_admin);
         let badge = match self.menus.list_kind.as_ref() {
@@ -167,10 +174,12 @@ impl App {
                 top: d.top,
                 current: d.current,
             }),
-            key: format!("{:?}", self.menus.list_kind)
-                .chars()
-                .filter(|c| c.is_alphanumeric())
-                .collect(),
+            key: self
+                .menus
+                .list_kind
+                .as_ref()
+                .map(ListKind::key)
+                .unwrap_or_default(),
         });
         let view = PauseView {
             paused: self.paused,
@@ -345,6 +354,7 @@ impl App {
                     }
                     self.menu_choose(event_loop, k);
                 }
+                Action::PlaceNow(k) => crate::game_lists::place_quick::place_now(self, k),
                 Action::PauseCategory(category) => {
                     if self.menus.game_menu.is_some() {
                         if category == self.shell.pause_category
@@ -428,7 +438,6 @@ mod pause_navigation_tests {
         for kind in [
             ListKind::Liveries,
             ListKind::PlaceMaker,
-            ListKind::PlaceType("maker".into()),
             ListKind::PlaceLivery("bus".into()),
             ListKind::PlaceHof("bus".into(), "paint".into()),
         ] {

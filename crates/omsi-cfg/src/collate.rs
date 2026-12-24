@@ -31,7 +31,7 @@ fn primary(c: char, out: &mut Vec<(u8, u32)>) {
 }
 
 /// A letter without its accent and case (`Ä` -> `a`, `ß` -> `ss`, `Œ` -> `oe`).
-fn base_letters(c: char) -> String {
+pub fn base_letters(c: char) -> String {
     let lower: String = c.to_lowercase().collect();
     let mut out = String::new();
     for l in lower.chars() {

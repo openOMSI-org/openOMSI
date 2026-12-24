@@ -763,7 +763,9 @@ pub(crate) fn picture_lighting(
         lighting.cloud_density = 0.0;
         lighting.cloud_layer = None;
     }
-    lighting.wetness = omsi_cfg::flags::OMSI_WETNESS.parse().unwrap_or(wetness);
+    lighting.wetness = omsi_weather::conditions::drawn_wetness(
+        omsi_cfg::flags::OMSI_WETNESS.parse().unwrap_or(wetness),
+    );
     dress_lighting(&mut lighting, world, inside, settings);
     // (the air the glass meets: the bus's own speed against the weather's wind)
     lighting.glass_wind = driven
@@ -818,6 +820,7 @@ pub(crate) fn dress_lighting(
     // tram declares none, and with no box at all its classic headlight lit its own front, #4559)
     // (taken once: without a `[boundingbox]` it is folded from every mesh's box)
     let boxed = inside.and_then(|v| v.ty.body_box().map(|bb| (v, bb)));
+    lighting.inside_glass = inside.and_then(|v| v.glazed_box());
     lighting.inside = boxed.map(|(v, bb)| (v.position, v.body_heading(), bb));
     lighting.inside_rotation = boxed.map(|(v, _)| v.body_rotation());
     lighting.pane_tilt = boxed.map_or([0.0, 1.0, 0.0, 1.0], |(v, _)| pane_tilt(v));

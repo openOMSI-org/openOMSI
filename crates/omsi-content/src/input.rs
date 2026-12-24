@@ -346,7 +346,7 @@ impl KeyboardCfg {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        std::fs::write(path, t)
+        omsi_cfg::write_whole(path, t.as_bytes())
     }
 }
 

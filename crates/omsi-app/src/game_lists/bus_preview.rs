@@ -9,7 +9,6 @@ pub(crate) fn is_vehicle_list(kind: Option<&ListKind>) -> bool {
         Some(
             ListKind::Liveries
                 | ListKind::PlaceMaker
-                | ListKind::PlaceType(_)
                 | ListKind::PlaceLivery(_)
                 | ListKind::PlaceHof(..)
         )
@@ -24,7 +23,7 @@ pub(crate) fn selectable(action: &str) -> bool {
 
 fn vehicle_paint(kind: &ListKind, action: &str) -> Option<(String, String)> {
     let (bus, paint) = match kind {
-        ListKind::PlaceMaker | ListKind::PlaceType(_) => (action.strip_prefix("bus ")?, ""),
+        ListKind::PlaceMaker => (action.strip_prefix("bus ")?, ""),
         ListKind::PlaceLivery(bus) => (bus.as_str(), action.strip_prefix("livery ")?),
         ListKind::PlaceHof(bus, paint) if action.starts_with("placehof ") => {
             (bus.as_str(), paint.as_str())
@@ -77,14 +76,7 @@ pub(crate) fn selection(app: &App) -> (Option<Look>, String, String) {
         })
     } else {
         vehicle_paint(kind, action)
-            .or_else(|| {
-                let key = action.strip_prefix("maker ")?;
-                let rows = super::items(app, &ListKind::PlaceType(key.to_string()));
-                let first = rows
-                    .into_iter()
-                    .find_map(|r| r.1.strip_prefix("bus ").map(str::to_string))?;
-                Some((first, String::new()))
-            })
+            .or_else(|| Some((super::place_list::first_bus(app, action)?, String::new())))
             .or_else(|| {
                 let id = action.strip_prefix("depot ")?;
                 let bus = crate::depot_bus::listed()
@@ -199,10 +191,7 @@ mod tests {
     #[test]
     fn in_game_bus_preview_maps_the_selected_bus_and_paint_without_changing_actions() {
         assert_eq!(
-            vehicle_paint(
-                &ListKind::PlaceType("maker".into()),
-                "bus Vehicles/Pack/Bus.bus"
-            ),
+            vehicle_paint(&ListKind::PlaceMaker, "bus Vehicles/Pack/Bus.bus"),
             Some(("Vehicles/Pack/Bus.bus".into(), String::new()))
         );
         assert_eq!(
