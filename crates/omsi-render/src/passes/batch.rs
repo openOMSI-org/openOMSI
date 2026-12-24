@@ -732,7 +732,11 @@ impl Renderer {
                 if inst.surface {
                     return None;
                 }
-                let (c, r) = Self::bounding_sphere(scene, inst);
+                let (c, r) = if scene.cache_bounds {
+                    scene.view_spheres[i]
+                } else {
+                    Self::bounding_sphere(scene, inst)
+                };
                 Some((inst.origin, (c - cam_rel).length() - r))
             }))
         };

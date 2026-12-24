@@ -359,10 +359,7 @@ impl Renderer {
                 || v.x.abs() > z * tan_x + r / cos_x
                 || v.y.abs() > z * tan_y + r / cos_y)
         };
-        let (mut visible, mut found): (Vec<(usize, f32, bool)>, Vec<([u64; 4], f32)>) = (
-            Vec::with_capacity(n / 6),
-            Vec::with_capacity(sizes_before.len()),
-        );
+        let mut visible = Vec::with_capacity(n / 6);
         for (v, sizes) in run_parts(f.pool(self.encoding_pool.as_ref()), parts, |p| {
             let mut sizes = Vec::with_capacity(sizes_before.len() / parts);
             let mut v = Vec::with_capacity(chunk / 6);
@@ -378,10 +375,11 @@ impl Renderer {
             (v, sizes)
         }) {
             visible.extend(v);
-            found.extend(sizes);
+            if main_view {
+                sizes_now.extend(sizes);
+            }
         }
         if main_view {
-            sizes_now.extend(found);
             *self.history.object_sizes.borrow_mut() = sizes_now;
             sizes_before.clear();
             *self.history.object_sizes_scratch.borrow_mut() = sizes_before;
@@ -438,22 +436,24 @@ impl Renderer {
         let views = frustum_views(scene.render_origin, cameras, aspect);
         let seen = |c: Vec3, r: f32| sphere_seen(&views, c, r);
         let blocks = Self::cull_blocks(scene);
-        let block_ok: Vec<bool> = match &blocks {
-            Some(bl) => bl.iter().map(|&(c, r)| seen(c, r)).collect(),
-            None => Vec::new(),
-        };
         let mut out = Vec::new();
-        for (i, inst) in scene.instances.iter().enumerate() {
-            if !block_ok.is_empty() && !block_ok[i / CULL_BLOCK] {
-                continue;
+        for (block, instances) in scene.instances.chunks(CULL_BLOCK).enumerate() {
+            if let Some(bl) = &blocks {
+                let (c, r) = bl[block];
+                if !seen(c, r) {
+                    continue;
+                }
             }
-            let (c, r) = if scene.cache_bounds {
-                scene.view_spheres[i]
-            } else {
-                Self::bounding_sphere(scene, inst)
-            };
-            if seen(c, r) && inst.visible && !scene.meshes[inst.mesh].ranges.is_empty() {
-                out.push(i);
+            for (offset, inst) in instances.iter().enumerate() {
+                let i = block * CULL_BLOCK + offset;
+                let (c, r) = if scene.cache_bounds {
+                    scene.view_spheres[i]
+                } else {
+                    Self::bounding_sphere(scene, inst)
+                };
+                if seen(c, r) && inst.visible && !scene.meshes[inst.mesh].ranges.is_empty() {
+                    out.push(i);
+                }
             }
         }
         out
