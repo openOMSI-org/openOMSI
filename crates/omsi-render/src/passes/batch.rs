@@ -6,8 +6,10 @@ use crate::pipelines::dry::{Look, Weather};
 
 mod depth_plan;
 mod order;
+mod range_clip;
 
 use depth_plan::prepass_items;
+use range_clip::RangeClip;
 
 fn sort_blended_draws(keyed: &mut [(u8, f32, usize)], draw_order: impl Fn(usize) -> u64) {
     keyed.sort_unstable_by(|a, b| {
@@ -178,6 +180,7 @@ fn surface_depth_items(
 fn opaque_items(
     scene: &Scene,
     visible: &[(usize, f32, bool)],
+    view: Option<&Mat4>,
     exclude_texture: Option<TextureId>,
     dirt_on: bool,
     look: Look,
@@ -194,6 +197,7 @@ fn opaque_items(
         let mut has_blend = false;
         let cull = culls_back_faces(scene, inst);
         let unlit = unlit_code(scene, inst, unlit);
+        let clip = RangeClip::for_instance(view, scene, inst);
         for (ri, (_, _, slot)) in scene.meshes[inst.mesh].ranges.iter().enumerate() {
             let mat_id = inst.materials.get(*slot as usize).copied().unwrap_or(0);
             let Some(mat) = scene.materials.get(mat_id) else {
@@ -207,6 +211,9 @@ fn opaque_items(
             }
             // a render target cannot be sampled while being drawn into (mirror glass, or a reflection map of it)
             if exclude_texture.is_some_and(|t| mat.uses_texture(t)) {
+                continue;
+            }
+            if clip.as_ref().is_some_and(|c| c.outside(ri, mat)) {
                 continue;
             }
             let plain = plain_material(kind, mat, look);
@@ -236,6 +243,7 @@ fn opaque_items_parts(
     pool: Option<&rayon::ThreadPool>,
     scene: &Scene,
     visible: &[(usize, f32, bool)],
+    view: Option<&Mat4>,
     exclude_texture: Option<TextureId>,
     dirt_on: bool,
     look: Look,
@@ -251,6 +259,7 @@ fn opaque_items_parts(
         return opaque_items(
             scene,
             visible,
+            view,
             exclude_texture,
             dirt_on,
             look,
@@ -265,6 +274,7 @@ fn opaque_items_parts(
         opaque_items(
             scene,
             &visible[(k * chunk).min(visible.len())..((k + 1) * chunk).min(visible.len())],
+            view,
             exclude_texture,
             dirt_on,
             look,
@@ -284,6 +294,7 @@ fn opaque_items_parts(
 fn blended_items(
     scene: &Scene,
     keyed: Vec<(u8, f32, usize)>,
+    view: Option<&Mat4>,
     exclude_texture: Option<TextureId>,
     frost_on: bool,
     dirt_on: bool,
@@ -304,6 +315,7 @@ fn blended_items(
         } else {
             &mut *items
         };
+        let clip = RangeClip::for_instance(view, scene, inst);
         for (ri, (_, _, slot)) in scene.meshes[inst.mesh].ranges.iter().enumerate() {
             let mat_id = inst.materials.get(*slot as usize).copied().unwrap_or(0);
             let Some(mat) = scene.materials.get(mat_id) else {
@@ -362,6 +374,9 @@ fn blended_items(
             } else {
                 kind
             };
+            if clip.as_ref().is_some_and(|c| c.outside(ri, mat)) {
+                continue;
+            }
             let plain = plain_material(kind, mat, look);
             let pipe = pipe_code(
                 kind,
@@ -396,6 +411,7 @@ impl Renderer {
         visible: &[(usize, f32, bool)],
         mut draw_list: Vec<u32>,
     ) -> DrawPlan {
+        let range_view = RangeClip::view(f);
         let list = &mut draw_list;
         list.reserve(visible.len() * 3);
         let (exclude_texture, prepass_on) = (f.exclude_texture, f.prepass_on);
@@ -509,6 +525,7 @@ impl Renderer {
                     pool,
                     scene,
                     visible,
+                    range_view.as_ref(),
                     exclude_texture,
                     dirt_on,
                     look,
@@ -548,6 +565,7 @@ impl Renderer {
                 blended_items(
                     scene,
                     keyed,
+                    range_view.as_ref(),
                     exclude_texture,
                     f.with_overlays && f.lighting.glass_frost > 0.001,
                     dirt_on,
@@ -1256,6 +1274,7 @@ mod tests {
             &scene,
             &[(inst, 10.0, false)],
             None,
+            None,
             false,
             crate::pipelines::dry::Look::Plain,
             false,
@@ -1462,6 +1481,7 @@ mod tests {
             &scene,
             &visible,
             None,
+            None,
             false,
             crate::pipelines::dry::Look::Plain,
             false,
@@ -1472,6 +1492,7 @@ mod tests {
             Some(&pool),
             &scene,
             &visible,
+            None,
             None,
             false,
             crate::pipelines::dry::Look::Plain,
