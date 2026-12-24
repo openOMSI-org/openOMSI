@@ -3,6 +3,7 @@
 //! A slow weather service never blocks the simulation tick.
 
 use omsi_content::weather::Weather;
+use omsi_content::weather_choice::CustomWeather;
 use omsi_net::LanSession;
 use omsi_weather::weather_cycle::{self, Cycle};
 use std::sync::mpsc::Receiver;
@@ -82,7 +83,7 @@ impl DayCycle {
         }
         self.cycle.next_in = self.cycle.interval();
         let r = self.cycle.rand();
-        let next = choose(now, month, r)?;
+        let next = omsi_content::own_weather::told(&choose(now, month, r)?);
         self.set.clone_from(&next);
         Some(next)
     }
@@ -101,6 +102,7 @@ fn choose(now: &str, month: i32, r: f32) -> Option<String> {
         .iter()
         .find(|(file, _)| file.eq_ignore_ascii_case(now))
         .map(|(_, weather)| weather.clone())
+        .or_else(|| CustomWeather::parse(now).map(|c| c.to_weather()))
         .unwrap_or_else(|| Weather {
             fog: (50_000.0, 1.0),
             ..Default::default()

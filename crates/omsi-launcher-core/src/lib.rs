@@ -1917,13 +1917,16 @@ pub struct WeatherInfo {
     pub snow: bool,
     #[serde(default)]
     pub installed: bool,
+    /// Saved by the player: it can be replaced and deleted.
+    #[serde(default)]
+    pub own: bool,
 }
 
 pub use omsi_content::weather_choice::metar_airports;
 mod announce_keys;
 pub use omsi_map::airports::nearest_airport;
 mod custom_weather;
-pub use custom_weather::{CustomWeather, custom_weather};
+pub use custom_weather::{CustomWeather, custom_weather, delete_weather, save_weather};
 
 pub fn list_weather() -> Result<Vec<WeatherInfo>> {
     root()?;
@@ -2028,6 +2031,7 @@ fn read_weather(f: &Path, lang: &str) -> Option<WeatherInfo> {
         precip,
         snow: w.snow,
         installed: in_content(f),
+        own: w.own && in_content(f),
     })
 }
 

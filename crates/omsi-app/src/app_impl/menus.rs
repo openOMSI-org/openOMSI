@@ -700,6 +700,7 @@ impl App {
             "metar_once" => self.load_metar_once(),
             "metar_refresh" => self.refresh_metar_now(),
             "weather_custom" => self.current_weather_as_custom(),
+            "weather_save" => self.save_weather_preset(),
             "switch" => {
                 self.close_game_menu();
                 self.switch_vehicle();

@@ -10162,3 +10162,21 @@ _version: 2
   en: "The Files app cannot be opened on this phone. Choose another way."
 "Ways to copy OMSI 2 onto this device":
   en: "Ways to copy OMSI 2 onto this device"
+"Save as preset":
+  en: "Save as preset"
+"Keeps the weather as it is now under a name, to choose again on any drive.":
+  en: "Keeps the weather as it is now under a name, to choose again on any drive."
+"My weather":
+  en: "My weather"
+"Weather saved: {name}":
+  en: "Weather saved: {name}"
+"You have a weather called \"{name}\" already. Replace it?":
+  en: "You have a weather called \"{name}\" already. Replace it?"
+"An installed weather is called \"{name}\": choose another name":
+  en: "An installed weather is called \"{name}\": choose another name"
+"\"{name}\" cannot be the name of a weather":
+  en: "\"{name}\" cannot be the name of a weather"
+"Delete the weather":
+  en: "Delete the weather"
+"The weather could not be saved: {e}":
+  en: "The weather could not be saved: {e}"

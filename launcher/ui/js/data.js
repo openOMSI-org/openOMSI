@@ -89,14 +89,19 @@ export function applyTheme() {
   return Promise.resolve();
 }
 
+// (a weather's name comes in English where OMSI has none in the interface's language: the
+// interface's tables translate it further; the player's own keep the name they were given)
+function putWeathers(weather) {
+  set({ weather: weather.map((w) => ({ ...w, name: w.own ? w.name : t(w.name) })) });
+  fixChoice();
+}
+
+/** The weathers again, after one was saved or deleted. */
+export const loadWeathers = () => call('weather').then(putWeathers);
+
 export async function loadContent() {
   const list = (what) => call(what).catch((e) => (set({ errors: { ...S.errors, [what]: e.message } }), []));
-  // (a weather's name comes in English where OMSI has none in the interface's language: the
-  // interface's tables translate it further)
-  list('weather').then((weather) => {
-    set({ weather: weather.map((w) => ({ ...w, name: t(w.name) })) });
-    fixChoice();
-  });
+  list('weather').then(putWeathers);
   set({ maps: await list('maps') });
   fixChoice();
   loadLines();

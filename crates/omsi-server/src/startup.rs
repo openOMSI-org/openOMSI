@@ -73,6 +73,8 @@ pub fn prepare(
             .1;
         weather = crate::weather::first_of_cycle(month);
     }
+    // (one saved on this computer is told to the players by its values)
+    weather = weather.map(|w| omsi_content::own_weather::told(&w));
     if let Some(icao) = station.as_ref() {
         match crate::metar::try_metar(icao).and_then(|w| crate::metar::report_wire(&w)) {
             Some(wire) => weather = Some(wire),

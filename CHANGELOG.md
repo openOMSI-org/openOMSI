@@ -25,6 +25,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   with them, each wheel at its own pace in a bend; the feet are on the footrest, and once the
   chair stands the hands go to the lap. Wheelchairs, prams and bags in a bus that did not face
   north were drawn a little beside the person they belong to; no longer.
+- **openOMSI V2 has a light version and is the launcher's look from the start**: *Settings → General →
+  Interface → Launcher theme* has it dark, light or as the system, beside the themes before it. Who
+  chose one of those keeps it.
+- **Your own weather presets**, as in OMSI 2: the launcher's weather editor saves a weather under a
+  name, and the game menu keeps the weather of the moment. Players who join the host get the same
+  weather without having the file.
 - **What passengers carry is modelled**: three kinds each of prams, wheelchairs, rollators, canes,
   backpacks, shopping bags, handbags, briefcases and suitcases, in several colours, in the game itself.
   Wheels turn with the way they go, each at its own pace in a bend. Who waits with a suitcase stands it

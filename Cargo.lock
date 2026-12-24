@@ -3831,6 +3831,7 @@ dependencies = [
  "log",
  "omsi-admin",
  "omsi-cfg",
+ "omsi-content",
  "omsi-map",
  "omsi-model",
  "omsi-net",
