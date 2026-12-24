@@ -696,7 +696,8 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
             // (only what lies beyond the glass, where the depth prepass tells it: on the cab's
             // own pillar or dashboard the drop shows what is straight behind it, as the
             // enhanced film does, enhanced/07_glass.wgsl)
-            if (camera.clouds.w > 0.5 && camera.clouds.w < 1.5) {
+            // (`<=`: `without_traced` must leave this test, Apple's compiler crashes on the cut-outs without it)
+            if (camera.clouds.w > 0.5 && camera.clouds.w <= 1.5) {
                 let asz = vec2<f32>(textureDimensions(t_ao));
                 let z = textureLoad(t_ao, min(vec2<i32>(uv * asz), vec2<i32>(asz) - vec2<i32>(1)), 0).g;
                 let zg = (camera.view_proj * vec4<f32>(in.world, 1.0)).w;

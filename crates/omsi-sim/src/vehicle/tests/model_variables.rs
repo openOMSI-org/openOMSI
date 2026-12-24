@@ -617,6 +617,15 @@ fn animation_only_variable_binds_and_animates_without_script_declaration() {
     );
     v.update_visuals(0.0);
     assert_ne!(v.mesh_transforms[0], glam::Mat4::IDENTITY);
+
+    // the replay lends it other values: shown at once, then as it was (#902)
+    let was = v.mesh_transforms.clone();
+    let id = v.animators[0].anims[0].2.var.unwrap() as usize;
+    v.state.vars[id] = 0.0;
+    let looks = v.look_of_vars();
+    assert_eq!(v.mesh_transforms[0], glam::Mat4::IDENTITY);
+    v.looks_back(looks);
+    assert_eq!(v.mesh_transforms, was);
 }
 
 #[test]
