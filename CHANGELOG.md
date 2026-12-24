@@ -235,6 +235,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Mirrors lit as the street in Enhanced**: the plainly drawn mirrors take the light of the sky
   you see through the windows. At dusk and at night the road in them was bright and violet, and in
   snow it was too dark.
+- **Passengers complain when you drive past their stop**: whoever stands at the door after asking for
+  a stop says so when the bus leaves it behind with its doors shut, three times at most (#3462).
+  Ticket packs whose passengers never grumble stay quiet.
 - **Trolleybuses: one-way overhead wires**: a map's `trolley.txt` can set `one_way 1` under
   `[trolley_net]`. A wire then feeds only a trolleybus running in the direction it is drawn in:
   with the poles on the wire of the opposite direction there is no power until they are put on the
@@ -258,6 +261,15 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   (for up to 20 seconds while you stand).
 - **Mac App Store: a drive starts.** The game was closed by macOS the moment the launcher started
   it. iPhone, iPad and the Mac download were not affected.
+- **Passengers ask for far stops in time**: on maps whose `Busstops.cfg` does not list every stop,
+  the passengers for a stop still far away when you left the one before pressed the button only at
+  the stop, or after it (#5040).
+- **Stations a trip only passes hold back the stop request**: where the timetable sets a station to
+  be passed without stopping, nobody asks for the stop after it until that station is behind you, as
+  mappers use it in OMSI 2 on long legs (#5121).
+- **Rear door boarding: the queue goes to the open door together**: passengers leave a door that
+  stays shut after 6 seconds instead of 12 when another one is open, and the others follow at once
+  instead of each waiting at the shut door (#5190).
 - **The last drive is kept when the game's folder takes no file** (Program Files, for example): it
   is saved in the settings folder instead, like the other saves, and the launcher finds it there.
 - **The police come when you call them on more buses and maps**: on buses whose scripts have no

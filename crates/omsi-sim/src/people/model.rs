@@ -279,6 +279,9 @@ pub struct PeopleSim {
     pub cabins: HashMap<Vec<(PathBuf, bool)>, Option<Arc<Cabin>>>,
     pub player_cabin: Option<Arc<Cabin>>,
     pub player_next_stop: Option<RequestStop>,
+    /// A station the player's trip only passes still lies before that stop
+    /// (`timetable_run::passes_before_calling`).
+    pub player_passes_first: bool,
     /// Which places of each bus are taken.
     pub seats: HashMap<BusId, Vec<bool>>,
     /// The bus stops as Omsi.exe keeps them for the people (see `humans_pax`).
@@ -299,6 +302,7 @@ pub struct PeopleSim {
     /// The player's bus standing at a stop with its doors shut, and the exits open last
     /// frame: who complains about it and when (#3462).
     pub shut_doors: super::door_complaints::ShutDoors,
+    pub missed_stop: super::door_complaints::MissedStop,
     /// The first populate put people at the stops; later stops fill on foot when in sight.
     pub started: bool,
     /// The first strollers are out; later ones come in where the player doesn't notice.
@@ -518,6 +522,9 @@ pub struct PeopleSim {
     /// get in at any door of the bus on their side of it, not only the front one - each walks
     /// to the nearest and asks for it there.
     pub rear_door_boarding: bool,
+    /// The entries somebody waited at in vain while another was open (`choose_entry`): nobody
+    /// else tries them until they open or the bus leaves (#5190).
+    pub left_shut: HashMap<BusId, Vec<usize>>,
     /// The chance a boarding passenger takes a standing place although a seat is free
     /// (`standing_chance` in the settings).
     pub stand_chance: f32,
