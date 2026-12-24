@@ -13,6 +13,20 @@ pub fn allowed() -> bool {
     !updater::STORE_BUILD && !omsi_cfg::flags::OMSI_NO_UPDATE.is_set()
 }
 
+/// The version Google Play has, changed by hand once it is online there (docs/ANDROID.md).
+const PLAY_VERSION: &str = "https://openomsi.org/assets/google-play-version.txt";
+
+/// Whether Google Play has a newer version than this build, in the build made for it.
+pub fn in_store() -> bool {
+    let online = || {
+        let r = updater::agent().get(PLAY_VERSION).call().ok()?;
+        r.into_string().ok()
+    };
+    updater::STORE_BUILD
+        && cfg!(target_os = "android")
+        && online().is_some_and(|v| updater::newer(&v, updater::current_version()))
+}
+
 fn release_json(r: &Release) -> Value {
     json!({ "version": r.version, "page": r.page, "size": r.size, "notes": r.notes })
 }

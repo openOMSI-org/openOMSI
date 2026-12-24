@@ -365,13 +365,8 @@ impl Renderer {
         };
         // (only the bind group is made again, by `upload_draw_list`: dropping the instance
         // buffers for it wrote every instance's entries again at each render-scale step)
-        if prepass_on
-            && self.ensure_ao(
-                width,
-                height,
-                crate::lighting::bounce_wanted(ao_on, enhanced_frame, self.street_light()),
-            )
-        {
+        let bounce = crate::lighting::bounce_wanted(ao_on, enhanced_frame, self.street_light());
+        if prepass_on && self.ensure_ao(width, height, bounce, depth_wanted) {
             // a new AO texture: the camera bind group must point at it
             scene.camera_bind_group = None;
             self.targets.hdr_targets.clear();

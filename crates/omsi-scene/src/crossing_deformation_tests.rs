@@ -918,3 +918,110 @@ fn a_crossing_far_over_the_ground_is_draped_by_its_height_field() {
     assert!(matches!(flat.crossing_meshes.get(), Some(None)));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn the_ground_stops_the_outside_camera_without_object_collisions() {
+    let fixture = Fixture::new();
+    fixture.write("global.cfg", "[name]\nFlat\n[map]\n0\n0\ntile_0_0.map\n");
+    let world = World::open(&fixture.0, &fixture.0.join("global.cfg"), 20261001).unwrap();
+    world.data.update(|d| {
+        std::sync::Arc::make_mut(&mut d.ground)
+            .terrains
+            .insert((0, 0), std::sync::Arc::new(omsi_map::Terrain::flat()))
+    });
+    let pivot = glam::DVec3::new(100.0, 100.0, 1.5);
+    let back = glam::DVec3::new(0.0, -1.0, -0.3).normalize();
+    let right = glam::DVec3::X;
+    let skim = crate::camera_arm::over_ground(&world, pivot, back, 18.0);
+    let level = glam::DVec3::new(0.0, -1.0, 0.3).normalize();
+    assert_eq!(
+        crate::camera_arm::over_ground(&world, pivot, level, 18.0),
+        level
+    );
+    for (back, objects) in [(back, false), (back, true), (skim, false), (skim, true)] {
+        let free = crate::camera_arm::free_length(
+            &world,
+            pivot,
+            back,
+            right,
+            back.cross(right),
+            18.0,
+            objects,
+        );
+        let eye = pivot + back * free;
+        assert!(eye.z > 0.5, "objects {objects}: {eye}");
+        assert_eq!(free > 17.99, back == skim, "objects {objects}: {free}");
+    }
+}
+
+#[test]
+fn the_outside_camera_follows_a_slope() {
+    let fixture = Fixture::new();
+    fixture.write("global.cfg", "[name]\nSlope\n[map]\n0\n0\ntile_0_0.map\n");
+    let world = World::open(&fixture.0, &fixture.0.join("global.cfg"), 20261001).unwrap();
+    // 15 % down towards the north
+    let mut slope = Terrain::flat();
+    let side = slope.cells + 1;
+    let step = 300.0 / slope.cells as f32;
+    for (i, h) in slope.heights.iter_mut().enumerate() {
+        *h = 45.0 - 0.15 * step * (i / side) as f32;
+    }
+    world.data.update(|d| {
+        Arc::make_mut(&mut d.ground)
+            .terrains
+            .insert((0, 0), Arc::new(slope))
+    });
+    let ground = |p: DVec3| world.ground_height(p.x, p.y).unwrap();
+    let pivot = DVec3::new(100.0, 100.0, 0.0);
+    let pivot = pivot.with_z(ground(pivot) + 1.5);
+    for (north, drop) in [(-1.0, 0.0), (-1.0, -0.3), (1.0, -0.3)] {
+        let back = DVec3::new(0.0, north, drop).normalize();
+        let raised = crate::camera_arm::over_ground(&world, pivot, back, 18.0);
+        let up = raised.cross(DVec3::X).normalize();
+        for objects in [false, true] {
+            let free =
+                crate::camera_arm::free_length(&world, pivot, raised, DVec3::X, up, 18.0, objects);
+            let eye = pivot + raised * free;
+            let over = eye.z - ground(eye);
+            assert!(free > 17.99, "north {north}, drop {drop}: {free}");
+            assert!(
+                (0.6..1.2).contains(&over),
+                "north {north}, drop {drop}: {over}"
+            );
+        }
+    }
+    let downhill = DVec3::new(0.0, 1.0, 0.0);
+    assert_eq!(
+        crate::camera_arm::over_ground(&world, pivot, downhill, 18.0),
+        downhill
+    );
+}
+
+#[test]
+fn the_outside_camera_keeps_to_its_own_side_of_a_bridge() {
+    let fixture = Fixture::new();
+    fixture.write("global.cfg", "[name]\nBridge\n[map]\n0\n0\ntile_0_0.map\n");
+    fixture.write(
+        "deck.sco",
+        "[onlyeditor]\n[surface]\n[collision_mesh]\ndeck.x\n",
+    );
+    fixture.write("deck.x", &strip(&[(0.0, 6.0), (40.0, 6.0)]));
+    fixture.write(
+        "tile_0_0.map",
+        "[version]\n14\n[object]\n0\ndeck.sco\n1\n100\n100\n0\n0\n0\n0\n0\n\n",
+    );
+    let world = World::open(&fixture.0, &fixture.0.join("global.cfg"), 20261001).unwrap();
+    let (prepared, _) = world.prepare_tiles(&[(0, 0, fixture.0.join("tile_0_0.map"))]);
+    assert_eq!(prepared.len(), 1);
+    let back = DVec3::new(0.0, -1.0, -0.3).normalize();
+    // under the deck, coming out from under it, going in under it, and on it
+    for (y, floor) in [(130.0, 0.0), (110.0, 0.0), (150.0, 0.0), (130.0, 6.0)] {
+        let pivot = DVec3::new(100.0, y, floor + 1.5);
+        let raised = crate::camera_arm::over_ground(&world, pivot, back, 18.0);
+        let eye = pivot + raised * 18.0;
+        assert!(
+            (0.6..1.2).contains(&(eye.z - floor)),
+            "from y {y} over {floor}: {eye}"
+        );
+    }
+}
