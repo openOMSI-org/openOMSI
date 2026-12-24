@@ -280,6 +280,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   round them still dents. The picture no longer stops for a moment at a heavy impact.
 - **Small collisions mark the paint**: a light knock at the rear or a brush along the side now leaves
   a dark rub mark, 20 to 40 cm long and different each time (realistic damage on).
+- **The rear section of an articulated bus and trailers collide**: on the road they went through
+  walls, posts and cars. They now stop or turn at them, push the front section through the joint,
+  and take their own dents, scratches and broken panes. The rear section of an AI articulated bus
+  shows its marks too.
 - **A crash can leave lamps out and the steering bent**: a headlamp, an indicator or a tail lamp hit
   close by flickers or goes out, only that one. After a hard blow at the front the steering pulls to
   the side that was hit, turns slower and less far, and jams once wrecked. The workshop's repair mends
