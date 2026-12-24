@@ -753,6 +753,10 @@ impl TrailerPart {
     /// Transform for mesh `i` relative to the part's position; a shadow blob lies on the
     /// ground under its axles (see `VehicleInstance::mesh_local_transform`).
     pub fn mesh_local_transform(&self, i: usize) -> Mat4 {
+        self.mesh_transform_with_rotation(i, self.body_rotation())
+    }
+
+    pub(crate) fn mesh_transform_with_rotation(&self, i: usize, rotation: Mat4) -> Mat4 {
         let xf = self
             .mesh_transforms
             .get(i)
@@ -764,9 +768,9 @@ impl TrailerPart {
             } else {
                 -self.ground_lift
             };
-            return self.body_rotation() * onto_plane([lift, 0.0, 0.0]) * xf;
+            return rotation * onto_plane([lift, 0.0, 0.0]) * xf;
         }
-        self.body_rotation() * xf
+        rotation * xf
     }
 
     /// Where this part hangs on the one in front: the coupling point in the frame of the
