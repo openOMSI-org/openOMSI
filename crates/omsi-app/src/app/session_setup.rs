@@ -86,6 +86,13 @@ impl SessionSetup {
         mut advance: impl FnMut(usize) -> bool,
     ) {
         report_missing_content(w, &mut self.service_msg);
+        // (read beside the player's bus and the traffic, which do not need it)
+        let timetable = {
+            let (root, w, clock) = (args.root.clone(), w.clone(), start_clock(args));
+            let wanted =
+                args.schedule || (!crate::rail_drive::args_rail(args) && args.lan_join.is_none());
+            wanted.then(|| std::thread::spawn(move || schedule::Schedule::new(&root, &w, &clock)))
+        };
         self.prepare_player(args, settings, w, &cam, renderer, scene);
         if !advance(1) {
             return;
@@ -161,6 +168,10 @@ impl SessionSetup {
                     h.money = Some(money::Money::new(&args.root, &w.global.money_system));
                 }
             }
+            // (the map's figures start being read now: begun with the first people tick, the
+            // read came too late for them and that tick took a quarter of a second)
+            h.use_map_humans(&*w.data());
+            crate::view_sync::apply_people(&mut h, &mut self.people_view, w, renderer, scene);
             if let Some(p) = self.player.as_ref() {
                 if args.riders > 0 {
                     let centre = p.vehicle.position;
@@ -201,7 +212,8 @@ impl SessionSetup {
                     t.lights_only = !populated;
                     t.trolley_source = Some(crate::trolley_net::Source::new(args));
                     t.no_timetable_buses = args.no_timetable_buses;
-                    t.drive_through_parked = args.ai_drive_through_parked;
+                    t.drive_through_parked =
+                        traffic::drive_through_parked(t.drive_through_parked, args);
                     if let Some(seed) = lan_seed {
                         t.set_lan_seed(seed);
                     }
@@ -224,8 +236,13 @@ impl SessionSetup {
             if !advance(4) {
                 return;
             }
-            if args.schedule {
-                let mut sch = schedule::Schedule::new(&args.root, w, &start_clock(args));
+            let timetable =
+                timetable.map(|t| t.join().unwrap_or_else(|p| std::panic::resume_unwind(p)));
+            if !args.schedule {
+                // (the timetable is still the map's to read and pick a duty from: a
+                // book, nothing of it runs - see `SessionState::timetable_book`)
+                self.timetable_book = timetable;
+            } else if let Some(mut sch) = timetable {
                 // (the tours' buses drawn alike on every machine of a LAN game)
                 if let Some(seed) = lan_seed {
                     sch.sim.vehicle_seed = omsi_script::mix_seed(seed ^ 0x746f_7572_5f62_7573);
@@ -304,11 +321,6 @@ impl SessionSetup {
                 }
                 sch.start_transit(w.clone());
                 self.schedule = Some(sch);
-            } else if !crate::rail_drive::args_rail(args) && args.lan_join.is_none() {
-                // (the timetable is still the map's to read and pick a duty from: a
-                // book, nothing of it runs - see `SessionState::timetable_book`)
-                self.timetable_book =
-                    Some(schedule::Schedule::new(&args.root, w, &start_clock(args)));
             }
         }
         if self.traffic.is_none() {
@@ -449,6 +461,7 @@ pub(crate) struct SessionBuild {
     queue: wgpu::Queue,
     format: wgpu::TextureFormat,
     announce_drive: bool,
+    pub(crate) surface_owed: bool,
     native: bool,
 }
 
@@ -469,7 +482,7 @@ impl App {
         let announce_drive = matches!(entry, SessionEntry::Streamed(..));
         let initial = if announce_drive { 0 } else { OPENING_FIXED_MAP };
         show_session_step(&mut self.gfx.loading, initial);
-        let off_thread = !cfg!(any(target_os = "android", target_os = "ios"))
+        let off_thread = !cfg!(target_os = "ios")
             && !self.vr_active()
             && renderer.options.temporal.is_none()
             && renderer.adapter().is_some_and(|adapter| {
@@ -542,6 +555,7 @@ impl App {
                     queue,
                     format,
                     announce_drive,
+                    surface_owed: false,
                     native,
                 });
             }
@@ -589,6 +603,9 @@ impl App {
                         {
                             surface.resize(renderer, size.width, size.height);
                         }
+                    }
+                    if build.surface_owed {
+                        self.resumed_impl(event_loop);
                     }
                     self.finish_session_setup(build.announce_drive);
                 }

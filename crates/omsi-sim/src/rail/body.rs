@@ -222,7 +222,7 @@ impl Body {
         }
         let sub = (dt / 0.004).ceil().clamp(1.0, 25.0) as usize;
         let h = dt / sub as f32;
-        let (wz, wt, wr) = (6.2832 * p.heave_hz, 6.2832 * p.pitch_hz, 6.2832 * p.roll_hz);
+        let [wz, wt, wr] = [p.heave_hz, p.pitch_hz, p.roll_hz].map(|hz| std::f32::consts::TAU * hz);
         let sgn = if speed >= 0.0 { 1.0 } else { -1.0 };
         let mut a_vert = 0.0;
         for _ in 0..sub {

@@ -140,6 +140,10 @@ pub struct GlobalCfg {
     /// A map's override of the minutes a bus may be late before its boarders complain. None
     /// when the map does not set it, so the player's `pax_late_tolerance_min` applies.
     pub pax_late_tolerance_min: Option<f32>,
+    /// The country whose traffic laws the AI keeps on this map, from openOMSI's
+    /// `[openomsi_traffic]` (a code such as `br`, `us`, `de`, `gb`), lowercase. None: OMSI's own
+    /// behaviour.
+    pub traffic_rules: Option<String>,
     pub years: (i32, i32),
     pub real_year_offset: i32,
     pub standard_depot: String,
@@ -225,6 +229,10 @@ impl GlobalCfg {
                     let minutes = r.f32();
                     g.pax_late_tolerance_min =
                         minutes.is_finite().then(|| minutes.clamp(0.0, 120.0));
+                }
+                "openomsi_traffic" => {
+                    let code = r.str().trim().to_ascii_lowercase();
+                    g.traffic_rules = (!code.is_empty()).then_some(code);
                 }
                 "years" => {
                     let a = r.i32();
@@ -471,6 +479,24 @@ mod tests {
             "[pax_late_tolerance_min]\n200\n",
         ));
         assert_eq!(clamped.late_tolerance_min(5.0), 120.0);
+    }
+
+    /// A map names the country whose traffic laws its AI keeps; without the keyword it keeps
+    /// OMSI's own behaviour.
+    #[test]
+    fn a_map_can_name_its_traffic_laws() {
+        let with = GlobalCfg::parse(&omsi_cfg::CfgFile::from_str(
+            "global.cfg",
+            "[name]\nT\n[openomsi_traffic]\n DE \n",
+        ));
+        assert_eq!(with.traffic_rules.as_deref(), Some("de"));
+        assert!(
+            with.unknown_keywords.is_empty(),
+            "{:?}",
+            with.unknown_keywords
+        );
+        let without = GlobalCfg::parse(&omsi_cfg::CfgFile::from_str("global.cfg", "[name]\nT\n"));
+        assert_eq!(without.traffic_rules, None);
     }
 
     /// A tile listed twice counts in the numbering the map's files use (an entry point on

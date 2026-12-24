@@ -116,9 +116,20 @@ pub(crate) fn tone_contrast(log_pre: f32) -> f32 {
             Some((it.next()??, it.next().flatten().unwrap_or(1.0)))
         })
         .unwrap_or((TONE_CONTRAST_DAY, TONE_CONTRAST_NIGHT));
+    day + (night - day) * night_share(log_pre)
+}
+
+/// How far into the night a pre-exposure (its natural log) is, 0 by day, 1 at night.
+fn night_share(log_pre: f32) -> f32 {
     // (the pre-exposure is about 1 by day, 70 in the blue hour and 400-700 at night)
-    let t = atmosphere::smoothstep(2.0, 8.0, log_pre / std::f32::consts::LN_2);
-    day + (night - day) * t
+    atmosphere::smoothstep(2.0, 8.0, log_pre / std::f32::consts::LN_2)
+}
+
+/// AgX's extra saturation (post.wgsl `agx_tone`) for a pre-exposure: none by day, where it
+/// stacked with the grade's into neon greens and skies; at night a lit sign keeps its colour
+/// instead of running to white.
+pub(crate) fn agx_saturation(log_pre: f32) -> f32 {
+    1.0 + 0.22 * night_share(log_pre)
 }
 
 /// How far the exposure follows the light into a cloud's shadow (log terms).
@@ -852,7 +863,8 @@ impl Renderer {
         // the eye does not take all of it back, `atmosphere::weather_dimming`)
         let e_nat = st.e_sun * cloud_t + (st.e_rest - st.e_artificial).max(0.0);
         let dimming = atmosphere::weather_dimming(e_nat, st.e_clear, st.input.sun_dir.z)
-            * atmosphere::rain_gloom(st.input.rain, st.input.sun_dir.z);
+            * atmosphere::rain_gloom(st.input.rain, st.input.sun_dir.z)
+            * atmosphere::twilight_dimming(st.input.sun_dir.z);
         let target = full + (shaded - full) * CLOUD_SHADE_ADAPT + dimming.ln();
         let log_exposure = match self.tone.exposure {
             // (the eye takes to brighter light within a second, to the dark over several:
@@ -1066,8 +1078,54 @@ impl Renderer {
         };
         self.queue
             .write_buffer(&self.tone.enh_buf, 0, bytemuck::bytes_of(&u));
+        self.vehicle_dirt.sent_whole(&u);
         self.tone.enh_last = u;
         redraw
+    }
+}
+
+/// What the plain shading multiplies an encoded texture by (envir.cfg's kind of light) to show
+/// a surface of this irradiance as the window's exposure and tone curve show it; right for a
+/// quarter-white surface.
+fn plain_light(e: Vec3, pre: f32, contrast: f32) -> Vec3 {
+    const ALBEDO: f32 = 0.25;
+    let encode = |c: f32| {
+        if c <= 0.003_130_8 {
+            c * 12.92
+        } else {
+            1.055 * c.powf(1.0 / 2.4) - 0.055
+        }
+    };
+    let x = e.max(Vec3::ZERO) * (pre * ALBEDO / std::f32::consts::PI);
+    x.to_array()
+        .map(|c| encode((0.18 * (c / 0.18).powf(contrast)).min(1.0)) / encode(ALBEDO))
+        .into()
+}
+
+impl Renderer {
+    /// The sun, the light from above, the ambient light and the fog's colour for a plainly
+    /// shaded mirror of an Enhanced picture, from the window's own sky: with envir.cfg's, a
+    /// dusk street stood bright and violet in the mirror beside the dark one it is.
+    pub(crate) fn mirror_light(&self, lighting: &Lighting) -> Option<[Vec3; 4]> {
+        let (st, log_pre) = (self.sky.sky_state.as_ref()?, self.tone.exposure?);
+        let (pre, contrast) = (log_pre.exp(), tone_contrast(log_pre));
+        // (a quarter of a lit street's level: the ground between the lamps, whose light the
+        // plain shading draws too weak for this exposure)
+        let lamps = Vec3::splat(0.25 * atmosphere::ARTIFICIAL * st.input.city_glow.clamp(0.0, 1.0));
+        let up = atmosphere::sh_irradiance(&st.sh, Vec3::Z) + lamps;
+        let down = atmosphere::sh_irradiance(&st.sh, -Vec3::Z) + lamps;
+        let above = plain_light(up, pre, contrast);
+        let ambient = plain_light(down, pre, contrast).min(above);
+        let sun = st.sun * self.sky.cloud_sun.unwrap_or(1.0);
+        let sun = plain_light(up + sun, pre, contrast) - above;
+        let e = &self.tone.enh_last.fog_color;
+        let fog = (Vec3::new(e[0], e[1], e[2]) * pre / 0.18).powf(contrast) * 0.18;
+        Some([
+            sun / lighting.sun_intensity.max(0.05),
+            above - ambient,
+            ambient,
+            fog.min(Vec3::ONE),
+        ])
     }
 }
 
@@ -1146,7 +1204,7 @@ pub(crate) fn shortfall_adaptation(log2_pre: f32, brighten: f32, gain: f32) -> (
 pub(crate) const ADAPT_TO_DARK_S: f32 = 3.0;
 pub(crate) const ADAPT_TO_LIGHT_S: f32 = 0.9;
 /// The tone curve's contrast about mid grey by day and at night (see `tone_contrast`).
-pub(crate) const TONE_CONTRAST_DAY: f32 = 1.3;
+pub(crate) const TONE_CONTRAST_DAY: f32 = 1.36;
 pub(crate) const TONE_CONTRAST_NIGHT: f32 = 0.94;
 /// How far night vision takes the colour out of a dark scene (post.wgsl `night_vision`).
 pub(crate) const NIGHT_VISION: f32 = 0.3;
@@ -1188,5 +1246,23 @@ mod beam_tests {
                 true
             ) < 0.05
         );
+    }
+}
+
+#[cfg(test)]
+mod mirror_light_tests {
+    use super::plain_light;
+    use glam::Vec3;
+
+    /// A quarter-white surface shows mid grey in a mirror under the light that makes it mid grey
+    /// in the window, at any exposure and contrast, and black without light.
+    #[test]
+    fn a_mirror_shows_a_surface_as_bright_as_the_window() {
+        for (pre, contrast) in [(1.0f32, 1.36f32), (70.0, 1.1), (500.0, 0.94)] {
+            let e = 0.18 * std::f32::consts::PI / (0.25 * pre);
+            let shown = plain_light(Vec3::splat(e), pre, contrast).x * 0.537_1;
+            assert!((shown - 0.461_4).abs() < 2e-3, "{pre}: {shown}");
+            assert!(plain_light(Vec3::ZERO, pre, contrast).x.abs() < 1e-6);
+        }
     }
 }

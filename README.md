@@ -67,13 +67,17 @@ The newest stable version is always at
 [website](https://openomsi.org/download/). Newer, untested builds are published as
 *Pre-release* (beta) on the [Releases](https://github.com/openOMSI-org/openOMSI/releases) page.
 
+**On iPhone and iPad**, get openOMSI from the App Store (iOS 18.0 / iPadOS 18.0 or newer):
+
+<a href="https://apps.apple.com/app/id6846588736"><img alt="Download on the App Store" src="https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-app-store/black/en-us" height="48"></a>
+
 | Platform | File |
 | --- | --- |
 | Windows x64 / ARM64 | `openOMSI-<version>-windows-x64-setup.exe` / `-windows-arm64-setup.exe` - installs openOMSI for you, no administrator rights (or the `.zip`: run `openomsi.exe`) |
 | macOS (Apple silicon / Intel), macOS 11+ | `openOMSI-<version>-macos-arm64.dmg` / `-macos-x64.dmg` - drag `openOMSI.app` onto Applications (or the `.zip`) |
 | Linux x64 / ARM64 | `openOMSI-<version>-linux-x64.zip` / `-linux-arm64.zip` - run `openomsi` |
 | Android 8.0+ (arm64) | `openOMSI-<version>-android-arm64.apk` - see [docs/ANDROID.md](docs/ANDROID.md) |
-| iPhone and iPad | coming soon on the App Store - see [docs/APPLE.md](docs/APPLE.md) |
+| iPhone and iPad, iOS / iPadOS 18.0+ | [App Store](https://apps.apple.com/app/id6846588736) - see [docs/APPLE.md](docs/APPLE.md) |
 | Dedicated server | `openOMSI-<version>-server-<linux\|windows>-<x64\|arm64>.zip` - see [docs/SERVER.md](docs/SERVER.md) |
 
 `SHA256SUMS` in each release lists the checksums of all files.
@@ -260,6 +264,9 @@ Questions, screenshots and mods are on [Discord](https://discord.gg/openomsi). R
 Some ideas and fixes in openOMSI date back to the public work of
 [neoOMSI](https://github.com/neoOMSI/neoOMSI): their reports and pull requests pointed at
 bugs and features that we then implemented in our own code. Thank you.
+
+Multiplayer relay [hosted on CubePath](https://cubepath.com/?utm_source=openomsi&utm_medium=referral&utm_campaign=opensource):<br>
+<a href="https://cubepath.com/?utm_source=openomsi&utm_medium=referral&utm_campaign=opensource"><img alt="CubePath" src="https://cdn.cubepath.com/img/uploads/c4a0164f-d147-4789-a6e2-018661a3f5d2.png" width="110"></a>
 
 ## License
 

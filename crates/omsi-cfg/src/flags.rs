@@ -161,6 +161,7 @@ macro_rules! flags {
 
 // name: type, kind, read, default, doc - sorted by name
 flags! {
+    OMSI_ADAPTER: Text, Setup, Use, "-", "Part of a graphics card's name (any case): the cards whose name holds it are tried first, e.g. the processor's own graphics beside a graphics card.";
     OMSI_AI_MODEL_LOCK: Bool, Switch, Use, "off", "AI cars steer no further than their model's own steering lock (no 60 degree allowance for tight turns).";
     OMSI_AI_WAY_ONLY: Bool, Switch, Use, "off", "AI vehicles stand on their way with the plain ground sampler, as before (A/B).";
     OMSI_AI_YIELD_OUT_CHANGE: Bool, Switch, Use, "off", "AI cars change to a free neighbouring lane at once when the player's bus indicates out of a stop; off: they stop and let it out (A/B).";
@@ -374,7 +375,7 @@ flags! {
     OMSI_MIRROR_ENHANCED: Bool, Switch, Frame, "off", "Draw the mirrors with the enhanced shading again.";
     OMSI_MIRROR_HUD: Num, Tuning, Use, "settings", "Mirror HUD mode (number).";
     OMSI_MOBILE: Bool, Test, Use, "off", "The phone layout on a computer (screen cut-outs).";
-    OMSI_MOD_UPLOAD_KIB_PER_SEC: Num, Tuning, Once, "1024", "Aggregate encrypted mod upload rate in KiB/s across all workers; 0 is unlimited, positive values clamp to 64-1048576. Read at first upload; gameplay UDP is separate.";
+    OMSI_MOD_UPLOAD_KIB_PER_SEC: Num, Tuning, Once, "10240", "Aggregate encrypted mod upload rate in KiB/s across all workers; 0 is unlimited, positive values clamp to 64-1048576. Read at first upload; gameplay UDP is separate.";
     OMSI_MUTE: Bool, Test, Use, "off", "Mix everything as usual but play nothing.";
     OMSI_NAV_2D: Bool, Test, Use, "off", "Navigator pictures with flat houses (the nav_3d setting off).";
     OMSI_NAV_CONTOURS: Bool, Test, Use, "off", "Offscreen: the city map in its terrain view (contour lines and their heights, when the map's package has them).";
@@ -403,6 +404,7 @@ flags! {
     OMSI_NO_CORONAS: Bool, Switch, Frame, "off", "No light coronas.";
     OMSI_NO_CULL: Bool, Switch, Once, "off", "Draw every mesh from both sides (A/B).";
     OMSI_NO_DRAW_ORDER_DEPTH: Bool, Switch, Once, "off", "An object's surfaces in one plane, and a spline laid on an earlier one at its height, without the draw order's depth step (A/B).";
+    OMSI_NO_DRY_SHADING: Bool, Switch, Use, "off", "Draw dry weather with the full shading, the rain's and the snow's code in it (A/B).";
     OMSI_NO_ENHANCED: Bool, Switch, Frame, "off", "Enhanced settings drawn with the plain path.";
     OMSI_NO_ENVMAP: Bool, Switch, Use, "off", "No environment maps.";
     OMSI_NO_FSR_MIP_BIAS: Bool, Switch, Frame, "off", "FSR 1 without its textures' mip bias (to compare).";
@@ -491,6 +493,7 @@ flags! {
     OMSI_REALISTIC_ROAD: Bool, Switch, Use, "off", "Developer only: drive with the withdrawn realistic road model (slip-angle tyres, surfaces, road roughness, wind) instead of OMSI 2's; not supported for play.";
     OMSI_RECORD: Num, Test, Use, "-", "Offscreen --drive: a picture every 1/this second into <out>_frames/ and the run's mixed sound into <out>.wav (films with sound).";
     OMSI_RECORD_FROM: Num, Test, Use, "0", "With OMSI_RECORD: start the film this many seconds into the drive.";
+    OMSI_RELAY: Text, Setup, Use, "-", "host:port of an openOMSI relay (relay.openomsi.net:27000): a hosted session is reached through it before a Cloudflare tunnel is tried.";
     OMSI_RENDER_CLOCK: Num, Test, Use, "0", "Seconds the animation clock starts on (offscreen pictures).";
     OMSI_RENDER_OCCLUDED: Bool, Test, Use, "off", "Draw frames into a texture while the window is hidden (macOS gives none).";
     OMSI_REPAIR_BODY_DEPTH: Bool, Switch, Use, "off", "The old guess for [matl_alpha] 2 vehicle bodies (A/B).";
@@ -517,7 +520,7 @@ flags! {
     OMSI_SHADER_HOT: Text, Test, Use, "-", "Read the renderer's WGSL from this copy of a renderer crate's `src` folder (1: the source tree the game was built from), not the copy compiled in: trying shaders without a rebuild.";
     OMSI_SHADOW_FAR_EVERY_FRAME: Bool, Switch, Frame, "off", "Redraw the far shadow map every frame.";
     OMSI_SHADOW_NEAR_EVERY_FRAME: Bool, Switch, Frame, "off", "Redraw the near shadow map every frame.";
-    OMSI_SIM_THREAD: Text, Switch, Use, "the setting", "Window: the AI traffic's, the people's and the scenery scripts' steps on a thread of their own while the picture is drawn (one frame later): 0 / false / off / no: on the main thread, anything else: on their thread, over the `sim_thread` setting (off by default); the offscreen run ignores it.";
+    OMSI_SIM_THREAD: Text, Switch, Use, "the setting", "Window: the AI traffic's, the people's and the scenery scripts' steps on a thread of their own while the picture is drawn (one frame later): 0 / false / off / no: on the main thread, anything else: on their thread, over the `sim_thread` setting (on by default, off on phones); the offscreen run ignores it.";
     OMSI_SKIN_CPU: Bool, Test, Use, "off", "Skin people on the CPU again and upload their vertices, as before the GPU skinning (A/B).";
     OMSI_SKIN_GPU: Bool, Test, Use, "off", "Skin people on the GPU even where the automatic choice keeps them on the CPU (A/B: integrated graphics, original animation).";
     OMSI_SKIP_OBJECT: Text, Test, Use, "-", "Leave out the objects whose file name contains this text.";

@@ -7,7 +7,9 @@
 
 mod addons;
 mod folders;
+mod game_choices;
 pub mod i18n;
+mod lines;
 mod photos;
 mod plugin_catalog;
 mod steam;
@@ -222,8 +224,11 @@ fn custom_weather_text(w: Value) -> Answer {
     Ok(json!(c.encode()))
 }
 
+/// The lines of a map, each run of stops told once: `patterns` holds them as `[name, seconds
+/// after the departure]`, `runs` names one for every trip in order (a city's day is thousands of
+/// trips over a hundred runs of stops: `unpackLines` puts them together again).
 fn lines(map: String, date: String) -> Answer {
-    to_json(core::list_lines(&map, &date).map_err(err)?)
+    Ok(lines::pack(core::list_lines(&map, &date).map_err(err)?))
 }
 
 fn ibis(
@@ -602,7 +607,12 @@ fn server_query(address: String) -> Answer {
         omsi_net::ws::query(&address, true)
     };
     let i = info?;
-    let icon = (!i.icon.is_empty()).then(|| format!("data:image/png;base64,{}", base64(&i.icon)));
+    let icon = (!i.icon.is_empty()).then(|| {
+        format!(
+            "data:image/png;base64,{}",
+            omsi_serverlist::publish::base64(&i.icon)
+        )
+    });
     Ok(json!({
         "name": i.name, "motd": i.motd, "map": i.map, "players": i.players, "max_players": i.max_players,
         "version": i.version, "icon": icon, "date": i.date, "time": i.time, "weather": i.weather, "password": i.password,
@@ -622,7 +632,7 @@ fn public_servers() -> Answer {
         .map(|e| json!({
             "id": e.id, "address": e.address, "name": e.name, "motd": e.motd, "map": e.map,
             "players": e.players, "max_players": e.max_players, "version": e.version, "covered": e.covered,
-            "icon": e.icon.as_deref().map(|i| format!("data:image/png;base64,{}", base64(i))),
+            "icon": e.icon.as_deref().map(|i| format!("data:image/png;base64,{}", omsi_serverlist::publish::base64(i))),
         }))
         .collect::<Vec<_>>()))
 }
@@ -630,29 +640,6 @@ fn public_servers() -> Answer {
 /// A code host's first responsive status endpoint, including its tunnel.
 fn host_status(code: &str) -> Result<omsi_net::ws::ServerInfo, String> {
     omsi_net::ws::query_session(code)
-}
-
-fn base64(bytes: &[u8]) -> String {
-    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
-    for c in bytes.chunks(3) {
-        let n = (c[0] as u32) << 16
-            | (*c.get(1).unwrap_or(&0) as u32) << 8
-            | *c.get(2).unwrap_or(&0) as u32;
-        out.push(A[(n >> 18) as usize & 63] as char);
-        out.push(A[(n >> 12) as usize & 63] as char);
-        out.push(if c.len() > 1 {
-            A[(n >> 6) as usize & 63] as char
-        } else {
-            '='
-        });
-        out.push(if c.len() > 2 {
-            A[n as usize & 63] as char
-        } else {
-            '='
-        });
-    }
-    out
 }
 
 // --- what the page keeps ---------------------------------------------------------------
@@ -845,18 +832,19 @@ fn plate_seed() -> u64 {
 
 // --- the game's renderer: the bus preview and the city map (see `service`) -----------
 
-/// What the bus preview shows: the bus, its paint, and the map, weather, time and date that
-/// light it.
+/// What the bus preview shows: the bus, its paint and chosen `[setvar]`s, and the map, weather,
+/// time and date that light it.
 fn preview_look(
     p: &dyn Platform,
     bus: String,
     paint: String,
+    setvars: Option<std::collections::BTreeMap<String, String>>,
     map: String,
     weather: String,
     time: i32,
     date: String,
 ) -> Answer {
-    p.renderer(json!({ "cmd": "look", "bus": bus, "paint": paint, "map": map, "weather": weather, "time": time, "date": date }), Duration::from_secs(10))?;
+    p.renderer(json!({ "cmd": "look", "bus": bus, "paint": paint, "setvars": setvars.unwrap_or_default(), "map": map, "weather": weather, "time": time, "date": date }), Duration::from_secs(10))?;
     Ok(json!(true))
 }
 
@@ -1175,12 +1163,18 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         }
         "profile_delete" => profile_delete(arg::<String>(args, "name")?),
         "profile_select" => profile_select(arg::<String>(args, "name")?),
+        "achievements" => to_json(core::achievements::achievements()),
+        "leaderboard_scores" => to_json(core::achievements::scores(
+            arg::<u64>(args, "week")?,
+            arg::<u64>(args, "after")?,
+        )),
         "update_status" => Ok(updates::status()),
         "update_check" => Ok(updates::check(
             arg::<Option<bool>>(args, "again")?.unwrap_or(false),
         )),
         "update_install" => Ok(updates::install(p)),
         "update_dismiss" => Ok(updates::dismiss()),
+        "store_update" => Ok(json!(updates::in_store())),
         "storage_status" => to_json(core::storage::status()),
         "storage_cleanup" => to_json(core::storage::cleanup(
             &arg::<String>(args, "scope")?,
@@ -1314,6 +1308,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
             p,
             arg::<String>(args, "bus")?,
             arg::<String>(args, "paint")?,
+            arg(args, "setvars")?,
             arg::<String>(args, "map")?,
             arg::<String>(args, "weather")?,
             arg::<i32>(args, "time")?,
@@ -1333,6 +1328,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
             p,
             json!({ "lang": arg::<Option<String>>(args, "lang")?, "actions": arg::<Option<Vec<String>>>(args, "actions")?, "vehicles": arg::<Option<Vec<String>>>(args, "vehicles")?, "catalog": arg::<Option<bool>>(args, "catalog")?, "scan": arg::<Option<bool>>(args, "scan")?, "have": arg::<Option<String>>(args, "have")? }),
         ),
+        "app_shortcuts" | "setting_choices" | "ws_host" => game_choices::answer(cmd, args, p),
         "controllers_load" => controllers(p, "load", json!({}), 20),
         "controllers_state" => controllers(
             p,

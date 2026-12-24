@@ -6,9 +6,28 @@
 use super::render::{MixerCell, Reverb, Shared};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
+
+/// What the callback last saw: frames per call, and how long from the call to the sound
+/// leaving the device (cpal's timestamps), written once to the log.
+static CALL_FRAMES: AtomicU32 = AtomicU32::new(0);
+static OUT_LATENCY_US: AtomicU32 = AtomicU32::new(0);
+static AWAY: AtomicBool = AtomicBool::new(false);
+
+/// A phone put the app into the background, or brought it back: Android goes on playing
+/// an app it no longer shows.
+pub fn set_away(away: bool) {
+    AWAY.store(away, Ordering::Relaxed);
+}
+
+/// What the device plays: the mix, or silence while the app is away or the mixer is held.
+fn fill<R>(data: &mut [f32], away: bool, mix: impl FnOnce(&mut [f32]) -> Option<R>) {
+    if away || mix(data).is_none() {
+        data.fill(0.0);
+    }
+}
 
 /// The engine's end of the device thread.
 pub(super) struct DeviceThread {
@@ -69,11 +88,14 @@ fn run(
     let mut watched: Option<String> = None;
     let mut retry = Retry::default();
     let mut next_look = Instant::now() + Duration::from_secs(2);
+    let mut latency_written = false;
     loop {
         match open.recv_timeout(next_look.saturating_duration_since(Instant::now())) {
             Ok(()) => {
                 // (the old stream first: some drivers give a device to one stream at a time)
                 stream = None;
+                CALL_FRAMES.store(0, Ordering::Relaxed);
+                latency_written = false;
                 let name = match open_default(shared, mixer, reopen) {
                     Ok((s, name)) => {
                         let failed = retry.opened();
@@ -108,6 +130,16 @@ fn run(
             }
             Err(mpsc::RecvTimeoutError::Timeout) => {
                 next_look = Instant::now() + Duration::from_secs(2);
+                let frames = CALL_FRAMES.load(Ordering::Relaxed);
+                if !latency_written && frames > 0 {
+                    latency_written = true;
+                    let rate = shared.sample_rate.load(Ordering::Relaxed).max(1);
+                    log::info!(
+                        "audio: {frames} frames per call ({:.1} ms), output latency {:.1} ms",
+                        frames as f64 * 1000.0 / rate as f64,
+                        OUT_LATENCY_US.load(Ordering::Relaxed) as f64 / 1000.0
+                    );
+                }
                 // (the device went away and opening failed: tried again, less and less often)
                 if retry.due(Instant::now()) {
                     reopen.store(true, Ordering::Relaxed);
@@ -115,7 +147,8 @@ fn run(
                 if let Some(current) = watched.as_mut() {
                     let name = cpal::default_host()
                         .default_output_device()
-                        .and_then(|d| d.name().ok())
+                        .and_then(|d| d.description().ok())
+                        .map(|d| d.name().to_string())
                         .unwrap_or_default();
                     if name != *current {
                         *current = name;
@@ -140,11 +173,14 @@ fn open_default(
     let Some(dev) = host.default_output_device() else {
         return Err("no output device".into());
     };
-    let name = dev.name().unwrap_or_default();
+    let name = dev
+        .description()
+        .map(|d| d.name().to_string())
+        .unwrap_or_default();
     let cfg = dev
         .default_output_config()
         .map_err(|e| format!("no output config on {name}: {e}"))?;
-    let (rate, ch) = (cfg.sample_rate().0, cfg.channels().max(1) as usize);
+    let (rate, ch) = (cfg.sample_rate(), cfg.channels().max(1) as usize);
     shared.sample_rate.store(rate, Ordering::Relaxed);
     shared.channels.store(ch, Ordering::Relaxed);
     let cell = mixer.clone();
@@ -154,20 +190,31 @@ fn open_default(
     // nothing; the mixer's old ones are let go of with the stream)
     let mut spare = Reverb::ready(rate, ch);
     let stream = dev.build_output_stream(
-        &cfg.config(),
-        move |data: &mut [f32], _| {
-            let mixed = cell.try_with(|m| {
-                m.adopt_reverb(&mut spare);
-                m.render(data)
-            });
-            if mixed.is_none() {
-                data.fill(0.0);
+        cfg.config(),
+        move |data: &mut [f32], info: &cpal::OutputCallbackInfo| {
+            let t = info.timestamp();
+            if let Some(d) = t.playback.checked_duration_since(t.callback) {
+                OUT_LATENCY_US.store(d.as_micros() as u32, Ordering::Relaxed);
             }
+            CALL_FRAMES.store((data.len() / ch) as u32, Ordering::Relaxed);
+            // shortcut: the stream runs on in silence, pause it once a phone is there to try it
+            fill(data, AWAY.load(Ordering::Relaxed), |data| {
+                cell.try_with(|m| {
+                    m.adopt_reverb(&mut spare);
+                    m.render(data)
+                })
+            });
         },
         move |e| {
+            // (cpal grows a low-latency stream's buffer after an underrun itself: opening the
+            // stream again would start it small again)
+            if e.kind() == cpal::ErrorKind::Xrun {
+                log::debug!("audio: {e}");
+                return;
+            }
             let step = errors.on(
                 Instant::now(),
-                matches!(e, cpal::StreamError::DeviceNotAvailable),
+                e.kind() == cpal::ErrorKind::DeviceNotAvailable,
             );
             if step.lost {
                 lost.store(true, Ordering::Relaxed);
@@ -320,6 +367,20 @@ impl StreamErrors {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_app_in_the_background_is_silent_and_mixes_nothing() {
+        let (mut data, mixed) = ([0.5f32; 4], std::cell::Cell::new(0));
+        let mix = |d: &mut [f32]| {
+            mixed.set(mixed.get() + 1);
+            d.fill(1.0);
+            Some(())
+        };
+        fill(&mut data, true, mix);
+        assert_eq!((data, mixed.get()), ([0.0; 4], 0));
+        fill(&mut data, false, mix);
+        assert_eq!((data, mixed.get()), ([1.0; 4], 1));
+    }
 
     /// A driver failing on every poll for two seconds, 20 000 times a second, as in #4598:
     /// one line, the count with the next one five seconds on, and one request for a new

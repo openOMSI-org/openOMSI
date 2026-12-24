@@ -26,7 +26,7 @@ impl App {
             return false;
         }
         let value = match self.view.as_str() {
-            "outside" => self.cam.orbit,
+            "outside" => self.cam.orbit_dist(self.player.as_ref()),
             "driver" | "pax" => *self.cam.view_zoom.get(&self.view).unwrap_or(&1.0),
             _ => return false,
         };
@@ -402,7 +402,7 @@ impl App {
             // moving up widens the view as it backs the outside camera away)
             if self.view == "outside" {
                 let k = (1.0 + (y0 - y) / 500.0).max(0.05);
-                self.cam.orbit = (v0 * k).clamp(ORBIT_MIN, ORBIT_MAX);
+                self.cam.orbit = Some((v0 * k).clamp(ORBIT_MIN, ORBIT_MAX));
             } else if self.settings.precision_zoom {
                 // precision zoom from the press anchor (drag down zooms in):
                 // the FOV-multiplier curve instead of the linear way, same
@@ -528,394 +528,10 @@ impl App {
         self.player_back_to_sim_pose(sim);
     }
 
-    fn left_now(&mut self, pressed: bool) {
-        if self.xr.vr_nav_edit.is_some() {
-            return;
-        }
-        // the object editor: the mouse picks and drags
-        if self.menus.game_menu.is_none() && self.editor_mouse(pressed) {
-            return;
-        }
-        // the MileZero card's volume slider let go: the volume is kept for the next game
-        if !pressed && self.sound.milezero.dragging {
-            self.milezero_drag_end();
-            return;
-        }
-        // the MileZero card: its buttons, and a press on it goes no further
-        if pressed && self.settings.milezero {
-            let (x, y) = self.input.cursor;
-            let at = |r: Option<[f32; 4]>| {
-                r.is_some_and(|r| x >= r[0] && x < r[2] && y >= r[1] && y < r[3])
-            };
-            let (play, request, volume, card) =
-                self.ui.as_ref().map_or((false, false, false, false), |u| {
-                    (
-                        at(u.mz.play),
-                        at(u.mz.request),
-                        at(u.mz.volume),
-                        at(u.mz.rect),
-                    )
-                });
-            if volume {
-                self.sound.milezero.dragging = true;
-                self.milezero_volume_at(x);
-                return;
-            } else if play {
-                self.sound.milezero.want_play = !self.sound.milezero.want_play;
-                return;
-            } else if request {
-                self.sound.milezero.typing = Some(String::new());
-                return;
-            } else if card {
-                return;
-            }
-        }
-        // a trolleybus's pole in the mouse's hand: let go, or taken (see `trolley_mouse`)
-        if pressed && self.menus.game_menu.is_none() && self.trolley_mouse_click() {
-            return;
-        }
-        // the city map: a click on the navigator opens it; while it is open the mouse is
-        // the map's (a click outside closes it)
-        let (x, y) = self.input.cursor;
-        if !pressed {
-            if let Some((k, ..)) = self.menus.hud_resize.take() {
-                crate::game_lists::remember_setting(
-                    crate::ui::SIZE_KEYS[k],
-                    &format!("{:.2}", self.settings.hud_sizes[k]),
-                );
-                return;
-            }
-        }
-        let clean = self.clean_screen_shown();
-        if pressed && self.menus.game_menu.is_none() && !clean {
-            if let Some((k, w0, shown)) = self.ui.as_ref().and_then(|u| u.grip_at(x, y)) {
-                self.settings.hud_sizes[k] = shown;
-                self.menus.hud_resize = Some((k, shown, [x, y], w0));
-                return;
-            }
-        }
-        let vr_active = self.vr_active();
-        if let Some(n) = self.menus.navigator.as_mut() {
-            if !n.map_open() {
-                self.menus.map_place_from = None;
-            }
-            if n.map_open() {
-                let ctrl = self.input.keys.contains(&KeyCode::ControlLeft)
-                    || self.input.keys.contains(&KeyCode::ControlRight);
-                let alt = self.input.keys.contains(&KeyCode::AltLeft)
-                    || self.input.keys.contains(&KeyCode::AltRight);
-                if pressed && alt && !ctrl {
-                    if let Some(at) = n.map_point(x, y) {
-                        if !self
-                            .net
-                            .lan
-                            .as_ref()
-                            .is_some_and(|l| l.role == omsi_net::Role::Client)
-                        {
-                            n.toggle_map();
-                        }
-                        self.walk_to(at);
-                    }
-                } else if pressed && ctrl {
-                    // Ctrl+click: the bus to the street nearest that point, as OMSI's map
-                    // window places vehicles
-                    self.menus.map_place_from = n.map_point(x, y).map(|at| (at, [x, y]));
-                } else if let Some((from, press)) =
-                    self.menus.map_place_from.take().filter(|_| !pressed)
-                {
-                    let facing = drag_heading(press, [x, y], from, n.map_point(x, y));
-                    if std::mem::take(&mut self.menus.teleport_pick) {
-                        n.toggle_map();
-                    }
-                    self.place_bus_facing(from, facing);
-                } else if pressed {
-                    n.map_press(x, y);
-                } else if n.map_release() {
-                    if !self.menus.teleport_pick {
-                        n.map_destination(x, y);
-                        return;
-                    }
-                    // after Esc → Move the bus the map is dragged to the place as ever, and
-                    // the click that lets go where it was pressed puts the bus there (the
-                    // press used to put it at once, so only what the map showed could be
-                    // chosen)
-                    if let Some(at) = n.map_point(x, y) {
-                        self.menus.teleport_pick = false;
-                        n.toggle_map();
-                        self.place_bus_at(at);
-                    }
-                }
-                return;
-            }
-            // (a click opens the city map, a drag moves the navigator: #940)
-            if pressed && !vr_active && !clean && n.over_panel(x, y) {
-                n.panel_press(x, y);
-                return;
-            }
-            if !pressed {
-                match n.panel_release() {
-                    Some(false) => {
-                        n.toggle_map();
-                        return;
-                    }
-                    Some(true) => {
-                        let at = n.placement();
-                        self.settings.navigator_corner = at.clone();
-                        crate::game_lists::remember_setting("navigator_corner", &at);
-                        // (and its size, when it was pulled at its corner)
-                        if (n.size - self.settings.nav_size).abs() > 1e-3 {
-                            self.settings.nav_size = n.size;
-                            crate::game_lists::remember_setting(
-                                "nav_size",
-                                &format!("{:.2}", n.size),
-                            );
-                        }
-                        return;
-                    }
-                    None => {}
-                }
-            }
-        }
-        // the map camera (F4): Ctrl+click on the ground puts the bus on the street nearest
-        // that point, as Ctrl+click on the city map does - OMSI's map view moves the vehicle
-        // to a place clicked as well (#1039). A rail vehicle stays on its track.
-        let ctrl = self.input.keys.contains(&KeyCode::ControlLeft)
-            || self.input.keys.contains(&KeyCode::ControlRight);
-        if pressed
-            && ctrl
-            && self.view == "free"
-            && self.menus.game_menu.is_none()
-            && self.player.is_some()
-        {
-            if self
-                .player
-                .as_ref()
-                .is_some_and(|p| crate::rail_drive::is_rail(&p.vehicle.ty.def))
-            {
-                self.service_msg =
-                    Some(("A rail vehicle cannot be moved off its track".into(), 3.0));
-                return;
-            }
-            let hit = self
-                .cursor_ray_now()
-                .zip(self.world.clone())
-                .and_then(|((o, d, _), w)| crate::placing::ground_hit(&w, o, d.as_dvec3(), 2000.0));
-            match hit {
-                Some(at) => {
-                    self.place_bus_facing(at.truncate(), self.camera.as_ref().map(|c| c.yaw as f64))
-                }
-                None => {
-                    self.service_msg =
-                        Some(("Ctrl+click on the ground to move the bus there".into(), 3.0))
-                }
-            }
-            return;
-        }
-        // a click on the chat opens its input box (and is the chat's, not the cockpit's)
-        if pressed && self.net.lan.is_some() && self.settings.chat {
-            if self.ui.as_ref().map(|u| u.chat.hovered).unwrap_or(false) {
-                self.net.remotes.chat.open();
-                return;
-            }
-            // a click anywhere else leaves the line and goes on to the game
-            self.net.remotes.chat.blur();
-        }
-        // in another player's bus: a passenger, whose clicks work nothing of it (they
-        // went to the driver's game, which worked its switches for them)
-        if self.view == "foot" && self.net.inside_remote.is_some() {
-            return;
-        }
-        // a page (`[htmltexture]`) on a scenery object: pressed and released like the bus's own
-        if self.html_object_click(pressed) {
-            return;
-        }
-        if self.scenery_object_click_event(pressed) {
-            return;
-        }
-        // on foot: the own bus's switches, doors and flaps from inside it or standing by it
-        if self.view == "foot" && !self.foot_reaches_bus() {
-            return;
-        }
-        #[cfg(windows)]
-        if self.xr.vr.is_some()
-            && self.input.mouse_drive
-            && self.menus.game_menu.is_none()
-            && matches!(self.view.as_str(), "driver" | "pax")
-        {
-            if !pressed {
-                if let Some(player) = self.player.as_mut() {
-                    player.release();
-                }
-                self.input.dragging = false;
-            }
-            return;
-        }
-        let precise_release = self.vr_active() && matches!(self.view.as_str(), "driver" | "pax");
-        let ray = self
-            .camera
-            .as_ref()
-            .zip(self.gfx.surface.as_ref())
-            .map(|(cam, s)| self.cockpit_cursor_ray(cam, (s.config.width, s.config.height)));
-        if let (Some(p), Some((o, d, spread))) = (self.player.as_mut(), ray) {
-            let (dx, dy) = std::mem::take(&mut self.input.drag_delta);
-            p.occlude_controls = self.view == "outside";
-            p.drawn_outside = !self.cam.in_cab;
-            if pressed {
-                if let Some((page, u, v)) = p.html_hit(o, d, &self.integrations.plugin_pointer) {
-                    p.release();
-                    p.html_pointer(
-                        page,
-                        u,
-                        v,
-                        omsi_sim::htmltex::PointerKind::Down,
-                        &mut self.integrations.plugin_pointer,
-                    );
-                    self.input.html_pressed = Some((page, u, v));
-                    self.input.dragging = false;
-                    return;
-                }
-                // A tear-off ticket block: a ticket of its type torn off for the passenger.
-                let ticket = self
-                    .session
-                    .humans
-                    .as_ref()
-                    .and(self.gfx.sim_view.people.ticket_blocks.as_ref())
-                    .and_then(|b| b.hit(o, d, &p.vehicle));
-
-                if let Some(n) = ticket {
-                    log::info!("ticket block {n}: a ticket torn off");
-
-                    // Queue a physical ticket for the desk.
-                    if let Some(blocks) = self.gfx.sim_view.people.ticket_blocks.as_mut() {
-                        blocks.request_ticket(n);
-                    }
-
-                    p.vehicle.set_engine_var("GivenTicket", n as f32);
-                    p.vehicle
-                        .host
-                        .fired_triggers
-                        .push("ev_ticketsale_giveticket".into());
-
-                    self.input.dragging = false;
-                    return;
-                }
-                // An individual ticket on the desk: picked up by the driver.
-                let desk_ticket = self
-                    .session
-                    .humans
-                    .as_ref()
-                    .and(self.gfx.sim_view.people.ticket_blocks.as_ref())
-                    .and_then(|b| b.hit_desk_ticket(o, d, &p.vehicle));
-                if let Some(instance) = desk_ticket {
-                    log::info!("individual ticket picked up by the driver");
-
-                    if let Some(blocks) = self.gfx.sim_view.people.ticket_blocks.as_mut() {
-                        blocks.request_remove_ticket(instance);
-                    }
-
-                    self.input.dragging = false;
-                    return;
-                }
-                // A piece of money on the desk/change tray: picked up by the driver.
-                if let Some((m, k)) = self
-                    .session
-                    .humans
-                    .as_mut()
-                    .and_then(|h| h.sim.money.as_mut())
-                    .and_then(|m| crate::money::money_hit(m, o, d, &p.vehicle).map(|k| (m, k)))
-                {
-                    log::info!("a piece of money picked up");
-                    let coin_count = m
-                        .currency
-                        .as_ref()
-                        .map(|currency| currency.coins.len())
-                        .unwrap_or(0);
-                    let is_coin = m.placed.get(k).is_some_and(|piece| piece.2 < coin_count);
-                    m.take_coin(k);
-                    if is_coin {
-                        p.vehicle
-                            .host
-                            .fired_triggers
-                            .push("ev_ticketsale_takemoney".into());
-                    }
-                    self.input.dragging = false;
-                    return;
-                }
-                self.input.dragging = if precise_release {
-                    p.click_precise(o, d, spread)
-                } else {
-                    p.click(o, d, spread)
-                }
-                .is_some();
-            } else {
-                if let Some((page, u, v)) = self.input.html_pressed.take() {
-                    let (u, v) = p
-                        .html_hit(o, d, &self.integrations.plugin_pointer)
-                        .filter(|h| h.0 == page)
-                        .map_or((u, v), |h| (h.1, h.2));
-                    p.html_pointer(
-                        page,
-                        u,
-                        v,
-                        omsi_sim::htmltex::PointerKind::Up,
-                        &mut self.integrations.plugin_pointer,
-                    );
-                    self.input.dragging = false;
-                    return;
-                }
-                // CursorMoved and the release can arrive between redraws. Deliver the
-                // last movement before `_off`, so a short adjustment is not lost or
-                // mistaken for a stationary click on a drag-only control.
-                if self.input.dragging && (dx != 0.0 || dy != 0.0) {
-                    p.drag(dx, dy);
-                }
-                if self.input.dragging && self.input.buttons_held.1 {
-                    p.release_keeping();
-                } else if precise_release {
-                    p.release_precise();
-                } else {
-                    p.release();
-                }
-                self.input.dragging = false;
-            }
-        }
-        // the map camera (F4): a click on the ground that worked nothing of the bus asks
-        // whether to move the bus there (`game_panels::move_here`)
-        if pressed
-            && self.view == "free"
-            && !self.cam.ego
-            && !self.input.dragging
-            && self.menus.game_menu.is_none()
-            && !self.mouse_steering_now()
-        {
-            // (a timetable bus: take control of it; any other AI vehicle: take it off the
-            // road, #1453)
-            match crate::game_panels::take_control::vehicle_under_cursor(self) {
-                Some((id, true)) if crate::game_panels::take_control::ask(self, id) => return,
-                Some((id, false)) if crate::game_panels::remove_car::ask(self, id) => return,
-                _ => {}
-            }
-            if self
-                .player
-                .as_ref()
-                .is_some_and(|p| crate::rail_drive::is_rail(&p.vehicle.ty.def))
-            {
-                return;
-            }
-            let hit = self
-                .cursor_ray_now()
-                .zip(self.world.clone())
-                .and_then(|((o, d, _), w)| crate::placing::ground_hit(&w, o, d.as_dvec3(), 2000.0));
-            if let Some(at) = hit {
-                crate::game_panels::ask_move(self, at);
-            }
-        }
-    }
-
     /// A click on a page of a scenery object (`[htmltexture]` in its model). True when the
     /// click was the page's: the press lands on it, the release goes to it wherever the
     /// pointer is by then.
-    fn html_object_click(&mut self, pressed: bool) -> bool {
+    pub(super) fn html_object_click(&mut self, pressed: bool) -> bool {
         let Some(w) = self.world.clone() else {
             return false;
         };
@@ -980,7 +596,7 @@ impl App {
     }
 
     /// A left click (or let go) over a scenery object carrying a `[mouseevent]`.
-    fn scenery_object_click_event(&mut self, pressed: bool) -> bool {
+    pub(super) fn scenery_object_click_event(&mut self, pressed: bool) -> bool {
         let Some(w) = self.world.as_ref() else {
             return false;
         };
@@ -1114,7 +730,7 @@ fn look_deg_per_px(fov_deg: f32) -> f32 {
     fov_deg / 78.75
 }
 
-fn drag_heading(
+pub(super) fn drag_heading(
     press: [f32; 2],
     release: [f32; 2],
     from: glam::DVec2,
@@ -1238,7 +854,7 @@ impl App {
 
     /// The MileZero volume set from the cursor's place `x` along the card's slider, in
     /// the options' steps of 1 % (kept when the slider is let go).
-    fn milezero_volume_at(&mut self, x: f32) {
+    pub(super) fn milezero_volume_at(&mut self, x: f32) {
         let Some(t) = self.ui.as_ref().and_then(|u| u.mz.volume) else {
             return;
         };

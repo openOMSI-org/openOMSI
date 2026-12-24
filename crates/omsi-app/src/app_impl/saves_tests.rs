@@ -1,5 +1,6 @@
-use super::{NAME_MAX, newer_quicksave, slot_target};
+use super::{NAME_MAX, autosave_due, newer_quicksave, slot_target};
 use crate::game_lists::ListKind;
+use crate::settings::Settings;
 use omsi_launcher_lib::SavedSituation;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
@@ -269,4 +270,40 @@ fn the_plugin_load_command_loads_the_quicksave_or_says_there_is_none() {
     app.choose_load(None);
     assert_eq!(app.menus.list_kind, Some(ListKind::LoadSaves));
     assert_eq!(app.menus.load_request, None);
+}
+
+#[test]
+fn an_autosave_is_due_as_often_as_the_setting_says() {
+    for (setting, seconds) in [("1", 60.0), ("3", 180.0), ("5", 300.0), ("10", 600.0)] {
+        for stopped in [false, true] {
+            assert!(!autosave_due(setting, seconds - 0.1, stopped), "{setting}");
+            assert!(autosave_due(setting, seconds, stopped), "{setting}");
+        }
+    }
+    assert!(!autosave_due("off", 1e6, true));
+    assert!(!autosave_due("stop", 1e6, false));
+    assert!(!autosave_due("stop", 59.0, true));
+    assert!(autosave_due("stop", 60.0, true));
+}
+
+#[test]
+fn autosave_setting_round_trips_through_game_and_launcher() {
+    assert_eq!(Settings::default().autosave, "5");
+    for (written, kept) in [
+        ("off", "off"),
+        ("0", "off"),
+        ("1", "1"),
+        ("3", "3"),
+        ("5", "5"),
+        ("10", "10"),
+        ("STOP", "stop"),
+        ("often", "5"),
+    ] {
+        let s = Settings::from_text(&format!("autosave={written}\n"));
+        assert_eq!(s.autosave, kept);
+        let launcher = omsi_launcher_lib::settings_from_text(Some(&s.to_text()));
+        assert_eq!(launcher["autosave"], kept);
+        let saved = omsi_launcher_lib::settings_to_text(&launcher, None);
+        assert_eq!(Settings::from_text(&saved).autosave, kept);
+    }
 }

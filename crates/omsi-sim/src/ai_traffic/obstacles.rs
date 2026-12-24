@@ -214,7 +214,7 @@ impl TrafficSim {
                 right,
                 half_len: ((st.front + st.rear) * 0.5) as f64,
                 half_w: c.half_width as f64,
-                speed: st.speed,
+                speed: st.signed_speed(),
                 z: c.vehicle.position.z,
             });
             for t in &c.vehicle.trailers {
@@ -222,7 +222,7 @@ impl TrafficSim {
                     out.push(Footprint::from_obb(
                         i,
                         &crate::collision::Obb::from_box(bb, t.position, t.body_heading()),
-                        st.speed,
+                        st.signed_speed(),
                     ));
                 }
             }
@@ -354,11 +354,12 @@ impl TrafficSim {
         }
         let hw = car.half_width as f64;
         let mut d = st.front + 0.2;
-        let mut p3 = st.way_point(&self.net, d);
+        let way = st.way(&self.net);
+        let mut p3 = way.point(d);
         while d <= reach {
             // (finer close by, where the gap matters)
             let step = if d < st.front + 20.0 { 0.75 } else { 1.5 };
-            let q3 = st.way_point(&self.net, d + step);
+            let q3 = way.point(d + step);
             let (p, q) = (p3.truncate(), q3.truncate());
             let dir = (q - p).normalize_or_zero();
             let across = DVec2::new(dir.y, -dir.x);
@@ -411,12 +412,13 @@ impl TrafficSim {
     /// against that, `AiBody::sweep_clearance`; `usize::MAX` the player's bus), the cars
     /// ahead in its own lane that it follows anyway. Moving vehicles further on are the
     /// lane's gaps' business (`can_merge`, `oncoming_block`).
+    /// The places looked at are `step` m apart (the scenery's every second one).
     /// Returns what is in the way.
     pub fn ghost_blocked(
         &self,
         i: usize,
         way: &dyn Fn(f32) -> DVec3,
-        len: f32,
+        (len, step): (f32, f32),
         feet: &super::foot_grid::Feet,
         skip: &[usize],
         extra: &[Obb],
@@ -497,9 +499,13 @@ impl TrafficSim {
             .filter(|(p, _, _)| (p.truncate() - pos).length() < reach + 3.0)
             .collect();
         let v = st.speed.max(3.0);
-        let mut d = 0.0f32;
         let mut k = 0usize;
-        while d <= len {
+        loop {
+            let d = k as f32 * step;
+            // (a hair over: the last of steps that divide `len` counts)
+            if d > len + step * 1e-3 {
+                break;
+            }
             let g = ghost(d);
             let t = d / v;
             for f in &bodies {
@@ -558,7 +564,6 @@ impl TrafficSim {
                     return Some(format!("the scenery {d:.1} m on"));
                 }
             }
-            d += 1.0;
             k += 1;
         }
         None
@@ -597,6 +602,18 @@ impl TrafficSim {
         let car = &self.cars[i];
         let st = &car.state;
         let (centre, heading, half_len, _, speed) = *player;
+        let stop_key = ((centre.x / 25.0).floor() as i64 as u64).rotate_left(17)
+            ^ (centre.y / 25.0).floor() as i64 as u64;
+        if car.bus.is_none()
+            && self.net.lanes[st.lane].kind == LaneKind::Street
+            && random::event(
+                car.seed,
+                0x5949_454c_445f_4f55 ^ stop_key,
+                self.recklessness * 0.2,
+            )
+        {
+            return None;
+        }
         // (a bus that indicates and stays for long is not waited for: it is passed)
         if self.player_signal_age > 1.0
             || speed.abs() > 3.0
@@ -640,6 +657,7 @@ impl TrafficSim {
         let (bus, touching) = (centre, (half_w + half_width) as f64);
         let centre = centre + (right * (out * widen * 0.5)).extend(0.0);
         let half_w = half_w + (widen * 0.5) as f32;
+        let way = st.way(&self.net);
         let own = player.0 == self.player.map_or(DVec3::NAN, |p| p.0);
         let horizon = if self.player_priority {
             5.0
@@ -648,7 +666,7 @@ impl TrafficSim {
         } else {
             1.5
         };
-        let way_dir = (st.way_point(&self.net, 3.0) - st.way_point(&self.net, 0.0)).truncate();
+        let way_dir = (way.point(3.0) - way.point(0.0)).truncate();
         let ahead = player_reach_ahead(half_len, speed, horizon, fwd, way_dir);
         let behind = half_len as f64 + ((-speed).max(0.0) * horizon) as f64;
         let wide = (half_w + half_width + 0.35) as f64;
@@ -675,7 +693,7 @@ impl TrafficSim {
         let mut d = 0.0f32;
         let mut step = 1.5f32;
         while d <= st.front + look {
-            let p = st.way_point(&self.net, d.max(0.0));
+            let p = way.point(d.max(0.0));
             if inside(p) {
                 // where between the samples the way enters the box: the gap to a standing bus
                 // used to come in steps of a metre and a half (and up to that much too long,
@@ -684,17 +702,15 @@ impl TrafficSim {
                 if d > 0.0 {
                     for _ in 0..5 {
                         let mid = 0.5 * (lo + hi);
-                        if inside(st.way_point(&self.net, mid)) {
+                        if inside(way.point(mid)) {
                             hi = mid;
                         } else {
                             lo = mid;
                         }
                     }
                 }
-                let q = st.way_point(&self.net, hi + 1.0);
-                let dir = (q - st.way_point(&self.net, hi))
-                    .truncate()
-                    .normalize_or_zero();
+                let q = way.point(hi + 1.0);
+                let dir = (q - way.point(hi)).truncate().normalize_or_zero();
                 let along = (fwd.dot(dir) as f32 * speed).max(0.0);
                 return Some(Lead {
                     gap: (hi - st.front).max(0.0),
@@ -781,4 +797,145 @@ pub fn in_player_box(
     let rel = p.truncate() - centre.truncate();
     let (x, y) = (rel.dot(right), rel.dot(fwd));
     x.abs() <= wide && y <= ahead && y >= -behind && (p.z - centre.z).abs() < 4.0
+}
+
+/// A timetable bus indicating out of its bay is let out by the cars coming up behind it for
+/// this long (s) at most: one that indicates for longer is passed.
+pub const LET_BUS_OUT_FOR: f32 = 20.0;
+/// How far back a car begins to let it out (m).
+pub const LET_BUS_OUT_LOOK: f32 = 60.0;
+
+impl TrafficSim {
+    /// An AI timetable bus standing in its bay, closing its doors with its indicator out
+    /// towards the traffic: a car coming up behind it in its lane lets it out and keeps
+    /// behind it until it has gone, as the player's bus is let out (`letting_out`) - where
+    /// the map's country makes drivers let a bus leave its stop (`TrafficLaws::let_bus_out`;
+    /// OMSI's traffic does not). Only a car that can still stop comfortably:
+    /// one too close drives on, and the bus waits for the gap after it
+    /// (`pull_out_blocked`). Without this, a bus in a bay on a busy road stood indicating
+    /// until the traffic happened to leave it a gap. The car keeps behind it until it is back
+    /// in the lane (`BusService::pulling_out`), not only until its doors are shut: the bus
+    /// leaves the bay over as much as 30 m, and a car let go at once came up beside it. The
+    /// comfortable stop is asked only when it begins (`AiCar::letting_bus`): braking for the
+    /// bus does not keep the gap above it all the way, and a car that let go of it half way
+    /// sped up again and came up beside it as it pulled out.
+    /// `lead` with the bus put in, if nearer.
+    pub(super) fn let_ai_bus_out(&mut self, i: usize, lead: LeadOf, by_lane: &ByLane) -> LeadOf {
+        let mut kept = None;
+        let best = if self.laws.let_bus_out {
+            self.buses_let_out(i, lead, by_lane, &mut kept)
+        } else {
+            lead
+        };
+        self.cars[i].letting_bus = kept.map(|k: (f32, u64)| k.1);
+        best
+    }
+
+    /// `let_ai_bus_out`'s look along car `i`'s lanes; `kept`: the nearest bus it lets out
+    /// (gap, id).
+    fn buses_let_out(
+        &self,
+        i: usize,
+        lead: LeadOf,
+        by_lane: &ByLane,
+        kept: &mut Option<(f32, u64)>,
+    ) -> LeadOf {
+        let st = &self.cars[i].state;
+        let comfortable = st.speed * st.speed / (2.0 * st.decel.max(1.0));
+        let mut best = lead;
+        // along its planned lanes, the lengths added up (from where it is: `way_lanes`, with
+        // nothing collected): a bus pulling out just past the joint with the next lane piece
+        // is seen while the car can still stop for it
+        let (first, from, rest): (usize, f32, &mut dyn Iterator<Item = usize>) = match st.change {
+            Some(c) => (c.to, c.s_to, &mut st.change_plan.iter().copied()),
+            None => (st.lane, st.s, &mut st.upcoming()),
+        };
+        let (mut lane, mut off) = (first, -from);
+        loop {
+            self.let_bus_out_on(i, (lane, off), comfortable, by_lane, &mut best, kept);
+            off += self.net.lanes[lane].length();
+            if off - st.front >= LET_BUS_OUT_LOOK {
+                break;
+            }
+            match rest.next() {
+                Some(l) => lane = l,
+                None => break,
+            }
+        }
+        best
+    }
+
+    /// `let_ai_bus_out` on `lane`, which begins `off` m from car `i`'s origin.
+    fn let_bus_out_on(
+        &self,
+        i: usize,
+        (lane, off): (usize, f32),
+        comfortable: f32,
+        by_lane: &ByLane,
+        best: &mut LeadOf,
+        kept: &mut Option<(f32, u64)>,
+    ) {
+        let st = &self.cars[i].state;
+        let letting = self.cars[i].letting_bus;
+        for &(j, s, _, foreign) in by_lane.get(&lane).map(Vec::as_slice).unwrap_or(&[]) {
+            let o = &self.cars[j];
+            let leaving = o.bus.as_ref().is_some_and(|b| {
+                b.phase_t < LET_BUS_OUT_FOR
+                    && match b.phase {
+                        Phase::Closing => o.state.signal != 0,
+                        Phase::Running => b.pulling_out,
+                        _ => false,
+                    }
+            });
+            // (back in the lane: an ordinary lead from here on)
+            if j == i || foreign || !leaving || o.state.lateral.abs() <= bus_service::ALIGNED {
+                continue;
+            }
+            let gap = off + s - o.state.rear - st.front;
+            // (the comfortable stop asked of a bus it does not let out yet only)
+            if !(0.5..LET_BUS_OUT_LOOK).contains(&gap)
+                || (gap < comfortable && letting != Some(o.id))
+            {
+                continue;
+            }
+            if kept.is_none_or(|k| gap < k.0) {
+                *kept = Some((gap, o.id));
+            }
+            if best.is_none_or(|x| gap < x.0.gap) {
+                let l = Lead {
+                    gap,
+                    speed: o.state.speed.max(0.0),
+                    acc: 0.0,
+                };
+                *best = Some((l, Some(j)));
+            }
+        }
+    }
+}
+
+/// A car let go of a deadlock (`break_lead_pairs`) drives on through the other's place at
+/// no more than this (m/s, 5 km/h: OMSI lets the one of a blockade go first at 5 km/h) while
+/// the other is still within `IGNORE_CLOSE` (m) ahead.
+pub const IGNORE_CREEP: f32 = 5.0 / 3.6;
+pub const IGNORE_CLOSE: f32 = 12.0;
+
+impl AiCar {
+    /// The most acceleration it may use now: `PULL_OUT_ACCEL` edging out round something
+    /// standing close ahead; up to `IGNORE_CREEP` and no faster, eased in over half a second,
+    /// while it drives on through the car it ignores close ahead.
+    pub(super) fn creep_cap(&self) -> Option<f32> {
+        let edging = self
+            .passing
+            .filter(|p| p.creep && !p.aborted && self.state.odometer < p.block + CREEP_PAST)
+            .map(|_| PULL_OUT_ACCEL);
+        if !self.ignoring {
+            return edging;
+        }
+        // (down to the creep within its ordinary braking: it may have sped up while the other
+        // was still further than `IGNORE_CLOSE` ahead, and the cap has no floor where it is
+        // applied - `decel`, its comfortable braking, would not slow it in those 12 m)
+        let to_creep = ((IGNORE_CREEP - self.state.speed) / 0.5)
+            .clamp(-self.state.ordinary_brake, PULL_OUT_ACCEL);
+        Some(edging.map_or(to_creep, |c| c.min(to_creep)))
+    }
 }

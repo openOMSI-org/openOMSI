@@ -16,7 +16,7 @@ export const favKey = (file) => file.replace(/\\/g, '/').toLowerCase();
 const words = (x) => (x || '').replace(/_/g, ' ').split(/\s+/).filter(Boolean);
 
 /** One vehicle folder's buses of a maker as one model, named by what their types share. */
-export function families(list) {
+export function families(list, favourites = []) {
   const by = new Map();
   for (const v of list) {
     const key = `${(v.manufacturer || '').toLowerCase()}|${favKey(v.file).replace(/[^/]*$/, '')}`;
@@ -38,8 +38,10 @@ export function families(list) {
     const versions = vs.map((v, i) => ({ v, label: vs.length > 1 && n > 0 ? rest(types[i]) : v.type_name || v.name }));
     versions.sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
     return { key, name, maker: vs[0].manufacturer || '', versions };
-  }).sort((a, b) => a.maker.localeCompare(b.maker) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+  }).sort((a, b) => starred(b, favourites) - starred(a, favourites) || a.maker.localeCompare(b.maker) || a.name.localeCompare(b.name, undefined, { numeric: true }));
 }
+
+const starred = (fam, favourites) => +fam.versions.some((x) => favourites.includes(favKey(x.v.file)));
 
 /** A random bus of `list` (the buses the picker's filters show) that the map takes and that
  * has all of its parts, with one of its paints, the standard one among them (#3822); null when
@@ -87,7 +89,7 @@ export function BusPicker({ onClose, onTake, title = 'Choose a bus', yes = 'Take
     .sort((a, b) => (a.manufacturer || '').localeCompare(b.manufacturer || '') || a.name.localeCompare(b.name));
   // A refreshed server can change the paints of the same .bus path; do not
   // keep stale family rows just because the filenames did not change.
-  const fams = families(list);
+  const fams = families(list, s.favourites);
   const [open, setOpen] = useState(() => new Set(fams.filter((f) => f.versions.some((x) => x.v.file === s.choice.bus)).map((f) => f.key)));
   const toggle = (key) => setOpen((o) => {
     const n = new Set(o);
@@ -145,11 +147,11 @@ export function BusPicker({ onClose, onTake, title = 'Choose a bus', yes = 'Take
         </div>
         <div class="list">
           ${list.length === 0 && html`<${Empty} icon="bus" title=${show === 'fav' ? 'No starred bus' : 'No bus found'} text=${show === 'fav' ? 'Star a bus to find it here.' : null} />`}
-          ${fams.map((f) => {
+          ${fams.flatMap((f) => {
             const one = f.versions.length === 1;
             const shown = one || open.has(f.key) || !!ql;
             const has = f.versions.some((x) => x.v.file === sel);
-            const row = (x, sub, indent) => html`<div class=${'list-item' + (x.file === sel ? ' on' : '')} style=${indent ? 'padding-left:30px' : ''} onClick=${() => (setSel(x.file), setPaint(x.file === s.choice.bus ? s.choice.paint : ''))} onDblClick=${() => take(x.file, x.file === s.choice.bus ? s.choice.paint : '')}>
+            const row = (x, sub, indent) => html`<div key=${x.file} class=${'list-item' + (x.file === sel ? ' on' : '')} style=${indent ? 'padding-left:30px' : ''} onClick=${() => (setSel(x.file), setPaint(x.file === s.choice.bus ? s.choice.paint : ''))} onDblClick=${() => take(x.file, x.file === s.choice.bus ? s.choice.paint : '')}>
               <div class="grow" style="min-width:0">
                 <div class="title" style="overflow-wrap:anywhere" title=${sub}>${sub}</div>
                 <div class="sub ellipsis">${[indent ? null : x.manufacturer, shownModes(x).map(modeLabel).join(', ') || null, x.paints.length ? t('{n} paints', { n: x.paints.length + 1 }) : null].filter(Boolean).join(' - ')}</div>
@@ -162,15 +164,14 @@ export function BusPicker({ onClose, onTake, title = 'Choose a bus', yes = 'Take
               </button>
             </div>`;
             // (the type's name: the maker is on the line under it, #2355)
-            if (one) return row(f.versions[0].v, f.versions[0].v.type_name || f.versions[0].v.name, false);
-            return html`<div class=${'list-item' + (has && !shown ? ' on' : '')} onClick=${() => toggle(f.key)}>
+            if (one) return [row(f.versions[0].v, f.versions[0].v.type_name || f.versions[0].v.name, false)];
+            return [html`<div key=${f.key} class=${'list-item' + (has && !shown ? ' on' : '')} onClick=${() => toggle(f.key)}>
                 <div class="grow" style="min-width:0">
                   <div class="title" style="overflow-wrap:anywhere" title=${f.name}>${f.name}</div>
                   <div class="sub ellipsis">${[f.maker, t('{n} versions', { n: f.versions.length })].filter(Boolean).join(' - ')}</div>
                 </div>
                 <${Icon} name=${shown ? 'down' : 'right'} size=${18} />
-              </div>
-              ${shown && f.versions.map((x) => row(x.v, x.label, true))}`;
+              </div>`, ...(shown ? f.versions.map((x) => row(x.v, x.label, true)) : [])];
           })}
         </div>
       </div>

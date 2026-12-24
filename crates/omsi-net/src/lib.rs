@@ -30,7 +30,7 @@
 //!                                                three are empty unless the host challenged the move of
 //!                                                an address; the hardware id is empty until the host's
 //!                                                REALM came, `-` when the player does not send one)
-//! WELCOME|<proto>|<id>|<session>|<host name>|<map>|<date>|<time>|<weather>|<season>|<players>|<secret>|<nonce>
+//! WELCOME|<proto>|<id>|<session>|<host name>|<map>|<date>|<time>|<weather>|<season>|<players>|<secret>|<nonce>|<optional badge host key>|<optional host signature>
 //!                                                host → client
 //! CHALLENGE|<challenge>                          host → client (a known nonce from a new address)
 //! REALM|<realm>                                  host → client (a hello with an empty hardware id): the
@@ -114,14 +114,16 @@ mod discovery;
 mod host_ports;
 pub mod hostkey;
 pub mod official;
+mod player_badge;
 pub mod remote_text;
+mod secure;
 pub mod tunnel;
 pub mod ws;
 pub mod ws_api;
 mod ws_http;
 pub use remote_text::is_fingerprint;
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::net::{Ipv4Addr, SocketAddr, ToSocketAddrs, UdpSocket};
 use std::time::{Duration, Instant};
@@ -158,7 +160,8 @@ pub use wire::{
 /// header, so a timetable bus's context no longer restarts while it runs (#3957).
 /// 19: the AI script context carries 25 system values (a 136-byte header under its own magic,
 /// `ai_context::MAGIC`): a game of 18 would drop the whole context, so it is turned away (#4352).
-pub const PROTOCOL: u32 = 19;
+/// 20: every datagram of a session is encrypted (`secure`).
+pub const PROTOCOL: u32 = 20;
 /// (omsi-plugin's `MULTIPLAYER_PORTS` keeps `omsi.send` off this one and the `PORT_RANGE` after it.)
 pub const DEFAULT_PORT: u16 = 27015;
 /// Ports a host tries after the default one when that is taken (a second session on the
@@ -197,6 +200,8 @@ pub const FOOTPRINT_RADIUS: f64 = 250.0;
 pub const MAX_FOOTPRINTS: usize = 28;
 /// Longest datagram taken in; anything longer is not ours.
 pub const MAX_DATAGRAM: usize = 1400;
+/// A joining game asks a host silent for so long for new keys.
+const KEYS_AGAIN: Duration = Duration::from_secs(3);
 /// Longest player name, chat line, text field (characters).
 pub const MAX_NAME: usize = 32;
 pub const MAX_CHAT: usize = 160;
@@ -1483,6 +1488,10 @@ pub struct LanSession {
     gone_lately: Vec<(Option<u64>, String, u32, Instant)>,
     /// Players the host sent away (host): their nonces, so they are not let in again.
     banned: Vec<admission::Ban>,
+    secure: RefCell<secure::Secure>,
+    /// Tests that speak to a session by hand do so in plain text.
+    #[cfg(test)]
+    plain: bool,
     /// Hardware bans (host): (identifier, reason). A hello carrying one of these is turned
     /// away at the door (`hardware_ban`).
     hw_bans: Vec<(String, String)>,
@@ -1497,6 +1506,7 @@ pub struct LanSession {
     ban_realm: Option<String>,
     /// Commands for this game (`command`): (from, text).
     commands: Vec<(u32, String)>,
+    badges: player_badge::Badges,
     /// How fast the session's clock runs (the host's time speed; a client: the host's as
     /// its clock messages say).
     pub clock_speed: f64,
@@ -1621,6 +1631,9 @@ impl LanSession {
             host_mods: None,
             gone_lately: Vec::new(),
             banned: Vec::new(),
+            secure: RefCell::new(secure::Secure::new()),
+            #[cfg(test)]
+            plain: false,
             hw_bans: Vec::new(),
             hw_required: false,
             hw_ban_revision: 0,
@@ -1629,6 +1642,7 @@ impl LanSession {
             realm_answered: false,
             ban_realm: None,
             commands: Vec::new(),
+            badges: player_badge::Badges::new(role == Role::Host),
             clock_speed: 1.0,
         }
     }
@@ -1712,6 +1726,14 @@ impl LanSession {
                     .map_err(|e| format!("cannot open a network socket: {e}"))
             }
         }
+    }
+
+    /// Joined at a relay's or tunnel's address with a session code: only that session's host is
+    /// taken, by the key the code names (`secure`).
+    pub fn of_session(mut self, session: u64) -> LanSession {
+        self.session = session;
+        self.session_required = true;
+        self
     }
 
     /// Look for a host on the local network for up to `wait`; joins the first that answers.
@@ -1958,13 +1980,19 @@ impl LanSession {
                     return;
                 }
                 if to == self.my_id {
-                    self.commands.push((sender, text));
+                    if !self.badge_command(sender, &text) {
+                        self.commands.push((sender, text));
+                    }
                 } else if let Some(a) = self.peers.get(&to).and_then(|p| p.addr) {
                     self.send(format!("CMD|{sender}|{to}|{text}").as_bytes(), a);
                 }
             }
             Role::Client => {
-                if Some(from) == self.host && to == self.my_id && self.commands.len() < 64 {
+                if Some(from) == self.host
+                    && to == self.my_id
+                    && !self.badge_command(sender, &text)
+                    && self.commands.len() < 64
+                {
                     self.commands.push((sender, text));
                 }
             }
@@ -2313,7 +2341,20 @@ impl LanSession {
         // (after the rebind proof; a host before the identifier ignores a field it does not know)
         msg.push_str(&format!("|{hw}|wait-v1"));
         for h in to {
-            self.send(msg.as_bytes(), h);
+            // (no keys yet, or the host has none any more: it was restarted, say)
+            if !self.secure.borrow().heard(h, KEYS_AGAIN) {
+                let ask = self.secure.borrow_mut().ask(h);
+                if let Some(ask) = ask {
+                    self.send_plain(ask.as_bytes(), h);
+                }
+            }
+            let endpoint = ws::badge::client_endpoint(h).unwrap_or_else(|| Some(h.to_string()));
+            let extended = endpoint.map(|ep| format!("{msg}|badge-v2|{ep}"));
+            let hello = extended
+                .as_deref()
+                .filter(|m| m.len() <= MAX_DATAGRAM)
+                .unwrap_or(&msg);
+            self.send(hello.as_bytes(), h);
         }
     }
 
@@ -2437,6 +2478,13 @@ impl LanSession {
             self.send_hello(mine);
         }
         self.voice_tick(mine);
+        if self.role == Role::Client && self.connected && self.hello_acc >= 1.0 {
+            self.hello_acc = 0.0;
+            // (a host gone silent may have been restarted, or see us at another address)
+            self.confirm |= self
+                .host
+                .is_some_and(|h| !self.secure.borrow().heard(h, KEYS_AGAIN));
+        }
         if self.connected {
             if std::mem::take(&mut self.confirm) {
                 self.send_hello(mine);
@@ -2518,6 +2566,7 @@ impl LanSession {
             self.lost_at = Some(now);
         }
         self.check_join_timeout();
+        self.tick_badges();
         self.hide_far_parked(mine);
         gone
     }
@@ -2557,6 +2606,9 @@ impl LanSession {
     pub fn rehello(&mut self) {
         if self.role == Role::Client {
             self.confirm = true;
+            if let Some(h) = self.host {
+                self.secure.get_mut().doubt(h);
+            }
         }
     }
 
@@ -2714,6 +2766,63 @@ impl LanSession {
         }
     }
 
+    /// The datagram of `n` bytes just received, decrypted; of a plain one only what may come so.
+    fn opened(&mut self, n: usize, from: SocketAddr) -> Option<Vec<u8>> {
+        let d = &self.buf[..n];
+        if secure::Secure::is_sealed(d) {
+            return self
+                .secure
+                .get_mut()
+                .open(d, from)
+                .filter(|p| !p.is_empty() && p.len() <= MAX_DATAGRAM);
+        }
+        if n == 0 || n > MAX_DATAGRAM {
+            return None;
+        }
+        #[cfg(test)]
+        if self.plain && !d.starts_with(b"KEYED|") && !d.windows(6).any(|w| w == b"|KEYS|") {
+            return Some(d.to_vec());
+        }
+        let text = std::str::from_utf8(d).ok()?;
+        let parts: Vec<&str> = text.split('|').collect();
+        let ours = field(&parts, 1).parse() == Ok(PROTOCOL);
+        match (parts[0], self.role) {
+            ("DISCOVER", Role::Host) => Some(d.to_vec()),
+            ("HELLO", Role::Host) if !ours => Some(d.to_vec()),
+            ("HELLO", Role::Host) if field(&parts, 2) == "KEYS" => {
+                let key = self.host_key.as_ref()?;
+                let answer = self.secure.get_mut().on_keys(&parts, n, from, key)?;
+                self.send_plain(answer.as_bytes(), from);
+                None
+            }
+            ("KEYED", Role::Client) => {
+                let session = self.session_required.then_some(self.session);
+                if self.secure.get_mut().on_keyed(&parts, from, session) {
+                    if self.host.is_none() && !self.candidates.contains(&from) {
+                        self.candidates.push(from);
+                    }
+                    // (the hello follows at once)
+                    self.hello_acc = self.hello_acc.max(5.0);
+                    self.confirm = self.connected;
+                }
+                None
+            }
+            // openOMSI's relay asks whether this address is real, before the host hears of it
+            ("RELAY", Role::Client)
+                if n == 38 && (self.host == Some(from) || self.candidates.contains(&from)) =>
+            {
+                self.send_plain(d, from);
+                self.hello_acc = self.hello_acc.max(5.0);
+                None
+            }
+            // (a host of another version, which has no keys to give)
+            ("REJECT", Role::Client) if !ours && !self.secure.get_mut().knows(from) => {
+                Some(d.to_vec())
+            }
+            _ => None,
+        }
+    }
+
     fn receive(&mut self, gone: &mut Vec<u32>) {
         let started = Instant::now();
         let mut packets = 0usize;
@@ -2756,14 +2865,13 @@ impl LanSession {
                 if Some(from) != self.host && !trying {
                     continue;
                 }
-                if Some(from) == self.host {
-                    self.host_seen = Instant::now();
-                }
             }
-            if n == 0 || n > MAX_DATAGRAM {
+            let Some(mut data) = self.opened(n, from) else {
                 continue;
+            };
+            if self.role == Role::Client && Some(from) == self.host {
+                self.host_seen = Instant::now();
             }
-            let mut data = self.buf[..n].to_vec();
             if data[0] == 0xEA {
                 let expected = match self.role {
                     Role::Client => self.rebind_secret,
@@ -3538,7 +3646,12 @@ impl LanSession {
                 p.hwid = hwid;
             }
         }
-        self.send_welcome(id, from, asked != "-" && !asked.is_empty());
+        self.send_welcome(
+            id,
+            from,
+            asked != "-" && !asked.is_empty(),
+            (field(parts, 15) == "badge-v2").then(|| field(parts, 16)),
+        );
         if let Some(here) = here {
             self.send(
                 format!("NOTE|In this session: {}", clean_text(&here, 200)).as_bytes(),
@@ -3620,6 +3733,7 @@ impl LanSession {
         self.answer = None;
         self.session = session;
         self.connected = true;
+        self.badge_welcome(parts, from);
         self.waiting_for_slot = false;
         self.lost_at = None;
         if was_timed_out {

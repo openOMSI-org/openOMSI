@@ -226,20 +226,20 @@ pub(crate) fn driver_eye(p: &Player) -> DVec3 {
 pub(crate) enum MirrorPick<'a> {
     /// Every mirror `view` sees (all of them with no view) but those in the list.
     All(&'a [usize]),
-    /// Just one, the `k % n`-th of those `view` sees and the list leaves out (round robin, as
-    /// OMSI takes its turns among the mirrors in the picture).
-    Turn(usize, &'a [usize]),
+    /// A bounded batch of the oldest visible mirrors and their dependencies.
+    Turns { budget: usize, skip: &'a [usize] },
     /// These mirrors, seen or not (the mirror panels': they are on the screen wherever the
     /// glass is).
     Only(&'a [usize]),
 }
 
-/// What one redraw chose and drew. The redraw budget counts the mirrors in the picture; a
-/// mirror showing others takes their pictures with it, and all of those cost a draw (#4341).
+/// What one redraw chose and drew.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct MirrorDraw {
     /// Mirrors in the picture, the ones the refresh rate is shared between.
     pub(crate) seen: usize,
+    /// Pictures a round of them takes, with the mirrors they show.
+    pub(crate) planned: usize,
     /// Mirror pictures actually retaken by this call.
     pub(crate) drawn: usize,
 }
@@ -442,7 +442,7 @@ pub(crate) fn render_mirrors(
     };
     let seen: Vec<usize> = match pick {
         MirrorPick::Only(set) => (0..cams.len()).filter(|i| set.contains(i)).collect(),
-        MirrorPick::All(skip) | MirrorPick::Turn(_, skip) => (0..cams.len())
+        MirrorPick::All(skip) | MirrorPick::Turns { skip, .. } => (0..cams.len())
             .filter(|i| !skip.contains(i))
             .filter(|&i| {
                 mirror_root_visible(
@@ -469,22 +469,25 @@ pub(crate) fn render_mirrors(
     // while the main view did not hold them, and a picture drawn before theirs showed the
     // frame before (#3043). The panels drawn every frame (`Only`) are the screen's own: they
     // bring nothing in.
-    let plan = match pick {
+    let mut plan = match pick {
         MirrorPick::Only(_) => seen.clone(),
-        MirrorPick::All(skip) | MirrorPick::Turn(_, skip) => {
+        MirrorPick::All(skip) | MirrorPick::Turns { skip, .. } => {
             mirror_draw_plan(&seen, skip, cams.len(), |j, i| {
                 in_view(i, &(views[j], MIRROR_ASPECT))
             })
         }
     };
-    // A turn that takes a mirror showing others takes them with it: their pictures are drawn
-    // first, so that the mirror shows the doors as they are now and not a turn before (#3043).
-    // Only a mirror in the picture takes a turn: one drawn for another is not drawn twice per
-    // cycle while the mirror that shows it waits (#4341).
-    let draw: Vec<usize> = match pick {
-        MirrorPick::Turn(k, _) => mirror_turn_plan(&seen, &plan, k, |p, i| {
-            in_view(i, &(views[p], MIRROR_ASPECT))
-        }),
+    plan.retain(|&i| {
+        textures
+            .get(i)
+            .copied()
+            .flatten()
+            .is_some_and(|tex| renderer.render_texture_size(scene, tex).is_some())
+    });
+    let mut refresh = world.mirror_refresh.lock();
+    refresh.prepare(p.uid, cams.len());
+    let draw = match pick {
+        MirrorPick::Turns { budget, .. } => refresh.choose(plan.clone(), budget),
         _ => plan.clone(),
     };
     // Dynamic mirror sizes: each drawn mirror's texture is sized to its glass's
@@ -495,6 +498,7 @@ pub(crate) fn render_mirrors(
         scene,
         world,
         &draw,
+        &plan,
         &textures,
         &glasses,
         v_pos,
@@ -507,21 +511,20 @@ pub(crate) fn render_mirrors(
         on_screen,
         &mut lighting,
     );
-    let mut drawn = 0;
-    let mut batch: Vec<(omsi_render::TextureId, omsi_render::Camera)> = Vec::new();
-    for &i in &draw {
-        let Some(Some(tex)) = textures.get(i) else {
-            continue;
-        };
-        batch.push((*tex, views[i]));
-        drawn += 1;
-    }
+    let batch: Vec<_> = draw
+        .iter()
+        .filter_map(|&i| Some((textures.get(i).copied().flatten()?, views[i])))
+        .collect();
     // One broadphase for the batch (see `Renderer::render_to_textures`): the mirrors'
     // frustums overlap heavily, and culling the whole scene per mirror was the cost.
     renderer.render_to_textures(scene, &batch, &lighting, MIRROR_ASPECT);
+    for i in draw {
+        refresh.record(i);
+    }
     MirrorDraw {
         seen: seen.len(),
-        drawn,
+        planned: plan.len(),
+        drawn: batch.len(),
     }
 }
 
@@ -534,6 +537,7 @@ fn apply_mirror_tiers(
     scene: &mut Scene,
     world: &scene::World,
     draw: &[usize],
+    visible_plan: &[usize],
     textures: &[Option<omsi_render::TextureId>],
     glasses: &[Vec<crate::scene::MirrorGlass>],
     pos: DVec3,
@@ -546,7 +550,7 @@ fn apply_mirror_tiers(
     on_screen: &[(usize, f32)],
     lighting: &mut omsi_render::Lighting,
 ) {
-    // No primary measurement -> no resize (see `mirror_desired_tier`).
+    // No primary measurement -> no shrink (see `mirror_desired_tier`).
     let ceiling = world.settings.mirror_size().clamp(64, 2048);
     let mut tier_below = world.mirror_tier_below.lock();
     for &i in draw {
@@ -581,7 +585,7 @@ fn apply_mirror_tiers(
             }
         };
         let mut primary_need: Option<f32> = None;
-        let mut consider = |slot: &mut Option<f32>, m: Option<f32>| {
+        let consider = |slot: &mut Option<f32>, m: Option<f32>| {
             if let Some(m) = m.filter(|m| *m > 0.0) {
                 *slot = Some(slot.map_or(m, |x: f32| x.max(m)));
             }
@@ -595,7 +599,9 @@ fn apply_mirror_tiers(
             consider(&mut primary_need, need_in(cam, *aspect, *px));
         }
         let mut other: Option<f32> = None;
-        for &j in draw {
+        // A consumer can sample this texture even if its own redraw is scheduled
+        // on a later frame. Its footprint still constrains the tier.
+        for &j in visible_plan {
             if j == i {
                 continue;
             }

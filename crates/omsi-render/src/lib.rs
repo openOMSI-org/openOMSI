@@ -39,6 +39,7 @@ mod lighting;
 pub mod pipeline_cache;
 mod pipelines;
 mod precip;
+mod precip_field;
 mod puddles;
 mod render;
 mod resources;
@@ -123,7 +124,13 @@ struct PostPipelines {
 
 /// The pipelines of the main pass for one colour target format: the swap chain's, and
 /// the high-range one of the enhanced path.
+#[derive(Clone)]
 struct PassPipelines {
+    weather: pipelines::dry::Weather,
+    /// The same without the lamps' code (`PIPE_UNLIT`), once made.
+    unlit: Vec<wgpu::RenderPipeline>,
+    /// The `rain_free_slot`s hold the dry shading (else they share the full one).
+    rain_free: bool,
     /// Single-sampled films, drawn after resolving the scene and its reflections.
     rain_pipelines: Vec<wgpu::RenderPipeline>,
     /// Indexed by `pipe_code`: the kinds x without the PBR code x culled x depth-biased.
@@ -151,10 +158,11 @@ pub struct Renderer {
     mirror_visibility: mirror_occlusion::Visibility,
     pass: PassPipelines,
     hdr_pass: Option<PassPipelines>,
+    dry_shading: Option<pipelines::dry::DryShading>,
     /// Enhanced colour/mask without desktop ray-reflection surface attachments.
     hdr_eye_pass: Option<PassPipelines>,
-    eye_pipeline_kit: Option<pipelines::passes::EyePipelineKit>,
-    reflection_pass: Option<PassPipelines>,
+    eye_pipeline_kit: Option<pipelines::passes::OwnedPassKit>,
+    reflection_pass: Option<pipelines::passes::ReflectionPass>,
     overlay_pipeline: wgpu::RenderPipeline,
     overlay_layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
@@ -245,6 +253,9 @@ pub struct Renderer {
     pub address_next: std::cell::Cell<TexAddressing>,
     /// The vehicles' road dirt the enhanced picture lays over them (`set_vehicle_dirt`).
     pub(crate) vehicle_dirt: vehicle_dirt::DirtState,
+    /// What the light maps' place, the plain sky and the snow tracks' place hold
+    /// (`write_place_uniforms`).
+    places_sent: [std::cell::RefCell<Vec<u8>>; 3],
     /// The next material is lit at night by the tile light maps (`[LightMapMapping]`, the
     /// splines) instead of the map's lamps.
     pub light_map_next: std::cell::Cell<bool>,
@@ -291,10 +302,8 @@ pub struct Renderer {
     cull_restrict: Option<Vec<usize>>,
     _device_poller: Option<DevicePoller>,
     /// Vertex data of changed meshes (skinned people, the driver) waiting for the next
-    /// picture: (mesh, bytes). Written with one staging buffer and a copy each at the start
-    /// of the frame - a `write_buffer` per mesh made wgpu create a staging buffer for every
-    /// one of them, forty a frame with a crowd at a stop.
-    pending_meshes: std::cell::RefCell<Vec<(MeshId, Vec<u8>)>>,
+    /// picture. Keep the latest pose in its original allocation until upload.
+    pending_meshes: std::cell::RefCell<Vec<(MeshId, Vec<Vertex>)>>,
     /// Meshes posed on the GPU this frame, to be dispatched before the passes that draw
     /// them (see `Renderer::pose_skinned_mesh`).
     pending_skin: std::cell::RefCell<Vec<MeshId>>,
@@ -447,6 +456,10 @@ pub struct RenderOptions {
     /// fog (volumetric_fog.wgsl). Off, the analytic fog of the main pass as before.
     pub volumetric_fog: bool,
     pub puddle_reflections: bool,
+    /// Phones' light mode: a lower smallest render scale, cheaper blended surfaces and upscale.
+    pub light: bool,
+    /// Drawn in a window: what it can start without is made on a thread. Set by `open_on`.
+    pub in_window: bool,
     pub max_scene: Option<(u32, u32)>,
     pub detailed_trees: bool,
     /// Vanilla and Vanilla+: the sun's glow (OMSI 2's *Sun glow*, options.cfg `[sunglow]`;
@@ -493,17 +506,22 @@ impl Default for RenderOptions {
             ray_tracing: false,
             rt_gi: false,
             street_light: None,
+            in_window: false,
             light_shadows: 1,
             cloud_shadows: false,
             light_glow: false,
             volumetric_fog: true,
             puddle_reflections: true,
+            light: false,
             max_scene: None,
             detailed_trees: false,
             sun_glow: true,
         }
     }
 }
+
+/// The smallest dynamic render scale in light mode (0.55 otherwise).
+pub const LIGHT_MIN_SCALE: f32 = 0.35;
 
 /// Automatic render scale: a window of up to this many pixels is drawn at full size (the
 /// default 1600x900 window and a 2560x1080 screen are); a bigger one - a Retina window has
@@ -657,25 +675,49 @@ impl Renderer {
     /// Desktop-only renderers never compile the headset variants.
     pub fn prepare_xr_eye_pipelines(&mut self) {
         if let Some(kit) = self.eye_pipeline_kit.take() {
-            let (pass, prefill) = kit.build(&self.device);
+            let (pass, prefill) = kit.build_eyes(&self.device);
             self.prepass_eye_pipelines = Some(prefill);
             self.hdr_eye_pass = Some(pass);
         }
     }
 
-    fn main_pass(&self, enhanced: bool, reflections: bool, eye_color: bool) -> &PassPipelines {
-        if enhanced && eye_color {
-            self.hdr_eye_pass
+    /// The classic pass with the puddles' reflections, once it is made.
+    fn reflections(&self) -> Option<&PassPipelines> {
+        self.reflection_pass.as_ref()?.get(&self.device)
+    }
+
+    fn main_pass(&self, f: &passes::FrameCtx) -> &PassPipelines {
+        if f.enhanced && f.eye_color {
+            return self
+                .hdr_eye_pass
                 .as_ref()
                 .or(self.hdr_pass.as_ref())
-                .unwrap()
-        } else if enhanced {
+                .unwrap();
+        }
+        let full = if f.reflection_frame {
+            self.reflections().unwrap()
+        } else if f.enhanced {
             self.hdr_pass.as_ref().unwrap()
-        } else if reflections {
-            self.reflection_pass.as_ref().unwrap()
         } else {
             &self.pass
+        };
+        if let Some((d, look)) = self.dry_shading.as_ref().zip(f.rainy) {
+            return d
+                .get_rainy(&self.device, full, look, f.reflection_frame)
+                .unwrap_or(full);
         }
+        if f.reflection_frame {
+            return full;
+        }
+        let snowy = pipelines::dry::snowy_frame(f.lighting, f.enhanced);
+        if let Some(d) = self.dry_shading.as_ref().filter(|_| snowy) {
+            return d.get_snowy(&self.device, full).unwrap_or(full);
+        }
+        self.dry_shading
+            .as_ref()
+            .zip(f.dry)
+            .and_then(|(d, look)| d.get(&self.device, full, look))
+            .unwrap_or(full)
     }
 
     fn prefill_pipelines(&self, eye_color: bool) -> Option<&[wgpu::RenderPipeline; 6]> {
@@ -700,7 +742,14 @@ impl Renderer {
         if self.options.render_scale > 0.0 {
             s
         } else {
-            (s * self.scale.dynamic_scale.get()).clamp(0.5, 1.0)
+            (s * self.scale.dynamic_scale.get()).clamp(
+                if self.options.light {
+                    LIGHT_MIN_SCALE
+                } else {
+                    0.5
+                },
+                1.0,
+            )
         }
     }
 
@@ -710,10 +759,16 @@ impl Renderer {
     /// keep their render targets.
     pub fn set_dynamic_scale(&self, s: f32) {
         // (1, 0.85, 0.7 or 0.55 - the last for a phone's chip that is still too slow: see
-        // the game's governor)
-        let s = s.clamp(0.55, 1.0);
-        let level = [1.0f32, 0.85, 0.7, 0.55]
+        // the game's governor; light mode goes on to 0.45 and 0.35)
+        let min = if self.options.light {
+            LIGHT_MIN_SCALE
+        } else {
+            0.55
+        };
+        let s = s.clamp(min, 1.0);
+        let level = [1.0f32, 0.85, 0.7, 0.55, 0.45, 0.35]
             .into_iter()
+            .filter(|l| *l >= min - 1e-3)
             .min_by(|a, b| (a - s).abs().total_cmp(&(b - s).abs()))
             .unwrap_or(1.0);
         self.scale.dynamic_scale.set(level);

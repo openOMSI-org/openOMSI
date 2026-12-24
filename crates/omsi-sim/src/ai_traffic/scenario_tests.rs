@@ -716,10 +716,16 @@ fn a_lane_heading_alone_is_the_heading_of_its_point() {
             3.0,
         );
         let mut s = -15.0f32;
+        let last = Default::default();
         while s < lane.length() + 15.0 {
             assert_eq!(
+                lane.at_ext(s, &last),
+                lane.at_ext(s, &Default::default()),
+                "the segment found last changes nothing (radius {radius} at {s})"
+            );
+            assert_eq!(
                 lane.heading_ext(s).to_bits(),
-                lane.at_ext(s).1.to_bits(),
+                lane.at_ext(s, &Default::default()).1.to_bits(),
                 "radius {radius} at {s}"
             );
             s += 0.37;
@@ -818,4 +824,84 @@ fn a_car_that_waits_to_move_over_does_not_hold_up_the_lane_it_waits_for() {
     t.cars[a].sideways.signalled = 2.0;
     t.break_lead_pairs();
     assert_eq!(t.cars[b].ignore_lead, None);
+}
+
+/// A car let go of a deadlock (`break_lead_pairs`) drives on through the other's place at
+/// walking pace while the other is close ahead (OMSI lets the one of a blockade go first at
+/// 5 km/h): at its ordinary speed it ran through the other's body.
+#[test]
+fn a_car_let_go_of_a_deadlock_creeps_past_the_other() {
+    let f = Fixture::new();
+    let mut net = Network {
+        lanes: vec![street(DVec3::new(0.0, 0.0, 0.0), 0.0, 300.0)],
+        ..Default::default()
+    };
+    net.link(1.5);
+    let mut t = traffic(&f, net);
+    let other = add_car(&mut t, &f, 0, 60.0, 1, Some(0.0));
+    let me = add_car(&mut t, &f, 0, 52.0, 2, Some(0.0));
+    let idx = |t: &TrafficSim, id: u64| t.cars.iter().position(|c| c.id == id).unwrap();
+    let (s_other, mut fastest, mut moved) = (t.cars[idx(&t, other)].state.s, 0.0f32, false);
+    let until = t.time as f64 + 5.0;
+    let m = idx(&t, me);
+    t.cars[m].ignore_lead = Some((other, until));
+    for _ in 0..(4.0 / SIM_DT_TEST) as usize {
+        t.advance(SIM_DT_TEST, None);
+        // (the other stands where it is: it is the one held up)
+        let o = idx(&t, other);
+        t.cars[o].state.s = s_other;
+        t.cars[o].state.speed = 0.0;
+        let c = &t.cars[idx(&t, me)];
+        fastest = fastest.max(c.state.speed);
+        moved |= c.state.speed > 0.5;
+    }
+    assert!(moved, "it never moved off");
+    assert!(
+        fastest < super::obstacles::IGNORE_CREEP + 0.15,
+        "it drove on at {:.1} km/h",
+        fastest * 3.6
+    );
+}
+
+/// Yazouv on #4943: a car that sped up while the car it ignores stood further ahead than
+/// `IGNORE_CLOSE` slows to the creep within its ordinary braking, not at -13 m/s² as it comes
+/// within it, and still creeps past.
+#[test]
+fn a_car_closing_in_on_the_car_it_ignores_brakes_to_a_creep_within_its_brakes() {
+    let f = Fixture::new();
+    let mut net = Network {
+        lanes: vec![street(DVec3::new(0.0, 0.0, 0.0), 0.0, 300.0)],
+        ..Default::default()
+    };
+    net.link(1.5);
+    let mut t = traffic(&f, net);
+    let other = add_car(&mut t, &f, 0, 80.0, 1, Some(0.0));
+    let me = add_car(&mut t, &f, 0, 40.0, 2, Some(8.0));
+    let idx = |t: &TrafficSim, id: u64| t.cars.iter().position(|c| c.id == id).unwrap();
+    let s_other = t.cars[idx(&t, other)].state.s;
+    let m = idx(&t, me);
+    t.cars[m].ignore_lead = Some((other, t.time as f64 + 30.0));
+    let (mut ignored, mut hardest, mut slowest) = (false, 0.0f32, f32::MAX);
+    for _ in 0..(6.0 / SIM_DT_TEST) as usize {
+        t.advance(SIM_DT_TEST, None);
+        let o = idx(&t, other);
+        t.cars[o].state.s = s_other;
+        t.cars[o].state.speed = 0.0;
+        let c = &t.cars[idx(&t, me)];
+        if c.ignoring {
+            ignored = true;
+            hardest = hardest.min(c.state.acc / c.state.ordinary_brake);
+            slowest = slowest.min(c.state.speed);
+        }
+    }
+    assert!(ignored, "it never came close to the car it ignores");
+    assert!(
+        hardest >= -1.01,
+        "it braked at {hardest:.2} times its ordinary braking"
+    );
+    assert!(
+        slowest < super::obstacles::IGNORE_CREEP + 0.15,
+        "it never slowed to a creep ({:.1} km/h)",
+        slowest * 3.6
+    );
 }

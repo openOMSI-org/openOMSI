@@ -1137,7 +1137,7 @@ fn a_two_axle_rear_section_springs_on_both_axles() {
 
 /// A rear section of 7.2 t whose joint is 4.6 m ahead of its axle and 4.2 m ahead of its
 /// centre of gravity (the GN92's), behind the plain coupling test type.
-fn swinging_rear() -> VehicleType {
+pub(super) fn swinging_rear() -> VehicleType {
     let mut rear = (*coupling_test_type(None)).clone();
     rear.def.mass = 7.2;
     rear.def.moment_of_inertia = [300.0, 60.0, 280.0];
@@ -1401,4 +1401,17 @@ fn an_articulated_bus_on_its_body_runs_steady_at_any_frame_rate() {
             "{fps} fps, friction {mu}: still pushing {push} N (rocking {rate} rad/s) 4 s after"
         );
     }
+}
+
+#[test]
+fn the_outside_camera_counts_the_sections_behind_its_centre() {
+    let ty = coupling_test_type(None);
+    let mut v = VehicleInstance::new(ty.clone(), VehicleHost::new(Default::default()));
+    assert_eq!(v.orbit_reach(), 5.0);
+    v.attach_trailer(ty.clone());
+    assert_eq!(v.orbit_reach(), 15.0);
+    v.attach_trailer(ty);
+    v.heading = 40.0;
+    v.update_visuals(0.02);
+    assert_eq!(v.orbit_reach(), 25.0, "a bend does not move the camera");
 }

@@ -207,3 +207,46 @@ fn only_the_own_cab_dims_a_switched_night_map() {
         "own cab {own_cab} against the cab from outside {from_outside}"
     );
 }
+
+/// A tile coming or going rewrote all 25 slots of the atlas: only the slots whose picture
+/// changes are written, and a picture that moves to another slot is written there.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn the_light_map_atlas_writes_only_the_slots_that_change() {
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let r = pollster::block_on(Renderer::new_with(
+        &instance,
+        None,
+        Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+        RenderOptions::default(),
+    ))
+    .expect("test renderer");
+    let n = LM_ATLAS_TILES;
+    // (a row of tiles one longer than the atlas, to move it a tile east)
+    let tiles: Vec<_> = (0..(n + 1) * n)
+        .map(|i| {
+            Arc::new(omsi_texture::Image {
+                width: 1,
+                height: 1,
+                rgba: vec![i as u8, 0, 0, 255],
+                has_alpha: false,
+            })
+        })
+        .collect();
+    let fill = |east: u32, gone: Option<u32>| -> Vec<u32> {
+        (0..n * n)
+            .filter(|slot| {
+                let tile = slot / n * (n + 1) + slot % n + east;
+                let picture = (gone != Some(tile)).then(|| &tiles[tile as usize]);
+                r.set_light_map_tile((slot % n, slot / n), picture)
+            })
+            .collect()
+    };
+    let all: Vec<u32> = (0..n * n).collect();
+    assert_eq!(fill(0, None), all, "a new atlas is filled whole");
+    assert_eq!(fill(0, None), [0u32; 0], "nothing changed");
+    assert_eq!(fill(0, Some(8)), [7], "a tile went: its slot is emptied");
+    assert_eq!(fill(0, Some(8)), [0u32; 0], "an empty slot stays empty");
+    assert_eq!(fill(0, None), [7], "the tile came back");
+    assert_eq!(fill(1, None), all, "every slot holds its neighbour's tile");
+}

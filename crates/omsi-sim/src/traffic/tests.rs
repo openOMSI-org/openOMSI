@@ -183,16 +183,16 @@ fn no_legal_exit_does_not_fall_back_to_a_forbidden_lane() {
     let mut net = junction();
     let mut car = AiState::new(0, 0.0, 7);
     net.lanes[1].no_cars = true;
-    assert_eq!(car.choose_after(&net, 0), None);
+    assert_eq!(car.choose_after(&net, 0, &[]), None);
     net.lanes[1].no_cars = false;
     // (density 0 is no closure: with no other way on, the car drives on there, #2466)
     net.lanes[1].density = 0.0;
-    assert_eq!(car.choose_after(&net, 0), Some(1));
+    assert_eq!(car.choose_after(&net, 0, &[]), Some(1));
     net.lanes[1].density = 1.0;
     car.veh_type = 3;
-    assert_eq!(car.choose_after(&net, 0), None);
+    assert_eq!(car.choose_after(&net, 0, &[]), None);
     net.lanes[1].rule_trucks = true;
-    assert_eq!(car.choose_after(&net, 0), Some(1));
+    assert_eq!(car.choose_after(&net, 0, &[]), Some(1));
     // Explicit timetable paths retain their original OMSI semantics.
     car.veh_type = -1;
     car.route = vec![0, 1];
@@ -207,9 +207,9 @@ fn pool_closed_exits_cannot_fall_back_to_general_traffic() {
     let mut car = AiState::new(0, 0.0, 7);
     car.traffic_pool = Some((2, vec![1, 1, 1].into()));
     net.lanes[1].group_density = vec![(2, 0.0)];
-    assert_eq!(car.choose_after(&net, 0), None);
+    assert_eq!(car.choose_after(&net, 0, &[]), None);
     net.lanes[1].group_density = vec![(2, 0.5)];
-    assert_eq!(car.choose_after(&net, 0), Some(1));
+    assert_eq!(car.choose_after(&net, 0, &[]), Some(1));
 }
 
 #[test]
@@ -235,6 +235,27 @@ fn slows_down_for_a_bend() {
     }
     let v = entered.expect("reached the bend");
     assert!(v < 7.5, "entered the bend at {v} m/s");
+}
+
+/// On a wet or snowy road the tyres hold less sideways: the bend is taken slower, by the
+/// square root of the grip the driver allows for (a dry road is as before).
+#[test]
+fn takes_a_bend_slower_on_a_slippery_road() {
+    let net = junction();
+    let at_bend = |caution: f32| {
+        let mut car = AiState::new(0, 0.0, 7);
+        car.caution = caution;
+        car.plan_next(&net);
+        car.s = net.lanes[0].length() - 0.5;
+        (car.curve_speed(&net), car.curve_speed_cached(&net))
+    };
+    let (dry, dry_cached) = at_bend(1.0);
+    let (snow, snow_cached) = at_bend(0.75);
+    assert!((dry - dry_cached).abs() < 1e-3 && (snow - snow_cached).abs() < 1e-3);
+    assert!(
+        (snow / dry - 0.75).abs() < 0.02,
+        "dry {dry:.2} m/s, snow {snow:.2} m/s"
+    );
 }
 
 /// A pull-out started a few metres before the car's lane ends (a road of short spline
@@ -1323,7 +1344,7 @@ fn rejecting_a_short_return_preserves_reach_and_existing_exit_choices() {
     assert_eq!(net.reach[1], REACH_MAX);
     assert!(net.reach[5] >= DEAD_END);
     let mut at_joint = AiState::new(3, 0.0, 7);
-    assert_eq!(at_joint.choose_after(&net, 3), Some(4));
+    assert_eq!(at_joint.choose_after(&net, 3, &[]), Some(4));
     // both exits stay ways on: the emptier is taken (Omsi.exe 0x71f584), so a car on the
     // first sends the next one to the other
     let mut selected = [0; 2];
@@ -1336,11 +1357,9 @@ fn rejecting_a_short_return_preserves_reach_and_existing_exit_choices() {
             Some(5) => selected[1] += 1,
             other => panic!("unexpected exit {other:?}"),
         }
-        assert_eq!(
-            car.planned_next,
-            Some(if load == Some(1) { 5 } else { 1 }),
-            "seed {seed}, a car on {load:?}"
-        );
+        if let Some(l) = load {
+            assert_eq!(car.planned_next, Some(6 - l), "seed {seed}, a car on {l}");
+        }
     }
     assert!(
         selected.iter().all(|&n| n > 0),
@@ -1948,7 +1967,7 @@ fn a_way_on_that_leads_only_into_closed_lanes_is_not_taken() {
     for seed in 1..40 {
         let mut car = AiState::new(0, 0.0, seed);
         assert_eq!(
-            car.choose_after(&net, 0),
+            car.choose_after(&net, 0, &[]),
             Some(3),
             "seed {seed} took the lane into the closed one"
         );
@@ -1957,16 +1976,16 @@ fn a_way_on_that_leads_only_into_closed_lanes_is_not_taken() {
     // the lane of density 0 (no closure)
     net.lanes[3].density = 0.0;
     let mut car = AiState::new(0, 0.0, 5);
-    assert_eq!(car.choose_after(&net, 0), Some(1));
-    assert_eq!(car.choose_after(&net, 1), Some(2));
+    assert_eq!(car.choose_after(&net, 0, &[]), Some(1));
+    assert_eq!(car.choose_after(&net, 1, &[]), Some(2));
     // closed to cars: nothing
     net.lanes[2].no_cars = true;
-    assert_eq!(car.choose_after(&net, 1), None);
+    assert_eq!(car.choose_after(&net, 1, &[]), None);
     // the edge of the network is no trap
     let mut net = junction();
     net.lanes[2].next.clear();
     let mut car = AiState::new(0, 0.0, 5);
-    assert_eq!(car.choose_after(&net, 0), Some(1));
+    assert_eq!(car.choose_after(&net, 0, &[]), Some(1));
 }
 
 /// A two-light program with stops in several kinds of phase: in the changeover (a light in
@@ -2243,30 +2262,22 @@ fn fork() -> Network {
 }
 
 /// Omsi.exe (FUN_0071ee40, 0x71f584): at a fork a random car takes the way on whose chain
-/// has the fewest cars for its density, the first on a tie - not a dice throw, after which
-/// a queue all went the same way (#2909).
+/// has the fewest cars for its density - not a dice throw, after which a queue all went the
+/// same way (#2909). On a tie either (`forks::tests`).
 #[test]
 fn a_car_takes_the_emptiest_way_on_from_a_fork() {
     let mut net = fork();
     assert_eq!(net.lanes[0].next, vec![1, 2]);
     assert_eq!(net.chain_of(1), vec![1, 3]);
     for seed in 1..40u64 {
-        // both empty: the first
-        net.refresh_load(Vec::<(usize, u32, Vec<usize>)>::new());
-        let mut car = AiState::new(0, 0.0, seed);
-        assert_eq!(car.choose_after(&net, 0), Some(1), "seed {seed}");
         // a car far along the straight on (lane 3 is the same chain): the turn
         net.refresh_load(vec![(3usize, 0u32, Vec::new())]);
         let mut car = AiState::new(0, 0.0, seed);
-        assert_eq!(car.choose_after(&net, 0), Some(2), "seed {seed}");
-        // one each: the first again; a car of another group does not count
-        net.refresh_load(vec![
-            (3, 0, Vec::new()),
-            (2, 0, Vec::new()),
-            (4, 1, Vec::new()),
-        ]);
+        assert_eq!(car.choose_after(&net, 0, &[]), Some(2), "seed {seed}");
+        // one on the turn: straight on; a car of another group does not count
+        net.refresh_load(vec![(2, 0, Vec::new()), (3, 1, Vec::new())]);
         let mut car = AiState::new(0, 0.0, seed);
-        assert_eq!(car.choose_after(&net, 0), Some(1), "seed {seed}");
+        assert_eq!(car.choose_after(&net, 0, &[]), Some(1), "seed {seed}");
     }
 }
 
@@ -2279,17 +2290,13 @@ fn the_ways_on_fill_in_proportion_to_their_density() {
     }
     // 1 car on the straight on (fill 1/4) and none on the turn (0): the turn
     net.refresh_load(vec![(3usize, 0u32, Vec::new())]);
-    assert_eq!(AiState::new(0, 0.0, 3).choose_after(&net, 0), Some(2));
-    // 2 straight on (2/4), 1 on the turn (1/2): a tie, the first
-    net.refresh_load(vec![
-        (3usize, 0u32, Vec::new()),
-        (1, 0, Vec::new()),
-        (4, 0, Vec::new()),
-    ]);
-    assert_eq!(AiState::new(0, 0.0, 3).choose_after(&net, 0), Some(1));
+    assert_eq!(AiState::new(0, 0.0, 3).choose_after(&net, 0, &[]), Some(2));
+    // 1 straight on (1/4), 1 on the turn (1/2): straight on
+    net.refresh_load(vec![(3usize, 0u32, Vec::new()), (4, 0, Vec::new())]);
+    assert_eq!(AiState::new(0, 0.0, 3).choose_after(&net, 0, &[]), Some(1));
     // 2 straight on, 0 on the turn: the turn
     net.refresh_load(vec![(3usize, 0u32, Vec::new()), (1, 0, Vec::new())]);
-    assert_eq!(AiState::new(0, 0.0, 3).choose_after(&net, 0), Some(2));
+    assert_eq!(AiState::new(0, 0.0, 3).choose_after(&net, 0, &[]), Some(2));
 }
 
 /// A queue of cars coming to the fork one after the other spreads over both ways: each
@@ -2306,19 +2313,13 @@ fn a_queue_spreads_over_the_ways_on() {
         took.push(plan[0]);
         net.add_load(0, 0, plan);
     }
-    assert_eq!(took, vec![1, 2, 1, 2, 1, 2]);
+    assert!(took.chunks(2).all(|p| p[0] != p[1]), "{took:?}");
 }
 
 #[test]
 fn a_crossing_runs_the_program_the_time_of_day_calls_for() {
     use crate::traffic::{Aspect, LightProgram, TimedProgram, TrafficLightController};
     // (green 20 s, red the rest of the 40 s cycle; the rush hour's green is 40 of 60)
-    let day = LightProgram::from_parts(
-        vec![(vec![(6, 20.0), (0, 0.0)], None)],
-        Some(40.0),
-        &[],
-        &[],
-    );
     let rush = LightProgram::from_parts(
         vec![(vec![(6, 40.0), (0, 0.0)], None)],
         Some(60.0),

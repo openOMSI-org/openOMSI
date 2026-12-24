@@ -180,6 +180,10 @@ pub(crate) struct FrameCtx<'a> {
     pub enhanced: bool,
     pub puddles_wanted: bool,
     pub reflection_frame: bool,
+    /// No rain, wet or snow to shade (pipelines/dry.rs `dry_frame`).
+    pub dry: Option<crate::pipelines::dry::Look>,
+    /// Rain without snow (`rainy_frame`).
+    pub rainy: Option<crate::pipelines::dry::Look>,
     pub masked_frame: bool,
     /// The classic pictures' window: the sun's glow drawn, its sight counted
     /// (lighting/sun_glow.rs).
@@ -271,10 +275,10 @@ pub(crate) fn kind_of(alpha: AlphaMode) -> u8 {
     }
 }
 
-/// the three command encoders of a frame, finished side by side (see `finish_and_submit`):
+/// The command encoders of a frame, finished side by side (see `finish_and_submit`):
 /// the shadow maps, the depth prepass with the ambient occlusion, and the picture itself
 pub(crate) struct Encoders {
-    pub shadow: wgpu::CommandEncoder,
-    pub prepass: wgpu::CommandEncoder,
+    pub shadow: Option<wgpu::CommandEncoder>,
+    pub prepass: Option<wgpu::CommandEncoder>,
     pub picture: wgpu::CommandEncoder,
 }

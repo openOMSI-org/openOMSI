@@ -58,6 +58,9 @@ fn the_games_options_survive_a_save() {
         ("head_tracking", json!(true)),
         ("collision_objects", json!(false)),
         ("realistic_damage", json!(false)),
+        ("damage_lamps", json!(false)),
+        ("damage_steering", json!(false)),
+        ("damage_engine", json!(false)),
         ("driver_like_omsi", json!(true)),
         ("led_mips", json!(2.5)),
         ("led_glow", json!(11)),
@@ -111,6 +114,9 @@ fn the_games_options_survive_a_save() {
         "head_tracking",
         "collision_objects",
         "realistic_damage",
+        "damage_lamps",
+        "damage_steering",
+        "damage_engine",
         "driver_like_omsi",
         "led_mips",
         "led_glow",
@@ -1228,7 +1234,6 @@ fn the_doors_the_passengers_board_at_are_kept_in_the_settings_file() {
 }
 
 #[test]
-#[test]
 fn whether_the_ibis_follows_the_stops_is_kept_in_the_settings_file() {
     // (#2267) off by default - the driver presses the IBIS's "next stop" key, as in OMSI.
     let fresh = super::settings_from_text(None);
@@ -1245,6 +1250,25 @@ fn whether_the_ibis_follows_the_stops_is_kept_in_the_settings_file() {
         super::settings_to_text(&off, None)
             .lines()
             .any(|l| l.trim() == "ibis_auto_stop=0")
+    );
+}
+
+#[test]
+fn whether_the_ai_drives_through_parked_cars_is_kept_in_the_settings_file() {
+    // off by default: the AI stops behind a car standing in its lane and goes round it
+    let fresh = super::settings_from_text(None);
+    assert_eq!(fresh["ai_drive_through_parked"], serde_json::json!(false));
+    assert!(
+        super::settings_to_text(&fresh, None)
+            .lines()
+            .any(|l| l.trim() == "ai_drive_through_parked=0")
+    );
+    let on = super::settings_from_text(Some("ai_drive_through_parked=1\n"));
+    assert_eq!(on["ai_drive_through_parked"], serde_json::json!(true));
+    assert!(
+        super::settings_to_text(&on, None)
+            .lines()
+            .any(|l| l.trim() == "ai_drive_through_parked=1")
     );
 }
 

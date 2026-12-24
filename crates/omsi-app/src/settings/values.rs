@@ -93,7 +93,15 @@ pub fn view_distance() -> Option<f64> {
     text.lines().filter_map(|l| l.trim().split_once('=')).find(|(k, _)| k.trim().eq_ignore_ascii_case("view_distance")).and_then(|(_, v)| v.trim().parse::<f64>().ok()).filter(|v| *v > 0.0)
 }
 
-fn bounded_float(value: &str, min: f32, max: f32, fallback: f32) -> f32 {
+#[rustfmt::skip]
+impl Settings {
+    /// The player's bus's `wearlifespan` for the maintenance condition (OMSI's table).
+    pub fn wear_lifespan(&self) -> f32 {
+        [1.5e6, 0.01, 0.1, 1.0, 10.0][self.maintenance.min(4) as usize]
+    }
+}
+
+pub(super) fn bounded_float(value: &str, min: f32, max: f32, fallback: f32) -> f32 {
     value
         .parse::<f32>()
         .ok()
@@ -102,110 +110,11 @@ fn bounded_float(value: &str, min: f32, max: f32, fallback: f32) -> f32 {
         .unwrap_or(fallback)
 }
 
-pub(super) fn live_prediction_max_speed_kmh(v: &str) -> f32 {
-    bounded_float(v, 40.0, 160.0, 80.0)
-}
-
-impl Settings {
-    pub(super) fn read_triple_setting(&mut self, key: &str, v: &str) {
-        match key {
-            "triple_fov_deg" => {
-                self.triple.fov_deg = v
-                    .parse::<f32>()
-                    .ok()
-                    .filter(|x| x.is_finite())
-                    .map(|x| if x < 20.0 { 0.0 } else { x.min(120.0) })
-                    .unwrap_or(self.triple.fov_deg)
-            }
-            "triple_width_mm" => {
-                self.triple.width_mm = bounded_float(v, 200.0, 2000.0, self.triple.width_mm)
-            }
-            "triple_distance_mm" => {
-                self.triple.distance_mm = bounded_float(v, 200.0, 3000.0, self.triple.distance_mm)
-            }
-            "triple_bezel_mm" => {
-                self.triple.bezel_mm = bounded_float(v, 0.0, 100.0, self.triple.bezel_mm)
-            }
-            "triple_left_angle_deg" => {
-                self.triple.left_angle_deg = bounded_float(v, 0.0, 90.0, self.triple.left_angle_deg)
-            }
-            "triple_right_angle_deg" => {
-                self.triple.right_angle_deg =
-                    bounded_float(v, 0.0, 90.0, self.triple.right_angle_deg)
-            }
-            "triple_eye_height_mm" => {
-                self.triple.eye_height_mm =
-                    bounded_float(v, -500.0, 500.0, self.triple.eye_height_mm)
-            }
-            _ => {}
-        }
-    }
-
-    /// One of Enhanced's light options as a settings file says it (`ray_tracing`, `light_shadows`,
-    /// `cloud_shadows`, `light_glow`, `volumetric_fog`).
-    pub(super) fn set_light_option(&mut self, key: &str, v: &str) {
-        let on = matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes");
-        match key {
-            "ray_tracing" | "rt" => self.ray_tracing_on = on,
-            "rt_gi" => self.rt_gi = on,
-            "light_shadows" => self.light_shadows = light_shadows(v).into(),
-            "cloud_shadows" => self.cloud_shadows = on,
-            "volumetric_fog" => self.volumetric_fog = on,
-            _ => self.light_glow = on,
-        }
-    }
-
-    pub(super) fn settle_after_reading(&mut self, graphics: Option<String>, version: u32) {
-        // `graphics` decides; a file without it (older builds) says only `enhanced`, and
-        // its vanilla renderer is what is now called Vanilla+
-        self.graphics = graphics.unwrap_or_else(|| {
-            if self.enhanced {
-                "enhanced"
-            } else {
-                "vanilla_plus"
-            }
-            .to_string()
-        });
-        // (a file of the days of Enhanced+ names it as a mode: it is Enhanced with ray tracing on)
-        if self.graphics == "enhanced_plus" {
-            self.graphics = "enhanced".to_string();
-            self.ray_tracing_on = true;
-        }
-        self.enhanced = self.graphics == "enhanced";
-        // Ray tracing traces the ambient occlusion and the reflections: they belong to it and
-        // cannot be switched off apart. Sun shadows stay a separate choice in every mode (#2743).
-        if self.ray_tracing() {
-            self.ssao = true;
-            self.reflections = 1.0;
-        }
-        if self.classic() {
-            self.ssao = false;
-            self.detail_textures = false;
-            self.ground_bump = false;
-        }
-        // Files older than version 2 say `boarding=pay` because that was the launcher's
-        // default, not because anybody chose it: passengers then stood at the cash desk
-        // waiting for a driver who did not know he had to sell them a ticket.
-        if version < 2 && self.boarding == "pay" {
-            log::info!(
-                "settings: boarding=pay from an old settings file taken as auto (choose pay again in the launcher to keep it)"
-            );
-            self.boarding = "auto".into();
-        }
-        if version == 3 && self.passenger_animation == "enhanced" {
-            log::info!(
-                "settings: passenger_animation=enhanced from a version 3 settings file taken as Original OMSI (choose Natural again to keep it)"
-            );
-            self.passenger_animation = "original".into();
-        }
-        // Files older than version 5 may carry `graphics=vanilla` with `shadows=1` because that
-        // was the launcher default while Vanilla forced sun shadows off (#2743).
-        if version < 5 && self.classic() && self.shadows {
-            log::info!(
-                "settings: shadows=1 with graphics=vanilla from a version < 5 settings file taken as off (turn Sun shadows on again to keep it)"
-            );
-            self.shadows = false;
-        }
-        self.passenger_mass_from_old_file(version);
+/// A share up to 2 (1 is full) as older files say it, or a percentage.
+pub(super) fn head_tracking_sens(value: &str, fallback: f32) -> f32 {
+    match value.parse::<f32>() {
+        Ok(x) if x.is_finite() && x <= 2.0 => x * 100.0,
+        Ok(x) if x.is_finite() => x.min(100.0),
+        _ => fallback,
     }
 }

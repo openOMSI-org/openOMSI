@@ -8,6 +8,7 @@ impl App {
     /// and the frames the loop still runs before it stops count no more time).
     pub(crate) fn finish_session(&mut self) {
         crate::game_lists::flush_settings(true);
+        self.write_session_log(true);
         self.exiting = true;
         // Free-drive diagnostics also need the GPU summary when the player quits
         // normally. The existing timed-run report alone required --exit-after.
@@ -118,118 +119,77 @@ impl App {
         }
     }
 
+    /// OMSI's autosave of the last situation, as often as the setting says.
+    pub(crate) fn autosave_when_due(&mut self) {
+        let Some(p) = self.player.as_ref().filter(|_| !self.paused) else {
+            return;
+        };
+        let kmh = p.vehicle.physics.velocity_kmh().abs();
+        let last = &mut self.session.autosave;
+        last.drove |= kmh > 5.0;
+        let stopped = last.drove && kmh < 0.1;
+        let since = self.clock.run_time - last.at;
+        if autosave_due(&self.settings.autosave, since, stopped) {
+            *last = Autosave {
+                at: self.clock.run_time,
+                drove: false,
+            };
+            self.autosave_last_situation();
+        }
+    }
+
     /// `laststn.osn` in the map's folder (the content folder's copy: the original is never
     /// written), as OMSI keeps it: the launcher offers to continue it. Not
     /// in a tutorial, a LAN session or without a bus of one's own.
-    /// [`App::save_last_situation`] every five minutes of play: the situation is put together
+    fn last_situation(&self) -> Option<LastSituation> {
+        if self.menus.tutorial.is_some() || self.net.lan.is_some() {
+            return None;
+        }
+        let (p, w, cam) = (
+            self.player.as_ref()?,
+            self.world.as_ref()?,
+            self.camera.as_ref()?,
+        );
+        let map = self.args.map.replace('\\', "/");
+        let rel = Path::new(&map).parent()?.join("laststn.osn");
+        Some(LastSituation {
+            out: crate::startup::content_dir()?.join(&rel),
+            rel,
+            sit: build_situation(
+                &self.args,
+                w,
+                &self.clock,
+                self.args.weather.as_deref(),
+                Some(p),
+                &self.session.placed,
+                cam,
+                self.session.duty.as_ref(),
+                "Last situation",
+            ),
+            textures: (p.vehicle.host.script_textures.iter())
+                .map(|st| (st.rgba.clone(), st.width, st.height))
+                .collect(),
+            journey: self.session.journey.as_ref().map(|j| j.saved_text()),
+        })
+    }
+
+    /// [`App::save_last_situation`] during the drive: the situation is put together
     /// now, the files (the situation, the script textures as PNG) are written on a thread of
     /// their own - on the frame's thread they made a hitch every five minutes.
-    pub(crate) fn autosave_last_situation(&mut self) {
-        if self.menus.tutorial.is_some() || self.net.lan.is_some() || self.player.is_none() {
-            return;
-        }
-        let (Some(w), Some(cam)) = (self.world.as_ref(), self.camera.as_ref()) else {
+    fn autosave_last_situation(&self) {
+        let Some(last) = self.last_situation() else {
             return;
         };
-        let Some(dir) = std::path::Path::new(&self.args.map.replace('\\', "/"))
-            .parent()
-            .map(|d| d.to_path_buf())
-        else {
-            return;
-        };
-        let Some(base) = crate::startup::content_dir() else {
-            return;
-        };
-        let dir = base.join(dir);
-        let out = dir.join("laststn.osn");
-        let sit = build_situation(
-            &self.args,
-            w,
-            &self.clock,
-            self.args.weather.as_deref(),
-            self.player.as_ref(),
-            &self.session.placed,
-            cam,
-            self.session.duty.as_ref(),
-            "Last situation",
-        );
-        let textures: Vec<(Vec<u8>, u32, u32)> = self
-            .player
-            .as_ref()
-            .map(|p| {
-                p.vehicle
-                    .host
-                    .script_textures
-                    .iter()
-                    .map(|st| (st.rgba.clone(), st.width, st.height))
-                    .collect()
-            })
-            .unwrap_or_default();
-        let journey = self.session.journey.as_ref().map(|j| j.saved_text());
         let spawned = std::thread::Builder::new()
             .name("autosave".into())
-            .spawn(move || {
-                let _one = SAVING.lock();
-                let _ = std::fs::create_dir_all(&dir);
-                match sit.save(&out) {
-                    Ok(()) => {
-                        crate::situation::write_script_textures(&out, &textures);
-                        crate::journey::save_beside(&out, journey.as_deref());
-                        log::info!("saved the last situation {}", out.display());
-                    }
-                    Err(e) => log::warn!("saving {}: {e}", out.display()),
-                }
-            });
+            .spawn(move || last.write());
         if let Err(e) = spawned {
             log::warn!("autosave: no thread to write it on: {e}");
         }
     }
 
-    pub(crate) fn save_last_situation(&mut self) -> Option<std::path::PathBuf> {
-        // (not while an autosave still writes the same files)
-        let _one = SAVING.lock();
-        if self.menus.tutorial.is_some() || self.net.lan.is_some() || self.player.is_none() {
-            return None;
-        }
-        let (Some(w), Some(cam)) = (self.world.as_ref(), self.camera.as_ref()) else {
-            return None;
-        };
-        let dir = std::path::Path::new(&self.args.map.replace('\\', "/"))
-            .parent()
-            .map(|d| d.to_path_buf())?;
-        let base = crate::startup::content_dir()?;
-        let dir = base.join(dir);
-        let _ = std::fs::create_dir_all(&dir);
-        let out = dir.join("laststn.osn");
-        let sit = build_situation(
-            &self.args,
-            w,
-            &self.clock,
-            self.args.weather.as_deref(),
-            self.player.as_ref(),
-            &self.session.placed,
-            cam,
-            self.session.duty.as_ref(),
-            "Last situation",
-        );
-        match sit.save(&out) {
-            Ok(()) => {
-                let journey = self.session.journey.as_ref().map(|j| j.saved_text());
-                crate::journey::save_beside(&out, journey.as_deref());
-                match self.player.as_ref() {
-                    Some(p) => crate::situation::save_script_textures(&out, &p.vehicle),
-                    None => {
-                        crate::situation::write_script_textures(&out, &[] as &[(&[u8], u32, u32)])
-                    }
-                }
-                log::info!("saved the last situation {}", out.display());
-                Some(out)
-            }
-            Err(e) => {
-                log::warn!("saving {}: {e}", out.display());
-                None
-            }
-        }
+    pub(crate) fn save_last_situation(&mut self) -> Option<PathBuf> {
+        self.last_situation()?.write()
     }
 
     fn pass_session_args(&self, cmd: &mut std::process::Command) {
@@ -586,6 +546,54 @@ fn save_or_fallback(
     }
     sit.save(&alt)?;
     Ok(alt)
+}
+
+/// The autosave before.
+#[derive(Default)]
+pub(crate) struct Autosave {
+    /// The play time (`clock.run_time`).
+    at: f64,
+    /// Whether the bus has driven since then.
+    drove: bool,
+}
+
+/// Whether the setting `autosave` asks for a save `since` seconds of play after the last one;
+/// `stopped`: the bus has driven since then and stands.
+fn autosave_due(setting: &str, since: f64, stopped: bool) -> bool {
+    match setting {
+        "off" => false,
+        // (stop and go in a jam does not save at every halt)
+        "stop" => stopped && since >= 60.0,
+        minutes => since >= 60.0 * minutes.parse().unwrap_or(5.0),
+    }
+}
+
+/// The last situation put together, not yet written.
+struct LastSituation {
+    sit: omsi_content::situation::Situation,
+    out: PathBuf,
+    rel: PathBuf,
+    textures: Vec<(Vec<u8>, u32, u32)>,
+    journey: Option<String>,
+}
+
+impl LastSituation {
+    /// The file written.
+    fn write(self) -> Option<PathBuf> {
+        let _one = SAVING.lock();
+        match save_or_fallback(&self.sit, &self.out, &self.rel) {
+            Ok(out) => {
+                crate::situation::write_script_textures(&out, &self.textures);
+                crate::journey::save_beside(&out, self.journey.as_deref());
+                log::info!("saved the last situation {}", out.display());
+                Some(out)
+            }
+            Err(e) => {
+                log::warn!("saving {}: {e}", self.out.display());
+                None
+            }
+        }
+    }
 }
 
 /// Held while the last situation is written: an autosave on its thread and a save on the

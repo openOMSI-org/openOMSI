@@ -1,6 +1,28 @@
 use super::*;
 use glam::{Vec2, Vec3};
 
+#[test]
+fn display_read_ahead_is_bounded_and_rechecks_the_file() {
+    let (fixture, world) = Fixture::world();
+    let path = fixture.picture("display.png", 16);
+    assert!(display_png(&path, 16 * 16 * 4 - 1).is_none());
+    let prepared = display_png(&path, 4096).unwrap();
+    assert_eq!(prepared.1.width, 16);
+    let (bytes, img) = display_png(&path, 4096).unwrap();
+    let (_, _, matched) = world
+        .textures
+        .get_gpu_fast_with(&path, Some((bytes, img, Some(7))))
+        .unwrap();
+    assert_eq!(matched, Some(7));
+    fixture.picture("display.png", 32);
+    let (fresh, _, stale) = world
+        .textures
+        .get_gpu_fast_with(&path, Some((prepared.0, prepared.1, Some(7))))
+        .unwrap();
+    assert!(stale.is_none());
+    assert_eq!((fresh.width, fresh.height), (32, 32));
+}
+
 struct Fixture(PathBuf);
 
 impl Fixture {
@@ -364,4 +386,38 @@ fn display_playback_keeps_pixels_and_msaa_with_bounded_gpu_storage() {
         assert!(bytes <= KEEP_BYTES, "frame {frame}: {bytes} bytes retained");
     }
     println!("256 display frames: peak scene textures {peak} bytes; 4x MSAA retained");
+}
+
+#[test]
+fn another_vehicles_new_picture_is_read_beside_the_frame() {
+    let (fixture, world) = Fixture::world();
+    let renderer = renderer();
+    let mut scene = renderer.new_scene();
+    let mut free = world.free_texture_slot("sign".into(), None, true, 1, &[]);
+    let first = fixture.picture("first.png", 32);
+    assert!(!free.read_ahead("first.png", &first));
+    let old = free.load_picture(&renderer, &mut scene, first).unwrap();
+    free.current = Some("first.png".into());
+
+    let next = fixture.picture("next.png", 64);
+    free.read_ahead("next.png", &next);
+    let start = std::time::Instant::now();
+    while free.waits_for("next.png") {
+        assert!(start.elapsed().as_secs() < 10);
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    assert!(!free.read_ahead("next.png", &next));
+    // read already: the file is not needed any more
+    std::fs::remove_file(&next).unwrap();
+    let new = free.load_picture(&renderer, &mut scene, next).unwrap();
+    assert_ne!(new, old);
+    assert_eq!(scene.texture_size_of(new), Some((64, 64)));
+    assert!(free.reading.is_none());
+
+    let missing = fixture.0.join("missing.png");
+    free.read_ahead("missing.png", &missing);
+    while free.waits_for("missing.png") {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    assert!(free.load_picture(&renderer, &mut scene, missing).is_none());
 }

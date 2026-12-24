@@ -215,7 +215,8 @@ fn new_window(event_loop: &ActiveEventLoop) -> Option<Arc<Window>> {
         .with_prefers_home_indicator_hidden(true)
         .with_prefers_status_bar_hidden(true)
         .with_preferred_screen_edges_deferring_system_gestures(winit::platform::ios::ScreenEdge::ALL)
-        .with_valid_orientations(if crate::apple::is_phone() { ValidOrientations::Landscape } else { ValidOrientations::LandscapeAndPortrait });
+        // (a drive is across on an iPad too: the cab and the touch controls are laid out so)
+        .with_valid_orientations(ValidOrientations::Landscape);
     let window = match event_loop.create_window(attrs) {
         Ok(w) => Arc::new(w),
         Err(e) => {
@@ -341,8 +342,7 @@ impl ApplicationHandler for Shell {
     }
 
     fn memory_warning(&mut self, _event_loop: &ActiveEventLoop) {
-        log::warn!("the system is short of memory");
-        crate::memory::release_free_memory();
+        crate::memory::system_short_of_memory(self.game.as_deref());
     }
 
     fn exiting(&mut self, event_loop: &ActiveEventLoop) {

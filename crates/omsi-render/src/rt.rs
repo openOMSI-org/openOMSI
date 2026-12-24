@@ -22,8 +22,10 @@
 //! as clear, 7 the rays unfiltered, 8 / 9 / 10 the reflections' rays and weights (OMSI_DEBUG_ENHANCED=1 and 2 show the traced shadow and occlusion).
 
 use super::*;
+use meshes::{geometry_record, new_blas};
 
 mod gi;
+mod meshes;
 mod reflect;
 
 /// How far from the camera meshes are traced (m): beyond it the shadow map holds.
@@ -161,6 +163,7 @@ struct Params {
     sun_light: [f32; 4],
     light_grid: [f32; 4],
     gi: [f32; 4],
+    jitter: [f32; 4],
 }
 
 /// The traced lighting's textures for one picture size (all rgba16float: r the ambient
@@ -169,7 +172,9 @@ struct Params {
 pub(super) struct Targets {
     pub(super) size: (u32, u32),
     raw: wgpu::TextureView,
+    tmp_tex: wgpu::Texture,
     tmp: wgpu::TextureView,
+    out_tex: wgpu::Texture,
     /// What the main pass reads (camera bind group binding 8 in place of the SSAO).
     pub(super) out: wgpu::TextureView,
 }
@@ -209,6 +214,8 @@ pub(super) struct RayTracer {
     frame: u64,
     /// Last frame's view-projection, render origin and player vehicle (origin, heading deg).
     prev: Option<(Mat4, DVec3, Option<(DVec3, f64)>)>,
+    /// Last frame's temporal upscaler sub-pixel jitter (render pixels), for unjittered motion vectors.
+    prev_jitter: [f32; 2],
     /// Which structures to build this frame.
     to_build: Vec<BlasKey>,
     pub(super) instances: usize,
@@ -229,6 +236,8 @@ pub(super) struct RayTracer {
     steps: wgpu::Buffer,
     step_stride: u64,
     denoise_groups: Option<(RtBindKey, [wgpu::BindGroup; 6])>,
+    /// True when this frame's prepass wrote motion vectors matching the RT targets.
+    motion_on: bool,
     /// Experimental: the traced global illumination (`gi.rs`) - on this frame, its
     /// textures, pipelines (made when first asked for) and kept bind groups.
     pub(super) gi_on: bool,
@@ -383,6 +392,7 @@ impl RayTracer {
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                     count: None,
                 },
+                texture_entry(9, wgpu::TextureSampleType::Float { filterable: false }),
             ],
         });
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -604,6 +614,7 @@ impl RayTracer {
             targets: None,
             frame: 0,
             prev: None,
+            prev_jitter: [0.0, 0.0],
             to_build: Vec::new(),
             instances: 0,
             refl_layout,
@@ -617,6 +628,7 @@ impl RayTracer {
             steps,
             step_stride,
             denoise_groups: None,
+            motion_on: false,
             gi_on: false,
             gi: None,
             gi_pipes: None,
@@ -666,34 +678,257 @@ impl RayTracer {
             return false;
         }
         let mk = |label: &str| {
-            device
-                .tracked_texture(&wgpu::TextureDescriptor {
-                    label: Some(label),
-                    size: wgpu::Extent3d {
-                        width: w,
-                        height: h,
-                        depth_or_array_layers: 1,
-                    },
-                    mip_level_count: 1,
-                    sample_count: 1,
-                    dimension: wgpu::TextureDimension::D2,
-                    format: wgpu::TextureFormat::Rgba16Float,
-                    usage: wgpu::TextureUsages::STORAGE_BINDING
-                        | wgpu::TextureUsages::TEXTURE_BINDING
-                        | wgpu::TextureUsages::COPY_SRC
-                        | wgpu::TextureUsages::COPY_DST,
-                    view_formats: &[],
-                })
-                .create_view(&Default::default())
+            let tex = device.tracked_texture(&wgpu::TextureDescriptor {
+                label: Some(label),
+                size: wgpu::Extent3d {
+                    width: w,
+                    height: h,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba16Float,
+                usage: wgpu::TextureUsages::STORAGE_BINDING
+                    | wgpu::TextureUsages::TEXTURE_BINDING
+                    | wgpu::TextureUsages::COPY_SRC
+                    | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[],
+            });
+            let view = tex.create_view(&Default::default());
+            (tex, view)
         };
+        let (_, raw) = mk("rt rays");
+        let (tmp_tex, tmp) = mk("rt filter");
+        let (out_tex, out) = mk("rt lighting");
         self.targets = Some(Targets {
             size: (w, h),
-            raw: mk("rt rays"),
-            tmp: mk("rt filter"),
-            out: mk("rt lighting"),
+            raw,
+            tmp_tex,
+            tmp,
+            out_tex,
+            out,
         });
         self.prev = None;
+        self.prev_jitter = [0.0, 0.0];
         true
+    }
+}
+
+impl RayTracer {
+    /// The instances near the camera with their structures (made for meshes met for the first
+    /// time), and the records of their geometries.
+    fn gather(
+        &mut self,
+        device: &wgpu::Device,
+        scene: &Scene,
+        camera: &Camera,
+        omsi_shadow_casters: bool,
+    ) -> Vec<TlasItem> {
+        let frame = self.frame;
+        let ro = scene.render_origin;
+        let cam = (camera.position - ro).as_vec3();
+        let lod_fov = camera.fov_deg.to_radians().max(1e-3);
+        self.to_build.clear();
+        self.records.clear();
+        let mut chosen: Vec<TlasItem> = Vec::new();
+        // The blocks of instances wholly out of reach, passed by as the culling does (a
+        // block's sphere holds each of its instances' spheres; a metre to spare for the
+        // rounding): the whole map's instances were measured one by one every frame.
+        let far: Vec<bool> = Renderer::cull_blocks(scene)
+            .map(|b| {
+                b.iter()
+                    .map(|&(c, r)| (c - cam).length() - r > RT_RANGE + 1.0)
+                    .collect()
+            })
+            .unwrap_or_default();
+        for (k, inst) in scene.instances.iter().enumerate() {
+            if far.get(k / CULL_BLOCK).copied().unwrap_or(false) {
+                continue;
+            }
+            // (a decal - a surface object lying on the road - is no geometry for the rays,
+            // but what such an object raises and casts a shadow from is: the Spandau depot's
+            // halls, one object with its yard, lost their shadow close up in Enhanced+, #1783)
+            if !inst.visible || inst.blob || (inst.decal && !inst.casts_shadow) || inst.ground_layer
+            {
+                continue;
+            }
+            let m = &scene.meshes[inst.mesh];
+            if m.ranges.is_empty() || m.bounds_radius <= 0.0 {
+                continue;
+            }
+            if let Some([x0, y0, x1, y1]) = inst.near_only {
+                if camera.position.x < x0
+                    || camera.position.x > x1
+                    || camera.position.y < y0
+                    || camera.position.y > y1
+                {
+                    continue;
+                }
+            }
+            let (c, r) = Renderer::bounding_sphere(scene, inst);
+            let d = (c - cam).length();
+            if d - r > RT_RANGE {
+                continue;
+            }
+            // the level of detail the picture shows
+            if inst.lod.0 > 0.0 || inst.lod.1 < f32::MAX {
+                let scale = Renderer::instance_scale(scene, inst);
+                let radius = if inst.object_radius > 0.0 {
+                    inst.object_radius
+                } else {
+                    m.bounds_radius
+                } * scale;
+                let distance = ((inst.origin - ro).as_vec3() - cam).length();
+                let size = object_screen_size(radius, distance, lod_fov);
+                if size < inst.lod.0 || (inst.lod.1 < f32::MAX && size >= inst.lod.1) {
+                    continue;
+                }
+            }
+            let (solid, cut, glass) = Renderer::traced_ranges(scene, inst);
+            if solid | cut | glass == 0 {
+                continue;
+            }
+            let caster = inst.casts_shadow && !(omsi_shadow_casters && !inst.omsi_caster);
+            let seen = !inst.mirror_only;
+            let t = Mat4::from_translation((inst.origin - ro).as_vec3()) * inst.transform;
+            let c = t.to_cols_array();
+            // (3 x 4, rows first)
+            let rows = [
+                c[0], c[4], c[8], c[12], c[1], c[5], c[9], c[13], c[2], c[6], c[10], c[14],
+            ];
+            // the solid ranges and the cut-out ones as two instances: the shadow rays take the
+            // first hit of the solid ones alone, the others stop at the nearest of either
+            for (bits, kind) in [(solid, 0), (cut, 1), (glass, 2)] {
+                let mask = match kind {
+                    0 => (caster as u8) | ((seen as u8) << 1),
+                    1 => (seen as u8) << 2,
+                    // (the panes also stop the reflections' rays: a car beside the bus mirrors
+                    // its windows, not the seats behind them in the sun and the open sky)
+                    _ => ((caster as u8) << 3) | ((seen as u8) << 4),
+                };
+                if bits == 0 || mask == 0 {
+                    continue;
+                }
+                let key = BlasKeyRef {
+                    vb: &m.vertex_buf,
+                    ib: &m.index_buf,
+                    generation: m.generation,
+                    first_vertex: m.base_vertex.max(0) as u32,
+                    first_index: m.first_index,
+                    vertex_count: (m.vertex_bytes / std::mem::size_of::<Vertex>() as u64) as u32,
+                    solid: if kind == 0 { bits } else { 0 },
+                    cut: if kind == 1 { bits } else { 0 },
+                    glass: if kind == 2 { bits } else { 0 },
+                };
+                let entry = match self.blas.get_mut(&key) {
+                    Some(e) => e,
+                    None => {
+                        if self.to_build.len() >= BLAS_BUDGET {
+                            continue;
+                        }
+                        let made = new_blas(device, m, inst.mesh, bits, key.vertex_count, frame);
+                        self.blas.entry(key.to_key()).or_insert(made)
+                    }
+                };
+                entry.used = frame;
+                if !entry.built {
+                    if self.to_build.len() >= BLAS_BUDGET {
+                        continue;
+                    }
+                    entry.built = true;
+                    self.to_build.push(key.to_key());
+                }
+                // the geometries' records, in the structure's order
+                let base = self.records.len() as u32;
+                if base >= (1 << 24) - 64 {
+                    break;
+                }
+                let uvs = self.tex.mesh_uvs(device, inst.mesh, m, frame);
+                for (ri, (first, _, slot)) in m.ranges.iter().enumerate().take(64) {
+                    if bits & (1 << ri) == 0 {
+                        continue;
+                    }
+                    let Some(mat) = inst
+                        .materials
+                        .get(*slot as usize)
+                        .and_then(|&id| scene.materials.get(id))
+                    else {
+                        crate::passes::batch::warn_invalid_material(
+                            inst.mesh,
+                            *slot,
+                            inst.materials.get(*slot as usize).copied().unwrap_or(0),
+                        );
+                        continue;
+                    };
+                    self.records
+                        .push(geometry_record(inst, mat, *slot, *first, kind, uvs));
+                }
+                chosen.push((entry.blas.clone(), rows, base, mask));
+            }
+        }
+        chosen
+    }
+
+    fn set_top_level(&mut self, device: &wgpu::Device, chosen: Vec<TlasItem>) {
+        // the top level: grown when the instances outnumber it
+        if chosen.len() as u32 > self.tlas_cap {
+            self.tlas_cap = (chosen.len() as u32).next_power_of_two();
+            self.tlas = Self::make_tlas(device, self.tlas_cap);
+            self.tlas_used = 0;
+            self.tlas_built = false;
+            self.bind_gen += 1;
+        }
+        // (the same instances where they were, and no structure built again: the top level
+        // is kept - a bus standing at a stop with the traffic parked round it)
+        let same = |a: &TlasItem, b: &TlasItem| {
+            a.0 == b.0 && a.1.map(f32::to_bits) == b.1.map(f32::to_bits) && a.2 == b.2 && a.3 == b.3
+        };
+        let unchanged = self.tlas_built
+            && self.to_build.is_empty()
+            && chosen.len() == self.tlas_last.len()
+            && chosen.iter().zip(&self.tlas_last).all(|(a, b)| same(a, b));
+        if !unchanged {
+            for (i, (blas, rows, base, mask)) in chosen.iter().enumerate() {
+                self.tlas[i] = Some(wgpu::TlasInstance::new(blas, *rows, *base, *mask));
+            }
+            for i in chosen.len()..self.tlas_used {
+                self.tlas[i] = None;
+            }
+            self.tlas_used = chosen.len();
+            self.tlas_built = false;
+        }
+        self.instances = chosen.len();
+        self.tlas_last = chosen;
+    }
+
+    fn send_records(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        // the records, in a buffer grown as needed; only from the first that changed to the last
+        let bytes: &[u8] = bytemuck::cast_slice(&self.records);
+        if bytes.len() as u64 > self.records_buf.size() {
+            self.records_buf =
+                Self::make_records(device, (self.records.len() as u64).next_power_of_two());
+            self.records_sent.clear();
+            self.bind_gen += 1;
+        }
+        let differs = |k: &usize| {
+            self.records_sent
+                .get(*k)
+                .is_none_or(|r| bytemuck::bytes_of(r) != bytemuck::bytes_of(&self.records[*k]))
+        };
+        if let Some(first) = (0..self.records.len()).find(differs) {
+            let last = (first..self.records.len())
+                .rev()
+                .find(differs)
+                .unwrap_or(first);
+            let unit = std::mem::size_of::<Record>();
+            queue.write_buffer(
+                &self.records_buf,
+                (first * unit) as u64,
+                &bytes[first * unit..(last + 1) * unit],
+            );
+        }
+        self.records_sent.clone_from(&self.records);
     }
 }
 
@@ -734,6 +969,17 @@ impl Renderer {
         (solid, cut, glass)
     }
 
+    /// True when this frame's temporal prepass wrote motion vectors matching the RT targets.
+    fn rt_motion_ready(&self, temporal_frame: bool, w: u32, h: u32) -> bool {
+        temporal_frame
+            && self.temporal.as_ref().is_some_and(|d| {
+                d.prev_models.is_some()
+                    && d.targets
+                        .as_ref()
+                        .is_some_and(|t| (t.motion.width(), t.motion.height()) == (w, h))
+            })
+    }
+
     /// The frame's ray-tracing input: the instances near the camera with their structures
     /// (made for meshes met for the first time) and the records of their geometries, and the
     /// shaders' parameters. False when there is nothing to trace with.
@@ -749,16 +995,22 @@ impl Renderer {
         h: u32,
         dt: f32,
         grid: [f32; 4],
+        temporal_frame: bool,
     ) -> bool {
+        let (cur_jitter, temporal_reset) = self
+            .temporal_pending
+            .as_ref()
+            .map_or(([0.0, 0.0], false), |t| (t.jitter, t.reset));
+        let motion_on = self.rt_motion_ready(temporal_frame, w, h);
         let Some(rt) = self.rt.as_mut() else {
             return false;
         };
+        rt.motion_on = motion_on;
         rt.frame += 1;
         let frame = rt.frame;
         rt.gi_on = self.options.rt_gi && rt.gi.is_some();
         let ro = scene.render_origin;
         let cam = (camera.position - ro).as_vec3();
-        let lod_fov = camera.fov_deg.to_radians().max(1e-3);
         // structures of meshes whose vertices changed are built again
         if !rt.dirty.borrow().is_empty() {
             let dirty = std::mem::take(&mut *rt.dirty.borrow_mut());
@@ -768,284 +1020,17 @@ impl Renderer {
                 }
             }
         }
-        rt.to_build.clear();
-        rt.records.clear();
-        let mut chosen: Vec<TlasItem> = Vec::new();
-        // The blocks of instances wholly out of reach, passed by as the culling does (a
-        // block's sphere holds each of its instances' spheres; a metre to spare for the
-        // rounding): the whole map's instances were measured one by one every frame.
-        let far: Vec<bool> = Self::cull_blocks(scene)
-            .map(|b| {
-                b.iter()
-                    .map(|&(c, r)| (c - cam).length() - r > RT_RANGE + 1.0)
-                    .collect()
-            })
-            .unwrap_or_default();
-        for (k, inst) in scene.instances.iter().enumerate() {
-            if far.get(k / CULL_BLOCK).copied().unwrap_or(false) {
-                continue;
-            }
-            // (a decal - a surface object lying on the road - is no geometry for the rays,
-            // but what such an object raises and casts a shadow from is: the Spandau depot's
-            // halls, one object with its yard, lost their shadow close up in Enhanced+, #1783)
-            if !inst.visible || inst.blob || (inst.decal && !inst.casts_shadow) || inst.ground_layer
-            {
-                continue;
-            }
-            let m = &scene.meshes[inst.mesh];
-            if m.ranges.is_empty() || m.bounds_radius <= 0.0 {
-                continue;
-            }
-            if let Some([x0, y0, x1, y1]) = inst.near_only {
-                if camera.position.x < x0
-                    || camera.position.x > x1
-                    || camera.position.y < y0
-                    || camera.position.y > y1
-                {
-                    continue;
-                }
-            }
-            let (c, r) = Self::bounding_sphere(scene, inst);
-            let d = (c - cam).length();
-            if d - r > RT_RANGE {
-                continue;
-            }
-            // the level of detail the picture shows
-            if inst.lod.0 > 0.0 || inst.lod.1 < f32::MAX {
-                let scale = Self::instance_scale(scene, inst);
-                let radius = if inst.object_radius > 0.0 {
-                    inst.object_radius
-                } else {
-                    m.bounds_radius
-                } * scale;
-                let distance = ((inst.origin - ro).as_vec3() - cam).length();
-                let size = object_screen_size(radius, distance, lod_fov);
-                if size < inst.lod.0 || (inst.lod.1 < f32::MAX && size >= inst.lod.1) {
-                    continue;
-                }
-            }
-            let (solid, cut, glass) = Self::traced_ranges(scene, inst);
-            if solid | cut | glass == 0 {
-                continue;
-            }
-            let caster =
-                inst.casts_shadow && !(self.options.omsi_shadow_casters && !inst.omsi_caster);
-            let seen = !inst.mirror_only;
-            let t = Mat4::from_translation((inst.origin - ro).as_vec3()) * inst.transform;
-            let c = t.to_cols_array();
-            // (3 x 4, rows first)
-            let rows = [
-                c[0], c[4], c[8], c[12], c[1], c[5], c[9], c[13], c[2], c[6], c[10], c[14],
-            ];
-            // the solid ranges and the cut-out ones as two instances: the shadow rays take the
-            // first hit of the solid ones alone, the others stop at the nearest of either
-            for (bits, kind) in [(solid, 0), (cut, 1), (glass, 2)] {
-                let is_cut = kind == 1;
-                let mask = match kind {
-                    0 => (caster as u8) | ((seen as u8) << 1),
-                    1 => (seen as u8) << 2,
-                    // (the panes also stop the reflections' rays: a car beside the bus mirrors
-                    // its windows, not the seats behind them in the sun and the open sky)
-                    _ => ((caster as u8) << 3) | ((seen as u8) << 4),
-                };
-                if bits == 0 || mask == 0 {
-                    continue;
-                }
-                let key = BlasKeyRef {
-                    vb: &m.vertex_buf,
-                    ib: &m.index_buf,
-                    generation: m.generation,
-                    first_vertex: m.base_vertex.max(0) as u32,
-                    first_index: m.first_index,
-                    vertex_count: (m.vertex_bytes / std::mem::size_of::<Vertex>() as u64) as u32,
-                    solid: if kind == 0 { bits } else { 0 },
-                    cut: if kind == 1 { bits } else { 0 },
-                    glass: if kind == 2 { bits } else { 0 },
-                };
-                let entry = match rt.blas.get_mut(&key) {
-                    Some(e) => e,
-                    None => {
-                        if rt.to_build.len() >= BLAS_BUDGET {
-                            continue;
-                        }
-                        let vertex_count = key.vertex_count;
-                        let mut sizes = Vec::new();
-                        let mut spans = Vec::new();
-                        for (ri, (first, count, _)) in m.ranges.iter().enumerate().take(64) {
-                            if bits & (1 << ri) == 0 {
-                                continue;
-                            }
-                            let count = count / 3 * 3;
-                            sizes.push(wgpu::BlasTriangleGeometrySizeDescriptor {
-                                vertex_format: wgpu::VertexFormat::Float32x3,
-                                vertex_count,
-                                index_format: Some(wgpu::IndexFormat::Uint32),
-                                index_count: Some(count),
-                                flags: wgpu::AccelerationStructureGeometryFlags::OPAQUE,
-                            });
-                            spans.push((*first, count));
-                        }
-                        let blas = self.device.create_blas(
-                            &wgpu::CreateBlasDescriptor {
-                                label: None,
-                                flags: wgpu::AccelerationStructureFlags::PREFER_FAST_TRACE,
-                                update_mode: wgpu::AccelerationStructureUpdateMode::Build,
-                            },
-                            wgpu::BlasGeometrySizeDescriptors::Triangles {
-                                descriptors: sizes.clone(),
-                            },
-                        );
-                        rt.blas.entry(key.to_key()).or_insert(BlasEntry {
-                            blas,
-                            sizes,
-                            spans,
-                            mesh: inst.mesh,
-                            built: false,
-                            used: frame,
-                        })
-                    }
-                };
-                entry.used = frame;
-                if !entry.built {
-                    if rt.to_build.len() >= BLAS_BUDGET {
-                        continue;
-                    }
-                    entry.built = true;
-                    rt.to_build.push(key.to_key());
-                }
-                // the geometries' records, in the structure's order
-                let base = rt.records.len() as u32;
-                if base >= (1 << 24) - 64 {
-                    break;
-                }
-                let uvs = rt.tex.mesh_uvs(&self.device, inst.mesh, m, frame);
-                for (ri, (first, _, slot)) in m.ranges.iter().enumerate().take(64) {
-                    if bits & (1 << ri) == 0 {
-                        continue;
-                    }
-                    let Some(mat) = inst
-                        .materials
-                        .get(*slot as usize)
-                        .and_then(|&id| scene.materials.get(id))
-                    else {
-                        crate::passes::batch::warn_invalid_material(
-                            inst.mesh,
-                            *slot,
-                            inst.materials.get(*slot as usize).copied().unwrap_or(0),
-                        );
-                        continue;
-                    };
-                    let tex = mat.texture.map_or(NO_TEX, |t| t as u32);
-                    let (trans, from_trans) = match mat.transmap {
-                        Some((t, true)) => (t as u32, true),
-                        _ => (NO_TEX, false),
-                    };
-                    let mut flags = 0u32;
-                    if is_cut {
-                        flags |= 1;
-                    }
-                    if mat.unlit {
-                        flags |= 2;
-                    }
-                    if from_trans {
-                        flags |= 4;
-                    }
-                    flags |= rt_tex::address_mode(mat.address) << 3;
-                    // (a [matl_transmap] whose alpha is not taken: the slot is opaque, see the
-                    // main pass)
-                    if mat.uniform.params[2] > 0.5 && mat.uniform.params[3] < 0.5 {
-                        flags |= 32;
-                    }
-                    if kind == 2 {
-                        flags |= 64;
-                    }
-                    // (a range's triangles are the mesh's from its first on: a range that
-                    // starts within a triangle has none)
-                    let uvs = uvs
-                        .filter(|_| first % 3 == 0)
-                        .map_or(rt_tex::NO_UV, |b| b + first / 3);
-                    let off = inst
-                        .slot_uv
-                        .get(*slot as usize)
-                        .copied()
-                        .unwrap_or([0.0; 2]);
-                    let repeat = if mat.uniform.extra[0] > 0.5 {
-                        mat.uniform.extra[2]
-                    } else {
-                        1.0
-                    };
-                    rt.records.push(Record {
-                        tex,
-                        trans,
-                        flags,
-                        uvs,
-                        color: mat.color,
-                        uvt: [repeat, off[0], off[1], 0.0],
-                    });
-                }
-                chosen.push((entry.blas.clone(), rows, base, mask));
-            }
-        }
-        // the top level: grown when the instances outnumber it
-        if chosen.len() as u32 > rt.tlas_cap {
-            rt.tlas_cap = (chosen.len() as u32).next_power_of_two();
-            rt.tlas = RayTracer::make_tlas(&self.device, rt.tlas_cap);
-            rt.tlas_used = 0;
-            rt.tlas_built = false;
-            rt.bind_gen += 1;
-        }
-        // (the same instances where they were, and no structure built again: the top level
-        // is kept - a bus standing at a stop with the traffic parked round it)
-        let same = |a: &TlasItem, b: &TlasItem| {
-            a.0 == b.0 && a.1.map(f32::to_bits) == b.1.map(f32::to_bits) && a.2 == b.2 && a.3 == b.3
-        };
-        let unchanged = rt.tlas_built
-            && rt.to_build.is_empty()
-            && chosen.len() == rt.tlas_last.len()
-            && chosen.iter().zip(&rt.tlas_last).all(|(a, b)| same(a, b));
-        if !unchanged {
-            for (i, (blas, rows, base, mask)) in chosen.iter().enumerate() {
-                rt.tlas[i] = Some(wgpu::TlasInstance::new(blas, *rows, *base, *mask));
-            }
-            for i in chosen.len()..rt.tlas_used {
-                rt.tlas[i] = None;
-            }
-            rt.tlas_used = chosen.len();
-            rt.tlas_built = false;
-        }
-        rt.instances = chosen.len();
-        rt.tlas_last = chosen;
+        let chosen = rt.gather(
+            &self.device,
+            scene,
+            camera,
+            self.options.omsi_shadow_casters,
+        );
+        rt.set_top_level(&self.device, chosen);
         if rt.tex.grown() {
             rt.bind_gen += 1;
         }
-        // the records, in a buffer grown as needed; only from the first that changed to the last
-        let bytes: &[u8] = bytemuck::cast_slice(&rt.records);
-        if bytes.len() as u64 > rt.records_buf.size() {
-            rt.records_buf = RayTracer::make_records(
-                &self.device,
-                (rt.records.len() as u64).next_power_of_two(),
-            );
-            rt.records_sent.clear();
-            rt.bind_gen += 1;
-        }
-        let differs = |k: &usize| {
-            rt.records_sent
-                .get(*k)
-                .is_none_or(|r| bytemuck::bytes_of(r) != bytemuck::bytes_of(&rt.records[*k]))
-        };
-        if let Some(first) = (0..rt.records.len()).find(differs) {
-            let last = (first..rt.records.len())
-                .rev()
-                .find(differs)
-                .unwrap_or(first);
-            let unit = std::mem::size_of::<Record>();
-            self.queue.write_buffer(
-                &rt.records_buf,
-                (first * unit) as u64,
-                &bytes[first * unit..(last + 1) * unit],
-            );
-        }
-        rt.records_sent.clone_from(&rt.records);
+        rt.send_records(&self.device, &self.queue);
         // structures nobody used for a while are let go
         if frame % 240 == 0 {
             rt.blas.retain(|_, e| frame - e.used < 1200);
@@ -1060,6 +1045,43 @@ impl Renderer {
                 rt.to_build.len()
             );
         }
+        Self::write_rt_params(
+            &self.queue,
+            rt,
+            scene,
+            lighting,
+            cam,
+            view_proj,
+            proj,
+            w,
+            h,
+            dt,
+            grid,
+            frame,
+            cur_jitter,
+            temporal_reset,
+        );
+        true
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn write_rt_params(
+        queue: &wgpu::Queue,
+        rt: &mut RayTracer,
+        scene: &Scene,
+        lighting: &Lighting,
+        cam: Vec3,
+        view_proj: Mat4,
+        proj: Mat4,
+        w: u32,
+        h: u32,
+        dt: f32,
+        grid: [f32; 4],
+        frame: u64,
+        cur_jitter: [f32; 2],
+        temporal_reset: bool,
+    ) {
+        let ro = scene.render_origin;
         // --- the parameters
         let sun = lighting.sun_dir.normalize_or_zero();
         let sun_on = lighting.casts_sun_shadows();
@@ -1067,7 +1089,7 @@ impl Renderer {
         let (prev_vp, history) = match rt.prev {
             Some((vp, prev_ro, _)) => (
                 vp * Mat4::from_translation((ro - prev_ro).as_vec3()),
-                dt < 3.0,
+                dt < 3.0 && !temporal_reset,
             ),
             None => (view_proj, false),
         };
@@ -1102,7 +1124,12 @@ impl Renderer {
                 1.0 / h.max(1) as f32,
             ],
             proj: [proj.z_axis.z, proj.w_axis.z, RT_RANGE, AO_RADIUS],
-            temporal: [history as u8 as f32, 0.06, debug, HISTORY],
+            temporal: [
+                history as u8 as f32,
+                rt.motion_on as u8 as f32,
+                debug,
+                HISTORY,
+            ],
             vehicle_now,
             vehicle_prev,
             vehicle_box,
@@ -1111,14 +1138,18 @@ impl Renderer {
             sun_light: [0.0; 4],
             light_grid: gi::light_grid(scene, grid),
             gi: gi::frame_params(rt, history, frame),
+            jitter: [
+                rt.prev_jitter[0] - cur_jitter[0],
+                rt.prev_jitter[1] - cur_jitter[1],
+                0.0,
+                0.0,
+            ],
         };
-        self.queue
-            .write_buffer(&rt.params, 0, bytemuck::bytes_of(&p));
+        queue.write_buffer(&rt.params, 0, bytemuck::bytes_of(&p));
         // (the reflections' a-trous passes' steps, `reflect::refl_steps`)
-        self.queue
-            .write_buffer(&rt.steps, 0, &reflect::refl_steps(rt.step_stride));
+        queue.write_buffer(&rt.steps, 0, &reflect::refl_steps(rt.step_stride));
         rt.prev = Some((view_proj, ro, vehicle));
-        true
+        rt.prev_jitter = cur_jitter;
     }
 
     /// The mean colours of the textures the records name that have none yet (or were replaced).
@@ -1227,7 +1258,17 @@ impl Renderer {
         timed: &mut Vec<&'static str>,
     ) {
         self.encode_texture_means(encoder, scene);
+        let motion_tex = self
+            .temporal
+            .as_ref()
+            .and_then(|d| d.targets.as_ref())
+            .map(|t| t.motion_view.clone());
+        let fallback_motion = self.black_texture.view.clone();
         let Some(rt) = self.rt.as_mut() else { return };
+        let motion = motion_tex
+            .as_ref()
+            .filter(|_| rt.motion_on)
+            .unwrap_or(&fallback_motion);
         rt.tex.encode_uvs(&self.device, &self.queue, encoder);
         let Some(depth) = self.targets.ao.as_ref().map(|a| &a.depth_view) else {
             return;
@@ -1304,13 +1345,23 @@ impl Renderer {
                         binding: 8,
                         resource: wgpu::BindingResource::Sampler(&self.tone.lin_sampler),
                     },
+                    wgpu::BindGroupEntry {
+                        binding: 9,
+                        resource: wgpu::BindingResource::TextureView(motion),
+                    },
                 ],
             })
         };
-        // (each pass's input never is its output)
+        // (each pass's input never is its output; `t.tmp` holds last frame's denoised lighting)
         let key: RtBindKey = (
             rt.bind_gen,
-            vec![depth.clone(), t.tmp.clone(), t.raw.clone(), t.out.clone()],
+            vec![
+                depth.clone(),
+                motion.clone(),
+                t.tmp.clone(),
+                t.raw.clone(),
+                t.out.clone(),
+            ],
         );
         if rt.trace_groups.as_ref().is_none_or(|g| g.0 != key) {
             rt.trace_groups = Some((
@@ -1338,6 +1389,16 @@ impl Renderer {
             pass.set_bind_group(0, bg, &[]);
             pass.dispatch_workgroups(gx, gy, 1);
         }
+        // Keep this frame's denoised lighting in `tmp` for the next frame's temporal reprojection.
+        encoder.copy_texture_to_texture(
+            t.out_tex.as_image_copy(),
+            t.tmp_tex.as_image_copy(),
+            wgpu::Extent3d {
+                width: t.size.0,
+                height: t.size.1,
+                depth_or_array_layers: 1,
+            },
+        );
         self.encode_rt_gi(encoder, scene, queries, timed);
     }
 }

@@ -57,12 +57,22 @@ pub fn ray_may_hit(
     dir: Vec3,
     widen: f32,
 ) -> bool {
-    let Some(&(c, r)) = ty.mesh_bounds.get(i) else {
-        return true;
+    ray_reaches(ty, i, xf, o, dir, widen).is_some()
+}
+
+/// As [`ray_may_hit`]: how far along the ray (in `dir`s) mesh `i` can be hit at the
+/// soonest.
+pub fn ray_reaches(
+    ty: &omsi_sim::VehicleType,
+    i: usize,
+    xf: &glam::Mat4,
+    o: Vec3,
+    dir: Vec3,
+    widen: f32,
+) -> Option<f32> {
+    let Some(&(c, r)) = ty.mesh_bounds.get(i).filter(|b| b.1 > 0.0) else {
+        return Some(0.0);
     };
-    if r <= 0.0 {
-        return true;
-    }
     let scale = xf
         .x_axis
         .truncate()
@@ -71,7 +81,10 @@ pub fn ray_may_hit(
         .max(xf.z_axis.truncate().length());
     let c = xf.transform_point3(c);
     let r = r * scale + (c - o).length() * widen + 0.01;
-    omsi_geometry::ray_near_sphere(o, dir.normalize_or_zero(), c, r)
+    let length = dir.length();
+    let unit = dir.normalize_or_zero();
+    omsi_geometry::ray_near_sphere(o, unit, c, r)
+        .then(|| ((c - o).dot(unit) - r).max(0.0) / length.max(1e-9))
 }
 
 /// How far the outside camera sits from the bus: at the start, and the nearest and
@@ -82,6 +95,13 @@ pub const ORBIT_DEFAULT: f32 = 10.0;
 pub const ORBIT_MIN: f32 = 3.5;
 
 pub const ORBIT_MAX: f32 = 40.0;
+
+/// Where the outside camera starts for a bus that reaches `reach` metres behind the orbit's
+/// centre. The camera rises as it backs away, so 1.4 m per metre of bus keep the foot of the
+/// tail at the picture's lower edge, where [`ORBIT_DEFAULT`] has a 12 m bus's.
+pub fn orbit_default(reach: f32) -> f32 {
+    (ORBIT_DEFAULT + 1.4 * (reach - 6.0).max(0.0)).min(ORBIT_MAX)
+}
 
 /// The angle one pixel subtends vertically, so that a pick tolerance can be stated in
 /// pixels and mean the same at any window size or field of view.
@@ -158,27 +178,61 @@ pub fn mirror_draw_plan(
     order.into_iter().map(|k| plan[k]).collect()
 }
 
-/// The mirrors drawn in one turn: the ones of `plan` held by the chosen mirror, then that
-/// mirror. The turn is taken by `seen[k % seen.len()]` - the mirrors in the picture - and not
-/// by the mirrors `mirror_draw_plan` added for them: those are drawn with the mirror that
-/// shows them and must not take a turn of their own as well (#4341).
-pub fn mirror_turn_plan(
-    seen: &[usize],
-    plan: &[usize],
-    k: usize,
-    holds: impl Fn(usize, usize) -> bool,
-) -> Vec<usize> {
-    let mut draw = Vec::new();
-    let Some(&picked) = seen.get(k % seen.len().max(1)) else {
-        return draw;
-    };
-    for &i in plan {
-        if i != picked && holds(picked, i) {
-            draw.push(i);
+/// Mirror pictures a second: at most `max_hz` for each picture of a round (`planned`, the
+/// mirrors in the picture and those they show), and `pictures` in all: a target, which `mirror_updates`' whole pictures a frame can pass.
+pub fn mirror_pictures_rate(seen: usize, planned: usize, pictures: f32, max_hz: f32) -> f32 {
+    pictures.min(max_hz * planned.max(seen).max(1) as f32)
+}
+
+/// Last redraw order by camera index, independent of changes to the visible set.
+#[derive(Default)]
+pub struct MirrorRefresh {
+    bus: Option<u64>,
+    last_drawn: Vec<u64>,
+    order: u64,
+}
+
+impl MirrorRefresh {
+    pub fn prepare(&mut self, bus: u64, cameras: usize) {
+        if self.bus != Some(bus) {
+            self.bus = Some(bus);
+            self.last_drawn.clear();
+            self.order = 0;
+        }
+        self.last_drawn.resize(cameras, 0);
+    }
+
+    /// Oldest pictures get the available slots. Keep dependency order within the chosen
+    /// batch, so that a mirror can use a dependency redrawn in the same frame.
+    pub fn choose(&self, mut plan: Vec<usize>, budget: usize) -> Vec<usize> {
+        if budget >= plan.len() {
+            return plan;
+        }
+        match budget {
+            0 => Vec::new(),
+            1 => plan
+                .into_iter()
+                .min_by_key(|&i| self.last_drawn[i])
+                .into_iter()
+                .collect(),
+            _ => {
+                let mut ranked: Vec<_> = (0..plan.len()).collect();
+                ranked.sort_unstable_by_key(|&i| (self.last_drawn[plan[i]], i));
+                ranked.truncate(budget);
+                ranked.sort_unstable();
+                for (out, input) in ranked.into_iter().enumerate() {
+                    plan[out] = plan[input];
+                }
+                plan.truncate(budget);
+                plan
+            }
         }
     }
-    draw.push(picked);
-    draw
+
+    pub fn record(&mut self, camera: usize) {
+        self.order += 1;
+        self.last_drawn[camera] = self.order;
+    }
 }
 
 /// A mirror's camera as Omsi.exe aims it, every frame (0x6f6468 -> 0x7ed0e8): the yaw and
@@ -301,8 +355,10 @@ pub fn mirror_tier(need: f32, ceiling: u32) -> u32 {
     t.min(ceiling).max(64)
 }
 
-/// Desired tier from measured needs, or None: without a primary need (main
-/// view or panel) there is no resize at all. Unknown UV coverage never shrinks.
+/// Desired tier from measured needs, or None. Without a primary need (main
+/// view or panel) nothing shrinks, and a texture shrunk earlier goes back to
+/// the ceiling: shrunk from the outside view, it stayed blurry in the cab (#5022).
+/// Unknown UV coverage never shrinks.
 pub fn mirror_desired_tier(
     primary_need: Option<f32>,
     other_need: f32,
@@ -310,7 +366,10 @@ pub fn mirror_desired_tier(
     ceiling: u32,
     uv_unknown: bool,
 ) -> Option<u32> {
-    let desired = mirror_tier(primary_need?.max(other_need), ceiling);
+    let Some(primary_need) = primary_need else {
+        return (current < ceiling).then_some(ceiling);
+    };
+    let desired = mirror_tier(primary_need.max(other_need), ceiling);
     Some(if uv_unknown {
         desired.max(current)
     } else {
@@ -543,7 +602,7 @@ pub fn mirror_glass_footprint_px(
 
 #[cfg(test)]
 mod tests {
-    use glam::{DVec3, Mat4, Vec3};
+    use glam::{DVec3, Mat4};
 
     /// Pitch for a ray going down or up by `deg` degrees, seen from a few headings.
     #[test]
@@ -633,32 +692,45 @@ mod tests {
         assert!(super::mirror_draw_plan(&[], &[], 3, shows).is_empty());
     }
 
-    /// The door mirrors (1, 2) are drawn with the interior mirror (0) that shows them. They do
-    /// not take turns of their own as well: that drew some mirrors twice per refresh cycle while
-    /// the interior mirror waited for its turn, and cost the frame rate (#4341).
     #[test]
-    fn a_mirror_drawn_for_another_takes_no_turn_of_its_own() {
-        let seen = [0];
-        let plan = super::mirror_draw_plan(&seen, &[], 3, |j, i| j == 0 && (i == 1 || i == 2));
-        let holds = |j: usize, i: usize| j == 0 && (i == 1 || i == 2);
-        for k in 0..6 {
-            assert_eq!(
-                super::mirror_turn_plan(&seen, &plan, k, holds),
-                vec![1, 2, 0]
-            );
+    fn shared_reflections_take_one_slot_each_and_stay_in_the_cycle() {
+        let plan = super::mirror_draw_plan(&[0, 3], &[], 4, |j, i| {
+            [0, 3].contains(&j) && [1, 2].contains(&i)
+        });
+        let mut refresh = super::MirrorRefresh::default();
+        refresh.prepare(1, 4);
+        assert_eq!(plan, vec![1, 2, 0, 3]);
+        assert_eq!(refresh.choose(plan.clone(), 1), vec![1]);
+        refresh.record(1);
+        assert_eq!(refresh.choose(plan.clone(), 2), vec![2, 0]);
+        refresh.record(2);
+        refresh.record(0);
+        assert_eq!(refresh.choose(plan.clone(), 2), vec![1, 3]);
+        assert_eq!(refresh.choose(plan.clone(), 12), plan);
+        assert!(refresh.choose(plan, 0).is_empty());
+        assert!(refresh.choose(Vec::new(), 1).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod pictures_rate_tests {
+    use super::mirror_pictures_rate as rate;
+
+    #[test]
+    fn a_mirror_showing_another_keeps_its_refresh_rate() {
+        assert_eq!(rate(1, 2, 75.0, 30.0), 60.0);
+        assert_eq!(rate(1, 1, 75.0, 30.0), 30.0);
+        assert_eq!(rate(0, 0, 75.0, 30.0), 30.0);
+    }
+
+    #[test]
+    fn the_requested_rate_never_passes_the_target() {
+        for seen in 0..10 {
+            for planned in 0..16 {
+                assert!(rate(seen, planned, 75.0, 30.0) <= 75.0);
+            }
         }
-        // (two mirrors in the picture: only they take turns; one shows nothing extra)
-        let seen = [0, 3];
-        let plan = super::mirror_draw_plan(&seen, &[], 4, |j, i| j == 0 && (i == 1 || i == 2));
-        assert_eq!(
-            super::mirror_turn_plan(&seen, &plan, 0, holds),
-            vec![1, 2, 0]
-        );
-        assert_eq!(
-            super::mirror_turn_plan(&seen, &plan, 1, |_, _| false),
-            vec![3]
-        );
-        assert!(super::mirror_turn_plan(&[], &[], 0, holds).is_empty());
+        assert_eq!(rate(2, 4, 75.0, 30.0), 75.0);
     }
 }
 
@@ -681,10 +753,66 @@ mod occluded_roots_tests {
         let plan = mirror_draw_plan(&roots, &[], 2, |from, to| from == 0 && to == 1);
         assert_eq!(roots, vec![0]);
         assert_eq!(plan, vec![1, 0]);
-        assert_eq!(
-            mirror_turn_plan(&roots, &plan, 0, |from, to| from == 0 && to == 1),
-            vec![1, 0]
-        );
+        let mut refresh = MirrorRefresh::default();
+        refresh.prepare(1, 2);
+        assert_eq!(refresh.choose(plan.clone(), 1), vec![1]);
+        refresh.record(1);
+        assert_eq!(refresh.choose(plan, 1), vec![0]);
+    }
+}
+
+#[cfg(test)]
+mod refresh_tests {
+    use super::*;
+
+    #[test]
+    fn alternating_two_and_four_image_plans_keep_the_driver_mirror_fresh() {
+        let plans = [vec![1, 0], vec![2, 3, 0, 4]];
+        let mut refresh = MirrorRefresh::default();
+        refresh.prepare(1, 5);
+        let mut last = None;
+        for turn in 0..100 {
+            let draw = refresh.choose(plans[turn % 2].clone(), 1);
+            assert_eq!(draw.len(), 1);
+            refresh.record(draw[0]);
+            if draw[0] == 0 {
+                last = Some(turn);
+            }
+            if turn >= 4 {
+                assert!(last.is_some_and(|previous| turn - previous < 5));
+            }
+        }
+    }
+
+    #[test]
+    fn alternating_views_keep_the_common_root_and_nested_mirror_fresh() {
+        let mut refresh = MirrorRefresh::default();
+        refresh.prepare(1, 6);
+        let a = mirror_draw_plan(&[0], &[], 6, |j, i| j == 0 && [1, 5].contains(&i));
+        let b = mirror_draw_plan(&[0, 4], &[], 6, |j, i| j == 0 && [2, 3, 5].contains(&i));
+        let mut last = [None; 6];
+        for turn in 0..100 {
+            let plan = if turn % 2 == 0 { &a } else { &b };
+            let draw = refresh.choose(plan.clone(), 1);
+            assert_eq!(draw.len(), 1);
+            refresh.record(draw[0]);
+            last[draw[0]] = Some(turn);
+            for mirror in [0, 5] {
+                if turn >= 5 {
+                    assert!(last[mirror].is_some_and(|previous| turn - previous < 6));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_new_bus_starts_with_no_redraw_history() {
+        let mut refresh = MirrorRefresh::default();
+        refresh.prepare(1, 2);
+        refresh.record(0);
+        assert_eq!(refresh.choose(vec![0, 1], 1), vec![1]);
+        refresh.prepare(2, 2);
+        assert_eq!(refresh.choose(vec![0, 1], 1), vec![0]);
     }
 }
 
@@ -894,11 +1022,14 @@ mod mirror_footprint_tests {
     }
 
     #[test]
-    fn without_a_primary_measurement_a_mirror_never_resizes() {
-        // seen only as 5 px inside another mirror (VR/triple: no primary view):
-        // no shrink to 64, and no grow from a large secondary need either
-        assert_eq!(mirror_desired_tier(None, 5.0, 512, 2048, false), None);
-        assert_eq!(mirror_desired_tier(None, 800.0, 512, 2048, false), None);
+    fn without_a_primary_measurement_a_mirror_never_shrinks() {
+        // seen only as 5 px inside another mirror (VR/triple: no primary view): no shrink
+        assert_eq!(mirror_desired_tier(None, 5.0, 2048, 2048, false), None);
+        assert_eq!(mirror_desired_tier(None, 800.0, 2048, 2048, false), None);
+        // shrunk in another view, then no longer measured: back to the ceiling (#5022)
+        assert_eq!(mirror_desired_tier(None, 5.0, 64, 512, false), Some(512));
+        // a ceiling lowered under the current size is not this path's to apply
+        assert_eq!(mirror_desired_tier(None, 5.0, 1024, 512, false), None);
         // a primary need of 5 px does allow the shrink path
         assert_eq!(
             mirror_desired_tier(Some(5.0), 0.0, 512, 2048, false),
@@ -942,5 +1073,29 @@ mod mirror_footprint_tests {
         assert_eq!(mirror_tier_due(256, 256, 2048, Some(t0), t0), (true, None));
         // a ceiling lowered under the current size: shrink at once, no hold
         assert_eq!(mirror_tier_due(256, 2048, 256, Some(t0), t0), (true, None));
+    }
+}
+
+#[cfg(test)]
+mod orbit_default_tests {
+    use super::{ORBIT_DEFAULT, ORBIT_MAX, orbit_default};
+
+    #[test]
+    fn the_whole_tail_of_a_longer_bus_is_in_the_picture() {
+        assert_eq!(orbit_default(0.0), ORBIT_DEFAULT);
+        // the foot of the tail below the view's axis (15 degrees down), in degrees
+        let foot = |reach: f32| {
+            let (up, back) = 15f32.to_radians().sin_cos();
+            let d = orbit_default(reach);
+            ((1.2 + d * up) / (d * back - reach)).atan().to_degrees() - 15.0
+        };
+        for reach in [7.5, 12.0, 15.0, 18.0] {
+            assert!(
+                (foot(reach) - foot(6.0)).abs() < 1.5,
+                "{reach}: {}",
+                foot(reach)
+            );
+        }
+        assert_eq!(orbit_default(100.0), ORBIT_MAX);
     }
 }

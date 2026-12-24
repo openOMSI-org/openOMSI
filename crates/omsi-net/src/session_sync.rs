@@ -493,6 +493,23 @@ impl LanSession {
             framed.extend_from_slice(data);
         }
         let data = if framed.is_empty() { data } else { &framed };
+        match self.secure.borrow_mut().seal(data, to) {
+            Some(sealed) => self.send_plain(&sealed, to),
+            None if self.may_be_plain(data) => self.send_plain(data, to),
+            None => {}
+        }
+    }
+
+    /// The answer to a search, and a game of another version turned away (`secure`).
+    fn may_be_plain(&self, data: &[u8]) -> bool {
+        #[cfg(test)]
+        if self.plain {
+            return true;
+        }
+        self.role == Role::Host && (data.starts_with(b"HERE|") || data.starts_with(b"REJECT|"))
+    }
+
+    pub(super) fn send_plain(&self, data: &[u8], to: SocketAddr) {
         if self.socket.send_to(data, to).is_ok() {
             self.sent.set(self.sent.get() + data.len() as u64);
         }
@@ -508,7 +525,13 @@ impl LanSession {
         }
     }
 
-    pub(super) fn send_welcome(&self, id: u32, to: SocketAddr, named: bool) {
+    pub(super) fn send_welcome(
+        &self,
+        id: u32,
+        to: SocketAddr,
+        named: bool,
+        badge_endpoint: Option<&str>,
+    ) {
         let session = self.welcome_session(to, named);
         let msg = format!(
             "WELCOME|{PROTOCOL}|{id}|{}|{}|{}|{}",
@@ -518,11 +541,27 @@ impl LanSession {
             self.peers.len() + 1
         );
         let msg = match self.peers.get(&id) {
-            Some(p) if p.home == Some(to) => format!(
-                "{msg}|{}|{:016x}",
-                admission::secret_hex(&p.secret),
-                p.nonce.unwrap_or(0)
-            ),
+            Some(p) if p.home == Some(to) => {
+                let nonce = p.nonce.unwrap_or(0);
+                let msg = format!("{msg}|{}|{nonce:016x}", admission::secret_hex(&p.secret));
+                // Use an independent, per-session badge key so a private game
+                // session code remains private even on direct address joins.
+                if let Some(endpoint) = badge_endpoint
+                    && let Some(seal) = self.badge_host_seal(
+                        parse_session_hex(&session).unwrap_or(0),
+                        id,
+                        nonce,
+                        &p.secret,
+                        endpoint,
+                        to,
+                    )
+                {
+                    if msg.len() + 1 + seal.len() <= MAX_DATAGRAM {
+                        return self.send(format!("{msg}|{seal}").as_bytes(), to);
+                    }
+                }
+                msg
+            }
             _ => msg,
         };
         self.send(msg.as_bytes(), to);

@@ -241,6 +241,17 @@ impl App {
             "open_menu" => self.toggle_game_menu(),
             "screenshot" => self.take_screenshot(),
             "flashlight" => self.toggle_flashlight(),
+            "wave" => self.wave_to_drivers(),
+            "cabin_temperature" => self.shortcut_services(None, true, false, false),
+            "timetable" => self.menus.timetable = !self.menus.timetable,
+            "timetable_camera" => {
+                if !self.special_camera(true) {
+                    self.service_msg = Some((
+                        omsi_ui::tr("This bus has no timetable camera").into_owned(),
+                        3.0,
+                    ));
+                }
+            }
             "headlight_flash" => self.tap_headlight_flash(),
             "cruise_control" => self.toggle_cruise(),
             "clean_screen" => self.toggle_clean_screen(),
@@ -273,9 +284,24 @@ impl App {
                 self.cam.ego = true;
                 self.service_msg = Some(("On foot: W A S D walk, Shift runs, right mouse button looks (F1 back to the bus)".into(), 5.0));
             }
-            "view_set_driver" => self.view = "driver".into(),
-            "view_set_passenger" => self.view = "pax".into(),
-            "view_set_outside" => self.view = "outside".into(),
+            // (without `set`: what the game's own button list gave until 0.3.64)
+            "view_set_driver" | "view_set_passenger" | "view_set_outside" | "view_driver"
+            | "view_passenger" | "view_outside" => {
+                self.cam.cinema = None;
+                self.view = match name {
+                    "view_set_driver" | "view_driver" => "driver",
+                    "view_set_passenger" | "view_passenger" => "pax",
+                    _ => "outside",
+                }
+                .into();
+            }
+            "view_cinema" => {
+                self.cam.cinema = match self.cam.cinema {
+                    Some(_) => None,
+                    None => Some(crate::cinematic::Director::new()),
+                };
+                self.view = "outside".into();
+            }
             // the cabin (the driver's or the passenger's) and the outside, one press apart:
             // what a single button on a controller wants. `view_toggle_viewpoint` is the
             // four-mode cycle, with the map in it, and stays where it is.
@@ -289,6 +315,7 @@ impl App {
                 }
             }
             "view_set_map" => {
+                self.cam.cinema = None;
                 // OMSI's map view (F4) is a camera flown over the map; the city map of the
                 // navigator stays on Shift+M
                 if self.view != "free" {
@@ -362,7 +389,7 @@ impl App {
                         crate::on_foot::seat_in_cab(p, Some(k));
                     }
                 }
-                self.cam.orbit = ORBIT_DEFAULT;
+                self.cam.orbit = None;
                 if eyed {
                     self.cam.view_looks.clear();
                     self.cam.view_zoom.retain(|k, _| k == "driver");
@@ -412,47 +439,7 @@ impl App {
             }
             "change_switch" => self.change_switch(),
             "view_interiorcam_plus" | "view_interiorcam_minus" => {
-                let Some(p) = self.player.as_mut() else {
-                    return true;
-                };
-                if self.view == "outside" {
-                    let back = name == "view_interiorcam_minus";
-                    if let Some(msg) = crate::on_foot::change_driving_end(p, back) {
-                        self.service_msg = Some((msg, 2.5));
-                        self.sync_view_look();
-                    }
-                    return true;
-                }
-                // (the interior cameras only cycle in the interior: from outside the keys
-                // would change an invisible camera)
-                if !matches!(self.view.as_str(), "driver" | "pax") {
-                    return true;
-                }
-                let (count, pax) = if self.view == "pax" {
-                    (p.pax_camera_count(), true)
-                } else {
-                    (p.driver_camera_count(), false)
-                };
-                if count > 1 {
-                    let c = if pax {
-                        &mut p.cam_choice.1
-                    } else {
-                        &mut p.cam_choice.0
-                    };
-                    *c = if name == "view_interiorcam_minus" {
-                        (*c + count - 1) % count
-                    } else {
-                        (*c + 1) % count
-                    };
-                    let n = *c + 1;
-                    // (the camera left keeps its look, the one taken finds its own again)
-                    self.sync_view_look();
-                    let message = format!(
-                        "{} camera {n} of {count}",
-                        if pax { "Passenger" } else { "Driver" }
-                    );
-                    self.service_msg = Some((omsi_ui::tr(&message).into_owned(), 2.0));
-                }
+                self.step_interior_camera(name == "view_interiorcam_minus")
             }
             // OMSI's quick menu from a key that is no Shift, Ctrl or Alt (a tap of one of
             // those is `alt_tap`'s, #2392)
@@ -483,8 +470,9 @@ impl App {
                 };
                 self.service_msg = Some((msg.into(), 4.0));
             }
-            // the zoom keys work while held: the frame reads them (`view_keys::zoom_keys`)
-            "view_zoom_in" | "view_zoom_out" | "view_zoom_hold" => {}
+            // the zoom and look keys work while held: the frame reads them (`view_keys`)
+            "view_zoom_in" | "view_zoom_out" | "view_zoom_hold" | "view_look_left"
+            | "view_look_right" | "view_look_up" | "view_look_down" => {}
             "toggel_mouse_ctrl" => {
                 self.set_mouse_drive(!self.input.mouse_drive);
                 let msg = if self.input.mouse_drive {
@@ -522,6 +510,50 @@ impl App {
             _ => return false,
         }
         true
+    }
+
+    /// The next interior camera, or the previous one (`back`); outside, the driving end.
+    fn step_interior_camera(&mut self, back: bool) {
+        let Some(p) = self.player.as_mut() else {
+            return;
+        };
+        if self.view == "outside" {
+            if let Some(msg) = crate::on_foot::change_driving_end(p, back) {
+                self.service_msg = Some((msg, 2.5));
+                self.sync_view_look();
+            }
+            return;
+        }
+        // (the interior cameras only cycle in the interior: from outside the keys
+        // would change an invisible camera)
+        if !matches!(self.view.as_str(), "driver" | "pax") {
+            return;
+        }
+        let (count, pax) = if self.view == "pax" {
+            (p.pax_camera_count(), true)
+        } else {
+            (p.driver_camera_count(), false)
+        };
+        if count > 1 {
+            let c = if pax {
+                &mut p.cam_choice.1
+            } else {
+                &mut p.cam_choice.0
+            };
+            *c = if back {
+                (*c + count - 1) % count
+            } else {
+                (*c + 1) % count
+            };
+            let n = *c + 1;
+            // (the camera left keeps its look, the one taken finds its own again)
+            self.sync_view_look();
+            let message = format!(
+                "{} camera {n} of {count}",
+                if pax { "Passenger" } else { "Driver" }
+            );
+            self.service_msg = Some((omsi_ui::tr(&message).into_owned(), 2.0));
+        }
     }
 
     /// A plugin or VR binding has no held state: tap the flash unless a key already
@@ -704,12 +736,16 @@ impl App {
         self.menus.clean_screen = !self.menus.clean_screen;
     }
 
+    pub(crate) fn menu_or_map_open(&self) -> bool {
+        self.menus.game_menu.is_some()
+            || self.menus.chooser.is_some()
+            || self.menus.navigator.as_ref().is_some_and(|n| n.map_open())
+    }
+
     pub(crate) fn clean_screen_shown(&self) -> bool {
         self.menus.clean_screen
-            && self.menus.game_menu.is_none()
-            && self.menus.chooser.is_none()
+            && !self.menu_or_map_open()
             && !self.has_process_permission_prompt()
-            && !self.menus.navigator.as_ref().is_some_and(|n| n.map_open())
             && self.net.remotes.chat.typing.is_none()
             && !self.menus.game_panels.any()
             && !self.gfx.mirror_hud.editing()
@@ -722,11 +758,12 @@ impl App {
             self.service_msg = Some(("A LAN session cannot be paused".into(), 3.0));
             return;
         }
-        self.paused = !self.paused;
+        // (the world stands still behind the game menu, and closing it gives back the state
+        // it was opened in: P set the traffic going behind the open menu, #5027)
         if self.menus.game_menu.is_some() {
-            // Keep the state a menu close should restore in step with P.
-            self.menus.menu_prev_pause = self.paused;
+            return;
         }
+        self.paused = !self.paused;
     }
 
     /// OMSI's `screenshot`: the picture into the content folder's `Screenshots`, named by the

@@ -1,0 +1,18 @@
+[package]
+name = "omsi-trip-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The report at the end of a trip: its marks, its grade and its stops"
+
+[dependencies]
+omsi-career = { path = "../omsi-career" }
+omsi-settings-ui = { path = "../omsi-settings-ui" }
+omsi-ui = { path = "../omsi-ui" }
+glam.workspace = true
+
+[dev-dependencies]
+omsi-ui = { path = "../omsi-ui", features = ["test-support"] }
+image.workspace = true
+pollster.workspace = true
+wgpu.workspace = true

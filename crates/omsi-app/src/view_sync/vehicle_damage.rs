@@ -6,16 +6,33 @@ use crate::scene::*;
 use omsi_geometry::damage::{self as shape, Glass};
 use omsi_render::{Renderer, Scene};
 use omsi_sim::vehicle::{BodyMark, BrokenGlass};
+use std::time::{Duration, Instant};
 
+/// What a frame of the game gives to new damage: a crash's marks come over a few frames.
+pub const DAMAGE_BUDGET: Duration = Duration::from_millis(2);
+
+/// Draw all the damage `vehicle` took since.
 pub fn sync_vehicle_damage(
     renderer: &Renderer,
     scene: &mut Scene,
     vehicle: &mut omsi_sim::VehicleInstance,
     render: &mut VehicleRender,
 ) {
+    sync_vehicle_damage_within(renderer, scene, vehicle, render, Duration::MAX);
+}
+
+/// As [`sync_vehicle_damage`]; past `budget` the rest waits for the next call.
+pub fn sync_vehicle_damage_within(
+    renderer: &Renderer,
+    scene: &mut Scene,
+    vehicle: &mut omsi_sim::VehicleInstance,
+    render: &mut VehicleRender,
+    budget: Duration,
+) {
+    let start = Instant::now();
     let local = |m: usize| vehicle.mesh_local_transform(m);
     place_cracks(renderer, scene, render, vehicle.position, local);
-    for glass in vehicle.take_broken_glass() {
+    while let Some(glass) = vehicle.next_broken_glass() {
         let Some(transform) = vehicle.mesh_transforms.get(glass.mesh) else {
             continue;
         };
@@ -33,8 +50,11 @@ pub fn sync_vehicle_damage(
             &glass,
             local,
         );
+        if start.elapsed() >= budget {
+            return;
+        }
     }
-    for mark in vehicle.take_body_marks() {
+    while let Some(mark) = vehicle.next_body_mark() {
         let local = |m: usize| vehicle.mesh_local_transform(m);
         add_mark(
             renderer,
@@ -45,6 +65,9 @@ pub fn sync_vehicle_damage(
             &mark,
             local,
         );
+        if start.elapsed() >= budget {
+            return;
+        }
     }
 }
 
@@ -65,7 +88,7 @@ pub(crate) fn place_cracks(
             .instances
             .get(mesh)
             .is_none_or(|&i| scene.instances[i].visible);
-        // (an overlay has its three materials: their alpha is copied onto the stack, not
+        // (an overlay has three or four materials: their alpha is copied onto the stack, not
         // into a fresh vector for every overlay of every car each frame)
         let own = &scene.instances[instance].slot_alpha;
         let mut buf = [1.0f32; 4];
@@ -80,14 +103,14 @@ pub(crate) fn place_cracks(
     }
 }
 
-/// An overlay's three materials (`omsi_geometry::damage`'s slots: dark, bright, frost),
+/// An overlay's materials (`omsi_geometry::damage`'s slots: dark, bright, frost, rub),
 /// lit as the surface they lie on: a crack shows by the light it scatters, and drawn unlit
 /// its pale lines glowed at night.
-fn overlay_materials(
+fn overlay_materials<const N: usize>(
     renderer: &Renderer,
     scene: &mut Scene,
     render: &mut VehicleRender,
-    colors: [[f32; 4]; 3],
+    colors: [[f32; 4]; N],
 ) -> Vec<omsi_render::MaterialId> {
     let mats: Vec<_> = colors
         .into_iter()
@@ -121,11 +144,12 @@ pub(crate) fn add_crack(
             [0.72, 0.94, 1.0, 1.0],
             [0.86, 0.93, 0.95, 0.55],
         ],
-        // (the crumbs' faces catch the light all over: the pane goes milky)
+        // (the crumbs' faces catch the light all over: a light haze, laid twice where the pane
+        // has an inner and an outer mesh)
         Glass::Tempered => [
             [0.05, 0.11, 0.13, 0.9],
             [0.82, 0.93, 0.96, 0.85],
-            [0.8, 0.88, 0.9, 0.38],
+            [0.8, 0.88, 0.9, 0.1],
         ],
     };
     let mats = overlay_materials(renderer, scene, render, colors);
@@ -147,13 +171,7 @@ pub(crate) fn add_mark(
 ) {
     match mark {
         BodyMark::Dent(d) => {
-            let Some((id, data)) = own_copy(renderer, scene, render, ty, d.mesh) else {
-                return;
-            };
-            let rest = omsi_scene::gpu_mesh_of(ty, d.mesh);
-            if shape::apply_dent(data, rest.as_ref(), &d.dent) {
-                renderer.update_mesh(scene, id, &data.positions, &data.normals, &data.uvs);
-            }
+            add_dent(renderer, scene, render, ty, d);
         }
         BodyMark::Scratch(s) => {
             add_scratch(renderer, scene, render, ty, position, s, local(s.mesh));
@@ -161,6 +179,42 @@ pub(crate) fn add_mark(
         BodyMark::PaneLost { mesh, point } => lose_pane(renderer, scene, render, ty, *mesh, *point),
         BodyMark::Repaired => repair(renderer, scene, render),
     }
+}
+
+/// A dent in mesh `d.mesh`, which is drawn from a copy of this vehicle's own from the first
+/// dent that moves any of it.
+fn add_dent(
+    renderer: &Renderer,
+    scene: &mut Scene,
+    render: &mut VehicleRender,
+    ty: &omsi_sim::VehicleType,
+    d: &omsi_sim::vehicle::VehicleDent,
+) {
+    if ty.meshes.get(d.mesh).is_none_or(|m| !m.skin.is_empty()) {
+        return;
+    }
+    // (as the first upload had it: the glass keeps its snow's coordinates in metres)
+    let Some(rest) = omsi_scene::gpu_mesh_of(ty, d.mesh) else {
+        return;
+    };
+    if let Some((_, id, data)) = render.damaged.iter_mut().find(|(m, _, _)| *m == d.mesh) {
+        if shape::apply_dent(data, Some(&rest), &d.dent) {
+            renderer.update_mesh(scene, *id, &data.positions, &data.normals, &data.uvs);
+        }
+        return;
+    }
+    let Some(&instance) = render.instances.get(d.mesh) else {
+        return;
+    };
+    let mut data = rest.clone();
+    if !shape::apply_dent(&mut data, Some(&rest), &d.dent) {
+        return;
+    }
+    let original = scene.instances[instance].mesh;
+    render.damage_originals.push((d.mesh, original));
+    let id = renderer.add_mesh(scene, &data);
+    renderer.set_instance_mesh(scene, instance, id);
+    render.damaged.push((d.mesh, id, data));
 }
 
 /// A scratch on mesh `s.mesh`, added to that mesh's scratch layer (one overlay a mesh,
@@ -176,7 +230,7 @@ fn add_scratch(
 ) {
     // (on the body as it is now: a dented panel is scratched where it was pushed to)
     let dented = render.damaged.iter().find(|(m, _, _)| *m == s.mesh);
-    let fresh = match dented {
+    let mut fresh = match dented {
         Some((_, _, data)) => shape::scratch_mesh(data, &s.scratch),
         None => match ty.mesh_data(s.mesh) {
             Some(data) => shape::scratch_mesh(&data, &s.scratch),
@@ -211,13 +265,20 @@ fn add_scratch(
             render.glass_cracks[k].2 = id;
         }
         None => {
-            // bare metal, gouged paint, the scuffed band round them
+            // gouged paint, bare metal, the scuffed band round them, the dark rub mark
             let colors = [
                 [0.11, 0.1, 0.09, 0.85],
                 [0.74, 0.74, 0.72, 0.92],
                 [0.5, 0.49, 0.47, 0.3],
+                [0.045, 0.042, 0.038, 0.13],
             ];
             let mats = overlay_materials(renderer, scene, render, colors);
+            // (an instance keeps the slots of its first mesh: a later scratch may need this one)
+            if fresh.ranges.iter().all(|r| r.2 != shape::SLOT_RUB) {
+                let first = fresh.indices.len() as u32;
+                fresh.indices.extend([0; 3]);
+                fresh.ranges.push((first, 3, shape::SLOT_RUB));
+            }
             let id = renderer.add_mesh(scene, &fresh);
             let instance = renderer.add_instance(scene, id, position, local, mats);
             render.glass_cracks.push((s.mesh, instance, id));
@@ -367,39 +428,6 @@ pub(crate) fn carry_damage(
         to.glass_cracks.push(crack);
     }
     to.scratch_layers.append(&mut from.scratch_layers);
-}
-
-/// Mesh `mesh` drawn from a copy of this vehicle's own (made at its first damage), and the
-/// copy's CPU geometry.
-fn own_copy<'a>(
-    renderer: &Renderer,
-    scene: &mut Scene,
-    render: &'a mut VehicleRender,
-    ty: &omsi_sim::VehicleType,
-    mesh: usize,
-) -> Option<(omsi_render::MeshId, &'a mut omsi_geometry::MeshData)> {
-    if !ty.meshes.get(mesh)?.skin.is_empty() {
-        return None;
-    }
-    let k = match render.damaged.iter().position(|(i, _, _)| *i == mesh) {
-        Some(k) => k,
-        None => {
-            let &instance = render.instances.get(mesh)?;
-            // (as the first upload had it: the glass keeps its snow's coordinates in metres)
-            let data = omsi_scene::gpu_mesh_of(ty, mesh)?;
-            if data.positions.is_empty() {
-                return None;
-            }
-            let original = scene.instances[instance].mesh;
-            render.damage_originals.push((mesh, original));
-            let id = renderer.add_mesh(scene, &data);
-            renderer.set_instance_mesh(scene, instance, id);
-            render.damaged.push((mesh, id, data));
-            render.damaged.len() - 1
-        }
-    };
-    let (_, id, data) = &mut render.damaged[k];
-    Some((*id, data))
 }
 
 #[cfg(test)]

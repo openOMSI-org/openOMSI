@@ -82,7 +82,8 @@ fn render_scale_step(fps: f32, slow_frame_wait_share: f32, aim: Option<f32>) -> 
         return if fps < aim * 0.95 {
             -0.15
         } else if fps > aim * 0.985 {
-            0.15
+            // one level: 0.15 took light mode from 35 % to 55 %, and a Redmi Note 15 from 30 to 16 fps
+            0.1
         } else {
             0.0
         };
@@ -103,10 +104,10 @@ fn render_scale_step(fps: f32, slow_frame_wait_share: f32, aim: Option<f32>) -> 
 use super::*;
 
 mod frame;
-pub(crate) use frame::stages::WINDOW_FRAME;
+mod window_input;
 #[cfg(test)]
 pub(crate) use frame::stages::{FRAME_AFTER, FRAME_BEFORE, FRAME_TICK, WindowStage};
-pub(crate) use frame::steps;
+pub(crate) use frame::{eyes::EyeBlend, stages::WINDOW_FRAME, steady::SteadySteps, steps};
 
 /// How fast a stick turns the head, fully pushed (degrees a second, see `Analog::look`).
 const LOOK_STICK_DEG_S: f32 = 120.0;
@@ -147,11 +148,14 @@ impl ApplicationHandler for App {
     /// `resumed`), the fingers and the held keys are let go.
     fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
         self.gfx.surface = None;
+        omsi_audio::mixer::set_away(true);
         self.gfx.loading.release_native();
         self.gfx.loading.reset_presenter();
         self.input.touch.drop_gpu();
         self.input_lost();
+        self.wait_in_menu();
         self.save_last_situation();
+        omsi_cfg::writes_done();
         omsi_platform::diagnostics::save(crate::support_bundle::diagnostics(self));
         // (a phone's app in the background is often ended without `exiting`)
         omsi_render::pipeline_cache::save();
@@ -173,15 +177,7 @@ impl ApplicationHandler for App {
                 crate::platform::exit(event_loop);
             }
             WindowEvent::Resized(size) => {
-                if let (Some(s), Some(r)) = (self.gfx.surface.as_mut(), self.renderer.as_ref()) {
-                    s.resize(r, size.width, size.height);
-                }
-                // (minimised, Windows makes the window 0 x 0)
-                let hidden = size.width == 0 || size.height == 0;
-                if hidden && !self.gfx.window_hidden {
-                    self.input_lost();
-                }
-                self.gfx.window_hidden = hidden;
+                self.window_resized(size);
             }
             // (minimised or covered entirely, macOS and Wayland: the focus goes with it, and a
             // window merely covered by another may still be the one the player drives with)
@@ -190,31 +186,12 @@ impl ApplicationHandler for App {
             WindowEvent::Focused(true) => {
                 self.input.window_focused = true;
                 if let Some(ctl) = self.input.controllers.as_mut() {
-                    ctl.set_focus(true);
+                    ctl.window_focus(true, self.settings.ctrl_background);
                 }
                 self.input_back();
             }
             WindowEvent::Focused(false) => {
-                self.finish_vr_nav_edit();
-                self.input.window_focused = false;
-                self.input.touch.clear_camera_arrows();
-                if let Some(ctl) = self.input.controllers.as_mut() {
-                    ctl.set_focus(self.settings.ctrl_background);
-                }
-                #[cfg(windows)]
-                {
-                    self.xr.vr_cursor_physical = None;
-                    self.xr.vr_cursor_warp_pending = None;
-                }
-                // No key-up reaches us for whatever was held when focus left (alt-tab, a
-                // click outside the window, an OS dialog popping up): without this, a held
-                // modifier got "stuck" and made the next plain key press look like it was
-                // held with that modifier - Shift got stuck this way once, and a plain `W`
-                // (throttle in the wasd preset) was then read as Shift+W, OMSI's own wiper
-                // key, toggling the wipers on every press instead of driving. The vehicle's
-                // own keys, a door button, a switch held with the mouse and the mouse
-                // steering's throttle went on as well, with the window minimised.
-                self.input_lost();
+                self.focus_lost();
             }
             // nothing the keyboard or the mouse does reaches the game while the window is
             // in the background (a wheel turned over a window behind another one zoomed;
@@ -249,173 +226,14 @@ impl ApplicationHandler for App {
                     && matches!(event.physical_key, PhysicalKey::Code(c) if input_script::is_modifier(c) && !self.input.keys.contains(&c)) =>
                 {}
             WindowEvent::KeyboardInput { event, .. } => {
-                // a plugin's text field being typed into takes the keys pressed (their
-                // releases go on, so that nothing held stays held)
-                if event.state == ElementState::Pressed {
-                    if let PhysicalKey::Code(code) = event.physical_key {
-                        if self
-                            .integrations
-                            .plugin_typing_key(code, event.text.as_deref())
-                            || self.devtools_typing(code, event.text.as_deref())
-                            || self.settings_search_key(code, event.text.as_deref())
-                        {
-                            return;
-                        }
-                        // the game's panels: the field typed into, Esc closing the one on top
-                        if self.game_panel_key(code, event.text.as_deref()) {
-                            return;
-                        }
-                    }
-                }
-                if event.state == ElementState::Pressed && self.menus.menu_edit_icao {
-                    if let Some(text) = event.text.as_deref() {
-                        self.icao_edit_text(text);
-                    }
-                }
-                if event.state == ElementState::Pressed && self.menus.menu_edit_ws_host.is_some() {
-                    if let Some(text) = event.text.as_deref() {
-                        self.ws_host_edit_text(text);
-                    }
-                }
-                if event.state == ElementState::Pressed && self.menus.menu_edit_number {
-                    if let Some(text) = event.text.as_deref() {
-                        self.number_edit_text(text);
-                    }
-                }
-                if event.state == ElementState::Pressed && self.menus.menu_edit_ident {
-                    if let Some(text) = event.text.as_deref() {
-                        self.ident_edit_text(text);
-                    }
-                }
-                // Route numbers are free display text in OMSI. Take the text produced by
-                // the keyboard layout (rather than only the physical key) so '-', shifted
-                // symbols and non-US layouts reach the destination display unchanged.
-                if event.state == ElementState::Pressed
-                    && self.menus.menu_edit.is_some()
-                    && !self.menus.menu_edit_icao
-                    && self.menus.menu_edit_ws_host.is_none()
-                    && (self.menus.menu_edit_search
-                        || matches!(
-                            self.menus.list_kind,
-                            Some(
-                                crate::game_lists::ListKind::RouteNumbers
-                                    | crate::game_lists::ListKind::SaveSlots
-                            )
-                        ))
-                {
-                    if let Some(text) = event.text.as_deref() {
-                        if text
-                            .chars()
-                            .any(|c| !c.is_control() || (self.menus.menu_edit_search && c == '\n'))
-                        {
-                            self.route_edit_text(text);
-                            return;
-                        }
-                    }
-                }
-                // a MileZero song request being typed takes the keyboard
-                if self.milezero_typing(&event) {
-                    return;
-                }
-                // '/' opens the chat's input box wherever the keyboard has it (the key
-                // itself is then swallowed by the chat) - but not Numpad ÷, OMSI's stock
-                // front door key (keyboard.cfg `bus_doorfront0 181`)
-                // (only while `chat_open` is on its own key: one the player moved it to is
-                // the only one, #130)
-                if event.state == ElementState::Pressed
-                    && event.text.as_deref() == Some("/")
-                    && event.physical_key != PhysicalKey::Code(KeyCode::NumpadDivide)
-                    && self.input.game_keys.iter().any(|b| {
-                        b.action.eq_ignore_ascii_case("chat_open")
-                            && b.scan_code == 53
-                            && b.chord() == 0
-                    })
-                    && self.net.lan.is_some()
-                    && !lan::chat_open(&self.net.remotes)
-                {
-                    self.net.remotes.chat.open();
-                    if let PhysicalKey::Code(code) = event.physical_key {
-                        lan::chat_swallow(
-                            &mut self.net.remotes,
-                            crate::app_impl::lan_tick::chat_key_of(code),
-                        );
-                    }
-                    return;
-                }
-                // what is typed into an open LAN chat line (the key itself goes on to on_key)
-                if let (Some(text), true, true) = (
-                    event.text.as_deref(),
-                    event.state == ElementState::Pressed,
-                    lan::chat_open(&self.net.remotes),
-                ) {
-                    lan::chat_type(&mut self.net.remotes, text);
-                }
-                // (a release is never a repeat, and on Windows the second of Num4 and Left
-                // held together is pressed, not repeated: `keys::key_repeat`, #1830)
-                let pressed = event.state == ElementState::Pressed;
-                let repeat = match event.physical_key {
-                    PhysicalKey::Code(code) => {
-                        crate::keys::key_repeat(code, pressed, event.repeat, cfg!(windows), |k| {
-                            self.input.keys.contains(&k)
-                        })
-                    }
-                    _ => event.repeat && pressed,
-                };
-                // (the Lua plugins' `key` event; a key held down repeats nothing)
-                if let (PhysicalKey::Code(code), false) = (event.physical_key, repeat) {
-                    if self.integrations.plugin_keys.len() < 64 {
-                        self.integrations.plugin_keys.push(plugin_key_event(
-                            code,
-                            pressed,
-                            &self.input.keys,
-                        ));
-                    }
-                }
-                // a phone's back key is Escape (the game menu, out of the city map ...)
-                let physical = match event.physical_key {
-                    PhysicalKey::Code(KeyCode::BrowserBack) => PhysicalKey::Code(KeyCode::Escape),
-                    k => k,
-                };
-                if let PhysicalKey::Code(code) = physical {
-                    self.on_key(event_loop, code, pressed, repeat);
-                }
+                self.key_event(event_loop, event);
             }
-            // In VR right-click zooms; with mouse steering it first releases the steering.
-            // On the desktop a right-drag zooms, as in OMSI (`on_right`).
             WindowEvent::MouseInput {
                 state,
                 button: winit::event::MouseButton::Right,
                 ..
             } => {
-                if let Some(edit) = self.xr.vr_nav_edit.as_mut() {
-                    edit.rotating = state == ElementState::Pressed;
-                    return;
-                }
-                if self
-                    .menus
-                    .navigator
-                    .as_ref()
-                    .map(|n| n.map_open())
-                    .unwrap_or(false)
-                {
-                    return;
-                }
-                if self.vr_active() {
-                    #[cfg(windows)]
-                    if state == ElementState::Pressed
-                        && self.menus.game_menu.is_none()
-                        && self.menus.chooser.is_none()
-                    {
-                        if self.input.mouse_drive {
-                            self.set_mouse_drive(false);
-                            self.service_msg = Some(("Mouse steering off".into(), 3.0));
-                        } else {
-                            self.xr.vr_zoom_active = !self.xr.vr_zoom_active;
-                        }
-                    }
-                } else {
-                    self.on_right(state == ElementState::Pressed);
-                }
+                self.right_mouse_button(state == ElementState::Pressed);
             }
             // the mouse's side buttons (Mouse 4 and 5): keys of their own for keyboard.cfg (#2281)
             WindowEvent::MouseInput {
@@ -431,29 +249,12 @@ impl ApplicationHandler for App {
                 };
                 self.mouse_side_button(scan, state == ElementState::Pressed);
             }
-            // (the middle button - the wheel pressed - turns the view as well: OMSI's pan)
             WindowEvent::MouseInput {
                 state,
                 button: winit::event::MouseButton::Middle,
                 ..
             } => {
-                if self.xr.vr_nav_edit.is_some() {
-                    return;
-                }
-                if self
-                    .menus
-                    .navigator
-                    .as_ref()
-                    .map(|n| n.map_open())
-                    .unwrap_or(false)
-                {
-                    return;
-                }
-                self.input.mouse_look = state == ElementState::Pressed;
-                self.input.mmb_held = state == ElementState::Pressed;
-                self.sync_look_hold();
-                self.sync_mouse_grab();
-                self.update_hover();
+                self.middle_mouse_button(state == ElementState::Pressed);
             }
             WindowEvent::MouseWheel { delta, .. } => {
                 let amount = match delta {
@@ -463,85 +264,14 @@ impl ApplicationHandler for App {
                 self.wheel(amount);
             }
             WindowEvent::CursorMoved { position, .. } => {
-                if self.xr.vr_nav_edit.is_some() {
-                    return;
-                }
-                // (both physical pixels)
-                if let Some((x, y)) = self.input.cursor_hidden {
-                    if (position.x as f32 - x).abs() + (position.y as f32 - y).abs() > 8.0 {
-                        self.input.cursor_hidden = None;
-                        if let Some(win) = self.window.as_ref() {
-                            win.set_cursor_visible(true);
-                        }
-                    }
-                }
-                // (the on-screen controls on a computer, `OMSI_TOUCH=1`: the mouse is a
-                // finger on them - from #202)
-                if self.input.touch.enabled {
-                    self.finger_move(0, glam::Vec2::new(position.x as f32, position.y as f32));
-                }
-                #[cfg(windows)]
-                let vr_cockpit = self.xr.vr.is_some()
-                    && self.menus.game_menu.is_none()
-                    && matches!(self.view.as_str(), "driver" | "pax");
-                #[cfg(not(windows))]
-                let vr_cockpit = false;
-                if vr_cockpit && !self.input.mouse_look && !self.input.mouse_drive {
-                    #[cfg(windows)]
-                    self.on_vr_cursor_moved(position.x as f32, position.y as f32);
-                } else {
-                    self.on_mouse_moved(position.x as f32, position.y as f32);
-                }
+                self.cursor_moved(position.x as f32, position.y as f32);
             }
             WindowEvent::MouseInput {
                 state,
                 button: winit::event::MouseButton::Left,
                 ..
             } => {
-                // while the plugins' panels have the mouse its clicks are theirs, none the bus's
-                if self.integrations.plugin_focus() {
-                    self.plugin_click(state == ElementState::Pressed);
-                    return;
-                }
-                self.alt_tap_spoilt();
-                // ... and the game's own panels' (the quick menu, the forms, the editor)
-                if self.game_panel_click(state == ElementState::Pressed) {
-                    return;
-                }
-                // ... and those on a plugin's panel that takes them without the mouse (`grab`:
-                // a card clicked away or kept), with the release - under the game's own
-                // panels, as the plugins' panels are drawn
-                if self.plugin_grab(state == ElementState::Pressed) {
-                    return;
-                }
-                if self.input.touch.enabled {
-                    let p = glam::Vec2::new(self.input.cursor.0, self.input.cursor.1);
-                    if state == ElementState::Pressed {
-                        self.finger_down(event_loop, 0, p);
-                    } else {
-                        self.finger_up(event_loop, 0, p, false);
-                    }
-                } else {
-                    let pressed = state == ElementState::Pressed;
-                    self.input.buttons_held.0 = pressed;
-                    // the right button already down (looking round): both held zoom, and
-                    // the click works nothing in the cab
-                    if pressed && self.input.buttons_held.1 && self.start_both_drag() {
-                        return;
-                    }
-                    // (the right button still held goes on zooming by itself, unless with
-                    // `[altView]` it turns the view)
-                    if !pressed
-                        && self.input.both_drag.is_some()
-                        && !(self.input.buttons_held.1 && self.right_zooms())
-                    {
-                        self.input.both_drag = None;
-                        self.input.mouse_look = self.input.buttons_held.1;
-                        self.sync_look_hold();
-                        self.update_hover();
-                    }
-                    self.left_button(event_loop, pressed);
-                }
+                self.left_mouse_button(event_loop, state == ElementState::Pressed);
             }
             // a finger (a phone; see touch.rs)
             WindowEvent::Touch(t) => self.on_touch(event_loop, t),
@@ -674,6 +404,7 @@ impl ApplicationHandler for App {
         // (OMSI_PROFILE: the summary when the player closes the game, not only after --exit-after)
         self.finish_reports();
         crate::game_lists::flush_settings(true);
+        omsi_cfg::writes_done();
         self.abort_optimiser();
         self.finish_session();
         // (with the pipelines made since the start: puddles, Enhanced+)
@@ -721,6 +452,10 @@ impl App {
             } else if let Some(ph) = self.photo.as_mut() {
                 ph.zoom(amount);
             }
+            return;
+        }
+        if self.trip_report_shown() {
+            self.shell.wheel(amount);
             return;
         }
         if self.xr.vr_nav_edit.is_some() {
@@ -841,7 +576,8 @@ impl App {
             // (a telephoto; OMSI's own zoom there only moves the camera, as the wheel does)
             self.zoom_by(amount);
         } else if self.view == "outside" && self.player.is_some() {
-            self.cam.orbit = (self.cam.orbit - amount * 1.5).clamp(ORBIT_MIN, ORBIT_MAX);
+            let orbit = self.cam.orbit_dist(self.player.as_ref());
+            self.cam.orbit = Some((orbit - amount * 1.5).clamp(ORBIT_MIN, ORBIT_MAX));
         } else if matches!(self.view.as_str(), "driver" | "pax") && self.player.is_some() {
             // inside the bus the wheel zooms, as in OMSI (the camera itself stays in the seat)
             self.zoom_by(amount);
@@ -1266,7 +1002,7 @@ fn info_line(
             format!("{:.0}", u.speed_limit(v))
         });
         // a stop asked for, as OMSI's Shift+Z overlay says (#1767: seen from outside too)
-        data.stop_requested = crate::navigator::stop_requested(&p.vehicle);
+        data.stop_requested = p.vehicle.stop_requested();
         data.distance = Some(distance_driven(metres));
         // the bus's whole mileage, as OMSI's Shift+Z overlay reads it ("Mileometer", the
         // `kmcounter_*` the cockpit shows, whole kilometres and the metres of the fraction)

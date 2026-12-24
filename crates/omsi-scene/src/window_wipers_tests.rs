@@ -38,6 +38,15 @@ fn the_panes_are_repainted_in_turn_not_all_in_one_frame() {
 }
 
 #[test]
+fn a_pane_hidden_at_its_turn_is_encoded_when_it_shows_even_while_paused() {
+    let mut due = false;
+    assert!(!take_mask_turn(&mut due, true, false));
+    assert!(!take_mask_turn(&mut due, false, false));
+    assert!(take_mask_turn(&mut due, false, true));
+    assert!(!take_mask_turn(&mut due, false, true));
+}
+
+#[test]
 fn sweep_edges_have_partial_coverage_without_a_shared_diagonal_seam() {
     let a = Vec3::ZERO;
     let b = Vec3::Z;
@@ -274,6 +283,38 @@ fn scanline_wipe_matches_the_box_scan() {
 }
 
 #[test]
+fn a_blade_at_any_slant_has_its_whole_ridge_ahead_of_it() {
+    let bounds = [0.0, 0.0, 1.0, 1.0];
+    let points: Vec<_> = (0..SIZE * SIZE)
+        .map(|i| {
+            let (x, y) = ((i % SIZE) as f32 + 0.5, (i / SIZE) as f32 + 0.5);
+            Vec3::new(x / SIZE as f32, 0.0, y / SIZE as f32)
+        })
+        .collect();
+    let blade = |degrees: f32| {
+        let (sin, cos) = degrees.to_radians().sin_cos();
+        [0.1, 0.45].map(|r| Vec3::new(0.5 + cos * r, 0.0, 0.5 + sin * r))
+    };
+    for angle in (0..360).step_by(5) {
+        for turn in [-0.4, 0.4] {
+            let (previous, current) = (blade(angle as f32), blade(angle as f32 + turn));
+            let motion = [current[0] - previous[0], current[1] - previous[1]];
+            let mut wet = vec![0.0; SIZE * SIZE];
+            push_water(&mut wet, &points, bounds, previous, current, Vec3::Y, 1.0);
+            let mut ridge = 0;
+            for (p, w) in points.iter().zip(&wet) {
+                let distance = ridge_distance(*p, current, motion, Vec3::Y).unwrap_or(0.0);
+                if (0.0091..0.0179).contains(&distance) {
+                    assert!(*w > 1.0, "{angle} degrees, {turn}: a gap at {p}");
+                    ridge += 1;
+                }
+            }
+            assert!(ridge > 20, "{angle} degrees: {ridge} cells");
+        }
+    }
+}
+
+#[test]
 fn collected_water_moves_down_or_with_airflow_without_moving_pinned_beads() {
     let points: Vec<_> = (0..SIZE * SIZE)
         .map(|i| {
@@ -285,7 +326,7 @@ fn collected_water_moves_down_or_with_airflow_without_moving_pinned_beads() {
         })
         .collect();
     let source = SIZE * 64 + 64;
-    let mut scratch = vec![0.0; SIZE * SIZE];
+    let mut scratch = Vec::new();
     for (velocity, neighbour) in [(-Vec3::Z, source - SIZE), (Vec3::X, source + 1)] {
         let mut wet = vec![0.5; SIZE * SIZE];
         wet[source] = 1.6;
@@ -539,18 +580,19 @@ fn manual_snow_removal_works_without_procedural_rain_masks() {
             under: false,
         }],
         time: 0.0,
-        runoff: Vec::new(),
+        mobile: Vec::new(),
         snow_pane_cover: 1.0,
     };
     let pane = &wipers.snow_panes[0];
-    assert_eq!(pane.material(false, wipers.snow_pane_cover), 2);
-    assert_eq!(pane.material(true, wipers.snow_pane_cover), 1);
+    assert_eq!((pane.material(false), pane.material(true)), (2, 1));
+    assert_eq!(pane.snow_share(wipers.snow_pane_cover), 1.0);
     wipers.clear_snow();
-    assert_eq!(wipers.snow_pane_cover, 0.0);
-    assert_eq!(
-        wipers.snow_panes[0].material(false, wipers.snow_pane_cover),
-        1
-    );
+    // cleared glass shows nothing in the frost, not the film's water drops, and the snow
+    // comes back little by little
+    let pane = &wipers.snow_panes[0];
+    assert_eq!(pane.material(false), 2);
+    assert_eq!(pane.snow_share(wipers.snow_pane_cover), 0.0);
+    assert_eq!(pane.snow_share(0.3), 0.3);
     assert!(wipers.textures().next().is_none());
     assert_eq!(wipers.materials().collect::<Vec<_>>(), [2]);
 }
@@ -598,14 +640,123 @@ fn wetness_mask_uploads_only_changed_rows() {
 }
 
 #[test]
-fn legacy_texture_rain_does_not_enable_procedural_wipers() {
+fn texture_rain_only_at_low_or_by_the_legacy_override() {
     for quality in 0..=2 {
         for texture_rain in [false, true] {
-            assert!(!procedural_wipers_enabled(true, quality, texture_rain));
             assert_eq!(
-                procedural_wipers_enabled(false, quality, texture_rain),
+                procedural_wipers_enabled(quality, texture_rain),
                 quality > 0 && !texture_rain
             );
         }
     }
+}
+
+/// A pane of glass 2 m ahead (or behind, `y` below 0), drawn from the side `front` points to.
+fn pane_facing(y: f32, front: Vec3, one_sided: bool) -> MeshData {
+    let positions = vec![
+        Vec3::new(-1.0, y, 0.0),
+        Vec3::new(1.0, y, 0.0),
+        Vec3::new(1.0, y, 1.0),
+        Vec3::new(-1.0, y, 1.0),
+    ];
+    let indices = if front.y < 0.0 {
+        vec![0, 2, 1, 0, 3, 2]
+    } else {
+        vec![0, 1, 2, 0, 2, 3]
+    };
+    MeshData {
+        positions,
+        indices,
+        ranges: vec![(0, 6, 0)],
+        one_sided,
+        ..Default::default()
+    }
+}
+
+fn under(panes: &[(MeshData, glam::Mat4)]) -> Vec<bool> {
+    let points: Vec<_> = panes
+        .iter()
+        .map(|(data, _)| film_points(data, 0).unwrap())
+        .collect();
+    let transforms: Vec<_> = panes.iter().map(|p| p.1).collect();
+    let layers: Vec<Layer> = panes
+        .iter()
+        .zip(&points)
+        .enumerate()
+        .map(|(k, ((data, to_vehicle), (points, bounds)))| {
+            let faces = glass_faces(data, 0, *to_vehicle, bounds[2] < 0.0);
+            (k, points.as_slice(), *bounds, faces)
+        })
+        .collect();
+    under_layers(&layers, &transforms)
+}
+
+#[test]
+fn a_layer_hides_only_what_is_seen_from_its_own_side() {
+    let still = glam::Mat4::IDENTITY;
+    let (ahead, back) = (Vec3::Y, -Vec3::Y);
+    // the outer face at 2.02 m, the inner one at 2.00 m: (its front, one-sided)
+    for (outer, inner, expected) in [
+        // two faces of one glass: each side sees its own (#5020)
+        ((ahead, true), (back, true), [false, false]),
+        ((back, true), (ahead, true), [false, false]),
+        // both seen from the same side, or from both: once, on the outer one (the EN92)
+        ((ahead, true), (ahead, true), [false, true]),
+        ((back, true), (back, true), [false, true]),
+        ((ahead, false), (ahead, false), [false, true]),
+        ((ahead, false), (back, true), [false, true]),
+        ((ahead, false), (ahead, true), [false, true]),
+        // only the inner one is seen from both sides: it carries the snow
+        ((ahead, true), (ahead, false), [true, false]),
+        ((back, true), (ahead, false), [true, false]),
+    ] {
+        for y in [2.0f32, -2.0] {
+            let side = y.signum();
+            let panes = [
+                (pane_facing(y + 0.02 * side, outer.0 * side, outer.1), still),
+                (pane_facing(y, inner.0 * side, inner.1), still),
+            ];
+            assert_eq!(under(&panes), expected, "{outer:?} over {inner:?} at {y}");
+        }
+    }
+    // level layers: the first listed, unless only the second can hide the other
+    let level = |a: bool, b: bool| {
+        under(&[
+            (pane_facing(2.0, ahead, a), still),
+            (pane_facing(2.0, ahead, b), still),
+        ])
+    };
+    assert_eq!(level(true, true), [false, true]);
+    assert_eq!(level(true, false), [true, false]);
+    assert_eq!(level(false, true), [false, true]);
+}
+
+#[test]
+fn the_side_of_a_glass_follows_its_mesh_into_the_vehicle() {
+    let faces = |data: &MeshData, m| glass_faces(data, 0, m, false);
+    let out = pane_facing(2.0, Vec3::Y, true);
+    assert_eq!(faces(&out, glam::Mat4::IDENTITY), 1.0);
+    // turned about and set at the rear it still faces out; moved behind, it faces in
+    assert_eq!(
+        faces(&out, glam::Mat4::from_rotation_z(std::f32::consts::PI)),
+        1.0
+    );
+    assert_eq!(
+        faces(&out, glam::Mat4::from_translation(Vec3::Y * -4.0)),
+        -1.0
+    );
+    // a mirrored mesh is not culled, nor is a two-sided one
+    assert_eq!(
+        faces(&out, glam::Mat4::from_scale(Vec3::new(-1.0, 1.0, 1.0))),
+        0.0
+    );
+    assert_eq!(
+        faces(&pane_facing(2.0, Vec3::Y, false), glam::Mat4::IDENTITY),
+        0.0
+    );
+    // both faces of the glass in one slot
+    let mut both = out.clone();
+    both.indices.extend([0, 2, 1, 0, 3, 2]);
+    both.ranges = vec![(0, 12, 0)];
+    assert_eq!(faces(&both, glam::Mat4::IDENTITY), 0.0);
 }

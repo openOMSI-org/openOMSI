@@ -126,6 +126,7 @@ impl App {
     }
 
     pub(crate) fn resumed_impl(&mut self, event_loop: &ActiveEventLoop) {
+        omsi_audio::mixer::set_away(false);
         crate::frame_stages::log_order();
         if let Some(window) = self.window.clone() {
             if self.gfx.bootstrap.is_some() {
@@ -148,6 +149,8 @@ impl App {
                     )
                     .ok();
                     self.last = Instant::now();
+                } else if let Some(build) = self.gfx.session_build.as_mut() {
+                    build.surface_owed = true;
                 } else if let Some(ws) = self.gfx.starting.as_ref().filter(|ws| ws.start.early()) {
                     self.gfx.surface = SurfaceState::early(
                         self.gfx.instance.as_ref().expect("graphics instance"),

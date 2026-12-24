@@ -114,6 +114,8 @@ pub enum ServiceFault {
 
 #[derive(Debug, Clone)]
 pub struct BusService {
+    switch: manual_doors::Switch,
+    pub(super) starter: manual_doors::Starter,
     pub stops: VecDeque<Stop>,
     pub phase: Phase,
     /// Seconds in the current phase.
@@ -171,6 +173,9 @@ pub struct BusService {
     moving_up: bool,
     /// The doors closing to pull up onto the berth from behind (`Phase::Closing`).
     pulling_up: bool,
+    /// Left its stop out of the bay and not back in its lane yet (`Phase::Running`): the cars
+    /// behind it go on letting it out until it is (`TrafficSim::let_ai_bus_out`).
+    pub pulling_out: bool,
     /// Pulled up from behind: the doors open again as soon as it stands at the berth.
     reboard: bool,
     /// Seconds it has been at rest on its way to the front stop (`DOCK_SPEED`).
@@ -178,6 +183,8 @@ pub struct BusService {
     /// The stops it could not serve (overshot, or could not get to): their ids in order.
     pub missed: Vec<i64>,
     pub fault: Option<ServiceFault>,
+    /// The stop (id, route index) whose bay has been fitted to the kerb (`kerb`).
+    kerb_fitted: Option<(i64, usize)>,
 }
 
 /// Docked: the origin within `DOCK_LONG` of its stop point along the lane, the body within
@@ -199,7 +206,7 @@ const UNREACHABLE_AFTER: f32 = 8.0;
 const UNREACHABLE_NEAR: f32 = 12.0;
 /// Pulling out of a bay is held for traffic only when the bus stands this far or more off
 /// the lane's middle (m): one already in line with the lane just drives.
-const ALIGNED: f32 = 0.3;
+pub(super) const ALIGNED: f32 = 0.3;
 /// Where the trip's track runs on more than this past its last stop (m, to a place to stand
 /// on the layover), the trip ends at the end of the track, not at the stop.
 const TRACK_ON: f32 = 30.0;
@@ -426,6 +433,8 @@ impl BusService {
 
     pub fn new(stops: Vec<Stop>) -> BusService {
         BusService {
+            switch: Default::default(),
+            starter: Default::default(),
             stops: stops.into(),
             phase: Phase::Running,
             phase_t: 0.0,
@@ -449,10 +458,12 @@ impl BusService {
             put_out: false,
             moving_up: false,
             pulling_up: false,
+            pulling_out: false,
             reboard: false,
             rest_t: 0.0,
             missed: Vec::new(),
             fault: None,
+            kerb_fitted: None,
         }
     }
 
@@ -480,6 +491,12 @@ impl BusService {
         } else {
             0.0
         }
+    }
+
+    /// Standing with the doors shut until it is time: at a stop ahead of its departure (its
+    /// layover above all), or at the end of a trip with the next one still to come.
+    pub fn rests(&self) -> bool {
+        matches!(self.phase, Phase::Waiting | Phase::TripDone)
     }
 
     pub fn trip_done(&self) -> bool {
@@ -536,11 +553,35 @@ impl BusService {
         }
     }
 
+    /// Put on the road at `s` along the first lane of its route, for a trip that leaves its
+    /// first station `first` at `departure`: on its layover while that station is still ahead
+    /// of it, as a tour's bus driving up to its next trip is (`TrafficSim::reroute`), so it
+    /// stands there until its time; its doors stay shut until then only when it was put out
+    /// at the stop. (Put out short of the stop, it left after the 20 s of a stop with no time
+    /// of its own, ran its trip minutes early and stood them out at its next timed stop in
+    /// the road, the buses behind queued up: Porto's Casa da Música, #4348.)
+    pub fn put_on_trip(&mut self, first: Option<i64>, departure: f64, day_time: f64, s: f32) {
+        let front = self.stops.front();
+        self.layover =
+            departure > day_time && first.is_some() && front.is_some_and(|st| Some(st.id) == first);
+        self.put_out = self.layover && front.is_some_and(|st| st.ri == 0 && (st.s - s).abs() < 2.0);
+    }
+
+    /// Drops the front stop without serving it (missed, passed, left behind). A layover
+    /// belongs to the stop it was set for: kept, the bus stood out the departure of a trip's
+    /// first stop it never reached at the next stop on its way.
+    fn pass_front_stop(&mut self) -> Option<Stop> {
+        self.layover = false;
+        self.put_out = false;
+        self.stops.pop_front()
+    }
+
     /// A new trip (the tour's next, or the rest of a trip).
     pub fn restart(&mut self, stops: Vec<Stop>, layover: bool) {
         self.near_d = f32::INFINITY;
         self.serve = None;
         self.stops = stops.into();
+        self.switch = Default::default();
         self.phase = Phase::Running;
         self.phase_t = 0.0;
         self.boarding = 0.0;
@@ -556,11 +597,18 @@ impl BusService {
         self.reboard = false;
         self.rest_t = 0.0;
         self.fault = None;
+        // the new stops carry Omsi.exe's bays again: a front stop with the same id and route
+        // index would otherwise keep one unfitted and the bus climb the kerb (`kerb`)
+        self.kerb_fitted = None;
     }
 
     fn set_phase(&mut self, p: Phase) {
+        if p != Phase::Closing {
+            self.switch = Default::default();
+        }
         self.phase = p;
         self.phase_t = 0.0;
+        self.pulling_out = false;
     }
 
     /// A stop it serves whoever wants it or not: the trip's first (a layover) and last, the
@@ -573,6 +621,16 @@ impl BusService {
         last || self.layover
             || self.always.contains(&stop.id)
             || (early > EARLY_STOP_SHORT && self.serve_early.contains(&stop.id))
+    }
+
+    /// The stops it calls at on any day, early or late (see `must_serve`), and the one it
+    /// stands at already (`arrive` ends the layover of a trip's first stop).
+    pub fn stops_anyway(&self) -> Vec<i64> {
+        let sure = self.layover || self.phase != Phase::Running;
+        let front = self.stops.front().filter(|_| sure).map(|s| s.id);
+        let mut stops = self.always.clone();
+        stops.extend(front.into_iter().chain(self.last_stop));
+        stops
     }
 
     /// Whether the bus waits at its front stop for the departure time. True at the trip's
@@ -753,6 +811,7 @@ impl BusService {
         st.signal_time = 2.5;
         // out of the bay, and back in the lane before the next junction
         let lat = st.lateral;
+        self.pulling_out = lat.abs() > ALIGNED;
         if lat.abs() > 0.05 && !ctx.passing {
             let junction = ctx
                 .way
@@ -781,7 +840,20 @@ impl BusService {
     /// after `CLOSE_MIN` as well. A script that has the variable and never answers is waited for
     /// `CLOSE_MAX`: then, with its doors open, the bus stands (it does not drive off with
     /// people in the doorway), else it leaves - both kept as a fault.
-    fn doors_shut(&mut self, vehicle: &VehicleInstance, ctx: &Ctx) -> bool {
+    fn doors_shut(&mut self, vehicle: &mut VehicleInstance, ctx: &Ctx) -> bool {
+        if self.door_failure() {
+            return false;
+        }
+        if !self.manual_closed(vehicle) {
+            if self.phase_t >= DOORS_GIVE_UP {
+                self.switch = manual_doors::Switch::Failed;
+                log::warn!(
+                    "timetable bus {} retired after a door interlock timeout",
+                    ctx.id
+                );
+            }
+            return false;
+        }
         if !script_answers(vehicle) {
             return self.phase_t >= CLOSE_MIN;
         }
@@ -824,7 +896,17 @@ impl BusService {
         berths: &mut Berths,
     ) -> Option<f32> {
         self.phase_t += ctx.dt;
+        if !matches!(self.starter, manual_doors::Starter::Off) {
+            let parked = self.at_stop()
+                && self.phase != Phase::Closing
+                && st.speed.abs() < 0.01
+                && self.engine_running(ctx.day_time)
+                && self.phase_t >= 3.0;
+            self.starter.step(vehicle, parked, ctx.dt);
+        }
+        self.serve_manual_doors(vehicle, st.speed);
         let here = Some(st.front);
+        self.fit_bay_to_kerb(st, vehicle, ctx);
         self.keep_berth(st, ctx, berths);
         match self.phase {
             Phase::TripDone => here,
@@ -948,7 +1030,11 @@ impl BusService {
                 }
                 here
             }
-            Phase::Running => self.approach(st, vehicle, ctx, berths),
+            Phase::Running => {
+                // (back in its lane: pulled out)
+                self.pulling_out &= st.lateral.abs() > ALIGNED;
+                self.approach(st, vehicle, ctx, berths)
+            }
         }
     }
 
@@ -1038,7 +1124,7 @@ impl BusService {
         key: Option<BerthKey>,
         why: &str,
     ) {
-        if let Some(stop) = self.stops.pop_front() {
+        if let Some(stop) = self.pass_front_stop() {
             if ctx.debug || omsi_cfg::flags::OMSI_DEBUG_STOPS.is_set() {
                 log::info!(
                     "t={:.1}: timetable bus {} missed its stop {} ({why})",
@@ -1098,7 +1184,7 @@ impl BusService {
                 if key.is_some() {
                     self.miss(vehicle, ctx, berths, key, "behind it");
                 } else {
-                    self.stops.pop_front();
+                    self.pass_front_stop();
                     self.near_d = f32::INFINITY;
                     self.serve = None;
                 }
@@ -1128,7 +1214,7 @@ impl BusService {
                 if let Some(k) = key {
                     berths.withdraw(k, ctx.id);
                 }
-                self.stops.pop_front();
+                self.pass_front_stop();
                 self.near_d = f32::INFINITY;
                 self.serve = None;
                 super::model::ibis_to_next_stop(vehicle, self.stops.len());
@@ -1180,7 +1266,7 @@ impl BusService {
                             ctx.passing
                         );
                     }
-                    self.stops.pop_front();
+                    self.pass_front_stop();
                     self.near_d = f32::INFINITY;
                     self.serve = None;
                     continue;
@@ -1329,5 +1415,7 @@ pub fn stop_shift(ty: &crate::VehicleType, rail: bool) -> f32 {
     half - hold
 }
 
+pub(crate) mod kerb;
+pub(super) mod manual_doors;
 #[cfg(test)]
 mod tests;

@@ -390,9 +390,64 @@ pub fn key_actions(req: &Value) -> Value {
     json!({ "labels": labels, "options": options, "bus_files": paths, "scan": scan, "stamp": stamp })
 }
 
+/// The app shortcuts of the settings' `text`, with the change asked for made to it: `shortcut`
+/// (its id) and `key` (scan code and modifiers: 0 for none, left out for the default).
+pub fn app_shortcuts(req: &Value) -> Value {
+    use omsi_input::shortcuts::{Bindings, Chord, SHORTCUTS};
+    let word = |k: &str| req.get(k).and_then(Value::as_str).unwrap_or("");
+    let mut b = Bindings::parse(word("text"));
+    let id = word("shortcut");
+    let key: Option<[i32; 2]> = req
+        .get("key")
+        .and_then(|k| serde_json::from_value(k.clone()).ok());
+    match key {
+        _ if id.is_empty() => {}
+        None => b.clear(id),
+        Some([scan, modifier]) => {
+            let chord = (scan != 0).then(|| Chord::new(scan, modifier));
+            if !b.take(id, chord) {
+                return json!({ "error": "That key cannot be bound to a shortcut" });
+            }
+        }
+    }
+    let list: Vec<Value> = SHORTCUTS
+        .iter()
+        .map(|s| {
+            let c = b.chord(s.id);
+            json!({ "action": s.id, "label": s.label, "changed": b.changed(s.id),
+                "scan_code": c.map_or(0, |c| c.scan), "modifier": c.map_or(0, |c| c.modifier) })
+        })
+        .collect();
+    json!({ "text": b.text(), "list": list })
+}
+
 #[cfg(test)]
 mod key_actions_tests {
     use super::*;
+
+    #[test]
+    fn the_launcher_page_lists_and_changes_the_app_shortcuts() {
+        let of = |v: &Value, id: &str| {
+            let list = v["list"].as_array().unwrap();
+            list.iter().find(|s| s["action"] == id).unwrap().clone()
+        };
+        let all = app_shortcuts(&json!({ "text": "" }));
+        for id in ["timetable", "wave", "give_change_0050"] {
+            of(&all, id);
+        }
+        let set = app_shortcuts(&json!({ "text": "", "shortcut": "wave", "key": [68, 2] }));
+        assert_eq!(set["text"], "wave=Shift+F10");
+        assert_eq!(of(&set, "wave")["scan_code"], 68);
+        let off = app_shortcuts(&json!({ "text": "", "shortcut": "timetable", "key": [0, 0] }));
+        assert_eq!(off["text"], "timetable=off");
+        let back = app_shortcuts(&json!({ "text": "timetable=off", "shortcut": "timetable" }));
+        assert_eq!(
+            (&back["text"], &of(&back, "timetable")["scan_code"]),
+            (&json!(""), &json!(210))
+        );
+        let shift = app_shortcuts(&json!({ "text": "", "shortcut": "wave", "key": [42, 0] }));
+        assert!(shift["error"].is_string());
+    }
 
     #[test]
     fn empty_query_keeps_catalog_entries_past_twelve() {

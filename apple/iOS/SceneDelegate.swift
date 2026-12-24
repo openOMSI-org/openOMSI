@@ -14,6 +14,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         GameHost.shared.scene = scene
         // the game's sound plays beside other apps' music, and keeps to the silent switch
         try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default)
+        // (the system's 1024 frames held a door or a horn back 40 ms: a button's sound comes now)
+        try? AVAudioSession.sharedInstance().setPreferredIOBufferDuration(0.005)
         try? AVAudioSession.sharedInstance().setActive(true)
         let store = GameHost.shared.store
         Theme.registerFonts()
@@ -31,6 +33,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.makeKeyAndVisible()
         self.window = window
         GameHost.shared.launcherWindow = window
+        GameCenter.shared.start()
         // (`OMSI_APPLE_ORIENT=landscape|portrait`: the screen turned so, for looking at either
         // layout on a Simulator without a person to turn it)
         if let o = ProcessInfo.processInfo.environment["OMSI_APPLE_ORIENT"] {

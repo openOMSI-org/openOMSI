@@ -11,6 +11,8 @@ pub(super) fn setup(tag: &str) -> (PeopleSim, PlayerBusView) {
             terminus: "X10 terminus".into(),
             public: true,
             stops: vec![(42, "Platform".into(), true), (43, "X10 stop".into(), true)],
+            previous_terminus: None,
+            previous_end: None,
         }),
         0,
         false,
@@ -337,4 +339,23 @@ fn destination_boarding_reads_display_before_ibis_and_rejects_blank_or_missing_r
     vehicle.set_var("IBIS_TerminusIndex", 999.0);
     vehicle.set_var("target_index_int", 999.0);
     assert_eq!(people.player_bus_view(&vehicle).terminus, Some(None));
+}
+
+/// #5047: with `sign_only` the duty does not fill a bus whose sign says nothing known.
+#[test]
+fn by_the_sign_alone_a_duty_fills_no_bus_with_its_sign_unset() {
+    let (mut people, mut view) = setup("sign-only");
+    view.route = None;
+    view.terminus = Some(Some("Not set".into()));
+    let duty = Some((BusId::Player, Fit::Duty));
+    assert_eq!(choice(&mut people, &view, 0).0, duty, "off: the duty does");
+    people.sign_only = true;
+    assert_eq!(choice(&mut people, &view, 0).0, None);
+    // the sign set, they come
+    view.terminus = Some(Some("X10 terminus".into()));
+    let shown = Some((BusId::Player, Fit::Terminus));
+    assert_eq!(choice(&mut people, &view, 0).0, shown);
+    // a bus whose scripts keep no destination has no sign to go by: its duty counts on
+    view.terminus = None;
+    assert!(choice(&mut people, &view, 0).0.is_some());
 }

@@ -96,6 +96,7 @@ final class GameHost {
         launcherWindow?.makeKeyAndVisible()
         if !store.ready { store.open() }
         store.gameEnded()
+        GameCenter.shared.report()
     }
 
     // --- tilt steering ---------------------------------------------------------------------
@@ -207,11 +208,6 @@ func openomsiSwiftBeat(_ out: UnsafeMutablePointer<Double>) -> Int32 {
     out[1] = GameHost.Beat.period
     out[2] = CACurrentMediaTime()
     return GameHost.Beat.period > 0 ? 1 : 0
-}
-
-@_cdecl("openomsi_swift_is_phone")
-func openomsiSwiftIsPhone() -> Int32 {
-    MainActor.assumeIsolated { UIDevice.current.userInterfaceIdiom == .phone ? 1 : 0 }
 }
 
 @_cdecl("openomsi_swift_set_clipboard")

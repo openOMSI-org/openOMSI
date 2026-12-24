@@ -176,6 +176,8 @@ pub struct Pax {
     pub scan_fails: u8,
     /// Stepped back from the kerb for the player's horn (#3440).
     pub kerb_room: Option<super::make_room::Room>,
+    /// Stepped aside in the aisle for somebody getting off (#4987).
+    pub aside: Option<super::aisle_room::Aside>,
     /// `HeightOfSeat` (+0x648) and `PAX_State` (+0x64c: 0 stand, 1 walk, 2 sit).
     pub seat_h: f32,
     pub pax_state: f32,
@@ -270,6 +272,7 @@ impl Pax {
             stamper: None,
             scan_fails: 0,
             kerb_room: None,
+            aside: None,
             seat_h: 0.0,
             pax_state: 0.0,
             timer: 0.0,
@@ -392,6 +395,9 @@ pub struct PaxStop {
     /// done (+0xa5 clear).
     pub was_near: bool,
     pub near: bool,
+    /// How long (s) no player has been within reach of it while it is still near
+    /// (`stops_tick`, #4135).
+    pub out_of_reach: f32,
     pub clock_ms: f32,
     pub want: usize,
     pub factor: f32,
@@ -521,6 +527,12 @@ pub struct DutyTrip {
     /// Its stops in order: the object, its timetable name (what the destinations of the
     /// people waiting are made of) and whether the bus stops there.
     pub stops: Vec<(i64, String, bool)>,
+    /// The terminus of the duty's trip before it (with a line): what the destination display
+    /// still shows at the terminus until the driver, or the IBIS, sets the new one.
+    pub previous_terminus: Option<String>,
+    /// The stop that trip ended at (its last stop, the object and its name), where the bus
+    /// may stand before it moves on to this trip's first: its arrival stand.
+    pub previous_end: Option<(i64, String)>,
 }
 
 impl DutyTrip {
@@ -545,6 +557,8 @@ impl DutyTrip {
                 .iter()
                 .map(|s| (s.object_id, name(s), s.stops))
                 .collect(),
+            previous_terminus: None,
+            previous_end: None,
         }
     }
 }
@@ -734,6 +748,47 @@ fn without_route(terminus: &str) -> Option<&str> {
     Some(rest.trim()).filter(|r| route && !r.is_empty())
 }
 
+/// Whether the bus still shows its last trip's terminus, not this trip's (#4407): at the
+/// terminus the duty goes on to the next trip as soon as the bus has served it, but the
+/// people waiting there take it only once its display says where it goes now - in OMSI 2
+/// they board by the display alone. Spelled as the depot file likes (`Scunthorpe` for the
+/// timetable's `Scunthorpe Bus Station`, a route in front); a sign that could be either
+/// trip's is taken for the new one.
+fn shows_last_trip(trip: &DutyTrip, terminus: &str) -> bool {
+    let Some(last) = trip.previous_terminus.as_deref() else {
+        return false;
+    };
+    let alike = |sign: &str, name: &str| {
+        let sign = without_route(sign).unwrap_or(sign).trim().to_lowercase();
+        let full = name.trim().to_lowercase();
+        let bare = without_route(name).unwrap_or(name).trim().to_lowercase();
+        [full, bare].iter().any(|n| {
+            !n.is_empty()
+                && !sign.is_empty()
+                && (sign.contains(n.as_str()) || n.contains(sign.as_str()))
+        })
+    };
+    alike(terminus, last) && !alike(terminus, &trip.terminus)
+}
+
+/// Whether the bus stands at the terminus its last trip ended at, the new trip's first stop
+/// not yet left behind (`next` still at it): at the stop the last trip ended at (its
+/// arrival stand, where one is apart from the departure stand) or at the new trip's first.
+/// Only there the last trip's sign keeps the people off; once the bus has gone on, a sign
+/// left unchanged no longer does.
+fn waits_at_terminus(trip: &DutyTrip, next: usize, id: i64, stop: &PaxStop) -> bool {
+    let at = |(sid, name): (i64, &str)| sid == id || stop.is_named(name);
+    next == 0
+        && (trip
+            .stops
+            .first()
+            .is_some_and(|(sid, name, _)| at((*sid, name)))
+            || trip
+                .previous_end
+                .as_ref()
+                .is_some_and(|(sid, name)| at((*sid, name))))
+}
+
 /// Only known, disjoint stop records contradict the duty; unknown spellings still work.
 fn sign_is_other_service(stop: &PaxStop, trip: &DutyTrip, terminus: &str) -> bool {
     if terminus.trim() == trip.terminus.trim()
@@ -808,7 +863,10 @@ pub fn fit(
     else {
         return None;
     };
-    if !trip.public || sign_is_other_service(stop, trip, terminus) {
+    if !trip.public
+        || sign_is_other_service(stop, trip, terminus)
+        || (waits_at_terminus(trip, *next, id, stop) && shows_last_trip(trip, terminus))
+    {
         return None;
     }
     if termini.contains(&trip.terminus) {

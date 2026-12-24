@@ -465,6 +465,22 @@ _version: 2
   en: "600 m - fastest"
 "Automatic":
   en: "Automatic"
+"App shortcuts":
+  en: "App shortcuts"
+"Benchmark recording":
+  en: "Benchmark recording"
+"Cinematic camera":
+  en: "Cinematic camera"
+"Microphone device":
+  en: "Microphone device"
+"Mobile camera":
+  en: "Mobile camera"
+"Drag and arrows":
+  en: "Drag and arrows"
+"While you play, every ten seconds the frame rate, the slow frames and where the time went are saved to the benchmarks folder in the settings folder":
+  en: "While you play, every ten seconds the frame rate, the slow frames and where the time went are saved to the benchmarks folder in the settings folder"
+"Off by default, as in OMSI 2; on, wheels on dirt, grass or gravel throw dry dust when the road is dry and the rain quality is above Low":
+  en: "Off by default, as in OMSI 2; on, wheels on dirt, grass or gravel throw dry dust when the road is dry and the rain quality is above Low"
 "Texture memory":
   en: "Texture memory"
 "Video memory":
@@ -479,6 +495,20 @@ _version: 2
   en: "Simulation"
 "Maintenance":
   en: "Maintenance"
+"Autosave":
+  en: "Autosave"
+"Saves the drive while you play, to continue it from the launcher. Leaving the game always saves it. Not in multiplayer":
+  en: "Saves the drive while you play, to continue it from the launcher. Leaving the game always saves it. Not in multiplayer"
+"Every minute":
+  en: "Every minute"
+"Every 3 minutes":
+  en: "Every 3 minutes"
+"Every 5 minutes":
+  en: "Every 5 minutes"
+"Every 10 minutes":
+  en: "Every 10 minutes"
+"When the bus stops":
+  en: "When the bus stops"
 "Infinite (no wear)":
   en: "Infinite (no wear)"
 "Very bad":
@@ -589,6 +619,14 @@ _version: 2
   en: "Passengers pay the exact fare"
 "Passengers react to bad driving":
   en: "Passengers react to bad driving"
+"Passengers board by the destination sign only":
+  en: "Passengers board by the destination sign only"
+"They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set":
+  en: "They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set"
+"Riders in the aisle make way":
+  en: "Riders in the aisle make way"
+"People standing in the bus step aside for those getting off, where there is room, and go back to their place":
+  en: "People standing in the bus step aside for those getting off, where there is room, and go back to their place"
 "They complain about rough driving and may get off at the next stop":
   en: "They complain about rough driving and may get off at the next stop"
 "Arrival announcements at the stop":
@@ -3527,6 +3565,12 @@ _version: 2
   en: "This key is already used by: {actions}"
 "Both will react to it. Press another key, or use it anyway.":
   en: "Both will react to it. Press another key, or use it anyway."
+"Press it once more to use it anyway, or press another key.":
+  en: "Press it once more to use it anyway, or press another key."
+"Choose it once more to reset every key.":
+  en: "Choose it once more to reset every key."
+"Every key is back to its default.":
+  en: "Every key is back to its default."
 "Hold Shift, Ctrl or Alt for a combination, or press one alone to bind it. Escape cancels; Backspace or Delete clears the key.":
   en: "Hold Shift, Ctrl or Alt for a combination, or press one alone to bind it. Escape cancels; Backspace or Delete clears the key."
 "Add a key binding":
@@ -5953,6 +5997,26 @@ _version: 2
   en: "Waiting for your next drive"
 "Optimise on my next drive":
   en: "Optimise on my next drive"
+"Dry weather":
+  en: "Dry weather"
+"Fog":
+  en: "Fog"
+"measured: {before} → {after} fps":
+  en: "measured: {before} → {after} fps"
+"{fps} fps ({situation})":
+  en: "{fps} fps ({situation})"
+"{n}x MSAA failed on this PC":
+  en: "{n}x MSAA failed on this PC"
+"the graphics card had errors on this PC":
+  en: "the graphics card had errors on this PC"
+"{fps} fps for {target} aimed at":
+  en: "{fps} fps for {target} aimed at"
+"room to spare: {fps} fps":
+  en: "room to spare: {fps} fps"
+"no more frames than the screen shows":
+  en: "no more frames than the screen shows"
+"The game ran slowly: {fps} fps ({situation}) for {target} aimed at. Optimise the graphics for your PC?":
+  en: "The game ran slowly: {fps} fps ({situation}) for {target} aimed at. Optimise the graphics for your PC?"
 "Last optimisation: {before} → {after} fps":
   en: "Last optimisation: {before} → {after} fps"
 "Nothing needed changing":
@@ -8043,6 +8107,8 @@ _version: 2
   en: "the wire ended"
 "pulled down by the rope":
   en: "pulled down by the rope"
+"The poles are on the wire of the opposite direction: put them on the right one":
+  en: "The poles are on the wire of the opposite direction: put them on the right one"
 "Radio {} plays {}":
   en: "Radio {} plays {}"
 "Radio {} plays {} ({status})":
@@ -8383,8 +8449,8 @@ _version: 2
   en: "Max"
 "Enhanced: the sun's shadows, the ambient occlusion and the reflections traced with hardware ray queries, where the card has them; the heaviest option (takes effect when the game starts the next time)":
   en: "Enhanced: the sun's shadows, the ambient occlusion and the reflections traced with hardware ray queries, where the card has them; the heaviest option (takes effect when the game starts the next time)"
-"Enhanced: which lights cast shadows - the street lamps and the vehicles' headlamps, or every light: spots along their own axis and the lamps that shine every way in cube maps. Cached maps, a few passes a frame":
-  en: "Enhanced: which lights cast shadows - the street lamps and the vehicles' headlamps, or every light: spots along their own axis and the lamps that shine every way in cube maps. Cached maps, a few passes a frame"
+"With Enhanced graphics: which lights cast shadows, the street lamps and headlamps or every light. The more lights, the more work for the graphics card":
+  en: "With Enhanced graphics: which lights cast shadows, the street lamps and headlamps or every light. The more lights, the more work for the graphics card"
 "Enhanced: the clouds' shadow moving over the land and the sun's shafts through the gaps of a broken sky":
   en: "Enhanced: the clouds' shadow moving over the land and the sun's shafts through the gaps of a broken sky"
 "Enhanced: the glare round bright lights and the lamps' halo in the night air":
@@ -8569,24 +8635,28 @@ _version: 2
   en: "Flashlight off"
 "Connection chance":
   en: "Connection chance"
-"Optional onward trips in single player only; disabled in multiplayer":
-  en: "Optional onward trips in single player only; disabled in multiplayer"
+"Some passengers change to another line instead of ending their trip. Single player only":
+  en: "Some passengers change to another line instead of ending their trip. Single player only"
 "Passenger connections between lines":
   en: "Passenger connections between lines"
-"Probability for eligible transfers; default 20%":
-  en: "Probability for eligible transfers; default 20%"
-"Optional visual hailing; only effective with supported natural animations":
-  en: "Optional visual hailing; only effective with supported natural animations"
+"How many of the passengers who could change to another line do so. Normally 20%":
+  en: "How many of the passengers who could change to another line do so. Normally 20%"
+"People at a stop raise a hand when their bus comes. Needs the natural passenger animations":
+  en: "People at a stop raise a hand when their bus comes. Needs the natural passenger animations"
 "Passengers signal approaching buses":
   en: "Passengers signal approaching buses"
+"Signal only at request stops":
+  en: "Signal only at request stops"
+"Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve":
+  en: "Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve"
 "Passengers add weight to the bus":
   en: "Passengers add weight to the bus"
-"Each rider's weight, from their .hum file, is added to the bus where they sit or stand: a full bus pulls away, brakes and climbs as the heavier vehicle it is; off, the bus weighs what its file says":
-  en: "Each rider's weight, from their .hum file, is added to the bus where they sit or stand: a full bus pulls away, brakes and climbs as the heavier vehicle it is; off, the bus weighs what its file says"
+"A full bus pulls away, brakes and climbs like the heavier vehicle it is. Off: it drives the same, full or empty":
+  en: "A full bus pulls away, brakes and climbs like the heavier vehicle it is. Off: it drives the same, full or empty"
 "Passenger weight":
   en: "Passenger weight"
-"For passengers whose file gives no weight; default 75 kg":
-  en: "For passengers whose file gives no weight; default 75 kg"
+"Used for passengers who come without a weight of their own. Normally 75 kg":
+  en: "Used for passengers who come without a weight of their own. Normally 75 kg"
 "Multiplayer...":
   en: "Multiplayer..."
 "Connection code or server address":
@@ -8645,8 +8715,8 @@ _version: 2
   en: "The room's map could not be loaded:"
 "This room does not allow your current vehicle. Joining may disconnect you.":
   en: "This room does not allow your current vehicle. Joining may disconnect you."
-"Optional visual acknowledgement when an approaching compatible bus is at passenger capacity":
-  en: "Optional visual acknowledgement when an approaching compatible bus is at passenger capacity"
+"People at a stop show that they saw it when their bus comes in full. Needs the natural passenger animations":
+  en: "People at a stop show that they saw it when their bus comes in full. Needs the natural passenger animations"
 "Short rides stand by a door":
   en: "Short rides stand by a door"
 "Passengers with no set stop who ride only a few kilometres take a free standing place near an exit rather than a seat":
@@ -9058,6 +9128,8 @@ _version: 2
   en: "No accident to report"
 "Stop and switch on the hazard lights first":
   en: "Stop and switch on the hazard lights first"
+"The police are on their way":
+  en: "The police are on their way"
 "The police have taken up the accident":
   en: "The police have taken up the accident"
 "You left the scene of the accident without calling the police":
@@ -9356,6 +9428,18 @@ _version: 2
   en: "Realistic damage"
 "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2":
   en: "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2"
+"Lamps that fail":
+  en: "Lamps that fail"
+"A blow close to a headlamp, an indicator or a tail lamp makes it flicker or go out until the bus is repaired":
+  en: "A blow close to a headlamp, an indicator or a tail lamp makes it flicker or go out until the bus is repaired"
+"Steering damage":
+  en: "Steering damage"
+"A hard blow at the front makes the steering pull to one side, turn slower and less far, and jam when it is wrecked, until the bus is repaired":
+  en: "A hard blow at the front makes the steering pull to one side, turn slower and less far, and jam when it is wrecked, until the bus is repaired"
+"Engine damage":
+  en: "Engine damage"
+"A blow near the engine makes it smoke black, stumble and lose power, and give no drive once it is wrecked, until the bus is repaired":
+  en: "A blow near the engine makes it smoke black, stumble and lose power, and give no drive once it is wrecked, until the bus is repaired"
 "Share my bus with other players":
   en: "Share my bus with other players"
 "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent":
@@ -9392,6 +9476,10 @@ _version: 2
   en: "AI horn patience"
 "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
   en: "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing"
+"AI driver recklessness":
+  en: "AI driver recklessness"
+"Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded":
+  en: "Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded"
 "No starred map":
   en: "No starred map"
 "Star a map to find it here.":
@@ -9694,12 +9782,22 @@ _version: 2
 
 "Lower texture quality to save video memory":
   en: "Lower texture quality to save video memory"
-"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.":
-  en: "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality."
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures near you always keep their full quality; only those far away are made smaller when the card is full.":
+  en: "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures near you always keep their full quality; only those far away are made smaller when the card is full."
 "Community photo by: \"{author}\"":
   en: "Community photo by: \"{author}\""
 "Passenger compartment to 20 °C":
   en: "Passenger compartment to 20 °C"
+"Wave to other drivers":
+  en: "Wave to other drivers"
+"Replay":
+  en: "Replay"
+"Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)":
+  en: "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)"
+"Nothing recorded yet":
+  en: "Nothing recorded yet"
+"The replay needs a bus with you at the wheel":
+  en: "The replay needs a bus with you at the wheel"
 "Passenger compartment set to 20 °C":
   en: "Passenger compartment set to 20 °C"
 "Previous stop":
@@ -9728,6 +9826,10 @@ _version: 2
   en: "Bus drivers differ in how long they queue for a stop"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less":
   en: "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less"
+"AI drives through cars parked in its lane":
+  en: "AI drives through cars parked in its lane"
+"As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it":
+  en: "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it"
 "Delete this map?":
   en: "Delete this map?"
 "{name} is deleted from the content folder.":
@@ -9760,6 +9862,156 @@ _version: 2
   en: "-1 s"
 "+1 s":
   en: "+1 s"
+"Minimum frame rate":
+  en: "Minimum frame rate"
+"Below it, the game lowers the costly graphics for the drive, then raises them again when there is room. Your saved settings stay as they are":
+  en: "Below it, the game lowers the costly graphics for the drive, then raises them again when there is room. Your saved settings stay as they are"
+"50 fps":
+  en: "50 fps"
+"Calmer screen wheel at speed":
+  en: "Calmer screen wheel at speed"
+"The screen wheel and tilt steering turn the bus less the faster it goes":
+  en: "The screen wheel and tilt steering turn the bus less the faster it goes"
+"Drag the OMSI 2 folder into {path}.":
+  en: "Drag the OMSI 2 folder into {path}."
+"Cabin temperature":
+  en: "Cabin temperature"
+"Coolant temperature":
+  en: "Coolant temperature"
+"Air pressure":
+  en: "Air pressure"
+"The air inside the bus; heating and the weather change it again from there":
+  en: "The air inside the bus; heating and the weather change it again from there"
+"The engine's coolant; a running engine warms it, a stopped one cools down":
+  en: "The engine's coolant; a running engine warms it, a stopped one cools down"
+"The air system's reservoirs; the compressor fills them, the brakes and doors use the air":
+  en: "The air system's reservoirs; the compressor fills them, the brakes and doors use the air"
+"Start with the engine warm":
+  en: "Start with the engine warm"
+"Start with the air tanks filled":
+  en: "Start with the air tanks filled"
+"Look ahead":
+  en: "Look ahead"
+"Look left":
+  en: "Look left"
+"Look right":
+  en: "Look right"
+"Hide the controls":
+  en: "Hide the controls"
+"Older screen wheel":
+  en: "Older screen wheel"
+"Older screen pedals":
+  en: "Older screen pedals"
+"Arrange the controls":
+  en: "Arrange the controls"
+"Add a button":
+  en: "Add a button"
+"Reset all":
+  en: "Reset all"
+"Tap again to reset all":
+  en: "Tap again to reset all"
+"Older look":
+  en: "Older look"
+"Cab panel":
+  en: "Cab panel"
+"Drag a control to move it, tap it to change it":
+  en: "Drag a control to move it, tap it to change it"
+"The wheel drawn as before, with the horn as a button beside it":
+  en: "The wheel drawn as before, with the horn as a button beside it"
+"The pedals drawn as before":
+  en: "The pedals drawn as before"
+"Move the screen controls, change their size, take them off or add the cab panel's buttons":
+  en: "Move the screen controls, change their size, take them off or add the cab panel's buttons"
+"First class":
+  en: "First class"
+"Right on track":
+  en: "Right on track"
+"Bumpy ride":
+  en: "Bumpy ride"
+"Off course":
+  en: "Off course"
+"Punctuality":
+  en: "Punctuality"
+"Smooth driving":
+  en: "Smooth driving"
+"Safety":
+  en: "Safety"
+"Next time: keep an eye on the departure times":
+  en: "Next time: keep an eye on the departure times"
+"Next time: brake earlier and take the bends more gently":
+  en: "Next time: brake earlier and take the bends more gently"
+"Next time: keep more distance and close the doors before you go":
+  en: "Next time: keep more distance and close the doors before you go"
+"Next time: look after the heating, the saloon lights and a gentle ride":
+  en: "Next time: look after the heating, the saloon lights and a gentle ride"
+"Next time: give the right ticket and the right change":
+  en: "Next time: give the right ticket and the right change"
+"Hard braking":
+  en: "Hard braking"
+"Sharp bends":
+  en: "Sharp bends"
+"Jerky starts":
+  en: "Jerky starts"
+"Not one jolt":
+  en: "Not one jolt"
+"Pedestrians hurt":
+  en: "Pedestrians hurt"
+"Collisions":
+  en: "Collisions"
+"Doors open on the move":
+  en: "Doors open on the move"
+"No incident":
+  en: "No incident"
+"Happy when boarding":
+  en: "Happy when boarding"
+"Upset by the driving":
+  en: "Upset by the driving"
+"Tickets asked for":
+  en: "Tickets asked for"
+"Nothing to judge this time":
+  en: "Nothing to judge this time"
+"average delay":
+  en: "average delay"
+"A new version of openOMSI is available":
+  en: "A new version of openOMSI is available"
+"Update the app to get the latest features and fixes.":
+  en: "Update the app to get the latest features and fixes."
+"Choose the way that suits you. Each one tells what it asks of you.":
+  en: "Choose the way that suits you. Each one tells what it asks of you."
+"The surest way. You need the computer and a cable that carries data.":
+  en: "The surest way. You need the computer and a cable that carries data."
+"Download from Steam":
+  en: "Download from Steam"
+"No computer needed. Only if you bought OMSI 2 on Steam; the download is several gigabytes, and your mods are not in it.":
+  en: "No computer needed. Only if you bought OMSI 2 on Steam; the download is several gigabytes, and your mods are not in it."
+"No cable to the computer needed, only a drive or card that fits the phone.":
+  en: "No cable to the computer needed, only a drive or card that fits the phone."
+"On this phone, with the Files app":
+  en: "On this phone, with the Files app"
+"No computer needed: for an OMSI 2 folder that is already on the phone, an SD card or a USB drive. The copy can take long, and needs the space twice until you delete the first folder.":
+  en: "No computer needed: for an OMSI 2 folder that is already on the phone, an SD card or a USB drive. The copy can take long, and needs the space twice until you delete the first folder."
+"Press the button below: the Files app of Android opens.":
+  en: "Press the button below: the Files app of Android opens."
+"In its side menu, choose the place where your OMSI 2 folder is.":
+  en: "In its side menu, choose the place where your OMSI 2 folder is."
+"Hold a finger on the OMSI 2 folder, then choose Copy to… in the menu at the top right.":
+  en: "Hold a finger on the OMSI 2 folder, then choose Copy to… in the menu at the top right."
+"In the side menu, choose openOMSI, then press Copy. Files of the same name are replaced.":
+  en: "In the side menu, choose openOMSI, then press Copy. Files of the same name are replaced."
+"Open the Files app":
+  en: "Open the Files app"
+"With another file manager, into Android/media":
+  en: "With another file manager, into Android/media"
+"If the Files app does not work on your phone. Android may refuse the game some textures there: buses or houses can stay white.":
+  en: "If the Files app does not work on your phone. Android may refuse the game some textures there: buses or houses can stay white."
+"With a file manager, copy the OMSI 2 folder into {path}.":
+  en: "With a file manager, copy the OMSI 2 folder into {path}."
+"Close openOMSI completely and start it again: it looks there only when it starts.":
+  en: "Close openOMSI completely and start it again: it looks there only when it starts."
+"The Files app cannot be opened on this phone. Choose another way.":
+  en: "The Files app cannot be opened on this phone. Choose another way."
+"Ways to copy OMSI 2 onto this device":
+  en: "Ways to copy OMSI 2 onto this device"
 "Live timetable prediction":
   en: "Live timetable prediction"
 "Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable":

@@ -180,6 +180,7 @@ pub fn open_public_gateway(
         .spawn(move || {
             let mut env = LiveTunnel {
                 ended,
+                game: target.port(),
                 port,
                 key,
                 official,
@@ -212,6 +213,7 @@ struct TunnelHandles {
 /// only while the path it was started for is still the session's (`ended` is its own).
 struct LiveTunnel {
     ended: Arc<AtomicBool>,
+    game: u16,
     port: u16,
     key: Arc<omsi_net::hostkey::HostKey>,
     official: Option<Vec<u8>>,
@@ -251,6 +253,12 @@ impl tunnel_watch::Env for LiveTunnel {
     }
 
     fn start(&mut self, transport: omsi_net::tunnel::Transport) -> Result<(), String> {
+        if omsi_cfg::flags::OMSI_RELAY.live_os().is_some() {
+            match omsi_net::tunnel::Tunnel::start_relay(self.game, self.port) {
+                Ok(t) => return self.adopt(t),
+                Err(e) => log::warn!("relay: {e}; a Cloudflare tunnel instead"),
+            }
+        }
         self.adopt(omsi_net::tunnel::Tunnel::start_with(self.port, transport)?)
     }
 
@@ -318,7 +326,14 @@ impl tunnel_watch::Env for LiveTunnel {
     }
 
     fn show(&mut self, status: &tunnel_watch::TunnelStatus) {
-        self.own(|w| w.tunnel_status = status.clone());
+        self.own(|w| {
+            w.tunnel_status = status.clone();
+            if let Some(g) = &w.gateway
+                && let Ok(mut info) = g.info.lock()
+            {
+                info.badge_tunnel_url = status.public.clone().unwrap_or_default();
+            }
+        });
     }
 
     fn now(&self) -> Instant {
@@ -732,6 +747,17 @@ pub fn ws_join_target_with(
     let local = c.local;
     set_path(Some(WsPath::new(None, Some(c), Some(url.to_string()))));
     Ok(local.to_string())
+}
+
+/// Where the game's datagrams go when a host's tunnel `url` is on openOMSI's relay.
+pub(crate) fn relay_target(url: &str) -> Option<String> {
+    let udp = omsi_net::tunnel::relay_udp(url)?;
+    followable(&udp).map(|a| a.to_string())
+}
+
+/// The mods of a session joined at `relay_target(url)` still come over its web address.
+pub(crate) fn joined_over_udp(url: &str) {
+    set_path(Some(WsPath::new(None, None, omsi_net::ws::ws_url(url))));
 }
 
 /// Where a session code's host is reached through its tunnel now: its newest signed post.

@@ -2,26 +2,26 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     *night_glow = 0.0;
     // (the pane's water, read once for the uses below)
     let film_water = window_wetness(in);
-    if (FILM || (RICH && material.emissive.w > 1.5)) {
+    if (!PANE && (FILM || (RICH && material.emissive.w > 1.5))) {
         // a pane's film of water: drops laid out on the glass, each a lens that mirrors the
         // sky probe and shows the street upside down through itself, and the haze of the wet
         // glass between them (07_glass.wgsl `glass_film`)
         return glass_film(in, film_water);
     }
     // --- the surface's texture and alpha, exactly as the vanilla pass reads them
-    let terrain = material.extra.x > 0.5;
+    let terrain = !PANE && material.extra.x > 0.5;
     var duv = tex_address(in.uv);
     if (terrain) {
         duv = in.uv * material.extra.z;
     }
     // a height map (in the PBR set's ORM alpha, `foo_height`): parallax occlusion mapping
-    if (RICH && material.pbr.x > 3.5 && !terrain) {
+    if (RICH && !PANE && material.pbr.x > 3.5 && !terrain) {
         duv = parallax_uv(duv, in.world, safe_normal(in.normal), normalize(eye - in.world));
     }
     // (without the [texcoordtransX/Y] offset: the transmap, night map and light map stay
     // in place, see fs_main)
     let buv = tex_address(in.uv - in.params.zw);
-    let led = material.emissive.w < -1.5;
+    let led = !PANE && material.emissive.w < -1.5;
     var msk_lod = 0.0;
     if (led && material.params.z > 0.5 && material.params.w > 0.5) {
         msk_lod = led_lod(buv, vec2<f32>(textureDimensions(t_trans)));
@@ -65,7 +65,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     } else {
         if (led_pic) {
             tex = diffuse_border(textureSampleLevel(t_diffuse, s_diffuse, duv, enh.led.y), duv);
-        } else if (is_snow_pane()) {
+        } else if (!PANE && is_snow_pane()) {
             tex = glass_snow(in, film_water);
         } else {
             tex = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, camera.lod.x + road_mip_bias(in.params2.w, terrain)), duv);
@@ -94,11 +94,11 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // One night-map read supplies both coverage and lighting. Keep the tile map
     // in its north-up UVs; vehicle maps use the unscrolled material UVs.
     var night_sample = vec4<f32>(0.0);
-    if (material.extra.w > 0.5) {
+    if (!PANE && material.extra.w > 0.5) {
         let nuv = select(buv, vec2<f32>(in.uv.x, 1.0 - in.uv.y), terrain);
         night_sample = sample_nightmap(nuv);
     }
-    tex.a = night_coverage(tex.a, night_sample.a) * tree_card_fade(in.world);
+    tex.a = night_coverage(tex.a, night_sample.a) * tree_card_fade(in.world, in.uv);
     let mode = select(material.params.x, 0.0, OPAQUE_SCENE);
     // Keep the filtered fractional coverage, but tighten its transition around the cutout
     // edge before MSAA turns it into sample coverage. The MSAA depth prepass skips these
@@ -123,7 +123,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     if (mode < 0.5) {
         alpha = 1.0;
     }
-    if (!is_snow_pane()) {
+    if (PANE || !is_snow_pane()) {
         alpha = alpha * clamp(film_water, 0.0, 1.0);
     }
     // Sparse brush masks still cover the whole tile mesh. Empty pixels contribute
@@ -141,7 +141,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // (no fog inside the cab: only the part of the way outside the bus is misty)
     // (the lamps' light in the fog is added over the whole picture afterwards: fog_lamps.wgsl)
     let aer = air(-v, fog_distance(in.world), h_cam, h_pt);
-    if (in.params2.w > 1.5) {
+    if (!PANE && in.params2.w > 1.5) {
         // A vehicle's shadow blob is no surface: it is the sky light the body keeps off the
         // road, a layer that only darkens what lies under it (as OMSI blends it). Shaded as
         // a black surface it took the sky, the wet road's sheen and the lamps on top and
@@ -157,7 +157,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     var drops = VehicleDrops(vec3<f32>(0.0), vec3<f32>(0.0), 0.0, 0.0);
     // Derivatives must precede the per-fragment distance and coverage tests.
     // The weather switch and material classification are uniform for a draw.
-    if (DIRT && !ALPHA_TEST && camera.shadow.w > 0.0) {
+    if (DIRT && !PANE && !ALPHA_TEST && !DRY && WET && camera.shadow.w > 0.0) {
         drop_dw = mat2x3<f32>(dpdx(in.world), dpdy(in.world));
         let drop_dl = mat2x3<f32>(dpdx(in.local), dpdy(in.local));
         if (is_mirror) {
@@ -172,7 +172,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             }
         }
     }
-    if (material.params.y > 0.5) {
+    if (!PANE && material.params.y > 0.5) {
         // unlit (mirror glass, script and text textures): shown at their own brightness,
         // under the tone curve's knee (`display_level`), and `exposure.y` undoes the
         // metering (see ExposureLog in lib.rs)
@@ -217,14 +217,14 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // the map's water (`MaterialExtra::water`): small waves running over it ripple its
     // normal - fading with the distance, where they would only flicker - so that what it
     // mirrors breaks up as on a lake instead of standing in it as in a pane of glass (#841)
-    let is_water = material.ambient.w > 1.5;
+    let is_water = !PANE && material.ambient.w > 1.5;
     if (is_water) {
         n = normalize(n + vec3<f32>(water_ripple(world_pattern_xy(in.world), camera.post.y) * clamp(1.0 - dist / 250.0, 0.2, 1.0), 0.0));
     }
     // Leaves and fences transmit light. A terrain road-cut mask only removes ground:
     // its remaining pixels must shade like the uncut ground on terrain-mapped splines.
     // (people's cut-out hair and clothes are bodies: material flag 8)
-    let thin = !terrain && mode > 0.5 && mode < 1.5 && (u32(material.params2.w + 0.5) & 8u) == 0u;
+    let thin = !PANE && !terrain && mode > 0.5 && mode < 1.5 && (u32(material.params2.w + 0.5) & 8u) == 0u;
     let has_env = material.params2.y > 0.0;
     // A blended transmap body is a masked paint surface, not glass. Traffic cars often
     // use this material layout for their body; depth-disabled blends remain glass.
@@ -238,8 +238,8 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // depth, its letters a `\S:n` transparency map: the EMT Citaro's Krueger matrix
     // (Mallorca) was taken for glass, which gives no light of its own, and its letters stayed
     // grey at night while its light map lit them in Vanilla+ (#2927).
-    let glass = GLASS && RICH && !terrain && mode > 1.5 && (material.bump.z > 0.5 || material.emissive.w > 0.5) &&
-        (has_env || material.params.z > 0.5 || material.emissive.w > 0.5) && material.flags.x < 0.5;
+    let glass = PANE || (GLASS && RICH && !terrain && mode > 1.5 && (material.bump.z > 0.5 || material.emissive.w > 0.5) &&
+        (has_env || material.params.z > 0.5 || material.emissive.w > 0.5) && material.flags.x < 0.5);
     // An envmap on opaque vehicle paint is legacy material data, not a request to make
     // the whole body behave like glass. Keep the diffuse/sun response, but use the
     // ordinary rough dielectric path for the body.
@@ -277,7 +277,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             face_w = smoothstep(0.5, 0.9, dot(n, face));
         }
     }
-    if (reflective_env && material.bump.y > 0.5) {
+    if (!PANE && reflective_env && material.bump.y > 0.5) {
         // [matl_bumpmap]: the height map's slope bends the normal (tangent frame from the
         // screen-space derivatives of position and texture coordinate)
         let slope = bump_offset(duv);
@@ -301,15 +301,15 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     var ambient_albedo = select(tex.rgb * material.ambient.rgb, albedo, material.ambient.w < -0.5 || from_ground);
     // [matl_basecolor] (openOMSI, `PbrFactors`): the texture's colour times the factor, as
     // glTF's base colour factor - the whole colour of a slot without a texture
-    if (RICH && pbr_set(1u) && !from_ground) {
+    if (RICH && !PANE && pbr_set(1u) && !from_ground) {
         albedo = albedo * material.base_color.rgb;
         ambient_albedo = ambient_albedo * material.base_color.rgb;
     }
     var detail_factor = 1.0;
-    if (camera.flags.x > 0.5 && (terrain || in.params2.w > 0.5)) {
+    if (!PANE && camera.flags.x > 0.5 && (terrain || in.params2.w > 0.5)) {
         let k = clamp(1.0 - (dist - 25.0) / 120.0, 0.0, 1.0);
         let pattern_xy = world_pattern_xy(in.world);
-        detail_factor = 1.0 + (detail_noise(pattern_xy, k) - 0.5) * 0.42 * k;
+        detail_factor = 1.0 + (detail_noise(pattern_xy, k) - 0.5) * DETAIL_CONTRAST * k;
         albedo = albedo * detail_factor;
         ambient_albedo = ambient_albedo * detail_factor;
     }
@@ -320,6 +320,12 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         // Omsi.exe's stage takes it - the factor counts only where there is none)
         let by_mask = material.params.z > 0.5 || (u32(material.params2.w + 0.5) & 1u) != 0u;
         refl = clamp(select(min(material.params2.y, 1.0), 1.0, by_mask) * reflection_mask(duv, diffuse_a), 0.0, 1.0);
+    }
+    // A car whose body and windows are one blended material (every stock car): where its
+    // transmap lets the street through, it is glass and not paint.
+    var window = 0.0;
+    if (reflective_env && !glass && !terrain && mode > 1.5) {
+        window = 1.0 - smoothstep(0.6, 0.95, alpha);
     }
     var metal = 0.0;
     var f0 = vec3<f32>(0.04);
@@ -394,7 +400,14 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         let coat = select(0.04, clamp((refl - 1.0 / 21.0) * 21.0 / 20.0, 0.04, 0.95), authored);
         f0 = mix(vec3<f32>(coat), mix(albedo, vec3<f32>(1.0), 0.4) * refl, metal);
         rough = mix(coat_rough, 0.14, metal);
-    } else if (!thin && material.specular.w > 0.0 && dot(material.specular.rgb, vec3<f32>(1.0)) > 0.05) {
+        if (window > 0.0) {
+            // (a pane's two faces mirror 8 % of the light, whatever share of it the blend keeps)
+            f0 = mix(f0, vec3<f32>(0.08 / max(alpha, 0.16)), window);
+            rough = mix(rough, 0.04, window);
+            metal = metal * (1.0 - window);
+        }
+    } else if (!thin && material.specular.w > 0.0 && dot(material.specular.rgb, vec3<f32>(1.0)) > 0.05
+        && (u32(material.params2.w + 0.5) & 64u) == 0u) {
         // the o3d material's Blinn-Phong power as GGX roughness
         rough = clamp(sqrt(sqrt(2.0 / (material.specular.w + 2.0))), 0.4, 0.9);
     } else if (thin) {
@@ -411,7 +424,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // `foo_orm`: see omsi_texture::pbr): the normal map bends the normal, the packed map
     // gives the occlusion, roughness and metalness in place of the guesses above
     var pbr_ao = 1.0;
-    if (RICH && pbr_normal_flag() > 0.5 && (!terrain || (camera.ground.x > 0.5 && !from_ground))) {
+    if (RICH && !PANE && pbr_normal_flag() > 0.5 && (!terrain || (camera.ground.x > 0.5 && !from_ground))) {
         var tn = textureSampleBias(t_pbr_normal, s_diffuse, duv, camera.lod.x).xyz * 2.0 - vec3<f32>(1.0);
         // (an OpenGL-style map, green up: `_gl` in its name)
         if (pbr_normal_flag() > 1.5) {
@@ -433,7 +446,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         let hy = relief_luma(textureSampleBias(t_diffuse, s_diffuse, duv + vec2<f32>(0.0, texel.y), camera.lod.x).rgb);
         n = image_normal(n, in.world, duv, h, hx, hy, 2.5);
     }
-    if (RICH && material.pbr.y + material.pbr.z + material.pbr.w > 0.5 && !terrain) {
+    if (RICH && !PANE && material.pbr.y + material.pbr.z + material.pbr.w > 0.5 && !terrain) {
         let orm = textureSampleBias(t_pbr_orm, s_diffuse, duv, camera.lod.x).rgb;
         if (material.pbr.y > 0.5) {
             pbr_ao = orm.r;
@@ -449,7 +462,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // The PBR factors (openOMSI `[matl_metallic]`, `[matl_roughness]`,
     // `[matl_occlusion_strength]`; `PbrFactors`), as glTF takes them: with a map the map
     // times the factor, without one the factor itself, in place of the guesses above.
-    if (RICH && material.base_color.w > 1.5 && !terrain) {
+    if (RICH && !PANE && material.base_color.w > 1.5 && !terrain) {
         if (pbr_set(16u)) {
             pbr_ao = mix(1.0, pbr_ao, material.pbr_factor.w);
         }
@@ -468,7 +481,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // A painted layer that opted in with `[wet]` (extra.x 1.5) wets only where its
     // brush mask laid down the road; `[moisture]` paint keeps its former whole film.
     let paint_cover = select(1.0, tex.a, material.extra.x > 1.25 && mode > 1.5);
-    let wet_soaked = camera.shadow.w * material.params2.z * paint_cover * rain_reach * dry_snow;
+    let wet_soaked = select(camera.shadow.w * material.params2.z * paint_cover * rain_reach * dry_snow, 0.0, PANE || DRY || !WET);
     // (the lanes' wheel tracks: water stands in them, and they dry first - `rut_water`)
     var ruts = vec2<f32>(0.0);
     if (wet_soaked > 0.0 && !terrain && distance(in.world.xy, camera.cam_pos.xy) < 90.0) {
@@ -477,8 +490,8 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         // in less water still has the water standing in its ruts in a downpour)
         ruts = rut_water(in.world, lane_ruts(in.world.xy), camera.shadow.w * rain_reach * dry_snow);
     }
-    let wet_road = wet_soaked * (1.0 - 0.6 * ruts.y);
-    let wet_any = camera.shadow.w * rain_reach * select(0.35, 0.0, glass) * dry_snow;
+    let wet_road = select(wet_soaked * (1.0 - 0.6 * ruts.y), 0.0, DRY || !WET);
+    let wet_any = select(camera.shadow.w * rain_reach * select(0.35, 0.0, glass) * dry_snow, 0.0, PANE || DRY || !WET);
     var puddle = 0.0;
     if (wet_road > 0.0) {
         albedo = albedo * mix(1.0, 0.5, wet_road);
@@ -511,8 +524,8 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             let ripple = puddle_ripple_seen(pattern_xy, camera.post.y, raining, puddle, ripple_fp);
             // Standing water hides most of the fine asphalt grain. Keep dry and damp
             // asphalt's detail, but let the reflected image read across a filled pool.
-            albedo = albedo * (1.0 - 0.68 * puddle) / mix(1.0, detail_factor, puddle * 0.8);
-            ambient_albedo = ambient_albedo * (1.0 - 0.68 * puddle) / mix(1.0, detail_factor, puddle * 0.8);
+            albedo = albedo * (1.0 - 0.35 * puddle) / mix(1.0, detail_factor, puddle * 0.8);
+            ambient_albedo = ambient_albedo * (1.0 - 0.35 * puddle) / mix(1.0, detail_factor, puddle * 0.8);
             rough = clamp(mix(rough, 0.03, puddle) - ripple.z * 0.12, 0.02, 1.0);
             f0 = mix(f0, vec3<f32>(enh.debug.y), puddle);
             n = normalize(mix(n, geo_n, puddle) + vec3<f32>(ripple.xy, 0.0));
@@ -553,19 +566,19 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // as OMSI 2 does: see the vanilla shader, #879)
     let snow_ok = outside * select(1.0, 0.0, in.params2.w > 1.5 || material.ambient.w > 0.5);
     // a carriageway under snow that builds up: its own cover, ruts and tracks (road_snow.wgsl)
-    let carriageway = !terrain && material.params2.z > 0.0 && road_snow_dynamic();
+    let carriageway = !DRY && SNOW && !terrain && material.params2.z > 0.0 && road_snow_dynamic();
     var rs = vec3<f32>(0.0);
     if (carriageway && snow_ok > 0.0) {
         rs = road_snow(in.world);
     }
     // a vehicle's part: the snow its own roof has gathered, where that is kept (another
     // player's bus keeps the weather's)
-    let vehicle = vehicle_snow_kept(in.params2.w);
+    let vehicle = !DRY && SNOW && vehicle_snow_kept(in.params2.w);
     var on_vehicle = 0.0;
     if (vehicle && snow_ok > 0.0) {
         on_vehicle = vehicle_snow(in.params2.w, in.local);
     }
-    let snow = select(select(enh.weather.y, rs.x, carriageway), on_vehicle, vehicle) * snow_ok;
+    let snow = select(select(select(enh.weather.y, rs.x, carriageway), on_vehicle, vehicle) * snow_ok, 0.0, DRY || !SNOW);
     if (rs.y > 0.0) {
         // the slush in the ruts and the tracks: wet and grey, darker than the snow, glossy
         let slush = rs.y * snow_ok;
@@ -629,13 +642,38 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     } else if (!thin && !glass) {
         rough = rough_aa(rough, n);
     }
+    // --- the sun and the moon: their shadow filter runs first, while few values are kept over it
+    let s = camera.sun_dir.xyz;
+    let nl = dot(n, s);
+    let beam = sun_beam_share();
+    var cloud = 1.0;
+    if (enh.lights.w > 0.0 && ((max(enh.sun.r, enh.sun.g) > 1e-5 && (nl > 0.0 || thin)) || beam < 0.999)) {
+        cloud = cloud_shadow_ratio(in.world);
+    }
+    var direct = vec3<f32>(0.0);
+    let sunlit = enh.lights.w > 0.0 && max(enh.sun.r, enh.sun.g) > 1e-5 && (nl > 0.0 || thin);
+    let em = enh.moon_light.rgb;
+    let nlm = dot(n, enh.moon.xyz);
+    let moonlit = max(em.r, em.g) > 1e-9 && (nlm > 0.0 || thin);
+    // (the maps are drawn along the sun or along the moon: one filter for both)
+    var soft = 1.0;
+    if ((sunlit && !(glass && nl > 0.0)) || (moonlit && enh.moon_light.w > 0.5)) {
+        if (PANE) {
+            soft = sun_shadow_hard(in.world, n);
+        } else {
+            soft = sun_shadow_soft(in.world, n, thin);
+        }
+    }
     // Apply the user control once to probe, local bounce and traced reflections.
     let env_share = select(1.0, camera.cam_pos.w, reflective_env || glass);
     var sf: Surface;
     // Translucent panes transmit light through their alpha blend. Lighting their full tint
     // as diffuse paint adds a grey veil, especially where a bus models both faces of the
     // glass. Fade the diffuse response with opacity so solid markings retain their colour.
-    let diffuse_share = (1.0 - metal) * select(1.0, alpha, glass);
+    var diffuse_share = (1.0 - metal) * select(1.0, alpha, glass);
+    if (window > 0.0) {
+        diffuse_share = diffuse_share * mix(1.0, alpha, window);
+    }
     sf.albedo = albedo * diffuse_share;
     ambient_albedo = ambient_albedo * diffuse_share;
     sf.f0 = f0;
@@ -656,15 +694,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // so that the fallback can compile fs_enhanced too.
     let surface_rt = rt_at(in.clip.xy, in.world);
     // --- the sun
-    let s = camera.sun_dir.xyz;
-    let nl = dot(n, s);
-    let beam = sun_beam_share();
-    var cloud = 1.0;
-    if (enh.lights.w > 0.0 && ((max(enh.sun.r, enh.sun.g) > 1e-5 && (nl > 0.0 || thin)) || beam < 0.999)) {
-        cloud = cloud_shadow_ratio(in.world);
-    }
-    var direct = vec3<f32>(0.0);
-    if (enh.lights.w > 0.0 && max(enh.sun.r, enh.sun.g) > 1e-5 && (nl > 0.0 || thin)) {
+    if (sunlit) {
         var shadow = 0.0;
         // (Enhanced+ without a traced shadow for the surface: the far map's as well, below -
         // one call of it for both cases: two, each inlined, made the scene shader too big for
@@ -676,11 +706,11 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             // windows was a millisecond of the frame)
             shadow = sun_shadow_hard(in.world, n);
             far = camera.clouds.w > 1.5;
-        } else if (nl > 0.0 || thin) {
+        } else if (!PANE && (nl > 0.0 || thin)) {
             // Enhanced+: the traced shadow where there is one for this surface
             // (whose cut-out leaves and fences the shadow map holds alone: see `render_inner`)
             let traced = surface_rt;
-            shadow = sun_shadow_soft(in.world, n, thin);
+            shadow = soft;
             if (traced.w > 0.5 && traced.z >= 0.0) {
                 shadow = shadow * traced.z;
             } else {
@@ -703,13 +733,21 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             // light having passed the leaf's colour twice.
             let through = pow(clamp(dot(-v, s), 0.0, 1.0), 3.0);
             let leaf = sf.albedo / PI;
-            let crown_light = leaf * (0.42 + 0.3 * max(nl, 0.0) + 0.08 * max(-nl, 0.0))
+            // (a tree's normals point out of its crown: its far side keeps what the leaves pass on)
+            let tree = is_tree_crown();
+            let facing = select(0.42 + 0.3 * max(nl, 0.0) + 0.08 * max(-nl, 0.0), 0.14 + 0.58 * pow(0.5 + 0.5 * nl, 1.5), tree);
+            let crown_light = leaf * facing
                 + leaf * min(sf.albedo * 2.2, vec3<f32>(1.0)) * through * 0.45;
             // A cut-out whose normal lies level is no crown: a fence, a bridge's railing,
             // mapped once per side with the normals turned round. Its normal says which way
             // it faces and the sun lights that side alone, as Omsi.exe's N.L does - lit from
             // every side, the side turned away from the sun glowed in it (#2687).
             direct = e_sun * mix(leaf * max(nl, 0.0), crown_light, crown_share(n));
+            if (tree) {
+                // (what the leaves on the sun's side let through, tinted by them)
+                direct = direct + enh.sun.rgb * ((1.0 - shadow) * cloud * beam * 0.08) * leaf
+                    * (sf.albedo / max(max(sf.albedo.r, max(sf.albedo.g, sf.albedo.b)), 1e-3));
+            }
         } else if (nl > 0.0) {
             // the sun is a disc, not a point: no highlight sharper than it
             let a = max(rough * rough, 0.012);
@@ -731,21 +769,13 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     }
     // --- the moon: by night a directional light as the sun is, with its shadow when the
     // maps are drawn along it
-    let em = enh.moon_light.rgb;
-    if (max(em.r, em.g) > 1e-9) {
-        let m = enh.moon.xyz;
-        let nlm = dot(n, m);
-        if (nlm > 0.0 || thin) {
-            var ms = 1.0;
-            if (enh.moon_light.w > 0.5) {
-                ms = sun_shadow_soft(in.world, n, thin);
-            }
-            let leaf = sf.albedo / PI;
-            if (thin) {
-                direct = direct + em * ms * leaf * mix(max(nlm, 0.0), 0.42 + 0.3 * max(nlm, 0.0), crown_share(n));
-            } else {
-                direct = direct + em * ms * nlm * leaf;
-            }
+    if (moonlit) {
+        let ms = select(1.0, soft, enh.moon_light.w > 0.5);
+        let leaf = sf.albedo / PI;
+        if (thin) {
+            direct = direct + em * ms * leaf * mix(max(nlm, 0.0), 0.42 + 0.3 * max(nlm, 0.0), crown_share(n));
+        } else {
+            direct = direct + em * ms * nlm * leaf;
         }
     }
     // --- sky and ground
@@ -818,9 +848,9 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // A wet road, a wet pavement is no mirror: a soft, dim sheen of what stands round it, a
     // puddle a blurred picture of it (panes, envmapped paint and still water keep their own
     // smoothness). Its reflection is taken this rough, at this share.
-    let wet_only = !(reflective_env || glass || is_water || (RICH && pbr_reflective() && !terrain));
+    let wet_only = !(reflective_env || glass || is_water || (RICH && !PANE && pbr_reflective() && !terrain));
     let refl_rough = select(rough, max(rough, mix(0.2, 0.16, puddle)), wet_only);
-    let wet_share = select(1.0, mix(0.6, 0.7, puddle), wet_only);
+    let wet_share = select(1.0, mix(0.6, 1.0, puddle), wet_only);
     let lod = refl_rough * (enh.lights.x - 1.0);
     var env = vec3<f32>(0.0);
     if (!thin) {
@@ -831,7 +861,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // surface wore a milky sheen of the bright horizon, strongest against a low sun)
     let surround = enh.fog_color.rgb * (0.25 / 0.9);
     let open = smoothstep(-0.05, 0.35, r.z);
-    env = mix(surround, env, mix(open, 1.0, select(0.25, 0.5, reflective_env && !(glass && probe_only))));
+    env = mix(surround, env, mix(open, 1.0, select(0.25, 0.5, reflective_env && !((glass || window > 0.5) && probe_only))));
     // the cabin reflects the cabin, not the sky - and so does the bus's own glass seen
     // from the driver's seat
     let near_own_cab = near_player_vehicle(in.world) * inside_vehicle(camera.cam_pos.xyz);
@@ -868,7 +898,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             let az = atan2(r.y, r.x);
             env_uv = vec2<f32>(0.5 + 0.3 * sin(az), 0.5 + 0.45 * clamp(r.z, -1.0, 1.0));
         }
-        if (material.bump.y > 0.5) {
+        if (!PANE && material.bump.y > 0.5) {
             env_uv = env_uv + bump_offset(duv);
         }
         // (with the mip level its footprint needs on top of the blur: a fixed level showed
@@ -881,7 +911,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         // (the photo's own contrast, as the vanilla picture shows it, held only off black
         // and off a blinding white; clamped to 0.35 .. 2 and laid on at two thirds, the
         // windows mirrored a flat grey where the vanilla ones mirror trees and sky)
-        let ratio = clamp(photo / lum_avg, vec3<f32>(0.12), vec3<f32>(select(3.5, 1.0, glass && probe_only)));
+        let ratio = clamp(photo / lum_avg, vec3<f32>(0.12), vec3<f32>(select(3.5, 1.0, (glass || window > 0.5) && probe_only)));
         let band = 1.0 - smoothstep(0.25, 0.7, abs(r.z));
         // Only a smooth surface mirrors the photo; a satin one a quarter of its contrast.
         // (A car's bonnet is a handful of triangles: the photo's mip level by its footprint
@@ -903,7 +933,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         spec_occ = clamp(pow(nv + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0);
     }
     // (a PBR set's roughness or metalness map says how it reflects: the probe, as for an envmap)
-    let pbr_reflects = RICH && pbr_reflective() && !terrain;
+    let pbr_reflects = RICH && !PANE && pbr_reflective() && !terrain;
     // (a wet road mirrors the sky probe as well; and what reflects nothing keeps the light
     // the Fresnel term took off its ambient above - at a grazing angle that term is near 1,
     // and the far road and ground went dark with no reflection in its place, #374)
@@ -975,57 +1005,20 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             }
         }
     }
-    // --- the lamps, the cabin light and what glows by itself
-    // ([nomaplighting] objects are not lit by the map's lamps; light-mapped roads are, with
-    // the tile light map on top)
-    // (no shadows inside the player's own vehicle, whose cab the depth hardly shows, nor in
-    // the probe's capture)
-    let film = select(vec3<f32>(0.0), vec3<f32>(wet_road, refl_rough, wet_share), wet_only && wet_road > 0.0);
-    // A clear pane scatters nothing: what lights it shows only in what it mirrors (the
-    // lamps' glints, the sky, the street) and in the little its tint takes from the daylight
-    // through it. Lit as a grey Lambertian layer, every lamp and the cab's own lamps laid a
-    // milky veil over the windows at night, over everything seen through them.
-    var sf_lit = sf;
-    if (glass) {
-        sf_lit.albedo = vec3<f32>(0.0);
+    // The later screen-space pass replaces only this fraction of the sky reflection.
+    // A miss adds zero, so the existing sky, Fresnel and fog stay the fallback. Colour
+    // and coverage are resolved together, including terrain painting and glass over roads.
+    if (!glass && !reflective_env) {
+        // (a pool mirrors by its Fresnel term and its share of the road; so does the sheen of a wet
+        // road, at the Fresnel term of water a little under full - the lamps' and the cars'
+        // streaks down a wet street at night, which come from the light's own brightness and so
+        // need no more than that share - and still water as a whole)
+        let fresnel = 0.02 + 0.98 * pow(1.0 - clamp(nv, 0.0, 1.0), 5.0);
+        let pool = puddle * env_brdf(f0, rough, nv).g * select(wet_road, 1.0, pbr_reflects) * wet_share * aer.a;
+        let sheen = select(0.8 * smoothstep(0.55, 0.95, wet_road), 1.0, is_water) * fresnel * aer.a;
+        let weight = clamp(max(pool, sheen), 0.0, 1.0);
+        *puddle_weight = vec2<f32>(weight, weight * spec_occ);
     }
-    if ((terrain || material.params2.z > 0.0) && !is_water) {
-        sf_lit.f0 = sf_lit.f0 * camera.lod.z;
-    }
-    let map_lighting = !(material.params.y > 0.2 && material.params.y < 0.3);
-    let reflect_ground = (reflective_env || glass) && !traced;
-    let lamps = lamp_light(in.world, n, v, sf_lit, thin, !capture, film, dot(geo_n, v) < 0.0 && !is_water, map_lighting, reflect_ground);
-    // [interiorlight]: OMSI adds its lamps' light to the lit meshes whatever the daylight,
-    // so a switched-on saloon is brighter by day as well and only stands out more at night.
-    // Taken as a lamp against the daylight exposure it vanished by day altogether.
-    // (in the picture's own terms, as the vanilla pass adds it: scaled with the metering it
-    // grew with the night and whitened the saloon)
-    // (the lamps' light does not reach into the gaps under the seats and round the
-    // handrails either: without the ambient occlusion on it they glowed through there)
-    // A sphere-mapped pane or body mirrors the street round it: at night that is lit by the
-    // lamps, not by the sky the probe holds (dark then). The street's radiance under them
-    // (`lamp_ground`) is laid into the reflection where it points at the street and the
-    // walls: a bus's windows and paint under a street lamp show the lit street, the ones on
-    // an unlit road stay dark. (Not through the photo's structure: its bright rows are the
-    // day's sky, which the lamps do not light.)
-    if ((reflective_env || glass) && !traced) {
-        let lit_round = lamp_ground * (1.0 - open);
-        reflection = reflection + lit_round * refl_f * (1.0 - cab_view);
-    }
-    // (in the player's saloon: what its lamps' light meets on the way, see `cabin_visibility`)
-    var cabin_vis = 1.0;
-    // A clear pane has zero diffuse albedo and no cabin light-map contribution.
-    // Displays still need the cabin visibility even if their lamp code is zero.
-    let display_lightmap = material.params2.x > 0.5 && !terrain && material.emissive.w < -0.5 && material.emissive.w >= -1.5;
-    var cabin_light = vec3<f32>(0.0);
-    if (!glass) {
-        if (in_cab > 0.5 && camera.lamp_atlas.w > 0.5 && (in.params2.z > 0.0 || display_lightmap)) {
-            cabin_vis = cabin_visibility(in.world, n);
-        }
-        cabin_light = interior_lamps_area(in.world, n, in.params2.z) * cabin_vis;
-    }
-    let cabin = sf_lit.albedo * cabin_light * mix(1.0, ao, 0.85);
-    var rgb = (direct + ambient + lamps) * pre + cabin;
     // A material's own emissive colour ([matl_allcolor], an .x's emissive) is the texture at
     // full brightness in Omsi.exe: shown at the screen's white, not scaled with the eye's
     // night adaptation - a texture lit that way by [matl_allcolor] glared at several times
@@ -1036,7 +1029,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // path's: here the map's lamps light them, tinted from that map, as they light every
     // other surface - added on top it lit the roads twice, with a hard edge where a road
     // met a square that is an object)
-    if (material.extra.w > 0.5) {
+    if (!PANE && material.extra.w > 0.5) {
         let switched = material.extra.w > 1.5;
         let night = select(rain_lit_windows(in.local), 1.0, switched);
         // (a switched one is the display's own state: not dimmed with the instance's night
@@ -1067,6 +1060,62 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             }
         }
     }
+    // --- the lamps, the cabin light and what glows by itself
+    // ([nomaplighting] objects are not lit by the map's lamps; light-mapped roads are, with
+    // the tile light map on top)
+    // (no shadows inside the player's own vehicle, whose cab the depth hardly shows, nor in
+    // the probe's capture)
+    let film = select(vec3<f32>(0.0), vec3<f32>(wet_road, refl_rough, wet_share), wet_only && wet_road > 0.0);
+    // A clear pane scatters nothing: what lights it shows only in what it mirrors (the
+    // lamps' glints, the sky, the street) and in the little its tint takes from the daylight
+    // through it. Lit as a grey Lambertian layer, every lamp and the cab's own lamps laid a
+    // milky veil over the windows at night, over everything seen through them.
+    var sf_lit = sf;
+    if (glass) {
+        sf_lit.albedo = vec3<f32>(0.0);
+    }
+    if ((terrain || material.params2.z > 0.0) && !is_water) {
+        sf_lit.f0 = sf_lit.f0 * camera.lod.z;
+    }
+    let map_lighting = !(material.params.y > 0.2 && material.params.y < 0.3);
+    let reflect_ground = (reflective_env || glass) && !traced;
+    // (summed before the loops of the lamps: a value less that waits in a register)
+    let lit = direct + ambient;
+    let round_share = refl_f * ((1.0 - open) * (1.0 - cab_view));
+    var lamps = vec3<f32>(0.0);
+    if (LAMPS) {
+        lamps = lamp_light(in.world, n, v, sf_lit, thin, !capture, film, dot(geo_n, v) < 0.0 && !is_water, map_lighting, reflect_ground);
+    }
+    // [interiorlight]: OMSI adds its lamps' light to the lit meshes whatever the daylight,
+    // so a switched-on saloon is brighter by day as well and only stands out more at night.
+    // Taken as a lamp against the daylight exposure it vanished by day altogether.
+    // (in the picture's own terms, as the vanilla pass adds it: scaled with the metering it
+    // grew with the night and whitened the saloon)
+    // (the lamps' light does not reach into the gaps under the seats and round the
+    // handrails either: without the ambient occlusion on it they glowed through there)
+    // A sphere-mapped pane or body mirrors the street round it: at night that is lit by the
+    // lamps, not by the sky the probe holds (dark then). The street's radiance under them
+    // (`lamp_ground`) is laid into the reflection where it points at the street and the
+    // walls: a bus's windows and paint under a street lamp show the lit street, the ones on
+    // an unlit road stay dark. (Not through the photo's structure: its bright rows are the
+    // day's sky, which the lamps do not light.)
+    if (LAMPS && (reflective_env || glass) && !traced) {
+        reflection = reflection + lamp_ground * round_share;
+    }
+    // (in the player's saloon: what its lamps' light meets on the way, see `cabin_visibility`)
+    var cabin_vis = 1.0;
+    // A clear pane has zero diffuse albedo and no cabin light-map contribution.
+    // Displays still need the cabin visibility even if their lamp code is zero.
+    let display_lightmap = material.params2.x > 0.5 && !terrain && material.emissive.w < -0.5 && material.emissive.w >= -1.5;
+    var cabin_light = vec3<f32>(0.0);
+    if (!glass) {
+        if (in_cab > 0.5 && camera.lamp_atlas.w > 0.5 && (in.params2.z > 0.0 || display_lightmap)) {
+            cabin_vis = cabin_visibility(in.world, n);
+        }
+        cabin_light = interior_lamps_area(in.world, n, in.params2.z) * cabin_vis;
+    }
+    let cabin = sf_lit.albedo * cabin_light * mix(1.0, ao, 0.85);
+    var rgb = (lit + lamps) * pre + cabin;
     if (material.params2.x > 0.5 && !terrain && !glass && in.params2.x > 0.0) {
         // [matl_lightmap]: laid onto the light with ADDSMOOTH in Omsi.exe (see the vanilla
         // shader), so it adds what the surface's own light leaves: little by day, fully at
@@ -1094,7 +1143,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             emit = emit + tex.rgb * lm * left * max(enh.exposure.z * 2.0, 0.6);
         }
     }
-    if (material.emissive.w < -1.5) {
+    if (!PANE && material.emissive.w < -1.5) {
         // an LED panel (see MaterialExtra::led): the lit dots - the alpha the `\S:n` script
         // texture carries, in the colour of the panel's own texture - are the panel's own
         // light, drawn as bright as the settings ask for (`Led glow`, 16 levels, 0 = off).
@@ -1109,22 +1158,22 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         let cab_dim = select(1.0 - outside, 0.0, material.emissive.w < -2.5);
         // (`material.glow.y`: the share of it the modeller gives the panel, `[led_glow_effect]`)
         emit = emit + tex.rgb * enh.led.x * material.glow.y * alpha * lm_gate * max(enh.exposure.z * 2.0, 0.8) * mix(1.0, display_dim(1.0), cab_dim);
-    } else if (material.emissive.w < -0.5) {
+    } else if (!PANE && material.emissive.w < -0.5) {
         // a display's text (see MaterialExtra::display)
         emit = emit + tex.rgb * 0.35 * max(enh.exposure.z * 2.0, 0.8) * display_dim(1.0);
     }
-    if (material.glow.x > 0.0) {
+    if (!PANE && material.glow.x > 0.0) {
         // [matl_glow] (see `matl_glow_light`): the material is its own light, drawn in HDR.
         // The classic picture does not know the keyword (`params2.x` is off, see
         // `add_material_extra`).
         emit = emit + matl_glow_light(buv, tex.rgb);
     }
-    if (material.emission.w > 0.5) {
+    if (!PANE && material.emission.w > 0.5) {
         // [matl_emissive] (see `emission_light`); the classic picture does not draw it
         emit = emit + emission_light(buv, tex.rgb, in.params2.x, pre);
     }
     rgb = rgb + emit;
-    if (enh.debug.x > 0.5) {
+    if (!PANE && enh.debug.x > 0.5) {
         // OMSI_DEBUG_ENHANCED: one term alone, as it lands on the screen
         let dm = i32(enh.debug.x);
         var dc = vec3<f32>(0.0);
@@ -1145,7 +1194,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             case 11: { dc = vec3<f32>(fract(dist / 10.0), dist / 1000.0, in.clip.z * 100.0); }
             case 12: { dc = vec3<f32>(mode * 0.5, f32(terrain), in.params2.w); }
             case 13: { dc = vec3<f32>(in_cab, ao, spec_occ); }
-            case 14: { dc = (ambient + direct) * pre; }
+            case 14: { dc = lit * pre; }
             case 15: { dc = lamps * pre; }
             case 16: { dc = emit; }
             case 17: { dc = vec3<f32>(rough, f0.g * 10.0, metal); }
@@ -1187,7 +1236,12 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         // forward - what lies behind goes soft, in the tone mapping (post.wgsl `misted`) -
         // and half is refracted and reflected every way, a milky veil lit by the street
         // through the glass and, the part the droplets send back, by the cabin
-        let fog = glass_condensation(in.world, n) * cover;
+        // (not on the instruments' glass, #4691: it faces into the cabin, inside the skin;
+        // the film is not worked out there at all)
+        var fog = 0.0;
+        if (!cabin_glass(in.world, base_normal)) {
+            fog = glass_condensation(in.world, n) * cover;
+        }
         glass_fog = fog;
         if (fog > 0.001) {
             // (of the widely scattered half, some 30 % goes back: a fully misted pane sends
@@ -1204,20 +1258,6 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         return vec4<f32>(c * aer.a + aer.rgb * pre, a2);
     }
     rgb = rgb + reflection * pre;
-    // The later screen-space pass replaces only this fraction of the sky reflection.
-    // A miss adds zero, so the existing sky, Fresnel and fog stay the fallback. Colour
-    // and coverage are resolved together, including terrain painting and glass over roads.
-    if (!glass && !reflective_env) {
-        // (a pool mirrors by its Fresnel term and its share of the road; so does the sheen of a wet
-        // road, at the Fresnel term of water a little under full - the lamps' and the cars'
-        // streaks down a wet street at night, which come from the light's own brightness and so
-        // need no more than that share - and still water as a whole)
-        let fresnel = 0.02 + 0.98 * pow(1.0 - clamp(nv, 0.0, 1.0), 5.0);
-        let pool = puddle * env_brdf(f0, rough, nv).g * select(wet_road, 1.0, pbr_reflects) * wet_share * aer.a;
-        let sheen = select(0.8 * smoothstep(0.55, 0.95, wet_road), 1.0, is_water) * fresnel * aer.a;
-        let weight = clamp(max(pool, sheen), 0.0, 1.0);
-        *puddle_weight = vec2<f32>(weight, weight * spec_occ);
-    }
     // water hides what lies under it as far as it reflects (Fresnel): see-through from
     // above, a mirror of the sky towards the horizon
     let a_out = select(alpha, clamp(alpha + (1.0 - alpha) * fr.g, alpha, 1.0), is_water);

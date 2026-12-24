@@ -9,6 +9,7 @@
 pub mod avatars;
 pub mod diagnostics;
 pub mod discord;
+pub mod heat;
 pub mod memory;
 pub mod presence;
 pub mod proxy;

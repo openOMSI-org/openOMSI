@@ -16,6 +16,7 @@ const OPTIONS = {
   'Custom fleet number': () => one('.page-drive input[placeholder="Custom"]'),
   'Number plate': () => field(/^Number plate$/),
   'Depot file': () => field(/^Depot file$/),
+  Setvars: () => field(/^vis_wimpel_invisible$/),
   'Free drive': () => labelled(/^Free drive$/),
   Line: () => one('.page-drive .line-row'),
   Tour: () => one('.page-drive .tour-row'),
@@ -489,13 +490,15 @@ async function mapPickerFavourites() {
     set({ maps: [a, b], favourites: [], choice: { ...S.choice, map: a.file, entry: 0, start_trip: null } });
     render(html`<${MapPicker} onClose=${() => closed++} />`, host);
     await settle();
-    const star = host.querySelectorAll('.tiles .tile-wrap')[1]?.querySelector('.tile-star');
+    const tileOf = (name) => [...host.querySelectorAll('.tiles .tile-wrap')].findIndex((w) => w.querySelector('.cap b')?.textContent.trim() === name);
+    const star = host.querySelectorAll('.tiles .tile-wrap')[tileOf('Test B')]?.querySelector('.tile-star');
     if (!star) issues.push('map picker: a map tile has no star');
     else {
       star.click();
       await settle();
       if (!S.favourites.includes(favKey(b.file))) issues.push('map picker: starring a map did not save it');
-      if (!host.querySelectorAll('.tiles .tile-wrap')[1]?.querySelector('.tile-star.on'))
+      if (tileOf('Test B') !== 0) issues.push('map picker: the starred map did not move first');
+      if (!host.querySelectorAll('.tiles .tile-wrap')[tileOf('Test B')]?.querySelector('.tile-star.on'))
         issues.push('map picker: the starred map is not marked on its tile');
     }
     const starred = [...host.querySelectorAll('.segmented button')].find((el) => el.textContent.trim() === 'Starred');
