@@ -432,9 +432,12 @@ fn put_tail(w: &mut BitWriter, pose: &Pose) {
     for r in more {
         put_part(w, pose, r);
     }
-    // later still: the walker down on a knee, and in the air
-    w.put(1, 1);
     if let Some(k) = pose.walker {
+        // (two bits kept for whether the bus may collide with other players', which openOMSI-org
+        // #5194 puts here: its games read the two and stop, and write nothing after them)
+        w.put(0, 2);
+        // later still: the walker down on a knee, and in the air
+        w.put(1, 1);
         w.put(k.crouch as u64, 1);
         let lift = if k.lift.is_finite() { k.lift } else { 0.0 };
         w.put((lift.clamp(0.0, 2.55) * 100.0).round() as u64, 8);
@@ -530,8 +533,8 @@ fn get_tail(r: &mut BitReader, p: &mut Pose) {
         .collect();
     let Some(more) = more else { return };
     p.rear.extend(more);
-    // (an older game's state ends here)
-    if r.get(1).unwrap_or(0) == 0 {
+    // (an older game's state ends here, or after the two bits kept)
+    if r.get(2).is_none() || r.get(1).unwrap_or(0) == 0 {
         return;
     }
     if let Some(w) = p.walker.as_mut() {
@@ -826,6 +829,38 @@ mod tests {
         let (_, _, old) = decode_state(&data[..data.len() - 2], 3).unwrap();
         let w = old.walker.unwrap();
         assert!(!w.crouch && w.lift == 0.0 && (w.z - 3.0).abs() < 0.01);
+    }
+
+    /// openOMSI-org #5194 ends the state with two bits of its own: whichever of the two games
+    /// reads the other's takes nothing for what it is not.
+    #[test]
+    fn the_two_bits_kept_say_nothing_of_the_knee() {
+        let mut p = bus();
+        p.walker = Some(Walker {
+            crouch: true,
+            lift: 0.62,
+            ..Default::default()
+        });
+        let mut w = BitWriter::with_header(&[]);
+        put_tail(&mut w, &p);
+        let before = w.buf.len() * 8 + w.n as usize - 12;
+        let data = w.finish();
+        for said in [0b01, 0b11] {
+            let (mut r, mut w) = (BitReader::new(&data), BitWriter::with_header(&[]));
+            for _ in 0..before {
+                w.put(r.get(1).unwrap(), 1);
+            }
+            assert_eq!(r.get(2), Some(0), "theirs reads no collisions from us");
+            w.put(said, 2);
+            p.walker = Some(Walker::default());
+            get_tail(&mut BitReader::new(&w.finish()), &mut p);
+            let k = p.walker.unwrap();
+            assert_eq!((k.crouch, k.lift), (false, 0.0), "{said:02b}");
+        }
+        p.walker = Some(Walker::default());
+        get_tail(&mut BitReader::new(&data), &mut p);
+        let k = p.walker.unwrap();
+        assert!(k.crouch && (k.lift - 0.62).abs() < 0.006);
     }
 
     /// The NF6D: its eleven coupled parts all reach the others' games (the first three were
