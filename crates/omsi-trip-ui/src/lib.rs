@@ -9,6 +9,7 @@ use omsi_career::score::{Grade, Part, Score};
 use omsi_settings_ui::menu::{rail_button, session_button};
 use omsi_ui::kit::{Ui, id_of};
 use omsi_ui::paint::Align;
+use omsi_ui::text::Fonts;
 use omsi_ui::theme::{RAIL_W, corner, th};
 use omsi_ui::{Color, Rect, Weight, tr};
 
@@ -88,9 +89,14 @@ fn status_ink(status: &str) -> Color {
 }
 
 /// A name or a time as it is, not looked up in the translations, cut to fit `r`.
+/// `text` cut to `w`, None when it fits: a box as wide as its text may come out a rounding
+/// error narrower.
+fn shortened(fonts: &Fonts, text: &str, px: f32, weight: Weight, w: f32) -> Option<String> {
+    (fonts.width_as_is(text, px, weight) > w + 0.5).then(|| fonts.fit(text, px, weight, w))
+}
+
 fn plain(ui: &mut Ui, text: &str, r: Rect, px: f32, weight: Weight, c: Color, align: Align) {
-    let cut =
-        (ui.fonts.width_as_is(text, px, weight) > r.w).then(|| ui.fonts.fit(text, px, weight, r.w));
+    let cut = shortened(&ui.fonts, text, px, weight, r.w);
     let base = r.center().y + ui.fonts.cap_height(px, weight) * 0.5;
     let x = match align {
         Align::Left => r.x,
@@ -160,7 +166,7 @@ pub fn draw(ui: &mut Ui, rep: &mut TripReport, insets: [f32; 4]) -> Option<Ask> 
         (screen.h - t - b).max(0.0),
     );
     let phone = omsi_settings_ui::phone(ui.size, ui.input.touch);
-    let mut ask = None;
+    let ask;
     let page = if room.w >= 500.0 && room.w > room.h * 1.1 {
         let w = if phone { 198.0 } else { RAIL_W };
         ask = rail(ui, rep, room, w, (up - 1.0) * (l + w), phone);

@@ -363,3 +363,15 @@ fn picture(
         image::Rgba([data[at], data[at + 1], data[at + 2], 255])
     })
 }
+
+#[test]
+fn a_box_as_wide_as_its_text_does_not_cut_it() {
+    let fonts = Fonts::new();
+    for line in ["5", "76", "92E", "Schienenersatz"] {
+        let wide = fonts.width_as_is(line, 13.5, Weight::Bold);
+        let at = 269.4 + 14.0;
+        let w = (at + wide) - at - 0.001;
+        assert_eq!(shortened(&fonts, line, 13.5, Weight::Bold, w), None);
+    }
+    assert!(shortened(&fonts, "Schienenersatz", 13.5, Weight::Bold, 40.0).is_some());
+}
