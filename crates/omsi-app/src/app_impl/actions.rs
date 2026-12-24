@@ -246,18 +246,7 @@ impl App {
             "cruise_control" => self.toggle_cruise(),
             "autopilot" => self.toggle_autopilot(),
             "clean_screen" => self.toggle_clean_screen(),
-            "get_up" => {
-                if self
-                    .session
-                    .on_foot
-                    .as_ref()
-                    .is_some_and(|f| f.inside.is_some())
-                {
-                    self.step_out();
-                } else if self.session.on_foot.is_none() && self.player.is_some() {
-                    self.get_up();
-                }
-            }
+            "get_up" => self.get_up_or_out(),
             "photo_mode" => self.enter_photo(),
             "quicksave" => self.quick_save(),
             "view_set_ego" => {
@@ -546,6 +535,16 @@ impl App {
         if !self.input.headlight_flash_active {
             self.game_action_pressed("headlight_flash", true);
             self.game_action_pressed("headlight_flash", false);
+        }
+    }
+
+    /// From the seat into the bus, from the bus onto the street.
+    fn get_up_or_out(&mut self) {
+        let foot = self.session.on_foot.as_ref();
+        if foot.is_some_and(|f| f.inside.is_some()) {
+            self.step_out();
+        } else if foot.is_none() && self.player.is_some() {
+            self.get_up();
         }
     }
 

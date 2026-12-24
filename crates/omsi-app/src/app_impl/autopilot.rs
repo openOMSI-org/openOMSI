@@ -79,14 +79,14 @@ impl App {
         let (Some(d), Some(sch), Some(t), Some(w)) = (
             self.session.duty.as_ref(),
             self.session.schedule.as_ref(),
-            self.session.traffic.as_ref(),
+            self.session.traffic.as_mut(),
             self.world.as_ref(),
         ) else {
             return Err("The autopilot needs a timetable trip");
         };
         let route_of = (d.trip_index, t.lanes_generation);
         if a.route_of != route_of {
-            a.pilot.set_route(sch.trip_route(w, t, &d.trip().name).0);
+            a.pilot.set_route(sch.trip_way(w, t, &d.trip().name));
             a.route_of = route_of;
         }
         let Some(bus) = bus_now(p, t.player.as_ref(), doors_open) else {

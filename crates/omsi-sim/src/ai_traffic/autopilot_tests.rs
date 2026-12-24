@@ -84,8 +84,15 @@ fn it_keeps_to_its_lane_round_a_bend() {
     let mut b = bus_at(20.0);
     let mut a = Autopilot::new(vec![0, 1, 2]);
     let mut fastest = 0.0f32;
-    for _ in 0..(90.0 / DT) as usize {
-        let d = a.step(&t, &b, None, DT).expect("it is on its way");
+    let mut over = None;
+    for _ in 0..(150.0 / DT) as usize {
+        let d = match a.step(&t, &b, None, DT) {
+            Ok(d) => d,
+            Err(o) => {
+                over = Some(o);
+                break;
+            }
+        };
         drive(&mut b, &d);
         fastest = fastest.max(b.speed);
         let off = (0..3)
@@ -96,7 +103,8 @@ fn it_keeps_to_its_lane_round_a_bend() {
     }
     assert!(fastest > 8.0, "never faster than {fastest} m/s");
     assert!(b.position.x > 60.0, "it only got to {:?}", b.position);
-    // the lanes end: it stops there
+    // the lanes end: it stops there, and hands the bus back when no more come
+    assert_eq!(over, Some(Over::Lost));
     assert!(b.speed < 0.3 && b.position.x < 325.0, "{b:?}");
 }
 
@@ -184,6 +192,43 @@ fn it_stops_behind_a_standing_car_and_for_somebody_on_the_road() {
             (175.0..198.5).contains(&front),
             "person {person}: it stands at {front:.1} m"
         );
+    }
+}
+
+#[test]
+fn it_changes_lanes_where_its_way_does_and_not_into_a_car() {
+    let f = Fixture::new();
+    for beside in [false, true] {
+        let lanes = vec![
+            road(0.0, 0.0, 0.0, 300.0, 0.0),
+            road(3.5, 0.0, 0.0, 300.0, 0.0),
+            road(3.5, 300.0, 0.0, 300.0, 0.0),
+        ];
+        let mut t = traffic(&f, net_of(lanes, &[]));
+        if beside {
+            add_car(&mut t, &f, 1, 20.0, 0xa1, Some(0.0));
+        }
+        let mut b = bus_at(20.0);
+        let mut a = Autopilot::new(vec![0, 1, 2]);
+        let (mut told, mut aside) = (0, 0.0f64);
+        for _ in 0..(50.0 / DT) as usize {
+            let d = a.step(&t, &b, None, DT).expect("it is on its way");
+            told = told.max(d.indicator);
+            let was = b.position.x;
+            drive(&mut b, &d);
+            aside = aside.max((b.position.x - was).abs() / DT as f64);
+            if beside && b.position.y < 28.0 {
+                assert!(b.position.x < 0.6, "into the car: {:?}", b.position);
+            }
+        }
+        assert!(
+            (b.position.x - 3.5).abs() < 0.5,
+            "{beside}: {:?}",
+            b.position
+        );
+        assert!(b.position.y > 320.0, "{beside}: {:?}", b.position);
+        assert_eq!(told, 2, "it shows where it goes");
+        assert!(aside < 2.5, "{aside:.1} m/s to the side");
     }
 }
 
