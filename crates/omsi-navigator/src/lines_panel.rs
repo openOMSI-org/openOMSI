@@ -431,7 +431,7 @@ impl Navigator {
     /// heading and line of each); returns how many each ticked line has on the road now.
     pub(super) fn ring_ticked_lines(
         &self,
-        transit: &[(DVec3, f64, Option<String>)],
+        transit: &[(DVec3, f64, Option<String>, bool)],
         anchor: DVec2,
         dots: &mut Painter,
     ) -> HashMap<usize, usize> {
@@ -445,7 +445,7 @@ impl Navigator {
                 }
             }
         }
-        for (at, _heading, line) in transit {
+        for (at, _heading, line, _) in transit {
             if let Some(&(idx, c)) = line.as_deref().and_then(|l| ticked.get(l.trim())) {
                 *on_line.entry(idx).or_insert(0) += 1;
                 dots.world_disc(rel(*at), 9.0, 11.0, c.alpha(0.30));
