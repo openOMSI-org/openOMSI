@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>openOMSI Server</title>
+<style>
+:root {
+  --primary: #f47f30; --primary-dark: #d9661a; --ok: #2ea043; --danger: #e5534b;
+  --background: #0d0f12; --surface: #16191e; --surface-2: #1d2128; --on-surface: #e8eaee;
+  --secondary-text: #9aa1ab; --outline: rgba(255, 255, 255, .14); --card-border: rgba(255, 255, 255, .08);
+  --radius: 12px; --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  --title: "Barlow Condensed", "Arial Narrow", Inter, system-ui, sans-serif;
+}
+@media (prefers-color-scheme: light) {
+  :root { --background: #f4f5f7; --surface: #fff; --surface-2: #f0f1f4; --on-surface: #16181c;
+    --secondary-text: #5b616b; --outline: rgba(16, 18, 24, .2); --card-border: rgba(16, 18, 24, .1); }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.45 Inter, system-ui, sans-serif; background: var(--background); color: var(--on-surface); }
+.top { display: flex; align-items: center; gap: 14px; padding: 14px 28px; border-bottom: 1px solid var(--card-border); }
+.brand { font: 800 24px/1 var(--title); letter-spacing: .02em; }
+.brand b { color: var(--primary); }
+.top .sub { color: var(--secondary-text); padding-left: 14px; border-left: 1px solid var(--card-border); }
+main { max-width: 1120px; margin: 0 auto; padding: 26px 22px 48px; display: flex; flex-direction: column; gap: 18px; }
+.head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+h1 { margin: 0; font: 800 34px/1.1 var(--title); }
+.meta { color: var(--secondary-text); margin-top: 4px; }
+.right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid var(--outline);
+  border-radius: 8px; font-weight: 600; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--secondary-text); }
+.dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+.dot.wait { background: var(--primary); }
+.card { background: var(--surface); border: 1px solid var(--card-border); border-radius: var(--radius); padding: 18px 20px; }
+.card h2 { margin: 0 0 12px; font: 700 17px/1.2 Inter, system-ui, sans-serif; padding-bottom: 10px;
+  border-bottom: 1px solid var(--card-border); }
+.stats { display: grid; grid-template-columns: 2fr 1fr 1fr 2fr; padding: 0; }
+.stats div { padding: 14px 18px; border-left: 1px solid var(--card-border); min-width: 0; }
+.stats div:first-child { border-left: 0; }
+.stats small { display: block; color: var(--secondary-text); font-size: 13px; }
+.stats strong { display: block; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cols { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 18px; align-items: start; }
+@media (max-width: 760px) { .cols, .stats { grid-template-columns: 1fr 1fr; } .cols { grid-template-columns: 1fr; } }
+.ctl { padding: 10px 0; border-bottom: 1px solid var(--card-border); }
+.ctl:last-child { border-bottom: 0; }
+.ctl label, .field label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+.row { display: flex; gap: 8px; }
+input, select { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--outline);
+  background: var(--surface-2); color: var(--on-surface); font: inherit; }
+input[type=checkbox] { flex: none; width: auto; accent-color: var(--primary); }
+button { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--outline); background: var(--surface-2);
+  color: var(--on-surface); font: 600 14px/1 Inter, system-ui, sans-serif; cursor: pointer; }
+button.go { background: var(--primary); border-color: var(--primary); color: #111; }
+button.go:hover { background: var(--primary-dark); }
+button.small { padding: 5px 9px; font-size: 13px; }
+button.danger { border-color: var(--danger); color: var(--danger); }
+.acts { white-space: nowrap; text-align: right; }
+.acts button + button { margin-left: 6px; }
+.ask { position: fixed; inset: 0; background: rgba(0, 0, 0, .55); display: flex; align-items: center; justify-content: center; }
+.ask[hidden] { display: none; }
+.ask .card { width: min(420px, 92vw); display: flex; flex-direction: column; gap: 12px; }
+.ask .row { justify-content: flex-end; }
+h3 { margin: 16px 0 6px; font: 700 14px/1.2 Inter, system-ui, sans-serif; color: var(--secondary-text); }
+button:disabled { opacity: .45; cursor: default; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; color: var(--secondary-text); font-weight: 600; padding: 4px 8px 6px 0; }
+td { padding: 6px 8px 6px 0; border-top: 1px solid var(--card-border); }
+.muted { color: var(--secondary-text); }
+.note { color: var(--primary); min-height: 1.2em; }
+.bad { color: var(--danger); }
+details summary { cursor: pointer; font: 700 17px/1.2 Inter, system-ui, sans-serif; }
+.form { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px 16px; margin-top: 14px; }
+.check { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+.loghead { display: flex; align-items: center; justify-content: space-between; }
+.loghead h2 { border: 0; margin: 0; padding: 0; }
+pre { margin: 10px 0 0; height: 300px; overflow: auto; padding: 10px 12px; background: var(--background);
+  border: 1px solid var(--card-border); border-radius: 8px; font: 12.5px/1.5 var(--mono); white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div class="top"><span class="brand">open<b>OMSI</b></span><span class="sub" data-t="dedicated">Dedicated server</span></div>
+<main>
+  <div class="head">
+    <div>
+      <h1 id="title">openOMSI server</h1>
+      <div class="meta" id="meta"></div>
+    </div>
+    <div class="right">
+      <span class="pill"><span id="dot" class="dot"></span><span id="state">-</span></span>
+      <button id="start" class="go" data-t="start">Start</button>
+      <button id="restart" data-t="restart">Restart</button>
+      <button id="stop" data-t="stop">Stop</button>
+    </div>
+  </div>
+  <div class="note" id="note"></div>
+  <div class="card stats">
+    <div><small data-t="map">Map</small><strong id="s-map">-</strong></div>
+    <div><small data-t="players">Players</small><strong id="s-players">-</strong></div>
+    <div><small data-t="time">Session time</small><strong id="s-time">-</strong></div>
+    <div><small data-t="weather">Weather</small><strong id="s-weather">-</strong></div>
+  </div>
+  <div class="cols">
+    <section class="card">
+      <h2 data-t="controls">Server controls</h2>
+      <div class="ctl">
+        <label for="w-sel" data-t="weatherPreset">Weather</label>
+        <div class="row"><select id="w-sel"></select><button id="w-apply" class="go" data-t="apply">Apply</button></div>
+      </div>
+      <div class="ctl">
+        <label for="t-in" data-t="setTime">Set session time</label>
+        <div class="row"><input id="t-in" type="time"><button id="t-set" class="go" data-t="setTimeBtn">Set time</button></div>
+      </div>
+      <div class="ctl">
+        <label for="say-in" data-t="sayAll">Message to every player</label>
+        <div class="row"><input id="say-in" maxlength="200"><button id="say" class="go" data-t="send">Send</button></div>
+      </div>
+      <div class="ctl muted" id="ctl-note"></div>
+    </section>
+    <section class="card">
+      <h2 data-t="connected">Connected players</h2>
+      <div id="players"></div>
+      <div id="bans-box" hidden><h3 data-t="bans">Banned</h3><div id="bans"></div></div>
+    </section>
+  </div>
+  <section class="card">
+    <details id="cfg">
+      <summary data-t="settings">Settings</summary>
+      <div class="form">
+        <div class="field" style="grid-column: 1 / -1"><label for="root" data-t="root">OMSI 2 folder</label>
+          <div class="row"><input id="root"></div><div id="root-check" class="muted"></div></div>
+        <div class="field"><label for="cfg-name" data-t="name">Name</label><div class="row"><input id="cfg-name"></div></div>
+        <div class="field"><label for="cfg-map" data-t="map">Map</label><div class="row"><select id="cfg-map"></select></div></div>
+        <div class="field"><label for="cfg-motd" data-t="motd">Message of the day</label><div class="row"><input id="cfg-motd"></div></div>
+        <div class="field"><label for="cfg-max_players" data-t="maxPlayers">Players at most</label><div class="row"><input id="cfg-max_players" type="number" min="1"></div></div>
+        <div class="field"><label for="cfg-port" data-t="port">UDP port</label><div class="row"><input id="cfg-port" type="number" min="1"></div></div>
+        <div class="field"><label for="cfg-web_port" data-t="webPort">Web port</label><div class="row"><input id="cfg-web_port" type="number" min="1"></div></div>
+        <div class="field"><label for="cfg-traffic" data-t="traffic">AI traffic</label><div class="row"><input id="cfg-traffic" type="number" min="0"></div></div>
+        <div class="field"><label for="cfg-admin_password" data-t="password">Admin password (12 characters or more; empty keeps it)</label>
+          <div class="row"><input id="cfg-admin_password" type="password" autocomplete="new-password"></div><div id="pw-state" class="muted"></div></div>
+        <label class="check"><input id="cfg-timetable" type="checkbox"><span data-t="timetable">Timetable buses</span></label>
+        <label class="check"><input id="cfg-passengers" type="checkbox"><span data-t="passengers">Passengers</span></label>
+        <label class="check"><input id="cfg-tunnel" type="checkbox"><span data-t="tunnel">Tunnel over the internet</span></label>
+        <label class="check"><input id="auto" type="checkbox"><span data-t="auto">Start again after a crash</span></label>
+      </div>
+      <div class="row" style="margin-top: 14px; align-items: center"><button id="save" class="go" data-t="save">Save</button><span id="saved" class="muted"></span></div>
+    </details>
+  </section>
+  <section class="card">
+    <div class="loghead"><h2 data-t="log">Server log</h2>
+      <label class="check"><input id="follow" type="checkbox" checked><span data-t="follow">Follow latest</span></label></div>
+    <pre id="log"></pre>
+  </section>
+</main>
+<div class="ask" id="ask" hidden>
+  <div class="card">
+    <strong id="ask-text"></strong>
+    <div id="ask-why"><label class="muted" for="ask-reason" data-t="reason">Reason (optional), shown to the player</label>
+      <div class="row"><input id="ask-reason" maxlength="200"></div></div>
+    <div class="row"><button id="ask-no" data-t="cancel">Cancel</button><button id="ask-yes" class="go"></button></div>
+  </div>
+</div>
+<script>
+const TOKEN = "__TOKEN__";
+const PT = {
+  dedicated: "Servidor dedicado", start: "Iniciar", restart: "Reiniciar", stop: "Parar", map: "Mapa", players: "Jogadores",
+  time: "Hora da sessão", weather: "Clima", controls: "Controles", weatherPreset: "Clima", apply: "Aplicar",
+  setTime: "Mudar a hora da sessão", setTimeBtn: "Mudar", connected: "Jogadores conectados", settings: "Configuração",
+  root: "Pasta do OMSI 2", name: "Nome", motd: "Mensagem do dia", maxPlayers: "Jogadores no máximo", port: "Porta UDP",
+  webPort: "Porta web", traffic: "Tráfego IA", password: "Senha de admin (12 caracteres ou mais; vazio mantém)",
+  timetable: "Ônibus de horário", passengers: "Passageiros", tunnel: "Túnel pela internet", auto: "Iniciar de novo se cair",
+  save: "Salvar", log: "Log do servidor", follow: "Seguir o mais novo", running: "Rodando", stopped: "Parado",
+  waiting: "Reiniciando em", open: "Aberto pra jogadores", closed: "Fechado", noPlayers: "Nenhum jogador conectado.",
+  offline: "Inicie o servidor pra controlar o clima e a hora.", vehicle: "Ônibus", line: "Linha", online: "Online",
+  rootOk: "Pasta do OMSI 2 encontrada.", rootBad: "Não é um OMSI 2 original completo. Falta:", pwSet: "Senha definida.",
+  pwUnset: "Sem senha: o painel não controla o servidor.", saved: "Salvo.", savedRestart: "Salvo. Reinicie o servidor pra valer.",
+  noCfg: "O server.cfg ainda não existe: ele é criado ao salvar ou ao iniciar.", sent: "Enviado.",
+  sayAll: "Mensagem pra todos os jogadores", send: "Enviar", kick: "Expulsar", ban: "Banir", unban: "Desbanir",
+  bans: "Banidos", reason: "Motivo (opcional), que o jogador vê", cancel: "Cancelar", kickAsk: "Expulsar {name}?", banAsk: "Banir {name}?",
+  unbanAsk: "Desbanir {name}?"
+};
+const pt = (navigator.language || "").toLowerCase().startsWith("pt");
+const T = (k, en) => (pt && PT[k]) || en;
+if (pt) document.documentElement.lang = "pt-BR";
+document.querySelectorAll("[data-t]").forEach(e => { e.textContent = T(e.dataset.t, e.textContent); });
+const $ = id => document.getElementById(id);
+const mapName = m => (m || "").replace(/^maps\//i, "").replace(/\/global\.cfg$/i, "");
+const weatherName = w => (w || "").replace(/^Weather\//i, "").replace(/\.owt$/i, "");
+async function api(path, body) {
+  const r = await fetch(path, { method: body === undefined ? "GET" : "POST",
+    headers: { "X-Token": TOKEN, "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const v = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(v.error || r.statusText);
+  return v;
+}
+function note(text) { $("note").textContent = text || ""; }
+function dur(s) { if (s == null) return "-"; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${m} min` : `${m} min`; }
+function cell(text) { const td = document.createElement("td"); td.textContent = text; return td; }
+let filled = false, cfg = {};
+function fill(v) {
+  const s = v.status, st = v.settings, c = v.server_cfg;
+  cfg = c;
+  $("dot").className = "dot" + (s.running ? " on" : s.restarting_in_s != null ? " wait" : "");
+  $("state").textContent = s.running ? T("running", "Running")
+    : s.restarting_in_s != null ? `${T("waiting", "Restarting in")} ${s.restarting_in_s} s` : T("stopped", "Stopped");
+  $("start").disabled = s.running || s.wanted || !st.root_ok;
+  $("stop").disabled = !s.running && !s.wanted;
+  $("restart").disabled = !s.running;
+  $("title").textContent = c.name || "openOMSI server";
+  $("meta").textContent = [`Build ${v.version}`, `UDP ${c.port || 27015}`,
+    s.running ? T("open", "Open to players") : T("closed", "Closed")].join(" · ");
+  if (!s.running) $("s-map").textContent = mapName(c.map) || "-";
+  note(s.note || (!v.server_cfg_exists ? T("noCfg", "server.cfg does not exist yet: it is written when you save or start.") : ""));
+  $("root-check").textContent = st.root_ok ? T("rootOk", "OMSI 2 folder found.")
+    : T("rootBad", "Not a complete original OMSI 2. Missing:") + " " + st.root_missing.join(", ");
+  $("root-check").className = st.root_ok ? "muted" : "bad";
+  $("pw-state").textContent = c.admin_password_set ? T("pwSet", "Password set.") : T("pwUnset", "No password: the panel cannot control the server.");
+  const log = $("log");
+  log.textContent = v.lines.join("\n");
+  if ($("follow").checked) log.scrollTop = log.scrollHeight;
+  if (filled) return;
+  filled = true;
+  if (!st.root_ok) $("cfg").open = true;
+  $("root").value = st.root; $("auto").checked = st.restart;
+  const sel = $("cfg-map");
+  sel.innerHTML = "";
+  const maps = v.maps.slice();
+  if (c.map && !maps.includes(c.map)) maps.unshift(c.map);
+  for (const m of maps) { const o = document.createElement("option"); o.value = m; o.textContent = mapName(m); sel.append(o); }
+  sel.value = c.map || "";
+  for (const k of ["name", "motd", "max_players", "port", "web_port", "traffic"]) $("cfg-" + k).value = c[k] ?? "";
+  for (const k of ["timetable", "passengers", "tunnel"]) $("cfg-" + k).checked = c[k] == null ? true : !["0", "false", "no", "off"].includes(String(c[k]).toLowerCase());
+}
+function fillLive(v) {
+  const on = v.running && !v.error && v.server;
+  for (const id of ["w-sel", "w-apply", "t-in", "t-set", "say-in", "say"]) $(id).disabled = !on;
+  fillBans(on ? v.bans || [] : []);
+  $("ctl-note").textContent = !v.running ? T("offline", "Start the server to change its weather and time.") : (v.error || "");
+  const list = $("players");
+  list.innerHTML = "";
+  if (!on) {
+    $("s-players").textContent = `0 / ${cfg.max_players || "-"}`;
+    $("s-time").textContent = $("s-weather").textContent = "-";
+    return;
+  }
+  const srv = v.server, players = v.players || [];
+  $("s-map").textContent = mapName(srv.map) || mapName(cfg.map) || "-";
+  $("s-players").textContent = `${srv.players} / ${srv.max_players}`;
+  $("s-time").textContent = srv.time || "-";
+  $("s-weather").textContent = srv.metar ? `METAR ${srv.metar}` : weatherName(srv.weather) || "-";
+  if (!players.length) {
+    const p = document.createElement("p"); p.className = "muted"; p.textContent = T("noPlayers", "No players connected.");
+    list.append(p);
+    return;
+  }
+  const t = document.createElement("table"), head = document.createElement("tr");
+  for (const h of [T("players", "Player"), T("vehicle", "Bus"), T("line", "Line"), T("online", "Online"), ""]) {
+    const th = document.createElement("th"); th.textContent = h; head.append(th);
+  }
+  t.append(head);
+  for (const p of players) {
+    const tr = document.createElement("tr"), acts = document.createElement("td");
+    acts.className = "acts";
+    const target = { id: p.id, conn: p.conn };
+    acts.append(button(T("kick", "Kick"), "small", () => moderate("kick", T("kickAsk", "Kick {name}?"), p.name, target)),
+      button(T("ban", "Ban"), "small danger", () => moderate("ban", T("banAsk", "Ban {name}?"), p.name, target)));
+    tr.append(cell(p.name), cell(p.vehicle || "-"), cell([p.line, p.tour].filter(Boolean).join(" / ") || "-"), cell(dur(p.online_secs)), acts);
+    t.append(tr);
+  }
+  list.append(t);
+}
+function button(text, cls, onclick) {
+  const b = document.createElement("button"); b.className = cls; b.textContent = text; b.onclick = onclick; return b;
+}
+function fillBans(bans) {
+  $("bans-box").hidden = !bans.length;
+  const box = $("bans");
+  box.innerHTML = "";
+  if (!bans.length) return;
+  const t = document.createElement("table");
+  for (const b of bans) {
+    const tr = document.createElement("tr"), acts = document.createElement("td");
+    acts.className = "acts";
+    acts.append(button(T("unban", "Unban"), "small", async () => {
+      if (await ask(T("unbanAsk", "Unban {name}?").replace("{name}", b.name), T("unban", "Unban"), false) !== null) {
+        op({ op: "unban", id: b.id });
+      }
+    }));
+    tr.append(cell(b.name), cell(b.reason || "-"), acts);
+    t.append(tr);
+  }
+  box.append(t);
+}
+// A question on the page itself (the app's window shows no browser dialogs): the reason
+// typed, or "" without one; null when cancelled.
+function ask(text, yes, why) {
+  $("ask-text").textContent = text;
+  $("ask-yes").textContent = yes;
+  $("ask-why").hidden = !why;
+  $("ask-reason").value = "";
+  $("ask").hidden = false;
+  return new Promise(done => {
+    const end = v => { $("ask").hidden = true; done(v); };
+    $("ask-yes").onclick = () => end($("ask-reason").value.trim());
+    $("ask-no").onclick = () => end(null);
+  });
+}
+// (a kick or a ban asks first, and for its reason, which the player is shown)
+async function moderate(verb, question, name, target) {
+  const reason = await ask(question.replace("{name}", name), T(verb, verb === "kick" ? "Kick" : "Ban"), true);
+  if (reason !== null) op({ op: verb, target, reason });
+}
+async function refresh() { try { fill(await api("/api/state")); } catch (e) { note(e.message); } }
+async function refreshLive() { try { fillLive(await api("/api/live")); } catch (e) { $("ctl-note").textContent = e.message; } }
+async function act(path, body) { try { await api(path, body); note(""); await refresh(); } catch (e) { note(e.message); } }
+async function op(body) {
+  try { await api("/api/op", body); $("ctl-note").textContent = T("sent", "Sent."); setTimeout(refreshLive, 800); }
+  catch (e) { $("ctl-note").textContent = e.message; }
+}
+$("start").onclick = () => act("/api/start", {});
+$("stop").onclick = () => act("/api/stop", {});
+$("restart").onclick = () => act("/api/restart", {});
+$("w-apply").onclick = () => { if ($("w-sel").value) op({ op: "weather", file: $("w-sel").value }); };
+$("say").onclick = () => {
+  const text = $("say-in").value.trim();
+  if (text) { op({ op: "say", text }); $("say-in").value = ""; }
+};
+$("t-set").onclick = () => {
+  const m = /^(\d\d):(\d\d)$/.exec($("t-in").value);
+  if (m) op({ op: "clock", seconds: +m[1] * 3600 + +m[2] * 60 });
+};
+$("save").onclick = async () => {
+  const b = {};
+  for (const k of ["name", "motd", "max_players", "port", "web_port", "traffic"]) b[k] = $("cfg-" + k).value;
+  b.map = $("cfg-map").value;
+  for (const k of ["timetable", "passengers", "tunnel"]) b[k] = $("cfg-" + k).checked;
+  const pw = $("cfg-admin_password").value;
+  if (pw) b.admin_password = pw;
+  try {
+    await api("/api/settings", { root: $("root").value, restart: $("auto").checked });
+    const r = await api("/api/server-cfg", b);
+    $("cfg-admin_password").value = "";
+    $("saved").textContent = r.restart_needed ? T("savedRestart", "Saved. Restart the server for it to apply.") : T("saved", "Saved.");
+    note(""); filled = false; await refresh();
+  } catch (e) { note(e.message); }
+};
+api("/api/weathers").then(v => {
+  for (const w of v.weathers) { const o = document.createElement("option"); o.value = w; o.textContent = weatherName(w); $("w-sel").append(o); }
+}).catch(() => {});
+refresh(); refreshLive();
+setInterval(refresh, 1500);
+setInterval(refreshLive, 3000);
+</script>
+</body>
+</html>

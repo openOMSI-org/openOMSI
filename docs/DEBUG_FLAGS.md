@@ -178,7 +178,9 @@ LAN play and the services the game talks to. See [Playing together](MULTIPLAYER.
 | `OMSI_LAN_IP` | `a.b.c.d[,e.f.g.h]` | LAN addresses to offer first, when the detection gets them wrong. |
 | `OMSI_LAN_JOIN_TIMEOUT` | seconds; default: built-in | How long to wait when joining a LAN game. |
 | `OMSI_MOD_UPLOAD_KIB_PER_SEC` | KiB/s; default `10240`; `0` disables the limit | Aggregate encrypted mod-upload rate shared by all workers. Positive values are clamped to `64`–`1048576`; invalid values use the default. Read when the first mod frame is sent; restart to change it. Gameplay UDP uses a separate transport. |
+| `OMSI_NET_STATS` | seconds | A game hosting a session, or the dedicated server: log every this many seconds what it sent and received, by kind of message (the ten largest each way, KB/s and datagrams/s). The measure for the relay (see [the dedicated server](DEDICATED-SERVER.md)). |
 | `OMSI_NO_BRIDGE` | flag | LAN: leave the internet alone - no rendezvous bridge, no tunnel (tests, LAN parties). |
+| `OMSI_NO_STATE_BATCH` | flag | LAN: the game asks the host for one datagram per state, as before the batches (A/B). |
 | `OMSI_NO_TUNNEL` | flag | LAN: no tunnel. |
 | `OMSI_CLOUDFLARED` | path | The `cloudflared` program for the LAN tunnel. Searched after the game's folder and before the `PATH`. |
 | `OMSI_NO_LAN_MODS` | flag | LAN: do not exchange mods. |

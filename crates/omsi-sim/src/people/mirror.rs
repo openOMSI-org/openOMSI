@@ -4,6 +4,16 @@
 
 use super::*;
 
+/// A waiting person a dedicated server handed to a player's bus and keeps until that game
+/// says they boarded (or gives them back): the person as they were, so a cancelled boarding
+/// puts the same person back at their stop - same id, same figure, same trip.
+pub struct HandedPerson {
+    pub owner: u32,
+    pub person: Person,
+    pub stop: Option<i64>,
+    pub spot: Option<usize>,
+}
+
 /// Where one of the host's people is this frame, as a client draws them.
 #[derive(Debug, Clone, Copy)]
 pub struct MirrorPose {
@@ -121,6 +131,18 @@ impl PeopleSim {
         self.anchors().all(|c| (p - c).length() > r)
     }
 
+    /// The density people are placed by: the hour's, and on a dedicated server (whose people
+    /// are all around the players) times its `lan_population_boost`. A game's own is never
+    /// raised.
+    pub fn focused_density(&self) -> f32 {
+        let boost = if self.players_only {
+            self.lan_population_boost.clamp(1.0, 3.0)
+        } else {
+            1.0
+        };
+        (self.density.max(0.0) * boost).clamp(0.0, 3.0)
+    }
+
     /// The stops and pavements around the other players of a LAN session (host).
     pub fn populate_lan_centers(&mut self, world: &dyn World, net: &Network) {
         if self.lan_centers.is_empty() {
@@ -142,9 +164,24 @@ impl PeopleSim {
     /// a stop, or aboard a timetable bus - not the riders of our own bus, which the others
     /// see from outside only.
     pub fn lan_people(&self, near: DVec3, radius: f64) -> Vec<LanPerson> {
+        self.lan_people_selected(near, radius, 0..self.people.len())
+    }
+
+    /// `lan_people` among the people at `indices` only (a server's spatial index found them
+    /// near): the same distance check and the same order.
+    pub fn lan_people_subset(&self, near: DVec3, radius: f64, indices: &[usize]) -> Vec<LanPerson> {
+        self.lan_people_selected(near, radius, indices.iter().copied())
+    }
+
+    fn lan_people_selected(
+        &self,
+        near: DVec3,
+        radius: f64,
+        indices: impl Iterator<Item = usize>,
+    ) -> Vec<LanPerson> {
         let r2 = radius * radius;
-        self.people
-            .iter()
+        indices
+            .filter_map(|i| self.people.get(i))
             .filter(|p| p.puppet.is_none() && !p.remote)
             .filter(|p| (p.position - near).length_squared() < r2)
             .filter_map(|p| {
@@ -190,6 +227,17 @@ impl PeopleSim {
     /// world (they are the client's now); returns them. Somebody who has meanwhile walked
     /// up to another bus stays ours.
     pub fn hand_over(&mut self, player: u32, ids: &[u32]) -> Vec<u32> {
+        self.hand_over_saved(player, ids)
+            .into_iter()
+            .map(|saved| saved.person.id)
+            .collect()
+    }
+
+    /// `hand_over`, keeping each person as they were (a dedicated server holds them until the
+    /// player's game says they boarded, or gives them back: `restore_unboarded`). Somebody
+    /// whose stop is not known here is not handed over: there would be nowhere to put them
+    /// back.
+    pub fn hand_over_saved(&mut self, player: u32, ids: &[u32]) -> Vec<HandedPerson> {
         let mut out = Vec::new();
         for id in ids {
             let Some(i) = self.people.iter().position(|p| p.id == *id) else {
@@ -200,15 +248,22 @@ impl PeopleSim {
             {
                 continue;
             }
+            let (stop, spot) = self.pax(i).map_or((None, None), |x| (x.stop, x.spot));
+            let Some(known) = stop.filter(|s| self.stops.contains_key(s)) else {
+                continue;
+            };
             // (still counted at their stop while that bus stands there, as the people
             // boarding a bus of ours are: see `handed`)
-            if let Some(stop) = self.pax(i).and_then(|x| x.stop) {
-                self.handed.push((stop, remote_bus_id(player)));
-            }
+            self.handed.push((known, remote_bus_id(player)));
             self.release(i);
-            let p = self.people.swap_remove(i);
-            self.retire(&p);
-            out.push(*id);
+            let person = self.people.swap_remove(i);
+            self.retire(&person);
+            out.push(HandedPerson {
+                owner: player,
+                person,
+                stop,
+                spot,
+            });
         }
         out
     }
@@ -222,6 +277,65 @@ impl PeopleSim {
             let at = self.remote_at.iter().find(|r| r.0 == player)?;
             Some((at.1, at.2))
         })
+    }
+
+    /// Put a person handed over and never boarded back at their stop (a dedicated server):
+    /// their old waiting place if it is still free, another one otherwise. False when they
+    /// are here already or their stop is not loaded.
+    pub fn restore_unboarded(&mut self, mut saved: HandedPerson) -> bool {
+        if self.people.iter().any(|p| p.id == saved.person.id) {
+            return false;
+        }
+        let Some(stop) = saved.stop.filter(|s| self.stops.contains_key(s)) else {
+            return false;
+        };
+        let free = saved.spot.filter(|&k| {
+            self.stops
+                .get(&stop)
+                .and_then(|s| s.taken.get(k))
+                .is_some_and(|taken| !*taken)
+        });
+        let spot = match free {
+            Some(k) => {
+                if let Some(taken) = self.stops.get_mut(&stop).and_then(|s| s.taken.get_mut(k)) {
+                    *taken = true;
+                }
+                Some(k)
+            }
+            None => {
+                let stand = saved.person.carry.stands();
+                self.take_spot(stop, stand)
+            }
+        };
+        if let State::Pax(x) = &mut saved.person.state {
+            x.task = Task::WaitingForBus;
+            x.stop = Some(stop);
+            x.spot = spot;
+            x.bus = None;
+            x.inside = None;
+            if let Some(place) = spot.and_then(|k| self.stops[&stop].spots.get(k)) {
+                x.pos = place.pos;
+                x.yaw = place.face.to_radians();
+                saved.person.position = place.pos;
+                saved.person.heading = place.face;
+            }
+        }
+        saved.person.place = Place::Ground;
+        if let Some(k) = self
+            .handed
+            .iter()
+            .rposition(|(s, bus)| *s == stop && *bus == remote_bus_id(saved.owner))
+        {
+            self.handed.swap_remove(k);
+        }
+        self.bodies.ops.push(BodyOp::Spawn {
+            id: saved.person.id,
+            ty: saved.person.ty.clone(),
+            variant: saved.person.variant,
+            position: saved.person.position,
+        });
+        self.people.push(saved.person);
+        true
     }
 
     /// LAN play (host): the stops player `player`'s bus has stood at and now left: more than

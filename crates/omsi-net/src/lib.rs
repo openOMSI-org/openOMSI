@@ -59,6 +59,9 @@
 //! WANT|<id>|p<id>,…                              client → host: descriptions lost on the way
 //! CLAIM|<id>|<person>,…                          client → host: waiting people its bus takes
 //! GRANT|<person>,… / DENY|<person>,…             host → client: handed over, or not
+//! PAXRETURN|<id>|<person>,…                      client → host: return granted people never boarded
+//! PAXBOARD|<id>|<person>,…                       client → host: passenger physically entered its bus
+//! PAXACK|<person>,…                              host → client: return accepted (safe to stop retrying)
 //! ```
 //!
 //! `<footprints>` are the vehicles standing near the place a client's bus was put at
@@ -162,6 +165,10 @@ pub use wire::{
 /// `ai_context::MAGIC`): a game of 18 would drop the whole context, so it is turned away (#4352).
 /// 20: every datagram of a session is encrypted (`secure`).
 pub const PROTOCOL: u32 = 20;
+/// A CLAIM or GRANT that ends with this word asks for (or confirms) a host that keeps the
+/// handed-over person until the client says it boarded or gives it back (`pax_protocol`).
+/// Hosts and clients without it keep the older one-way hand-over.
+const PAX_ESCROW_V1: &str = "pax-escrow-v1";
 /// (omsi-plugin's `MULTIPLAYER_PORTS` keeps `omsi.send` off this one and the `PORT_RANGE` after it.)
 pub const DEFAULT_PORT: u16 = 27015;
 /// Ports a host tries after the default one when that is taken (a second session on the
@@ -226,10 +233,13 @@ const SOUND_ACK_RATE: (f32, f32) = (2048.0, 8192.0);
 use voice_net::VOICE_RATE;
 const MESSAGE_RATE: (f32, f32) = (10.0, 20.0);
 const CHAT_RATE: (f32, f32) = (1.0, 3.0);
+mod interest;
 mod join_queue;
 mod parked;
+mod pax_protocol;
 mod receive_budget;
 mod receive_world;
+pub mod traffic_stats;
 pub use join_queue::LOADING_ALIVE;
 pub use parked::{FIRST_PARKED_ID, is_parked};
 // ---------------------------------------------------------------------------------------
@@ -1267,6 +1277,13 @@ pub struct Peer {
     pub conn: u64,
     /// When the player joined.
     pub joined: Instant,
+    /// When each player far from this one last had a state passed on to it (host side,
+    /// see `interest`).
+    relayed: HashMap<u32, Instant>,
+    /// The player's game reads several states in one datagram (its hello said
+    /// `interest::BATCH_V1`), and the states queued for it this frame (host side).
+    batch: bool,
+    outbox: Vec<Vec<u8>>,
 }
 
 /// The connections counted (`Peer::conn`, from 1).
@@ -1304,6 +1321,9 @@ impl Peer {
             settled: false,
             conn: CONNECTIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1,
             joined: now,
+            relayed: HashMap::new(),
+            batch: false,
+            outbox: Vec::new(),
         }
     }
 
@@ -1427,6 +1447,14 @@ pub struct LanSession {
     /// Bytes sent and received so far.
     sent: Cell<u64>,
     pub received: u64,
+    /// The same by kind of message (see `traffic_stats`; logged with OMSI_NET_STATS).
+    stats: RefCell<traffic_stats::TrafficStats>,
+    /// States held back from players far away (see `interest`).
+    relay_held: u64,
+    /// States taken in (each player's newest, wherever they came from).
+    states_in: u64,
+    /// Whether the hello asks the host for states in batches (`interest::BATCH_V1`).
+    reads_batches: bool,
     recv_budget_hits: u32,
     recv_budget_last_log: Option<Instant>,
     /// The shared world (see `world`): frames, descriptions and handed-over passengers
@@ -1461,8 +1489,16 @@ pub struct LanSession {
     own_place: Option<[f64; 3]>,
     descs: Vec<world::Desc>,
     wants: Vec<(u32, Vec<world::EntityRef>)>,
-    claims: Vec<(u32, Vec<u32>)>,
-    grants: Vec<(Vec<u32>, bool)>,
+    /// (player, people, asks for escrow)
+    claims: Vec<(u32, Vec<u32>, bool)>,
+    /// (people, granted, the host keeps them in escrow)
+    grants: Vec<(Vec<u32>, bool, bool)>,
+    /// Client explicitly returns unboarded grants; host validates peer and escrow.
+    pax_returns: Vec<(u32, Vec<u32>)>,
+    /// Client has physically boarded granted people (release host escrow).
+    pax_boarded: Vec<(u32, Vec<u32>)>,
+    /// Returns the host accepted (client).
+    pax_acks: Vec<u32>,
     world_seq: u16,
     /// People on foot of the clients' own (boarding and leaving their buses), as they send
     /// them up (host): (player, when it came, frame); and their descriptions.
@@ -1594,6 +1630,10 @@ impl LanSession {
             received: 0,
             recv_budget_hits: 0,
             recv_budget_last_log: None,
+            stats: Default::default(),
+            relay_held: 0,
+            states_in: 0,
+            reads_batches: !omsi_cfg::flags::OMSI_NO_STATE_BATCH.is_set(),
             world_in: Vec::new(),
             traffic: Default::default(),
             var_sender: vars::VarSender::default(),
@@ -1619,6 +1659,9 @@ impl LanSession {
             wants: Vec::new(),
             claims: Vec::new(),
             grants: Vec::new(),
+            pax_returns: Vec::new(),
+            pax_boarded: Vec::new(),
+            pax_acks: Vec::new(),
             world_seq: 0,
             world_up: Vec::new(),
             descs_up: Vec::new(),
@@ -1821,6 +1864,12 @@ impl LanSession {
     /// Bytes sent so far.
     pub fn sent(&self) -> u64 {
         self.sent.get()
+    }
+
+    /// What was sent and received by kind of message since the last call (see
+    /// `traffic_stats`).
+    pub fn take_traffic_stats(&self) -> traffic_stats::TrafficStats {
+        self.stats.borrow_mut().take()
     }
 
     /// The weather the session runs with.
@@ -2234,32 +2283,6 @@ impl LanSession {
         }
     }
 
-    /// Ask the host for the people waiting at a stop who are about to board our bus
-    /// (client): it answers with `GRANT` for those it hands over (they leave its world and
-    /// become ours) and `DENY` for the others (they boarded another bus meanwhile).
-    pub fn claim(&self, people: &[u32]) {
-        if let (Role::Client, Some(h), true) = (self.role, self.host, self.connected) {
-            for chunk in people.chunks(64) {
-                let ids: Vec<String> = chunk.iter().map(|i| i.to_string()).collect();
-                self.send(
-                    format!("CLAIM|{}|{}", self.my_id, ids.join(",")).as_bytes(),
-                    h,
-                );
-            }
-        }
-    }
-
-    /// Answer a player's claim (host).
-    pub fn answer_claim(&self, id: u32, granted: &[u32], denied: &[u32]) {
-        let Some(to) = self.peer_addr(id) else { return };
-        for (word, list) in [("GRANT", granted), ("DENY", denied)] {
-            for chunk in list.chunks(64).filter(|c| !c.is_empty()) {
-                let ids: Vec<String> = chunk.iter().map(|i| i.to_string()).collect();
-                self.send(format!("{word}|{}", ids.join(",")).as_bytes(), to);
-            }
-        }
-    }
-
     /// World frames that came since the last call, with when they came (client).
     pub fn take_world(&mut self) -> Vec<(Instant, world::WorldFrame)> {
         std::mem::take(&mut self.world_in)
@@ -2277,11 +2300,28 @@ impl LanSession {
 
     /// Players claiming waiting passengers (host).
     pub fn take_claims(&mut self) -> Vec<(u32, Vec<u32>)> {
+        self.take_claims_with_escrow()
+            .into_iter()
+            .map(|(id, people, _)| (id, people))
+            .collect()
+    }
+
+    /// Players claiming waiting passengers, and whether each asked for escrow (host).
+    pub fn take_claims_with_escrow(&mut self) -> Vec<(u32, Vec<u32>, bool)> {
         std::mem::take(&mut self.claims)
     }
 
     /// The host's answers to our claims: (people, granted) (client).
     pub fn take_grants(&mut self) -> Vec<(Vec<u32>, bool)> {
+        self.take_grants_with_escrow()
+            .into_iter()
+            .map(|(people, granted, _)| (people, granted))
+            .collect()
+    }
+
+    /// The host's answers to our claims; the last field confirms that this particular
+    /// grant is kept in the host's escrow (client).
+    pub fn take_grants_with_escrow(&mut self) -> Vec<(Vec<u32>, bool, bool)> {
         std::mem::take(&mut self.grants)
     }
 
@@ -2352,8 +2392,15 @@ impl LanSession {
             let extended = endpoint.map(|ep| format!("{msg}|badge-v2|{ep}"));
             let hello = extended
                 .as_deref()
-                .filter(|m| m.len() <= MAX_DATAGRAM)
+                .filter(|m| m.len() + 9 <= MAX_DATAGRAM)
                 .unwrap_or(&msg);
+            // (last: a host that does not know the word reads the fields before it alone)
+            let batch = if self.reads_batches {
+                interest::BATCH_V1
+            } else {
+                "-"
+            };
+            let hello = format!("{hello}|{batch}");
             self.send(hello.as_bytes(), h);
         }
     }
@@ -2419,6 +2466,7 @@ impl LanSession {
         }
         let mut gone = Vec::new();
         self.receive(&mut gone);
+        self.flush_relayed();
         if self.role == Role::Client {
             self.host_seen = Instant::now();
         }
@@ -2492,6 +2540,8 @@ impl LanSession {
             self.send_own(dt, mine);
         }
         self.receive(&mut gone);
+        self.flush_relayed();
+        self.log_traffic_stats();
         self.traffic_flush();
         let peers: Vec<u32> = self.peers.keys().copied().collect();
         self.script_textures.retain_peers(&peers);
@@ -2892,6 +2942,7 @@ impl LanSession {
             } else if session_sync::session_bound(&data) {
                 continue;
             }
+            self.stats.get_mut().count_received(&data, n);
             if data[0] == 0xEB {
                 self.on_string_ack(&data, from);
                 continue;
@@ -2914,8 +2965,8 @@ impl LanSession {
                 self.on_world_datagram(&data, from, n);
                 continue;
             }
-            if data[0] == wire::STATE_MAGIC {
-                self.on_state(&data, from);
+            if data[0] == wire::STATE_MAGIC || data[0] == interest::BATCH_MAGIC {
+                self.on_states(&data, from);
                 continue;
             }
             if data[0] == sounds::MAGIC {
@@ -3082,7 +3133,8 @@ impl LanSession {
                             .take(64)
                             .collect();
                         if !list.is_empty() && self.claims.len() < 64 {
-                            self.claims.push((id, list));
+                            self.claims
+                                .push((id, list, field(&parts, 3) == PAX_ESCROW_V1));
                         }
                     }
                 }
@@ -3115,16 +3167,11 @@ impl LanSession {
                         }
                     }
                 }
-                ("GRANT", Role::Client) | ("DENY", Role::Client) => {
-                    let list: Vec<u32> = field(&parts, 1)
-                        .split(',')
-                        .filter_map(|x| x.trim().parse().ok())
-                        .take(64)
-                        .collect();
-                    if !list.is_empty() {
-                        self.grants.push((list, parts[0] == "GRANT"));
-                    }
+                ("GRANT", Role::Client) | ("DENY", Role::Client) => self.on_grant(&parts),
+                ("PAXRETURN", Role::Host) | ("PAXBOARD", Role::Host) => {
+                    self.on_pax_message(&parts, from)
                 }
+                ("PAXACK", Role::Client) => self.on_pax_ack(&parts, from),
                 ("SAY", Role::Client) => {
                     let (Some(id), name, text) = (
                         field(&parts, 1).parse::<u32>().ok(),
@@ -3250,8 +3297,9 @@ impl LanSession {
         }
         peer.history.push_back((now, state.clone()));
         peer.pose.set_state(state);
+        self.states_in += 1;
         if self.role == Role::Host {
-            self.broadcast(data, Some(id));
+            self.relay_state(data, id);
         }
     }
 
@@ -3645,6 +3693,7 @@ impl LanSession {
             if p.hwid.is_none() {
                 p.hwid = hwid;
             }
+            p.batch = parts.iter().skip(15).any(|f| *f == interest::BATCH_V1);
         }
         self.send_welcome(
             id,

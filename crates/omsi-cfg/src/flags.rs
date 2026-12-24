@@ -385,6 +385,7 @@ flags! {
     OMSI_NAV_ORIENT: Text, Test, Use, "map", "Offscreen: how the city map is turned: map (as it is drawn), north (real north up, where the package says it lies) or heading (the bus's heading up).";
     OMSI_NAV_PROBE: Text, Test, Use, "-", "x,y[,r]: the network lanes that start or end within r of that point.";
     OMSI_NAV_SCHEDULE: Bool, Test, Use, "off", "Navigation map shows the schedule.";
+    OMSI_NET_STATS: Num, Debug, Use, "-", "LAN host or dedicated server: log what the session sends and receives by kind of message every this many seconds.";
     OMSI_NOZCHECK_BIAS: Bool, Switch, Use, "off", "The old reading of [matl_noZcheck] (A/B).";
     OMSI_NO_ADAPTIVE_GPU_TIMERS: Bool, Debug, Use, "off", "Disable automatic shadow-budget GPU timing (explicit profiling still works).";
     OMSI_NO_ANIMPARENT: Bool, Switch, Use, "off", "Every mesh animated on its own, without [animparent] (A/B).";
@@ -451,6 +452,7 @@ flags! {
     OMSI_NO_SPLINE_BATCHING: Bool, Switch, Use, "off", "No spline batching.";
     OMSI_NO_SPLINE_HOLES: Bool, Switch, Use, "off", "Keep the unfitted terrain mesh beneath aligned splines.";
     OMSI_NO_SPRAY: Bool, Switch, Use, "off", "No tyre spray.";
+    OMSI_NO_STATE_BATCH: Bool, Switch, Use, "off", "LAN: the game asks the host for one datagram per state, as before the batches (A/B).";
     OMSI_NO_SURF: Bool, Switch, Once, "off", "Every road as smooth as before (no surface texture) (A/B).";
     OMSI_NO_TEXCOMPRESS: Bool, Switch, Use, "off", "No runtime texture compression.";
     OMSI_NO_TEXTURE_CACHE: Bool, Switch, Once, "off", "Compress every texture at each start (no ~/.openomsi/cache/textures).";

@@ -492,11 +492,14 @@ impl LanSession {
             framed.extend_from_slice(&secret);
             framed.extend_from_slice(data);
         }
-        let data = if framed.is_empty() { data } else { &framed };
-        match self.secure.borrow_mut().seal(data, to) {
+        let wire = if framed.is_empty() { data } else { &framed };
+        let bytes = match self.secure.borrow_mut().seal(wire, to) {
             Some(sealed) => self.send_plain(&sealed, to),
-            None if self.may_be_plain(data) => self.send_plain(data, to),
-            None => {}
+            None if self.may_be_plain(wire) => self.send_plain(wire, to),
+            None => 0,
+        };
+        if bytes > 0 {
+            self.stats.borrow_mut().count_sent(data, bytes);
         }
     }
 
@@ -509,10 +512,13 @@ impl LanSession {
         self.role == Role::Host && (data.starts_with(b"HERE|") || data.starts_with(b"REJECT|"))
     }
 
-    pub(super) fn send_plain(&self, data: &[u8], to: SocketAddr) {
-        if self.socket.send_to(data, to).is_ok() {
-            self.sent.set(self.sent.get() + data.len() as u64);
+    /// Returns the bytes sent (0: the system refused).
+    pub(super) fn send_plain(&self, data: &[u8], to: SocketAddr) -> usize {
+        if self.socket.send_to(data, to).is_err() {
+            return 0;
         }
+        self.sent.set(self.sent.get() + data.len() as u64);
+        data.len()
     }
 }
 

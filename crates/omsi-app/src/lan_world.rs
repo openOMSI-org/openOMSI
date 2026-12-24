@@ -155,6 +155,8 @@ struct Mirror {
     bytes_at: u64,
     granted: u32,
     denied: u32,
+    /// Passengers a host keeps in escrow for our bus (`claims`).
+    claims: claims::Claims,
 }
 
 impl Mirror {
@@ -1440,26 +1442,8 @@ impl Mirror {
         render_ms: f64,
     ) {
         let m = self;
-        // the host's answers to our claims
-        for (ids, granted) in lan.take_grants() {
-            for id in ids {
-                if granted {
-                    if h.grant(id) {
-                        m.granted += 1;
-                        log::info!("LAN: the host hands waiting passenger {id} over to our bus");
-                    } else {
-                        // the host has let them go (they are ours now, and the host
-                        // says no more of them): a copy kept here would stand at the
-                        // stop for good, one more after every stop
-                        h.mirror_remove(id);
-                    }
-                    m.people.remove(&id);
-                    m.drawn_people.remove(&id);
-                } else {
-                    m.denied += 1;
-                }
-            }
-        }
+        m.take_answers(lan, h);
+        m.settle_claims(lan, h, view, world, renderer, scene);
         let gone: Vec<u32> = m
             .drawn_people
             .iter()
@@ -1506,7 +1490,7 @@ impl Mirror {
             log::info!(
                 "LAN: our bus stands at a stop: asking the host for waiting passengers {claims:?}"
             );
-            lan.claim(&claims);
+            lan.claim_with_escrow(&claims);
         }
     }
 }
@@ -1744,6 +1728,7 @@ fn mirror_hof(
 }
 pub(crate) use display::{car_meta, names_a_destination, show_car_destination};
 
+mod claims;
 mod context;
 mod lifecycle;
 mod looks;

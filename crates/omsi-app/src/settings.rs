@@ -751,10 +751,6 @@ impl Default for Settings {
     }
 }
 
-/// A dedicated server's AI limits (`server.cfg`'s `ai_unsched_factor`, `ai_max_scheduled`,
-/// `ai_max_parked`, `ai_max_humans`), as `settings.cfg` lines read after the machine's own.
-#[rustfmt::skip]
-pub(crate) static SERVER_AI_LIMITS: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
 /// The 16:9 area an opt-in `hud_safe_area` keeps. A wider window gives the 3D view more to show
 /// (its projection keeps the window's own aspect); without the option the HUD stays edge to
@@ -829,11 +825,6 @@ impl Settings {
         // OMSI_GRAPHICS=vanilla|vanilla_plus|enhanced: another renderer for one run
         if let Some(g) = omsi_cfg::flags::OMSI_GRAPHICS.var() {
             text.push_str(&format!("\ngraphics={g}\n"));
-        }
-        // a dedicated server's AI limits (`server.cfg`) over the machine's own
-        if let Some(lines) = SERVER_AI_LIMITS.get() {
-            text.push('\n');
-            text.push_str(lines);
         }
         // The settings made of the text read last, while the file says just the same: a
         // start asked for them some twenty times, and each time parsed the file anew.

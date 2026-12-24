@@ -1330,14 +1330,14 @@ impl Renderer {
         rgba: &[u8],
         mipmaps: bool,
     ) -> bool {
-        // (a picture cut short leaves the display as it is)
-        if rgba.len() < width as usize * height as usize * 4 {
+        let need = (width as usize)
+            .saturating_mul(height as usize)
+            .saturating_mul(4);
+        if id >= scene.textures.len() || need == 0 || rgba.len() < need {
             return false;
         }
         self.invalidate_texture_visibility(scene, id);
-        let Some(old) = scene.textures.get(id) else {
-            return false;
-        };
+        let old = &scene.textures[id];
         let max = self.device.limits().max_texture_dimension_2d;
         let fitted = fit_rgba(width, height, rgba, true, max);
         let (width, height, rgba) = fitted
@@ -1346,13 +1346,14 @@ impl Renderer {
             .unwrap_or((width, height, rgba));
         let levels = (32 - width.max(height).leading_zeros()).max(1);
         if mipmaps && (old.size != (width, height) || old.texture.mip_level_count() != levels) {
-            let new = self.upload_rgba_mips_with(width, height, rgba, MipAverage::Independent);
-            // (a failed allocation leaves the display as it is)
-            if new.bytes > 0 {
-                scene.textures[id] = new;
-                return true;
+            let replacement =
+                self.upload_rgba_mips_with(width, height, rgba, MipAverage::Independent);
+            // (a failed allocation does not put a stand-in over a working display)
+            if replacement.bytes == 0 {
+                return false;
             }
-            return false;
+            scene.textures[id] = replacement;
+            return true;
         }
         self.write_pixels(old, width, height, rgba);
         if mipmaps && levels > 1 {
@@ -1637,4 +1638,5 @@ pub struct LevelDrops {
 }
 
 #[cfg(test)]
+#[path = "texture_mipmap_tests.rs"]
 mod incomplete_mipmap_tests;

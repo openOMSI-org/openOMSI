@@ -340,6 +340,9 @@ fn fresh_challenge() -> String {
 
 /// Who the commands of the web gateway's `POST /admin` come from: no player has this id.
 pub const LOCAL_ADMIN: u32 = u32::MAX;
+/// Who the commands typed on the dedicated server's own console come from: no player has
+/// this id either.
+pub const CONSOLE_ADMIN: u32 = u32::MAX - 1;
 
 /// Dedicated-server policy. By default only authenticated admins/moderators may relocate
 /// their own bus; a server operator can opt ordinary players in with server.cfg.
@@ -532,7 +535,7 @@ pub fn server_command(
         "admin" | "admin-list" | "admin-state" | "admin-bans" => {
             let Some(role) = adm.admins.get(&from).copied() else {
                 // (the machine's own tool is always let in by the gateway; a player is told)
-                if from != LOCAL_ADMIN {
+                if from != LOCAL_ADMIN && from != CONSOLE_ADMIN {
                     lan.command(from, "admin-result 0 rejected you do not administer this server: say /admin <password> in the chat");
                 }
                 return;

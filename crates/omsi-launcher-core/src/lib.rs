@@ -1920,9 +1920,8 @@ pub struct WeatherInfo {
 }
 
 pub use omsi_content::weather_choice::metar_airports;
-mod airports;
 mod announce_keys;
-pub use airports::nearest_airport;
+pub use omsi_map::airports::nearest_airport;
 mod custom_weather;
 pub use custom_weather::{CustomWeather, custom_weather};
 

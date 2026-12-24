@@ -447,7 +447,7 @@ impl Shell {
         // (before the map is read, which takes the most memory of the whole start)
         crate::android_launcher::preview_rests(true);
         let game = prepare(args, false).and_then(|p| match p {
-            Some((args, server)) => make_app(args, server),
+            Some(args) => make_app(args),
             None => Ok(None),
         });
         let mut app = match game {

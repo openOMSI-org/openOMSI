@@ -199,7 +199,9 @@ pub use avatar::{AvatarCmd, SeatSpot};
 pub use belongings::Carry;
 pub use bodies::{BodyOp, BodyOps};
 pub use door_requests::DoorRequest;
-pub use mirror::{LanPerson, Looks, MirrorPose, placed_bus_id, remote_bus_id, remote_bus_player};
+pub use mirror::{
+    HandedPerson, LanPerson, Looks, MirrorPose, placed_bus_id, remote_bus_id, remote_bus_player,
+};
 pub use model::{BusId, DoorWants, Eye, Footfall, PeopleSim, Person, Place, State, VoiceLine};
 pub use money::Money;
 pub use pax::DutyTrip;
