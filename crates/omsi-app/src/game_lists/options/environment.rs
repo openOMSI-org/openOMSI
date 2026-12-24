@@ -127,6 +127,10 @@ pub(super) fn option_set_environment(
             app.settings.vol_radio = (v * 100.0).round() / 100.0;
             Some(("vol_radio", app.settings.vol_radio.to_string()))
         }
+        "vol_passengers" => {
+            app.settings.vol_passengers = (v * 100.0).round() / 100.0;
+            Some(("vol_passengers", app.settings.vol_passengers.to_string()))
+        }
         // (these two are percents in the file)
         "ai_reaction" => {
             app.settings.ai_reaction = v.clamp(0.25, 2.0);
@@ -304,6 +308,7 @@ pub(super) fn option_now_more(app: &App, verb: &str, arg: &str) -> Option<f32> {
         "vol_own_bus" => s.vol_own_bus,
         "vol_radio" => s.vol_radio,
         "vol_wet_road" => s.vol_wet_road,
+        "vol_passengers" => s.vol_passengers,
         "ai_reaction" => s.ai_reaction,
         "ai_honk_factor" => s.ai_honk_factor,
         "nav_size" => app.menus.navigator.as_ref().map_or(s.nav_size, |n| n.size),

@@ -4980,3 +4980,4 @@
 "Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Berechnet die erwarteten Ankunftszeiten für alle Haltestellen alle 5 s (und bei Neuberechnung der Route) aus aktueller Geschwindigkeit, Tempolimits, Ampeln und Staus statt aus dem Fahrplan der Karte"
 "Bus max speed limit": "Höchstgeschwindigkeit des Busses"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Höchstgeschwindigkeit, die der Bus in der Live-Fahrplanvorhersage erreichen kann (abhängig von Busmodell und Land); Standard 80 km/h"
+"How loud the passengers speak": "Wie laut die Fahrgäste sprechen"

@@ -4972,3 +4972,4 @@
 "Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Предвиђа очекивано време доласка за сва стајалишта сваких 5 s (и при промени руте) на основу тренутне брзине, ограничења брзине, семафора и гужве уместо реда вожње мапе"
 "Bus max speed limit": "Максимална брзина аутобуса"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Максимална брзина коју аутобус може достићи у предвиђању реда вожње уживо (зависи од модела аутобуса и државе); подразумевано 80 km/h"
+"How loud the passengers speak": "Koliko glasno putnici govore"

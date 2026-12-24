@@ -3826,3 +3826,4 @@
 "Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "A térkép menetrendje helyett az aktuális sebesség, a sebességkorlátozások, a közlekedési lámpák és a torlódások alapján 5 másodpercenként (és újratervezéskor) megjósolja a várható érkezési időket minden megállóhoz"
 "Bus max speed limit": "Busz maximális sebességkorlátja"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "A busz által az élő menetrend-előrejelzésben elérhető legnagyobb sebesség (buszmodelltől és országtól függ); alapértelmezett 80 km/h"
+"How loud the passengers speak": "Milyen hangosan beszélnek az utasok"

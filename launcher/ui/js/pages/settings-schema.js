@@ -392,6 +392,7 @@ const sound = {
         vol('vol_own_bus', 'Own bus', 1),
         vol('vol_radio', 'Radio', 1),
         vol('vol_wet_road', 'Wet road noise', 1),
+        vol('vol_passengers', 'Passengers', 1),
         vol('vol_ai', 'Traffic', 1),
         vol('vol_scenery', 'Surroundings', 1),
         vol('vol_traction', 'Traction', 1),

@@ -420,6 +420,7 @@ struct SettingsPage: View {
             volume("Own bus", "vol_own_bus", 1)
             volume("Radio", "vol_radio", 1)
             volume("Wet road noise", "vol_wet_road", 1)
+            volume("Passengers", "vol_passengers", 1)
             volume("Traffic", "vol_ai", 1)
             volume("Surroundings", "vol_scenery", 1)
             volume("Traction", "vol_traction", 1)

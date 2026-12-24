@@ -10048,3 +10048,5 @@ _version: 2
   en: "Bus max speed limit"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h":
   en: "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h"
+"How loud the passengers speak":
+  en: "How loud the passengers speak"

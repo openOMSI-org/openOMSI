@@ -3585,3 +3585,4 @@
 "Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "지도 시간표 대신 현재 속도, 도로 제한 속도, 신호등 및 정체 상황을 바탕으로 5초마다(및 경로 재탐색 시) 모든 정류장의 예상 도착 시각을 예측합니다"
 "Bus max speed limit": "버스 최고 속도 제한"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "실시간 시간표 예측에서 버스가 낼 수 있는 최고 속도(버스 모델 및 국가에 따라 다름); 기본값 80 km/h"
+"How loud the passengers speak": "승객이 말하는 소리의 크기"
