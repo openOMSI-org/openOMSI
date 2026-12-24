@@ -582,6 +582,9 @@ impl VehicleInstance {
     /// The realistic damage's frame: the slide's scratch grown, shattered panes let fall,
     /// the engine's smoke and misfires, and the scripts' `Damage_*` variables.
     ///
+    /// In an articulated bus the engine and the repair are the whole train's, the body's zones
+    /// and the panes the front section's.
+    ///
     /// | Variable | |
     /// |---|---|
     /// | `Damage_Engine` | 0 sound .. 1 wrecked; a script that sets it mends or breaks the engine |
@@ -610,7 +613,7 @@ impl VehicleInstance {
         }
         if let (Some(shown), Some(now)) = (self.damage.shown_engine, read(self, 1)) {
             if (now - shown).abs() > 1e-4 && now.is_finite() {
-                self.damage.engine = now.clamp(0.0, 1.0);
+                self.set_worst_engine(now.clamp(0.0, 1.0));
             }
         }
         self.age_damage(dt);
@@ -626,7 +629,7 @@ impl VehicleInstance {
         let d = &self.damage;
         let values = [
             None,
-            Some(d.engine),
+            Some(self.worst_engine()),
             Some(d.body()),
             Some(d.zones[0]),
             Some(d.zones[1]),
@@ -641,7 +644,7 @@ impl VehicleInstance {
             }
         }
         if ids[1].is_some() {
-            self.damage.shown_engine = Some(self.damage.engine);
+            self.damage.shown_engine = Some(self.worst_engine());
         }
     }
 

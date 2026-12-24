@@ -185,3 +185,32 @@ fn a_blow_from_outside_lands_on_the_section_it_hits() {
     v.receive_dynamic_impact(Vec3::new(1.25, 1.0, 0.8), -Vec3::X, 8.0, 60_000.0);
     assert_eq!(parts_marked(&mut v), [0]);
 }
+
+/// A pusher's scripts see the engine in its rear section, and mend or break that one.
+#[test]
+fn the_scripts_see_and_set_the_engine_of_the_rear_section() {
+    let mut v = VehicleInstance::new(section(11.0, &[3.2]), VehicleHost::new(Default::default()));
+    v.model_only_vars.push("damage_engine".into());
+    v.set_var("Damage_Engine", 0.0);
+    let mut rear = section(7.2, &[-1.0]);
+    Arc::get_mut(&mut rear).unwrap().def.damage.engine =
+        omsi_vehicle::EnginePlace::At([0.0, -4.0, 0.8]);
+    v.attach_trailer(rear);
+    let engines = |v: &VehicleInstance| [v.damage.engine, v.trailers[0].damage.engine];
+    v.trailers[0].damage.engine = 1.0;
+    v.update_damage(DT);
+    assert_eq!(v.var("Damage_Engine"), Some(1.0));
+    assert_eq!(v.engine_torque_factor(), 0.0);
+    v.set_var("Damage_Engine", 0.0);
+    v.update_damage(DT);
+    assert_eq!(engines(&v), [0.0, 0.0]);
+    assert_eq!(v.engine_torque_factor(), 1.0);
+    v.set_var("Damage_Engine", 0.5);
+    v.update_damage(DT);
+    assert_eq!(engines(&v), [0.0, 0.5]);
+    v.damage.engine = 0.4;
+    v.set_var("Damage_Engine", 0.2);
+    v.update_damage(DT);
+    assert_eq!(engines(&v), [0.2, 0.2]);
+    assert_eq!(v.var("Damage_Engine"), Some(0.2));
+}
