@@ -313,8 +313,13 @@ fn goes_in_behind(start: f64) {
             let front = b.position.y + b.front as f64;
             assert!(front < 128.0, "{start}: beside it, at {:?}", b.position);
         }
-        let d = a.step(&t, &b, Some(&due), DT).expect("it is on its way");
+        let d = a.step(&t, &b, Some(&due), DT);
+        let d = d.unwrap_or_else(|o| panic!("{start}: {o:?} at {:?}", b.position));
         drive(&mut b, &d);
+        // (well on its way again: its road ends further on)
+        if b.position.y > 260.0 {
+            break;
+        }
         if b.doors_open && !opened {
             opened = true;
             let front = b.position.y + b.front as f64;
@@ -322,8 +327,9 @@ fn goes_in_behind(start: f64) {
             assert!(b.position.x > 2.0, "on the other lane: {:?}", b.position);
         }
     }
-    assert!(opened && !b.doors_open);
-    assert!(b.position.y > 250.0, "it only got to {:?}", b.position);
+    assert!(opened && !b.doors_open, "{start}");
+    let got = b.position;
+    assert!(got.y > 250.0, "{start}: it only got to {got:?}");
 }
 
 #[test]
