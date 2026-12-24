@@ -1150,6 +1150,16 @@ fn hash_cache() -> HashCache {
     .clone()
 }
 
+/// One file's remembered hash (`hash_cache`), without a copy of them all.
+fn hash_remembered(key: &str) -> Option<(u64, u64, String)> {
+    let c = HASH_CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(all) = c.as_ref() {
+        return all.get(key).cloned();
+    }
+    drop(c);
+    hash_cache().get(key).cloned()
+}
+
 fn save_hash_cache(c: &HashCache) {
     let mut all = HASH_CACHE.lock().unwrap_or_else(|e| e.into_inner());
     let all = all.get_or_insert_with(Default::default);
@@ -1469,22 +1479,21 @@ fn fetch_with(
         // reuse its verified bytes before requesting the same blob again.
         // Authorization is still required and the selected bus must be on the
         // server's allowlist; cached content never grants driving permission.
-        if selected_request.is_some() {
-            if let Some(bytes) = vehicles::blob(&e.sha256) {
-                if bytes.len() as u64 == e.size
-                    && sha256_of(&bytes) == e.sha256
-                    && quarantine::screen(&e.path, &bytes).is_ok()
-                {
-                    let file = store.put(e, &bytes).map_err(|err| {
-                        format!(
-                            "{}: could not reuse the remote vehicle cache: {err}",
-                            e.path
-                        )
-                    })?;
-                    mounted.push(file);
-                    report.had += 1;
-                    continue;
-                }
+        // (the host's own mods the same way: its bus fetched to be drawn last time)
+        if let Some(bytes) = vehicles::blob(&e.sha256) {
+            if bytes.len() as u64 == e.size
+                && sha256_of(&bytes) == e.sha256
+                && quarantine::screen(&e.path, &bytes).is_ok()
+            {
+                let file = store.put(e, &bytes).map_err(|err| {
+                    format!(
+                        "{}: could not reuse the remote vehicle cache: {err}",
+                        e.path
+                    )
+                })?;
+                mounted.push(file);
+                report.had += 1;
+                continue;
             }
         }
         todo.push(k);

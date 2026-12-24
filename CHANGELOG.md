@@ -23,6 +23,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   people are asked for than there may be at once, the stops near you now share them, instead of
   a few standing full and the rest empty; people you left behind out of sight move on to the
   stops ahead - on a LAN only where no player is near them.
+- **Nobody gets off again where they got on** (#5114) when the bus's terminus, or the stop they
+  are going to, lies within 60 m of the stop they got on at: they stay in until it drives on.
+- **Online, less is downloaded for the other players' buses**: files you have already are taken
+  from your own bus folders wherever they lie - the same bus under another folder name, or
+  another version of it with the same textures and sounds - and from what an earlier session
+  fetched. They no longer count towards the 2 GB a bus may take, and your files are read through
+  once instead of again in every game.
 - **A dedicated server can use openOMSI's relay**: `relay = 1` in `server.cfg` (or the
   `host:port` of one's own) puts its public address there instead of on a quick tunnel, which it
   falls back to. Off unless asked for, and games hosted by a player are as before.

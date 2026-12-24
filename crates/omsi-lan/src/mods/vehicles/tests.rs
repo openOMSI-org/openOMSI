@@ -1312,3 +1312,98 @@ fn files_served_last_are_let_go_once_nobody_asks_for_them() {
     assert_eq!(kept.served(&ea.sha256).as_deref(), Some(&a));
     let _ = std::fs::remove_dir_all(&store);
 }
+
+/// Another player's version of a bus this machine has under another name, in a folder of its
+/// own: only the files that differ are fetched - the host here has no others to give - and one
+/// file the bus has twice is asked for once.
+#[test]
+fn files_of_a_bus_installed_in_another_folder_are_not_fetched() {
+    let _turn = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let (store, mine) = (temp("elsewhere-store"), temp("elsewhere-mine"));
+    open_for_test(&store);
+    let tex: Vec<u8> = (0..1_500_000u32).map(|i| (i * 7 % 251) as u8).collect();
+    let other: Vec<u8> = tex.iter().map(|b| b ^ 1).collect();
+    let dir = mine.join("Vehicles/Mine_v1/Texture/sub");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("Side.DAT"), &tex).unwrap();
+    // the same name and size, and other content: not taken for it
+    std::fs::write(dir.join("roof.dat"), &tex).unwrap();
+    omsi_cfg::add_content_root(mine.clone());
+    let bus = b"[model]\nmodel\\model.cfg\n".to_vec();
+    let m = VehicleManifest {
+        bus: "Vehicles/Theirs_v2/t.bus".into(),
+        entries: vec![
+            entry("Vehicles/Theirs_v2/t.bus", &bus),
+            entry("Vehicles/Theirs_v2/texture/roof.dat", &other),
+            entry("Vehicles/Theirs_v2/texture/roof2.dat", &other),
+            entry("Vehicles/Theirs_v2/texture/side.dat", &tex),
+        ],
+    }
+    .validated()
+    .unwrap();
+    let names = |todo: Vec<usize>| -> Vec<String> {
+        todo.iter().map(|k| m.entries[*k].path.clone()).collect()
+    };
+    assert_eq!(
+        names(buses().take_own(&m).unwrap()),
+        [
+            "Vehicles/Theirs_v2/t.bus",
+            "Vehicles/Theirs_v2/texture/roof.dat"
+        ]
+    );
+    let files: HashMap<String, Vec<u8>> = [bus, other.clone()]
+        .into_iter()
+        .map(|d| (super::super::sha256_of(&d), d))
+        .collect();
+    let key = std::sync::Arc::new(omsi_net::hostkey::HostKey::generate().unwrap());
+    let session = key.session();
+    super::super::upload::remember_host(host(key.clone(), m.clone(), files), session);
+    let viewer = Viewer::default();
+    viewer.fetch(&m.fingerprint()).unwrap();
+    let at = bus_file(&m.fingerprint()).unwrap();
+    for (name, data) in [
+        ("side.dat", &tex),
+        ("roof.dat", &other),
+        ("roof2.dat", &other),
+    ] {
+        let p = omsi_cfg::resolve_path(at.parent().unwrap(), &format!("texture/{name}"));
+        assert_eq!(&omsi_cfg::vfs::read(&p).unwrap(), data, "{name}");
+    }
+    // what was here already counts for nothing of the session's downloads
+    let counted = viewer.fetched.load(std::sync::atomic::Ordering::Relaxed);
+    assert_eq!(counted, m.entries[0].size + other.len() as u64);
+    omsi_cfg::remove_content_root(&mine);
+    for d in [&store, &mine] {
+        let _ = std::fs::remove_dir_all(d);
+    }
+}
+
+/// A local file is hashed once: a later game remembers it by its size and time.
+#[test]
+fn a_local_files_hash_is_remembered_for_the_next_game() {
+    let dir = temp("remembered-hash");
+    let p = dir.join("t.dat");
+    std::fs::write(&p, [3u8; 5000]).unwrap();
+    let md = std::fs::metadata(&p).unwrap();
+    let mtime = md.modified().unwrap();
+    let mtime = mtime.duration_since(std::time::UNIX_EPOCH).unwrap();
+    let key = p.to_string_lossy().into_owned();
+    super::super::save_hash_cache(&HashMap::from([(
+        key,
+        (5000, mtime.as_secs(), "remembered".to_string()),
+    )]));
+    let next = Buses::default();
+    assert_eq!(next.local_sha(&p, 5000).as_deref(), Some("remembered"));
+    assert_eq!(next.local_sha(&p, 4999), None);
+    // changed since: hashed again
+    std::fs::write(&p, [4u8; 5000]).unwrap();
+    let f = std::fs::File::options().write(true).open(&p).unwrap();
+    f.set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(9))
+        .unwrap();
+    let next = Buses::default();
+    assert_eq!(
+        next.local_sha(&p, 5000).unwrap(),
+        super::super::sha256_of(&[4u8; 5000])
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
