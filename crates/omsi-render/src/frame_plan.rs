@@ -522,6 +522,12 @@ pub(crate) fn simple_pane(u: &MaterialUniform) -> bool {
         && u.wipe_bounds[3] >= 0.0
 }
 
+/// `simple_pane` for the Enhanced picture, whose `PANE` shading takes every draw for glass:
+/// not a screen's or a display's rich layer.
+pub(crate) fn clear_glass(u: &MaterialUniform) -> bool {
+    simple_pane(u) && u.flags[0] < 0.5 && u.emissive[3] > -0.5
+}
+
 /// Whether the draw takes the shading with the road dirt: the rich shading always, the plain
 /// one only on a vehicle part while a body is dirty or the roads are wet (the drops on the
 /// bodies; the shader's own condition, from upload.rs).

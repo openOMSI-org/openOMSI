@@ -405,7 +405,7 @@ impl Renderer {
         let dirt_on =
             self.vehicle_dirt.list.borrow().iter().any(|v| v.any()) || f.lighting.wetness > 0.0;
         let main_set = self.main_pass(f);
-        // (outside Enhanced only these sets have the panes' own shading, `simple_pane`)
+        // (only these sets have the panes' own shading, `simple_pane`)
         let own_panes = f.enhanced || matches!(main_set.weather, Weather::Dry | Weather::Rain);
         let panes_dry = match own_panes {
             true => panes_dry(f.lighting.wetness, f.lighting.condensation),
@@ -414,7 +414,11 @@ impl Renderer {
         let own = f.lighting.inside.map(|v| v.0);
         let dry_panes = |inst: &Instance, mat: &Material| {
             panes_dry[(own != Some(inst.origin)) as usize]
-                && (f.enhanced || simple_pane(&mat.uniform))
+                && if f.enhanced {
+                    crate::lighting::debug_view() == 0.0 && clear_glass(&mat.uniform)
+                } else {
+                    simple_pane(&mat.uniform)
+                }
         };
         let rain_free_set = main_set.rain_free;
         let unlit_set = !main_set.unlit.is_empty();

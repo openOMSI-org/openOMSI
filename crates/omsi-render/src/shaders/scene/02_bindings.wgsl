@@ -18,7 +18,7 @@ override FILM: bool = false;
 override GLASS: bool = true;
 // false: the panes are dry (`dry_glass`): no rain on the traffic's windows, no condensation.
 override WEATHER_GLASS: bool = true;
-// true: a clear pane outside Enhanced (`simple_pane`), only the code such a pane runs.
+// true: a clear pane (`simple_pane`, `clear_glass`), only the code such a pane runs.
 override PANE: bool = false;
 // true: a frame without rain or snow (`dry_frame`).
 // Compiled out, not branched over: the weather's registers alone cost an integrated GPU a
