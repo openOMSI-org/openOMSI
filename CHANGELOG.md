@@ -246,6 +246,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **iPhone and iPad: the bus preview stays closed during a drive**: the launcher behind the game opened
   it again while the map was loading, with a second copy of the bus and its own graphics engine, which
   took memory from the game.
+- **Cars no longer cut into your bus as you leave a stop**: a car going round your standing bus on the
+  other side of the road stops when you drive off beside it, lets you by and moves back in behind
+  you. With your indicator on towards the road, the cars behind you no longer start to go round you
+  (for up to 20 seconds while you stand).
+- **Mac App Store: a drive starts.** The game was closed by macOS the moment the launcher started
+  it. iPhone, iPad and the Mac download were not affected.
 - **Passengers ask for far stops in time**: on maps whose `Busstops.cfg` does not list every stop,
   the passengers for a stop still far away when you left the one before pressed the button only at
   the stop, or after it (#5040).
@@ -255,12 +261,6 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Rear door boarding: the queue goes to the open door together**: passengers leave a door that
   stays shut after 6 seconds instead of 12 when another one is open, and the others follow at once
   instead of each waiting at the shut door (#5190).
-- **Cars no longer cut into your bus as you leave a stop**: a car going round your standing bus on the
-  other side of the road stops when you drive off beside it, lets you by and moves back in behind
-  you. With your indicator on towards the road, the cars behind you no longer start to go round you
-  (for up to 20 seconds while you stand).
-- **Mac App Store: a drive starts.** The game was closed by macOS the moment the launcher started
-  it. iPhone, iPad and the Mac download were not affected.
 - **The last drive is kept when the game's folder takes no file** (Program Files, for example): it
   is saved in the settings folder instead, like the other saves, and the launcher finds it there.
 - **The police come when you call them on more buses and maps**: on buses whose scripts have no
