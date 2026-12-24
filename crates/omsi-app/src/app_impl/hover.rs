@@ -74,7 +74,10 @@ impl App {
     }
 
     fn hover_now(&mut self) {
-        if self.xr.vr_nav_edit.is_some() || self.input.cursor_hidden.is_some() {
+        if self.xr.vr_nav_edit.is_some()
+            || self.input.cursor_hidden.is_some()
+            || self.trip_report_shown()
+        {
             self.menus.hover = None;
             self.menus.hover_part = None;
             self.menus.hover_hand = false;

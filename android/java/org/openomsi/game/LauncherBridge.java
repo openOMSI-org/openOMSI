@@ -270,6 +270,9 @@ public final class LauncherBridge {
                 openUrl(new org.json.JSONObject(args).getString("url"));
                 return "1true";
             }
+            case "open_files":
+                FilesProvider.open(activity);
+                return "1true";
             case "pick_folder":
             case "pick_file":
             case "pick_mod":

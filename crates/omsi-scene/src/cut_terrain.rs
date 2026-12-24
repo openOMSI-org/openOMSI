@@ -267,6 +267,12 @@ impl World {
         );
         let terrain_at =
             move |x: f32, y: f32| tile_terrain.as_ref().map(|t| t.sample(x, y)).unwrap_or(0.0);
+        // (what lies in a cutting or a tunnel is under the ground, all of which shades it)
+        let sunken = !p.hole_walls.indices.is_empty()
+            || (ts.drive.tris.iter().flatten()).any(|v| v.z < terrain_at(v.x, v.y) - 1.0);
+        p.steep = (p.terrain.as_mut())
+            .filter(|_| !sunken)
+            .and_then(omsi_geometry::steepest_first);
         // the hole the roads cut into the ground, as an alpha image in tile space
         let cut = if ts.cuts_anything(&terrain_at, surface_flush()) {
             if debug {

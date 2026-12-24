@@ -326,6 +326,9 @@ impl TrafficSim {
             aborted: false,
             hold: 0.0,
             creep: false,
+            // (`overtake_step` watches this one)
+            round_player: false,
+            waits: false,
         };
         let clear_d = pass.clear_at(car.half_width) - st.odometer;
         let t_need = t + (clear_d - until).max(0.0) / v_max.max(1.0) + 2.0;

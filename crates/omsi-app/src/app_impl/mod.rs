@@ -27,7 +27,7 @@ mod quick_actions;
 pub(crate) mod replay;
 mod room_world;
 pub(crate) mod rooms;
-mod saves;
+pub(crate) mod saves;
 mod shell_link;
 mod vehicles;
 mod view;

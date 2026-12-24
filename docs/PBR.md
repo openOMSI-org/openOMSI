@@ -205,8 +205,8 @@ Without maps, the material is derived from OMSI's own files:
 | OMSI material | Roughness | Reflectance (F0) |
 |---|---|---|
 | Terrain | 0.92 | 3 % |
-| Object with an `.o3d` specular power *p* | ((2 / (p + 2))^½)^½, clamped to 0.4-0.9 | 4 % |
-| Object without specular power | 0.8 | 4 % |
+| Vehicle with an `.o3d` specular power *p* | ((2 / (p + 2))^½)^½, clamped to 0.4-0.9 | 4 % |
+| Vehicle without specular power; scenery, whatever its power (mostly the exporter's default) | 0.8 | 4 % |
 | Leaves, fences (alpha-tested) | 0.7, no reflection | 4 % |
 | Paint with `[matl_envmap]` | 0.06 (polished) to 0.8 (satin), from the envmap mask's share | Clear coat matching the share; metal only where its own mask says so |
 | Glass (blended pane) | 0.04 | 4-90 %, from the pane's alpha and envmap factor |

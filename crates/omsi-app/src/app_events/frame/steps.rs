@@ -270,7 +270,7 @@ pub(crate) fn people_in_career(
     career_from_humans(career, h);
     let hurt = if collide { h.run_over(&p.vehicle) } else { 0 };
     if hurt > 0 {
-        career.crashes[1] += hurt as i32;
+        career.knocked_down(hurt as i32);
     }
     hurt
 }
@@ -500,6 +500,7 @@ pub(crate) fn career_from_humans(career: &mut career::Career, h: &humans::Humans
     career.content = h.content as i32;
     career.ticket_requests = h.ticket_requests as i32;
     career.ticket_points = h.ticket_points as i32;
+    career.set_upset(h.upset as i32);
 }
 
 /// The player's duty at `time`: a stop picked on the bus's HTML display, the stops served
@@ -589,15 +590,13 @@ pub(crate) fn duty_step(
     let rated = ended.as_ref().and_then(|f| career.trip_ended(f.run));
     // (the trip's summary, for the game to show)
     if let (Some(f), Some(j)) = (ended.as_ref(), journey.as_mut()) {
-        let (passengers, tickets_asked) = career.trip_people(f.run).unwrap_or_default();
-        let rating = rated.map(|[driving, comfort, tickets]| crate::journey::TripRating {
-            driving,
-            comfort,
-            tickets,
-            passengers,
-            tickets_asked,
-        });
-        j.trip_ended(f.index, rating, |km| {
+        let closed = |stop: usize| {
+            d.trips
+                .get(f.index)
+                .and_then(|t| t.stops.get(stop))
+                .is_some_and(|s| s.closed.is_some())
+        };
+        j.trip_ended(f.index, career.trip_tally(f.run), closed, |km| {
             omsi_ui::units::Units::now().long_distance(km, 1)
         });
     }

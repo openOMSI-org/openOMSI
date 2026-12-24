@@ -54,6 +54,9 @@ pub mod overtake;
 #[cfg(test)]
 mod overtake_tests;
 pub mod parked;
+mod pass_yield;
+#[cfg(test)]
+mod pass_yield_tests;
 pub mod planning;
 pub mod police;
 #[cfg(test)]

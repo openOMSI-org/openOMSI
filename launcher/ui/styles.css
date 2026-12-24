@@ -1121,7 +1121,14 @@ html.phone, html.phone body { font-size: 15px; -webkit-tap-highlight-color: tran
 .ob-label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
 .ob-way { padding: 12px 14px; }
 .ob-way-icon { display: inline-flex; padding: 8px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--accent); }
-.ob-way ol { margin: 10px 0 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+.ob-way.on { border-color: var(--accent); }
+.ob-way-head { display: flex; align-items: center; gap: 12px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ob-way-head .grow > * { display: block; }
+.ob-way-head .grow .small { margin-top: 2px; }
+.ob-way-head > svg { flex: none; color: var(--muted); transition: transform 0.2s; }
+.ob-way.on .ob-way-head > svg { transform: rotate(180deg); }
+.ob-way-body { margin-top: 12px; }
+.ob-way ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
 .ob-done { display: inline-flex; padding: 22px; border-radius: 50%; background: var(--ok); color: var(--bg); margin-top: 24px; }
 .m-title { font-size: 22px; font-weight: 700; margin: 4px 4px 14px; }
 .m-foot { color: var(--muted); font-size: 12px; margin: 16px 4px; }
