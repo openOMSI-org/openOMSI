@@ -318,6 +318,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   second and two and a half seconds after that, and at once when it returns: centring off, its
   steering force and shaking started again. A steering force stopped because the wheel had to be
   taken again after a failed read is started again as well.
+- **The indicator button works at the first press after a turn on the Citaro C2 and the
+  Urbino II**: when the bus had cancelled the indicator itself, the button that switches it on and
+  off had to be pressed twice. The game now reads the lever of these buses' scripts.
 
 ## 0.3.60
 
