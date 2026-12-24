@@ -1,0 +1,107 @@
+{
+  "leaderboards": [
+    {
+      "id": "org.openomsi.openomsi.leaderboard.on_time",
+      "type": "classic",
+      "format": "integer",
+      "range": [
+        1,
+        500
+      ],
+      "texts": {
+        "en-US": {
+          "title": "Stops on time in one run",
+          "description": "The most stops served on time in a single run.",
+          "suffix": " stops",
+          "suffix_one": " stop"
+        },
+        "fr-FR": {
+          "title": "Arrêts à l'heure en un service",
+          "description": "Le plus d'arrêts desservis à l'heure en un seul service.",
+          "suffix": " arrêts",
+          "suffix_one": " arrêt"
+        },
+        "de-DE": {
+          "title": "Pünktliche Halte je Fahrt",
+          "description": "Die meisten pünktlich bedienten Haltestellen in einer Fahrt.",
+          "suffix": " Halte",
+          "suffix_one": " Halt"
+        }
+      }
+    },
+    {
+      "id": "org.openomsi.openomsi.leaderboard.week_km",
+      "type": "recurring",
+      "every": "7 days",
+      "format": "one decimal",
+      "range": [
+        1,
+        100000
+      ],
+      "texts": {
+        "en-US": {
+          "title": "Kilometres this week",
+          "description": "The distance driven since the week began.",
+          "suffix": " km"
+        },
+        "fr-FR": {
+          "title": "Kilomètres de la semaine",
+          "description": "La distance parcourue depuis le début de la semaine.",
+          "suffix": " km"
+        },
+        "de-DE": {
+          "title": "Kilometer der Woche",
+          "description": "Die seit Wochenbeginn gefahrene Strecke.",
+          "suffix": " km"
+        }
+      },
+      "starts": "2026-12-28T00:00+01:00"
+    },
+    {
+      "id": "org.openomsi.openomsi.leaderboard.xp",
+      "type": "classic",
+      "format": "integer",
+      "range": [
+        1,
+        10000000
+      ],
+      "texts": {
+        "en-US": {
+          "title": "Experience",
+          "description": "The experience gained in all your runs.",
+          "suffix": " XP"
+        },
+        "fr-FR": {
+          "title": "Expérience",
+          "description": "L'expérience gagnée dans tous vos services.",
+          "suffix": " XP"
+        },
+        "de-DE": {
+          "title": "Erfahrung",
+          "description": "Die in allen Fahrten gesammelte Erfahrung.",
+          "suffix": " XP"
+        }
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "org.openomsi.openomsi.challenge.on_time",
+      "leaderboard": "org.openomsi.openomsi.leaderboard.on_time",
+      "texts": {
+        "en-US": {
+          "title": "Right on time",
+          "description": "Serve the most stops on time in a single run."
+        },
+        "fr-FR": {
+          "title": "Pile à l'heure",
+          "description": "Desservez le plus d'arrêts à l'heure en un seul service."
+        },
+        "de-DE": {
+          "title": "Auf die Minute",
+          "description": "Bediene in einer Fahrt die meisten Haltestellen pünktlich."
+        }
+      }
+    }
+  ]
+}

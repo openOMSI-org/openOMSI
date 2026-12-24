@@ -2,6 +2,29 @@
 
 use super::*;
 
+/// Every file the depot groups list, read once each on the worker pool.
+fn depot_types<T: Send>(
+    root: &Path,
+    lists: &omsi_map::AiLists,
+    load: impl Fn(&Path) -> T + Sync,
+) -> HashMap<PathBuf, T> {
+    use rayon::prelude::*;
+    let files: HashSet<PathBuf> = (lists.groups.iter().filter(|g| g.is_depot))
+        .flat_map(|g| &g.typgroups)
+        .map(|tg| omsi_cfg::resolve_path(root, &tg.file))
+        .collect();
+    let files: Vec<PathBuf> = files.into_iter().collect();
+    files
+        .into_par_iter()
+        .map(|p| {
+            let t = load(&p);
+            (p, t)
+        })
+        .collect::<Vec<_>>()
+        .into_iter()
+        .collect()
+}
+
 impl ScheduleSim {
     /// `clock` gives the date: tours carry a validity mask (bits 0-6 Monday…Sunday, 7 public
     /// holiday, 8 school holidays, 9 school days) that selects which run today.
@@ -125,17 +148,18 @@ impl ScheduleSim {
         let mut warned: HashSet<String> = HashSet::new();
         let mut hof_cache: HashMap<(PathBuf, String), Option<Arc<omsi_vehicle::Hof>>> =
             HashMap::new();
+        let load_ai = |path: &Path| {
+            VehicleType::load_ai(root, path)
+                .map(Arc::new)
+                .map_err(|e| log::debug!("{}: {e}", path.display()))
+                .ok()
+        };
         // a bus file several depots (or typgroups) list is one type: loaded once
-        let mut loaded: HashMap<PathBuf, Option<Arc<VehicleType>>> = HashMap::new();
-        let mut load = |path: &std::path::Path| -> Result<Arc<VehicleType>, String> {
+        let mut loaded = depot_types(root, world.ailists(), load_ai);
+        let mut load = |path: &Path| -> Result<Arc<VehicleType>, String> {
             loaded
                 .entry(path.to_path_buf())
-                .or_insert_with(|| {
-                    VehicleType::load_ai(root, path)
-                        .map(Arc::new)
-                        .map_err(|e| log::debug!("{}: {e}", path.display()))
-                        .ok()
-                })
+                .or_insert_with(|| load_ai(path))
                 .clone()
                 .ok_or_else(|| "could not be loaded".to_string())
         };
@@ -729,5 +753,39 @@ mod clock_jump_tests {
         step_calendar(&mut clock, 400);
         step_calendar(&mut clock, -400);
         assert_eq!(clock.date_code(), 20240229);
+    }
+}
+
+#[cfg(test)]
+mod depot_type_tests {
+    use super::*;
+
+    #[test]
+    fn a_file_two_depots_list_is_read_once() {
+        let depot = |files: &[&str], is_depot| omsi_map::ailists::AiGroup {
+            is_depot,
+            typgroups: (files.iter())
+                .map(|f| omsi_map::ailists::AiTypGroup {
+                    file: f.to_string(),
+                    ..Default::default()
+                })
+                .collect(),
+            ..Default::default()
+        };
+        let lists = omsi_map::AiLists {
+            groups: vec![
+                depot(&["a.bus", "b.bus"], true),
+                depot(&["b.bus"], true),
+                depot(&["c.bus"], false),
+            ],
+            ..Default::default()
+        };
+        let reads = std::sync::atomic::AtomicUsize::new(0);
+        let types = depot_types(Path::new("/omsi"), &lists, |p| {
+            reads.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            p.to_path_buf()
+        });
+        assert_eq!((types.len(), reads.into_inner()), (2, 2));
+        assert!(types.iter().all(|(path, t)| path == t));
     }
 }

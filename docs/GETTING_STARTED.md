@@ -25,6 +25,7 @@ Get the newest stable version from **[openomsi.org/download](https://openomsi.or
 | macOS 11+ (Apple silicon / Intel) | `openOMSI-<version>-macos-arm64.dmg` (or `-x64.dmg`) |
 | Linux x64 / ARM64 | `openOMSI-<version>-linux-x64.zip` (or `-arm64.zip`) |
 | Android 8.0+ | `openOMSI-<version>-android-arm64.apk`, see [Android](ANDROID.md) |
+| iPhone and iPad, iOS / iPadOS 18.0+ | [App Store](https://apps.apple.com/app/id6846588736), see [iPhone, iPad and Mac](APPLE.md) |
 
 Windows and macOS also have a portable `.zip`. Each release lists the checksums of its files in
 `SHA256SUMS`.

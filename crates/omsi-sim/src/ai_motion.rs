@@ -548,7 +548,8 @@ impl AiBody {
         };
         let look = (base + per_speed * speed.abs().min(20.0)) * self.look_scale.clamp(0.25, 2.0);
         let direction = if reversing { -1.0 } else { 1.0 };
-        let g = way(self.rot_long + direction * look).truncate() - self.rear;
+        let aim = way(self.rot_long + direction * look).truncate();
+        let g = aim - self.rear;
         let alpha = (g.dot(right) as f32).atan2(g.dot(fwd) as f32);
         let alpha = if reversing {
             alpha
@@ -562,9 +563,9 @@ impl AiBody {
         // people on the pavement (#249; OMSI's AI keeps to its path). The lock the bend
         // needs, and a little more, is allowed, and the wheel may turn that much faster.
         let (a, b, c) = (
-            way(self.rot_long).truncate(),
+            target,
             way(self.rot_long + direction * 0.5 * look).truncate(),
-            way(self.rot_long + direction * look).truncate(),
+            aim,
         );
         let (u, w) = (b - a, c - b);
         let turn = (u.x * w.y - u.y * w.x).atan2(u.dot(w)).abs() as f32;
@@ -600,7 +601,12 @@ impl AiBody {
         // would steer standing exactly on its way is taken out again and the way's own
         // curvature put in, a little ahead for the wheel's lag: on the way, it steers the
         // bend; beside it, pure pursuit still pulls it back.
-        let k = self.track_curvature(speed, look, way) - self.chord_curvature(look, way);
+        let ahead = if reversing {
+            way(self.rot_long + look).truncate()
+        } else {
+            aim
+        };
+        let k = self.track_curvature(speed, look, way) - self.chord_curvature(target, ahead, way);
         let pursue = 2.0 * alpha.sin() / reach + k;
         let want = (self.wheelbase * pursue)
             .atan()

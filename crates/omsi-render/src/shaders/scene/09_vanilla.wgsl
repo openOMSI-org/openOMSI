@@ -40,15 +40,29 @@ fn fs_cheap_blend(packed: SceneInput) -> @location(0) vec4<f32> {
 
 // Shared with Enhanced and the wheel splash mask: pools spread as the road soaks.
 fn road_puddle_coverage(world: vec3<f32>, normal: vec3<f32>, wet: f32) -> f32 {
-    let xy = world_pattern_xy(world);
-    let pn = vnoise_f(xy, 0.35, vec2<f32>(17.3, -9.1)) * 0.6
-        + vnoise_f(xy, 1.6, vec2<f32>(-4.0, 8.0)) * 0.3
-        + vnoise_f(xy, 5.0, vec2<f32>(2.7, 11.3)) * 0.1;
+    let level = smoothstep(0.75, 0.95, normal.z);
     // The pools spread from the lowest spots as the road soaks, but they stay pools: a road
     // wet through has standing water on about a fifth of it (PUDDLE_SPREAD in enhanced.wgsl,
     // the same in `omsi-app/src/puddles.rs`) and wet asphalt between.
     let threshold = 1.0 - wet * PUDDLE_SPREAD;
-    return smoothstep(threshold - 0.02, threshold + 0.02, pn) * smoothstep(0.75, 0.95, normal.z);
+    let dry = threshold - 0.02;
+    if (level <= 0.0) {
+        return 0.0;
+    }
+    // (most of a road is left after the first noise: the finer ones cannot lift it to a pool)
+    let xy = world_pattern_xy(world);
+    let broad = vnoise_f(xy, 0.35, vec2<f32>(17.3, -9.1)) * 0.6;
+    if (broad + 0.4 <= dry) {
+        return 0.0;
+    }
+    let pn = broad
+        + vnoise_f(xy, 1.6, vec2<f32>(-4.0, 8.0)) * 0.3
+        + vnoise_f(xy, 5.0, vec2<f32>(2.7, 11.3)) * 0.1;
+    return smoothstep(dry, threshold + 0.02, pn) * level;
+}
+
+fn classic_picture() -> bool {
+    return CLASSIC || (!DRY && SNOW && camera.sky_color.w > 0.5);
 }
 
 @fragment
@@ -65,7 +79,10 @@ fn fs_vanilla_reflections(packed: SceneInput) -> EnhancedOut {
 
 fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) -> vec4<f32> {
     // (the pane's water, read once for the uses below)
-    let film_water = window_wetness(in);
+    var film_water = 1.0;
+    if (!OPAQUE_SCENE) {
+        film_water = window_wetness(in);
+    }
     if (FILM || (RICH && material.emissive.w > 1.5)) {
         // a pane's film of water: drops, not the sliding texture (`glass_film_classic`)
         return glass_film_classic(in, film_water);
@@ -130,7 +147,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         night_sample = sample_nightmap(nuv);
     }
     tex.a = night_coverage(tex.a, night_sample.a) * tree_card_fade(in.world, in.uv);
-    let mode = material.params.x;
+    let mode = select(material.params.x, 0.0, OPAQUE_SCENE);
     // Zero final alpha contributes nothing: skip lighting (as Enhanced). Water
     // (ambient.w > 1.5) and pane films (emissive.w > 0.5) can raise alpha later.
     if (TERRAIN_PAINT && material.ambient.w <= 1.5 && material.emissive.w <= 0.5) {
@@ -196,7 +213,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         let dist0 = distance(in.world, camera.cam_pos.xyz);
         let k = clamp(1.0 - (dist0 - 25.0) / 120.0, 0.0, 1.0);
         let nz = detail_noise(world_pattern_xy(in.world), k);
-        albedo = albedo * (1.0 + (nz - 0.5) * 0.42 * k);
+        albedo = albedo * (1.0 + (nz - 0.5) * DETAIL_CONTRAST * k);
     }
     // the road dirt on a vehicle's outside (#1386, the `procedural_dirt` setting,
     // enhanced/03_surface.wgsl `road_dirt_of`, the nearest `DIRT_CLASSIC` bodies): laid over
@@ -228,10 +245,10 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // ([nomaplighting]: params.y 0.25 - not lit by the map's lamps)
     // (a light-mapped road or plate takes the map's lamps only in Vanilla+: as OMSI 2 shows
     // it, the vanilla picture lights it from the tile light map alone)
-    let lm_only = light_map_mapped(material.params) && camera.sky_color.w > 0.5;
+    let lm_only = light_map_mapped(material.params) && classic_picture();
     // (and a [tree]'s leaf cards, params.y 0.15: OMSI 2 leaves a tree dark even right under
     // a street lamp, where the lamp's 40 m core lit the crown up yellow-green)
-    let tree_unlamped = camera.sky_color.w > 0.5 && material.params.y > 0.1 && material.params.y < 0.2;
+    let tree_unlamped = classic_picture() && material.params.y > 0.1 && material.params.y < 0.2;
     let map_lamps = select(1.0, 0.0, (material.params.y > 0.2 && material.params.y < 0.3) || lm_only || tree_unlamped);
     let lamp_light = point_lights(in.world, n, map_lamps);
     // The headlight is lit at the vertices: see `classic_spot`.
@@ -251,7 +268,11 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // encoded texture here too, as in the classic picture below. Multiplied in linear light,
     // a light L showed as L^(1/2.2): the night's 0.06 as 0.28, every night, dusk and shade
     // in Vanilla+ several times as bright as in OMSI 2 (#300, #1612).
-    var lit = srgb_decode(srgb_encode(albedo) * clamp(mat_light, vec3<f32>(0.0), vec3<f32>(1.0)));
+    var lit = vec3<f32>(0.0);
+    // (the classic picture's colour stays encoded from the texture to the fog wherever no
+    // stage between them works in linear light)
+    var encoded = vec3<f32>(0.0);
+    var is_encoded = false;
     // The vanilla picture: Omsi.exe's texture stages multiply the gamma-encoded texture by
     // the vertex light (clamped at 1); here the texture is sampled linear and the target
     // encodes again, so multiplied here a light L showed as L^(1/2.2) - a night at 0.06
@@ -260,7 +281,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // itself: taken as a power of 2.2, t v^2.2, the curve's linear foot below 0.0031 put a
     // night wall at a quarter of OMSI 2's - a texture of 0.66 under a light of 0.05 came out
     // at 2 of 255 instead of 8.)
-    let classic = camera.sky_color.w > 0.5;
+    let classic = classic_picture();
     // (the terrain's night map is its tile light map: light, not a glow - see below)
     let terrain_map = material.params.y < 0.5
         && material.extra.x > 0.5
@@ -291,7 +312,8 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
             let lm = srgb_encode(light_map_at(in.world));
             v = min(v + lm * camera.sun_color.w, vec3<f32>(1.0));
         }
-        lit = srgb_decode(srgb_encode(albedo) * v);
+        encoded = srgb_encode(albedo) * v;
+        is_encoded = true;
     } else if (light_mapped) {
         // [matl_lightmap], as Omsi.exe's texture stages have it (0x7fe4d3..0x7fe604): the
         // light map is laid onto the vertex light with D3DTOP_ADDSMOOTH (light + map x (1 -
@@ -304,6 +326,8 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         let lm = srgb_encode(textureSampleBias(t_light, s_diffuse, buv, camera.lod.x).rgb) * clamp(in.params2.x, 0.0, 1.0);
         let v = clamp(material.emissive.rgb + mat_light + material.color.rgb * interior_lamps(in.world, n, in.params2.z), vec3<f32>(0.0), vec3<f32>(1.0));
         lit = srgb_decode(srgb_encode(albedo) * (v + lm * (vec3<f32>(1.0) - v)));
+    } else {
+        lit = srgb_decode(srgb_encode(albedo) * clamp(mat_light, vec3<f32>(0.0), vec3<f32>(1.0)));
     }
     // the D3D material's own highlight (specular colour and power of the o3d file or a
     // [matl_allcolor]), lit at the vertices (see `vertex_specular`) and added after the
@@ -313,7 +337,17 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     if (classic) {
         // D3D adds its vertex specular after the encoded texture stages. Adding
         // it in linear light encoded it again at the target and washed out dusk.
-        lit = srgb_decode(min(srgb_encode(lit) + specular, vec3<f32>(1.0)));
+        if (!is_encoded) {
+            encoded = srgb_encode(lit);
+            is_encoded = true;
+        }
+        encoded = min(encoded + specular, vec3<f32>(1.0));
+        let linear_stage = (material.extra.w > 0.5 && !terrain_map) || material.glow.x > 0.0 || material.emission.w > 0.5
+            || pbr_lit || (RICH && material.params2.y > 0.0) || dirt.a > 0.0 || camera.shadow.w * material.params2.z > 0.0;
+        if (linear_stage || material.params.y > 0.5) {
+            lit = srgb_decode(encoded);
+            is_encoded = false;
+        }
     } else {
         lit = lit + specular;
     }
@@ -343,7 +377,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // Enhanced draws them in HDR, where they bloom; this low-range picture holds them at
     // white. Without them, a mod's lamp or display that has only these stayed dark here.
     let own = own_light(buv, tex.rgb, in.params2.x);
-    if (any(own > vec3<f32>(0.0))) {
+    if (!is_encoded && any(own > vec3<f32>(0.0))) {
         let le = srgb_encode(lit);
         lit = srgb_decode(le + srgb_encode(min(own, vec3<f32>(1.0))) * (vec3<f32>(1.0) - le));
     }
@@ -355,7 +389,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         // (the road dirt takes the shine off it as off the D3D highlight: `dirt_shine`)
         lit = lit + plain_pbr_specular(in, n, geo_n, v_eye, f0, pbr_rough, pbr_nv, shadow, ao, map_lamps) * dirt_shine;
     }
-    if (material.params2.y > 0.0 && !pbr_lit) {
+    if (RICH && material.params2.y > 0.0 && !pbr_lit) {
         // [matl_envmap]: sphere map reflection, masked by the diffuse alpha like the original
         let vdir = normalize(in.world - eye);
         var env_uv = in.env_uv;
@@ -366,12 +400,15 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         // for a texture in a shader)
         let env = textureSample(t_env, s_ao, env_uv);
         let diffuse_a = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, camera.lod.x), duv).a;
-        if (material.params.x < 1.5) {
+        if (mode < 1.5) {
             // rain: a painted body goes darker and glossier when it is wet, so the bus
             // stands out against a grey street instead of fading into it
-            let env_night = select(1.0 - 0.85 * clamp(camera.sun_color.w, 0.0, 1.0), 1.0, camera.sky_color.w > 0.5);
+            let env_night = select(1.0 - 0.85 * clamp(camera.sun_color.w, 0.0, 1.0), 1.0, classic_picture());
             let env_light = clamp(camera.sun_color.r * camera.sun_dir.w + camera.sky_color.r + camera.ambient.r, 0.05, 1.0) * env_night;
-            let wet = camera.shadow.w * weather_outside_n(in.world, n, false, in.params2.w);
+            var wet = 0.0;
+            if (!DRY) {
+                wet = camera.shadow.w * weather_outside_n(in.world, n, false, in.params2.w);
+            }
             lit = lit * (1.0 - 0.30 * wet);
             // the water film mirrors the (overcast) sky a little, mostly at grazing
             // angles; kept faint - a strong rim read as a white outline round the bus
@@ -431,66 +468,70 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // wet road: a surface whose texture carries [moisture] darkens under rain and starts
     // to mirror the sky, strongest where you look along it (the Fresnel sheen that makes a
     // wet street read as wet)
-    let outside = weather_outside_n(in.world, n, material.extra.x > 0.5, in.params2.w);
-    // A painted layer that opted in with `[wet]` (extra.x 1.5) wets only where its
-    // brush mask laid down the road; `[moisture]` paint and roads keep the whole film.
-    let paint_cover = select(1.0, tex.a, material.extra.x > 1.25 && mode > 1.5);
-    let wet = camera.shadow.w * material.params2.z * outside * paint_cover * (1.0 - clamp(camera.ambient.w, 0.0, 1.0));
-    if (wet > 0.0) {
-        let vdir = normalize(in.world - eye);
-        let facing = clamp(-dot(vdir, n), 0.0, 1.0);
-        let fresnel = pow(1.0 - facing, 4.0);
-        let puddle = road_puddle_coverage(in.world, n, wet);
-        let water = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
-        let weight = clamp(mix(fresnel * wet * 0.85, water * wet, puddle), 0.0, 0.9);
-        let sheen = camera.sky_color.rgb * 0.5 + camera.sun_color.rgb * camera.sun_dir.w * 0.35;
-        if (classic) {
-            // Vanilla blends encoded weather colours, but asphalt darkening
-            // must stay in linear light to avoid turning the road black.
-            lit = srgb_decode(mix(srgb_encode(lit * mix(1.0, 0.75, wet)), sheen, weight));
-        } else {
-            lit = mix(lit * mix(1.0, 0.55, wet), sheen, weight);
+    if (!DRY) {
+        let outside = weather_outside_n(in.world, n, material.extra.x > 0.5, in.params2.w);
+        // A painted layer that opted in with `[wet]` (extra.x 1.5) wets only where its
+        // brush mask laid down the road; `[moisture]` paint and roads keep the whole film.
+        let paint_cover = select(1.0, tex.a, material.extra.x > 1.25 && mode > 1.5);
+        let wet = camera.shadow.w * material.params2.z * outside * paint_cover * (1.0 - clamp(camera.ambient.w, 0.0, 1.0));
+        if (wet > 0.0) {
+            let vdir = normalize(in.world - eye);
+            let facing = clamp(-dot(vdir, n), 0.0, 1.0);
+            let fresnel = pow(1.0 - facing, 4.0);
+            let puddle = road_puddle_coverage(in.world, n, wet);
+            let water = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
+            let weight = clamp(mix(fresnel * wet * 0.85, water * wet, puddle), 0.0, 0.9);
+            let sheen = camera.sky_color.rgb * 0.5 + camera.sun_color.rgb * camera.sun_dir.w * 0.35;
+            if (classic) {
+                // Vanilla blends encoded weather colours, but asphalt darkening
+                // must stay in linear light to avoid turning the road black.
+                lit = srgb_decode(mix(srgb_encode(lit * mix(1.0, 0.75, wet)), sheen, weight));
+            } else {
+                lit = mix(lit * mix(1.0, 0.55, wet), sheen, weight);
+            }
+            *puddle_weight = weight * puddle;
         }
-        *puddle_weight = weight * puddle;
-    }
-    // snow: the ground, the roads and every upward-facing surface whiten under it
-    // (not on a shadow blob: whitened, it lit the snow under the bus instead of shading it)
-    // (not in vanilla: OMSI 2 shows snow only through the season's WinterSnow textures)
-    // (nor on a texture that is the season's snow picture: the map's own WinterSnow
-    // textures show the snow as OMSI 2 does, and whitened over, the snowy grass and the
-    // grey road went one flat white, the lane markings left standing in it, #879)
-    let snow_ok = outside * select(1.0, 0.0, in.params2.w > 1.5 || camera.sky_color.w > 0.5 || material.ambient.w > 0.5);
-    // a carriageway (a [moisture] texture that is not the terrain) under snow that builds
-    // up: its own cover, the ruts of the lanes and the tyres' tracks (road_snow.wgsl)
-    let carriageway = material.extra.x < 0.5 && material.params2.z > 0.0 && road_snow_dynamic();
-    var rs = vec3<f32>(0.0);
-    if (carriageway && snow_ok > 0.0) {
-        rs = road_snow(in.world);
-    }
-    // a vehicle's part: the snow its own roof has gathered, where that is kept (another
-    // player's bus keeps the weather's)
-    let vehicle = vehicle_snow_kept(in.params2.w);
-    var on_vehicle = 0.0;
-    if (vehicle && snow_ok > 0.0) {
-        on_vehicle = vehicle_snow(in.params2.w, in.local);
-    }
-    let snow = select(select(camera.ambient.w, rs.x, carriageway), on_vehicle, vehicle) * snow_ok;
-    if (snow > 0.0 || rs.y > 0.0) {
-        let up = clamp(n.z, 0.0, 1.0);
-        let ground = select(0.0, 1.0, material.extra.x > 0.5 || material.params2.z > 0.0);
-        // (a road kept clear - "snow on road" off - stays asphalt, #1362; built-up snow
-        // brings its own cover)
-        let cleared = select(1.0, 0.0, !carriageway && camera.post.z > 0.5 && material.extra.x < 0.5 && material.params2.z > 0.0);
-        // only surfaces that really face up get a cover; a soft threshold keeps the snow
-        // off the sides and off the grazing rims that showed as a white outline
-        let cover = cleared * snow * clamp(max(ground, smoothstep(0.78, 0.95, up) * 0.8), 0.0, 1.0);
-        let light = camera.sun_color.rgb * camera.sun_dir.w * ndl * shadow * 0.6 + camera.sky_color.rgb * 0.7 + camera.ambient.xyz;
-        let white = vec3<f32>(0.92, 0.94, 0.98) * light * ao;
-        // (a vehicle's gathered snow lies thick enough to hide the paint: the ground's
-        // dusting lets the texture show through)
-        lit = mix(lit, white, min(cover * select(0.55 + 0.35 * tex.a, 1.2, vehicle), 1.0));
-        // the slush in the ruts and the tracks: wet, grey, darker than the snow beside it
-        lit = mix(lit, lit * 0.6 + white * 0.12, rs.y * snow_ok);
+        if (SNOW) {
+            // snow: the ground, the roads and every upward-facing surface whiten under it
+            // (not on a shadow blob: whitened, it lit the snow under the bus instead of shading it)
+            // (not in vanilla: OMSI 2 shows snow only through the season's WinterSnow textures)
+            // (nor on a texture that is the season's snow picture: the map's own WinterSnow
+            // textures show the snow as OMSI 2 does, and whitened over, the snowy grass and the
+            // grey road went one flat white, the lane markings left standing in it, #879)
+            let snow_ok = outside * select(1.0, 0.0, in.params2.w > 1.5 || classic_picture() || material.ambient.w > 0.5);
+            // a carriageway (a [moisture] texture that is not the terrain) under snow that builds
+            // up: its own cover, the ruts of the lanes and the tyres' tracks (road_snow.wgsl)
+            let carriageway = material.extra.x < 0.5 && material.params2.z > 0.0 && road_snow_dynamic();
+            var rs = vec3<f32>(0.0);
+            if (carriageway && snow_ok > 0.0) {
+                rs = road_snow(in.world);
+            }
+            // a vehicle's part: the snow its own roof has gathered, where that is kept (another
+            // player's bus keeps the weather's)
+            let vehicle = vehicle_snow_kept(in.params2.w);
+            var on_vehicle = 0.0;
+            if (vehicle && snow_ok > 0.0) {
+                on_vehicle = vehicle_snow(in.params2.w, in.local);
+            }
+            let snow = select(select(camera.ambient.w, rs.x, carriageway), on_vehicle, vehicle) * snow_ok;
+            if (snow > 0.0 || rs.y > 0.0) {
+                let up = clamp(n.z, 0.0, 1.0);
+                let ground = select(0.0, 1.0, material.extra.x > 0.5 || material.params2.z > 0.0);
+                // (a road kept clear - "snow on road" off - stays asphalt, #1362; built-up snow
+                // brings its own cover)
+                let cleared = select(1.0, 0.0, !carriageway && camera.post.z > 0.5 && material.extra.x < 0.5 && material.params2.z > 0.0);
+                // only surfaces that really face up get a cover; a soft threshold keeps the snow
+                // off the sides and off the grazing rims that showed as a white outline
+                let cover = cleared * snow * clamp(max(ground, smoothstep(0.78, 0.95, up) * 0.8), 0.0, 1.0);
+                let light = camera.sun_color.rgb * camera.sun_dir.w * ndl * shadow * 0.6 + camera.sky_color.rgb * 0.7 + camera.ambient.xyz;
+                let white = vec3<f32>(0.92, 0.94, 0.98) * light * ao;
+                // (a vehicle's gathered snow lies thick enough to hide the paint: the ground's
+                // dusting lets the texture show through)
+                lit = mix(lit, white, min(cover * select(0.55 + 0.35 * tex.a, 1.2, vehicle), 1.0));
+                // the slush in the ruts and the tracks: wet, grey, darker than the snow beside it
+                lit = mix(lit, lit * 0.6 + white * 0.12, rs.y * snow_ok);
+            }
+        }
     }
     let dist = distance(in.world, camera.cam_pos.xyz);
     let f = 1.0 - exp(-fog_distance(in.world) * camera.fog.w);
@@ -499,9 +540,12 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     if (classic) {
         // D3D's fixed-function fog blends the encoded vertex fog colour too.
         // Treating that colour as linear raised a mid-grey fog from 128 to 188.
-        rgb = srgb_decode(mix(srgb_encode(lit), camera.fog.xyz, clamp(f, 0.0, 1.0)));
+        if (!is_encoded) {
+            encoded = srgb_encode(lit);
+        }
+        rgb = srgb_decode(mix(encoded, camera.fog.xyz, clamp(f, 0.0, 1.0)));
     }
-    if (camera.flags.z > 0.0) {
+    if (!DRY && camera.flags.z > 0.0) {
         // Never taken: flags.z (the old enhanced look's aerial perspective) is always 0
         // now - the enhanced path has its own fragment shader (enhanced.wgsl). The branch
         // stays because Metal's fast-math contracts the fog mix above differently without
@@ -652,7 +696,8 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
             // (only what lies beyond the glass, where the depth prepass tells it: on the cab's
             // own pillar or dashboard the drop shows what is straight behind it, as the
             // enhanced film does, enhanced/07_glass.wgsl)
-            if (camera.clouds.w > 0.5 && camera.clouds.w < 1.5) {
+            // (`<=`: `without_traced` must leave this test, Apple's compiler crashes on the cut-outs without it)
+            if (camera.clouds.w > 0.5 && camera.clouds.w <= 1.5) {
                 let asz = vec2<f32>(textureDimensions(t_ao));
                 let z = textureLoad(t_ao, min(vec2<i32>(uv * asz), vec2<i32>(asz) - vec2<i32>(1)), 0).g;
                 let zg = (camera.view_proj * vec4<f32>(in.world, 1.0)).w;
@@ -842,13 +887,14 @@ fn plain_lamp_specular(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, f0: vec3<f32>, 
         if (li == 0xffffffffu) {
             break;
         }
-        let l = lights[li];
-        if (map_k <= 0.0 && !(l.dir.w >= -1.5 || (l.dir.x > 0.5 && l.dir.w < -1.5))) {
+        let dir = lights[li].dir;
+        if (map_k <= 0.0 && dir.w < -1.5 && dir.x <= 0.5) {
             break;
         }
-        let d = l.pos.xyz - p;
+        let at = lights[li].pos;
+        let d = at.xyz - p;
         let dist = length(d);
-        if (dist >= l.pos.w) {
+        if (dist >= at.w) {
             continue;
         }
         let ld = d / max(dist, 0.01);
@@ -856,9 +902,10 @@ fn plain_lamp_specular(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, f0: vec3<f32>, 
         if (nl <= 0.0) {
             continue;
         }
-        if (!(l.dir.w < -1.5 && l.dir.z < -0.5) && own_vehicle_blocks(p, l.pos.xyz)) {
+        if (!(dir.w < -1.5 && dir.z < -0.5) && own_vehicle_blocks(p, at.xyz)) {
             continue;
         }
+        let l = lights[li];
         var c = vec3<f32>(0.0);
         if (l.dir.w >= -1.5 && l.extra.z != 0.0) {
             // a Direct3D spot of the classic picture (`d3d_spot`): the player's own is lit at

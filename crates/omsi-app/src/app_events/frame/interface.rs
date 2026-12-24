@@ -551,7 +551,7 @@ impl App {
                     .zip(p)
                     .map(|(_, p)| p.vehicle.host.tt_delay as f64),
                 passengers: self.session.humans.as_ref().map(|h| h.riding()),
-                stop_requested: p.is_some_and(|p| navigator::stop_requested(&p.vehicle)),
+                stop_requested: p.is_some_and(|p| p.vehicle.stop_requested()),
                 time: self.clock.time,
                 weekday: self.clock.weekday(),
                 date: self.clock.date_code(),

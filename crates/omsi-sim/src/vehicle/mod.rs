@@ -35,6 +35,7 @@ mod contact;
 mod coupling;
 mod drive;
 mod emission;
+mod glazed_box;
 pub mod road_dirt;
 pub use road_dirt::{DirtWeather, RoadDirt};
 pub mod wiper_blades;
@@ -42,6 +43,7 @@ pub use wiper_blades::WiperSweep;
 mod instance;
 mod light_emitters;
 mod load;
+mod looks;
 mod panto;
 mod pose;
 mod program_ids;
@@ -64,6 +66,7 @@ pub use contact::*;
 pub use coupling::*;
 #[cfg(test)]
 use drive::*;
+pub use looks::Looks;
 pub use panto::{Catenary, PantoGear};
 pub use pose::*;
 pub use program_ids::ScriptedCabinAir;
@@ -313,6 +316,7 @@ pub struct VehicleInstance {
     pub active_cab: Option<usize>,
     /// The program's own variables the engine uses every frame (see `program_ids`).
     program_ids: std::sync::OnceLock<program_ids::ProgramIds>,
+    glazed_box: std::sync::OnceLock<Option<[f32; 6]>>,
     /// A trolleybus's poles and traction (see `trolley`); None for every other vehicle.
     pub trolley: Option<Box<TrolleyGear>>,
     /// A rail vehicle's pantograph against the wire (see `panto`); None without one.

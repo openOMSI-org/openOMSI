@@ -593,6 +593,10 @@ _version: 2
   en: "Passengers board by the destination sign only"
 "They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set":
   en: "They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set"
+"Riders in the aisle make way":
+  en: "Riders in the aisle make way"
+"People standing in the bus step aside for those getting off, where there is room, and go back to their place":
+  en: "People standing in the bus step aside for those getting off, where there is room, and go back to their place"
 "They complain about rough driving and may get off at the next stop":
   en: "They complain about rough driving and may get off at the next stop"
 "Arrival announcements at the stop":
@@ -9748,14 +9752,22 @@ _version: 2
 
 "Lower texture quality to save video memory":
   en: "Lower texture quality to save video memory"
-"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.":
-  en: "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality."
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures near you always keep their full quality; only those far away are made smaller when the card is full.":
+  en: "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures near you always keep their full quality; only those far away are made smaller when the card is full."
 "Community photo by: \"{author}\"":
   en: "Community photo by: \"{author}\""
 "Passenger compartment to 20 °C":
   en: "Passenger compartment to 20 °C"
 "Wave to other drivers":
   en: "Wave to other drivers"
+"Replay":
+  en: "Replay"
+"Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)":
+  en: "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)"
+"Nothing recorded yet":
+  en: "Nothing recorded yet"
+"The replay needs a bus with you at the wheel":
+  en: "The replay needs a bus with you at the wheel"
 "Passenger compartment set to 20 °C":
   en: "Passenger compartment set to 20 °C"
 "Previous stop":

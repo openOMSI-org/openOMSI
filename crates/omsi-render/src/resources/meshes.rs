@@ -589,9 +589,8 @@ impl Renderer {
                 uv: uv.to_array(),
             })
             .collect();
-        let bytes: &[u8] = bytemuck::cast_slice(&verts);
         let m = &mut scene.meshes[id];
-        if (m.vertex_bytes as usize) < bytes.len() {
+        if (m.vertex_bytes as usize) < std::mem::size_of_val(verts.as_slice()) {
             return;
         }
         m.pose = m.pose.wrapping_add(1);
@@ -601,8 +600,8 @@ impl Renderer {
             // (a newer pose of the same mesh replaces one still waiting)
             let mut pending = self.pending_meshes.borrow_mut();
             match pending.iter_mut().find(|(mid, _)| *mid == id) {
-                Some(e) => e.1 = bytes.to_vec(),
-                None => pending.push((id, bytes.to_vec())),
+                Some(e) => e.1 = verts,
+                None => pending.push((id, verts)),
             }
         }
         // (a CPU pose supersedes a GPU pose queued earlier this frame: after a partial GPU
@@ -665,12 +664,12 @@ impl Renderer {
                 let Some(m) = scene.meshes.get(*id) else {
                     continue;
                 };
-                let len = (b.len() as u64) / 4 * 4;
-                if len == 0 || m.vertex_bytes < len {
+                let bytes = bytemuck::cast_slice(b);
+                if bytes.is_empty() || m.vertex_bytes < bytes.len() as u64 {
                     continue;
                 }
                 self.queue
-                    .write_buffer(&m.vertex_buf, m.vertex_offset, &b[..len as usize]);
+                    .write_buffer(&m.vertex_buf, m.vertex_offset, bytes);
             }
         }
         self.encode_pending_skins(scene, _encoder);

@@ -102,7 +102,8 @@ impl PeopleSim {
     }
 
     /// Who wants the doors of the player's bus open where it stands: somebody at the stop
-    /// waiting for it, or a rider at an exit wanting to get off.
+    /// waiting for it, or a rider at an exit wanting to get off. Away from a stop (a red light,
+    /// a queue) nobody does.
     fn wanting_the_doors(
         &self,
         bn: &BusNow,
@@ -113,12 +114,13 @@ impl PeopleSim {
             .stops
             .keys()
             .copied()
-            .find(|s| self.in_stop_box(*s, bn.id));
+            .find(|s| self.in_stop_box(*s, bn.id))?;
         (0..self.people.len()).find(|&i| {
             self.pax(i).is_some_and(|p| match p.inside {
                 Some(b) => b == bn.id && p.task == Task::InBusToExit && p.st == 7,
                 None => {
-                    stop.is_some_and(|s| p.stop == Some(s) && self.listed_at(s, bn.id))
+                    p.stop == Some(stop)
+                        && self.listed_at(stop, bn.id)
                         && matches!(
                             p.task,
                             Task::WaitingForBus | Task::ToBus | Task::WalkingToBus
@@ -126,8 +128,8 @@ impl PeopleSim {
                         && match p.bus {
                             Some(b) => b == bn.id,
                             // the bus only stands there: somebody waiting for another line wants nothing of it (#4816)
-                            None => stop
-                                .and_then(|s| self.bus_for(i, s, buses, bus_ix))
+                            None => self
+                                .bus_for(i, stop, buses, bus_ix)
                                 .is_some_and(|(b, _)| b == bn.id),
                         }
                 }

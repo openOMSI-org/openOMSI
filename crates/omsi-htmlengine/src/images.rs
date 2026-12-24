@@ -21,12 +21,12 @@ const ORIGINAL_BUDGET: usize = 64 * 1024 * 1024;
 const ORIGINAL_ENTRIES: usize = 512;
 
 /// A decoded picture: RGBA8, straight alpha, top-left origin.
-pub(crate) struct Img {
-    pub(crate) w: u32,
-    pub(crate) h: u32,
-    pub(crate) rgba: Vec<u8>,
+pub struct Img {
+    pub w: u32,
+    pub h: u32,
+    pub rgba: Vec<u8>,
     /// False when every pixel is opaque (bmp, jpg, most dds): drawing can skip blending.
-    pub(crate) alpha: bool,
+    pub alpha: bool,
 }
 
 #[derive(Default)]
@@ -119,7 +119,7 @@ impl Originals {
     }
 }
 
-pub(crate) struct ImageStore {
+pub struct ImageStore {
     dirs: Vec<PathBuf>,
     files: Mutex<Originals>,
     scaled: Mutex<Scaled>,
@@ -127,7 +127,7 @@ pub(crate) struct ImageStore {
 
 impl ImageStore {
     /// `dirs` are searched in order for a relative path (the page's folder first).
-    pub(crate) fn new(dirs: Vec<PathBuf>) -> ImageStore {
+    pub fn new(dirs: Vec<PathBuf>) -> ImageStore {
         ImageStore {
             dirs,
             files: Mutex::new(Originals::default()),
@@ -136,7 +136,7 @@ impl ImageStore {
     }
 
     /// The picture behind `src`, `None` when there is none.
-    pub(crate) fn get(&self, src: &str) -> Option<Arc<Img>> {
+    pub fn get(&self, src: &str) -> Option<Arc<Img>> {
         if let Some(hit) = self.files.lock().unwrap().get(src) {
             return hit;
         }
@@ -150,7 +150,7 @@ impl ImageStore {
         loaded
     }
 
-    pub(crate) fn dims(&self, src: &str) -> Option<(u32, u32)> {
+    pub fn dims(&self, src: &str) -> Option<(u32, u32)> {
         self.get(src).map(|i| (i.w, i.h))
     }
 
@@ -201,7 +201,7 @@ impl ImageStore {
     }
 
     /// The picture resized to `w` x `h` (the picture itself when it already has that size).
-    pub(crate) fn scaled(&self, src: &str, w: u32, h: u32) -> Option<Arc<Img>> {
+    pub fn scaled(&self, src: &str, w: u32, h: u32) -> Option<Arc<Img>> {
         let orig = self.get(src)?;
         if orig.w == w && orig.h == h {
             return Some(orig);

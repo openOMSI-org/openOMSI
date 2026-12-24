@@ -55,11 +55,17 @@ impl App {
         } else {
             0
         });
+        if let Some(k) = crate::game_lists::place_list::start(self) {
+            self.menus.chooser = Some(k);
+        }
     }
 
     /// Left or Right on line `k` of a list, or a click on the arrows round its value: its
     /// setting one step down (`-`) or up (`+`), see `game_lists::ADJUST`; other lines stay.
     pub(crate) fn chooser_adjust(&mut self, k: usize, dir: &str) {
+        if crate::game_lists::place_list::fold(self, k, dir == "+") {
+            return;
+        }
         let Some(action) = self
             .menus
             .admin_list
@@ -924,6 +930,7 @@ impl App {
                     self.menus.chooser = None;
                     self.menus.admin_list = None;
                     self.menus.list_kind = None;
+                    self.forget_search();
                 }
             }
             KeyCode::ArrowUp | KeyCode::KeyW => {
@@ -1154,6 +1161,7 @@ impl App {
             let Some((_, action)) = list.get(k).cloned() else {
                 return;
             };
+            crate::game_lists::place_list::remember(self, &kind, k, &action);
             match crate::game_lists::run(self, &kind, &action) {
                 Some(next) => {
                     let keep = next == kind;

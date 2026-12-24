@@ -274,7 +274,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (165985, 11299859665533753355)
+            (168429, 14910972610456061881)
         );
     }
 
@@ -461,8 +461,20 @@ mod tests {
     /// And the GLASS and WEATHER_GLASS overrides: no glass code in the opaque pipelines, no
     /// pane rain nor condensation in the dry panes' slot.
     /// And a texture-rain film's texture repeated three times, its drops a third the size (#5018).
+    /// And the DRY override: no rain, wet road or snow code in dry weather's pipelines, no
+    /// transparency's code on the classic picture's opaque surfaces, its colours encoded once.
+    /// And the environment map of the classic and plain pictures behind RICH.
+    /// And the LAMPS override: no lamps' code for the Enhanced surfaces none reaches.
+    /// And the SNOW override: no snow code in the rain's pipelines.
+    /// And puddles that mirror the street, one-material cars' windows as glass.
     /// And the defroster on the classic pictures' snow (#4965).
     /// And no condensation on the instruments' glass behind the windscreen (#4691).
+    /// And one shadow filter for the sun and the moon, the light summed before the lamps.
+    /// And Enhanced's snow leaves out with `SNOW`.
+    /// And that filter called before the surface's reflectance is worked out.
+    /// And the WET override: no rain in the shading of Enhanced's snow.
+    /// And a pane's own directions as two vectors: the matrix stayed zero on Direct3D 12 (#4924).
+    /// And the classic film keeping its test for the plain ambient occlusion, for Apple's compiler.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -471,10 +483,26 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (194476, 18228767149780785853));
+        assert_eq!((scene.len(), fnv1a(&scene)), (197513, 6940391952000481596));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (165985, 11299859665533753355)
+            (168429, 14910972610456061881)
         );
+    }
+
+    /// No struct of the scene shaders holds a matrix of two rows: naga's HLSL writes one into
+    /// a struct through a function that takes the struct by value, so on Direct3D 12 it stayed
+    /// zero and the drops on the bus's own glass could not be seen (#4924).
+    #[test]
+    fn no_struct_holds_a_matrix_of_two_rows() {
+        for src in [super::SCENE, super::ENHANCED] {
+            for body in src.split("struct ").skip(1) {
+                let fields = body.split_once('{').map_or("", |b| b.1);
+                let fields = fields.split_once('}').map_or("", |f| f.0);
+                for column in ["mat2x2", "mat3x2", "mat4x2"] {
+                    assert!(!fields.contains(column), "{column} in: struct {body:.60}");
+                }
+            }
+        }
     }
 }

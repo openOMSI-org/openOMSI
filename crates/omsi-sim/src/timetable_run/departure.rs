@@ -4,7 +4,7 @@
 //! A stock script steps the counter on in the frame the bus leaves the stop, and plays the next
 //! stop's recording itself. One that does not - a map whose script waits for the driver's key,
 //! the electrics off, another IBIS mode - would leave the announcement unheard for the rest of
-//! the duty, so the game presses the key once (see `omsi_app::auto_announce`).
+//! the duty, so the game presses the key once (see `super::auto_announce`).
 //!
 //! When it presses is what this module decides: as the bus pulls away rather than on a timer,
 //! so the announcement comes with the bus leaving, as a modern transit system does it - a
