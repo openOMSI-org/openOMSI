@@ -1,6 +1,6 @@
 use super::super::tests::walker_remote;
 use super::*;
-use omsi_net::{FLAG_VEHICLE, Pose};
+use omsi_net::FLAG_VEHICLE;
 use std::sync::Arc;
 
 const DT: f32 = 1.0 / 30.0;
@@ -348,4 +348,44 @@ fn a_rear_section_inside_another_bus_when_the_grace_ends_does_not_crash() {
     b.bus.set_speed(6.0);
     run(&mut a, &mut b, 3.0);
     assert_eq!((a.bus.crashes, b.bus.crashes), (0, 0));
+}
+
+#[test]
+fn a_standing_bus_that_says_it_is_fast_lands_no_blow_from_close_by() {
+    let (mut a, mut b) = two(13.5);
+    b.boast = 140.0;
+    run(&mut a, &mut b, GRACE + 2.0);
+    let id = *a.game.remotes.keys().next().unwrap();
+    assert!(a.game.collisions.pairs[&id].solid);
+    let text = "bump 0 6 1 0 -1 40 0 1000000";
+    on_command(&mut a.game, Some(&mut a.bus), id, text);
+    a.bus.update(DT);
+    assert!(a.bus.crashes == 0 && a.bus.physics.speed.abs() < 0.1);
+}
+
+#[test]
+fn a_bus_that_speeds_up_from_a_stand_is_seen_as_fast_as_it_is() {
+    let (start, pull) = (Instant::now(), 2.5f32);
+    let mut history = VecDeque::new();
+    let mut pair = Pair::default();
+    // (it sends five places a second while it stands, then twenty)
+    let times = (0..12).map(|k| k as f32 * 0.2 - 2.4);
+    for t in times.chain((0..100).map(|k| k as f32 * 0.05)) {
+        let driven = t.max(0.0);
+        let pose = Pose {
+            y: (0.5 * pull * driven * driven) as f64,
+            ..Default::default()
+        };
+        if history.len() >= 12 {
+            history.pop_front();
+        }
+        history.push_back((start + Duration::from_secs_f32(t + 3.0), pose));
+        pair.watch(0.0, pull * driven, moved(&history), 0.05);
+        let hits_at = pull * (driven + 0.05);
+        assert!(
+            at_most(pair.seen) >= hits_at,
+            "{t}: {} {hits_at}",
+            pair.seen
+        );
+    }
 }

@@ -4,13 +4,14 @@
 
 use super::{LanGame, RemoteVehicle};
 use glam::{DVec2, DVec3};
-use omsi_net::LanSession;
+use omsi_net::{LanSession, Pose};
 use omsi_sim::VehicleInstance;
 use omsi_sim::ai_traffic::model::vehicle_bodies;
 use omsi_sim::collision::Obb;
 use omsi_sim::rigid::CRASH_SPEED;
 use omsi_sim::vehicle::{Blow, crash_energy, crash_toll, peer_box};
-use std::time::Duration;
+use std::collections::VecDeque;
+use std::time::{Duration, Instant};
 
 /// No collisions for so long (s) after a spawn, a teleport or switching them on.
 const GRACE: f32 = 10.0;
@@ -20,6 +21,7 @@ const APART: f64 = 0.5;
 /// Another blow between the same two within this time (s) is the same accident.
 const SETTLE: f32 = 1.5;
 const STALE: Duration = Duration::from_secs(1);
+const MOMENT: Duration = Duration::from_millis(250);
 const MAX_SPEED: f32 = 40.0;
 /// A speed kept for a blow still on its way wears off by this (m/s²).
 const FADE: f32 = 5.0;
@@ -33,9 +35,8 @@ struct Pair {
     thrown: bool,
     /// Still near and willing this frame.
     near: bool,
-    /// How fast (m/s) our bus went lately, the other by its own word, and as it moved here.
+    /// How fast (m/s) our bus went lately, and the other as it moved here.
     own: f32,
-    told: f32,
     seen: f32,
 }
 
@@ -112,9 +113,14 @@ fn velocity_of(rv: &RemoteVehicle) -> DVec2 {
     DVec2::new(h.sin(), h.cos()) * (rv.last.speed_kmh as f64 / 3.6)
 }
 
-/// How fast (m/s) the other bus really moved by its last places.
-fn moved(peer: &omsi_net::Peer) -> f32 {
-    let (Some((t0, a)), Some((t1, b))) = (peer.history.front(), peer.history.back()) else {
+/// How fast (m/s) the other bus really moved by its last places: those of a moment only, a
+/// standing bus sends few and all of them together hide that it has started.
+fn moved(history: &VecDeque<(Instant, Pose)>) -> f32 {
+    let Some((t1, b)) = history.back() else {
+        return 0.0;
+    };
+    let before = history.iter().rev().find(|(t, _)| *t1 - *t >= MOMENT);
+    let Some((t0, a)) = before.or(history.front()) else {
         return 0.0;
     };
     let way = DVec3::new(b.x - a.x, b.y - a.y, b.z - a.z).length();
@@ -128,11 +134,7 @@ fn at_most(v: f32) -> f32 {
 
 impl Pair {
     fn watch(&mut self, own: f32, told: f32, moved: f32, dt: f32) {
-        for (kept, now) in [
-            (&mut self.own, own),
-            (&mut self.told, told),
-            (&mut self.seen, told.min(moved)),
-        ] {
+        for (kept, now) in [(&mut self.own, own), (&mut self.seen, told.min(moved))] {
             *kept = now.max(*kept - FADE * dt);
         }
     }
@@ -251,7 +253,7 @@ pub(super) fn step(
         pair.watch(
             p.physics.speed.abs(),
             velocity.length() as f32,
-            moved(peer),
+            moved(&peer.history),
             dt,
         );
         pair.step(
@@ -358,13 +360,13 @@ pub fn on_command(
     let Some(mut bump) = Bump::parse(args, p).filter(|_| pair.solid || pair.settled > 0.0) else {
         return true;
     };
-    bump.speed = bump.speed.min(at_most(pair.own + pair.told));
+    bump.speed = bump.speed.min(at_most(pair.own + pair.seen));
     let own = at_most(pair.own);
     bump.before = bump.before.clamp(-own, own);
     let mass = rv.vehicle.physics.mass_kg;
     let most = crash_energy(bump.speed, p.physics.mass_kg, mass);
     let energy = bump.energy.min(most);
-    let reach = 2.0 + bump.speed.min(at_most(pair.own + pair.seen)) as f64 * 0.5;
+    let reach = 2.0 + bump.speed as f64 * 0.5;
     if bump.speed < CRASH_SPEED
         || energy < 1000.0
         || gap(&bodies_of(p), &bodies_of(&rv.vehicle)) > reach
