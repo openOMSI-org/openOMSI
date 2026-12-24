@@ -86,6 +86,19 @@ pub fn vehicle_smoke(x: &str) -> &'static str {
     }
 }
 
+/// When the game saves by itself: the minutes of play between two saves, `stop` (as the bus
+/// comes to a stand) or `off`.
+pub fn autosave(x: &str) -> &'static str {
+    match x.trim().to_ascii_lowercase().as_str() {
+        "off" | "0" | "none" => "off",
+        "1" => "1",
+        "3" => "3",
+        "10" => "10",
+        "stop" => "stop",
+        _ => "5",
+    }
+}
+
 /// The wet roads' reflections: `off` or `low`, else `high` (as the game reads its `puddles`).
 pub fn puddles(x: &str) -> &'static str {
     match x.trim().to_ascii_lowercase().as_str() {

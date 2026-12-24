@@ -96,6 +96,13 @@ pub const ORBIT_MIN: f32 = 3.5;
 
 pub const ORBIT_MAX: f32 = 40.0;
 
+/// Where the outside camera starts for a bus that reaches `reach` metres behind the orbit's
+/// centre. The camera rises as it backs away, so 1.4 m per metre of bus keep the foot of the
+/// tail at the picture's lower edge, where [`ORBIT_DEFAULT`] has a 12 m bus's.
+pub fn orbit_default(reach: f32) -> f32 {
+    (ORBIT_DEFAULT + 1.4 * (reach - 6.0).max(0.0)).min(ORBIT_MAX)
+}
+
 /// The angle one pixel subtends vertically, so that a pick tolerance can be stated in
 /// pixels and mean the same at any window size or field of view.
 pub fn pixel_angle(cam: &Camera, height: f32) -> f32 {
@@ -1066,5 +1073,29 @@ mod mirror_footprint_tests {
         assert_eq!(mirror_tier_due(256, 256, 2048, Some(t0), t0), (true, None));
         // a ceiling lowered under the current size: shrink at once, no hold
         assert_eq!(mirror_tier_due(256, 2048, 256, Some(t0), t0), (true, None));
+    }
+}
+
+#[cfg(test)]
+mod orbit_default_tests {
+    use super::{ORBIT_DEFAULT, ORBIT_MAX, orbit_default};
+
+    #[test]
+    fn the_whole_tail_of_a_longer_bus_is_in_the_picture() {
+        assert_eq!(orbit_default(0.0), ORBIT_DEFAULT);
+        // the foot of the tail below the view's axis (15 degrees down), in degrees
+        let foot = |reach: f32| {
+            let (up, back) = 15f32.to_radians().sin_cos();
+            let d = orbit_default(reach);
+            ((1.2 + d * up) / (d * back - reach)).atan().to_degrees() - 15.0
+        };
+        for reach in [7.5, 12.0, 15.0, 18.0] {
+            assert!(
+                (foot(reach) - foot(6.0)).abs() < 1.5,
+                "{reach}: {}",
+                foot(reach)
+            );
+        }
+        assert_eq!(orbit_default(100.0), ORBIT_MAX);
     }
 }

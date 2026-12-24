@@ -299,6 +299,43 @@ impl KeyboardCfg {
                 });
             }
         }
+        // Actions with no key at first. A key the launcher's "Add binding" put on one of them in
+        // [vehicles], where it did nothing, counts here too.
+        for (action, listed) in [
+            ("radio_power", true),
+            ("radio_previous", true),
+            ("radio_volume_up", true),
+            ("radio_volume_down", true),
+            ("view_zoom_in", true),
+            ("view_zoom_out", true),
+            ("view_look_left", true),
+            ("view_look_right", true),
+            ("view_look_up", true),
+            ("view_look_down", true),
+            ("view_toggle_route_arrows", true),
+            ("view_camera_keys_toggle", true),
+            // (app shortcuts, listed there)
+            ("radio_next", false),
+            ("wave", false),
+        ] {
+            let named = |b: &&KeyBinding| b.action.eq_ignore_ascii_case(action);
+            if self.game.iter().any(|b| named(&b)) {
+                continue;
+            }
+            let dead = self
+                .vehicles
+                .iter()
+                .find(|b| named(b) && b.scan_code != 0)
+                .map(|b| (b.scan_code, b.chord()));
+            if dead.is_some() || listed {
+                let (scan_code, modifier) = dead.unwrap_or_default();
+                self.game.push(KeyBinding {
+                    action: action.into(),
+                    scan_code,
+                    modifier,
+                });
+            }
+        }
         self
     }
 
@@ -618,6 +655,33 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec![&custom]
         );
+    }
+
+    #[test]
+    fn the_radio_zoom_and_look_keys_are_in_the_list_and_a_dead_bus_key_counts() {
+        let key = |action: &str, scan_code, modifier| KeyBinding {
+            action: action.into(),
+            scan_code,
+            modifier,
+        };
+        let cfg = KeyboardCfg {
+            game: vec![key("view_zoom_in", 201, KEY_CTRL)],
+            vehicles: vec![key("radio_power", 68, KEY_SHIFT), key("wave", 67, 0)],
+        }
+        .with_game_defaults()
+        .with_game_defaults();
+        let of = |action: &str| {
+            cfg.game
+                .iter()
+                .filter(|b| b.action == action)
+                .map(|b| (b.scan_code, b.modifier))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(of("view_zoom_in"), [(201, KEY_CTRL)]);
+        assert_eq!(of("radio_power"), [(68, KEY_SHIFT)]);
+        assert_eq!(of("wave"), [(67, 0)]);
+        assert_eq!(of("view_look_left"), [(0, 0)]);
+        assert!(of("radio_next").is_empty(), "an app shortcut");
     }
 
     /// The manual gearbox's Ctrl+Up / Ctrl+Down are entries of the list, which stay as the

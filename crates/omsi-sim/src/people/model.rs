@@ -361,6 +361,9 @@ pub struct PeopleSim {
     /// for the wrong (ticket selling = points / 2 × asked).
     pub stepped_in: u32,
     pub content: u32,
+    /// Riders of the player's bus who have complained of the driving more than once (nearly
+    /// everybody says the first word).
+    pub upset: u32,
     pub ticket_requests: u32,
     pub ticket_points: u32,
     //sale events to play money sounds

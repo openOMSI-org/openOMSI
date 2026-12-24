@@ -72,6 +72,7 @@ omsi-ui = { path = "../omsi-ui" }
 omsi-loading = { path = "../omsi-loading", features = ["presentation"] }
 omsi-settings-ui = { path = "../omsi-settings-ui" }
 omsi-multiplayer-ui = { path = "../omsi-multiplayer-ui" }
+omsi-trip-ui = { path = "../omsi-trip-ui" }
 omsi-launcher-core = { path = "../omsi-launcher-core" }
 omsi-launcher-model = { path = "../omsi-launcher-model" }
 serde.workspace = true

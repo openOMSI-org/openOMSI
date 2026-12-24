@@ -120,6 +120,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "rear_door_boarding", "Rear door boarding", "Passengers get in at the rear and middle doors too: each walks to the nearest door on their side of the bus and asks for it, instead of queueing at the front. Open that door as usual (its key, all doors, or the door release)"),
         pick("standing_chance", "Standing passengers", "The chance a passenger stands although a seat is free"),
         pick("maintenance", "Maintenance", later),
+        pick("autosave", "Autosave", "Saves the drive while you play, to continue it from the launcher. Leaving the game always saves it. Not in multiplayer"),
     ])
         .flatten().collect();
     game.extend(traffic_rows(app, &file, later));

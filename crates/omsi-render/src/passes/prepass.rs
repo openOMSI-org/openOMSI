@@ -39,7 +39,7 @@ impl Renderer {
                     shift: [
                         proj.z_axis.x,
                         proj.z_axis.y,
-                        ao.divisor as f32,
+                        (ao.divisor / ao.depth_div) as f32,
                         ao.samples as f32,
                     ],
                     wide: if f.enhanced_frame {

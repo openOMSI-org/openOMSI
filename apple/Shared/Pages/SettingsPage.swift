@@ -532,6 +532,7 @@ struct SettingsPage: View {
     private var simulation: some View {
         Card("Simulation") {
             SettingSelect(label: "Maintenance", key: "maintenance", options: [("0", "Infinite (no wear)"), ("1", "Very bad"), ("2", "Bad"), ("3", "Normal"), ("4", "Good")])
+            SettingSelect(label: "Autosave", key: "autosave", options: [("off", "Off"), ("1", "Every minute"), ("3", "Every 3 minutes"), ("5", "Every 5 minutes"), ("10", "Every 10 minutes"), ("stop", "When the bus stops")], fallback: "5", help: "Saves the drive while you play, to continue it from the launcher. Leaving the game always saves it. Not in multiplayer")
             SettingToggle(label: "Collisions with vehicles", key: "collision_vehicles", fallback: true)
             SettingToggle(label: "Collisions with objects (walls, poles)", key: "collision_objects", fallback: true)
             SettingToggle(label: "Collisions with people", key: "collision_pedestrians", fallback: true)

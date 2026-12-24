@@ -65,6 +65,8 @@ function Row({ row, ask, compact = false }) {
       return html`<${SelectRow} row=${row} compact=${compact} />`;
     case 'toggle':
       return html`<${ToggleRow} row=${row} compact=${compact} />`;
+    case 'text':
+      return html`<${TextRow} row=${row} compact=${compact} />`;
     case 'slider':
       return html`<${SliderRow} row=${row} compact=${compact} />`;
     case 'button':
@@ -81,14 +83,22 @@ function Name({ label, help, warn }) {
 
 function SelectRow({ row, compact }) {
   const s = S.settings;
-  const options = typeof row.options === 'function' ? row.options(s, S.boot) : row.options;
+  const [more, setMore] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    setMore([]);
+    if (row.choices) call('setting_choices', { key: row.key }).then((list) => alive && setMore(list), () => {});
+    return () => (alive = false);
+  }, [row.key]);
+  let options = typeof row.options === 'function' ? row.options(s, S.boot) : row.options;
+  if (row.choices) options = [...options.map(([v, l]) => [v, t(l)]), ...more];
   const cur = s[row.key];
   // the choice the value means ("4" for 4); a value written by hand shows as itself
   const match = options.find(([v]) => same(cur, v) || String(cur) === String(v));
   const value = match ? match[0] : row.unknown ?? (cur == null ? '' : typeof cur === 'boolean' ? (cur ? '1' : '0') : String(cur));
   return html`<div class="setting-row">
     <${Name} label=${row.label} help=${!compact && (typeof row.help === 'function' ? row.help(s) : row.help)} warn=${row.heavy?.(value, s) && 'Heavy: can cost many frames per second on most graphics cards'} />
-    <${Select} value=${value} options=${options} raw=${row.raw} always=${!match && row.unknown != null} onChange=${async (v) => (await saveSettings({ [row.key]: asStored(cur, v) })) && row.recheckUpdates && checkUpdates()} />
+    <${Select} value=${value} options=${options} raw=${row.raw || row.choices} always=${!match && row.unknown != null} onChange=${async (v) => (await saveSettings({ [row.key]: asStored(cur, v) })) && row.recheckUpdates && checkUpdates()} />
   </div>`;
 }
 
@@ -96,6 +106,27 @@ function ToggleRow({ row, compact }) {
   return html`<div class="setting-row">
     <${Name} label=${row.label} help=${!compact && (typeof row.help === 'function' ? row.help(S.settings) : row.help)} />
     <${Toggle} checked=${!!S.settings[row.key]} onChange=${(v) => saveSettings({ [row.key]: v })} />
+  </div>`;
+}
+
+function TextRow({ row, compact }) {
+  const stored = S.settings[row.key] || '';
+  const [text, setText] = useState(stored);
+  useEffect(() => setText(stored), [stored]);
+  const keep = async () => {
+    if (text === stored) return;
+    try {
+      const kept = row.check ? await call(row.check, { text }) : text;
+      setText(kept);
+      if (kept !== stored) await saveSettings({ [row.key]: kept });
+    } catch (e) {
+      toast(e.message, 'error');
+      setText(stored);
+    }
+  };
+  return html`<div class="setting-row">
+    <${Name} label=${row.label} help=${!compact && row.help} />
+    <${Input} value=${text} placeholder=${row.placeholder} onInput=${setText} onBlur=${keep} onKeyDown=${(e) => e.key === 'Enter' && e.currentTarget.blur()} aria-label=${t(row.label)} />
   </div>`;
 }
 

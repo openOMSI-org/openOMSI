@@ -2,7 +2,7 @@
 // phone, as the iPhone's onboarding (apple/Shared/Views/Onboarding.swift).
 
 import { html, useState, useEffect, useRef } from '../../vendor/preact-htm.js';
-import { S, set, remember } from '../store.js';
+import { S, set, remember, toast } from '../store.js';
 import { t, bytes } from '../i18n.js';
 import { call } from '../api.js';
 import { Icon } from '../icons.js';
@@ -39,11 +39,12 @@ function Welcome({ next, choose }) {
 
 function Copy({ back, later, found }) {
   const [missing, setMissing] = useState([]);
+  const [way, setWay] = useState('');
   const live = useRef(true);
   const busy = useRef(false);
   const target = S.boot?.content_dir && `${S.boot.content_dir}/OMSI 2`;
   const shown = (target || 'openOMSI/OMSI 2').replace(/^\/storage\/emulated\/\d+\//, '');
-  // the store build keeps OMSI 2 in Android/data, which a phone's file manager cannot write to
+  // the store build keeps OMSI 2 in Android/data, which only the Files app may write to (FilesProvider)
   const inData = /(^|\/)Android\/data\//.test(shown);
   const folder = shown.replace(/\/OMSI 2$/, '');
   // saves only a folder that is there, one search at a time, nothing once the step is left
@@ -89,18 +90,8 @@ function Copy({ back, later, found }) {
       ${free > 0 && html`<dt>${t('Free space')}</dt><dd>${bytes(free)}</dd>`}
     </dl>
     <div class="ob-label">${t('How to copy it')}</div>
-    <${Way} icon="link" title="From a computer, with a USB cable" steps=${[
-      'Connect the phone to the computer with a USB cable and choose File transfer on the phone.',
-      "On the computer, open the phone's internal storage.",
-      inData ? ['Drag the OMSI 2 folder into {path}.', { path: folder }] : 'Drag the OMSI 2 folder onto openOMSI.',
-    ]} />
-    <${Way} icon="folder" title="From a USB drive" steps=${[
-      'Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.',
-      inData
-        ? ['A file manager on the phone cannot write into {path}: copy it from a computer over the USB cable instead.', { path: folder }]
-        : 'With a file manager, copy it into openOMSI in the internal storage.',
-    ]} />
-    <${SteamCard} />
+    <p class="ob-lead">${t('Choose the way that suits you. Each one tells what it asks of you.')}</p>
+    ${ways(folder, inData).map((w) => html`<${Way} key=${w.id} ...${w} open=${way === w.id} toggle=${() => setWay(way === w.id ? '' : w.id)} />`)}
     ${missing.length > 0
       ? html`<${Notice} kind="warn"><div>${t('OMSI 2 is there but not complete yet: is the copy still running?')}</div><div class="muted small">${missing.join(', ')}</div></${Notice}>`
       : html`<div class="row muted"><span class="spinner"></span><span class="grow">${t('Looking for OMSI 2: it is found by itself once the copy is done.')}</span></div>`}
@@ -113,10 +104,79 @@ function Copy({ back, later, found }) {
   </div>`;
 }
 
-function Way({ icon, title, steps }) {
-  return html`<div class="card ob-way">
-    <div class="row"><span class="ob-way-icon"><${Icon} name=${icon} /></span><b>${t(title)}</b></div>
-    <ol>${steps.map((s) => html`<li>${Array.isArray(s) ? t(...s) : t(s)}</li>`)}</ol>
+function ways(folder, inData) {
+  const list = [
+    {
+      id: 'usb',
+      icon: 'link',
+      title: 'From a computer, with a USB cable',
+      means: 'The surest way. You need the computer and a cable that carries data.',
+      steps: [
+        'Connect the phone to the computer with a USB cable and choose File transfer on the phone.',
+        "On the computer, open the phone's internal storage.",
+        inData ? ['Drag the OMSI 2 folder into {path}.', { path: folder }] : 'Drag the OMSI 2 folder onto openOMSI.',
+      ],
+    },
+    {
+      id: 'steam',
+      icon: 'download',
+      title: 'Download from Steam',
+      means: 'No computer needed. Only if you bought OMSI 2 on Steam; the download is several gigabytes, and your mods are not in it.',
+      body: html`<${SteamCard} />`,
+    },
+  ];
+  if (!inData) {
+    list.splice(1, 0, {
+      id: 'drive',
+      icon: 'folder',
+      title: 'From a USB drive',
+      means: 'No cable to the computer needed, only a drive or card that fits the phone.',
+      steps: [
+        'Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.',
+        'With a file manager, copy it into openOMSI in the internal storage.',
+      ],
+    });
+    return list;
+  }
+  list.unshift({
+    id: 'files',
+    icon: 'folder',
+    title: 'On this phone, with the Files app',
+    means: 'No computer needed: for an OMSI 2 folder that is already on the phone, an SD card or a USB drive. The copy can take long, and needs the space twice until you delete the first folder.',
+    steps: [
+      'Press the button below: the Files app of Android opens.',
+      'In its side menu, choose the place where your OMSI 2 folder is.',
+      'Hold a finger on the OMSI 2 folder, then choose Copy to… in the menu at the top right.',
+      'In the side menu, choose openOMSI, then press Copy. Files of the same name are replaced.',
+    ],
+    body: html`<${Button} kind="primary" wide icon="folder" label="Open the Files app" onClick=${openFiles} />`,
+  });
+  list.push({
+    id: 'media',
+    icon: 'folder',
+    title: 'With another file manager, into Android/media',
+    means: 'If the Files app does not work on your phone. Android may refuse the game some textures there: buses or houses can stay white.',
+    steps: [
+      ['With a file manager, copy the OMSI 2 folder into {path}.', { path: folder.replace(/Android\/data\/([^/]+)\/files$/, 'Android/media/$1') }],
+      'Close openOMSI completely and start it again: it looks there only when it starts.',
+    ],
+  });
+  return list;
+}
+
+const openFiles = () => call('open_files').catch(() => toast(t('The Files app cannot be opened on this phone. Choose another way.'), 'error'));
+
+function Way({ icon, title, means, steps, body, open, toggle }) {
+  return html`<div class=${`card ob-way ${open ? 'on' : ''}`}>
+    <button type="button" class="ob-way-head" aria-expanded=${open} onClick=${toggle}>
+      <span class="ob-way-icon"><${Icon} name=${icon} /></span>
+      <span class="grow"><b>${t(title)}</b><span class="muted small">${t(means)}</span></span>
+      <${Icon} name="down" />
+    </button>
+    ${open && html`<div class="stack ob-way-body">
+      ${steps && html`<ol>${steps.map((s) => html`<li>${Array.isArray(s) ? t(...s) : t(s)}</li>`)}</ol>`}
+      ${body}
+    </div>`}
   </div>`;
 }
 
