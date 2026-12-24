@@ -1905,6 +1905,8 @@
 "Move the screen controls, change their size, take them off or add the cab panel's buttons": "Местете екранните контроли, променяйте размера им, махайте ги или добавяйте бутони от панела на кабината"
 "Passengers board by the destination sign only": "Пътниците се качват само според таблото за направлението"
 "They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set": "Качват се само когато таблото показва подходящо за тях направление, както в OMSI 2; ако е изключено, автобус на смяна взима пътниците на линията си и без зададено табло"
+"Riders in the aisle make way": "Правостоящите правят път"
+"People standing in the bus step aside for those getting off, where there is room, and go back to their place": "Стоящите в автобуса се отместват за слизащите, където има място, и се връщат на мястото си"
 "Signal only at request stops": "Сигнализиране само на спирки при поискване"
 "Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve": "Никой не сигнализира на спирка, където автобусът спира така или иначе: първата и последната на курса и тези, които разписанието обслужва винаги"
 "Wave to other drivers": "Помахване на други шофьори"
