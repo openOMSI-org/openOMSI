@@ -414,7 +414,7 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
                             a.play(
                                 clip,
                                 omsi_audio::mixer::VoiceParams {
-                                    gain: cx.common.settings.vol_passengers,
+                                    gain: 1.0,
                                     pitch: 1.0,
                                     looping: false,
                                     position: Some(line.position.as_vec3()),
