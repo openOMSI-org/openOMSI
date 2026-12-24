@@ -116,6 +116,7 @@ impl VehicleInstance {
         let mut parts = std::mem::take(&mut self.trailers);
         let mut lead = (rb.origin(), Mat4::from_quat(rb.orientation));
         let mut behind = Vec3::ZERO;
+        let mut obstacles = Vec::new();
         for t in &mut parts {
             behind += t.coupling_back - t.coupling_front;
             let joint = t.coupling_point(lead.0, lead.1);
@@ -146,15 +147,15 @@ impl VehicleInstance {
                     inertia: inertia as f32,
                     rate: rate.unwrap_or(0.0),
                 };
-                let mut obstacles = Vec::new();
+                let mut near = body.body_box(bb);
+                near.half += glam::DVec2::splat(1.0);
+                obstacles.clear();
                 if let Some(cw) = &self.collision {
-                    let mut near = body.body_box(bb);
-                    near.half += glam::DVec2::splat(1.0);
                     let solid = body.body_solid(bb, 0.05);
                     obstacles.extend(cw.obstacles_near_solid(&near, Some(&solid)));
                 }
-                obstacles.extend(self.dynamic_boxes.iter().copied());
-                let knocked = self.knocked.clone();
+                let moving = self.dynamic_boxes.iter().copied();
+                obstacles.extend(moving.filter(|o| near.overlaps_plan(o)));
                 let joint_speed = |rb: &RigidBody| {
                     let r = (joint - rb.position).as_vec3();
                     rb.velocity + rb.orientation.mul_vec3(rb.omega).cross(r)
@@ -165,7 +166,7 @@ impl VehicleInstance {
                     bb,
                     &mut t.spawned_inside,
                     &obstacles,
-                    &|i| obstacles[i].id >= 0 && knocked.contains(&obstacles[i].id),
+                    &|i| obstacles[i].id >= 0 && self.knocked.contains(&obstacles[i].id),
                     dt,
                 );
                 let moved = body.joint - joint;

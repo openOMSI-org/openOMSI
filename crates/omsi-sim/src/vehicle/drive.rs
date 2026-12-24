@@ -703,11 +703,10 @@ impl VehicleInstance {
                 obstacles.extend(cw.obstacles_near_solid(&probe_box, Some(&solid)));
             }
             obstacles.extend(self.dynamic_boxes.iter().copied());
-            let knocked = self.knocked.clone();
             let impacts = rb.collide(
                 bb,
                 &obstacles,
-                &|i| obstacles[i].id >= 0 && knocked.contains(&obstacles[i].id),
+                &|i| obstacles[i].id >= 0 && self.knocked.contains(&obstacles[i].id),
                 dt,
             );
             let body = part_hits::Struck {
