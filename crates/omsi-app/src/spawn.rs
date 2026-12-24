@@ -776,6 +776,7 @@ fn new_player(
     vt: &Arc<omsi_sim::VehicleType>,
 ) -> Player {
     static NEXT_UID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    // Cache the groups for this vehicle so button presses never rescan frame scripts.
     let doors = crate::player::door_keys(vt);
     if !doors.is_empty() {
         let keys: Vec<String> = doors

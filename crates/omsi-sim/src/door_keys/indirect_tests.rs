@@ -2,7 +2,7 @@ use super::{door_keys, tests::program};
 use crate::VehicleType;
 
 fn vehicle(src: &str, leaves: &[(&str, f32)]) -> VehicleType {
-    let vars = "a\nb\nc\nd\ne\nswitch\nbremse_halte_sw\nCG_active\ndoor_0\ndoor_1\ndoorTarget_0\ndoorTarget_1\ndoorTarget_01\ndoorTarget_23\ndoorTarget_45\ndoorTarget_67\npending\nclosing\n";
+    let vars = "a\nb\nc\nd\ne\nswitch\nbremse_halte_sw\nCG_active\ndoor_0\ndoor_1\ndoorTarget_0\ndoorTarget_1\ndoorTarget_01\ndoorTarget_23\ndoorTarget_34\ndoorTarget_45\ndoorTarget_67\npending\nclosing\n";
     let mut ty = VehicleType {
         def: Default::default(),
         model: Default::default(),
@@ -227,4 +227,31 @@ fn a_different_close_trigger_keeps_its_own_key() {
         LEAVES,
     );
     assert_eq!(door_keys(&ty), [["bus_doorfront0"], ["bus_doorfront1"]]);
+}
+
+#[test]
+fn shared_release_that_also_moves_a_leaf_stays_available() {
+    let code = "(L.L.CG_active) ! (S.L.CG_active) (S.L.doorTarget_23)";
+    let ty = vehicle(
+        &format!(
+            "{{trigger:bus_dooraft}}\n{code}\n{{end}}\n{{trigger:CG_active}}\n{code}\n{{end}}\n"
+        ),
+        &[],
+    );
+    assert_eq!(door_keys(&ty), [["bus_dooraft"]]);
+}
+
+#[test]
+fn uncertain_button_flags_or_conflicting_writes_keep_the_original_pair() {
+    for s in [
+        format!("{}{FRAME}", FRONT.replace("0 (S.L.c)", "1 (S.L.c)")),
+        format!(
+            "{FRONT}{}",
+            FRAME.replace("(M.L.middle)", "1 (S.L.doorTarget_45) (M.L.middle)")
+        ),
+        format!("{FRONT}{}", FRAME.replace("doorTarget_23", "doorTarget_34")),
+    ] {
+        let ty = vehicle(&s, LEAVES);
+        assert_eq!(door_keys(&ty), [["bus_doorfront0", "bus_doorfront1"]]);
+    }
 }

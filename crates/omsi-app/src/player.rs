@@ -238,7 +238,6 @@ pub(crate) struct Player {
     /// Coins and notes by value the change shortcuts asked for (#3719), handed out in the
     /// map's money by the passengers' frame.
     pub(crate) change_values: Vec<f32>,
-    /// Immutable for this player's vehicle. A button press never rescans frame scripts.
     pub(crate) door_groups: Vec<Vec<String>>,
     /// The triggers a controller button's door action (`door_<n>`, `doors_all`) fired, by
     /// action: let go, their `_off` is fired (see [`Player::door_key`]).

@@ -16,8 +16,22 @@ pub(super) fn auxiliary(p: &Program) -> bool {
         return false;
     };
     let ops = &p.blocks[id as usize].ops;
-    if ops == &p.blocks[release as usize].ops && ops.iter().any(|op| matches!(op,Op::Store(v) if p.var_names[*v as usize].eq_ignore_ascii_case("CG_active"))) {
-        return true;
+    if ops == &p.blocks[release as usize].ops {
+        let mut toggles_release = false;
+        for op in ops {
+            match op {
+                Op::Store(v) => {
+                    let name = p.var_names[*v as usize].to_ascii_lowercase();
+                    toggles_release |= name == "cg_active";
+                    if !name.starts_with("cg_") && name != "door_20h_sw" {
+                        return false;
+                    }
+                }
+                Op::Macro(_) | Op::FallThrough(_) => return false,
+                _ => {}
+            }
+        }
+        return toggles_release;
     }
     let [Op::Load(a), Op::Not, Op::Store(b), rest @ ..] = ops.as_slice() else {
         return false;
@@ -31,7 +45,7 @@ pub(super) fn auxiliary(p: &Program) -> bool {
         })
 }
 
-fn stores(p: &Program, name: &str) -> HashSet<VarId> {
+fn stores(p: &Program, name: &str, value: f32) -> HashSet<VarId> {
     let Some(b) = p.trigger(name) else {
         return HashSet::new();
     };
@@ -42,12 +56,22 @@ fn stores(p: &Program, name: &str) -> HashSet<VarId> {
     {
         return HashSet::new();
     }
-    ops.iter()
-        .filter_map(|op| match op {
-            Op::Store(v) => Some(*v),
-            _ => None,
-        })
-        .collect()
+    // A chain of stores shares the value on top of the stack. Merely
+    // writing the same variable on press and release is insufficient.
+    let mut flags = HashSet::new();
+    let mut constant = false;
+    for op in ops {
+        match op {
+            Op::Push(x) => constant = *x == value,
+            Op::Store(v) => {
+                if constant {
+                    flags.insert(*v);
+                }
+            }
+            _ => constant = false,
+        }
+    }
+    flags
 }
 
 // Visit reachable blocks once, including a frame split across script files.
@@ -140,7 +164,11 @@ fn signature(
             }
             // Ambiguous helper (including a common macro switching on
             // another variable): never use it to separate the buttons.
-            if found.len() != 1 {
+            if found.len() != 1
+                || body
+                    .iter()
+                    .any(|op| matches!(op, Op::Store(v) if aliases.contains_key(v)))
+            {
                 return None;
             }
             let target = *found.iter().next()?;
@@ -156,13 +184,13 @@ fn signature(
     leaves.dedup();
     // Two single leaves can be the two halves of one door. Require
     // evidence of a complete pair on each side, even without rear meshes.
-    matches!(leaves.as_slice(),[a,b] if *b == *a+1).then_some(leaves)
+    matches!(leaves.as_slice(),[a,b] if *a % 2 == 0 && *b == *a+1).then_some(leaves)
 }
 
 pub(super) fn separate(p: &Program, a: &str, b: &str) -> bool {
     let buttons = |name: &str| {
-        let off = stores(p, &format!("{name}_off"));
-        let mut flags = stores(p, name);
+        let off = stores(p, &format!("{name}_off"), 0.0);
+        let mut flags = stores(p, name, 1.0);
         flags.retain(|v| off.contains(v));
         flags
     };
