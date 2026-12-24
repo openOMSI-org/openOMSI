@@ -57,37 +57,23 @@ fn lamp_shadow_at(l: PointLight, p: vec3<f32>, n: vec3<f32>, to_light: vec3<f32>
     let tuv = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
     // (the far map's texture: its width, its height with the tiles under it; the tile's
     // texels in the atlas's terms, kept a texel off its edges)
-    let dims = vec2<f32>(1.0 / camera.shadow.y, camera.lamp_atlas.z);
+    let shadow_w = 1.0 / camera.shadow.y;
+    let inv_dims = vec2<f32>(camera.shadow.y, 1.0 / camera.lamp_atlas.z);
     let tile = camera.lamp_atlas.x;
-    let cols = camera.lamp_atlas.y;
-    // Keep the entire PCF footprint in this tile (1.25 texel offset plus
-    // the comparison sampler's half-texel reach).
-    let tx = clamp(tuv * tile, vec2<f32>(1.75), vec2<f32>(tile - 1.75));
-    let base = vec2<f32>(f32(k % u32(cols)) * tile, dims.x + f32(k / u32(cols)) * tile) + tx;
-    // (nine taps; a saloon's lamp - tiles 28 on - four: its tile's texels are three centimetres
-    // and every pixel of a saloon takes a handful of lamps)
-    // (two loops of fixed bounds: one bounded by the tile's kind was not unrolled)
+    let cols = u32(camera.lamp_atlas.y);
     let saloon = k >= 28u && k < 44u;
+    let reach = select(0.75, 0.625, saloon);
+    // Keep the entire PCF footprint in this tile (0.75 texel offset plus
+    // the comparison sampler's bilinear reach).
+    let tx = clamp(tuv * tile, vec2<f32>(1.75), vec2<f32>(tile - 1.75));
+    let base = (vec2<f32>(f32(k % cols) * tile, shadow_w + f32(k / cols) * tile) + tx) * inv_dims;
+    let step = vec2<f32>(reach) * inv_dims;
     let zr = ndc.z - 0.00002;
-    var sum = 0.0;
-    var taps = 9.0;
-    if (saloon) {
-        for (var y = 0; y <= 1; y = y + 1) {
-            for (var x = 0; x <= 1; x = x + 1) {
-                let a = (base + (vec2<f32>(f32(x), f32(y)) - vec2<f32>(0.5)) * 1.25) / dims;
-                sum = sum + textureSampleCompareLevel(t_shadow_far, s_shadow, a, zr);
-            }
-        }
-        taps = 4.0;
-    } else {
-        for (var y = -1; y <= 1; y = y + 1) {
-            for (var x = -1; x <= 1; x = x + 1) {
-                let a = (base + vec2<f32>(f32(x), f32(y)) * 1.25) / dims;
-                sum = sum + textureSampleCompareLevel(t_shadow_far, s_shadow, a, zr);
-            }
-        }
-    }
-    let lit = sum / taps;
+    let sum = textureSampleCompareLevel(t_shadow_far, s_shadow, base + vec2<f32>(-step.x, -step.y), zr)
+        + textureSampleCompareLevel(t_shadow_far, s_shadow, base + vec2<f32>(step.x, -step.y), zr)
+        + textureSampleCompareLevel(t_shadow_far, s_shadow, base + vec2<f32>(-step.x, step.y), zr)
+        + textureSampleCompareLevel(t_shadow_far, s_shadow, base + vec2<f32>(step.x, step.y), zr);
+    let lit = sum * 0.25;
     if (own) {
         own_shadow = lit;
     }
