@@ -50,6 +50,12 @@ pub(crate) fn prepare_once() {
     });
 }
 
+/// A game starts in this process: the preview's memory is its until `game_ended`.
+pub(crate) fn game_starting() {
+    GAME_RUNNING.store(true, Ordering::Relaxed);
+    preview_release();
+}
+
 /// The game in this process ended (or never started): the launcher is back.
 #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
 pub(crate) fn game_ended() {
@@ -270,8 +276,7 @@ fn tick(s: &mut State, dt: f32) {
     // its own; an iPhone: this process, `ios.rs` picks it up)
     if let Some(d) = s.queued_launch.take() {
         if core::IN_PROCESS_GAMES {
-            GAME_RUNNING.store(true, Ordering::Relaxed);
-            preview_release();
+            game_starting();
             match core::launch(&d) {
                 Ok(_) => {
                     s.set_status("Starting the game...", false);
@@ -970,8 +975,7 @@ mod tests {
         let open = || PREVIEW.lock().unwrap_or_else(|e| e.into_inner()).is_some();
         openomsi_preview_orbit(1.0, 0.0);
         assert!(open());
-        GAME_RUNNING.store(true, Ordering::Relaxed);
-        preview_release();
+        game_starting();
         openomsi_preview_orbit(1.0, 0.0);
         let (mut px, mut w, mut h) = ([0u8; 4], 0, 0);
         // SAFETY: four writable bytes and two live u32s
