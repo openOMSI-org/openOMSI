@@ -8,7 +8,8 @@
 #   APPLE_TEAM_ID                  the Apple Developer team (10 characters)
 #   ASC_KEY_ID, ASC_ISSUER_ID      an App Store Connect API key (Users and Access → Integrations),
 #   ASC_KEY_P8_BASE64              role App Manager, and its .p8 file in base64
-# With the key, xcodebuild makes the certificates and profiles itself (automatic signing).
+# Builds are signed with the certificates and profiles of the step "Signing certificates and
+# profiles"; the key is for uploads and the notary.
 name: Apple
 
 on:

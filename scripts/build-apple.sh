@@ -139,7 +139,8 @@ mac() {
     project
     mkdir -p "$dist"
     if [ -n "$team" ]; then
-        xcb -scheme openOMSI-macOS -configuration Release -archivePath "$dist/openOMSI-macOS.xcarchive" OPENOMSI_SKIP_RUST=1 archive $(asc_auth)
+        archive "${OPENOMSI_MAC_STORE_PROFILE:+Developer ID Application}" "" \
+            -scheme openOMSI-macOS -configuration Release -archivePath "$dist/openOMSI-macOS.xcarchive" OPENOMSI_SKIP_RUST=1
         cat > "$dist/export-mac.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -172,6 +173,17 @@ asc_auth() {
     fi
 }
 
+# An archive signed with an installed certificate ($1) and profile ($2). Automatic signing, when
+# $1 is empty, makes a new development certificate on every CI machine until the account is full.
+archive() {
+    identity="$1"; prov="$2"; shift 2
+    if [ -n "$identity" ]; then
+        xcb "$@" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="$identity" PROVISIONING_PROFILE_SPECIFIER="$prov" archive
+    else
+        xcb "$@" $(asc_auth) archive
+    fi
+}
+
 # Export signing with a distribution certificate and profile installed beforehand
 # (OPENOMSI_IOS_PROFILE, the profile's name): cloud signing needs an Admin API key.
 ios_export_signing() {
@@ -199,7 +211,8 @@ ipa() {
     rust ios
     project
     mkdir -p "$dist"
-    xcb -scheme openOMSI-iOS -configuration Release -destination "generic/platform=iOS" -archivePath "$dist/openOMSI-iOS.xcarchive" OPENOMSI_SKIP_RUST=1 $(asc_auth) archive
+    archive "${OPENOMSI_IOS_PROFILE:+Apple Distribution}" "${OPENOMSI_IOS_PROFILE:-}" \
+        -scheme openOMSI-iOS -configuration Release -destination "generic/platform=iOS" -archivePath "$dist/openOMSI-iOS.xcarchive" OPENOMSI_SKIP_RUST=1
     cat > "$dist/export-ios.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -220,8 +233,9 @@ mac_store() {
     rust macos
     project
     mkdir -p "$dist"
-    xcb -scheme openOMSI-macOS -configuration Release -archivePath "$dist/openOMSI-macOS-store.xcarchive" OPENOMSI_SKIP_RUST=1 OPENOMSI_STORE=1 \
-        CODE_SIGN_ENTITLEMENTS=macOS/openOMSI-AppStore.entitlements $(asc_auth) archive
+    archive "${OPENOMSI_MAC_STORE_PROFILE:+Apple Distribution}" "${OPENOMSI_MAC_STORE_PROFILE:-}" \
+        -scheme openOMSI-macOS -configuration Release -archivePath "$dist/openOMSI-macOS-store.xcarchive" OPENOMSI_SKIP_RUST=1 OPENOMSI_STORE=1 \
+        CODE_SIGN_ENTITLEMENTS=macOS/openOMSI-AppStore.entitlements
     cat > "$dist/export-mac-store.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
