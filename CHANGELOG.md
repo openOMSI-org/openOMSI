@@ -422,6 +422,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Cars in tight bends and on small roundabouts no longer brake for the bus behind them**
   (#4973): a car just ahead whose heading had already turned away from yours was taken for one
   crossing your way.
+- **iPhone and iPad: the bus preview stays closed during a drive**: the launcher behind the game opened
+  it again while the map was loading, with a second copy of the bus and its own graphics engine, which
+  took memory from the game.
 - **Cars no longer cut into your bus as you leave a stop**: a car going round your standing bus on the
   other side of the road stops when you drive off beside it, lets you by and moves back in behind
   you. With your indicator on towards the road, the cars behind you no longer start to go round you
