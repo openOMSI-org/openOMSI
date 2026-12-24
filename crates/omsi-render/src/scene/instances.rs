@@ -33,6 +33,8 @@ impl Renderer {
         Scene {
             serial: SERIAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             visibility_revision: std::sync::atomic::AtomicU64::new(0),
+            materials_revision: 0,
+            textures_revision: 0,
             meshes: Vec::new(),
             textures: Vec::new(),
             glass_slot: None,

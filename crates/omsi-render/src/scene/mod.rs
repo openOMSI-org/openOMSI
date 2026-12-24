@@ -228,6 +228,9 @@ pub struct Scene {
     pub serial: u64,
     /// Invalidates delayed mirror visibility when geometry or texture coverage changes.
     pub(crate) visibility_revision: std::sync::atomic::AtomicU64,
+    /// Monotonic counters bumped on material or texture table mutations (for O(1) mirror keys).
+    pub(crate) materials_revision: u64,
+    pub(crate) textures_revision: u64,
     pub meshes: Vec<GpuMesh>,
     pub textures: Vec<GpuTexture>,
     /// Texture slot read by procedural rain films.

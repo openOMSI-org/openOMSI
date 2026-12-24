@@ -137,6 +137,7 @@ impl Renderer {
             bind_group,
             look,
         };
+        scene.materials_revision = scene.materials_revision.wrapping_add(1);
     }
 
     /// Hide an instance for good (its tile was unloaded); `recycle_instance` reuses it.
@@ -171,6 +172,8 @@ impl Renderer {
         scene.bounds_known.truncate(meshes);
         cut(&mut scene.textures, textures);
         cut(&mut scene.materials, materials);
+        scene.textures_revision = scene.textures_revision.wrapping_add(1);
+        scene.materials_revision = scene.materials_revision.wrapping_add(1);
         // hidden (freed) instances may still name a cut mesh or material: slot 0 instead,
         // they are not drawn and whoever takes them over sets their own
         let (nm, nt) = (scene.meshes.len(), scene.materials.len());
@@ -212,6 +215,7 @@ impl Renderer {
         }
         let t = scene.textures.pop().unwrap();
         scene.textures[into] = t;
+        scene.textures_revision = scene.textures_revision.wrapping_add(1);
         into
     }
 
@@ -226,6 +230,7 @@ impl Renderer {
         }
         let m = scene.materials.pop().unwrap();
         scene.materials[into] = m;
+        scene.materials_revision = scene.materials_revision.wrapping_add(1);
         into
     }
 

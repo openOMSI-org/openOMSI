@@ -34,6 +34,10 @@ pub(crate) fn next_gen() -> u64 {
     TEXTURE_GEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }
 
+pub(crate) fn current_gen() -> u64 {
+    TEXTURE_GEN.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 impl GpuTexture {
     /// A slot showing `view` (a picture the renderer draws: the one behind the rain on the
     /// glass), with `texture` a small stand-in the slot's bookkeeping asks about.

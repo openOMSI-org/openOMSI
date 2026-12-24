@@ -68,13 +68,63 @@ pub(crate) fn batch_items(
     list: &mut Vec<u32>,
     out: &mut Vec<Batch>,
 ) {
+    batch_items_inner(scene, items, sort, true, list, out);
+}
+
+/// Like `batch_items`, but without render-bundle alignment padding (for shadow and depth prepass
+/// lists that never use render bundles).
+pub(crate) fn batch_items_unaligned(
+    scene: &Scene,
+    items: &mut [DrawItem],
+    sort: bool,
+    list: &mut Vec<u32>,
+    out: &mut Vec<Batch>,
+) {
+    batch_items_inner(scene, items, sort, false, list, out);
+}
+
+fn batch_items_inner(
+    scene: &Scene,
+    items: &mut [DrawItem],
+    sort: bool,
+    align_bundles: bool,
+    list: &mut Vec<u32>,
+    out: &mut Vec<Batch>,
+) {
     // a batch keeps the material of the one before it when they look alike: no rebinding
     let mut last = (u32::MAX, 0);
-    let mut push = |d: &DrawItem, start: u32, list: &Vec<u32>, out: &mut Vec<Batch>| {
+    let mut last_bundle_start = if align_bundles {
+        let from = out.len().saturating_sub(BUNDLE_MIN);
+        out[from..]
+            .iter()
+            .rposition(|b| starts_bundle(scene, b))
+            .map(|rel| from + rel)
+    } else {
+        None
+    };
+    let mut begin_batch = |d: &DrawItem, list: &mut Vec<u32>, out: &[Batch]| -> (u32, u32, u32) {
+        let (first, count, _) = scene.meshes[d.mesh as usize].ranges[d.range as usize];
+        if align_bundles && may_start_bundle(d.mesh, first, d.look) {
+            if out.len() > BUNDLE_MIN
+                && last_bundle_start.is_none_or(|s| s < out.len() - BUNDLE_MIN)
+            {
+                list.resize(list.len().next_multiple_of(BUNDLE_ALIGN), 0);
+            }
+            if list.len().is_multiple_of(BUNDLE_ALIGN) {
+                last_bundle_start = Some(out.len());
+            }
+        }
+        (list.len() as u32, first, count)
+    };
+    let mut push = |d: &DrawItem,
+                    start: u32,
+                    first: u32,
+                    count: u32,
+                    list: &Vec<u32>,
+                    out: &mut Vec<Batch>| {
         if last.0 != d.look {
             last = (d.look, d.material);
         }
-        let (first, count, _) = scene.meshes[d.mesh as usize].ranges[d.range as usize];
         out.push(Batch {
             pipe: d.pipe,
             mesh: d.mesh,
@@ -125,12 +175,12 @@ pub(crate) fn batch_items(
                         look: field(key, look_shift, pipe_shift),
                         entry: 0,
                     };
-                    let start = align_bundle(scene, &d, list, out);
+                    let (start, first, count) = begin_batch(&d, list, out);
                     while k < keys.len() && keys[k].0 == key {
                         list.push(keys[k].1);
                         k += 1;
                     }
-                    push(&d, start, list, out);
+                    push(&d, start, first, count, list, out);
                 }
             });
             return;
@@ -140,7 +190,7 @@ pub(crate) fn batch_items(
     let mut k = 0;
     while k < items.len() {
         let d = items[k];
-        let start = align_bundle(scene, &d, list, out);
+        let (start, first, count) = begin_batch(&d, list, out);
         while k < items.len()
             && (items[k].pipe, items[k].mesh, items[k].range, items[k].look)
                 == (d.pipe, d.mesh, d.range, d.look)
@@ -148,7 +198,7 @@ pub(crate) fn batch_items(
             list.push(items[k].entry);
             k += 1;
         }
-        push(&d, start, list, out);
+        push(&d, start, first, count, list, out);
     }
 }
 
@@ -159,20 +209,6 @@ pub(crate) fn batch_items(
 pub(crate) const BUNDLE_ALIGN: usize = 128;
 /// The fewest batches of a bundle (twice as many on average).
 const BUNDLE_MIN: usize = 128;
-
-/// Where the entries of the next batch, `d`, start in the draw list.
-fn align_bundle(scene: &Scene, d: &DrawItem, list: &mut Vec<u32>, out: &[Batch]) -> u32 {
-    let first = scene.meshes[d.mesh as usize].ranges[d.range as usize].0;
-    if may_start_bundle(d.mesh, first, d.look)
-        && out.len() > BUNDLE_MIN
-        && !out[out.len() - BUNDLE_MIN..]
-            .iter()
-            .any(|b| starts_bundle(scene, b))
-    {
-        list.resize(list.len().next_multiple_of(BUNDLE_ALIGN), 0);
-    }
-    list.len() as u32
-}
 
 fn may_start_bundle(mesh: u32, first: u32, look: u32) -> bool {
     let h = [mesh, first, look].into_iter().fold(0u32, |h, v| {

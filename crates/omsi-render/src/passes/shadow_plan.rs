@@ -1,7 +1,9 @@
 //! The sun's shadow cascades of a frame: which are redrawn (and with which light
 //! matrices), and what each of them draws.
 
-use super::shadow::{LampSigs, lamp_item_hash};
+use super::shadow::{
+    LampSigs, cabin_place, lamp_item_hash_cabin, lamp_item_hash_world, world_place_words,
+};
 use super::*;
 
 /// Solid casters are left out of the near and close maps when the window traces its own
@@ -189,7 +191,7 @@ impl CasterSearch<'_> {
         span: std::ops::Range<usize>,
         out: &mut [Vec<DrawItem>],
         solids: &mut [Vec<SolidCaster>; 3],
-        ranges: &mut Vec<(u8, u32, u32, usize, u32)>,
+        ranges: &mut Vec<(u8, u32, u32, usize, u32, bool)>,
         sig: &mut LampSigs,
     ) {
         let &Self {
@@ -332,9 +334,19 @@ impl CasterSearch<'_> {
                 if traced && kind == PIPE_OPAQUE {
                     kind = PIPE_KINDS;
                 }
-                ranges.push((kind, ri as u32, *slot, mat_id, mat.look));
+                ranges.push((
+                    kind,
+                    ri as u32,
+                    *slot,
+                    mat_id,
+                    mat.look,
+                    mat.uniform.sway[0] >= 0.5,
+                ));
             }
             if lamp_hit {
+                // Compute per-instance place hashes at most once across all hitting lamps and slots.
+                let mut cabin_hash: Option<u64> = None;
+                let mut world_words: Option<[u64; 19]> = None;
                 // (each lamp's map takes the casters within its own reach: one list
                 // drawn into every map cost each lamp the others' casters as well)
                 for light in lamp_shadows.iter() {
@@ -354,7 +366,17 @@ impl CasterSearch<'_> {
                     if light.cabin.is_some() && !still.get(first + at).copied().unwrap_or(false) {
                         continue;
                     }
-                    for &(kind, ri, slot, mat_id, look) in ranges.iter() {
+                    let cabin_place_h = light.cabin.as_ref().map(|cb| {
+                        *cabin_hash.get_or_insert_with(|| {
+                            cabin_place(inst, &cb.to_local, scene.render_origin)
+                        })
+                    });
+                    let words = if cabin_place_h.is_none() {
+                        Some(&*world_words.get_or_insert_with(|| world_place_words(inst)))
+                    } else {
+                        None
+                    };
+                    for &(kind, ri, slot, mat_id, look, sways) in ranges.iter() {
                         let kind = if kind == PIPE_KINDS {
                             PIPE_OPAQUE
                         } else {
@@ -370,35 +392,31 @@ impl CasterSearch<'_> {
                             entry: (inst.base + slot) | ((k as u32) << LAMP_ENTRY_BITS),
                         });
                         let alpha = inst.slot_alpha.get(slot as usize).copied().unwrap_or(1.0);
-                        sig.add(
-                            k,
-                            lamp_item_hash(
-                                inst,
+                        let item_h = if let Some(place) = cabin_place_h {
+                            lamp_item_hash_cabin(
+                                inst.mesh, m.pose, kind, ri, material, look, alpha, place,
+                            )
+                        } else {
+                            lamp_item_hash_world(
+                                inst.mesh,
                                 m.pose,
                                 kind,
                                 ri,
                                 material,
                                 look,
                                 alpha,
-                                light
-                                    .cabin
-                                    .as_ref()
-                                    .map(|c| (&c.to_local, scene.render_origin)),
-                            ),
-                        );
-                        if windy
-                            && scene
-                                .materials
-                                .get(mat_id)
-                                .is_some_and(|m| m.uniform.sway[0] >= 0.5)
-                        {
+                                words.unwrap(),
+                            )
+                        };
+                        sig.add(k, item_h);
+                        if windy && sways {
                             sig.volatile |= 1u64 << k;
                         }
                     }
                 }
             }
             if roof_hit {
-                for &(kind, ri, slot, mat_id, look) in ranges.iter() {
+                for &(kind, ri, slot, mat_id, look, _) in ranges.iter() {
                     let kind = if kind == PIPE_KINDS {
                         PIPE_OPAQUE
                     } else {
@@ -428,7 +446,7 @@ impl CasterSearch<'_> {
                 }
                 let solid = &mut solids[cascade];
                 let start = solid.len();
-                for &(kind, ri, slot, mat_id, look) in ranges.iter() {
+                for &(kind, ri, slot, mat_id, look, _) in ranges.iter() {
                     if kind == PIPE_KINDS && cascade != 1 {
                         continue;
                     }
@@ -834,7 +852,7 @@ impl CasterSearch<'_> {
                 let draws = items.len() + solids.get(cascade).map_or(0, Vec::len);
                 log::info!("shadow cascade {cascade}: {draws} draws");
             }
-            batch_items(self.scene, items, true, list, out);
+            batch_items_unaligned(self.scene, items, true, list, out);
         }
         sigs
     }
