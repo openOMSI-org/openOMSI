@@ -97,6 +97,18 @@ impl Carry {
         Carry::Wheelchair,
     ];
 
+    /// The number that says it to another game (`Look::carries` of omsi-net): 0 nothing, then
+    /// the kinds in order. The numbers are fixed: a new kind goes at the end.
+    pub fn code(self) -> u8 {
+        self as u8
+    }
+
+    pub fn from_code(code: u8) -> Carry {
+        let k = (code as usize).checked_sub(1);
+        k.and_then(|k| Self::ALL.get(k).copied())
+            .unwrap_or_default()
+    }
+
     /// `OMSI_PAX_CARRY`: one kind by its name, or `all` of them in turn by the id.
     fn forced(name: &str, id: u32) -> Option<Carry> {
         let name = name.trim().to_ascii_lowercase();

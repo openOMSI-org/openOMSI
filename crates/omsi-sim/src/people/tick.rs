@@ -189,7 +189,7 @@ impl PeopleSim {
             buses.iter().enumerate().map(|(i, b)| (b.id, i)).collect();
         // the stops: which buses stand at them (sub_61f93c), who waits there (sub_61bf94)
         let at_stops = self.register_buses(buses, dt);
-        self.claim_waiting();
+        self.claim_waiting(buses, &bus_ix);
         self.ride_comfort(dt, bus, buses, &bus_ix, world);
         if !self.avatar_only {
             self.stops_tick(dt, world);

@@ -29,6 +29,16 @@ fn select_spawn_variants(
     )
 }
 
+/// What a new person wears.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Dress {
+    /// Everyday clothes, whatever the weather.
+    Everyday,
+    /// The weather's; under them the everyday clothes given (a person of another player's
+    /// game wears what they wear there), else any.
+    ForWeather(Option<usize>),
+}
+
 #[cfg(test)]
 #[path = "avatar_clothing_tests.rs"]
 mod avatar_clothing_tests;
@@ -244,6 +254,7 @@ impl PeopleSim {
             claimed: HashMap::new(),
             player_takes_on: false,
             mirror_wait: HashMap::new(),
+            mirror_dest: HashMap::new(),
             comfort: RideComfort::default(),
             handed: Vec::new(),
             remote_at: Vec::new(),
@@ -614,7 +625,14 @@ impl PeopleSim {
         if !self.pool_room() {
             return None;
         }
-        self.spawn_dressed(world, position, heading, state, None, true)
+        self.spawn_dressed(
+            world,
+            position,
+            heading,
+            state,
+            None,
+            Dress::ForWeather(None),
+        )
     }
 
     /// In everyday clothes, whatever the weather: a player's avatar (`avatar`) keeps the
@@ -627,10 +645,10 @@ impl PeopleSim {
         state: State,
         kind: Option<usize>,
     ) -> Option<usize> {
-        self.spawn_dressed(world, position, heading, state, kind, false)
+        self.spawn_dressed(world, position, heading, state, kind, Dress::Everyday)
     }
 
-    /// A person dressed for the weather (`weather`) or in everyday clothes only.
+    /// A person dressed as `dress` says.
     pub(crate) fn spawn_dressed(
         &mut self,
         world: &dyn World,
@@ -638,7 +656,7 @@ impl PeopleSim {
         heading: f64,
         state: State,
         kind: Option<usize>,
-        weather: bool,
+        dress: Dress,
     ) -> Option<usize> {
         self.use_map_humans(world);
         if self.types.is_empty() {
@@ -670,11 +688,16 @@ impl PeopleSim {
             let t = &self.types[idx];
             let tk = Arc::as_ptr(t) as usize;
             // the default clothes or one of the `.cti` variants, alike likely
-            let variants: Vec<usize> = (0..=t.variants.len())
+            let mut variants: Vec<usize> = (0..=t.variants.len())
                 .filter(|variant| !t.is_weather_variant(*variant))
                 .collect();
+            if let Dress::ForWeather(Some(worn)) = dress
+                && variants.contains(&worn)
+            {
+                variants = vec![worn];
+            }
             let v0_index = (rand_v % variants.len() as u64) as usize;
-            let weather_variant = if weather {
+            let weather_variant = if let Dress::ForWeather(_) = dress {
                 t.weather_variant(self.clothing_conditions)
             } else {
                 None

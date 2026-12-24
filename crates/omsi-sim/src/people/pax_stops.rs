@@ -19,6 +19,17 @@ pub(super) fn entry_on_platform(side: Option<f32>, door_side: f32) -> bool {
     side.is_none_or(|wanted| wanted == door_side)
 }
 
+/// Somebody waiting at a stop, as far as it decides which bus takes them there.
+pub(super) struct Waiter<'a> {
+    /// The line record of the stop they wait for, and where they go.
+    pub line: Option<usize>,
+    pub dest: Option<&'a str>,
+    /// The bus they have just changed from.
+    pub transfer_from: Option<BusId>,
+    pub carry: Carry,
+    pub position: DVec3,
+}
+
 impl PeopleSim {
     pub(crate) fn visual_hail_range(d: DVec3, forward: DVec2) -> bool {
         d.is_finite()
@@ -246,11 +257,29 @@ impl PeopleSim {
         buses: &[BusNow],
         bus_ix: &HashMap<BusId, usize>,
     ) -> Option<(BusId, Fit)> {
-        let s = self.stops.get(&stop)?;
         let p = self.pax(i)?;
+        let who = Waiter {
+            line: p.line,
+            dest: p.dest.as_deref(),
+            transfer_from: p.transfer_from,
+            carry: self.people[i].carry,
+            position: self.people[i].position,
+        };
+        self.bus_taking(&who, stop, buses, bus_ix)
+    }
+
+    /// `bus_for`, for somebody who need not be a passenger here yet (a LAN host's person).
+    pub(super) fn bus_taking(
+        &self,
+        p: &Waiter,
+        stop: i64,
+        buses: &[BusNow],
+        bus_ix: &HashMap<BusId, usize>,
+    ) -> Option<(BusId, Fit)> {
+        let s = self.stops.get(&stop)?;
         // A wheelchair user only gets into a bus whose mod declares it accessible
         // (`[accessible]`); an undeclared bus is let go, however much room it has.
-        let wheelchair = self.people[i].carry == Carry::Wheelchair;
+        let wheelchair = p.carry == Carry::Wheelchair;
         match p.line.and_then(|k| s.lines.get(k)) {
             None => s.buses.iter().find_map(|(id, _)| {
                 if p.transfer_from == Some(*id) {
@@ -260,7 +289,7 @@ impl PeopleSim {
                 if wheelchair && !bn.cabin.accessible {
                     return None;
                 }
-                let side = self.preferred_entry_side(stop, bn, self.people[i].position);
+                let side = self.preferred_entry_side(stop, bn, p.position);
                 bn.cabin
                     .entries
                     .iter()
@@ -275,7 +304,7 @@ impl PeopleSim {
                 if wheelchair && !bn.cabin.accessible {
                     return None;
                 }
-                let side = self.preferred_entry_side(stop, bn, self.people[i].position);
+                let side = self.preferred_entry_side(stop, bn, p.position);
                 if !bn
                     .cabin
                     .entries
@@ -289,13 +318,13 @@ impl PeopleSim {
                 let f = fit(
                     stop,
                     s,
-                    p.dest.as_deref(),
+                    p.dest,
                     termini,
                     bn.terminus.as_deref()?,
                     &bn.takes,
                 )
                 .or_else(|| bn.route.as_ref().and_then(|r| r.takes_waiting_for(termini)))?;
-                Some((*id, f, (bn.pos - self.people[i].position).length()))
+                Some((*id, f, (bn.pos - p.position).length()))
             })),
         }
     }

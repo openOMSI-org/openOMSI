@@ -176,6 +176,8 @@ mod board_when_stopped_tests;
 #[cfg(test)]
 mod door_complaints_tests;
 #[cfg(test)]
+mod mirror_tests;
+#[cfg(test)]
 mod restored_riders_tests;
 #[cfg(test)]
 mod runner_thanks_tests;
@@ -197,7 +199,7 @@ pub use avatar::{AvatarCmd, SeatSpot};
 pub use belongings::Carry;
 pub use bodies::{BodyOp, BodyOps};
 pub use door_requests::DoorRequest;
-pub use mirror::{LanPerson, MirrorPose, placed_bus_id, remote_bus_id, remote_bus_player};
+pub use mirror::{LanPerson, Looks, MirrorPose, placed_bus_id, remote_bus_id, remote_bus_player};
 pub use model::{BusId, DoorWants, Eye, Footfall, PeopleSim, Person, Place, State, VoiceLine};
 pub use money::Money;
 pub use pax::DutyTrip;

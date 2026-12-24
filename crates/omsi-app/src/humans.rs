@@ -174,8 +174,15 @@ impl Humans {
     }
 
     /// One of the host's people appears here (client; see `PeopleSim::mirror_add`).
-    pub fn mirror_add(&mut self, world: &World, id: u32, ty: usize, pose: &MirrorPose) -> bool {
-        self.sim.mirror_add(&*world.data(), id, ty, pose)
+    pub fn mirror_add(
+        &mut self,
+        world: &World,
+        id: u32,
+        ty: usize,
+        looks: Option<omsi_sim::people::Looks>,
+        pose: &MirrorPose,
+    ) -> bool {
+        self.sim.mirror_add(&*world.data(), id, ty, looks, pose)
     }
 
     /// `--riders n` (see `PeopleSim::seed_riders`).

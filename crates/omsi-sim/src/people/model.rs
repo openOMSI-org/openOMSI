@@ -588,6 +588,9 @@ pub struct PeopleSim {
     pub player_takes_on: bool,
     /// The host's people waiting at a stop (client): (stop, waiting place).
     pub mirror_wait: HashMap<u32, (i64, usize)>,
+    /// Where those people want to go (client): drawn once, when our bus first stands at
+    /// their stop, so that only the ones it takes there are asked for (`draw_dest`).
+    pub mirror_dest: HashMap<u32, (Option<String>, Option<usize>)>,
     /// How the player's bus is driven, for its riders' complaints.
     pub comfort: RideComfort,
     /// LAN play (host): the waiting people handed over to another player's bus, by stop and

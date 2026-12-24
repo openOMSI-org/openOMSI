@@ -55,7 +55,7 @@
 //! TRAF (binary, see `traffic_table`)             host → client: the AI traffic around the
 //!                                                client, as rows of a table
 //! TACK (binary, see `traffic_table::wire`)       client → host: which TRAF datagrams it heard
-//! DESC|p|<id>|<file>                             either way: what a person is
+//! DESC|p|<id>|<file>[|<carries>|<clothes>]       either way: what a person is
 //! WANT|<id>|p<id>,…                              client → host: descriptions lost on the way
 //! CLAIM|<id>|<person>,…                          client → host: waiting people its bus takes
 //! GRANT|<person>,… / DENY|<person>,…             host → client: handed over, or not

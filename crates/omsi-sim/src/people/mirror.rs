@@ -34,10 +34,33 @@ pub fn remote_bus_player(bus: u64) -> Option<u32> {
     (bus >> 40 == 1).then_some((bus & 0xFFFF_FFFF) as u32)
 }
 
+/// What tells one person of a figure from another: what they carry and their everyday
+/// clothes (`Person::base_variant`; the weather's are each game's own).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Looks {
+    pub carry: Carry,
+    pub clothes: usize,
+}
+
+/// How far our bus is from somebody waiting who was handed to it and did not get in when they
+/// are let go (m, client): past the 60 m a bus still counts at a stop, and out of what a
+/// mirror shows of them.
+const LEFT_BEHIND: f64 = 100.0;
+
+impl Person {
+    pub fn looks(&self) -> Looks {
+        Looks {
+            carry: self.carry,
+            clothes: self.base_variant,
+        }
+    }
+}
+
 /// One of the host's people as it tells the clients.
 pub struct LanPerson {
     pub id: u32,
     pub ty: Arc<HumanType>,
+    pub looks: Looks,
     pub pos: DVec3,
     pub heading: f64,
     pub speed: f64,
@@ -62,6 +85,7 @@ impl PeopleSim {
                 Place::Bus(BusId::Player, l) => Some(LanPerson {
                     id: p.id,
                     ty: p.ty.clone(),
+                    looks: p.looks(),
                     pos: p.position,
                     heading: p.heading,
                     speed: 0.0,
@@ -146,6 +170,7 @@ impl PeopleSim {
                 Some(LanPerson {
                     id: p.id,
                     ty: p.ty.clone(),
+                    looks: p.looks(),
                     pos: p.position,
                     heading: p.heading,
                     speed: if aboard.is_some() {
@@ -261,6 +286,7 @@ impl PeopleSim {
         self.claims_out.clear();
         self.claimed.clear();
         self.mirror_wait.clear();
+        self.mirror_dest.clear();
     }
 
     /// The human type of a file relative to a content root (`Humans/…/x.hum`).
@@ -285,13 +311,22 @@ impl PeopleSim {
         }
     }
 
-    /// One of the host's people appears here (client).
-    pub fn mirror_add(&mut self, world: &dyn World, id: u32, ty: usize, pose: &MirrorPose) -> bool {
+    /// One of the host's people appears here (client), looking as their game says (`looks`;
+    /// None: it does not say, they look as this game makes them).
+    pub fn mirror_add(
+        &mut self,
+        world: &dyn World,
+        id: u32,
+        ty: usize,
+        looks: Option<Looks>,
+        pose: &MirrorPose,
+    ) -> bool {
         if self.people.iter().any(|p| p.id == id) {
             return false;
         }
         let state = State::Idle;
-        let Some(i) = self.spawn_dressed(world, pose.pos, pose.heading, state, Some(ty), true)
+        let dress = spawn::Dress::ForWeather(looks.map(|l| l.clothes));
+        let Some(i) = self.spawn_dressed(world, pose.pos, pose.heading, state, Some(ty), dress)
         else {
             return false;
         };
@@ -302,9 +337,26 @@ impl PeopleSim {
         p.anim = OmsiAnim::default();
         p.remote = true;
         let (ty, age) = (p.ty.clone(), p.age);
-        self.people[i].carry = self.pick_carry(id, &ty, age);
+        self.people[i].carry = match looks {
+            Some(l) => self.shown_carry(l.carry),
+            None => self.pick_carry(id, &ty, age),
+        };
         self.mirror_set(id, pose);
         true
+    }
+
+    /// What somebody carries is drawn here only with the belongings switched on.
+    fn shown_carry(&self, carry: Carry) -> Carry {
+        if self.belongings { carry } else { Carry::None }
+    }
+
+    /// One of the other games' people carries something else now (a bus without a place for
+    /// what they had).
+    pub fn mirror_looks(&mut self, id: u32, looks: Looks) {
+        let carry = self.shown_carry(looks.carry);
+        if let Some(p) = self.people.iter_mut().find(|p| p.id == id && p.remote) {
+            p.carry = carry;
+        }
     }
 
     /// Update one of the host's people (client); false if that remote ID isn't present.
@@ -322,6 +374,7 @@ impl PeopleSim {
             }
             None => {
                 self.mirror_wait.remove(&id);
+                self.mirror_dest.remove(&id);
             }
         }
         match pose.aboard {
@@ -343,6 +396,7 @@ impl PeopleSim {
         }
         self.claimed.remove(&id);
         self.mirror_wait.remove(&id);
+        self.mirror_dest.remove(&id);
     }
 
     /// A remote person this frame: they stand where the host put them.
@@ -350,12 +404,12 @@ impl PeopleSim {
         Want::stand(None, self.people[i].activity)
     }
 
-    /// The type of one of our people (host).
-    pub fn lan_people_by_id(&self, id: u32) -> Option<Arc<HumanType>> {
+    /// The type and the looks of one of our people (host).
+    pub fn lan_people_by_id(&self, id: u32) -> Option<(Arc<HumanType>, Looks)> {
         self.people
             .iter()
             .find(|p| p.id == id && !p.remote)
-            .map(|p| p.ty.clone())
+            .map(|p| (p.ty.clone(), p.looks()))
     }
 
     /// Where the host's people are drawn (client; `OMSI_LAN_TRACE`).
@@ -403,7 +457,11 @@ impl PeopleSim {
         // what a waiting person of ours has (sub_626044 and task 6): a destination drawn
         // from the stop (both sides load the same map) and a distance to ride without one;
         // with neither they would get off again at once (#813)
-        let (dest, line) = self.draw_dest(stop);
+        // - the one they were asked for with
+        let (dest, line) = match self.mirror_dest.remove(&id) {
+            Some(d) => d,
+            None => self.draw_dest(stop),
+        };
         pax.dest = dest;
         pax.line = line;
         pax.ride_km = self.rand_f() as f32 * 19.0 + 1.0;
@@ -429,17 +487,20 @@ impl PeopleSim {
 
     /// The client's turn once the buses are registered at their stops: ask for the people
     /// our bus can take, and let go of those left behind.
-    pub fn claim_waiting(&mut self) {
-        self.claim_at_stop();
-        self.mirror_cleanup();
+    pub fn claim_waiting(&mut self, buses: &[BusNow], bus_ix: &HashMap<BusId, usize>) {
+        self.claim_at_stop(buses, bus_ix);
+        let bus = bus_ix.get(&BusId::Player).map(|k| buses[*k].pos);
+        self.mirror_cleanup(bus);
     }
 
     /// The host's people waiting at the stop our bus stands at (client): ask for them.
     /// Only while the bus is stopped in that stop's box with an entry door open: claiming
     /// from up to 60 m away, rolling past, took over everybody at every nearby platform,
     /// and whoever did not board then waited (and was ticked) for the rest of the session.
-    /// At most as many as the pool has room for are asked for at once.
-    fn claim_at_stop(&mut self) {
+    /// At most as many as the pool has room for are asked for at once. Only those our bus takes
+    /// where they want to go: the others left the host's world too and then stood here, while
+    /// the host put new people in their places - twice the people at every busy stop.
+    fn claim_at_stop(&mut self, buses: &[BusNow], bus_ix: &HashMap<BusId, usize>) {
         if !self.mirror || !self.player_takes_on {
             return;
         }
@@ -461,13 +522,36 @@ impl PeopleSim {
         let mut room = bounded_people_limit(self.max_people)
             .saturating_sub(self.pool_used())
             .saturating_sub(self.claimed.len());
-        for (id, (stop, _)) in &self.mirror_wait {
+        let mut here: Vec<(u32, i64)> = self
+            .mirror_wait
+            .iter()
+            .filter(|(id, (stop, _))| at.contains(stop) && !self.claimed.contains_key(*id))
+            .map(|(id, (stop, _))| (*id, *stop))
+            .collect();
+        here.sort_unstable();
+        for (id, stop) in here {
             if room == 0 {
                 break;
             }
-            if at.contains(stop) && !self.claimed.contains_key(id) {
-                self.claimed.insert(*id, now);
-                self.claims_out.push(*id);
+            if !self.mirror_dest.contains_key(&id) {
+                let drawn = self.draw_dest(stop);
+                self.mirror_dest.insert(id, drawn);
+            }
+            let Some(p) = self.people.iter().find(|p| p.id == id && p.remote) else {
+                continue;
+            };
+            let (dest, line) = &self.mirror_dest[&id];
+            let who = pax_stops::Waiter {
+                line: *line,
+                dest: dest.as_deref(),
+                transfer_from: None,
+                carry: p.carry,
+                position: p.position,
+            };
+            let taken = self.bus_taking(&who, stop, buses, bus_ix);
+            if taken.is_some_and(|(bus, _)| bus == BusId::Player) {
+                self.claimed.insert(id, now);
+                self.claims_out.push(id);
                 room -= 1;
             }
         }
@@ -491,8 +575,9 @@ impl PeopleSim {
     /// Client housekeeping the host's `stops_tick` does for its own waiting people and the
     /// mirror used to skip: a granted person who never boarded, and a mirrored waiting
     /// person whose stop is out of range, are let go instead of being ticked for ever.
-    /// Somebody aboard or walking to our bus is never touched.
-    fn mirror_cleanup(&mut self) {
+    /// So is a granted one our bus (`bus`: where it is) has left behind, out of sight: the host
+    /// has filled their place. Somebody aboard or walking to our bus is never touched.
+    fn mirror_cleanup(&mut self, bus: Option<DVec3>) {
         if !self.mirror {
             return;
         }
@@ -504,13 +589,17 @@ impl PeopleSim {
             let waiting_local = !p.remote
                 && matches!(&p.state, State::Pax(x) if x.inside.is_none() && x.bus.is_none() && x.task == Task::WaitingForBus);
             let waiting_remote = p.remote && self.mirror_wait.contains_key(&p.id);
-            if (waiting_local || waiting_remote) && out_of_range(p.position) {
+            let left = waiting_local
+                && bus.is_some_and(|b| (b - p.position).length() > LEFT_BEHIND)
+                && !self.seen(p.position);
+            if left || (waiting_local || waiting_remote) && out_of_range(p.position) {
                 let id = p.id;
                 self.release(i);
                 let p = self.people.swap_remove(i);
                 self.retire(&p);
                 self.claimed.remove(&id);
                 self.mirror_wait.remove(&id);
+                self.mirror_dest.remove(&id);
             } else {
                 i += 1;
             }

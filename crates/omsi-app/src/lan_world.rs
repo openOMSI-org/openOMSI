@@ -17,7 +17,7 @@
 //! within a byte budget (`TRAFFIC_BYTES_PER_SECOND`); people within `PERSON_RADIUS` (ten
 //! times a second while they move, once a second while they stand), the light programs
 //! within `LIGHT_RADIUS` (once a second), and once per person a description (`DESC`: its
-//! human file). `OMSI_DEBUG_LAN` logs the counts and the bytes a second,
+//! human file, what they carry and wear: `looks`). `OMSI_DEBUG_LAN` logs the counts and the bytes a second,
 //! `OMSI_LAN_TRACE=<file.csv>` every car pose of the table (host) and drawn (client) for
 //! comparing them.
 
@@ -100,8 +100,8 @@ struct View {
     lights_acc: f32,
     /// Per thing: the quantised pose sent last and the seconds since.
     sent: HashMap<Key, ([i64; 4], f32)>,
-    /// Per thing: the hash of the description sent.
-    described: HashMap<Key, u64>,
+    /// Per person: the looks they were described with.
+    described: HashMap<Key, Option<nw::Look>>,
     /// Per car (its table id): the page of its script context sent last, how many pages have
     /// gone, and the seconds since.
     context_pages: HashMap<u32, ContextSent>,
@@ -124,6 +124,8 @@ struct Mirror {
     on: bool,
     people: HashMap<u32, Track<PersonState>>,
     descs: HashMap<Key, Desc>,
+    /// Looks that came since the people were drawn last (somebody drawn already changes).
+    relooked: Vec<(u32, nw::Look)>,
     context_receiver: omsi_net::ai_context::Receiver,
     contexts: HashMap<u32, omsi_net::ai_context::Context>,
     /// When a car's context (by table id) last came.
@@ -166,7 +168,7 @@ impl Mirror {
 #[derive(Default)]
 struct Upstream {
     tracks: HashMap<u32, Track<PersonState>>,
-    files: HashMap<u32, String>,
+    files: HashMap<u32, looks::Described>,
     /// Their ids here, by the client's.
     ids: HashMap<u32, u32>,
     offset: Option<f64>,
@@ -178,7 +180,7 @@ struct Upstream {
 struct UpView {
     acc: f32,
     sent: HashMap<u32, ([i64; 4], f32)>,
-    described: HashSet<u32>,
+    told: looks::Telling,
     gone: Vec<(u32, f32)>,
 }
 
@@ -263,49 +265,6 @@ fn refresh_host_positions<'a>(
     }
 }
 
-/// Gather other players' people and riders near the receiving player.
-fn gather_relayed_people(
-    ups: &HashMap<u32, Upstream>,
-    vehicle_positions: &[(u32, DVec3)],
-    id: u32,
-    at: DVec3,
-    others: &mut Vec<(PersonState, String)>,
-) {
-    for (peer, up) in ups {
-        if *peer == id {
-            continue;
-        }
-        let bus_near = vehicle_positions
-            .iter()
-            .any(|(pp, pos)| pp == peer && (*pos - at).truncate().length() < CAR_RADIUS);
-        for (pid, track) in &up.tracks {
-            let (Some(local), Some(last), Some(file)) =
-                (up.ids.get(pid), track.samples.last(), up.files.get(pid))
-            else {
-                continue;
-            };
-            let near = match last.v.place {
-                PersonPlace::Foot { x, y, .. } => {
-                    (DVec2::new(x, y) - at.truncate()).length() < PERSON_RADIUS
-                }
-                PersonPlace::Aboard { .. } => bus_near,
-            };
-            if !near {
-                continue;
-            }
-            let mut st = last.v;
-            st.id = RELAYED | ((local - (1 << 29)) & 0x3F_FFFF);
-            if let PersonPlace::Foot {
-                ref mut waiting, ..
-            } = st.place
-            {
-                *waiting = None;
-            }
-            others.push((st, file.clone()));
-        }
-    }
-}
-
 impl LanWorld {
     /// Once a frame, after `LanSession::tick`.
     #[allow(clippy::too_many_arguments)]
@@ -365,6 +324,7 @@ impl LanWorld {
         }
         let v = &mut self.up_view;
         v.acc += dt;
+        v.told.tick(dt);
         for s in v.sent.values_mut() {
             s.1 += dt;
         }
@@ -383,17 +343,15 @@ impl LanWorld {
         };
         let mut frame = WorldFrame::default();
         let mut seen: HashSet<u32> = HashSet::new();
+        let mut tell = Vec::new();
         for p in h.lan_people(me, PERSON_RADIUS) {
             if p.aboard.is_some() {
                 continue;
             }
             let id = wire(p.id);
             seen.insert(id);
-            if v.described.insert(id) {
-                lan.send_desc_up(&Desc::Person {
-                    id,
-                    file: Humans::type_file(&p.ty),
-                });
+            if v.told.due(id, looks::wire(p.looks)) {
+                tell.push(looks::person_desc(id, &p));
             }
             let q = quant(p.pos.x, p.pos.y, p.pos.z, p.heading);
             let q = [q[0], q[1], q[2], q[3] ^ ((p.activity as i64) << 40)];
@@ -425,11 +383,8 @@ impl LanWorld {
             };
             let id = wire(p.id);
             seen.insert(id);
-            if v.described.insert(id) {
-                lan.send_desc_up(&Desc::Person {
-                    id,
-                    file: Humans::type_file(&p.ty),
-                });
+            if v.told.due(id, looks::wire(p.looks)) {
+                tell.push(looks::person_desc(id, &p));
             }
             let place = PersonPlace::Aboard {
                 bus: nw::PLAYER_BUS | lan.my_id,
@@ -455,6 +410,10 @@ impl LanWorld {
             v.sent.insert(id, (q, 0.0));
             frame.people.push(st);
         }
+        for d in v.told.take(tell) {
+            lan.send_desc_up(&d);
+        }
+        v.told.keep(&seen);
         let gone: Vec<u32> = v
             .sent
             .keys()
@@ -489,8 +448,16 @@ impl LanWorld {
         let _ = h.take_claims();
         let epoch = *self.epoch.get_or_insert_with(Instant::now);
         for (id, d) in lan.take_descs_up() {
-            let Desc::Person { id: pid, file } = d;
-            self.ups.entry(id).or_default().files.insert(pid, file);
+            let Desc::Person {
+                id: pid,
+                file,
+                look,
+            } = d;
+            let up = self.ups.entry(id).or_default();
+            if let (Some(local), Some(l)) = (up.ids.get(&pid), look) {
+                h.mirror_looks(*local, looks::local(l));
+            }
+            up.files.insert(pid, (file, look));
         }
         for (id, at, f) in lan.take_world_up() {
             self.points.came_up(id, &f.points);
@@ -556,7 +523,11 @@ impl LanWorld {
                 if pose.aboard.map(|a| !h.knows_bus(a.0)).unwrap_or(false) {
                     continue;
                 }
-                let Some(ty) = up.files.get(pid).and_then(|f| h.type_by_file(f)) else {
+                let Some((ty, look)) = up
+                    .files
+                    .get(pid)
+                    .and_then(|(f, l)| h.type_by_file(f).map(|t| (t, l.map(looks::local))))
+                else {
                     continue;
                 };
                 if self.next_up_id < 1 << 29 {
@@ -564,7 +535,7 @@ impl LanWorld {
                 }
                 let local = self.next_up_id;
                 self.next_up_id += 1;
-                let added = h.mirror_add(world, local, ty, &pose);
+                let added = h.mirror_add(world, local, ty, look, &pose);
                 crate::view_sync::apply_people(h, view, world, renderer, scene);
                 if added {
                     up.ids.insert(*pid, local);
@@ -659,7 +630,7 @@ impl LanWorld {
         let h_ref = humans.as_deref();
         for (id, refs) in wants {
             for r in refs {
-                if let Some(d) = describe(h_ref, r) {
+                if let Some(d) = looks::describe(h_ref, &self.ups, r) {
                     lan.send_desc(id, &d);
                 }
             }
@@ -726,7 +697,7 @@ impl LanWorld {
             } = g;
             // the riders of our own bus, and the other players' people and riders: everybody
             // sees everybody's passengers
-            let mut others: Vec<(PersonState, String)> = Vec::new();
+            let mut others: Vec<(PersonState, Desc)> = Vec::new();
             if let Some(h) = h_ref {
                 for p in h.lan_riders() {
                     let Some((_, l, lh, seat)) = p.aboard else {
@@ -752,18 +723,18 @@ impl LanWorld {
                                 seat: seat.map(|s| s.min(254) as u8),
                             },
                         },
-                        Humans::type_file(&p.ty),
+                        looks::person_desc(p.id, &p),
                     ));
                 }
             }
-            gather_relayed_people(&self.ups, vehicle_positions, id, at, &mut others);
-            for (st, file) in others {
+            looks::gather_relayed_people(&self.ups, vehicle_positions, id, at, &mut others);
+            for (st, desc) in others {
                 let key = (true, st.id);
                 seen.insert(key);
                 ids_hash ^= fnv(&(st.id as u64 | 1 << 40).to_le_bytes());
-                if !view.described.contains_key(&key) {
-                    view.described.insert(key, 0);
-                    descs.push(Desc::Person { id: st.id, file });
+                let Desc::Person { look, .. } = desc;
+                if view.described.insert(key, look) != Some(look) {
+                    descs.push(desc);
                 }
                 let q = person_q(&st);
                 let due = match view.sent.get(&key) {
@@ -1094,9 +1065,9 @@ impl Mirror {
     ) {
         let m = self;
         for d in lan.take_descs() {
-            let key = match &d {
-                Desc::Person { id, .. } => (true, *id),
-            };
+            let Desc::Person { id, look, .. } = &d;
+            let key = (true, *id);
+            m.relooked.extend(look.map(|l| (*id, l)));
             m.wanted.remove(&key);
             m.descs.insert(key, d);
         }
@@ -1499,6 +1470,9 @@ impl Mirror {
             h.mirror_remove(id);
             m.drawn_people.remove(&id);
         }
+        for (id, look) in m.relooked.drain(..) {
+            h.mirror_looks(id, looks::local(look));
+        }
         for (id, track) in &m.people {
             let Some((a, b, k)) = track.around(render_ms) else {
                 continue;
@@ -1515,13 +1489,13 @@ impl Mirror {
             if pose.aboard.map(|a| !h.knows_bus(a.0)).unwrap_or(false) {
                 continue;
             }
-            let Some(Desc::Person { file, .. }) = m.descs.get(&(true, *id)) else {
+            let Some(Desc::Person { file, look, .. }) = m.descs.get(&(true, *id)) else {
                 continue;
             };
             let Some(ty) = h.type_by_file(file) else {
                 continue;
             };
-            let added = h.mirror_add(world, *id, ty, &pose);
+            let added = h.mirror_add(world, *id, ty, look.map(looks::local), &pose);
             crate::view_sync::apply_people(h, &mut view.people, world, renderer, scene);
             if added {
                 m.drawn_people.insert(*id);
@@ -1565,12 +1539,9 @@ fn gather_people(
         let key = (true, p.id);
         g.seen.insert(key);
         g.ids_hash ^= fnv(&(p.id as u64 | 1 << 40).to_le_bytes());
-        if !view.described.contains_key(&key) {
-            view.described.insert(key, 0);
-            g.descs.push(Desc::Person {
-                id: p.id,
-                file: Humans::type_file(&p.ty),
-            });
+        let look = Some(looks::wire(p.looks));
+        if view.described.insert(key, look) != Some(look) {
+            g.descs.push(looks::person_desc(p.id, &p));
         }
         let (place, q) = match p.aboard {
             Some((bus, l, lh, seat)) => (
@@ -1738,18 +1709,6 @@ fn person_pose(a: &PersonState, b: &PersonState, k: f64) -> MirrorPose {
     }
 }
 
-/// What a person asked for is (the cars are told with their rows: `traffic_table`).
-fn describe(humans: Option<&Humans>, r: EntityRef) -> Option<Desc> {
-    if !r.person {
-        return None;
-    }
-    let p = humans?.lan_people_by_id(r.id)?;
-    Some(Desc::Person {
-        id: r.id,
-        file: Humans::type_file(&p),
-    })
-}
-
 #[cfg(test)]
 mod tests;
 
@@ -1787,6 +1746,7 @@ pub(crate) use display::{car_meta, names_a_destination, show_car_destination};
 
 mod context;
 mod lifecycle;
+mod looks;
 #[cfg(test)]
 use context::ai_context;
 pub(crate) use context::apply_ai_context;
