@@ -16,6 +16,7 @@ export function settingShown(key, v) {
 }
 
 export function settingName(key) {
+  if (key === 'mouse_steering') return t('Steering with the mouse'); // no row on the settings page
   const row = settingRow(key);
   return row ? t(row.label) : key;
 }

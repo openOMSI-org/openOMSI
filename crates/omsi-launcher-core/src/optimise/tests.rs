@@ -136,6 +136,19 @@ fn a_card_that_cannot_keep_up_gets_a_lighter_picture_until_the_target() {
 }
 
 #[test]
+fn a_60_hz_screen_kept_with_vsync_is_on_target() {
+    let mut tuner = Tuner::new(pc_1440p(), 60, Machine::default());
+    let outcome = loop {
+        match tuner.frame(1.0 / 59.94, 0.012) {
+            Action::Wait => {}
+            Action::Apply(steps) => panic!("{steps:?}"),
+            Action::Finish(_, o) => break o,
+        }
+    };
+    assert!(outcome.reached && !outcome.restart, "{outcome:?}");
+}
+
+#[test]
 fn a_card_far_too_slow_gets_the_settings_of_the_next_start_too() {
     let mut m = Bench {
         gpu_ms: 40.0,

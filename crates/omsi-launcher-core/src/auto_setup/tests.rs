@@ -76,6 +76,36 @@ fn every_change_is_a_known_setting_with_an_allowed_value() {
 }
 
 #[test]
+fn both_launchers_have_a_name_for_every_change() {
+    let swift = include_str!("../../../../apple/Shared/Pages/SettingsPage.swift");
+    let swift = swift.split("static let rows").nth(1).unwrap();
+    let web = concat!(
+        include_str!("../../../../launcher/ui/js/pages/settings-schema.js"),
+        include_str!("../../../../launcher/ui/js/pages/optimise.js"),
+    );
+    use style::{Drive::*, Style::*};
+    for drive in [Keyboard, Mouse, Gamepad, Wheel] {
+        for speed in [0.01, 0.3, 1.5, 3.0, 30.0] {
+            let wishes = Wishes {
+                look: Look::Beautiful,
+                drive: Some(drive),
+                style: Some(Realistic),
+            };
+            let c = computer(speed, 20_000.0, "discrete", 16_000);
+            for c in plan_on(&c, &wishes, &json!({}), false).changes {
+                let key = &c.key;
+                assert!(swift.contains(&format!("\"{key}\": (")), "Swift: {key}");
+                assert!(
+                    web.contains(&format!("key: '{key}'"))
+                        || web.contains(&format!("key === '{key}'")),
+                    "web: {key}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn undo_after_two_setups_gives_the_players_own_settings_back() {
     let dir = std::env::temp_dir().join(format!("auto-setup-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
