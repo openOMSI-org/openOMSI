@@ -99,6 +99,26 @@ fn wall_pixel(rgba: [u8; 4], pane: bool, vehicle: bool, lighting: Lighting) -> [
     [c[0], c[1], c[2]]
 }
 
+/// The lining a little past the vehicle's box takes the cabin's light, not the street's: the
+/// box's planes drew a dark band across walls and ceilings (#2361).
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn the_lining_past_the_box_is_lit_as_the_cabin() {
+    let lit = |width: f32, vehicle: bool| {
+        let lighting = Lighting {
+            enhanced: true,
+            shadows: false,
+            fog_density: 0.0,
+            inside: Some((DVec3::ZERO, 0.0, [width, 8.0, 4.0, 0.0, 0.0, 0.0])),
+            ..Default::default()
+        };
+        wall_pixel([200, 200, 200, 255], false, vehicle, lighting)[0]
+    };
+    let (narrow, wide, street) = (lit(2.0, true), lit(2.6, true), lit(2.0, false));
+    assert!(narrow.abs_diff(wide) <= 3, "{narrow} against {wide}");
+    assert!(street.abs_diff(wide) > 5, "{street} against {wide}");
+}
+
 /// Paint and stickers on a pane are lit as the body is, not black at night (#4882).
 #[test]
 #[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]

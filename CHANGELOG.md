@@ -248,10 +248,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   while its passengers stayed.
 - **Paint and stickers on windows are lit at night** (Enhanced): a livery's paint over the glass was
   black in the dark beside the lit body.
+- **No dark band under the roof and along the walls inside buses** (Enhanced): where a bus's lining lies
+  a little outside the box its files give, it took the light of the street.
 - **Road dirt no longer covers the wheels**: it was laid out over the turning
   wheels as over the body and hid the rims and tyres. The rain still wets them.
-- **Clouds no longer move in jerks** (Enhanced): in most winds the whole sky
-  moved in steps of over a metre, a few times a second.
+- **Clouds no longer move in jerks** (Enhanced): in most winds the whole sky moved in
+  steps of over a metre, a few times a second.
 - **Misted windows clear again**: after an hour with many passengers in a cold cabin, the water on
   the glass took one to two hours to dry, even with every door open at the terminus. It now takes
   about 20 minutes, less with the heating on.
