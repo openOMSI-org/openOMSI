@@ -3821,3 +3821,7 @@
 "Close openOMSI completely and start it again: it looks there only when it starts.": "openOMSI'yi tamamen kapatıp yeniden başlatın: oraya yalnızca başlarken bakar."
 "The Files app cannot be opened on this phone. Choose another way.": "Dosyalar uygulaması bu telefonda açılamıyor. Başka bir yol seçin."
 "Ways to copy OMSI 2 onto this device": "OMSI 2'yi bu cihaza kopyalama yolları"
+"Live timetable prediction": "Canlı tarife tahmini"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Haritanın tarifesi yerine anlık hız, yol hız sınırları, trafik ışıkları ve yoğunluğa göre tüm duraklar için beklenen varış saatlerini her 5 sn'de bir (ve rota yeniden hesaplandığında) tahmin eder"
+"Bus max speed limit": "Otobüs azami hız sınırı"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Canlı tarife tahminlerinde otobüsün ulaşabileceği azami hız (otobüs modeline ve ülkeye bağlıdır); varsayılan 80 km/sa"

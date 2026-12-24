@@ -4404,3 +4404,7 @@
 "Close openOMSI completely and start it again: it looks there only when it starts.": "Stäng openOMSI helt och starta det igen: det tittar där bara vid start."
 "The Files app cannot be opened on this phone. Choose another way.": "Appen Filer kan inte öppnas på den här telefonen. Välj ett annat sätt."
 "Ways to copy OMSI 2 onto this device": "Sätt att kopiera OMSI 2 till den här enheten"
+"Live timetable prediction": "Realtidsprognos för tidtabell"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Förutsäger förväntade ankomsttider för alla hållplatser var 5:e s (och vid omruttning) utifrån aktuell hastighet, hastighetsgränser, trafikljus och köer i stället för kartans tidtabell"
+"Bus max speed limit": "Bussens maxhastighet"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Högsta hastighet bussen kan nå i realtidsprognosen (beror på bussmodell och land); standard 80 km/h"

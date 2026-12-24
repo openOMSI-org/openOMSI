@@ -3806,3 +3806,7 @@
 "Close openOMSI completely and start it again: it looks there only when it starts.": "openOMSI қолданбасын толық жауып, қайта іске қосыңыз: ол жерді тек іске қосылғанда қарайды."
 "The Files app cannot be opened on this phone. Choose another way.": "Бұл телефонда «Файлдар» қолданбасын ашу мүмкін емес. Басқа тәсілді таңдаңыз."
 "Ways to copy OMSI 2 onto this device": "OMSI 2-ні осы құрылғыға көшіру тәсілдері"
+"Live timetable prediction": "Нақты уақыттағы кесте болжамы"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Карта кестесінің орнына ағымдағы жылдамдық, жол шектеулері, бағдаршамдар және кептелістер бойынша әр 5 с сайын (және бағыт өзгергенде) барлық аялдамаларға келу уақытын болжайды"
+"Bus max speed limit": "Автобустың ең жоғары жылдамдығы"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Нақты уақыттағы кесте болжамында автобус жете алатын ең жоғары жылдамдық (автобус үлгісі мен елге байланысты); әдепкі 80 км/сағ"
