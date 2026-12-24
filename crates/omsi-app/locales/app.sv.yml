@@ -4366,7 +4366,7 @@
 "50 fps": "50 bilder/s"
 "Calmer screen wheel at speed": "Lugnare skärmratt i hög fart"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "Skärmratten och lutningsstyrningen svänger bussen mindre ju fortare den kör"
-"Drag the OMSI 2 folder into {path}.": "Dra mappen OMSI 2 till {path}."
+
 "Colour grading": "Colour grading"
 "Colour saturation": "Colour saturation"
 "Colour contrast": "Colour contrast"
@@ -4377,6 +4377,7 @@
 "Enhanced: choose the curve used to display bright light": "Enhanced: choose the curve used to display bright light"
 "AgX": "AgX"
 "PBR Neutral": "PBR Neutral"
+"Drag the OMSI 2 folder into {path}.": "Dra mappen OMSI 2 till {path}."
 "Cabin temperature": "Kupétemperatur"
 "Coolant temperature": "Kylvätsketemperatur"
 "Air pressure": "Lufttryck"

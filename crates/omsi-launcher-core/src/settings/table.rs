@@ -311,8 +311,17 @@ pub(super) static SETTINGS: &[Setting] = &[
     number("colour_grade", 1.0, 0.0, 1.0),
     number("colour_saturation", 1.0, 0.0, 2.0),
     number("colour_contrast", 1.0, 0.5, 1.5),
-    // 0 follows the environment
-    number("tone_mapping", 0.0, 0.0, 3.0),
+    own(
+        "tone_mapping",
+        || json!(0.0),
+        |x| json!(finite(x).unwrap_or(0.0).clamp(0.0, 3.0).round()),
+        |page| {
+            page_number(page, "tone_mapping", 0.0)
+                .clamp(0.0, 3.0)
+                .round()
+                .to_string()
+        },
+    ),
     switch("driving_motion_blur", false),
     number("driving_motion_blur_intensity", 0.5, 0.0, 1.0),
     number("ui_scale", 1.0, 0.5, 2.0),
