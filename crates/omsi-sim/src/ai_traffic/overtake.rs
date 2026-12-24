@@ -492,6 +492,10 @@ impl TrafficSim {
         }
         if self.cars[i].passing.is_none() {
             self.overtaking.now.remove(&id);
+            if omsi_cfg::flags::OMSI_DEBUG_TRAFFIC.is_set() {
+                let end = if past > 0.0 { "past" } else { "behind" };
+                log::info!("t={:.1}: car {id} is back in, {end} the bus", self.time);
+            }
         }
         true
     }

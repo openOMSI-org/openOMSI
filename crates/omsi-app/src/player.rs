@@ -24,6 +24,27 @@ pub(crate) use doors::*;
 pub(crate) use mouse::AutoDrag;
 pub(crate) use picking::*;
 
+/// Where the script has the indicator lever: 0 off, 1 left, 2 right, 3 hazard (None: unknown).
+fn indicator_lever(var: impl Fn(&str) -> Option<f32>) -> Option<u8> {
+    if var("lights_sw_warnblinker").is_some_and(|v| v > 0.5) {
+        return Some(3);
+    }
+    if let Some(v) = var("lights_sw_blinker") {
+        return Some(match v.round() as i32 {
+            1 => 1,
+            2 => 2,
+            _ => 0,
+        });
+    }
+    // The Citaro C2 and Urbino II scripts have a lever of their own: -1 left, 1 right.
+    let v = var("C2_CP_Blinkerhebel_pos").or_else(|| var("blinker_mode"))?;
+    Some(match v.round() as i32 {
+        -1 => 1,
+        1 => 2,
+        _ => 0,
+    })
+}
+
 fn indicator_toggle_action(state: &mut u8, lever: Option<u8>, want: u8) -> &'static str {
     // Scripts can cancel the lever themselves after a turn; prefer their current state.
     if let Some(lever) = lever {
@@ -581,21 +602,7 @@ impl Player {
     }
 
     pub(crate) fn toggle_indicator(&mut self, want: u8) {
-        let lever = if self
-            .vehicle
-            .var("lights_sw_warnblinker")
-            .is_some_and(|v| v > 0.5)
-        {
-            Some(3)
-        } else {
-            self.vehicle
-                .var("lights_sw_blinker")
-                .map(|v| match v.round() as i32 {
-                    1 => 1,
-                    2 => 2,
-                    _ => 0,
-                })
-        };
+        let lever = indicator_lever(|n| self.vehicle.var(n));
         let action = indicator_toggle_action(&mut self.blinker_key_state, lever, want);
         self.action(action, true);
         self.action(action, false);
@@ -1503,7 +1510,9 @@ impl Player {
         let fired_files: Vec<(String, String)> =
             std::mem::take(&mut self.vehicle.host.fired_file_triggers);
         for (t, f) in &fired_files {
-            log::info!("announcement: {t} -> {f}");
+            if !f.trim().is_empty() {
+                log::info!("announcement: {t} -> {f}");
+            }
         }
         let part_fired: part_sounds::PartFired = self.vehicle.take_part_fired();
         if let (Some(a), Some(ss)) = (audio, self.sounds.as_mut()) {
@@ -1848,7 +1857,26 @@ mod preset_tests {
 
 #[cfg(test)]
 mod indicator_tests {
-    use super::indicator_toggle_action;
+    use super::{indicator_lever, indicator_toggle_action};
+
+    #[test]
+    fn the_lever_is_read_under_each_scripts_own_name() {
+        let lever = |name: &str, v: f32| indicator_lever(|n| (n == name).then_some(v));
+        for name in ["C2_CP_Blinkerhebel_pos", "blinker_mode"] {
+            assert_eq!(lever(name, -1.0), Some(1), "{name}");
+            assert_eq!(lever(name, 1.0), Some(2), "{name}");
+            let mut state = 1;
+            assert_eq!(
+                indicator_toggle_action(&mut state, lever(name, 0.0), 1),
+                "blinker_left_set",
+                "{name}: cancelled by the script after a turn"
+            );
+        }
+        assert_eq!(lever("lights_sw_blinker", 1.0), Some(1));
+        assert_eq!(lever("lights_sw_blinker", 2.0), Some(2));
+        assert_eq!(lever("lights_sw_warnblinker", 1.0), Some(3));
+        assert_eq!(lever("another", 1.0), None);
+    }
 
     #[test]
     fn repeated_presses_switch_each_side_on_then_off() {

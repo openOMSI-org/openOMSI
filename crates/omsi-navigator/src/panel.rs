@@ -138,6 +138,17 @@ struct PanelView {
     layer: Layer,
 }
 
+// The map shader expands a disc in the ground plane, using the larger of
+// the metre and pixel radii at its centre. Reject only if the entire outer
+// disc is beyond one clip plane. Round outwards to cover half-float packing.
+fn car_dot_visible(layer: &Layer, at: Vec3) -> bool {
+    let m = layer.view_proj;
+    let c = m * at.extend(1.0);
+    let radius = 2.0_f32.max(4.3 * c.w.max(0.01) * layer.px_scale);
+    let extent = (m.x_axis.abs() + m.y_axis.abs()) * radius;
+    c.x.abs() <= c.w + extent.x + extent.w && c.y.abs() <= c.w + extent.y + extent.w
+}
+
 impl PanelView {
     fn rel(&self, p: DVec3) -> Vec3 {
         (p.truncate() - self.anchor).as_vec2().extend(0.0)
@@ -826,8 +837,9 @@ impl Navigator {
                 let (color, line) = traffic_kind(c);
                 let at = self.smoothed_position(c);
                 if color == DOT {
-                    if self.show_cars {
-                        car_dot(p, view.rel(at), self.light);
+                    let centre = view.rel(at);
+                    if self.show_cars && car_dot_visible(&view.layer, centre) {
+                        car_dot(p, centre, self.light);
                     }
                 } else {
                     transit.push((at, c.vehicle.heading, line));

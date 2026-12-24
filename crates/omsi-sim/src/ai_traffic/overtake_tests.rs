@@ -19,10 +19,26 @@ fn road() -> Network {
     )
 }
 
+/// The same road where they drive on the left: the other half is on the right.
+fn left_hand_road() -> Network {
+    let mut net = net_of(
+        vec![
+            street(0.0, 0.0, 0.0, 1500.0),
+            street(3.5, 1500.0, 180.0, 1500.0),
+        ],
+        &[],
+    );
+    net.left_hand = true;
+    net
+}
+
 struct Run {
     /// It was out on the other half, and it got past.
     out: bool,
     past: bool,
+    /// How far it went to the right and to the left of its lane's middle (m).
+    right: f32,
+    left: f32,
     /// The car's place across its lane at the end.
     lateral: f32,
     /// When and where it first touched the bus.
@@ -65,6 +81,8 @@ fn drive(
     let mut run = Run {
         out: false,
         past: false,
+        right: 0.0,
+        left: 0.0,
         lateral: 0.0,
         touched: None,
     };
@@ -89,6 +107,8 @@ fn drive(
         ahead = (d.x.abs() < 0.1 && (0.0..15.0).contains(&gap)).then_some(c.state.speed);
         run.out |= c.passing.is_some();
         run.past |= d.y > (BUS.0 + c.state.rear) as f64;
+        run.right = run.right.max(d.x as f32);
+        run.left = run.left.max(-d.x as f32);
         run.lateral = c.state.lateral;
         step(t);
     }
@@ -210,4 +230,82 @@ fn the_time_past_a_bus() {
     );
     // hardly faster than the bus: never
     assert!(overtake::time_past(40.0, 6.0, 5.0, 1.0, 6.0, 0.0).is_none());
+}
+
+/// Where they drive on the left the car goes out to the right, and only there; with the
+/// bus speeding up or stopping beside it, and with cars coming, it is as careful.
+#[test]
+fn it_is_mirrored_on_a_left_hand_map() {
+    let f = Fixture::new();
+    for left_hand in [false, true] {
+        let net = if left_hand { left_hand_road() } else { road() };
+        let mut t = traffic(&f, net);
+        t.overtaking.on = true;
+        let run = behind_the_bus(&mut t, &f, 60.0, |_| 5.5, |_| {});
+        assert!(
+            run.out && run.past,
+            "left hand {left_hand}: it stays behind"
+        );
+        assert!(run.lateral.abs() < 0.05, "it is not back in its lane");
+        let (out, kerb) = if left_hand {
+            (run.right, run.left)
+        } else {
+            (run.left, run.right)
+        };
+        assert!(
+            out > 2.5 && kerb < 0.5,
+            "left hand {left_hand}: {:.2} m to the right, {:.2} m to the left",
+            run.right,
+            run.left
+        );
+    }
+
+    let mut wrong = Vec::new();
+    for at in [4.0, 6.0, 8.0, 10.0, 12.0] {
+        for then in [0.0f32, 9.0, 16.0] {
+            let mut t = traffic(&f, left_hand_road());
+            t.overtaking.on = true;
+            let speed = move |s: f32| {
+                let change = (s - at).max(0.0) * 2.0;
+                if then > 5.5 {
+                    (5.5 + change).min(then)
+                } else {
+                    (5.5 - change).max(then)
+                }
+            };
+            let run = drive(&mut t, &f, 60.0, speed, |_| {});
+            if run.touched.is_some() || run.lateral.abs() >= 0.05 {
+                wrong.push(format!(
+                    "{at} s, {then} m/s: {:?}, {:.2} m over",
+                    run.touched, run.lateral
+                ));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+
+    for first in [150.0f32, 250.0, 350.0, 450.0] {
+        let mut t = traffic(&f, left_hand_road());
+        t.overtaking.on = true;
+        for k in 0..3 {
+            let s = 1500.0 - (first + k as f32 * 160.0);
+            add_car(&mut t, &f, 1, s, 0xb0 + k as u64, Some(13.0));
+        }
+        let mut met = None;
+        behind_the_bus(
+            &mut t,
+            &f,
+            60.0,
+            |_| 5.5,
+            |t| {
+                let feet = t.footprints();
+                for (k, a) in feet.iter().enumerate() {
+                    if feet[k + 1..].iter().any(|b| a.overlaps(b, 0.0)) {
+                        met.get_or_insert(t.time);
+                    }
+                }
+            },
+        );
+        assert!(met.is_none(), "{first} m: two cars meet at t={met:?}");
+    }
 }

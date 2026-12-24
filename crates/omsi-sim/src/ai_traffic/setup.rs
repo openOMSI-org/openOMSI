@@ -263,6 +263,7 @@ impl TrafficSim {
             step_scripts: true,
             frame_alpha: 1.0,
             poses: Default::default(),
+            replayed: Default::default(),
             change_claims: Vec::new(),
             scenery_probe: None,
             others_now: Vec::new(),

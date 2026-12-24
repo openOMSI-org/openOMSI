@@ -3,6 +3,70 @@
 
 use super::*;
 
+/// The late world phases, prepared before the ground's list length is known.
+pub(super) struct ObjectRun {
+    pub count: [usize; 2],
+    pub entries: Vec<u32>,
+    pub batches: Vec<Batch>,
+    pub cab: Vec<DrawItem>,
+}
+
+impl ObjectRun {
+    pub(super) fn new(normal: usize, cab_size: usize) -> Self {
+        Self {
+            count: [0; 2],
+            entries: Vec::with_capacity(normal * 2),
+            batches: Vec::with_capacity(normal * 2),
+            cab: Vec::with_capacity(cab_size),
+        }
+    }
+
+    pub(super) fn append(
+        &self,
+        list: &mut Vec<u32>,
+        out: &mut Vec<Batch>,
+        cab: &mut Vec<DrawItem>,
+        draws: &mut [usize; 2],
+    ) {
+        // Preserve the alignment of the independently recorded bundles.
+        let at = list.len().next_multiple_of(BUNDLE_ALIGN);
+        list.resize(at, 0);
+        list.extend_from_slice(&self.entries);
+        let from = out.len();
+        out.extend_from_slice(&self.batches);
+        for b in &mut out[from..] {
+            b.instances.start += at as u32;
+            b.instances.end += at as u32;
+        }
+        cab.extend_from_slice(&self.cab);
+        draws[0] += self.count[0];
+        draws[1] += self.count[1];
+    }
+}
+
+/// Partition whole bundles in draw order. Reserve at least one for each
+/// remaining part, including the final part that also draws the cab.
+pub(super) fn balance(
+    cuts: &mut [usize],
+    bundles: usize,
+    cab: usize,
+    weight: impl Fn(usize) -> usize,
+) {
+    debug_assert!(!cuts.is_empty() && cuts.len() <= bundles && cuts[0] == 0);
+    let total = (0..bundles).map(&weight).sum::<usize>() + cab;
+    let mut n = 0;
+    let mut k = 0;
+    for i in 1..cuts.len() {
+        let goal = total * i / cuts.len();
+        let limit = bundles - (cuts.len() - i);
+        while k < limit && (k == cuts[i - 1] || n + weight(k) / 2 < goal) {
+            n += weight(k);
+            k += 1;
+        }
+        cuts[i] = k;
+    }
+}
+
 /// A depth band rather than exact distance avoids continuous reordering as the camera moves.
 const BAND_METRES: f32 = 32.0;
 
@@ -87,9 +151,55 @@ impl DepthBands {
     }
 }
 
+// OMSI_SKIP_PIPE=3,1: leave pipeline kinds out of the main pass (0 opaque, 1 alpha
+// tested, 2 blended, 3 blended without depth writes, 4 surface depth, 5 terrain
+// paint; 3 includes its specialized terrain variant) - with
+// OMSI_GPU_TIMERS_RAW, what each kind costs the GPU
+pub(super) fn filter_pipelines(
+    skip: &str,
+    main_batches: &mut Vec<Batch>,
+    cab_batches: &mut Vec<Batch>,
+    mut presurface_batch_end: usize,
+) -> usize {
+    let skip: Vec<u8> = skip
+        .split(',')
+        .filter_map(|x| x.trim().parse().ok())
+        .collect();
+    let include = |b: &Batch| {
+        let kind = pipe_kind(b.pipe);
+        !skip.contains(&kind)
+            && !(kind == PIPE_TERRAIN_PAINT && skip.contains(&PIPE_BLEND_NO_WRITE))
+    };
+    presurface_batch_end = main_batches[..presurface_batch_end]
+        .iter()
+        .filter(|b| include(b))
+        .count();
+    main_batches.retain(include);
+    cab_batches.retain(include);
+    presurface_batch_end
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn splits_keep_every_part_nonempty_even_with_a_large_cab() {
+        for bundles in 2..30 {
+            for parts in 2..=bundles.min(5) {
+                for cab in [0, 100, 10000] {
+                    let mut cuts = vec![0; parts];
+                    balance(&mut cuts, bundles, cab, |k| if k == 1 { 1000 } else { 10 });
+                    cuts.push(bundles);
+                    assert_eq!(cuts[0], 0);
+                    assert!(cuts.windows(2).all(|p| p[0] < p[1]));
+                }
+            }
+        }
+        let mut cuts = [0; 2];
+        balance(&mut cuts, 6, 200, |_| 100);
+        assert_eq!(cuts, [0, 4]);
+    }
 
     fn batch(pipe: u8, i: u32) -> Batch {
         Batch {

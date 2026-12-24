@@ -56,7 +56,8 @@ impl Police {
         self.calls.iter().any(|c| c.local && !c.there)
     }
 
-    /// The police have arrived at an accident of this game's player since the last call.
+    /// The police have arrived at an accident of this game's player since the last call, or
+    /// it was cleared without them.
     pub fn take_arrived(&mut self) -> bool {
         std::mem::take(&mut self.arrived)
     }
@@ -123,9 +124,10 @@ impl TrafficSim {
         let scene = (self.police.calls.get(k))
             .and_then(|c| self.cars.iter().find(|x| c.cars.contains(&x.id)))
             .map(|c| (c.state.lane, c.state.s));
+        // (`invisible` lanes too: on some maps the streets themselves are)
         let open = |l: usize| {
             let l = &self.net.lanes[l];
-            l.kind == LaneKind::Street && !l.no_cars && l.density > 0.0 && !l.invisible
+            l.kind == LaneKind::Street && !l.no_cars && l.density > 0.0
         };
         // from each lane's start to the scene (m), and the lane after it on the way there
         let mut found: HashMap<usize, (f32, Option<usize>)> = HashMap::new();
@@ -236,6 +238,8 @@ impl TrafficSim {
         if call.left > 0.0 && (car.is_some() || call.police.is_none()) {
             return true;
         }
+        // (nobody came: the player is told that it is over all the same)
+        self.police.arrived |= call.local && !call.there;
         self.let_go(&call.cars);
         if let Some(i) = car {
             self.end_drive(i);
