@@ -998,6 +998,7 @@ impl TrafficSim {
         // has pulled out, the other carriageway of a road that divides further on)
         if let Err(why) = self.pass_corridor(way, until_d) {
             skip(why);
+            self.cars[i].pass_retry = self.time + 1.0;
             return;
         }
         let debug = omsi_cfg::flags::OMSI_DEBUG_TRAFFIC.is_set();
@@ -1402,8 +1403,13 @@ impl TrafficSim {
             }
             let s = (d - dl).min(self.net.lanes[l].length());
             match self.net.opposite(l, s) {
-                Some((o, _, side))
-                    if side >= 2.3 && !divided_carriageway(&self.net, l, o, side) => {}
+                Some((o, os, side))
+                    if side >= 2.3 && !divided_carriageway(&self.net, l, o, side) =>
+                {
+                    if self.divided_by_scenery((l, s), (o, os)) {
+                        return Err(format!("something stands between the lanes {d:.0} m on"));
+                    }
+                }
                 Some((_, _, side)) => {
                     return Err(format!(
                         "{d:.0} m on, the oncoming lane is {side:.1} m over"
@@ -1414,6 +1420,18 @@ impl TrafficSim {
             d += 3.0;
         }
         Ok(())
+    }
+
+    /// Does something (bollards, an island's sign) stand on the line between lane `a` at a
+    /// place and the oncoming lane `b` beside it, within 2 m along? A car's own width finds
+    /// room between posts a few metres apart, but nobody passes through a row of them (#5161).
+    pub(super) fn divided_by_scenery(&self, a: (usize, f32), b: (usize, f32)) -> bool {
+        let (p, h) = self.net.lanes[a.0].at(a.1);
+        let q = self.net.lanes[b.0].at(b.1).0;
+        let mut line = Obb::vehicle(((p + q) * 0.5).truncate(), h as f64, 2.0, 2.0, 0.4);
+        line.z0 = p.z + super::scenery::ROAD_CLEAR;
+        line.z1 = p.z + 2.0;
+        self.scenery_blocks(&line)
     }
 
     /// The parked cars a pass of car `i` could meet (as boxes): on the oncoming lane `opp`
