@@ -38,7 +38,72 @@ impl PeopleSim {
             && (d.x * forward.y - d.y * forward.x).abs() <= 14.0
             && d.z.abs() < 8.0
     }
+
+    /// `walk_street` for somebody off a bus: where the stop has no pavement to go on
+    /// along, they walk to `away` first (`State::Leaving`) instead of standing in the door.
+    #[allow(clippy::too_many_arguments)]
+    pub fn walk_street_from_bus(
+        &mut self,
+        i: usize,
+        at: DVec3,
+        heading: f64,
+        stop: Option<i64>,
+        away: DVec3,
+        world: &dyn World,
+        remove: &mut Vec<usize>,
+    ) {
+        self.walk_street(i, at, heading, stop, world, remove);
+        if matches!(self.people[i].state, State::Standing) {
+            self.people[i].state = State::Leaving { to: away };
+        }
+    }
+
+    /// sub_626818 / task 8: on as a pedestrian along the pavement from the stop - or gone
+    /// when there is none.
+    pub fn walk_street(
+        &mut self,
+        i: usize,
+        at: DVec3,
+        heading: f64,
+        stop: Option<i64>,
+        world: &dyn World,
+        remove: &mut Vec<usize>,
+    ) {
+        let _ = world;
+        self.walk_street_plain(i, at, heading, stop, remove)
+    }
+
+    pub fn walk_street_plain(
+        &mut self,
+        i: usize,
+        at: DVec3,
+        heading: f64,
+        stop: Option<i64>,
+        remove: &mut Vec<usize>,
+    ) {
+        let lane = stop.and_then(|s| self.stops.get(&s)).and_then(|s| s.lane);
+        let p = &mut self.people[i];
+        p.position = at;
+        p.heading = heading;
+        p.place = Place::Ground;
+        p.interior = 0.0;
+        p.vel = DVec2::ZERO;
+        p.t_state = 0.0;
+        let _ = &remove;
+        match (lane, self.ped.as_ref()) {
+            (Some((l, s)), Some(_)) => {
+                let leg = Leg {
+                    lane: l,
+                    a: s,
+                    b: s,
+                };
+                p.state = State::Strolling(PedWalk::new(vec![leg], true, 0.0));
+            }
+            _ => p.state = State::Standing,
+        }
+    }
 }
+
 impl PeopleSim {
     /// Cosmetic recognition before door/path availability. Does not reserve a place,
     /// choose a task or change which bus anybody actually boards.
@@ -162,6 +227,9 @@ impl PeopleSim {
         let mut ids: Vec<i64> = self.stops.keys().copied().collect();
         ids.sort_unstable();
         for bn in buses {
+            if bn.speed.abs() >= 3.0 {
+                self.left_shut.remove(&bn.id);
+            }
             let km = self.odometer.entry(bn.id).or_insert(0.0);
             *km += bn.speed.abs() * dt as f64 / 1000.0;
             let mut reg = BusAtStops::default();

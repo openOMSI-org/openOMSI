@@ -137,6 +137,8 @@ pub mod make_room;
 #[rustfmt::skip]
 pub mod world;
 #[cfg(test)]
+mod wheelchair_bell_tests;
+#[cfg(test)]
 #[rustfmt::skip]
 mod tests;
 #[cfg(test)]

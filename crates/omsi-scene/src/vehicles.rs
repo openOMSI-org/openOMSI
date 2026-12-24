@@ -1355,6 +1355,7 @@ impl World {
             (script_slot, script_trans, rain_layer, transmap.is_some()),
             &lm_white,
         );
+        extra.wheel = turns_with_a_wheel(&vt.model.meshes, def);
         // (the transmap shares the UVs: a custom mask would repeat with the drops)
         extra.texture_rain =
             rain_layer && !extra.rain_film && transmap.is_none() && !self.settings.snow();
@@ -1900,6 +1901,33 @@ fn slot_alpha(
         repair_body_depth,
         tint_cut,
     }
+}
+
+/// Whether a mesh rolls with a road wheel, by its own animation or by an `[animparent]`'s.
+pub(super) fn turns_with_a_wheel(meshes: &[MeshDef], def: &MeshDef) -> bool {
+    let rolls = |d: &MeshDef| {
+        let name = |a: &omsi_model::Animation| a.variable.trim().to_ascii_lowercase();
+        d.animations
+            .iter()
+            .any(|a| name(a).starts_with("wheel_rotation_"))
+    };
+    let mut at = Some(def);
+    // (a chain of parents may close in a loop)
+    for _ in 0..8 {
+        let Some(d) = at else { break };
+        if rolls(d) {
+            return true;
+        }
+        at = d.anim_parent.as_deref().and_then(|p| {
+            let named = |m: &&MeshDef| {
+                m.mesh_ident
+                    .as_deref()
+                    .is_some_and(|i| i.trim().eq_ignore_ascii_case(p.trim()))
+            };
+            meshes.iter().rfind(named)
+        });
+    }
+    false
 }
 
 /// The colours and the shader flags (`MaterialExtra`) of a vehicle's material slot.

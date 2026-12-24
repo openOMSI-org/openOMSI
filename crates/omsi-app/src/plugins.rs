@@ -1191,6 +1191,9 @@ impl PluginIo for Io<'_> {
     fn traffic_light_ahead(&self, reach: f64) -> Option<op::Light> {
         pbus::light_ahead(self.app()?, reach)
     }
+    fn traffic_light_entered(&self) -> Option<op::EnteredLight> {
+        pbus::light_entered(self.app()?)
+    }
     fn people_counts(&self) -> Option<[usize; 3]> {
         let (w, s, a) = self.app()?.session.humans.as_ref()?.counts();
         Some([w, s, a])

@@ -274,7 +274,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (169379, 4209179656557360958)
+            (169555, 10245365676610343736)
         );
     }
 
@@ -487,6 +487,9 @@ mod tests {
     /// And a low sun's glint kept off dry roads.
     /// And scenery matt whatever its specular power.
     /// And no rain on the saloon of an articulated bus's rear section (#5118).
+    /// And no road dirt on the wheels (#5193).
+    /// And the paint on a pane lit as the body (#4882).
+    /// And a vehicle's lining past its box lit as the cabin (#2361).
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -495,10 +498,10 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (201482, 9074967035349269918));
+        assert_eq!((scene.len(), fnv1a(&scene)), (201982, 5203665084780642607));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (169379, 4209179656557360958)
+            (169555, 10245365676610343736)
         );
     }
 

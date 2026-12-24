@@ -170,8 +170,10 @@ fn brt_rear_door_boarding_returns_to_an_open_door_when_the_nearest_stays_shut() 
     h.pax_mut(0).unwrap().pos = DVec3::new(-3.0, 4.0, 0.0);
     h.rear_door_boarding = true;
     assert_eq!(choose(&mut h, &bus), 1, "the nearest door, still shut");
-    // Half the `DOOR_GIVE_UP` wait at it, and the open door takes them back.
-    h.pax_mut(0).unwrap().door_since = Some(h.time - DOOR_GIVE_UP * 0.6);
+    h.pax_mut(0).unwrap().door_since = Some(h.time - OTHER_DOOR_AFTER * 0.9);
+    assert_eq!(choose(&mut h, &bus), 1, "it may still open on request");
+    // `OTHER_DOOR_AFTER` at it, and the open door takes them back.
+    h.pax_mut(0).unwrap().door_since = Some(h.time - OTHER_DOOR_AFTER * 1.1);
     assert_eq!(choose(&mut h, &bus), 2, "the open door, after the wait");
 
     // Multi-tick regression: walking to the open door across multiple ticks preserves
@@ -195,6 +197,39 @@ fn brt_rear_door_boarding_returns_to_an_open_door_when_the_nearest_stays_shut() 
             "stays directed to open door while walking"
         );
     }
+}
+
+/// #5190: the next in the queue does not wait at the shut door all over again.
+#[test]
+fn brt_rear_door_boarding_the_others_follow_to_the_open_door() {
+    let (mut h, mut bus) = setup("rear-boarding-follow", None);
+    bus.entry_open[2] = true;
+    h.pax_mut(0).unwrap().pos = DVec3::new(-3.0, 4.0, 0.0);
+    h.rear_door_boarding = true;
+    assert_eq!(choose(&mut h, &bus), 1, "the nearest door, still shut");
+    h.pax_mut(0).unwrap().door_since = Some(h.time - OTHER_DOOR_AFTER * 1.1);
+    assert_eq!(choose(&mut h, &bus), 2);
+    // the next one, who has not waited anywhere
+    let next = |h: &mut PeopleSim| {
+        let p = h.pax_mut(0).unwrap();
+        p.door_since = None;
+        p.door = None;
+    };
+    next(&mut h);
+    assert_eq!(choose(&mut h, &bus), 2, "follows at once");
+    bus.entry_open[1] = true;
+    next(&mut h);
+    assert_eq!(choose(&mut h, &bus), 1, "it opened after all");
+    bus.entry_open[1] = false;
+    next(&mut h);
+    assert_eq!(choose(&mut h, &bus), 1, "and is worth waiting at again");
+    // the bus leaves: its doors are tried afresh at the next stop
+    h.pax_mut(0).unwrap().door_since = Some(h.time - OTHER_DOOR_AFTER * 1.1);
+    assert_eq!(choose(&mut h, &bus), 2);
+    next(&mut h);
+    bus.speed = 8.0;
+    h.register_buses(std::slice::from_ref(&bus), 0.0);
+    assert_eq!(choose(&mut h, &bus), 1);
 }
 
 #[test]

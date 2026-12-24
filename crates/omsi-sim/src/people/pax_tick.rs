@@ -56,6 +56,9 @@ impl PeopleSim {
         }
         self.keep_tip_up_seats_folded(buses, bus_ix);
         self.seats_come_free(buses, bus_ix);
+        let player = bus_ix.get(&BusId::Player).map(|k| &buses[*k]);
+        let near = at_stops.get(&BusId::Player).map_or(&[][..], |r| &r.near);
+        self.missed_stop_complaints(player, near);
         self.check_ticket_inspection(buses, bus_ix, world, remove);
         self.make_aisle_room(dt, buses, bus_ix);
         // (`remove` as a mask, brought up to date with what was added to it before each

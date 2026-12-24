@@ -708,9 +708,15 @@ impl PeopleSim {
                             // passengers while its release is on, and with that their riders
                             // never chose a point and asked only once the stop was in
                             // reach, a few metres before it, #2346)
-                            let departing = (bn.speed.abs() > 0.1
+                            let under_way = (bn.speed.abs() > 0.1
                                 && !bn.entry_open.iter().chain(&bn.exit_open).any(|open| *open))
                                 || bn.speed.abs() > 3.0;
+                            // (near the stop they ask all the same: the bus may have gone
+                            // round the station it was to pass)
+                            let waits = b == BusId::Player
+                                && self.player_passes_first
+                                && (bn.pos - stop.pos).length() > LATEST_REQUEST;
+                            let departing = under_way && !waits;
                             let arrived = reg.next == Some(stop.id)
                                 && bn.speed.abs() < 1.0
                                 && bn.exit_open.iter().any(|open| *open);
@@ -845,11 +851,12 @@ impl PeopleSim {
         // ten minutes and more).
         // (with rear door boarding the door they stand at is what counts, #4055: one other
         // door being open does not send them away, but their own staying shut for
-        // `DOOR_GIVE_UP` takes them back to the open ones - see `choose_entry`)
-        let walking_to_open_fallback = p.st == 1
+        // `OTHER_DOOR_AFTER` takes them back to the open ones - see `choose_entry`)
+        let walking_to_open_fallback = self.rear_door_boarding
+            && p.st == 1
             && open
             && p.door_since
-                .is_some_and(|s| self.time - s > DOOR_GIVE_UP * 0.5);
+                .is_some_and(|s| self.time - s > OTHER_DOOR_AFTER);
         let at_shut_door = p.st == 2
             && p.access_phase != AccessPhase::WaitingRampBoard
             && !open
@@ -1428,70 +1435,6 @@ impl PeopleSim {
             );
         }
         false
-    }
-
-    /// `walk_street` for somebody off a bus: where the stop has no pavement to go on
-    /// along, they walk to `away` first (`State::Leaving`) instead of standing in the door.
-    #[allow(clippy::too_many_arguments)]
-    pub fn walk_street_from_bus(
-        &mut self,
-        i: usize,
-        at: DVec3,
-        heading: f64,
-        stop: Option<i64>,
-        away: DVec3,
-        world: &dyn World,
-        remove: &mut Vec<usize>,
-    ) {
-        self.walk_street(i, at, heading, stop, world, remove);
-        if matches!(self.people[i].state, State::Standing) {
-            self.people[i].state = State::Leaving { to: away };
-        }
-    }
-
-    /// sub_626818 / task 8: on as a pedestrian along the pavement from the stop - or gone
-    /// when there is none.
-    pub fn walk_street(
-        &mut self,
-        i: usize,
-        at: DVec3,
-        heading: f64,
-        stop: Option<i64>,
-        world: &dyn World,
-        remove: &mut Vec<usize>,
-    ) {
-        let _ = world;
-        self.walk_street_plain(i, at, heading, stop, remove)
-    }
-
-    pub fn walk_street_plain(
-        &mut self,
-        i: usize,
-        at: DVec3,
-        heading: f64,
-        stop: Option<i64>,
-        remove: &mut Vec<usize>,
-    ) {
-        let lane = stop.and_then(|s| self.stops.get(&s)).and_then(|s| s.lane);
-        let p = &mut self.people[i];
-        p.position = at;
-        p.heading = heading;
-        p.place = Place::Ground;
-        p.interior = 0.0;
-        p.vel = DVec2::ZERO;
-        p.t_state = 0.0;
-        let _ = &remove;
-        match (lane, self.ped.as_ref()) {
-            (Some((l, s)), Some(_)) => {
-                let leg = Leg {
-                    lane: l,
-                    a: s,
-                    b: s,
-                };
-                p.state = State::Strolling(PedWalk::new(vec![leg], true, 0.0));
-            }
-            _ => p.state = State::Standing,
-        }
     }
 }
 
