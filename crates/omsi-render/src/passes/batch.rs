@@ -1005,15 +1005,12 @@ impl Renderer {
             // The cab has to play after smoke and flares. Record it with the
             // other chunks, but keep it out of the world's split points.
             let cab = plan.cab_batches.as_slice();
-            let mut cab_part =
-                old_cab.filter(|p| p.batches == cab && same_resources(scene, cab, &p.resources));
+            let mut cab_part = old_cab.filter(|p| p.batches == cab && p.resources.matches(scene));
             let record_cab = (kept || mirror.is_some()) && !cab.is_empty() && cab_part.is_none();
             let mut parts: Vec<Option<BundlePart>> = chunks
                 .iter()
                 .map(|chunk| {
-                    let same = |p: &BundlePart| {
-                        p.batches == **chunk && same_resources(scene, chunk, &p.resources)
-                    };
+                    let same = |p: &BundlePart| p.batches == **chunk && p.resources.matches(scene);
                     last.iter().position(same).map(|k| last.remove(k))
                 })
                 .collect();
@@ -1102,7 +1099,7 @@ impl MainBundles {
 /// A bundle with the batches it was recorded from and what they bound.
 struct BundlePart {
     batches: Vec<Batch>,
-    resources: Vec<BatchResources>,
+    resources: BatchResources,
     bundle: wgpu::RenderBundle,
     weight: usize,
 }
@@ -1114,7 +1111,7 @@ impl BundlePart {
         let (pipes, binds) = state_changes(&[batches]);
         Self {
             batches: batches.to_vec(),
-            resources: batch_resources(scene, batches),
+            resources: BatchResources::new(scene, batches),
             bundle,
             weight: batches.len() + 4 * (binds + pipes),
         }
@@ -1145,48 +1142,54 @@ impl MainBundles {
     }
 }
 
-/// What a recorded batch binds: its mesh's buffers and place in them, and its material's
-/// bind group (a mesh or material slot can be given to another since).
-#[derive(PartialEq)]
-struct BatchResources(wgpu::Buffer, wgpu::Buffer, i32, u32, wgpu::BindGroup);
-
-fn batch_resource<'s>(
-    scene: &'s Scene,
-    b: &Batch,
-) -> (
-    &'s wgpu::Buffer,
-    &'s wgpu::Buffer,
-    i32,
-    u32,
-    &'s wgpu::BindGroup,
-) {
-    let m = &scene.meshes[b.mesh as usize];
-    let bg = &scene.materials[b.material as usize].bind_group;
-    (
-        &m.vertex_buf,
-        &m.index_buf,
-        m.base_vertex,
-        m.first_index,
-        bg,
-    )
+/// Keep one reference per change of binding, as the encoder does. On a
+/// cache hit the batches already match, so their mesh and material indices
+/// also match. Validate the actual resources even if a slot was recycled.
+struct BatchResources {
+    meshes: Vec<(u32, wgpu::Buffer, wgpu::Buffer, i32, u32)>,
+    materials: Vec<(u32, wgpu::BindGroup)>,
 }
 
-fn batch_resources(scene: &Scene, batches: &[Batch]) -> Vec<BatchResources> {
-    batches
-        .iter()
-        .map(|b| {
-            let (v, i, base, first, bg) = batch_resource(scene, b);
-            BatchResources(v.clone(), i.clone(), base, first, bg.clone())
-        })
-        .collect()
-}
+impl BatchResources {
+    fn new(scene: &Scene, batches: &[Batch]) -> Self {
+        let mut meshes = Vec::new();
+        let mut materials = Vec::new();
+        let (mut mesh, mut material) = (u32::MAX, u32::MAX);
+        for b in batches {
+            if b.mesh != mesh {
+                mesh = b.mesh;
+                let m = &scene.meshes[mesh as usize];
+                meshes.push((
+                    mesh,
+                    m.vertex_buf.clone(),
+                    m.index_buf.clone(),
+                    m.base_vertex,
+                    m.first_index,
+                ));
+            }
+            if b.material != material {
+                material = b.material;
+                materials.push((
+                    material,
+                    scene.materials[material as usize].bind_group.clone(),
+                ));
+            }
+        }
+        Self { meshes, materials }
+    }
 
-fn same_resources(scene: &Scene, batches: &[Batch], kept: &[BatchResources]) -> bool {
-    batches.len() == kept.len()
-        && batches.iter().zip(kept).all(|(b, k)| {
-            let (v, i, base, first, bg) = batch_resource(scene, b);
-            *v == k.0 && *i == k.1 && base == k.2 && first == k.3 && *bg == k.4
-        })
+    fn matches(&self, scene: &Scene) -> bool {
+        self.meshes.iter().all(|(id, vertex, index, base, first)| {
+            let m = &scene.meshes[*id as usize];
+            m.vertex_buf == *vertex
+                && m.index_buf == *index
+                && m.base_vertex == *base
+                && m.first_index == *first
+        }) && self
+            .materials
+            .iter()
+            .all(|(id, group)| scene.materials[*id as usize].bind_group == *group)
+    }
 }
 
 #[cfg(test)]
