@@ -246,6 +246,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Your bus stays in small mirrors**: a bus whose model asks to be left out early when it is small
   (a large `[detail_factor]`) lost its whole body in mirrors that take little room on the screen,
   while its passengers stayed.
+- **Paint and stickers on windows are lit at night** (Enhanced): a livery's paint over the glass was
+  black in the dark beside the lit body.
 - **Road dirt no longer covers the wheels**: it was laid out over the turning
   wheels as over the body and hid the rims and tyres. The rain still wets them.
 - **Clouds no longer move in jerks** (Enhanced): in most winds the whole sky
