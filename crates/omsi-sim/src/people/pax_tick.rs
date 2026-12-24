@@ -56,6 +56,7 @@ impl PeopleSim {
         }
         self.keep_tip_up_seats_folded(buses, bus_ix);
         self.check_ticket_inspection(buses, bus_ix, world, remove);
+        self.make_aisle_room(dt, buses, bus_ix);
         // (`remove` as a mask, brought up to date with what was added to it before each
         // look: a search of the list per person was quadratic)
         let mut gone = std::mem::take(&mut self.scratch.gone);
@@ -489,25 +490,9 @@ impl PeopleSim {
         };
         let wheelchair = self.people[i].carry == Carry::Wheelchair;
         let p = self.pax_mut(i).unwrap();
-        // Inside a bus, people going opposite ways along the aisle or the stairs stood face to
-        // face for good (the whole upper deck of a double-decker on its way out, the people
-        // coming up stopped on the stairs): held up for two seconds, they squeeze past for a
-        // second and a half, as the people on the pavements do.
         // (a wheelchair does not squeeze past anybody: it waits, and they make room)
         if p.inside.is_some() && !wheelchair {
-            if p.squeeze > 0.0 {
-                p.squeeze -= dt;
-                block = 0;
-            } else if block == 2 {
-                p.jam += dt;
-                if p.jam > 2.0 {
-                    p.jam = 0.0;
-                    p.squeeze = 1.5;
-                    block = 0;
-                }
-            } else {
-                p.jam = 0.0;
-            }
+            block = squeeze_past(p, block, dt);
         }
         if let Some(t) = walked_to {
             p.target = t;
@@ -525,8 +510,11 @@ impl PeopleSim {
         p.clamp_open = false;
         p.clamp_left = false;
         p.clamp_x = -1e9;
-        // (stepping back for a horn they walk in place of this: `make_room`)
-        p.moved = p.kerb_room.map_or(0.0, |r| r.walked());
+        // (stepping back for a horn, or aside in the aisle, they walk in place of this:
+        // `make_room`, `make_aisle_room`)
+        p.moved = (p.kerb_room.map(|r| r.walked()))
+            .or(p.aside.map(|a| a.walked()))
+            .unwrap_or(0.0);
         p.speed_des = 0.0;
         p.block = block;
         p.free_r = free_r;
@@ -736,6 +724,28 @@ impl PeopleSim {
         }
         (block, free_r, free_l)
     }
+}
+
+/// Inside a bus, people going opposite ways along the aisle or the stairs stood face to face
+/// for good (the whole upper deck of a double-decker on its way out, the people coming up
+/// stopped on the stairs): held up for two seconds, they squeeze past for a second and a
+/// half, as the people on the pavements do. Returns what is in their way (`block`) now.
+fn squeeze_past(p: &mut Pax, block: u8, dt: f32) -> u8 {
+    if p.squeeze > 0.0 {
+        p.squeeze -= dt;
+        return 0;
+    }
+    if block != 2 {
+        p.jam = 0.0;
+        return block;
+    }
+    p.jam += dt;
+    if p.jam <= 2.0 {
+        return block;
+    }
+    p.jam = 0.0;
+    p.squeeze = 1.5;
+    0
 }
 
 #[cfg(test)]

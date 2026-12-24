@@ -40,7 +40,7 @@ mod junction_tests;
 pub mod junctions;
 pub mod lateral;
 #[cfg(test)]
-mod lateral_tests;
+pub(crate) mod lateral_tests;
 pub mod laws;
 pub mod light_paths;
 pub mod lights;
@@ -440,6 +440,8 @@ pub struct TrafficSim {
     pub frame_alpha: f32,
     /// Every car's parts as they stood before the last step, by id (see `fixed_step`).
     pub poses: fixed_step::StepPoses,
+    /// Where a replay shows the cars, by id (#902); empty: where they stand.
+    pub replayed: HashMap<u64, Vec<fixed_step::PartPose>>,
     /// The lane changes the cars' ways require and those begun this step (see
     /// `lateral::ChangeClaim`).
     pub change_claims: Vec<lateral::ChangeClaim>,

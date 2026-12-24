@@ -177,6 +177,9 @@ default for every bus, and a bus can have its own (**Use for {bus}**). Before ea
 launcher switches to the bus's profile, or to the default one. Profiles can be duplicated,
 renamed and deleted.
 
+In the game, **Options > Controls** lists the profiles too: switching one on puts its keys and
+controllers in use at once, without leaving the drive.
+
 ### Game controllers
 
 Wheels, pedals, joysticks and button boxes, as OMSI's `gamectrler.cfg` has them. A gamepad works
@@ -549,6 +552,7 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 | Passengers pay the exact fare (`exact_fare`) | off: they overpay and need change, as in OMSI | off |
 | Passengers react to bad driving (`pax_bad_driving`) | complaints, getting off early | on |
 | Passengers board by the destination sign only (`pax_need_sign`) | the duty alone fills no bus, as in OMSI 2 | off |
+| Riders in the aisle make way (`pax_make_way`) | standing riders step aside for those getting off | off |
 | Passenger connections between lines (`passenger_connections`) | onward trips, single player only | off |
 | Connection chance (`passenger_transfer_percent`) | 0–100 % | 20 % |
 | Passengers signal approaching buses (`passenger_hailing`) | with natural animations | off |

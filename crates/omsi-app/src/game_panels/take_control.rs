@@ -180,9 +180,10 @@ fn take(app: &mut crate::App, id: u64) -> anyhow::Result<()> {
     let c = app
         .session
         .traffic
-        .as_ref()
-        .and_then(|t| t.cars.iter().find(|c| c.id == id))
+        .as_mut()
+        .and_then(|t| t.cars.iter_mut().find(|c| c.id == id))
         .ok_or_else(|| anyhow::anyhow!("the bus has left"))?;
+    c.prepare_for_player();
     let v = &c.vehicle;
     let bus = omsi_lan::game::content_relative(&v.ty.def.path, &app.args.root);
     let paint = v

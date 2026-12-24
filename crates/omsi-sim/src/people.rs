@@ -130,6 +130,7 @@ mod tip_up;
 pub use access::AccessPhase;
 #[rustfmt::skip]
 pub mod money;
+pub mod aisle_room;
 pub mod make_room;
 #[rustfmt::skip]
 pub mod world;
@@ -155,6 +156,8 @@ mod desk_ticket_tests;
 #[cfg(test)]
 #[rustfmt::skip]
 mod destination_tests;
+#[cfg(test)]
+mod aisle_room_tests;
 #[cfg(test)]
 mod make_room_tests;
 #[cfg(test)]

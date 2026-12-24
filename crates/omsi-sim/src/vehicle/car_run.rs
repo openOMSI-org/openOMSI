@@ -585,6 +585,8 @@ pub struct CarRun {
     /// `[scriptshare]`: the leading vehicle's variables are its variables, those its
     /// scripts hold too. It runs only to read its place in the train.
     pub(super) script_share: bool,
+    /// Independent leaves, targets and passenger releases, resolved once per section.
+    pub(super) door_slots: Vec<VarId>,
     /// What its `read` variables take at its next frame (see [`Cables`]).
     lines: Vec<(VarId, f32)>,
     /// The sound triggers its scripts fired since the game last took them, for the car's own
@@ -648,6 +650,21 @@ impl CarRun {
             plugs,
             has_cables,
             script_share: ty.def.script_share,
+            door_slots: names
+                .iter()
+                .filter_map(|(name, &id)| {
+                    let leaf = name
+                        .strip_prefix("door")
+                        .is_some_and(|s| s.strip_prefix('_').unwrap_or(s).parse::<u16>().is_ok());
+                    let target = name
+                        .strip_prefix("doortarget_")
+                        .is_some_and(|s| s.parse::<u16>().is_ok());
+                    let release = (name.starts_with("pax_entry") || name.starts_with("pax_exit"))
+                        && name.ends_with("_open")
+                        && prog.stores(id);
+                    (leaf || target || release).then_some(id)
+                })
+                .collect(),
             local: stored_vars(&prog),
             prog,
             state,

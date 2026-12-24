@@ -23,6 +23,7 @@ export const SHORTCUTS = [
   ['timetable_camera', 'Timetable camera', ''],
   ['cabin_temperature', 'Passenger compartment to 20 °C', ''],
   ['wave', 'Wave to other drivers', ''],
+  ['replay', 'Replay', ''],
   ['devtools', 'Developer tools', 'Ctrl+Shift+D'],
   ['mirror_toggle', 'Mirror panels', 'Ctrl+M'],
   ['mirror_edit', 'Mirror panel editor', 'Ctrl+Shift+M'],
