@@ -1,7 +1,7 @@
-//! The original translated loading tips, timed independently of rendering.
+//! The translated loading tips, timed independently of rendering.
 use std::time::Duration;
 
-pub const LOADING_TIPS: [&str; 9] = [
+pub const LOADING_TIPS: [&str; 40] = [
     "Shift+U puts the bus into service: the electrics, the engine and the lights in one go",
     "F1 is the driver's seat, F2 the passengers' view, F3 outside the bus and F4 the free camera",
     "Esc opens the menu: the options, the line and tour, saving and the photo mode",
@@ -11,6 +11,37 @@ pub const LOADING_TIPS: [&str; 9] = [
     "P pauses the game; Alt+S saves the situation",
     "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop",
     "Alt+U hides the whole interface for a clear view; press it again to bring it back",
+    "Tap Alt for the quick menu: the most used actions in one place",
+    "Shift+1, Shift+2 and so on open and close the doors, counted from front to back",
+    "Z and C are the indicators and X the hazard lights; the same key turns them off again",
+    "Ctrl+F3 starts the cinematic camera, which cuts between shots of your bus",
+    "Alt+F switches on your flashlight, which shines where you look",
+    "O steers the bus with the mouse; press it again to go back to the keys",
+    "Num 0 is the cruise control: it holds your speed until you brake",
+    "Roll the mouse wheel over a knob in the cockpit to turn it",
+    "Hold the right mouse button to look round; Space looks straight ahead again",
+    "Ctrl+M shows or hides the mirror panels; Ctrl+Shift+M arranges them",
+    "Ctrl+Alt+arrow keys aim the mirror you are looking at; every bus keeps its own setting",
+    "Full bus? There is always room for one more, but it pulls away more slowly and takes longer to stop",
+    "Passengers complain about rough driving and may get off at the next stop: brake gently",
+    "Nobody gets on? Check the destination display: people only board a bus that goes their way",
+    "No ticket printer on the bus? T sells the ticket the passenger asks for",
+    "Ctrl+T hands out the change and Shift+T takes it back",
+    "The bus does not move? The notes in the top-left corner say why",
+    "Ctrl+Shift+H skips a stop you cannot reach, and the IBIS moves on with it",
+    "The game menu refuels and washes the bus at a petrol station or in the depot's wash yard",
+    "The clock, the weather, the traffic and the passengers can be changed in the game menu",
+    "Ctrl+Shift+G gets you up from the driver's seat, once the options allow it",
+    "On foot, G at a bus door takes a passenger seat: let somebody else drive for once",
+    "In the free camera, Ctrl+click on the ground moves the bus to the nearest street",
+    "Talk to the driver only when necessary; for everything else, multiplayer has a voice chat in the options",
+    "Ctrl+F12 opens the photo mode: lens, colours, film looks and depth of field",
+    "Ctrl+Shift+P takes a screenshot; it goes into the Screenshots folder",
+    "Put your own pictures into the LoadingBackgrounds folder to see them on this screen",
+    "The Journeys folder keeps a log of every duty: each stop with its planned and actual time",
+    "Shift+R tunes the bus's radio to the next station",
+    "The remote cockpit shows the map and the timetable on a second monitor or a tablet",
+    "A gamepad works right away: the left stick steers, the triggers are the throttle and the brake",
 ];
 
 pub(super) struct Tips {
@@ -92,8 +123,19 @@ mod tests {
         let (lines, opacity) = tips.layout(Duration::from_secs(6), (1280, 720), 1000.0, measure);
         assert_eq!(lines[0], format!("translated {}", LOADING_TIPS[1]));
         assert_eq!(opacity, 0.0);
-        let (lines, _) = tips.layout(Duration::from_secs(55), (1280, 720), 1000.0, measure);
+        let round = Duration::from_secs(LOADING_TIPS.len() as u64 * 6 + 1);
+        let (lines, _) = tips.layout(round, (1280, 720), 1000.0, measure);
         assert_eq!(lines[0], format!("translated {}", LOADING_TIPS[0]));
+    }
+
+    // (a tip missing there, or worded otherwise, would stay English in every language)
+    #[test]
+    fn every_tip_is_an_interface_text_and_comes_once() {
+        let texts = include_str!("../../omsi-app/locales/app.yml");
+        for (i, tip) in LOADING_TIPS.iter().enumerate() {
+            assert!(texts.contains(&format!("\n\"{tip}\":\n")), "{tip}");
+            assert!(!LOADING_TIPS[..i].contains(tip), "{tip}");
+        }
     }
 
     #[test]

@@ -3905,6 +3905,68 @@ _version: 2
   en: "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop"
 "Alt+U hides the whole interface for a clear view; press it again to bring it back":
   en: "Alt+U hides the whole interface for a clear view; press it again to bring it back"
+"Tap Alt for the quick menu: the most used actions in one place":
+  en: "Tap Alt for the quick menu: the most used actions in one place"
+"Shift+1, Shift+2 and so on open and close the doors, counted from front to back":
+  en: "Shift+1, Shift+2 and so on open and close the doors, counted from front to back"
+"Z and C are the indicators and X the hazard lights; the same key turns them off again":
+  en: "Z and C are the indicators and X the hazard lights; the same key turns them off again"
+"Ctrl+F3 starts the cinematic camera, which cuts between shots of your bus":
+  en: "Ctrl+F3 starts the cinematic camera, which cuts between shots of your bus"
+"Alt+F switches on your flashlight, which shines where you look":
+  en: "Alt+F switches on your flashlight, which shines where you look"
+"O steers the bus with the mouse; press it again to go back to the keys":
+  en: "O steers the bus with the mouse; press it again to go back to the keys"
+"Num 0 is the cruise control: it holds your speed until you brake":
+  en: "Num 0 is the cruise control: it holds your speed until you brake"
+"Roll the mouse wheel over a knob in the cockpit to turn it":
+  en: "Roll the mouse wheel over a knob in the cockpit to turn it"
+"Hold the right mouse button to look round; Space looks straight ahead again":
+  en: "Hold the right mouse button to look round; Space looks straight ahead again"
+"Ctrl+M shows or hides the mirror panels; Ctrl+Shift+M arranges them":
+  en: "Ctrl+M shows or hides the mirror panels; Ctrl+Shift+M arranges them"
+"Ctrl+Alt+arrow keys aim the mirror you are looking at; every bus keeps its own setting":
+  en: "Ctrl+Alt+arrow keys aim the mirror you are looking at; every bus keeps its own setting"
+"Full bus? There is always room for one more, but it pulls away more slowly and takes longer to stop":
+  en: "Full bus? There is always room for one more, but it pulls away more slowly and takes longer to stop"
+"Passengers complain about rough driving and may get off at the next stop: brake gently":
+  en: "Passengers complain about rough driving and may get off at the next stop: brake gently"
+"Nobody gets on? Check the destination display: people only board a bus that goes their way":
+  en: "Nobody gets on? Check the destination display: people only board a bus that goes their way"
+"No ticket printer on the bus? T sells the ticket the passenger asks for":
+  en: "No ticket printer on the bus? T sells the ticket the passenger asks for"
+"Ctrl+T hands out the change and Shift+T takes it back":
+  en: "Ctrl+T hands out the change and Shift+T takes it back"
+"The bus does not move? The notes in the top-left corner say why":
+  en: "The bus does not move? The notes in the top-left corner say why"
+"Ctrl+Shift+H skips a stop you cannot reach, and the IBIS moves on with it":
+  en: "Ctrl+Shift+H skips a stop you cannot reach, and the IBIS moves on with it"
+"The game menu refuels and washes the bus at a petrol station or in the depot's wash yard":
+  en: "The game menu refuels and washes the bus at a petrol station or in the depot's wash yard"
+"The clock, the weather, the traffic and the passengers can be changed in the game menu":
+  en: "The clock, the weather, the traffic and the passengers can be changed in the game menu"
+"Ctrl+Shift+G gets you up from the driver's seat, once the options allow it":
+  en: "Ctrl+Shift+G gets you up from the driver's seat, once the options allow it"
+"On foot, G at a bus door takes a passenger seat: let somebody else drive for once":
+  en: "On foot, G at a bus door takes a passenger seat: let somebody else drive for once"
+"In the free camera, Ctrl+click on the ground moves the bus to the nearest street":
+  en: "In the free camera, Ctrl+click on the ground moves the bus to the nearest street"
+"Talk to the driver only when necessary; for everything else, multiplayer has a voice chat in the options":
+  en: "Talk to the driver only when necessary; for everything else, multiplayer has a voice chat in the options"
+"Ctrl+F12 opens the photo mode: lens, colours, film looks and depth of field":
+  en: "Ctrl+F12 opens the photo mode: lens, colours, film looks and depth of field"
+"Ctrl+Shift+P takes a screenshot; it goes into the Screenshots folder":
+  en: "Ctrl+Shift+P takes a screenshot; it goes into the Screenshots folder"
+"Put your own pictures into the LoadingBackgrounds folder to see them on this screen":
+  en: "Put your own pictures into the LoadingBackgrounds folder to see them on this screen"
+"The Journeys folder keeps a log of every duty: each stop with its planned and actual time":
+  en: "The Journeys folder keeps a log of every duty: each stop with its planned and actual time"
+"Shift+R tunes the bus's radio to the next station":
+  en: "Shift+R tunes the bus's radio to the next station"
+"The remote cockpit shows the map and the timetable on a second monitor or a tablet":
+  en: "The remote cockpit shows the map and the timetable on a second monitor or a tablet"
+"A gamepad works right away: the left stick steers, the triggers are the throttle and the brake":
+  en: "A gamepad works right away: the left stick steers, the triggers are the throttle and the brake"
 "Next stop":
   en: "Next stop"
 "Fuel":
