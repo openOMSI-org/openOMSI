@@ -21,6 +21,7 @@ impl LanWorld {
         if let Some(humans) = humans {
             humans.set_mirror(false);
             humans.lan_centers.clear();
+            humans.remote_at.clear();
             crate::view_sync::apply_people(humans, &mut view.people, world, renderer, scene);
         }
         *self = Default::default();

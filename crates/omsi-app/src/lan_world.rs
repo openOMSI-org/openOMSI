@@ -611,6 +611,17 @@ impl LanWorld {
         }
         if let Some(h) = humans.as_deref_mut() {
             h.lan_centers = centers;
+            h.remote_at.clear();
+            h.remote_at.extend(
+                lan.peers()
+                    .filter(|p| p.has_pose && p.pose.has_vehicle())
+                    .map(|p| {
+                        let q = &p.pose;
+                        let at = DVec3::new(q.x, q.y, q.z);
+                        (q.id, at, q.speed_kmh as f64 / 3.6)
+                    })
+                    .filter(|r| r.1.is_finite()),
+            );
         }
         // waiting people a client's bus takes
         for (id, ids) in lan.take_claims() {

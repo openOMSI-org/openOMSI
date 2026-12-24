@@ -264,15 +264,15 @@ impl PeopleSim {
         // the people handed over to another player's bus stop counting once it has left
         // their stop (or the session)
         if !self.handed.is_empty() {
-            let (stops, remote) = (&self.stops, &self.remote_now);
-            self.handed.retain(|(stop, bus)| {
-                let Some(s) = stops.get(stop) else {
-                    return false;
-                };
-                remote
-                    .iter()
-                    .any(|b| b.id == BusId::Ai(*bus) && (b.pos - s.pos).length() < 60.0)
+            let mut handed = std::mem::take(&mut self.handed);
+            handed.retain(|(stop, bus)| {
+                let at = remote_bus_player(*bus).and_then(|p| self.remote_place(p));
+                self.stops
+                    .get(stop)
+                    .zip(at)
+                    .is_some_and(|(s, (pos, _))| (pos - s.pos).length() < 60.0)
             });
+            self.handed = handed;
         }
         // who belongs to each stop, counted once for all of them (a person counted per stop
         // and frame was stops x people every frame). Exact through the loop: a stop's own

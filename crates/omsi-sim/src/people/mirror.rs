@@ -188,18 +188,29 @@ impl PeopleSim {
         out
     }
 
+    /// Where another player's vehicle is and how fast it goes (m/s): as drawn here, else as
+    /// their game says (`remote_at`: no model of it here).
+    pub(super) fn remote_place(&self, player: u32) -> Option<(DVec3, f64)> {
+        let id = BusId::Ai(remote_bus_id(player));
+        let drawn = self.remote_now.iter().find(|b| b.id == id);
+        drawn.map(|b| (b.pos, b.speed)).or_else(|| {
+            let at = self.remote_at.iter().find(|r| r.0 == player)?;
+            Some((at.1, at.2))
+        })
+    }
+
     /// LAN play (host): the stops player `player`'s bus has stood at and now left: more than
     /// 60 m behind it, as Omsi.exe counts a bus past a station (0x7d5124). Each is told once.
     pub fn remote_stops_left(&mut self, player: u32) -> Vec<i64> {
         let id = remote_bus_id(player);
-        let Some(bus) = self.remote_now.iter().find(|b| b.id == BusId::Ai(id)) else {
+        let Some((pos, speed)) = self.remote_place(player) else {
             self.remote_stood.retain(|s| s.0 != id);
             return Vec::new();
         };
         let mut left = Vec::new();
         for (&stop, s) in &self.stops {
-            if (bus.pos - s.pos).length() < 60.0 {
-                if bus.speed.abs() < 0.5 {
+            if (pos - s.pos).length() < 60.0 {
+                if speed.abs() < 0.5 {
                     self.remote_stood.insert((id, stop));
                 }
             } else if self.remote_stood.remove(&(id, stop)) {

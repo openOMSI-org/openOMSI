@@ -597,6 +597,12 @@ pub struct PeopleSim {
     /// up - and the client's bus took them all, one stream of passengers that never ended
     /// (#842, #840, #830).
     pub handed: Vec<(i64, u64)>,
+    /// LAN play (host): where every other player's vehicle is and how fast it goes (m/s), as
+    /// their game says. `remote_now` has only those whose model is here: a bus the host has no
+    /// content for (a stand-in box) has no cabin, and by that list alone it stood at no stop:
+    /// the people handed over to it were forgotten at once and the stop filled for ever
+    /// (#4515), and no stop it had served was ever told as left.
+    pub remote_at: Vec<(u32, DVec3, f64)>,
     /// LAN play (host): the other players' buses standing at a stop, or just driven off it
     /// but not yet out of its reach (bus id, stop; see `remote_stops_left`).
     pub remote_stood: hashbrown::HashSet<(u64, i64)>,
