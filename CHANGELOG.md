@@ -46,6 +46,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Autosave: choose how often, or turn it off**: *Gameplay → Simulation → Autosave* saves the
   drive every minute, every 3, 5 (as before) or 10 minutes, or when the bus stops. *Off* saves only
   when you leave the game. If you turned the autosave off in OMSI 2, it starts off here too.
+- **More of the game's settings in the launcher**: the microphone, the theme pack, the information bar,
+  driving motion blur, tyre dust, the smoothing and dead zone of a Tobii tracker, the airport of the METAR
+  report, the parked buses of a server and others could only be changed in the game or in the
+  settings file.
 - **Trees in sunlight** (Enhanced): a crown no longer has black wedges with straight edges where
   one of its pictures shaded the next, and its far side keeps the light its leaves let through.
 - **Dry roads and pavements are matt** (Enhanced): a low sun in front of the bus no longer turns them
@@ -259,6 +263,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   part of the window.
 - **Passengers keep quiet at red lights**: somebody at the door for the next stop complained about the
   shut doors wherever the bus stood. They now do so only at a stop.
+- **The launcher lists the app shortcuts** (#5094): the timetable window and camera, giving change by its
+  value and waving to other drivers get their keys under *Controls → Keyboard → App shortcuts*; they
+  were only in the game's own menu.
+- **Give change works from a controller button** (#5092), and so do the timetable window and camera,
+  the zoom and the views picked in the game's button list, which did nothing.
+- **Zoom, looking around, the radio, the route arrows and the free camera's keys can be given a key** in
+  the launcher; a key it had taken for the radio without effect now works.
 - **A crash no longer whitens the windscreen or bends the dashboard**: on buses whose windows are all
   one mesh (the MAN EN92 among them) the windscreen was taken for a side window: it went milky over
   the driver's view and fell out a second later. It now cracks where it was struck and stays. The

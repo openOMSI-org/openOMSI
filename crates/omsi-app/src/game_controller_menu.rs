@@ -67,6 +67,16 @@ fn index(devices: &[DeviceCfg], id: &str) -> Option<usize> {
     })
 }
 
+/// The app shortcuts a button does under their own id.
+fn shortcut_actions() -> impl Iterator<Item = &'static omsi_input::shortcuts::Shortcut> {
+    omsi_input::shortcuts::SHORTCUTS.iter().filter(|s| {
+        matches!(
+            s.id,
+            "wave" | "timetable" | "timetable_camera" | "cabin_temperature" | "flashlight"
+        ) || omsi_input::shortcuts::change_value(s.id).is_some()
+    })
+}
+
 fn event_names(app: &App, device: &DeviceCfg) -> Vec<(String, String)> {
     let names = crate::describe::names(&app.args.root, &app.settings.language);
     let mut events = names.events();
@@ -101,9 +111,11 @@ fn event_names(app: &App, device: &DeviceCfg) -> Vec<(String, String)> {
                 "view_look_up",
                 "view_look_down",
                 "view_toggle_viewpoint",
-                "view_driver",
-                "view_outside",
-                "view_passenger",
+                "view_set_driver",
+                "view_set_outside",
+                "view_set_passenger",
+                "view_zoom_in",
+                "view_zoom_out",
                 "voice_nearby",
                 "voice_radio",
                 "open_menu",
@@ -111,6 +123,7 @@ fn event_names(app: &App, device: &DeviceCfg) -> Vec<(String, String)> {
                 "get_up",
             ]
             .into_iter()
+            .chain(shortcut_actions().map(|s| s.id))
             .map(str::to_string),
         )
     {
@@ -123,6 +136,9 @@ fn event_names(app: &App, device: &DeviceCfg) -> Vec<(String, String)> {
                 "Open / close the main menu".into()
             } else if action.eq_ignore_ascii_case("radio_power") {
                 "Radio: on / off".into()
+            } else if let Some(s) = shortcut_actions().find(|s| s.id.eq_ignore_ascii_case(&action))
+            {
+                omsi_ui::tr(s.label).into_owned()
             } else {
                 names.control(&action)
             };

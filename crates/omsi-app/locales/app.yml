@@ -465,6 +465,22 @@ _version: 2
   en: "600 m - fastest"
 "Automatic":
   en: "Automatic"
+"App shortcuts":
+  en: "App shortcuts"
+"Benchmark recording":
+  en: "Benchmark recording"
+"Cinematic camera":
+  en: "Cinematic camera"
+"Microphone device":
+  en: "Microphone device"
+"Mobile camera":
+  en: "Mobile camera"
+"Drag and arrows":
+  en: "Drag and arrows"
+"While you play, every ten seconds the frame rate, the slow frames and where the time went are saved to the benchmarks folder in the settings folder":
+  en: "While you play, every ten seconds the frame rate, the slow frames and where the time went are saved to the benchmarks folder in the settings folder"
+"Off by default, as in OMSI 2; on, wheels on dirt, grass or gravel throw dry dust when the road is dry and the rain quality is above Low":
+  en: "Off by default, as in OMSI 2; on, wheels on dirt, grass or gravel throw dry dust when the road is dry and the rain quality is above Low"
 "Texture memory":
   en: "Texture memory"
 "Video memory":
