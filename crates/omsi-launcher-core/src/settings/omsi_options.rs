@@ -97,6 +97,9 @@ pub fn omsi_options(root: &Path) -> Option<OmsiOptions> {
     v["collision_vehicles"] = json!(!o.flag("no_collision_vehtoveh"));
     v["collision_objects"] = json!(!o.flag("no_collision"));
     v["driver"] = json!(o.flag("see_own_driver"));
+    if o.flag("noautosave") {
+        v["autosave"] = json!("off");
+    }
     if let Some(x) = num("ticketselling") {
         v["boarding"] = json!(if x > 0.5 { "pay" } else { "auto" });
     }

@@ -60,6 +60,7 @@ struct FogLampParams {
 @group(1) @binding(1) var t_depth: texture_depth_2d;
 // the half-size result (rgb pre-exposed light, a the distance it was worked out to)
 @group(1) @binding(2) var t_fog: texture_2d<f32>;
+@group(0) @binding(9) var s_light: sampler;
 
 struct FogVsOut {
     @builtin(position) clip: vec4<f32>,
@@ -335,11 +336,15 @@ fn gathered_air_light(at: vec2<f32>, len: f32) -> vec3<f32> {
     // (not one of the sixteen half-size rays holds any light: no lamp's cone and no shaft
     // here - most of a picture in clear air - and the weighted sum below would only add up
     // zeros, so it is not worked out. All sixteen, the whole footprint of the tent: a lit
-    // ray at its edge still lights the pixel)
+    // ray at its edge still lights the pixel. Four filtered reads between the texels see
+    // them all)
+    let texel = 1.0 / vec2<f32>(textureDimensions(t_fog));
+    let last = vec2<f32>(hd) + vec2<f32>(0.5);
     var lit = false;
-    for (var k = 0; k < 16; k = k + 1) {
-        let o = vec2<i32>(k & 3, k >> 2) - vec2<i32>(1);
-        lit = lit || any(textureLoad(t_fog, clamp(base + o, vec2<i32>(0), hd), 0).rgb != vec3<f32>(0.0));
+    for (var k = 0; k < 4; k = k + 1) {
+        let corner = vec2<f32>(base + vec2<i32>(k & 1, k >> 1) * 2);
+        let at4 = clamp(corner, vec2<f32>(0.5), last) * texel;
+        lit = lit || any(textureSampleLevel(t_fog, s_light, at4, 0.0).rgb != vec3<f32>(0.0));
     }
     if (!lit) {
         return vec3<f32>(0.0);

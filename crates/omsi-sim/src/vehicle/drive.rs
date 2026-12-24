@@ -759,9 +759,8 @@ impl VehicleInstance {
                 let slide = to_body.mul_vec3(rb.velocity - past);
                 if hit.speed < crate::rigid::CRASH_SPEED
                     || (hit.energy < 1000.0 && !hit.broke)
-                    || (o.mass > 0.0
-                        && (self.touching.contains(&o.id)
-                            || self.told_by(o, hit.push.truncate(), hit.speed)))
+                    || (o.mass > 0.0 && self.touching.contains(&o.id))
+                    || self.told_by(o, hit.push.truncate(), hit.speed)
                 {
                     self.scrape(hit.point, into, slide);
                     // a car the bus leans on is still pushed: handed the push with no energy,

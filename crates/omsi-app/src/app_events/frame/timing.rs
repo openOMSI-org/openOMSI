@@ -24,14 +24,7 @@ impl App {
         }
         #[cfg(windows)]
         self.poll_vr_cursor_position();
-        // OMSI's autosave of the last situation: every five minutes of play
-        if !self.paused
-            && self.player.is_some()
-            && self.clock.run_time - self.session.autosave_t >= 300.0
-        {
-            self.session.autosave_t = self.clock.run_time;
-            self.autosave_last_situation();
-        }
+        self.autosave_when_due();
         // the time of day a script set last frame (the nearer way round the clock)
         // (not with the real-time sync on: the clock stays the device's)
         if let Some(t) = self
