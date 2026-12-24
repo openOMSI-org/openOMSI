@@ -51,6 +51,10 @@ fn cloud_covered(px: vec2<f32>) -> bool {
     }
     let scale = vec2<f32>(dims) / cview.size.xy;
     let c = vec2<i32>((floor(px) + vec2<f32>(0.5)) * scale);
+    // Check the center texel first so open-sky pixels exit in 1 fetch instead of scanning the perimeter.
+    if (textureLoad(t_scene_depth, clamp(c, vec2<i32>(0), dims - vec2<i32>(1)), 0) <= 0.0) {
+        return false;
+    }
     let n = i32(ceil(max(scale.x, scale.y) * 1.5));
     for (var y = -n; y <= n; y = y + 2) {
         for (var x = -n; x <= n; x = x + 2) {

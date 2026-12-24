@@ -642,8 +642,12 @@ impl SoundSet {
     }
 
     fn ctx(&self, engine: &AudioEngine) -> Ctx {
+        self.ctx_with_listener(engine, engine.listener_position())
+    }
+
+    fn ctx_with_listener(&self, engine: &AudioEngine, listener: Vec3) -> Ctx {
         Ctx {
-            listener: engine.listener_position(),
+            listener,
             now: engine.clock(),
             ..self.ctx_without_engine()
         }
@@ -778,11 +782,12 @@ impl SoundSet {
         if !engine.enabled {
             return;
         }
+        let listener = engine.listener_position();
         // `[sound_maxcount]`: a pack too far is silent and not updated (0x74f224)
-        if !self.pack_heard(engine, object_to_world) {
+        if !self.pack_heard_at(engine, object_to_world, listener) {
             return;
         }
-        let ctx = self.ctx(engine);
+        let ctx = self.ctx_with_listener(engine, listener);
         // (every variable the entries read, once)
         if self.vars.is_none() {
             let names = Self::index_vars(&mut self.sounds);
@@ -795,7 +800,7 @@ impl SoundSet {
         // (how near this object is among those sharing an `[onlyone]` sound)
         let only_one_key = if self.sounds.iter().any(|s| s.only_one.is_some()) {
             let at = object_to_world.transform_point3(Vec3::ZERO);
-            (at - ctx.listener).length() / only_one::pack_range(self.sounds.iter().map(|s| &s.def))
+            (at - ctx.listener).length() / self.pack.range
         } else {
             0.0
         };
@@ -817,13 +822,13 @@ impl SoundSet {
                     s.active_since = Some(ctx.now);
                 }
             }
-            let Some(clip) = s.clip.clone() else {
+            if s.clip.is_none() {
                 if let Some(o) = &mut s.only_one {
                     o.release();
                 }
                 continue;
-            };
-            let fired_by = if triggered {
+            }
+            let fired_by = if triggered && !triggers.is_empty() {
                 triggers.iter().find(|t| {
                     s.def
                         .triggers
@@ -840,7 +845,19 @@ impl SoundSet {
             // blinker with `[volume] 2` and a curve low at rest played at that low level, or
             // not at all - #1851, #611, #1268, #1311, #1515, #1900, #1418).
             let looping = !triggered && !s.def.no_loop;
-            let idle = s.voice.is_none_or(|id| !engine.is_playing(id));
+            // Idle one-shot sounds (untriggered, unplayed, non-looping, no `[onlyone]`) have
+            // no persistent state updated by `eval_with`: skip transforms, curves and params.
+            if !looping
+                && !s.def.is_loop
+                && !fired
+                && !rising
+                && s.voice.is_none()
+                && s.only_one.is_none()
+            {
+                continue;
+            }
+            let playing = s.voice.is_some_and(|id| engine.is_playing(id));
+            let idle = !playing;
             let gain_before = s.last_gain;
             if fired || rising || (looping && idle) {
                 s.last_gain = 1.0;
@@ -871,7 +888,6 @@ impl SoundSet {
                 // whether it plays after this update (Omsi.exe's +0x7c): a loop while it is
                 // heard; a one-shot started now, or still playing - one fired again unheard
                 // plays on (below), as does one whose volume has fallen
-                let playing = s.voice.is_some_and(|id| engine.is_playing(id));
                 let plays = if looping {
                     e.audible
                 } else {
@@ -885,13 +901,14 @@ impl SoundSet {
                     continue;
                 }
             }
-            if !triggered && !s.def.no_loop {
+            if looping {
                 let params = ctx.params(s, &e, true, object_to_world);
                 match (s.voice, e.audible) {
                     (Some(id), true) => {
-                        if engine.is_playing(id) {
+                        if playing {
                             engine.set_params(id, params);
                         } else {
+                            let clip = s.clip.as_ref().unwrap().clone();
                             s.voice = Some(engine.play_from_random_place(clip, params));
                         }
                     }
@@ -900,7 +917,10 @@ impl SoundSet {
                         engine.stop(id);
                         s.voice = None;
                     }
-                    (None, true) => s.voice = Some(engine.play_from_random_place(clip, params)),
+                    (None, true) => {
+                        let clip = s.clip.as_ref().unwrap().clone();
+                        s.voice = Some(engine.play_from_random_place(clip, params));
+                    }
                     (None, false) => {}
                 }
                 continue;
@@ -910,7 +930,7 @@ impl SoundSet {
             // moment it fired)
             // Fired again at a volume that is not heard - a door leaf bouncing back off its
             // stop hits it a second time, slowly - the hit that is playing plays on as it was.
-            if fired && !e.audible && s.voice.is_some_and(|id| engine.is_playing(id)) {
+            if fired && !e.audible && playing {
                 s.fired_curves = before;
                 s.last_gain = gain_before;
                 continue;
@@ -920,9 +940,10 @@ impl SoundSet {
                 if let Some(id) = s.voice {
                     engine.stop(id);
                 }
+                let clip = s.clip.as_ref().unwrap().clone();
                 s.voice = Some(engine.play(clip, params));
             } else if let Some(id) = s.voice {
-                if engine.is_playing(id) {
+                if playing {
                     engine.set_params(id, params);
                 } else {
                     s.voice = None;
@@ -1085,7 +1106,12 @@ impl SoundSet {
     /// `[sound_maxcount]`: say where this set is as a sound pack and whether it may be
     /// heard (see `crate::packs`); the sounds of one too far are stopped ("Stopped Sound
     /// ... too far", 0x750340). Its coupled parts are packs of their own.
-    fn pack_heard(&mut self, engine: &AudioEngine, object_to_world: &Mat4) -> bool {
+    fn pack_heard_at(
+        &mut self,
+        engine: &AudioEngine,
+        object_to_world: &Mat4,
+        listener: Vec3,
+    ) -> bool {
         // The user's vehicles go in at 0 (0x751398 with +0x26c): the sets made with `new`
         // are the bus the player drives (and one ridden in, heard from inside - the
         // nearest pack anyway). The others at their distance from the camera over their
@@ -1094,7 +1120,7 @@ impl SoundSet {
             0.0
         } else {
             let at = object_to_world.transform_point3(Vec3::ZERO);
-            (at - engine.listener_position()).length() / self.pack.range
+            (at - listener).length() / self.pack.range
         };
         let heard = engine.pack_heard(crate::packs::Pack {
             id: self.pack.id,

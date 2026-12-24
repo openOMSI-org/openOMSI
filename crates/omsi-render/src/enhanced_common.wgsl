@@ -171,7 +171,8 @@ fn sky_table(d: vec3<f32>) -> vec3<f32> {
 // Henyey-Greenstein phase function.
 fn hg_phase(c: f32, g: f32) -> f32 {
     let g2 = g * g;
-    return (1.0 - g2) / (4.0 * PI * pow(max(1.0 + g2 - 2.0 * g * c, 1e-4), 1.5));
+    let d = max(1.0 + g2 - 2.0 * g * c, 1e-4);
+    return (1.0 - g2) / (4.0 * PI * d * sqrt(d));
 }
 
 // Optical depth of an exponentially thinning layer (extinction sigma at height 0, falling
@@ -208,8 +209,14 @@ fn air_of(dir: vec3<f32>, dist: f32, h0: f32, h1: f32, clear: f32) -> vec4<f32> 
     // clear air takes on the sky's own colour at the horizon in this direction (which
     // already holds the glow round the sun); a weather fog glows with the light around it
     // and brighter towards the sun
-    let horizon = sky_table(normalize(vec3<f32>(dir.x, dir.y, max(dir.z, 0.0) * 0.3 + 0.03)));
-    let fog_in = enh.fog_color.rgb + enh.sun.rgb * hg_phase(dot(dir, camera.sun_dir.xyz), 0.55) * 0.9;
+    var horizon = vec3<f32>(0.0);
+    if (tau_air > 1e-7) {
+        horizon = sky_table(normalize(vec3<f32>(dir.x, dir.y, max(dir.z, 0.0) * 0.3 + 0.03)));
+    }
+    var fog_in = enh.fog_color.rgb;
+    if (tau_fog > 0.0 && max(enh.sun.r, enh.sun.g) > 1e-5) {
+        fog_in = fog_in + enh.sun.rgb * hg_phase(dot(dir, camera.sun_dir.xyz), 0.55) * 0.9;
+    }
     let inscatter = mix(horizon, fog_in, tau_fog / tau);
     return vec4<f32>(inscatter * (1.0 - t), t);
 }

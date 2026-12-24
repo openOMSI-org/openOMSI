@@ -73,38 +73,66 @@ fn mix(h: u64, x: u64) -> u64 {
 /// lamp's tile (`frame`: the world's frame in the vehicle's, and the render origin) takes the
 /// place in the vehicle's frame, to a coarser step: the numbers that come out of the vehicle's
 /// own rotation are the same to a few millionths only.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn lamp_item_hash(
-    inst: &Instance,
+#[inline]
+fn lamp_item_prefix(
+    mesh: usize,
     pose: u32,
     kind: u8,
     range: u32,
     material: u32,
     look: u32,
     alpha: f32,
-    frame: Option<(&Mat4, DVec3)>,
 ) -> u64 {
-    let mut h = mix(0x9e37_79b9_7f4a_7c15, inst.mesh as u64);
+    let mut h = mix(0x9e37_79b9_7f4a_7c15, mesh as u64);
     h = mix(h, alpha.to_bits() as u64);
     h = mix(h, (range as u64) << 32 | pose as u64);
     h = mix(h, (material as u64) << 8 | kind as u64);
-    h = mix(h, look as u64);
-    if let Some((to_local, ro)) = frame {
-        return mix(
-            mix(h, cabin_place(inst, to_local, ro)),
-            0x2545_f491_4f6c_dd1d,
-        );
-    }
-    // (the place to a few millimetres and the turn to a tenth of a degree, a fraction of
-    // a tile's texel: a bus standing with its engine running shakes by less, and taken
-    // exactly, every tile it stood in was drawn anew every frame)
+    mix(h, look as u64)
+}
+
+/// Pre-quantized transform/origin words for non-cabin lamp hashing (computed once per instance).
+pub(crate) fn world_place_words(inst: &Instance) -> [u64; 19] {
+    let mut out = [0u64; 19];
     let t = inst.transform.to_cols_array();
     for (k, v) in t.iter().enumerate() {
         let step = if k >= 12 { 0.004 } else { 0.0015 };
-        h = mix(h, (v / step).round() as i64 as u64);
+        out[k] = (v / step).round() as i64 as u64;
     }
-    for v in inst.origin.to_array() {
-        h = mix(h, (v / 0.004).round() as i64 as u64);
+    for (k, v) in inst.origin.to_array().iter().enumerate() {
+        out[16 + k] = (v / 0.004).round() as i64 as u64;
+    }
+    out
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn lamp_item_hash_cabin(
+    mesh: usize,
+    pose: u32,
+    kind: u8,
+    range: u32,
+    material: u32,
+    look: u32,
+    alpha: f32,
+    place: u64,
+) -> u64 {
+    let h = lamp_item_prefix(mesh, pose, kind, range, material, look, alpha);
+    mix(mix(h, place), 0x2545_f491_4f6c_dd1d)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn lamp_item_hash_world(
+    mesh: usize,
+    pose: u32,
+    kind: u8,
+    range: u32,
+    material: u32,
+    look: u32,
+    alpha: f32,
+    words: &[u64; 19],
+) -> u64 {
+    let mut h = lamp_item_prefix(mesh, pose, kind, range, material, look, alpha);
+    for &w in words {
+        h = mix(h, w);
     }
     // (a final mix: the sums of plain products would let two changes cancel too easily)
     mix(h, 0x2545_f491_4f6c_dd1d)
@@ -114,7 +142,7 @@ pub(crate) fn lamp_item_hash(
 /// origin), taken to a few centimetres and a degree or so: a texel of a saloon's tile is three
 /// centimetres, and what comes out of the vehicle's own rotation is the same to a few
 /// millionths only.
-fn cabin_place(inst: &Instance, to_local: &Mat4, ro: DVec3) -> u64 {
+pub(crate) fn cabin_place(inst: &Instance, to_local: &Mat4, ro: DVec3) -> u64 {
     let t = *to_local * Mat4::from_translation((inst.origin - ro).as_vec3()) * inst.transform;
     let mut h = 0x51ed_270b_1c3a_9f07;
     for (k, v) in t.to_cols_array().iter().enumerate() {
@@ -143,6 +171,8 @@ pub(crate) struct CabinMotion {
     seen: Vec<(u64, u8)>,
     /// Per instance: whether it stands still in the vehicle now.
     pub(crate) still: Vec<bool>,
+    /// Per `CULL_BLOCK`: whether any instance in the block was inside the vehicle last frame.
+    block_had_inside: Vec<bool>,
 }
 
 impl CabinMotion {
@@ -152,29 +182,59 @@ impl CabinMotion {
         self.seen.resize(n, (0, CABIN_UNTRACKED));
         self.still.clear();
         self.still.resize(n, false);
-        for (i, inst) in scene.instances.iter().enumerate() {
-            let inside = inst.visible
-                && cabin
-                    .vehicle
-                    .contains(Renderer::bounding_sphere(scene, inst).0, 0.3);
-            if !inside {
-                self.seen[i] = (0, CABIN_UNTRACKED);
-                continue;
+        let blocks = n.div_ceil(CULL_BLOCK);
+        self.block_had_inside.resize(blocks, false);
+        let use_blocks = scene.cache_bounds
+            && scene.block_bounds.len() == blocks
+            && scene.view_spheres.len() == n;
+        let (box_lo_rel, box_hi_rel) = cabin.vehicle.aabb(0.3);
+        let pad = DVec3::splat(0.05);
+        let box_lo = scene.render_origin + box_lo_rel.as_dvec3() - pad;
+        let box_hi = scene.render_origin + box_hi_rel.as_dvec3() + pad;
+        for (b, chunk) in scene.instances.chunks(CULL_BLOCK).enumerate() {
+            if use_blocks && !self.block_had_inside[b] {
+                let (lo, hi) = scene.block_bounds[b];
+                if hi.x < box_lo.x
+                    || lo.x > box_hi.x
+                    || hi.y < box_lo.y
+                    || lo.y > box_hi.y
+                    || hi.z < box_lo.z
+                    || lo.z > box_hi.z
+                {
+                    continue;
+                }
             }
-            let key = mix(
-                cabin_place(inst, &cabin.to_local, scene.render_origin),
-                scene.meshes[inst.mesh].pose as u64,
-            );
-            let (last, age) = self.seen[i];
-            let age = if age == CABIN_UNTRACKED {
-                CABIN_SETTLE_FRAMES
-            } else if last == key {
-                (age + 1).min(CABIN_SETTLE_FRAMES)
-            } else {
-                0
-            };
-            self.seen[i] = (key, age);
-            self.still[i] = age >= CABIN_SETTLE_FRAMES;
+            let base = b * CULL_BLOCK;
+            let mut any_inside = false;
+            for (off, inst) in chunk.iter().enumerate() {
+                let i = base + off;
+                let centre = if use_blocks {
+                    scene.view_spheres[i].0
+                } else {
+                    Renderer::bounding_sphere(scene, inst).0
+                };
+                let inside = inst.visible && cabin.vehicle.contains(centre, 0.3);
+                if !inside {
+                    self.seen[i] = (0, CABIN_UNTRACKED);
+                    continue;
+                }
+                any_inside = true;
+                let key = mix(
+                    cabin_place(inst, &cabin.to_local, scene.render_origin),
+                    scene.meshes[inst.mesh].pose as u64,
+                );
+                let (last, age) = self.seen[i];
+                let age = if age == CABIN_UNTRACKED {
+                    CABIN_SETTLE_FRAMES
+                } else if last == key {
+                    (age + 1).min(CABIN_SETTLE_FRAMES)
+                } else {
+                    0
+                };
+                self.seen[i] = (key, age);
+                self.still[i] = age >= CABIN_SETTLE_FRAMES;
+            }
+            self.block_had_inside[b] = any_inside;
         }
         if omsi_cfg::flags::OMSI_DEBUG_DRAWS.is_set() {
             let inside = self.seen.iter().filter(|s| s.1 != CABIN_UNTRACKED).count();

@@ -70,58 +70,68 @@ impl TrafficSim {
         // as far as the car needs to stop without a jolt, and never less than a car length
         let reach = (v * v / 5.0 + v + 6.0).clamp(8.0, 45.0);
         let origin = car.vehicle.position.truncate();
-        let near: Vec<&(DVec3, DVec2, bool)> = self
-            .people
-            .iter()
-            .filter(|(p, _, _)| (p.truncate() - origin).length() < (st.front + reach) as f64 + 6.0)
-            .collect();
-        if near.is_empty() {
-            return None;
+        let max_d = (st.front + reach) as f64 + 6.0;
+        let max_d2 = max_d * max_d;
+        thread_local! {
+            static NEAR_PEOPLE: std::cell::RefCell<Vec<usize>> =
+                const { std::cell::RefCell::new(Vec::new()) };
         }
-        let from = st.front - 1.0;
-        let mut first = true;
-        for &(l, dl) in way {
-            let lane = &self.net.lanes[l];
-            let len = lane.length();
-            let mut s = (from - dl).max(0.0);
-            while s <= len {
-                let d = dl + s;
-                if d > st.front + reach {
-                    return None;
+        NEAR_PEOPLE.with_borrow_mut(|near| {
+            near.clear();
+            for (idx, (p, _, _)) in self.people.iter().enumerate() {
+                if (p.truncate() - origin).length_squared() < max_d2 {
+                    near.push(idx);
                 }
-                let (q, h) = lane.at(s);
-                let hr = (h as f64).to_radians();
-                let right = DVec2::new(hr.cos(), -hr.sin());
-                let fwd = DVec2::new(hr.sin(), hr.cos());
-                // the car's own offset from the lane counts on the lane it is on
-                let lat = if first { st.lateral as f64 } else { 0.0 };
-                let c = q.truncate() + right * lat;
-                // when the car's front gets here, at most two seconds on
-                let t = (((d - st.front).max(0.0)) / v.max(1.0)).min(2.0) as f64;
-                for (p, pv, waiting) in &near {
-                    // on the same level only: somebody on a footbridge over the road, in a
-                    // subway under it or on a platform above it is in nobody's way here (a
-                    // car would stand in front of nothing anybody could see)
-                    if (p.z - q.z).abs() > PEOPLE_LEVEL {
-                        continue;
+            }
+            if near.is_empty() {
+                return None;
+            }
+            let from = st.front - 1.0;
+            let mut first = true;
+            for &(l, dl) in way {
+                let lane = &self.net.lanes[l];
+                let len = lane.length();
+                let mut s = (from - dl).max(0.0);
+                while s <= len {
+                    let d = dl + s;
+                    if d > st.front + reach {
+                        return None;
                     }
-                    let half = if *waiting && car.is_bus() {
-                        car.half_width as f64 - 0.3
-                    } else {
-                        car.half_width as f64 + 0.3
-                    };
-                    for at in [p.truncate(), p.truncate() + *pv * t] {
-                        let rel = at - c;
-                        if rel.dot(fwd).abs() <= 0.55 && rel.dot(right).abs() < half {
-                            return Some((d - 1.5, p.truncate()));
+                    let (q, h) = lane.at(s);
+                    let (s_hr, c_hr) = (h as f64).to_radians().sin_cos();
+                    let right = DVec2::new(c_hr, -s_hr);
+                    let fwd = DVec2::new(s_hr, c_hr);
+                    // the car's own offset from the lane counts on the lane it is on
+                    let lat = if first { st.lateral as f64 } else { 0.0 };
+                    let c = q.truncate() + right * lat;
+                    // when the car's front gets here, at most two seconds on
+                    let t = (((d - st.front).max(0.0)) / v.max(1.0)).min(2.0) as f64;
+                    for &idx in near.iter() {
+                        let (p, pv, waiting) = &self.people[idx];
+                        // on the same level only: somebody on a footbridge over the road, in a
+                        // subway under it or on a platform above it is in nobody's way here (a
+                        // car would stand in front of nothing anybody could see)
+                        if (p.z - q.z).abs() > PEOPLE_LEVEL {
+                            continue;
+                        }
+                        let half = if *waiting && car.is_bus() {
+                            car.half_width as f64 - 0.3
+                        } else {
+                            car.half_width as f64 + 0.3
+                        };
+                        for at in [p.truncate(), p.truncate() + *pv * t] {
+                            let rel = at - c;
+                            if rel.dot(fwd).abs() <= 0.55 && rel.dot(right).abs() < half {
+                                return Some((d - 1.5, p.truncate()));
+                            }
                         }
                     }
+                    s += 1.0;
                 }
-                s += 1.0;
+                first = false;
             }
-            first = false;
-        }
-        None
+            None
+        })
     }
 
     /// Two cars that have each other for their lead - a car that ended up in a bus's body,
@@ -129,16 +139,17 @@ impl TrafficSim {
     /// along its lane (on the same lane; else the lower number) stops taking the other for
     /// its lead for a few seconds and drives off.
     pub fn break_lead_pairs(&mut self) {
-        let index: HashMap<u64, usize> = self
-            .cars
-            .iter()
-            .enumerate()
-            .map(|(k, c)| (c.id, k))
-            .collect();
+        if self.index_of.len() != self.cars.len() {
+            self.index_of.clear();
+            self.index_of
+                .extend(self.cars.iter().enumerate().map(|(k, c)| (c.id, k)));
+        }
         let mut pairs: Vec<(usize, u64)> = Vec::new();
         for (a, c) in self.cars.iter().enumerate() {
             let Some(bid) = c.lead_car else { continue };
-            let Some(&b) = index.get(&bid) else { continue };
+            let Some(&b) = self.index_of.get(&bid) else {
+                continue;
+            };
             if b <= a || self.cars[b].lead_car != Some(c.id) {
                 continue;
             }
@@ -170,7 +181,7 @@ impl TrafficSim {
         // one that stands drives on (up to the line, the gap) and the other can move over.
         for b in 0..self.cars.len() {
             let c = &self.cars[b];
-            let Some(&a) = c.lead_car.and_then(|id| index.get(&id)) else {
+            let Some(&a) = c.lead_car.and_then(|id| self.index_of.get(&id)) else {
                 continue;
             };
             let wait = &self.cars[a].sideways;

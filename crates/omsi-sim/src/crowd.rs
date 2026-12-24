@@ -67,15 +67,54 @@ pub struct Block {
 
 impl Block {
     fn axes(&self) -> (DVec2, DVec2) {
-        let (s, c) = (self.heading.sin(), self.heading.cos());
+        let (s, c) = self.heading.sin_cos();
         (DVec2::new(c, -s), DVec2::new(s, c))
     }
 
     /// Closest point of the box's outline to `p` and whether `p` lies inside it.
     pub fn closest(&self, p: DVec2) -> (DVec2, bool) {
-        let (r, f) = self.axes();
+        PreparedBlock::from_block(self).closest(p)
+    }
+
+    /// Whether `p` lies within `margin` of the box.
+    pub fn near(&self, p: DVec2, margin: f64) -> bool {
+        PreparedBlock::from_block(self).near(p, margin)
+    }
+}
+
+/// Precomputed axes and conservative world AABB for a `Block`, computed once per tick.
+#[derive(Clone, Copy)]
+struct PreparedBlock {
+    center: DVec2,
+    half: DVec2,
+    r: DVec2,
+    f: DVec2,
+    vel: DVec2,
+    ext_x: f64,
+    ext_y: f64,
+}
+
+impl PreparedBlock {
+    #[inline]
+    fn from_block(b: &Block) -> Self {
+        let (r, f) = b.axes();
+        let ext_x = b.half.x * r.x.abs() + b.half.y * f.x.abs();
+        let ext_y = b.half.x * r.y.abs() + b.half.y * f.y.abs();
+        Self {
+            center: b.center,
+            half: b.half,
+            r,
+            f,
+            vel: b.vel,
+            ext_x,
+            ext_y,
+        }
+    }
+
+    #[inline]
+    fn closest(&self, p: DVec2) -> (DVec2, bool) {
         let d = p - self.center;
-        let (x, y) = (d.dot(r), d.dot(f));
+        let (x, y) = (d.dot(self.r), d.dot(self.f));
         let inside = x.abs() < self.half.x && y.abs() < self.half.y;
         if inside {
             // out through the nearest side
@@ -85,20 +124,47 @@ impl Block {
             } else {
                 DVec2::new(x, self.half.y * sign(y))
             };
-            return (self.center + r * q.x + f * q.y, true);
+            return (self.center + self.r * q.x + self.f * q.y, true);
         }
         let q = DVec2::new(
             x.clamp(-self.half.x, self.half.x),
             y.clamp(-self.half.y, self.half.y),
         );
-        (self.center + r * q.x + f * q.y, false)
+        (self.center + self.r * q.x + self.f * q.y, false)
     }
 
-    /// Whether `p` lies within `margin` of the box.
-    pub fn near(&self, p: DVec2, margin: f64) -> bool {
-        let (r, f) = self.axes();
+    #[inline]
+    fn near(&self, p: DVec2, margin: f64) -> bool {
         let d = p - self.center;
-        d.dot(r).abs() < self.half.x + margin && d.dot(f).abs() < self.half.y + margin
+        let pad = margin * std::f64::consts::SQRT_2;
+        if d.x.abs() >= self.ext_x + pad || d.y.abs() >= self.ext_y + pad {
+            return false;
+        }
+        d.dot(self.r).abs() < self.half.x + margin && d.dot(self.f).abs() < self.half.y + margin
+    }
+}
+
+/// Reusable scratch buffers for `step_with_scratch` to avoid per-tick HashMap/Vec allocations.
+#[derive(Default)]
+pub struct CrowdScratch {
+    grid: HashMap<(u64, i32, i32), Vec<usize>>,
+    used: Vec<(u64, i32, i32)>,
+    new_vel: Vec<DVec2>,
+    blocks: Vec<PreparedBlock>,
+}
+
+impl CrowdScratch {
+    fn reset_grid(&mut self) {
+        if self.grid.len() > 4096 {
+            self.grid.clear();
+            self.used.clear();
+            return;
+        }
+        for key in self.used.drain(..) {
+            if let Some(list) = self.grid.get_mut(&key) {
+                list.clear();
+            }
+        }
     }
 }
 
@@ -191,6 +257,31 @@ pub fn step(walkers: &mut [Walker], blocks: &[Block], params: &CrowdParams, dt: 
     if dt <= 0.0 || walkers.is_empty() {
         return;
     }
+    thread_local! {
+        static SCRATCH: std::cell::RefCell<CrowdScratch> =
+            std::cell::RefCell::new(CrowdScratch::default());
+    }
+    SCRATCH.with(|cell| {
+        if let Ok(mut scratch) = cell.try_borrow_mut() {
+            step_with_scratch(walkers, blocks, params, dt, &mut scratch);
+        } else {
+            let mut scratch = CrowdScratch::default();
+            step_with_scratch(walkers, blocks, params, dt, &mut scratch);
+        }
+    });
+}
+
+/// Like [`step`], reusing working buffers across ticks.
+pub fn step_with_scratch(
+    walkers: &mut [Walker],
+    blocks: &[Block],
+    params: &CrowdParams,
+    dt: f64,
+    scratch: &mut CrowdScratch,
+) {
+    if dt <= 0.0 || walkers.is_empty() {
+        return;
+    }
     // Small crowds and mostly fixed passengers do not justify waking helpers.
     // Leave low-load scenes serial until profiling establishes the crossover.
     let helpers = if walkers.len() >= 128 {
@@ -203,9 +294,10 @@ pub fn step(walkers: &mut [Walker], blocks: &[Block], params: &CrowdParams, dt: 
     } else {
         0
     };
-    step_with_helpers(walkers, blocks, params, dt, helpers);
+    step_with_helpers_scratch(walkers, blocks, params, dt, helpers, scratch);
 }
 
+#[cfg(test)]
 fn step_with_helpers(
     walkers: &mut [Walker],
     blocks: &[Block],
@@ -213,15 +305,41 @@ fn step_with_helpers(
     dt: f64,
     helpers: usize,
 ) {
+    let mut scratch = CrowdScratch::default();
+    step_with_helpers_scratch(walkers, blocks, params, dt, helpers, &mut scratch);
+}
+
+fn step_with_helpers_scratch(
+    walkers: &mut [Walker],
+    blocks: &[Block],
+    params: &CrowdParams,
+    dt: f64,
+    helpers: usize,
+    scratch: &mut CrowdScratch,
+) {
     if dt <= 0.0 || walkers.is_empty() {
         return;
     }
-    let mut grid: HashMap<(u64, i32, i32), Vec<usize>> = HashMap::new();
+    scratch.reset_grid();
     for (i, w) in walkers.iter().enumerate() {
-        grid.entry(cell_of(w.space, w.pos)).or_default().push(i);
+        let key = cell_of(w.space, w.pos);
+        let list = scratch.grid.entry(key).or_default();
+        if list.is_empty() {
+            scratch.used.push(key);
+        }
+        list.push(i);
     }
+    scratch.blocks.clear();
+    scratch
+        .blocks
+        .extend(blocks.iter().map(PreparedBlock::from_block));
     let reach = (params.sense / CELL).ceil() as i32;
-    let mut new_vel = vec![DVec2::ZERO; walkers.len()];
+    scratch.new_vel.clear();
+    scratch.new_vel.resize(walkers.len(), DVec2::ZERO);
+    let grid = &scratch.grid;
+    let prepared = &scratch.blocks;
+    let new_vel = &mut scratch.new_vel;
+    let sense2 = params.sense * params.sense;
     // Every force reads the same pre-integration snapshot. No worker mutates a
     // walker; each writes a disjoint velocity, with the original neighbour order.
     let velocity = |i: usize| {
@@ -244,12 +362,16 @@ fn step_with_helpers(
                         }
                         let o = &walkers[j];
                         let d = o.pos - me.pos;
-                        if d.length_squared() > params.sense * params.sense {
+                        let d2 = d.length_squared();
+                        if d2 > sense2 {
                             continue;
                         }
                         // nobody minds the people behind them
-                        if d.dot(me.want) < 0.0 && d.length() > me.radius + o.radius + 0.1 {
-                            continue;
+                        if d.dot(me.want) < 0.0 {
+                            let min_r = me.radius + o.radius + 0.1;
+                            if d2 > min_r * min_r {
+                                continue;
+                            }
                         }
                         avoid +=
                             ttc_force(params, me.pos, me.vel, o.pos, o.vel, me.radius + o.radius);
@@ -258,7 +380,7 @@ fn step_with_helpers(
             }
         }
         if me.space == 0 {
-            for b in blocks {
+            for b in prepared {
                 if !b.near(me.pos, params.sense) {
                     continue;
                 }
@@ -368,7 +490,7 @@ fn step_with_helpers(
             if w.fixed || w.space != 0 {
                 continue;
             }
-            for b in blocks {
+            for b in prepared {
                 if !b.near(w.pos, w.radius + 0.1) {
                     continue;
                 }
@@ -992,5 +1114,46 @@ mod tests {
         assert!((h1 - 9.0).abs() < 1e-6 || (h1 - 351.0).abs() < 1e-6, "{h1}");
         assert!((angle_diff(350.0, 10.0) - 20.0).abs() < 1e-9);
         assert!((heading_of(DVec2::new(1.0, 0.0)) - 90.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn rotated_block_and_repeated_steps_stay_deterministic() {
+        let run = || {
+            let bus = Block {
+                center: DVec2::ZERO,
+                half: DVec2::new(1.25, 6.0),
+                heading: std::f64::consts::FRAC_PI_4,
+                vel: DVec2::ZERO,
+            };
+            let mut w = vec![
+                walker(-5.0, -4.5, DVec2::new(1.0, 1.0)),
+                walker(5.0, 4.5, DVec2::new(-1.0, -1.0)),
+                walker(-4.5, 4.5, DVec2::new(1.0, -1.0)),
+            ];
+            let targets = [
+                DVec2::new(5.0, 5.0),
+                DVec2::new(-5.0, -5.0),
+                DVec2::new(5.0, -5.0),
+            ];
+            let p = CrowdParams::default();
+            for _ in 0..180 {
+                for (walker, &target) in w.iter_mut().zip(&targets) {
+                    let d = target - walker.pos;
+                    walker.want = if d.length() > 0.1 {
+                        d.normalize() * 1.3
+                    } else {
+                        DVec2::ZERO
+                    };
+                }
+                step(&mut w, &[bus], &p, 1.0 / 30.0);
+                for walker in &w {
+                    let (_, inside) = bus.closest(walker.pos);
+                    assert!(!inside, "walker entered rotated block at {:?}", walker.pos);
+                }
+            }
+            w.into_iter().map(|x| (x.pos, x.vel)).collect::<Vec<_>>()
+        };
+        // Two consecutive runs reuse thread-local CrowdScratch and must match identically.
+        assert_eq!(run(), run());
     }
 }

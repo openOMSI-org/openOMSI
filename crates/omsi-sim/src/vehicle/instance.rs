@@ -7,24 +7,34 @@ use std::sync::atomic::{AtomicU64, Ordering};
 static SEEDS: AtomicU64 = AtomicU64::new(0x9e37_79b9_7f4a_7c15);
 
 impl VehicleInstance {
-    /// The fleet number the scripts know as `number` (empty for a vehicle without one).
-    pub fn number(&self) -> String {
+    /// Borrowed fleet number (`number` string var, or `""`).
+    pub fn number_str(&self) -> &str {
         self.ty
             .program
             .str_var("number")
             .and_then(|i| self.state.str_vars.get(i as usize))
-            .cloned()
-            .unwrap_or_default()
+            .map(String::as_str)
+            .unwrap_or("")
     }
 
-    /// The license plate the scripts know as `ident` (empty for a vehicle without one).
-    pub fn ident(&self) -> String {
+    /// The fleet number the scripts know as `number` (empty for a vehicle without one).
+    pub fn number(&self) -> String {
+        self.number_str().to_string()
+    }
+
+    /// Borrowed license plate (`ident` string var, or `""`).
+    pub fn ident_str(&self) -> &str {
         self.ty
             .program
             .str_var("ident")
             .and_then(|i| self.state.str_vars.get(i as usize))
-            .cloned()
-            .unwrap_or_default()
+            .map(String::as_str)
+            .unwrap_or("")
+    }
+
+    /// The license plate the scripts know as `ident` (empty for a vehicle without one).
+    pub fn ident(&self) -> String {
+        self.ident_str().to_string()
     }
 
     /// The compression of every sprung wheel of every coupled part, for force feedback (#3745).
@@ -171,6 +181,7 @@ impl VehicleInstance {
                 .map(|m| &ty.model.meshes[m.def_index])
                 .collect::<Vec<_>>(),
         );
+        let anim_parent_order = crate::anim::parent_order(&animators);
         let n = ty.meshes.len();
         let physics = VehiclePhysics::from_definition(&ty.def);
         let v = |name: &str| program.var(name);
@@ -281,6 +292,7 @@ impl VehicleInstance {
             pitch: 0.0,
             bank: 0.0,
             animators,
+            anim_parent_order,
             cab_wheel_rotation: 0,
             cab_wheel: Default::default(),
             cab_wheel_shake: 0.0,

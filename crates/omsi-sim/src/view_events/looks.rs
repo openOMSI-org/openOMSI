@@ -237,13 +237,7 @@ impl crate::ai_traffic::TrafficSim {
             v.trailers = trailers;
             // the bellows, near enough for their fold to show, whose bones moved
             let mut skins = Vec::new();
-            let has_skin = skin_meshes(&v.ty).next().is_some()
-                || v.trailers
-                    .iter()
-                    .any(|p| skin_meshes(&p.ty).next().is_some());
-            if has_skin
-                && camera.is_none_or(|cam| (v.position - cam).length() < limits.skin_distance)
-            {
+            if camera.is_none_or(|cam| (v.position - cam).length() < limits.skin_distance) {
                 let mut keys = std::mem::take(&mut t.skin_keys);
                 let mut reshape = |part: u32, i: usize, key: Vec<Mat4>, skinned: &mut dyn FnMut() -> Option<(Vec<Vec3>, Vec<Vec3>)>| {
                     match keys.iter_mut().find(|(p, m, _)| *p == part && *m == i) {

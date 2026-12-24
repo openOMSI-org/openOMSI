@@ -287,6 +287,7 @@ impl Player {
         origin: DVec3,
         dir: Vec3,
         spread: f32,
+        include_body: bool,
     ) -> (Option<(String, bool)>, bool) {
         if let Some(i) = self.pick(origin, dir, spread) {
             let def = &self.vehicle.ty.model.meshes[self.vehicle.ty.meshes[i].def_index];
@@ -314,7 +315,28 @@ impl Player {
                 return (Some((ev, true)), true);
             }
         }
-        (self.hovered_body_part(origin, dir), false)
+        if include_body {
+            (self.hovered_body_part(origin, dir), false)
+        } else {
+            (None, false)
+        }
+    }
+
+    /// Fast early-exit check whether the ray hits any visible mesh of the bus.
+    pub(crate) fn any_body_hit(&self, origin: DVec3, dir: Vec3) -> bool {
+        let o = (origin - self.vehicle.position).as_vec3();
+        for (i, vm) in self.vehicle.ty.meshes.iter().enumerate() {
+            if !self.vehicle.mesh_props[i].visible {
+                continue;
+            }
+            let xf = self.vehicle.mesh_local_transform(i);
+            if ray_reaches(&self.vehicle.ty, i, &xf, o, dir, 0.0).is_some()
+                && omsi_geometry::ray_mesh(o, dir, &vm.data, &xf).is_some()
+            {
+                return true;
+            }
+        }
+        false
     }
 
     /// The mesh of the bus under a ray when it is no switch, by its file's name.

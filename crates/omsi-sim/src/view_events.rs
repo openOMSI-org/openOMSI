@@ -160,18 +160,21 @@ impl FrameSnapshot {
     pub fn add_car(&mut self, id: u64, vehicle: &crate::VehicleInstance) {
         let start = self.parts.len() as u32;
         if vehicle.ai_visuals {
-            let meshes = (0..vehicle.mesh_props.len())
-                .map(|i| (vehicle.mesh_local_transform(i), &vehicle.mesh_props[i]));
-            self.add_part(
-                vehicle.position,
-                &vehicle.ty,
-                vehicle.body_rotation(),
-                meshes,
-            );
+            let rotation = vehicle.body_rotation();
+            let meshes = vehicle
+                .mesh_props
+                .iter()
+                .enumerate()
+                .map(|(i, props)| (vehicle.mesh_transform_with_rotation(i, rotation), props));
+            self.add_part(vehicle.position, &vehicle.ty, rotation, meshes);
             for t in &vehicle.trailers {
-                let meshes =
-                    (0..t.mesh_props.len()).map(|i| (t.mesh_local_transform(i), &t.mesh_props[i]));
-                self.add_part(t.position, &t.ty, t.body_rotation(), meshes);
+                let rotation = t.body_rotation();
+                let meshes = t
+                    .mesh_props
+                    .iter()
+                    .enumerate()
+                    .map(|(i, props)| (t.mesh_transform_with_rotation(i, rotation), props));
+                self.add_part(t.position, &t.ty, rotation, meshes);
             }
         }
         let parts = Span {

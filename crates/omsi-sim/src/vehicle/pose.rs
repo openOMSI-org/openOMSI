@@ -30,15 +30,19 @@ impl VehicleInstance {
     /// lies at z = 0, which the springs' sag takes 10-16 cm under the road, where no depth
     /// bias brings it through.
     pub fn mesh_local_transform(&self, i: usize) -> Mat4 {
+        self.mesh_transform_with_rotation(i, self.body_rotation())
+    }
+
+    pub(crate) fn mesh_transform_with_rotation(&self, i: usize, rotation: Mat4) -> Mat4 {
         let xf = self
             .mesh_transforms
             .get(i)
             .copied()
             .unwrap_or(Mat4::IDENTITY);
         if is_shadow_mesh(&self.ty, i) {
-            return self.body_rotation() * onto_plane(self.contact_plane()) * xf;
+            return rotation * onto_plane(self.contact_plane()) * xf;
         }
-        self.body_rotation() * xf
+        rotation * xf
     }
 
     /// The plane the wheels stand on, in the body frame: z = p[0] + p[1]·x + p[2]·y (m).

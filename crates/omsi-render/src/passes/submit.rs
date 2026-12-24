@@ -20,8 +20,14 @@ impl Renderer {
             || f.projection.is_some()
             || plan.main_batches.len() < 2000
             || pool.current_num_threads() < 4
-            || self.device.adapter_info().backend != wgpu::Backend::Vulkan
             || pool.current_thread_index().is_some()
+        {
+            return None;
+        }
+        let info = self.device.adapter_info();
+        if info.backend != wgpu::Backend::Vulkan
+            && !(info.backend == wgpu::Backend::Dx12
+                && info.device_type == wgpu::DeviceType::DiscreteGpu)
         {
             return None;
         }

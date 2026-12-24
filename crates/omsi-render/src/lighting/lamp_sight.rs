@@ -18,6 +18,7 @@ pub(crate) struct LampSight {
     layout: wgpu::BindGroupLayout,
     uniform: wgpu::Buffer,
     view: wgpu::TextureView,
+    cached_bg: Option<(wgpu::TextureView, wgpu::BindGroup)>,
     readback: wgpu::Buffer,
     state: Arc<AtomicU8>,
     waiting: Option<Vec<DVec3>>,
@@ -97,6 +98,7 @@ impl LampSight {
                 std::mem::size_of::<SightUniform>() as u64,
             ),
             view: texture.create_view(&Default::default()),
+            cached_bg: None,
             readback,
             state: Arc::new(AtomicU8::new(0)),
             waiting: None,
@@ -175,20 +177,24 @@ impl LampSight {
             *slot = (*p - ro).as_vec3().extend(1.0).to_array();
         }
         queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&u));
-        let bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("lamp sight"),
-            layout: &self.layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: self.uniform.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(depth),
-                },
-            ],
-        });
+        if self.cached_bg.as_ref().is_none_or(|(d, _)| d != depth) {
+            let bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("lamp sight"),
+                layout: &self.layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: self.uniform.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::TextureView(depth),
+                    },
+                ],
+            });
+            self.cached_bg = Some((depth.clone(), bg));
+        }
+        let bg = &self.cached_bg.as_ref().unwrap().1;
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("lamp sight"),
@@ -207,7 +213,7 @@ impl LampSight {
                 multiview_mask: None,
             });
             pass.set_pipeline(&self.pipeline);
-            pass.set_bind_group(0, &bg, &[]);
+            pass.set_bind_group(0, bg, &[]);
             pass.draw(0..3, 0..1);
         }
         encoder.copy_texture_to_buffer(

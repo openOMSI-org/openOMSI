@@ -731,3 +731,39 @@ fn the_own_bus_gain_takes_every_sound_and_the_parts() {
         .unwrap();
     assert!((gain - 0.5).abs() < 0.01, "the door at half: {gain}");
 }
+
+#[test]
+fn idle_trigger_fast_skip_preserves_rising_edge_and_hold() {
+    let _g = globals();
+    let engine = AudioEngine::capture(48_000);
+    let clip = Arc::new(Clip {
+        sample_rate: 48_000,
+        channels: 1,
+        samples: vec![1000; 4800],
+    });
+    let entry = SoundEntry {
+        file: "click.wav".into(),
+        volume: 1.0,
+        triggers: vec!["btn_click".into()],
+        ..Default::default()
+    };
+    let mut set = SoundSet::new(&engine, &SoundCfg::default(), Path::new("/nonexistent"));
+    set.sounds.push(RuntimeSound::new(entry, Some(clip)));
+    // Idle frames take the fast-skip path: no voice spawned.
+    for _ in 0..3 {
+        set.update(&engine, &|_| Some(0.0), &Mat4::IDENTITY, &[]);
+        assert!(set.sounds[0].voice.is_none());
+    }
+    // Firing the trigger spawns a voice.
+    let fired = vec!["btn_click".to_string()];
+    set.update(&engine, &|_| Some(0.0), &Mat4::IDENTITY, &fired);
+    let first_voice = set.sounds[0].voice.expect("trigger must spawn a voice");
+    assert!(engine.is_playing(first_voice));
+    // Subsequent idle frames keep the active voice playing without retriggering.
+    set.update(&engine, &|_| Some(0.0), &Mat4::IDENTITY, &[]);
+    assert_eq!(set.sounds[0].voice, Some(first_voice));
+    // Firing again replaces the voice cleanly.
+    set.update(&engine, &|_| Some(0.0), &Mat4::IDENTITY, &fired);
+    let second_voice = set.sounds[0].voice.expect("re-trigger must spawn a voice");
+    assert_ne!(second_voice, first_voice);
+}

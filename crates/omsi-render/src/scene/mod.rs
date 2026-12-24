@@ -228,6 +228,9 @@ pub struct Scene {
     pub serial: u64,
     /// Invalidates delayed mirror visibility when geometry or texture coverage changes.
     pub(crate) visibility_revision: std::sync::atomic::AtomicU64,
+    /// Monotonic counters bumped on material or texture table mutations (for O(1) mirror keys).
+    pub(crate) materials_revision: u64,
+    pub(crate) textures_revision: u64,
     pub meshes: Vec<GpuMesh>,
     pub textures: Vec<GpuTexture>,
     /// Texture slot read by procedural rain films.
@@ -350,7 +353,21 @@ pub struct Scene {
     pub(crate) grid_filled: Vec<u32>,
     /// The lights in the grid that show in the picture: where, how far they show, and the beam's level heading (zero: every way).
     pub(crate) grid_lights: Vec<LampReach>,
+    pub(crate) grid_light_index: GridLightIndex,
     pub(crate) grid_sent: Vec<u32>,
+    /// Reusable scratch vectors for `prepare_lights` (order, map_lamps, gpu_lights, replaced_cells).
+    pub(crate) light_scratch: (
+        Vec<usize>,
+        Vec<usize>,
+        Vec<crate::lighting::GpuPointLight>,
+        Vec<usize>,
+    ),
+    /// Reusable scratch vectors for `prepare_coronas` (sun, order, data).
+    pub(crate) corona_scratch: (
+        Vec<Corona>,
+        Vec<(u32, u32)>,
+        Vec<crate::lighting::GpuCorona>,
+    ),
     /// The lamps in each cell while a grid is made, and the cells to compare.
     pub(crate) grid_counts: Vec<u8>,
     /// How strongly each light of a grid cell lights the cell's middle (parallel to the

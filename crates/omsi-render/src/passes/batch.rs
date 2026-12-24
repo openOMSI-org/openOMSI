@@ -6,8 +6,10 @@ use crate::pipelines::dry::{Look, Weather};
 
 mod depth_plan;
 mod order;
+mod range_clip;
 
 use depth_plan::prepass_items;
+use range_clip::RangeClip;
 
 fn sort_blended_draws(keyed: &mut [(u8, f32, usize)], draw_order: impl Fn(usize) -> u64) {
     keyed.sort_unstable_by(|a, b| {
@@ -178,6 +180,7 @@ fn surface_depth_items(
 fn opaque_items(
     scene: &Scene,
     visible: &[(usize, f32, bool)],
+    view: Option<&Mat4>,
     exclude_texture: Option<TextureId>,
     dirt_on: bool,
     look: Look,
@@ -193,7 +196,8 @@ fn opaque_items(
         }
         let mut has_blend = false;
         let cull = culls_back_faces(scene, inst);
-        let unlit = unlit_code(scene, inst, unlit);
+        let unlit = unlit_code(scene, i, inst, unlit);
+        let clip = RangeClip::for_instance(view, scene, inst);
         for (ri, (_, _, slot)) in scene.meshes[inst.mesh].ranges.iter().enumerate() {
             let mat_id = inst.materials.get(*slot as usize).copied().unwrap_or(0);
             let Some(mat) = scene.materials.get(mat_id) else {
@@ -207,6 +211,9 @@ fn opaque_items(
             }
             // a render target cannot be sampled while being drawn into (mirror glass, or a reflection map of it)
             if exclude_texture.is_some_and(|t| mat.uses_texture(t)) {
+                continue;
+            }
+            if clip.as_ref().is_some_and(|c| c.outside(ri, mat)) {
                 continue;
             }
             let plain = plain_material(kind, mat, look);
@@ -236,6 +243,7 @@ fn opaque_items_parts(
     pool: Option<&rayon::ThreadPool>,
     scene: &Scene,
     visible: &[(usize, f32, bool)],
+    view: Option<&Mat4>,
     exclude_texture: Option<TextureId>,
     dirt_on: bool,
     look: Look,
@@ -251,6 +259,7 @@ fn opaque_items_parts(
         return opaque_items(
             scene,
             visible,
+            view,
             exclude_texture,
             dirt_on,
             look,
@@ -265,6 +274,7 @@ fn opaque_items_parts(
         opaque_items(
             scene,
             &visible[(k * chunk).min(visible.len())..((k + 1) * chunk).min(visible.len())],
+            view,
             exclude_texture,
             dirt_on,
             look,
@@ -284,6 +294,7 @@ fn opaque_items_parts(
 fn blended_items(
     scene: &Scene,
     keyed: Vec<(u8, f32, usize)>,
+    view: Option<&Mat4>,
     exclude_texture: Option<TextureId>,
     frost_on: bool,
     dirt_on: bool,
@@ -297,13 +308,14 @@ fn blended_items(
         let inst = &scene.instances[i];
         let cull = culls_back_faces(scene, inst);
         let vehicle = inst.vehicle_part();
-        let unlit = unlit_code(scene, inst, unlit);
+        let unlit = unlit_code(scene, i, inst, unlit);
         let surface_no_write = world_surface_phase(inst.render_phase) && !inst.presurface;
         let target = if rank == 2 {
             &mut *cab_items
         } else {
             &mut *items
         };
+        let clip = RangeClip::for_instance(view, scene, inst);
         for (ri, (_, _, slot)) in scene.meshes[inst.mesh].ranges.iter().enumerate() {
             let mat_id = inst.materials.get(*slot as usize).copied().unwrap_or(0);
             let Some(mat) = scene.materials.get(mat_id) else {
@@ -362,6 +374,9 @@ fn blended_items(
             } else {
                 kind
             };
+            if clip.as_ref().is_some_and(|c| c.outside(ri, mat)) {
+                continue;
+            }
             let plain = plain_material(kind, mat, look);
             let pipe = pipe_code(
                 kind,
@@ -396,6 +411,7 @@ impl Renderer {
         visible: &[(usize, f32, bool)],
         mut draw_list: Vec<u32>,
     ) -> DrawPlan {
+        let range_view = RangeClip::view(f);
         let list = &mut draw_list;
         list.reserve(visible.len() * 3);
         let (exclude_texture, prepass_on) = (f.exclude_texture, f.prepass_on);
@@ -518,6 +534,7 @@ impl Renderer {
                     pool,
                     scene,
                     visible,
+                    range_view.as_ref(),
                     exclude_texture,
                     dirt_on,
                     look,
@@ -557,6 +574,7 @@ impl Renderer {
                 blended_items(
                     scene,
                     keyed,
+                    range_view.as_ref(),
                     exclude_texture,
                     f.with_overlays && f.lighting.glass_frost > 0.001,
                     dirt_on,
@@ -741,7 +759,11 @@ impl Renderer {
                 if inst.surface {
                     return None;
                 }
-                let (c, r) = Self::bounding_sphere(scene, inst);
+                let (c, r) = if scene.cache_bounds {
+                    scene.view_spheres[i]
+                } else {
+                    Self::bounding_sphere(scene, inst)
+                };
                 Some((inst.origin, (c - cam_rel).length() - r))
             }))
         };
@@ -1014,15 +1036,12 @@ impl Renderer {
             // The cab has to play after smoke and flares. Record it with the
             // other chunks, but keep it out of the world's split points.
             let cab = plan.cab_batches.as_slice();
-            let mut cab_part =
-                old_cab.filter(|p| p.batches == cab && same_resources(scene, cab, &p.resources));
+            let mut cab_part = old_cab.filter(|p| p.batches == cab && p.resources.matches(scene));
             let record_cab = (kept || mirror.is_some()) && !cab.is_empty() && cab_part.is_none();
             let mut parts: Vec<Option<BundlePart>> = chunks
                 .iter()
                 .map(|chunk| {
-                    let same = |p: &BundlePart| {
-                        p.batches == **chunk && same_resources(scene, chunk, &p.resources)
-                    };
+                    let same = |p: &BundlePart| p.batches == **chunk && p.resources.matches(scene);
                     last.iter().position(same).map(|k| last.remove(k))
                 })
                 .collect();
@@ -1111,7 +1130,7 @@ impl MainBundles {
 /// A bundle with the batches it was recorded from and what they bound.
 struct BundlePart {
     batches: Vec<Batch>,
-    resources: Vec<BatchResources>,
+    resources: BatchResources,
     bundle: wgpu::RenderBundle,
     weight: usize,
 }
@@ -1123,7 +1142,7 @@ impl BundlePart {
         let (pipes, binds) = state_changes(&[batches]);
         Self {
             batches: batches.to_vec(),
-            resources: batch_resources(scene, batches),
+            resources: BatchResources::new(scene, batches),
             bundle,
             weight: batches.len() + 4 * (binds + pipes),
         }
@@ -1154,48 +1173,54 @@ impl MainBundles {
     }
 }
 
-/// What a recorded batch binds: its mesh's buffers and place in them, and its material's
-/// bind group (a mesh or material slot can be given to another since).
-#[derive(PartialEq)]
-struct BatchResources(wgpu::Buffer, wgpu::Buffer, i32, u32, wgpu::BindGroup);
-
-fn batch_resource<'s>(
-    scene: &'s Scene,
-    b: &Batch,
-) -> (
-    &'s wgpu::Buffer,
-    &'s wgpu::Buffer,
-    i32,
-    u32,
-    &'s wgpu::BindGroup,
-) {
-    let m = &scene.meshes[b.mesh as usize];
-    let bg = &scene.materials[b.material as usize].bind_group;
-    (
-        &m.vertex_buf,
-        &m.index_buf,
-        m.base_vertex,
-        m.first_index,
-        bg,
-    )
+/// Keep one reference per change of binding, as the encoder does. On a
+/// cache hit the batches already match, so their mesh and material indices
+/// also match. Validate the actual resources even if a slot was recycled.
+struct BatchResources {
+    meshes: Vec<(u32, wgpu::Buffer, wgpu::Buffer, i32, u32)>,
+    materials: Vec<(u32, wgpu::BindGroup)>,
 }
 
-fn batch_resources(scene: &Scene, batches: &[Batch]) -> Vec<BatchResources> {
-    batches
-        .iter()
-        .map(|b| {
-            let (v, i, base, first, bg) = batch_resource(scene, b);
-            BatchResources(v.clone(), i.clone(), base, first, bg.clone())
-        })
-        .collect()
-}
+impl BatchResources {
+    fn new(scene: &Scene, batches: &[Batch]) -> Self {
+        let mut meshes = Vec::new();
+        let mut materials = Vec::new();
+        let (mut mesh, mut material) = (u32::MAX, u32::MAX);
+        for b in batches {
+            if b.mesh != mesh {
+                mesh = b.mesh;
+                let m = &scene.meshes[mesh as usize];
+                meshes.push((
+                    mesh,
+                    m.vertex_buf.clone(),
+                    m.index_buf.clone(),
+                    m.base_vertex,
+                    m.first_index,
+                ));
+            }
+            if b.material != material {
+                material = b.material;
+                materials.push((
+                    material,
+                    scene.materials[material as usize].bind_group.clone(),
+                ));
+            }
+        }
+        Self { meshes, materials }
+    }
 
-fn same_resources(scene: &Scene, batches: &[Batch], kept: &[BatchResources]) -> bool {
-    batches.len() == kept.len()
-        && batches.iter().zip(kept).all(|(b, k)| {
-            let (v, i, base, first, bg) = batch_resource(scene, b);
-            *v == k.0 && *i == k.1 && base == k.2 && first == k.3 && *bg == k.4
-        })
+    fn matches(&self, scene: &Scene) -> bool {
+        self.meshes.iter().all(|(id, vertex, index, base, first)| {
+            let m = &scene.meshes[*id as usize];
+            m.vertex_buf == *vertex
+                && m.index_buf == *index
+                && m.base_vertex == *base
+                && m.first_index == *first
+        }) && self
+            .materials
+            .iter()
+            .all(|(id, group)| scene.materials[*id as usize].bind_group == *group)
+    }
 }
 
 #[cfg(test)]
@@ -1261,6 +1286,7 @@ mod tests {
         super::opaque_items(
             &scene,
             &[(inst, 10.0, false)],
+            None,
             None,
             false,
             crate::pipelines::dry::Look::Plain,
@@ -1468,6 +1494,7 @@ mod tests {
             &scene,
             &visible,
             None,
+            None,
             false,
             crate::pipelines::dry::Look::Plain,
             false,
@@ -1478,6 +1505,7 @@ mod tests {
             Some(&pool),
             &scene,
             &visible,
+            None,
             None,
             false,
             crate::pipelines::dry::Look::Plain,

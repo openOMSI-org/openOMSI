@@ -22,6 +22,8 @@ pub(crate) struct DryShading {
     rain_sets: [Set; 7],
     /// Enhanced's snow: where a lamp reaches, and elsewhere.
     snow_sets: [Set; 2],
+    /// Enhanced night without sun/moon shadows (`DAYLIGHT` off): [0] dry, [1] rain.
+    night_sets: [Set; 2],
 }
 
 /// The weather a set of pipelines leaves code out for.
@@ -133,6 +135,7 @@ impl DryShading {
             sets: Default::default(),
             rain_sets: Default::default(),
             snow_sets: Default::default(),
+            night_sets: Default::default(),
         })
     }
 
@@ -187,6 +190,42 @@ impl DryShading {
         }
         let set = &self.rain_sets[rain_set(Look::Unlit, false)];
         Some(self.unlit(set, device, rainy))
+    }
+
+    /// Enhanced night shading with sun shadows compiled out (`DAYLIGHT` off):
+    /// `rainy = false` for dry nights, `true` for rainy nights.
+    pub(crate) fn get_night(
+        &self,
+        device: &wgpu::Device,
+        full: &PassPipelines,
+        rainy: bool,
+    ) -> Option<&PassPipelines> {
+        let (msaa, format) = (self.msaa, self.format);
+        let lit = self.night_sets[usize::from(rainy)].get(|| {
+            let (mut scene, device, full) = (self.scene.clone(), device.clone(), full.clone());
+            scene.night = true;
+            move || {
+                if rainy {
+                    make_rainy(scene, &device, &full, msaa, format, Look::Enhanced, false)
+                } else {
+                    make(
+                        scene,
+                        &device,
+                        &full,
+                        msaa,
+                        format,
+                        Look::Enhanced,
+                        Weather::Dry,
+                    )
+                }
+            }
+        })?;
+        let unlit_set = if rainy {
+            &self.rain_sets[rain_set(Look::Unlit, false)]
+        } else {
+            &self.sets[Look::Unlit as usize]
+        };
+        Some(self.unlit(unlit_set, device, lit))
     }
 
     /// The set for a `snowy_frame` standing in for `full`, once it is made.

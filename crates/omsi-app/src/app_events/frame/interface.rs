@@ -495,17 +495,18 @@ impl App {
                 self.session.schedule.as_ref(),
                 nav.show_ai && nav.show_ai_all && (nav.enabled || nav.map_open()),
             ) {
-                let cars: Vec<(DVec3, String)> =
-                    match self.session.traffic.as_ref().filter(|_| nav.live_due(dt)) {
-                        Some(t) => t
-                            .cars
-                            .iter()
-                            .filter(|c| !c.gone && c.bus.is_some())
-                            .map(|c| (c.vehicle.position, c.vehicle.host.tt_line.clone()))
-                            .collect(),
-                        None => Vec::new(),
-                    };
-                let ground = self.world.as_ref().map(|w| w.data());
+                let due = nav.live_due(dt);
+                let cars: Vec<(DVec3, String)> = match self.session.traffic.as_ref().filter(|_| due)
+                {
+                    Some(t) => t
+                        .cars
+                        .iter()
+                        .filter(|c| !c.gone && c.bus.is_some())
+                        .map(|c| (c.vehicle.position, c.vehicle.host.tt_line.clone()))
+                        .collect(),
+                    None => Vec::new(),
+                };
+                let ground = due.then(|| self.world.as_ref().map(|w| w.data())).flatten();
                 nav.update_live(sch, self.clock.time, dt, &cars, &|p| {
                     ground.as_ref().is_some_and(|d| d.has_ground(p.x, p.y))
                 });

@@ -80,7 +80,7 @@ pub struct World {
     pub traffic_inbox: Arc<omsi_sim::handover::Inbox<omsi_sim::world_data::TrafficArrival>>,
     /// The number of each crossing's light program, by the map object that owns it: the
     /// loader numbers the programs as it makes them (the programs go to `traffic_inbox`).
-    pub controller_of_object: Mutex<HashMap<i64, usize>>,
+    pub controller_of_object: Mutex<Arc<HashMap<i64, usize>>>,
     /// Placed traffic light lamps.
     pub light_objects: Mutex<Vec<LightObject>>,
     /// Placed objects with scripts / animations.
