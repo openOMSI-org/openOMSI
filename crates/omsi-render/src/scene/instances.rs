@@ -367,26 +367,31 @@ impl Renderer {
         }
     }
 
-    /// How a scenery object is drawn over the objects of its tile it lies on (see
-    /// `object_layers`): its step comes on top of the ones between its own surfaces.
-    pub fn set_object_layer(&self, scene: &mut Scene, instance: usize, layer: ObjectLayer) {
-        let Some(i) = scene.instances.get_mut(instance) else {
-            return;
-        };
-        // (never at the cost of the order of its own surfaces)
-        let own = if i.surface {
-            0
-        } else {
-            i.slot_levels.iter().copied().max().unwrap_or(0)
-        };
-        i.object_step = layer
+    /// How a scenery object (all its `instances`) is drawn over the objects of its tile it lies
+    /// on (see `object_layers`): one step for all of it, on top of the ones between its own
+    /// surfaces and never at the cost of their order.
+    pub fn set_object_layer(&self, scene: &mut Scene, instances: &[usize], layer: ObjectLayer) {
+        let own = instances
+            .iter()
+            .filter_map(|&i| scene.instances.get(i))
+            .filter(|i| !i.surface)
+            .flat_map(|i| i.slot_levels.iter().copied())
+            .max()
+            .unwrap_or(0);
+        let step = layer
             .step
             .min(crate::scene::overlay::MAX_LEVEL.saturating_sub(own));
-        if layer.pulled && !i.surface {
-            i.decal = true;
-            i.surface_bias = true;
+        for &instance in instances {
+            let Some(i) = scene.instances.get_mut(instance) else {
+                continue;
+            };
+            i.object_step = step;
+            if layer.pulled && !i.surface {
+                i.decal = true;
+                i.surface_bias = true;
+            }
+            Self::mark_changed(scene, instance);
         }
-        Self::mark_changed(scene, instance);
     }
 
     /// 淺層重疊支撐面最多提升一階；已覆蓋較高堆疊的支撐面保留原深度階數。

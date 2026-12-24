@@ -966,7 +966,8 @@ fn set_object_layers(objects: &mut [PlacedObject], origin: DVec3) {
             }),
             transform: Mat4::from_translation((o.pos - origin).as_vec3()) * o.xf,
             phase: scenery_render_phase(o.ot.sco.render_type),
-            pulled: o.ot.sco.render_type.is_ground_layer() || o.ot.sco.surface || o.ot.paint,
+            surface: o.ot.sco.render_type.is_ground_layer() || o.ot.sco.surface,
+            paint: o.ot.paint,
         })
         .collect();
     let layers = omsi_render::object_layers(&list);

@@ -1014,17 +1014,19 @@ fn between_objects_the_one_placed_later_and_the_one_in_front_are_seen() {
                     flats,
                     transform: Mat4::from_translation(Vec3::new(0.0, 0.0, o.1)),
                     phase: RenderPhase::Normal,
-                    pulled: false,
+                    surface: false,
+                    paint: false,
                 })
                 .collect();
             for (o, layer) in objects.iter().zip(object_layers(&list)) {
                 renderer.begin_object(scene);
+                let mut all = Vec::new();
                 for mesh in &o.0 {
                     let mesh = renderer.add_mesh(scene, mesh);
                     let at = DVec3::new(0.0, 0.0, o.1 as f64);
-                    let i = renderer.add_instance(scene, mesh, at, Mat4::IDENTITY, vec![o.2]);
-                    renderer.set_object_layer(scene, i, layer);
+                    all.push(renderer.add_instance(scene, mesh, at, Mat4::IDENTITY, vec![o.2]));
                 }
+                renderer.set_object_layer(scene, &all, layer);
             }
         };
     let plates = [
@@ -1099,13 +1101,15 @@ fn a_footway_over_a_surface_plate_is_seen_from_every_angle() {
             flats: &flats[0],
             transform: Mat4::IDENTITY,
             phase: RenderPhase::Normal,
-            pulled: true,
+            surface: true,
+            paint: false,
         },
         LayerObject {
             flats: &flats[1],
             transform: Mat4::from_translation(up.as_vec3()),
             phase: RenderPhase::Normal,
-            pulled: false,
+            surface: false,
+            paint: false,
         },
     ]);
     let plate = renderer.add_mesh(&mut scene, &plate);
@@ -1114,10 +1118,62 @@ fn a_footway_over_a_surface_plate_is_seen_from_every_angle() {
     scene.instances[i].decal = true;
     let footway = renderer.add_mesh(&mut scene, &footway);
     let i = renderer.add_instance(&mut scene, footway, up, Mat4::IDENTITY, vec![green]);
-    renderer.set_object_layer(&mut scene, i, layers[1]);
+    renderer.set_object_layer(&mut scene, &[i], layers[1]);
     let [r, g, _] = count(&mut renderer, &mut scene);
     assert!(
         g > 15_000 && r <= g / 200,
         "{r} pixels of the plate, {g} of the footway"
+    );
+}
+
+/// A sign of two meshes in one plane laid on a sign of three: its second mesh is seen, not a
+/// mix of its two.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn an_object_laid_on_another_keeps_the_order_of_its_own_meshes() {
+    let mut renderer = renderer();
+    let mut scene = renderer.new_scene();
+    let colours = [
+        [1.0, 0.0, 0.0, 1.0],
+        [0.0, 1.0, 0.0, 1.0],
+        [0.0, 0.0, 1.0, 1.0],
+    ];
+    let [red, green, blue] =
+        colours.map(|c| renderer.add_material(&mut scene, None, AlphaMode::Opaque, c, true));
+    // (the last one the largest: no corner of the turned ones under it sticks out)
+    let half = [150.0, 150.0, 150.0, 150.0, 400.0];
+    let sheet = |k: usize| grid(0.0, 0.0, 0.0, half[k], 60, 11.0 * k as f32, k % 2 == 1);
+    let objects = [
+        vec![(sheet(0), red), (sheet(1), red), (sheet(2), red)],
+        vec![(sheet(3), green), (sheet(4), blue)],
+    ];
+    let flats = (objects.each_ref()).map(|o| ObjectFlats::of(o.iter().map(|m| &m.0)));
+    let layers = object_layers(&flats.each_ref().map(|flats| LayerObject {
+        flats,
+        transform: Mat4::IDENTITY,
+        phase: RenderPhase::Normal,
+        surface: false,
+        paint: false,
+    }));
+    for (o, layer) in objects.iter().zip(layers) {
+        renderer.begin_object(&mut scene);
+        let mut all = Vec::new();
+        for (mesh, material) in o {
+            let mesh = renderer.add_mesh(&mut scene, mesh);
+            all.push(renderer.add_instance(
+                &mut scene,
+                mesh,
+                DVec3::ZERO,
+                Mat4::IDENTITY,
+                vec![*material],
+            ));
+        }
+        renderer.set_object_layer(&mut scene, &all, layer);
+    }
+    let [r, g, b] = count(&mut renderer, &mut scene);
+    // (slivers at the horizon, where one step is little; the fault was half the picture)
+    assert!(
+        b > 15_000 && r + g <= b / 50,
+        "{r} pixels of the sign below, {g} and {b} of the two meshes"
     );
 }

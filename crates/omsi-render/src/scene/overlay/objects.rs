@@ -89,8 +89,10 @@ pub struct LayerObject<'a> {
     /// Its place in the tile.
     pub transform: Mat4,
     pub phase: RenderPhase,
-    /// Pulled towards the eye as what lies on the roads is (`Instance::decal`).
-    pub pulled: bool,
+    /// Lies on the ground: pulled towards the eye, and no steps between its own surfaces.
+    pub surface: bool,
+    /// Pulled towards the eye as well, with its own steps.
+    pub paint: bool,
 }
 
 /// How an object of a tile is drawn over the ones it lies on.
@@ -108,11 +110,12 @@ struct Placed {
     hi: Vec3,
     order: (u8, usize),
     pulled: bool,
+    surface: bool,
 }
 
 /// The steps the surfaces of `object` lying in `flat`'s plane under `over` may take themselves.
 fn own_steps(object: &Placed, flat: &Flat, over: &Flat) -> u8 {
-    if object.pulled {
+    if object.surface {
         return 0;
     }
     let mut slots: Vec<u32> = object
@@ -189,21 +192,31 @@ pub fn object_layers(objects: &[LayerObject]) -> Vec<ObjectLayer> {
                 lo,
                 hi,
                 order: (o.phase as u8, i),
-                pulled: o.pulled,
+                pulled: o.surface || o.paint,
+                surface: o.surface,
             })
         })
         .collect();
     placed.sort_by(|a, b| a.lo.x.total_cmp(&b.lo.x));
     let mut layers = vec![ObjectLayer::default(); objects.len()];
-    near_pairs(&placed, PULLED_OVER, |i, j| {
-        for (a, ground) in [(&placed[i], &placed[j]), (&placed[j], &placed[i])] {
-            if !a.pulled && ground.pulled && lies_on_ground(a, ground) {
-                layers[a.order.1].pulled = true;
+    // (what lies on an object that has just been pulled is pulled as well)
+    loop {
+        let mut pulled = Vec::new();
+        near_pairs(&placed, PULLED_OVER, |i, j| {
+            for (a, ground) in [(i, j), (j, i)] {
+                let (low, under) = (&placed[a], &placed[ground]);
+                if !low.pulled && under.pulled && lies_on_ground(low, under) {
+                    pulled.push(a);
+                }
             }
+        });
+        if pulled.is_empty() {
+            break;
         }
-    });
-    for p in &mut placed {
-        p.pulled |= layers[p.order.1].pulled;
+        for a in pulled {
+            placed[a].pulled = true;
+            layers[placed[a].order.1].pulled = true;
+        }
     }
     // (which object has to be at least how many steps over which other)
     let mut over: Vec<(usize, usize, u8)> = Vec::new();
@@ -265,11 +278,12 @@ mod tests {
     fn layers(objects: &[(&ObjectFlats, Mat4, RenderPhase, bool)]) -> Vec<u8> {
         let objects: Vec<_> = objects
             .iter()
-            .map(|&(flats, transform, phase, pulled)| LayerObject {
+            .map(|&(flats, transform, phase, surface)| LayerObject {
                 flats,
                 transform,
                 phase,
-                pulled,
+                surface,
+                paint: false,
             })
             .collect();
         let layers = object_layers(&objects);
@@ -309,11 +323,12 @@ mod tests {
         };
         let (kerb, house) = (box_of(0.12), box_of(4.0));
         let pulled = |flats_of: &ObjectFlats, z: f32| {
-            let object = |flats, z, pulled| LayerObject {
+            let object = |flats, z, surface| LayerObject {
                 flats,
                 transform: Mat4::from_translation(Vec3::new(0.0, 0.0, z)),
                 phase: RenderPhase::Normal,
-                pulled,
+                surface,
+                paint: false,
             };
             object_layers(&[object(&flats, 0.0, true), object(flats_of, z, false)])[1]
         };
@@ -331,6 +346,44 @@ mod tests {
         for (object, z) in [(&flats, -0.01), (&flats, 0.1), (&house, 0.01)] {
             assert_eq!(pulled(object, z), ObjectLayer::default());
         }
+    }
+
+    #[test]
+    fn what_lies_on_a_pulled_footway_is_pulled_as_well() {
+        let flats = ObjectFlats::of([plate(2.0)].iter());
+        let printed = ObjectFlats::of([plate(2.0), plate(1.0)].iter());
+        let object = |flats, x, z, surface| LayerObject {
+            flats,
+            transform: Mat4::from_translation(Vec3::new(x, 0.0, z)),
+            phase: RenderPhase::Normal,
+            surface,
+            paint: false,
+        };
+        let pulled = |step| ObjectLayer { step, pulled: true };
+        // a cover on a footway on a plate, whatever their order in the tile
+        let cover = [
+            object(&flats, 0.0, 0.04, false),
+            object(&flats, 0.0, 0.02, false),
+            object(&flats, 0.0, 0.0, true),
+        ];
+        assert_eq!(
+            object_layers(&cover),
+            [pulled(0), pulled(0), ObjectLayer::default()]
+        );
+        // two footways in one plane, only the first over the plate
+        let footways = [
+            object(&flats, 0.0, 0.0, true),
+            object(&flats, 3.0, 0.01, false),
+            object(&flats, 6.0, 0.01, false),
+        ];
+        assert_eq!(object_layers(&footways)[1..], [pulled(0), pulled(1)]);
+        // a pulled footway keeps the step of its own print, and a plate on it goes over that
+        let print = [
+            object(&flats, 0.0, 0.0, true),
+            object(&printed, 0.0, 0.01, false),
+            object(&flats, 0.0, 0.01, false),
+        ];
+        assert_eq!(object_layers(&print)[1..], [pulled(0), pulled(2)]);
     }
 
     #[test]
