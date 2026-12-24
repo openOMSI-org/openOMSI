@@ -381,6 +381,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   steering wheel at full strength while it was turned, and with the steering centred every bus's
   front bumps came through at 0.55. With the realistic model's developer flag, a rear wheel's
   kerb hit no longer kicks the steering wheel either.
+- **A trip without a route number shows none**: the information bar, the timetable window, the
+  navigator, the printed timetable, the trip report and the telemetry showed the name of the
+  timetable's `.ttl` file in its place ("RB", or "Monday - Friday" on some maps).
 
 ### Fixes
 
