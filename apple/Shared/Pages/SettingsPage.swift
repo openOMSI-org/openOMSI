@@ -582,6 +582,7 @@ struct SettingsPage: View {
             SettingToggle(label: "Notes: the bus's own messages", key: "notes_script", fallback: true)
             SettingToggle(label: "Notes: the end of a trip", key: "notes_trip", fallback: true)
             SettingToggle(label: "Notes: tickets and change", key: "notes_tickets", fallback: true)
+            SettingToggle(label: "Notes: work out the change", key: "notes_change", fallback: true, help: "Show the change due in the notes; off: only the ticket asked for and the money paid")
             SettingToggle(label: "Chat in online games", key: "chat", fallback: true)
             SettingSlider(label: "Chat size", key: "chat_size", range: 0.5 ... 3, step: 0.1, fallback: 1, round: 0.1) { pct($0) }
             SettingToggle(label: "Other players' names above their buses", key: "name_tags", fallback: true)

@@ -239,6 +239,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   poles on the right one as well. Off by default; maps without the line behave as before.
 - **AI trams on the navigator**: they show there with their line, as on the city map, and both maps
   now give a tram a red drop with a tram in it. Trains stay off the navigator.
+- **Work out the change yourself**: *Notes: work out the change* switches off the change due in the notes; the ticket asked for and the money paid stay. On by default (#3111).
 
 ### Fixes
 

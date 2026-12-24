@@ -316,6 +316,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("notes_trip", true),
     switch("notes_tickets", true),
     switch("notes_tickets_right", false),
+    switch("notes_change", true),
     switch("mouse_steering", false),
     switch("mouse_right_off", false),
     switch("mouse_smooth", true),
