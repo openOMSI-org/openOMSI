@@ -20,6 +20,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   repeating textures is much fainter; it looked like clouds of smoke on the road.
 - **Puddles look like water** (Enhanced): they mirror the sky and the street and lie about as bright
   as the wet road round them, instead of dark stains like oil.
+- **Vehicle lamps show in daylight** (Enhanced): indicators, hazard lights, brake lamps and headlamps
+  are larger and brighter by day, where they were a few pale pixels. At night they are unchanged.
 - **Car windows look like glass** (Enhanced): the stock cars' windows let you see through them and
   mirror a little, instead of a white or grey sheet.
 - **Phones and tablets: arrange the driving controls yourself**: *Arrange the controls* (in the

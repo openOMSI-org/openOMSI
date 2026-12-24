@@ -77,6 +77,14 @@ const VEHICLE_LAMP: u32 = 16u;
 // high-range picture, at that size every car's lamps were balls of light wider than its
 // bumper. A lamp's lens is some ten to twenty centimetres; its glare is the glow pass's.
 const VEHICLE_LAMP_MAX: f32 = 0.22;
+// In full daylight a vehicle lamp's glow is drawn this many times wider and brighter: against
+// a sunlit body an indicator was a few pale pixels. At night both are 1.
+const DAY_LAMP_SIZE: f32 = 1.6;
+const DAY_LAMP_LIGHT: f32 = 3.0;
+
+fn day_lamp(by_day: f32) -> f32 {
+    return mix(by_day, 1.0, clamp(camera.sun_color.w, 0.0, 1.0));
+}
 // How much of a directional lamp's light still shows from the side, outside its cone
 // (the lens and the reflector catch it): a headlamp seen from the pavement is a lit lamp,
 // not a dark one that snaps on as the eye crosses its cone's edge.
@@ -290,7 +298,7 @@ fn corona_vertex(in: CoronaIn, iid: u32, glare: f32, enhanced: bool) -> CoronaOu
     // diameter its `size` names. (Streaks keep their size: they are rain, not a light.)
     var own = in.size * grow;
     if (compact) {
-        own = min(own, VEHICLE_LAMP_MAX);
+        own = min(own, VEHICLE_LAMP_MAX) * day_lamp(DAY_LAMP_SIZE);
     }
     // (Enhanced: a lamp smaller on the screen than the distance floor keeps its light, not
     // its brightness - spread over the floor's sprite it is dimmer, as a far lamp is a
@@ -528,6 +536,7 @@ fn fs_enhanced(in: CoronaOut) -> @location(0) vec4<f32> {
         if (compact) {
             // (a vehicle lamp's glow held to a few times white: bright enough that the glow
             // pass gives it a small halo, not so bright that a tail lamp floods the screen)
+            light = light * day_lamp(DAY_LAMP_LIGHT);
             let peak = max(light.r, max(light.g, light.b));
             light = light * (2.5 / max(peak, 2.5));
         }
