@@ -8,6 +8,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Autosave: choose how often, or turn it off**: *Gameplay → Simulation → Autosave* saves the
+  drive every minute, every 3, 5 (as before) or 10 minutes, or when the bus stops. *Off* saves only
+  when you leave the game. If you turned the autosave off in OMSI 2, it starts off here too.
 - **iPhone and iPad: Game Center**: twelve achievements, for kilometres, stops, tickets, hours and
   levels, a run on time and a smooth run, and three leaderboards: the most stops on time in one run,
   the kilometres of the week and the experience. On iOS 26 you can challenge your friends to the
@@ -203,6 +206,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **The last drive is kept when the game's folder takes no file** (Program Files, for example): it
+  is saved in the settings folder instead, like the other saves, and the launcher finds it there.
 - **Mac App Store: a drive starts.** The game was closed by macOS the moment the launcher started
   it. iPhone, iPad and the Mac download were not affected.
 - **The police come when you call them on more buses and maps**: on buses whose scripts have no

@@ -479,6 +479,20 @@ _version: 2
   en: "Simulation"
 "Maintenance":
   en: "Maintenance"
+"Autosave":
+  en: "Autosave"
+"Saves the drive while you play, to continue it from the launcher. Leaving the game always saves it. Not in multiplayer":
+  en: "Saves the drive while you play, to continue it from the launcher. Leaving the game always saves it. Not in multiplayer"
+"Every minute":
+  en: "Every minute"
+"Every 3 minutes":
+  en: "Every 3 minutes"
+"Every 5 minutes":
+  en: "Every 5 minutes"
+"Every 10 minutes":
+  en: "Every 10 minutes"
+"When the bus stops":
+  en: "When the bus stops"
 "Infinite (no wear)":
   en: "Infinite (no wear)"
 "Very bad":

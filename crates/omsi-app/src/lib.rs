@@ -830,7 +830,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             safe_age: 0.0,
             pending_time: None,
             world_day: None,
-            autosave_t: 0.0,
+            autosave: Default::default(),
             pumping: None,
             career: Default::default(),
             depot_base: Default::default(),
