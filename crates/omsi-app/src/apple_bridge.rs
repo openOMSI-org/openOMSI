@@ -270,15 +270,18 @@ fn tick(s: &mut State, dt: f32) {
     // its own; an iPhone: this process, `ios.rs` picks it up)
     if let Some(d) = s.queued_launch.take() {
         if core::IN_PROCESS_GAMES {
+            GAME_RUNNING.store(true, Ordering::Relaxed);
             preview_release();
             match core::launch(&d) {
                 Ok(_) => {
-                    GAME_RUNNING.store(true, Ordering::Relaxed);
                     s.set_status("Starting the game...", false);
                     #[cfg(target_os = "ios")]
                     crate::ios::wake();
                 }
-                Err(e) => s.set_status(format!("{e:#}"), true),
+                Err(e) => {
+                    GAME_RUNNING.store(false, Ordering::Relaxed);
+                    s.set_status(format!("{e:#}"), true);
+                }
             }
         } else {
             s.spawn_launch(d);
@@ -778,8 +781,13 @@ fn preview_state(busy: bool, error: Option<String>) {
 
 fn preview_send(m: PreviewMsg) -> bool {
     let mut g = PREVIEW.lock().unwrap_or_else(|e| e.into_inner());
+    let release = matches!(m, PreviewMsg::Release);
+    // (the launcher behind the game goes on asking: its renderer and bus came back beside the game's)
+    if GAME_RUNNING.load(Ordering::Relaxed) && !release {
+        return false;
+    }
     if g.is_none() {
-        if matches!(m, PreviewMsg::Release) {
+        if release {
             return true;
         }
         let (tx, rx) = std::sync::mpsc::channel();
@@ -950,5 +958,28 @@ pub extern "C" fn openomsi_preview_zoom(k: f32) {
 pub extern "C" fn openomsi_preview_view(view: u32) {
     if let Some(v) = crate::launcher::showroom::PreviewView::ALL.get(view as usize) {
         preview_send(PreviewMsg::View(*v));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_preview_stays_closed_while_a_game_runs() {
+        let open = || PREVIEW.lock().unwrap_or_else(|e| e.into_inner()).is_some();
+        openomsi_preview_orbit(1.0, 0.0);
+        assert!(open());
+        GAME_RUNNING.store(true, Ordering::Relaxed);
+        preview_release();
+        openomsi_preview_orbit(1.0, 0.0);
+        let (mut px, mut w, mut h) = ([0u8; 4], 0, 0);
+        // SAFETY: four writable bytes and two live u32s
+        let new = unsafe { openomsi_preview_frame(16, 16, px.as_mut_ptr(), 4, &mut w, &mut h) };
+        assert_eq!((new, open()), (0, false));
+        game_ended();
+        openomsi_preview_orbit(1.0, 0.0);
+        assert!(open());
+        preview_release();
     }
 }
