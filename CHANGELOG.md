@@ -199,6 +199,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   it. iPhone, iPad and the Mac download were not affected.
 - **The navigator and the information bar show a stop request on more buses**: on buses whose
   scripts keep it under a name of their own (the Citaro C2 among them) the sign never came up.
+- **Shattered side windows**: the white haze over the cracks is much lighter, and a pane's inner and
+  outer faces fall out together. Often one of them stayed behind as a white sheet.
 - **The MileZero volume slider in the game answers where it is drawn**, also with the interface moved to a
   part of the window.
 - **Passengers keep quiet at red lights**: somebody at the door for the next stop complained about the
