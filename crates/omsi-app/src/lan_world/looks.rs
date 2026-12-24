@@ -6,26 +6,13 @@
 use super::{CAR_RADIUS, DVec2, DVec3, HashMap, PERSON_RADIUS, RELAYED, Upstream};
 use crate::humans::Humans;
 use omsi_net::world::{Desc, EntityRef, Look, PersonPlace, PersonState};
-use omsi_sim::people::belongings::Carry;
-use omsi_sim::people::{LanPerson, Looks};
+use omsi_sim::people::LanPerson;
+
+pub(super) use omsi_lan::telling::{local, wire};
 
 /// A client's person as described to us: their file and their looks (None: a game that does
 /// not say them).
 pub(super) type Described = (String, Option<Look>);
-
-pub(super) fn wire(l: Looks) -> Look {
-    Look {
-        carries: l.carry.code(),
-        clothes: l.clothes.min(u8::MAX as usize) as u8,
-    }
-}
-
-pub(super) fn local(l: Look) -> Looks {
-    Looks {
-        carry: Carry::from_code(l.carries),
-        clothes: l.clothes as usize,
-    }
-}
 
 /// One of our people, for the others.
 pub(super) fn person_desc(id: u32, p: &LanPerson) -> Desc {

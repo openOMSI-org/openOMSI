@@ -1,7 +1,26 @@
-//! When a client tells the host what its own people are (`DESC`), at a pace the host takes.
+//! What tells people of one figure apart, over the network, and when a client tells the host
+//! of its own people (`DESC`): at a pace the host takes.
 
 use omsi_net::world::{Desc, Look};
+use omsi_sim::people::Looks;
+use omsi_sim::people::belongings::Carry;
 use std::collections::HashMap;
+
+/// What a person looks like, as it is sent.
+pub fn wire(l: Looks) -> Look {
+    Look {
+        carries: l.carry.code(),
+        clothes: l.clothes.min(u8::MAX as usize) as u8,
+    }
+}
+
+/// And as it is drawn.
+pub fn local(l: Look) -> Looks {
+    Looks {
+        carry: Carry::from_code(l.carries),
+        clothes: l.clothes as usize,
+    }
+}
 
 /// Descriptions a client sends the host a second, and at once after a quiet while: the host
 /// takes 10 a second of these and the claims together (`MESSAGE_RATE`) and drops the rest.

@@ -1,5 +1,6 @@
 //! What people look like, over the network and passed on by the host.
 use super::*;
+use omsi_sim::people::belongings::Carry;
 
 /// The code of everything somebody can carry comes back as it was.
 #[test]
