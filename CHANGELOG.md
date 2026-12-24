@@ -204,9 +204,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   quality to save video memory* off, textures filled the card past its memory and the driver moved
   them back and forth. Now what is 150 m away or more is made smaller when the card is full,
   at 256 pixels no less, and comes back whole as you get near. What is near you is never touched.
-- **Timetable buses get dirty over the day**: a bus late in its tour carries the dirt of its hours on
-  the road, more in rain and snow; before, every one was as clean as from the wash. *Road dirt on
-  the vehicles* switches it off with the rest.
+- **Dirt on one bus no longer costs frames on all the others**: only vehicles in reach of a dirty one
+  are drawn with the dirt's shading.
 - **The buses to place stand under their makes, as in the launcher**: *Place a vehicle* opens a make in
   place to its models and versions, in the launcher's order, with your depot and your starred buses in
   sections of their own above. A search shows what it found under the makes, and *Back* from the livery

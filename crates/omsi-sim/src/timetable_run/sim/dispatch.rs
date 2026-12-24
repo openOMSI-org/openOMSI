@@ -599,22 +599,6 @@ impl ScheduleSim {
         self.car_departure.insert(car, i);
     }
 
-    /// How long (s) the bus of departure `i` has been out on its tour by then: since the
-    /// tour's first trip of that day.
-    pub fn time_on_tour(&self, i: usize) -> f64 {
-        // (a night trip after midnight belongs to the tour that began the evening before)
-        let evening = self.night_twin.get(i).copied().flatten();
-        let i = evening
-            .filter(|_| self.departures[i].yesterday)
-            .unwrap_or(i);
-        let d = &self.departures[i];
-        std::iter::successors(self.tour_prev[i], |&k| self.tour_prev[k])
-            .map(|k| &self.departures[k])
-            .filter(|p| p.mask == d.mask)
-            .last()
-            .map_or(0.0, |first| d.time - first.time)
-    }
-
     /// Car `car`'s route is carried on no more.
     pub fn forget_route(&mut self, car: u64) {
         self.running.retain(|r| r.car != car);

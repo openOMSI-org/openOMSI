@@ -159,9 +159,6 @@ impl ScheduleSim {
             b.serve_early = early;
             b.holds = holds;
         }
-        if !rail {
-            car.vehicle.soil_on_duty(self.time_on_tour(i));
-        }
         let id = car.id;
         self.bus_runs(id, i);
         self.forget_route(id);
@@ -355,38 +352,6 @@ mod tests {
             ],
             served: vec![false, false],
         }
-    }
-
-    /// #5009: a bus late in its tour carries the dirt of the hours before, the bus of the
-    /// tour's first trip none.
-    #[test]
-    fn a_bus_late_in_its_tour_is_dirty() {
-        let f = Fixture::new();
-        let mut sim = schedule();
-        let five = 5.0 * 3600.0;
-        tours(
-            &mut sim,
-            &[
-                (five, "1", None),
-                (DEPART, "1", Some(0)),
-                (DEPART, "2", None),
-            ],
-        );
-        assert_eq!(sim.time_on_tour(0), 0.0);
-        assert_eq!(sim.time_on_tour(1), DEPART - five);
-        assert_eq!(sim.time_on_tour(2), 0.0);
-        let mut t = road(&f);
-        let (_, ci) = done_bus(&mut sim, &mut t, &f, LaneKind::Street, SET_DOWN);
-        assert!(t.cars[ci].vehicle.road_dirt.clean());
-        take_on(&mut sim, ci, placing(SET_DOWN + 5.0), &mut t, DEPART, false);
-        let dry = t.cars[ci].vehicle.road_dirt;
-        assert!(dry.dust > 0.1 && dry.spray == 0.0, "{dry:?}");
-        t.cars[ci].vehicle.host.street_cond = 1.0;
-        t.cars[ci].vehicle.soil_on_duty(DEPART - five);
-        let wet = t.cars[ci].vehicle.road_dirt;
-        assert!(wet.spray > 0.9, "{wet:?}");
-        t.cars[ci].vehicle.soil_on_duty(3600.0);
-        assert_eq!(t.cars[ci].vehicle.road_dirt, wet, "it never gets cleaner");
     }
 
     /// The bus stands where it set down until it is time to drive up, no other bus comes out

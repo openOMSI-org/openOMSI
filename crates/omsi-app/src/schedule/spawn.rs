@@ -397,9 +397,6 @@ impl Schedule {
             b.serve_early = early;
             b.holds = holds;
         }
-        if !car.is_rail() {
-            car.vehicle.soil_on_duty(self.sim.time_on_tour(i));
-        }
         // the bus scripts read the line/terminus for their displays
         if let Some(i) = ty.program.str_var("Linie") {
             car.vehicle.state.str_vars[i as usize] = line.clone();

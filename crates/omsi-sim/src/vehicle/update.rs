@@ -63,27 +63,6 @@ impl VehicleInstance {
         }
     }
 
-    /// Wears the road dirt of `secs` on duty in town, gathered as if it had been driving in
-    /// the weather of now all along: never less than it has on already.
-    pub fn soil_on_duty(&mut self, secs: f64) {
-        const DUTY_KMH: f32 = 25.0;
-        const STEP: f32 = 60.0;
-        let weather = DirtWeather {
-            kmh: DUTY_KMH,
-            offroad: 0.0,
-            ..self.dirt_weather()
-        };
-        let rate = self.road_dirt_rate();
-        let mut worn = RoadDirt::default();
-        for _ in 0..(secs / STEP as f64) as usize {
-            worn.step_at(STEP, weather, rate);
-        }
-        let amount = |d: &RoadDirt| d.spray + d.film + d.dust;
-        if amount(&worn) > amount(&self.road_dirt) {
-            self.road_dirt = worn;
-        }
-    }
-
     /// How many times as fast as any this body gathers its road dirt (its
     /// `[procedural_dirt_rate]`, none with `[procedural_dirt_off]`, `OMSI_ROAD_DIRT_RATE`).
     pub(super) fn road_dirt_rate(&self) -> f32 {
