@@ -48,8 +48,8 @@ pub(super) fn settings_page(
             app.menus.list_dirty = true;
         }
         // (the preset, the clouds and the precipitation are picked from a drop-down: `App::chooser_pick`)
-        "weather" | "cloudkind" | "precipkind" | "metar_src" | "sel" | "preset" | "gfxprofile"
-        | "reset" => {}
+        "weather" | "cloudkind" | "precipkind" | "metar_src" | "sel" | "preset" | "autosetup"
+        | "gfxprofile" | "reset" => {}
         "metar_icao_edit" => {
             if app.menus.menu_edit_icao {
                 app.apply_icao_edit();

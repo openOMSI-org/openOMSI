@@ -3612,6 +3612,7 @@ dependencies = [
  "omsi-platform",
  "omsi-plugin",
  "omsi-plugin-ui",
+ "omsi-probe",
  "omsi-remote",
  "omsi-render",
  "omsi-scene",
@@ -4148,6 +4149,21 @@ dependencies = [
  "omsi-ui",
  "pollster",
  "wgpu",
+]
+
+[[package]]
+name = "omsi-probe"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "log",
+ "omsi-cfg",
+ "omsi-platform",
+ "omsi-render",
+ "pollster",
+ "serde_json",
+ "wgpu",
+ "winit",
 ]
 
 [[package]]

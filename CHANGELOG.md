@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Set up my game**: the launcher measures your computer in a second, asks what matters most
+  (beautiful, smooth, or a bit of both), what you drive with and how you like to drive, and chooses
+  every setting. It shows the quality chosen and what changes, your next drive corrects it, and
+  one button brings your own settings back. The game's first start uses the same measurement.
 - **A real report at the end of each trip**: once the bus stands at the terminus, the trip's report
   opens over the whole window. The bus runs along your line, each stop takes the colour of how you
   served it, and the verdict climbs with the mark out of 100: *Off course*, *Bumpy ride*,
@@ -240,6 +244,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Optimise for my PC**: with V-sync on, a screen kept at 60 fps counts as on target. It could
+  measure as 59.9, and the next start then lowered the view distance, the mirrors or the ray tracing
+  for nothing.
+- **Mac, iPhone and iPad launcher**: a message such as *Your previous settings are back* leaves the
+  screen after a few seconds instead of staying until something else changed.
 - **iPhone and iPad: the bus preview stays closed during a drive**: the launcher behind the game opened
   it again while the map was loading, with a second copy of the bus and its own graphics engine, which
   took memory from the game.
