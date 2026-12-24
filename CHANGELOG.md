@@ -237,12 +237,26 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   right one, a message says so, and raising the poles picks the wire of your direction where one is
   in reach. AI trolleybuses that end up on the wire of the opposite direction stop and put their
   poles on the right one as well. Off by default; maps without the line behave as before.
+- **Passengers complain when you drive past their stop**: whoever stands at the door after asking for
+  a stop says so when the bus leaves it behind with its doors shut, three times at most (#3462).
+  Ticket packs whose passengers never grumble stay quiet.
+- **A volume for the passengers' voices**: *Sound → Passengers*, in the game and in the launcher
+  (#4875).
 
 ### Fixes
 
 - **iPhone and iPad: the bus preview stays closed during a drive**: the launcher behind the game opened
   it again while the map was loading, with a second copy of the bus and its own graphics engine, which
   took memory from the game.
+- **Passengers ask for far stops in time**: on maps whose `Busstops.cfg` does not list every stop,
+  the passengers for a stop still far away when you left the one before pressed the button only at
+  the stop, or after it (#5040).
+- **Stations a trip only passes hold back the stop request**: where the timetable sets a station to
+  be passed without stopping, nobody asks for the stop after it until that station is behind you, as
+  mappers use it in OMSI 2 on long legs (#5121).
+- **Rear door boarding: the queue goes to the open door together**: passengers leave a door that
+  stays shut after 6 seconds instead of 12 when another one is open, and the others follow at once
+  instead of each waiting at the shut door (#5190).
 - **Cars no longer cut into your bus as you leave a stop**: a car going round your standing bus on the
   other side of the road stops when you drive off beside it, lets you by and moves back in behind
   you. With your indicator on towards the road, the cars behind you no longer start to go round you
