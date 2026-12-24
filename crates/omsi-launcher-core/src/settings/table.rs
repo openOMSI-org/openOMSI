@@ -454,6 +454,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("voice_all_off", false),
     // our bus to the servers we join, unless the player turns it off
     switch("share_my_bus", true),
+    switch("player_collisions", false),
     own(
         "pause_quick_actions",
         || json!("default"),

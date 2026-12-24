@@ -8,6 +8,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Collisions between players in multiplayer**: *Settings → Interface → Collisions with other
+  players*, off at first. The buses of two players who both turned it on crash into each other with
+  the push of any other collision and visible damage on both, more on the one that was run into. Only
+  the driver who ran into the other loses points for it. For 10 seconds after you appear or are moved
+  to another place nobody can hit you.
 - **Set up my game**: the launcher measures your computer in a second, asks what matters most
   (beautiful, smooth, or a bit of both), what you drive with and how you like to drive, and chooses
   every setting. It shows the quality chosen and what changes, your next drive corrects it, and
@@ -235,6 +240,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Mirrors lit as the street in Enhanced**: the plainly drawn mirrors take the light of the sky
   you see through the windows. At dusk and at night the road in them was bright and violet, and in
   snow it was too dark.
+- **Passengers complain when you drive past their stop**: whoever stands at the door after asking for
+  a stop says so when the bus leaves it behind with its doors shut, three times at most (#3462).
+  Ticket packs whose passengers never grumble stay quiet.
 - **Trolleybuses: one-way overhead wires**: a map's `trolley.txt` can set `one_way 1` under
   `[trolley_net]`. A wire then feeds only a trolleybus running in the direction it is drawn in:
   with the poles on the wire of the opposite direction there is no power until they are put on the
@@ -262,12 +270,35 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **iPhone and iPad: the bus preview stays closed during a drive**: the launcher behind the game opened
   it again while the map was loading, with a second copy of the bus and its own graphics engine, which
   took memory from the game.
+- **Your bus stays in small mirrors**: a bus whose model asks to be left out early when it is small
+  (a large `[detail_factor]`) lost its whole body in mirrors that take little room on the screen,
+  while its passengers stayed.
+- **Paint and stickers on windows are lit at night** (Enhanced): a livery's paint over the glass was
+  black in the dark beside the lit body.
+- **No dark band under the roof and along the walls inside buses** (Enhanced): where a bus's lining lies
+  a little outside the box its files give, it took the light of the street.
+- **Road dirt no longer covers the wheels**: it was laid out over the turning
+  wheels as over the body and hid the rims and tyres. The rain still wets them.
+- **Clouds no longer move in jerks** (Enhanced): in most winds the whole sky moved in
+  steps of over a metre, a few times a second.
+- **Misted windows clear again**: after an hour with many passengers in a cold cabin, the water on
+  the glass took one to two hours to dry, even with every door open at the terminus. It now takes
+  about 20 minutes, less with the heating on.
 - **Cars no longer cut into your bus as you leave a stop**: a car going round your standing bus on the
   other side of the road stops when you drive off beside it, lets you by and moves back in behind
   you. With your indicator on towards the road, the cars behind you no longer start to go round you
   (for up to 20 seconds while you stand).
 - **Mac App Store: a drive starts.** The game was closed by macOS the moment the launcher started
   it. iPhone, iPad and the Mac download were not affected.
+- **Passengers ask for far stops in time**: on maps whose `Busstops.cfg` does not list every stop,
+  the passengers for a stop still far away when you left the one before pressed the button only at
+  the stop, or after it (#5040).
+- **Stations a trip only passes hold back the stop request**: where the timetable sets a station to
+  be passed without stopping, nobody asks for the stop after it until that station is behind you, as
+  mappers use it in OMSI 2 on long legs (#5121).
+- **Rear door boarding: the queue goes to the open door together**: passengers leave a door that
+  stays shut after 6 seconds instead of 12 when another one is open, and the others follow at once
+  instead of each waiting at the shut door (#5190).
 - **The last drive is kept when the game's folder takes no file** (Program Files, for example): it
   is saved in the settings folder instead, like the other saves, and the launcher finds it there.
 - **The police come when you call them on more buses and maps**: on buses whose scripts have no
@@ -292,6 +323,17 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the zoom and the views picked in the game's button list, which did nothing.
 - **Zoom, looking around, the radio, the route arrows and the free camera's keys can be given a key** in
   the launcher; a key it had taken for the radio without effect now works.
+- **Trams and trains driven by their own scripts pull and brake as in OMSI 2** (#5204, #5059, #3435):
+  they crept up a slope, took far too long to reach their speed and to stop, and their wheels turned
+  too fast on some models. The force their scripts ask for now moves the whole train, as OMSI 2 does,
+  and each car's own wheel brakes count. As there, such a train feels no slope and no bend.
+- **Two devices under one entry of `gamectrler.cfg` no longer hold a pedal down** (#4876): a wheel that
+  Windows lists twice gave full throttle or brake as soon as a map was loaded. The second one now
+  counts once its axis has moved.
+- **Enhanced+ on a card short of video memory** (#5117): when the ray tracing's own textures do not
+  fit, the game goes on in Enhanced at once.
+- **The buses' own triggers are found for controller buttons in the launcher** (#5095): typing in a
+  button's list searches them too, and a key filter that finds nothing leads to the same search.
 - **A crash no longer whitens the windscreen or bends the dashboard**: on buses whose windows are all
   one mesh (the MAN EN92 among them) the windscreen was taken for a side window: it went milky over
   the driver's view and fell out a second later. It now cracks where it was struck and stays. The
@@ -349,6 +391,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   seen from the side thin out little by little instead of being cut at one angle.
 - **Detailed trees no longer have a black underside**: under a high sun the lower half of a crown
   was black, cut off along a hard line.
+- **A server without a tunnel can appear in the public server list**: the list service could not
+  read the status page of a server listed by its IP address and reported that it answered 403.
+  It now reads it directly. Nothing to update on the server.
 - **Snow on the bus's glass is seen from both sides again**: panes modelled as two faces showed it
   from outside only or from the cab only
   ([#5020](https://github.com/openOMSI-org/openOMSI/issues/5020)).
@@ -370,6 +415,18 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   ([#5076](https://github.com/openOMSI-org/openOMSI/issues/5076)).
 - **The launcher has the *Driver's body in the cab view* switch**, beside the one for the hands
   ([#4922](https://github.com/openOMSI-org/openOMSI/issues/4922)).
+- **Old maps' timetables keep all their stops**: the stops of OMSI 1's trip files have two lines
+  instead of eight, and each one swallowed the next ones and the trip's time profiles
+  ([#1595](https://github.com/openOMSI-org/openOMSI/issues/1595)).
+- **Plugins: `red_light` is heard only when the bus drove past the red light**, not when the light
+  was merely lost from sight, at a fork or as the bus swung out
+  ([#5182](https://github.com/openOMSI-org/openOMSI/issues/5182)).
+- **Launcher: a repaint whose .cti file was edited is read again**: the list of repaints stayed as
+  it was until a file was added to the folder or taken from it
+  ([#4107](https://github.com/openOMSI-org/openOMSI/issues/4107)).
+- **City map: crossings no longer have holes** where the names of their textures say nothing the
+  game knows: road where a car lane runs over them, else green or paved by their colour
+  ([#3909](https://github.com/openOMSI-org/openOMSI/issues/3909)).
 - **The OMSI 2 folder chosen in setup.exe counts when its path has accents or Cyrillic letters**;
   a folder noted by an older installer is read too.
 - **Updates**: releases from 0.3.60 on are checked against their signed list also when going back.

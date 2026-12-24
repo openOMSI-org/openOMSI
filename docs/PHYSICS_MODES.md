@@ -16,7 +16,9 @@ realistic model stays in the code for development only, behind the developer fla
 No graphics mode, preset or renderer selects a model (a test reads every graphics mode with an
 old `realistic_road_physics=1` and finds it ignored). The flag also switches the rail extras
 beyond the original (pantograph against the wire, the tram body on its springs, the AI trams'
-power curve; `rail::realistic`), which are not part of this document. The log says which model the player's bus runs and where that came from
+power curve, and for a train its scripts drive the grade, the curve's and the air's drag and the
+adhesion of its wheels, which Omsi.exe leaves out: `rail::dynamics::step_original`;
+`rail::realistic`), which are not part of this document. The log says which model the player's bus runs and where that came from
 (`physics: OMSI 2 original physics; new bodies take ...`).
 
 ## What differs between the two models

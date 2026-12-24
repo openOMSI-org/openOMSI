@@ -150,7 +150,8 @@ impl Renderer {
         self.debug_cull_dump(scene, f, &fr);
         let fov_y = camera.fov_deg.to_radians().max(1e-3);
         let max_obj_dist = self.options.max_obj_dist;
-        let min_obj_size = lighting.min_obj_size.max(self.options.min_obj_size);
+        let own_min = self.options.min_obj_size;
+        let min_sizes = [lighting.min_obj_size.max(own_min), own_min];
         // (a copy: the culling closures run on the worker pool, the renderer is not shared)
         let shadow_blobs = self.shadow_blobs;
         // (instance, distance along the view direction, the camera is inside its bounds)
@@ -234,6 +235,7 @@ impl Renderer {
             // stands a kilometre from its origin - ProjektKameniste's hills, a flat
             // photograph meant for afar, stood blurred across the road as one drove
             // up to it instead of giving way to the map's own hills.
+            let mut around = inside;
             let size = if inst.object_radius > 0.0 {
                 let scale = Self::instance_scale(scene, inst);
                 let radius = inst.object_radius * scale;
@@ -245,6 +247,7 @@ impl Renderer {
                 ];
                 let ov = view.transform_point3((inst.origin - scene.render_origin).as_vec3());
                 let (od, oz) = (ov.length(), -ov.z);
+                around = od <= radius;
                 // performance_maxObjDist, by the distance and by the depth
                 let reach = if was_drawn(i) {
                     max_obj_dist * 1.05
@@ -289,6 +292,9 @@ impl Renderer {
             } else {
                 1.0
             };
+            // (a small mirror's higher limit is not for the bus it hangs on: with a large
+            // [detail_factor] the whole body went from the mirrors, #5141)
+            let min_obj_size = min_sizes[around as usize];
             if !inst.surface && size < min_obj_size * inst.detail * keep {
                 if near_dbg {
                     log::info!(

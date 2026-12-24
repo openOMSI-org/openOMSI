@@ -593,6 +593,8 @@ pub struct CarRun {
     /// sound set (see [`CarRun::take_fired_sounds`]).
     fired_sounds: FiredSounds,
     paint_base: Vec<(String, VarId, f32)>,
+    /// `Brakeforce` and the car's own `Axle_Brakeforce_<axle>_L/R`.
+    brake_slots: Vec<VarId>,
 }
 
 impl CarRun {
@@ -646,7 +648,15 @@ impl CarRun {
         let plugs = plugs_of(&ty.def, |n| prog.var(n));
         let has_cables =
             !(ty.def.control_cable_front.is_empty() && ty.def.control_cable_back.is_empty());
+        let brake_slots = std::iter::once("brakeforce".to_string())
+            .chain(
+                (0..ty.def.axles.len())
+                    .flat_map(|a| ["l", "r"].map(|side| format!("axle_brakeforce_{a}_{side}"))),
+            )
+            .filter_map(|name| names.get(&name).copied())
+            .collect();
         let mut run = CarRun {
+            brake_slots,
             plugs,
             has_cables,
             script_share: ty.def.script_share,
@@ -733,16 +743,15 @@ impl CarRun {
         }
     }
 
+    /// What the car's own scripts brake with (N), on the whole car and on each of its wheels.
     pub(super) fn take_own_brakeforce(&mut self) -> f32 {
-        if !self.stores("Brakeforce") {
-            return 0.0;
+        let mut force = 0.0;
+        for &slot in &self.brake_slots {
+            if self.local.get(slot as usize) == Some(&true) {
+                force += std::mem::take(&mut self.state.vars[slot as usize]).max(0.0);
+            }
         }
-        let Some(slot) =
-            omsi_script::compile::with_lower("Brakeforce", |k| self.names.get(k).copied())
-        else {
-            return 0.0;
-        };
-        std::mem::take(&mut self.state.vars[slot as usize]).max(0.0)
+        force
     }
 
     pub(super) fn release_paint(

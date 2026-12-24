@@ -7,6 +7,7 @@
 
 use super::{Ctx, Value, runtime};
 use crate::api::CallError;
+use crate::io::EnteredLight;
 
 /// One event, for the documentation and the manifest.
 pub struct EventDef {
@@ -438,6 +439,8 @@ pub struct ProbeState {
     tile: Option<(Value, Value)>,
     weather: Option<Option<(String, i32, bool, String)>>,
     light: Option<Option<(&'static str, f64)>>,
+    /// The lit lane the bus came onto, while it may still have passed its red light.
+    red_lane: Option<EnteredLight>,
     limit: Option<Option<i64>>,
 }
 
@@ -722,6 +725,38 @@ fn duty_probes(ctx: &mut Ctx<'_>) -> Result<(), CallError> {
     Ok(())
 }
 
+/// The bus passed a red light: it came onto the lane behind that light while it was red, and
+/// is still on that lane once the lanes that start at the same line have parted. (A light that
+/// is only lost from sight, at a fork or as the bus swings out, was not passed.)
+fn red_light(ctx: &mut Ctx<'_>) -> Result<(), CallError> {
+    if !runtime::hears(ctx, "red_light") {
+        ctx.state().probes.red_lane = None;
+        return Ok(());
+    }
+    let now = ctx.io().traffic_light_entered();
+    let seen = ctx.state().probes.red_lane;
+    let entered = match (seen, now) {
+        (Some(s), Some(n)) if s.lane == n.lane => Some(s),
+        (_, Some(n)) => Some(EnteredLight {
+            red: n.red && !n.clear,
+            ..n
+        }),
+        _ => None,
+    };
+    let passed = entered.is_some_and(|e| e.red) && now.is_some_and(|n| n.clear);
+    ctx.state().probes.red_lane = entered.map(|e| EnteredLight {
+        red: e.red && !passed,
+        ..e
+    });
+    if passed {
+        let speed = ctx.io().var("Velocity").map_or(0.0, |v| v.abs() as f64);
+        if speed > 5.0 {
+            runtime::dispatch(ctx, "red_light", vec![Value::Num(speed)])?;
+        }
+    }
+    Ok(())
+}
+
 fn world_probes(ctx: &mut Ctx<'_>) -> Result<(), CallError> {
     let clock = if ["minute", "hour", "day"]
         .iter()
@@ -785,7 +820,8 @@ fn world_probes(ctx: &mut Ctx<'_>) -> Result<(), CallError> {
             }
         }
     );
-    let light = if runtime::hears(ctx, "light_ahead") || runtime::hears(ctx, "red_light") {
+    red_light(ctx)?;
+    let light = if runtime::hears(ctx, "light_ahead") {
         ctx.io().traffic_light_ahead(80.0)
     } else {
         None
@@ -793,20 +829,11 @@ fn world_probes(ctx: &mut Ctx<'_>) -> Result<(), CallError> {
     changed!(
         ctx,
         light,
-        ["light_ahead", "red_light"],
+        ["light_ahead"],
         light.as_ref().map(|l| (l.aspect, l.distance)),
         |old, new| {
             // (the distance moves every frame: only a new aspect, or a light that came or went, is news)
             let aspect = |x: &Option<(&'static str, f64)>| x.map(|l| l.0);
-            let speed = {
-                let io = ctx.io();
-                io.var("Velocity").map(|v| v.abs() as f64).unwrap_or(0.0)
-            };
-            if let (Some((a, d)), None) = (old, new) {
-                if matches!(a, "red" | "red_yellow") && d < 15.0 && speed > 5.0 {
-                    runtime::dispatch(ctx, "red_light", vec![Value::Num(speed)])?;
-                }
-            }
             if aspect(&old) != aspect(&new)
                 || (new.is_some() && old.is_some_and(|o| o.1 + 5.0 < new.unwrap().1))
             {

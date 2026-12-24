@@ -177,6 +177,7 @@ pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
     let s = &app.settings;
     Some(match id {
         "ai_greet" => s.ai_greet,
+        "player_collisions" => s.player_collisions,
         "tyre_dust" => s.tyre_dust,
         "touch_camera_drag" => s.touch_camera_mode != "arrows",
         "touch_camera_arrows" => s.touch_camera_mode != "drag",
@@ -212,6 +213,10 @@ pub(super) fn toggle_set_more(
                 t.drivers_greet = on;
             }
             Some(("ai_greet", bit))
+        }
+        "player_collisions" => {
+            app.settings.player_collisions = on;
+            Some(("player_collisions", bit))
         }
         "tyre_dust" => {
             app.settings.tyre_dust = on;

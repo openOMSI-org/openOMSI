@@ -427,6 +427,9 @@ pub struct MaterialExtra {
     /// Scenery: Enhanced reads no gloss from `specular`, whose power is mostly the 3D
     /// exporter's default (`params2.w` bit 64).
     pub matt: bool,
+    /// A road wheel, which turns under the dirt laid out on the body: it takes the rain's
+    /// film of it alone (`params2.w` bit 128).
+    pub wheel: bool,
 }
 
 /// The textures a material's bind group samples.
@@ -1037,12 +1040,14 @@ impl Renderer {
                 // bit 1: a [matl_envmap_mask]; bit 2: a [matl_transmap]; bit 4: a vehicle's
                 // part that may be metal; bit 8: a body, never foliage; bit 16: the active
                 // night texture supplies a clear vehicle material's coverage; bit 32: no road
-                // dirt (`[matl_nodirt]`); bit 64: scenery, matt whatever its specular power
+                // dirt (`[matl_nodirt]`); bit 64: scenery, matt whatever its specular power;
+                // bit 128: a road wheel, wetted but not dirtied
                 (if env_mask.is_some() { 1.0 } else { 0.0 })
                     + (extra.transmap_declared || transmap.is_some()) as u32 as f32 * 2.0
                     + (extra.metal_ok as u32 * 4 + extra.solid as u32 * 8) as f32
                     + if extra.no_dirt { 32.0 } else { 0.0 }
                     + if extra.matt { 64.0 } else { 0.0 }
+                    + if extra.wheel { 128.0 } else { 0.0 }
                     + if extra.night_alpha
                         && alpha == AlphaMode::Blend
                         && nightmap.is_some()

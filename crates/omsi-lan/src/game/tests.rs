@@ -131,7 +131,7 @@ fn the_maps_show_a_player_where_they_are() {
 }
 
 /// A real, asset-free RemoteVehicle for testing the already-drawn player path.
-fn walker_remote(game: &mut LanGame, pose: &Pose) -> RemoteVehicle {
+pub(super) fn walker_remote(game: &mut LanGame, pose: &Pose) -> RemoteVehicle {
     let ty = Arc::new(omsi_sim::VehicleType {
         def: omsi_vehicle::Vehicle {
             axles: [-3.0, 3.0]

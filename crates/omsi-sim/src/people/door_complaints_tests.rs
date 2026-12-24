@@ -1,5 +1,5 @@
 //! #3462: the passengers complain when the doors of the player's bus stay shut at a stop, or
-//! shut on somebody getting off.
+//! shut on somebody getting off, or when it drives past the stop they asked for.
 
 use super::door_complaints::{SHUT_COMPLAIN_FOR, SHUT_FIRST};
 use super::ticket_hook_tests::{boarding, human_type, player_bus};
@@ -152,4 +152,65 @@ fn a_rider_ready_to_get_off_keeps_quiet_at_a_red_light() {
     assert!(run(&mut h, &buses, &bus_ix, 60.0).is_empty());
     h.stops.get_mut(&77).unwrap().buses[0].1 = true;
     assert!(!run(&mut h, &buses, &bus_ix, 60.0).is_empty());
+}
+
+/// The bus is 10 s in reach of stop 77, where the rider at its exit wants to get off, then 40 s
+/// away from it: what is said.
+fn driven_past(tag: &str, whinge: f32, exit_open: bool, speed: f64) -> Vec<String> {
+    let (mut h, mut buses, _) = standing_shut(tag, whinge);
+    if let State::Pax(x) = &mut h.people[0].state {
+        x.inside = Some(BusId::Player);
+        x.task = Task::InBusToExit;
+        x.st = 7;
+        x.dest = Some("Kotlářka".into());
+    }
+    let mut said = Vec::new();
+    for k in 0..500 {
+        h.time += 0.1;
+        h.dialog = None;
+        let beside = k < 100;
+        buses[0].speed = if beside { speed } else { 12.0 };
+        buses[0].exit_open = vec![beside && exit_open];
+        let near: &[i64] = if beside { &[77] } else { &[] };
+        h.missed_stop_complaints(Some(&buses[0]), near);
+        assert!(!beside || h.dialog.is_none(), "still at the stop");
+        said.extend(h.dialog.take());
+    }
+    said
+}
+
+#[test]
+fn a_stop_driven_past_brings_three_words_at_most() {
+    assert_eq!(
+        driven_past("past", 0.5, false, 12.0),
+        ["Pardon_1", "Pardon_2", "Pardon_3"]
+    );
+    // standing there with the doors shut is no service either
+    assert_eq!(driven_past("past-shut", 0.5, false, 0.0).len(), 3);
+    assert!(driven_past("past-open", 0.5, true, 0.0).is_empty());
+    assert!(driven_past("past-quiet", 0.0, false, 12.0).is_empty());
+}
+
+#[test]
+fn only_somebody_who_wanted_that_stop_complains_and_only_while_aboard() {
+    let (mut h, mut buses, _) = standing_shut("other-stop", 1.0);
+    buses[0].speed = 12.0;
+    if let State::Pax(x) = &mut h.people[0].state {
+        x.inside = Some(BusId::Player);
+        x.task = Task::InBusToExit;
+        x.st = 7;
+    }
+    let pass = |h: &mut PeopleSim| {
+        h.missed_stop_complaints(Some(&buses[0]), &[77]);
+        h.dialog = None;
+        h.missed_stop_complaints(Some(&buses[0]), &[]);
+        h.dialog.take()
+    };
+    assert_eq!(pass(&mut h), None, "bound for another stop");
+    h.pax_mut(0).unwrap().dest = Some("Kotlářka".into());
+    assert_eq!(pass(&mut h).as_deref(), Some("Pardon_1"));
+    h.people.clear();
+    h.time += 60.0;
+    h.missed_stop_complaints(Some(&buses[0]), &[]);
+    assert!(h.missed_stop.dest.is_none());
 }
