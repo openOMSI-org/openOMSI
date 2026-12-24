@@ -234,6 +234,11 @@ pub struct Lighting {
     pub night_brightness: f32,
     /// Exposure-independent scene brightness for Enhanced rendering (1 = unchanged).
     pub brightness: f32,
+    /// Enhanced post-processing controls; tone_mapping 0 follows the environment/default.
+    pub colour_grade: f32,
+    pub colour_saturation: f32,
+    pub colour_contrast: f32,
+    pub tone_mapping: f32,
     pub reflection_strength: f32,
     /// Enhanced: direct road and ground sunlight glare, 1 = original appearance.
     pub road_glare: f32,
@@ -356,6 +361,10 @@ impl Default for Lighting {
             envir_tint: [Vec3::ONE; 3],
             night_brightness: 0.0,
             brightness: 1.0,
+            colour_grade: 1.0,
+            colour_saturation: 1.0,
+            colour_contrast: 1.0,
+            tone_mapping: 0.0,
             reflection_strength: 1.0,
             road_glare: 1.0,
             puddles: 2,
