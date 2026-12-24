@@ -11,6 +11,7 @@
 use super::model::Footprint;
 use super::{TrafficSim, lights};
 use crate::collision::Obb;
+use crate::timetable_run::way_between;
 use crate::traffic::{LaneKind, Network, TrafficLightController};
 use glam::{DVec2, DVec3};
 
@@ -40,6 +41,11 @@ const SHUTTING: f32 = 3.0;
 const PATIENCE: f32 = 120.0;
 /// Seconds it waits for doors that do not open, or do not shut.
 const NO_DOORS: f32 = 45.0;
+/// Seconds it stands beside the lane of its stop, waiting for a gap, before it calls there
+/// from where it is.
+const NO_GAP: f32 = 40.0;
+/// How far round it goes to be on its way again after a lane change it missed (m).
+const ROUND: f32 = 250.0;
 /// Seconds it stands where the lanes it knows of end before it hands the bus back.
 const NO_MORE_ROAD: f32 = 20.0;
 
@@ -148,6 +154,8 @@ struct Way {
     changes: Vec<Change>,
     /// A change that waits for a gap: how far on it can wait (m), and its side.
     waits: Option<(f32, u8)>,
+    /// The vehicle it goes in behind: the gap to it (m) and its speed.
+    behind: Option<(f32, f32)>,
 }
 
 #[derive(Debug, Clone)]
@@ -163,6 +171,8 @@ pub struct Autopilot {
     no_doors: f32,
     /// Seconds it has stood at the end of the lanes.
     ended: f32,
+    /// Seconds it has stood waiting for a gap.
+    waited: f32,
     last: Drive,
 }
 
@@ -176,6 +186,7 @@ impl Autopilot {
             door_wait: 0.0,
             no_doors: 0.0,
             ended: 0.0,
+            waited: 0.0,
             last: Drive::default(),
         }
     }
@@ -201,6 +212,7 @@ impl Autopilot {
         dt: f32,
     ) -> Result<Drive, Over> {
         self.at = Some(self.locate(&t.net, bus).ok_or(Over::Lost)?);
+        self.mend(&t.net);
         self.door_wait -= dt;
         let way = self.way(t, bus);
         let places = places(&t.net, &way);
@@ -222,10 +234,14 @@ impl Autopilot {
             self.phase = Phase::Driving;
         }
         let v = bus.speed.max(0.0);
+        let waits = way.waits.is_some() && v < 0.1;
+        self.waited = if waits { self.waited + dt } else { 0.0 };
         let stop = due
             .filter(|s| self.served != Some(s.call))
             .and_then(|s| self.stop_ahead(&t.net, s, &way.lanes, bus));
-        if stop.is_some_and(|gap| gap < 2.5) && v < 0.1 {
+        // (its platform is beside the lane it still waits to get onto)
+        let beside = way.waits.is_some() && self.waited < NO_GAP;
+        if stop.is_some_and(|gap| gap < 2.5) && v < 0.1 && !beside {
             self.phase = Phase::Open(0.0);
             self.no_doors = 0.0;
         }
@@ -239,6 +255,9 @@ impl Autopilot {
         if let Some((gap, speed)) = in_the_way(t, &places, bus) {
             // (and a second behind one that drives)
             target = target.min(slow_to(speed, gap - 3.0 - speed, FIRM));
+        }
+        if let Some((gap, speed)) = way.behind {
+            target = target.min(slow_to(speed, gap - 3.0, FIRM));
         }
         if let Some((gap, _)) = way.waits {
             target = target.min(slow_to(0.0, gap, EASY));
@@ -301,7 +320,15 @@ impl Autopilot {
                     break;
                 }
                 let to = net.beside_s(last, l, at);
-                if from < 1.0 && !free_beside(t, bus, last, l, to) {
+                let taken = if from < 1.0 {
+                    beside(t, bus, last, l, to)
+                } else {
+                    Beside::Free
+                };
+                if taken != Beside::Free {
+                    if let Beside::Behind(gap, speed) = taken {
+                        out.behind = Some((gap, speed));
+                    }
                     let gap = net.route_change_wait_distance(last, l, at);
                     out.waits = Some((gap, side));
                     break;
@@ -325,6 +352,34 @@ impl Autopilot {
             on = 0.0;
         }
         out
+    }
+
+    /// Past the place where it could still change onto the next lane of its way: it goes on
+    /// along its own to where the two meet again.
+    fn mend(&mut self, net: &Network) {
+        let Some((k, s)) = self.at else {
+            return;
+        };
+        let (a, Some(&b)) = (self.route[k], self.route.get(k + 1)) else {
+            return;
+        };
+        if !net.parallel(a, b) || change_place(net, a, b, s).is_some() {
+            return;
+        }
+        let round = (k + 2..self.route.len().min(k + 12)).find_map(|j| {
+            let to = self.route[j];
+            let next = &net.lanes[a].next;
+            if next.contains(&to) {
+                return Some((j, Vec::new()));
+            }
+            if let Some(&n) = next.iter().find(|&&n| net.parallel(n, to)) {
+                return Some((j, vec![n]));
+            }
+            way_between(net, a, to, ROUND).map(|way| (j, way))
+        });
+        if let Some((j, way)) = round {
+            drop(self.route.splice(k + 1..j, way));
+        }
     }
 
     fn indicator(&self, net: &Network, way: &Way) -> u8 {
@@ -442,24 +497,52 @@ fn side_of(net: &Network, a: usize, b: usize, s: f32) -> u8 {
     if right > 0.0 { 2 } else { 1 }
 }
 
-/// Room for the bus on lane `to`, beside `from`, where it would be `s` along it: nobody
-/// next to it, and nobody behind who comes up faster. Once well over the line it goes on.
-fn free_beside(t: &TrafficSim, bus: &Bus, from: usize, to: usize, s: f32) -> bool {
+/// What is on the lane beside where the bus would be.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Beside {
+    Free,
+    Taken,
+    /// Somebody just ahead, to go in behind: the gap to them (m) and their speed.
+    Behind(f32, f32),
+}
+
+/// Room for the bus on lane `to`, beside `from`, where it would be `s` along it: nobody next
+/// to it, nobody ahead it would run into, and nobody behind who comes up faster. Once well
+/// over the line it goes on.
+fn beside(t: &TrafficSim, bus: &Bus, from: usize, to: usize, s: f32) -> Beside {
     let lanes = &t.net.lanes;
     let off = lanes[from].nearest_point(bus.position).map_or(0.0, |n| n.1);
-    off > 1.0
-        || bodies(t, bus).iter().all(|f| {
-            let center = f.center.extend(f.z);
-            let Some((at, d)) = lanes[to].nearest_point(center).filter(|n| n.1 < 4.0) else {
-                return true;
-            };
-            let half = f.half_len as f32;
-            let ahead = at - half - (s + bus.front);
-            let behind = (s - bus.rear) - (at + half);
-            let faster = (f.speed - bus.speed.max(0.0)).max(0.0);
-            // (beyond the lane's own half and that of the vehicle: on another lane)
-            d > 1.0 + f.half_w || ahead > 2.0 || behind > 3.0 + faster * 4.0
-        })
+    if off > 1.0 {
+        return Beside::Free;
+    }
+    let v = bus.speed.max(0.0);
+    let mut out = Beside::Free;
+    for f in bodies(t, bus) {
+        let center = f.center.extend(f.z);
+        let Some((at, d)) = lanes[to].nearest_point(center).filter(|n| n.1 < 4.0) else {
+            continue;
+        };
+        let half = f.half_len as f32;
+        let ahead = at - half - (s + bus.front);
+        let behind = (s - bus.rear) - (at + half);
+        let faster = (f.speed - v).max(0.0);
+        let closing = (v - f.speed.max(0.0)).max(0.0);
+        // (beyond the lane's own half and that of the vehicle: on another lane)
+        let clear = d > 1.0 + f.half_w
+            || ahead > 2.0 + closing * closing / 4.0
+            || behind > 3.0 + faster * 4.0;
+        if clear {
+            continue;
+        }
+        if ahead < -3.0 {
+            return Beside::Taken;
+        }
+        let nearer = !matches!(out, Beside::Behind(gap, _) if gap < ahead);
+        if nearer {
+            out = Beside::Behind(ahead, f.speed.max(0.0));
+        }
+    }
+    out
 }
 
 /// The way ahead, place by place.

@@ -285,6 +285,59 @@ fn it_changes_lanes_where_its_way_does_and_not_into_a_car() {
 }
 
 #[test]
+fn it_goes_in_behind_the_one_at_the_stop_and_calls_there_after_it() {
+    let f = Fixture::new();
+    let lanes = vec![
+        road(0.0, 0.0, 0.0, 200.0, 0.0),
+        road(3.5, 0.0, 0.0, 200.0, 0.0),
+        road(3.5, 200.0, 0.0, 300.0, 0.0),
+    ];
+    let mut t = traffic(&f, net_of(lanes, &[]));
+    add_car(&mut t, &f, 1, 130.0, 0xa1, Some(0.0));
+    let mut b = bus_at(80.0);
+    b.speed = 8.0;
+    let mut a = Autopilot::new(vec![0, 1, 2]);
+    let due = due_at(DVec3::new(6.0, 150.0, 0.0), false);
+    let mut opened = false;
+    for k in 0..(120.0 / DT) as usize {
+        if k as f32 * DT > 40.0 {
+            t.cars.clear();
+        } else {
+            let front = b.position.y + b.front as f64;
+            assert!(front < 128.0, "beside it, at {:?}", b.position);
+        }
+        let d = a.step(&t, &b, Some(&due), DT).expect("it is on its way");
+        drive(&mut b, &d);
+        if b.doors_open && !opened {
+            opened = true;
+            let front = b.position.y + b.front as f64;
+            assert!((front - 150.0).abs() < 4.0, "it stops at {front:.1} m");
+            assert!(b.position.x > 2.5, "on the other lane: {:?}", b.position);
+        }
+    }
+    assert!(opened && !b.doors_open);
+    assert!(b.position.y > 250.0, "it only got to {:?}", b.position);
+}
+
+#[test]
+fn it_goes_on_after_a_lane_change_it_missed() {
+    let f = Fixture::new();
+    let lanes = vec![
+        road(0.0, 0.0, 0.0, 200.0, 0.0),
+        road(3.5, 0.0, 0.0, 100.0, 0.0),
+        road(0.0, 200.0, 0.0, 300.0, 0.0),
+    ];
+    let t = traffic(&f, net_of(lanes, &[]));
+    let mut b = bus_at(99.0);
+    let mut a = Autopilot::new(vec![0, 1, 2]);
+    for _ in 0..(60.0 / DT) as usize {
+        let d = a.step(&t, &b, None, DT).expect("it is on its way");
+        drive(&mut b, &d);
+    }
+    assert!(b.position.y > 300.0, "it only got to {:?}", b.position);
+}
+
+#[test]
 fn braking_distances() {
     assert_eq!(slow_to(0.0, 0.0, 1.0), 0.0);
     assert!((slow_to(0.0, 50.0, 1.0) - 10.0).abs() < 1e-4);
