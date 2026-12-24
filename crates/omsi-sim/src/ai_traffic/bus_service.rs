@@ -114,6 +114,8 @@ pub enum ServiceFault {
 
 #[derive(Debug, Clone)]
 pub struct BusService {
+    switch: manual_doors::Switch,
+    pub(super) starter: manual_doors::Starter,
     pub stops: VecDeque<Stop>,
     pub phase: Phase,
     /// Seconds in the current phase.
@@ -431,6 +433,8 @@ impl BusService {
 
     pub fn new(stops: Vec<Stop>) -> BusService {
         BusService {
+            switch: Default::default(),
+            starter: Default::default(),
             stops: stops.into(),
             phase: Phase::Running,
             phase_t: 0.0,
@@ -577,6 +581,7 @@ impl BusService {
         self.near_d = f32::INFINITY;
         self.serve = None;
         self.stops = stops.into();
+        self.switch = Default::default();
         self.phase = Phase::Running;
         self.phase_t = 0.0;
         self.boarding = 0.0;
@@ -598,6 +603,9 @@ impl BusService {
     }
 
     fn set_phase(&mut self, p: Phase) {
+        if p != Phase::Closing {
+            self.switch = Default::default();
+        }
         self.phase = p;
         self.phase_t = 0.0;
         self.pulling_out = false;
@@ -832,7 +840,10 @@ impl BusService {
     /// after `CLOSE_MIN` as well. A script that has the variable and never answers is waited for
     /// `CLOSE_MAX`: then, with its doors open, the bus stands (it does not drive off with
     /// people in the doorway), else it leaves - both kept as a fault.
-    fn doors_shut(&mut self, vehicle: &VehicleInstance, ctx: &Ctx) -> bool {
+    fn doors_shut(&mut self, vehicle: &mut VehicleInstance, ctx: &Ctx) -> bool {
+        if !self.manual_closed(vehicle) {
+            return false;
+        }
         if !script_answers(vehicle) {
             return self.phase_t >= CLOSE_MIN;
         }
@@ -875,6 +886,13 @@ impl BusService {
         berths: &mut Berths,
     ) -> Option<f32> {
         self.phase_t += ctx.dt;
+        let parked = self.at_stop()
+            && self.phase != Phase::Closing
+            && st.speed.abs() < 0.01
+            && self.engine_running(ctx.day_time)
+            && self.phase_t >= 3.0;
+        self.starter.step(vehicle, parked, ctx.dt);
+        self.serve_manual_doors(vehicle, st.speed);
         let here = Some(st.front);
         self.fit_bay_to_kerb(st, vehicle, ctx);
         self.keep_berth(st, ctx, berths);
@@ -1386,5 +1404,6 @@ pub fn stop_shift(ty: &crate::VehicleType, rail: bool) -> f32 {
 }
 
 pub(crate) mod kerb;
+pub(super) mod manual_doors;
 #[cfg(test)]
 mod tests;

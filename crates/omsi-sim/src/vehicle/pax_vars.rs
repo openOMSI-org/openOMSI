@@ -61,6 +61,15 @@ fn reports(p: &Program, name: &str) -> bool {
 }
 
 impl VehicleInstance {
+    pub(crate) fn has_door_request(&self) -> bool {
+        self.pax_vars()
+            .req
+            .iter()
+            .flatten()
+            .flatten()
+            .any(|&id| self.state.vars[id as usize] > 0.5)
+    }
+
     fn pax_vars(&self) -> &PaxVars {
         self.pax_vars.get_or_init(|| PaxVars::of(self))
     }

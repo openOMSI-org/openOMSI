@@ -27,7 +27,12 @@ impl TrafficSim {
     /// Take car `i` off the road (`cause`): it leaves the list (the last car takes its
     /// place) and gives up its berths and its place in their queues.
     pub fn take_off(&mut self, i: usize, cause: Removal) -> AiCar {
-        let c = self.cars.swap_remove(i);
+        let mut c = self.cars.swap_remove(i);
+        if cause == Removal::TakenOver
+            && let Some(bus) = &mut c.bus
+        {
+            bus.starter.release(&mut c.vehicle);
+        }
         self.berths.release_car(c.id);
         self.removals[cause as usize] += 1;
         if self.debug_population {
