@@ -115,7 +115,7 @@ impl App {
         }
         let render = w.add_vehicle(r, scene, &ty, scheme);
         let own = p.vehicle.trailers.len().saturating_sub(p.hand_coupled);
-        let trailers: Vec<_> = p
+        let mut trailers: Vec<_> = p
             .vehicle
             .trailers
             .iter()
@@ -134,6 +134,9 @@ impl App {
         let mut old = std::mem::replace(&mut p.render, render);
         crate::view_sync::vehicle_damage::carry_damage(r, scene, &mut old, &mut p.render);
         w.release_vehicle(r, scene, old);
+        for (old, new) in p.trailer_renders.iter_mut().zip(&mut trailers) {
+            crate::view_sync::vehicle_damage::carry_damage(r, scene, old, new);
+        }
         for t in std::mem::replace(&mut p.trailer_renders, trailers) {
             w.release_vehicle(r, scene, t);
         }

@@ -6,6 +6,7 @@
 //! the game's renderer - it is asked through `Platform`.
 
 mod addons;
+mod auto_setup;
 mod folders;
 mod game_choices;
 pub mod i18n;
@@ -47,6 +48,11 @@ pub trait Platform: Send + Sync {
     /// start for it (Android: the game is a library of the app). None: not here, the game
     /// program writes it.
     fn support_package(&self, _out: &Path) -> Option<Result<std::path::PathBuf, String>> {
+        None
+    }
+    /// What this device has and how fast it is, measured in this process (a phone: the game is
+    /// a library of the app). None: the game program is asked (`openomsi --probe`).
+    fn probe(&self) -> Option<Answer> {
         None
     }
     /// What ended the last game run, when it crashed and no launcher was there to see it
@@ -336,6 +342,11 @@ fn graphics_presets(_mode: String) -> Answer {
 
 fn optimise_arm(target: u32) -> Answer {
     core::optimise::arm(target).map_err(err)?;
+    Ok(core::optimise::status())
+}
+
+fn optimise_cancel() -> Answer {
+    core::optimise::disarm();
     Ok(core::optimise::status())
 }
 
@@ -1129,11 +1140,9 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         "graphics_profile_delete" => graphics_profile_delete(arg::<String>(args, "name")?),
         "optimise_status" => Ok(core::optimise::status()),
         "optimise_arm" => optimise_arm(arg::<u32>(args, "target")?),
-        "optimise_cancel" => {
-            core::optimise::disarm();
-            Ok(core::optimise::status())
-        }
+        "optimise_cancel" => optimise_cancel(),
         "optimise_restore" => optimise_restore(),
+        c if c.starts_with("auto_setup_") => auto_setup::answer(&c[11..], args, p),
         "keybindings_get" => keybindings_get(),
         "input_profiles" => Ok(core::input_profiles::list()),
         "input_profile_create" => core::input_profiles::create(&arg::<String>(args, "name")?)
@@ -1439,45 +1448,56 @@ mod game_end_tests {
 
 // --- the model test (Troubleshooting) -------------------------------------------------
 
-/// The game program loads `path` - a vehicle, a scenery object, a spline, a human, a map, a
-/// mod's folder or zip - as it would for a drive (`openomsi --check`) and answers its
-/// loaders' warnings and errors and whatever it names that is not there as JSON. `deep`: a
-/// map's objects and splines are loaded whole (models, meshes, textures), not only read.
-fn content_check(path: String, deep: bool) -> Answer {
+/// The game program with `flag`, no window and no start guard.
+fn game_command(flag: &str) -> Result<std::process::Command, String> {
     let game = core::game_binary()
         .ok_or_else(|| "the game program was not found: set it under Setup".to_string())?;
-    let root = core::root_dir().map_err(err)?;
-    let mut cmd = std::process::Command::new(&game);
-    // (a mod's folders come one to a line)
-    cmd.arg("--check")
-        .args(path.lines().map(str::trim).filter(|l| !l.is_empty()))
-        .arg("--root")
-        .arg(&root)
-        .env("OMSI_NO_GUARD", "1");
-    if deep {
-        cmd.arg("--deep");
-    }
+    let mut cmd = std::process::Command::new(game);
+    cmd.arg(flag).env("OMSI_NO_GUARD", "1");
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
-    let out = cmd
-        .output()
-        .map_err(|e| format!("the game {} cannot start: {e}", game.display()))?;
-    let text = String::from_utf8_lossy(&out.stdout);
+    Ok(cmd)
+}
+
+fn cannot_start(cmd: &std::process::Command, e: &std::io::Error) -> String {
+    let game = cmd.get_program().to_string_lossy();
+    format!("the game {game} cannot start: {e}")
+}
+
+fn last_json(out: &[u8]) -> Option<Value> {
+    let text = String::from_utf8_lossy(out);
     let line = text
         .lines()
         .rev()
-        .find(|l| l.trim_start().starts_with('{'))
-        .ok_or_else(|| {
-            let last = String::from_utf8_lossy(&out.stderr);
-            format!(
-                "the game gave no answer ({})",
-                last.lines().last().unwrap_or("").trim()
-            )
-        })?;
-    let mut v: Value = serde_json::from_str(line).map_err(err)?;
+        .find(|l| l.trim_start().starts_with('{'))?;
+    serde_json::from_str(line).ok()
+}
+
+/// The game program loads `path` - a vehicle, a scenery object, a spline, a human, a map, a
+/// mod's folder or zip - as it would for a drive (`openomsi --check`) and answers its
+/// loaders' warnings and errors and whatever it names that is not there as JSON. `deep`: a
+/// map's objects and splines are loaded whole (models, meshes, textures), not only read.
+fn content_check(path: String, deep: bool) -> Answer {
+    let root = core::root_dir().map_err(err)?;
+    let mut cmd = game_command("--check")?;
+    // (a mod's folders come one to a line)
+    cmd.args(path.lines().map(str::trim).filter(|l| !l.is_empty()))
+        .arg("--root")
+        .arg(&root);
+    if deep {
+        cmd.arg("--deep");
+    }
+    let out = cmd.output().map_err(|e| cannot_start(&cmd, &e))?;
+    let mut v = last_json(&out.stdout).ok_or_else(|| {
+        let last = String::from_utf8_lossy(&out.stderr);
+        format!(
+            "the game gave no answer ({})",
+            last.lines().last().unwrap_or("").trim()
+        )
+    })?;
     for f in v
         .get_mut("findings")
         .and_then(Value::as_array_mut)

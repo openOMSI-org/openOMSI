@@ -221,6 +221,12 @@ func openomsiSwiftSetClipboard(_ text: UnsafePointer<CChar>) -> Int32 {
 enum Platform {
     static let isPhone = true
 
+    @MainActor
+    static var screenPixels: (width: Int, height: Int, refresh: Int) {
+        let s = UIScreen.main
+        return (Int(s.nativeBounds.width), Int(s.nativeBounds.height), s.maximumFramesPerSecond)
+    }
+
     /// The Files app at the folder (the app's own folders show as "openOMSI" there).
     static func reveal(_ path: String) {
         var c = URLComponents(url: URL(fileURLWithPath: path), resolvingAgainstBaseURL: false)

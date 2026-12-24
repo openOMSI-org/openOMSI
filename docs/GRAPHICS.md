@@ -130,6 +130,26 @@ is shown; anything else reads *Custom*.
 The video memory is left as it is. **Sun shadows** can be changed after any preset: Low starts
 with them off, the others with them on.
 
+**Set up my game** (Settings, Home and, in the game, Options → Graphics) chooses everything for you.
+It measures the computer for about a second, asks what matters most (*Beautiful*, *Balanced* or
+*Smooth*), what you drive with and how you like to drive, and shows what would change before
+anything does. The graphics are the highest step the computer is expected to hold at the frame rate
+of the look you picked, with room for rain, night and heavier maps; ray tracing
+only comes with *Beautiful*:
+
+| Look | Frame rate aimed at | The picture gets lighter during a drive under |
+| --- | --- | --- |
+| Beautiful | 45 fps | 30 fps |
+| Balanced | 60 fps | 45 fps |
+| Smooth | the screen's, at most 100 fps (60 on a phone) | 60 fps |
+
+These are aims, not promises: the map, the bus, the traffic and the weather all count.
+
+The next drive then checks the real frame rate, as *Optimise for my PC* does. **Restore my previous
+settings** beside it brings every setting back. Asked again later, it also goes by the frame rates
+of your last drives, so it learns what your computer really does on the maps you drive. The very first start of the game uses the same
+measurement with *Balanced*.
+
 **Optimise for my PC** measures your next drive for about a minute and adjusts the graphics to
 reach the frame rate you aim at (*Automatic* is the screen's rate, or 60 to 144 fps). Your
 settings are saved first; **Restore my previous settings** brings them back.

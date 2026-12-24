@@ -385,8 +385,9 @@ impl Reading {
         }
     }
 
+    /// With V-sync, a screen that keeps its 60 Hz measures as 59.9 as often as 60.
     fn meets(&self, target: f32) -> bool {
-        self.fps >= target && self.low_fps >= 0.8 * target
+        self.fps.round() >= target && self.low_fps >= 0.8 * target
     }
 }
 
@@ -830,6 +831,19 @@ fn restore_into_from(dir: &Path, settings: &mut Value) -> bool {
         }
     }
     true
+}
+
+/// The settings with the values the optimiser replaced; one changed by hand since stays.
+pub(crate) fn without_its_changes(dir: &Path, settings: &Value) -> Value {
+    let mut own = settings.clone();
+    if let (Some(before), Some(last)) = (backup_in(dir), read(dir, RESULT)) {
+        for (k, was) in before.as_object().into_iter().flatten() {
+            if own[k] == last["settings"][k] {
+                own[k] = was.clone();
+            }
+        }
+    }
+    own
 }
 
 fn forget_in(dir: &Path) {
