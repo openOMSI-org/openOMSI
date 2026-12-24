@@ -38,14 +38,13 @@ fn vs_main(@builtin(vertex_index) i: u32) -> VsOut {
 }
 
 fn ao_div() -> i32 {
-    return max(2, i32(p.shift.z));
+    return max(1, i32(p.shift.z));
 }
 
 // view-space position of a pixel (reversed Z: the depth is 0 at the far plane)
 fn view_pos(px: vec2<i32>) -> vec3<f32> {
     let size = vec2<i32>(i32(p.params.z), i32(p.params.w));
     let c = clamp(px, vec2<i32>(0), size - vec2<i32>(1));
-    // the depth prepass stays full size
     let d = textureLoad(t_depth, c * ao_div(), 0);
     let ndc = vec2<f32>((f32(c.x) + 0.5) / p.params.z * 2.0 - 1.0, 1.0 - (f32(c.y) + 0.5) / p.params.w * 2.0);
     let h = p.inv_proj * vec4<f32>(ndc, d, 1.0);
