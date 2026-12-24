@@ -4967,3 +4967,7 @@
 "Close openOMSI completely and start it again: it looks there only when it starts.": "Potpuno zatvorite openOMSI i pokrenite ga ponovo: tamo gleda samo pri pokretanju."
 "The Files app cannot be opened on this phone. Choose another way.": "Aplikacija Datoteke ne može da se otvori na ovom telefonu. Izaberite drugi način."
 "Ways to copy OMSI 2 onto this device": "Načini za kopiranje OMSI 2 na ovaj uređaj"
+"Live timetable prediction": "Предвиђање реда вожње уживо"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Предвиђа очекивано време доласка за сва стајалишта сваких 5 s (и при промени руте) на основу тренутне брзине, ограничења брзине, семафора и гужве уместо реда вожње мапе"
+"Bus max speed limit": "Максимална брзина аутобуса"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Максимална брзина коју аутобус може достићи у предвиђању реда вожње уживо (зависи од модела аутобуса и државе); подразумевано 80 km/h"

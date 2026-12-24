@@ -3820,3 +3820,7 @@
 "Close openOMSI completely and start it again: it looks there only when it starts.": "Zárd be teljesen az openOMSI-t, és indítsd újra: csak induláskor néz oda."
 "The Files app cannot be opened on this phone. Choose another way.": "A Fájlok alkalmazás nem nyitható meg ezen a telefonon. Válassz másik módot."
 "Ways to copy OMSI 2 onto this device": "Az OMSI 2 átmásolásának módjai erre az eszközre"
+"Live timetable prediction": "Élő menetrend-előrejelzés"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "A térkép menetrendje helyett az aktuális sebesség, a sebességkorlátozások, a közlekedési lámpák és a torlódások alapján 5 másodpercenként (és újratervezéskor) megjósolja a várható érkezési időket minden megállóhoz"
+"Bus max speed limit": "Busz maximális sebességkorlátja"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "A busz által az élő menetrend-előrejelzésben elérhető legnagyobb sebesség (buszmodelltől és országtól függ); alapértelmezett 80 km/h"

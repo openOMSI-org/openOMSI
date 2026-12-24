@@ -96,6 +96,8 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         .chain(collision_rows(app))
         .chain([
         switch_row(app, "timetable_win", "Timetable window (Insert)", "Displays a list of all stops (only when a tour is active)"),
+        switch_row(app, "live_timetable_prediction", "Live timetable prediction", "Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable"),
+        slider_row(app, "live_prediction_max_speed_kmh", "Bus max speed limit", "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h", &|v| format!("{v:.0} km/h")).filter(|_| s.live_timetable_prediction),
         switch_row(app, "trip_summary", "Trip summary", "At the end of each trip: its stops with the times planned and driven, to copy or to save"),
         switch_row(app, "info_bar", "Information bar (Shift+Y)", "Displays information such as the time, speed, and other details at the top of the screen"),
         switch_row(app, "exact_fare", "Passengers pay the exact fare", "No change is given at the cash desk"),

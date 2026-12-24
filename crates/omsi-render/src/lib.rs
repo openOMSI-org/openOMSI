@@ -171,6 +171,8 @@ pub struct Renderer {
     black_texture: GpuTexture,
     /// A tangent-space normal pointing straight out (the PBR normal map's stand-in).
     flat_normal_texture: GpuTexture,
+    /// Pre-allocated 1x1 grey fallback reused on OOM without making new GPU allocations.
+    stand_in_texture: GpuTexture,
     format: wgpu::TextureFormat,
     ao_sampler: wgpu::Sampler,
     ao_layout: wgpu::BindGroupLayout,

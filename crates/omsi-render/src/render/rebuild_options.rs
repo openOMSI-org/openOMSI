@@ -3,6 +3,54 @@
 use crate::*;
 
 impl Renderer {
+    /// `built` in the place of this renderer, with what goes on from the old one.
+    pub(super) fn take_over(
+        &mut self,
+        scene: &mut Scene,
+        built: Option<Renderer>,
+        upscaler: Option<temporal::Runtime>,
+    ) {
+        let Some(built) = built else {
+            self.temporal_kept = upscaler;
+            return;
+        };
+        let adapter = self.adapter.clone();
+        let nightmap_glow = self.nightmap_glow;
+        let (mesh_pages, frame_generation) = (self.mesh_pages, self.frame_generation.take());
+        let (upscaler_retry, upscaler_retried) = (self.upscaler_retry, self.upscaler_retried);
+        let rejected = self.errors.rejected.get();
+        let pending_oom = self
+            .errors
+            .out_of_memory
+            .load(std::sync::atomic::Ordering::Relaxed);
+        // (the app hands the game's smoke picture over once, at the start)
+        let smoke = self.lights.smoke_bind_group.clone();
+        *self = Renderer {
+            adapter,
+            mesh_pages,
+            temporal_kept: upscaler,
+            frame_generation,
+            nightmap_glow,
+            upscaler_retry,
+            upscaler_retried,
+            ..built
+        };
+        self.lights.smoke_bind_group = smoke;
+        self.errors.rejected.set(rejected);
+        if pending_oom {
+            self.errors
+                .out_of_memory
+                .store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+        scene.dirty = true;
+        scene.model_buf = None;
+        scene.params_buf = None;
+        scene.camera_bind_group = None;
+        scene.shadow_bind_group = None;
+        scene.precip_bind_group = None;
+        self.remake_sky_bind_group(scene);
+    }
+
     pub fn rebuild_with(&mut self, scene: &mut Scene, options: RenderOptions) -> bool {
         // PBR texture residency is fixed when the scene is loaded, not by a live slider.
         let options = RenderOptions {

@@ -3528,3 +3528,7 @@
 "Close openOMSI completely and start it again: it looks there only when it starts.": "Tutup openOMSI sepenuhnya lalu buka lagi: tempat itu hanya diperiksa saat mulai."
 "The Files app cannot be opened on this phone. Choose another way.": "Aplikasi File tidak bisa dibuka di ponsel ini. Pilih cara lain."
 "Ways to copy OMSI 2 onto this device": "Cara menyalin OMSI 2 ke perangkat ini"
+"Live timetable prediction": "Prediksi jadwal langsung"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Memprediksi perkiraan waktu tiba di semua halte setiap 5 dtk (dan saat rute ulang) dari kecepatan saat ini, batas kecepatan jalan, lampu lalu lintas, dan kemacetan sebagai pengganti jadwal peta"
+"Bus max speed limit": "Batas kecepatan maks bus"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Kecepatan maksimum yang dapat dicapai bus dalam prediksi jadwal langsung (tergantung model bus dan negara); bawaan 80 km/jam"

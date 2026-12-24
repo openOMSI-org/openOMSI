@@ -4967,3 +4967,7 @@
 "Close openOMSI completely and start it again: it looks there only when it starts.": "სრულად დახურეთ openOMSI და თავიდან გაუშვით: იქ მხოლოდ გაშვებისას იხედება."
 "The Files app cannot be opened on this phone. Choose another way.": "აპი „ფაილები“ ამ ტელეფონზე ვერ იხსნება. აირჩიეთ სხვა გზა."
 "Ways to copy OMSI 2 onto this device": "OMSI 2-ის ამ მოწყობილობაზე კოპირების გზები"
+"Live timetable prediction": "განრიგის ცოცხალი პროგნოზი"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "რუკის განრიგის ნაცვლად ყოველ 5 წმ-ში (და მარშრუტის შეცვლისას) წინასწარ ითვლის მოსალოდნელ ჩამოსვლის დროს ყველა გაჩერებისთვის მიმდინარე სიჩქარის, სიჩქარის ლიმიტების, შუქნიშნებისა და საცობების მიხედვით"
+"Bus max speed limit": "ავტობუსის მაქსიმალური სიჩქარე"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "მაქსიმალური სიჩქარე, რომლის მიღწევაც ავტობუსს შეუძლია განრიგის ცოცხალ პროგნოზში (დამოკიდებულია მოდელზე და ქვეყანაზე); ნაგულისხმევი 80 კმ/სთ"

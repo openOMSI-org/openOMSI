@@ -4999,3 +4999,7 @@
 "Close openOMSI completely and start it again: it looks there only when it starts.": "完全关闭 openOMSI 后重新启动：它只在启动时检查该位置。"
 "The Files app cannot be opened on this phone. Choose another way.": "无法在这部手机上打开“文件”应用。请选择其他方式。"
 "Ways to copy OMSI 2 onto this device": "将 OMSI 2 复制到此设备的方式"
+"Live timetable prediction": "实时时刻表预测"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "依据当前车速、道路限速、红绿灯和拥堵情况，每 5 秒（以及重新规划路线时）预测所有站点的预计到站时间，而不使用地图自带时刻表"
+"Bus max speed limit": "巴士最高限速"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "实时时刻表预测中巴士可达到的最高车速（取决于车型和国家/地区）；默认 80 km/h"
