@@ -72,6 +72,10 @@ The Drive page has the **Map**, **Bus**, **Duty**, **Time and weather** and **On
 
 On Apple silicon Macs, the Graphics settings offer Apple MetalFX upscaling and MetalFX frame generation. See [Graphics](GRAPHICS.md).
 
+## Achievements
+
+On an iPhone or iPad signed in to Game Center, openOMSI has twelve achievements: kilometres, stops, tickets, hours and levels, a run on time and a smooth run. **Profile → Achievements** shows them. They are brought up to date when the launcher opens and after every drive, and count every run kept on the device, by any of its drivers.
+
 ## Updates
 
 - **iPhone and iPad:** updates come through the store. The app never looks for updates itself.
@@ -103,6 +107,8 @@ On Apple silicon Macs, the Graphics settings offer Apple MetalFX upscaling and M
 - Its texts are translated through the string catalog `apple/Resources/Localizable.xcstrings`.
 - The key bindings page (`apple/Shared/Pages/KeysPage.swift`) edits the same `keyboard.cfg` as the other launchers.
 
+- **Achievements:** `crates/omsi-launcher-core/src/achievements.rs` works out how far each one is from the session files; `apple/iOS/GameCenter.swift` sends that to Game Center. Their ids, points and texts for App Store Connect are in `apple/GameCenter/achievements.json`, and `python3 apple/Tools/achievement-art.py <folder>` draws their pictures. An achievement added in the code has to be entered in App Store Connect too.
+
 ### Building
 
 Needs Xcode 26 (with the iOS platform), Rust and XcodeGen (`brew install xcodegen`).
@@ -120,7 +126,7 @@ The Xcode project builds the Rust library itself before the Swift sources, throu
 
 ### Releasing (one-time setup)
 
-1. **Apple Developer:** create the App ID `io.github.turbo-devv.openomsi` (one for iPhone, iPad and Mac). Give it the capabilities *Increased Memory Limit* and *Extended Virtual Addressing*. For LAN sessions found by broadcast, also *Multicast Networking* (Apple grants it on request).
+1. **Apple Developer:** create the App ID `io.github.turbo-devv.openomsi` (one for iPhone, iPad and Mac). Give it the capabilities *Increased Memory Limit*, *Extended Virtual Addressing* and *Game Center*. For LAN sessions found by broadcast, also *Multicast Networking* (Apple grants it on request).
 2. **App Store Connect:** create the app record (iOS and macOS), and an API key for the CI (**Users and Access → Integrations**, role App Manager).
 3. **GitHub:** add the secrets `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8_BASE64`. They live in the environment `app-store`, which has no reviewers; the reviewers are on `app-store-approval`, asked once per run.
 4. Run the *Apple* workflow (`.github/workflows/apple.yml`, started by hand). `platform` chooses `ios` (the .ipa, the default), `mac` (the Mac App Store package) or `all`, each platform in its own job. `upload` sends the result to App Store Connect. `notarized` also builds the notarised Mac app, kept as a file of the run. Promoting a beta starts it with `all`. When GitHub has no free Mac, `.github/workflows/apple_retry.yml` starts the refused jobs again, without a new approval.

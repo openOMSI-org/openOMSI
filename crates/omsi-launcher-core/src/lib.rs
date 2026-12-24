@@ -9,6 +9,7 @@
 
 #![recursion_limit = "256"]
 
+pub mod achievements;
 pub mod ai_lists;
 pub mod crash;
 pub mod depot;
