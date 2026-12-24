@@ -440,11 +440,10 @@ pub(crate) struct InputState {
     pub(crate) pad_repeat: Vec<String>,
     /// A controller button held for the multiplayer bus radio (`voice_radio`).
     pub(crate) pad_voice_radio: bool,
-    pub(crate) pad_zoom_hold: bool,
-    /// A controller button held for zooming in, out (`view_zoom_in`, `view_zoom_out`).
-    pub(crate) pad_zoom: [bool; 2],
     /// The same for the nearby talk key (`voice_nearby`).
     pub(crate) pad_voice_nearby: bool,
+    /// A controller button held for `view_zoom_in`, `view_zoom_out`, `view_zoom_hold`.
+    pub(crate) pad_zoom: [bool; 3],
     /// The arrow keys turned the head (a glance that comes back when they are let go).
     pub(crate) arrow_glance: bool,
     /// Head tracking (Settings → head tracking), started with the first frame that wants it.

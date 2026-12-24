@@ -364,7 +364,7 @@ fn game_key_held(cx: &ViewKeysCx, action: &str, pressed: &[i32], chord: i32) -> 
 }
 
 fn zoom_hold_keys(cx: &mut ViewKeysCx, pressed: &[i32], chord: i32, dt: f32) {
-    let held = cx.input.pad_zoom_hold || game_key_held(cx, "view_zoom_hold", pressed, chord);
+    let held = cx.input.pad_zoom[2] || game_key_held(cx, "view_zoom_hold", pressed, chord);
     cx.view.cam.zoom_hold.step(
         held,
         cx.common.settings.zoom_hold_amount,
@@ -896,10 +896,10 @@ mod tests {
         app.player = Some(crate::spawn::test_player(vehicle, vec![]));
         app.view = "outside".into();
         let orbit = app.cam.orbit;
-        app.input.pad_zoom = [true, false];
+        app.input.pad_zoom = [true, false, false];
         frames(&mut app, 2);
         assert!(app.cam.orbit < orbit);
-        app.input.pad_zoom = [false; 2];
+        app.input.pad_zoom = [false; 3];
         let orbit = app.cam.orbit;
         app.view = "driver".into();
         app.input.game_keys = vec![kb("view_look_right", 44, 0)];
@@ -918,11 +918,11 @@ mod tests {
     fn letting_go_after_a_switch_to_the_free_view_ends_the_zoom() {
         let mut app = app();
         app.view = "driver".into();
-        app.input.pad_zoom_hold = true;
+        app.input.pad_zoom[2] = true;
         frames(&mut app, 40);
         assert_eq!(app.cam.zoom_hold.factor, 0.5);
         app.view = "free".into();
-        app.input.pad_zoom_hold = false;
+        app.input.pad_zoom[2] = false;
         frames(&mut app, 40);
         assert_eq!(app.cam.zoom_hold.factor, 1.0);
     }
@@ -932,15 +932,15 @@ mod tests {
         let mut app = app();
         app.settings.zoom_hold_latch = true;
         app.view = "driver".into();
-        app.input.pad_zoom_hold = true;
+        app.input.pad_zoom[2] = true;
         frames(&mut app, 1);
-        app.input.pad_zoom_hold = false;
+        app.input.pad_zoom[2] = false;
         frames(&mut app, 40);
         assert_eq!(app.cam.zoom_hold.factor, 0.5);
         app.view = "free".into();
-        app.input.pad_zoom_hold = true;
+        app.input.pad_zoom[2] = true;
         frames(&mut app, 1);
-        app.input.pad_zoom_hold = false;
+        app.input.pad_zoom[2] = false;
         frames(&mut app, 40);
         assert_eq!(app.cam.zoom_hold.factor, 1.0);
     }

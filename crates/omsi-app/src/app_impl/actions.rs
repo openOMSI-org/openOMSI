@@ -439,47 +439,7 @@ impl App {
             }
             "change_switch" => self.change_switch(),
             "view_interiorcam_plus" | "view_interiorcam_minus" => {
-                let Some(p) = self.player.as_mut() else {
-                    return true;
-                };
-                if self.view == "outside" {
-                    let back = name == "view_interiorcam_minus";
-                    if let Some(msg) = crate::on_foot::change_driving_end(p, back) {
-                        self.service_msg = Some((msg, 2.5));
-                        self.sync_view_look();
-                    }
-                    return true;
-                }
-                // (the interior cameras only cycle in the interior: from outside the keys
-                // would change an invisible camera)
-                if !matches!(self.view.as_str(), "driver" | "pax") {
-                    return true;
-                }
-                let (count, pax) = if self.view == "pax" {
-                    (p.pax_camera_count(), true)
-                } else {
-                    (p.driver_camera_count(), false)
-                };
-                if count > 1 {
-                    let c = if pax {
-                        &mut p.cam_choice.1
-                    } else {
-                        &mut p.cam_choice.0
-                    };
-                    *c = if name == "view_interiorcam_minus" {
-                        (*c + count - 1) % count
-                    } else {
-                        (*c + 1) % count
-                    };
-                    let n = *c + 1;
-                    // (the camera left keeps its look, the one taken finds its own again)
-                    self.sync_view_look();
-                    let message = format!(
-                        "{} camera {n} of {count}",
-                        if pax { "Passenger" } else { "Driver" }
-                    );
-                    self.service_msg = Some((omsi_ui::tr(&message).into_owned(), 2.0));
-                }
+                self.step_interior_camera(name == "view_interiorcam_minus")
             }
             // OMSI's quick menu from a key that is no Shift, Ctrl or Alt (a tap of one of
             // those is `alt_tap`'s, #2392)
@@ -550,6 +510,50 @@ impl App {
             _ => return false,
         }
         true
+    }
+
+    /// The next interior camera, or the previous one (`back`); outside, the driving end.
+    fn step_interior_camera(&mut self, back: bool) {
+        let Some(p) = self.player.as_mut() else {
+            return;
+        };
+        if self.view == "outside" {
+            if let Some(msg) = crate::on_foot::change_driving_end(p, back) {
+                self.service_msg = Some((msg, 2.5));
+                self.sync_view_look();
+            }
+            return;
+        }
+        // (the interior cameras only cycle in the interior: from outside the keys
+        // would change an invisible camera)
+        if !matches!(self.view.as_str(), "driver" | "pax") {
+            return;
+        }
+        let (count, pax) = if self.view == "pax" {
+            (p.pax_camera_count(), true)
+        } else {
+            (p.driver_camera_count(), false)
+        };
+        if count > 1 {
+            let c = if pax {
+                &mut p.cam_choice.1
+            } else {
+                &mut p.cam_choice.0
+            };
+            *c = if back {
+                (*c + count - 1) % count
+            } else {
+                (*c + 1) % count
+            };
+            let n = *c + 1;
+            // (the camera left keeps its look, the one taken finds its own again)
+            self.sync_view_look();
+            let message = format!(
+                "{} camera {n} of {count}",
+                if pax { "Passenger" } else { "Driver" }
+            );
+            self.service_msg = Some((omsi_ui::tr(&message).into_owned(), 2.0));
+        }
     }
 
     /// A plugin or VR binding has no held state: tap the flash unless a key already
