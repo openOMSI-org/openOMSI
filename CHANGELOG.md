@@ -350,6 +350,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Old maps' timetables keep all their stops**: the stops of OMSI 1's trip files have two lines
   instead of eight, and each one swallowed the next ones and the trip's time profiles
   ([#1595](https://github.com/openOMSI-org/openOMSI/issues/1595)).
+- **Plugins: `red_light` is heard only when the bus drove past the red light**, not when the light
+  was merely lost from sight, at a fork or as the bus swung out
+  ([#5182](https://github.com/openOMSI-org/openOMSI/issues/5182)).
 - **The OMSI 2 folder chosen in setup.exe counts when its path has accents or Cyrillic letters**;
   a folder noted by an older installer is read too.
 - **Updates**: releases from 0.3.60 on are checked against their signed list also when going back.
