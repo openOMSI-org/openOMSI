@@ -372,6 +372,18 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   ([#5076](https://github.com/openOMSI-org/openOMSI/issues/5076)).
 - **The launcher has the *Driver's body in the cab view* switch**, beside the one for the hands
   ([#4922](https://github.com/openOMSI-org/openOMSI/issues/4922)).
+- **Old maps' timetables keep all their stops**: the stops of OMSI 1's trip files have two lines
+  instead of eight, and each one swallowed the next ones and the trip's time profiles
+  ([#1595](https://github.com/openOMSI-org/openOMSI/issues/1595)).
+- **Plugins: `red_light` is heard only when the bus drove past the red light**, not when the light
+  was merely lost from sight, at a fork or as the bus swung out
+  ([#5182](https://github.com/openOMSI-org/openOMSI/issues/5182)).
+- **Launcher: a repaint whose .cti file was edited is read again**: the list of repaints stayed as
+  it was until a file was added to the folder or taken from it
+  ([#4107](https://github.com/openOMSI-org/openOMSI/issues/4107)).
+- **City map: crossings no longer have holes** where the names of their textures say nothing the
+  game knows: road where a car lane runs over them, else green or paved by their colour
+  ([#3909](https://github.com/openOMSI-org/openOMSI/issues/3909)).
 - **The OMSI 2 folder chosen in setup.exe counts when its path has accents or Cyrillic letters**;
   a folder noted by an older installer is read too.
 - **Updates**: releases from 0.3.60 on are checked against their signed list also when going back.
