@@ -209,13 +209,12 @@ fn ao_traced_at(frag: vec2<f32>, world: vec3<f32>, traced: vec4<f32>) -> f32 {
 }
 
 // Combined 2-tap AO + bounced light lookup for Vulkan/Metal: reuses the exact two reads
-// of `ao_upsampled` instead of a second mat4 multiply and four extra `textureLoad`s.
-fn ao_and_bounce_at(frag: vec2<f32>, world: vec3<f32>, traced: vec4<f32>) -> vec4<f32> {
+// of `ao_upsampled` and takes precomputed view-space depth `z = 1.0 / clip.w` directly.
+fn ao_and_bounce_at_z(frag: vec2<f32>, z: f32, traced: vec4<f32>) -> vec4<f32> {
     if (camera.clouds.w > 1.5) {
         return vec4<f32>(select(traced.x, 1.0, traced.w < 0.5), 0.0, 0.0, 0.0);
     }
     let size = vec2<f32>(textureDimensions(t_ao));
-    let z = (camera.view_proj * vec4<f32>(world, 1.0)).w;
     let tol = 0.04 + 0.015 * z;
     let at = frag / ao_divisor();
     let mean = textureSampleLevel(t_ao, s_ao, at / size, 0.0).rg;
@@ -232,6 +231,11 @@ fn ao_and_bounce_at(frag: vec2<f32>, world: vec3<f32>, traced: vec4<f32>) -> vec
         b = bounce_unpack(own);
     }
     return vec4<f32>(ao, b);
+}
+
+fn ao_and_bounce_at(frag: vec2<f32>, world: vec3<f32>, traced: vec4<f32>) -> vec4<f32> {
+    let z = (camera.view_proj * vec4<f32>(world, 1.0)).w;
+    return ao_and_bounce_at_z(frag, z, traced);
 }
 
 fn bounce_at(frag: vec2<f32>, world: vec3<f32>) -> vec3<f32> {
@@ -260,6 +264,14 @@ fn bounce_at(frag: vec2<f32>, world: vec3<f32>) -> vec3<f32> {
     return bounce_unpack(best);
 }
 
+fn ao_at_z(frag: vec2<f32>, world: vec3<f32>, z: f32) -> f32 {
+    if (camera.clouds.w > 1.5) {
+        let t = rt_lookup(frag, world);
+        return select(t.x, 1.0, t.w < 0.5);
+    }
+    return ao_upsampled_z(frag, z);
+}
+
 fn ao_at(frag: vec2<f32>, world: vec3<f32>) -> f32 {
     if (camera.clouds.w > 1.5) {
         let t = rt_lookup(frag, world);
@@ -268,9 +280,8 @@ fn ao_at(frag: vec2<f32>, world: vec3<f32>) -> f32 {
     return ao_upsampled(frag, world);
 }
 
-fn ao_upsampled(frag: vec2<f32>, world: vec3<f32>) -> f32 {
+fn ao_upsampled_z(frag: vec2<f32>, z: f32) -> f32 {
     let size = vec2<f32>(textureDimensions(t_ao));
-    let z = (camera.view_proj * vec4<f32>(world, 1.0)).w;
     let tol = 0.04 + 0.015 * z;
     let at = frag / ao_divisor();
     // (two reads: four cost Apple's chips more than making the occlusion)
@@ -284,6 +295,10 @@ fn ao_upsampled(frag: vec2<f32>, world: vec3<f32>) -> f32 {
     var ao = select(1.0, clamp(own.r + (mean.r - own.r) * k, 0.0, 1.0), across);
     ao = select(ao, own.r, abs(own.g - z) < tol * 1.5);
     return select(ao, mean.r, abs(mean.g - z) < tol * 0.5);
+}
+
+fn ao_upsampled(frag: vec2<f32>, world: vec3<f32>) -> f32 {
+    return ao_upsampled_z(frag, (camera.view_proj * vec4<f32>(world, 1.0)).w);
 }
 // the tile light maps (`.map.LM.bmp`) of the 5x5 tiles around the camera, north up, and where
 // they lie: x, y the south-west corner (render-origin relative), z the side, w 1 when set

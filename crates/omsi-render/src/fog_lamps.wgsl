@@ -83,14 +83,11 @@ fn pixel_ray(at: vec2<f32>) -> vec4<f32> {
     let d = textureLoad(t_depth, px, 0);
     let ndc = vec2<f32>(at.x / fp.size.x * 2.0 - 1.0, 1.0 - at.y / fp.size.y * 2.0);
     let c = camera.cam_pos.xyz;
-    let mid = fp.inv_view_proj * vec4<f32>(ndc, 0.5, 1.0);
-    let dir = normalize(mid.xyz / mid.w - c);
-    var len = 3000.0;
-    if (d > 0.0) {
-        let h = fp.inv_view_proj * vec4<f32>(ndc, d, 1.0);
-        len = distance(h.xyz / h.w, c);
-    }
-    return vec4<f32>(dir, len);
+    let h = fp.inv_view_proj * vec4<f32>(ndc, select(0.5, d, d > 0.0), 1.0);
+    let delta = h.xyz / h.w - c;
+    let dist = length(delta);
+    let dir = delta / max(dist, 1e-6);
+    return vec4<f32>(dir, select(3000.0, dist, d > 0.0));
 }
 
 // The sun's shadow maps (shader.wgsl's bindings and constants).

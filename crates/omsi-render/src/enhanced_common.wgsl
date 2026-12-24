@@ -210,7 +210,7 @@ fn air_of(dir: vec3<f32>, dist: f32, h0: f32, h1: f32, clear: f32) -> vec4<f32> 
     // already holds the glow round the sun); a weather fog glows with the light around it
     // and brighter towards the sun
     var horizon = vec3<f32>(0.0);
-    if (tau_air > 1e-7) {
+    if (tau_air > 1e-7 && (1.0 - t) * (tau_air / tau) * enh.ground.w * enh.exposure.x > 1e-4) {
         horizon = sky_table(normalize(vec3<f32>(dir.x, dir.y, max(dir.z, 0.0) * 0.3 + 0.03)));
     }
     var fog_in = enh.fog_color.rgb;
