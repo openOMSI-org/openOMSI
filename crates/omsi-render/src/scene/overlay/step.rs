@@ -11,8 +11,9 @@ impl ObjectRun {
     /// leaning sides of a bus (#5078). Give it a step only if every one of its planes lies on
     /// an earlier surface of the object or just off it (a text a fraction of a millimetre in
     /// front of its panel takes the panel's step as well when it has one plane), so that no
-    /// part of it is lifted off a place of its own. Slots that may have discarded planes are
-    /// ineligible.
+    /// plane of it is lifted off a place of its own, and none that lies behind a surface comes
+    /// through it. A plane may stick out past the surface it lies on, as those texts do.
+    /// Slots that may have discarded planes are ineligible.
     pub(super) fn lies_on_earlier_everywhere(
         &self,
         flats: &[&Flat],
@@ -34,8 +35,10 @@ impl ObjectRun {
             .flatten()
             .any(|&i| {
                 let base = &self.flats[i].0;
-                (lies_on(flat, base) || near_gap_side(flat, base).is_some())
-                    && projected_overlap(base, flat, CENTRE_GAP)
+                // (the base is on the positive side of the surface: that is its back, as a
+                // model's front faces are wound clockwise)
+                let in_front = near_gap_side(flat, base).is_some_and(|(_, behind)| behind);
+                (lies_on(flat, base) || in_front) && projected_overlap(base, flat, CENTRE_GAP)
             })
     }
 
@@ -120,10 +123,10 @@ mod tests {
     }
 
     /// A quad on the side wall at `x`, leaning by `lean` metres a metre, `grown` metres larger
-    /// than the display panel all round; appended to `mesh` as slot 0.
+    /// than the display panel all round, its front to the outside; appended to `mesh` as slot 0.
     fn wall_quad(mesh: &mut MeshData, x: f32, lean: f32, grown: f32, cut_other_way: bool) {
         let first = mesh.positions.len() as u32;
-        let (y, z) = (0.8 + grown, 0.15 + grown);
+        let (y, z) = (-(0.8 + grown) * x.signum(), 0.15 + grown);
         for (y, z) in [(-y, -z), (y, -z), (y, z), (-y, z)] {
             mesh.positions.push(Vec3::new(x + lean * z, y, 2.5 + z));
         }
@@ -159,6 +162,8 @@ mod tests {
             (1.27, AlphaMode::Opaque, 0),
             // (its right half stands 0.2 mm in front of the panel)
             (1.2702, AlphaMode::Blend, 2),
+            // (its right half lies 0.2 mm behind the panel, which hides it)
+            (1.2698, AlphaMode::Blend, 0),
             // (its right half stands a centimetre off the wall: on nothing)
             (1.28, AlphaMode::Blend, 0),
         ] {
