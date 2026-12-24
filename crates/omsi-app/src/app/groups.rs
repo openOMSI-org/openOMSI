@@ -716,8 +716,7 @@ pub(crate) struct SessionState {
     pub(crate) safe_age: f32,
     /// A time of day the bus's script wrote (`(S.S.Time)`), for the clock at the next frame.
     pub(crate) pending_time: Option<f64>,
-    /// The play time (`clock.run_time`) the last situation was saved at.
-    pub(crate) autosave_t: f64,
+    pub(crate) autosave: crate::app_impl::saves::Autosave,
     /// The fuel pump or the bus wash running (`run_service`).
     pub(crate) pumping: Option<Pumping>,
     /// The driver's personnel file and this session's statistics.

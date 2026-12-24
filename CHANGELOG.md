@@ -27,6 +27,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Buildings are matt** (Enhanced): walls and other scenery no longer shine like satin paint because
   of their 3D exporter's default highlight. Scenery with an environment map or PBR maps keeps its
   reflections.
+- **Autosave: choose how often, or turn it off**: *Gameplay → Simulation → Autosave* saves the
+  drive every minute, every 3, 5 (as before) or 10 minutes, or when the bus stops. *Off* saves only
+  when you leave the game. If you turned the autosave off in OMSI 2, it starts off here too.
 - **Trees in sunlight** (Enhanced): a crown no longer has black wedges with straight edges where
   one of its pictures shaded the next, and its far side keeps the light its leaves let through.
 - **Dry roads and pavements are matt** (Enhanced): a low sun in front of the bus no longer turns them
@@ -214,6 +217,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   (for up to 20 seconds while you stand).
 - **Mac App Store: a drive starts.** The game was closed by macOS the moment the launcher started
   it. iPhone, iPad and the Mac download were not affected.
+- **The last drive is kept when the game's folder takes no file** (Program Files, for example): it
+  is saved in the settings folder instead, like the other saves, and the launcher finds it there.
 - **The police come when you call them on more buses and maps**: on buses whose scripts have no
   hazard switch of the stock name (the Citaro C2 among them) the call was refused with the hazard
   lights on, and on maps whose streets are laid as invisible lanes (St-Servan) no police car was

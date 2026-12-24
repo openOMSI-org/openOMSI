@@ -600,6 +600,7 @@ OMSI's own options.
 | Setting | What it does | Default |
 | --- | --- | --- |
 | Maintenance (`maintenance`) | Infinite (no wear), Very bad, Bad, Normal, Good | Infinite |
+| Autosave (`autosave`) | Off, every minute, every 3, 5 or 10 minutes, or when the bus stops (at most once a minute); leaving the game always saves; not in multiplayer | every 5 minutes |
 | Collisions with vehicles (`collision_vehicles`) | impacts deform the struck AI vehicle where its model allows | on |
 | Collisions with objects (`collision_objects`) | walls, poles, bridges; off is OMSI's `no_collision` | on |
 | Collisions with people (`collision_pedestrians`) | | on |
@@ -614,7 +615,8 @@ OMSI's own options.
 | Sync the weather with METAR (`metar_sync`) | locks the weather; see [Weather and seasons](WEATHER.md) | off |
 | Time speed (`time_speed`) | Real time, x2 to x30; not in multiplayer | Real time |
 
-`collision_objects` is taken from OMSI's own options when openOMSI starts the first time.
+`collision_objects` and `autosave` (OMSI's `noAutoSave`) are taken from OMSI's own options when
+openOMSI starts the first time.
 
 ## General settings
 
