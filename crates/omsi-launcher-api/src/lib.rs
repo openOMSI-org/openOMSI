@@ -132,6 +132,10 @@ fn translations(lang: String) -> Answer {
     to_json(&*crate::i18n::table(&lang))
 }
 
+/// One read, change and save of the launcher's configuration at a time: the folder and the
+/// profile chosen together would lose one of them.
+pub(crate) static CONFIG_WRITE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// The OMSI 2 folder and the game program (Setup).
 fn config_save(root: String, game: String) -> Answer {
     let chosen = root.trim().to_string();
@@ -141,6 +145,7 @@ fn config_save(root: String, game: String) -> Answer {
             return Ok(json!({ "saved": false, "chosen": chosen, "missing": missing }));
         }
     }
+    let _one = CONFIG_WRITE.lock().unwrap_or_else(|e| e.into_inner());
     let mut c = core::load_config();
     c.root = chosen.clone();
     c.game = game.trim().to_string();
@@ -319,6 +324,7 @@ fn profile(name: String) -> Answer {
 }
 
 fn profile_create(name: String, sex: String) -> Answer {
+    let _one = CONFIG_WRITE.lock().unwrap_or_else(|e| e.into_inner());
     to_json(core::create_profile(&name, &sex).map_err(err)?)
 }
 
@@ -329,6 +335,7 @@ fn profile_delete(name: String) -> Answer {
 
 /// The driver the next duty is driven by.
 fn profile_select(name: String) -> Answer {
+    let _one = CONFIG_WRITE.lock().unwrap_or_else(|e| e.into_inner());
     let mut c = core::load_config();
     c.profile = name;
     core::save_config(&c).map_err(err)?;
