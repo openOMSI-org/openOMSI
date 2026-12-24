@@ -39,8 +39,10 @@ impl Renderer {
             m[0],
         );
         m[3] = brighten;
-        let grade =
-            crate::lighting::color_grade(lighting).uniform(crate::lighting::tone_curve_choice());
+        let mut grade = crate::lighting::color_grade(lighting)
+            .uniform(crate::lighting::tone_curve_choice(lighting.tone_mapping));
+        grade[0][3] *= lighting.colour_saturation.clamp(0.0, 2.0);
+        grade[2][3] = crate::lighting::grade_strength(lighting);
         let pu = PostUniform {
             // the metering may take a little off a bright picture and add a little to a
             // dark one: a night stays a night, snow stays white
@@ -78,10 +80,11 @@ impl Renderer {
             // curve's contrast (post.wgsl `natural_tone`)
             d: {
                 let contrast = tone_contrast(self.tone.exposure.unwrap_or(0.0));
+                let adjustment = lighting.colour_contrast.clamp(0.5, 1.5);
                 if rt_frame && !f.env.no_rt_grade {
-                    [1.0, 0.08, 0.0, contrast]
+                    [1.0, 0.08, 0.0, contrast.max(1.0) * adjustment]
                 } else {
-                    [0.0, 0.0, 0.0, contrast]
+                    [0.0, 0.0, 0.0, contrast * adjustment]
                 }
             },
             // y: the nightmap glow is only on the window's own view. A mirror, an off-screen

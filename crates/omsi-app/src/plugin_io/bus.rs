@@ -56,7 +56,7 @@ pub(crate) fn door_key(app: &mut App, n: usize) -> bool {
     let Some(p) = app.player.as_mut() else {
         return false;
     };
-    if n > crate::player::door_keys(&p.vehicle.ty).len() {
+    if n > p.door_groups.len() {
         return false;
     }
     let fired = p.door_key(n);

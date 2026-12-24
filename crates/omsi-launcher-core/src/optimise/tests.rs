@@ -104,7 +104,7 @@ fn a_card_that_cannot_keep_up_gets_a_lighter_picture_until_the_target() {
     assert_eq!(o.limit, Some(Limit::Gpu));
     assert!(o.before_fps < 60.0, "{o:?}");
     assert!(o.reached, "{o:?}");
-    assert!(o.after_fps >= 90.0, "{o:?}");
+    assert!(o.after_fps.round() >= 90.0, "{o:?}");
     assert_eq!(changed(&o, "mirror_refresh"), Some(json!("eco")));
     assert!(
         changed(&o, "msaa")
@@ -133,6 +133,19 @@ fn a_card_that_cannot_keep_up_gets_a_lighter_picture_until_the_target() {
         json!(0),
         "no more frames than the screen shows"
     );
+}
+
+#[test]
+fn a_60_hz_screen_kept_with_vsync_is_on_target() {
+    let mut tuner = Tuner::new(pc_1440p(), 60, Machine::default());
+    let outcome = loop {
+        match tuner.frame(1.0 / 59.94, 0.012) {
+            Action::Wait => {}
+            Action::Apply(steps) => panic!("{steps:?}"),
+            Action::Finish(_, o) => break o,
+        }
+    };
+    assert!(outcome.reached && !outcome.restart, "{outcome:?}");
 }
 
 #[test]

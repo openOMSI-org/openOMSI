@@ -169,6 +169,12 @@ forbid omsi-photo omsi-ui
 forbid omsi-photo omsi-net
 forbid omsi-photo omsi-launcher-*
 
+# Measuring the computer needs a graphics device and nothing of the game.
+forbid omsi-probe omsi-*
+allow omsi-probe omsi-cfg
+allow omsi-probe omsi-platform
+allow omsi-probe omsi-render
+
 # The interface's machine translation knows omsi-ui's fallback hook and nothing of the game.
 forbid omsi-mt omsi-sim
 forbid omsi-mt omsi-render

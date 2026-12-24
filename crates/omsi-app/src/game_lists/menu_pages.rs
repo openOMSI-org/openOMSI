@@ -129,6 +129,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
     let mut graphics: Vec<(String, String)> = vec![
         pick("graphics", "Graphics", later),
         preset_row(&file, "Quality preset", "Sets the graphics mode and most of the options at once, from Low (Vanilla) to Ultra (Enhanced with everything on)"),
+        omsi_launcher_lib::auto_setup::computer().is_some().then(|| opens("Set up my game", "Every graphics setting chosen for this device: beautiful, smooth, or a bit of both", "autosetup")),
         app.can_optimise().then(|| button("Optimise for my PC", "Start", "Measures while you drive and adjusts the graphics for a smooth frame rate; your settings are saved first", "optimise")),
         omsi_launcher_lib::optimise::backup().is_some().then(|| button("Restore my previous settings", "Restore", "The graphics settings as they were before the last optimisation", "optimise_restore")),
         pick("msaa", "Anti-aliasing", later).filter(|_| s.temporal_upscaling().is_none()), // (DLSS, FSR 3 and MetalFX take the place of both)
@@ -190,10 +191,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
             "Three physical screen projections; OpenXR takes priority",
         ),
     ];
-    // (the rig's own settings only while it is on)
-    if app.settings.triple.enabled {
-        display.extend(triple_rows(app));
-    }
+    extend_display_controls(app, shown("colour_grade"), &mut display);
     let display: Vec<(String, String)> = display.into_iter().chain([
         switch_row(app, "vsync", "V-sync", "Waits for the screen's refresh"),
         pick("max_fps", "Frame limit", "Frames a second at most"),
@@ -426,6 +424,59 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
     pages
 }
 
+fn extend_display_controls(app: &App, enhanced: bool, display: &mut Vec<Option<(String, String)>>) {
+    if app.settings.triple.enabled {
+        display.extend(triple_rows(app));
+    }
+    display.extend(display_colour_rows(app, enhanced));
+}
+
+/// The post-processing controls are only relevant to the Enhanced renderer.
+fn display_colour_rows(app: &App, enhanced: bool) -> Vec<Option<(String, String)>> {
+    if !enhanced {
+        return Vec::new();
+    }
+    let pct = |v: f32| format!("{:.0} %", v * 100.0);
+    vec![
+        slider_row(
+            app,
+            "colour_grade",
+            "Colour grading",
+            "Enhanced: strength of the automatic colour filter; 0% turns it off",
+            &pct,
+        ),
+        slider_row(
+            app,
+            "colour_saturation",
+            "Colour saturation",
+            "Enhanced: colour intensity; 100% keeps the original saturation",
+            &pct,
+        ),
+        slider_row(
+            app,
+            "colour_contrast",
+            "Colour contrast",
+            "Enhanced: tone curve contrast; 100% keeps the original contrast",
+            &pct,
+        ),
+        slider_row(
+            app,
+            "tone_mapping",
+            "Tone mapping",
+            "Enhanced: choose the curve used to display bright light",
+            &|v| {
+                omsi_ui::tr(match v.round() as i32 {
+                    1 => "Natural",
+                    2 => "AgX",
+                    3 => "PBR Neutral",
+                    _ => "Default",
+                })
+                .into_owned()
+            },
+        ),
+    ]
+}
+
 /// Splice the upscaler and motion-blur rows in. (Edits confirm via the Resume popup.)
 fn add_graphics_action_rows(
     app: &App,
@@ -533,7 +584,7 @@ fn shown_in_mode(mode: &str, key: &str) -> bool {
         "reflections" => mode != "enhanced_plus",
         // (the road dirt is laid in every picture, Vanilla's too)
         "night_brightness" | "led_glow" | "led_mips" | "mirror_quality" | "cloud_quality"
-        | "ground_bump" | "nightmap_glow" => {
+        | "ground_bump" | "nightmap_glow" | "colour_grade" => {
             matches!(mode, "enhanced" | "enhanced_plus")
         }
         // (the ray-traced picture has its own occlusion)

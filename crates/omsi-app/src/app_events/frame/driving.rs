@@ -337,6 +337,7 @@ pub(super) fn player_to_scene(cx: PlayerToSceneCx, dt: f32) {
         scene,
         &mut p.vehicle,
         &mut p.render,
+        &mut p.trailer_renders,
         crate::scene::DAMAGE_BUDGET,
     );
     // from the driver's seat the figure stays in the mirrors

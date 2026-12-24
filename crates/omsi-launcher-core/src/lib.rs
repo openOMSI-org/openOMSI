@@ -19,6 +19,7 @@ mod graphics_profile_transfer;
 #[cfg(test)]
 mod graphics_profile_transfer_tests;
 pub use game_setting_options::game_setting_options;
+pub mod auto_setup;
 mod graphics_profiles;
 mod hof_sync;
 pub mod i18n;

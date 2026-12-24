@@ -574,7 +574,7 @@ impl App {
                 .map(Btn::DirectDoor)
                 .collect()
         } else {
-            (1..=crate::player::door_keys(&p.vehicle.ty).len().clamp(1, 4))
+            (1..=p.door_groups.len().clamp(1, 4))
                 .map(Btn::Door)
                 .collect()
         };
