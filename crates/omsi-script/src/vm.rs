@@ -15,6 +15,8 @@ pub struct Stacks {
     top: usize,
     pub reg: [f32; 10],
     pub sst: [String; 8],
+    /// Reusable scratch buffer for in-place string ops (`$*`, `$SetLength*`, `$IntToStrEnh`, etc.).
+    scratch: String,
 }
 
 impl Default for Stacks {
@@ -24,6 +26,7 @@ impl Default for Stacks {
             top: 0,
             reg: [0.0; 10],
             sst: Default::default(),
+            scratch: String::new(),
         }
     }
 }
@@ -42,6 +45,22 @@ impl Stacks {
         let top = self.top & 7;
         self.top = (top + 1) & 7;
         std::mem::take(&mut self.ring[top])
+    }
+    /// Unary op in place on the ring top (identical to `let a = pop(); push(f(a))`).
+    #[inline(always)]
+    fn map_top(&mut self, f: impl FnOnce(f32) -> f32) {
+        let slot = &mut self.ring[self.top & 7];
+        *slot = f(*slot);
+    }
+    /// Binary op in place on the ring top two slots (identical to `let a = pop(); let b = pop(); push(f(b, a))`).
+    #[inline(always)]
+    fn fold_top(&mut self, f: impl FnOnce(f32, f32) -> f32) {
+        let top = self.top & 7;
+        let a = std::mem::take(&mut self.ring[top]);
+        let next = (top + 1) & 7;
+        self.top = next;
+        let slot = &mut self.ring[next];
+        *slot = f(*slot, a);
     }
     /// The eight slots, from the top down.
     pub fn floats(&self) -> [f32; 8] {
@@ -85,6 +104,7 @@ impl Stacks {
         for s in &mut self.sst {
             s.clear();
         }
+        self.scratch.clear();
     }
 
     #[inline]
@@ -261,30 +281,30 @@ impl Vm {
     }
 
     /// Run the `{init}` block (a set has one: its first, see `Program::init`).
-    pub fn run_init(&mut self, p: &Program, state: &mut State, host: &mut dyn Host) {
+    pub fn run_init<H: Host + ?Sized>(&mut self, p: &Program, state: &mut State, host: &mut H) {
         for &b in &p.init {
             self.run_top(p, b, state, host);
         }
     }
 
     /// Run the `{frame}` block on one budget (`MAX_OPS`): a vehicle's frame.
-    pub fn run_frame(&mut self, p: &Program, state: &mut State, host: &mut dyn Host) {
+    pub fn run_frame<H: Host + ?Sized>(&mut self, p: &Program, state: &mut State, host: &mut H) {
         self.run_frame_blocks(p, &p.frame, state, host);
     }
 
     /// Run the `{frame_ai}` block (falls back to nothing when absent), on one budget too.
-    pub fn run_frame_ai(&mut self, p: &Program, state: &mut State, host: &mut dyn Host) {
+    pub fn run_frame_ai<H: Host + ?Sized>(&mut self, p: &Program, state: &mut State, host: &mut H) {
         self.run_frame_blocks(p, &p.frame_ai, state, host);
     }
 
     /// `blocks` run one after the other on empty stacks, sharing one budget: with a budget
     /// for each block, a script made of many blocks would stall the game as many times over.
-    fn run_frame_blocks(
+    fn run_frame_blocks<H: Host + ?Sized>(
         &mut self,
         p: &Program,
         blocks: &[BlockId],
         state: &mut State,
-        host: &mut dyn Host,
+        host: &mut H,
     ) {
         self.budget = MAX_OPS;
         for &b in blocks {
@@ -294,12 +314,12 @@ impl Vm {
     }
 
     /// Fire a `{trigger:name}` block. Returns false when the trigger does not exist.
-    pub fn run_trigger(
+    pub fn run_trigger<H: Host + ?Sized>(
         &mut self,
         p: &Program,
         name: &str,
         state: &mut State,
-        host: &mut dyn Host,
+        host: &mut H,
     ) -> bool {
         match p.trigger(name) {
             Some(b) => {
@@ -308,7 +328,9 @@ impl Vm {
                 // the stack also lets release blocks such as `kw_m_enginestart_off` store
                 // the released state in their anti-repeat variable.
                 self.stacks.clear();
-                let value = if name.to_ascii_lowercase().ends_with("_off") {
+                let value = if name.len() >= 4
+                    && name.as_bytes()[name.len() - 4..].eq_ignore_ascii_case(b"_off")
+                {
                     0.0
                 } else {
                     1.0
@@ -326,18 +348,24 @@ impl Vm {
     /// display builds its text with `$+` onto whatever lies below on the string stack and
     /// leaves the result there: kept from frame to frame, every frame's text was appended to
     /// the last one's.
-    fn run_top(&mut self, p: &Program, block: BlockId, state: &mut State, host: &mut dyn Host) {
+    fn run_top<H: Host + ?Sized>(
+        &mut self,
+        p: &Program,
+        block: BlockId,
+        state: &mut State,
+        host: &mut H,
+    ) {
         self.stacks.clear();
         self.budget = MAX_INIT_OPS;
         self.run_block(p, block, state, host);
     }
 
-    pub fn run_block(
+    pub fn run_block<H: Host + ?Sized>(
         &mut self,
         p: &Program,
         block: BlockId,
         state: &mut State,
-        host: &mut dyn Host,
+        host: &mut H,
     ) {
         if self.depth >= MAX_DEPTH {
             log::warn!(
@@ -347,62 +375,88 @@ impl Vm {
             return;
         }
         self.depth += 1;
+        let check_nan = debug_nan();
+        let mut frames = [(0 as BlockId, 0usize); MAX_DEPTH as usize];
+        let mut sp = 0usize;
         let mut block = block;
         let mut ops = &p.blocks[block as usize].ops;
         let mut pc = 0usize;
-        while pc < ops.len() {
-            if self.budget == 0 {
-                if !self.starved {
-                    self.starved = true;
-                    log::warn!(
-                        "script: {} ran out of its instructions for one run and was cut short",
-                        p.blocks[block as usize].name
-                    );
+        loop {
+            while pc < ops.len() {
+                if self.budget == 0 {
+                    if !self.starved {
+                        self.starved = true;
+                        log::warn!(
+                            "script: {} ran out of its instructions for one run and was cut short",
+                            p.blocks[block as usize].name
+                        );
+                    }
+                    self.depth -= 1;
+                    return;
                 }
+                self.budget -= 1;
+                let op = &ops[pc];
+                pc += 1;
+                match op {
+                    Op::Macro(b) => {
+                        let b = *b;
+                        if self.depth + sp as u32 >= MAX_DEPTH {
+                            log::warn!(
+                                "script macro recursion too deep in {}",
+                                p.blocks[b as usize].name
+                            );
+                        } else {
+                            frames[sp] = (block, pc);
+                            sp += 1;
+                            block = b;
+                            ops = &p.blocks[b as usize].ops;
+                            pc = 0;
+                        }
+                    }
+                    // (a block without its `{end}` goes on with the next block's code at this
+                    // depth, as Omsi.exe follows its word chain: 40 macros without their `{end}`
+                    // called a few levels down are not cut off by `MAX_DEPTH`)
+                    Op::FallThrough(b) => {
+                        let Some(next) = p.blocks.get(*b as usize) else {
+                            break;
+                        };
+                        block = *b;
+                        ops = &next.ops;
+                        pc = 0;
+                    }
+                    Op::Random => {
+                        // `Random(Abs(Round(x)))` in the exe: a whole number in [0, n). Scripts
+                        // compare it (`3 random 1 =`), which a fraction never matches.
+                        let r = self.rand01();
+                        self.stacks.map_top(|x| {
+                            let n = x.round_ties_even().abs();
+                            (r * n).floor().min((n - 1.0).max(0.0))
+                        });
+                    }
+                    Op::JumpIfZero(t) => {
+                        // {if} only looks at its condition; the value stays on the stack, and
+                        // the stock scripts build on that: `(L.L.bremse_feststell) {if} !
+                        // (S.L.bremse_feststell)` releases the SD200's parking brake with the
+                        // condition itself, `cond {if} (L.L.IBIS_busstop) 0 > && {if}` (IBIS
+                        // back key) and the NL202's ramp request combine it with the next test,
+                        // and the chura matrix writes `x d -1 = ! {if} * (S.L.y)`. Popping it
+                        // made all of these work on whatever lay below.
+                        if self.stacks.top() == 0.0 {
+                            pc = *t as usize;
+                        }
+                    }
+                    Op::Jump(t) => pc = *t as usize,
+                    other => exec_op(&mut self.stacks, other, p, state, host, check_nan),
+                }
+            }
+            if sp == 0 {
                 break;
             }
-            self.budget -= 1;
-            let op = &ops[pc];
-            pc += 1;
-            match op {
-                Op::Macro(b) => {
-                    let b = *b;
-                    self.run_block(p, b, state, host);
-                }
-                // (a block without its `{end}` goes on with the next block's code at this
-                // depth, as Omsi.exe follows its word chain: 40 macros without their `{end}`
-                // called a few levels down are not cut off by `MAX_DEPTH`)
-                Op::FallThrough(b) => {
-                    let Some(next) = p.blocks.get(*b as usize) else {
-                        break;
-                    };
-                    block = *b;
-                    ops = &next.ops;
-                    pc = 0;
-                }
-                Op::Random => {
-                    // `Random(Abs(Round(x)))` in the exe: a whole number in [0, n). Scripts
-                    // compare it (`3 random 1 =`), which a fraction never matches.
-                    let r = self.rand01();
-                    let s = &mut self.stacks;
-                    let n = s.pop().round_ties_even().abs();
-                    s.push((r * n).floor().min((n - 1.0).max(0.0)));
-                }
-                Op::JumpIfZero(t) => {
-                    // {if} only looks at its condition; the value stays on the stack, and
-                    // the stock scripts build on that: `(L.L.bremse_feststell) {if} !
-                    // (S.L.bremse_feststell)` releases the SD200's parking brake with the
-                    // condition itself, `cond {if} (L.L.IBIS_busstop) 0 > && {if}` (IBIS
-                    // back key) and the NL202's ramp request combine it with the next test,
-                    // and the chura matrix writes `x d -1 = ! {if} * (S.L.y)`. Popping it
-                    // made all of these work on whatever lay below.
-                    if self.stacks.top() == 0.0 {
-                        pc = *t as usize;
-                    }
-                }
-                Op::Jump(t) => pc = *t as usize,
-                other => exec_op(&mut self.stacks, other, p, state, host),
-            }
+            sp -= 1;
+            let (prev_block, prev_pc) = frames[sp];
+            block = prev_block;
+            ops = &p.blocks[block as usize].ops;
+            pc = prev_pc;
         }
         self.depth -= 1;
     }
@@ -414,39 +468,51 @@ impl Vm {
 /// replace `st[0]`. This is what the stock scripts require (`A B C || &&` evaluates
 /// `A && (B || C)`).
 #[inline(always)]
-fn exec_op(s: &mut Stacks, op: &Op, p: &Program, state: &mut State, host: &mut dyn Host) {
-    if !exec_hot(s, op, p, state, host) {
+fn exec_op<H: Host + ?Sized>(
+    s: &mut Stacks,
+    op: &Op,
+    p: &Program,
+    state: &mut State,
+    host: &mut H,
+    check_nan: bool,
+) {
+    if !exec_hot(s, op, p, state, host, check_nan) {
         exec_cold(s, op, p, state, host)
     }
 }
 
 #[inline(always)]
-fn exec_hot(s: &mut Stacks, op: &Op, p: &Program, state: &mut State, host: &mut dyn Host) -> bool {
+fn exec_hot<H: Host + ?Sized>(
+    s: &mut Stacks,
+    op: &Op,
+    p: &Program,
+    state: &mut State,
+    host: &mut H,
+    check_nan: bool,
+) -> bool {
     macro_rules! bin {
         ($f:expr) => {{
-            let a = s.pop();
-            let b = s.pop();
-            s.push($f(b, a));
+            s.fold_top($f);
         }};
     }
     macro_rules! un {
         ($f:expr) => {{
-            let a = s.pop();
-            s.push($f(a));
+            s.map_top($f);
         }};
     }
     match op {
         Op::Push(v) => s.push(*v),
         Op::Load(id) => s.push(state.vars[*id as usize]),
         Op::Store(id) => {
-            if !s.top().is_finite() && debug_nan() {
+            let v = s.top();
+            if check_nan && !v.is_finite() {
                 log::warn!(
                     "script: {} = {} (the first number that is not one)",
                     p.var_name(*id).unwrap_or("?"),
-                    s.top()
+                    v
                 );
             }
-            state.vars[*id as usize] = s.top()
+            state.vars[*id as usize] = v
         }
         Op::LoadSys(v) => {
             let x = host.sys_var(*v);
@@ -463,15 +529,7 @@ fn exec_hot(s: &mut Stacks, op: &Op, p: &Program, state: &mut State, host: &mut 
         Op::Add => bin!(|b: f32, a: f32| b + a),
         Op::Sub => bin!(|b: f32, a: f32| b - a),
         Op::Mul => bin!(|b: f32, a: f32| b * a),
-        Op::Div => {
-            let a = s.pop();
-            let b = s.pop();
-            // division by zero gives 0 (the exe compares the divisor with 0.0 and stores 0).
-            // Clearing the whole stack instead killed the LiAZ 5292: its battery charges by
-            // `Timegap V_generator /`, which is 0 with the engine off, and the zeroed stack
-            // wrote a flat battery every frame, so the bus never had electrics.
-            s.push(if a == 0.0 { 0.0 } else { b / a })
-        }
+        Op::Div => bin!(|b: f32, a: f32| if a == 0.0 { 0.0 } else { b / a }),
         Op::Mod => bin!(|b: f32, a: f32| if a == 0.0 { 0.0 } else { b % a }),
         Op::Eq => bin!(|b, a| b2f(b == a)),
         Op::Lt => bin!(|b, a| b2f(b < a)),
@@ -507,7 +565,13 @@ fn exec_hot(s: &mut Stacks, op: &Op, p: &Program, state: &mut State, host: &mut 
 }
 
 #[inline(never)]
-fn exec_cold(s: &mut Stacks, op: &Op, p: &Program, state: &mut State, host: &mut dyn Host) {
+fn exec_cold<H: Host + ?Sized>(
+    s: &mut Stacks,
+    op: &Op,
+    p: &Program,
+    state: &mut State,
+    host: &mut H,
+) {
     match op {
         Op::Macro(_) | Op::FallThrough(_) | Op::Random | Op::JumpIfZero(_) | Op::Jump(_) => {
             unreachable!("handled by run_block")
@@ -556,16 +620,23 @@ fn exec_cold(s: &mut Stacks, op: &Op, p: &Program, state: &mut State, host: &mut
             // Omsi.exe (op 0x21): the pattern repeated to fill `Round(n)` characters, cut
             // there ("ab" 3 `$*` is "aba"); 1000 or more gives "ERROR"
             let n = s.pop();
-            let pat = &s.sst[0];
-            let v = if n >= 1000.0 {
-                "ERROR".to_string()
+            if n >= 1000.0 {
+                s.sst[0].clear();
+                s.sst[0].push_str("ERROR");
             } else {
-                pat.chars()
-                    .cycle()
-                    .take(if pat.is_empty() { 0 } else { omsi_round(n) })
-                    .collect()
-            };
-            s.sst[0] = v;
+                let count = if s.sst[0].is_empty() {
+                    0
+                } else {
+                    omsi_round(n)
+                };
+                if count == 0 {
+                    s.sst[0].clear();
+                } else {
+                    s.scratch.clear();
+                    s.scratch.extend(s.sst[0].chars().cycle().take(count));
+                    std::mem::swap(&mut s.sst[0], &mut s.scratch);
+                }
+            }
         }
         Op::StrLength => {
             // reads the top string and leaves it there: the chura/Krüger matrix measures
@@ -618,7 +689,8 @@ fn exec_cold(s: &mut Stacks, op: &Op, p: &Program, state: &mut State, host: &mut
                 _ => Align::Center,
             };
             let width = omsi_round(s.top());
-            s.sst[0] = set_length(&s.sst[0], width, align);
+            set_length_into(&s.sst[0], width, align, &mut s.scratch);
+            std::mem::swap(&mut s.sst[0], &mut s.scratch);
         }
         Op::StrIntToStr => {
             use std::fmt::Write;
@@ -627,11 +699,15 @@ fn exec_cold(s: &mut Stacks, op: &Op, p: &Program, state: &mut State, host: &mut
             let _ = write!(s.sst[0], "{v}");
         }
         Op::StrIntToStrEnh => {
-            let fmt = s.pop_str();
-            let v = int_to_str_enh(s.pop(), &fmt);
-            s.push_str(v)
+            let v = s.pop();
+            int_to_str_enh_into(v, &s.sst[0], &mut s.scratch);
+            std::mem::swap(&mut s.sst[0], &mut s.scratch);
         }
-        Op::StrDigitsFirst => s.sst[0] = digits_first(&s.sst[0]),
+        Op::StrDigitsFirst => {
+            if digits_first_into(&s.sst[0], &mut s.scratch) {
+                std::mem::swap(&mut s.sst[0], &mut s.scratch);
+            }
+        }
         Op::StrToFloat => {
             let v = str_to_float(&s.sst[0]);
             s.drop_str();
@@ -685,28 +761,76 @@ enum Align {
 /// A script's string grows to this many bytes at most: a width of 1e9 took a gigabyte.
 const MAX_STR: usize = 1 << 20;
 
-fn set_length(s: &str, n: usize, align: Align) -> String {
+fn set_length_into(s: &str, n: usize, align: Align, out: &mut String) {
+    out.clear();
     let n = n.min(MAX_STR);
-    let chars: Vec<char> = s.chars().collect();
-    if chars.len() >= n {
-        return match align {
-            Align::Left => chars[..n].iter().collect(),
-            Align::Right => chars[chars.len() - n..].iter().collect(),
-            Align::Center => {
-                let start = (chars.len() - n) / 2;
-                chars[start..start + n].iter().collect()
-            }
+    let len = s.chars().count();
+    if len >= n {
+        let start = match align {
+            Align::Left => 0,
+            Align::Right => len - n,
+            Align::Center => (len - n) / 2,
         };
+        let byte_start = s
+            .char_indices()
+            .nth(start)
+            .map(|(i, _)| i)
+            .unwrap_or(s.len());
+        let byte_end = s[byte_start..]
+            .char_indices()
+            .nth(n)
+            .map(|(i, _)| byte_start + i)
+            .unwrap_or(s.len());
+        out.push_str(&s[byte_start..byte_end]);
+        return;
     }
-    let pad = n - chars.len();
+    let pad = n - len;
+    out.reserve(s.len() + pad);
     match align {
-        Align::Left => format!("{s}{}", " ".repeat(pad)),
-        Align::Right => format!("{}{s}", " ".repeat(pad)),
+        Align::Left => {
+            out.push_str(s);
+            out.extend(std::iter::repeat_n(' ', pad));
+        }
+        Align::Right => {
+            out.extend(std::iter::repeat_n(' ', pad));
+            out.push_str(s);
+        }
         Align::Center => {
             let l = pad / 2;
-            format!("{}{s}{}", " ".repeat(l), " ".repeat(pad - l))
+            out.extend(std::iter::repeat_n(' ', l));
+            out.push_str(s);
+            out.extend(std::iter::repeat_n(' ', pad - l));
         }
     }
+}
+
+#[cfg(test)]
+fn set_length(s: &str, n: usize, align: Align) -> String {
+    let mut out = String::new();
+    set_length_into(s, n, align, &mut out);
+    out
+}
+
+/// Format an `i64` into a stack buffer with zero heap allocation.
+#[inline]
+fn fmt_i64_stack(v: i64, buf: &mut [u8; 24]) -> &str {
+    let neg = v < 0;
+    let mut u = v.unsigned_abs();
+    let mut i = buf.len();
+    loop {
+        i -= 1;
+        buf[i] = b'0' + (u % 10) as u8;
+        u /= 10;
+        if u == 0 {
+            break;
+        }
+    }
+    if neg {
+        i -= 1;
+        buf[i] = b'-';
+    }
+    // SAFETY: only ASCII digits and '-' were written.
+    unsafe { std::str::from_utf8_unchecked(&buf[i..]) }
 }
 
 /// `$IntToStrEnh` as OMSI does it (op 0x1f at 0x5d59d5): the format's first character
@@ -714,24 +838,37 @@ fn set_length(s: &str, n: usize, align: Align) -> String {
 /// an empty text; the truncated number too long for the width is cut to width − 1
 /// characters and a `#`; the padding always goes in front, before a minus sign too
 /// (-5 in "04" is "00-5").
-fn int_to_str_enh(v: f32, fmt: &str) -> String {
+fn int_to_str_enh_into(v: f32, fmt: &str, out: &mut String) {
+    out.clear();
     let mut chars = fmt.chars();
     let (Some(pad), rest) = (chars.next(), chars.as_str()) else {
-        return "ERROR".into();
+        out.push_str("ERROR");
+        return;
     };
     if rest.is_empty() {
-        return "ERROR".into();
+        out.push_str("ERROR");
+        return;
     }
     let width = (rest.trim().parse::<i64>().unwrap_or(0).max(0) as usize).min(MAX_STR);
     if width == 0 {
-        return String::new();
+        return;
     }
-    let r = (v.trunc() as i64).to_string();
+    let mut buf = [0u8; 24];
+    let r = fmt_i64_stack(v.trunc() as i64, &mut buf);
     if width < r.len() {
-        return format!("{}#", &r[..width - 1]);
+        out.push_str(&r[..width - 1]);
+        out.push('#');
+        return;
     }
-    let mut out: String = std::iter::repeat_n(pad, width - r.len()).collect();
-    out.push_str(&r);
+    out.reserve((width - r.len()) * pad.len_utf8() + r.len());
+    out.extend(std::iter::repeat_n(pad, width - r.len()));
+    out.push_str(r);
+}
+
+#[cfg(test)]
+fn int_to_str_enh(v: f32, fmt: &str) -> String {
+    let mut out = String::new();
+    int_to_str_enh_into(v, fmt, &mut out);
     out
 }
 
@@ -739,25 +876,51 @@ fn int_to_str_enh(v: f32, fmt: &str) -> String {
 #[path = "vm_tests.rs"]
 mod tests;
 
+/// Returns `true` and fills `out` when `text` should be reformatted; returns `false` if
+/// `text` is left unchanged.
+fn digits_first_into(text: &str, out: &mut String) -> bool {
+    let mut digits = [0u8; 3];
+    let mut n_digits = 0usize;
+    let mut letter: Option<char> = None;
+    for c in text.chars() {
+        if c.is_ascii_digit() {
+            if n_digits == 3 {
+                return false;
+            }
+            digits[n_digits] = c as u8;
+            n_digits += 1;
+        } else if !c.is_whitespace() {
+            if letter.is_some() || !c.is_alphabetic() {
+                return false;
+            }
+            letter = Some(c);
+        }
+    }
+    if n_digits == 0 {
+        return false;
+    }
+    out.clear();
+    for _ in n_digits..3 {
+        out.push(' ');
+    }
+    for &d in &digits[..n_digits] {
+        out.push(d as char);
+    }
+    out.push(letter.unwrap_or(' '));
+    true
+}
+
 /// A line number as a display of three digit cells and a letter cell shows it: the digits
 /// right-aligned, the one letter behind them ("E 5 " -> "  5E",
 /// " E92" -> " 92E", "52  " -> " 52 "). Anything else (a symbol line, "BVG ", more than one
 /// letter) is left as it is. See `compat::four_char_matrix`.
 pub fn digits_first(text: &str) -> String {
-    let digits: String = text.chars().filter(|c| c.is_ascii_digit()).collect();
-    let others: Vec<char> = text
-        .chars()
-        .filter(|c| !c.is_ascii_digit() && !c.is_whitespace())
-        .collect();
-    if digits.is_empty()
-        || digits.len() > 3
-        || others.len() > 1
-        || others.iter().any(|c| !c.is_alphabetic())
-    {
-        return text.to_string();
+    let mut out = String::new();
+    if digits_first_into(text, &mut out) {
+        out
+    } else {
+        text.to_string()
     }
-    let letter = others.first().copied().unwrap_or(' ');
-    format!("{:>3}{}", digits, letter)
 }
 
 #[cfg(test)]
@@ -878,7 +1041,7 @@ mod str_op_tests {
         let (mut s, mut state) = (Stacks::default(), State::new(&p));
         s.push_str("é".repeat(MAX_STR / 2 - 1));
         s.push_str("aéb".into());
-        exec_op(&mut s, &Op::StrConcat, &p, &mut state, &mut NullHost);
+        exec_op(&mut s, &Op::StrConcat, &p, &mut state, &mut NullHost, false);
         assert_eq!(s.sst[0].len(), MAX_STR - 1);
     }
 
@@ -946,7 +1109,7 @@ mod str_op_tests {
                 r ^= r >> 7;
                 r ^= r << 17;
                 let op = ops(r, &p);
-                exec_op(&mut a, &op, &p, &mut sa, &mut NullHost);
+                exec_op(&mut a, &op, &p, &mut sa, &mut NullHost, false);
                 reference_str_op(&mut b, &op, &p, &mut sb);
                 let same_st = a
                     .floats()
