@@ -432,6 +432,13 @@ fn put_tail(w: &mut BitWriter, pose: &Pose) {
     for r in more {
         put_part(w, pose, r);
     }
+    // later still: the walker down on a knee, and in the air
+    w.put(1, 1);
+    if let Some(k) = pose.walker {
+        w.put(k.crouch as u64, 1);
+        let lift = if k.lift.is_finite() { k.lift } else { 0.0 };
+        w.put((lift.clamp(0.0, 2.55) * 100.0).round() as u64, 8);
+    }
 }
 
 /// A rear section from where the receiver will put the front (its rounded position).
@@ -515,14 +522,23 @@ fn get_tail(r: &mut BitReader, p: &mut Pose) {
         return;
     }
     let Some(n) = r.get(4) else { return };
-    if p.rear.len() < MAX_REAR_BODY {
+    if n > 0 && p.rear.len() < MAX_REAR_BODY {
         return;
     }
     let more: Option<Vec<PartPose>> = (0..(n as usize).min(MAX_REAR - MAX_REAR_BODY))
         .map(|_| get_part(r, p))
         .collect();
-    if let Some(more) = more {
-        p.rear.extend(more);
+    let Some(more) = more else { return };
+    p.rear.extend(more);
+    // (an older game's state ends here)
+    if r.get(1).unwrap_or(0) == 0 {
+        return;
+    }
+    if let Some(w) = p.walker.as_mut() {
+        if let (Some(crouch), Some(lift)) = (r.get(1), r.get(8)) {
+            w.crouch = crouch == 1;
+            w.lift = lift as f32 / 100.0;
+        }
     }
 }
 
@@ -560,6 +576,8 @@ fn get_walker(r: &mut BitReader) -> Option<Walker> {
         course: f32::NAN,
         seated: r.get(1)? == 1,
         aboard: None,
+        crouch: false,
+        lift: 0.0,
     })
 }
 
@@ -765,8 +783,9 @@ mod tests {
             heading: 10.0,
             speed: 1.4,
             course: 100.0,
-            seated: false,
-            aboard: None,
+            crouch: true,
+            lift: 0.5,
+            ..Default::default()
         });
         let data = encode_state(&p, 6, 0);
         assert!(data.len() <= MAX_STATE_BYTES, "{} bytes", data.len());
@@ -787,8 +806,9 @@ mod tests {
             heading: 10.0,
             speed: 1.4,
             course: 100.0,
-            seated: false,
-            aboard: None,
+            crouch: true,
+            lift: 0.62,
+            ..Default::default()
         });
         p.sent_ms = 1234;
         p.radio_keyed = true;
@@ -800,6 +820,12 @@ mod tests {
         let w = q.walker.unwrap();
         assert!((w.course - 100.0).abs() < 0.01 && (w.heading - 10.0).abs() < 0.01);
         assert!(q.radio_keyed);
+        assert!(w.crouch && (w.lift - 0.62).abs() < 0.006);
+        // (an older game's state: the walker's place, nothing of the knee or the jump)
+        let data = encode_state(&p, 3, 0);
+        let (_, _, old) = decode_state(&data[..data.len() - 2], 3).unwrap();
+        let w = old.walker.unwrap();
+        assert!(!w.crouch && w.lift == 0.0 && (w.z - 3.0).abs() < 0.01);
     }
 
     /// The NF6D: its eleven coupled parts all reach the others' games (the first three were

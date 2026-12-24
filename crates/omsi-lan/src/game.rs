@@ -642,6 +642,16 @@ pub fn content_relative(path: &Path, root: &Path) -> String {
         .unwrap_or_default()
 }
 
+/// The figure the others draw our player as: a file of the content, or the name of a chosen
+/// character (`driver::character`), which is no file's.
+fn figure_name(figure: Option<&Path>, args: &LanConfig) -> String {
+    match figure {
+        Some(f) if f.is_relative() => f.to_string_lossy().replace('\\', "/"),
+        Some(f) => content_relative(f, &args.root),
+        None => String::new(),
+    }
+}
+
 /// The drive starts, the map there and our player's bus `v` (None: no bus to drive) ready:
 /// a joining player offers it to the session's host under the loading screen
 /// (`mods::upload`), which `start_held` then shows.
@@ -866,9 +876,7 @@ pub fn my_pose(
         tour: String::new(),
         texts,
         freetex,
-        figure: figure
-            .map(|f| content_relative(f, &args.root))
-            .unwrap_or_default(),
+        figure: figure_name(figure, args),
         length: fp.length.max(bb[1]),
         width: bb[0],
         box_offset,
@@ -1873,6 +1881,9 @@ pub fn tick_send(
     );
     mine.tour = frame.tour.clone().unwrap_or_default();
     mine.walker = frame.walker;
+    if !mine.has_vehicle() {
+        mine.figure = figure_name(frame.figure.as_deref(), args);
+    }
     // (only while driving: on foot or as a passenger the radio key does nothing)
     mine.radio_keyed = frame.radio_keyed && frame.walker.is_none() && mine.has_vehicle();
     if lan.role == Role::Host {

@@ -55,6 +55,8 @@ pub(super) fn bones(
         floor_lift,
         hold,
         seated_level,
+        crouch,
+        air,
     } = p.facts;
     // (a wheelchair user sits all the time: on the chair, their feet on its footrest)
     let chair = belongings::in_wheelchair(p);
@@ -81,7 +83,9 @@ pub(super) fn bones(
         match st.last_place {
             Some((f, last)) if f == frame => {
                 let jump = ((last - origin).as_vec3()) * glam::Vec3::new(1.0, 1.0, 0.0);
-                if (0.1..3.0).contains(&jump.length()) {
+                // (a running player covers more than that between two slow pictures)
+                let least = if p.puppet { 0.5 } else { 0.1 };
+                if (least..3.0).contains(&jump.length()) {
                     st.glide += jump;
                 }
             }
@@ -145,6 +149,8 @@ pub(super) fn bones(
         hold,
         sway: bus.map_or(glam::Vec2::ZERO, |b| b.sway_facing(heading)),
         floor: Some(&sample),
+        crouch,
+        air,
         ..PoseInput::default()
     };
     let seed = p.id;

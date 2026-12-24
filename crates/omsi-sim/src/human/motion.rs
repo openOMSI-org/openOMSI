@@ -79,6 +79,7 @@ impl Pose {
             life: 0.0,
             catch_ups: 0,
             shuffles: 0,
+            low: Default::default(),
             landed: false,
         };
         for k in 0..4 {
@@ -198,7 +199,7 @@ impl Pose {
         )
     }
 
-    fn place(origin: DVec3, heading: f64, l: Vec3) -> DVec3 {
+    pub(super) fn place(origin: DVec3, heading: f64, l: Vec3) -> DVec3 {
         let h = heading.to_radians();
         let (s, c) = (h.sin(), h.cos());
         let (x, y) = (l.x as f64, l.y as f64);
@@ -231,6 +232,8 @@ impl Pose {
             // leg behind could not reach and people walked crouched, the hips 11 cm up and
             // down and the knee under the load bent 56 degrees)
             (r.x * self.manner.track(), r.y + 0.47 * beta * stride)
+        } else if self.low.wants() {
+            self.knelt_foot(rig, side)
         } else {
             // (the feet a little further apart than the hips, each one's own way)
             let wide = (self.manner.stance(self.style[2]) + 0.025 * self.hold) * rig.scale;
@@ -353,7 +356,8 @@ impl Pose {
         self.vel = input.velocity;
         self.origin = input.origin;
         self.heading = input.heading;
-        if floor_changed {
+        let flies = self.crouch_and_jump(rig, input, dt);
+        if floor_changed && !flies {
             self.refresh_support(input);
         }
         let v_in = input.velocity.length() as f32;
@@ -393,7 +397,7 @@ impl Pose {
         } else {
             self.speed > 0.12 || v_in > 0.2
         };
-        let gait_now = moving && !seated;
+        let gait_now = moving && !seated && !flies;
         let walk_to = if gait_now {
             (self.speed / 1.1).clamp(0.0, 1.0)
         } else {
@@ -465,7 +469,7 @@ impl Pose {
                 let from_pitch = if self.feet[side].walk {
                     stance_pitch(beta, beta, self.walk, self.away(&self.feet[side]))
                 } else {
-                    0.0
+                    self.rest_pitch(rig, self.feet[side].pos)
                 };
                 let f = &mut self.feet[side];
                 f.from_ankle = Self::stance_ankle(rig, f, from_pitch);
@@ -514,12 +518,12 @@ impl Pose {
             f.t = f.t.max(t);
         }
         // standing: step when a foot is left too far from where it belongs
-        if !self.gait && !seated && self.feet.iter().all(|f| f.planted) {
+        if !self.gait && !seated && !flies && self.feet.iter().all(|f| f.planted) {
             self.step_to_rest(rig);
         }
         // last resort: a planted foot the legs cannot reach (pushed away while the other
         // one was in the air) shuffles along the floor until they can
-        if !seated {
+        if !seated && !flies {
             self.shuffle_unreachable(rig, beta);
         }
         self.follow_feet_floor(dt);
@@ -634,7 +638,11 @@ impl Pose {
         }
         // (the arms swing out of a walk and hang before they do anything else, and go down
         // before somebody sits: crossed within a blink of the last step, it was a robot's)
-        if self.walk < 0.12 && self.sit <= 0.0 && input.activity != Activity::Sit {
+        if self.walk < 0.12
+            && self.sit <= 0.0
+            && input.activity != Activity::Sit
+            && self.low.upright()
+        {
             self.arms_wait -= dt;
             if self.arms_wait <= 0.0 {
                 self.arms_rest = approach(self.arms_rest, 1.0, dt / 1.1);
@@ -775,7 +783,7 @@ impl Pose {
                     0.0
                 };
                 let a = self.to_local(Self::stance_ankle(rig, f, pitch));
-                let hip = rig.hip[side] + Vec3::Z * self.body_floor;
+                let hip = rig.hip[side] + Vec3::Z * (self.body_floor - self.lower(rig));
                 let horiz = (a - hip).truncate().length();
                 let stranded = (f.pos.z - self.origin.z).abs() as f32;
                 let need = if stranded > STRANDED {
@@ -822,22 +830,25 @@ impl Pose {
             let stranded = (self.feet[side].pos.z - self.origin.z).abs() as f32;
             let bad = (off / 0.13)
                 .max(yaw_off / 12.0)
-                .max(reach / (0.6 * rig.leg()))
+                .max(reach / ((0.6 + 0.3 * self.low.wants() as u8 as f32) * rig.leg()))
                 .max(stranded / STRANDED)
-                .max(match self.settle == Some(side) && self.hold <= 0.0 {
-                    true => off / 0.03,
-                    false => 0.0,
-                });
+                .max(
+                    match self.settle == Some(side) && self.hold <= 0.0 && self.low.upright() {
+                        true => off / 0.03,
+                        false => 0.0,
+                    },
+                );
             if bad > 1.0 && worst.map(|w| bad > w.1).unwrap_or(true) {
                 worst = Some((side, bad));
             }
         }
         let settles = self.settle.take();
         if let Some((side, bad)) = worst {
+            let pitch = self.rest_pitch(rig, self.feet[side].pos);
             let f = &mut self.feet[side];
-            f.from_ankle = Self::stance_ankle(rig, f, 0.0);
+            f.from_ankle = Self::stance_ankle(rig, f, pitch);
             f.from_yaw = f.yaw;
-            f.from_pitch = 0.0;
+            f.from_pitch = pitch;
             f.from_floor = f.pos.z;
             f.planted = false;
             f.walk = false;
@@ -867,10 +878,10 @@ impl Pose {
             let pitch = if f.walk && self.gait && u < beta + 0.3 {
                 stance_pitch(u.min(beta), beta, self.walk, self.away(&f))
             } else {
-                0.0
+                self.rest_pitch(rig, f.pos)
             };
             let a = self.to_local(Self::stance_ankle(rig, &f, pitch));
-            let hip = rig.hip[side] + Vec3::Z * self.body_floor;
+            let hip = rig.hip[side] + Vec3::Z * (self.body_floor - self.lower(rig));
             let off = (a - hip).truncate();
             let down = hip.z - a.z - MAX_DROP;
             let horiz_max = (reach * reach - down * down).max(0.0).sqrt();

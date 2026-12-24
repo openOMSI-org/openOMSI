@@ -487,6 +487,7 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 | --- | --- | --- |
 | Camera collisions (`camera_collision`) | outside view | on |
 | Driver at the wheel (`driver`) | outside views | on |
+| Driver's character (`driver_character`) | who you are at the wheel and on foot, seen by the other players too: one of 87 of the high quality people, or the map's driver. Not on phones | the map's driver |
 | Head tracking (`head_tracking`) | TrackIR / opentrack, natively | off |
 | Head tracking with (`head_tracking_source`) | Automatic, Tobii eye tracker, opentrack (UDP 4242) | Automatic |
 | Look further at the screen's edges (`tobii_edges`) | Tobii | off |

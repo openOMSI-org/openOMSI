@@ -40,7 +40,7 @@
 
 use cab_fold::{fold_head, omsi_seat_fold};
 use glam::{DVec3, Mat4, Vec3};
-use omsi_render::{AlphaMode, MeshId, Renderer, Scene};
+use omsi_render::{AlphaMode, MaterialId, MeshId, Renderer, Scene, TextureId};
 use omsi_sim::human::{
     Activity, HumanType, Pose, PoseInput, curl_hands, grip_centres, hand_slot, skin, skin_from,
     slots_from_omsi,
@@ -50,10 +50,13 @@ use std::sync::Arc;
 
 mod cab_fold;
 mod car;
+pub mod character;
 mod person_frame;
 mod rig;
+mod types;
 mod wave;
 pub use car::{DriverCar, PartCar, SnapshotBus};
+pub use types::{cached_type, driver_type, named_type, player_type};
 
 use rig::*;
 
@@ -264,6 +267,8 @@ pub struct DriverFigure {
     grip_radius: f32,
     pose: Pose,
     meshes: Vec<(MeshId, usize)>,
+    /// The textures and materials made for it (let go of in `release`).
+    own: (Vec<TextureId>, Vec<MaterialId>),
     skins: Vec<(Vec<Vec3>, Vec<Vec3>)>,
     /// Hip point, floor point in front of the seat, heading (model frame).
     hip: Vec3,
@@ -460,12 +465,19 @@ impl DriverFigure {
         hum: Option<&str>,
         pick: u64,
     ) -> Option<DriverFigure> {
-        let named = hum
-            .map(|rel| omsi_cfg::resolve_path(&world.root, rel))
-            .filter(|p| omsi_cfg::vfs::exists(p))
-            .and_then(|p| cached_type(&p));
+        let named = hum.and_then(|rel| named_type(&world.root, rel));
         let ty = named.or_else(|| driver_type(world, pick))?;
         Self::new_with(world, renderer, scene, v, ty)
+    }
+
+    /// The player's own figure (see [`player_type`]).
+    pub fn new_player(
+        world: &crate::World,
+        renderer: &Renderer,
+        scene: &mut Scene,
+        v: &impl DriverCar,
+    ) -> Option<DriverFigure> {
+        Self::new_with(world, renderer, scene, v, player_type(world)?)
     }
 
     fn new_with(
@@ -477,12 +489,16 @@ impl DriverFigure {
     ) -> Option<DriverFigure> {
         let seat = seat_of(v)?;
         let mut meshes = Vec::new();
+        let mut own = (Vec::new(), Vec::new());
         let dirs = ty.texture_dirs(&world.root);
         for hm in &ty.meshes {
             let mut mats = Vec::new();
             for (k, m) in hm.materials.iter().enumerate() {
                 let look: Vec<&std::path::Path> = dirs.iter().map(|p| p.as_path()).collect();
                 let tex = omsi_texture::find_texture(&m.texture, &look).and_then(|path| {
+                    if let Some(img) = character::picture(&path) {
+                        return Some(renderer.add_texture_data(scene, &img));
+                    }
                     let t = world
                         .textures
                         .get_gpu_fast(&path)
@@ -490,6 +506,7 @@ impl DriverFigure {
                     world.textures.release(&path);
                     t
                 });
+                own.0.extend(tex);
                 let alpha = match hm.alpha.get(k).copied().unwrap_or(0) {
                     1 => AlphaMode::Test,
                     2 => AlphaMode::Blend,
@@ -497,6 +514,7 @@ impl DriverFigure {
                 };
                 mats.push(renderer.add_material(scene, tex, alpha, [1.0; 4], false));
             }
+            own.1.extend_from_slice(&mats);
             let id = renderer.add_mesh(scene, &hm.data);
             let inst = renderer.add_instance(scene, id, v.position(), Mat4::IDENTITY, mats);
             // (hidden until `update` has posed and placed it: drawn as loaded, the figure
@@ -562,6 +580,7 @@ impl DriverFigure {
             grip_radius: GRIP_RADIUS,
             pose: Pose::new(0x5eed_d71e),
             meshes,
+            own,
             skins: Vec::new(),
             hip: Vec3::ZERO,
             floor: Vec3::ZERO,
@@ -683,6 +702,21 @@ impl DriverFigure {
             renderer.set_params(scene, *inst, &[], false, &[]);
         }
         self.shown = false;
+    }
+
+    /// Take the figure out of the picture for good, and off the card.
+    pub fn release(self, renderer: &Renderer, scene: &mut Scene) {
+        for (mesh, inst) in self.meshes {
+            renderer.set_params(scene, inst, &[], false, &[]);
+            renderer.remove_instance(scene, inst);
+            renderer.free_mesh(scene, mesh);
+        }
+        for m in self.own.1 {
+            renderer.free_material(scene, m);
+        }
+        for t in self.own.0 {
+            renderer.free_texture(scene, t);
+        }
     }
 
     pub fn follow(&self, renderer: &Renderer, scene: &mut Scene, position: DVec3, body: Mat4) {
@@ -1705,66 +1739,4 @@ impl DriverFigure {
 
 fn wrap(a: f32) -> f32 {
     (a + 540.0).rem_euclid(360.0) - 180.0
-}
-
-/// The driver figure: one of the map's `drivers.txt` (the human files OMSI draws at the
-/// wheel of its buses - Spandau and Grundorf name `humans\\axyz\\man01.hum`; OMSI
-/// reads the list with the map, the original), chosen by `pick`; without the list OMSI's own
-/// driver figure `Humans/*/DBC_man04_driver.hum`. Each file is read once.
-/// The figure `DriverFigure::new` gives a driver with this `pick` (0: the player): also the
-/// player's figure on foot, so that getting out of the bus or having none changes no clothes.
-pub fn driver_type(world: &crate::World, pick: u64) -> Option<Arc<HumanType>> {
-    let listed: Vec<std::path::PathBuf> =
-        omsi_map::ailists::load_list(&world.map_dir.join("drivers.txt"))
-            .iter()
-            .map(|l| omsi_cfg::resolve_path(&world.root, l))
-            .collect();
-    let path = if listed.is_empty() {
-        let mut found: Vec<std::path::PathBuf> = Vec::new();
-        for r in omsi_cfg::content_dirs("Humans") {
-            for (group, is_dir) in omsi_cfg::vfs::list_dir(&r).unwrap_or_default() {
-                if !is_dir {
-                    continue;
-                }
-                let d = r.join(&group);
-                for (n, _) in omsi_cfg::vfs::list_dir(&d).unwrap_or_default() {
-                    let lower = n.to_string_lossy().to_ascii_lowercase();
-                    if lower.ends_with(".hum") && lower.contains("driver") {
-                        found.push(d.join(&n));
-                    }
-                }
-            }
-        }
-        found.sort_by_key(|p| {
-            let n = p
-                .file_name()
-                .unwrap_or_default()
-                .to_string_lossy()
-                .to_ascii_lowercase();
-            (!n.starts_with("dbc_man04"), n)
-        });
-        found.into_iter().next()?
-    } else {
-        listed[(pick % listed.len() as u64) as usize].clone()
-    };
-    cached_type(&path)
-}
-
-/// A driver figure's type, read once per file.
-pub fn cached_type(path: &std::path::Path) -> Option<Arc<HumanType>> {
-    static TYPES: std::sync::Mutex<
-        Option<std::collections::HashMap<std::path::PathBuf, Option<Arc<HumanType>>>>,
-    > = std::sync::Mutex::new(None);
-    let path = path.to_path_buf();
-    let mut types = TYPES.lock().unwrap_or_else(|e| e.into_inner());
-    types
-        .get_or_insert_with(Default::default)
-        .entry(path.clone())
-        .or_insert_with(|| {
-            HumanType::load(&path)
-                .map_err(|e| log::warn!("driver {}: {e:#}", path.display()))
-                .ok()
-                .map(Arc::new)
-        })
-        .clone()
 }

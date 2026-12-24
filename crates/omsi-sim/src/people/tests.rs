@@ -1360,12 +1360,7 @@ fn places_follow_their_own_variables() {
         7,
         AvatarCmd {
             seat: Some((BusId::Player, 1)),
-            pos: DVec3::ZERO,
-            heading: 0.0,
-            vel: DVec2::ZERO,
-            lift: 0.0,
-            floor: None,
-            aboard: None,
+            ..AvatarCmd::standing(DVec3::ZERO, 0.0)
         },
     );
     assert_eq!(h.seat_counts()[sat], 1);
@@ -1373,12 +1368,7 @@ fn places_follow_their_own_variables() {
         8,
         AvatarCmd {
             seat: Some((BusId::Ai(2), 1)),
-            pos: DVec3::ZERO,
-            heading: 0.0,
-            vel: DVec2::ZERO,
-            lift: 0.0,
-            floor: None,
-            aboard: None,
+            ..AvatarCmd::standing(DVec3::ZERO, 0.0)
         },
     );
     assert_eq!(
@@ -1901,7 +1891,7 @@ fn people_off_a_bus_without_a_pavement_step_away_from_the_door() {
     let (out, along) = (DVec3::X, DVec3::Y);
     let mut places = Vec::new();
     for id in 1..40u32 {
-        let p = super::pax_task::away_point(door, out, along, id);
+        let p = super::pax_stops::away_point(door, out, along, id);
         let d = p - door;
         assert!((2.5..=5.0).contains(&d.x), "{id}: {d:?} out from the door");
         assert!(d.y.abs() <= 7.0, "{id}: {d:?} along the bus");

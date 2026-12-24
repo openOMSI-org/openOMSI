@@ -65,24 +65,14 @@ impl Pose {
             * (1.0 - 0.5 * walk)
             * (1.0 - s_ease);
         // reaching for something far: bend at the hips and bring the right shoulder round
-        let (reach_lean, reach_twist) = if self.reach > 0.0 {
-            let v = self.reach_at - rig.shoulder[1];
-            let excess = (v.length() - 0.75 * (rig.upper_arm + rig.forearm)).max(0.0);
-            let r = smoothstep(0.0, 1.0, self.reach);
-            let yaw = v.x.atan2(v.y.max(0.05)).to_degrees();
-            (
-                d(32.0) * (excess / 0.35).min(1.0) * r * if v.y > 0.0 { 1.0 } else { 0.3 },
-                d((-yaw * 0.5).clamp(-30.0, 12.0)) * r,
-            )
-        } else {
-            (0.0, 0.0)
-        };
+        let (reach_lean, reach_twist) = self.reach_turn(rig);
         // a driver sits up, leaning towards the wheel
         let grip_lean =
             d(16.0 + self.grip_extra.clamp(0.0, 30.0)) * smoothstep(0.0, 1.0, self.grip);
         // forward tilt walking, backwards on a seat
-        let pelvis_tilt =
-            d(2.0) * walk + d(11.0) * run - d(12.0) * s_ease + reach_lean * 0.5 + grip_lean * 0.7;
+        let pelvis_tilt = d(2.0) * walk + d(11.0) * run + d(12.0) * self.bends() - d(12.0) * s_ease
+            + reach_lean * 0.5
+            + grip_lean * 0.7;
         // swaying with the bus: the body goes with the pull (forwards when it brakes, outwards
         // in a bend), less when holding on or sitting
         let lean_bus = self.lean * (1.0 - 0.4 * self.hold) * (1.0 - 0.4 * s_ease);
@@ -111,6 +101,8 @@ impl Pose {
             -rig.seat_front() + 0.03,
             self.seat.z + rig.seat_lift,
         ));
+        let stand_c = stand_c - Vec3::Z * self.lower(rig);
+        let (kneels, bends, air) = (self.kneels(), self.bends(), self.low.air());
         let mut pc = Vec3::new(
             stand_c.x + (seated_c.x - stand_c.x) * s_back,
             stand_c.y + (seated_c.y - stand_c.y) * s_back,
@@ -158,6 +150,10 @@ impl Pose {
             // (a nod into each step)
             + d(1.1) * intensity * (2.0 * ph - 0.9).cos()
             + d(lean_bus.y * 2.4)
+            + d(9.0) * kneels
+            + d(24.0) * bends
+            + d(8.0) * air
+            + d(12.0) * self.low.dip()
             + reach_lean * 0.6
             + grip_lean * 0.5;
         // (standing on one leg, the shoulders tip the other way: more than level)
@@ -302,13 +298,15 @@ impl Pose {
             let arm_fwd = beat(0.22) * (1.0 + 0.22 * s * self.style[2]);
             let swing = arm_amp * arm_fwd - d(3.0) * walk
                 + d(20.0) * bump * (1.0 - s_down)
-                + d(2.0 + 1.5 * self.style[3]);
-            let abd = d(9.0 + 1.5 * self.style[0] + 2.0 * walk) + d(0.6) * breath * still;
+                + d(2.0 + 1.5 * self.style[3])
+                + d(16.0) * air;
+            let abd =
+                d(9.0 + 1.5 * self.style[0] + 2.0 * walk) + d(20.0) * air + d(0.6) * breath * still;
             // (running: the elbows held bent near a right angle)
             let flex = d(13.0 + 3.0 * self.style[3])
                 + d(16.0) * intensity * (0.5 + 0.5 * beat(0.6))
                 + d(8.0) * bump
-                + d(62.0) * run;
+                + d(62.0) * run.max(0.7 * air);
             let inward = d(16.0);
             let a = Quat::from_rotation_x(swing) * Vec3::new(s * abd.sin(), 0.0, -abd.cos());
             let front0 =
@@ -329,13 +327,7 @@ impl Pose {
             let (el_at, wr_at, _) = two_bone(sh_at, rig.upper_arm, rig.forearm, target, pole);
             let a1 = (el_at - sh_at).normalize_or(-Vec3::Z);
             let c1 = (wr_at - el_at).normalize_or(-Vec3::Z);
-            let mut f1 = c1 - a1 * a1.dot(c1);
-            if f1.length_squared() < 1e-6 {
-                f1 = pole.cross(a1).cross(a1) * -1.0;
-            }
-            let f1 = f1.normalize_or(Vec3::Y);
-            let bend = a1.dot(c1).clamp(-1.0, 1.0).acos();
-            let f1_fore = f1 * bend.cos() - a1 * bend.sin();
+            let (f1, f1_fore) = elbow_fronts(a1, c1, pole);
             let a0 = rig.elbow[side] - rig.shoulder[side];
             let c0 = rig.wrist[side] - rig.elbow[side];
             let r_upper = bone_rot(a0, Vec3::Y, a1, f1);
@@ -363,6 +355,23 @@ impl Pose {
         posed
     }
 
+    /// How far the body bends at the hips and brings its right shoulder round (rad) to reach
+    /// something far.
+    fn reach_turn(&self, rig: &Rig) -> (f32, f32) {
+        if self.reach <= 0.0 {
+            return (0.0, 0.0);
+        }
+        let d = |deg: f32| deg.to_radians();
+        let v = self.reach_at - rig.shoulder[1];
+        let excess = (v.length() - 0.75 * (rig.upper_arm + rig.forearm)).max(0.0);
+        let r = smoothstep(0.0, 1.0, self.reach);
+        let yaw = v.x.atan2(v.y.max(0.05)).to_degrees();
+        (
+            d(32.0) * (excess / 0.35).min(1.0) * r * if v.y > 0.0 { 1.0 } else { 0.3 },
+            d((-yaw * 0.5).clamp(-30.0, 12.0)) * r,
+        )
+    }
+
     /// Where the feet go this frame (model frame): the ankles, the feet's turn and pitch, the
     /// toes' bend, and for a foot in the air its swing and the floor under it.
     fn foot_targets(&self, rig: &Rig, walk: f32, beta: f32) -> FootTargets {
@@ -387,13 +396,17 @@ impl Pose {
                 let pitch = if f.walk && self.gait && u < beta + 0.3 {
                     stance_pitch(u.min(beta), beta, walk, self.away(&f))
                 } else {
-                    0.0
+                    self.rest_pitch(rig, f.pos)
                 };
                 toe_bend[side] = (-pitch).max(0.0);
                 (Self::stance_ankle(rig, &f, pitch), f.yaw, pitch)
             } else {
                 let t = f.t.clamp(0.0, 1.0);
-                let land_pitch = if f.walk { heel_pitch(walk) } else { 0.0 };
+                let land_pitch = if f.walk {
+                    heel_pitch(walk)
+                } else {
+                    self.rest_pitch(rig, f.to)
+                };
                 let land = {
                     let g = Foot {
                         pos: DVec3::new(f.to.x, f.to.y, f.land_z),
@@ -424,9 +437,18 @@ impl Pose {
                 }
                 swing_floor[side] =
                     (f.from_floor + (f.land_z - f.from_floor) * zt as f64 - self.origin.z) as f32;
-                (a, yaw, 0.0)
+                let pitch = if f.walk {
+                    0.0
+                } else {
+                    // (off and onto the toes of the foot behind, kneeling down or getting up)
+                    toe_bend[side] = toe_bend[side].max(-land_pitch * smoothstep(0.7, 1.0, t));
+                    f.from_pitch * (1.0 - smoothstep(0.0, 0.45, t))
+                        + land_pitch * smoothstep(0.45, 1.0, t)
+                };
+                (a, yaw, pitch)
             };
-            let local = self.to_local(ankle);
+            let (hang, points) = self.hangs(rig, side);
+            let (local, pitch) = (self.to_local(ankle) + hang, pitch + points);
             let yaw_l = angle_diff(self.heading, yaw) as f32;
             ankle_t[side] = local;
             foot_rot[side] = Mat3A::from_quat(yaw_quat(yaw_l) * Quat::from_rotation_x(d(pitch)));
@@ -718,6 +740,12 @@ impl Pose {
             target = target.lerp(it, still);
             pole = pole.lerp(ip, still);
         }
+        let kneels = self.kneels();
+        if kneels > 0.0 {
+            let (at, bend) = self.on_the_knee(rig, posed, side);
+            target = target.lerp(at, kneels);
+            pole = pole.lerp(bend, kneels);
+        }
         if side == 1 && self.reach > 0.0 {
             let r = smoothstep(0.0, 1.0, self.reach);
             let reach_to = self.reach_at;
@@ -771,4 +799,16 @@ impl Pose {
         }
         r_hand
     }
+}
+
+/// Which way the front of the upper arm (along `a1`) and of the forearm (along `c1`) faces,
+/// the elbow pointing to `pole`.
+fn elbow_fronts(a1: Vec3, c1: Vec3, pole: Vec3) -> (Vec3, Vec3) {
+    let mut f = c1 - a1 * a1.dot(c1);
+    if f.length_squared() < 1e-6 {
+        f = pole.cross(a1).cross(a1) * -1.0;
+    }
+    let f = f.normalize_or(Vec3::Y);
+    let bend = a1.dot(c1).clamp(-1.0, 1.0).acos();
+    (f, f * bend.cos() - a1 * bend.sin())
 }

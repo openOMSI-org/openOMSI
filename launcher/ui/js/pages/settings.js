@@ -9,6 +9,7 @@ import { SETTINGS_TABS, GRAPHICS_PROFILE_KEYS } from './settings-schema.js';
 import { VersionsDialog } from './versions.js';
 import { RadioStations } from './radio-stations.js';
 import { SettingsNavigation } from './settings-navigation.js';
+import { DriverCharacterRow } from './driver-character.js';
 import { OptimiseBlock } from './optimise.js';
 
 const REPO_URL = 'https://github.com/openOmsi-project/openOMSI';
@@ -152,6 +153,7 @@ const CUSTOM = {
   nvidia_dlss_install: () => html`<${NvidiaDlssInstall} />`,
   profiles: ({ ask }) => html`<${ProfilesBlock} ask=${ask} />`,
   theme: () => html`<${ThemeRow} />`,
+  driver_character: () => html`<${DriverCharacterRow} />`,
   launcher_layout: () => !onPhone && html`<${LauncherLayoutRow} />`,
   launcher_size: ({ compact }) => inTauri && html`<${LauncherSizeRow} compact=${compact} />`,
   corner: () => html`<${CornerRow} />`,

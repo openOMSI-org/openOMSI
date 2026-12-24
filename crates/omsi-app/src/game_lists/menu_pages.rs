@@ -231,6 +231,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "body_in_cab", "Driver's body in the cab view", "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head"),
         switch_row(app, "driver_like_omsi", "Driver sits as in OMSI 2", "The driver sits back on the seat with his hands off the wheel, as in OMSI 2, instead of leaning forward to hold it"),
         switch_row(app, "driver", "Driver at the wheel (outside views)", "Shows the driver in the outside views and in the mirrors"),
+        character_row(app),
     ]
         .into_iter()
         .chain(head_tracking_rows(app, &pct))

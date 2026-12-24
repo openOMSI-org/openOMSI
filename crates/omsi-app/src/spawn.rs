@@ -581,7 +581,7 @@ pub(crate) fn spawn_player_prepared(
     }
     log_debug_meshes(&p.vehicle);
     log_debug_props(&p.vehicle);
-    p.driver = crate::driver::DriverFigure::new(world, renderer, scene, &p.vehicle, 0);
+    p.driver = crate::driver::DriverFigure::new_player(world, renderer, scene, &p.vehicle);
     p.sync_transforms(
         renderer,
         scene,

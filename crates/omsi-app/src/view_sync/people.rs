@@ -525,7 +525,11 @@ impl PeopleView {
                         Some(path) => match self.gpu_textures.get(&path) {
                             Some(t) => *t,
                             None => {
-                                let data = match pre.as_mut().and_then(|p| p.0.take()) {
+                                let data = match pre
+                                    .as_mut()
+                                    .and_then(|p| p.0.take())
+                                    .or_else(|| crate::driver::character::picture(&path))
+                                {
                                     Some(d) => Some(d),
                                     None => world.textures.get_gpu_fast(&path).map(|(img, _)| img),
                                 };
@@ -1054,8 +1058,9 @@ impl PeopleView {
             // the type drawn: the person's avatar, else the content's own
             let ty = st.avatar.clone().unwrap_or_else(|| p.ty.clone());
             let dt = st.since_posed_secs.max(sdt).min(0.25);
-            // Preserve the OMSI-original pose unless the enhanced A/B mode is requested.
-            let mut bones = if enhanced && !p.puppet {
+            // Preserve the OMSI-original pose unless the enhanced A/B mode is requested. (A
+            // player's figure kneels and jumps, which OMSI's people cannot.)
+            let mut bones = if enhanced || p.puppet {
                 animation::bones(p, &ty, st, dt, world, &buses)
             } else {
                 omsi_sim::human::slots_from_omsi(&p.anim.bones(&ty.omsi))

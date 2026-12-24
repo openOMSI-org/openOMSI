@@ -1,7 +1,6 @@
 //! Passengers' tasks (sub_62e42c): setting one up and what each task does every frame.
 
-pub(super) use super::pax_stops::away_point;
-use super::pax_stops::{away_from_side, entry_on_platform, scan_roll};
+use super::pax_stops::{away_from_side, away_point, entry_on_platform, scan_roll};
 use super::*;
 
 const SHORT_RIDE_KM: f32 = 3.0;

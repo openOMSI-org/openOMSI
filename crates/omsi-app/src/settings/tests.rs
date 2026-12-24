@@ -1491,3 +1491,4 @@ mod ai_recklessness_tests;
 mod pack_options;
 
 mod ai_parked;
+mod character;

@@ -65,6 +65,7 @@ use omsi_vehicle::cam_approach;
 mod duty_book;
 #[rustfmt::skip]
 mod first_graphics;
+mod character;
 #[rustfmt::skip]
 mod game_lists;
 #[rustfmt::skip]

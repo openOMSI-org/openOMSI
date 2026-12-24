@@ -532,8 +532,8 @@ fn replace_driven_vehicle(q: Player, cx: &mut PlacementCx) {
                 &w,
             );
         }
-        if let Some(mut d) = old.driver.take() {
-            d.hide(r, scene);
+        if let Some(d) = old.driver.take() {
+            d.release(r, scene);
         }
         w.release_vehicle(r, scene, old.render);
         for t in old.trailer_renders {

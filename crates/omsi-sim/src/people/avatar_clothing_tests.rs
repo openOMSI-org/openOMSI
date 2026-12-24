@@ -102,15 +102,7 @@ fn an_avatar_made_in_the_cold_wears_everyday_clothes() {
     assert_eq!(p.people[i].variant, weather);
 
     // the avatar, made in the same cold, does not
-    let cmd = AvatarCmd {
-        pos: DVec3::new(100.0, 0.0, 0.0),
-        heading: 0.0,
-        vel: DVec2::ZERO,
-        lift: 0.0,
-        seat: None,
-        floor: None,
-        aboard: None,
-    };
+    let cmd = AvatarCmd::standing(DVec3::new(100.0, 0.0, 0.0), 0.0);
     p.avatar(7, &world, cmd, 0);
     let id = p.avatars[&7];
     let a = p.people.iter().find(|q| q.id == id).unwrap();

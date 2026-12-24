@@ -4,6 +4,11 @@
 
 use super::*;
 
+/// A CLAIM or GRANT that ends with this word asks for (or confirms) a host that keeps the
+/// handed-over person until the client says it boarded or gives it back.
+/// Hosts and clients without it keep the older one-way hand-over.
+pub(crate) const PAX_ESCROW_V1: &str = "pax-escrow-v1";
+
 impl LanSession {
     /// Return people who were granted but never boarded. The sender must have
     /// removed its local unboarded copies before calling this. It retries until

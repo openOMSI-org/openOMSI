@@ -207,6 +207,10 @@ impl Pool {
     /// The avatar person `id` (of the content's type `ty`) is drawn with: one of the same
     /// kind, the same for the same person.
     pub(super) fn pick(&self, id: u32, ty: &HumanType) -> Option<Arc<HumanType>> {
+        // (a player's character is one already)
+        if ty.biped.is_some() {
+            return None;
+        }
         let Manner { female, child } = ty.manner();
         let list = [
             kind_index(female, child),

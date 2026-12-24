@@ -84,7 +84,9 @@ impl App {
                 .player
                 .as_ref()
                 .and_then(|p| p.driver.as_ref())
-                .map(|d| d.human_type().def.path.clone()),
+                .map(|d| d.human_type())
+                .or_else(crate::driver::character::mine)
+                .map(|t| t.def.path.clone()),
             drawn: self.world.is_some() && self.renderer.is_some() && self.scene.is_some(),
             struggling: self.gfx.sim_view.lan.struggling(),
         };

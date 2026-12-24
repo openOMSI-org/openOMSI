@@ -678,6 +678,13 @@ pub(super) static SETTINGS: &[Setting] = &[
     one_of("passenger_animation", "original", &["enhanced"]),
     // the people as drawn: the content's own, or the Rocketbox avatars (this computer only)
     one_of("character_models", "original", &["improved"]),
+    // the player's own figure, one of those avatars ("": the map's driver)
+    own(
+        "driver_character",
+        || json!(""),
+        |x| json!(character(x)),
+        |page| character(page_text(page, "driver_character", "")).into(),
+    ),
     one_of("time_format", "24h", &["12h"]),
     word("units", "metric", units),
     // a Tobii eye tracker read natively, beside opentrack (the game's menu switches these)

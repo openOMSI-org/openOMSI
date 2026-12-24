@@ -33,6 +33,7 @@ pub mod server_cfg;
 pub mod spawn;
 pub mod sync;
 pub mod telling;
+pub mod walkers;
 
 use std::path::PathBuf;
 

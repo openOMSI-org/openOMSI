@@ -321,6 +321,8 @@ const camera = {
       rows: [
         { type: 'toggle', key: 'camera_collision', label: 'Camera collisions (outside view)' },
         { type: 'toggle', key: 'driver', label: 'Driver at the wheel (outside views)' },
+        // (drawn from the same avatars as "High quality" character models, whatever those are set to)
+        { type: 'custom', id: 'driver_character', key: 'driver_character', label: "Driver's character", help: 'Who you are at the wheel and on foot, for the other players too. Always one of the high quality people, whatever the passengers are drawn as; they are downloaded once (about 310 MB)' },
         { type: 'section', title: 'Head tracking' },
         { type: 'toggle', key: 'head_tracking', label: 'Head tracking (native TrackIR / OpenTrack)' },
         // (a Tobii eye tracker read natively, Windows only; "Automatic" takes opentrack while it sends)

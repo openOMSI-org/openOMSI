@@ -25,6 +25,15 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   with them, each wheel at its own pace in a bend; the feet are on the footrest, and once the
   chair stands the hands go to the lap. Wheelchairs, prams and bags in a bus that did not face
   north were drawn a little beside the person they belong to; no longer.
+- **Choose your driver's character** (*Settings → Camera → Outside views → Driver's character*,
+  or in the game menu's Camera page): one of 87 people, from a woman in a jacket to a police
+  officer, at the wheel and on foot. Always one of the high quality people, also with
+  *Character models* on *Original*; they are downloaded once (about 310 MB). Online the others see
+  you as who you chose, once they have those people themselves; until then the map's driver
+  stands in, as in older versions. Not on phones.
+- **You crouch and jump for the others to see**: on foot, your character bends its knees, creeps
+  along, leaves the ground and lands as you do; before, only your own view moved. Other
+  players on foot also move smoothly instead of in small jerks.
 - **Bus stations fill up** (#4935): along a platform laid out as one row of objects, only the
   places by its first object belonged to a stop, and nobody waited at the others. A dedicated
   server found no waiting places there at all, nor at stops hung on a shelter. Where more

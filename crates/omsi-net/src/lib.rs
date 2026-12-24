@@ -112,7 +112,9 @@ pub mod sounds;
 pub mod var_schema;
 pub mod vars;
 pub mod voice_net;
+mod walker;
 pub use voice_net::{VoiceIn, VoicePolicy};
+pub use walker::{Aboard, Walker};
 mod discovery;
 mod host_ports;
 pub mod hostkey;
@@ -165,10 +167,6 @@ pub use wire::{
 /// `ai_context::MAGIC`): a game of 18 would drop the whole context, so it is turned away (#4352).
 /// 20: every datagram of a session is encrypted (`secure`).
 pub const PROTOCOL: u32 = 20;
-/// A CLAIM or GRANT that ends with this word asks for (or confirms) a host that keeps the
-/// handed-over person until the client says it boarded or gives it back (`pax_protocol`).
-/// Hosts and clients without it keep the older one-way hand-over.
-const PAX_ESCROW_V1: &str = "pax-escrow-v1";
 /// (omsi-plugin's `MULTIPLAYER_PORTS` keeps `omsi.send` off this one and the `PORT_RANGE` after it.)
 pub const DEFAULT_PORT: u16 = 27015;
 /// Ports a host tries after the default one when that is taken (a second session on the
@@ -237,6 +235,7 @@ mod interest;
 mod join_queue;
 mod parked;
 mod pax_protocol;
+use pax_protocol::PAX_ESCROW_V1;
 mod receive_budget;
 mod receive_world;
 pub mod traffic_stats;
@@ -852,34 +851,6 @@ pub struct Pose {
     pub sent_ms: u32,
     /// The driver is keying the map-wide bus radio (voice chat, `voice_net`).
     pub radio_keyed: bool,
-}
-
-/// A player on foot: where, facing where, how fast, and whether sitting in some bus.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct Walker {
-    pub x: f64,
-    pub y: f64,
-    pub z: f64,
-    /// Where the body faces (degrees).
-    pub heading: f32,
-    pub speed: f32,
-    /// Which way the walker goes (degrees): not where the body faces when stepping
-    /// sideways or backwards (NaN from an older game: along `heading`).
-    pub course: f32,
-    pub seated: bool,
-    /// Aboard a player's bus: that player's id, the place in its cabin (bus frame, m) and
-    /// the seat taken (the others draw the walker in that bus, not at a world point that
-    /// lags behind it).
-    pub aboard: Option<Aboard>,
-}
-
-/// Where a walker is in a player's bus.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct Aboard {
-    /// The bus's player (the host is 1).
-    pub owner: u32,
-    pub local: [f32; 3],
-    pub seat: Option<u16>,
 }
 
 impl Pose {

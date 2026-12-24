@@ -37,6 +37,7 @@ mod bones;
 pub mod carried;
 pub mod clips;
 pub mod clothing;
+mod crouch;
 mod gesture;
 mod hail_look;
 mod hail_motion;
@@ -172,6 +173,10 @@ pub struct PoseInput<'a> {
     pub hold: f32,
     /// Acceleration of the floor under the person (a moving bus), model frame, m/s².
     pub sway: Vec2,
+    /// On one knee, or walking bent low (a player's figure).
+    pub crouch: bool,
+    /// How high the feet are off the ground, jumping (m).
+    pub air: f32,
     /// Floor height at a point of the floor frame, when the floor is not flat.
     pub floor: Option<&'a dyn Fn(DVec2) -> Option<f64>>,
 }
@@ -194,6 +199,8 @@ impl Default for PoseInput<'_> {
             grip_lean: 0.0,
             hold: 0.0,
             sway: Vec2::ZERO,
+            crouch: false,
+            air: 0.0,
             floor: None,
         }
     }
@@ -348,6 +355,8 @@ pub struct Pose {
     /// in (for the tests).
     catch_ups: u32,
     shuffles: u32,
+    /// Kneeling, bent low or in the air (see `crouch`).
+    low: crouch::Low,
     /// A foot was put down in the last [`Pose::advance`] - one footstep sound.
     landed: bool,
 }

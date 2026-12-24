@@ -216,7 +216,8 @@ impl Pose {
             !recorded(self.seated_to),
             self.seated_mix,
         ) * smoothstep(0.35, 1.0, self.sit);
-        runs.max(stands).max(sits)
+        let low = self.kneels().max(self.bends()).max(self.low.air());
+        runs.max(stands).max(sits).max(low)
     }
 }
 
