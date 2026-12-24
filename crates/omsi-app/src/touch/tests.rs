@@ -393,3 +393,15 @@ fn a_button_of_the_bars_can_be_put_back_after_it_was_taken_off() {
         assert!(super::editor::STANDARD.iter().any(|s| s.0 == id), "{id}");
     }
 }
+
+#[test]
+fn the_controls_leave_the_screen_while_the_trip_report_shows() {
+    use clap::Parser;
+    let mut app = crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
+    app.input.touch.enabled = true;
+    app.touch_layout_in(1600.0, 720.0);
+    assert!(!app.input.touch.buttons.is_empty());
+    app.menus.game_panels.trip = Some(omsi_trip_ui::TripReport::new(Default::default(), true));
+    app.touch_layout_in(1600.0, 720.0);
+    assert!(app.input.touch.buttons.is_empty() && !app.input.touch.driving);
+}

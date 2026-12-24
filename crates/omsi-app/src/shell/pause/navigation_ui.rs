@@ -47,50 +47,8 @@ fn session_button(
 ) -> Option<usize> {
     let k = v.rail.iter().position(|line| line.0 == id)?;
     let label = omsi_ui::tr(plain(&v.rail[k].1).0);
-    let (hovered, _, clicked) = ui.interact(id_of(&format!("pause-session-{id}")), rect);
-    let t = ui.anim(
-        id_of(&format!("pause-session-hover-{id}")),
-        if hovered { 1.0 } else { 0.0 },
-        0.08,
-    );
-    let fill = if primary {
-        th().accent.mix(th().accent_hover, t)
-    } else {
-        th().surface_2.mix(th().danger_2.alpha(0.15), t)
-    };
-    let ink = if primary {
-        th().accent_ink
-    } else {
-        th().danger_2
-    };
-    // (a button is solid in every look, glass or not: the glass is the panels')
-    ui.p().rounded(rect, corner(12.0), fill);
-    if !primary && th().glass.is_some() {
-        // (on glass a hairline of the red sets it off, as the add-ons' own danger buttons)
-        ui.p().rounded_border(
-            rect,
-            corner(12.0),
-            1.0,
-            th().danger_2.alpha(0.35 + 0.25 * t),
-        );
-    }
-    let width = ui.width(&label, 18.0, Weight::Bold);
-    let x = rect.center().x - (width + 32.0) * 0.5;
-    ui.icon(
-        rail_icon(id),
-        Vec2::new(x + 12.0, rect.center().y),
-        24.0,
-        ink,
-    );
-    ui.text_in(
-        &label,
-        Rect::new(x + 32.0, rect.y, width + 2.0, rect.h),
-        18.0,
-        Weight::Bold,
-        ink,
-        Align::Left,
-    );
-    clicked.then_some(k)
+    let name = format!("pause-session-{id}");
+    menu::session_button(ui, &name, rail_icon(id), &label, primary, rect).then_some(k)
 }
 
 pub(super) fn rail(sh: &mut Shell, v: &PauseView, l: f32) {

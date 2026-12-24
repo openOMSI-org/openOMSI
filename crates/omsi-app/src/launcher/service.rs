@@ -202,6 +202,10 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
                     bus: s("bus"),
                     paint: s("paint"),
                     paint_index: None,
+                    setvars: req
+                        .get("setvars")
+                        .and_then(|v| serde_json::from_value(v.clone()).ok())
+                        .unwrap_or_default(),
                     weather: s("weather"),
                     time: f("time", 540.0) as i32,
                     date: s("date"),
@@ -372,6 +376,42 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
                         super::key_actions::key_actions(&req).to_string().as_bytes(),
                     )
                 });
+            }
+            "app_shortcuts" => send(
+                &id,
+                json!({ "ok": true }),
+                super::key_actions::app_shortcuts(&req)
+                    .to_string()
+                    .as_bytes(),
+            ),
+            "setting_choices" => {
+                let (key, out) = (s("key"), reply.clone());
+                std::thread::spawn(move || {
+                    let list = match key.as_str() {
+                        "voice_input_device" => {
+                            let mut names = omsi_voice::capture::input_devices();
+                            names.sort();
+                            names.dedup();
+                            names.into_iter().map(|n| (n.clone(), n)).collect()
+                        }
+                        "ui_theme_pack" => {
+                            crate::themes::choices().iter().skip(1).cloned().collect()
+                        }
+                        _ => Vec::new(),
+                    };
+                    out(
+                        &id,
+                        json!({ "ok": true }),
+                        json!(list).to_string().as_bytes(),
+                    );
+                });
+            }
+            "ws_host" => {
+                let head = match omsi_plugin::ws::normalize_host(&s("text")) {
+                    Ok(host) => json!({ "ok": true, "host": host.unwrap_or_default() }),
+                    Err(e) => json!({ "ok": false, "error": e }),
+                };
+                send(&id, head, &[]);
             }
             "quit" => break,
             other => send(

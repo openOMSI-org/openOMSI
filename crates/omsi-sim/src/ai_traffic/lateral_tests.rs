@@ -799,7 +799,7 @@ fn a_required_change_comes_before_an_optional_way_round() {
 
 /// A road with a lane each way: lane 0 north along x = 0, lane 1 south along x = `apart`
 /// to the west - or along `oncoming` when given (the points of the southbound lane).
-fn two_way(apart: f64, oncoming: Option<Vec<DVec3>>) -> Network {
+pub(super) fn two_way(apart: f64, oncoming: Option<Vec<DVec3>>) -> Network {
     let north = street(0.0, 0.0, 0.0, 400.0);
     let south = match oncoming {
         Some(points) => LaneBuilder::polyline(points, LaneKind::Street, 3.0),

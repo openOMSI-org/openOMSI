@@ -1032,8 +1032,8 @@ impl TrafficSim {
                 keep_back = Some(st.front + (real - stop_gap).max(0.0) + 0.6);
             }
         }
-        // a pass it gave up: stop where it said it would
-        if let Some(p) = self.cars[i].passing.filter(|p| p.aborted) {
+        // a pass it gave up or holds for the bus: stop where it said it would
+        if let Some(p) = self.cars[i].passing.filter(|p| p.aborted || p.waits) {
             let st = &self.cars[i].state;
             let at = st.front + (p.hold - st.odometer).max(0.0) + 0.6;
             keep_back = Some(keep_back.map(|k| k.min(at)).unwrap_or(at));

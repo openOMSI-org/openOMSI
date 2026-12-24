@@ -105,20 +105,48 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   memory* on, textures behind the camera shrink first under pressure, and mirrors draw at
   most one picture a frame when the frame rate collapses.
 
+- **A real report at the end of each trip**: once the bus stands at the terminus, the trip's report
+  opens over the whole window. The bus runs along your line, each stop takes the colour of how you
+  served it, and the verdict climbs with the mark out of 100: *Off course*, *Bumpy ride*,
+  *Right on track* or *First class*. Below it are the five things the mark is made of, what cost you
+  points and a tip for the next trip; *Stops* shows the timetable. On phones and tablets the driving
+  controls leave the screen while it is open. A tap skips the animation, driving on closes it.
+- **Fairer marks for a trip**: a stop served late costs more the later you are, instead of all or
+  nothing after three minutes. Jolts count by how hard they were and by the kilometres driven with
+  passengers, so a long trip is no longer ruined by three of them. One grumbling passenger in an
+  empty bus no longer means 0 %. Stops a diversion closed, or that lay before the point where you
+  took the duty over, are not held against you. Leaving out much of the line, a collision or an
+  injured pedestrian limits the verdict. The ratings in the driver's personnel file are unchanged.
+- **Launcher: choose a bus's setvars**: *Vehicle settings & details* lists the variables the bus's
+  repaints set (doors, mirrors, grilles…), each with the values they use or one you type. The bus
+  preview shows the choice. On phones it is the *Setvars* row under *Drive*.
 - **iPhone and iPad: Game Center**: twelve achievements, for kilometres, stops, tickets, hours and
   levels, a run on time and a smooth run, and three leaderboards: the most stops on time in one run,
   the kilometres of the week and the experience. On iOS 26 you can challenge your friends to the
   most stops on time. *Profile → Game Center* shows them all; the runs you have already driven on
   the device count.
+- **More frames on small computers and Macs**: clear bus windows, sun shadows, ambient occlusion
+  and the ground's grain take less work, for the same picture. A MacBook Air M3 draws 34 % more
+  frames in Vanilla+ and 13 % more in Enhanced, a laptop's integrated Radeon 16 % more with the
+  Medium preset and 9 % more in Enhanced.
 - **More frames on slower processors**: signals, sounds and other scenery whose script would only
   repeat its last answer no longer run it every frame, and AI cars find their way with less work.
   In busy Berlin-Spandau in Vanilla that gives 3 to 7 % more frames.
+- **App Store and Google Play: told about a new version**: when the store you installed openOMSI from
+  has a newer version, the launcher says so when it starts and takes you to its page.
 - **Rain, snow and fog cost fewer frames in Enhanced**: the light of the headlights in the air is
   worked out only where the beams are. In the rain at 1440p a Radeon RX 7900 XT draws about 10 %
   more frames at noon, 15 % more in the morning and 12 % more at night.
 - **Buildings are matt** (Enhanced): walls and other scenery no longer shine like satin paint because
   of their 3D exporter's default highlight. Scenery with an environment map or PBR maps keeps its
   reflections.
+- **Autosave: choose how often, or turn it off**: *Gameplay → Simulation → Autosave* saves the
+  drive every minute, every 3, 5 (as before) or 10 minutes, or when the bus stops. *Off* saves only
+  when you leave the game. If you turned the autosave off in OMSI 2, it starts off here too.
+- **More of the game's settings in the launcher**: the microphone, the theme pack, the information bar,
+  driving motion blur, tyre dust, the smoothing and dead zone of a Tobii tracker, the airport of the METAR
+  report, the parked buses of a server and others could only be changed in the game or in the
+  settings file.
 - **Trees in sunlight** (Enhanced): a crown no longer has black wedges with straight edges where
   one of its pictures shaded the next, and its far side keeps the light its leaves let through.
 - **Dry roads and pavements are matt** (Enhanced): a low sun in front of the bus no longer turns them
@@ -136,6 +164,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Phones and tablets: the older wheel and pedals are back as a choice**: *Settings → Driving →
   Touch controls → Older screen wheel* and *Older screen pedals*, each on its own. The older wheel
   has its horn button beside it again. The current look stays the default.
+- **Outside view: farther back for longer buses**: F3 starts far enough away to show the
+  whole tail of a 15, 18 or 21 m bus, instead of hanging over its rear section. The cinematic
+  camera's chase and orbit shots back away too. 12 m buses look as before.
 - **Phones: larger menus with room for their content**: texts and buttons of the game menu are a
   fifth larger. Held across, the settings use the whole screen: their pages stand in a list on the
   left, the search is in the title's row, and descriptions are no longer cut short. Drop-down
@@ -144,6 +175,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Cinematic camera**: `Ctrl+F3` films your bus like a TV crew: static cameras beside the road ahead
   that pan as the bus passes, low chase shots, and a slow orbit while it stands at a stop, with a
   cut every few seconds. The cameras keep out of buildings and the ground.
+- **The outside view (F3) stays above the ground**, also with *Camera collisions* switched off. Turned
+  too low, the camera skims the road and keeps its distance instead of moving into the bus.
 - **The police come to an accident**: *Call the police* now sends a police car. It sets off out of
   sight, the traffic makes way for it, and it stops short of the scene with its hazard lights on.
   The vehicles you hit stay where they are until it is done (about 45 seconds), then everybody
@@ -286,6 +319,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   Android the game uses the system's low-latency audio output, on iOS sounds come about 30 ms
   sooner. On an iPad or iPhone that cannot quite hold the frame limit, frames are evener, and an
   iPad drives in landscape as phones do.
+- **Android (Google Play): OMSI 2 can be copied without a computer**: Android's Files app shows
+  openOMSI's folder in its side menu, so an OMSI 2 folder on the phone, an SD card or a USB drive
+  can be copied into it. The first start lists every way (Files app, USB cable, Steam, another file
+  manager) with what each one needs.
 - **Android (Google Play): the game's files go in `Android/data/<package>/files`**, where the
   system no longer refuses textures copied from a computer. An existing install in `Android/media`
   keeps working until it is moved (its `README.txt` says how).
@@ -370,11 +407,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Cars in tight bends and on small roundabouts no longer brake for the bus behind them**
   (#4973): a car just ahead whose heading had already turned away from yours was taken for one
   crossing your way.
-- **The app's shortcuts are on the launcher's Controls page** (#5092, #5094): *Controls →
-  Keyboard → App shortcuts* lists the timetable window, *Give change* and all the others; a
-  `give_change_…` entry added by name to the bus's keys works as well.
+- **Cars no longer cut into your bus as you leave a stop**: a car going round your standing bus on the
+  other side of the road stops when you drive off beside it, lets you by and moves back in behind
+  you. With your indicator on towards the road, the cars behind you no longer start to go round you
+  (for up to 20 seconds while you stand).
 - **Mac App Store: a drive starts.** The game was closed by macOS the moment the launcher started
   it. iPhone, iPad and the Mac download were not affected.
+- **The last drive is kept when the game's folder takes no file** (Program Files, for example): it
+  is saved in the settings folder instead, like the other saves, and the launcher finds it there.
 - **The police come when you call them on more buses and maps**: on buses whose scripts have no
   hazard switch of the stock name (the Citaro C2 among them) the call was refused with the hazard
   lights on, and on maps whose streets are laid as invisible lanes (St-Servan) no police car was
@@ -383,10 +423,20 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   scripts keep it under a name of their own (the Citaro C2 among them) the sign never came up.
 - **Shattered side windows**: the white haze over the cracks is much lighter, and a pane's inner and
   outer faces fall out together. Often one of them stayed behind as a white sheet.
+- **No rain sound on a snowy road in a frost**: a snowfall soaked the road as rain does, at -7 °C
+  too, so buses and cars rolled over snow with the hiss of a wet road. At or below 0 °C they are now
+  quiet, as in OMSI 2; in a thaw the slush still hisses.
 - **The MileZero volume slider in the game answers where it is drawn**, also with the interface moved to a
   part of the window.
 - **Passengers keep quiet at red lights**: somebody at the door for the next stop complained about the
   shut doors wherever the bus stood. They now do so only at a stop.
+- **The launcher lists the app shortcuts** (#5094): the timetable window and camera, giving change by its
+  value and waving to other drivers get their keys under *Controls → Keyboard → App shortcuts*; they
+  were only in the game's own menu.
+- **Give change works from a controller button** (#5092), and so do the timetable window and camera,
+  the zoom and the views picked in the game's button list, which did nothing.
+- **Zoom, looking around, the radio, the route arrows and the free camera's keys can be given a key** in
+  the launcher; a key it had taken for the radio without effect now works.
 - **A crash no longer whitens the windscreen or bends the dashboard**: on buses whose windows are all
   one mesh (the MAN EN92 among them) the windscreen was taken for a side window: it went milky over
   the driver's view and fell out a second later. It now cracks where it was struck and stays. The

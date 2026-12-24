@@ -55,6 +55,7 @@ impl App {
                 self.session.wetness,
             );
         }
+        crate::weather_setup::tell_sounds_of_snow(self.session.weather.as_ref());
         daylight
     }
 }

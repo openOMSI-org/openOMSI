@@ -462,6 +462,10 @@ impl App {
             }
             return;
         }
+        if self.trip_report_shown() {
+            self.shell.wheel(amount);
+            return;
+        }
         if self.xr.vr_nav_edit.is_some() {
             self.vr_nav_scroll(amount);
             return;
@@ -580,7 +584,8 @@ impl App {
             // (a telephoto; OMSI's own zoom there only moves the camera, as the wheel does)
             self.zoom_by(amount);
         } else if self.view == "outside" && self.player.is_some() {
-            self.cam.orbit = (self.cam.orbit - amount * 1.5).clamp(ORBIT_MIN, ORBIT_MAX);
+            let orbit = self.cam.orbit_dist(self.player.as_ref());
+            self.cam.orbit = Some((orbit - amount * 1.5).clamp(ORBIT_MIN, ORBIT_MAX));
         } else if matches!(self.view.as_str(), "driver" | "pax") && self.player.is_some() {
             // inside the bus the wheel zooms, as in OMSI (the camera itself stays in the seat)
             self.zoom_by(amount);

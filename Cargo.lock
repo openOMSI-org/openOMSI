@@ -3623,6 +3623,7 @@ dependencies = [
  "omsi-texture",
  "omsi-timetable",
  "omsi-transit",
+ "omsi-trip-ui",
  "omsi-trolley",
  "omsi-ui",
  "omsi-vehicle",
@@ -4422,6 +4423,19 @@ name = "omsi-transit"
 version = "0.1.0"
 dependencies = [
  "omsi-cfg",
+]
+
+[[package]]
+name = "omsi-trip-ui"
+version = "0.1.0"
+dependencies = [
+ "glam",
+ "image",
+ "omsi-career",
+ "omsi-settings-ui",
+ "omsi-ui",
+ "pollster",
+ "wgpu",
 ]
 
 [[package]]

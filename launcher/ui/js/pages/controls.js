@@ -11,7 +11,6 @@ import { Button, Card, Search, Segmented, Tabs, Notice, Empty, Spinner, Dialog, 
 import { KNOWN, H_GEARS, actionText, useActionNames, useKeyCatalog } from './actions.js';
 import { Controllers } from './controllers.js';
 import { InputProfiles } from './input-profiles.js';
-import { SHORTCUTS, choices, resolved, toText, withChord } from './app-shortcuts.js';
 
 // --- keys ---------------------------------------------------------------------------------
 
@@ -118,12 +117,11 @@ const STOCK_SPLIT = STOCK.findIndex((b) => b.action === 'throttle');
 const stockBindings = () => ({ game: STOCK.slice(0, STOCK_SPLIT).map((b) => ({ ...b })), vehicles: STOCK.slice(STOCK_SPLIT).map((b) => ({ ...b })) });
 
 /** The game's own actions, which the bus's section has no use for. */
-const GAME_ONLY = /^(vr_|chat_|view_|door_[1-4]$|doors_all$|doors_release$|gear_(up|down)$|sim_pause$|open_menu$|screenshot$|photo_mode$|quicksave$|toggel_|exit$|voice_radio$|pax_door_request$|head_tracking_recenter$|cruise_control$)/;
+const GAME_ONLY = /^(vr_|chat_|view_|radio_|flashlight$|door_[1-4]$|doors_all$|doors_release$|gear_(up|down)$|sim_pause$|open_menu$|screenshot$|photo_mode$|quicksave$|toggel_|exit$|voice_radio$|pax_door_request$|head_tracking_recenter$|cruise_control$|wave$|timetable$|timetable_camera$|cabin_temperature$)/;
 
 const SECTIONS = [
   ['vehicles', 'Driving & the bus', 'The bus\'s own keys'],
   ['game', 'The game', 'Menus, views, pausing'],
-  // (the game's own shortcuts are no entries of keyboard.cfg but a setting, #5092, #5094)
   ['shortcuts', 'App shortcuts', ''],
 ];
 
@@ -215,7 +213,7 @@ function Keyboard() {
   // a name the list does not have (a bus's own trigger a mod's readme gives a key): added as
   // a key of its own, as an [entry] added to keyboard.cfg by hand is
   const newAction = filter.trim();
-  const canAdd = !shown.length && newAction.length > 1 && /^[A-Za-z0-9_]+$/.test(newAction);
+  const canAdd = sec !== 'shortcuts' && !shown.length && newAction.length > 1 && /^[A-Za-z0-9_]+$/.test(newAction);
 
   const preset = s.settings?.drive_keys ?? 'simple';
   const presetName = { wasd: 'W A S D only', arrows: 'Arrow keys only' }[preset] || 'W A S D + arrows';
@@ -267,15 +265,16 @@ function Keyboard() {
           <${Tabs} value=${sec} onChange=${setSec} options=${SECTIONS.map(([k, l]) => [k, l])} />
           ${sec !== 'shortcuts' && html`<${Button} small kind="ghost" icon="refresh" label="Reset to defaults" onClick=${reset} />`}
         </div>
-        ${sec === 'shortcuts' ? html`<${AppShortcuts} filter=${filter} setFilter=${(v) => setFilters({ ...filters, shortcuts: v })} />` : html`
-        <div class="muted small" style="margin-top:-10px">${t(SECTIONS.find((x) => x[0] === sec)[2])}</div>
+        ${sec !== 'shortcuts' && html`<div class="muted small" style="margin-top:-10px">${t(SECTIONS.find((x) => x[0] === sec)[2])}</div>`}
         <div class="row">
           <div class="grow"><${Search} value=${filter} placeholder="Filter..." onInput=${(v) => setFilters({ ...filters, [sec]: v })} /></div>
           ${sec === 'vehicles' && html`<${Button} icon="plus" label="Add binding" onClick=${() => setPicker(true)} />`}
         </div>
         ${canAdd &&
         html`<div><${Button} icon="plus" onClick=${() => setCapture({ sec, insert: list.length, action: newAction, modifier: 0 })}>${t('Add "{name}" and give it a key', { name: newAction })}</${Button}></div>`}
-        ${shown.length
+        ${sec === 'shortcuts'
+          ? html`<${AppShortcuts} filter=${q} keys=${[...(kb.game || []), ...(kb.vehicles || [])]} />`
+          : shown.length
           ? html`<table class="table">
               <thead><tr><th>${t('Action')}</th><th>${t('Key')}</th><th style="width:1%"></th></tr></thead>
               <tbody>
@@ -304,7 +303,7 @@ function Keyboard() {
                 })}
               </tbody>
             </table>`
-          : !canAdd && html`<${Empty} icon="search" title="No matching actions." />`}`}
+          : !canAdd && html`<${Empty} icon="search" title="No matching actions." />`}
       </div>
     </${Card}>
 
@@ -333,67 +332,44 @@ function Keyboard() {
   </div>`;
 }
 
-/** `Ctrl+Shift+P` (as the settings keep a shortcut's chord) as scan code and modifiers; null
- * for one the game does not read: a modifier or the separator as the key itself. */
-function parseChord(text) {
-  let modifier = 0;
-  let scan = 0;
-  for (const part of text.split('+').map((p) => p.trim().toLowerCase())) {
-    if (part === 'shift') modifier |= KEY_SHIFT;
-    else if (part === 'ctrl' || part === 'control') modifier |= KEY_CTRL;
-    else if (part === 'alt') modifier |= KEY_ALT;
-    else {
-      const key = KEYS.find(([code, s]) => NAME_OF[s].toLowerCase() === part && !MODIFIER_CODES.has(code));
-      if (scan || !key || part === ';') return null;
-      scan = key[1];
+/** The shortcuts of openOMSI itself: kept in the settings, not in keyboard.cfg. */
+function AppShortcuts({ filter, keys }) {
+  const text = useStore().settings?.shortcuts || '';
+  const [list, setList] = useState(null);
+  const [error, setError] = useState('');
+  const [capture, setCapture] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    call('app_shortcuts', { text }).then((r) => alive && setList(r.list), (e) => alive && setError(e.message));
+    return () => (alive = false);
+  }, [text]);
+  /** `key`: [scan code, modifiers], or undefined for the shortcut's default. */
+  async function change(id, key) {
+    setCapture(null);
+    try {
+      const r = await call('app_shortcuts', { text, shortcut: id, key });
+      if (await saveSettings({ shortcuts: r.text })) toast(t('Key bindings saved.'), 'ok');
+    } catch (e) {
+      toast(t(e.message), 'error');
     }
   }
-  return scan ? { scan, modifier } : null;
-}
-
-/** The game's own shortcuts (#5092, #5094): one key each, Backspace switches it off. */
-function AppShortcuts({ filter, setFilter }) {
-  const s = useStore();
-  const [capture, setCapture] = useState(null);
-  const own = choices(s.settings?.shortcuts, parseChord);
-  const now = resolved(own);
-  const q = filter.trim().toLowerCase();
-  const list = SHORTCUTS.map(([id, label]) => {
-    const chord = parseChord(now.get(id));
-    return { id, action: label, scan_code: chord?.scan || 0, modifier: chord?.modifier || 0 };
-  });
-  const shown = list.filter((b) => !q || [t(b.action), b.action, b.id, keyName(b.scan_code, b.modifier)].some((x) => x.toLowerCase().includes(q)));
-  const save = (next) => saveSettings({ shortcuts: toText(next) });
-  const without = (id) => {
-    const next = new Map(own);
-    next.delete(id);
-    return next;
-  };
-  const assign = (scan, chord) => {
-    const name = scan ? keyName(scan, chord) : '';
-    if (scan && !parseChord(name)) {
-      toast(t('That key cannot be bound to a shortcut'), 'error');
-      return;
-    }
-    save(withChord(own, capture.id, name));
-    setCapture(null);
-  };
+  if (error) return html`<${Notice} kind="danger">${error}</${Notice}>`;
+  if (!list) return html`<div class="row muted"><${Spinner} /> ${t('Reading the keys…')}</div>`;
+  const shown = list.filter((s) => !filter || [t(s.label), s.label, s.action, keyName(s.scan_code, s.modifier)].some((x) => x.toLowerCase().includes(filter)));
   return html`
-    <div class="row">
-      <div class="grow"><${Search} value=${filter} placeholder="Filter..." onInput=${setFilter} /></div>
-      <${Button} small kind="ghost" icon="refresh" label="Reset all app shortcuts" disabled=${!own.size} onClick=${() => save(new Map())} />
-    </div>
+    <div><${Button} small kind="ghost" icon="refresh" label="Reset all app shortcuts" disabled=${!text} onClick=${() => saveSettings({ shortcuts: '' })} /></div>
     ${shown.length
       ? html`<table class="table">
           <thead><tr><th>${t('Action')}</th><th>${t('Key')}</th><th style="width:1%"></th></tr></thead>
           <tbody>
-            ${shown.map((b) => html`<tr key=${b.id}>
-              <td>${t(b.action)}</td>
-              <td><${Keys} scan=${b.scan_code} modifier=${b.modifier} /></td>
+            ${shown.map((s) => html`<tr key=${s.action}>
+              <td>${t(s.label)}</td>
+              <td><${Keys} scan=${s.scan_code} modifier=${s.modifier} /></td>
               <td>
                 <div class="row" style="gap:4px;justify-content:flex-end;flex-wrap:nowrap">
-                  <${Button} small label="Edit" onClick=${() => setCapture(b)} />
-                  <${Button} small kind="ghost" icon="refresh" title="Reset" disabled=${!own.has(b.id)} onClick=${() => save(without(b.id))} />
+                  <${Button} small label="Edit" onClick=${() => setCapture(s)} />
+                  <${Button} small kind="ghost" icon="refresh" title="Reset" disabled=${!s.changed} onClick=${() => change(s.action)} />
+                  <${Button} small kind="ghost" icon="trash" title="Clear the key (the entry stays)" disabled=${!s.scan_code} onClick=${() => change(s.action, [0, 0])} />
                 </div>
               </td>
             </tr>`)}
@@ -402,22 +378,19 @@ function AppShortcuts({ filter, setFilter }) {
       : html`<${Empty} icon="search" title="No matching actions." />`}
     ${capture &&
     html`<${CaptureDialog}
-      label=${t(capture.action)}
+      label=${t(capture.label)}
       action=${capture.action}
-      name=${t}
-      current=${capture.scan_code ? capture : null}
-      list=${list}
-      skip=${list.findIndex((b) => b.id === capture.id)}
-      onKey=${assign}
+      current=${capture}
+      list=${[...list, ...keys]}
+      onKey=${(scan, chord) => change(capture.action, [scan, chord])}
       onClose=${() => setCapture(null)}
     />`}
   `;
 }
 
 /** "Press a key": the key pressed (with Shift, Ctrl, Alt held) is the entry's; Escape leaves
- * it as it is, Backspace or Delete clears it. A key another entry has is said first. `name`:
- * the entries are the app's shortcuts, of which only one keeps a key, named by it. */
-function CaptureDialog({ label, action, name, current, list, skip, onKey, onClose }) {
+ * it as it is, Backspace or Delete clears it. A key another entry has is said first. */
+function CaptureDialog({ label, action, current, list, skip, onKey, onClose }) {
   const [pending, setPending] = useState(null);
   useEffect(() => {
     // a Shift, Ctrl or Alt pressed and let go with no other key between is the key itself
@@ -502,15 +475,15 @@ function CaptureDialog({ label, action, name, current, list, skip, onKey, onClos
     `}
   >
     <div class="stack" style="align-items:center;text-align:center;gap:14px;padding:8px 0">
-      ${!name && label !== action && html`<div class="muted small">${action}</div>`}
+      ${label !== action && html`<div class="muted small">${action}</div>`}
       ${pending
         ? html`<div style="font-size:16px"><${Keys} scan=${pending.scan} modifier=${pending.chord} /></div>`
         : html`<div class="kbd" style="height:40px;padding:0 18px;font-size:14px">${t('press a key...')}</div>`}
       ${current && !pending && html`<div class="row muted small" style="gap:6px">${t('Now:')} <${Keys} scan=${current.scan_code} modifier=${current.modifier} /></div>`}
       ${pending &&
       html`<div style="width:100%;text-align:left"><${Notice} kind="warn">
-        ${t('This key is already used by: {actions}', { actions: pending.taken.map((b) => (name || actionText)(b.action)).join(', ') })}
-        ${!name && html`<div class="muted small" style="margin-top:4px">${t('Both will react to it. Press another key, or use it anyway.')}</div>`}
+        ${t('This key is already used by: {actions}', { actions: pending.taken.map((b) => (b.label ? t(b.label) : actionText(b.action))).join(', ') })}
+        ${!pending.taken.some((b) => b.label) && html`<div class="muted small" style="margin-top:4px">${t('Both will react to it. Press another key, or use it anyway.')}</div>`}
       </${Notice}></div>`}
       <div class="muted small">${t('Hold Shift, Ctrl or Alt for a combination, or press one alone to bind it. Escape cancels; Backspace or Delete clears the key.')}</div>
     </div>

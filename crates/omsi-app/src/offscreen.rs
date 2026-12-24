@@ -204,7 +204,13 @@ fn player_view(
         crate::player::driver_head_look(look_of(args), &args.view, settings.seat_pitch_deg, false);
     let cam = p.camera_look(&args.view, base, look, offscreen_orbit());
     if args.view == "outside" {
-        p.camera_clipped(cam, world, offscreen_orbit(), 0.0)
+        p.camera_clipped(
+            cam,
+            world,
+            offscreen_orbit(),
+            0.0,
+            settings.camera_collision,
+        )
     } else {
         cam
     }

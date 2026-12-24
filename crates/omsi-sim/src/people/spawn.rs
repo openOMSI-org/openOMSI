@@ -173,6 +173,7 @@ impl PeopleSim {
             served: 0,
             stepped_in: 0,
             content: 0,
+            upset: 0,
             ticket_requests: 0,
             ticket_points: 0,
             sale_events: Vec::new(),

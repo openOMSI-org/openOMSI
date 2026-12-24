@@ -110,6 +110,7 @@ fn prepared(object: Arc<ObjectType>, path: PathBuf, picture: TextureData) -> Pre
         tx: 4,
         ty: 0,
         terrain: None,
+        steep: None,
         hole_walls: MeshData::default(),
         paint_masks: Vec::new(),
         paint: Vec::new(),

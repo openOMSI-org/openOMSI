@@ -305,6 +305,7 @@ impl QuickMenu {
 /// Alt tapped: the menu opens (on its first page), or closes when it is open.
 pub(crate) fn toggle(app: &mut crate::App) {
     let gp = &mut app.menus.game_panels;
+    gp.trip = None;
     gp.quick = match gp.quick.take() {
         Some(_) => None,
         None => Some(QuickMenu {
@@ -372,7 +373,7 @@ fn start(app: &mut crate::App, id: &str, mouse: bool) {
             app.open_list(crate::game_lists::ListKind::World(tab));
         }
         "stats" => match app.session.journey.as_ref().and_then(|j| j.last_summary()) {
-            Some(s) => app.menus.game_panels.trip = Some(super::trip_summary::TripPanel::new(s)),
+            Some(s) => app.menus.game_panels.trip = Some(omsi_trip_ui::TripReport::new(s, false)),
             None => app.open_list(crate::game_lists::ListKind::Drivers),
         },
         // (the game menu's own lines and actions; those that open a list open the menu with it)

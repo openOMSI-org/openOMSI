@@ -19,6 +19,23 @@ const TOUCH_DOOR_OPTIONS: [(&str, &str); 2] = [
     ("direct", "Direct OMSI triggers"),
 ];
 
+const AUTOSAVE_OPTIONS: [(&str, &str); 6] = [
+    ("off", "Off"),
+    ("1", "Every minute"),
+    ("3", "Every 3 minutes"),
+    ("5", "Every 5 minutes"),
+    ("10", "Every 10 minutes"),
+    ("stop", "When the bus stops"),
+];
+
+const MAINTENANCE_OPTIONS: [(&str, &str); 5] = [
+    ("0", "Infinite (no wear)"),
+    ("1", "Very bad"),
+    ("2", "Bad"),
+    ("3", "Normal"),
+    ("4", "Good"),
+];
+
 pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
     match key {
         "cloud_quality" => vec![("high", "High"), ("low", "Low")],
@@ -235,13 +252,8 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("compact", "Compact"),
             ("detailed", "Detailed"),
         ],
-        "maintenance" => vec![
-            ("0", "Infinite (no wear)"),
-            ("1", "Very bad"),
-            ("2", "Bad"),
-            ("3", "Normal"),
-            ("4", "Good"),
-        ],
+        "autosave" => AUTOSAVE_OPTIONS.to_vec(),
+        "maintenance" => MAINTENANCE_OPTIONS.to_vec(),
         "ai_unsched_factor" => vec![
             ("25", "25%"),
             ("50", "50%"),

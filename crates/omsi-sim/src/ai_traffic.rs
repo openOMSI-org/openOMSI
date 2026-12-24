@@ -53,6 +53,9 @@ pub mod mirror;
 pub mod model;
 pub mod obstacles;
 pub mod parked;
+mod pass_yield;
+#[cfg(test)]
+mod pass_yield_tests;
 pub mod planning;
 pub mod police;
 #[cfg(test)]
