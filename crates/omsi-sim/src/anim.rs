@@ -163,6 +163,16 @@ impl MeshAnimator {
         !self.anims.is_empty() || self.parent.is_some()
     }
 
+    /// Where the variables have the mesh, with no smoothing and no state touched.
+    pub fn settled(&self, vars: &[f32]) -> Mat4 {
+        self.anims
+            .iter()
+            .fold(Mat4::IDENTITY, |m, (a, origin, st)| {
+                let v = st.var.and_then(|v| vars.get(v as usize)).unwrap_or(&0.0);
+                animation_transform(a.kind, *origin, v * a.factor + a.offset) * m
+            })
+    }
+
     /// Advance smoothing and return the mesh-space transform.
     pub fn update(&mut self, dt: f32, vars: &[f32]) -> Mat4 {
         self.update_with_physical_wheel(dt, vars, None)

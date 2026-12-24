@@ -26,6 +26,11 @@ pub(super) fn toggle_set_passengers(
             (app.session.humans.iter_mut()).for_each(|h| h.sign_only = on);
             Some(("pax_need_sign", bit))
         }
+        "pax_make_way" => {
+            app.settings.pax_make_way = on;
+            (app.session.humans.iter_mut()).for_each(|h| h.aisle_room = on);
+            Some(("pax_make_way", bit))
+        }
         _ => None,
     }
 }

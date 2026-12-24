@@ -859,12 +859,18 @@ impl AiState {
     /// The sideways offset of the way when the odometer reads `x`.
     fn lateral_at(&self, x: f32) -> f32 {
         let (from, to, x0, len) = self.lateral_ramp;
+        if from == to {
+            return from;
+        }
         from + (to - from) * smooth01((x - x0) / len.max(0.1))
     }
 
     /// The body's nudge within the lane when the odometer reads `x` (see `nudge_ramp`).
     pub fn nudge_at(&self, x: f32) -> f32 {
         let (from, to, x0, len) = self.nudge_ramp;
+        if from == to {
+            return from;
+        }
         from + (to - from) * smooth01((x - x0) / len.max(0.1))
     }
 
