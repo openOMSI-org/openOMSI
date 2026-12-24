@@ -16,6 +16,7 @@ const OPTIONS = {
   'Custom fleet number': () => one('.page-drive input[placeholder="Custom"]'),
   'Number plate': () => field(/^Number plate$/),
   'Depot file': () => field(/^Depot file$/),
+  Setvars: () => field(/^vis_wimpel_invisible$/),
   'Free drive': () => labelled(/^Free drive$/),
   Line: () => one('.page-drive .line-row'),
   Tour: () => one('.page-drive .tour-row'),
