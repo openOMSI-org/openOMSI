@@ -33,6 +33,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.makeKeyAndVisible()
         self.window = window
         GameHost.shared.launcherWindow = window
+        GameCenter.shared.start()
         // (`OMSI_APPLE_ORIENT=landscape|portrait`: the screen turned so, for looking at either
         // layout on a Simulator without a person to turn it)
         if let o = ProcessInfo.processInfo.environment["OMSI_APPLE_ORIENT"] {

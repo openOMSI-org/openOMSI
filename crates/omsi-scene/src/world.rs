@@ -555,7 +555,8 @@ fn model_lights_into(
         }
         let first_li = li;
         li += md.light_enh_2.len();
-        let xf = mesh_transforms(i);
+        // Dark lamps need no animated mesh pose. Find it once on the first lit lamp.
+        let mut pose = None;
         // A cab-only mesh can reuse an exterior lamp's script channel.
         let exterior_mesh = vehicle && (md.viewpoint == 0 || md.viewpoint & 0b101 != 0);
         for l in &md.light_enh {
@@ -580,6 +581,7 @@ fn model_lights_into(
             if !(b > 0.0) || !b.is_finite() {
                 continue;
             }
+            let xf = pose.get_or_insert_with(|| mesh_transforms(i));
             let p = xf.transform_point3(glam::Vec3::from(l.pos)).as_dvec3() + pos;
             let effect = l.values.get(2).map(|v| *v as i32).unwrap_or(1).clamp(0, 7) as u8;
             // (the glow is as wide as the light's size: OMSI draws its sprite half that
@@ -634,6 +636,7 @@ fn model_lights_into(
             if l.size > MAX_LAMP_SIZE {
                 continue;
             }
+            let xf = pose.get_or_insert_with(|| mesh_transforms(i));
             let p = xf.transform_point3(glam::Vec3::from(l.pos)).as_dvec3() + pos;
             let dir = if l.omni {
                 glam::Vec3::ZERO

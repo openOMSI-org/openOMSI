@@ -716,18 +716,22 @@ impl Renderer {
                 None => [0.0; 4],
             },
             inside_b: match lighting.inside {
-                Some((_, h, bb)) => [
-                    (h as f32).to_radians().cos(),
-                    bb[0] * 0.5,
-                    bb[1] * 0.5,
-                    bb[2] * 0.5,
-                ],
+                Some((_, h, bb)) => {
+                    let bb = lighting.inside_glass.unwrap_or(bb);
+                    [
+                        (h as f32).to_radians().cos(),
+                        bb[0] * 0.5,
+                        bb[1] * 0.5,
+                        bb[2] * 0.5,
+                    ]
+                }
                 None => [1.0, 0.0, 0.0, 0.0],
             },
             inside_c: match lighting.inside {
                 Some(v @ (_, _, bb)) => {
                     let block = !f.env.no_own_vehicle_lamp_block
                         && point_in_vehicle_box(camera.position, &v);
+                    let bb = lighting.inside_glass.unwrap_or(bb);
                     [bb[3], bb[4], bb[5], if block { 2.0 } else { 1.0 }]
                 }
                 None => [0.0; 4],
