@@ -3889,3 +3889,6 @@
 "\"{name}\" cannot be the name of a weather": "«{name}» не можа быць назвай надвор'я"
 "Delete the weather": "Выдаліць надвор'е"
 "The weather could not be saved: {e}": "Не атрымалася захаваць надвор'е: {e}"
+"Date of birth": "Дата нараджэння"
+"Hired: {date}": "На працы з: {date}"
+"That is no date of birth": "Гэта не дата нараджэння"

@@ -5038,3 +5038,6 @@
 "\"{name}\" cannot be the name of a weather": "« {name} » ne peut pas être le nom d'une météo"
 "Delete the weather": "Supprimer la météo"
 "The weather could not be saved: {e}": "La météo n'a pas pu être enregistrée : {e}"
+"Date of birth": "Date de naissance"
+"Hired: {date}": "Embauche : {date}"
+"That is no date of birth": "Ce n'est pas une date de naissance"

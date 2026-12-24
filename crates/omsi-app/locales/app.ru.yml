@@ -5068,3 +5068,6 @@
 "\"{name}\" cannot be the name of a weather": "«{name}» не может быть именем погоды"
 "Delete the weather": "Удалить погоду"
 "The weather could not be saved: {e}": "Не удалось сохранить погоду: {e}"
+"Date of birth": "Дата рождения"
+"Hired: {date}": "Принят на работу: {date}"
+"That is no date of birth": "Это не дата рождения"

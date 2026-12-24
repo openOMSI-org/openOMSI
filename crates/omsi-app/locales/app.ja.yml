@@ -3943,3 +3943,6 @@
 "\"{name}\" cannot be the name of a weather": "「{name}」は天気の名前にできません"
 "Delete the weather": "天気を削除"
 "The weather could not be saved: {e}": "天気を保存できませんでした: {e}"
+"Date of birth": "生年月日"
+"Hired: {date}": "入社日: {date}"
+"That is no date of birth": "生年月日として正しくありません"

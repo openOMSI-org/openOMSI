@@ -10180,3 +10180,9 @@ _version: 2
   en: "Delete the weather"
 "The weather could not be saved: {e}":
   en: "The weather could not be saved: {e}"
+"Date of birth":
+  en: "Date of birth"
+"Hired: {date}":
+  en: "Hired: {date}"
+"That is no date of birth":
+  en: "That is no date of birth"

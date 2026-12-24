@@ -3888,3 +3888,6 @@
 "\"{name}\" cannot be the name of a weather": "«{name}» ауа райының аты бола алмайды"
 "Delete the weather": "Ауа райын жою"
 "The weather could not be saved: {e}": "Ауа райын сақтау мүмкін болмады: {e}"
+"Date of birth": "Туған күні"
+"Hired: {date}": "Жұмысқа алынған күні: {date}"
+"That is no date of birth": "Бұл туған күн емес"

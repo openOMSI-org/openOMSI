@@ -3650,3 +3650,6 @@
 "\"{name}\" cannot be the name of a weather": "\"{name}\"은(는) 날씨 이름으로 쓸 수 없습니다"
 "Delete the weather": "날씨 삭제"
 "The weather could not be saved: {e}": "날씨를 저장할 수 없습니다: {e}"
+"Date of birth": "생년월일"
+"Hired: {date}": "입사일: {date}"
+"That is no date of birth": "올바른 생년월일이 아닙니다"

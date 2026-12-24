@@ -31,6 +31,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Your own weather presets**, as in OMSI 2: the launcher's weather editor saves a weather under a
   name, and the game menu keeps the weather of the moment. Players who join the host get the same
   weather without having the file.
+- **The driver's sex and date of birth can be changed** on the launcher's *Profile* page, as in OMSI 2,
+  and a new driver's personnel file has the day they were hired.
 - **What passengers carry is modelled**: three kinds each of prams, wheelchairs, rollators, canes,
   backpacks, shopping bags, handbags, briefcases and suitcases, in several colours, in the game itself.
   Wheels turn with the way they go, each at its own pace in a bend. Who waits with a suitcase stands it

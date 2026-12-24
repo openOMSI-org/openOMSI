@@ -2830,6 +2830,7 @@ pub fn create_profile(name: &str, sex: &str) -> Result<Profile> {
             } else {
                 sex.trim().to_string()
             },
+            employ_date: personnel::today(),
             ..Default::default()
         };
         d.save(&file)?;
@@ -2890,8 +2891,10 @@ pub fn delete_profile(name: &str) -> Result<()> {
     delete_profile_sessions(&data_dir().join("sessions"), name)
 }
 
+mod personnel;
 #[cfg(test)]
 mod profile_cleanup_tests;
+pub use personnel::{DriverDetails, driver_details, save_driver_details};
 
 // ---------------------------------------------------------------------------------------
 // key bindings: the newer of ~/.openomsi/Inputs/keyboard.cfg and the content folder's once

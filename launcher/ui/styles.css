@@ -751,6 +751,10 @@ table.table { width: 100%; border-collapse: collapse; }
   .home-links { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* The profile's driver: sex, date of birth, the day they were hired. */
+.driver-details { flex-wrap: wrap; gap: 10px 16px; margin-top: 14px; white-space: nowrap; }
+.driver-details .input { width: 116px; }
+
 /* The photos of openOMSI V2 (backdrop.js): the new one fades in over the one before. */
 .photo-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .photo-layer img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: photo-in 0.75s ease both; }

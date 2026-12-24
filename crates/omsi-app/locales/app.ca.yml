@@ -4733,3 +4733,6 @@
 "\"{name}\" cannot be the name of a weather": "«{name}» no pot ser el nom d'un temps"
 "Delete the weather": "Suprimeix el temps"
 "The weather could not be saved: {e}": "No s'ha pogut desar el temps: {e}"
+"Date of birth": "Data de naixement"
+"Hired: {date}": "Contractat el: {date}"
+"That is no date of birth": "Això no és una data de naixement"

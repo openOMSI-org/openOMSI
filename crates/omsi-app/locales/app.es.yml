@@ -5038,3 +5038,6 @@
 "\"{name}\" cannot be the name of a weather": "«{name}» no puede ser el nombre de un tiempo"
 "Delete the weather": "Eliminar el tiempo"
 "The weather could not be saved: {e}": "No se pudo guardar el tiempo: {e}"
+"Date of birth": "Fecha de nacimiento"
+"Hired: {date}": "Alta: {date}"
+"That is no date of birth": "Esa no es una fecha de nacimiento"

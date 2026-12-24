@@ -3891,3 +3891,6 @@
 "\"{name}\" cannot be the name of a weather": "„{name}” nem lehet időjárás neve"
 "Delete the weather": "Az időjárás törlése"
 "The weather could not be saved: {e}": "Az időjárást nem sikerült menteni: {e}"
+"Date of birth": "Születési dátum"
+"Hired: {date}": "Felvétel napja: {date}"
+"That is no date of birth": "Ez nem születési dátum"

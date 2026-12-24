@@ -3905,3 +3905,6 @@
 "\"{name}\" cannot be the name of a weather": "„{name}“ nemůže být název počasí"
 "Delete the weather": "Smazat počasí"
 "The weather could not be saved: {e}": "Počasí se nepodařilo uložit: {e}"
+"Date of birth": "Datum narození"
+"Hired: {date}": "Nástup: {date}"
+"That is no date of birth": "To není datum narození"

@@ -1592,7 +1592,7 @@ The personnel file, UTF-16 LE with a BOM.
 
 | Keyword | Contents |
 | --- | --- |
-| `[ident]` | Name, sex, date of birth, date of hire |
+| `[ident]` | Name, sex (`M`/`F`), date of birth, date of hire (both as the number `YYYYMMDD`) |
 | `[busstops]` | Stops served, of those reached too late, and left too early |
 | `[hektom]` | Distance driven in hectometres |
 | `[crashs]` | Crashes, hurt pedestrians, abscondings, and of those the heavy ones |

@@ -3598,3 +3598,6 @@
 "\"{name}\" cannot be the name of a weather": "Hindi puwedeng maging pangalan ng panahon ang \"{name}\""
 "Delete the weather": "Burahin ang panahon"
 "The weather could not be saved: {e}": "Hindi na-save ang panahon: {e}"
+"Date of birth": "Petsa ng kapanganakan"
+"Hired: {date}": "Natanggap sa trabaho: {date}"
+"That is no date of birth": "Hindi iyan petsa ng kapanganakan"

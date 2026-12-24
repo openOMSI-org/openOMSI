@@ -4486,3 +4486,6 @@
 "\"{name}\" cannot be the name of a weather": "\"{name}\" kan inte vara namnet på ett väder"
 "Delete the weather": "Ta bort vädret"
 "The weather could not be saved: {e}": "Vädret kunde inte sparas: {e}"
+"Date of birth": "Födelsedatum"
+"Hired: {date}": "Anställd: {date}"
+"That is no date of birth": "Det är inget födelsedatum"

@@ -12,6 +12,7 @@ pub mod i18n;
 mod lines;
 mod photos;
 mod plugin_catalog;
+mod profiles;
 mod steam;
 mod timetable;
 mod updates;
@@ -276,35 +277,6 @@ fn tutorials() -> Answer {
             .map(|(n, title, text)| json!({ "number": n, "title": title, "text": text }))
             .collect::<Vec<_>>()
     ))
-}
-
-// --- profiles --------------------------------------------------------------------------
-
-fn profiles() -> Answer {
-    to_json(core::list_profiles().map_err(err)?)
-}
-
-fn profile(name: String) -> Answer {
-    to_json(core::get_profile(&name).map_err(err)?)
-}
-
-fn profile_create(name: String, sex: String) -> Answer {
-    let _one = CONFIG_WRITE.lock().unwrap_or_else(|e| e.into_inner());
-    to_json(core::create_profile(&name, &sex).map_err(err)?)
-}
-
-fn profile_delete(name: String) -> Answer {
-    core::delete_profile(&name).map_err(err)?;
-    Ok(json!(true))
-}
-
-/// The driver the next duty is driven by.
-fn profile_select(name: String) -> Answer {
-    let _one = CONFIG_WRITE.lock().unwrap_or_else(|e| e.into_inner());
-    let mut c = core::load_config();
-    c.profile = name;
-    core::save_config(&c).map_err(err)?;
-    to_json(c)
 }
 
 // --- settings --------------------------------------------------------------------------
@@ -1125,13 +1097,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
             arg::<timetable::TripNew>(args, "trip")?,
             arg::<Option<String>>(args, "date")?,
         ),
-        "profiles" => profiles(),
-        "profile" => profile(arg::<String>(args, "name")?),
-        "profile_create" => {
-            profile_create(arg::<String>(args, "name")?, arg::<String>(args, "sex")?)
-        }
-        "profile_delete" => profile_delete(arg::<String>(args, "name")?),
-        "profile_select" => profile_select(arg::<String>(args, "name")?),
+        c if profiles::COMMANDS.contains(&c) => profiles::answer(c, args),
         "achievements" => to_json(core::achievements::achievements()),
         "leaderboard_scores" => to_json(core::achievements::scores(
             arg::<u64>(args, "week")?,

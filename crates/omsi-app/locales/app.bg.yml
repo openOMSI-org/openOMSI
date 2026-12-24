@@ -2091,3 +2091,6 @@
 "\"{name}\" cannot be the name of a weather": "„{name}“ не може да бъде име на време"
 "Delete the weather": "Изтриване на времето"
 "The weather could not be saved: {e}": "Времето не можа да се запази: {e}"
+"Date of birth": "Дата на раждане"
+"Hired: {date}": "Нает на: {date}"
+"That is no date of birth": "Това не е дата на раждане"

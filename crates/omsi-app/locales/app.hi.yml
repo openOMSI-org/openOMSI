@@ -3890,3 +3890,6 @@
 "\"{name}\" cannot be the name of a weather": "\"{name}\" किसी मौसम का नाम नहीं हो सकता"
 "Delete the weather": "मौसम हटाएँ"
 "The weather could not be saved: {e}": "मौसम सहेजा नहीं जा सका: {e}"
+"Date of birth": "जन्म तिथि"
+"Hired: {date}": "नियुक्ति: {date}"
+"That is no date of birth": "यह जन्म तिथि नहीं है"

@@ -1,12 +1,13 @@
 // Profile: the driver whose personnel file the game writes, their figures and recent runs.
 
-import { html, useState } from '../../vendor/preact-htm.js';
+import { html, useEffect, useState } from '../../vendor/preact-htm.js';
 import { S, useStore, set, toast } from '../store.js';
 import { t, ago } from '../i18n.js';
 import { call } from '../api.js';
 import { Icon } from '../icons.js';
 import { Button, Card, Input, Select, Empty, PageHead, Segmented, useConfirm } from '../ui.js';
 import { loadProfiles, busName, mapName } from '../data.js';
+import { DateInput } from './drive.js';
 
 const hours = (h) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')} min`;
 
@@ -17,6 +18,34 @@ async function select(name) {
   } catch (e) {
     toast(t(e.message), 'error');
   }
+}
+
+/** Sex and date of birth in the personnel file, each written as it is changed. */
+function Details({ name }) {
+  const [d, setD] = useState(null);
+  useEffect(() => {
+    let here = true;
+    setD(null);
+    call('driver_details', { name }).then((x) => here && setD(x), () => {});
+    return () => { here = false; };
+  }, [name]);
+  if (!d) return null;
+  const save = async (change) => {
+    const before = d;
+    const next = { ...d, ...change };
+    setD(next);
+    try {
+      setD(await call('driver_details_save', { name, sex: next.sex, birth: next.birth }));
+    } catch (e) {
+      setD({ ...before });
+      toast(t(e.message), 'error');
+    }
+  };
+  return html`<div class="row driver-details">
+    <${Segmented} value=${d.sex} options=${[['M', 'Male'], ['F', 'Female']]} onChange=${(sex) => save({ sex })} />
+    <label class="row"><span class="muted">${t('Date of birth')}</span><${DateInput} value=${d.birth} onChange=${(birth) => birth !== d.birth && save({ birth })} /></label>
+    ${d.hired && html`<span class="muted">${t('Hired: {date}', { date: d.hired })}</span>`}
+  </div>`;
 }
 
 export function ProfilePage() {
@@ -93,6 +122,7 @@ export function ProfilePage() {
                 <h2 style="font-size:22px">${p.name}${!p.exists ? html` <span class="muted small">${t('(no personnel file yet)')}</span>` : ''}</h2>
                 <div class="muted" style="margin:2px 0 10px">${t('Level {n}', { n: p.level })} - ${t('{xp} XP, {left} to level {next}', { xp: p.xp, left: Math.max(0, p.next_level_xp - p.xp), next: p.level + 1 })}</div>
                 <div class="progress" style="max-width:420px"><div style=${`width:${into * 100}%`}></div></div>
+                ${p.exists && html`<${Details} name=${p.name} />`}
               </div>
             </div>
           </${Card}>

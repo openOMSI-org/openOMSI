@@ -5070,3 +5070,6 @@
 "\"{name}\" cannot be the name of a weather": "“{name}”不能作为天气名称"
 "Delete the weather": "删除天气"
 "The weather could not be saved: {e}": "无法保存天气：{e}"
+"Date of birth": "出生日期"
+"Hired: {date}": "入职日期：{date}"
+"That is no date of birth": "这不是出生日期"

@@ -3599,3 +3599,6 @@
 "\"{name}\" cannot be the name of a weather": "\"{name}\" tidak boleh menjadi nama cuaca"
 "Delete the weather": "Padam cuaca"
 "The weather could not be saved: {e}": "Cuaca tidak dapat disimpan: {e}"
+"Date of birth": "Tarikh lahir"
+"Hired: {date}": "Mula bekerja: {date}"
+"That is no date of birth": "Itu bukan tarikh lahir"

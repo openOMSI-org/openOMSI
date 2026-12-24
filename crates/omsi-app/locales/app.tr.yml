@@ -3903,3 +3903,6 @@
 "\"{name}\" cannot be the name of a weather": "\"{name}\" bir havanın adı olamaz"
 "Delete the weather": "Havayı sil"
 "The weather could not be saved: {e}": "Hava kaydedilemedi: {e}"
+"Date of birth": "Doğum tarihi"
+"Hired: {date}": "İşe giriş: {date}"
+"That is no date of birth": "Bu bir doğum tarihi değil"

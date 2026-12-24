@@ -3599,3 +3599,6 @@
 "\"{name}\" cannot be the name of a weather": "\"{name}\" ใช้เป็นชื่อสภาพอากาศไม่ได้"
 "Delete the weather": "ลบสภาพอากาศ"
 "The weather could not be saved: {e}": "บันทึกสภาพอากาศไม่ได้: {e}"
+"Date of birth": "วันเกิด"
+"Hired: {date}": "เริ่มงาน: {date}"
+"That is no date of birth": "นั่นไม่ใช่วันเกิด"

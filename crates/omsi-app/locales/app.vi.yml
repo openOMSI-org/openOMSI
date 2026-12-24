@@ -3599,3 +3599,6 @@
 "\"{name}\" cannot be the name of a weather": "\"{name}\" không thể là tên thời tiết"
 "Delete the weather": "Xóa thời tiết"
 "The weather could not be saved: {e}": "Không thể lưu thời tiết: {e}"
+"Date of birth": "Ngày sinh"
+"Hired: {date}": "Ngày vào làm: {date}"
+"That is no date of birth": "Đó không phải là ngày sinh"

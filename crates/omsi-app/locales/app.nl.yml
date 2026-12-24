@@ -4262,3 +4262,6 @@
 "\"{name}\" cannot be the name of a weather": "\"{name}\" kan niet de naam van een weer zijn"
 "Delete the weather": "Weer verwijderen"
 "The weather could not be saved: {e}": "Het weer kon niet worden opgeslagen: {e}"
+"Date of birth": "Geboortedatum"
+"Hired: {date}": "In dienst sinds: {date}"
+"That is no date of birth": "Dat is geen geboortedatum"

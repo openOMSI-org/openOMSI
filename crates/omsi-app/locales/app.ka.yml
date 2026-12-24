@@ -5038,3 +5038,6 @@
 "\"{name}\" cannot be the name of a weather": "„{name}“ ამინდის სახელი ვერ იქნება"
 "Delete the weather": "ამინდის წაშლა"
 "The weather could not be saved: {e}": "ამინდის შენახვა ვერ მოხერხდა: {e}"
+"Date of birth": "დაბადების თარიღი"
+"Hired: {date}": "სამსახურშია: {date}"
+"That is no date of birth": "ეს დაბადების თარიღი არ არის"
