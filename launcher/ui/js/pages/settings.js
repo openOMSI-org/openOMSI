@@ -385,7 +385,10 @@ function ProfilesBlock({ ask }) {
 /** The shared UI look; the game stores the resolved look so both UIs follow it. */
 function ThemeRow() {
   const s = useStore();
-  const pick = () => (launcherSkin() === 'v2' && remembered('theme', 'dark') === 'dark' ? 'v2' : remembered('theme', 'dark'));
+  // (`<look>-<theme>`: openOMSI V2 or the look before it, each dark, light or as the system)
+  const pick = () => `${launcherSkin()}-${remembered('theme', 'dark')}`;
+  const themes = [['dark', 'Dark'], ['light', 'Light theme'], ['system', 'System']];
+  const options = [...themes.map(([id, name]) => [`v2-${id}`, `openOMSI V2: ${t(name)}`]), ...themes.map(([id, name]) => [`default-${id}`, t(name)])];
   const [theme, setTheme] = useState(pick);
   useEffect(() => {
     const now = pick();
@@ -393,10 +396,11 @@ function ThemeRow() {
   }, [s.settings?.ui_theme]);
   return html`<div class="setting-row">
     <${Name} label="Launcher theme" />
-    <${Select} value=${theme} options=${[['dark', 'Dark'], ['light', 'Light theme'], ['system', 'System'], ['v2', 'openOMSI V2']]} onChange=${async (v) => {
+    <${Select} raw value=${theme} options=${options} onChange=${async (v) => {
       setTheme(v);
-      remember('skin', v === 'v2' ? 'v2' : 'default');
-      remember('theme', v === 'v2' ? 'dark' : v);
+      const [skin, look] = v.split('-');
+      remember('skin', skin);
+      remember('theme', look);
       try {
         await applyTheme();
       } catch {

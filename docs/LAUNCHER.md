@@ -649,7 +649,7 @@ openOMSI starts the first time.
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| Launcher theme | Dark, Light, System; the game follows it | Dark |
+| Launcher theme | openOMSI V2 (dark, light or as the system) and the look before it (Dark, Light, System); the game follows dark or light | openOMSI V2: Dark |
 | Launcher layout | Big Map, Control Room, Classic+, Classic | Big Map |
 | Launcher size | Smallest to Largest | Normal |
 | Language (`language`) | the interface's language | English |
