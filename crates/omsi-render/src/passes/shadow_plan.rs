@@ -184,6 +184,10 @@ impl CasterSearch<'_> {
             } else {
                 Renderer::bounding_sphere(scene, inst)
             };
+            let lamp_in_union = !lamp_shadows.is_empty() && self.lamp_reach(c, r);
+            if !lamp_in_union && precip_box.is_none() && active == [false; 3] {
+                continue;
+            }
             if inst.lod.0 > 0.0 || inst.lod.1 < f32::MAX {
                 let size = self.lod_size(inst);
                 if size < inst.lod.0 || (inst.lod.1 < f32::MAX && size >= inst.lod.1) {
@@ -200,10 +204,8 @@ impl CasterSearch<'_> {
             // most frames only the close cascade (30 m round the camera) is drawn, and
             // most of a city's instances lie outside it - looking up the materials of
             // every one of them first was most of this planning's time.
-            let lamp_hit = caster
-                && !lamp_shadows.is_empty()
-                && !(m.bounds_radius > 0.0 && m.bounds_radius < 0.1)
-                && self.lamp_reach(c, r);
+            let lamp_hit =
+                caster && lamp_in_union && !(m.bounds_radius > 0.0 && m.bounds_radius < 0.1);
             let mut hits = [false; 3];
             for (cascade, &(range, lvp, min_radius)) in boxes.iter().enumerate() {
                 if !active[cascade] {
@@ -648,13 +650,25 @@ impl Renderer {
         let mut sigs = LampSigs::default();
         let sun_only = lamp_shadows.is_empty() && precip_box.is_none();
         let debug = f.env.debug_draws;
+        let prev_tiles = self.shadows.lamp_tiles.get();
+        let lamp_budget = self.gpu_timers[1]
+            .as_ref()
+            .map_or(4, |t| t.shadow_budget.level());
+        let force_lamps =
+            f.env.lamp_shadows_every_frame || !f.with_overlays || f.projection.is_some();
         let mut shadows = || {
             if sun_only {
                 if sh.draw_shadows {
-                    search.gather::<3>(pool, &mut shadow_list, &mut batches, debug);
+                    search.gather::<3>(pool, &mut shadow_list, &mut batches, debug, None);
                 }
             } else {
-                sigs = search.gather::<SHADOW_LISTS>(pool, &mut shadow_list, &mut batches, debug);
+                sigs = search.gather::<SHADOW_LISTS>(
+                    pool,
+                    &mut shadow_list,
+                    &mut batches,
+                    debug,
+                    (!force_lamps).then_some((&prev_tiles, lamp_budget)),
+                );
             }
         };
         let view = |clock: &mut StageClock| {
@@ -662,8 +676,9 @@ impl Renderer {
             let plan = self.batch_draws(scene, f, &visible, Vec::new());
             (visible, plan)
         };
+        let any_shadows = sh.draw_shadows || !lamp_shadows.is_empty() || precip_box.is_some();
         let (visible, mut plan) = if let Some(pool) = pool.filter(|p| {
-            sh.draw_shadows
+            any_shadows
                 && !f.secondary()
                 && p.current_num_threads() > 1
                 && scene.instances.len() >= 4096
@@ -723,6 +738,7 @@ impl CasterSearch<'_> {
         list: &mut Vec<u32>,
         batches: &mut [Vec<Batch>; SHADOW_LISTS],
         debug: bool,
+        lamp_cache: Option<(&LampTiles, u8)>,
     ) -> LampSigs {
         let n = self.scene.instances.len();
         let parts = instance_parts(pool, n);
@@ -764,6 +780,24 @@ impl CasterSearch<'_> {
         for (cascade, items) in found.iter_mut().enumerate() {
             if cascade < 3 && !self.active[cascade] {
                 continue;
+            }
+            if cascade >= 3 && cascade < 3 + LAMP_SHADOWS {
+                if let Some((tiles, budget)) = lamp_cache {
+                    let k = cascade - 3;
+                    if let Some(l) = self.lamp_shadows.iter().find(|l| l.slot == k) {
+                        let key = super::shadow::lamp_tile_key(&sigs, k, l.key_matrix());
+                        let period = if CABIN_SLOTS.contains(&k) || k == VEHICLE_SLOTS.start {
+                            3
+                        } else {
+                            3 * u32::from(5 - budget)
+                        };
+                        let foliage_turn = sigs.volatile & (1u64 << k) != 0
+                            && (tiles.frames.wrapping_add(k as u32)) % period == 0;
+                        if tiles.drawn[k] == Some(key) && !foliage_turn {
+                            continue;
+                        }
+                    }
+                }
             }
             if debug {
                 log::info!("shadow cascade {cascade}: {} draws", items.len());

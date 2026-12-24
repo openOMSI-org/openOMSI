@@ -355,10 +355,6 @@ mod tests {
         let air = include_str!("../lamp_air.wgsl");
         assert!(air.contains(&format!("tile_k < {m}u")) && air.contains(&format!("tile_p < {m}u")));
         let lamps = include_str!("../shaders/enhanced/02_lamps.wgsl");
-        assert!(lamps.contains(&format!(
-            "let saloon = k >= {}u && k < {}u;",
-            CABIN_SLOTS.start, CABIN_SLOTS.end
-        )));
         assert!(
             lamps.contains(&format!("if (k >= {}u) {{", CUBE_SLOTS.start)),
             "the cube blocks start where the shader says"

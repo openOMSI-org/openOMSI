@@ -63,7 +63,9 @@ fn wet_albedo(a: vec3<f32>) -> vec3<f32> {
 }
 
 fn f_schlick(f0: vec3<f32>, c: f32) -> vec3<f32> {
-    let f = pow(1.0 - clamp(c, 0.0, 1.0), 5.0);
+    let x = 1.0 - clamp(c, 0.0, 1.0);
+    let x2 = x * x;
+    let f = x2 * x2 * x;
     return f0 + (vec3<f32>(1.0) - f0) * f;
 }
 

@@ -9,6 +9,66 @@ pub(crate) fn shown_radius(l: &PointLight, exposure: f32) -> f32 {
     l.radius.min(daylight_reach(l, exposure))
 }
 
+/// Tight grid-binning radius for the Enhanced light grid: the distance where this light's
+/// windowed falloff drops below `UNSEEN` on a white diffuse surface. Keeps `gpu_light.extra.w`
+/// unchanged so the shader's falloff curve inside this radius is bit-exact.
+pub(crate) fn effective_bin_radius(l: &PointLight, exposure: f32) -> f32 {
+    // 0.002 for directional headlamps (matching `daylight_reach`); 0.004 for point/housed
+    // street lamps (< 0.5/255 on asphalt roads, < 1/255 on walls).
+    let unseen: f32 = if l.beam != 0.0 { 0.002 } else { 0.004 };
+    let r = shown_radius(l, exposure);
+    if !(r > 0.0 && exposure > 0.0) {
+        return r;
+    }
+    let colour = l.color.into_iter().fold(0.0f32, f32::max);
+    let scale = colour * l.intensity * LAMP_E * exposure / std::f32::consts::PI;
+    if scale <= 0.0 {
+        return 0.0;
+    }
+    // Preserve downlight atmospheric halo reach (`lamp_air.wgsl` caps downlights at 7 m).
+    let floor_r = if l.housed && l.beam == 0.0 {
+        l.radius.min(7.0)
+    } else {
+        0.0
+    };
+    let inv_r2 = 1.0 / (l.radius * l.radius);
+    let eval = |d: f32| -> f32 {
+        let d2 = d * d;
+        let q = (d2 * inv_r2).min(1.0);
+        let w1 = 1.0 - q * q;
+        let window = w1 * w1;
+        let e = if l.beam != 0.0 {
+            let peak = if l.beam > 0.0 { 2.5 } else { 8.5 };
+            peak / d2.max(0.3) * window
+        } else {
+            let core = if l.core > 0.0 {
+                l.core
+            } else {
+                l.radius * 0.125
+            };
+            let core2 = core * core;
+            core2 / (d2 * d2 + core2 * core2).sqrt() * window
+        };
+        scale * e
+    };
+    if eval(r) >= unseen {
+        return r;
+    }
+    if eval(floor_r) < unseen {
+        return floor_r;
+    }
+    let (mut lo, mut hi) = (floor_r, r);
+    for _ in 0..7 {
+        let mid = 0.5 * (lo + hi);
+        if eval(mid) >= unseen {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    hi.min(r)
+}
+
 /// Past this reach (m) a headlamp shows on the road: a white wall ten metres ahead gains a tenth
 /// of the screen's white.
 const DAY_REACH: f32 = 75.0;
@@ -127,6 +187,57 @@ impl LampReach {
     }
 }
 
+/// Conservative 2D half-space culling for directional lights (headlamps and narrow spots)
+/// when binning them into the XY light grid.
+pub(crate) struct CellCone {
+    planes: [(f32, f32, f32); 3],
+    count: usize,
+}
+
+impl CellCone {
+    pub(crate) fn for_light(l: &PointLight, radius: f32, fog_beams: bool) -> Self {
+        let mut planes = [(0.0, 0.0, 0.0); 3];
+        let mut count = 0;
+        if l.beam != 0.0 {
+            let fwd = l.direction.truncate().normalize_or_zero();
+            if fwd != glam::Vec2::ZERO {
+                let s = std::f32::consts::FRAC_1_SQRT_2;
+                let left = ((fwd.x - fwd.y) * s, (fwd.x + fwd.y) * s);
+                let right = ((fwd.x + fwd.y) * s, (fwd.y - fwd.x) * s);
+                // In clear air `lamp_airlight` skips beam lamps, so use the exact 45-deg wedge
+                // of `headlamp_road`. In fog, expand to the Thales envelope of closest-ray points.
+                let (m_fwd, m_side) = if fog_beams {
+                    (-0.15 * radius, -0.51 * radius)
+                } else {
+                    (0.0, 0.0)
+                };
+                planes = [
+                    (fwd.x, fwd.y, m_fwd),
+                    (left.0, left.1, m_side),
+                    (right.0, right.1, m_side),
+                ];
+                count = 3;
+            }
+        } else if !fog_beams && l.cone[1] > 0.0 && l.direction.length_squared() > 1e-6 {
+            let d = l.direction.normalize();
+            planes[0] = (d.x, d.y, -radius * d.z.abs());
+            count = 1;
+        }
+        Self { planes, count }
+    }
+
+    #[inline]
+    pub(crate) fn hits_cell(&self, rx0: f32, rx1: f32, ry0: f32, ry1: f32) -> bool {
+        for &(nx, ny, min_dot) in &self.planes[..self.count] {
+            let mx = if nx >= 0.0 { rx1 } else { rx0 } * nx;
+            let my = if ny >= 0.0 { ry1 } else { ry0 } * ny;
+            if mx + my < min_dot {
+                return false;
+            }
+        }
+        true
+    }
+}
 /// Whether a light of the grid that shows in the picture reaches the sphere.
 pub(crate) fn lamp_reaches(scene: &Scene, centre: Vec3, radius: f32, on: Lit) -> bool {
     scene

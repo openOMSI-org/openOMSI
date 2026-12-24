@@ -21,8 +21,8 @@ fn a_light_takes_only_the_grid_cells_its_range_reaches() {
     let (grid, _) = renderer.prepare_lights(&mut scene, &LightEye::at(Vec3::ZERO), false, false);
     assert_eq!(grid[2], 0.0, "empty grid must bypass shader lookups");
     let at = DVec3::new(
-        grid[0] as f64 + 10.5 * 25.0,
-        grid[1] as f64 + 10.5 * 25.0,
+        grid[0] as f64 + 10.5 * LIGHT_CELL as f64,
+        grid[1] as f64 + 10.5 * LIGHT_CELL as f64,
         5.0,
     );
     scene.lights = vec![PointLight {
@@ -38,13 +38,13 @@ fn a_light_takes_only_the_grid_cells_its_range_reaches() {
         .filter(|&c| scene.grid_counts[c] > 0)
         .map(|c| (c % side, c / side))
         .collect();
-    assert_eq!(grid[2], 25.0, "adding a light reactivates the grid");
-    assert_eq!(lit.len(), 21);
+    assert_eq!(grid[2], LIGHT_CELL, "adding a light reactivates the grid");
+    assert_eq!(lit.len(), 45);
     assert!(
-        lit.contains(&(12, 10))
-            && lit.contains(&(11, 12))
-            && !lit.contains(&(12, 12))
-            && !lit.contains(&(8, 8))
+        lit.contains(&(13, 10))
+            && lit.contains(&(12, 13))
+            && !lit.contains(&(13, 13))
+            && !lit.contains(&(7, 7))
     );
     scene.lights.clear();
     let (grid, _) = renderer.prepare_lights(&mut scene, &LightEye::at(Vec3::ZERO), false, false);
@@ -76,8 +76,8 @@ fn lights_that_shine_on_light_mapped_roads_are_listed_first() {
     let mut scene = renderer.new_scene();
     let (grid, _) = renderer.prepare_lights(&mut scene, &LightEye::at(Vec3::ZERO), false, false);
     let at = DVec3::new(
-        grid[0] as f64 + 10.5 * 25.0,
-        grid[1] as f64 + 10.5 * 25.0,
+        grid[0] as f64 + 10.5 * LIGHT_CELL as f64,
+        grid[1] as f64 + 10.5 * LIGHT_CELL as f64,
         5.0,
     );
     // Distinguishable colours tell which light a cell's GPU index actually names: the
@@ -149,8 +149,8 @@ fn full_cell_eviction_keeps_classic_road_lights_ahead_of_map_lamps() {
     let mut scene = renderer.new_scene();
     let (grid, _) = renderer.prepare_lights(&mut scene, &LightEye::at(Vec3::ZERO), false, false);
     let at = DVec3::new(
-        grid[0] as f64 + 10.5 * 25.0,
-        grid[1] as f64 + 10.5 * 25.0,
+        grid[0] as f64 + 10.5 * LIGHT_CELL as f64,
+        grid[1] as f64 + 10.5 * LIGHT_CELL as f64,
         5.0,
     );
     // Fill a vanilla cell (cap 8): first 4 classic_road_lights get f32::MAX, the next 4 get
@@ -285,4 +285,72 @@ fn a_housed_vanilla_lamp_is_the_maps_and_not_a_headlight() {
         point(true, LightMode::Both)
     );
     assert_eq!(point(false, LightMode::Vanilla)[0], 1.0);
+}
+
+#[test]
+fn effective_bin_radius_tightens_dim_map_lights_and_preserves_halo_floor() {
+    let dim_window = PointLight {
+        position: DVec3::ZERO,
+        radius: 60.0,
+        core: 10.0,
+        color: [0.1, 0.08, 0.07],
+        intensity: 1.0,
+        housed: true,
+        mode: LightMode::Enhanced,
+        ..Default::default()
+    };
+    let r_dim = crate::lighting::effective_bin_radius(&dim_window, 200.0);
+    assert!(
+        r_dim > 20.0 && r_dim < 45.0,
+        "expected tightened radius, got {r_dim}"
+    );
+
+    let very_dim = PointLight {
+        color: [0.005, 0.005, 0.005],
+        ..dim_window
+    };
+    assert_eq!(
+        crate::lighting::effective_bin_radius(&very_dim, 200.0),
+        7.0,
+        "housed downlights must preserve 7m atmospheric halo floor"
+    );
+
+    let bright = PointLight {
+        color: [1.0, 0.9, 0.8],
+        ..dim_window
+    };
+    let r_bright = crate::lighting::effective_bin_radius(&bright, 200.0);
+    assert!(
+        r_bright > 40.0 && r_bright < 58.0,
+        "expected window-trimmed bright radius, got {r_bright}"
+    );
+}
+
+#[test]
+fn cell_cone_culls_cells_behind_and_outside_headlamp_wedge() {
+    let headlamp = PointLight {
+        position: DVec3::ZERO,
+        radius: 60.0,
+        direction: Vec3::Y,
+        beam: 1.0,
+        mode: LightMode::Enhanced,
+        ..Default::default()
+    };
+    let clear = crate::lighting::CellCone::for_light(&headlamp, 60.0, false);
+    assert!(clear.hits_cell(-5.0, 5.0, 10.0, 20.0), "ahead in beam");
+    assert!(!clear.hits_cell(-5.0, 5.0, -20.0, -10.0), "behind headlamp");
+    assert!(
+        !clear.hits_cell(25.0, 35.0, 5.0, 15.0),
+        "outside 45-deg wedge"
+    );
+
+    let foggy = crate::lighting::CellCone::for_light(&headlamp, 60.0, true);
+    assert!(
+        foggy.hits_cell(-5.0, 5.0, 10.0, 20.0),
+        "ahead in foggy beam"
+    );
+    assert!(
+        !foggy.hits_cell(-5.0, 5.0, -40.0, -25.0),
+        "far behind headlamp in fog"
+    );
 }

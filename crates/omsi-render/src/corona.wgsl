@@ -365,10 +365,8 @@ fn corona_vertex(in: CoronaIn, iid: u32, glare: f32, enhanced: bool) -> CoronaOu
 // Reconstruct the original bitmap with a cubic B-spline when magnified.
 // Pair adjacent cubic weights so hardware bilinear sampling handles all 16 taps
 // with four reads. Use the original mipmapped sample as the sprite gets smaller.
-fn soft_picture(uv: vec2<f32>) -> vec4<f32> {
+fn soft_picture_grad(uv: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {
     let dims = vec2<f32>(textureDimensions(t_corona));
-    let dx = dpdx(uv);
-    let dy = dpdy(uv);
     let footprint = max(length(dx * dims), length(dy * dims));
     if (footprint >= 1.0) {
         return textureSampleGrad(t_corona, s_corona, uv, dx, dy);
@@ -398,39 +396,30 @@ fn soft_picture(uv: vec2<f32>) -> vec4<f32> {
     return mix(cubic, filtered, smoothstep(0.5, 1.0, footprint));
 }
 
-// The sprite's light: the round texture (in its own colours), and for a star light four thin rays across it.
-fn corona_shape(in: CoronaOut, enhanced: bool) -> vec3<f32> {
-    // (the sprite keeps the bitmap's own colours, modulated by the light's colour)
-    // Read the right way up. `in.uv` is built the way the HUD's is (overlay.wgsl), where
-    // v = 0 is the picture's *first*, topmost row; but a sprite's corners are placed by its
-    // own `up`, which runs up the screen, so v = 1 comes to rest at its top. Taken as it
-    // stands the picture is drawn upside down - invisible on a round glow or a star, plain
-    // on an asymmetric effect, such as the light streak some buses' `[light_enh_2]`
-    // `lights_abbl`/`lights_stand` bitmaps draw. The fan below keeps the unflipped `in.uv`:
-    // it maps light_cone.bmp from its own `fan_uv` and only takes `r` and `phi` from here,
-    // which its geometry needs as they stand.
-    let t = soft_picture(vec2<f32>(in.uv.x, 1.0 - in.uv.y)).rgb;
-    // the cone's fan: its apex has uv (0, 1) and a rim vertex (sin a, 1 - cos a)
-    // (u = sin a, v = 1 - cos a), a being 0.05 inside
-    // the inner cone and rising to 0.9 pi/2 + 0.05 at the outer edge: light_cone.bmp's
-    // bright left column runs down the light's axis and fades towards the fan's edges.
-    // (With sin and cos the other way round the streaks ran along both edges, a "V" of
-    // light reaching out sideways and up from every lamp.)
+fn soft_picture(uv: vec2<f32>) -> vec4<f32> {
+    return soft_picture_grad(uv, dpdx(uv), dpdy(uv));
+}
+
+fn corona_beam_shape(in: CoronaOut, enhanced: bool) -> vec3<f32> {
     let r = length(in.uv);
     let phi = abs(atan2(in.uv.y, in.uv.x));
     let span = max(in.cone.y - in.cone.x, 0.0001);
     let a = 0.05 + 0.9 * 1.5708 * clamp((phi - in.cone.x) / span, 0.0, 1.0);
     let fan_uv = clamp(vec2<f32>(0.0, 1.0) + min(r, 1.0) * vec2<f32>(sin(a), -cos(a)), vec2<f32>(0.0), vec2<f32>(1.0));
     let tb = soft_picture(fan_uv).r;
+    let inside = select(0.0, 1.0, r <= 1.0 && phi <= in.cone.y);
+    let radial = 1.0 - smoothstep(0.7, 1.0, r);
+    let angular = 1.0 - smoothstep(in.cone.y * 0.82, max(in.cone.y, 1e-4), phi);
+    let coverage = select(inside, radial * angular, enhanced);
+    return vec3<f32>(tb * coverage);
+}
+
+// The sprite's light: the round texture (in its own colours), and for a star light four thin rays across it.
+fn corona_shape(in: CoronaOut, enhanced: bool) -> vec3<f32> {
     if (in.beam > 0.5) {
-        let inside = select(0.0, 1.0, r <= 1.0 && phi <= in.cone.y);
-        // Fade to zero before the fan reaches the edge of its mesh.
-        let radial = 1.0 - smoothstep(0.7, 1.0, r);
-        let angular = 1.0 - smoothstep(in.cone.y * 0.82, max(in.cone.y, 1e-4), phi);
-        let coverage = select(inside, radial * angular, enhanced);
-        return vec3<f32>(tb * coverage);
+        return corona_beam_shape(in, enhanced);
     }
-    return t;
+    return soft_picture(vec2<f32>(in.uv.x, 1.0 - in.uv.y)).rgb;
 }
 
 @fragment
@@ -469,78 +458,55 @@ fn fs_enhanced(in: CoronaOut) -> @location(0) vec4<f32> {
     if (lamp) {
         qin.uv = (in.uv - vec2<f32>(0.5)) * glare + vec2<f32>(0.5);
     }
-    var shape = corona_shape(qin, true);
     // (taken here, in uniform control flow: how much of the sprite one pixel spans)
     let r = length(qin.uv - vec2<f32>(0.5)) * 2.0;
     let px = fwidth(r);
+    let dquv_x = dpdx(qin.uv);
+    let dquv_y = dpdy(qin.uv);
     // (the same, alike in every direction: `fwidth` of a radius is up to 1.4 times wider
     // along the diagonals, and a far lamp's spot came out a diamond)
-    let px_round = 2.0 * max(length(dpdx(qin.uv)), length(dpdy(qin.uv)));
-    if (in.kind > 0.5 && in.beam < 0.5) {
+    let px_round = 2.0 * max(length(dquv_x), length(dquv_y));
+    if (in.beam > 0.5) {
+        let bshape = corona_beam_shape(in, true);
+        return vec4<f32>(in.color.rgb * bshape * in.color.a * scale, 1.0);
+    }
+    if (in.kind > 0.5) {
         // This is the pulled-forward fog halo. Compress just its additive light
         // so the corona core and the volume can still show through it.
+        let shape = soft_picture_grad(vec2<f32>(in.uv.x, 1.0 - in.uv.y), vec2<f32>(dquv_x.x, -dquv_x.y), vec2<f32>(dquv_y.x, -dquv_y.y)).rgb;
         let radius = 2.0 * length(in.uv - vec2<f32>(0.5));
         let edge = 1.0 - smoothstep(0.6, 1.0, radius);
         let light = in.color.rgb * shape * in.color.a * scale * edge;
         let peak = max(light.r, max(light.g, light.b));
         return vec4<f32>(light * (0.16 / (0.28 + peak)), 1.0);
     }
-    var tail = 0.0;
-    // (only with the glow on: off, a lamp is drawn exactly as it was before the option)
-    if (lamp && glare > 1.0) {
-        // The glare of a lens (and of an eye) round a bright source: a long tail falling as the
-        // cube of the distance (the near term of the CIE's glare function, 10 / theta^3), from
-        // the sprite's rim out to the quad's edge, where it is let go. Mist, fog and rain
-        // have their own halo, which the bitmap carries; in clear air this is what is left.
-        let wet0 = clamp(enh.fog.x * 400.0 + enh.weather.z * 0.7, 0.0, 1.0);
-        let k = 0.8;
-        tail = GLARE_TAIL * k * k * k / (r * r * r + k * k * k) * (1.0 - smoothstep(GLARE_K * 0.6, GLARE_K, r)) * (1.0 - wet0);
-    }
     if (lamp) {
-        // A lamp seen through clear air is a small, very bright core with a faint ring of
-        // glare round it, not a lit disc as wide as its sprite (OMSI's glow bitmaps are
-        // flat discs with soft rims): a narrow core bright enough for the glow pass to
-        // spread it the way a lens does, a short falloff of glare, and a dim trace of the
-        // bitmap (which keeps a star's rays and a streak's shape). Mist, fog and rain
-        // scatter the light round the lamp, and there the full halo comes back.
         let wet = clamp(enh.fog.x * 400.0 + enh.weather.z * 0.7, 0.0, 1.0);
-        // (the core never narrower than a pixel and a half: a far lamp stays a point of
-        // light, as the sprite's distance floor keeps it on the screen)
         let lit = textureSampleLevel(t_corona, s_corona, vec2<f32>(0.5, 0.5), 0.0).rgb;
-        // The centre sample is a brightness, not a picture to paste over the sprite: taking
-        // `max(lit, shape)` filled the Gaussian core with the centre's colour even where the
-        // bitmap drew nothing, so a shaped corona collapsed to a dot. Multiplying the bitmap
-        // keeps its outline and hue (#3802).
-        let w = max(0.1, px * 1.5);
-        let core = exp(-r * r / (w * w)) * 3.0 + exp(-r * 9.0) * 0.35;
-        shape = mix(shape * (core + 0.22), shape, wet);
-        // (round, inside the circle the sprite holds: a far lamp's sprite is a few pixels,
-        // the core spans it, and brighter than white even in its corners it showed the
-        // whole quad - a square blot of light for every distant headlamp)
-        shape = shape * (1.0 - smoothstep(1.0 - px, 1.0, r));
-        // (the tail is added after the core is scaled, and soft-limited just under white:
-        // pre-exposed at night it clipped to a flat white disc as wide as the sprite - a
-        // plane of light - where it should fall off smoothly into the dark; the glow filter
-        // takes the core's HDR peak for the halo)
+        let sprite_px = 1.0 / max(px_round, 1e-4);
+        let small = 1.0 - smoothstep(3.0, 8.0, sprite_px);
+        var tail = 0.0;
+        if (glare > 1.0 && wet < 1.0) {
+            let k = 0.8;
+            tail = GLARE_TAIL * k * k * k / (r * r * r + k * k * k) * (1.0 - smoothstep(GLARE_K * 0.6, GLARE_K, r)) * (1.0 - wet);
+        }
+        // On the outer 63/64ths of an 8x8 glare quad (`r >= 1.0`) or sub-3px distant spots (`small >= 1.0`),
+        // the bitmap sprite contributes zero; skip `soft_picture` and core exponentials completely.
+        var shape = vec3<f32>(0.0);
+        if (r < 1.0 && small < 1.0) {
+            shape = soft_picture_grad(vec2<f32>(qin.uv.x, 1.0 - qin.uv.y), vec2<f32>(dquv_x.x, -dquv_x.y), vec2<f32>(dquv_y.x, -dquv_y.y)).rgb;
+            let w = max(0.1, px * 1.5);
+            let core = exp(-r * r / (w * w)) * 3.0 + exp(-r * 9.0) * 0.35;
+            shape = mix(shape * (core + 0.22), shape, wet);
+            shape = shape * (1.0 - smoothstep(1.0 - px, 1.0, r));
+        }
         let halo = vec3<f32>(tail) * max(lit, vec3<f32>(0.25)) * in.color.a * scale;
         let soft = vec3<f32>(0.9) * (vec3<f32>(1.0) - exp(-halo / vec3<f32>(0.9)));
         var light = in.color.rgb * (shape * in.color.a * scale + soft);
         if (compact) {
-            // (a vehicle lamp's glow held to a few times white: bright enough that the glow
-            // pass gives it a small halo, not so bright that a tail lamp floods the screen)
             let peak = max(light.r, max(light.g, light.b));
             light = light * (2.5 / max(peak, 2.5));
         }
-        // A far lamp's sprite is a few pixels across. Drawn as above, its core spans the
-        // whole sprite and every pixel of it is far brighter than white, so the tone curve
-        // flattens it into a disc cut out of the pixel grid: a small square with its corners
-        // torn off, for every distant headlamp, tail lamp and street lamp. Below a radius of
-        // some eight pixels it becomes a round spot instead, laid out in pixels (a bell at
-        // least three quarters of a pixel wide, so that it does not shrink to one hard
-        // pixel), its peak held to three times white: the tone curve keeps the falloff, and
-        // the spot reads as a point of light in the lamp's own colour.
-        let sprite_px = 1.0 / max(px_round, 1e-4);
-        let small = 1.0 - smoothstep(3.0, 8.0, sprite_px);
         if (small > 0.0) {
             let s = max(0.42, 0.75 * px_round);
             let bell = exp(-0.5 * r * r / (s * s)) * (1.0 - smoothstep(1.0 - px_round, 1.0, r));
@@ -551,6 +517,7 @@ fn fs_enhanced(in: CoronaOut) -> @location(0) vec4<f32> {
         }
         return vec4<f32>(light, 1.0);
     }
+    let shape = soft_picture_grad(vec2<f32>(in.uv.x, 1.0 - in.uv.y), vec2<f32>(dquv_x.x, -dquv_x.y), vec2<f32>(dquv_y.x, -dquv_y.y)).rgb;
     return vec4<f32>(in.color.rgb * shape * in.color.a * scale, 1.0);
 }
 

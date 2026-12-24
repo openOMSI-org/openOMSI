@@ -234,12 +234,24 @@ fn fs_fog_lamps(in: FogVsOut) -> @location(0) vec4<f32> {
         return vec4<f32>(seen, 0.0, 0.0, 0.0);
     }
     let r = pixel_ray(floor(in.clip.xy) * 2.0 + vec2<f32>(0.5));
-    let q = vec2<i32>(in.clip.xy) & vec2<i32>(1);
-    let ign = (f32(q.x * 2 + (q.x ^ q.y)) + 0.5) * 0.25;
-    // Use the same midpoint phase for each lamp ray so the 2×2 dither does
-    // not imprint a grid on bright beams. Keep the sun-shaft dither.
-    // (the lamps' halo and cones only from the mist's and fog's droplets: fp.size.w)
-    let l = (lamp_airlight(camera.cam_pos.xyz, r.xyz, 0.0, r.w, 0.5, fp.size.w) + sun_shafts(camera.cam_pos.xyz, r.xyz, r.w, ign)) * enh.exposure.x;
+    // Rays terminating inside the player's cab (dashboard, steering wheel, pillars) traverse
+    // no exterior air: skip grid-walking lamp_airlight and sun_shafts completely.
+    if (camera.inside_c.w >= 0.5 && r.w < 1.8) {
+        let hit = camera.cam_pos.xyz + r.xyz * r.w - camera.inside_a.xyz;
+        let sh = camera.inside_a.w;
+        let ch = camera.inside_b.x;
+        let loc = vec3<f32>(hit.x * ch - hit.y * sh - camera.inside_c.x, hit.x * sh + hit.y * ch - camera.inside_c.y, hit.z - camera.inside_c.z);
+        if (all(abs(loc) < camera.inside_b.yzw)) {
+            return vec4<f32>(0.0, 0.0, 0.0, r.w);
+        }
+    }
+    var l = lamp_airlight(camera.cam_pos.xyz, r.xyz, 0.0, r.w, 0.5, fp.size.w);
+    if (camera.sun_dir.z > 0.0 && max(enh.sun.r, enh.sun.g) >= 1e-4) {
+        let q = vec2<i32>(in.clip.xy) & vec2<i32>(1);
+        let ign = (f32(q.x * 2 + (q.x ^ q.y)) + 0.5) * 0.25;
+        l = l + sun_shafts(camera.cam_pos.xyz, r.xyz, r.w, ign);
+    }
+    l = l * enh.exposure.x;
     return vec4<f32>(clamp(l, vec3<f32>(-4000.0), vec3<f32>(4000.0)), r.w);
 }
 
@@ -309,45 +321,90 @@ fn sun_glare(dir: vec3<f32>) -> vec3<f32> {
     return enh.sun.rgb * seen * (10.0 / (theta * theta * theta));
 }
 
+fn pixel_len(at: vec2<f32>) -> f32 {
+    let dims = vec2<i32>(textureDimensions(t_depth));
+    let px = clamp(vec2<i32>(at), vec2<i32>(0), dims - vec2<i32>(1));
+    let d = textureLoad(t_depth, px, 0);
+    if (d <= 0.0) {
+        return 3000.0;
+    }
+    let ndc = vec2<f32>(at.x / fp.size.x * 2.0 - 1.0, 1.0 - at.y / fp.size.y * 2.0);
+    let h = fp.inv_view_proj * vec4<f32>(ndc, d, 1.0);
+    return distance(h.xyz / h.w, camera.cam_pos.xyz);
+}
+
 // at full size, added onto the picture: the four nearest half-size rays, each as far as
 // it was worked out to a distance like this pixel's (the light in front of a near pole
 // is not the light in front of the houses behind it)
 @fragment
 fn fs_fog_composite(in: FogVsOut) -> @location(0) vec4<f32> {
-    let ray = pixel_ray(in.clip.xy);
     var air_light = vec3<f32>(0.0);
     if (fp.size.z < 1.5) {
-        air_light = gathered_air_light(in.clip.xy, ray.w);
+        air_light = gathered_air_light(in.clip.xy);
     }
     // the eye's glare from the sun, on top of everything (fp.size.z: on)
     var glare = vec3<f32>(0.0);
     if (fp.size.z > 0.5) {
+        let ray = pixel_ray(in.clip.xy);
         glare = sun_glare(ray.xyz) * enh.exposure.x;
     }
-    return vec4<f32>(air_light + min(glare, vec3<f32>(4000.0)), 0.0);
+    let out = air_light + min(glare, vec3<f32>(4000.0));
+    if (all(out == vec3<f32>(0.0))) {
+        discard;
+    }
+    return vec4<f32>(out, 0.0);
 }
 
-fn gathered_air_light(at: vec2<f32>, len: f32) -> vec3<f32> {
+fn gathered_air_light(at: vec2<f32>) -> vec3<f32> {
     let hp = at * 0.5 - vec2<f32>(0.5);
     let base = vec2<i32>(floor(hp));
     let f = hp - floor(hp);
     // (the last row is the sun's, see `fs_fog_lamps`)
-    let hd = vec2<i32>(textureDimensions(t_fog)) - vec2<i32>(1, 2);
-    // (not one of the sixteen half-size rays holds any light: no lamp's cone and no shaft
-    // here - most of a picture in clear air - and the weighted sum below would only add up
-    // zeros, so it is not worked out. All sixteen, the whole footprint of the tent: a lit
-    // ray at its edge still lights the pixel. Four filtered reads between the texels see
-    // them all)
-    let texel = 1.0 / vec2<f32>(textureDimensions(t_fog));
+    let fdims = vec2<f32>(textureDimensions(t_fog));
+    let hd = vec2<i32>(fdims) - vec2<i32>(1, 2);
+    // Check the 4x4 cubic footprint BEFORE reading scene depth or running inv_view_proj:
+    // on unlit pixels (most of a night frame in clear air) this exits with zero depth/matrix work.
+    let texel = 1.0 / fdims;
     let last = vec2<f32>(hd) + vec2<f32>(0.5);
     var lit = false;
+    var d_min = 1e9;
+    var d_max = 0.0;
     for (var k = 0; k < 4; k = k + 1) {
         let corner = vec2<f32>(base + vec2<i32>(k & 1, k >> 1) * 2);
         let at4 = clamp(corner, vec2<f32>(0.5), last) * texel;
-        lit = lit || any(textureSampleLevel(t_fog, s_light, at4, 0.0).rgb != vec3<f32>(0.0));
+        let s4 = textureSampleLevel(t_fog, s_light, at4, 0.0);
+        lit = lit || any(s4.rgb != vec3<f32>(0.0));
+        d_min = min(d_min, s4.a);
+        d_max = max(d_max, s4.a);
     }
     if (!lit) {
         return vec3<f32>(0.0);
+    }
+    let len = pixel_len(at);
+    // Where the 4x4 neighborhood is depth-smooth (most lit pixels away from silhouettes),
+    // pair adjacent cubic B-spline weights into 4 hardware bilinear fetches — exact 16-tap
+    // cubic B-spline with zero exp() calls.
+    let depth_tol = 0.04 * len + 0.35;
+    if (abs(d_min - len) < depth_tol && abs(d_max - len) < depth_tol) {
+        let g = vec2<f32>(1.0) - f;
+        let w0 = g * g * g / 6.0;
+        let w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0;
+        let w2 = (4.0 - 6.0 * g * g + 3.0 * g * g * g) / 6.0;
+        let w3 = f * f * f / 6.0;
+        let lo_w = w0 + w1;
+        let hi_w = w2 + w3;
+        let bf = vec2<f32>(base);
+        let lo = clamp(bf - vec2<f32>(0.5) + w1 / lo_w, vec2<f32>(0.5), last) * texel;
+        let hi = clamp(bf + vec2<f32>(1.5) + w3 / hi_w, vec2<f32>(0.5), last) * texel;
+        let top = mix(
+            textureSampleLevel(t_fog, s_light, lo, 0.0).rgb,
+            textureSampleLevel(t_fog, s_light, vec2<f32>(hi.x, lo.y), 0.0).rgb,
+            hi_w.x);
+        let bottom = mix(
+            textureSampleLevel(t_fog, s_light, vec2<f32>(lo.x, hi.y), 0.0).rgb,
+            textureSampleLevel(t_fog, s_light, hi, 0.0).rgb,
+            hi_w.x);
+        return mix(top, bottom, hi_w.y);
     }
     var sum = vec3<f32>(0.0);
     var wsum = 0.0;

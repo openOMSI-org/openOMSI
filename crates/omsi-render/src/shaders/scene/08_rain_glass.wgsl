@@ -249,7 +249,10 @@ fn drop_take(a: ptr<function, DropAcc>, d: vec4<f32>, r: f32, px: f32) {
 // that hold one). A drop lands, spreads to its size within a moment and sits; after its
 // own while it is gone again, taken by a runner or merged into a neighbour, and the next
 // lands somewhere else in the cell - all fading, nothing popping.
-fn glass_bead(a: ptr<function, DropAcc>, p: PaneProj, layer: f32, cell: f32, occ: f32, r0: f32, size: f32, t: f32, px: f32) {
+fn glass_bead(a: ptr<function, DropAcc>, p: PaneProj, layer: f32, cs: vec2<f32>, cell: f32, occ: f32, r0: f32, size: f32, t: f32, px: f32) {
+    if (occ <= 0.0) {
+        return;
+    }
     // (a layer whose drops are smaller than the pixel, or cells no wider than it - a mirror's
     // small picture, the glass seen from afar - is taken at its average cover: sampled one
     // random cell a pixel, it drew white noise)
@@ -263,13 +266,11 @@ fn glass_bead(a: ptr<function, DropAcc>, p: PaneProj, layer: f32, cell: f32, occ
         if (fine > 0.99) {
             return;
         }
-    }
-    let turn = 0.61 + layer * 1.37;
-    let g2 = rain_turn(p.q, turn) / cell + vec2<f32>(layer * 17.3, layer * 5.1);
-    let c = floor(g2);
-    if (occ <= 0.0) {
+    } else if ((*a).cover >= 0.999) {
         return;
     }
+    let g2 = vec2<f32>(p.q.x * cs.x - p.q.y * cs.y, p.q.x * cs.y + p.q.y * cs.x) / cell + vec2<f32>(layer * 17.3, layer * 5.1);
+    let c = floor(g2);
     let timing = rain_hash(c + vec2<f32>(3.7, 9.2 + layer));
     let life = (9.0 + layer * 4.0) * (1.0 + timing.y);
     let cycle = t / life + timing.x;
@@ -290,23 +291,27 @@ fn glass_bead(a: ptr<function, DropAcc>, p: PaneProj, layer: f32, cell: f32, occ
     // wetness, which changes across the glass)
     let room = min(r0 * 3.0 / cell, 0.45);
     let centre = c + vec2<f32>(room) + h.zw * (1.0 - 2.0 * room);
-    let dq = rain_turn((g2 - centre) * cell, -turn);
-    if (length(dq) > radius * 1.3) {
+    let off = (g2 - centre) * cell;
+    let r_lim = radius * 1.3;
+    if (dot(off, off) > r_lim * r_lim) {
         return;
     }
+    let dq = vec2<f32>(off.x * cs.x + off.y * cs.y, -off.x * cs.y + off.y * cs.x);
     var d = pane_m(p) * dq;
     // No drop is a circle: its rim wanders where the glass held it as it spread, and its
-    // weight draws it a little fuller below than above.
-    let h3 = rain_hash(arrival + 23.9);
-    let dl = max(length(d), 1e-7);
-    let u = d / dl;
-    let c2 = u.x * u.x - u.y * u.y;
-    let s2 = 2.0 * u.x * u.y;
-    let c3 = u.x * (4.0 * u.x * u.x - 3.0);
-    let s3 = u.y * (3.0 - 4.0 * u.y * u.y);
-    let p2 = h3 * 2.0 - 1.0;
-    let wave = (s2 * p2.x + c2 * p2.y) * 0.7 + 0.45 * (s3 * p2.y - c3 * p2.x);
-    d = d / (1.0 + (0.03 + 0.05 * h.y) * wave);
+    // weight draws it a little fuller below than above. Skip sub-2px wobble harmonics.
+    if (radius >= px * 2.2) {
+        let h3 = rain_hash(arrival + 23.9);
+        let dl = max(length(d), 1e-7);
+        let u = d / dl;
+        let c2 = u.x * u.x - u.y * u.y;
+        let s2 = 2.0 * u.x * u.y;
+        let c3 = u.x * (4.0 * u.x * u.x - 3.0);
+        let s3 = u.y * (3.0 - 4.0 * u.y * u.y);
+        let p2 = h3 * 2.0 - 1.0;
+        let wave = (s2 * p2.x + c2 * p2.y) * 0.7 + 0.45 * (s3 * p2.y - c3 * p2.x);
+        d = d / (1.0 + (0.03 + 0.05 * h.y) * wave);
+    }
     d.y = d.y * select(1.06, 0.94, d.y > 0.0);
     let dome = glass_dome(d, radius, px);
     drop_take(a, vec4<f32>(dome.xy, dome.z * shown, dome.w), radius, px);
@@ -353,27 +358,37 @@ fn glass_runners(a: ptr<function, DropAcc>, qr: vec2<f32>, mr: mat2x2<f32>, seed
         let cycle = t / period + h2.x;
         let tau = fract(cycle) * period;
         let h3 = rain_hash(key + vec2<f32>(1.3, 29.7) + floor(cycle) * vec2<f32>(13.0, 41.0));
-        // stick and slip: v s - v P / 2 pi sin(2 pi s / P) halts once a pulse P
-        let pulse = 0.3 + 0.4 * h3.x;
-        let st = clamp(tau - sit, 0.0, run_t * 1.05);
-        let travel = min(v * st - v * pulse * 0.1591549 * sin(6.283185 * st / pulse), run_len);
-        let vis = smoothstep(0.0, 0.6, tau) * (1.0 - smoothstep(period - 1.0, period, tau));
         let y0 = (seg + 0.02 + 0.32 * h3.x) * seg_h;
         let x0 = (lane + 0.3 + 0.4 * h3.y) * lane_w;
-        let wseed = h3 * 57.0;
         let amp = 0.002 + 0.002 * h2.y;
         if (abs(qr.x - x0) > lane_w * 0.5 + amp * 1.5 || qr.y < y0 - 0.01 || qr.y > y0 + run_len + 0.01) {
             continue;
         }
+        // stick and slip: v s - v P / 2 pi sin(2 pi s / P) halts once a pulse P
+        let pulse = 0.3 + 0.4 * h3.x;
+        let st = clamp(tau - sit, 0.0, run_t * 1.05);
+        let travel = min(v * st - v * pulse * 0.1591549 * sin(6.283185 * st / pulse), run_len);
+        if (qr.y > y0 + travel + 0.01) {
+            continue;
+        }
+        let vis = smoothstep(0.0, 0.6, tau) * (1.0 - smoothstep(period - 1.0, period, tau));
+        let wseed = h3 * 57.0;
         // (a downpour's runners are heavier; a drop gathers before it goes)
         let rh = size * (0.0012 + 0.0008 * h1.y) * (1.0 + 0.3 * heavy) * mix(0.6, 1.0, smoothstep(0.0, sit, tau));
-        var head_d = mr * vec2<f32>(qr.x - (x0 + glass_meander(travel, wseed, amp)), qr.y - (y0 + travel));
-        // (drawn out a little behind, full in front)
-        head_d.y = head_d.y * select(0.8, 1.0, head_d.y > 0.0);
-        let head = glass_dome(head_d, rh, px);
-        // (once stopped it sits at the end of its run and is taken into the new rain)
-        let head_vis = vis * (1.0 - smoothstep(sit + run_t, sit + run_t + refill * 0.8, tau));
-        drop_take(a, vec4<f32>(head.xy, head.z * head_vis, head.w), rh, px);
+        let max_dx = amp * 1.5 + rh * 2.0;
+        if (abs(qr.x - x0) > max_dx) {
+            continue;
+        }
+        let dy_head = qr.y - (y0 + travel);
+        if (abs(dy_head) < rh * 2.0) {
+            var head_d = mr * vec2<f32>(qr.x - (x0 + glass_meander(travel, wseed, amp)), dy_head);
+            // (drawn out a little behind, full in front)
+            head_d.y = head_d.y * select(0.8, 1.0, head_d.y > 0.0);
+            let head = glass_dome(head_d, rh, px);
+            // (once stopped it sits at the end of its run and is taken into the new rain)
+            let head_vis = vis * (1.0 - smoothstep(sit + run_t, sit + run_t + refill * 0.8, tau));
+            drop_take(a, vec4<f32>(head.xy, head.z * head_vis, head.w), rh, px);
+        }
         let along = qr.y - y0;
         if (along > 0.0 && along < travel - rh * 0.5) {
             let dxq = qr.x - (x0 + glass_meander(along, wseed, amp));
@@ -385,18 +400,22 @@ fn glass_runners(a: ptr<function, DropAcc>, qr: vec2<f32>, mr: mat2x2<f32>, seed
             (*a).track = max((*a).track, cleared);
             // the thin wet trail it draws, draining within a second: a faint lens, no strip
             let tw = rh * 0.45 * exp(-age * 2.0);
-            let trail = glass_dome(vec2<f32>(dx, 0.0), max(tw, 1e-5), px);
-            let trail_cover = trail.z * 0.35 * (1.0 - smoothstep(0.2, 1.0, age)) * vis;
-            drop_take(a, vec4<f32>(trail.xy * 0.4, trail_cover, trail.w), tw, px);
+            if (abs(dx) < tw * 1.5 + px) {
+                let trail = glass_dome(vec2<f32>(dx, 0.0), max(tw, 1e-5), px);
+                let trail_cover = trail.z * 0.35 * (1.0 - smoothstep(0.2, 1.0, age)) * vis;
+                drop_take(a, vec4<f32>(trail.xy * 0.4, trail_cover, trail.w), tw, px);
+            }
             // ... and a few beads, left behind where the trail broke
-            let bc = floor(along / 0.009);
-            let bh = rain_hash(vec2<f32>(lane * 3.1 + bc, seg * 1.9 + 41.0 + seed * 7.0));
-            if (bh.x < 0.3) {
-                let bcen = vec2<f32>((bh.y - 0.5) * hw * 0.8, ((bc + 0.5) * 0.009 - along) * (mr * vec2<f32>(0.0, 1.0)).y);
-                let br = 0.0004 + 0.0005 * bh.y;
-                let bead = glass_dome(vec2<f32>(dx, 0.0) - bcen, br, px);
-                let bead_cover = bead.z * smoothstep(0.4, 1.0, age) * (1.0 - smoothstep(refill * 0.5, refill, age)) * vis;
-                drop_take(a, vec4<f32>(bead.xy, bead_cover, bead.w), br, px);
+            if (abs(dx) < hw * 0.9 + 0.001 + px) {
+                let bc = floor(along / 0.009);
+                let bh = rain_hash(vec2<f32>(lane * 3.1 + bc, seg * 1.9 + 41.0 + seed * 7.0));
+                if (bh.x < 0.3) {
+                    let bcen = vec2<f32>((bh.y - 0.5) * hw * 0.8, ((bc + 0.5) * 0.009 - along) * (mr * vec2<f32>(0.0, 1.0)).y);
+                    let br = 0.0004 + 0.0005 * bh.y;
+                    let bead = glass_dome(vec2<f32>(dx, 0.0) - bcen, br, px);
+                    let bead_cover = bead.z * smoothstep(0.4, 1.0, age) * (1.0 - smoothstep(refill * 0.5, refill, age)) * vis;
+                    drop_take(a, vec4<f32>(bead.xy, bead_cover, bead.w), br, px);
+                }
             }
         }
     }
@@ -427,24 +446,26 @@ fn glass_drops(a: ptr<function, DropAcc>, b: PaneBase, p: PaneProj, w: f32, wet:
         air_only = smoothstep(0.1, 0.6, blow);
     }
     if ((p.steep || hatch) && air_only > 0.0) {
-        // The runners' lanes are laid along the way the water runs, in sixteenths of a turn
-        // (turned freely, a degree moved every lane a metre off by its width). Between two
-        // such ways the two lattices cross-fade, so a change of speed fades the runners
-        // over instead of jumping them. (`flow` is on the glass; the lanes in the
-        // projection, whose down is the glass's down.)
-        let fstep = 0.3926991;
-        let fa = atan2(flow.x, flow.y) / fstep;
-        let f0 = floor(fa);
-        let fw = smoothstep(0.35, 0.65, fa - f0);
-        for (var k = 0; k < 2; k = k + 1) {
-            let wk = select(1.0 - fw, fw, k == 1) * w * air_only;
-            if (wk < 0.01) {
-                continue;
+        if (!hatch && blow < 0.01) {
+            let wk = w * air_only;
+            if (wk >= 0.01) {
+                glass_runners(a, p.q, pane_m(p), 0.0, wet * wk, heavy, 0.0, size, t, b.px_area);
             }
-            let ang = (f0 + f32(k)) * fstep;
-            let cs = vec2<f32>(cos(ang), sin(ang));
-            let mr = pane_m(p) * mat2x2<f32>(vec2<f32>(cs.x, -cs.y), vec2<f32>(cs.y, cs.x));
-            glass_runners(a, rain_turn(p.q, ang), mr, f0 + f32(k), wet * wk, heavy, blow, size, t, b.px_area);
+        } else {
+            let fstep = 0.3926991;
+            let fa = atan2(flow.x, flow.y) / fstep;
+            let f0 = floor(fa);
+            let fw = smoothstep(0.35, 0.65, fa - f0);
+            for (var k = 0; k < 2; k = k + 1) {
+                let wk = select(1.0 - fw, fw, k == 1) * w * air_only;
+                if (wk < 0.01) {
+                    continue;
+                }
+                let ang = (f0 + f32(k)) * fstep;
+                let cs = vec2<f32>(cos(ang), sin(ang));
+                let mr = pane_m(p) * mat2x2<f32>(vec2<f32>(cs.x, -cs.y), vec2<f32>(cs.y, cs.x));
+                glass_runners(a, rain_turn(p.q, ang), mr, f0 + f32(k), wet * wk, heavy, blow, size, t, b.px_area);
+            }
         }
     }
     // --- the drops that sit: four sizes, a great many small ones and fewer large ones (radius
@@ -453,11 +474,11 @@ fn glass_drops(a: ptr<function, DropAcc>, b: PaneBase, p: PaneProj, w: f32, wet:
     // all fewer in the runners' fresh
     // tracks and under the bank
     let room = (1.0 - (*a).track) * (1.0 - bank) * w;
-    // (written out: in a loop the drivers work out each layer's constant turn at every pixel)
-    glass_bead(a, p, 0.0, 0.0068, 0.85 * smoothstep(0.02, 0.25, wet) * room, 0.001, size, t, b.px_area);
-    glass_bead(a, p, 1.0, 0.0108, 0.75 * smoothstep(0.05, 0.4, wet) * room, 0.0016, size, t, b.px_area);
-    glass_bead(a, p, 2.0, 0.016, 0.6 * smoothstep(0.15, 0.6, wet) * room, 0.0024, size, t, b.px_area);
-    glass_bead(a, p, 3.0, 0.023, 0.4 * smoothstep(0.35, 0.9, wet) * room, 0.0034, size, t, b.px_area);
+    // Precomputed (cos, sin) of 0.61 + layer * 1.37 for layers 0..3.
+    glass_bead(a, p, 0.0, vec2<f32>(0.81964823, 0.57286716), 0.0068, 0.85 * smoothstep(0.02, 0.25, wet) * room, 0.001, size, t, b.px_area);
+    glass_bead(a, p, 1.0, vec2<f32>(-0.39714789, 0.91775463), 0.0108, 0.75 * smoothstep(0.05, 0.4, wet) * room, 0.0016, size, t, b.px_area);
+    glass_bead(a, p, 2.0, vec2<f32>(-0.97761124, -0.21041923), 0.016, 0.6 * smoothstep(0.15, 0.6, wet) * room, 0.0024, size, t, b.px_area);
+    glass_bead(a, p, 3.0, vec2<f32>(-0.07073720, -0.99749499), 0.023, 0.4 * smoothstep(0.35, 0.9, wet) * room, 0.0034, size, t, b.px_area);
 }
 
 // The material is a roof hatch's rain film (`MaterialExtra::roof_hatch`: `sway.w` -1, #3490).
@@ -494,11 +515,13 @@ fn glass_water(world: vec3<f32>, local: vec3<f32>, n: vec3<f32>, water: f32, t: 
     let w_front = select(smoothstep(-0.12, 0.12, an.y - an.x), 1.0, roof);
     let main_axis = select(select(1, 0, w_front >= 0.5), 2, roof);
     let p = pane_proj(b, main_axis);
-    // the wetness's gradient on the glass (from its screen derivatives)
-    let jd = p.dqx.x * p.dqy.y - p.dqx.y * p.dqy.x;
+    // the wetness's gradient on the glass (from its screen derivatives; only wiped/bank use it)
     var grad = vec2<f32>(0.0);
-    if (abs(jd) > 1e-14) {
-        grad = vec2<f32>(wdx * p.dqy.y - wdy * p.dqx.y, wdy * p.dqx.x - wdx * p.dqy.x) / jd;
+    if (wiped > 0.01 || bank > 0.0) {
+        let jd = p.dqx.x * p.dqy.y - p.dqx.y * p.dqy.x;
+        if (abs(jd) > 1e-14) {
+            grad = vec2<f32>(wdx * p.dqy.y - wdy * p.dqx.y, wdy * p.dqx.x - wdx * p.dqy.x) / jd;
+        }
     }
     if (wiped > 0.01) {
         // Just wiped: fine streaks along the blade's sweep (the age gradient follows it)
@@ -542,16 +565,24 @@ fn glass_water(world: vec3<f32>, local: vec3<f32>, n: vec3<f32>, water: f32, t: 
     }
     // --- the mist: droplets of a millimetre and less, too many to draw one by one far off
     var grain = 0.0;
-    {
-        let mg = rain_turn(p.q, 0.33) / 0.0024;
+    let grain_k = smoothstep(0.0015, 0.0006, b.px);
+    if (grain_k > 0.0) {
+        // cos(0.33), sin(0.33)
+        let mg = vec2<f32>(p.q.x * 0.94604234 - p.q.y * 0.32404303, p.q.x * 0.32404303 + p.q.y * 0.94604234) * (1.0 / 0.0024);
         let mc = floor(mg);
         let mh = rain_hash(mc + 71.0);
-        let mr = 0.1 + 0.16 * mh.y;
-        let at = mc + vec2<f32>(mr) + rain_hash(mc + 5.3) * (1.0 - 2.0 * mr);
-        grain = step(mh.x, wet * 0.3) * (1.0 - smoothstep(mr * 0.6, mr, length(mg - at)));
+        if (mh.x <= wet * 0.3) {
+            let mr = 0.1 + 0.16 * mh.y;
+            let at = mc + vec2<f32>(mr) + rain_hash(mc + 5.3) * (1.0 - 2.0 * mr);
+            let md = mg - at;
+            let md2 = dot(md, md);
+            if (md2 < mr * mr) {
+                grain = 1.0 - smoothstep(mr * 0.6, mr, sqrt(md2));
+            }
+        }
     }
     // (seen from further than a millimetre a pixel: their average)
-    let mist = mix(wet * 0.3 * 0.12, grain, smoothstep(0.0015, 0.0006, b.px));
+    let mist = mix(wet * 0.3 * 0.12, grain, grain_k);
     g.mist = clamp((mist + 0.6 * acc.avg) * (1.0 - acc.track), 0.0, 1.0);
     // The connected water between the drops scatters some of the view into a soft haze
     // (the veil, drawn from the picture's blurred levels), the same on every pane as wet.
@@ -580,11 +611,26 @@ fn glass_water(world: vec3<f32>, local: vec3<f32>, n: vec3<f32>, water: f32, t: 
 // explicit level some Windows drivers took its small levels unfiltered - the street behind
 // a wet windscreen in squares of four and eight pixels, #4258.)
 fn glass_blur(uv: vec2<f32>, lod: f32) -> vec3<f32> {
-    let dims = vec2<f32>(textureDimensions(t_env));
-    let o = exp2(lod) * 0.75 / dims;
     let c = clamp(uv, vec2<f32>(0.001), vec2<f32>(0.999));
-    var s = glass_tap(c, lod) * 2.0;
-    s = s + glass_tap(c + vec2<f32>(o.x, o.y * 0.5), lod);
+    // At low mip levels (sharp raindrop refraction), a single hardware trilinear fetch
+    // avoids 4 redundant samples with no visible blockiness.
+    if (lod <= 1.2) {
+        let s = glass_tap(c, lod);
+        if (s.w <= 0.0) {
+            return vec3<f32>(bitcast<f32>(0x7fc00000u));
+        }
+        return s.rgb;
+    }
+    let dims = vec2<f32>(textureDimensions(t_env));
+    let o = exp2(lod) * 0.65 / dims;
+    if (lod <= 1.85) {
+        let s = glass_tap(c + o * 0.5, lod) + glass_tap(c - o * 0.5, lod);
+        if (s.w <= 0.0) {
+            return vec3<f32>(bitcast<f32>(0x7fc00000u));
+        }
+        return s.rgb / s.w;
+    }
+    var s = glass_tap(c + vec2<f32>(o.x, o.y * 0.5), lod);
     s = s + glass_tap(c + vec2<f32>(-o.x * 0.5, o.y), lod);
     s = s + glass_tap(c + vec2<f32>(-o.x, -o.y * 0.5), lod);
     s = s + glass_tap(c + vec2<f32>(o.x * 0.5, -o.y), lod);
@@ -807,8 +853,8 @@ fn vehicle_drops(world: vec3<f32>, local: vec3<f32>, n: vec3<f32>, wet: f32, t: 
     // (the paint holds bigger beads than glass, fewer of them: a polished body's water
     // contracts into round drops)
     let room = 1.0;
-    glass_bead(&acc, p, 1.0, 0.0125, 0.55 * smoothstep(0.03, 0.35, wet) * room, 0.0018, 1.0, t, b.px_area);
-    glass_bead(&acc, p, 3.0, 0.026, 0.4 * smoothstep(0.25, 0.85, wet) * room, 0.0036, 1.0, t, b.px_area);
+    glass_bead(&acc, p, 1.0, vec2<f32>(-0.39714789, 0.91775463), 0.0125, 0.55 * smoothstep(0.03, 0.35, wet) * room, 0.0018, 1.0, t, b.px_area);
+    glass_bead(&acc, p, 3.0, vec2<f32>(-0.07073720, -0.99749499), 0.026, 0.4 * smoothstep(0.25, 0.85, wet) * room, 0.0036, 1.0, t, b.px_area);
     let slope = acc.slope;
     let nz = sqrt(max(1.0 - dot(slope, slope), 0.02));
     out.n = normalize(b.out * nz + p.side_w * slope.x + p.down_w * slope.y);

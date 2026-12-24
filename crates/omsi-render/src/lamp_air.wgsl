@@ -14,11 +14,17 @@ fn headlamp(t: vec3<f32>, dir: vec3<f32>, low: bool) -> f32 {
         return 0.0;
     }
     let across = abs(t.x * fwd.y - t.y * fwd.x) / ahead;
-    let wide = 0.12 * smoothstep(1.0, 0.45, across) + 0.88 * exp(-across * across / 0.06);
+    if (across >= 1.0) {
+        return 0.0;
+    }
     let rise = t.z / max(length(t.xy), 1e-3);
     let tilt = dir.z / max(length(dir.xy), 1e-3);
     // (the tangent of the angle under that horizon)
     let drop = (tilt - rise) / max(1.0 + rise * tilt, 1e-3);
+    if (low && drop <= -0.012) {
+        return 0.0;
+    }
+    let wide = 0.12 * smoothstep(1.0, 0.45, across) + 0.88 * exp(-across * across / 0.06);
     // full out to where the road is 0.06 under the lamp's horizon, then less as the cube of
     // the drop and a little more: the road is lit evenly from the bumper on, a little
     // brighter as far as the beam reaches, and not as one hot pool where its axis lands
@@ -70,11 +76,17 @@ fn headlamp_road(t: vec3<f32>, dir: vec3<f32>, low: bool) -> f32 {
         return 0.0;
     }
     let across = abs(t.x * fwd.y - t.y * fwd.x) / ahead;
-    let wide = 0.12 * smoothstep(1.0, 0.45, across) + 0.88 * exp(-across * across / 0.06);
+    if (across >= 1.0) {
+        return 0.0;
+    }
     let rise = t.z / max(length(t.xy), 1e-3);
     let tilt = dir.z / max(length(dir.xy), 1e-3);
     // (the tangent of the angle under that horizon)
     let drop = (tilt - rise) / max(1.0 + rise * tilt, 1e-3);
+    if (low && drop <= -0.012) {
+        return 0.0;
+    }
+    let wide = 0.12 * smoothstep(1.0, 0.45, across) + 0.88 * exp(-across * across / 0.06);
     // A low beam's vertical profile: its strongest light just under the cut-off (the
     // long-range zone a degree or two down), falling steeply towards the foreground - with
     // the distance's cube on the road the illuminance then runs from some twice the 10 m
@@ -154,7 +166,10 @@ fn lamp_airlight(c: vec3<f32>, d: vec3<f32>, start: f32, len: f32, jitter: f32, 
     if (abs(dd.x) <= 1e-7) { tx = 1e9; }
     if (abs(dd.y) <= 1e-7) { ty = 1e9; }
     var t = start;
-    for (var k = 0u; k < AIRLIGHT_CELLS; k = k + 1u) {
+    let clear_air = enh.fog.x < 2e-4;
+    let max_cells = select(AIRLIGHT_CELLS, 12u, clear_air);
+    let fog_sigma = enh.fog.x * droplets;
+    for (var k = 0u; k < max_cells; k = k + 1u) {
         if (t >= end) {
             break;
         }
@@ -166,50 +181,57 @@ fn lamp_airlight(c: vec3<f32>, d: vec3<f32>, start: f32, len: f32, jitter: f32, 
                 if (li == 0xffffffffu) {
                     break;
                 }
-                let l = lights[li];
-                let to_l = l.pos.xyz - c;
+                let ex = lights[li].extra;
+                let dir = lights[li].dir;
+                // A beam (a headlamp, a spot) is lit in the weather's fog only: skip before
+                // reading position/color or computing ray distance in clear air.
+                let beam_lamp = ex.z != 0.0 || dir.w > -1.5;
+                if (beam_lamp && clear_air) {
+                    continue;
+                }
+                let pos = lights[li].pos.xyz;
+                let to_l = pos - c;
                 let t0 = dot(to_l, d);
                 // the ray's point nearest to the lamp: taken in this cell only
                 let tc = clamp(t0, start, end);
                 if (tc < t || tc > t_out) {
                     continue;
                 }
-                let downlight = l.extra.z == 0.0 && l.dir.z < -0.5;
+                let downlight = ex.z == 0.0 && dir.z < -0.5;
+                if (downlight && d.z >= 0.0 && c.z >= pos.z) {
+                    continue;
+                }
                 // Keep the atmospheric bloom close to the housing, independent
                 // of the longer range used to illuminate the road.
-                let range = select(l.extra.w, min(l.extra.w, 7.0), downlight);
-                let h = length(to_l - d * t0);
-                if (h >= range) {
+                let range = select(ex.w, min(ex.w, 7.0), downlight);
+                let perp = to_l - d * t0;
+                let h2 = dot(perp, perp);
+                let range2 = range * range;
+                if (h2 >= range2) {
                     continue;
                 }
-                // A beam (a headlamp, a spot) is lit in the weather's fog only: its cone is a sliver of
-                // sixteen jittered steps at half size, which the fog's density hides and the clear
-                // air's haze shows as shimmer and soap. The lamps' halo alone has the ground haze.
-                let beam_lamp = l.extra.z != 0.0 || l.dir.w > -1.5;
-                let fog_sigma = enh.fog.x * droplets;
-                if (beam_lamp && enh.fog.x < 2e-4) {
-                    continue;
-                }
+                let l = lights[li];
+                let h = sqrt(h2);
                 let s0 = select(sigma0, fog_sigma, beam_lamp);
-                var core = l.extra.y;
+                var core = ex.y;
                 if (core <= 0.0) {
-                    core = l.extra.w * 0.125;
+                    core = ex.w * 0.125;
                 }
                 // (inside its core a lamp is as bright as at the core's edge)
-                let hh = max(h, select(core * 0.7, 0.4, l.extra.z != 0.0));
+                let hh = max(h, select(core * 0.7, 0.4, ex.z != 0.0));
                 let scatter = select(1.0, 0.25, downlight);
                 // a lamp's irradiance is core^2 / r^2 of its colour's (a headlamp's 1 / r^2)
-                let strength = select(core * core, 1.0, l.extra.z != 0.0);
+                let strength = select(core * core, 1.0, ex.z != 0.0);
                 // The most this lamp can add to this ray, pre-exposed: its phase integrates to
                 // about 1 over the angles the ray sees it under (2 with the sums' slack), a full
                 // beam's profile peaks at 7. Under that a pixel cannot show it: a lamp the
                 // daylight drowns (street lamps lit in a grey morning's rain) costs nothing.
                 let c_max = max(l.color.r, max(l.color.g, l.color.b));
-                let most = l.color.w * c_max * strength * select(1.0, 7.0, l.extra.z < 0.0) * 2.0 * s0 * scatter / hh * enh.lights.y * enh.exposure.x;
+                let most = l.color.w * c_max * strength * select(1.0, 7.0, ex.z < 0.0) * 2.0 * s0 * scatter / hh * enh.lights.y * enh.exposure.x;
                 if (most < AIRLIGHT_UNSEEN) {
                     continue;
                 }
-                let w = sqrt(range * range - h * h);
+                let w = sqrt(range2 - h2);
                 var ta = max(start, t0 - w);
                 var tb = min(end, t0 + w);
                 if (downlight) {
@@ -217,15 +239,15 @@ fn lamp_airlight(c: vec3<f32>, d: vec3<f32>, start: f32, len: f32, jitter: f32, 
                     // Limit the interval before quadrature so its nodes never
                     // project a broad glow over the fixture.
                     if (abs(d.z) < 1e-5) {
-                        if (c.z >= l.pos.z) { continue; }
+                        if (c.z >= pos.z) { continue; }
                     } else {
-                        let plane = (l.pos.z - c.z) / d.z;
+                        let plane = (pos.z - c.z) / d.z;
                         if (d.z > 0.0) { tb = min(tb, plane); }
                         else { ta = max(ta, plane); }
                     }
                 }
-                if (l.extra.z != 0.0) {
-                    let lit = headlamp_span(vec2<f32>(ta, tb), c - l.pos.xyz, d, l.dir.xyz, l.extra.z > 0.0, range);
+                if (ex.z != 0.0) {
+                    let lit = headlamp_span(vec2<f32>(ta, tb), c - pos, d, dir.xyz, ex.z > 0.0, range);
                     ta = lit.x;
                     tb = lit.y;
                 }
@@ -234,36 +256,23 @@ fn lamp_airlight(c: vec3<f32>, d: vec3<f32>, start: f32, len: f32, jitter: f32, 
                 }
                 var acc = 0.0;
                 var half = 0.0;
-                if (l.extra.z != 0.0 || l.dir.w > -1.5) {
-                    // a beam (a headlamp, a spot): lit only where its cone or cut-off lets
-                    // it - a sliver of the angles the lamp is seen under, which the five
-                    // nodes missed. Sixteen even steps over that angle instead (dphi =
-                    // h dt / r^2: the inverse square is in the step). (Sixteen even steps
-                    // along the way put the few next to the lamp, where nearly all of its
-                    // light is, a metre or more apart: the pixels' staggered steps came
-                    // out as a coarse checker in the fog round every headlamp.)
-                    // A headlamp's narrow cutoff needs finer angular integration.
-                    // At a fixed phase, 16 samples turn that cutoff into rings - too faint
-                    // to see where the whole beam is (`AIRLIGHT_RINGS`).
-                    // (so many over half a turn, and as close together over less)
-                    let fine = select(16.0, 64.0, l.extra.z != 0.0 && most >= AIRLIGHT_RINGS);
+                if (beam_lamp) {
+                    let fine = select(12.0, 32.0, ex.z != 0.0 && most >= AIRLIGHT_RINGS);
                     let pa = atan((ta - t0) / hh);
                     let angle = atan((tb - t0) / hh) - pa;
-                    let steps = u32(clamp(ceil(fine * angle / PI), 8.0, fine));
+                    let steps = u32(clamp(ceil(fine * angle / PI), 6.0, fine));
                     let dphi = angle / f32(steps);
                     let tile_k = beam_tile(li, l);
                     for (var q = 0u; q < steps; q = q + 1u) {
                         let tq = t0 + hh * tan(pa + (f32(q) + jitter) * dphi);
-                        let to = l.pos.xyz - (c + d * tq);
+                        let to = pos - (c + d * tq);
                         let ld = to * inverseSqrt(max(dot(to, to), 1e-6));
                         var beam = 0.0;
-                        if (l.extra.z != 0.0) {
-                            beam = headlamp(-ld, l.dir.xyz, l.extra.z > 0.0);
+                        if (ex.z != 0.0) {
+                            beam = headlamp(-ld, dir.xyz, ex.z > 0.0);
                         } else {
-                            beam = smoothstep(l.dir.w, l.extra.x, dot(-ld, l.dir.xyz));
+                            beam = smoothstep(dir.w, ex.x, dot(-ld, dir.xyz));
                         }
-                        // (the map is looked at only where the beam shines at all, and only for
-                        // the few lamps that have a tile: no shadows, no tile, no tap)
                         var reach = 1.0;
                         if (beam > 0.002 && tile_k < 44u) {
                             reach = beam_reaches(tile_k, c + d * tq);
@@ -276,32 +285,48 @@ fn lamp_airlight(c: vec3<f32>, d: vec3<f32>, start: f32, len: f32, jitter: f32, 
                     let pb = atan((tb - t0) / hh);
                     half = 0.5 * (pb - pa);
                     let mid = 0.5 * (pa + pb);
-                    let tile_p = beam_tile(li, l);
-                    for (var q = 0u; q < 5u; q = q + 1u) {
-                        let phi = mid + half * gx[q];
-                        let tq = t0 + hh * tan(phi);
-                        let to_lamp = l.pos.xyz - (c + d * tq);
-                        let ld = normalize(to_lamp);
-                        // Fade towards the light's range. Cutting off a constant
-                        // contribution at the range draws a sphere in the fog.
-                        let range_fraction = dot(to_lamp, to_lamp) / (range * range);
-                        var beam = 1.0 - smoothstep(0.25, 1.0, range_fraction);
-                        if (l.dir.z < -0.5) {
-                            // (a lamp in a housing: see `lamp_light`)
-                            beam *= smoothstep(0.0, 0.35, ld.z);
+                    let tile_p = select(beam_tile(li, l), 99u, clear_air && (most < 0.015 || (downlight && tc > 35.0)));
+                    let inv_r2 = 1.0 / range2;
+                    if (most < 0.02 || tc > 45.0) {
+                        // 3-node Gauss-Legendre for dim or distant point/downlight halos.
+                        let gx3 = array<f32, 3>(-0.7745967, 0.0, 0.7745967);
+                        let gw3 = array<f32, 3>(0.5555556, 0.8888889, 0.5555556);
+                        for (var q = 0u; q < 3u; q = q + 1u) {
+                            let phi = mid + half * gx3[q];
+                            let tq = t0 + hh * tan(phi);
+                            let to_lamp = pos - (c + d * tq);
+                            let d2 = dot(to_lamp, to_lamp);
+                            var beam = 1.0 - smoothstep(0.25, 1.0, d2 * inv_r2);
+                            if (dir.z < -0.5) {
+                                beam *= smoothstep(0.0, 0.35, to_lamp.z * inverseSqrt(max(d2, 1e-6)));
+                            }
+                            var reach = 1.0;
+                            if (beam > 0.002 && tile_p < 44u) {
+                                reach = beam_reaches(tile_p, c + d * tq);
+                            }
+                            acc = acc + gw3[q] * beam * reach * fog_phase(-sin(phi));
                         }
-                        // (a lamp with a shadow map: what stands between it and the air
-                        // keeps its light out of that air, as the headlamps' beams)
-                        var reach = 1.0;
-                        if (beam > 0.002 && tile_p < 44u) {
-                            reach = beam_reaches(tile_p, c + d * tq);
+                    } else {
+                        for (var q = 0u; q < 5u; q = q + 1u) {
+                            let phi = mid + half * gx[q];
+                            let tq = t0 + hh * tan(phi);
+                            let to_lamp = pos - (c + d * tq);
+                            let d2 = dot(to_lamp, to_lamp);
+                            var beam = 1.0 - smoothstep(0.25, 1.0, d2 * inv_r2);
+                            if (dir.z < -0.5) {
+                                beam *= smoothstep(0.0, 0.35, to_lamp.z * inverseSqrt(max(d2, 1e-6)));
+                            }
+                            var reach = 1.0;
+                            if (beam > 0.002 && tile_p < 44u) {
+                                reach = beam_reaches(tile_p, c + d * tq);
+                            }
+                            acc = acc + gw[q] * beam * reach * fog_phase(-sin(phi));
                         }
-                        acc = acc + gw[q] * beam * reach * fog_phase(-sin(phi));
                     }
                 }
                 let xc = c + d * tc;
                 let sigma = s0 * exp(-enh.fog.y * max(xc.z - enh.fog.z, 0.0));
-                let dl = distance(xc, l.pos.xyz);
+                let dl = distance(xc, pos);
                 let atten = exp(-layer_depth(s0, enh.fog.y, c.z - enh.fog.z, xc.z - enh.fog.z, tc - start) - sigma * dl);
                 sum = sum + l.color.rgb * (l.color.w * strength * acc * half / hh * sigma * atten * scatter);
             }
@@ -340,14 +365,14 @@ fn precip_light(x: vec3<f32>, to_eye: vec3<f32>, snow: bool) -> vec3<f32> {
                 if (li == 0xffffffffu) {
                     break;
                 }
-                let l = lights[li];
-                if (l.color.w == 0.0) {
+                let dl = lights[li].pos.xyz - x;
+                let dist2 = dot(dl, dl);
+                let range = lights[li].extra.w;
+                if (dist2 >= range * range) {
                     continue;
                 }
-                let dl = l.pos.xyz - x;
-                let dist2 = dot(dl, dl);
-                let range = l.extra.w;
-                if (dist2 >= range * range) {
+                let l = lights[li];
+                if (l.color.w == 0.0) {
                     continue;
                 }
                 let ld = dl * inverseSqrt(max(dist2, 1e-6));
@@ -356,8 +381,10 @@ fn precip_light(x: vec3<f32>, to_eye: vec3<f32>, snow: bool) -> vec3<f32> {
                     core = range * 0.125;
                 }
                 let q = dist2 / (range * range);
-                let window = (1.0 - q * q) * (1.0 - q * q);
-                var k = core * core / sqrt(dist2 * dist2 + core * core * core * core) * window;
+                let w1 = 1.0 - q * q;
+                let window = w1 * w1;
+                let core2 = core * core;
+                var k = core2 * inverseSqrt(dist2 * dist2 + core2 * core2) * window;
                 if (l.extra.z != 0.0) {
                     k = headlamp(-ld, l.dir.xyz, l.extra.z > 0.0) / max(dist2, 0.3) * window;
                 } else if (l.dir.w > -1.5) {

@@ -112,6 +112,11 @@ impl CookieAtlas {
         Some(k as u32)
     }
 
+    /// Whether any lamp used a cookie layer this frame (after `append`).
+    pub(crate) fn has_active(&self) -> bool {
+        self.base.get().is_some()
+    }
+
     /// The layers this frame's lamps use, appended to the light buffer's records (`out`, four
     /// linear RGB texels a record), when any lamp uses one.
     pub(crate) fn append(&self, out: &mut Vec<super::GpuPointLight>) {

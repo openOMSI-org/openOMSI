@@ -138,6 +138,16 @@ fn cover_traced(world: vec3<f32>, coverage: f32) {
 fn enhanced_surface(in: FsIn) -> EnhancedOut {
     rt_gbuf = vec4<f32>(0.0);
     rt_aux = vec4<f32>(0.0);
+    if (PANE) {
+        let c = shade_pane_enhanced(in, camera.cam_pos.xyz);
+        var out: EnhancedOut;
+        out.color = c;
+        out.mask = vec4<f32>(0.0, 0.0, 0.0, c.a);
+        //RT cover_traced(in.world, c.a);
+        //RT out.gbuf = rt_gbuf;
+        //RT out.aux = rt_aux;
+        return out;
+    }
     var puddle_weight = vec2<f32>(0.0);
     var night_glow = 0.0;
     let c = shade_enhanced(in, &puddle_weight, &night_glow, false, camera.cam_pos.xyz);

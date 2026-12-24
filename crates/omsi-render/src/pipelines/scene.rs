@@ -23,6 +23,9 @@ pub(crate) struct SceneBase {
     /// setting (`road_mip_bias`).
     road_mip_bias: f64,
     light: bool,
+    debug_enhanced: bool,
+    /// Night frame without sun irradiance or moon shadows (`DAYLIGHT` off).
+    pub(crate) night: bool,
     /// The shading without the weather's code (`DRY`, see `dry.rs`).
     pub(crate) dry: Option<super::dry::Look>,
     /// The shading of a rainy frame without snow (`SNOW` off).
@@ -255,6 +258,8 @@ impl SceneBase {
             bias,
             road_mip_bias: road_mip_bias(options.anisotropy),
             light: options.light,
+            debug_enhanced: crate::lighting::debug_view() > 0.5,
+            night: false,
             dry: None,
             rain: None,
             snow: None,
@@ -333,6 +338,13 @@ impl SceneBase {
                 .contains(&Some(super::dry::Look::Unlit))
                 .then_some(("LAMPS", 0.0)),
         )
+        .chain(
+            (self.debug_enhanced && fs.starts_with("fs_enhanced"))
+                .then_some(("DEBUG_ENHANCED", 1.0)),
+        )
+        .chain((surfaces && fs.starts_with("fs_enhanced")).then_some(("RT_ON", 1.0)))
+        .chain((self.night && fs.starts_with("fs_enhanced")).then_some(("DAYLIGHT", 0.0)))
+        .chain((self.night && fs.starts_with("fs_enhanced")).then_some(("HAS_COOKIES", 0.0)))
         .chain(self.trees.iter().copied())
         .collect();
         if crate::gl_backend() {

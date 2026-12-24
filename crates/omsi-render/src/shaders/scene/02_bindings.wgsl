@@ -30,6 +30,15 @@ override SNOW: bool = true;
 override WET: bool = true;
 // false: an Enhanced surface no lamp reaches (`Renderer::reached`), its registers left out.
 override LAMPS: bool = true;
+// true: OMSI_DEBUG_ENHANCED is set; false compiles out the end-of-shader debug switch so its
+// live values and duplicate shadow filter do not hold registers across the lamp loop.
+override DEBUG_ENHANCED: bool = false;
+// true: Enhanced+ ray-traced targets are bound; false compiles out rt_at/gi_at/traced paths.
+override RT_ON: bool = false;
+// false: night frame with no sun irradiance and no moon shadow maps (`sun_shadow_soft` compiled out).
+override DAYLIGHT: bool = true;
+// false: no `[spotlight_cookie]` layers active this frame (`cookie_light` compiled out).
+override HAS_COOKIES: bool = true;
 // true: the classic picture; false in the full shading leaves it to the camera.
 override CLASSIC: bool = false;
 // Multisampled cutout pipelines can turn filtered alpha directly into sample coverage.
@@ -46,7 +55,7 @@ override DETAILED_TREES: bool = false;
 // texel lies at this surface's depth (the pixel's own or a neighbour's; 0: the surface is
 // not in the depth prepass - a pane, a blended layer - and the shadow map stands in).
 fn rt_at(frag: vec2<f32>, world: vec3<f32>) -> vec4<f32> {
-    if (camera.clouds.w < 1.5) {
+    if (!RT_ON || camera.clouds.w < 1.5) {
         return vec4<f32>(1.0, 0.0, -1.0, 0.0);
     }
     return rt_lookup(frag, world);
@@ -95,7 +104,7 @@ fn rt_lookup(frag: vec2<f32>, world: vec3<f32>) -> vec4<f32> {
 // none for it (the surface is not in the depth prepass, or no ray stood for it): the main
 // pass then lights it as without it.
 fn gi_at(frag: vec2<f32>, world: vec3<f32>) -> vec4<f32> {
-    if (camera.clouds.w < 2.5) {
+    if (!RT_ON || camera.clouds.w < 2.5) {
         return vec4<f32>(0.0, 0.0, 0.0, -1.0);
     }
     let size = vec2<i32>(textureDimensions(t_ao));
@@ -197,6 +206,32 @@ fn ao_traced_at(frag: vec2<f32>, world: vec3<f32>, traced: vec4<f32>) -> f32 {
         return select(traced.x, 1.0, traced.w < 0.5);
     }
     return ao_upsampled(frag, world);
+}
+
+// Combined 2-tap AO + bounced light lookup for Vulkan/Metal: reuses the exact two reads
+// of `ao_upsampled` instead of a second mat4 multiply and four extra `textureLoad`s.
+fn ao_and_bounce_at(frag: vec2<f32>, world: vec3<f32>, traced: vec4<f32>) -> vec4<f32> {
+    if (camera.clouds.w > 1.5) {
+        return vec4<f32>(select(traced.x, 1.0, traced.w < 0.5), 0.0, 0.0, 0.0);
+    }
+    let size = vec2<f32>(textureDimensions(t_ao));
+    let z = (camera.view_proj * vec4<f32>(world, 1.0)).w;
+    let tol = 0.04 + 0.015 * z;
+    let at = frag / ao_divisor();
+    let mean = textureSampleLevel(t_ao, s_ao, at / size, 0.0).rg;
+    let own = textureLoad(t_ao, vec2<i32>(min(at, size - vec2<f32>(1.0))), 0);
+    let apart = mean.g - own.g;
+    let k = (z - own.g) / select(apart, 1.0, abs(apart) < tol * 0.1);
+    let across = abs(apart) >= tol * 0.1 && k > 0.0 && k < 20.0;
+    var ao = select(1.0, clamp(own.r + (mean.r - own.r) * k, 0.0, 1.0), across);
+    let own_ok = abs(own.g - z) < tol * 1.5;
+    ao = select(ao, own.r, own_ok);
+    ao = select(ao, mean.r, abs(mean.g - z) < tol * 0.5);
+    var b = vec3<f32>(0.0);
+    if (own_ok && own.b > 0.0) {
+        b = bounce_unpack(own);
+    }
+    return vec4<f32>(ao, b);
 }
 
 fn bounce_at(frag: vec2<f32>, world: vec3<f32>) -> vec3<f32> {

@@ -257,12 +257,16 @@ fn cloud_march(d: vec3<f32>, below: vec3<f32>, steps: i32, jitter: f32, pix: f32
     let t0 = span.x;
     let t1 = span.y;
     out.dist = t0;
-    // (more steps for the long, low rays: a fixed count across up to 15 km slices the layer
-    // into horizontal planes, drawn as rings round the zenith and bands at the horizon)
-    let n = i32(clamp(f32(steps) * (1.0 + 2.0 * (1.0 - abs(d.z))), f32(steps), f32(steps) * 3.0));
-    let ds = (t1 - t0) / f32(n);
     // the key light: the sun, and the moon once the sun has gone from the clouds too
     let night = camera.sun_dir.z < -0.12;
+    let moon_lit = night && max(enh.moon_disc.r, enh.moon_disc.g) >= 1e-5;
+    // (more steps for the long, low rays: a fixed count across up to 15 km slices the layer
+    // into horizontal planes; at night, temporal resolve keeps half as many steps smooth)
+    var n = i32(clamp(f32(steps) * (1.0 + 2.0 * (1.0 - abs(d.z))), f32(steps), f32(steps) * 3.0));
+    if (night) {
+        n = max(n / 2, 12);
+    }
+    let ds = (t1 - t0) / f32(n);
     let ld = select(normalize(camera.sun_dir.xyz), normalize(enh.moon.xyz), night);
     let cos_l = dot(d, ld);
     // (the phase of each octave: weaker and flatter, Hillaire 2016)
@@ -284,6 +288,7 @@ fn cloud_march(d: vec3<f32>, below: vec3<f32>, steps: i32, jitter: f32, pix: f32
     var hit = 0.0;
     var hit_w = 0.0;
     var t = t0 + ds * jitter;
+    let light_steps = select(6, select(2, 3, moon_lit), night);
     for (var i = 0; i < n; i = i + 1) {
         let p = vec3<f32>(cloud_ground(d, t), cloud_height(d, t));
         let h = (p.z - cloud_bottom()) / (cloud_top() - cloud_bottom());
@@ -293,33 +298,36 @@ fn cloud_march(d: vec3<f32>, below: vec3<f32>, steps: i32, jitter: f32, pix: f32
         let sigma = cloud_sigma(p, h, lod, sky, fine);
         if (sigma > 1e-6) {
             // the key light reaching p through the cloud towards it, in steps growing 1.9
-            // times (2 km in all; the detail in the first three only)
+            // times (2 km in all; the detail in the first three only, skipped at night)
             var od = 0.0;
-            var ls = 40.0;
+            var ls = select(40.0, 110.0, night);
             var lt = 0.0;
-            for (var k = 0; k < 6; k = k + 1) {
+            let l_grow = select(1.9, 2.6, night);
+            for (var k = 0; k < light_steps; k = k + 1) {
                 let q = p + ld * (lt + fract(jitter + 0.61803399 * f32(k + 1)) * ls);
                 let hq = (q.z - cloud_bottom()) / (cloud_top() - cloud_bottom());
                 if (hq >= 1.0 || hq <= 0.0) {
                     break;
                 }
-                od = od + cloud_sigma(q, hq, lod + 0.5 + f32(k) * 0.5, sky, fine && k < 3) * ls;
+                od = od + cloud_sigma(q, hq, lod + 0.5 + f32(k) * 0.5, sky, !night && fine && k < 3) * ls;
                 lt = lt + ls;
-                ls = ls * 1.9;
+                ls = ls * l_grow;
             }
             let key = select(cloud_sun_at(p.z), enh.moon_disc.rgb, night);
             var direct = vec3<f32>(0.0);
-            var a = 1.0;
-            var b = 1.0;
-            for (var o = 0; o < 3; o = o + 1) {
-                direct = direct + key * (a * phase[o] * exp(-od * b));
-                a = a * 0.5;
-                b = b * 0.4;
+            if (!night || moon_lit) {
+                var a = 1.0;
+                var b = 1.0;
+                for (var o = 0; o < 3; o = o + 1) {
+                    direct = direct + key * (a * phase[o] * exp(-od * b));
+                    a = a * 0.5;
+                    b = b * 0.4;
+                }
+                // the powder term: seen away from the light, a cloud's thin outer edge facing
+                // it has scattered less light back out than its depths
+                let powder = 1.0 - exp(-sigma * CLOUD_POWDER);
+                direct = direct * mix(powder, 1.0, 0.35 + 0.65 * clamp(0.5 + 0.5 * cos_l, 0.0, 1.0));
             }
-            // the powder term: seen away from the light, a cloud's thin outer edge facing
-            // it has scattered less light back out than its depths
-            let powder = 1.0 - exp(-sigma * CLOUD_POWDER);
-            direct = direct * mix(powder, 1.0, 0.35 + 0.65 * clamp(0.5 + 0.5 * cos_l, 0.0, 1.0));
             // The sky's light from above (and the ground's from below, low in the layer)
             // gets down through the cloud over this point by scattering: the two-stream
             // 1 / (1 + 3/4 (1 - g) od) rather than Beer's beam, so that a deck stays twice

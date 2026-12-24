@@ -43,7 +43,7 @@ fn lamp_shadow_at(l: PointLight, p: vec3<f32>, n: vec3<f32>, to_light: vec3<f32>
     // Reuse the light loop's distance; only foliage needs the direction-dependent offset.
     var off = n * (0.03 + 0.012 * dist);
     if (thin) {
-        off = normalize(to_light) * 0.3;
+        off = to_light * (0.3 / max(dist, 1e-3));
     }
     let q = camera.lamp_view_proj[k] * vec4<f32>(p + off, 1.0);
     if (q.w <= 0.0) {
@@ -61,19 +61,11 @@ fn lamp_shadow_at(l: PointLight, p: vec3<f32>, n: vec3<f32>, to_light: vec3<f32>
     let inv_dims = vec2<f32>(camera.shadow.y, 1.0 / camera.lamp_atlas.z);
     let tile = camera.lamp_atlas.x;
     let cols = u32(camera.lamp_atlas.y);
-    let saloon = k >= 28u && k < 44u;
-    let reach = select(0.75, 0.625, saloon);
-    // Keep the entire PCF footprint in this tile (0.75 texel offset plus
-    // the comparison sampler's bilinear reach).
-    let tx = clamp(tuv * tile, vec2<f32>(1.75), vec2<f32>(tile - 1.75));
+    // One hardware bilinear comparison tap (2x2 PCF in hardware, matching `cabin_lamp_shadow`
+    // and `sun_shadow_hard`): keeps tile shadow edges smooth at 1/4 the shadow-atlas bandwidth.
+    let tx = clamp(tuv * tile, vec2<f32>(1.0), vec2<f32>(tile - 1.0));
     let base = (vec2<f32>(f32(k % cols) * tile, shadow_w + f32(k / cols) * tile) + tx) * inv_dims;
-    let step = vec2<f32>(reach) * inv_dims;
-    let zr = ndc.z - 0.00002;
-    let sum = textureSampleCompareLevel(t_shadow_far, s_shadow, base + vec2<f32>(-step.x, -step.y), zr)
-        + textureSampleCompareLevel(t_shadow_far, s_shadow, base + vec2<f32>(step.x, -step.y), zr)
-        + textureSampleCompareLevel(t_shadow_far, s_shadow, base + vec2<f32>(-step.x, step.y), zr)
-        + textureSampleCompareLevel(t_shadow_far, s_shadow, base + vec2<f32>(step.x, step.y), zr);
-    let lit = sum * 0.25;
+    let lit = textureSampleCompareLevel(t_shadow_far, s_shadow, base, ndc.z - 0.00002);
     if (own) {
         own_shadow = lit;
     }
@@ -117,11 +109,10 @@ fn interior_lamps_area(p: vec3<f32>, n: vec3<f32>, code: f32) -> vec3<f32> {
             continue;
         }
         let core = max(l.extra.y, 0.01);
-        let dist = sqrt(dist2);
         // (flat within the tube's own length, an inverse square beyond it - half as much
         // again as a point of the same core far off, the tube's length)
         let att = 1.5 * core * core / (dist2 + 0.5 * core * core);
-        let ndl = cabin_wrap(dot(n, d / dist));
+        let ndl = cabin_wrap(dot(n, d * inverseSqrt(dist2)));
         sum = sum + l.color.rgb * l.color.w * att * ndl;
     }
     // (a soft knee towards white instead of a hard stop: what lies right under a lamp keeps
@@ -176,7 +167,8 @@ fn cabin_visibility(p: vec3<f32>, n: vec3<f32>) -> f32 {
         }
         let d = l.pos.xyz - p;
         let dist2 = max(dot(d, d), 1e-4);
-        let ndl = cabin_wrap(dot(n, d * inverseSqrt(dist2)));
+        let inv_d = inverseSqrt(dist2);
+        let ndl = cabin_wrap(dot(n, d * inv_d));
         if (ndl <= 0.0) {
             continue;
         }
@@ -188,7 +180,7 @@ fn cabin_visibility(p: vec3<f32>, n: vec3<f32>) -> f32 {
         // for every lamp of every saloon pixel cost the main pass half a millisecond)
         var vis = 1.0;
         if (dist2 < CABIN_SHADOW_REACH * CABIN_SHADOW_REACH) {
-            vis = cabin_lamp_shadow(l, p, n, length(d));
+            vis = cabin_lamp_shadow(l, p, n, dist2 * inv_d);
         }
         seen_light = seen_light + share * vis;
     }
@@ -280,15 +272,14 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
         return sum;
     }
     let seen = select((1.0 - clamp(n.z, -1.0, 1.0)) * 0.5, 0.5, thin);
-    let bounce_needed = reflect_ground || (map_lighting && camera.clouds.w < 2.5 && seen > 0.0);
     let a = max(sf.rough * sf.rough, 0.02);
-    let a_film = max(film.y * film.y, 0.02);
     let nv = max(dot(n, v), 1e-4);
     let a2 = a * a;
     let view_root = smith_view(nv, a2);
     let diffuse = sf.albedo / PI * sf.kd;
+    let check_own_veh = camera.inside_c.w >= 1.5;
     var receiver_local = vec3<f32>(0.0);
-    if (!(camera.inside_c.w < 1.5)) {
+    if (check_own_veh) {
         receiver_local = fn_box_local(p);
     }
     for (var j = 0u; j < CELL_CAP; j = j + 1u) {
@@ -296,29 +287,39 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
         if (li == 0xffffffffu) {
             break;
         }
-        let l = lights[li];
-        if (l.color.w == 0.0) {
-            continue;
-        }
-        let d = l.pos.xyz - p;
+        // Load pos + extra once and reject out-of-range lights before touching color/dir.
+        let l_pos = lights[li].pos;
+        let l_extra = lights[li].extra;
+        let pos = l_pos.xyz;
+        let d = pos - p;
         let dist2 = dot(d, d);
-        // (pos.w is 0 on a spot light, which the vanilla shader is to pass by)
-        let range = l.extra.w;
+        let range = l_extra.w;
         if (dist2 >= range * range) {
             continue;
         }
-        let dist = sqrt(dist2);
-        let ld = d / max(dist, 1e-3);
+        let l_color = lights[li].color;
+        if (l_color.w == 0.0) {
+            continue;
+        }
+        let l_dir = lights[li].dir;
+        let l = PointLight(l_pos, l_color, l_dir, l_extra);
+        let inv_d = inverseSqrt(max(dist2, 1e-6));
+        let ld = d * inv_d;
         let nl = dot(n, ld);
         let direct_needed = map_lighting && (thin || nl > 0.0);
-        let ground_needed = bounce_needed && ld.z > 0.0;
+        let ground_needed = (reflect_ground || (map_lighting && camera.clouds.w < 2.5 && seen > 0.0)) && ld.z > 0.0;
         if (!direct_needed && !ground_needed) {
             continue;
         }
         // inverse-square beyond the core with a soft knee at it, not flat within it; windowed to zero at
         // the range so the grid cut-off does not show
+        let housed_street = l.extra.z == 0.0 && l.dir.w < -1.5 && l.dir.z < -0.5;
+        if (check_own_veh && !housed_street && own_vehicle_blocks_local(receiver_local, pos)) {
+            continue;
+        }
         let q = dist2 / (range * range);
-        let window = (1.0 - q * q) * (1.0 - q * q);
+        let w1 = 1.0 - q * q;
+        let window = w1 * w1;
         var e: f32;
         // Headlamps replace the point-source falloff completely.
         if (l.extra.z != 0.0) {
@@ -329,19 +330,19 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
                 core = range * 0.125;
             }
             let core2 = core * core;
-            e = core2 / sqrt(dist2 * dist2 + core2 * core2) * window;
+            e = core2 * inverseSqrt(dist2 * dist2 + core2 * core2) * window;
         }
         // (a lamp's picture of its beam: its colour that way, see `cookie_light`)
         var tint = vec3<f32>(1.0);
         if (l.extra.z == 0.0 && l.dir.w > -1.5) {
             let cd = dot(-ld, l.dir.xyz);
-            if (light_marks(l).y > 0.5) {
+            if (HAS_COOKIES && l.pos.w < -0.5 && light_marks(l).y > 0.5) {
                 tint = cookie_light(-ld, l);
                 e = e * step(1e-4, max(tint.r, max(tint.g, tint.b)));
             } else {
                 e = e * smoothstep(l.dir.w, l.extra.x, cd);
             }
-        } else if (l.extra.z == 0.0 && l.dir.z < -0.5) {
+        } else if (housed_street) {
             // a lamp in a housing (a street lamp's head, a platform's light): its reflector
             // sends the light down and out, its housing keeps it from the sky - a few per
             // cent above its horizon, what the bowl and the pole scatter (the upward light
@@ -350,7 +351,7 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
             // as the street.
             e = e * (0.05 + 0.95 * smoothstep(-0.1, 0.3, ld.z));
         }
-        if (e <= 0.0 || (!(l.extra.z == 0.0 && l.dir.w < -1.5 && l.dir.z < -0.5) && own_vehicle_blocks_local(receiver_local, l.pos.xyz))) {
+        if (e <= 0.0) {
             continue;
         }
         var irr = l.color.rgb * tint * l.color.w * enh.lights.y * e;
@@ -363,8 +364,8 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
             continue;
         }
         // the lamps' own shadow maps (the few lighting the view most, see `lamp_shadow_at`)
-        if (shadows) {
-            let visibility = lamp_shadow_at(l, p, n, d, dist, thin);
+        if (shadows && l.pos.w < -31.5 && (thin || max(irr.r, max(irr.g, irr.b)) * nl * enh.exposure.x >= 5e-4)) {
+            let visibility = lamp_shadow_at(l, p, n, d, dist2 * inv_d, thin);
             // Ground bounce was accumulated above. A fully blocked direct light
             // contributes no BRDF term, regardless of the material's roughness.
             if (visibility == 0.0) {
@@ -379,15 +380,18 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
             continue;
         }
         // Back-facing materials receive diffuse light but no specular highlight.
+        // On rough matte surfaces, dim distant lamps contribute < 0.0003 specular: skip GGX/Smith.
         var spec = vec3<f32>(0.0);
-        if (!back) {
+        let irr_nl = max(irr.r, max(irr.g, irr.b)) * nl * enh.exposure.x;
+        if (!back && ((!DRY && WET && film.x > 0.0) || sf.rough < 0.55 || irr_nl >= 0.02)) {
             let h = normalize(ld + v);
             let nh = max(dot(n, h), 0.0);
             let fr = f_schlick(sf.f0, dot(v, h));
             spec = d_ggx(nh, a) * v_smith_prepared(nv, nl, a2, view_root) * fr;
-            if (film.x > 0.0) {
+            if (!DRY && WET && film.x > 0.0) {
                 // The road beam has a finite emitting area. Broaden its wet-road
                 // highlight so a point-source peak cannot wash out the asphalt.
+                let a_film = max(film.y * film.y, 0.02);
                 let a_wet = select(a_film, max(a_film, 0.09), l.extra.z != 0.0);
                 spec = mix(spec, d_beckmann(nh, a_wet) * v_smith(nv, nl, a_wet) * fr * film.z, film.x);
             }
@@ -408,6 +412,133 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
         sum = sum + ground_e * rho * seen * sf.albedo / PI;
     }
     lamp_ground = ground_e * rho / PI;
+    return sum;
+}
+
+// Lean lamp loop compiled only into `PANE` pipelines: clear glass has zero diffuse albedo,
+// no foliage wrap, and no wet-road film, so a tight specular glint can reject ~95% of lamps
+// before loading color/direction or evaluating beams, cookies, or shadows.
+fn lamp_light_pane(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, f0: vec3<f32>, rough: f32, comp: f32, shadows: bool, map_lighting: bool, reflect_ground: bool) -> vec3<f32> {
+    var sum = vec3<f32>(0.0);
+    lamp_ground = vec3<f32>(0.0);
+    if (!map_lighting && !reflect_ground) {
+        return sum;
+    }
+    let cell = camera.light_grid.z;
+    let side = u32(camera.light_grid.w);
+    if (cell <= 0.0 || side == 0u) {
+        return sum;
+    }
+    let f = (p.xy - camera.light_grid.xy) / cell;
+    let x = i32(floor(f.x));
+    let y = i32(floor(f.y));
+    if (x < 0 || y < 0 || x >= i32(side) || y >= i32(side)) {
+        return sum;
+    }
+    let base = (u32(y) * side + u32(x)) * CELL_CAP;
+    if (grid[base] == 0xffffffffu) {
+        return sum;
+    }
+    var ground_e = vec3<f32>(0.0);
+    let a = max(rough * rough, 0.02);
+    let a2 = a * a;
+    let nv = max(dot(n, v), 1e-4);
+    let view_root = smith_view(nv, a2);
+    let check_own_veh = camera.inside_c.w >= 1.5;
+    var receiver_local = vec3<f32>(0.0);
+    if (check_own_veh) {
+        receiver_local = fn_box_local(p);
+    }
+    for (var j = 0u; j < CELL_CAP; j = j + 1u) {
+        let li = grid[base + j];
+        if (li == 0xffffffffu) {
+            break;
+        }
+        let pos = lights[li].pos.xyz;
+        let d = pos - p;
+        let dist2 = dot(d, d);
+        let range = lights[li].extra.w;
+        if (dist2 >= range * range) {
+            continue;
+        }
+        let inv_d = inverseSqrt(max(dist2, 1e-6));
+        let ld = d * inv_d;
+        let nl = dot(n, ld);
+        let ground_needed = reflect_ground && ld.z > 0.0;
+        var direct_needed = map_lighting && nl > 0.0;
+        var spec = vec3<f32>(0.0);
+        if (direct_needed) {
+            let h = normalize(ld + v);
+            let nh = max(dot(n, h), 0.0);
+            let dg = d_ggx(nh, a);
+            if (dg < 1e-3) {
+                direct_needed = false;
+                if (!ground_needed) {
+                    continue;
+                }
+            } else {
+                let fr = f_schlick(f0, dot(v, h));
+                spec = dg * v_smith_prepared(nv, nl, a2, view_root) * fr * comp;
+            }
+        } else if (!ground_needed) {
+            continue;
+        }
+        let l = lights[li];
+        if (l.color.w == 0.0) {
+            continue;
+        }
+        let q = dist2 / (range * range);
+        let w1 = 1.0 - q * q;
+        let window = w1 * w1;
+        var e: f32;
+        if (l.extra.z != 0.0) {
+            e = headlamp_road(-ld, l.dir.xyz, l.extra.z > 0.0) / max(dist2, 0.3) * window;
+        } else {
+            var core = l.extra.y;
+            if (core <= 0.0) {
+                core = range * 0.125;
+            }
+            let core2 = core * core;
+            e = core2 * inverseSqrt(dist2 * dist2 + core2 * core2) * window;
+        }
+        var tint = vec3<f32>(1.0);
+        if (l.extra.z == 0.0 && l.dir.w > -1.5) {
+            let cd = dot(-ld, l.dir.xyz);
+            if (HAS_COOKIES && l.pos.w < -0.5 && light_marks(l).y > 0.5) {
+                tint = cookie_light(-ld, l);
+                e = e * step(1e-4, max(tint.r, max(tint.g, tint.b)));
+            } else {
+                e = e * smoothstep(l.dir.w, l.extra.x, cd);
+            }
+        } else if (l.extra.z == 0.0 && l.dir.z < -0.5) {
+            e = e * (0.05 + 0.95 * smoothstep(-0.1, 0.3, ld.z));
+        }
+        if (e <= 0.0 || (check_own_veh && !(l.extra.z == 0.0 && l.dir.w < -1.5 && l.dir.z < -0.5) && own_vehicle_blocks_local(receiver_local, pos))) {
+            continue;
+        }
+        var irr = l.color.rgb * tint * l.color.w * enh.lights.y * e;
+        if (ground_needed) {
+            ground_e = ground_e + irr * ld.z;
+        }
+        if (!direct_needed) {
+            continue;
+        }
+        let contrib = irr * nl * spec;
+        if (shadows && l.pos.w < -31.5 && max(contrib.r, max(contrib.g, contrib.b)) * enh.exposure.x >= 1e-4) {
+            let vis = cabin_lamp_shadow(l, p, n, dist2 * inv_d);
+            if (vis == 0.0) {
+                continue;
+            }
+            sum = sum + contrib * vis;
+        } else {
+            sum = sum + contrib;
+        }
+    }
+    if (reflect_ground) {
+        let snow = clamp(enh.weather.y, 0.0, 1.0);
+        let rho = mix(0.18, 0.75, snow) * mix(1.0, 0.6, clamp(enh.weather.x, 0.0, 1.0) * (1.0 - snow));
+        lamp_ground = ground_e * rho / PI;
+    }
     return sum;
 }
 

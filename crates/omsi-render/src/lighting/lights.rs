@@ -282,7 +282,7 @@ impl Default for Corona {
     }
 }
 
-pub(crate) const LIGHT_CELL: f32 = 25.0;
+pub(crate) const LIGHT_CELL: f32 = 12.5;
 /// Enhanced: how far from the camera a lamp's reach may end for it to be given a shadow map.
 pub(crate) const LAMP_SHADOW_REACH: f32 = 45.0;
 /// A lamp's shadow map looks straight down from its head over this field of view (a
@@ -511,6 +511,9 @@ impl LampShadow {
 pub(crate) const LIGHT_GRID_SIDE: usize = 64;
 /// (32: a depot or a bus interior with many lamps lost the farthest past 16 in a cell)
 pub(crate) const LIGHT_CELL_CAP: usize = 32;
+/// Strongest lights retained per 12.5 m Enhanced cell (up to 4 priority vehicle beams + 4..8
+/// strongest nearby street lamps); keeps the 32-slot GPU stride untouched so empty slots stop early.
+const ENHANCED_CELL_CAP: usize = 8;
 /// The lights a cell holds for the classic picture: Omsi.exe lights a draw with at most the
 /// eight Direct3D lights nearest it, and the classic shader working through a cell's 32
 /// for every pixel of a city at night halved the frame rate on small graphics chips (#1467).
@@ -685,11 +688,12 @@ impl Renderer {
         let mut strength = std::mem::take(&mut scene.grid_strength);
         strength.resize(cells * LIGHT_CELL_CAP, 0.0);
         let cap = if enhanced {
-            LIGHT_CELL_CAP
+            ENHANCED_CELL_CAP
         } else {
             VANILLA_CELL_CAP
         };
         let squares = omsi_cfg::flags::OMSI_LIGHT_GRID_SQUARES.is_set();
+        let fog_beams = self.tone.enh_last.exposure[0] <= 0.0 || self.tone.enh_last.fog[0] >= 2e-4;
         // The classic shader walks a cell until an empty slot. A light-mapped road takes no
         // light from the map's lamps, so it can stop at the first one - but spots and the
         // classic headlight stand-ins still light it. Keep the two groups in their
@@ -728,7 +732,7 @@ impl Renderer {
                 continue;
             }
             let p = (l.position - ro).as_vec3();
-            let radius = exposure.map_or(l.radius, |e| shown_radius(l, e));
+            let radius = exposure.map_or(l.radius, |e| effective_bin_radius(l, e));
             let x0 = ((p.x - radius - origin[0]) / LIGHT_CELL).floor();
             let x1 = ((p.x + radius - origin[0]) / LIGHT_CELL).floor();
             let y0 = ((p.y - radius - origin[1]) / LIGHT_CELL).floor();
@@ -742,6 +746,12 @@ impl Renderer {
                 road_light_end = gpu_lights.len() as u32;
             }
             if !drawn_by(l, enhanced) {
+                continue;
+            }
+            // Lights whose sphere lies wholly outside the view frustum (and beyond the player's
+            // vehicle margin for underside puddle reflections) cannot affect any visible pixel.
+            let in_view = eye.view_proj.is_none_or(|m| sphere_in_view(&m, p, radius));
+            if !in_view && (p - cam_rel).length_squared() > (radius + 16.0).powi(2) {
                 continue;
             }
             // The enhanced path's own marks in `pos.w`, which the classic shader reads as a
@@ -774,28 +784,27 @@ impl Renderer {
             // Keep the same cell coverage and light ranking, but prepare the
             // light's invariant data once, and the Y distance once per row.
             let radius2 = radius * radius;
-            if eye.view_proj.is_none_or(|m| sphere_in_view(&m, p, radius)) {
+            if in_view {
                 scene
                     .grid_lights
                     .push(LampReach::new(l, p, radius, cam_rel, exposure));
             }
             let spot = l.direction.length_squared() > 1e-6 || classic_road_light(l);
+            let cone = CellCone::for_light(l, radius, fog_beams);
             for y in (y0.max(0.0) as usize)..=(y1.min(side as f32 - 1.0) as usize) {
-                let row_y = origin[1] + (y as f32 + 0.5) * LIGHT_CELL;
-                let cy = (row_y - p.y).abs() - LIGHT_CELL * 0.5;
+                let ry0 = origin[1] + y as f32 * LIGHT_CELL - p.y;
+                let ry1 = ry0 + LIGHT_CELL;
+                let cy = (ry0 + LIGHT_CELL * 0.5).abs() - LIGHT_CELL * 0.5;
                 let dy2 = cy.max(0.0).powi(2);
                 if dy2 >= radius2 && !squares {
                     continue;
                 }
                 for x in (x0.max(0.0) as usize)..=(x1.min(side as f32 - 1.0) as usize) {
-                    // (its light at the cell's middle, or at its nearest point when the
-                    // light stands in the cell)
-                    let cx = (origin[0] + (x as f32 + 0.5) * LIGHT_CELL - p.x)
-                        .abs()
-                        .max(0.0)
-                        - LIGHT_CELL * 0.5;
+                    let rx0 = origin[0] + x as f32 * LIGHT_CELL - p.x;
+                    let rx1 = rx0 + LIGHT_CELL;
+                    let cx = (rx0 + LIGHT_CELL * 0.5).abs() - LIGHT_CELL * 0.5;
                     let d2 = cx.max(0.0).powi(2) + dy2;
-                    if d2 >= radius2 && !squares {
+                    if (d2 >= radius2 || !cone.hits_cell(rx0, rx1, ry0, ry1)) && !squares {
                         continue;
                     }
                     let cell = y * side + x;
