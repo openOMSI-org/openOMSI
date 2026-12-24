@@ -19,8 +19,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Rain, snow and fog cost fewer frames in Enhanced**: the light of the headlights in the air is
   worked out only where the beams are. In the rain at 1440p a Radeon RX 7900 XT draws about 10 %
   more frames at noon, 15 % more in the morning and 12 % more at night.
+- **Buildings are matt** (Enhanced): walls and other scenery no longer shine like satin paint because
+  of their 3D exporter's default highlight. Scenery with an environment map or PBR maps keeps its
+  reflections.
 - **Trees in sunlight** (Enhanced): a crown no longer has black wedges with straight edges where
   one of its pictures shaded the next, and its far side keeps the light its leaves let through.
+- **Dry roads and pavements are matt** (Enhanced): a low sun in front of the bus no longer turns them
+  white. Wet roads and puddles shine as before.
 - **Clean asphalt and paving** (Enhanced and Vanilla+): the grain laid over the ground to hide
   repeating textures is much fainter; it looked like clouds of smoke on the road.
 - **Puddles look like water** (Enhanced): they mirror the sky and the street and lie about as bright
