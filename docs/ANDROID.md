@@ -219,7 +219,7 @@ Google Play does not allow a game to read all files or to install its own update
 
 - Its folder is `Android/data/org.openomsi.game/files/` in the internal storage, instead of `openOMSI/`. Copy OMSI 2 to `Android/data/org.openomsi.game/files/OMSI 2` from a computer over USB: the phone's file managers cannot open `Android/data`. Mods, archives and screenshots are beside it. Android deletes this folder when the app is uninstalled.
   An install from before this move kept its folder in `Android/media/org.openomsi.game/`. The game still reads it while `Android/data/org.openomsi.game/files/OMSI 2` has no map, and writes these steps into its `README.txt`: from a computer over USB, copy everything in `Android/media/org.openomsi.game/` into `Android/data/org.openomsi.game/files/`, start the game once to check the maps are there, then delete the old folder. In `Android/media` Android may refuse the game textures that another app copied there.
-- Google Play installs its updates. When Google Play has a newer version for the player, the launcher says so at its start and opens the Play page. The build takes Google's in-app update library for this (proprietary, see [NOTICE.md](../NOTICE.md)); the APK on GitHub does not contain it.
+- Google Play installs its updates. The launcher compares its version with `https://openomsi.org/assets/google-play-version.txt` at its start; when that one is newer, it says so and opens the Play page. The APK on GitHub does not do this.
 
 ## Updates
 
@@ -290,6 +290,8 @@ Set the repository secret `ANDROID_KEYSTORE_B64` (`base64 < android/debug.keysto
 `scripts/build-android.sh play` builds `dist/android/openOMSI-<version>.aab`. It needs `BUNDLETOOL` (the path of bundletool's `.jar`) and the platform `android-36`.
 
 The *Google Play* workflow (`.github/workflows/play.yml`) is started by hand only. Without `upload` the bundle is kept as a file of the run. With `upload` it goes to the chosen test track, after an approval in the `play-store` environment. The version code is the commit count, so Google Play takes one build of each commit.
+
+Once a version is online on Google Play for every player (review done, rollout at 100 %), write its number, for example `0.3.65`, into `static/google-play-version.txt` of [openOMSI-Website](https://github.com/openOMSI-org/openOMSI-Website). Players of older Play versions are then told about it. Not before: the Play page would have nothing newer for them.
 
 One-time setup for `upload`:
 

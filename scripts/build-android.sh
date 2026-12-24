@@ -62,37 +62,16 @@ if "$NDK_BIN/llvm-readelf" -d "$so" | grep -q 'libc++_shared.so'; then
     cp "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/$HOST_TAG/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" "$build/apk/lib/arm64-v8a/"
 fi
 
-# --- Google's in-app update library, in the Play build only: it tells when Play has a newer version
-play_jars=
-play_classpath=
-if [ -n "$play" ]; then
-    mkdir -p "$build/play"
-    while read -r sum aar; do
-        name=$(basename "$aar" .aar)
-        curl -fsSL --retry 3 -o "$build/play/$name.aar" "https://dl.google.com/dl/android/maven2/com/google/android/$aar"
-        echo "$sum  $build/play/$name.aar" | shasum -a 256 -c - >/dev/null
-        unzip -p "$build/play/$name.aar" classes.jar > "$build/play/$name.jar"
-        play_jars="$play_jars $build/play/$name.jar"
-        play_classpath="$play_classpath:$build/play/$name.jar"
-    done <<EOF
-1565e9ef014f7cb7193f0462e4d817480aff4b333fc7f7e0052bb932cc28820d play/app-update/2.1.0/app-update-2.1.0.aar
-4303255f152c59b954919bb471d14ee5fed2df783565dea8528b08083ba7342b play/core-common/2.0.3/core-common-2.0.3.aar
-03465cf53680da23d3d4a3995c0329b7f73b211d38791ecb36e591febb896664 gms/play-services-tasks/18.0.2/play-services-tasks-18.0.2.aar
-03ba15f386cf260bde72fc4010fb89a820c47d51ce63bc09297eabe6cce09bdd gms/play-services-basement/18.1.0/play-services-basement-18.1.0.aar
-EOF
-fi
-
 # --- the activity (Java)
 "$JAVA_HOME/bin/javac" -source 8 -target 8 -nowarn -Xlint:-options -encoding UTF-8 \
-    -classpath "$ANDROID_JAR$play_classpath" -d "$build/classes" android/java/org/openomsi/game/*.java ${play:+android/play/org/openomsi/game/PlayUpdate.java}
+    -classpath "$ANDROID_JAR" -d "$build/classes" android/java/org/openomsi/game/OmsiActivity.java android/java/org/openomsi/game/LauncherBridge.java
 "$BUILD_TOOLS/d8" --release --min-api 26 --lib "$ANDROID_JAR" --output "$build/apk" \
-    $(find "$build/classes" -name '*.class') $play_jars
+    $(find "$build/classes" -name '*.class')
 
 # --- the launcher page (the desktop launcher's, shown in a web view over the window)
 mkdir -p "$build/assets/launcher"
 cp -R launcher/ui "$build/assets/launcher/ui"
 python3 scripts/stage-notices.py "$build/assets/notices"
-[ -z "$play" ] || unzip -p "$build/play/app-update-2.1.0.aar" LICENSE > "$build/assets/notices/PLAY-CORE-LICENSE"
 
 # --- the package
 sed -e "s/@VERSION_CODE@/$code/" -e "s/@VERSION_NAME@/$version/" -e "s/android:label=\"openOMSI\"/android:label=\"$label\"/"     android/AndroidManifest.xml > "$build/AndroidManifest.xml"

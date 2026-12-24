@@ -25,7 +25,6 @@ See [CONTRIBUTORS.md](CONTRIBUTORS.md) for community recognition and [dependency
 | Google Material Symbols | [Apache-2.0 notice](assets/icons/material/LICENSE.txt) |
 | Patched GLib | [License](launcher/patches/glib/LICENSE), [copyright](launcher/patches/glib/COPYRIGHT), [patch provenance](launcher/patches/README.md) |
 | HTM | [Apache-2.0 license](launcher/ui/vendor/htm-LICENSE.txt) |
-| Google Play in-app updates (Google Play build only) | Proprietary: [Play Core Software Development Kit Terms of Service](https://developer.android.com/guide/playcore/license), Android Software Development Kit License; the notices are in the bundle |
 | jpeg-encoder | This software is based in part on the work of the Independent JPEG Group. |
 
 Vendor binaries retain their own terms. The applicable pinned SDK licenses, allowlists and packaging configuration must be checked for each release. This index does not grant a linking exception or establish compatibility with proprietary runtimes.
