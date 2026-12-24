@@ -9448,6 +9448,12 @@ _version: 2
   en: "Engine damage"
 "A blow near the engine makes it smoke black, stumble and lose power, and give no drive once it is wrecked, until the bus is repaired":
   en: "A blow near the engine makes it smoke black, stumble and lose power, and give no drive once it is wrecked, until the bus is repaired"
+"Collisions with other players":
+  en: "Collisions with other players"
+"Multiplayer: your bus and those of players who also turned this on can crash into each other, with the usual damage. Nobody can hit you in the first 10 seconds after you appear.":
+  en: "Multiplayer: your bus and those of players who also turned this on can crash into each other, with the usual damage. Nobody can hit you in the first 10 seconds after you appear."
+"Collisions with other players are on":
+  en: "Collisions with other players are on"
 "Share my bus with other players":
   en: "Share my bus with other players"
 "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent":

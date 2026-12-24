@@ -23,6 +23,7 @@ impl App {
                 v.stop(self.sound.audio.as_ref());
             }
             if let Some(p) = self.player.as_mut() {
+                p.vehicle.peers = Default::default();
                 for texture in &mut p.vehicle.host.script_textures {
                     texture.disable_network_snapshot();
                 }
@@ -80,6 +81,7 @@ impl App {
             walker,
             inside_of: self.net.inside_remote,
             radio_keyed,
+            collisions: self.settings.player_collisions && !self.paused,
             figure: self
                 .player
                 .as_ref()
@@ -268,6 +270,10 @@ impl App {
         for (from, text) in cmds {
             self.lan_command(from, &text);
         }
+        let players = |l: &omsi_net::LanSession| l.peers().any(|p| !omsi_net::is_parked(p.pose.id));
+        if self.net.remotes.collisions.take_began() && self.net.lan.as_ref().is_some_and(players) {
+            self.service_msg = Some(("Collisions with other players are on".into(), 4.0));
+        }
         crate::admin_panel::tick(self);
         crate::player_list::tick(self);
         self.tick_voice(dt);
@@ -411,6 +417,14 @@ impl App {
                 };
                 return;
             }
+        }
+        if lan::collisions::on_command(
+            &mut self.net.remotes,
+            self.player.as_mut().map(|p| &mut p.vehicle),
+            from,
+            text,
+        ) {
+            return;
         }
         // a plugin's message to the same plugin here (`lan.send`)
         if self.plugin_lan_message(from, text) {
