@@ -480,6 +480,7 @@ impl App {
                     } else {
                         crate::game_lists::set_route_by_hand(self, &t);
                     }
+                    self.close_list();
                     self.close_game_menu();
                 }
                 return;

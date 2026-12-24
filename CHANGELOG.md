@@ -429,6 +429,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **"Place a vehicle" no longer stays on the screen after a bus is put down at once**: the menu closed but
+  its list did not, and stood over the game in the old look without the bus's picture. The same went for
+  a save's name and a route number typed in.
 - **Hosting or joining by code no longer freezes the game when the internet names do not answer**: with
   a slow or broken name service (DNS) everything stood still for ten seconds and more. A dedicated
   server started that much later, too.
