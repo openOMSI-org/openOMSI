@@ -204,6 +204,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   quality to save video memory* off, textures filled the card past its memory and the driver moved
   them back and forth. Now what is 150 m away or more is made smaller when the card is full,
   at 256 pixels no less, and comes back whole as you get near. What is near you is never touched.
+- **Timetable buses get dirty over the day**: a bus late in its tour carries the dirt of its hours on
+  the road, more in rain and snow; before, every one was as clean as from the wash. *Road dirt on
+  the vehicles* switches it off with the rest.
 - **The buses to place stand under their makes, as in the launcher**: *Place a vehicle* opens a make in
   place to its models and versions, in the launcher's order, with your depot and your starred buses in
   sections of their own above. A search shows what it found under the makes, and *Back* from the livery
@@ -237,24 +240,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   right one, a message says so, and raising the poles picks the wire of your direction where one is
   in reach. AI trolleybuses that end up on the wire of the opposite direction stop and put their
   poles on the right one as well. Off by default; maps without the line behave as before.
-- **AI bus drivers can greet you**: with *Gameplay → Traffic → AI bus drivers greet you*, drivers of
-  timetable buses coming the other way raise a hand to you as you meet; not every driver does. Off
-  by default.
-- **Timetable buses get dirty over the day**: a bus late in its tour carries the dirt of its hours on
-  the road, more in rain and snow; before, every one was as clean as from the wash. *Road dirt on
-  the vehicles* switches it off with the rest.
 
 ### Fixes
 
 - **iPhone and iPad: the bus preview stays closed during a drive**: the launcher behind the game opened
   it again while the map was loading, with a second copy of the bus and its own graphics engine, which
   took memory from the game.
-- **AI cars no longer brake because your bus follows them closely**: in a tight turn and where two
-  lanes join, a car took the bus right behind it for one in its way.
-- **Cars leave the bus U-turn at Altstadt Spandau to the buses**: a car whose lane leads only into
-  lanes the map gives no traffic moves over to the lane beside in time.
-- **The H over the stops of your route is back** with the route arrows, on maps that put up none of
-  their own (Berlin-Spandau, Grundorf). Where the map shows one, there is still only one.
 - **Cars no longer cut into your bus as you leave a stop**: a car going round your standing bus on the
   other side of the road stops when you drive off beside it, lets you by and moves back in behind
   you. With your indicator on towards the road, the cars behind you no longer start to go round you
@@ -317,6 +308,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   button; it had moved into the cab panel.
 - **Touch settings changed in the game menu are kept**: the camera mode, the camera's return and
   the calmer wheel went back to what they were at the next start.
+- **AI cars no longer brake because your bus follows them closely**: in a tight turn and where two
+  lanes join, a car took the bus right behind it for one in its way.
+- **Cars leave the bus U-turn at Altstadt Spandau to the buses**: a car whose lane leads only into
+  lanes the map gives no traffic moves over to the lane beside in time.
+- **The H over the stops of your route is back** with the route arrows, on maps that put up none of
+  their own (Berlin-Spandau, Grundorf). Where the map shows one, there is still only one.
 - **Emergency vehicles at red lights**: at junctions whose light hangs on a stop line path of its
   own, as in Spandau, an ambulance with its siren on waited for green. It now crosses the red
   carefully, as at the other junctions.
