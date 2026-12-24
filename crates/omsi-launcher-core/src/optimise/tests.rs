@@ -104,7 +104,7 @@ fn a_card_that_cannot_keep_up_gets_a_lighter_picture_until_the_target() {
     assert_eq!(o.limit, Some(Limit::Gpu));
     assert!(o.before_fps < 60.0, "{o:?}");
     assert!(o.reached, "{o:?}");
-    assert!(o.after_fps >= 90.0, "{o:?}");
+    assert!(o.after_fps.round() >= 90.0, "{o:?}");
     assert_eq!(changed(&o, "mirror_refresh"), Some(json!("eco")));
     assert!(
         changed(&o, "msaa")

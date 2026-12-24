@@ -387,7 +387,7 @@ impl Reading {
 
     /// With V-sync, a screen that keeps its 60 Hz measures as 59.9 as often as 60.
     fn meets(&self, target: f32) -> bool {
-        self.fps >= 0.98 * target && self.low_fps >= 0.8 * target
+        self.fps.round() >= target && self.low_fps >= 0.8 * target
     }
 }
 
