@@ -1,0 +1,242 @@
+use super::super::tests::walker_remote;
+use super::*;
+use omsi_net::{FLAG_VEHICLE, Pose};
+use std::sync::Arc;
+
+const DT: f32 = 1.0 / 30.0;
+
+/// One player's game: their session, their bus and their copy of the other's.
+struct Side {
+    lan: LanSession,
+    game: LanGame,
+    bus: VehicleInstance,
+    on: bool,
+}
+
+impl Side {
+    fn new(lan: LanSession, y: f64) -> Side {
+        let mut game = LanGame::default();
+        let mut bus = walker_remote(&mut game, &Pose::default()).vehicle;
+        fit(&mut bus);
+        bus.position = DVec3::new(0.0, y, 0.0);
+        bus.enable_rigid_body();
+        Side {
+            lan,
+            game,
+            bus,
+            on: true,
+        }
+    }
+
+    fn pose(&self) -> Pose {
+        Pose {
+            bus: "Vehicles/test.bus".into(),
+            flags: FLAG_VEHICLE,
+            x: self.bus.position.x,
+            y: self.bus.position.y,
+            z: self.bus.position.z,
+            heading: self.bus.heading as f32,
+            speed_kmh: self.bus.physics.speed * 3.6,
+            ..Default::default()
+        }
+    }
+
+    fn frame(&mut self) {
+        self.bus.update(DT);
+        let mut mine = self.pose();
+        mine.collisions = self.game.collisions.guard(self.on, Some(&self.bus), 1, DT);
+        tell_hits(&mut self.lan, &mut self.game, Some(&mut self.bus), DT);
+        self.lan.tick(DT, &mine);
+        let states: Vec<Pose> = self
+            .lan
+            .peers()
+            .filter(|p| p.has_pose)
+            .map(|p| p.pose.clone())
+            .collect();
+        for pose in states {
+            if !self.game.remotes.contains_key(&pose.id) {
+                let mut rv = walker_remote(&mut self.game, &pose);
+                fit(&mut rv.vehicle);
+                self.game.remotes.insert(pose.id, rv);
+            }
+            let rv = self.game.remotes.get_mut(&pose.id).unwrap();
+            rv.vehicle.position = DVec3::new(pose.x, pose.y, pose.z);
+            rv.vehicle.heading = pose.heading as f64;
+            rv.last = pose;
+        }
+        step(&self.lan, &mut self.game, Some(&mut self.bus), DT);
+        for (from, text) in self.lan.take_commands() {
+            assert!(on_command(&mut self.game, Some(&mut self.bus), from, &text));
+        }
+    }
+
+    fn copy(&self) -> &VehicleInstance {
+        &self.game.remotes.values().next().unwrap().vehicle
+    }
+}
+
+fn fit(v: &mut VehicleInstance) {
+    let mut ty = (*v.ty).clone();
+    ty.def.bounding_box = Some([2.5, 12.0, 3.0, 0.0, 0.0, 1.5]);
+    ty.def.mass = 10.0;
+    ty.def.moment_of_inertia = [600.0, 90.0, 400.0];
+    ty.def.cog_height = 1.2;
+    for axle in &mut ty.def.axles {
+        (axle.max_width, axle.min_width, axle.wheel_diameter) = (2.4, 1.76, 0.94);
+        (axle.spring, axle.damper, axle.max_force) = (260.0, 20.0, 110.0);
+    }
+    v.ty = Arc::new(ty);
+    v.physics.mass_kg = 10_000.0;
+}
+
+fn two(apart: f64) -> (Side, Side) {
+    let world = omsi_net::WorldInfo::default();
+    let host = LanSession::host(0, "a", world.clone(), true).unwrap();
+    let at = std::net::SocketAddr::from(([127, 0, 0, 1], host.local_addr().unwrap().port()));
+    let join = LanSession::join_addr(vec![at], None, "b", world).unwrap();
+    (Side::new(host, 0.0), Side::new(join, apart))
+}
+
+fn run(a: &mut Side, b: &mut Side, seconds: f32) {
+    for _ in 0..(seconds / DT) as usize {
+        a.frame();
+        b.frame();
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
+#[test]
+fn a_crash_harms_both_buses_once_and_throws_the_struck_one() {
+    let (mut a, mut b) = two(20.0);
+    run(&mut a, &mut b, GRACE + 2.0);
+    assert!(a.game.collisions.take_began() && !a.game.collisions.take_began());
+    a.bus.set_speed(12.0);
+    let mut thrown = 0.0f32;
+    for _ in 0..90 {
+        run(&mut a, &mut b, DT * 1.5);
+        thrown = thrown.max(b.bus.physics.speed);
+    }
+    assert_eq!((a.bus.crashes, b.bus.crashes), (1, 1));
+    // (the one run into takes three times as much, in both games)
+    for (striker, struck) in [(&a.bus, a.copy()), (b.copy(), &b.bus), (&a.bus, &b.bus)] {
+        let ratio = struck.last_impact / striker.last_impact;
+        assert!((ratio - 3.0).abs() < 0.3, "{ratio}");
+        assert!(striker.last_impact > 10_000.0);
+    }
+    assert!(b.bus.host.coll_pos[1] < -5.9, "{:?}", b.bus.host.coll_pos);
+    assert!(thrown > 2.0, "{thrown}");
+    assert!(b.bus.position.y > 20.2, "{}", b.bus.position);
+    assert_eq!((a.copy().crashes, b.copy().crashes), (1, 1));
+    assert!(b.bus.has_damage() && a.copy().has_damage() && b.copy().has_damage());
+    b.bus.repair();
+    run(&mut a, &mut b, 1.0);
+    assert!(!a.copy().has_damage() && b.copy().has_damage());
+}
+
+#[test]
+fn two_that_meet_head_on_are_hurt_alike() {
+    let (mut a, mut b) = two(40.0);
+    b.bus.heading = 180.0;
+    b.bus.enable_rigid_body();
+    run(&mut a, &mut b, GRACE + 2.0);
+    a.bus.set_speed(8.0);
+    b.bus.set_speed(8.0);
+    for _ in 0..120 {
+        run(&mut a, &mut b, DT * 1.5);
+        assert!(a.bus.physics.speed.abs().max(b.bus.physics.speed.abs()) < 8.5);
+    }
+    assert_eq!((a.bus.crashes, b.bus.crashes), (1, 1));
+    let ratio = a.bus.last_impact / b.bus.last_impact;
+    assert!((0.7..1.4).contains(&ratio), "{ratio}");
+    assert!(a.bus.position.y < b.bus.position.y);
+}
+
+#[test]
+fn a_bus_that_has_just_appeared_or_does_not_want_it_is_driven_through() {
+    for wants in [true, false] {
+        let (mut a, mut b) = two(20.0);
+        b.on = false;
+        run(&mut a, &mut b, GRACE + 1.0);
+        b.on = wants;
+        a.bus.set_speed(12.0);
+        run(&mut a, &mut b, 3.0);
+        assert_eq!((a.bus.crashes, b.bus.crashes), (0, 0), "{wants}");
+        assert!(a.bus.position.y > 20.0, "{}", a.bus.position);
+        assert!(a.game.remotes.len() == 1 && b.game.remotes.len() == 1);
+    }
+}
+
+#[test]
+fn the_grace_starts_anew_after_a_teleport_a_new_session_or_switching_it_on() {
+    let mut game = LanGame::default();
+    let mut bus = walker_remote(&mut game, &Pose::default()).vehicle;
+    let mut c = Collisions::default();
+    let wait = |c: &mut Collisions, bus: &VehicleInstance, welcome| {
+        (0..2000)
+            .take_while(|_| !c.guard(true, Some(bus), welcome, 0.1))
+            .count() as f32
+            * 0.1
+    };
+    assert!((wait(&mut c, &bus, 1) - GRACE).abs() < 0.2);
+    bus.set_speed(20.0);
+    bus.position.y += 3.0;
+    assert!(c.guard(true, Some(&bus), 1, 0.1));
+    bus.position.x += 50.0;
+    assert!((wait(&mut c, &bus, 1) - GRACE).abs() < 0.2);
+    assert!((wait(&mut c, &bus, 2) - GRACE).abs() < 0.2);
+    assert!(!c.guard(false, Some(&bus), 2, 0.1));
+    assert!((wait(&mut c, &bus, 2) - GRACE).abs() < 0.2);
+}
+
+#[test]
+fn buses_inside_each_other_meet_only_once_they_were_apart() {
+    let mut pair = Pair::default();
+    for (gap, solid) in [
+        (-2.0, false),
+        (-0.1, false),
+        (0.3, false),
+        (0.6, true),
+        (0.1, true),
+        (-0.3, true),
+        (-1.5, false),
+        (-0.1, false),
+        (0.6, true),
+    ] {
+        pair.step(gap, 5.0, DT);
+        assert_eq!(pair.solid, solid, "{gap}");
+    }
+}
+
+#[test]
+fn a_blow_that_cannot_be_is_not_taken() {
+    let (mut a, mut b) = two(20.0);
+    run(&mut a, &mut b, GRACE + 2.0);
+    let id = *a.game.remotes.keys().next().unwrap();
+    for text in [
+        "bump",
+        "bump 0 -6 1 0 1 10",
+        "bump 0 -6 1 0 1 NaN 0 100000",
+        "bump 0 -6 1 0 0 10 0 100000",
+        "bump 0 -6 1 0 1 4000 0 100000",
+        "bump 0 -6 1 0 1 10 -900 100000",
+        // (8 m away at walking pace)
+        "bump 0 -6 1 0 1 2 0 100000",
+    ] {
+        on_command(&mut a.game, Some(&mut a.bus), id, text);
+        assert_eq!(a.bus.crashes, 0, "{text}");
+    }
+    on_command(
+        &mut a.game,
+        Some(&mut a.bus),
+        id + 7,
+        "bump 0 6 1 0 -1 14 0 1000000",
+    );
+    assert_eq!(a.bus.crashes, 0);
+    on_command(
+        &mut a.game,
+        Some(&mut a.bus),
+        id,
+        "bump 0 6 1 0 -1 14 0 1000000",
+    );
+    assert_eq!(a.bus.crashes, 1);
+}

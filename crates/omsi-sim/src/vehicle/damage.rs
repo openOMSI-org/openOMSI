@@ -250,7 +250,7 @@ impl VehicleInstance {
             return;
         }
         let point = rb.position + rb.orientation.mul_vec3(hit.point - rb.cog).as_dvec3();
-        self.dynamic_impacts.push(DynamicImpact {
+        self.hand_impact(DynamicImpact {
             obstacle_id: o.id,
             point,
             push: hit.push.as_dvec3(),

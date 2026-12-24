@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Collisions between players in multiplayer**: *Settings → Interface → Collisions with other
+  players*, off at first. The buses of two players who both turned it on crash into each other with
+  the push of any other collision and visible damage on both, more on the one that was run into. For
+  10 seconds after you appear or are moved to another place nobody can hit you.
 - **iPhone and iPad: Game Center**: twelve achievements, for kilometres, stops, tickets, hours and
   levels, a run on time and a smooth run, and three leaderboards: the most stops on time in one run,
   the kilometres of the week and the experience. On iOS 26 you can challenge your friends to the

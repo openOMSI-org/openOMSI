@@ -1936,3 +1936,6 @@
 "Every key is back to its default.": "Всички клавиши са върнати по подразбиране."
 "A profile keeps every key and every controller setting. Before each drive the launcher switches to the bus's own profile, or to the default one.": "Профилът пази всички клавиши и всички настройки на контролерите. Преди всяко каране стартерът превключва на профила на автобуса или на този по подразбиране."
 "Profile {name} in use": "Използва се профил {name}"
+"Collisions with other players": "Сблъсъци с други играчи"
+"Multiplayer: your bus and those of players who also turned this on can crash into each other, with the usual damage. Nobody can hit you in the first 10 seconds after you appear.": "Мрежова игра: вашият автобус и автобусите на играчите, които също са включили това, могат да се сблъскват, с обичайните щети. Никой не може да ви удари през първите 10 секунди след появата ви."
+"Collisions with other players are on": "Сблъсъците с други играчи са включени"

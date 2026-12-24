@@ -162,6 +162,7 @@ impl VehicleInstance {
             let prev_body = crate::collision::Obb::from_box(bb, prev.0, before);
             self.dynamic_boxes
                 .iter()
+                .chain(&self.peers.boxes)
                 .map(move |&o| (o, body, prev_body))
         });
         // an obstacle we were already inside before this step (spawned on it, pushed into
@@ -341,6 +342,9 @@ impl VehicleInstance {
                     }
                 } else if speed <= crate::rigid::CRASH_SPEED {
                     self.position += contact.normal.extend(0.0) * out;
+                } else if self.told_by(&hit, -contact.normal.as_vec2(), speed) {
+                    (self.position, self.heading) = prev;
+                    self.physics.speed = 0.0;
                 } else {
                     // what the blow takes: the bus's motion into a wall, and between two
                     // vehicles what the pair loses, 0.5 v² (1 - e²) over their inverse
@@ -371,11 +375,12 @@ impl VehicleInstance {
                         (point.z - self.position.z) as f32,
                     ];
                     self.host.coll_pos = coll_pos;
+                    let taken = self.taken_of(e, &hit, -contact.normal.as_vec2(), speed);
                     // kJ, like the rigid model reports it
-                    self.host.coll_energy += e / 1000.0;
-                    self.last_crash += e;
+                    self.host.coll_energy += taken / 1000.0;
+                    self.last_crash += taken;
                     self.crashes += 1;
-                    self.last_impact = e;
+                    self.last_impact = taken;
                     self.collided = true;
                     // into the body: the way the obstacle pushed it out, turned into its frame
                     let n = contact.normal;
@@ -385,9 +390,9 @@ impl VehicleInstance {
                         0.0,
                     );
                     let slide = Vec3::new(0.0, self.physics.speed, 0.0);
-                    self.take_hit(Vec3::from_array(coll_pos), into, speed, e, slide);
+                    self.take_hit(Vec3::from_array(coll_pos), into, speed, taken, slide);
                     if hit.mass > 0.0 && hit.id <= -2 && e >= 1000.0 {
-                        self.dynamic_impacts.push(DynamicImpact {
+                        self.hand_impact(DynamicImpact {
                             obstacle_id: hit.id,
                             point,
                             push: (-contact.normal).extend(0.0),
@@ -396,8 +401,7 @@ impl VehicleInstance {
                             mass: self.physics.mass_kg,
                         });
                     }
-                    self.position = prev.0;
-                    self.heading = prev.1;
+                    (self.position, self.heading) = prev;
                     self.physics.speed = 0.0;
                 }
             }
@@ -706,7 +710,7 @@ impl VehicleInstance {
                 let solid = rb.body_solid(bb, 0.05);
                 obstacles.extend(cw.obstacles_near_solid(&probe_box, Some(&solid)));
             }
-            obstacles.extend(self.dynamic_boxes.iter().copied());
+            obstacles.extend(self.dynamic_boxes.iter().chain(&self.peers.boxes).copied());
             let knocked = self.knocked.clone();
             let impacts = rb.collide(
                 bb,
@@ -755,7 +759,9 @@ impl VehicleInstance {
                 let slide = to_body.mul_vec3(rb.velocity - past);
                 if hit.speed < crate::rigid::CRASH_SPEED
                     || (hit.energy < 1000.0 && !hit.broke)
-                    || (o.mass > 0.0 && self.touching.contains(&o.id))
+                    || (o.mass > 0.0
+                        && (self.touching.contains(&o.id)
+                            || self.told_by(o, hit.push.truncate(), hit.speed)))
                 {
                     self.scrape(hit.point, into, slide);
                     // a car the bus leans on is still pushed: handed the push with no energy,
@@ -768,9 +774,10 @@ impl VehicleInstance {
                     }
                     continue;
                 }
-                self.take_hit(hit.point, into, hit.speed, hit.energy, slide);
+                let taken = self.taken_of(hit.energy, o, hit.push.truncate(), hit.speed);
+                self.take_hit(hit.point, into, hit.speed, taken, slide);
                 self.hand_on(&rb, o, hit, hit.energy);
-                energy += hit.energy;
+                energy += taken;
                 if worst.map(|w| hit.energy > w.energy).unwrap_or(true) {
                     worst = Some(*hit);
                 }

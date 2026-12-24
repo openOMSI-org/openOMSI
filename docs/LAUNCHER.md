@@ -642,6 +642,7 @@ OMSI's own options.
 | Chat in online games (`chat`) | | on |
 | Chat size (`chat_size`) | 50–300 %; `Ctrl+wheel` over the chat too | 100 % |
 | Other players' names above their buses (`name_tags`) | | on |
+| Collisions with other players (`player_collisions`) | multiplayer: your bus and those of players who also turned it on can crash into each other, see [Multiplayer](MULTIPLAYER.md#collisions-between-players) | off |
 | Photo mode (`photo_mode`) | Simple, or Advanced (for photographers) | Simple |
 
 OMSI's own texts (such as cockpit switch names) exist in English, German and French only; other

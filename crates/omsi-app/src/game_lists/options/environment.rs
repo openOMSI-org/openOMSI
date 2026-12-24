@@ -157,6 +157,7 @@ pub(super) fn option_set_environment(
 pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
     let s = &app.settings;
     Some(match id {
+        "player_collisions" => s.player_collisions,
         "tyre_dust" => s.tyre_dust,
         "touch_camera_drag" => s.touch_camera_mode != "arrows",
         "touch_camera_arrows" => s.touch_camera_mode != "drag",
@@ -185,6 +186,10 @@ pub(super) fn toggle_set_more(
     bit: String,
 ) -> Option<(&'static str, String)> {
     match id {
+        "player_collisions" => {
+            app.settings.player_collisions = on;
+            Some(("player_collisions", bit))
+        }
         "tyre_dust" => {
             app.settings.tyre_dust = on;
             Some(("tyre_dust", bit))

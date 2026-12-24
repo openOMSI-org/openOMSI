@@ -45,6 +45,8 @@ mod light_emitters;
 mod load;
 mod looks;
 mod panto;
+mod peers;
+pub use peers::{Blow, Peers, crash_energy, crash_toll, peer_box};
 mod pose;
 mod program_ids;
 mod props;
@@ -183,6 +185,7 @@ pub struct VehicleInstance {
     pub dynamic_boxes: Vec<crate::collision::Obb>,
     /// Contacts with moving vehicles, handed back to traffic after the player's physics step.
     pub dynamic_impacts: Vec<DynamicImpact>,
+    pub peers: Peers,
     /// New dents, scratches and fallen panes waiting for the view (see `damage`).
     marks: std::collections::VecDeque<BodyMark>,
     /// The realistic damage the vehicle carries (see `damage`).

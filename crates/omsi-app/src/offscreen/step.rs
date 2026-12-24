@@ -1091,6 +1091,7 @@ impl Offscreen<'_> {
             ref mut humans_off,
             ref mut schedule,
             ref mut real_time,
+            ref settings,
             ..
         } = *self;
         if let Some(l) = lan_off.as_mut() {
@@ -1117,6 +1118,7 @@ impl Offscreen<'_> {
                 walker: None,
                 inside_of: None,
                 radio_keyed: false,
+                collisions: settings.player_collisions,
                 figure: player
                     .as_ref()
                     .and_then(|p| p.driver.as_ref())
@@ -1203,6 +1205,11 @@ impl Offscreen<'_> {
                 traffic.as_ref().map(|t| &t.net),
                 &frame,
             );
+            // (a dedicated server has taken its commands already, see `server_step`)
+            for (from, text) in l.take_commands() {
+                let bus = player.as_mut().map(|p| &mut p.vehicle);
+                lan::collisions::on_command(remotes_off, bus, from, &text);
+            }
             crate::view_sync::apply_lan(
                 remotes_off,
                 &mut sim_view.lan,
