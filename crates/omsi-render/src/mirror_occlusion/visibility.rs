@@ -119,34 +119,16 @@ fn view_key(
     h.finish()
 }
 
-// Linear in the materials and textures (a map has thousands): only hash it for a
-// stable view or a ready result whose view matches.
+// O(1) context key using monotonic material/texture revisions instead of hashing
+// thousands of materials and textures on every stationary frame.
 fn context_key(view: u64, scene: &Scene) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     view.hash(&mut h);
-    // Material edits do not necessarily upload instance buffers. Include coverage/depth
-    // flags and resource identities, including slot reuse and in-place texture updates.
-    for m in &scene.materials {
-        bytemuck::bytes_of(&m.uniform).hash(&mut h);
-        m.texture.hash(&mut h);
-        m.transmap.hash(&mut h);
-        m.nightmap.hash(&mut h);
-        m.lightmap.hash(&mut h);
-        m.env_mask.hash(&mut h);
-        let envmap = m.envmap.map(|(id, factor)| (id, factor.to_bits()));
-        envmap.hash(&mut h);
-        let bump = m.bump.map(|(id, factor)| (id, factor.to_bits()));
-        bump.hash(&mut h);
-        std::mem::discriminant(&m.alpha).hash(&mut h);
-        m.unlit.hash(&mut h);
-        m.no_z_write.hash(&mut h);
-        m.writes_depth.hash(&mut h);
-        m.no_z_check.hash(&mut h);
-        m.z_bias.hash(&mut h);
-    }
-    for t in &scene.textures {
-        t.generation.hash(&mut h);
-    }
+    scene.materials.len().hash(&mut h);
+    scene.materials_revision.hash(&mut h);
+    scene.textures.len().hash(&mut h);
+    scene.textures_revision.hash(&mut h);
+    crate::resources::current_gen().hash(&mut h);
     h.finish()
 }
 

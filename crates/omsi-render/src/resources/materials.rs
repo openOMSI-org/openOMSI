@@ -446,7 +446,10 @@ impl Renderer {
     /// `[matl_noZwrite]` for a material that is already in the scene.
     pub fn set_no_z_write(&self, scene: &mut Scene, id: MaterialId, on: bool) {
         if let Some(m) = scene.materials.get_mut(id) {
-            m.no_z_write = on;
+            if m.no_z_write != on {
+                m.no_z_write = on;
+                scene.materials_revision = scene.materials_revision.wrapping_add(1);
+            }
         }
     }
 
@@ -788,6 +791,7 @@ impl Renderer {
             look,
             plain: plain_looks(&uniform),
         });
+        scene.materials_revision = scene.materials_revision.wrapping_add(1);
         Some(scene.materials.len() - 1)
     }
 
@@ -1216,6 +1220,7 @@ impl Renderer {
             look,
             plain: plain_looks(&uniform),
         });
+        scene.materials_revision = scene.materials_revision.wrapping_add(1);
         scene.materials.len() - 1
     }
 

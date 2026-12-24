@@ -33,6 +33,21 @@ impl PlayerLivery {
         }
     }
 
+    /// Allocation-free check whether `self` already matches `PlayerLivery::of(v)`.
+    pub fn matches(&self, v: &crate::VehicleInstance) -> bool {
+        let paint = v
+            .host
+            .paint_scheme
+            .flatten()
+            .and_then(|i| v.ty.paint_schemes.get(i))
+            .map(|s| s.name.as_str())
+            .unwrap_or(v.ty.def.default_paint.as_str());
+        self.bus == v.ty.def.path
+            && self.paint == paint
+            && self.number == v.number_str()
+            && self.ident == v.ident_str()
+    }
+
     /// Is `ty` the player's own vehicle file?
     pub fn is_bus_of(&self, ty: &crate::VehicleType) -> bool {
         self.bus == ty.def.path

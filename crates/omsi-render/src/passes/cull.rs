@@ -8,8 +8,8 @@ struct Frustum {
     view: Mat4,
     tan_x: f32,
     tan_y: f32,
-    cos_x: f32,
-    cos_y: f32,
+    sec_x: f32,
+    sec_y: f32,
     fog_far: f32,
 }
 
@@ -33,8 +33,8 @@ impl Frustum {
             let tan_y = (camera.fov_deg.to_radians() * 0.5).tan();
             (tan_y * aspect, tan_y)
         };
-        let cos_y = 1.0 / (1.0 + tan_y * tan_y).sqrt();
-        let cos_x = 1.0 / (1.0 + tan_x * tan_x).sqrt();
+        let sec_y = (1.0 + tan_y * tan_y).sqrt();
+        let sec_x = (1.0 + tan_x * tan_x).sqrt();
         // nothing behind the fog is drawn: where the fog has swallowed 99 % of a thing
         // there is nothing left to see of it (a storm's 700 m of sight cuts the draws
         // of a city map by two thirds)
@@ -72,8 +72,8 @@ impl Frustum {
             view,
             tan_x,
             tan_y,
-            cos_x,
-            cos_y,
+            sec_x,
+            sec_y,
             fog_far,
         }
     }
@@ -103,8 +103,8 @@ fn frustum_views(origin: DVec3, cameras: &[Camera], aspect: f32) -> Vec<FrustumV
                 view,
                 tan_x,
                 tan_y,
-                1.0 / (1.0 + tan_x * tan_x).sqrt(),
-                1.0 / (1.0 + tan_y * tan_y).sqrt(),
+                (1.0 + tan_x * tan_x).sqrt(),
+                (1.0 + tan_y * tan_y).sqrt(),
                 cam.near,
                 cam.depth_far(),
             )
@@ -113,16 +113,17 @@ fn frustum_views(origin: DVec3, cameras: &[Camera], aspect: f32) -> Vec<FrustumV
 }
 
 fn sphere_seen(views: &[FrustumView], c: Vec3, r: f32) -> bool {
+    let r2 = r * r;
     views
         .iter()
-        .any(|&(view, tan_x, tan_y, cos_x, cos_y, near, far)| {
+        .any(|&(view, tan_x, tan_y, sec_x, sec_y, near, far)| {
             let v = view.transform_point3(c);
             let z = -v.z;
-            v.length() <= r
+            (r >= 0.0 && v.length_squared() <= r2)
                 || (z + r >= near
                     && z - r <= far
-                    && v.x.abs() <= z * tan_x + r / cos_x
-                    && v.y.abs() <= z * tan_y + r / cos_y)
+                    && v.x.abs() <= z * tan_x + r * sec_x
+                    && v.y.abs() <= z * tan_y + r * sec_y)
         })
 }
 
@@ -143,8 +144,8 @@ impl Renderer {
             view,
             tan_x,
             tan_y,
-            cos_x,
-            cos_y,
+            sec_x,
+            sec_y,
             fog_far,
         } = fr;
         self.debug_cull_dump(scene, f, &fr);
@@ -191,15 +192,15 @@ impl Renderer {
             let z = -v.z; // distance along the view direction
             // camera inside the sphere: drawn whatever the frustum says, but the
             // object's LOD still chooses (all levels of a building stood in at once)
-            let distance = v.length();
-            let inside = distance <= r;
+            let dist_sq = v.length_squared();
+            let inside = r >= 0.0 && dist_sq <= r * r;
             if !inside && z + r < camera.near {
                 return None;
             }
             if mirror_leaves_out(main_view, inside, r, z) {
                 return None;
             }
-            if !inside && (v.x.abs() > z * tan_x + r / cos_x || v.y.abs() > z * tan_y + r / cos_y) {
+            if !inside && (v.x.abs() > z * tan_x + r * sec_x || v.y.abs() > z * tan_y + r * sec_y) {
                 return None;
             }
             // (the enhanced sky is not the fog's colour below the horizon: ground
@@ -276,7 +277,7 @@ impl Renderer {
                     }
                 }
             } else if m.bounds_radius > 0.0 {
-                object_screen_size(r, distance, fov_y)
+                object_screen_size(r, dist_sq.sqrt(), fov_y)
             } else {
                 f32::MAX
             };
@@ -351,18 +352,15 @@ impl Renderer {
             let (c, r) = bl[b];
             let v = view.transform_point3(c);
             let z = -v.z;
-            if v.length() <= r {
+            if r >= 0.0 && v.length_squared() <= r * r {
                 return true;
             }
             !(z + r < camera.near
                 || (!enhanced_frame && z - r > fog_far)
-                || v.x.abs() > z * tan_x + r / cos_x
-                || v.y.abs() > z * tan_y + r / cos_y)
+                || v.x.abs() > z * tan_x + r * sec_x
+                || v.y.abs() > z * tan_y + r * sec_y)
         };
-        let (mut visible, mut found): (Vec<(usize, f32, bool)>, Vec<([u64; 4], f32)>) = (
-            Vec::with_capacity(n / 6),
-            Vec::with_capacity(sizes_before.len()),
-        );
+        let mut visible = Vec::with_capacity(n / 6);
         for (v, sizes) in run_parts(f.pool(self.encoding_pool.as_ref()), parts, |p| {
             let mut sizes = Vec::with_capacity(sizes_before.len() / parts);
             let mut v = Vec::with_capacity(chunk / 6);
@@ -378,10 +376,11 @@ impl Renderer {
             (v, sizes)
         }) {
             visible.extend(v);
-            found.extend(sizes);
+            if main_view {
+                sizes_now.extend(sizes);
+            }
         }
         if main_view {
-            sizes_now.extend(found);
             *self.history.object_sizes.borrow_mut() = sizes_now;
             sizes_before.clear();
             *self.history.object_sizes_scratch.borrow_mut() = sizes_before;
@@ -438,22 +437,24 @@ impl Renderer {
         let views = frustum_views(scene.render_origin, cameras, aspect);
         let seen = |c: Vec3, r: f32| sphere_seen(&views, c, r);
         let blocks = Self::cull_blocks(scene);
-        let block_ok: Vec<bool> = match &blocks {
-            Some(bl) => bl.iter().map(|&(c, r)| seen(c, r)).collect(),
-            None => Vec::new(),
-        };
         let mut out = Vec::new();
-        for (i, inst) in scene.instances.iter().enumerate() {
-            if !block_ok.is_empty() && !block_ok[i / CULL_BLOCK] {
-                continue;
+        for (block, instances) in scene.instances.chunks(CULL_BLOCK).enumerate() {
+            if let Some(bl) = &blocks {
+                let (c, r) = bl[block];
+                if !seen(c, r) {
+                    continue;
+                }
             }
-            let (c, r) = if scene.cache_bounds {
-                scene.view_spheres[i]
-            } else {
-                Self::bounding_sphere(scene, inst)
-            };
-            if seen(c, r) && inst.visible && !scene.meshes[inst.mesh].ranges.is_empty() {
-                out.push(i);
+            for (offset, inst) in instances.iter().enumerate() {
+                let i = block * CULL_BLOCK + offset;
+                let (c, r) = if scene.cache_bounds {
+                    scene.view_spheres[i]
+                } else {
+                    Self::bounding_sphere(scene, inst)
+                };
+                if seen(c, r) && inst.visible && !scene.meshes[inst.mesh].ranges.is_empty() {
+                    out.push(i);
+                }
             }
         }
         out
@@ -511,8 +512,8 @@ impl Renderer {
             view,
             tan_x,
             tan_y,
-            cos_x,
-            cos_y,
+            sec_x,
+            sec_y,
             ..
         } = *fr;
         let camera = f.camera;
@@ -530,8 +531,8 @@ impl Renderer {
                 let z = -v.z;
                 if v.length() > 150.0
                     || z + r < camera.near
-                    || v.x.abs() > z * tan_x + r / cos_x
-                    || v.y.abs() > z * tan_y + r / cos_y
+                    || v.x.abs() > z * tan_x + r * sec_x
+                    || v.y.abs() > z * tan_y + r * sec_y
                 {
                     continue;
                 }

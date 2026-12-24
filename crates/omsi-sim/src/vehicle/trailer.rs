@@ -39,6 +39,7 @@ impl VehicleInstance {
                     .var(n)
                     .or_else(|| self.var_index.get(&n.to_ascii_lowercase()).copied())
             });
+            t.anim_parent_order = crate::anim::parent_order(&t.animators);
         }
         self.trailers.push(t);
     }
@@ -59,6 +60,7 @@ pub struct TrailerPart {
     /// Its lights' brightness as they come on and go out (see `VehicleInstance::light_fade`).
     pub light_fade: Vec<f32>,
     pub(super) animators: Vec<MeshAnimator>,
+    pub(super) anim_parent_order: Vec<(usize, usize)>,
     pub mesh_transforms: Vec<Mat4>,
     pub mesh_props: Vec<MeshProps>,
     pub position: DVec3,
@@ -610,6 +612,7 @@ impl TrailerPart {
             track: None,
             v_alpha: program.var(&format!("articulation_{joint}_alpha")),
             v_beta: program.var(&format!("articulation_{joint}_beta")),
+            anim_parent_order: crate::anim::parent_order(&animators),
             animators,
             mesh_transforms: vec![Mat4::IDENTITY; n],
             mesh_props: vec![MeshProps::default(); n],
@@ -753,6 +756,10 @@ impl TrailerPart {
     /// Transform for mesh `i` relative to the part's position; a shadow blob lies on the
     /// ground under its axles (see `VehicleInstance::mesh_local_transform`).
     pub fn mesh_local_transform(&self, i: usize) -> Mat4 {
+        self.mesh_transform_with_rotation(i, self.body_rotation())
+    }
+
+    pub(crate) fn mesh_transform_with_rotation(&self, i: usize, rotation: Mat4) -> Mat4 {
         let xf = self
             .mesh_transforms
             .get(i)
@@ -764,9 +771,9 @@ impl TrailerPart {
             } else {
                 -self.ground_lift
             };
-            return self.body_rotation() * onto_plane([lift, 0.0, 0.0]) * xf;
+            return rotation * onto_plane([lift, 0.0, 0.0]) * xf;
         }
-        self.body_rotation() * xf
+        rotation * xf
     }
 
     /// Where this part hangs on the one in front: the coupling point in the frame of the
@@ -1331,6 +1338,7 @@ impl TrailerPart {
                 let slot_of =
                     |n: &str| omsi_script::compile::with_lower(n, |k| run.names.get(k).copied());
                 self.animators = part_animators(&self.ty, &slot_of);
+                self.anim_parent_order = crate::anim::parent_order(&self.animators);
                 self.skin_rest = Vec::new();
                 self.props_plan = PropsPlan::default();
                 self.run = Some(Box::new(run));
@@ -1350,7 +1358,7 @@ impl TrailerPart {
         {
             *transform = animator.update(dt, vars);
         }
-        crate::anim::apply_parents(&self.animators, &mut self.mesh_transforms);
+        crate::anim::apply_parent_order(&self.anim_parent_order, &mut self.mesh_transforms);
         self.props_plan.refresh(&self.ty, index);
         self.props_plan.apply(vars, &mut self.mesh_props);
         self.props_plan

@@ -196,6 +196,18 @@ pub fn ray_triangles(
     tris: &[u32],
 ) -> Option<f32> {
     let inv = transform.inverse();
+    ray_triangles_inv(origin, dir, mesh, &inv, tris)
+}
+
+/// Like [`ray_triangles`], taking a precomputed inverse of the mesh transform to avoid
+/// inverting the same matrix once per ray in a cone pick.
+pub fn ray_triangles_inv(
+    origin: Vec3,
+    dir: Vec3,
+    mesh: &MeshData,
+    inv: &Mat4,
+    tris: &[u32],
+) -> Option<f32> {
     let o = inv.transform_point3(origin);
     let d = inv.transform_vector3(dir);
     let scale = d.length();
@@ -255,5 +267,51 @@ impl Probe {
                 above: Some(z),
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ray_triangles_inv_matches_ray_triangles() {
+        let mesh = MeshData {
+            positions: vec![
+                Vec3::new(-1.0, 0.0, -1.0),
+                Vec3::new(1.0, 0.0, -1.0),
+                Vec3::new(0.0, 0.0, 1.0),
+                Vec3::new(-1.0, 2.0, -1.0),
+                Vec3::new(1.0, 2.0, -1.0),
+                Vec3::new(0.0, 2.0, 1.0),
+            ],
+            indices: vec![0, 1, 2, 3, 4, 5],
+            ..Default::default()
+        };
+        let xf = Mat4::from_scale_rotation_translation(
+            Vec3::new(1.5, 2.0, 0.75),
+            glam::Quat::from_euler(glam::EulerRot::XYZ, 0.2, -0.35, 0.8),
+            Vec3::new(3.0, -4.0, 1.5),
+        );
+        let inv = xf.inverse();
+        let tris = [0u32, 3u32];
+        let rays = [
+            (
+                xf.transform_point3(Vec3::new(0.0, -3.0, 0.0)),
+                xf.transform_vector3(Vec3::Y).normalize(),
+            ),
+            (
+                xf.transform_point3(Vec3::new(0.0, 5.0, 0.0)),
+                xf.transform_vector3(-Vec3::Y).normalize(),
+            ),
+            (Vec3::new(100.0, 100.0, 100.0), Vec3::X),
+        ];
+        for (origin, dir) in rays {
+            let a = ray_triangles(origin, dir, &mesh, &xf, &tris);
+            let b = ray_triangles_inv(origin, dir, &mesh, &inv, &tris);
+            assert_eq!(a, b);
+        }
+        assert!(ray_triangles_inv(rays[0].0, rays[0].1, &mesh, &inv, &tris).is_some());
+        assert!(ray_triangles_inv(rays[2].0, rays[2].1, &mesh, &inv, &tris).is_none());
     }
 }

@@ -59,6 +59,20 @@ impl VehicleBox {
         ) - self.centre;
         l.abs().cmplt(self.half + Vec3::splat(margin)).all()
     }
+
+    /// Conservative world-space AABB (render-origin relative) of the box grown by `margin`.
+    pub(crate) fn aabb(&self, margin: f32) -> (Vec3, Vec3) {
+        let c = Vec3::new(
+            self.origin.x + self.centre.x * self.cos + self.centre.y * self.sin,
+            self.origin.y - self.centre.x * self.sin + self.centre.y * self.cos,
+            self.origin.z + self.centre.z,
+        );
+        let hx = (self.half.x + margin) * self.cos.abs() + (self.half.y + margin) * self.sin.abs();
+        let hy = (self.half.x + margin) * self.sin.abs() + (self.half.y + margin) * self.cos.abs();
+        let hz = self.half.z + margin;
+        let h = Vec3::new(hx, hy, hz);
+        (c - h, c + h)
+    }
 }
 
 /// Whether a light is one of the player's headlamps that share its shadow map: an enhanced

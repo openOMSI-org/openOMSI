@@ -98,13 +98,13 @@ impl Obb {
     }
 
     pub fn axes(&self) -> [DVec2; 2] {
-        let (s, c) = (self.heading.sin(), self.heading.cos());
+        let (s, c) = self.heading.sin_cos();
         // "right" and "forward" of the box
         [DVec2::new(c, -s), DVec2::new(s, c)]
     }
 
-    pub fn corners(&self) -> [DVec2; 4] {
-        let [r, f] = self.axes();
+    #[inline]
+    fn corners_with(&self, [r, f]: [DVec2; 2]) -> [DVec2; 4] {
         let (hx, hy) = (self.half.x, self.half.y);
         [
             self.center + r * hx + f * hy,
@@ -114,8 +114,12 @@ impl Obb {
         ]
     }
 
-    fn interval(&self, axis: DVec2) -> (f64, f64) {
-        let [r, f] = self.axes();
+    pub fn corners(&self) -> [DVec2; 4] {
+        self.corners_with(self.axes())
+    }
+
+    #[inline]
+    fn interval_with(&self, [r, f]: [DVec2; 2], axis: DVec2) -> (f64, f64) {
         let c = self.center.dot(axis);
         let e = self.half.x * r.dot(axis).abs() + self.half.y * f.dot(axis).abs();
         (c - e, c + e)
@@ -126,9 +130,11 @@ impl Obb {
         if self.z1 < o.z0 || o.z1 < self.z0 {
             return false;
         }
-        for axis in self.axes().into_iter().chain(o.axes()) {
-            let (min_a, max_a) = self.interval(axis);
-            let (min_b, max_b) = o.interval(axis);
+        let axes_a = self.axes();
+        let axes_b = o.axes();
+        for axis in [axes_a[0], axes_a[1], axes_b[0], axes_b[1]] {
+            let (min_a, max_a) = self.interval_with(axes_a, axis);
+            let (min_b, max_b) = o.interval_with(axes_b, axis);
             if max_a < min_b || max_b < min_a {
                 return false;
             }
@@ -149,10 +155,12 @@ impl Obb {
         if (self.center - o.center).length_squared() > reach * reach {
             return None;
         }
+        let axes_a = self.axes();
+        let axes_b = o.axes();
         let mut best: Option<(f64, DVec2)> = None;
-        for axis in self.axes().into_iter().chain(o.axes()) {
-            let (min_a, max_a) = self.interval(axis);
-            let (min_b, max_b) = o.interval(axis);
+        for axis in [axes_a[0], axes_a[1], axes_b[0], axes_b[1]] {
+            let (min_a, max_a) = self.interval_with(axes_a, axis);
+            let (min_b, max_b) = o.interval_with(axes_b, axis);
             if max_a <= min_b || max_b <= min_a {
                 return None;
             }
@@ -171,9 +179,12 @@ impl Obb {
         // north on Spandau) drown a small overlap's area in rounding noise, and the contact
         // came out kilometres away
         let local = |c: [DVec2; 4]| c.map(|p| p - self.center);
-        let point = centroid(&clip(&local(self.corners()), &local(o.corners())))
-            .map(|p| p + self.center)
-            .unwrap_or((self.center + o.center) * 0.5);
+        let point = centroid(&clip(
+            &local(self.corners_with(axes_a)),
+            &local(o.corners_with(axes_b)),
+        ))
+        .map(|p| p + self.center)
+        .unwrap_or((self.center + o.center) * 0.5);
         Some(Contact {
             normal,
             depth,
@@ -196,7 +207,8 @@ impl Obb {
     /// origin to its front and rear bumpers and its half width.
     pub fn vehicle(origin: DVec2, heading_deg: f64, front: f64, rear: f64, half_width: f64) -> Obb {
         let h = heading_deg.to_radians();
-        let fwd = DVec2::new(h.sin(), h.cos());
+        let (s, c) = h.sin_cos();
+        let fwd = DVec2::new(s, c);
         Obb {
             center: origin + fwd * ((front - rear) * 0.5),
             half: DVec2::new(half_width, (front + rear) * 0.5),
@@ -216,8 +228,8 @@ impl Obb {
     /// is nearest), which is what a clearance check wants.
     pub fn separation(&self, o: &Obb) -> f64 {
         let d = o.center - self.center;
-        let (ra, fa) = (self.axes()[0], self.axes()[1]);
-        let (rb, fb) = (o.axes()[0], o.axes()[1]);
+        let [ra, fa] = self.axes();
+        let [rb, fb] = o.axes();
         let extent = |r: DVec2, f: DVec2, half: DVec2, axis: DVec2| {
             r.dot(axis).abs() * half.x + f.dot(axis).abs() * half.y
         };
@@ -1325,5 +1337,42 @@ mod ramp_tests {
             0.0,
         );
         assert!(w.hit(&bus).is_some());
+    }
+
+    #[test]
+    fn rotated_obb_overlaps_contact_and_separation_stay_consistent() {
+        for &deg_a in &[0.0f64, 37.0, 90.0, 143.0, 225.0, 315.0] {
+            for &deg_b in &[0.0f64, 28.0, 112.0, 260.0] {
+                let a = Obb::from_box([2.5, 9.0, 3.0, 0.0, 0.0, 1.5], DVec3::ZERO, deg_a);
+                for &(dx, dy) in &[(0.8, 0.5), (2.2, 1.8), (6.5, 6.5)] {
+                    let b = Obb::from_box(
+                        [2.2, 6.0, 2.3, 0.0, 0.0, 1.35],
+                        DVec3::new(dx, dy, 0.0),
+                        deg_b,
+                    );
+                    let ov_ab = a.overlaps(&b);
+                    let ov_ba = b.overlaps(&a);
+                    assert_eq!(ov_ab, ov_ba, "asymmetric overlap for {deg_a}/{deg_b}");
+                    let sep_ab = a.separation(&b);
+                    let sep_ba = b.separation(&a);
+                    assert!((sep_ab - sep_ba).abs() < 1e-9);
+                    let c = a.contact(&b);
+                    assert_eq!(c.is_some(), sep_ab < 0.0, "contact vs separation mismatch");
+                    if let Some(c) = c {
+                        assert!(c.depth > 0.0);
+                        assert!((c.normal.length() - 1.0).abs() < 1e-9);
+                        assert!(c.point.is_finite());
+                        let moved = Obb {
+                            center: a.center + c.normal * (c.depth + 1e-3),
+                            ..a
+                        };
+                        assert!(
+                            !moved.overlaps(&b),
+                            "contact push did not clear overlap for {deg_a}/{deg_b}"
+                        );
+                    }
+                }
+            }
+        }
     }
 }

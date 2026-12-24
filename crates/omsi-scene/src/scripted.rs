@@ -769,9 +769,9 @@ impl World {
             day,
             brightness,
             center,
-            controllers: Arc::new(controllers.clone()),
-            by_stop: Arc::new(boards.by_stop.clone()),
-            departures: Arc::new(boards.departures.clone()),
+            controllers: Arc::clone(&controllers),
+            by_stop: Arc::clone(&boards.by_stop),
+            departures: Arc::clone(&boards.departures),
             departures_gen: boards.departures_gen,
             pages_near: HTML_OBJECT_NEAR,
         }
@@ -1002,16 +1002,14 @@ impl World {
                 }
             };
             for (inst, slot, base, item, name) in &v.variants {
-                renderer.set_material(
-                    scene,
-                    *inst,
-                    *slot,
-                    if change_picks_item(switch_value(name)) {
-                        *item
-                    } else {
-                        *base
-                    },
-                );
+                let want = if change_picks_item(switch_value(name)) {
+                    *item
+                } else {
+                    *base
+                };
+                if scene.instances[*inst].materials.get(*slot) != Some(&want) {
+                    renderer.set_material(scene, *inst, *slot, want);
+                }
             }
             for lamp in &mut v.script_lamps {
                 lamp.level = var(&lamp.variable).unwrap_or(0.0);
@@ -1027,32 +1025,41 @@ impl World {
                     .collect();
                 texture_updates.push((v.ty.clone(), selection, v.instances.clone(), switches));
             }
+            let (mut alpha_buf, mut uv_buf, mut emit_buf) = (Vec::new(), Vec::new(), Vec::new());
             let (xfs, shown) = (
                 &transforms[s.meshes.0 as usize..s.meshes.1 as usize],
                 &visible[s.meshes.0 as usize..s.meshes.1 as usize],
             );
             for (k, ((inst, xf), &visible)) in v.instances.iter().zip(xfs).zip(shown).enumerate() {
                 let visible = visible && (arrows || !v.ty.sco.is_help_arrow);
-                renderer.set_transform(scene, *inst, v.pos, v.xf * *xf);
+                if v.mesh_xf.get(k) != Some(xf) {
+                    renderer.set_transform(scene, *inst, v.pos, v.xf * *xf);
+                }
                 // (the slots its `[alphascale]` variables fade, see `ScriptedObject::alpha_slots`)
                 let value = |n: &str| n.trim().parse::<f32>().ok().or_else(|| var(n));
-                let alpha = v
+                let driven = v
                     .alpha_slots
                     .get(k)
-                    .filter(|l| !l.alpha.is_empty() || !l.uv.is_empty())
-                    .map(|l| (l.values(&value).0, l.uv_values(&value)));
-                let p = &mut scene.instances[*inst];
-                match alpha {
-                    Some(a) => {
-                        if p.visible != visible || v.alpha_last.get(k) != Some(&a) {
-                            renderer.set_params(scene, *inst, &a.0, visible, &a.1);
-                            if let Some(last) = v.alpha_last.get_mut(k) {
-                                *last = a;
+                    .filter(|l| !l.alpha.is_empty() || !l.uv.is_empty());
+                let p_vis = scene.instances[*inst].visible;
+                match driven {
+                    Some(l) => {
+                        l.alpha_values_into(&value, &mut alpha_buf);
+                        l.uv_values_into(&value, &mut uv_buf);
+                        let unchanged = v.alpha_last.get(k).is_some_and(|(la, lu)| {
+                            la.as_slice() == alpha_buf.as_slice()
+                                && lu.as_slice() == uv_buf.as_slice()
+                        });
+                        if p_vis != visible || !unchanged {
+                            renderer.set_params(scene, *inst, &alpha_buf, visible, &uv_buf);
+                            if let Some((la, lu)) = v.alpha_last.get_mut(k) {
+                                la.clone_from(&alpha_buf);
+                                lu.clone_from(&uv_buf);
                             }
                         }
                     }
                     None => {
-                        if p.visible != visible {
+                        if p_vis != visible {
                             renderer.set_params(scene, *inst, &[], visible, &[]);
                         }
                     }
@@ -1090,11 +1097,11 @@ impl World {
                             e.step(*level, dt, &value)
                         };
                     }
-                    let light = l.emit_values(levels, &value);
-                    if v.emit_last.get(k) != Some(&light) {
-                        renderer.set_slot_light(scene, *inst, &light);
+                    l.emit_values_into(levels, &value, &mut emit_buf);
+                    if v.emit_last.get(k).map(Vec::as_slice) != Some(emit_buf.as_slice()) {
+                        renderer.set_slot_light(scene, *inst, &emit_buf);
                         if let Some(last) = v.emit_last.get_mut(k) {
-                            *last = light;
+                            last.clone_from(&emit_buf);
                         }
                     }
                 }

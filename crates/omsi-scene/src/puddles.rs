@@ -172,11 +172,9 @@ pub struct Body {
 }
 
 impl Body {
-    /// A point in the body's frame, relative to the box's centre.
-    fn local(&self, p: DVec3) -> Vec3 {
+    #[inline]
+    fn local_sc(&self, p: DVec3, sh: f64, ch: f64) -> Vec3 {
         let d = p - self.origin;
-        let h = self.heading.to_radians();
-        let (sh, ch) = (h.sin(), h.cos());
         Vec3::new(
             (d.x * ch - d.y * sh) as f32 - self.bb[3],
             (d.x * sh + d.y * ch) as f32 - self.bb[4],
@@ -186,18 +184,40 @@ impl Body {
 
     /// How far a point is outside the box (m; 0 inside it).
     pub fn outside(&self, p: DVec3) -> f32 {
-        let l = self.local(p);
+        let (sh, ch) = self.heading.to_radians().sin_cos();
+        self.outside_sc(p, sh, ch)
+    }
+
+    #[inline]
+    fn outside_sc(&self, p: DVec3, sh: f64, ch: f64) -> f32 {
+        let l = self.local_sc(p, sh, ch);
         let d = (l.abs() - Vec3::new(self.bb[0], self.bb[1], self.bb[2]) * 0.5).max(Vec3::ZERO);
         d.length()
     }
 
     /// Whether a point is inside the box, `margin` metres round it included.
     pub fn contains(&self, p: DVec3, margin: f32) -> bool {
-        let l = self.local(p).abs();
+        let (sh, ch) = self.heading.to_radians().sin_cos();
+        self.contains_sc(p, margin, sh, ch)
+    }
+
+    #[inline]
+    fn contains_sc(&self, p: DVec3, margin: f32, sh: f64, ch: f64) -> bool {
+        let l = self.local_sc(p, sh, ch).abs();
         l.x < self.bb[0] * 0.5 + margin
             && l.y < self.bb[1] * 0.5 + margin
             && l.z < self.bb[2] * 0.5 + margin
     }
+}
+
+/// Precomputed trig and cab flag for one nearby body across a puff loop.
+#[derive(Clone, Copy)]
+struct PreparedBody {
+    body: Body,
+    sh: f64,
+    ch: f64,
+    reach_base: f64,
+    is_cab: bool,
 }
 
 /// The water's colour for the smoke shading, which lights a puff with the weather's ambient
@@ -446,6 +466,7 @@ pub struct Spray {
     tyres: hashbrown::HashMap<u64, TyreState>,
     /// The bodies near the camera this frame (see [`Body`]).
     bodies: Vec<Body>,
+    tyres_scratch: Vec<Tyre>,
     rng: u64,
     /// Tyres throwing water this frame, and how many of them in a puddle (`OMSI_DEBUG_RAIN`).
     pub tyres_wet: u32,
@@ -466,6 +487,7 @@ impl Spray {
             puffs: Vec::new(),
             tyres: hashbrown::HashMap::new(),
             bodies: Vec::new(),
+            tyres_scratch: Vec::new(),
             rng: 0xD00D_F00D_1234_5678,
             tyres_wet: 0,
             tyres_in_puddle: 0,
@@ -501,11 +523,14 @@ impl Spray {
         wind: Vec3,
         water: &dyn Fn(f64, f64, f64) -> Water,
     ) {
-        let mut tyres = Vec::new();
+        let mut tyres = std::mem::take(&mut self.tyres_scratch);
+        tyres.clear();
         let mut bodies = std::mem::take(&mut self.bodies);
         bodies.clear();
+        let range = SPAWN_RANGE + 40.0;
+        let range2 = range * range;
         for &(key, v) in vehicles {
-            if (v.position - eye).length() > SPAWN_RANGE + 40.0 {
+            if (v.position - eye).length_squared() > range2 {
                 continue;
             }
             vehicle_tyres(v, key, &mut tyres);
@@ -519,6 +544,7 @@ impl Spray {
         }
         self.bodies = bodies;
         self.update(dt, &tyres, eye, wind, water);
+        self.tyres_scratch = tyres;
     }
 
     /// One frame: age and move the spray in the air, and throw new spray from `tyres`.
@@ -745,15 +771,24 @@ impl Spray {
     /// above the wheels; and a puff the camera is about to pass through fades away rather
     /// than filling the picture.
     pub fn sprites(&self, eye: DVec3, out: &mut Vec<SmokeParticle>) {
-        let cab: Vec<&Body> = self
+        let range = SPAWN_RANGE + 40.0;
+        let range2 = range * range;
+        let near: Vec<PreparedBody> = self
             .bodies
             .iter()
-            .filter(|b| b.contains(eye, 0.0))
-            .collect();
-        let near: Vec<&Body> = self
-            .bodies
-            .iter()
-            .filter(|b| (b.origin - eye).length() < SPAWN_RANGE + 40.0)
+            .filter(|b| (b.origin - eye).length_squared() < range2)
+            .map(|&body| {
+                let (sh, ch) = body.heading.to_radians().sin_cos();
+                let is_cab = body.contains_sc(eye, 0.0, sh, ch);
+                let reach_base = 0.5 * (body.bb[0] + body.bb[1] + body.bb[2]) as f64 + 2.0;
+                PreparedBody {
+                    body,
+                    sh,
+                    ch,
+                    reach_base,
+                    is_cab,
+                }
+            })
             .collect();
         let (spray_color, spray_strength) = spray_look(self.graphics);
         let (dust_color, dust_strength) = dust_look(self.graphics);
@@ -763,12 +798,12 @@ impl Spray {
             let mut alpha = p.opacity();
             for b in &near {
                 // (a box a few metres off cannot hold it: no need to turn the point round)
-                let reach = 0.5 * (b.bb[0] + b.bb[1] + b.bb[2]) as f64 + size as f64 + 2.0;
-                if (b.origin - p.pos).length_squared() > reach * reach {
+                let reach = b.reach_base + size as f64;
+                if (b.body.origin - p.pos).length_squared() > reach * reach {
                     continue;
                 }
-                let outside = b.outside(p.pos);
-                if cab.iter().any(|c| std::ptr::eq(*c, *b)) {
+                let outside = b.body.outside_sc(p.pos, b.sh, b.ch);
+                if b.is_cab {
                     alpha *= cab_clearance(outside, size);
                 } else if outside < UNDER_BODY_BLEND {
                     // under the body: kept below the floor, half seen - and so, fading out,
@@ -824,16 +859,19 @@ pub fn keep_out_of_cab(
     if from >= smoke.len() {
         return;
     }
-    let cab: Vec<Body> = vehicles
+    let cab: Vec<(Body, f64, f64)> = vehicles
         .iter()
-        .filter(|v| (v.position - eye).length() < 60.0)
+        .filter(|v| (v.position - eye).length_squared() < 3600.0)
         .flat_map(|v| crate::rain::vehicle_boxes(v))
-        .map(|(origin, heading, bb)| Body {
-            origin,
-            heading,
-            bb,
+        .filter_map(|(origin, heading, bb)| {
+            let b = Body {
+                origin,
+                heading,
+                bb,
+            };
+            let (sh, ch) = heading.to_radians().sin_cos();
+            b.contains_sc(eye, 0.0, sh, ch).then_some((b, sh, ch))
         })
-        .filter(|b| b.contains(eye, 0.0))
         .collect();
     if cab.is_empty() {
         return;
@@ -844,8 +882,8 @@ pub fn keep_out_of_cab(
         if k <= from {
             return true;
         }
-        for b in &cab {
-            p.alpha *= cab_clearance(b.outside(p.position), p.size);
+        for &(b, sh, ch) in &cab {
+            p.alpha *= cab_clearance(b.outside_sc(p.position, sh, ch), p.size);
         }
         p.alpha > 0.002
     });

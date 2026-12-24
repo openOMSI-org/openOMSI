@@ -11,6 +11,9 @@ impl Navigator {
         let Some(net) = global.as_deref().or(f.traffic.map(|t| &t.net)) else {
             return;
         };
+        let global_ver = self.global_version;
+        let traffic_gen = f.traffic.map_or(0, |t| t.lanes_generation);
+        let lanes_len = net.lanes.len();
         let r = &mut self.route;
         if r.lanes.is_empty() {
             // no route (yet): the way to the next stop, looked for now and then
@@ -46,19 +49,40 @@ impl Navigator {
         }
         r.note = (r.note - f.dt).max(0.0);
         // where the next stop is on the route: the way to the route must not skip it
-        let stop_at = f
-            .stops
-            .first()
-            .and_then(|st| {
-                stop_on_route(
-                    net,
-                    &r.lanes[..r.lanes.len().min(r.progress + 1500)],
+        let stop_at = match f.stops.first() {
+            Some(st) => {
+                let key = (
+                    r.version,
                     r.progress,
-                    st.position,
-                    |_, _| true,
-                )
-            })
-            .map(|(k, _)| k);
+                    st.object_id,
+                    [
+                        st.position.x.to_bits(),
+                        st.position.y.to_bits(),
+                        st.position.z.to_bits(),
+                    ],
+                    global_ver,
+                    traffic_gen,
+                    lanes_len,
+                );
+                if let Some((k, cached)) = self.follow_stop_cache
+                    && k == key
+                {
+                    cached
+                } else {
+                    let found = stop_on_route(
+                        net,
+                        &r.lanes[..r.lanes.len().min(r.progress + 1500)],
+                        r.progress,
+                        st.position,
+                        |_, _| true,
+                    )
+                    .map(|(k, _)| k);
+                    self.follow_stop_cache = Some((key, found));
+                    found
+                }
+            }
+            None => None,
+        };
         // the nearest route lane near the bus that runs its way, a little back to a lot ahead
         // (before the bus first reached the route: only the stretch up to the next stop)
         let (from, to) = match (r.joined, stop_at) {

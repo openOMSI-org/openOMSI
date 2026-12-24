@@ -196,7 +196,7 @@ fn opaque_items(
         }
         let mut has_blend = false;
         let cull = culls_back_faces(scene, inst);
-        let unlit = unlit_code(scene, inst, unlit);
+        let unlit = unlit_code(scene, i, inst, unlit);
         let clip = RangeClip::for_instance(view, scene, inst);
         for (ri, (_, _, slot)) in scene.meshes[inst.mesh].ranges.iter().enumerate() {
             let mat_id = inst.materials.get(*slot as usize).copied().unwrap_or(0);
@@ -308,7 +308,7 @@ fn blended_items(
         let inst = &scene.instances[i];
         let cull = culls_back_faces(scene, inst);
         let vehicle = inst.vehicle_part();
-        let unlit = unlit_code(scene, inst, unlit);
+        let unlit = unlit_code(scene, i, inst, unlit);
         let surface_no_write = world_surface_phase(inst.render_phase) && !inst.presurface;
         let target = if rank == 2 {
             &mut *cab_items
@@ -759,7 +759,11 @@ impl Renderer {
                 if inst.surface {
                     return None;
                 }
-                let (c, r) = Self::bounding_sphere(scene, inst);
+                let (c, r) = if scene.cache_bounds {
+                    scene.view_spheres[i]
+                } else {
+                    Self::bounding_sphere(scene, inst)
+                };
                 Some((inst.origin, (c - cam_rel).length() - r))
             }))
         };

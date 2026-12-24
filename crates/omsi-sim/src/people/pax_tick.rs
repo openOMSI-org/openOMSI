@@ -279,15 +279,18 @@ impl PeopleSim {
             remove,
         );
         // (got off: a pedestrian now)
-        let Some(p) = self.pax(i).cloned() else {
+        let Some((task, stop, bus, inside, pos, yaw, st, speed)) = self
+            .pax(i)
+            .map(|p| (p.task, p.stop, p.bus, p.inside, p.pos, p.yaw, p.st, p.speed))
+        else {
             return;
         };
         // (0x62d75b) the stop they boarded at is forgotten once the bus has left it
         if matches!(
-            p.task,
+            task,
             Task::InBusToPlace | Task::InBusToExit | Task::SittingInBus
         ) {
-            if let (Some(stop), Some(b)) = (p.stop, p.bus) {
+            if let (Some(stop), Some(b)) = (stop, bus) {
                 if !at_stops.get(&b).is_some_and(|r| r.near.contains(&stop)) {
                     let p = self.pax_mut(i).unwrap();
                     p.stop = None;
@@ -295,16 +298,17 @@ impl PeopleSim {
             }
         }
         // where the person is drawn
-        if let Some((w, h)) = self.pax_world(&p, buses, bus_ix) {
+        let world_pose = self.pax(i).and_then(|p| self.pax_world(p, buses, bus_ix));
+        if let Some((w, h)) = world_pose {
             let person = &mut self.people[i];
             person.position = w;
             person.heading = h;
-            match p.inside {
+            match inside {
                 Some(b) => {
-                    person.place = Place::Bus(b, p.pos.as_vec3());
-                    person.lheading = p.yaw.to_degrees();
+                    person.place = Place::Bus(b, pos.as_vec3());
+                    person.lheading = yaw.to_degrees();
                     if let Some(bn) = bus_ix.get(&b).map(|k| &buses[*k]) {
-                        person.tilt = bn.tilt_at(p.pos.as_vec3());
+                        person.tilt = bn.tilt_at(pos.as_vec3());
                         person.interior = bn.interior;
                     }
                 }
@@ -313,9 +317,9 @@ impl PeopleSim {
                     person.interior = 0.0;
                 }
             }
-            let yaw = p.yaw;
-            person.vel = if p.st == 1 || p.st == 5 {
-                DVec2::new(yaw.sin(), yaw.cos()) * p.speed as f64
+            person.vel = if st == 1 || st == 5 {
+                let (s, c) = yaw.sin_cos();
+                DVec2::new(s, c) * speed as f64
             } else {
                 DVec2::ZERO
             };

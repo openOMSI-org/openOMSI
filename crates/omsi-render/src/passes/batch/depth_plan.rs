@@ -53,10 +53,12 @@ pub(super) fn prepass_items(
     let any_ordered = !first_panes.is_empty();
     for &(i, z, _) in visible {
         let inst = &scene.instances[i];
-        let far = z > reach
-            && !inst.surface
-            && !inst.presurface
-            && z - Renderer::bounding_sphere(scene, inst).1 > reach;
+        let radius = if scene.cache_bounds && i < scene.view_spheres.len() {
+            scene.view_spheres[i].1
+        } else {
+            Renderer::bounding_sphere(scene, inst).1
+        };
+        let far = z > reach && !inst.surface && !inst.presurface && z - radius > reach;
         let phase = effective_render_phase(inst);
         let surface_phase = world_surface_phase(phase);
         let mut cut = inst.ordered
@@ -138,7 +140,7 @@ pub(super) fn prepass_items(
     // Sort independent depth lists in parallel, then join in order.
     let sort = |items: &mut Vec<DrawItem>| {
         let (mut list, mut batches) = (Vec::new(), Vec::new());
-        batch_items(scene, items, true, &mut list, &mut batches);
+        batch_items_unaligned(scene, items, true, &mut list, &mut batches);
         bands.reorder(&list, &mut batches, true);
         (list, batches)
     };

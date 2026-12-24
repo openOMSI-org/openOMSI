@@ -143,6 +143,7 @@ impl VehicleInstance {
                 .map(|m| &ty.model.meshes[m.def_index])
                 .collect::<Vec<_>>(),
         );
+        self.anim_parent_order = crate::anim::parent_order(&animators);
         self.animators = animators;
         // (the cab wheel scaled again: the new animators have the model's factors)
         self.cab_wheel = Default::default();

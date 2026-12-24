@@ -428,6 +428,8 @@ pub struct Navigator {
     route_mesh_uploaded: Option<(usize, u64)>,
     /// The last picture's shapes, kept for their room.
     painter: Painter,
+    /// Cached next-stop index on `route` for `follow()` so unchanged frames skip scanning 1500 lanes.
+    follow_stop_cache: Option<((u64, usize, i64, [u64; 3], u64, u64, usize), Option<usize>)>,
     /// The street lane the bus is on, where and in which networks it was looked for.
     bus_lane: Option<(DVec3, (u64, u64), Option<usize>)>,
     completed_stops: Vec<NavStop>,
@@ -670,6 +672,7 @@ impl Navigator {
             route_mesh_generation: [0; 2],
             route_mesh_uploaded: None,
             painter: Painter::new(),
+            follow_stop_cache: None,
             bus_lane: None,
             completed_stops: Vec::new(),
             trip_completed: false,

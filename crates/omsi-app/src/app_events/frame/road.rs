@@ -118,12 +118,27 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
         // of that file draw another paint, number and plate, the timetable's depot buses
         // leave the player's line of the ailists alone)
         if let Some(p) = cx.player.player.as_ref() {
-            let mine = omsi_sim::livery::PlayerLivery::of(&p.vehicle);
-            // (the random buses of the player's file draw another paint, number and plate)
-            t.sim.set_player_livery(Some(mine.clone()));
-            // (and the timetable's depot buses leave the player's line of the ailists alone)
-            if let Some(s) = cx.traffic.schedule.as_mut() {
-                if s.sim.player_bus.as_ref() != Some(&mine) {
+            let need_traffic = !t
+                .sim
+                .player_livery
+                .as_ref()
+                .is_some_and(|l| l.matches(&p.vehicle));
+            let need_schedule = cx.traffic.schedule.as_ref().is_some_and(|s| {
+                !s.sim
+                    .player_bus
+                    .as_ref()
+                    .is_some_and(|l| l.matches(&p.vehicle))
+            });
+            if need_traffic || need_schedule {
+                let mine = omsi_sim::livery::PlayerLivery::of(&p.vehicle);
+                if need_traffic && need_schedule {
+                    t.sim.set_player_livery(Some(mine.clone()));
+                    if let Some(s) = cx.traffic.schedule.as_mut() {
+                        s.sim.set_player_bus(Some(mine));
+                    }
+                } else if need_traffic {
+                    t.sim.set_player_livery(Some(mine));
+                } else if let Some(s) = cx.traffic.schedule.as_mut() {
                     s.sim.set_player_bus(Some(mine));
                 }
             }

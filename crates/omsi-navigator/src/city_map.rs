@@ -39,8 +39,9 @@ pub struct CityMap {
     /// The route meshes (buffers 4 and 11): the route, traffic, arrow spacing and look they
     /// were built for, their anchor, and their size.
     route: ((u64, u64, u32, u64), DVec2, u32),
-    /// The map's extent (world), for the zoom limits.
+    /// The map's extent (world), for the zoom limits, and the cache key it was computed for.
     extent: (DVec2, DVec2),
+    extent_key: Option<(u64, u64, usize, u64)>,
     /// The buttons (window pixels): 0 centre on the bus, 1 zoom in, 2 zoom out, 3 close,
     /// 4 2D / 3D.
     pub(super) buttons: Vec<(Rect, u8)>,
@@ -620,6 +621,15 @@ impl Navigator {
     /// The map's extent (for the zoom limits): its layers' tiles, and its carriageways.
     fn city_extent(&mut self, net: &Network) {
         let roads = self.road_list(net);
+        let key = (
+            self.roads_version,
+            self.global_version,
+            net.lanes.len(),
+            self.map_version,
+        );
+        if self.city.extent_key == Some(key) {
+            return;
+        }
         let (mut lo, mut hi) = (DVec2::splat(f64::MAX), DVec2::splat(f64::MIN));
         for (l, _) in roads.iter() {
             for p in [l.points.first(), l.points.last()].into_iter().flatten() {
@@ -634,6 +644,7 @@ impl Navigator {
         if lo.x <= hi.x {
             self.city.extent = (lo, hi);
         }
+        self.city.extent_key = Some(key);
     }
 
     /// The city map's ground and houses around the view, built on a worker when the view left

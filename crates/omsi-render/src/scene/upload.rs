@@ -20,6 +20,19 @@ impl Renderer {
         mats: &mut Vec<[[f32; 4]; 4]>,
         params: &mut Vec<[f32; 4]>,
     ) {
+        Self::write_instance_entries(i, mesh, ro, |_, model, appearance, lighting| {
+            mats.push(model);
+            params.push(appearance);
+            params.push(lighting);
+        });
+    }
+
+    fn write_instance_entries(
+        i: &Instance,
+        mesh: &GpuMesh,
+        ro: DVec3,
+        mut write: impl FnMut(usize, [[f32; 4]; 4], [f32; 4], [f32; 4]),
+    ) {
         let m =
             (Mat4::from_translation((i.origin - ro).as_vec3()) * i.transform).to_cols_array_2d();
         let vis = if i.visible { 1.0 } else { 0.0 };
@@ -29,6 +42,28 @@ impl Renderer {
             } else {
                 i.transform.inverse().transpose()
             };
+        // (a lamp code is 1 or more, a plain brightness below 1)
+        let interior = if i.interior_lamps != 0 {
+            i.interior_lamps as f32
+        } else {
+            i.interior.min(0.99)
+        };
+        // the surface flag: 1 ground, 2 a vehicle's shadow blob (no snow on it),
+        // 1.25 a legacy pulled decal, 1.4 a road's painted lines, 0.9 an OMSI-ordered surface (weather
+        // classification without view-space pull), 0.75 a painted ground layer;
+        // below -500 a vehicle part, -(5000 + the roof height relative to origin)
+        let surface = if let Some(code) = Self::roof_code(i, ro) {
+            code
+        } else {
+            surface_instance_code(
+                i.blob,
+                i.ground_layer,
+                i.decal,
+                i.surface,
+                i.surface_bias,
+                i.render_phase == RenderPhase::BeforeNormal,
+            )
+        };
         for (k, a) in i.slot_alpha.iter().enumerate() {
             let mut m = m;
             m[0][3] = draw_order_level(i, k);
@@ -42,35 +77,18 @@ impl Renderer {
             };
             m[1][3] = normal[0];
             m[2][3] = normal[1];
-            mats.push(m);
             let uv = i.slot_uv.get(k).copied().unwrap_or([0.0; 2]);
-            params.push([*a, vis, uv[0], uv[1]]);
-            params.push([
-                i.slot_light.get(k).copied().unwrap_or(1.0),
-                i.slot_night.get(k).copied().unwrap_or(1.0),
-                // (a lamp code is 1 or more, a plain brightness below 1)
-                if i.interior_lamps != 0 {
-                    i.interior_lamps as f32
-                } else {
-                    i.interior.min(0.99)
-                },
-                // the surface flag: 1 ground, 2 a vehicle's shadow blob (no snow on it),
-                // 1.25 a legacy pulled decal, 1.4 a road's painted lines, 0.9 an OMSI-ordered surface (weather
-                // classification without view-space pull), 0.75 a painted ground layer;
-                // below -500 a vehicle part, -(5000 + the roof height relative to origin)
-                if let Some(code) = Self::roof_code(i, ro) {
-                    code
-                } else {
-                    surface_instance_code(
-                        i.blob,
-                        i.ground_layer,
-                        i.decal,
-                        i.surface,
-                        i.surface_bias,
-                        i.render_phase == RenderPhase::BeforeNormal,
-                    )
-                },
-            ]);
+            write(
+                k,
+                m,
+                [*a, vis, uv[0], uv[1]],
+                [
+                    i.slot_light.get(k).copied().unwrap_or(1.0),
+                    i.slot_night.get(k).copied().unwrap_or(1.0),
+                    interior,
+                    surface,
+                ],
+            );
         }
     }
 
@@ -247,28 +265,22 @@ impl Renderer {
                     scene.changed.sort_unstable_by_key(|&i| {
                         scene.instances.get(i).map(|x| x.base).unwrap_or(u32::MAX)
                     });
-                    let mut mats: Vec<[[f32; 4]; 4]> = Vec::new();
-                    let mut params: Vec<[f32; 4]> = Vec::new();
                     let mut ranges: Vec<(u32, u32)> = Vec::new();
                     for &idx in &scene.changed {
                         let Some(i) = scene.instances.get(idx) else {
                             continue;
                         };
-                        mats.clear();
-                        params.clear();
-                        Self::instance_entries(
-                            i,
-                            &scene.meshes[i.mesh],
-                            ro,
-                            &mut mats,
-                            &mut params,
-                        );
-                        let (b, n) = (i.base as usize, mats.len());
+                        let (b, n) = (i.base as usize, i.slot_alpha.len());
                         if b + n > scene.cpu_models.len() || (b + n) * 2 > scene.cpu_params.len() {
                             continue;
                         }
-                        scene.cpu_models[b..b + n].copy_from_slice(&mats);
-                        scene.cpu_params[b * 2..(b + n) * 2].copy_from_slice(&params);
+                        let models = &mut scene.cpu_models[b..b + n];
+                        let params = &mut scene.cpu_params[b * 2..(b + n) * 2];
+                        Self::write_instance_entries(i, &scene.meshes[i.mesh], ro, |k, m, a, l| {
+                            models[k] = m;
+                            params[k * 2] = a;
+                            params[k * 2 + 1] = l;
+                        });
                         let (start, end) = (b as u32, (b + n) as u32);
                         match ranges.last_mut() {
                             Some(r) if start <= r.1 + MERGE_GAP => r.1 = r.1.max(end),

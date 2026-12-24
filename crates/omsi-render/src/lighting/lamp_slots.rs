@@ -226,29 +226,55 @@ pub(crate) fn group_spots(spots: &mut [Spot]) -> Vec<SpotGroup> {
     out
 }
 
+/// Precomputed frustum planes for repeated sphere-in-view tests against the same `view_proj`.
+#[derive(Clone, Copy)]
+pub(crate) struct FrustumPlanes {
+    planes: [glam::Vec4; 6],
+    lengths: [f32; 6],
+}
+
+impl FrustumPlanes {
+    pub(crate) fn from_view_proj(view_proj: &Mat4) -> Self {
+        let r = [
+            view_proj.row(0),
+            view_proj.row(1),
+            view_proj.row(2),
+            view_proj.row(3),
+        ];
+        let planes = [
+            r[3] + r[0],
+            r[3] - r[0],
+            r[3] + r[1],
+            r[3] - r[1],
+            r[2],
+            r[3] - r[2],
+        ];
+        let lengths = planes.map(|p| {
+            let n = p.truncate().length();
+            if n < 1e-4 { 0.0 } else { n }
+        });
+        Self { planes, lengths }
+    }
+
+    #[inline]
+    pub(crate) fn contains_sphere(&self, center: Vec3, radius: f32) -> bool {
+        let c = center.extend(1.0);
+        for i in 0..6 {
+            let n = self.lengths[i];
+            if n > 0.0 && self.planes[i].dot(c) < -radius * n {
+                return false;
+            }
+        }
+        true
+    }
+}
+
 /// Whether a sphere may lie in the view of `view_proj` (render-origin relative): it does not
 /// touch the side planes of the frustum, nor the near and far ones, whichever way depth runs.
 /// A plane the projection makes none of (an infinite far one) is not tested.
+#[cfg(test)]
 pub(crate) fn sphere_in_view(view_proj: &Mat4, center: Vec3, radius: f32) -> bool {
-    let r = [
-        view_proj.row(0),
-        view_proj.row(1),
-        view_proj.row(2),
-        view_proj.row(3),
-    ];
-    let planes = [
-        r[3] + r[0],
-        r[3] - r[0],
-        r[3] + r[1],
-        r[3] - r[1],
-        r[2],
-        r[3] - r[2],
-    ];
-    let c = center.extend(1.0);
-    planes.iter().all(|p| {
-        let n = p.truncate().length();
-        n < 1e-4 || p.dot(c) / n >= -radius
-    })
+    FrustumPlanes::from_view_proj(view_proj).contains_sphere(center, radius)
 }
 
 #[cfg(test)]
@@ -402,5 +428,26 @@ mod tests {
         assert!(groups[1].look.dot(-Vec3::Y) > 0.999);
         // a lamp aimed straight down has no way along the road
         assert!(group_spots(&mut spots[4..]).is_empty());
+    }
+
+    #[test]
+    fn frustum_planes_match_direct_view_test_across_grid() {
+        let look = Mat4::look_to_rh(Vec3::new(3.0, -4.0, 2.0), Vec3::Y, Vec3::Z);
+        for vp in [
+            Mat4::perspective_rh(1.2, 1.5, 0.1, 120.0) * look,
+            Mat4::perspective_infinite_reverse_rh(1.2, 1.5, 0.1) * look,
+        ] {
+            let planes = FrustumPlanes::from_view_proj(&vp);
+            for ix in -4..=4 {
+                for iy in -2..=6 {
+                    for iz in -2..=2 {
+                        let c = Vec3::new(ix as f32 * 8.0, iy as f32 * 18.0, iz as f32 * 6.0);
+                        for r in [0.5f32, 3.5, 12.0] {
+                            assert_eq!(planes.contains_sphere(c, r), sphere_in_view(&vp, c, r));
+                        }
+                    }
+                }
+            }
+        }
     }
 }
