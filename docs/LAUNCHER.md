@@ -528,6 +528,7 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 | Setting | What it does | Default |
 | --- | --- | --- |
 | Volume (`volume`) | master volume | 60 % |
+| Passengers (`vol_passengers`) | what the passengers say | 100 % |
 | Traffic (`vol_ai`) | AI vehicles | 100 % |
 | Surroundings (`vol_scenery`) | scenery sounds | 100 % |
 | Doppler effect (`doppler`) | | on |
