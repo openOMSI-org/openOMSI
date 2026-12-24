@@ -215,6 +215,7 @@ pub(super) fn material_extra(
         emission: emission_light(ov),
         no_dirt: ov.iter().any(|o| o.no_dirt),
         matt: false,
+        wheel: false,
     }
 }
 

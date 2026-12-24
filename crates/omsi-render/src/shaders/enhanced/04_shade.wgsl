@@ -612,7 +612,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     if (DIRT && enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && !terrain && (u32(material.params2.w + 0.5) & 32u) == 0u) {
         dirt_wet = 0.0;
         let dirt = road_dirt(in.world, n, glass);
-        if (dirt.a > 0.0) {
+        if (dirt.a > 0.0 && (u32(material.params2.w + 0.5) & 128u) == 0u) {
             albedo = mix(albedo, dirt.rgb, dirt.a);
             ambient_albedo = mix(ambient_albedo, dirt.rgb, dirt.a);
             rough = mix(rough, clamp(dirt_rough, 0.2, 1.0), dirt.a);
