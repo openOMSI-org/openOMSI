@@ -8,6 +8,16 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Natural passenger animations are less stiff** (*Passenger animations → Natural*): riders go
+  with the bus when it brakes, sets off and bends; people sit in ways of their own - hands on
+  the thighs or in the lap, arms crossed, looking at a phone, the feet drawn back - and change
+  now and then; standing, the weight goes over to one leg and the shoulders with it, somebody
+  looks at the watch, and nobody holds quite still. They walk upright: the hips went 11 cm up
+  and down at every step over a knee bent 56 degrees, now half that. Head turns and changes set
+  off and stop softly. *Original OMSI* is not changed.
+- **A dedicated server can use openOMSI's relay**: `relay = 1` in `server.cfg` (or the
+  `host:port` of one's own) puts its public address there instead of on a quick tunnel, which it
+  falls back to. Off unless asked for, and games hosted by a player are as before.
 - **Nine tiles by default, like OMSI 2**: with *View distance* on *Default*, only your tile and
   its eight neighbours are loaded, for less video memory and lighter loading. It was 1200 m;
   choose 600, 900 or 1200 m to see farther. A distance you had chosen yourself is kept.
@@ -267,6 +277,17 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Multiplayer: all of another player's passengers are seen**: past about twenty getting in at
+  once the host threw away what they look like, and they stayed invisible to everybody else; so
+  did anybody whose description was lost on the way.
+- **Multiplayer: people carry the same for everyone**: a wheelchair user, a pram, a suitcase and
+  the everyday clothes are now as in the game the person belongs to. Each game drew them by
+  itself, so one player's wheelchair user was on foot for the others. All players need this
+  version to see it; older ones play along as before.
+- **Multiplayer: stops no longer fill up without end** (#4515, #2435): people handed to a player's
+  bus are counted at the stop also when the host does not have that bus, a bus only takes over
+  the people it brings where they want to go, and those it left behind go once it is away and
+  nobody looks.
 - **Cars in tight bends and on small roundabouts no longer brake for the bus behind them**
   (#4973): a car just ahead whose heading had already turned away from yours was taken for one
   crossing your way.
