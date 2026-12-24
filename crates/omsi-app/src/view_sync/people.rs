@@ -70,6 +70,8 @@ pub(crate) struct PeopleView {
     /// The people are drawn with the avatars of "Character models: High quality" (this
     /// session's choice; see `avatars`).
     pub(crate) avatars: bool,
+    /// The map's own figures, some of whom stay as they are among the avatars.
+    own: Arc<omsi_sim::people::own_figures::OwnFigures>,
     /// Simulation time of the last `sync`.
     pub(crate) last_sync: f64,
     /// Last cleanup of ended voice envelopes (even when faces are offscreen).
@@ -267,6 +269,7 @@ impl PeopleView {
             gpu_skin: None,
             mirror_hz: None,
             avatars: avatars::enabled(),
+            own: Default::default(),
             last_sync: 0.0,
             last_speech_cleanup: None,
             pose_stats: (0, 0, 0.0, 0.0),
@@ -329,6 +332,9 @@ impl Humans {
         scene: &mut Scene,
     ) {
         view.warm.map_figures(&self.sim.types, &world.root);
+        if !Arc::ptr_eq(&view.own, &self.sim.own_figures) {
+            view.own = self.sim.own_figures.clone();
+        }
         self.replay_bodies(view, Some(world), renderer, scene);
     }
 
@@ -385,7 +391,7 @@ impl Humans {
                 } => {
                     // (drawn as an avatar of the same kind when the player wants them)
                     let picked = if view.avatars {
-                        avatars::pool().and_then(|p| p.pick(id, &ty))
+                        avatars::pool().and_then(|p| p.pick(id, &ty, &view.own))
                     } else {
                         None
                     };
@@ -896,7 +902,7 @@ impl PeopleView {
             if self.people.get(&id).is_none_or(|st| st.avatar_checked) {
                 continue;
             }
-            let a = pool.pick(id, &ty);
+            let a = pool.pick(id, &ty, &self.own);
             if let Some(a) = &a {
                 if !self
                     .gpu_materials

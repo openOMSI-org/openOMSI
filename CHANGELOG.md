@@ -21,6 +21,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   arms hang for a moment before they are crossed, and the feet stay on the floor while somebody
   sits down. Running looks like running. With *High quality* character models all of this shows
   as well: the recorded clips covered it. *Original OMSI* is not changed.
+- **A map's own people stay in the picture**: with *High quality* character models, a map that brings figures
+  of its own (its `humans.txt` names more than the ones that come with OMSI 2) shows them among the high quality
+  ones, half of the people at most. The figures of OMSI 2 itself are still replaced, on every map.
 - **Arms that know what they hold** (*Natural*): who looks at a phone has one in the hand now, and some
   talk into it, also walking. New are a hand at the chin, a hand through the hair and the hands on a
   backpack's straps; a backpack on the lap is held. Whoever has a bag, a cane or an umbrella in one hand no

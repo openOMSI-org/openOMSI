@@ -10,6 +10,7 @@ use glam::Vec3;
 use omsi_sim::human::avatar::AvatarInfo;
 use omsi_sim::human::clips::{Kind, Mix, Motion};
 use omsi_sim::human::{HumanType, Manner};
+use omsi_sim::people::own_figures::OwnFigures;
 use parking_lot::Mutex;
 use std::sync::{Arc, OnceLock};
 
@@ -207,10 +208,15 @@ pub(super) fn pool() -> Option<Arc<Pool>> {
 
 impl Pool {
     /// The avatar person `id` (of the content's type `ty`) is drawn with: one of the same
-    /// kind, the same for the same person.
-    pub(super) fn pick(&self, id: u32, ty: &HumanType) -> Option<Arc<HumanType>> {
+    /// kind, the same for the same person; none for those who stay as the map has them.
+    pub(super) fn pick(
+        &self,
+        id: u32,
+        ty: &Arc<HumanType>,
+        own: &OwnFigures,
+    ) -> Option<Arc<HumanType>> {
         // (a player's character is one already)
-        if ty.biped.is_some() {
+        if ty.biped.is_some() || own.keeps(id, ty) {
             return None;
         }
         let Manner { female, child } = ty.manner();

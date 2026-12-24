@@ -63,6 +63,7 @@ pub mod request_stops;
 pub mod cabin;
 #[rustfmt::skip]
 pub mod pednet;
+pub mod own_figures;
 #[rustfmt::skip]
 pub mod spawn;
 #[rustfmt::skip]

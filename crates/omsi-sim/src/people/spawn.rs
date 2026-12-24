@@ -249,6 +249,7 @@ impl PeopleSim {
             tick_stages: Vec::new(),
             bus_motion: HashMap::new(),
             map_humans_done: false,
+            own_figures: Default::default(),
             tiles_seen: 0,
             mirror: false,
             lan_centers: Vec::new(),
@@ -915,6 +916,11 @@ impl PeopleSim {
             list.len(),
             path.display()
         );
+        let own = super::own_figures::OwnFigures::of(&picked);
+        if !own.is_empty() {
+            log::info!("humans: {} figures of the map's own", own.len());
+        }
+        self.own_figures = Arc::new(own);
         self.pool_types = picked.len();
         self.types = picked;
         self.types.extend(figures);
@@ -1356,7 +1362,7 @@ paths.cfg
 
 /// A human file's path below `Humans/`, lower case with forward slashes: how a map's
 /// lists (`humans.txt`, `drivers.txt`) and the installed people are matched.
-fn human_key(p: &str) -> String {
+pub(super) fn human_key(p: &str) -> String {
     let p = p.replace('\\', "/").to_ascii_lowercase();
     match p.rfind("humans/") {
         Some(k) => p[k + 7..].to_string(),

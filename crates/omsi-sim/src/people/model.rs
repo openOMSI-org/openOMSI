@@ -576,6 +576,8 @@ pub struct PeopleSim {
     pub bus_motion: HashMap<BusId, (f64, f64, DVec2)>,
     /// `types` has been cut down to the map's `humans.txt`.
     pub map_humans_done: bool,
+    /// Those of them the map brings with it, and who keeps them among the avatars.
+    pub own_figures: Arc<super::own_figures::OwnFigures>,
     /// `World::tiles_generation` the stops were last checked against.
     pub tiles_seen: u64,
     /// LAN play: this game draws the host's people instead of its own (`lan_world`).
