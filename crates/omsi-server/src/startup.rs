@@ -85,6 +85,7 @@ pub fn prepare(
     if cfg.ai_drive_through_parked {
         log::info!("server: AI drives through blocked parked vehicles (server.cfg)");
     }
+    omsi_lan::logmask::keep_whole(cfg.log_addresses);
     if cfg.log_addresses {
         log::info!("server: log_addresses = 1: player internet addresses are logged whole");
     }

@@ -15,7 +15,8 @@ impl log::Log for ConsoleLogger {
     }
     fn log(&self, record: &log::Record<'_>) {
         if self.enabled(record.metadata()) {
-            eprintln!("[{}] {}", record.level(), record.args());
+            // (the players' internet addresses cut to their network, as in the game's log)
+            omsi_lan::logmask::with_record(record, |r| eprintln!("[{}] {}", r.level(), r.args()));
         }
     }
     fn flush(&self) {}
@@ -26,7 +27,7 @@ fn main() -> Result<()> {
     let _ = log::set_logger(&LOGGER);
     log::set_max_level(log::LevelFilter::Info);
     let mut args = std::env::args().skip(1);
-    let build = option_env!("OPENOMSI_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"));
+    let build = omsi_server::VERSION;
     if let Some(flag) = args.next() {
         if flag == "--version" && args.next().is_none() {
             println!("{build}");
@@ -117,7 +118,7 @@ fn main() -> Result<()> {
         &root,
         None,
         omsi_server::population::MAX_EXPERIMENTAL_TRAFFIC,
-        env!("CARGO_PKG_VERSION"),
+        omsi_server::VERSION,
         &|root, map| omsi_map::airports::nearest_airport(&root.to_string_lossy(), map),
     )?;
     if simulation {

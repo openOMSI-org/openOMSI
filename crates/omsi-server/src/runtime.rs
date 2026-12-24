@@ -931,7 +931,7 @@ fn announce_native_host(
         }
     );
     net.ready();
-    admin::start_public_list(cfg, env!("CARGO_PKG_VERSION"));
+    admin::start_public_list(cfg, crate::VERSION);
     if cfg.public_server {
         log::warn!(
             "EXPERIMENTAL public server listed: enable a firewall, configure moderation, and only share redistributable mods"
@@ -1014,7 +1014,7 @@ fn run(
     let mods_server = omsi_lan::mods::serve(listener, host_key, &mods_source)
         .context("starting authenticated local-only LAN manifest service")?;
     // Do not open the gateway or allow players during CPU map initialization.
-    let info = admin::info_of(cfg, env!("CARGO_PKG_VERSION"));
+    let info = admin::info_of(cfg, crate::VERSION);
     omsi_lan::gateway::open_public_gateway(net.session(), info, cfg.web_port, cfg.tunnel);
     announce_native_host(&mut net, cfg, &collisions, simulated);
     let mut meter = TickMeter::new(60.0);

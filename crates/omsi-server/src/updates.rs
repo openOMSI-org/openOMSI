@@ -19,7 +19,7 @@ static BUSY: AtomicBool = AtomicBool::new(false);
 static STATUS: OnceLock<Mutex<String>> = OnceLock::new();
 
 fn current() -> &'static str {
-    option_env!("OPENOMSI_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"))
+    crate::VERSION
 }
 
 fn status_slot() -> &'static Mutex<String> {

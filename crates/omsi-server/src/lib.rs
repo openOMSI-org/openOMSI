@@ -5,6 +5,12 @@
 //! its host services for compatibility; the standalone headless executable is a
 //! separate target and does not pull the graphical application into this crate.
 
+/// The release this server is of, as its status page, its panel and the public list say it.
+pub const VERSION: &str = match option_env!("OPENOMSI_VERSION") {
+    Some(v) => v,
+    None => env!("CARGO_PKG_VERSION"),
+};
+
 pub mod admin;
 pub mod ai_sync;
 mod chrono;
