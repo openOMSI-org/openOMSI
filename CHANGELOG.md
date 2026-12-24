@@ -347,6 +347,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   ([#5076](https://github.com/openOMSI-org/openOMSI/issues/5076)).
 - **The launcher has the *Driver's body in the cab view* switch**, beside the one for the hands
   ([#4922](https://github.com/openOMSI-org/openOMSI/issues/4922)).
+- **Old maps' timetables keep all their stops**: the stops of OMSI 1's trip files have two lines
+  instead of eight, and each one swallowed the next ones and the trip's time profiles
+  ([#1595](https://github.com/openOMSI-org/openOMSI/issues/1595)).
 - **The OMSI 2 folder chosen in setup.exe counts when its path has accents or Cyrillic letters**;
   a folder noted by an older installer is read too.
 - **Updates**: releases from 0.3.60 on are checked against their signed list also when going back.
