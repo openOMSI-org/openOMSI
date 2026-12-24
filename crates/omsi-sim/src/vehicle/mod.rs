@@ -47,6 +47,7 @@ mod load;
 mod looks;
 mod panto;
 mod part_hits;
+mod part_place;
 mod pose;
 mod program_ids;
 mod props;
