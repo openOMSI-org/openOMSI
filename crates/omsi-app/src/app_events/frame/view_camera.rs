@@ -291,9 +291,10 @@ impl App {
         if let (Some(d), Some(w), true) = (self.cam.cinema.as_mut(), self.world.as_ref(), outside) {
             return d.frame(dt, p, w);
         }
-        if outside && self.settings.camera_collision {
+        if outside {
             if let Some(w) = self.world.as_ref() {
-                cam = p.camera_clipped(cam, w, self.cam.orbit, dt);
+                let objects = self.settings.camera_collision;
+                cam = p.camera_clipped(cam, w, self.cam.orbit, dt, objects);
             }
         } else {
             p.arm.reset();

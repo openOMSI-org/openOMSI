@@ -918,3 +918,38 @@ fn a_crossing_far_over_the_ground_is_draped_by_its_height_field() {
     assert!(matches!(flat.crossing_meshes.get(), Some(None)));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn the_ground_stops_the_outside_camera_without_object_collisions() {
+    let fixture = Fixture::new();
+    fixture.write("global.cfg", "[name]\nFlat\n[map]\n0\n0\ntile_0_0.map\n");
+    let world = World::open(&fixture.0, &fixture.0.join("global.cfg"), 20261001).unwrap();
+    world.data.update(|d| {
+        std::sync::Arc::make_mut(&mut d.ground)
+            .terrains
+            .insert((0, 0), std::sync::Arc::new(omsi_map::Terrain::flat()))
+    });
+    let pivot = glam::DVec3::new(100.0, 100.0, 1.5);
+    let back = glam::DVec3::new(0.0, -1.0, -0.3).normalize();
+    let right = glam::DVec3::X;
+    let skim = crate::camera_arm::over_ground(&world, pivot, back, 18.0);
+    let level = glam::DVec3::new(0.0, -1.0, 0.3).normalize();
+    assert_eq!(
+        crate::camera_arm::over_ground(&world, pivot, level, 18.0),
+        level
+    );
+    for (back, objects) in [(back, false), (back, true), (skim, false), (skim, true)] {
+        let free = crate::camera_arm::free_length(
+            &world,
+            pivot,
+            back,
+            right,
+            back.cross(right),
+            18.0,
+            objects,
+        );
+        let eye = pivot + back * free;
+        assert!(eye.z > 0.5, "objects {objects}: {eye}");
+        assert_eq!(free > 17.99, back == skim, "objects {objects}: {free}");
+    }
+}

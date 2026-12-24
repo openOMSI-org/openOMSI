@@ -34,6 +34,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Cinematic camera**: `Ctrl+F3` films your bus like a TV crew: static cameras beside the road ahead
   that pan as the bus passes, low chase shots, and a slow orbit while it stands at a stop, with a
   cut every few seconds. The cameras keep out of buildings and the ground.
+- **The outside view (F3) stays above the ground**, also with *Camera collisions* switched off. Turned
+  too low, the camera skims the road and keeps its distance instead of moving into the bus.
 - **The police come to an accident**: *Call the police* now sends a police car. It sets off out of
   sight, the traffic makes way for it, and it stops short of the scene with its hazard lights on.
   The vehicles you hit stay where they are until it is done (about 45 seconds), then everybody

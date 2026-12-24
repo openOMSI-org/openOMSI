@@ -212,7 +212,7 @@ fn player_view(args: &Args, settings: &settings::Settings, p: &mut Player, base:
     );
     let cam = p.camera_look(&args.view, base, look, offscreen_orbit());
     if args.view == "outside" {
-        p.camera_clipped(cam, world, offscreen_orbit(), 0.0)
+        p.camera_clipped(cam, world, offscreen_orbit(), 0.0, settings.camera_collision)
     } else {
         cam
     }
