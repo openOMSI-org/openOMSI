@@ -8,6 +8,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **40 tips on the loading screen instead of 9**, in every language: the keys, the passengers, the
+  services, the cameras, on foot, the voice chat and the folders the game writes.
 - **Natural passenger animations are less stiff** (*Passenger animations → Natural*): riders go
   with the bus when it brakes, sets off and bends; people sit in ways of their own - hands on
   the thighs or in the lap, arms crossed, looking at a phone, the feet drawn back - and change
