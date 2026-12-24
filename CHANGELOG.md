@@ -25,6 +25,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the kilometres of the week and the experience. On iOS 26 you can challenge your friends to the
   most stops on time. *Profile → Game Center* shows them all; the runs you have already driven on
   the device count.
+- **More frames on slower processors**: signals, sounds and other scenery whose script would only
+  repeat its last answer no longer run it every frame, and AI cars find their way with less work.
+  In busy Berlin-Spandau in Vanilla that gives 3 to 7 % more frames.
 - **Rain, snow and fog cost fewer frames in Enhanced**: the light of the headlights in the air is
   worked out only where the beams are. In the rain at 1440p a Radeon RX 7900 XT draws about 10 %
   more frames at noon, 15 % more in the morning and 12 % more at night.
@@ -209,10 +212,18 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **Mac App Store: a drive starts.** The game was closed by macOS the moment the launcher started
   it. iPhone, iPad and the Mac download were not affected.
+- **The police come when you call them on more buses and maps**: on buses whose scripts have no
+  hazard switch of the stock name (the Citaro C2 among them) the call was refused with the hazard
+  lights on, and on maps whose streets are laid as invisible lanes (St-Servan) no police car was
+  ever sent. When none can get there, you are now told that the accident is cleared.
 - **The navigator and the information bar show a stop request on more buses**: on buses whose
   scripts keep it under a name of their own (the Citaro C2 among them) the sign never came up.
+- **Shattered side windows**: the white haze over the cracks is much lighter, and a pane's inner and
+  outer faces fall out together. Often one of them stayed behind as a white sheet.
 - **The MileZero volume slider in the game answers where it is drawn**, also with the interface moved to a
   part of the window.
+- **Passengers keep quiet at red lights**: somebody at the door for the next stop complained about the
+  shut doors wherever the bus stood. They now do so only at a stop.
 - **A crash no longer whitens the windscreen or bends the dashboard**: on buses whose windows are all
   one mesh (the MAN EN92 among them) the windscreen was taken for a side window: it went milky over
   the driver's view and fell out a second later. It now cracks where it was struck and stays. The
@@ -330,6 +341,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   second and two and a half seconds after that, and at once when it returns: centring off, its
   steering force and shaking started again. A steering force stopped because the wheel had to be
   taken again after a failed read is started again as well.
+- **The indicator button works at the first press after a turn on the Citaro C2 and the
+  Urbino II**: when the bus had cancelled the indicator itself, the button that switches it on and
+  off had to be pressed twice. The game now reads the lever of these buses' scripts.
 
 ## 0.3.60
 

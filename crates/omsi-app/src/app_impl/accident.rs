@@ -5,7 +5,7 @@
 use crate::traffic::Traffic;
 use omsi_net::traffic_table::TrafficId;
 use omsi_net::{LanSession, Role};
-use omsi_sim::ai_traffic::accident::{AccidentMsg, police_may_be_called};
+use omsi_sim::ai_traffic::accident::{AccidentMsg, hazard_switch, police_may_be_called};
 
 impl crate::App {
     /// Once a frame: the hazard lights, the accidents to tell of (the personnel file's third
@@ -43,7 +43,7 @@ impl crate::App {
             return;
         };
         let watch = &self.menus.game_panels.hazard_watch;
-        let switch = p.vehicle.var("lights_sw_warnblinker");
+        let switch = hazard_switch(|n| p.vehicle.var(n));
         let msg = if !t.accident_open() {
             "No accident to report"
         } else if !police_may_be_called(switch, p.vehicle.physics.velocity_kmh(), watch) {
