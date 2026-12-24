@@ -8,7 +8,7 @@
 #   scripts/build-apple.sh sim [device]            build for the iOS Simulator, install, start
 #   scripts/build-apple.sh mac                     dist/apple/openOMSI.app (signed when a team is set)
 #   scripts/build-apple.sh ipa                     dist/apple/openOMSI.ipa (an App Store build)
-#   scripts/build-apple.sh mac-store               dist/apple/openOMSI.pkg (the Mac App Store)
+#   scripts/build-apple.sh mac-store               dist/apple/store/openOMSI.pkg (the Mac App Store, Apple silicon)
 #   scripts/build-apple.sh shots <out> WxH [pages] the Swift launcher's pages as PNG files
 #
 # Signing: OPENOMSI_TEAM_ID (the Apple Developer team), and for the App Store / notarising
@@ -230,11 +230,13 @@ EOF
 mac_store() {
     [ -n "$team" ] || { echo "A Mac App Store build needs OPENOMSI_TEAM_ID" >&2; exit 1; }
     export OPENOMSI_STORE=1
+    # Apple silicon only: the store no longer asks for Intel from macOS 13 on
+    OPENOMSI_MAC_ARCHS=arm64
     rust macos
     project
     mkdir -p "$dist"
     archive "${OPENOMSI_MAC_STORE_PROFILE:+Apple Distribution}" "${OPENOMSI_MAC_STORE_PROFILE:-}" \
-        -scheme openOMSI-macOS -configuration Release -archivePath "$dist/openOMSI-macOS-store.xcarchive" OPENOMSI_SKIP_RUST=1 OPENOMSI_STORE=1 \
+        -scheme openOMSI-macOS -configuration Release -archivePath "$dist/openOMSI-macOS-store.xcarchive" OPENOMSI_SKIP_RUST=1 OPENOMSI_STORE=1 ARCHS=arm64 \
         CODE_SIGN_ENTITLEMENTS=macOS/openOMSI-AppStore.entitlements
     cat > "$dist/export-mac-store.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
