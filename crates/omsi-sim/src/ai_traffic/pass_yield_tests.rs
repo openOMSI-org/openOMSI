@@ -24,10 +24,27 @@ fn boxes_touch(c: &AiCar, bus: &PlayerBox) -> bool {
     ))
 }
 
+/// One step with the bus as this game's player's, or as a LAN player's with no player here.
+fn tick_with(t: &mut TrafficSim, bus: PlayerBox, remote: bool) {
+    if remote {
+        t.others = vec![(1, bus)];
+    }
+    t.tick(DT, (!remote).then_some(bus));
+}
+
 /// The player's bus drives off while a car is going round it: wherever the car is beside the
 /// bus, it does not move back into it, and one still beside it lets it go and follows it.
 #[test]
 fn a_car_going_round_the_players_bus_lets_it_drive_off() {
+    lets_the_bus_drive_off(false);
+}
+
+#[test]
+fn a_car_going_round_a_lan_players_bus_lets_it_drive_off() {
+    lets_the_bus_drive_off(true);
+}
+
+fn lets_the_bus_drive_off(remote: bool) {
     let f = Fixture::new();
     // where the car's front is when the bus drives off (m past the bus's rear)
     for level in [-3.0, 0.5, 4.0, 8.0, 11.0, 14.0] {
@@ -38,7 +55,7 @@ fn a_car_going_round_the_players_bus_lets_it_drive_off() {
             let mut bus: PlayerBox = (DVec3::new(bay, 106.0, 0.0), 0.0, 6.0, 1.25, 0.0);
             let (mut off, mut back) = (false, false);
             for _ in 0..(70.0 / DT) as usize {
-                t.tick(DT, Some(bus));
+                tick_with(&mut t, bus, remote);
                 let Some(c) = car(&t, me) else { break };
                 assert!(
                     !boxes_touch(c, &bus),
@@ -78,13 +95,22 @@ fn a_car_going_round_the_players_bus_lets_it_drive_off() {
 /// standing on the other half of the road.
 #[test]
 fn a_car_beside_the_players_bus_goes_on_when_the_bus_stops_again() {
+    goes_on_when_the_bus_stops_again(false);
+}
+
+#[test]
+fn a_car_beside_a_lan_players_bus_goes_on_when_the_bus_stops_again() {
+    goes_on_when_the_bus_stops_again(true);
+}
+
+fn goes_on_when_the_bus_stops_again(remote: bool) {
     let f = Fixture::new();
     let mut t = traffic(&f, two_way(3.5, None));
     let me = add_car(&mut t, &f, 0, 40.0, 0xa0a, Some(6.0));
     let mut bus: PlayerBox = (DVec3::new(0.0, 106.0, 0.0), 0.0, 6.0, 1.25, 0.0);
     let mut waited = false;
     for _ in 0..(90.0 / DT) as usize {
-        t.tick(DT, Some(bus));
+        tick_with(&mut t, bus, remote);
         let c = car(&t, me).expect("on the road");
         assert!(!boxes_touch(c, &bus), "it drove into the bus");
         waited |= c.passing.is_some_and(|p| p.waits);
