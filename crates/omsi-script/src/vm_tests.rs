@@ -564,3 +564,59 @@ fn momentary_mouse_flag_needs_frame_before_drag_clear() {
     );
     assert_eq!(st.get(taste), 0.0);
 }
+
+/// The time of day and the day of the month.
+struct Calendar(f32, f32);
+
+impl Host for Calendar {
+    fn sys_var(&mut self, v: SysVar) -> f32 {
+        match v {
+            SysVar::Time => self.0,
+            _ => self.1,
+        }
+    }
+    fn callback(&mut self, _: &str, _: NameId, _: &mut Stacks, _: &mut State) {}
+    fn sound_trigger(&mut self, _: &str, _: NameId) {}
+}
+
+#[test]
+fn a_run_that_would_change_nothing_is_left_out_and_no_other() {
+    let p = prog(
+        "{frame}\n(M.L.m)\n{end}\n{macro:m}\n(L.S.Day) s0 l0 l0 + 6 =\n\
+         (L.S.Time) (L.L.a) >= && (L.S.Time) 500 <= &&\n\
+         {if}\n(L.L.b) (S.L.result)\n{else}\n-1 (S.L.result)\n{endif}\n{end}\n",
+    );
+    assert!(p.errors.is_empty(), "{:?}", p.errors);
+    let id = |n: &str| p.var(n).unwrap();
+    let (mut vm, mut every) = (Vm::new(), Vm::new());
+    let (mut st, mut want) = (State::new(&p), State::new(&p));
+    let mut still = crate::still::Still::default();
+    let mut host = Calendar(0.0, 3.0);
+    let mut left_out = 0;
+    for k in 0..6000 {
+        host.0 = k as f32 * 0.25 % 700.0;
+        host.1 = if k < 4000 { 3.0 } else { 4.0 };
+        for s in [&mut st, &mut want] {
+            s.set(id("a"), if k < 1000 { 100.0 } else { 200.0 });
+            s.set(id("b"), (k / 900) as f32);
+        }
+        every.run_frame(&p, &mut want, &mut host);
+        // (a run starts by clearing the registers)
+        vm.stacks.reg[9] = 1.0;
+        still.run_frame(&mut vm, &p, &mut st, &mut host);
+        left_out += vm.stacks.reg[9] as u32;
+        assert_eq!(st.vars, want.vars, "run {k}");
+    }
+    assert!(left_out > 5900, "{left_out}");
+    for changing in [
+        "2 random (S.L.a)",
+        "(L.S.Timegap) (S.L.a)",
+        "(L.S.Time) (S.L.a)",
+        "(L.S.Time) (L.L.a) < 3 (S.L.a)",
+        "(T.L.a)",
+    ] {
+        let p = prog(&format!("{{frame}}\n{changing}\n{{end}}\n"));
+        assert!(p.still_reads().is_none(), "{changing}");
+    }
+    assert!(p.still_reads().is_some());
+}
