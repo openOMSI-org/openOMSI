@@ -28,6 +28,8 @@ mod emergency_tests;
 pub mod fixed_step;
 pub mod foot_grid;
 #[cfg(test)]
+mod follow_tests;
+#[cfg(test)]
 mod give_way_tests;
 pub mod horn;
 pub mod horn_room;
