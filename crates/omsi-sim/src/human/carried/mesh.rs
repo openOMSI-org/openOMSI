@@ -44,7 +44,7 @@ impl Shape {
     }
 
     /// A box of half sizes `half` about `c`, turned by `rot`.
-    fn cuboid(&mut self, slot: usize, c: Vec3, half: Vec3, rot: Quat) {
+    pub(super) fn cuboid(&mut self, slot: usize, c: Vec3, half: Vec3, rot: Quat) {
         for axis in 0..3 {
             for sign in [-1.0f32, 1.0] {
                 let mut n = Vec3::ZERO;

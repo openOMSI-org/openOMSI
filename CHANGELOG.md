@@ -21,6 +21,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   arms hang for a moment before they are crossed, and the feet stay on the floor while somebody
   sits down. Running looks like running. With *High quality* character models all of this shows
   as well: the recorded clips covered it. *Original OMSI* is not changed.
+- **Arms that know what they hold** (*Natural*): who looks at a phone has one in the hand now, and some
+  talk into it, also walking. New are a hand at the chin, a hand through the hair and the hands on a
+  backpack's straps; a backpack on the lap is held. Whoever has a bag, a cane or an umbrella in one hand no
+  longer crosses the arms through it. Standing riders hold on to the back of the seat beside them, if there
+  is one in reach.
 - **People put up umbrellas in the rain**: about half the grown-ups with a hand free have one, most of
   them dark and some in colours. They raise it and open it, fold it under a roof, in a shelter and at the
   door of a bus, and carry it closed in the hand or between the knees. They come with the things passengers

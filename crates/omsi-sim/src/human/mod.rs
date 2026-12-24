@@ -32,6 +32,7 @@ mod support;
 #[cfg(test)]
 mod contact_tests;
 
+mod arms;
 pub mod avatar;
 mod bones;
 pub mod carried;
@@ -42,6 +43,7 @@ mod gesture;
 mod hail_look;
 mod hail_motion;
 pub mod hold;
+pub use arms::{Pack, rail_for};
 pub use clothing::ClothingConditions;
 pub use gesture::accessory_hail_arm;
 pub use hail_look::{FullBusHail, HailLook, hail_look_target, visual_hail_action};
@@ -171,6 +173,15 @@ pub struct PoseInput<'a> {
     pub grip_lean: f32,
     /// Steadied against the bus's sway, standing in it (0 … 1).
     pub hold: f32,
+    /// Something to hold on to while standing in a bus: the hand for it (0 left, 1 right)
+    /// and where its wrist goes (see `rail_for`).
+    pub rail: Option<(usize, Vec3)>,
+    /// The hands that have something in them (left, right): only what fits is done with
+    /// the arms.
+    pub busy: [bool; 2],
+    pub pack: Pack,
+    /// May look at a phone or talk into it walking (not a player's figure).
+    pub phone_walking: bool,
     /// Acceleration of the floor under the person (a moving bus), model frame, m/s².
     pub sway: Vec2,
     /// On one knee, or walking bent low (a player's figure).
@@ -198,6 +209,10 @@ impl Default for PoseInput<'_> {
             grip_frames: None,
             grip_lean: 0.0,
             hold: 0.0,
+            rail: None,
+            busy: [false; 2],
+            pack: Pack::None,
+            phone_walking: false,
             sway: Vec2::ZERO,
             crouch: false,
             air: 0.0,
@@ -336,6 +351,7 @@ pub struct Pose {
     /// hang yet: whoever stops, gets up or turns up lets them hang a moment first.
     arms_rest: f32,
     arms_wait: f32,
+    arms: arms::Arms,
     /// The first step of a walk under way (1), fading over the next: it is a quicker one.
     set_off: f32,
     idle_t: f32,
@@ -381,6 +397,14 @@ pub enum Idle {
     Phone,
     /// A look at the watch on the left wrist: for a moment only.
     Watch,
+    /// Talking on the phone, held to the right ear.
+    Call,
+    /// The right hand at the chin, its elbow on the other arm.
+    Chin,
+    /// The right hand through the hair: for a moment only.
+    Hair,
+    /// The hands on a backpack's straps.
+    Straps,
 }
 
 /// Ways of sitting, changed like the ways of standing.
@@ -396,6 +420,10 @@ enum Seated {
     Crossed,
     /// Looking at a phone held in the right hand, the other on the thigh.
     Phone,
+    /// Talking on it.
+    Call,
+    /// The hands on the backpack that stands on the lap.
+    Pack,
 }
 
 /// Bone transforms and the joint positions they put the limbs at (model frame).

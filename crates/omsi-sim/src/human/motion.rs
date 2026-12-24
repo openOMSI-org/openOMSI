@@ -66,6 +66,7 @@ impl Pose {
             idle_mix: 1.0,
             arms_rest: 1.0,
             arms_wait: 0.0,
+            arms: Default::default(),
             set_off: 0.0,
             idle_t: 0.0,
             seated_from: Seated::Thighs,
@@ -102,7 +103,7 @@ impl Pose {
         p
     }
 
-    fn rand(&mut self) -> f32 {
+    pub(super) fn rand(&mut self) -> f32 {
         let mut x = self.rng;
         x ^= x << 13;
         x ^= x >> 17;
@@ -180,6 +181,7 @@ impl Pose {
             && (self.sit == 0.0 || self.sit == 1.0)
             && (self.reach == 0.0 || self.reach == 1.0)
             && (self.hold == 0.0 || self.hold == 1.0)
+            && self.settled_arms()
     }
 
     /// Quick steps taken so far to catch up with a foot left behind.
@@ -616,61 +618,7 @@ impl Pose {
             self.lean += self.lean_v * h;
         }
 
-        // the way of standing: kept a while, then another, changed over a second (only while
-        // standing: walking, the arms swing)
-        // (longer where the hands go round the body)
-        let round = (self.idle_from == Idle::Behind) != (self.idle_to == Idle::Behind);
-        self.idle_mix = approach(self.idle_mix, 1.0, dt / if round { 1.7 } else { 1.1 });
-        if self.walk < 0.2 && self.sit <= 0.0 {
-            self.idle_t -= dt;
-            if self.idle_t <= 0.0 && self.idle_mix >= 1.0 {
-                self.idle_t = (12.0 + self.rand() * 28.0) * self.manner.patience();
-                let next = self.manner.idle(self.rand());
-                if next == Idle::Watch {
-                    self.idle_t = 2.6;
-                }
-                if next != self.idle_to {
-                    self.idle_from = self.idle_to;
-                    self.idle_to = next;
-                    self.idle_mix = 0.0;
-                }
-            }
-        }
-        // (the arms swing out of a walk and hang before they do anything else, and go down
-        // before somebody sits: crossed within a blink of the last step, it was a robot's)
-        if self.walk < 0.12
-            && self.sit <= 0.0
-            && input.activity != Activity::Sit
-            && self.low.upright()
-        {
-            self.arms_wait -= dt;
-            if self.arms_wait <= 0.0 {
-                self.arms_rest = approach(self.arms_rest, 1.0, dt / 1.1);
-            }
-        } else {
-            self.arms_wait = 0.6 + 0.9 * (1.0 + self.style[1]);
-            self.arms_rest = approach(self.arms_rest, 0.0, dt / 0.4);
-        }
-        // the way of sitting, the same way, a little slower
-        self.seated_mix = approach(self.seated_mix, 1.0, dt / 1.5);
-        if self.sit >= 1.0 {
-            self.seated_t -= dt;
-            if self.seated_t <= 0.0 && self.seated_mix >= 1.0 {
-                self.seated_t = (15.0 + self.rand() * 40.0) * self.manner.patience();
-                if self.legs_mix >= 1.0 {
-                    self.legs_from = self.legs_to;
-                    self.legs_to = self.draw_legs();
-                    self.legs_mix = 0.0;
-                }
-                let next = self.manner.seated(self.rand());
-                if next != self.seated_to {
-                    self.seated_from = self.seated_to;
-                    self.seated_to = next;
-                    self.seated_mix = 0.0;
-                }
-            }
-        }
-        self.legs_mix = approach(self.legs_mix, 1.0, dt / 1.1);
+        self.arm_ways(input, dt);
         self.life = (self.life + dt) % 3600.0;
         // breathing, weight shifts, fidgeting, glances
         self.breath = (self.breath + dt * TAU / (3.6 + 0.6 * self.style[0])) % (TAU * 64.0);
@@ -738,6 +686,8 @@ impl Pose {
                 Vec2::new(-14.0, -34.0)
             }
             None if self.walk > 0.3 => Vec2::new(self.glance.x.clamp(-25.0, 25.0), self.glance.y),
+            // (talking on the phone, the head keeps to it)
+            None if self.phone()[1] > 0.5 => Vec2::new(self.glance.x * 0.3 - 6.0, self.glance.y),
             None => self.glance,
         };
         glide(&mut self.head.x, &mut self.head_v.x, look_to.x, 8.0, dt);
@@ -749,12 +699,12 @@ impl Pose {
         if self.sit > 0.5 {
             self.seated_to == Seated::Phone && self.grip <= 0.0
         } else {
-            self.idle_to == Idle::Phone && self.walk < 0.2 && self.sit <= 0.0
+            self.idle_to == Idle::Phone && self.arms_rest > 0.5 && self.sit <= 0.0
         }
     }
 
     /// Another way of putting the legs, sitting.
-    fn draw_legs(&mut self) -> Legs {
+    pub(super) fn draw_legs(&mut self) -> Legs {
         let (r, a, b) = (self.rand(), self.rand(), self.rand());
         self.manner.legs(r, a, b)
     }

@@ -4,8 +4,9 @@
 use super::*;
 use glam::{Affine3A, Vec3};
 use omsi_sim::human::carried::{CHAIR_HIPS, footrest};
-use omsi_sim::human::{Activity, Pose, PoseInput, SLOTS};
+use omsi_sim::human::{Activity, Pose, PoseInput, SLOTS, carried, rail_for};
 use omsi_sim::people::belongings::WHEELCHAIR_SEAT;
+use omsi_sim::people::cabin::BusNow;
 use omsi_sim::people::{BusId, PoseFacts};
 
 mod floor;
@@ -132,8 +133,19 @@ pub(super) fn bones(
         };
         mid + (r.pelvis - (r.hip[0] + r.hip[1]) * 0.5) - Vec3::Z * floor_lift
     });
+    let (busy, pack) = carried::hands(p, st.worn.umbrella.held.in_hand(p));
+    let rail = match (bus, p.place) {
+        (Some(b), Place::Bus(_, at)) if hold > 0.0 => {
+            rail_for(&ty.rig, busy, seat_backs(b, at, heading))
+        }
+        _ => None,
+    };
     let input = PoseInput {
         activity,
+        rail,
+        busy,
+        pack,
+        phone_walking: !p.puppet,
         // The simulation's renderer still places a seated person at hip - model height.
         // The IK foot floor is hip - physical seat height, which can be higher.
         origin: origin + glam::DVec3::Z * floor_lift as f64,
@@ -172,7 +184,30 @@ pub(super) fn bones(
     }
     // OMSI_TRACE_PAX records the deformed ankles rather than the untouched spawn markers.
     st.ankles = posed.ankle;
+    st.worn.phone.at = carried::phone::place(ty, pose, &posed.bones);
     posed.bones
+}
+
+/// Where somebody standing at `at` in the bus, facing `heading`, can hold on to the backs of
+/// the seats around them (their frame): the wrist over the two upper corners of each.
+fn seat_backs(bus: &BusNow, at: Vec3, heading: f64) -> impl Iterator<Item = Vec3> + '_ {
+    let turn = |deg: f32| {
+        let (s, c) = deg.to_radians().sin_cos();
+        (Vec3::new(s, c, 0.0), Vec3::new(c, -s, 0.0))
+    };
+    let (fwd, right) = turn(heading as f32);
+    let seats = bus.cabin.seats.iter().filter(|s| s.seated);
+    seats
+        .filter(move |s| (s.pos - at).truncate().length_squared() < 1.2 * 1.2)
+        .filter(move |s| (0.2..0.9).contains(&(s.pos.z - at.z)))
+        .flat_map(move |s| {
+            let (ahead, side) = turn(s.rot);
+            [-1.0, 1.0].map(move |k| {
+                // (the backrest a hand's breadth behind the hips, its top half a metre up)
+                let v = s.pos - ahead * 0.2 + side * (0.19 * k) + Vec3::Z * 0.52 - at;
+                Vec3::new(v.dot(right), v.dot(fwd), v.z)
+            })
+        })
 }
 
 #[cfg(test)]

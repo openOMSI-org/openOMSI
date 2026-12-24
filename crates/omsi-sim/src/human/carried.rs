@@ -3,7 +3,7 @@
 //! The body is bent to what it holds (`hold`) whichever animation poses it, and every piece
 //! is placed from the bones of the pose. `mesh` makes a piece when no model of it is found.
 
-use super::{Activity, HumanType, SLOTS, hold};
+use super::{Activity, HumanType, Pack, SLOTS, hold};
 use crate::people::belongings::WHEELCHAIR_SEAT;
 use crate::people::{Carry, Place};
 use crate::view_events::PersonFrame;
@@ -16,6 +16,7 @@ mod carried_tests;
 pub(super) mod chair;
 pub mod mesh;
 pub mod model;
+pub mod phone;
 pub mod umbrella;
 pub mod wheels;
 
@@ -417,6 +418,28 @@ pub fn pose(
             worn.show[k] = true;
         }
     }
+}
+
+/// The hands (left, right) that have a bag, a cane or the umbrella (in the hand `umbrella`)
+/// in them, and where a backpack is: what the arms are free to do besides.
+pub fn hands(p: &PersonFrame, umbrella: Option<usize>) -> ([bool; 2], Pack) {
+    let mut busy = [false; 2];
+    let mut pack = Pack::None;
+    for (piece, side) in pieces(p.carry, p.id).into_iter().flatten() {
+        match piece {
+            Piece::Backpack if matches!(p.facts.activity, Activity::Sit) => {
+                let aboard = matches!(p.place, Place::Bus(..));
+                pack = if aboard { Pack::Lap } else { Pack::None };
+            }
+            Piece::Backpack => pack = Pack::Back,
+            Piece::Rollator | Piece::Pram | Piece::Wheelchair => busy = [true; 2],
+            _ => busy[side] = true,
+        }
+    }
+    if let Some(side) = umbrella {
+        busy[side] = true;
+    }
+    (busy, pack)
 }
 
 pub fn piece_on_floor(p: Piece) -> bool {

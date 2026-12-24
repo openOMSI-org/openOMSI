@@ -621,13 +621,24 @@ impl Pose {
         let hip_at = posed.hip[side];
         let knee_at = posed.knee[side];
         let mid = (posed.hip[0] + posed.hip[1]) * 0.5;
+        // (a phone at the ear, the elbow down and a little ahead)
+        let ear = (
+            sh_at + Vec3::new(-s * 0.055, 0.075, 0.12) * sc,
+            Vec3::new(s * 0.55, 0.35, -1.0),
+        );
         let seated = |w: Seated| match w {
             // (one hand further up the thigh than the other)
             Seated::Phone if side == 1 => (
                 Vec3::new(mid.x + 0.07 * sc, sh_at.y + 0.34 * sc, sh_at.z - 0.27 * sc),
                 Vec3::new(s, -0.5, -1.0),
             ),
-            Seated::Thighs | Seated::Phone => (
+            Seated::Call if side == 1 => ear,
+            Seated::Pack => (
+                // (over the top of the pack that stands on the lap)
+                mid + Vec3::new(s * 0.07 * sc, 0.27 * sc, 0.4 * sc),
+                pelvis_q * Vec3::new(s, -0.5, -0.5),
+            ),
+            Seated::Thighs | Seated::Phone | Seated::Call => (
                 hip_at
                     + (knee_at - hip_at) * (0.55 + 0.1 * s * self.style[0])
                     + Vec3::new(-s * 0.02, 0.0, 0.11 * sc),
@@ -660,14 +671,31 @@ impl Pose {
         let mut target = hang_wrist.lerp(lap, sit_w);
         let mut pole = hang_pole.normalize_or(-Vec3::Y).lerp(lap_pole, sit_w);
         // standing still: the person's way of standing (see `Idle`), round the turned hips
-        let still = smoothstep(0.0, 1.0, self.arms_rest)
-            * (1.0 - smoothstep(0.05, 0.4, self.walk))
-            * (1.0 - sit_w);
+        let still = self.at_rest(side) * (1.0 - sit_w);
         if still > 0.0 {
             let up = rig.shoulder[side].z - rig.hip[side].z;
             let way = |w: Idle| -> Option<(Vec3, Vec3)> {
                 let (at, pole) = match w {
                     Idle::Hang => return None,
+                    Idle::Call if side == 1 => return Some(ear),
+                    Idle::Call => return None,
+                    Idle::Chin if side == 1 => (
+                        Vec3::new(0.055 * sc, 0.17 * sc, up - 0.01 * sc),
+                        Vec3::new(s * 0.3, 0.2, -1.0),
+                    ),
+                    Idle::Chin => (
+                        Vec3::new(0.08 * sc, 0.21 * sc, up - 0.27 * sc),
+                        Vec3::new(s, -0.3, -0.4),
+                    ),
+                    Idle::Hair if side == 1 => (
+                        Vec3::new(0.15 * sc, 0.0, up + 0.27 * sc),
+                        Vec3::new(s, 0.2, 0.1),
+                    ),
+                    Idle::Hair => return None,
+                    Idle::Straps => (
+                        Vec3::new(s * 0.14 * sc, 0.13 * sc, up - 0.19 * sc),
+                        Vec3::new(s * 0.45, -0.8, -0.8),
+                    ),
                     Idle::Watch if side == 0 => (
                         Vec3::new(-0.05 * sc, 0.26 * sc, up - 0.26 * sc),
                         Vec3::new(s, -0.3, -0.5),
@@ -756,6 +784,14 @@ impl Pose {
             target = target.lerp(reach_to, r);
             pole = pole.lerp(Vec3::new(0.6, -0.3, -1.0), r);
         }
+        if let Some((r, at)) = self.rail_target(side) {
+            // holding on: the wrist there, whichever way the body sways
+            let v = at - sh_at;
+            let to = sh_at
+                + v.normalize_or(Vec3::Y) * v.length().min((rig.upper_arm + rig.forearm) * 0.97);
+            target = target.lerp(to, r);
+            pole = pole.lerp(Vec3::new(s * 0.6, -0.5, -1.0), r);
+        }
         if self.grip > 0.0 {
             // on the steering wheel: the elbows down and a little out
             let g = smoothstep(0.0, 1.0, self.grip);
@@ -769,7 +805,7 @@ impl Pose {
     }
 
     /// How much of the way of sitting `w` there is now (0 … 1).
-    fn seated_weight(&self, w: Seated) -> f32 {
+    pub(super) fn seated_weight(&self, w: Seated) -> f32 {
         let m = smoothstep(0.0, 1.0, self.seated_mix);
         (self.seated_from == w) as u8 as f32 * (1.0 - m) + (self.seated_to == w) as u8 as f32 * m
     }
@@ -796,6 +832,17 @@ impl Pose {
                 let q = q_fore.slerp(q_fore * rel, smoothstep(0.0, 1.0, self.grip));
                 r_hand = Mat3A::from_quat(q);
             }
+        }
+        if let Some((held, dir, palm)) = self.hand_lies(side) {
+            let want = bone_rot(
+                c0,
+                -Vec3::Z,
+                dir,
+                (palm - dir * dir.dot(palm)).normalize_or(-Vec3::Y),
+            );
+            let q_fore = Quat::from_mat3a(&r_hand);
+            let rel = limit_quat(q_fore.inverse() * Quat::from_mat3a(&want), d(75.0));
+            r_hand = Mat3A::from_quat(q_fore.slerp(q_fore * rel, held));
         }
         r_hand
     }

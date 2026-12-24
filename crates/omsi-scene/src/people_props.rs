@@ -12,6 +12,7 @@ use omsi_sim::human::carried::{
 use omsi_sim::people::Carry;
 use omsi_sim::view_events::PersonFrame;
 
+use crate::people_phones::{Phone, Phones};
 use crate::people_umbrellas::{Umbrella, Umbrellas};
 pub use carried::{back_of, in_wheelchair, needs_back, pose};
 
@@ -46,6 +47,7 @@ pub struct Worn {
     /// Visibility as last given to the renderer.
     shown: [bool; 2],
     pub umbrella: Umbrella,
+    pub phone: Phone,
 }
 
 /// The pieces' meshes and materials, made when first needed, and the instances of people
@@ -64,6 +66,7 @@ pub struct Kit {
     /// Where the backs of the figures are (see `back_of`).
     pub backs: Backs,
     umbrellas: Umbrellas,
+    phones: Phones,
 }
 
 impl Default for Kit {
@@ -78,6 +81,7 @@ impl Default for Kit {
             spare: Default::default(),
             backs: Backs::default(),
             umbrellas: Umbrellas::default(),
+            phones: Phones::default(),
         }
     }
 }
@@ -162,6 +166,7 @@ impl Kit {
     /// Person `id` has gone: their things hidden (`hidden`) and kept for the next person.
     pub fn give_back(&mut self, id: u32, worn: &mut Worn, hidden: &mut Vec<usize>) {
         self.umbrellas.give_back(id, &mut worn.umbrella, hidden);
+        self.phones.give_back(&mut worn.phone, hidden);
         self.put_down(worn, hidden);
     }
 
@@ -195,6 +200,9 @@ impl Kit {
         let u = &mut worn.umbrella;
         self.umbrellas
             .place(renderer, scene, p, u, at, xf, interior, hidden);
+        let drawn = (at, xf, interior);
+        self.phones
+            .place(renderer, scene, &mut worn.phone, drawn, hidden);
         if worn.carry != p.carry {
             self.put_down(worn, hidden);
             worn.carry = p.carry;

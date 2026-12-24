@@ -85,23 +85,27 @@ impl Manner {
         use Idle::*;
         let ways: &[(f32, Idle)] = match (self.child, self.female) {
             (true, _) => &[
-                (0.5, Hang),
+                (0.46, Hang),
                 (0.16, Clasped),
                 (0.16, Behind),
                 (0.1, Pockets),
                 (0.08, Phone),
+                (0.04, Hair),
             ],
             (_, true) => &[
-                (0.26, Hang),
-                (0.24, Clasped),
+                (0.2, Hang),
+                (0.2, Clasped),
                 (0.05, Behind),
                 (0.16, Crossed),
                 (0.12, HandOnHip),
                 (0.13, Phone),
                 (0.04, Watch),
+                (0.05, Call),
+                (0.02, Chin),
+                (0.03, Hair),
             ],
             _ => &[
-                (0.28, Hang),
+                (0.2, Hang),
                 (0.1, Clasped),
                 (0.14, Behind),
                 (0.12, Crossed),
@@ -109,6 +113,9 @@ impl Manner {
                 (0.16, Pockets),
                 (0.1, Phone),
                 (0.04, Watch),
+                (0.04, Call),
+                (0.03, Chin),
+                (0.01, Hair),
             ],
         };
         draw(ways, r)
@@ -123,14 +130,16 @@ impl Manner {
                 (0.2, Thighs),
                 (0.4, Clasped),
                 (0.14, Crossed),
-                (0.26, Phone),
+                (0.22, Phone),
+                (0.04, Call),
             ],
             _ => &[
                 (0.34, Thighs),
                 (0.14, Elbows),
                 (0.14, Clasped),
                 (0.14, Crossed),
-                (0.24, Phone),
+                (0.2, Phone),
+                (0.04, Call),
             ],
         };
         draw(ways, r)

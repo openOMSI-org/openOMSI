@@ -208,7 +208,7 @@ impl Pose {
             self.idle_from != Idle::Hang,
             self.idle_to != Idle::Hang,
             self.idle_mix,
-        ) * smoothstep(0.0, 1.0, self.arms_rest)
+        ) * self.at_rest(0).max(self.at_rest(1))
             * (1.0 - self.sit);
         let recorded = |w: Seated| w == Seated::Thighs && (self.manner.female || self.manner.child);
         let sits = mixed(
