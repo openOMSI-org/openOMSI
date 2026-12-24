@@ -96,6 +96,7 @@ final class GameHost {
         launcherWindow?.makeKeyAndVisible()
         if !store.ready { store.open() }
         store.gameEnded()
+        GameCenter.shared.report()
     }
 
     // --- tilt steering ---------------------------------------------------------------------
