@@ -21,6 +21,11 @@ pub trait KeyStore {
     fn store(&self, scope: &str, signed_entitlement: &[u8]) -> Result<()>;
     fn load(&self, scope: &str) -> Result<Vec<u8>>;
     fn delete(&self, scope: &str) -> Result<()>;
+    /// The same store, owned, so that a licence list can be refreshed and kept in the
+    /// background. A store that returns `None` has the list fetched while the pack opens.
+    fn detached(&self) -> Option<Box<dyn KeyStore + Send>> {
+        None
+    }
 }
 
 /// OS-native key store: Keychain on macOS and user-scoped DPAPI on Windows.
@@ -35,6 +40,9 @@ impl KeyStore for SystemKeyStore {
     }
     fn delete(&self, scope: &str) -> Result<()> {
         native_delete(scope)
+    }
+    fn detached(&self) -> Option<Box<dyn KeyStore + Send>> {
+        Some(Box::new(SystemKeyStore))
     }
 }
 

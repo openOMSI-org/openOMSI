@@ -5,7 +5,7 @@ exact dependencies between maps and packs, and, if wanted, encrypted assets. Thi
 publishers who sell or distribute content, and for players who install such packs.
 
 Ordinary maps and mods keep their normal formats and need none of this. Publisher packs need no
-online service.
+online service, unless a publisher chooses to make a licence withdrawable.
 
 ## How it works
 
@@ -134,9 +134,49 @@ opaque `licence_id`, and only an entitlement with the same ID unlocks it.
   hexadecimal characters.
 - Shared packs have no `licence_id`. Their manifests and entitlements are unchanged.
 
+### Withdrawing a licence
+
+A licence can be made withdrawable, so that one buyer's copy stops working. The entitlement then
+names the https address of a signed list of withdrawn licences, the public half of the key that
+signs it, and this licence's ID in it. The list has **its own key**: a server must hold it, and
+if it is stolen it can only sign lists, never packs. The ID is independent of the pack's
+`licence_id`, so one shared pack can be sold to everyone, each buyer with an own entitlement.
+
+[tools/revocation-worker](../tools/revocation-worker/README.md) is a ready server for Cloudflare's
+free plan. It signs a fresh list for each request, so there is nothing to upload or renew.
+
+```sh
+omsi-pack revocation-key list-key.jwk    # once: prints the public key
+omsi-pack issue shared.oopp signing.pk8 pack-key.bin <expires-unix> entitlement.json \
+  --revocation-url https://example.workers.dev/ --revocation-key <hex> --revocation-id <id>
+```
+
+What a player sees:
+
+- While the list the game last saw is in date (3 days with the Worker) and does not name the
+  licence, the pack opens at once. The game fetches the next list in the background, so a
+  withdrawal counts from the time the pack is opened after that.
+- With no such list, or one that names the licence, the game asks the server first and waits at
+  most 4 seconds. So a restored licence works again, too.
+- A server that cannot be reached, an error or a wrong answer never replaces the kept list.
+  Without a connection the pack plays until that list expires, then stays locked until the game
+  reaches the server.
+- An older list than the kept one is ignored, as is one dated more than 10 minutes ahead of the
+  computer's clock. A clock that is more than 10 minutes slow therefore cannot accept a list.
+- The server sees the player's IP address when the game fetches the list.
+- A list holds up to 48 KiB, over 350 IDs of 128 characters or over 1000 of 32. Drop IDs whose
+  entitlements have expired.
+- A withdrawable entitlement needs a game build with this feature; older builds reject it.
+  Entitlements without it are unchanged and contact nobody.
+
+Withdrawing stops the official game from opening the pack. It does not take back files someone
+has already extracted, stop a modified game, or stop a clock turned back to before the list
+expired.
+
 ### What protection cannot do
 
 - The game does not contact any purchase service. The publisher decides who gets an entitlement.
+- An entitlement without a revocation address cannot be withdrawn.
 - Offline play cannot enforce immediate revocation, or stop a user from turning the system clock
   back.
 - A running game holds the decrypted data in memory and on the GPU. Paging or a modified program
@@ -152,7 +192,8 @@ Publishers and players use the `omsi-pack` command-line tool from the openOMSI r
 | Command | What it does |
 |---|---|
 | `omsi-pack keygen <signing.pk8> <Publishers.json> <publisher-id>` | Creates a signing key and a trust file with its public key. Refuses to overwrite existing files. |
-| `omsi-pack issue <pack.oopp> <signing.pk8> <pack-key.bin> <expires-unix> <entitlement.json> [--licence-id <id>]` | Issues an entitlement. A per-sale pack needs `--licence-id`, matching the manifest. |
+| `omsi-pack issue <pack.oopp> <signing.pk8> <pack-key.bin> <expires-unix> <entitlement.json> [--licence-id <id>] [--revocation-url <url> --revocation-key <hex> --revocation-id <id>]` | Issues an entitlement. A per-sale pack needs `--licence-id`, matching the manifest. |
+| `omsi-pack revocation-key <list-key.jwk>` | Creates the key that signs a list of withdrawn licences and prints its public half. Refuses to overwrite. |
 | `omsi-pack unlock <pack.oopp> <entitlement.json> <Publishers.json>` | Verifies an entitlement and stores it in the system key store |
 | `omsi-pack inspect <pack.oopp> <Publishers.json>` | Verifies a pack and shows its contents |
 

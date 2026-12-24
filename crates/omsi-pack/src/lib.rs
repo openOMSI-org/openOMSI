@@ -24,12 +24,16 @@ use zeroize::{Zeroize, Zeroizing};
 #[cfg(windows)]
 mod change_marker;
 mod entitlement;
+mod revocation;
 pub mod storage;
 mod verify;
 #[cfg(test)]
 use entitlement::SignedEntitlement;
-pub use entitlement::{Entitlement, forget_unlock, issue_entitlement, unlock};
+pub use entitlement::{
+    Entitlement, forget_unlock, issue_entitlement, issue_revocable_entitlement, unlock,
+};
 use entitlement::{entitlement_scope, verify_entitlement};
+pub use revocation::{Fetch, REVOCATION_LIMIT, Revocation};
 
 const FORMAT_VERSION: u32 = 1;
 /// Room for the largest manifest the other limits allow (`a_largest_pack_manifest_fits`):
@@ -58,6 +62,8 @@ pub enum PackError {
     WrongKey,
     Cancelled,
     Expired,
+    Revoked,
+    RevocationUnknown,
     KeyNotFound,
     SecureStorageUnavailable,
     SecureStorage(String),
@@ -77,6 +83,10 @@ impl std::fmt::Display for PackError {
             Self::WrongKey => f.write_str("the protected pack key is unavailable or incorrect"),
             Self::Cancelled => f.write_str("pack creation was cancelled"),
             Self::Expired => f.write_str("the offline entitlement has expired"),
+            Self::Revoked => f.write_str("the publisher has revoked this licence"),
+            Self::RevocationUnknown => f.write_str(
+                "this licence could not be checked: connect to the internet and try again",
+            ),
             Self::KeyNotFound => f.write_str("protected pack key is not stored on this device"),
             Self::SecureStorageUnavailable => {
                 f.write_str("native protected key storage is unavailable on this platform")
@@ -638,6 +648,17 @@ impl VerifiedPack {
         trusted: &TrustedPublishers,
         keys: &dyn KeyStore,
     ) -> Result<Self> {
+        Self::open_unlocked_with(root, trusted, keys, &revocation::fetch_https())
+    }
+
+    /// [`Self::open_unlocked`] with the caller's own way of fetching a revocation list. The
+    /// fetch also runs on a background thread when `keys` can be [`KeyStore::detached`].
+    pub fn open_unlocked_with(
+        root: &Path,
+        trusted: &TrustedPublishers,
+        keys: &dyn KeyStore,
+        fetch: &Fetch,
+    ) -> Result<Self> {
         let manifest = load_manifest(root, trusted)?;
         if manifest.key_id.is_none() {
             let pack = Self::new(root, manifest, None)?;
@@ -653,6 +674,9 @@ impl VerifiedPack {
         let verified = verify_entitlement(&manifest, &bytes, trusted);
         bytes.zeroize();
         let entitlement = verified?;
+        if let Some(revocation) = &entitlement.revocation {
+            revocation::check(revocation, keys, fetch)?;
+        }
         let content_key = Zeroizing::new(entitlement.content_key);
         drop(entitlement);
         let pack = Self::new(root, manifest, Some(*content_key))?;

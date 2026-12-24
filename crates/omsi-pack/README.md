@@ -58,6 +58,15 @@ and rechecks its signature, expiry and manifest binding whenever the pack opens.
 invalid entitlement fails closed. Revocation cannot remove a key already unlocked for indefinite
 offline playback.
 
+An entitlement may also carry `revocation: {url, key, id}`, covered by the publisher's signature:
+the https address of a list, the list's Ed25519 public key in lowercase hex and this licence's ID.
+The list is compact JSON
+`{"list":{"format_version":1,"issued_unix":…,"expires_unix":…,"revoked":[…]},"signature":[…]}`;
+the 64 signature bytes are over the compact `list` object with its fields in that order.
+`open_unlocked` then also needs a list in date without the ID. A kept one answers at once and is
+refreshed in the background (for a store that implements `KeyStore::detached`); otherwise the list
+is fetched first. The newest list seen is kept in the key store, and nothing else replaces it.
+
 The player does not contact a purchase service. The publisher decides who receives an
 entitlement and may use its own trusted purchase or distribution process. Publisher signing
 keys stay with the publisher; only public keys belong in the player's trust list.

@@ -264,3 +264,46 @@ fn command_line_issue_names_the_licence_id_the_pack_was_built_for() {
     assert!(result.status.success(), "issuer failed for a shared pack");
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn command_line_creates_a_list_key_once_and_takes_all_three_revocation_options_or_none() {
+    let root = std::env::temp_dir().join(format!("omsi-pack-cli-list-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let binary = env!("CARGO_BIN_EXE_omsi-pack");
+    let key = root.join("list-key.jwk");
+    let create = || {
+        Command::new(binary)
+            .arg("revocation-key")
+            .arg(&key)
+            .output()
+            .unwrap()
+    };
+    let first = create();
+    assert!(first.status.success());
+    let public = String::from_utf8(first.stdout).unwrap();
+    assert_eq!(public.trim().len(), 64);
+    let jwk: serde_json::Value = serde_json::from_slice(&std::fs::read(&key).unwrap()).unwrap();
+    assert_eq!(
+        (&jwk["kty"], &jwk["crv"]),
+        (&"OKP".into(), &"Ed25519".into())
+    );
+    // 32 bytes of base64url without padding
+    assert_eq!(jwk["d"].as_str().unwrap().len(), 43);
+    assert_eq!(jwk["x"].as_str().unwrap().len(), 43);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(&key).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+    }
+    let before = std::fs::read(&key).unwrap();
+    assert!(!create().status.success(), "the key was overwritten");
+    assert_eq!(std::fs::read(&key).unwrap(), before);
+    let partial = Command::new(binary)
+        .args(["issue", "p", "k", "c", "1", "o", "--revocation-id", "a"])
+        .output()
+        .unwrap();
+    assert!(String::from_utf8_lossy(&partial.stderr).contains("go together"));
+    std::fs::remove_dir_all(root).unwrap();
+}

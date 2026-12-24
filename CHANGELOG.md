@@ -13,6 +13,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the push of any other collision and visible damage on both, more on the one that was run into. Only
   the driver who ran into the other loses points for it. For 10 seconds after you appear or are moved
   to another place nobody can hit you.
+- **Publisher licences can be withdrawn**: a publisher can make each buyer's licence for a pack
+  withdrawable, with a small list server that runs on Cloudflare's free plan. A withdrawn licence
+  no longer opens its pack. Without a connection the pack keeps playing until the last list the
+  game saw expires (3 days by default), and a start never waits while that list is in date.
+  Other licences need no connection, as before.
 - **Set up my game**: the launcher measures your computer in a second, asks what matters most
   (beautiful, smooth, or a bit of both), what you drive with and how you like to drive, and chooses
   every setting. It shows the quality chosen and what changes, your next drive corrects it, and

@@ -1,8 +1,8 @@
 //! Publisher-signed offline entitlements: the licences that unlock protected packs.
 
 use crate::{
-    ENTITLEMENT_LIMIT, FORMAT_VERSION, KeyStore, Manifest, PackError, Result, SigningKey,
-    TrustedPublishers, load_manifest, now_unix, sha256_hex,
+    ENTITLEMENT_LIMIT, FORMAT_VERSION, KeyStore, Manifest, PackError, Result, Revocation,
+    SigningKey, TrustedPublishers, load_manifest, now_unix, sha256_hex,
 };
 use ring::signature::{self, UnparsedPublicKey};
 use serde::{Deserialize, Serialize};
@@ -23,6 +23,10 @@ pub struct Entitlement {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub licence_id: Option<String>,
     pub expires_unix: u64,
+    /// Makes this licence withdrawable: the pack then opens only while a current list leaves
+    /// its ID out. Builds without this reject the entitlement.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revocation: Option<Revocation>,
     /// This signed key grant is a bearer secret. Deliver it confidentially; anyone who obtains
     /// it can copy it to another account/device, even after the original recipient unlocks it.
     pub content_key: [u8; 32],
@@ -48,6 +52,34 @@ pub fn issue_entitlement(
     expires_unix: u64,
     signer: &SigningKey,
 ) -> Result<Vec<u8>> {
+    issue(manifest, content_key, expires_unix, signer, None)
+}
+
+/// [`issue_entitlement`] for a licence that can be withdrawn: see [`Revocation`].
+pub fn issue_revocable_entitlement(
+    manifest: &Manifest,
+    content_key: [u8; 32],
+    expires_unix: u64,
+    signer: &SigningKey,
+    revocation: &Revocation,
+) -> Result<Vec<u8>> {
+    revocation.validate()?;
+    issue(
+        manifest,
+        content_key,
+        expires_unix,
+        signer,
+        Some(revocation),
+    )
+}
+
+fn issue(
+    manifest: &Manifest,
+    content_key: [u8; 32],
+    expires_unix: u64,
+    signer: &SigningKey,
+    revocation: Option<&Revocation>,
+) -> Result<Vec<u8>> {
     let content_key = Zeroizing::new(content_key);
     if manifest.key_id.as_deref() != Some(sha256_hex(&*content_key).as_str())
         || signer.key_id() != manifest.signing_key_id
@@ -67,6 +99,7 @@ pub fn issue_entitlement(
         key_id: manifest.key_id.clone().unwrap(),
         licence_id: manifest.licence_id.clone(),
         expires_unix,
+        revocation: revocation.cloned(),
         content_key: *content_key,
     };
     let mut bytes = serde_json::to_vec(&entitlement)?;
@@ -139,6 +172,9 @@ pub(crate) fn verify_entitlement(
         .map_err(|_| PackError::InvalidSignature)?;
     if e.expires_unix <= now_unix()? {
         return Err(PackError::Expired);
+    }
+    if let Some(revocation) = &e.revocation {
+        revocation.validate()?;
     }
     if e.key_id != sha256_hex(&e.content_key)
         || e.publisher_id != manifest.publisher_id
