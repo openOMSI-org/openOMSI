@@ -8,6 +8,18 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **A real report at the end of each trip**: once the bus stands at the terminus, the trip's report
+  opens over the whole window. The bus runs along your line, each stop takes the colour of how you
+  served it, and the verdict climbs with the mark out of 100: *Off course*, *Bumpy ride*,
+  *Right on track* or *First class*. Below it are the five things the mark is made of, what cost you
+  points and a tip for the next trip; *Stops* shows the timetable. On phones and tablets the driving
+  controls leave the screen while it is open. A tap skips the animation, driving on closes it.
+- **Fairer marks for a trip**: a stop served late costs more the later you are, instead of all or
+  nothing after three minutes. Jolts count by how hard they were and by the kilometres driven with
+  passengers, so a long trip is no longer ruined by three of them. One grumbling passenger in an
+  empty bus no longer means 0 %. Stops a diversion closed, or that lay before the point where you
+  took the duty over, are not held against you. Leaving out much of the line, a collision or an
+  injured pedestrian limits the verdict. The ratings in the driver's personnel file are unchanged.
 - **iPhone and iPad: Game Center**: twelve achievements, for kilometres, stops, tickets, hours and
   levels, a run on time and a smooth run, and three leaderboards: the most stops on time in one run,
   the kilometres of the week and the experience. On iOS 26 you can challenge your friends to the
