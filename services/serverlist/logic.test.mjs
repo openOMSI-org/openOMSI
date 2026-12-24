@@ -196,6 +196,12 @@ test("a server without a tunnel is asked over its socket", async () => {
   assert.deepEqual(v6.seen.to, { hostname: "[2a00:1450::1]", port: 27025 });
 });
 
+test("an answer of the length it names does not wait for the close", async () => {
+  const open = socketOf([OK.slice(0, 20), OK.slice(20, -5), OK.slice(-5)], { ends: false });
+  assert.equal(await readStatus(open.connect, "http://8.8.8.8:27025", 200), BODY);
+  assert.ok(open.seen.closed);
+});
+
 test("the socket is given up on when the answer is too big or too slow", async () => {
   const big = socketOf(Array(20).fill(new Uint8Array(8192)), { ends: false });
   await assert.rejects(readStatus(big.connect, "http://8.8.8.8:27025"), /too big/);

@@ -175,13 +175,20 @@ export async function readStatus(connect, address, ms = STATUS_TIMEOUT_MS) {
     await writer.write(new TextEncoder().encode(`GET /status HTTP/1.1\r\nHost: ${u.host}\r\nUser-Agent: openOMSI-serverlist/1\r\nConnection: close\r\n\r\n`));
     const reader = socket.readable.getReader();
     const parts = [];
-    let size = 0;
-    for (;;) {
+    let size = 0, head = "", whole = Infinity;
+    while (size < whole) {
       const { value, done } = await reader.read();
       if (done) break;
       size += value.length;
       if (size > MAX_STATUS + MAX_STATUS_HEAD) throw new Error("the status page is too big");
       parts.push(value);
+      // (something in front of the server may leave the connection open after its answer)
+      if (whole === Infinity && head.length < MAX_STATUS_HEAD) {
+        head += String.fromCharCode(...value.subarray(0, MAX_STATUS_HEAD));
+        const end = head.indexOf("\r\n\r\n");
+        const length = end < 0 ? null : /\r\ncontent-length:[ \t]*(\d+)/i.exec(head.slice(0, end));
+        if (length) whole = end + 4 + Number(length[1]);
+      }
     }
     return statusBody(new Uint8Array(await new Blob(parts).arrayBuffer()));
   };
