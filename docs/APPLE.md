@@ -80,7 +80,6 @@ On Apple silicon Macs, the Graphics settings offer Apple MetalFX upscaling and M
 
 ## Known gaps
 
-- **Mac App Store build:** it runs in the sandbox, and the game program inherits it. The OMSI 2 folder chosen in the launcher must be passed on to the game program (as a bookmark it resolves itself). This is not done yet.
 - **Mac, downloaded build:** the launcher has update settings but no update dialog yet.
 
 ## For developers
@@ -126,4 +125,4 @@ The Xcode project builds the Rust library itself before the Swift sources, throu
 3. **GitHub:** add the secrets `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8_BASE64`. They live in the environment `app-store`, which has no reviewers; the reviewers are on `app-store-approval`, asked once per run.
 4. Run the *Apple* workflow (`.github/workflows/apple.yml`, started by hand). `platform` chooses `ios` (the .ipa, the default), `mac` (the Mac App Store package) or `all`, each platform in its own job. `upload` sends the result to App Store Connect. `notarized` also builds the notarised Mac app, kept as a file of the run. Promoting a beta starts it with `all`. When GitHub has no free Mac, `.github/workflows/apple_retry.yml` starts the refused jobs again, without a new approval.
 
-App Store builds never look for or install updates (`updater::STORE_BUILD`); iOS builds always count as store builds. The Mac App Store game program uses `openomsi-game-AppStore.entitlements`.
+App Store builds never look for or install updates (`updater::STORE_BUILD`); iOS builds always count as store builds. The Mac App Store game program uses `openomsi-game-AppStore.entitlements`. It inherits the launcher's sandbox, and with it the access to the OMSI 2 folder, the network and the microphone. macOS kills it at its start if that file holds any other sandbox right.
