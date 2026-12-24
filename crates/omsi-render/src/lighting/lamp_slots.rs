@@ -226,29 +226,54 @@ pub(crate) fn group_spots(spots: &mut [Spot]) -> Vec<SpotGroup> {
     out
 }
 
+/// Precomputed frustum planes for repeated sphere-in-view tests against the same `view_proj`.
+#[derive(Clone, Copy)]
+pub(crate) struct FrustumPlanes {
+    planes: [glam::Vec4; 6],
+    lengths: [f32; 6],
+}
+
+impl FrustumPlanes {
+    pub(crate) fn from_view_proj(view_proj: &Mat4) -> Self {
+        let r = [
+            view_proj.row(0),
+            view_proj.row(1),
+            view_proj.row(2),
+            view_proj.row(3),
+        ];
+        let planes = [
+            r[3] + r[0],
+            r[3] - r[0],
+            r[3] + r[1],
+            r[3] - r[1],
+            r[2],
+            r[3] - r[2],
+        ];
+        let lengths = planes.map(|p| {
+            let n = p.truncate().length();
+            if n < 1e-4 { 0.0 } else { n }
+        });
+        Self { planes, lengths }
+    }
+
+    #[inline]
+    pub(crate) fn contains_sphere(&self, center: Vec3, radius: f32) -> bool {
+        let c = center.extend(1.0);
+        for i in 0..6 {
+            let n = self.lengths[i];
+            if n > 0.0 && self.planes[i].dot(c) < -radius * n {
+                return false;
+            }
+        }
+        true
+    }
+}
+
 /// Whether a sphere may lie in the view of `view_proj` (render-origin relative): it does not
 /// touch the side planes of the frustum, nor the near and far ones, whichever way depth runs.
 /// A plane the projection makes none of (an infinite far one) is not tested.
 pub(crate) fn sphere_in_view(view_proj: &Mat4, center: Vec3, radius: f32) -> bool {
-    let r = [
-        view_proj.row(0),
-        view_proj.row(1),
-        view_proj.row(2),
-        view_proj.row(3),
-    ];
-    let planes = [
-        r[3] + r[0],
-        r[3] - r[0],
-        r[3] + r[1],
-        r[3] - r[1],
-        r[2],
-        r[3] - r[2],
-    ];
-    let c = center.extend(1.0);
-    planes.iter().all(|p| {
-        let n = p.truncate().length();
-        n < 1e-4 || p.dot(c) / n >= -radius
-    })
+    FrustumPlanes::from_view_proj(view_proj).contains_sphere(center, radius)
 }
 
 #[cfg(test)]

@@ -35,10 +35,17 @@ impl Renderer {
 }
 
 /// The bit of an instance's draws with the unlit set (`unlit`) where no lamp reaches it.
-pub(crate) fn unlit_code(scene: &Scene, inst: &Instance, unlit: bool) -> u8 {
-    let (centre, radius) = match unlit {
-        true => Renderer::bounding_sphere(scene, inst),
-        false => return 0,
+pub(crate) fn unlit_code(scene: &Scene, inst_idx: usize, inst: &Instance, unlit: bool) -> u8 {
+    if !unlit {
+        return 0;
+    }
+    if scene.grid_lights.is_empty() {
+        return PIPE_UNLIT;
+    }
+    let (centre, radius) = if scene.cache_bounds && inst_idx < scene.view_spheres.len() {
+        scene.view_spheres[inst_idx]
+    } else {
+        Renderer::bounding_sphere(scene, inst)
     };
     if lamp_reaches(scene, centre, radius, Lit::of(inst)) {
         0
@@ -127,12 +134,199 @@ impl LampReach {
     }
 }
 
+/// Coarse 2D spatial index over `Scene::grid_lights` (clamped monotonic cell bounds).
+///
+/// Any overlapping light and instance XY intervals share at least one clamped cell, so
+/// querying only the instance's clamped cell range is exact while avoiding O(V * L) scans.
+const REACH_SIDE: usize = 32;
+const REACH_CELLS: usize = REACH_SIDE * REACH_SIDE;
+
+#[derive(Default)]
+pub(crate) struct GridLightIndex {
+    offsets: Vec<u32>,
+    entries: Vec<u32>,
+    origin: [f32; 2],
+    inv_step: f32,
+    min: [f32; 2],
+    max: [f32; 2],
+    count: usize,
+}
+
+impl GridLightIndex {
+    #[inline]
+    fn cell_coord(v: f32, origin: f32, inv_step: f32) -> usize {
+        let c = ((v - origin) * inv_step).floor();
+        if c <= 0.0 {
+            0
+        } else if c >= (REACH_SIDE - 1) as f32 {
+            REACH_SIDE - 1
+        } else {
+            c as usize
+        }
+    }
+
+    pub(crate) fn rebuild(&mut self, lights: &[LampReach], origin: [f32; 2], span: f32) {
+        self.count = lights.len();
+        self.origin = origin;
+        self.inv_step = if span > 0.0 {
+            REACH_SIDE as f32 / span
+        } else {
+            0.0
+        };
+        if lights.is_empty() || self.inv_step <= 0.0 {
+            self.entries.clear();
+            self.min = [f32::INFINITY; 2];
+            self.max = [f32::NEG_INFINITY; 2];
+            return;
+        }
+        let mut counts = [0u32; REACH_CELLS];
+        let mut min_x = f32::INFINITY;
+        let mut min_y = f32::INFINITY;
+        let mut max_x = f32::NEG_INFINITY;
+        let mut max_y = f32::NEG_INFINITY;
+        for l in lights {
+            let x0 = l.position.x - l.radius;
+            let x1 = l.position.x + l.radius;
+            let y0 = l.position.y - l.radius;
+            let y1 = l.position.y + l.radius;
+            min_x = min_x.min(x0);
+            min_y = min_y.min(y0);
+            max_x = max_x.max(x1);
+            max_y = max_y.max(y1);
+            let ix0 = Self::cell_coord(x0, origin[0], self.inv_step);
+            let ix1 = Self::cell_coord(x1, origin[0], self.inv_step);
+            let iy0 = Self::cell_coord(y0, origin[1], self.inv_step);
+            let iy1 = Self::cell_coord(y1, origin[1], self.inv_step);
+            for y in iy0..=iy1 {
+                let row = y * REACH_SIDE;
+                for x in ix0..=ix1 {
+                    counts[row + x] += 1;
+                }
+            }
+        }
+        self.min = [min_x, min_y];
+        self.max = [max_x, max_y];
+        self.offsets.resize(REACH_CELLS + 1, 0);
+        let mut total = 0u32;
+        for (cell, &c) in counts.iter().enumerate() {
+            self.offsets[cell] = total;
+            total += c;
+        }
+        self.offsets[REACH_CELLS] = total;
+        self.entries.resize(total as usize, 0);
+        let mut cursors = [0u32; REACH_CELLS];
+        cursors.copy_from_slice(&self.offsets[..REACH_CELLS]);
+        for (idx, l) in lights.iter().enumerate() {
+            let ix0 = Self::cell_coord(l.position.x - l.radius, origin[0], self.inv_step);
+            let ix1 = Self::cell_coord(l.position.x + l.radius, origin[0], self.inv_step);
+            let iy0 = Self::cell_coord(l.position.y - l.radius, origin[1], self.inv_step);
+            let iy1 = Self::cell_coord(l.position.y + l.radius, origin[1], self.inv_step);
+            for y in iy0..=iy1 {
+                let row = y * REACH_SIDE;
+                for x in ix0..=ix1 {
+                    let pos = cursors[row + x] as usize;
+                    self.entries[pos] = idx as u32;
+                    cursors[row + x] = (pos + 1) as u32;
+                }
+            }
+        }
+    }
+
+    pub(crate) fn reaches(&self, lights: &[LampReach], centre: Vec3, radius: f32, on: Lit) -> bool {
+        if lights.is_empty() {
+            return false;
+        }
+        if self.count != lights.len()
+            || self.offsets.len() != REACH_CELLS + 1
+            || !centre.is_finite()
+            || !radius.is_finite()
+        {
+            return lights.iter().any(|l| l.lights(centre, radius, on));
+        }
+        if centre.x + radius < self.min[0]
+            || centre.x - radius > self.max[0]
+            || centre.y + radius < self.min[1]
+            || centre.y - radius > self.max[1]
+        {
+            return false;
+        }
+        let ix0 = Self::cell_coord(centre.x - radius, self.origin[0], self.inv_step);
+        let ix1 = Self::cell_coord(centre.x + radius, self.origin[0], self.inv_step);
+        let iy0 = Self::cell_coord(centre.y - radius, self.origin[1], self.inv_step);
+        let iy1 = Self::cell_coord(centre.y + radius, self.origin[1], self.inv_step);
+        if (ix1 - ix0 + 1) * (iy1 - iy0 + 1) > 16 {
+            return lights.iter().any(|l| l.lights(centre, radius, on));
+        }
+        for y in iy0..=iy1 {
+            let row = y * REACH_SIDE;
+            for x in ix0..=ix1 {
+                let cell = row + x;
+                let a = self.offsets[cell] as usize;
+                let b = self.offsets[cell + 1] as usize;
+                for &idx in &self.entries[a..b] {
+                    if lights[idx as usize].lights(centre, radius, on) {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
+    }
+}
+
 /// Whether a light of the grid that shows in the picture reaches the sphere.
 pub(crate) fn lamp_reaches(scene: &Scene, centre: Vec3, radius: f32, on: Lit) -> bool {
     scene
-        .grid_lights
-        .iter()
-        .any(|l| l.lights(centre, radius, on))
+        .grid_light_index
+        .reaches(&scene.grid_lights, centre, radius, on)
+}
+
+#[cfg(test)]
+mod grid_index_tests {
+    use super::*;
+
+    #[test]
+    fn grid_light_index_matches_linear_scan() {
+        let mut lights = Vec::new();
+        for i in 0..40 {
+            let x = (i as f32 - 20.0) * 18.0;
+            let y = ((i * 7) % 35) as f32 * 15.0 - 220.0;
+            let l = PointLight {
+                position: DVec3::new(x as f64, y as f64, 4.0),
+                color: [1.0, 0.9, 0.8],
+                intensity: 3.0,
+                radius: 12.0 + (i % 5) as f32 * 6.0,
+                direction: if i % 3 == 0 {
+                    Vec3::new(1.0, 0.2, -0.1)
+                } else {
+                    Vec3::ZERO
+                },
+                beam: if i % 3 == 0 { 1.0 } else { 0.0 },
+                ..Default::default()
+            };
+            lights.push(LampReach::new(
+                &l,
+                Vec3::new(x, y, 4.0),
+                l.radius,
+                Vec3::ZERO,
+                None,
+            ));
+        }
+        let mut index = GridLightIndex::default();
+        index.rebuild(&lights, [-256.0, -256.0], 512.0);
+        for sx in (-320..=320).step_by(23) {
+            for sy in (-320..=320).step_by(29) {
+                for r in [0.5f32, 4.0, 35.0, 180.0] {
+                    let c = Vec3::new(sx as f32, sy as f32, 2.0);
+                    for on in [Lit::Ground, Lit::Road, Lit::Vehicle, Lit::Scenery] {
+                        let expected = lights.iter().any(|l| l.lights(c, r, on));
+                        let actual = index.reaches(&lights, c, r, on);
+                        assert_eq!(actual, expected, "mismatch at ({sx}, {sy}) r={r}");
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// What a lamp's light falls on.

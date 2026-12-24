@@ -518,13 +518,9 @@ pub(crate) const VANILLA_CELL_CAP: usize = 8;
 
 /// How strongly light `l` (at `p`, radius `r`) lights a point `d2` (squared metres) away -
 /// the classic shader's falloff - by which a full grid cell keeps its strongest lights.
-fn cell_strength(intensity: f32, color: [f32; 3], r: f32, d2: f32) -> f32 {
-    let r0 = r * 0.125;
-    let d = d2.sqrt();
-    intensity
-        * (color[0] + color[1] + color[2])
-        * (r0 * r0 / d2.max(0.01)).min(1.0)
-        * (1.0 - d / r.max(0.01)).max(0.0)
+#[inline]
+fn cell_strength(strength_scale: f32, r0_sq: f32, inv_r: f32, d2: f32) -> f32 {
+    strength_scale * (r0_sq / d2.max(0.01)).min(1.0) * (1.0 - d2.sqrt() * inv_r).max(0.0)
 }
 
 /// Maintain the exact number of priority-strength entries in one cell. Insertion
@@ -649,8 +645,13 @@ impl Renderer {
             ((cam_rel.x - half) / LIGHT_CELL).floor() * LIGHT_CELL,
             ((cam_rel.y - half) / LIGHT_CELL).floor() * LIGHT_CELL,
         ];
-        let mut gpu_lights: Vec<GpuPointLight> =
-            Vec::with_capacity(scene.interior_lights.len() + scene.lights.len().max(1));
+        let (mut order, mut map_lamps, mut gpu_lights, mut replaced_cells) =
+            std::mem::take(&mut scene.light_scratch);
+        gpu_lights.clear();
+        gpu_lights.reserve(
+            (scene.interior_lights.len() + scene.lights.len().max(1))
+                .saturating_sub(gpu_lights.capacity()),
+        );
         // the vehicles' interior lamps first, at the indices their meshes name (they are in
         // no grid cell: only those meshes look them up)
         for l in &scene.interior_lights {
@@ -695,8 +696,8 @@ impl Renderer {
         // classic headlight stand-ins still light it. Keep the two groups in their
         // camera-distance order within themselves (stable partition), and use that order both
         // for the GPU list and for the grid's indices.
-        let mut order = Vec::with_capacity(scene.lights.len());
-        let mut map_lamps = Vec::new();
+        order.clear();
+        map_lamps.clear();
         for (i, l) in scene.lights.iter().enumerate() {
             if classic_road_light(l) {
                 order.push(i);
@@ -705,9 +706,10 @@ impl Renderer {
             }
         }
         let road_light_inputs = order.len();
-        order.extend(map_lamps);
+        order.extend(map_lamps.iter().copied());
         let mut road_light_end = 0u32;
-        let mut replaced_cells: Vec<usize> = Vec::new();
+        replaced_cells.clear();
+        let view_planes = eye.view_proj.as_ref().map(FrustumPlanes::from_view_proj);
         // A rejected candidate must not scan the entire full cell again.
         let mut rank = std::mem::take(&mut scene.grid_rank);
         rank.clear();
@@ -764,7 +766,15 @@ impl Renderer {
             }
             // The lights that cast shadows (Enhanced): see `TileWants::consider`.
             if enhanced && l.intensity > 0.0 && l.mode != LightMode::Vanilla && !is_own {
-                marks += wants.consider(&scene.lamp_slots, eye, l, p, idx, lamp_shadows);
+                marks += wants.consider(
+                    &scene.lamp_slots,
+                    eye,
+                    view_planes.as_ref(),
+                    l,
+                    p,
+                    idx,
+                    lamp_shadows,
+                );
             }
             if marks > 0.0 {
                 if let Some(g) = gpu_lights.last_mut() {
@@ -774,12 +784,19 @@ impl Renderer {
             // Keep the same cell coverage and light ranking, but prepare the
             // light's invariant data once, and the Y distance once per row.
             let radius2 = radius * radius;
-            if eye.view_proj.is_none_or(|m| sphere_in_view(&m, p, radius)) {
+            if view_planes
+                .as_ref()
+                .is_none_or(|vp| vp.contains_sphere(p, radius))
+            {
                 scene
                     .grid_lights
                     .push(LampReach::new(l, p, radius, cam_rel, exposure));
             }
             let spot = l.direction.length_squared() > 1e-6 || classic_road_light(l);
+            let strength_scale = l.intensity * (l.color[0] + l.color[1] + l.color[2]);
+            let r0 = l.radius * 0.125;
+            let r0_sq = r0 * r0;
+            let inv_r = 1.0 / l.radius.max(0.01);
             for y in (y0.max(0.0) as usize)..=(y1.min(side as f32 - 1.0) as usize) {
                 let row_y = origin[1] + (y as f32 + 0.5) * LIGHT_CELL;
                 let cy = (row_y - p.y).abs() - LIGHT_CELL * 0.5;
@@ -809,7 +826,7 @@ impl Renderer {
                     let s = if spot && (rank[cell][1] as usize) < cap / 2 {
                         f32::MAX
                     } else {
-                        cell_strength(l.intensity, l.color, l.radius, d2)
+                        cell_strength(strength_scale, r0_sq, inv_r, d2)
                     };
                     if n < cap {
                         if n == 0 {
@@ -850,13 +867,16 @@ impl Renderer {
             }
         }
         replaced_cells.sort_unstable();
-        for cell in replaced_cells {
+        for &cell in &replaced_cells {
             let base = cell * LIGHT_CELL_CAP;
             let n = counts[cell] as usize;
             // Re-partition surviving entries so classic_road_lights (< road_light_end) stay
             // ahead of map lamps even after an in-place eviction.
             grid[base..base + n].sort_by_key(|&g| g >= road_light_end);
         }
+        scene
+            .grid_light_index
+            .rebuild(&scene.grid_lights, origin, side as f32 * LIGHT_CELL);
         let tiles = if lamp_shadows && enhanced {
             wants.tiles(
                 scene,
@@ -883,13 +903,14 @@ impl Renderer {
         } else {
             LIGHT_CELL
         };
-        self.send_lights(scene, gpu_lights, grid);
+        self.send_lights(scene, &mut gpu_lights, grid);
+        scene.light_scratch = (order, map_lamps, gpu_lights, replaced_cells);
         ([origin[0], origin[1], cell_size, side as f32], tiles)
     }
 
     /// Send the frame's lights and their grid to the GPU: only what differs from what the
     /// buffers hold is written (most lights and most cells stand still).
-    fn send_lights(&self, scene: &mut Scene, mut gpu_lights: Vec<GpuPointLight>, grid: Vec<u32>) {
+    fn send_lights(&self, scene: &mut Scene, gpu_lights: &mut Vec<GpuPointLight>, grid: Vec<u32>) {
         if gpu_lights.is_empty() {
             gpu_lights.push(GpuPointLight {
                 pos: [0.0; 4],
@@ -1160,12 +1181,9 @@ impl Renderer {
         // the sun's glow as much as the sun is in sight, and only where it is drawn
         // (sun_glow.rs); drawn after the cab, over the whole picture, as Omsi.exe draws it
         let seen = self.sun_sight.as_ref().map(|s| s.seen).unwrap_or(0.0);
-        let sun: Vec<Corona> = scene
-            .coronas
-            .iter()
-            .filter(|c| c.flags & SUN_GLOW_FLAG != 0)
-            .filter_map(|c| sun_glow_sprite(c, sun_glow, seen))
-            .collect();
+        let (mut sun, mut order, mut data) = std::mem::take(&mut scene.corona_scratch);
+        sun.clear();
+        order.clear();
         // (its lamps sit on the skin of its box: half a metre round it is the vehicle's)
         let cab = cab.map(|&(o, h, mut bb)| {
             for v in &mut bb[..3] {
@@ -1179,82 +1197,98 @@ impl Renderer {
                     .as_ref()
                     .is_some_and(|(o, sc, bb)| point_in_turned_box(c.position, *o, *sc, bb))
         };
-        // (the sort key taken once: a rainy day lights some 4 000 of them)
-        let mut order: Vec<(u32, &Corona)> = scene
-            .coronas
-            .iter()
-            .filter(|c| c.flags & SUN_GLOW_FLAG == 0)
-            .chain(sun.iter())
-            .filter(|c| c.brightness > 0.001)
-            .map(|c| ((late(c) as u32) << 16 | c.texture as u32, c))
-            .collect();
-        order.sort_by_key(|e| e.0);
-        let mut runs: Vec<(u16, u32, u32, bool)> = Vec::new();
-        for (k, &(key, c)) in order.iter().enumerate() {
-            let l = key >> 16 != 0;
-            match runs.last_mut() {
-                Some(r) if r.0 == c.texture && r.3 == l => r.2 += 1,
-                _ => runs.push((c.texture, k as u32, 1, l)),
+        let coronas_len = scene.coronas.len();
+        for (idx, c) in scene.coronas.iter().enumerate() {
+            if c.flags & SUN_GLOW_FLAG != 0 {
+                if let Some(s) = sun_glow_sprite(c, sun_glow, seen) {
+                    if s.brightness > 0.001 {
+                        let sun_idx = (coronas_len + sun.len()) as u32;
+                        order.push((1u32 << 16 | s.texture as u32, sun_idx));
+                        sun.push(s);
+                    }
+                }
+            } else if c.brightness > 0.001 {
+                order.push(((late(c) as u32) << 16 | c.texture as u32, idx as u32));
             }
         }
-        let order: Vec<&Corona> = order.into_iter().map(|(_, c)| c).collect();
+        order.sort_by_key(|e| e.0);
+        let corona_at = |idx: u32| -> &Corona {
+            let idx = idx as usize;
+            if idx < coronas_len {
+                &scene.coronas[idx]
+            } else {
+                &sun[idx - coronas_len]
+            }
+        };
+        scene.corona_runs.clear();
+        for (k, &(key, idx)) in order.iter().enumerate() {
+            let c = corona_at(idx);
+            let l = key >> 16 != 0;
+            match scene.corona_runs.last_mut() {
+                Some(r) if r.0 == c.texture && r.3 == l => r.2 += 1,
+                _ => scene.corona_runs.push((c.texture, k as u32, 1, l)),
+            }
+        }
         if omsi_cfg::flags::OMSI_DEBUG_CONES.is_set() {
             log::info!(
                 "coronas: {} in {} runs {:?}, {} beams",
                 order.len(),
-                runs.len(),
-                runs,
-                order.iter().filter(|c| c.beam).count()
+                scene.corona_runs.len(),
+                scene.corona_runs,
+                order
+                    .iter()
+                    .filter(|&&(_, idx)| corona_at(idx).beam)
+                    .count()
             );
         }
-        scene.corona_runs = runs;
-        let data: Vec<GpuCorona> = order
-            .into_iter()
-            .map(|c| {
-                let p = (c.position - ro).as_vec3();
-                // (a raindrop's streak keeps its own level; a snowflake, -3, is scaled as a
-                // light's corona is, as it always was in the classic picture)
-                let b = if (c.cone_cos < -1.5 && c.cone_cos > -2.5) || c.beam || c.halo {
-                    c.brightness
-                } else {
-                    // the original: ((1 - ambient)^2 + 0.8) 0.6 times the light's
-                    // brightness (the shader takes the viewing angle and clamps it to 1)
-                    c.brightness * (night * night + 0.8) * 0.6
-                };
-                let flags = c.flags | if c.vehicle_lamp { VEHICLE_LAMP } else { 0 };
-                GpuCorona {
-                    pos: p.to_array(),
-                    size: c.size,
-                    color: [c.color[0], c.color[1], c.color[2], b],
-                    dir: [c.direction.x, c.direction.y, c.direction.z, c.cone_cos],
-                    up: [c.up.x, c.up.y, c.up.z, c.rotating as f32],
-                    extra: [
-                        c.inner_cos,
-                        if c.beam || c.halo {
-                            c.beam_width
-                        } else {
-                            c.z_offset
-                        },
-                        flags as f32,
-                        if c.beam {
-                            1.0
-                        } else if c.halo {
-                            2.0
-                        } else {
-                            0.0
-                        },
-                    ],
-                }
-            })
-            .collect();
+        data.clear();
+        data.extend(order.iter().map(|&(_, idx)| {
+            let c = corona_at(idx);
+            let p = (c.position - ro).as_vec3();
+            // (a raindrop's streak keeps its own level; a snowflake, -3, is scaled as a
+            // light's corona is, as it always was in the classic picture)
+            let b = if (c.cone_cos < -1.5 && c.cone_cos > -2.5) || c.beam || c.halo {
+                c.brightness
+            } else {
+                // the original: ((1 - ambient)^2 + 0.8) 0.6 times the light's
+                // brightness (the shader takes the viewing angle and clamps it to 1)
+                c.brightness * (night * night + 0.8) * 0.6
+            };
+            let flags = c.flags | if c.vehicle_lamp { VEHICLE_LAMP } else { 0 };
+            GpuCorona {
+                pos: p.to_array(),
+                size: c.size,
+                color: [c.color[0], c.color[1], c.color[2], b],
+                dir: [c.direction.x, c.direction.y, c.direction.z, c.cone_cos],
+                up: [c.up.x, c.up.y, c.up.z, c.rotating as f32],
+                extra: [
+                    c.inner_cos,
+                    if c.beam || c.halo {
+                        c.beam_width
+                    } else {
+                        c.z_offset
+                    },
+                    flags as f32,
+                    if c.beam {
+                        1.0
+                    } else if c.halo {
+                        2.0
+                    } else {
+                        0.0
+                    },
+                ],
+            }
+        }));
         scene.corona_count = data.len() as u32;
         if data.is_empty() {
+            scene.corona_scratch = (sun, order, data);
             return;
         }
         let bytes: &[u8] = bytemuck::cast_slice(&data);
         match &scene.corona_buf {
             Some(b) if b.size() as usize >= bytes.len() => {
                 if bytemuck::cast_slice::<GpuCorona, u8>(&scene.corona_sent) == bytes {
+                    scene.corona_scratch = (sun, order, data);
                     return;
                 }
                 self.queue.write_buffer(b, 0, bytes);
@@ -1277,7 +1311,8 @@ impl Renderer {
                 scene.corona_buf = Some(b);
             }
         }
-        scene.corona_sent = data;
+        std::mem::swap(&mut scene.corona_sent, &mut data);
+        scene.corona_scratch = (sun, order, data);
     }
 }
 
