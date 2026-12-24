@@ -20,11 +20,18 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **More frames on slower processors**: signals, sounds and other scenery whose script would only
   repeat its last answer no longer run it every frame, and AI cars find their way with less work.
   In busy Berlin-Spandau in Vanilla that gives 3 to 7 % more frames.
+- **App Store and Google Play: told about a new version**: when the store you installed openOMSI from
+  has a newer version, the launcher says so when it starts and takes you to its page.
 - **Rain, snow and fog cost fewer frames in Enhanced**: the light of the headlights in the air is
   worked out only where the beams are. In the rain at 1440p a Radeon RX 7900 XT draws about 10 %
   more frames at noon, 15 % more in the morning and 12 % more at night.
+- **Buildings are matt** (Enhanced): walls and other scenery no longer shine like satin paint because
+  of their 3D exporter's default highlight. Scenery with an environment map or PBR maps keeps its
+  reflections.
 - **Trees in sunlight** (Enhanced): a crown no longer has black wedges with straight edges where
   one of its pictures shaded the next, and its far side keeps the light its leaves let through.
+- **Dry roads and pavements are matt** (Enhanced): a low sun in front of the bus no longer turns them
+  white. Wet roads and puddles shine as before.
 - **Clean asphalt and paving** (Enhanced and Vanilla+): the grain laid over the ground to hide
   repeating textures is much fainter; it looked like clouds of smoke on the road.
 - **Puddles look like water** (Enhanced): they mirror the sky and the street and lie about as bright
@@ -202,6 +209,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Cars no longer cut into your bus as you leave a stop**: a car going round your standing bus on the
+  other side of the road stops when you drive off beside it, lets you by and moves back in behind
+  you. With your indicator on towards the road, the cars behind you no longer start to go round you
+  (for up to 20 seconds while you stand).
 - **Mac App Store: a drive starts.** The game was closed by macOS the moment the launcher started
   it. iPhone, iPad and the Mac download were not affected.
 - **The police come when you call them on more buses and maps**: on buses whose scripts have no
@@ -212,6 +223,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   scripts keep it under a name of their own (the Citaro C2 among them) the sign never came up.
 - **Shattered side windows**: the white haze over the cracks is much lighter, and a pane's inner and
   outer faces fall out together. Often one of them stayed behind as a white sheet.
+- **No rain sound on a snowy road in a frost**: a snowfall soaked the road as rain does, at -7 °C
+  too, so buses and cars rolled over snow with the hiss of a wet road. At or below 0 °C they are now
+  quiet, as in OMSI 2; in a thaw the slush still hisses.
 - **The MileZero volume slider in the game answers where it is drawn**, also with the interface moved to a
   part of the window.
 - **Passengers keep quiet at red lights**: somebody at the door for the next stop complained about the

@@ -600,6 +600,12 @@ pub(crate) fn publish_page_weather(w: &omsi_content::weather::Weather) {
     });
 }
 
+/// The sound sets hear a frozen snowy road as a dry one (`soundset::set_snowy_road`).
+pub(crate) fn tell_sounds_of_snow(w: Option<&omsi_content::weather::Weather>) {
+    let snowy = w.filter(|w| snow_on_road(w)).map(|w| w.temp.0);
+    omsi_audio::soundset::set_snowy_road(snowy);
+}
+
 pub(crate) fn apply_weather(
     v: &mut omsi_sim::VehicleInstance,
     w: &omsi_content::weather::Weather,

@@ -9,7 +9,7 @@ pub(super) fn globals() -> std::sync::MutexGuard<'static, ()> {
     GLOBALS.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-fn ctx(view: i32, cab: bool) -> Ctx {
+pub(super) fn ctx(view: i32, cab: bool) -> Ctx {
     Ctx {
         view,
         amount: if view == 2 { 1.0 } else { 0.0 },
@@ -23,7 +23,7 @@ fn ctx(view: i32, cab: bool) -> Ctx {
     }
 }
 
-fn eval(c: &Ctx, def: SoundEntry, var: &dyn Fn(&str) -> Option<f32>) -> Eval {
+pub(super) fn eval(c: &Ctx, def: SoundEntry, var: &dyn Fn(&str) -> Option<f32>) -> Eval {
     let mut s = RuntimeSound::new(def, None);
     c.eval(&mut s, var, &Mat4::IDENTITY)
 }
