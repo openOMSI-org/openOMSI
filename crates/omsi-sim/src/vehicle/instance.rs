@@ -296,6 +296,7 @@ impl VehicleInstance {
             collision: None,
             dynamic_boxes: Vec::new(),
             dynamic_impacts: Vec::new(),
+            peers: Default::default(),
             marks: Default::default(),
             damage: DamageState::default(),
             broken_glass: Default::default(),

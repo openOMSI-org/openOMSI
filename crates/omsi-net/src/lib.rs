@@ -851,6 +851,9 @@ pub struct Pose {
     pub sent_ms: u32,
     /// The driver is keying the map-wide bus radio (voice chat, `voice_net`).
     pub radio_keyed: bool,
+    /// Their bus may collide with other players' now (they want it and are past the grace
+    /// after a spawn); an older game never says so.
+    pub collisions: bool,
 }
 
 impl Pose {
@@ -2267,33 +2270,6 @@ impl LanSession {
     /// Players asking what something is (host).
     pub fn take_wants(&mut self) -> Vec<(u32, Vec<world::EntityRef>)> {
         std::mem::take(&mut self.wants)
-    }
-
-    /// Players claiming waiting passengers (host).
-    pub fn take_claims(&mut self) -> Vec<(u32, Vec<u32>)> {
-        self.take_claims_with_escrow()
-            .into_iter()
-            .map(|(id, people, _)| (id, people))
-            .collect()
-    }
-
-    /// Players claiming waiting passengers, and whether each asked for escrow (host).
-    pub fn take_claims_with_escrow(&mut self) -> Vec<(u32, Vec<u32>, bool)> {
-        std::mem::take(&mut self.claims)
-    }
-
-    /// The host's answers to our claims: (people, granted) (client).
-    pub fn take_grants(&mut self) -> Vec<(Vec<u32>, bool)> {
-        self.take_grants_with_escrow()
-            .into_iter()
-            .map(|(people, granted, _)| (people, granted))
-            .collect()
-    }
-
-    /// The host's answers to our claims; the last field confirms that this particular
-    /// grant is kept in the host's escrow (client).
-    pub fn take_grants_with_escrow(&mut self) -> Vec<(Vec<u32>, bool, bool)> {
-        std::mem::take(&mut self.grants)
     }
 
     /// Bytes of the shared world sent so far (host).

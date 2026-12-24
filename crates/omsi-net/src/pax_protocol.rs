@@ -10,6 +10,33 @@ use super::*;
 pub(crate) const PAX_ESCROW_V1: &str = "pax-escrow-v1";
 
 impl LanSession {
+    /// Players claiming waiting passengers (host).
+    pub fn take_claims(&mut self) -> Vec<(u32, Vec<u32>)> {
+        self.take_claims_with_escrow()
+            .into_iter()
+            .map(|(id, people, _)| (id, people))
+            .collect()
+    }
+
+    /// Players claiming waiting passengers, and whether each asked for escrow (host).
+    pub fn take_claims_with_escrow(&mut self) -> Vec<(u32, Vec<u32>, bool)> {
+        std::mem::take(&mut self.claims)
+    }
+
+    /// The host's answers to our claims: (people, granted) (client).
+    pub fn take_grants(&mut self) -> Vec<(Vec<u32>, bool)> {
+        self.take_grants_with_escrow()
+            .into_iter()
+            .map(|(people, granted, _)| (people, granted))
+            .collect()
+    }
+
+    /// The host's answers to our claims; the last field confirms that this particular
+    /// grant is kept in the host's escrow (client).
+    pub fn take_grants_with_escrow(&mut self) -> Vec<(Vec<u32>, bool, bool)> {
+        std::mem::take(&mut self.grants)
+    }
+
     /// Return people who were granted but never boarded. The sender must have
     /// removed its local unboarded copies before calling this. It retries until
     /// the server acknowledges each ID; UDP delivery is not guaranteed.

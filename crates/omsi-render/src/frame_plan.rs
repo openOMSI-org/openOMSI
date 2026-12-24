@@ -532,10 +532,9 @@ pub(crate) fn clear_glass(u: &MaterialUniform) -> bool {
 }
 
 /// Whether the draw takes the shading with the road dirt: the rich shading always, the plain
-/// one only on a vehicle part while a body is dirty or the roads are wet (the drops on the
-/// bodies; the shader's own condition, from upload.rs).
-pub(crate) fn dirt_draw(plain: bool, vehicle_part: bool, dirt_on: bool) -> bool {
-    !plain || (vehicle_part && dirt_on)
+/// one only on a part of a vehicle in reach of it (`DirtReach`).
+pub(crate) fn dirt_draw(plain: bool, soiled: bool) -> bool {
+    !plain || soiled
 }
 
 /// Whether the draw takes the shading without the PBR and glass code: a material with no PBR

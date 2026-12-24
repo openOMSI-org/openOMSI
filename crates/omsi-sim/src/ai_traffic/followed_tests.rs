@@ -2,7 +2,6 @@
 //! bend or on a small roundabout as little as on a straight road.
 
 use super::manners_tests::{get, traffic};
-use super::obstacles::drives_away_ahead;
 use super::scenario_tests::{Fixture, add_car};
 use super::*;
 use crate::traffic::LaneBuilder;
@@ -59,24 +58,4 @@ fn a_car_in_a_tight_bend_does_not_brake_for_the_bus_behind_it() {
             );
         }
     }
-}
-
-/// Only a car ahead that drives away from the bus is left out: not one that crosses its way,
-/// comes towards it, or is behind it.
-#[test]
-fn only_a_car_driving_away_ahead_is_no_car_in_the_way() {
-    let north = DVec2::Y;
-    let away = |rel: (f64, f64), way: (f64, f64)| {
-        drives_away_ahead(DVec2::from(rel), north, DVec2::from(way))
-    };
-    assert!(away((0.0, 10.0), (0.0, 3.0)));
-    // (round a left bend of 8 m, 10 m on)
-    assert!(away((-5.5, 7.6), (-2.85, 0.95)));
-    // from the right across the bus's way, before it and in the middle of it
-    assert!(!away((8.0, 12.0), (-3.0, 0.0)));
-    assert!(!away((0.0, 12.0), (-3.0, 0.0)));
-    // oncoming, turning across, behind
-    assert!(!away((-3.0, 20.0), (0.0, -3.0)));
-    assert!(!away((-3.0, 20.0), (3.0, 0.0)));
-    assert!(!away((0.0, -10.0), (0.0, -3.0)));
 }

@@ -139,7 +139,11 @@ impl PeopleSim {
             rot: v.body_rotation(),
             speed: v.physics.speed,
             speed_kmh: v.physics.velocity_kmh(),
-            a_trans: v.physics.a_trans,
+            a_trans: if v.blameless() {
+                Vec3::ZERO
+            } else {
+                v.physics.a_trans
+            },
             bounding_box: v.ty.def.bounding_box,
             interior: v.interior_light(),
             air: CabinAir::of(v),

@@ -140,6 +140,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   memory* on, textures behind the camera shrink first under pressure, and mirrors draw at
   most one picture a frame when the frame rate collapses.
 
+- **Collisions between players in multiplayer**: *Settings → Interface → Collisions with other
+  players*, off at first. The buses of two players who both turned it on crash into each other with
+  the push of any other collision and visible damage on both, more on the one that was run into. Only
+  the driver who ran into the other loses points for it. For 10 seconds after you appear or are moved
+  to another place nobody can hit you.
 - **Set up my game**: the launcher measures your computer in a second, asks what matters most
   (beautiful, smooth, or a bit of both), what you drive with and how you like to drive, and chooses
   every setting. It shows the quality chosen and what changes, your next drive corrects it, and
@@ -390,6 +395,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   quality to save video memory* off, textures filled the card past its memory and the driver moved
   them back and forth. Now what is 150 m away or more is made smaller when the card is full,
   at 256 pixels no less, and comes back whole as you get near. What is near you is never touched.
+- **Dirt on one bus no longer costs frames on all the others**: only vehicles in reach of a dirty one
+  are drawn with the dirt's shading.
 - **The buses to place stand under their makes, as in the launcher**: *Place a vehicle* opens a make in
   place to its models and versions, in the launcher's order, with your depot and your starred buses in
   sections of their own above. A search shows what it found under the makes, and *Back* from the livery
@@ -452,9 +459,6 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   bus are counted at the stop also when the host does not have that bus, a bus only takes over
   the people it brings where they want to go, and those it left behind go once it is away and
   nobody looks.
-- **Cars in tight bends and on small roundabouts no longer brake for the bus behind them**
-  (#4973): a car just ahead whose heading had already turned away from yours was taken for one
-  crossing your way.
 - **Optimise for my PC**: with V-sync on, a screen kept at 60 fps counts as on target. It could
   measure as 59.9, and the next start then lowered the view distance, the mirrors or the ray tracing
   for nothing.
@@ -563,6 +567,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   button; it had moved into the cab panel.
 - **Touch settings changed in the game menu are kept**: the camera mode, the camera's return and
   the calmer wheel went back to what they were at the next start.
+- **AI cars no longer brake because your bus follows them closely**: in a tight turn and where two
+  lanes join, a car took the bus right behind it for one in its way.
+- **Cars leave the bus U-turn at Altstadt Spandau to the buses**: a car whose lane leads only into
+  lanes the map gives no traffic moves over to the lane beside in time.
+- **The H over the stops of your route is back** with the route arrows, on maps that put up none of
+  their own (Berlin-Spandau, Grundorf). Where the map shows one, there is still only one.
 - **Emergency vehicles at red lights**: at junctions whose light hangs on a stop line path of its
   own, as in Spandau, an ambulance with its siren on waited for green. It now crosses the red
   carefully, as at the other junctions.

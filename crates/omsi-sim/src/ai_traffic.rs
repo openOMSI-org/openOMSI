@@ -17,6 +17,8 @@ pub mod body_link;
 #[cfg(test)]
 mod body_tests;
 pub mod bus_service;
+#[cfg(test)]
+mod closing_tests;
 pub mod control;
 pub mod deadlock;
 pub mod density;
@@ -26,6 +28,8 @@ pub mod emergency;
 #[cfg(test)]
 mod emergency_tests;
 pub mod fixed_step;
+#[cfg(test)]
+mod follow_tests;
 #[cfg(test)]
 mod followed_tests;
 pub mod foot_grid;

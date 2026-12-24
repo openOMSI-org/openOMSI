@@ -385,6 +385,7 @@ pub struct LanGame {
     car_strings: Vec<String>,
     vars_log: f32,
     my_texture_table: Option<(usize, u32)>,
+    pub collisions: collisions::Collisions,
 }
 
 /// What the frame knows that LAN play needs, filled by the game each frame.
@@ -406,6 +407,8 @@ pub struct LanInput<'a> {
     pub inside_of: Option<u32>,
     /// We are holding the radio key (session-wide voice).
     pub radio_keyed: bool,
+    /// Our bus may collide with the other players' (`player_collisions`, not while paused).
+    pub collisions: bool,
     /// Our driver figure's human file (sent as the figure the others draw at our wheel).
     pub figure: Option<PathBuf>,
     /// There is a world to draw the others' vehicles in (a map loaded, with a view): they
@@ -920,6 +923,7 @@ pub fn my_pose(
         walker: None,
         sent_ms: 0,
         radio_keyed: false,
+        collisions: false,
     }
 }
 
@@ -1886,6 +1890,11 @@ pub fn tick_send(
     }
     // (only while driving: on foot or as a passenger the radio key does nothing)
     mine.radio_keyed = frame.radio_keyed && frame.walker.is_none() && mine.has_vehicle();
+    mine.collisions = game
+        .collisions
+        .guard(frame.collisions, player.as_deref(), lan.welcomes, dt)
+        && mine.has_vehicle();
+    collisions::tell_hits(lan, game, player.as_deref_mut(), dt);
     if lan.role == Role::Host {
         crate::bans::sync_host(lan);
         // the tours the others drive are theirs, not the timetable's
@@ -2198,6 +2207,7 @@ pub fn tick_receive(
             .push((pose.id, frame.inside_of == Some(pose.id)));
     }
     receive_script_textures(lan, game);
+    collisions::step(lan, game, player, dt);
     // OMSI_TRACE_REMOTE=<file.csv>: where each other player's bus is drawn, every frame
     if let Some(path) = omsi_cfg::flags::OMSI_TRACE_REMOTE.var() {
         use std::io::Write;
@@ -2225,6 +2235,7 @@ pub fn tick_receive(
 }
 
 mod chat;
+pub mod collisions;
 #[cfg(test)]
 pub(crate) use chat::admin_chat_arg;
 pub use chat::{

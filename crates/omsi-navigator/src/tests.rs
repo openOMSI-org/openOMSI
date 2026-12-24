@@ -919,21 +919,27 @@ fn route_arrows_stand_only_where_the_route_has_a_choice() {
     assert_eq!(at, vec![2], "{spots:?}");
 }
 
-/// The map already draws an H at a stop: adding the route's own bus-stop helper on top of it
-/// showed a doubled symbol at the stops of the player's trip (#3739).
+/// The H stands on the stop object itself, as the mapper turned it (#5149).
 #[test]
-fn route_arrows_leave_the_stops_to_the_map() {
+fn route_arrows_mark_the_next_two_stops() {
     let mut nav = Navigator::new(true, 0.85, "bottom-left");
     nav.arrows = true;
     nav.global = Some(std::sync::Arc::new(Network::default()));
     nav.route.on_route = true;
     nav.bus_at = DVec3::ZERO;
+    let at = |x: f64| DVec3::new(x, 0.0, 0.0);
     nav.stop_spots = vec![
-        (DVec3::new(10.0, 0.0, 0.0), "first".into(), 0.0, 7),
-        (DVec3::new(20.0, 0.0, 0.0), "second".into(), 0.0, 8),
+        (at(10.0), "first".into(), 0.0, 7),
+        (at(200.0), "far".into(), 0.0, 8),
+        (at(20.0), "third".into(), 0.0, 9),
     ];
-    let spots = nav.arrow_spots(None, 100.0, &|_| Some((DVec3::new(10.0, 0.0, 0.0), 0.0)));
-    assert!(spots.is_empty(), "{spots:?}");
+    let spots = nav.arrow_spots(None, 100.0, &|id| (id == 7).then_some((at(12.0), 90.0)));
+    assert_eq!(spots.len(), 1, "{spots:?}");
+    let (_, p, h, kind, name) = &spots[0];
+    assert_eq!(
+        (*p, *h, *kind, name.as_str()),
+        (at(12.0), 90.0, "busstop", "first")
+    );
 }
 
 #[test]

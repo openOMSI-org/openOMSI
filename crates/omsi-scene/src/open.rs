@@ -228,6 +228,7 @@ impl World {
             fallen_poles: Mutex::new(HashMap::new()),
             parked_objects: Mutex::new(HashMap::new()),
             help_arrows: Mutex::new(HashMap::new()),
+            help_stops: Mutex::new(HashMap::new()),
             help_arrows_shown: std::sync::atomic::AtomicBool::new(false),
             over_road: std::sync::atomic::AtomicUsize::new(0),
             over_road_at: std::sync::Mutex::new(Vec::new()),
