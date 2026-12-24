@@ -137,8 +137,9 @@ impl App {
             crate::duty_book::timetable(self),
             self.clock.time,
         );
-        // (the menu covers the game's message cards: the key page says them under its title)
-        if let (Some(ListKind::Keyboard(_)), Some(head), Some((msg, _))) =
+        // (the menu covers the game's message cards: the pages of the controls and of the keys
+        // say them under their title)
+        if let (Some(ListKind::Controls | ListKind::Keyboard(_)), Some(head), Some((msg, _))) =
             (&self.menus.list_kind, &mut head, &self.service_msg)
         {
             head.1.clone_from(msg);

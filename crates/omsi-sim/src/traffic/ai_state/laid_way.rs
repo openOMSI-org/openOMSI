@@ -1,12 +1,15 @@
 //! The way a car lays out over its lanes, as one smooth curve, and the points of it.
 
 use super::*;
+use std::cell::Cell;
 
 /// A short sequence of lanes the way runs along, with the lane the car is on at `cur`.
 pub(super) struct LaneSeq {
     pub(super) lanes: [usize; PLAN_LANES + 2],
     pub(super) n: usize,
     pub(super) cur: usize,
+    /// The segment the last point lay on (see `Lane::at_ext`).
+    segment: Cell<usize>,
 }
 
 impl LaneSeq {
@@ -22,7 +25,7 @@ impl LaneSeq {
     /// lane: straight on), with the joints on both sides smoothed.
     fn at(&self, net: &Network, i: usize, u: f32) -> (DVec3, f32) {
         let l = &net.lanes[self.lanes[i]];
-        let (mut p, h) = l.at_ext(u);
+        let (mut p, h) = l.at_ext(u, &self.segment);
         let w = |x: f32| 1.0 - smooth01(x / JOINT_BLEND);
         let (from_start, to_end) = (u.max(0.0), (l.length() - u).max(0.0));
         if i > 0 && from_start < JOINT_BLEND {
@@ -104,6 +107,7 @@ impl AiState {
             lanes: [0; PLAN_LANES + 2],
             n: 0,
             cur: 0,
+            segment: Cell::new(0),
         };
         if let Some(p) = self.prev_lane {
             q.lanes[0] = p;
@@ -128,6 +132,7 @@ impl AiState {
             lanes: [0; PLAN_LANES + 2],
             n: 1,
             cur: 0,
+            segment: Cell::new(0),
         };
         q.lanes[0] = to;
         for &l in &self.change_plan {
