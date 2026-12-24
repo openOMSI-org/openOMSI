@@ -3,9 +3,7 @@
 //! (`Player::plugin_hold`), until the driver takes over.
 
 use super::*;
-use omsi_sim::ai_traffic::autopilot::{Autopilot, Bus, Drive, Due, Over};
-use omsi_sim::people::pax::Task;
-use omsi_sim::people::{BusId, State};
+use omsi_sim::ai_traffic::autopilot::{Autopilot, Bus, Drive, Due, Over, at_the_doors};
 
 /// The autopilot while it is on.
 pub(crate) struct AutoDrive {
@@ -101,15 +99,10 @@ impl App {
         ) else {
             return Err("The autopilot needs a timetable trip");
         };
-        let bus = bus_now(p, doors_open, doors);
+        let bus = Bus::of(&p.vehicle, player_outline(p), doors_open, doors);
         let people = self.session.humans.as_ref();
         let busy = people.is_some_and(|h| at_the_doors(&h.sim));
-        // (the duty is on the next trip as soon as the doors open at the last stop: this one
-        // ends there all the same, once everybody is off)
-        let ending = a
-            .due
-            .filter(|s| s.last && s.call.0 != d.trip_index)
-            .map(|s| Due { busy, ..s });
+        let ending = a.due.and_then(|s| s.ending(d.trip_index, busy));
         if ending.is_some() && !a.pilot.at_a_stop() {
             return Err(ARRIVED);
         }
@@ -199,42 +192,6 @@ fn set_indicator(p: &mut Player, was: u8, want: u8) {
     } else if want == 0 && was > 0 && lever == was {
         p.toggle_indicator(was);
     }
-}
-
-/// The bus as the autopilot sees it, its size from the box the traffic is given of it.
-fn bus_now(p: &Player, doors_open: bool, (key_doors_open, released): (bool, Option<bool>)) -> Bus {
-    let (centre, heading, half_len, half_width, _) = player_outline(p);
-    let v = &p.vehicle;
-    let h = heading.to_radians();
-    let ahead = (centre - v.position).dot(DVec3::new(h.sin(), h.cos(), 0.0)) as f32;
-    let def = &v.ty.def;
-    let axle = def.axles.iter().map(|a| a.long).fold(f32::MIN, f32::max);
-    Bus {
-        position: v.position,
-        heading: v.heading,
-        speed: v.physics.velocity_kmh() / 3.6,
-        front: half_len + ahead,
-        rear: half_len - ahead,
-        half_width,
-        pivot: def.rot_pnt_long,
-        wheelbase: (axle - def.rot_pnt_long).clamp(1.0, 15.0),
-        lock: def.inv_min_turn_radius,
-        doors_open,
-        key_doors_open,
-        released,
-    }
-}
-
-/// Somebody is on the way into the player's bus or out of it.
-fn at_the_doors(people: &omsi_sim::people::PeopleSim) -> bool {
-    people.people.iter().any(|h| match &h.state {
-        State::Pax(x) => match x.task {
-            Task::ToBus | Task::WalkingToBus => x.bus == Some(BusId::Player),
-            Task::InBusToExit => x.inside == Some(BusId::Player),
-            _ => false,
-        },
-        _ => false,
-    })
 }
 
 #[cfg(test)]

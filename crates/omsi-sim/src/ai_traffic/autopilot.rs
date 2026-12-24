@@ -8,11 +8,13 @@
 //! round what stands in its way, or give way by the rules at a junction. There it only stops for whoever is, or is
 //! about to be, on its way.
 
-use super::model::Footprint;
+use super::model::{Footprint, PlayerBox};
 use super::{TrafficSim, lights};
 use crate::collision::Obb;
+use crate::people::pax::Task;
+use crate::people::{BusId, PeopleSim, State};
 use crate::timetable_run::way_between;
-use crate::traffic::{LaneKind, Network, TrafficLightController};
+use crate::traffic::{Lane, LaneKind, Network, TrafficLightController};
 use glam::{DVec2, DVec3};
 
 /// How far it looks ahead (m).
@@ -46,6 +48,8 @@ const NO_DOORS: f32 = 45.0;
 const NO_GAP: f32 = 40.0;
 /// From this far before a lane change it keeps behind who is on the other lane (m).
 const BEFORE: f32 = 60.0;
+/// This far beyond the ends of a lane it looks for others on it (m).
+const ON_FROM_IT: f64 = 40.0;
 /// Faster than this backwards it hands the bus back (m/s): pulling away uphill rolls back a
 /// little.
 const BACKWARDS: f32 = 1.0;
@@ -91,6 +95,56 @@ pub struct Due {
     pub leaves_in: f64,
     /// Somebody is still getting on or off.
     pub busy: bool,
+}
+
+impl Bus {
+    /// The vehicle as it is, its size from the box the traffic is given of it.
+    pub fn of(
+        v: &crate::VehicleInstance,
+        outline: PlayerBox,
+        doors_open: bool,
+        (key_doors_open, released): (bool, Option<bool>),
+    ) -> Bus {
+        let (centre, heading, half_len, half_width, _) = outline;
+        let h = heading.to_radians();
+        let ahead = (centre - v.position).dot(DVec3::new(h.sin(), h.cos(), 0.0)) as f32;
+        let def = &v.ty.def;
+        let axle = def.axles.iter().map(|a| a.long).fold(f32::MIN, f32::max);
+        Bus {
+            position: v.position,
+            heading: v.heading,
+            speed: v.physics.velocity_kmh() / 3.6,
+            front: half_len + ahead,
+            rear: half_len - ahead,
+            half_width,
+            pivot: def.rot_pnt_long,
+            wheelbase: (axle - def.rot_pnt_long).clamp(1.0, 15.0),
+            lock: def.inv_min_turn_radius,
+            doors_open,
+            key_doors_open,
+            released,
+        }
+    }
+}
+
+impl Due {
+    /// The duty is on trip `trip` as soon as the doors open at the last stop of the one
+    /// before: that one ends here all the same, once everybody is off.
+    pub fn ending(self, trip: usize, busy: bool) -> Option<Due> {
+        (self.last && self.call.0 != trip).then_some(Due { busy, ..self })
+    }
+}
+
+/// Somebody is on the way into the player's bus or out of it.
+pub fn at_the_doors(people: &PeopleSim) -> bool {
+    people.people.iter().any(|h| match &h.state {
+        State::Pax(x) => match x.task {
+            Task::ToBus | Task::WalkingToBus => x.bus == Some(BusId::Player),
+            Task::InBusToExit => x.inside == Some(BusId::Player),
+            _ => false,
+        },
+        _ => false,
+    })
 }
 
 /// What it does with the bus in this step.
@@ -520,6 +574,28 @@ enum Beside {
     Behind(f32, f32),
 }
 
+/// Where along `lane` a vehicle is, and how far to its side. Before its start and after its
+/// end as well (then the distance along is negative, or more than its length): the same lane
+/// goes on there as another piece, and whoever stands on that is in the way just as much.
+fn along_lane(lane: &Lane, f: &Footprint) -> Option<(f32, f64)> {
+    let (at, d) = lane.nearest_point(f.center.extend(f.z))?;
+    let inside = at > 0.01 && at < lane.length() - 0.01;
+    if inside {
+        return Some((at, d));
+    }
+    let (end, heading) = lane.at(at);
+    let h = (heading as f64).to_radians();
+    let fwd = DVec2::new(h.sin(), h.cos());
+    let rel = f.center - end.truncate();
+    let along = rel.dot(fwd);
+    let level = (f.z - end.z).abs() < 2.0;
+    // (those that go the same way, as far as the lane may be taken for straight)
+    if !level || along.abs() > ON_FROM_IT || f.fwd.dot(fwd) < 0.7 {
+        return Some((at, d));
+    }
+    Some((at + along as f32, rel.perp_dot(fwd).abs()))
+}
+
 /// Room for the bus on lane `to`, beside `from`, where it would be `s` along it: nobody next
 /// to it, nobody ahead it would run into, and nobody behind who comes up faster. Once well
 /// over the line it goes on.
@@ -532,8 +608,7 @@ fn beside(t: &TrafficSim, bus: &Bus, from: usize, to: usize, s: f32) -> Beside {
     let v = bus.speed.max(0.0);
     let mut out = Beside::Free;
     for f in bodies(t, bus) {
-        let center = f.center.extend(f.z);
-        let Some((at, d)) = lanes[to].nearest_point(center).filter(|n| n.1 < 4.0) else {
+        let Some((at, d)) = along_lane(&lanes[to], &f).filter(|n| n.1 < 4.0) else {
             continue;
         };
         let half = f.half_len as f32;

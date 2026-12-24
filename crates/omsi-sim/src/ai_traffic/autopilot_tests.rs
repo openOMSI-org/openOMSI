@@ -390,3 +390,69 @@ fn it_stops_behind_another_players_bus_on_a_client() {
     }
     assert!(b.position.y > 170.0, "it only got to {:?}", b.position);
 }
+
+/// The lane it changes onto begins as a new piece just in front of a standing vehicle, which
+/// is on the piece before: it does not pull in across its bonnet.
+#[test]
+fn it_sees_who_stands_just_before_the_lane_it_changes_onto() {
+    let f = Fixture::new();
+    let lanes = vec![
+        road(0.0, 0.0, 0.0, 200.0, 0.0),
+        road(3.5, 0.0, 0.0, 120.0, 0.0),
+        road(3.5, 120.0, 0.0, 80.0, 0.0),
+        road(3.5, 200.0, 0.0, 300.0, 0.0),
+    ];
+    let mut t = traffic(&f, net_of(lanes, &[]));
+    add_car(&mut t, &f, 1, 113.0, 0xa1, Some(0.0));
+    let mut b = bus_at(40.0);
+    b.speed = 8.0;
+    let mut a = Autopilot::new(vec![0, 2, 3]);
+    for _ in 0..(120.0 / DT) as usize {
+        let d = a.step(&t, &b, None, DT);
+        let d = d.unwrap_or_else(|o| panic!("{o:?} at {:?}", b.position));
+        drive(&mut b, &d);
+        let rear = b.position.y - b.rear as f64;
+        assert!(
+            rear > 115.0 || b.position.x < 0.8,
+            "across its bonnet: {:?}",
+            b.position
+        );
+        if b.position.y > 260.0 {
+            break;
+        }
+    }
+    let got = b.position;
+    assert!(
+        got.y > 250.0 && (got.x - 3.5).abs() < 0.5,
+        "it got to {got:?}"
+    );
+}
+
+/// The duty goes on to the next trip as the doors open at the last stop: the bus is handed
+/// back there all the same, and only once everybody is off.
+#[test]
+fn it_hands_the_bus_back_at_the_last_stop_with_another_trip_after_it() {
+    let f = Fixture::new();
+    let t = traffic(&f, way_round_a_bend());
+    let mut b = bus_at(100.0);
+    let mut a = Autopilot::new(vec![0, 1, 2]);
+    let last = due_at(DVec3::new(3.0, 180.0, 0.0), true);
+    let mut opened = 0.0;
+    for _ in 0..(90.0 / DT) as usize {
+        // (somebody takes 15 s to get off)
+        let trip = if b.doors_open { 1 } else { 0 };
+        let due = last.ending(trip, opened < 15.0).unwrap_or(last);
+        match a.step(&t, &b, Some(&due), DT) {
+            Ok(d) => drive(&mut b, &d),
+            Err(o) => {
+                assert_eq!(o, Over::Arrived);
+                assert!(b.doors_open && opened >= 15.0, "after {opened:.1} s");
+                return;
+            }
+        }
+        if b.doors_open {
+            opened += DT;
+        }
+    }
+    panic!("it is still at {:?}", b.position);
+}
