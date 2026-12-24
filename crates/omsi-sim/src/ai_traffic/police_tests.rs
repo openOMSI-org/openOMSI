@@ -124,6 +124,7 @@ fn an_accident_no_police_car_can_reach_is_cleared_all_the_same() {
     assert!(get(&t, hit).body.is_loose());
     run(&mut t, 5.0);
     assert!(t.cars.iter().all(|c| !c.body.is_loose()));
+    assert!(t.police.take_arrived(), "the player is told");
 
     let (mut t, hit) = accident(&f);
     t.clear_accidents();
@@ -141,4 +142,15 @@ fn leaving_after_the_call_is_not_fleeing() {
     let i = t.cars.iter().position(|c| c.id == hit).unwrap();
     t.leave_scene(i);
     assert_eq!(t.take_fled(), 0);
+}
+
+#[test]
+fn they_come_over_streets_laid_as_invisible_lanes() {
+    let f = Fixture::new();
+    let (mut t, _) = accident(&f);
+    for l in &mut t.net.lanes {
+        l.invisible = true;
+    }
+    t.clear_accidents();
+    assert!(t.police_ways(0).next().is_some());
 }

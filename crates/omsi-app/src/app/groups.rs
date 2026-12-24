@@ -26,6 +26,23 @@ pub(crate) struct SoundState {
     pub(crate) voices_waiting: Vec<(omsi_sim::people::VoiceLine, Instant)>,
 }
 
+impl SoundState {
+    pub(crate) fn new(radio: radio::Radio) -> SoundState {
+        SoundState {
+            radio,
+            milezero: Default::default(),
+            switch_sound: Default::default(),
+            audio: None,
+            ambience: None,
+            soundscape: None,
+            voice: None,
+            voice_mutes: crate::voice_chat::load_mutes(),
+            foot_in: None,
+            voices_waiting: Vec::new(),
+        }
+    }
+}
+
 /// The VR headset: its session (Windows), the navigator shown in it, the cockpit pointer
 /// and the picture zoom.
 pub(crate) struct VrState {
@@ -402,6 +419,8 @@ pub(crate) struct ViewState {
     pub(crate) orbit: f32,
     /// The cinematic camera, while it films the bus from the outside view.
     pub(crate) cinema: Option<crate::cinematic::Director>,
+    /// The recording of the drive, and the replay while it is shown (#902).
+    pub(crate) replay: crate::app_impl::replay::Replay,
 }
 
 /// What the player's hands and head do: the keys and buttons held, the cursor, mouse and

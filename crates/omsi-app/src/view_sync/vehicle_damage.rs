@@ -144,11 +144,12 @@ pub(crate) fn add_crack(
             [0.72, 0.94, 1.0, 1.0],
             [0.86, 0.93, 0.95, 0.55],
         ],
-        // (the crumbs' faces catch the light all over: the pane goes milky)
+        // (the crumbs' faces catch the light all over: a light haze, laid twice where the pane
+        // has an inner and an outer mesh)
         Glass::Tempered => [
             [0.05, 0.11, 0.13, 0.9],
             [0.82, 0.93, 0.96, 0.85],
-            [0.8, 0.88, 0.9, 0.38],
+            [0.8, 0.88, 0.9, 0.1],
         ],
     };
     let mats = overlay_materials(renderer, scene, render, colors);
