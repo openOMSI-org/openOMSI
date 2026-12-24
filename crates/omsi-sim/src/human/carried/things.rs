@@ -552,7 +552,7 @@ pub fn mesh(thing: Thing) -> MeshData {
                 );
             }
             // the band over the head, wide and thin
-            const STEPS: usize = 14;
+            const STEPS: usize = 10;
             let point = |k: usize, grow: f32| {
                 let a = (0.14 + 0.72 * k as f32 / STEPS as f32) * PI;
                 let r = v(EAR + 0.016 + grow, 0.0, CROWN + 0.004 + grow);
