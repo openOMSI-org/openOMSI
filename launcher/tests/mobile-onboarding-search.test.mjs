@@ -34,7 +34,7 @@ async function copyStep() {
     removeEventListener: () => {},
   };
   const context = vm.createContext({ console, document, setInterval: () => 1, clearInterval: () => {} });
-  const module = new vm.SourceTextModule(source + '\nexport { Copy };', { context });
+  const module = new vm.SourceTextModule(source + '\nexport { Copy, ways };', { context });
   const imports = new Map();
   for (const match of source.matchAll(/import\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"]/g)) {
     imports.set(match[2], match[1].split(',').map((name) => name.trim()));
@@ -49,7 +49,7 @@ async function copyStep() {
   let foundCount = 0;
   module.namespace.Copy({ back: () => {}, later: () => {}, found: () => foundCount++ });
   const cleanup = effects[0]();
-  return { calls, pending, cleanup, wake: () => wake(), found: () => foundCount };
+  return { calls, pending, cleanup, wake: () => wake(), found: () => foundCount, ways: module.namespace.ways };
 }
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -87,4 +87,12 @@ test('the folder is looked for in the content folder', async () => {
   await settle();
   assert.equal(step.calls[0][1].path, '/storage/emulated/10/openOMSI/OMSI 2');
   assert.equal(step.calls[1][1].root, '/storage/emulated/10/openOMSI/OMSI 2');
+});
+
+test('the store build offers the Files app and Android/media, the APK a file manager', async () => {
+  const { ways } = await copyStep();
+  const store = ways('Android/data/org.openomsi.game/files', true);
+  assert.deepEqual(Array.from(store, (w) => w.id), ['files', 'usb', 'steam', 'media']);
+  assert.equal(store[3].steps[0][1].path, 'Android/media/org.openomsi.game');
+  assert.deepEqual(Array.from(ways('openOMSI', false), (w) => w.id), ['usb', 'drive', 'steam']);
 });

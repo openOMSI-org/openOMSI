@@ -79,7 +79,8 @@ fn android_main(app: AndroidApp) {
     // the content folder (mods, archives, screenshots): on the shared storage when the
     // app may write there, else in the app's own folder on it
     // (Google Play refuses a game access to all files: its build keeps to the app's own folder
-    // in Android/data, which a computer reaches over USB; Android/media is policed by the media provider)
+    // in Android/data, which a computer reaches over USB and the Files app through FilesProvider; Android/media
+    // is policed by the media provider)
     let shared = if omsi_platform::updater::STORE_BUILD { content_folder().unwrap_or_default() } else { PathBuf::from(SHARED) };
     let content = if std::fs::create_dir_all(&shared).is_ok() && is_writable(&shared) {
         shared

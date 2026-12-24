@@ -72,6 +72,8 @@ pub(crate) fn ao_sampling(cheap: bool) -> (u32, u32) {
 pub(crate) struct AoTargets {
     pub(crate) size: (u32, u32),
     pub(crate) divisor: u32,
+    /// 1, or `divisor` where only the occlusion has read the depth so far.
+    pub(crate) depth_div: u32,
     pub(crate) samples: u32,
     pub(crate) depth_view: wgpu::TextureView,
     /// (the texture itself, to read the depth back for the photo mode)
@@ -250,20 +252,31 @@ impl Renderer {
         }
     }
 
-    pub(crate) fn ensure_ao(&mut self, w: u32, h: u32, bounce: bool) -> bool {
+    pub(crate) fn ensure_ao(&mut self, w: u32, h: u32, bounce: bool, full_depth: bool) -> bool {
         let (divisor, samples) = ao_sampling(self.options.cheap_ao());
+        // (without multisampling the main pass tests against this depth: `shares_prepass_depth`)
+        let depth_div = if full_depth || self.options.msaa <= 1 {
+            1
+        } else {
+            divisor
+        };
         if self
             .targets
             .ao
             .as_ref()
-            .map(|a| a.size == (w, h) && a.divisor == divisor && (a.bounce || !bounce))
+            .map(|a| {
+                a.size == (w, h)
+                    && a.divisor == divisor
+                    && (a.bounce || !bounce)
+                    && a.depth_div <= depth_div
+            })
             .unwrap_or(false)
         {
             return false;
         }
         let size = wgpu::Extent3d {
-            width: w,
-            height: h,
+            width: w.div_ceil(depth_div),
+            height: h.div_ceil(depth_div),
             depth_or_array_layers: 1,
         };
         let depth = self.device.tracked_texture(&wgpu::TextureDescriptor {
@@ -279,7 +292,7 @@ impl Renderer {
                 | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
         });
-        // SSAO and its history use the same resolution; depth remains full-size.
+        // SSAO and its history use the same resolution.
         let ao_size = wgpu::Extent3d {
             width: w.div_ceil(divisor),
             height: h.div_ceil(divisor),
@@ -414,6 +427,7 @@ impl Renderer {
         self.targets.ao = Some(AoTargets {
             size: (w, h),
             divisor,
+            depth_div,
             samples,
             depth_view,
             depth_tex: depth.clone(),
