@@ -168,6 +168,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   background when a drive starts, so the gain can come a few seconds later. On an integrated Radeon at
   1280x720, Vanilla went from 43 to 67 fps, Vanilla+ from 27 to 34 and Enhanced from 15 to 19; on an
   RX 7900 XT, Enhanced at 1440p went from 324 to 375 fps. The picture is meant to be the same.
+- **Render scale: 150 % and 200 %** on computers, for a strong graphics card: the picture is drawn
+  larger than the window and scaled down, which smooths edges, fences and leaves. It costs about as
+  much as a screen with that many more pixels
+  ([#2779](https://github.com/openOMSI-org/openOMSI/issues/2779)).
 - **Phones: a light mode for slow chips** (*Light mode*: Auto, On, Off). On Auto, a phone that
   cannot hold its frame rate gets it from the next drive: a lower render scale, cheaper roads and
   decals, no sun shadows and a shorter view distance while driving. On a Mali-G57 phone the drive
@@ -241,10 +245,6 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   right one, a message says so, and raising the poles picks the wire of your direction where one is
   in reach. AI trolleybuses that end up on the wire of the opposite direction stop and put their
   poles on the right one as well. Off by default; maps without the line behave as before.
-- **Render scale: 150 % and 200 %** on computers, for a strong graphics card: the picture is drawn
-  larger than the window and scaled down, which smooths edges, fences and leaves. It costs about as
-  much as a screen with that many more pixels
-  ([#2779](https://github.com/openOMSI-org/openOMSI/issues/2779)).
 
 ### Fixes
 
@@ -371,6 +371,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Online sessions no longer depend on Cloudflare's free quick tunnels alone**: when the address of
   a host's quick tunnel does not answer, as for everybody on 15 December 2026, the game opens a
   backup tunnel at `https://p-….openomsi.net` and gives that one to the joining players.
+- **Objects laid on each other no longer change places as you move**: of two footway plates or signs
+  in one plane the one the map placed later is seen, as in OMSI 2, instead of a mix of both that
+  changed with the camera. A sticker a millimetre in front of another object's sign no longer goes
+  behind it from some 30 m away, and a low footway on a road plate no longer disappears when it is
+  seen from above ([#5019](https://github.com/openOMSI-org/openOMSI/issues/5019),
+  [#4974](https://github.com/openOMSI-org/openOMSI/issues/4974),
+  [#3385](https://github.com/openOMSI-org/openOMSI/issues/3385)).
 - **The public server list gets a server's tunnel address**: a server registered before its tunnel
   had an address, and kept being listed, or refused, at its web port
   ([#4620](https://github.com/openOMSI-org/openOMSI/issues/4620)).
@@ -396,13 +403,6 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   steering wheel at full strength while it was turned, and with the steering centred every bus's
   front bumps came through at 0.55. With the realistic model's developer flag, a rear wheel's
   kerb hit no longer kicks the steering wheel either.
-- **Objects laid on each other no longer change places as you move**: of two footway plates or signs
-  in one plane the one the map placed later is seen, as in OMSI 2, instead of a mix of both that
-  changed with the camera. A sticker a millimetre in front of another object's sign no longer goes
-  behind it from some 30 m away, and a low footway on a road plate no longer disappears when it is
-  seen from above ([#5019](https://github.com/openOMSI-org/openOMSI/issues/5019),
-  [#4974](https://github.com/openOMSI-org/openOMSI/issues/4974),
-  [#3385](https://github.com/openOMSI-org/openOMSI/issues/3385)).
 
 ### Fixes
 
