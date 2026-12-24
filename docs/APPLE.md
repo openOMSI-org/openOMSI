@@ -72,9 +72,15 @@ The Drive page has the **Map**, **Bus**, **Duty**, **Time and weather** and **On
 
 On Apple silicon Macs, the Graphics settings offer Apple MetalFX upscaling and MetalFX frame generation. See [Graphics](GRAPHICS.md).
 
-## Achievements
+## Game Center
 
-On an iPhone or iPad signed in to Game Center, openOMSI has twelve achievements: kilometres, stops, tickets, hours and levels, a run on time and a smooth run. **Profile → Achievements** shows them. They are brought up to date when the launcher opens and after every drive, and count every run kept on the device, by any of its drivers.
+On an iPhone or iPad signed in to Game Center, **Profile → Game Center** shows:
+
+- twelve achievements: kilometres, stops, tickets, hours and levels, a run on time and a smooth run;
+- three leaderboards: the most stops on time in one run, the kilometres of the week, and the experience;
+- from iOS 26, a challenge to your friends: the most stops on time in one run.
+
+They are brought up to date when the launcher opens and after every drive, and count every run kept on the device, by any of its drivers.
 
 ## Updates
 
@@ -107,7 +113,7 @@ On an iPhone or iPad signed in to Game Center, openOMSI has twelve achievements:
 - Its texts are translated through the string catalog `apple/Resources/Localizable.xcstrings`.
 - The key bindings page (`apple/Shared/Pages/KeysPage.swift`) edits the same `keyboard.cfg` as the other launchers.
 
-- **Achievements:** `crates/omsi-launcher-core/src/achievements.rs` works out how far each one is from the session files; `apple/iOS/GameCenter.swift` sends that to Game Center. Their ids, points and texts for App Store Connect are in `apple/GameCenter/achievements.json`, and `python3 apple/Tools/achievement-art.py <folder>` draws their pictures. An achievement added in the code has to be entered in App Store Connect too.
+- **Game Center:** `crates/omsi-launcher-core/src/achievements.rs` works out the achievements and the scores from the session files; `apple/iOS/GameCenter.swift` sends them to Game Center. What is entered in App Store Connect is in `apple/GameCenter/` (`achievements.json`, `leaderboards.json`), and `python3 apple/Tools/achievement-art.py <folder>` draws their pictures. An achievement added in the code has to be entered in App Store Connect too.
 
 ### Building
 

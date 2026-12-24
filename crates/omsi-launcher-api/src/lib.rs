@@ -1162,6 +1162,10 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         "profile_delete" => profile_delete(arg::<String>(args, "name")?),
         "profile_select" => profile_select(arg::<String>(args, "name")?),
         "achievements" => to_json(core::achievements::achievements()),
+        "leaderboard_scores" => to_json(core::achievements::scores(
+            arg::<u64>(args, "week")?,
+            arg::<u64>(args, "after")?,
+        )),
         "update_status" => Ok(updates::status()),
         "update_check" => Ok(updates::check(
             arg::<Option<bool>>(args, "again")?.unwrap_or(false),

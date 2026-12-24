@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The Game Center pictures of apple/GameCenter/achievements.json (1024 x 1024 PNG, shown in a
-circle). Needs rsvg-convert (`brew install librsvg`):
+"""The Game Center pictures of apple/GameCenter: the achievements (1024 x 1024 PNG, shown in a
+circle), the leaderboards (1024 x 1024) and the challenge (3840 x 2160). Needs rsvg-convert (`brew install librsvg`):
 
     python3 apple/Tools/achievement-art.py <folder>
 """
@@ -9,7 +9,7 @@ import os
 import subprocess
 import sys
 
-LIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "GameCenter", "achievements.json")
+LISTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "GameCenter")
 
 BUS = """<rect x="302" y="292" width="420" height="400" rx="56" fill="{c}"/>
 <rect x="346" y="396" width="332" height="150" rx="20" fill="#1c1f26"/>
@@ -32,6 +32,9 @@ MOON = """<path d="M590 262a250 250 0 1 0 170 370a210 210 0 0 1-170-370z" fill="
 STAR = """<path d="M512 250l76 158 174 24-127 121 31 173-154-83-154 83 31-173-127-121 174-24z" fill="{c}" stroke="{c}" stroke-width="24" stroke-linejoin="round"/>"""
 CROWN = """<path d="M280 640l-34-280 146 110 120-190 120 190 146-110-34 280z" fill="{c}" stroke="{c}" stroke-width="28" stroke-linejoin="round"/>
 <rect x="272" y="680" width="480" height="56" rx="22" fill="{c}"/>"""
+PODIUM = """<rect x="422" y="580" width="180" height="200" rx="22" fill="{c}"/>
+<rect x="222" y="640" width="180" height="140" rx="22" fill="#c9d0da"/>
+<rect x="622" y="680" width="180" height="100" rx="22" fill="#d08a5b"/>"""
 
 BRONZE, SILVER, AMBER = "#d08a5b", "#c9d0da", "#ff8b27"
 ART = {
@@ -48,6 +51,9 @@ ART = {
     "level_10": (STAR, SILVER, "10"),
     "level_25": (CROWN, AMBER, "25"),
 }
+BOARDS = {"on_time": CLOCK, "week_km": ROAD, "xp": STAR}
+BACK = """<defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d3138"/><stop offset="1" stop-color="#14161a"/></linearGradient></defs>
+<rect width="100%" height="100%" fill="url(#b)"/>"""
 
 
 def svg(glyph, colour, number):
@@ -55,18 +61,41 @@ def svg(glyph, colour, number):
     lift = "translate(97 40) scale(0.81)" if number else "translate(0 -4)"
     text = f'<text x="512" y="850" font-family="Inter Variable, Inter, Helvetica" font-weight="700" font-size="150" text-anchor="middle" fill="#f4f5f7">{number}</text>' if number else ""
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024">
-<defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d3138"/><stop offset="1" stop-color="#14161a"/></linearGradient></defs>
-<rect width="1024" height="1024" fill="url(#b)"/>
+{BACK}
 <circle cx="512" cy="512" r="468" fill="none" stroke="{colour}" stroke-width="20" opacity="0.55"/>
 <g transform="{lift}">{glyph.format(c=colour)}</g>{text}</svg>"""
+
+
+def board(glyph):
+    podium = PODIUM.format(c=AMBER)
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024">{BACK}
+{podium}<g transform="translate(205 40) scale(0.6)">{glyph.format(c=AMBER)}</g></svg>"""
+
+
+def challenge():
+    """Two buses racing the clock, on a road that runs across the picture."""
+    lane = "".join(f'<rect x="{x}" y="1790" width="220" height="28" rx="14" fill="#f4f5f7" opacity="0.5"/>' for x in range(-60, 3840, 400))
+    bus = lambda c, x: f'<g transform="translate({x} 560) scale(1.6)">{BUS.format(c=c)}</g>'
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160">{BACK}
+<rect y="1660" width="3840" height="290" fill="#0d0f12"/>{lane}
+{bus(SILVER, 220)}{bus(AMBER, 1982)}
+<g transform="translate(1101 80) scale(1.6)">{CLOCK.format(c="#f4f5f7")}</g></svg>"""
+
+
+def png(path, picture):
+    subprocess.run(["rsvg-convert", "-b", "#14161a", "-o", path], input=picture.encode(), check=True)
 
 
 def main():
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
-    for a in json.load(open(LIST, encoding="utf-8")):
+    for a in json.load(open(os.path.join(LISTS, "achievements.json"), encoding="utf-8")):
         name = a["id"].rsplit(".", 1)[1]
-        subprocess.run(["rsvg-convert", "-b", "#14161a", "-o", os.path.join(out, f"{name}.png")], input=svg(*ART[name]).encode(), check=True)
+        png(os.path.join(out, f"{name}.png"), svg(*ART[name]))
+    for b in json.load(open(os.path.join(LISTS, "leaderboards.json"), encoding="utf-8"))["leaderboards"]:
+        name = b["id"].rsplit(".", 1)[1]
+        png(os.path.join(out, f"leaderboard_{name}.png"), board(BOARDS[name]))
+    png(os.path.join(out, "challenge_on_time.png"), challenge())
 
 
 main()

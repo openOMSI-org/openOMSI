@@ -186,7 +186,7 @@ struct ProfilePage: View {
     var body: some View {
         PageScroll("Profile", subtitle: "The driver whose personnel file the game writes: hours, kilometres, punctuality, tickets.") {
             #if os(iOS)
-            Button { GameCenter.shared.show() } label: { Label("Achievements", systemImage: "trophy.fill") }.buttonStyle(.secondary)
+            Button { GameCenter.shared.show() } label: { Label("Game Center", systemImage: "trophy.fill") }.buttonStyle(.secondary)
             #endif
         } content: {
             driver
