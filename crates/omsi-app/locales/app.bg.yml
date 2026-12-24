@@ -1934,6 +1934,8 @@
 "Press it once more to use it anyway, or press another key.": "Натиснете го още веднъж, за да го използвате въпреки това, или натиснете друг клавиш."
 "Choose it once more to reset every key.": "Изберете го още веднъж, за да нулирате всички клавиши."
 "Every key is back to its default.": "Всички клавиши са върнати по подразбиране."
+"A new version of openOMSI is available": "Налична е нова версия на openOMSI"
+"Update the app to get the latest features and fixes.": "Актуализирайте приложението, за да получите последните новости и поправки."
 "A profile keeps every key and every controller setting. Before each drive the launcher switches to the bus's own profile, or to the default one.": "Профилът пази всички клавиши и всички настройки на контролерите. Преди всяко каране стартерът превключва на профила на автобуса или на този по подразбиране."
 "Profile {name} in use": "Използва се профил {name}"
 "Choose the way that suits you. Each one tells what it asks of you.": "Изберете начина, който ви е удобен. За всеки е посочено какво изисква."
