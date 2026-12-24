@@ -1,9 +1,11 @@
 //! End-to-end native binary smoke test without a window, GPU or OMSI assets.
 //! The synthetic content is used solely inside CI and is not redistributed.
 
+mod ports;
+
+use ports::free_port;
 use std::fs;
 use std::io::Write;
-use std::net::TcpListener;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
@@ -23,13 +25,6 @@ fn stub_original(root: &Path) {
             fs::create_dir_all(&path).unwrap();
         }
     }
-}
-
-/// server.cfg deliberately clamps port=0 to 1. Pick an actual unprivileged
-/// free TCP port for the host and gateway instead.
-fn free_port() -> u16 {
-    let socket = TcpListener::bind("127.0.0.1:0").unwrap();
-    socket.local_addr().unwrap().port()
 }
 
 #[test]
@@ -63,10 +58,7 @@ fn native_server_boots_a_cpu_map_and_stops_after_bounded_ticks() {
     );
     let cfg = root.join("server-test.cfg");
     let port = free_port();
-    let mut web_port = free_port();
-    while web_port == port {
-        web_port = free_port();
-    }
+    let web_port = free_port();
     write(
         &cfg,
         &format!(
@@ -79,6 +71,7 @@ fn native_server_boots_a_cpu_map_and_stops_after_bounded_ticks() {
         .arg("--experimental-free-roam")
         .arg("--ticks")
         .arg("3")
+        .env("OMSI_NO_BRIDGE", "1")
         .env_remove("DISPLAY")
         .env_remove("WAYLAND_DISPLAY")
         .output()
@@ -119,6 +112,7 @@ fn native_server_boots_a_cpu_map_and_stops_after_bounded_ticks() {
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
+        .env("OMSI_NO_BRIDGE", "1")
         .env_remove("DISPLAY")
         .env_remove("WAYLAND_DISPLAY")
         .spawn()

@@ -3,10 +3,13 @@
 //! bootstrap, socket lifetime and cross-process protocol regressions.
 //! Synthetic fixture only: it does not prove bus-script/gameplay parity.
 
+mod ports;
+
 use omsi_net::{LanSession, Pose, WorldInfo};
+use ports::free_port;
 use std::fs;
 use std::io::Write;
-use std::net::{SocketAddr, TcpListener};
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
@@ -29,14 +32,6 @@ fn stub_original(root: &Path) {
     }
 }
 
-fn unused_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
-}
-
 struct FixtureProcess {
     root: PathBuf,
     process: Child,
@@ -47,6 +42,10 @@ impl Drop for FixtureProcess {
     fn drop(&mut self) {
         let _ = self.process.kill();
         let _ = self.process.wait();
+        if std::thread::panicking() {
+            let log = fs::read_to_string(self.root.join("headless.log")).unwrap_or_default();
+            eprintln!("the server's log:\n{log}");
+        }
         let _ = fs::remove_dir_all(&self.root);
     }
 }
@@ -92,11 +91,8 @@ fn start_fixture_with_chrono(
             "[startdate]\n19890531\n",
         );
     }
-    let port = unused_port();
-    let mut web_port = unused_port();
-    while web_port == port {
-        web_port = unused_port();
-    }
+    let port = free_port();
+    let web_port = free_port();
     let cfg = root.join("server-test.cfg");
     let passengers = u8::from(simulation);
     let time = if chrono { "23:59" } else { "09:00" };
@@ -130,6 +126,7 @@ fn spawn_fixture(root: &Path, simulation: bool) -> Child {
         })
         .arg("--ticks")
         .arg("1800")
+        .env("OMSI_NO_BRIDGE", "1")
         .env_remove("DISPLAY")
         .env_remove("WAYLAND_DISPLAY")
         .stdin(Stdio::piped())
