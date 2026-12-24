@@ -896,10 +896,10 @@ mod tests {
         let vehicle = crate::schedule::tests::script_test_vehicle("", "", "");
         app.player = Some(crate::spawn::test_player(vehicle, vec![]));
         app.view = "outside".into();
-        let orbit = app.cam.orbit_dist(app.player.as_ref());
+        let distance = app.cam.orbit_dist(app.player.as_ref());
         app.input.pad_zoom = [true, false, false];
         frames(&mut app, 2);
-        assert!(app.cam.orbit_dist(app.player.as_ref()) < orbit);
+        assert!(app.cam.orbit_dist(app.player.as_ref()) < distance);
         app.input.pad_zoom = [false; 3];
         let orbit = app.cam.orbit;
         app.view = "driver".into();

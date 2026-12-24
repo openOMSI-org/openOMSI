@@ -293,18 +293,9 @@ impl World {
                     .map(|d| d.to_path_buf())
                     .unwrap_or_default();
                 if let Some(cabin) = self.waiting_cabin(&omsi_cfg::resolve_path(&dir, rel)) {
-                    for pp in &cabin.pass_positions {
-                        let p = pos + xf.transform_vector3(glam::Vec3::from(pp.pos)).as_dvec3();
-                        state
-                            .waiting_places
-                            .push(omsi_sim::world_data::WaitingPlace {
-                                object: o.id,
-                                origin: pos,
-                                pos: p,
-                                face: heading + pp.rot as f64,
-                                height: pp.height,
-                            });
-                    }
+                    state
+                        .waiting_places
+                        .extend(waiting_places(&cabin, o.id, pos, xf, heading));
                 }
             }
             if let Some(mut tree) = tree_of(&ot, o, pos, heading) {
@@ -948,6 +939,28 @@ impl World {
         let splines = batch_static_splines(splines);
         (splines, ground_splines)
     }
+}
+
+/// The waiting places of an object's cabin file (`[passpos]`, in the object's own frame) on the map.
+fn waiting_places(
+    cabin: &omsi_vehicle::PassengerCabin,
+    object: i64,
+    origin: DVec3,
+    xf: Mat4,
+    heading: f64,
+) -> Vec<omsi_sim::world_data::WaitingPlace> {
+    let on_map = |p| origin + xf.transform_vector3(glam::Vec3::from(p)).as_dvec3();
+    cabin
+        .pass_positions
+        .iter()
+        .map(|pp| omsi_sim::world_data::WaitingPlace {
+            object,
+            origin,
+            pos: on_map(pp.pos),
+            face: heading + pp.rot as f64,
+            height: pp.height,
+        })
+        .collect()
 }
 
 /// A tree billboard of a placed object: (type, texture, position, height, width, heading).
