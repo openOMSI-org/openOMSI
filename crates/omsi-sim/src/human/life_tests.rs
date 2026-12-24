@@ -187,3 +187,186 @@ fn people_walk_upright() {
         }
     }
 }
+
+/// A child of ten's rig.
+fn child_rig() -> Rig {
+    let k = 1.35 / 1.77;
+    let def = Human {
+        height: 1.35,
+        seat_height: 0.82 * k,
+        links: [
+            0.09, 0.0, 0.92, 0.09, -0.03, 0.53, 0.02, 1.17, 0.18, -0.05, 1.43, 0.44, -0.04, 1.41,
+            -0.02, 1.55, 0.69, -0.03, 1.43, 0.9, -0.03, 1.43,
+        ]
+        .iter()
+        .map(|v| v * k)
+        .collect(),
+        walk_param: [1.0, 70.0, 0.7, 0.5, 0.0],
+        ..Default::default()
+    };
+    Rig::measure(&def, &Joints::from_links(&def.links), &[])
+}
+
+const MAN: Manner = Manner {
+    female: false,
+    child: false,
+};
+const WOMAN: Manner = Manner {
+    female: true,
+    child: false,
+};
+const CHILD: Manner = Manner {
+    female: false,
+    child: true,
+};
+
+/// Men sit with the knees further apart than women, whose knees stay together; both stay
+/// inside a seat's width, and their shoes and shins do not go through each other.
+#[test]
+fn men_and_women_sit_differently() {
+    let r = rig();
+    let knees = |manner: Manner| {
+        let (mut sum, mut most) = (0.0f32, 0.0f32);
+        for seed in 1..60 {
+            let mut p = Pose::of(seed, manner);
+            let posed = after(&mut p, &r, &rides(Vec2::ZERO, true), 2.0);
+            assert!(posed.ok);
+            let apart = posed.knee[1].x - posed.knee[0].x;
+            let feet = posed.ankle[1] - posed.ankle[0];
+            assert!(
+                apart > 0.09,
+                "{manner:?} {seed}: the knees are {apart} m apart"
+            );
+            assert!(
+                feet.truncate().length() > 0.075,
+                "{manner:?} {seed}: a foot in the other, {feet:?}"
+            );
+            for side in 0..2 {
+                assert!(posed.sole[side].abs() < 0.02, "{}", posed.sole[side]);
+                assert!(posed.leg_miss[side] < 0.01);
+                most = most.max(posed.knee[side].x.abs());
+            }
+            sum += apart / 59.0;
+        }
+        assert!(most < 0.24, "{manner:?}: a knee {most} m to the side");
+        sum
+    };
+    let (man, woman) = (knees(MAN), knees(WOMAN));
+    assert!(man > woman + 0.1, "men {man}, women {woman}");
+}
+
+/// The legs of a child end over the floor of a grown-up's seat, and swing at times.
+#[test]
+fn a_child_dangles_its_feet() {
+    let r = child_rig();
+    let mut swung = 0;
+    for seed in 1..12 {
+        let mut p = Pose::of(seed, CHILD);
+        let (mut low, mut high) = (f32::MAX, f32::MIN);
+        for _ in 0..60 * 30 {
+            p.advance(&r, &rides(Vec2::ZERO, true), DT);
+            let posed = p.bones(&r);
+            assert!(posed.ok && posed.sole[0] > 0.05, "{}", posed.sole[0]);
+            (low, high) = (low.min(posed.ankle[0].y), high.max(posed.ankle[0].y));
+        }
+        swung += (high - low > 0.06) as i32;
+    }
+    assert!(swung > 5, "{swung} of 11");
+}
+
+/// Sitting down and getting up again, the shoes stay on the floor.
+#[test]
+fn the_feet_stay_down_while_sitting_down() {
+    let r = rig();
+    for seed in 1..12 {
+        for manner in [MAN, WOMAN] {
+            let mut p = Pose::of(seed, manner);
+            after(&mut p, &r, &rides(Vec2::ZERO, false), 3.0);
+            for i in 0..60 * 7 {
+                p.advance(&r, &rides(Vec2::ZERO, i < 240), DT);
+                let posed = p.bones(&r);
+                for side in 0..2 {
+                    assert!(
+                        posed.sole[side] < 0.06 && posed.sole[side] > -0.02,
+                        "{manner:?} {seed}, frame {i}: a shoe at {}",
+                        posed.sole[side]
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Whoever stops lets the arms hang before crossing them or taking out a phone.
+#[test]
+fn the_arms_come_to_rest_before_they_do_anything() {
+    let r = rig();
+    let mut p = Pose::new(3);
+    (p.idle_from, p.idle_to, p.idle_t) = (Idle::Crossed, Idle::Crossed, 1e9);
+    let mut at = DVec3::ZERO;
+    for _ in 0..120 {
+        at.y += 1.2 * DT as f64;
+        let input = PoseInput {
+            activity: Activity::Walk,
+            origin: at,
+            velocity: DVec2::new(0.0, 1.2),
+            ..Default::default()
+        };
+        p.advance(&r, &input, DT);
+    }
+    let stands = PoseInput {
+        origin: at,
+        ..Default::default()
+    };
+    let soon = after(&mut p, &r, &stands, 0.7);
+    assert!(soon.wrist[1].z < 1.0, "{:?}", soon.wrist[1]);
+    let later = after(&mut p, &r, &stands, 5.0);
+    assert!(later.wrist[1].z > 1.1, "{:?}", later.wrist[1]);
+}
+
+/// On the footrest of a wheelchair both feet stand level, side by side, whoever sits in it
+/// and however they would put their legs on a seat; the hands reach the push rims.
+#[test]
+fn a_wheelchair_user_has_the_feet_on_the_footrest() {
+    let mut drive = super::carried::chair::Drive::default();
+    for _ in 0..240 {
+        drive.roll(0.8, 0.0, DT);
+    }
+    for (manner, r) in [(MAN, rig()), (WOMAN, rig()), (CHILD, child_rig())] {
+        for seed in 1..12 {
+            let mut p = Pose::of(seed, manner);
+            let mut posed = after(&mut p, &r, &in_chair(&r), 2.0);
+            let rest = super::carried::footrest();
+            for side in 0..2 {
+                assert!(
+                    (posed.sole[side] - rest.y).abs() < 0.12,
+                    "{manner:?} {seed}: a sole at {}",
+                    posed.sole[side]
+                );
+                assert!((posed.ankle[side].x - r.hip[side].x).abs() < 0.03);
+            }
+            assert!((posed.sole[0] - posed.sole[1]).abs() < 1e-3);
+            hold::bow(&r, &mut posed.bones, drive.bow(), 1.0);
+            let hips = hold::hips_at(&r, &posed.bones);
+            for side in 0..2 {
+                let rim = hips.with_z(0.0) + Vec3::Y * 0.1 + drive.wrist(side);
+                hold::hold_hand(&r, &mut posed.bones, side, rim, 1.0);
+                let off = hold::wrist_at(&r, &posed.bones, side).distance(rim);
+                if !manner.child {
+                    assert!(off < 0.03, "{manner:?} {seed}: a hand {off} m off its rim");
+                }
+            }
+        }
+    }
+}
+
+fn in_chair(r: &Rig) -> PoseInput<'static> {
+    let seat = crate::people::belongings::WHEELCHAIR_SEAT;
+    PoseInput {
+        activity: Activity::Sit,
+        seat: Some(Vec3::Z * seat),
+        seat_pelvis: Some(Vec3::new(0.0, 0.0, seat + super::carried::CHAIR_HIPS)),
+        footrest: Some(super::carried::footrest()),
+        ..rides(Vec2::ZERO, r.scale > 0.0)
+    }
+}

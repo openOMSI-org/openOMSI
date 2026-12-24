@@ -39,6 +39,39 @@ pub fn shift(bones: &mut [Affine3A; SLOTS], by: Vec3) {
     }
 }
 
+/// The way the hips face, over the floor.
+pub fn hips_forward(bones: &[Affine3A; SLOTS]) -> Vec3 {
+    let f = bones[HIP].transform_vector3(Vec3::Y);
+    Vec3::new(f.x, f.y, 0.0).normalize_or(Vec3::Y)
+}
+
+/// The body above the hips bent forward by `by` (radians) from how it leans and turns now, or
+/// from upright and square to the hips (`upright`: 0 … 1); the head is kept nearly level and
+/// looks where it did.
+pub fn bow(rig: &Rig, bones: &mut [Affine3A; SLOTS], by: f32, upright: f32) {
+    if !by.is_finite() || !upright.is_finite() {
+        return;
+    }
+    let fwd = hips_forward(bones);
+    let right = fwd.cross(Vec3::Z);
+    let rot = |b: &Affine3A| Quat::from_mat3a(&b.matrix3).normalize();
+    let (leans, looks) = (rot(&bones[MAIN]), rot(&bones[HEAD]));
+    let square = Quat::from_mat3(&glam::Mat3::from_cols(right, fwd, Vec3::Z));
+    let to = Quat::from_axis_angle(right, -by) * leans.slerp(square, upright.clamp(0.0, 1.0));
+    let turn = (to * leans.conjugate()).normalize();
+    let at = bones[MAIN].transform_point3(rig.waist);
+    let bend = about(at, turn);
+    for b in [
+        MAIN, HEAD, UPPER[0], UPPER[1], FORE[0], FORE[1], HAND[0], HAND[1],
+    ] {
+        bones[b] = bend * bones[b];
+    }
+    let neck = bones[HEAD].transform_point3(rig.head_pivot);
+    let looks = Quat::from_axis_angle(right, -by * 0.25) * looks;
+    let level = (looks * rot(&bones[HEAD]).conjugate()).normalize();
+    bones[HEAD] = about(neck, level) * bones[HEAD];
+}
+
 /// Put the wrist of `side` on `target` (model frame): `amount` 0 leaves the pose, 1 holds.
 pub fn hold_hand(rig: &Rig, bones: &mut [Affine3A; SLOTS], side: usize, target: Vec3, amount: f32) {
     let amount = if amount.is_finite() {

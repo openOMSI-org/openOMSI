@@ -1055,8 +1055,7 @@ impl PeopleView {
             let ty = st.avatar.clone().unwrap_or_else(|| p.ty.clone());
             let dt = st.since_posed_secs.max(sdt).min(0.25);
             // Preserve the OMSI-original pose unless the enhanced A/B mode is requested.
-            // (a wheelchair user sits in it: Omsi.exe's seated pose, whichever animation)
-            let mut bones = if enhanced && !p.puppet && !belongings::in_wheelchair(p) {
+            let mut bones = if enhanced && !p.puppet {
                 animation::bones(p, &ty, st, dt, world, &buses)
             } else {
                 omsi_sim::human::slots_from_omsi(&p.anim.bones(&ty.omsi))

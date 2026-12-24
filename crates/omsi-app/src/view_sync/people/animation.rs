@@ -3,7 +3,9 @@
 
 use super::*;
 use glam::{Affine3A, Vec3};
-use omsi_sim::human::{Pose, PoseInput, SLOTS};
+use omsi_sim::human::carried::{CHAIR_HIPS, footrest};
+use omsi_sim::human::{Activity, Pose, PoseInput, SLOTS};
+use omsi_sim::people::belongings::WHEELCHAIR_SEAT;
 use omsi_sim::people::{BusId, PoseFacts};
 
 mod floor;
@@ -54,6 +56,12 @@ pub(super) fn bones(
         hold,
         seated_level,
     } = p.facts;
+    // (a wheelchair user sits all the time: on the chair, their feet on its footrest)
+    let chair = belongings::in_wheelchair(p);
+    let (activity, seat) = match chair {
+        true => (Activity::Sit, Some(Vec3::Z * WHEELCHAIR_SEAT)),
+        false => (activity, seat),
+    };
     let bus = match p.place {
         Place::Bus(id, _) => buses.get(&id).copied(),
         Place::Ground => None,
@@ -114,6 +122,10 @@ pub(super) fn bones(
         let b = omsi_sim::human::slots_from_omsi(&p.anim.bones(&p.ty.omsi));
         let r = &p.ty.rig;
         let mid = (b[0].transform_point3(r.hip[0]) + b[1].transform_point3(r.hip[1])) * 0.5;
+        let mid = match chair {
+            true => mid.with_z(WHEELCHAIR_SEAT + CHAIR_HIPS),
+            false => mid,
+        };
         mid + (r.pelvis - (r.hip[0] + r.hip[1]) * 0.5) - Vec3::Z * floor_lift
     });
     let input = PoseInput {
@@ -126,6 +138,7 @@ pub(super) fn bones(
         velocity: p.vel,
         seat,
         seat_pelvis,
+        footrest: chair.then(footrest),
         reach,
         // (at the cash desk they look at what their hand does)
         look: reach.map(|r| r + Vec3::Z * 0.12),
@@ -137,7 +150,9 @@ pub(super) fn bones(
     let seed = p.id;
     st.clip_t += dt;
     let clip_t = st.clip_t;
-    let pose = st.procedural.get_or_insert_with(|| Pose::new(seed));
+    let pose = st
+        .procedural
+        .get_or_insert_with(|| Pose::of(seed, ty.manner()));
     pose.advance(&ty.rig, &input, dt);
     let mut posed = pose.bones(&ty.rig);
     super::avatars::clip_pose(p.id, ty, pose, clip_t, &mut posed);

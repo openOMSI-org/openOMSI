@@ -48,7 +48,9 @@ pub use hail_motion::HailWrist;
 pub mod face;
 #[cfg(test)]
 mod life_tests;
+mod manner;
 mod motion;
+pub use manner::Manner;
 mod rig;
 mod skin;
 #[cfg(test)]
@@ -149,6 +151,9 @@ pub struct PoseInput<'a> {
     /// which sits on every kind of seat (a bench at a stop has no person standing in front
     /// of its hip point, as `seat` takes for granted).
     pub seat_pelvis: Option<Vec3>,
+    /// While sitting in a wheelchair: its footrest, how far in front of the hips and how
+    /// high (m).
+    pub footrest: Option<Vec2>,
     /// Something to look at.
     pub look: Option<Vec3>,
     /// Where the right hand reaches (the cash desk).
@@ -181,6 +186,7 @@ impl Default for PoseInput<'_> {
             velocity: DVec2::ZERO,
             seat: None,
             seat_pelvis: None,
+            footrest: None,
             look: None,
             reach: None,
             grips: None,
@@ -271,13 +277,16 @@ pub struct Pose {
     turn: f32,
     vel: DVec2,
     feet: [Foot; 2],
-    /// Standing offsets of the feet (a little different each time somebody settles).
-    fidget: [Vec2; 2],
+    /// Standing offsets of the feet (to the right, forward, m; toes further out, degrees),
+    /// a little different each time somebody settles, and the foot to be put there now.
+    fidget: [Vec3; 2],
+    settle: Option<usize>,
     fidget_t: f32,
     /// 0 standing … 1 seated, and the seat.
     sit: f32,
     seat: Vec3,
     seat_pelvis: Option<Vec3>,
+    footrest: Option<Vec2>,
     reach: f32,
     reach_at: Vec3,
     /// Both hands on a steering wheel: how far (0 … 1) and where.
@@ -316,15 +325,23 @@ pub struct Pose {
     idle_from: Idle,
     idle_to: Idle,
     idle_mix: f32,
+    /// How far the arms are in the way of standing (0 hanging … 1), and how long (s) they
+    /// hang yet: whoever stops, gets up or turns up lets them hang a moment first.
+    arms_rest: f32,
+    arms_wait: f32,
+    /// The first step of a walk under way (1), fading over the next: it is a quicker one.
+    set_off: f32,
     idle_t: f32,
-    /// How they sit (see `Seated`), the same way, and how far back each foot is drawn (m,
-    /// eased) and wants to be.
+    /// How they sit (see `Seated`), the same way, and where their legs go.
     seated_from: Seated,
     seated_to: Seated,
     seated_mix: f32,
     seated_t: f32,
-    tuck: [f32; 2],
-    tuck_to: [f32; 2],
+    legs_from: manner::Legs,
+    legs_to: manner::Legs,
+    legs_mix: f32,
+    /// A man, a woman or a child (see `Manner`).
+    manner: Manner,
     /// Seconds of the body's slow drift (see `drift`), begun somewhere else for each.
     life: f32,
     /// Steps taken to catch up with a foot left behind, and frames a foot had to be pulled
@@ -347,6 +364,8 @@ pub enum Idle {
     Behind,
     /// The arms crossed over the chest.
     Crossed,
+    /// The hands in the pockets.
+    Pockets,
     /// One hand on the hip.
     HandOnHip,
     /// Looking at a phone held in the right hand.
@@ -355,43 +374,19 @@ pub enum Idle {
     Watch,
 }
 
-impl Idle {
-    /// A way of standing for the random number `r` (0 … 1), as often as people stand so.
-    fn pick(r: f32) -> Idle {
-        match r {
-            r if r < 0.34 => Idle::Hang,
-            r if r < 0.52 => Idle::Clasped,
-            r if r < 0.64 => Idle::Behind,
-            r if r < 0.74 => Idle::Crossed,
-            r if r < 0.86 => Idle::HandOnHip,
-            r if r < 0.96 => Idle::Phone,
-            _ => Idle::Watch,
-        }
-    }
-}
-
 /// Ways of sitting, changed like the ways of standing.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Seated {
     /// A hand on each thigh.
     Thighs,
+    /// Bent forward, the forearms on the thighs.
+    Elbows,
     /// The hands together in the lap.
     Clasped,
     /// The arms crossed over the chest.
     Crossed,
     /// Looking at a phone held in the right hand, the other on the thigh.
     Phone,
-}
-
-impl Seated {
-    fn pick(r: f32) -> Seated {
-        match r {
-            r if r < 0.36 => Seated::Thighs,
-            r if r < 0.66 => Seated::Clasped,
-            r if r < 0.78 => Seated::Crossed,
-            _ => Seated::Phone,
-        }
-    }
 }
 
 /// Bone transforms and the joint positions they put the limbs at (model frame).

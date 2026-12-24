@@ -16,7 +16,15 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   now and then; standing, the weight goes over to one leg and the shoulders with it, somebody
   looks at the watch, and nobody holds quite still. They walk upright: the hips went 11 cm up
   and down at every step over a knee bent 56 degrees, now half that. Head turns and changes set
-  off and stop softly. *Original OMSI* is not changed.
+  off and stop softly. Men, women and children stand and sit in ways of their
+  own: knees apart, legs together or crossed at the ankles, a child's feet off the floor. The
+  arms hang for a moment before they are crossed, and the feet stay on the floor while somebody
+  sits down. Running looks like running. With *High quality* character models all of this shows
+  as well: the recorded clips covered it. *Original OMSI* is not changed.
+- **Wheelchair users drive their chair** (*Natural*): both hands push the rims and the body goes
+  with them, each wheel at its own pace in a bend; the feet are on the footrest, and once the
+  chair stands the hands go to the lap. Wheelchairs, prams and bags in a bus that did not face
+  north were drawn a little beside the person they belong to; no longer.
 - **Bus stations fill up** (#4935): along a platform laid out as one row of objects, only the
   places by its first object belonged to a stop, and nobody waited at the others. A dedicated
   server found no waiting places there at all, nor at stops hung on a shelter. Where more

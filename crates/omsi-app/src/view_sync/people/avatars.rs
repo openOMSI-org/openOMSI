@@ -7,9 +7,9 @@
 //! their blend shapes are posed every frame, and the lips move with what the person says.
 
 use glam::Vec3;
-use omsi_sim::human::HumanType;
 use omsi_sim::human::avatar::AvatarInfo;
 use omsi_sim::human::clips::{Kind, Mix, Motion};
+use omsi_sim::human::{HumanType, Manner};
 use parking_lot::Mutex;
 use std::sync::{Arc, OnceLock};
 
@@ -151,7 +151,7 @@ pub(super) fn clip_pose(
         return;
     }
     let Some(pool) = ready() else { return };
-    let set = &pool.motions[is_female(ty) as usize];
+    let set = &pool.motions[ty.manner().female as usize];
     if set.iter().any(|v| v.is_empty()) {
         return;
     }
@@ -203,37 +203,11 @@ pub(super) fn pool() -> Option<Arc<Pool>> {
     }
 }
 
-/// Whether a content human is a woman: her voice set (`F…`), else her file's name.
-fn is_female(t: &HumanType) -> bool {
-    let v = t.def.voice.trim().to_ascii_uppercase();
-    if v.starts_with('F') || v.starts_with('W') {
-        return true;
-    }
-    if v.starts_with('M') {
-        return false;
-    }
-    let name = t
-        .def
-        .path
-        .file_stem()
-        .map(|s| s.to_string_lossy().to_ascii_lowercase())
-        .unwrap_or_default();
-    [
-        "woman", "women", "frau", "female", "girl", "lady", "madchen", "mädchen", "dame",
-    ]
-    .iter()
-    .any(|w| name.contains(w))
-}
-
-fn is_child(t: &HumanType) -> bool {
-    t.def.age.is_some_and(|a| a < 15) || (t.def.height > 0.5 && t.def.height < 1.45)
-}
-
 impl Pool {
     /// The avatar person `id` (of the content's type `ty`) is drawn with: one of the same
     /// kind, the same for the same person.
     pub(super) fn pick(&self, id: u32, ty: &HumanType) -> Option<Arc<HumanType>> {
-        let (female, child) = (is_female(ty), is_child(ty));
+        let Manner { female, child } = ty.manner();
         let list = [
             kind_index(female, child),
             kind_index(female, false),

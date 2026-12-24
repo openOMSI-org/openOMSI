@@ -13,6 +13,7 @@ use std::f32::consts::PI;
 
 #[cfg(test)]
 mod carried_tests;
+pub(super) mod chair;
 pub mod mesh;
 pub mod model;
 
@@ -110,8 +111,8 @@ pub fn mix(id: u32, salt: u64) -> u64 {
 pub struct Pose {
     pub local: [Mat4; 2],
     pub show: [bool; 2],
-    /// Pushing a wheelchair: where the hands are in their stroke (0 … 1).
-    stroke: f32,
+    /// Pushing a wheelchair.
+    drive: chair::Drive,
 }
 
 /// Where the back of a figure is: its depth behind the spine (m, negative) and the height of
@@ -148,6 +149,12 @@ pub fn needs_back(p: &PersonFrame) -> bool {
 /// Whether the wheelchair user sits in it now (not on a seat of a bus or a bench).
 pub fn in_wheelchair(p: &PersonFrame) -> bool {
     p.carry == Carry::Wheelchair && !matches!(p.facts.activity, Activity::Sit)
+}
+
+/// The footrest for the feet of whoever sits in a wheelchair (see `PoseInput::footrest`):
+/// where the ankle goes, the middle of the foot on it.
+pub fn footrest() -> glam::Vec2 {
+    glam::Vec2::new(CHAIR_AHEAD + FOOTREST_Y - 0.06, FOOTREST_Z)
 }
 
 /// A frame of the floor: x to the right of `fwd`, y along it, z up, at `at`.
@@ -213,11 +220,11 @@ fn piece_radius(piece: Piece) -> f32 {
 
 /// The shift (in the person's model frame) that keeps a piece anchored at `anchor`
 /// (model frame) inside the saloon, for somebody at bus-frame place `at` facing
-/// `lheading` (radians, 0 forwards): nothing while it fits, inwards by the excess
+/// `heading` (degrees, 0 forwards): nothing while it fits, inwards by the excess
 /// at a corner place. Nobody has a place within `DOORWAY` of the bus's side: whoever stands
 /// there is in the doorway, or out of it on the lift's platform, and keeps their piece.
-fn contain_delta(anchor: Vec3, at: Vec3, lheading: f64, radius: f32) -> Vec3 {
-    let (sin, cos) = (lheading as f32).sin_cos();
+fn contain_delta(anchor: Vec3, at: Vec3, heading: f64, radius: f32) -> Vec3 {
+    let (sin, cos) = (heading as f32).to_radians().sin_cos();
     let fwd = glam::Vec2::new(sin, cos);
     let right = glam::Vec2::new(cos, -sin);
     let bus_x = at.x + right.x * anchor.x + fwd.x * anchor.y;
@@ -258,10 +265,19 @@ pub fn pose(
     let walking = ((speed - 0.15) / 0.5).clamp(0.0, 1.0);
     if p.carry == Carry::Wheelchair && !seated {
         let hips = hold::hips_at(rig, bones);
-        hold::lift(bones, WHEELCHAIR_SEAT + 0.09 - hips.z);
+        hold::lift(bones, WHEELCHAIR_SEAT + CHAIR_HIPS - hips.z);
+        let heading = match p.place {
+            Place::Bus(..) => p.lheading,
+            Place::Ground => p.heading,
+        };
+        worn.drive.roll(speed, heading, dt);
+        hold::bow(rig, bones, worn.drive.bow(), worn.drive.hands());
     }
-    // the body's frame on the floor, from the torso: where it faces now
-    let fwd = {
+    // the body's frame on the floor, from the torso: where it faces now (a wheelchair stands
+    // as the hips in it do, whichever way its rider turns to look)
+    let fwd = if p.carry == Carry::Wheelchair {
+        hold::hips_forward(bones)
+    } else {
         let f = hold::torso(bones).transform_vector3(Vec3::Y);
         Vec3::new(f.x, f.y, 0.0).normalize_or(Vec3::Y)
     };
@@ -364,16 +380,11 @@ pub fn pose(
                     continue;
                 }
                 let hips = to_body(hold::hips_at(rig, bones));
-                // the hands on the push rims, pushing as the chair rolls (a stroke a metre)
-                worn.stroke = (worn.stroke + speed * dt / 0.9).fract();
-                let swing = (worn.stroke * 2.0 * PI).sin();
-                let a = (35.0 + 30.0 * swing * walking).to_radians();
-                let chair = Vec3::new(hips.x, hips.y + 0.1, 0.0);
+                // the hands on the push rims, pushing as the chair rolls (see `chair`)
+                let chair = Vec3::new(hips.x, hips.y + CHAIR_AHEAD, 0.0);
                 for sd in 0..2 {
-                    let x = if sd == 0 { -RIM_X - 0.03 } else { RIM_X + 0.03 };
-                    let c = chair + Vec3::new(x, WHEEL_Y, WHEEL_Z);
-                    let rim = c + Vec3::new(0.0, a.sin(), a.cos()) * RIM_R;
-                    hold::hold_hand(rig, bones, sd, to_model(rim), 1.0);
+                    let rim = to_model(chair + worn.drive.wrist(sd));
+                    hold::hold_hand(rig, bones, sd, rim, worn.drive.hands());
                 }
                 floor_frame(fwd, to_model(chair))
             }
@@ -418,5 +429,11 @@ pub(crate) const PRAM_HALF: f32 = 0.25;
 /// A wheelchair's rear wheels (behind the seat's middle, their axle's height), push rims.
 pub(crate) const WHEEL_Y: f32 = -0.12;
 pub(crate) const WHEEL_Z: f32 = 0.3;
+/// The hip joints of whoever sits in it over its seat, and how far its middle is in front of
+/// them; its footrest: how far in front of the seat's middle, how high.
+pub const CHAIR_HIPS: f32 = 0.09;
+pub(crate) const CHAIR_AHEAD: f32 = 0.1;
+pub(crate) const FOOTREST_Y: f32 = 0.42;
+pub(crate) const FOOTREST_Z: f32 = 0.15;
 pub(crate) const RIM_X: f32 = 0.335;
 pub(crate) const RIM_R: f32 = 0.26;

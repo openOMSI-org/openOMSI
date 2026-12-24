@@ -286,7 +286,12 @@ pub fn build(piece: Piece) -> MeshData {
                 v(0.22, 0.015, 0.2),
                 Quat::from_rotation_x(-0.08),
             );
-            s.cuboid(DARK, v(0.0, 0.42, 0.14), v(0.17, 0.08, 0.01), q0);
+            s.cuboid(
+                DARK,
+                v(0.0, FOOTREST_Y, FOOTREST_Z - 0.01),
+                v(0.17, 0.08, 0.01),
+                q0,
+            );
             s.tube(
                 METAL,
                 v(-0.31, WHEEL_Y, WHEEL_Z),
