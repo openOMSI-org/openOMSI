@@ -1013,13 +1013,7 @@ impl Offscreen<'_> {
             );
             h.set_remote_buses(remotes_off.remotes.iter().map(|(id, r)| (*id, r.vehicle())));
             h.set_duty(duty.as_ref());
-            h.set_player_next_stop(duty.as_ref().and_then(|d| {
-                let stops = &d.trip().stops;
-                stops.get(omsi_sim::timetable_run::next_calling_stop(
-                    stops,
-                    d.next_stop,
-                ))
-            }));
+            h.set_player_next_stop(duty.as_ref());
             steps::set_human_clothing_conditions(h, world, &self.run_clock, Some(&self.weather));
             let took = steps::tick_humans(
                 h,

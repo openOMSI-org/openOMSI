@@ -83,6 +83,16 @@ fn deps_stamp(deps: &[PathBuf]) -> u64 {
     for d in deps {
         d.hash(&mut h);
         mtime_ns(d).hash(&mut h);
+        // a repaint's .cti saved again in place leaves its folder's own time as it was
+        let mut paints: Vec<PathBuf> = std::fs::read_dir(d)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("cti")))
+            .collect();
+        paints.sort();
+        files_stamp(&paints).hash(&mut h);
     }
     h.finish()
 }
@@ -255,4 +265,24 @@ pub fn content_stamp(bases: &[PathBuf], inbox: Option<&Path>) -> String {
         folder_stamp(&[i.to_path_buf(), i.join(crate::install::WAITING)]).hash(&mut h);
     }
     format!("{:016x}", h.finish())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_repaint_saved_again_in_place_makes_the_entry_stale() {
+        let dir = std::env::temp_dir().join(format!("openomsi-index-cti-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cti = dir.join("mine.cti");
+        std::fs::write(&cti, "[item]\n").unwrap();
+        let (deps, folder) = (vec![dir.clone()], mtime_ns(&dir));
+        let before = deps_stamp(&deps);
+        assert_eq!(before, deps_stamp(&deps));
+        std::fs::write(&cti, "[item]\nMy repaint\nskin\nmine.dds\n").unwrap();
+        assert_eq!(folder, mtime_ns(&dir), "the folder itself did not change");
+        assert_ne!(before, deps_stamp(&deps));
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }

@@ -199,7 +199,11 @@ impl Humans {
     }
 
     /// The stop the player's duty is due at next (see `PeopleSim::set_player_next_stop`).
-    pub fn set_player_next_stop(&mut self, stop: Option<&crate::schedule::PlannedStop>) {
+    pub fn set_player_next_stop(&mut self, duty: Option<&crate::schedule::PlayerDuty>) {
+        use omsi_sim::timetable_run::{next_calling_stop, passes_before_calling};
+        let at = duty.map(|d| (&d.trip().stops, d.next_stop));
+        self.sim.player_passes_first = at.is_some_and(|(s, next)| passes_before_calling(s, next));
+        let stop = at.and_then(|(s, next)| s.get(next_calling_stop(s, next)));
         self.sim
             .set_player_next_stop(stop.map(|s| (s.object_id, s.name.as_str(), s.position)));
     }
