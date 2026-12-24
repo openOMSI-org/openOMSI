@@ -24,7 +24,6 @@ import java.io.IOException;
  */
 public final class FilesProvider extends DocumentsProvider {
     private static final String ROOT = "openOMSI";
-    private static final String TOP = "/";
     private static final String[] ROOT_COLUMNS = {Root.COLUMN_ROOT_ID, Root.COLUMN_DOCUMENT_ID, Root.COLUMN_TITLE,
             Root.COLUMN_ICON, Root.COLUMN_FLAGS, Root.COLUMN_AVAILABLE_BYTES};
     private static final String[] DOCUMENT_COLUMNS = {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME,
@@ -54,30 +53,18 @@ public final class FilesProvider extends DocumentsProvider {
         return true;
     }
 
-    private File top() throws FileNotFoundException {
+    private FolderIds ids() throws FileNotFoundException {
         File dir = getContext().getExternalFilesDir(null);
         if (dir == null) throw new FileNotFoundException("no storage");
-        try {
-            return dir.getCanonicalFile();
-        } catch (IOException e) {
-            throw new FileNotFoundException(e.toString());
-        }
+        return new FolderIds(dir);
     }
 
     private File file(String id) throws FileNotFoundException {
-        File top = top();
-        try {
-            File f = new File(top, id).getCanonicalFile();
-            if (f.equals(top) || f.getPath().startsWith(top.getPath() + "/")) return f;
-        } catch (IOException e) {
-            throw new FileNotFoundException(e.toString());
-        }
-        throw new FileNotFoundException(id);
+        return ids().file(id);
     }
 
     private String id(File f) throws FileNotFoundException {
-        String rest = f.getPath().substring(top().getPath().length());
-        return rest.isEmpty() ? TOP : rest;
+        return ids().id(f);
     }
 
     private File named(File dir, String name) throws FileNotFoundException {
@@ -100,11 +87,11 @@ public final class FilesProvider extends DocumentsProvider {
         MatrixCursor c = new MatrixCursor(projection != null ? projection : ROOT_COLUMNS);
         c.newRow()
                 .add(Root.COLUMN_ROOT_ID, ROOT)
-                .add(Root.COLUMN_DOCUMENT_ID, TOP)
+                .add(Root.COLUMN_DOCUMENT_ID, FolderIds.TOP)
                 .add(Root.COLUMN_TITLE, getContext().getApplicationInfo().loadLabel(getContext().getPackageManager()))
                 .add(Root.COLUMN_ICON, getContext().getApplicationInfo().icon)
                 .add(Root.COLUMN_FLAGS, Root.FLAG_SUPPORTS_CREATE | Root.FLAG_SUPPORTS_IS_CHILD | Root.FLAG_LOCAL_ONLY)
-                .add(Root.COLUMN_AVAILABLE_BYTES, top().getUsableSpace());
+                .add(Root.COLUMN_AVAILABLE_BYTES, ids().top.getUsableSpace());
         return c;
     }
 
@@ -131,10 +118,10 @@ public final class FilesProvider extends DocumentsProvider {
         String id = id(f);
         boolean dir = f.isDirectory();
         int flags = dir ? Document.FLAG_DIR_SUPPORTS_CREATE : Document.FLAG_SUPPORTS_WRITE;
-        if (!id.equals(TOP)) flags |= Document.FLAG_SUPPORTS_DELETE | Document.FLAG_SUPPORTS_RENAME;
+        if (!id.equals(FolderIds.TOP)) flags |= Document.FLAG_SUPPORTS_DELETE | Document.FLAG_SUPPORTS_RENAME;
         c.newRow()
                 .add(Document.COLUMN_DOCUMENT_ID, id)
-                .add(Document.COLUMN_DISPLAY_NAME, id.equals(TOP) ? "openOMSI" : f.getName())
+                .add(Document.COLUMN_DISPLAY_NAME, id.equals(FolderIds.TOP) ? "openOMSI" : f.getName())
                 .add(Document.COLUMN_MIME_TYPE, type(f, dir))
                 .add(Document.COLUMN_FLAGS, flags)
                 .add(Document.COLUMN_SIZE, dir ? null : f.length())
@@ -156,7 +143,11 @@ public final class FilesProvider extends DocumentsProvider {
 
     @Override
     public boolean isChildDocument(String parent, String id) {
-        return parent.equals(TOP) || id.startsWith(parent + "/");
+        try {
+            return ids().isChild(parent, id);
+        } catch (FileNotFoundException e) {
+            return false;
+        }
     }
 
     @Override
@@ -184,9 +175,10 @@ public final class FilesProvider extends DocumentsProvider {
     @Override
     public String renameDocument(String id, String name) throws FileNotFoundException {
         File f = file(id);
+        if (f.equals(ids().top)) throw new FileNotFoundException(name);
         File to = named(f.getParentFile(), name);
         boolean sameFile = f.getName().equalsIgnoreCase(name);
-        if (id.equals(TOP) || (to.exists() && !sameFile) || !f.renameTo(to)) throw new FileNotFoundException(name);
+        if ((to.exists() && !sameFile) || !f.renameTo(to)) throw new FileNotFoundException(name);
         changed(to.getParentFile());
         return id(to);
     }
@@ -194,7 +186,7 @@ public final class FilesProvider extends DocumentsProvider {
     @Override
     public void deleteDocument(String id) throws FileNotFoundException {
         File f = file(id);
-        if (f.equals(top()) || !delete(f)) throw new FileNotFoundException(id);
+        if (f.equals(ids().top) || !delete(f)) throw new FileNotFoundException(id);
         revokeDocumentPermission(id);
         changed(f.getParentFile());
     }
