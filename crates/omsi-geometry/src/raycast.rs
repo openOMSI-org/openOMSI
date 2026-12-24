@@ -196,6 +196,18 @@ pub fn ray_triangles(
     tris: &[u32],
 ) -> Option<f32> {
     let inv = transform.inverse();
+    ray_triangles_inv(origin, dir, mesh, &inv, tris)
+}
+
+/// Like [`ray_triangles`], taking a precomputed inverse of the mesh transform to avoid
+/// inverting the same matrix once per ray in a cone pick.
+pub fn ray_triangles_inv(
+    origin: Vec3,
+    dir: Vec3,
+    mesh: &MeshData,
+    inv: &Mat4,
+    tris: &[u32],
+) -> Option<f32> {
     let o = inv.transform_point3(origin);
     let d = inv.transform_vector3(dir);
     let scale = d.length();

@@ -111,7 +111,9 @@ impl App {
             p.occlude_controls = outside;
             p.drawn_outside = !self.cam.in_cab;
         }
-        let found = match (
+        let include_body =
+            !self.perf.input_script.is_empty() || omsi_cfg::flags::OMSI_INPUT.var().is_some();
+        let (found, bus_ray) = match (
             self.player.as_ref(),
             self.camera.as_ref(),
             self.gfx.surface.as_ref(),
@@ -125,10 +127,10 @@ impl App {
             {
                 let (o, d, spread) =
                     self.cockpit_cursor_ray(cam, (s.config.width, s.config.height));
-                p.hovered_part(o, d, spread)
+                (p.hovered_part(o, d, spread, include_body), Some((o, d)))
             }
             // (in another player's bus nothing is offered: its switches are the driver's)
-            _ => (None, false),
+            _ => ((None, false), None),
         };
         let (found, hand) = found;
         let (found, hand) = if let (Some(found), true) = (found.as_ref(), hand) {
@@ -153,7 +155,15 @@ impl App {
             (found, hand)
         };
         // a ticket block or the change on the tray: they are clicked too (#2399)
-        let hand = hand || (found.is_none() && self.over_desk_money());
+        let hand = hand
+            || (found.is_none()
+                && self.over_desk_money()
+                && (include_body
+                    || !self
+                        .player
+                        .as_ref()
+                        .zip(bus_ray)
+                        .is_some_and(|(p, (o, d))| p.any_body_hit(o, d))));
         self.menus.hover_hand = hand;
         match found {
             Some((name, true)) => {
