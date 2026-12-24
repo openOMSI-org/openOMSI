@@ -184,6 +184,8 @@ pub struct Vm {
     rng: u64,
     /// Macro recursion guard.
     depth: u32,
+    /// Inline macro return stack (avoids zeroing a 1 KB stack buffer per `run_block` call).
+    frames: [(BlockId, u32); MAX_DEPTH as usize],
     /// Instructions the engine-called block now running may still take (`MAX_OPS`, `MAX_INIT_OPS`).
     budget: u64,
     /// A run was cut short by the budget (said once).
@@ -238,6 +240,7 @@ impl Default for Vm {
             stacks: Stacks::default(),
             rng,
             depth: 0,
+            frames: [(0, 0); MAX_DEPTH as usize],
             budget: MAX_OPS,
             starved: false,
         }
@@ -374,40 +377,35 @@ impl Vm {
             );
             return;
         }
-        self.depth += 1;
+        let entry_depth = self.depth;
+        let mut depth = entry_depth + 1;
         let check_nan = debug_nan();
-        let mut frames = [(0 as BlockId, 0usize); MAX_DEPTH as usize];
-        let mut sp = 0usize;
+        let mut budget = self.budget;
         let mut block = block;
-        let mut ops = &p.blocks[block as usize].ops;
+        let mut ops: &[Op] = &p.blocks[block as usize].ops;
         let mut pc = 0usize;
         loop {
             while pc < ops.len() {
-                if self.budget == 0 {
+                if budget == 0 {
                     if !self.starved {
                         self.starved = true;
-                        log::warn!(
-                            "script: {} ran out of its instructions for one run and was cut short",
-                            p.blocks[block as usize].name
-                        );
+                        warn_starved(&p.blocks[block as usize].name);
                     }
-                    self.depth -= 1;
+                    self.budget = 0;
+                    self.depth = entry_depth;
                     return;
                 }
-                self.budget -= 1;
+                budget -= 1;
                 let op = &ops[pc];
                 pc += 1;
                 match op {
                     Op::Macro(b) => {
                         let b = *b;
-                        if self.depth + sp as u32 >= MAX_DEPTH {
-                            log::warn!(
-                                "script macro recursion too deep in {}",
-                                p.blocks[b as usize].name
-                            );
+                        if depth >= MAX_DEPTH {
+                            warn_depth(&p.blocks[b as usize].name);
                         } else {
-                            frames[sp] = (block, pc);
-                            sp += 1;
+                            self.frames[depth as usize] = (block, pc as u32);
+                            depth += 1;
                             block = b;
                             ops = &p.blocks[b as usize].ops;
                             pc = 0;
@@ -449,17 +447,40 @@ impl Vm {
                     other => exec_op(&mut self.stacks, other, p, state, host, check_nan),
                 }
             }
-            if sp == 0 {
+            depth -= 1;
+            if depth == entry_depth {
                 break;
             }
-            sp -= 1;
-            let (prev_block, prev_pc) = frames[sp];
+            let (prev_block, prev_pc) = self.frames[depth as usize];
             block = prev_block;
             ops = &p.blocks[block as usize].ops;
-            pc = prev_pc;
+            pc = prev_pc as usize;
         }
-        self.depth -= 1;
+        self.depth = entry_depth;
+        self.budget = budget;
     }
+}
+
+#[cold]
+#[inline(never)]
+fn warn_starved(name: &str) {
+    log::warn!("script: {name} ran out of its instructions for one run and was cut short");
+}
+
+#[cold]
+#[inline(never)]
+fn warn_depth(name: &str) {
+    log::warn!("script macro recursion too deep in {name}");
+}
+
+#[cold]
+#[inline(never)]
+fn warn_nan(p: &Program, id: crate::VarId, v: f32) {
+    log::warn!(
+        "script: {} = {} (the first number that is not one)",
+        p.var_name(id).unwrap_or("?"),
+        v
+    );
 }
 
 /// Execute one instruction that only touches the stacks, the state and the host.
@@ -506,11 +527,7 @@ fn exec_hot<H: Host + ?Sized>(
         Op::Store(id) => {
             let v = s.top();
             if check_nan && !v.is_finite() {
-                log::warn!(
-                    "script: {} = {} (the first number that is not one)",
-                    p.var_name(*id).unwrap_or("?"),
-                    v
-                );
+                warn_nan(p, *id, v);
             }
             state.vars[*id as usize] = v
         }
