@@ -634,6 +634,8 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("ai_drive_through_parked", false),
     // the game's menus switch these: saved through this page's writer, unknown they were dropped
     switch("trip_summary", true),
+    switch("live_timetable_prediction", false),
+    number("live_prediction_max_speed_kmh", 80.0, 40.0, 160.0),
     switch("full_tank", true),
     switch("ibis_auto_stop", false),
     switch("pax_bad_driving", true),

@@ -4970,3 +4970,7 @@
 "This axis's own dead zone; \"General\" follows the dead zone above": "Zona morta própria deste eixo; «Geral» segue a zona morta acima"
 "UDP port": "Porta UDP"
 "The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "Porta para onde a saída «UDP over network» do opentrack envia; altere quando outro programa precisar da 4242"
+"Live timetable prediction": "Previsão de horário em tempo real"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Prevê os horários de chegada esperados para todas as paradas a cada 5 s (e ao recalcular a rota) a partir da velocidade atual, limites de velocidade, semáforos e trânsito em vez do horário do mapa"
+"Bus max speed limit": "Limite de velocidade máxima do ônibus"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Velocidade máxima que o ônibus pode atingir nas previsões de horário em tempo real (depende do modelo e do país); padrão 80 km/h"

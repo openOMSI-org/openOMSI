@@ -467,6 +467,7 @@ impl Offscreen<'_> {
                     ui_scale: settings.ui_scale,
                     follow_window: settings.ui_scale_window,
                     dt: 0.1,
+                    paused: false,
                     info_rect: None,
                     touch_gap: None,
                 };

@@ -4192,3 +4192,7 @@
 "This axis's own dead zone; \"General\" follows the dead zone above": "Eigen dode zone van deze as; \"Algemeen\" volgt de dode zone hierboven"
 "UDP port": "UDP-poort"
 "The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "De poort waarnaar de uitvoer \"UDP over network\" van opentrack stuurt; wijzig die als een ander programma 4242 nodig heeft"
+"Live timetable prediction": "Live dienstregelingvoorspelling"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Voorspelt elke 5 s (en bij herberekenen) de verwachte aankomsttijden voor alle haltes op basis van huidige snelheid, snelheidslimieten, verkeerslichten en drukte in plaats van de dienstregeling van de kaart"
+"Bus max speed limit": "Maximale bussnelheid"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Maximumsnelheid die de bus kan halen in live dienstregelingvoorspellingen (hangt af van busmodel en land); standaard 80 km/u"

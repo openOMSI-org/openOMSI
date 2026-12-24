@@ -4968,3 +4968,7 @@
 "This axis's own dead zone; \"General\" follows the dead zone above": "ამ ღერძის საკუთარი მკვდარი ზონა; „ზოგადი“ ზემოთ მკვდარ ზონას მიჰყვება"
 "UDP port": "UDP პორტი"
 "The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "პორტი, რომელზეც opentrack-ის „UDP over network“ გამოსავალი იგზავნება; შეცვალეთ, თუ სხვა პროგრამას 4242 სჭირდება"
+"Live timetable prediction": "განრიგის ცოცხალი პროგნოზი"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "რუკის განრიგის ნაცვლად ყოველ 5 წმ-ში (და მარშრუტის შეცვლისას) წინასწარ ითვლის მოსალოდნელ ჩამოსვლის დროს ყველა გაჩერებისთვის მიმდინარე სიჩქარის, სიჩქარის ლიმიტების, შუქნიშნებისა და საცობების მიხედვით"
+"Bus max speed limit": "ავტობუსის მაქსიმალური სიჩქარე"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "მაქსიმალური სიჩქარე, რომლის მიღწევაც ავტობუსს შეუძლია განრიგის ცოცხალ პროგნოზში (დამოკიდებულია მოდელზე და ქვეყანაზე); ნაგულისხმევი 80 კმ/სთ"

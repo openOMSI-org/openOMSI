@@ -4998,3 +4998,7 @@
 "This axis's own dead zone; \"General\" follows the dead zone above": "Собственная мёртвая зона этой оси; «Общие» следуют мёртвой зоне выше"
 "UDP port": "UDP-порт"
 "The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "Порт, на который отправляет вывод opentrack «UDP over network»; меняйте, если другой программе нужен 4242"
+"Live timetable prediction": "Живой прогноз расписания"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Прогнозирует ожидаемое время прибытия на все остановки каждые 5 с (и при перестроении маршрута) по текущей скорости, ограничениям скорости, светофорам и пробкам вместо расписания карты"
+"Bus max speed limit": "Макс. ограничение скорости автобуса"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Максимальная скорость, которую автобус может развивать в живом прогнозе расписания (зависит от модели автобуса и страны); по умолчанию 80 км/ч"

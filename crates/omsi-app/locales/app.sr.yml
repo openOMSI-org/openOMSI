@@ -4968,3 +4968,7 @@
 "This axis's own dead zone; \"General\" follows the dead zone above": "Sopstvena mrtva zona ove ose; „general” prati mrtvu zonu iznad"
 "UDP port": "UDP port"
 "The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "Port na koji opentrack šalje izlaz „UDP over network”; promenite ga kada drugom programu treba 4242"
+"Live timetable prediction": "Предвиђање реда вожње уживо"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Предвиђа очекивано време доласка за сва стајалишта сваких 5 s (и при промени руте) на основу тренутне брзине, ограничења брзине, семафора и гужве уместо реда вожње мапе"
+"Bus max speed limit": "Максимална брзина аутобуса"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Максимална брзина коју аутобус може достићи у предвиђању реда вожње уживо (зависи од модела аутобуса и државе); подразумевано 80 km/h"

@@ -3822,3 +3822,7 @@
 "This axis's own dead zone; \"General\" follows the dead zone above": "Ennek a tengelynek a saját holtjátéka; az „Általános” a fenti holtjátékot követi"
 "UDP port": "UDP-port"
 "The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "Az a port, amelyre az opentrack „UDP over network” kimenete küld; módosítsd, ha másik programnak a 4242 kell"
+"Live timetable prediction": "Élő menetrend-előrejelzés"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "A térkép menetrendje helyett az aktuális sebesség, a sebességkorlátozások, a közlekedési lámpák és a torlódások alapján 5 másodpercenként (és újratervezéskor) megjósolja a várható érkezési időket minden megállóhoz"
+"Bus max speed limit": "Busz maximális sebességkorlátja"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "A busz által az élő menetrend-előrejelzésben elérhető legnagyobb sebesség (buszmodelltől és országtól függ); alapértelmezett 80 km/h"

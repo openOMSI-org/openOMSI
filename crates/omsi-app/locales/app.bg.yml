@@ -2012,3 +2012,7 @@
 "This axis's own dead zone; \"General\" follows the dead zone above": "Собствена мъртва зона на тази ос; „Общи“ следва мъртвата зона по-горе"
 "UDP port": "UDP порт"
 "The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "Портът, към който изпраща изходът „UDP over network“ на opentrack; променете го, ако друга програма изисква 4242"
+"Live timetable prediction": "Прогноза на разписанието в реално време"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Прогнозира очакваното време на пристигане на всички спирки на всеки 5 s (и при промяна на маршрута) според текущата скорост, ограниченията на скоростта, светофарите и задръстванията вместо разписанието на картата"
+"Bus max speed limit": "Максимална скорост на автобуса"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Максималната скорост, която автобусът може да достигне в прогнозите на разписанието в реално време (зависи от модела на автобуса и държавата); по подразбиране 80 km/h"

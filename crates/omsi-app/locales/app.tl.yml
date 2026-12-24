@@ -3529,3 +3529,7 @@
 "This axis's own dead zone; \"General\" follows the dead zone above": "Sariling dead zone ng axis na ito; sumusunod ang \"Pangkalahatan\" sa dead zone sa itaas"
 "UDP port": "UDP port"
 "The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "Ang port na pinadadalhan ng output na \"UDP over network\" ng opentrack; palitan kapag kailangan ng ibang programa ang 4242"
+"Live timetable prediction": "Live na hula ng timetable"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Hinuhulaan ang inaasahang oras ng pagdating sa lahat ng hintuan bawat 5 s (at kapag nag-reroute) mula sa kasalukuyang bilis, speed limit ng daan, traffic light, at trapiko sa halip na timetable ng mapa"
+"Bus max speed limit": "Pinakamataas na bilis ng bus"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Pinakamataas na bilis na maaaring abutin ng bus sa live na hula ng timetable (depende sa modelo ng bus at bansa); default 80 km/h"

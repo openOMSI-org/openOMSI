@@ -3530,3 +3530,7 @@
 "This axis's own dead zone; \"General\" follows the dead zone above": "Zon mati milik paksi ini sendiri; \"Umum\" mengikut zon mati di atas"
 "UDP port": "Port UDP"
 "The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "Port yang dihantar oleh output \"UDP over network\" opentrack; tukar apabila program lain perlukan 4242"
+"Live timetable prediction": "Ramalan jadual langsung"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Meramalkan jangkaan masa tiba untuk semua perhentian setiap 5 saat (dan semasa laluan semula) daripada kelajuan semasa, had laju jalan, lampu isyarat dan kesesakan berbanding jadual peta"
+"Bus max speed limit": "Had laju maksimum bas"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Kelajuan maksimum yang boleh dicapai bas dalam ramalan jadual langsung (bergantung pada model bas dan negara); lalai 80 km/j"

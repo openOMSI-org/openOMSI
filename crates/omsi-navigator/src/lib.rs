@@ -242,6 +242,7 @@ pub struct NavFrame<'a> {
     /// is held to 480 px, as before.
     pub follow_window: bool,
     pub dt: f32,
+    pub paused: bool,
     /// Where the information bar is (`ui::Ui::info_rect`): a navigator along the top keeps
     /// below it.
     pub info_rect: Option<[f32; 4]>,
@@ -296,6 +297,8 @@ struct Route {
     note: f32,
     /// Bumped whenever `lanes` or `progress` change (the cached route mesh).
     version: u64,
+    /// Bumped only when `lanes` itself is replaced (not on normal `progress` advances).
+    path_version: u64,
     /// `lanes` is a way to the next stop found by the navigator itself (the trip's own
     /// route is not there yet: its tiles still load); the trip's replaces it.
     provisional: bool,
@@ -545,6 +548,7 @@ pub struct Navigator {
     first: bool,
     screen: Option<Screen>,
     screen_state: screen::ScreenState,
+    live_prediction: live_prediction::LivePredictionState,
 }
 
 /// Screen position of a world point (relative to the anchor) in target pixels.
@@ -733,6 +737,7 @@ impl Navigator {
             first: true,
             screen: None,
             screen_state: Default::default(),
+            live_prediction: Default::default(),
         }
     }
 
@@ -933,6 +938,7 @@ impl Navigator {
             r.off_for = 0.0;
         }
         r.version += 1;
+        r.path_version += 1;
     }
 
     /// No duty: nothing to follow.
@@ -943,63 +949,14 @@ impl Navigator {
         if !r.key.is_empty() || !r.lanes.is_empty() {
             *r = Route {
                 version: r.version + 1,
+                path_version: r.path_version + 1,
                 ..Route::default()
             };
         }
     }
 
     /// Advance, draw into the texture and put it on the screen.
-    pub fn frame_at(
-        &mut self,
-        renderer: &Renderer,
-        scene: &mut Scene,
-        f: &NavFrame,
-        origin_x: f32,
-    ) {
-        for rect in [&mut self.panel_rect, &mut self.city.rect] {
-            rect[0] -= self.origin_x;
-            rect[2] -= self.origin_x;
-        }
-        if self.origin_x != origin_x {
-            self.panel_drag = None;
-            self.city.drag = None;
-        }
-        let start = scene.overlays.len();
-        self.frame(renderer, scene, f);
-        scene.shift_overlays(start, origin_x);
-        if let Some((r, ..)) = self.dock_slot.as_mut() {
-            r[0] += origin_x;
-        }
-        for rect in [&mut self.panel_rect, &mut self.city.rect] {
-            rect[0] += origin_x;
-            rect[2] += origin_x;
-        }
-        self.origin_x = origin_x;
-    }
-
-    pub fn frame(&mut self, renderer: &Renderer, scene: &mut Scene, f: &NavFrame) {
-        self.panel_overlay = None;
-        self.dock_slot = None;
-        self.board = None;
-        self.release_closed_city(renderer, scene);
-        if !self.enabled
-            && !self.city.open
-            && !self.arrows
-            && !self.remote
-            && self.shown < 0.01
-            && !self.screen_wants_frame()
-        {
-            self.invalidate_next_stop_distance();
-            return;
-        }
-        let target = if self.enabled { 1.0 } else { 0.0 };
-        self.shown += (target - self.shown) * (1.0 - (-f.dt * 8.0).exp());
-        if (self.shown - target).abs() < 0.005 {
-            self.shown = target;
-        }
-        self.time += f.dt;
-        self.date = f.date;
-        self.day_clock = (f.time, f.weekday);
+    fn poll_map_jobs(&mut self) {
         if let Some(rx) = self.building.as_ref() {
             match rx.try_recv() {
                 Ok((net, pos, streets, (surface, lines), hints)) => {
@@ -1046,6 +1003,65 @@ impl Navigator {
                 self.layers_rx = None;
             }
         }
+    }
+
+    /// Advance, draw into the texture and put it on the screen.
+    pub fn frame_at(
+        &mut self,
+        renderer: &Renderer,
+        scene: &mut Scene,
+        f: &NavFrame,
+        origin_x: f32,
+    ) {
+        for rect in [&mut self.panel_rect, &mut self.city.rect] {
+            rect[0] -= self.origin_x;
+            rect[2] -= self.origin_x;
+        }
+        if self.origin_x != origin_x {
+            self.panel_drag = None;
+            self.city.drag = None;
+        }
+        let start = scene.overlays.len();
+        self.frame(renderer, scene, f);
+        scene.shift_overlays(start, origin_x);
+        if let Some((r, ..)) = self.dock_slot.as_mut() {
+            r[0] += origin_x;
+        }
+        for rect in [&mut self.panel_rect, &mut self.city.rect] {
+            rect[0] += origin_x;
+            rect[2] += origin_x;
+        }
+        self.origin_x = origin_x;
+    }
+
+    pub fn frame(&mut self, renderer: &Renderer, scene: &mut Scene, f: &NavFrame) {
+        self.panel_overlay = None;
+        self.dock_slot = None;
+        self.board = None;
+        self.release_closed_city(renderer, scene);
+        if !self.enabled
+            && !self.city.open
+            && !self.arrows
+            && !self.remote
+            && self.shown < 0.01
+            && !self.screen_wants_frame()
+        {
+            if self.live_prediction.enabled {
+                self.frame_live_prediction_only(f);
+            } else {
+                self.invalidate_next_stop_distance();
+            }
+            return;
+        }
+        let target = if self.enabled { 1.0 } else { 0.0 };
+        self.shown += (target - self.shown) * (1.0 - (-f.dt * 8.0).exp());
+        if (self.shown - target).abs() < 0.005 {
+            self.shown = target;
+        }
+        self.time += f.dt;
+        self.date = f.date;
+        self.day_clock = (f.time, f.weekday);
+        self.poll_map_jobs();
         // stops whose tiles are not loaded: their place from the map
         if omsi_cfg::flags::OMSI_DEBUG_NAV.is_set() && self.time < 0.15 {
             log::info!(
@@ -1118,6 +1134,7 @@ impl Navigator {
             );
         }
         self.update_congestion(f);
+        self.update_live_prediction(f);
         self.update_drawn_cars(f);
         self.poll_road_job();
         // camera: zoomed out with speed, turned with the bus (both eased)
@@ -1379,6 +1396,7 @@ impl<'a> NavFrame<'a> {
             ui_scale: self.ui_scale,
             follow_window: self.follow_window,
             dt: self.dt,
+            paused: self.paused,
             stop_requested: self.stop_requested,
             info_rect: self.info_rect,
             touch_gap: self.touch_gap,
@@ -1405,6 +1423,7 @@ pub use duty::duty_parts;
 mod build;
 mod follow;
 mod live;
+mod live_prediction;
 pub use build::{Built, MapGround};
 mod city_map;
 mod cull;

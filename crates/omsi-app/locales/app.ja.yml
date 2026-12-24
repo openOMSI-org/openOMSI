@@ -3874,3 +3874,7 @@
 "This axis's own dead zone; \"General\" follows the dead zone above": "この軸専用のデッドゾーン。「一般」は上のデッドゾーンに従います"
 "UDP port": "UDPポート"
 "The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "opentrackの「UDP over network」出力の送信先ポート。別のプログラムが4242を必要とする場合に変更します"
+"Live timetable prediction": "リアルタイム時刻表予測"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "マップの時刻表の代わりに、現在の速度・道路の制限速度・信号・渋滞状況から5秒ごと（およびルート再探索時）に全停留所の到着予定時刻を予測します"
+"Bus max speed limit": "バスの最高速度制限"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "リアルタイム時刻表予測でバスが出せる最高速度（車両モデルや国によって異なります）。デフォルトは 80 km/h"

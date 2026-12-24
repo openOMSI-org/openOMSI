@@ -3834,3 +3834,7 @@
 "This axis's own dead zone; \"General\" follows the dead zone above": "Bu eksenin kendi ölü bölgesi; \"Genel\" yukarıdaki ölü bölgeyi izler"
 "UDP port": "UDP portu"
 "The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "opentrack'in \"UDP over network\" çıktısının gönderdiği port; başka bir program 4242'ye ihtiyaç duyduğunda değiştirin"
+"Live timetable prediction": "Canlı tarife tahmini"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Haritanın tarifesi yerine anlık hız, yol hız sınırları, trafik ışıkları ve yoğunluğa göre tüm duraklar için beklenen varış saatlerini her 5 sn'de bir (ve rota yeniden hesaplandığında) tahmin eder"
+"Bus max speed limit": "Otobüs azami hız sınırı"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Canlı tarife tahminlerinde otobüsün ulaşabileceği azami hız (otobüs modeline ve ülkeye bağlıdır); varsayılan 80 km/sa"

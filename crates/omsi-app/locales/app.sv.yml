@@ -4416,3 +4416,7 @@
 "This axis's own dead zone; \"General\" follows the dead zone above": "Den här axelns egna dödzon; \"Allmänt\" följer dödzonen ovan"
 "UDP port": "UDP-port"
 "The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "Porten dit opentracks utdata \"UDP over network\" skickar; ändra den när ett annat program behöver 4242"
+"Live timetable prediction": "Realtidsprognos för tidtabell"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Förutsäger förväntade ankomsttider för alla hållplatser var 5:e s (och vid omruttning) utifrån aktuell hastighet, hastighetsgränser, trafikljus och köer i stället för kartans tidtabell"
+"Bus max speed limit": "Bussens maxhastighet"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Högsta hastighet bussen kan nå i realtidsprognosen (beror på bussmodell och land); standard 80 km/h"

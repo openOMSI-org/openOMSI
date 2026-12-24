@@ -3839,3 +3839,7 @@
 "This axis's own dead zone; \"General\" follows the dead zone above": "Zona morta propria di questo asse; «Generale» segue la zona morta sopra"
 "UDP port": "Porta UDP"
 "The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "La porta a cui invia l'output «UDP over network» di opentrack; cambiala quando un altro programma ha bisogno della 4242"
+"Live timetable prediction": "Previsione orario in tempo reale"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Prevede gli orari di arrivo stimati per tutte le fermate ogni 5 s (e al ricalcolo del percorso) in base a velocità attuale, limiti di velocità, semafori e traffico invece che dall'orario della mappa"
+"Bus max speed limit": "Limite di velocità massima del bus"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Velocità massima che l'autobus può raggiungere nelle previsioni orario in tempo reale (dipende dal modello di bus e dal paese); predefinito 80 km/h"
