@@ -24,6 +24,10 @@ pub struct Passing {
     /// Started from a standstill close behind the obstacle: the car edges out
     /// (`PULL_OUT_ACCEL`) until its front is past the obstacle's corner.
     pub creep: bool,
+    /// It goes round the player's bus or a LAN player's.
+    pub round_player: bool,
+    /// That bus drives off beside it: it stands at `hold`, still out, until the bus is by.
+    pub waits: bool,
 }
 
 impl Passing {
