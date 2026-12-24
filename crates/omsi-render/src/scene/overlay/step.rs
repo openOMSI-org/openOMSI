@@ -1,5 +1,6 @@
 use super::{
-    CENTRE_GAP, Flat, ObjectRun, flats::FLATS_PER_SLOT, lies_on, normal_key, projected_overlap,
+    CENTRE_GAP, Flat, ObjectRun, flats::FLATS_PER_SLOT, lies_on, near_gap_side, normal_key,
+    projected_overlap,
 };
 use crate::AlphaMode;
 use std::sync::Arc;
@@ -8,8 +9,10 @@ impl ObjectRun {
     /// One blended material can lie on several earlier surfaces that face different ways: the
     /// cover over two angled camera monitors, or the text of the destination displays on both
     /// leaning sides of a bus (#5078). Give it a step only if every one of its planes lies on
-    /// an earlier surface of the object, so that no part of it is lifted off a place of its
-    /// own. Slots that may have discarded planes are ineligible.
+    /// an earlier surface of the object or just off it (a text a fraction of a millimetre in
+    /// front of its panel takes the panel's step as well when it has one plane), so that no
+    /// part of it is lifted off a place of its own. Slots that may have discarded planes are
+    /// ineligible.
     pub(super) fn lies_on_earlier_everywhere(
         &self,
         flats: &[&Flat],
@@ -31,7 +34,8 @@ impl ObjectRun {
             .flatten()
             .any(|&i| {
                 let base = &self.flats[i].0;
-                lies_on(flat, base) && projected_overlap(base, flat, CENTRE_GAP)
+                (lies_on(flat, base) || near_gap_side(flat, base).is_some())
+                    && projected_overlap(base, flat, CENTRE_GAP)
             })
     }
 
@@ -153,6 +157,8 @@ mod tests {
         for (right_x, alpha, expected) in [
             (1.27, AlphaMode::Blend, 2),
             (1.27, AlphaMode::Opaque, 0),
+            // (its right half stands 0.2 mm in front of the panel)
+            (1.2702, AlphaMode::Blend, 2),
             // (its right half stands a centimetre off the wall: on nothing)
             (1.28, AlphaMode::Blend, 0),
         ] {
