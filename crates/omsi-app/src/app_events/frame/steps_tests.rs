@@ -196,8 +196,7 @@ fn only_the_driver_who_ran_into_another_player_loses_points() {
             career_step(&mut career, &mut p, 3, false, 0.03, true);
         }
         let before = (career.harsh, career.driving_rating());
-        p.vehicle
-            .run_into_by_player(if struck { 1.0 } else { 0.0 });
+        p.vehicle.run_into_by_player(if struck { 1.0 } else { 0.0 });
         p.vehicle.last_crash = 90_000.0;
         p.vehicle.physics.speed = 2.0;
         assert!(career_step(&mut career, &mut p, 3, false, 0.03, true) > 0.0);
