@@ -558,6 +558,7 @@ impl World {
         let mut extra = material_extra(&slot_ov, env_mask, bump, specular);
         extra.pbr = mesh_pbr(extra.pbr, m);
         extra.ambient = Some(ambient);
+        extra.matt = true;
         extra.no_map_lights = ot.sco.no_map_lighting;
         // a route arrow ([helparrow]) is a guide over the world, not a light in it:
         // left out of the Enhanced picture's glow as the bus's own screens are (its
@@ -647,6 +648,7 @@ impl World {
             let mut it_extra = material_extra(&items, env_mask, bump, is);
             it_extra.pbr = mesh_pbr(it_extra.pbr, m);
             it_extra.ambient = Some(ia);
+            it_extra.matt = true;
             it_extra.night_switched = items.iter().any(|o| o.nightmap.is_some());
             it_extra.no_z_write |= extra.no_z_write;
             it_extra.no_z_check |= extra.no_z_check;
