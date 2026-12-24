@@ -734,7 +734,7 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     if (a <= 1e-4) {
         if (frost > 0.001) {
             let f = clamp(frost, 0.0, 1.0);
-            return vec4<f32>(min(glass_frost_color(f), vec3<f32>(1.5)), f);
+            return vec4<f32>(min(glass_frost_color(f, mist_col / 0.9), vec3<f32>(1.5)), f);
         }
         return vec4<f32>(0.0);
     }
@@ -742,7 +742,7 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     if (frost > 0.001) {
         // Ice lies over the drops: a pale sheet on top, opaque where it closes over the pane.
         let f = clamp(frost, 0.0, 1.0);
-        return vec4<f32>(min(mix(col, glass_frost_color(f), f), vec3<f32>(1.5)), a + f * (1.0 - a));
+        return vec4<f32>(min(mix(col, glass_frost_color(f, mist_col / 0.9), f), vec3<f32>(1.5)), a + f * (1.0 - a));
     }
     return vec4<f32>(min(col, vec3<f32>(1.5)), a);
 }

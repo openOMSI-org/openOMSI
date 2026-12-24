@@ -274,7 +274,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (168800, 2286720827472795926)
+            (169015, 4661954404813205187)
         );
     }
 
@@ -476,6 +476,8 @@ mod tests {
     /// And that filter called before the surface's reflectance is worked out.
     /// And the WET override: no rain in the shading of Enhanced's snow.
     /// And a pane's own directions as two vectors: the matrix stayed zero on Direct3D 12 (#4924).
+    /// And the frost lit as the ice it is, no light of its own, the defroster on the snow in
+    /// every picture (#4965).
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -484,10 +486,10 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (197626, 4330821648548978812));
+        assert_eq!((scene.len(), fnv1a(&scene)), (198312, 10919611235012169046));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (168800, 2286720827472795926)
+            (169015, 4661954404813205187)
         );
     }
 

@@ -152,7 +152,8 @@ fn rain_on_the_pane_is_seen_through_a_see_through_layer() {
     assert!(on_screen > 100 && beside > 100, "{on_screen}, {beside}");
 }
 
-/// #4965: the classic pictures laid the snow on the windscreen as if the heater were off.
+/// #4965: the classic pictures laid the snow on the windscreen as if the heater were off, and
+/// the enhanced one kept two thirds of it with the heater on.
 #[test]
 #[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
 fn the_defroster_thins_the_snow_in_every_picture() {
@@ -203,8 +204,23 @@ fn the_defroster_thins_the_snow_in_every_picture() {
     let snow = r
         .add_window_wetness_material(&mut scene, film, mask, drops, bounds, true)
         .unwrap();
-    let mesh = r.add_mesh(&mut scene, &quad(1.0, 0.6));
-    r.add_instance(&mut scene, mesh, DVec3::ZERO, Mat4::IDENTITY, vec![snow]);
+    // (before a black wall, not the picture's own sky)
+    let black = [0.0, 0.0, 0.0, 1.0];
+    let wall = r.add_material(&mut scene, None, AlphaMode::Opaque, black, false);
+    for (half, y, material) in [(8.0, 6.0, wall), (1.0, 0.6, snow)] {
+        let mesh = r.add_mesh(&mut scene, &quad(half, y));
+        r.add_instance(
+            &mut scene,
+            mesh,
+            DVec3::ZERO,
+            Mat4::IDENTITY,
+            vec![material],
+        );
+    }
+    let mut bare = r.new_scene();
+    let wall = r.add_material(&mut bare, None, AlphaMode::Opaque, black, false);
+    let mesh = r.add_mesh(&mut bare, &quad(8.0, 6.0));
+    r.add_instance(&mut bare, mesh, DVec3::ZERO, Mat4::IDENTITY, vec![wall]);
     let camera = Camera {
         position: DVec3::ZERO,
         yaw: 0.0,
@@ -215,7 +231,7 @@ fn the_defroster_thins_the_snow_in_every_picture() {
         far: 100.0,
     };
     for enhanced in [false, true] {
-        let mut light = |defrost: f32| {
+        let mut light = |scene: &mut Scene, defrost: f32| {
             let lighting = Lighting {
                 enhanced,
                 shadows: false,
@@ -228,11 +244,114 @@ fn the_defroster_thins_the_snow_in_every_picture() {
                 ..Default::default()
             };
             let image = r
+                .render_to_image(scene, SIZE as u32, SIZE as u32, &camera, &lighting)
+                .unwrap();
+            // (the middle of the pane, without the alpha)
+            let middle = SIZE / 4..SIZE * 3 / 4;
+            middle
+                .clone()
+                .flat_map(|y| middle.clone().map(move |x| 4 * (y * SIZE + x)))
+                .map(|at| image[at..at + 3].iter().map(|&v| v as u64).sum::<u64>())
+                .sum::<u64>()
+        };
+        // (the snow's own light: what the wall alone shows is not the snow's)
+        let none = light(&mut bare, 1.0);
+        let (cold, warm) = (light(&mut scene, 0.0), light(&mut scene, 1.0));
+        let (cold, warm) = (cold.saturating_sub(none), warm.saturating_sub(none));
+        assert!(
+            warm * 2 < cold,
+            "enhanced {enhanced}: {cold} cold, {warm} warm"
+        );
+    }
+}
+
+/// #4965: the frost on a pane was drawn at its own white whatever the light, and stood in the
+/// windows like a lit screen at night.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn frost_is_dark_where_the_night_is() {
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let mut r = pollster::block_on(Renderer::new_with(
+        &instance,
+        None,
+        Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+        RenderOptions {
+            msaa: 1,
+            ssao: false,
+            shadow_size: 1024,
+            fxaa: false,
+            render_scale: 1.0,
+            ..Default::default()
+        },
+    ))
+    .expect("test renderer");
+    r.instant_exposure = true;
+    let mut scene = r.new_scene();
+    let film = r.add_material_extra(
+        &mut scene,
+        None,
+        AlphaMode::Blend,
+        [1.0; 4],
+        false,
+        None,
+        None,
+        None,
+        None,
+        [0.0; 3],
+        MaterialExtra {
+            rain_film: true,
+            no_z_write: true,
+            ..Default::default()
+        },
+    );
+    // (before a black wall, not the picture's own sky)
+    let black = [0.0, 0.0, 0.0, 1.0];
+    let wall = r.add_material(&mut scene, None, AlphaMode::Opaque, black, false);
+    for (half, y, material) in [(8.0, 6.0, wall), (1.0, 0.6, film)] {
+        let mesh = r.add_mesh(&mut scene, &quad(half, y));
+        r.add_instance(
+            &mut scene,
+            mesh,
+            DVec3::ZERO,
+            Mat4::IDENTITY,
+            vec![material],
+        );
+    }
+    let camera = Camera {
+        position: DVec3::ZERO,
+        yaw: 0.0,
+        pitch: 0.0,
+        roll: 0.0,
+        fov_deg: 60.0,
+        near: 0.1,
+        far: 100.0,
+    };
+    for enhanced in [false, true] {
+        let mut middle = |daylight: f32| {
+            let lighting = Lighting {
+                enhanced,
+                shadows: false,
+                fog_density: 0.0,
+                sun_dir: Vec3::new(0.0, 0.5, if daylight > 0.5 { 0.8 } else { -0.8 }).normalize(),
+                sun_intensity: daylight,
+                sun_color: Vec3::splat(daylight),
+                ambient: Vec3::splat(0.6 * daylight),
+                sky_color: Vec3::splat(0.8 * daylight),
+                secondary: Vec3::splat(0.15 * daylight),
+                fog_color: Vec3::splat(0.7 * daylight),
+                night: 1.0 - daylight,
+                glass_frost: 1.0,
+                animation_time: Some(10.0),
+                inside: Some((DVec3::ZERO, 0.0, [8.0, 8.0, 8.0, 0.0, 0.0, 0.0])),
+                ..Default::default()
+            };
+            let image = r
                 .render_to_image(&mut scene, SIZE as u32, SIZE as u32, &camera, &lighting)
                 .unwrap();
-            image.iter().map(|&v| v as u64).sum::<u64>()
+            image[4 * (SIZE / 2 * SIZE + SIZE / 2) + 1]
         };
-        let (cold, warm) = (light(0.0), light(1.0));
-        assert!(warm < cold, "enhanced {enhanced}: {cold} cold, {warm} warm");
+        let (day, night) = (middle(1.0), middle(0.01));
+        assert!(day > 120, "enhanced {enhanced}: {day} by day");
+        assert!(night < 60, "enhanced {enhanced}: {night} at night");
     }
 }
