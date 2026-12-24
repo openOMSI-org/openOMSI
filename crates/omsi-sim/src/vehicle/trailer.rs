@@ -810,6 +810,7 @@ impl TrailerPart {
     /// Put this part where another source says it is (a LAN player's rear section): the
     /// pivot is set so that the next follow step keeps this heading.
     pub fn set_pose(&mut self, position: DVec3, heading: f64) {
+        self.drop_body();
         self.heading = heading;
         let rot = self.body_rotation();
         let c = position + rot.transform_point3(self.coupling_front).as_dvec3();
@@ -835,14 +836,13 @@ impl TrailerPart {
     /// Forget where this part was: the next step puts it straight behind the leading part
     /// (after the vehicle was moved somewhere else).
     pub fn realign(&mut self) {
+        self.drop_body();
         self.pivot = None;
-        self.axle_z = None;
         self.track = None;
         self.kappa = 0.0;
         // (its springs at rest again: a swing kept from where it stood would jolt the joint
         // on level road at the new place)
         self.joint_jolt = 0.0;
-        self.axle_vz = 0.0;
         (self.drive_spin, self.drive_slipping) = (0.0, false);
     }
 
@@ -862,6 +862,7 @@ impl TrailerPart {
     /// a bus placed on a bend stands with its rear section following the bend rather than
     /// straight behind it.
     pub fn place_pivot(&mut self, pivot: DVec3) {
+        self.drop_body();
         self.pivot = Some(pivot);
     }
 

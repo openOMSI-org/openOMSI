@@ -17,13 +17,21 @@ impl VehicleInstance {
     }
 
     /// The player's articulated bus: its one rear section becomes a body of its own once it
-    /// stands behind the front (see `rigid::joint`), moving as the front does.
+    /// stands behind the front (see `rigid::joint`), moving as the front does. It starts only
+    /// from a place it has followed to since it was last put down (`TrailerPart::drop_body`),
+    /// never from the one it stood at before.
     pub(super) fn start_rear_body(&mut self, front: &crate::rigid::RigidBody) {
         if !self.rear_section_body || self.trailers.len() != 1 || self.ty.def.is_rail() {
+            // (a vehicle coupled on behind by hand: the rear section follows again, from
+            // where its body stands)
+            for part in self.trailers.iter_mut().filter(|part| part.body.is_some()) {
+                part.set_pose(part.position, part.heading);
+            }
             return;
         }
         let part = &mut self.trailers[0];
-        if part.body.is_some() || part.remote || part.track.is_some() || part.pivot.is_none() {
+        let followed = part.pivot.is_some() && part.axle_z.is_some();
+        if part.body.is_some() || part.remote || part.track.is_some() || !followed {
             return;
         }
         // (its model's wheels by the train's axle numbers, as the follower finds them: its
@@ -244,6 +252,20 @@ impl VehicleInstance {
 }
 
 impl TrailerPart {
+    /// The part is put down somewhere else, or its place is another source's: its body goes,
+    /// with all that body's last step left on the part. A body kept would stand at the old
+    /// place, and the joint would pull the front back to it. `axle_z` is known again once the
+    /// part has followed a step from where it stands now; only then does a new body start.
+    pub(super) fn drop_body(&mut self) {
+        self.body = None;
+        self.crash = None;
+        self.wheels_shown.clear();
+        self.joint_side = Vec3::ZERO;
+        self.swing = None;
+        self.axle_z = None;
+        self.axle_vz = 0.0;
+    }
+
     /// The curvature (1/m) a rear section body's turning line runs on: the part in front's
     /// turn (its curvature and turning line, `lead`) carried through the joint at its angle,
     /// the two headings in degrees ([`super::trailer::coupled_curvature`], as the follower).

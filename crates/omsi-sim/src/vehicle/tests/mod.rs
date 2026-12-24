@@ -15,6 +15,7 @@ mod rail_power;
 mod rear_section_body;
 mod rear_section_coupling;
 mod rear_section_hits;
+mod rear_section_moved;
 mod rear_section_wheels;
 mod scripts_acceleration;
 mod scripts_props;
