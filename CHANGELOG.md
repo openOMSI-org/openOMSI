@@ -17,6 +17,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   looks at the watch, and nobody holds quite still. They walk upright: the hips went 11 cm up
   and down at every step over a knee bent 56 degrees, now half that. Head turns and changes set
   off and stop softly. *Original OMSI* is not changed.
+- **Bus stations fill up** (#4935): along a platform laid out as one row of objects, only the
+  places by its first object belonged to a stop, and nobody waited at the others. A dedicated
+  server found no waiting places there at all, nor at stops hung on a shelter. Where more
+  people are asked for than there may be at once, the stops near you now share them, instead of
+  a few standing full and the rest empty; people you left behind out of sight move on to the
+  stops ahead - on a LAN only where no player is near them.
 - **A dedicated server can use openOMSI's relay**: `relay = 1` in `server.cfg` (or the
   `host:port` of one's own) puts its public address there instead of on a quick tunnel, which it
   falls back to. Off unless asked for, and games hosted by a player are as before.

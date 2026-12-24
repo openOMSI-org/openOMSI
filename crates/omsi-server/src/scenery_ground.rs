@@ -324,7 +324,7 @@ impl HostWorld {
     /// Resolve attachment parents once per source tile. The authored order can
     /// contain forward references; a depth limit also rejects cyclic maps.
     #[allow(clippy::too_many_arguments)]
-    fn scenery_pose(
+    pub(crate) fn scenery_pose(
         &mut self,
         root: &Path,
         key: (i32, i32),

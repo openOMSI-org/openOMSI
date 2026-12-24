@@ -3,20 +3,18 @@
 //!
 //! This deliberately processes a complete active tile set: partial calls
 //! replace the previous stop set, just as the graphical tile streamer does.
-//! Full attachment placement and terrain deformation are still required
-//! before the native dedicated host can admit game clients.
 
 use crate::world::HostWorld;
 use glam::{DVec2, DVec3, Vec3};
-use omsi_map::MapObject;
 use omsi_scenery::SceneryObject;
+use omsi_sim::world_data::WaitingPlace;
 use omsi_vehicle::PassengerCabin;
+use omsi_world::map_index::{Pose, row_starts_before_its_spline, tile_row_objects};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 type BusStop = (i64, DVec3, f64, String);
-type WaitingPlace = (i64, DVec3, f64, f32);
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct StopCounts {
@@ -27,52 +25,34 @@ pub struct StopCounts {
 
 /// Compute world-space stop and waiting-point locations with the same object
 /// rotation and passenger cabin convention as the graphical tile placement.
-/// A map attachment requires its resolved parent transform; callers exclude
-/// those until that CPU placement machinery is available.
 fn placed_stops(
-    object: &MapObject,
+    id: i64,
+    strings: &[String],
     definition: &SceneryObject,
-    world_pos: DVec3,
+    pose: &Pose,
     cabin: Option<&PassengerCabin>,
 ) -> (Option<BusStop>, Vec<WaitingPlace>) {
-    let heading = object.rot[0];
+    let heading = pose.heading();
     let stop = definition.is_bus_stop.then(|| {
         (
-            object.id,
-            world_pos,
+            id,
+            pose.pos,
             heading,
-            object.extra.first().cloned().unwrap_or_default(),
+            strings.first().cloned().unwrap_or_default(),
         )
     });
-    let rotation = omsi_geometry::object_rotation(object.rot);
     let waiting = cabin
         .into_iter()
         .flat_map(|c| &c.pass_positions)
-        .map(|p| {
-            let point = world_pos + rotation.transform_vector3(Vec3::from(p.pos)).as_dvec3();
-            (object.id, point, heading + p.rot as f64, p.height)
+        .map(|p| WaitingPlace {
+            object: id,
+            origin: pose.pos,
+            pos: pose.pos + pose.rot.transform_vector3(Vec3::from(p.pos)).as_dvec3(),
+            face: heading + p.rot as f64,
+            height: p.height,
         })
         .collect();
     (stop, waiting)
-}
-
-/// MapIndex resolves terrain height and Chrono placement without borrowing
-/// an object with the same numeric ID from another tile.
-fn indexed_position(
-    index: &omsi_world::map_index::MapIndex,
-    tile: (i32, i32),
-    id: i64,
-) -> Option<DVec3> {
-    index
-        .duplicates
-        .get(&(tile, id))
-        .map(|(pos, _)| *pos)
-        .or_else(|| {
-            index
-                .objects
-                .get(&id)
-                .and_then(|(owner, pos, _)| (*owner == tile).then_some(*pos))
-        })
 }
 
 fn unique_keys(keys: &[(i32, i32)]) -> Vec<(i32, i32)> {
@@ -84,6 +64,12 @@ fn unique_keys(keys: &[(i32, i32)]) -> Vec<(i32, i32)> {
 }
 
 impl HostWorld {
+    /// Whether an object of this file is a bus stop or has places to wait at.
+    fn waits_at(&mut self, root: &Path, file: &str) -> bool {
+        self.scenery(root, file)
+            .is_some_and(|d| d.is_bus_stop || d.passenger_cabin.is_some())
+    }
+
     /// Replace the passenger stop/waiting lists from the *complete* active
     /// CPU tile set, without touching collision/parking lists or the renderer.
     ///
@@ -101,37 +87,50 @@ impl HostWorld {
                 continue;
             };
             counts.loaded_tiles += 1;
+            // the tile's own objects, the ones hung on others (a stop on its shelter) and
+            // the rows along the splines (a platform's waiting places), as the scene has them
+            let mut placed: Vec<(i64, &str, &[String], Pose)> = Vec::new();
+            let objects: HashMap<_, _> = tile
+                .objects
+                .iter()
+                .chain(&tile.attach_objects)
+                .map(|o| (o.id, o))
+                .collect();
+            let mut poses = HashMap::new();
+            for o in tile.objects.iter().chain(&tile.attach_objects) {
+                if o.file.trim().is_empty() || !self.waits_at(&root, &o.file) {
+                    continue;
+                }
+                if let Some(pose) = self.scenery_pose(&root, key, &tile, &objects, &mut poses, o, 0)
+                {
+                    placed.push((o.id, &o.file, &o.extra, pose));
+                }
+            }
             let origin = DVec2::new(
                 key.0 as f64 * omsi_map::tile_size(),
                 key.1 as f64 * omsi_map::tile_size(),
             );
-            for object in &tile.objects {
-                // An attached object has no standalone world pose: using its
-                // raw local coordinates would create a phantom stop.
-                if object.parent_id.is_some() || object.file.trim().is_empty() {
+            for row in &tile.spline_attachments {
+                let bounded = row.interval.is_finite()
+                    && row.range.is_finite()
+                    && !(row.interval > 0.0 && row.range / row.interval > 4096.0);
+                if row.file.trim().is_empty() || !bounded || !self.waits_at(&root, &row.file) {
                     continue;
                 }
-                let Some(definition) = self.scenery(&root, &object.file) else {
+                if row.repeater.is_none() && row_starts_before_its_spline(row, &tile.splines) {
+                    continue;
+                }
+                placed.extend(
+                    tile_row_objects(row, &tile.splines, origin, Some(&self.index))
+                        .into_iter()
+                        .map(|(_, o)| (row.id, row.file.as_str(), &row.strings[..], o.pose)),
+                );
+            }
+            for (id, file, strings, pose) in placed {
+                let Some(definition) = self.scenery(&root, file) else {
                     continue;
                 };
-                if !definition.is_bus_stop && definition.passenger_cabin.is_none() {
-                    continue;
-                }
-                let x = origin.x + object.pos[0];
-                let y = origin.y + object.pos[1];
-                if !x.is_finite() || !y.is_finite() {
-                    continue;
-                }
-                let position = indexed_position(&self.index, key, object.id).unwrap_or_else(|| {
-                    let ground = if definition.absolute_height() {
-                        0.0
-                    } else {
-                        // Objects can stand over a neighbouring tile's terrain.
-                        self.terrain_height(x, y).map(f64::from).unwrap_or(0.0)
-                    };
-                    DVec3::new(x, y, object.pos[2] + ground)
-                });
-                if !position.is_finite() {
+                if !pose.pos.is_finite() || !pose.rot.is_finite() {
                     continue;
                 }
 
@@ -149,7 +148,7 @@ impl HostWorld {
                         })
                         .as_deref()
                 });
-                let (stop, places) = placed_stops(object, &definition, position, cabin);
+                let (stop, places) = placed_stops(id, strings, &definition, &pose, cabin);
                 if let Some(stop) = stop {
                     stops.push(stop);
                 }
@@ -177,12 +176,6 @@ mod tests {
 
     #[test]
     fn stop_name_heading_and_rotated_waiting_place_match_scenery_placement() {
-        let map_object = MapObject {
-            id: 73,
-            rot: [90.0, 12.0, -4.0],
-            extra: vec!["Central Station".into()],
-            ..Default::default()
-        };
         let definition = SceneryObject {
             is_bus_stop: true,
             ..Default::default()
@@ -196,43 +189,33 @@ mod tests {
             }],
             ..Default::default()
         };
-        let position = DVec3::new(100.0, 200.0, 15.0);
-        let (stops, waiting) = placed_stops(&map_object, &definition, position, Some(&cabin));
-        assert_eq!(stops, Some((73, position, 90.0, "Central Station".into())));
+        let pose = Pose {
+            pos: DVec3::new(100.0, 200.0, 15.0),
+            rot: omsi_geometry::object_rotation(omsi_geometry::map_rotation([90.0, 0.0, 0.0])),
+        };
+        let strings = ["Central Station".to_string()];
+        let (stop, waiting) = placed_stops(73, &strings, &definition, &pose, Some(&cabin));
+        let (id, at, heading, name) = stop.unwrap();
+        assert_eq!((id, at, name.as_str()), (73, pose.pos, "Central Station"));
+        assert!((heading - 90.0).abs() < 1e-3);
         assert_eq!(waiting.len(), 1);
-        assert_eq!(waiting[0].0, 73);
-        assert_eq!(waiting[0].2, 75.0);
-        assert_eq!(waiting[0].3, 0.3);
-        let expected = position
-            + omsi_geometry::object_rotation(map_object.rot)
-                .transform_vector3(Vec3::from([1.0, 3.0, 0.5]))
-                .as_dvec3();
-        assert!((waiting[0].1 - expected).length() < 0.00001);
-        assert!((waiting[0].1 - position).length() > 1.0);
+        assert_eq!((waiting[0].object, waiting[0].origin), (73, pose.pos));
+        assert!((waiting[0].face - 75.0).abs() < 1e-3);
+        assert_eq!(waiting[0].height, 0.3);
+        // facing east, three metres ahead and one to the right
+        let expected = pose.pos + DVec3::new(3.0, -1.0, 0.5);
+        assert!((waiting[0].pos - expected).length() < 1e-4);
     }
 
     #[test]
     fn unmarked_object_does_not_create_a_phantom_stop() {
-        let (stop, places) = placed_stops(
-            &MapObject::default(),
-            &SceneryObject::default(),
-            DVec3::ZERO,
-            None,
-        );
+        let pose = Pose {
+            pos: DVec3::ZERO,
+            rot: glam::Mat4::IDENTITY,
+        };
+        let (stop, places) = placed_stops(1, &[], &SceneryObject::default(), &pose, None);
         assert!(stop.is_none());
         assert!(places.is_empty());
-    }
-
-    #[test]
-    fn duplicate_object_ids_do_not_read_the_other_tiles_height() {
-        let mut index = omsi_world::map_index::MapIndex::default();
-        let a = DVec3::new(1.0, 2.0, 3.0);
-        let b = DVec3::new(10.0, 20.0, 30.0);
-        index.objects.insert(42, ((1, 2), a, [0.0; 3]));
-        assert_eq!(indexed_position(&index, (1, 2), 42), Some(a));
-        assert_eq!(indexed_position(&index, (3, 4), 42), None);
-        index.duplicates.insert(((3, 4), 42), (b, [0.0; 3]));
-        assert_eq!(indexed_position(&index, (3, 4), 42), Some(b));
     }
 
     #[test]

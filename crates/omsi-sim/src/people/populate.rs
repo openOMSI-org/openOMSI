@@ -92,19 +92,10 @@ impl PeopleSim {
             if (side == 0) != left { 0.0 } else { -10.0 },
         );
         let h = heading.to_radians();
-        let objects = world.object_positions();
         let mut spots: Vec<WaitSpot> = Vec::new();
-        for (obj, p, face, height) in world.waiting_places().iter() {
-            let Some((opos, _)) = objects.get(obj) else {
-                if debug_pax() && (*p - pos).length() < 30.0 {
-                    log::info!(
-                        "stop {id}: waiting place of object {obj} at {p:?}: object position unknown"
-                    );
-                }
-                continue;
-            };
+        for w in world.waiting_places() {
             // (sub_7f0db8 / sub_7f0d3c: the stop less the object)
-            let v = pos - *opos;
+            let v = pos - w.origin;
             // (Omsi.exe looks at every object of the stop's tile and the ones round it; the
             // region below reaches the stop's length ahead, which a long bus station stop
             // takes past 40 m)
@@ -118,7 +109,9 @@ impl PeopleSim {
             {
                 if debug_pax() && v.length() < 30.0 {
                     log::info!(
-                        "stop {id}: object {obj} (waiting place {p:?}) not the stop's: across {:.1}, along {:.1}",
+                        "stop {id}: object {} (waiting place {:?}) not the stop's: across {:.1}, along {:.1}",
+                        w.object,
+                        w.pos,
                         -lat,
                         -along
                     );
@@ -126,9 +119,9 @@ impl PeopleSim {
                 continue;
             }
             spots.push(WaitSpot {
-                pos: *p,
-                face: *face,
-                height: *height,
+                pos: w.pos,
+                face: w.face,
+                height: w.height,
             });
         }
         // the gather point (+0x48): (1, 0, 1) or (-1, 0, 1) through the stop's turn
@@ -288,6 +281,8 @@ impl PeopleSim {
         for h in &self.handed {
             *counts.entry(h.0).or_default() += 1;
         }
+        let mut asks: Vec<stop_share::Asks> = Vec::new();
+        let mut fill: HashMap<i64, bool> = HashMap::new();
         for id in ids {
             // (a stop near a player stays near until no player has been within reach of it
             // for `FAR_AFTER`, a little further out than where it became near: going far
@@ -386,6 +381,15 @@ impl PeopleSim {
                     .max(0.0) as usize;
                 forced.unwrap_or(w).min(s.spots.len())
             };
+            let pos = self.stops[&id].pos;
+            let distance = self.anchors().map(|c| (pos - c).length());
+            let distance = distance.fold(f64::INFINITY, f64::min);
+            asks.push(stop_share::Asks {
+                id,
+                distance,
+                count,
+                want,
+            });
             let s = self.stops.get_mut(&id).unwrap();
             s.want = want;
             s.clock_ms += dt * 1000.0;
@@ -395,19 +399,32 @@ impl PeopleSim {
                     continue;
                 }
             }
-            let mut count = count;
-            while count < want {
-                if self.spawn_waiting(world, id).is_none() {
+            fill.insert(id, changed);
+        }
+        if fill.is_empty() {
+            return;
+        }
+        let shares = self.share_stops(&mut asks);
+        for ask in asks {
+            let id = ask.id;
+            let Some(&changed) = fill.get(&id) else {
+                continue;
+            };
+            let share = shares[&id];
+            while counts.get(&id).copied().unwrap_or(0) < share {
+                if !self.room_at_stop(&shares, &mut counts)
+                    || self.spawn_waiting(world, id).is_none()
+                {
                     break;
                 }
-                count += 1;
+                *counts.entry(id).or_default() += 1;
                 if !changed {
                     break;
                 }
             }
             // (0x61bf94: the clock starts again only at exactly the stop's number - short of
             // it, the next frame adds another one)
-            if count == want {
+            if counts.get(&id).copied().unwrap_or(0) == share {
                 self.stops.get_mut(&id).unwrap().clock_ms = 0.0;
             }
         }

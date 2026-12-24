@@ -297,7 +297,13 @@ impl World {
                         let p = pos + xf.transform_vector3(glam::Vec3::from(pp.pos)).as_dvec3();
                         state
                             .waiting_places
-                            .push((o.id, p, heading + pp.rot as f64, pp.height));
+                            .push(omsi_sim::world_data::WaitingPlace {
+                                object: o.id,
+                                origin: pos,
+                                pos: p,
+                                face: heading + pp.rot as f64,
+                                height: pp.height,
+                            });
                     }
                 }
             }

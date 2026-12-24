@@ -457,25 +457,27 @@ impl PeopleSim {
             .count()
     }
 
+    /// Somebody walking the street whom nobody sees, who may be taken for a stop (not one put
+    /// out to run for a bus, see `runners`).
+    pub(super) fn free_for_a_stop(&self, p: &Person) -> bool {
+        p.puppet.is_none()
+            && !p.remote
+            && matches!(
+                p.state,
+                State::Strolling(_) | State::Standing | State::Leaving { .. }
+            )
+            && !self.seen(p.position)
+            && !self.near_a_lan_player(p.position)
+            && !self.put_out(p.id)
+    }
+
     /// Room in the pool for one more person; when it is full somebody walking the street out
     /// of sight is taken for it, as Omsi.exe takes a task-8 person for a stop (0x61bd44).
     pub fn pool_room(&mut self) -> bool {
         if self.pool_used() < bounded_people_limit(self.max_people) {
             return true;
         }
-        let free = (0..self.people.len()).find(|&i| {
-            let p = &self.people[i];
-            // (not somebody put out to run for a bus, see `runners`)
-            p.puppet.is_none()
-                && !p.remote
-                && matches!(
-                    p.state,
-                    State::Strolling(_) | State::Standing | State::Leaving { .. }
-                )
-                && !self.seen(p.position)
-                && !self.near_a_lan_player(p.position)
-                && !self.put_out(p.id)
-        });
+        let free = (0..self.people.len()).find(|&i| self.free_for_a_stop(&self.people[i]));
         match free {
             Some(i) => {
                 self.release(i);
