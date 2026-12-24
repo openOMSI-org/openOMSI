@@ -52,8 +52,21 @@ env:
   OPENOMSI_VERSION: ${{ inputs.version }}
 
 jobs:
+  # The approval stands apart from the builds: apple_retry.yml starts those again when no Mac was
+  # free, and a job of an environment with reviewers asks for them each time.
+  approve:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    environment: app-store-approval
+    permissions: {}
+    steps:
+      - run: echo "Approved"
+
   build:
     name: ${{ matrix.platform }}
+    needs: approve
+    # (pull requests skip the approval, and build unsigned)
+    if: ${{ !failure() && !cancelled() }}
     runs-on: xcode-27
     strategy:
       fail-fast: false
