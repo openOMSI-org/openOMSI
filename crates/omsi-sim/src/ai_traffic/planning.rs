@@ -3,6 +3,9 @@
 
 use super::*;
 
+/// The fastest a car goes round a standing obstacle (m/s).
+pub(super) const PASS_SPEED: f32 = 14.0;
+
 /// Seconds a car at `st` needs to drive `dist` metres out on the other half of the road:
 /// the first `creep` metres edging out, the rest speeding up to `v_cap` (a driver standing
 /// still first reacts).
@@ -908,7 +911,7 @@ impl TrafficSim {
         // came back in behind one braking for a red light and braked at 4.5 m/s².)
         let merge_at = st.front + real + obstacle_len;
         let v_cap =
-            ((lane.speed_limit_kmh * st.desire).min(st.max_speed_kmh) / 3.6).clamp(4.0, 14.0);
+            ((lane.speed_limit_kmh * st.desire).min(st.max_speed_kmh) / 3.6).clamp(4.0, PASS_SPEED);
         let v_back = (st.speed * st.speed + 2.0 * st.accel * 0.85 * until_d)
             .sqrt()
             .min(v_cap);
@@ -1356,7 +1359,7 @@ impl TrafficSim {
         };
         let lane = &self.net.lanes[st.lane];
         let v_cap =
-            ((lane.speed_limit_kmh * st.desire).min(st.max_speed_kmh) / 3.6).clamp(4.0, 14.0);
+            ((lane.speed_limit_kmh * st.desire).min(st.max_speed_kmh) / 3.6).clamp(4.0, PASS_SPEED);
         let creep = if p.creep {
             (p.block + CREEP_PAST - st.odometer).max(0.0)
         } else {
