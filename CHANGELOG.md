@@ -201,6 +201,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   scripts keep it under a name of their own (the Citaro C2 among them) the sign never came up.
 - **The MileZero volume slider in the game answers where it is drawn**, also with the interface moved to a
   part of the window.
+- **Passengers keep quiet at red lights**: somebody at the door for the next stop complained about the
+  shut doors wherever the bus stood. They now do so only at a stop.
 - **A crash no longer whitens the windscreen or bends the dashboard**: on buses whose windows are all
   one mesh (the MAN EN92 among them) the windscreen was taken for a side window: it went milky over
   the driver's view and fell out a second later. It now cracks where it was struck and stays. The
