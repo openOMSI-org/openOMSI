@@ -190,6 +190,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Passengers keep quiet at red lights**: somebody at the door for the next stop complained about the
+  shut doors wherever the bus stood. They now do so only at a stop.
 - **The navigator and the information bar show a stop request on more buses**: on buses whose
   scripts keep it under a name of their own (the Citaro C2 among them) the sign never came up.
 - **The MileZero volume slider in the game answers where it is drawn**, also with the interface moved to a
