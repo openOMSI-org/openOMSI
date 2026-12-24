@@ -4,6 +4,18 @@
 use super::*;
 
 impl App {
+    /// The photo mode's pictures, at the size chosen in its panel: not supersampled as well.
+    pub(crate) fn photo_render_own_size(&mut self, lighting: &omsi_render::Lighting) {
+        let scale = self.renderer.as_ref().map(|r| r.options.render_scale);
+        if let Some(r) = &mut self.renderer {
+            r.options.render_scale = r.options.render_scale.min(1.0);
+        }
+        self.photo_render(lighting);
+        if let (Some(r), Some(scale)) = (&mut self.renderer, scale) {
+            r.options.render_scale = scale;
+        }
+    }
+
     /// The frame's time, or none when the session ends (the graphics device is gone).
     pub(super) fn frame_timing(&mut self, event_loop: &ActiveEventLoop) -> Option<FrameTime> {
         if self.xr.vr_nav_edit.is_some() && (!self.vr_active() || self.view != "driver") {
