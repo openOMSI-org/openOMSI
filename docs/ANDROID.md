@@ -219,7 +219,7 @@ Google Play does not allow a game to read all files or to install its own update
 
 - Its folder is `Android/data/org.openomsi.game/files/` in the internal storage, instead of `openOMSI/`. Copy OMSI 2 to `Android/data/org.openomsi.game/files/OMSI 2` from a computer over USB: the phone's file managers cannot open `Android/data`. Mods, archives and screenshots are beside it. Android deletes this folder when the app is uninstalled.
   An install from before this move kept its folder in `Android/media/org.openomsi.game/`. The game still reads it while `Android/data/org.openomsi.game/files/OMSI 2` has no map, and writes these steps into its `README.txt`: from a computer over USB, copy everything in `Android/media/org.openomsi.game/` into `Android/data/org.openomsi.game/files/`, start the game once to check the maps are there, then delete the old folder. In `Android/media` Android may refuse the game textures that another app copied there.
-- Google Play installs its updates.
+- Google Play installs its updates. When Google Play has a newer version for the player, the launcher says so at its start and opens the Play page. The build takes Google's in-app update library for this (proprietary, see [NOTICE.md](../NOTICE.md)); the APK on GitHub does not contain it.
 
 ## Updates
 

@@ -3,6 +3,7 @@ package org.openomsi.game;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.Context;
 import android.view.KeyEvent;
 import android.view.WindowManager;
 import android.graphics.Color;
@@ -270,6 +271,12 @@ public final class LauncherBridge {
                 openUrl(new org.json.JSONObject(args).getString("url"));
                 return "1true";
             }
+            case "store_update":
+                try {
+                    return "1" + Class.forName("org.openomsi.game.PlayUpdate").getMethod("available", Context.class).invoke(null, activity);
+                } catch (ClassNotFoundException e) {
+                    return "1false";
+                }
             case "pick_folder":
             case "pick_file":
             case "pick_mod":
