@@ -168,26 +168,34 @@ fn write(dir: &Path, name: &str, v: &Value) -> Result<()> {
     Ok(())
 }
 
-/// Set up twice, a setting keeps the player's own value from before the first time.
+/// Set up twice, a setting keeps the player's own value from before the first time, unless it
+/// was changed by hand since.
 fn apply_in(dir: &Path, wishes: &Wishes, plan: &Plan, settings: &mut Value) -> Result<()> {
-    let mut before = plan
-        .changes
-        .iter()
-        .map(|c| (c.key.clone(), c.from.clone()))
-        .collect::<Map<_, _>>();
-    let last = read(dir, BACKUP).and_then(|l| l.get("before")?.as_object().cloned());
-    before.extend(last.unwrap_or_default());
+    let mut own = optimise::without_its_changes(dir, settings);
+    if let Some(last) = read(dir, BACKUP) {
+        for (key, was) in last["before"].as_object().into_iter().flatten() {
+            if same(&own[key], &last["set"][key]) {
+                own[key] = was.clone();
+            }
+        }
+    }
+    for c in &plan.changes {
+        settings[&c.key] = c.to.clone();
+    }
+    let mut before = own.as_object().cloned().unwrap_or_default();
+    before.retain(|key, was| settings[key.as_str()] != *was);
+    let set: Map<_, _> = before
+        .keys()
+        .map(|key| (key.clone(), settings[key].clone()))
+        .collect();
     let kept = json!({
         "wishes": wishes,
         "preset": plan.preset,
         "target": plan.target,
         "before": before,
+        "set": set,
     });
-    write(dir, BACKUP, &kept)?;
-    for c in &plan.changes {
-        settings[&c.key] = c.to.clone();
-    }
-    Ok(())
+    write(dir, BACKUP, &kept)
 }
 
 /// Save the plan's settings (what they replace first) and have the next drive check them

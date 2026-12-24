@@ -123,6 +123,35 @@ fn undo_after_two_setups_gives_the_players_own_settings_back() {
 }
 
 #[test]
+fn undo_after_a_later_setup_keeps_what_was_changed_by_hand() {
+    let dir = std::env::temp_dir().join(format!("auto-setup-hand-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut own = settings_from_text(None);
+    let mut now = own.clone();
+    let mut set_up = |now: &mut Value, speed: f64| {
+        let c = computer(speed, 55_000.0, "discrete", 16_000);
+        let plan = plan_on(&c, &wish(Look::Balanced), now, false);
+        apply_in(&dir, &wish(Look::Balanced), &plan, now).unwrap();
+    };
+    set_up(&mut now, 0.1);
+    // the drive after it, then the player's own changes
+    write(&dir, "settings-before-optimise.json", &now).unwrap();
+    now["rain_quality"] = json!("medium");
+    now["cloud_quality"] = json!("low");
+    write(&dir, "optimise.json", &json!({ "settings": now })).unwrap();
+    for (key, by_hand) in [("msaa", json!(8)), ("view_distance", json!("600"))] {
+        assert_ne!(now[key], own[key], "{key} was set by the first setup");
+        now[key] = by_hand.clone();
+        own[key] = by_hand;
+    }
+    set_up(&mut now, 30.0);
+    assert_ne!(now["msaa"], own["msaa"]);
+    assert!(undo_in(&dir, &mut now));
+    assert_eq!(now, own);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn unmeasured_computer_still_gets_a_plan() {
     let plan = plan_on(
         &Computer::default(),

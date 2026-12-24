@@ -833,6 +833,19 @@ fn restore_into_from(dir: &Path, settings: &mut Value) -> bool {
     true
 }
 
+/// The settings with the values the optimiser replaced; one changed by hand since stays.
+pub(crate) fn without_its_changes(dir: &Path, settings: &Value) -> Value {
+    let mut own = settings.clone();
+    if let (Some(before), Some(last)) = (backup_in(dir), read(dir, RESULT)) {
+        for (k, was) in before.as_object().into_iter().flatten() {
+            if own[k] == last["settings"][k] {
+                own[k] = was.clone();
+            }
+        }
+    }
+    own
+}
+
 fn forget_in(dir: &Path) {
     for name in [BACKUP, RESULT, ARMED, RUNNING] {
         let _ = std::fs::remove_file(file(dir, name));
