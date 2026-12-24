@@ -1086,7 +1086,7 @@ impl Renderer {
     /// Register picture `id` for coronas (`Corona::texture`): a light's own bitmap, whose
     /// brightness is the glow's shape.
     pub fn set_corona_texture(&mut self, id: u16, img: &omsi_texture::Image) {
-        let t = upload_texture(&self.device, &self.queue, img, true);
+        let t = self.upload_texture_or_stand_in(img, true);
         let bg = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("corona picture"),
             layout: &self.lights.corona_layout,
@@ -1129,7 +1129,7 @@ impl Renderer {
     /// The picture of a smoke particle: the game's `Texture/rauch.tga` (OMSI's default
     /// for every `[smoke]`), alpha as its mask.
     pub fn set_smoke_texture(&mut self, img: &omsi_texture::Image) {
-        let t = upload_texture(&self.device, &self.queue, img, true);
+        let t = self.upload_texture_or_stand_in(img, true);
         self.lights.smoke_bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("smoke"),
             layout: &self.lights.corona_layout,

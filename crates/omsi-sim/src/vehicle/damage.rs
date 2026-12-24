@@ -158,6 +158,22 @@ impl DamageState {
         (self.rng >> 8) as f32 / (1u32 << 24) as f32
     }
 
+    pub(super) fn any(&self) -> bool {
+        self.engine > 0.0
+            || self.panes > 0
+            || self.scratches > 0
+            || self.body() > 0.0
+            || self.faults.any()
+    }
+
+    /// Whether there is anything for `VehicleInstance::age_damage` to do.
+    fn at_work(&self) -> bool {
+        self.scrape.is_some()
+            || !self.falling.is_empty()
+            || self.engine > 0.0
+            || self.smoke.is_some()
+    }
+
     /// The worst of the body's zones.
     pub fn body(&self) -> f32 {
         self.zones.iter().copied().fold(0.0, f32::max)
@@ -236,12 +252,12 @@ fn segment_box_distance(from: Vec3, to: Vec3, (lo, hi): (Vec3, Vec3)) -> f32 {
 }
 
 impl VehicleInstance {
-    /// Hand a contact of the rigid body `rb` with obstacle `o` to the AI vehicle it is, if it
-    /// is one (a moving obstacle numbered -2 and below): with `energy` for a crash, none for a
+    /// Hand a contact at `point` (world) with obstacle `o` to the AI vehicle it is, if it is
+    /// one (a moving obstacle numbered -2 and below): with `energy` for a crash, none for a
     /// push (the bus leaning on the car). `mass` (kg): what strikes it.
     pub(super) fn hand_on(
         &mut self,
-        rb: &crate::rigid::RigidBody,
+        point: DVec3,
         mass: f32,
         o: &crate::collision::Obb,
         hit: &crate::rigid::Impact,
@@ -250,7 +266,6 @@ impl VehicleInstance {
         if o.mass <= 0.0 || o.id > -2 {
             return;
         }
-        let point = rb.position + rb.orientation.mul_vec3(hit.point - rb.cog).as_dvec3();
         self.dynamic_impacts.push(DynamicImpact {
             obstacle_id: o.id,
             point,
@@ -337,7 +352,7 @@ impl VehicleInstance {
                 ImpactZone::Centre => -Vec3::Z,
             };
         }
-        self.take_hit(point, into, speed, energy, Vec3::ZERO);
+        self.take_hit_on_train(point, into, speed, energy, Vec3::ZERO);
     }
 
     /// A blow to this vehicle's body: at `point` (the vehicle's frame, x right, y forward,
@@ -568,6 +583,9 @@ impl VehicleInstance {
     /// The realistic damage's frame: the slide's scratch grown, shattered panes let fall,
     /// the engine's smoke and misfires, and the scripts' `Damage_*` variables.
     ///
+    /// In an articulated bus the engine and the repair are the whole train's, the body's zones
+    /// and the panes the front section's.
+    ///
     /// | Variable | |
     /// |---|---|
     /// | `Damage_Engine` | 0 sound .. 1 wrecked; a script that sets it mends or breaks the engine |
@@ -596,9 +614,43 @@ impl VehicleInstance {
         }
         if let (Some(shown), Some(now)) = (self.damage.shown_engine, read(self, 1)) {
             if (now - shown).abs() > 1e-4 && now.is_finite() {
-                self.damage.engine = now.clamp(0.0, 1.0);
+                self.set_worst_engine(now.clamp(0.0, 1.0));
             }
         }
+        self.age_damage(dt);
+        self.each_part(|v| {
+            if v.damage.at_work() {
+                v.age_damage(dt);
+            }
+        });
+        // the scripts' view of it
+        if ids.iter().all(Option::is_none) {
+            return;
+        }
+        let d = &self.damage;
+        let values = [
+            None,
+            Some(self.worst_engine()),
+            Some(d.body()),
+            Some(d.zones[0]),
+            Some(d.zones[1]),
+            Some(d.zones[2]),
+            Some(d.zones[3]),
+            Some(d.panes as f32),
+            Some(if d.misfire > 0.0 { 1.0 } else { 0.0 }),
+        ];
+        for (id, value) in ids.iter().zip(values) {
+            if let (Some(i), Some(x)) = (id, value) {
+                self.state.vars[*i as usize] = x;
+            }
+        }
+        if ids[1].is_some() {
+            self.damage.shown_engine = Some(self.worst_engine());
+        }
+    }
+
+    /// The slide's scratch, the falling panes and the engine of one body.
+    fn age_damage(&mut self, dt: f32) {
         // the slide: drawn in lengths as it goes, ended when the contact is lost
         if let Some(mut s) = self.damage.scrape {
             s.idle += dt;
@@ -640,44 +692,24 @@ impl VehicleInstance {
                 self.drop_crumbs(mesh, point);
             }
         }
-        if self.damage.engine > 0.0 || self.damage.smoke.is_some() || self.damage.misfire > 0.0 {
+        if self.engine_hurt() > 0.0 || self.damage.smoke.is_some() || self.damage.misfire > 0.0 {
             self.update_engine_damage(dt);
-        }
-        // the scripts' view of it
-        if ids.iter().all(Option::is_none) {
-            return;
-        }
-        let d = &self.damage;
-        let values = [
-            None,
-            Some(d.engine),
-            Some(d.body()),
-            Some(d.zones[0]),
-            Some(d.zones[1]),
-            Some(d.zones[2]),
-            Some(d.zones[3]),
-            Some(d.panes as f32),
-            Some(if d.misfire > 0.0 { 1.0 } else { 0.0 }),
-        ];
-        for (id, value) in ids.iter().zip(values) {
-            if let (Some(i), Some(x)) = (id, value) {
-                self.state.vars[*i as usize] = x;
-            }
-        }
-        if ids[1].is_some() {
-            self.damage.shown_engine = Some(self.damage.engine);
         }
     }
 
     /// Whether the realistic damage left anything to mend.
     pub fn has_damage(&self) -> bool {
-        let d = &self.damage;
-        d.engine > 0.0 || d.panes > 0 || d.scratches > 0 || d.body() > 0.0 || d.faults.any()
+        self.damage.any() || self.trailers.iter().any(|t| t.damage.any())
     }
 
     /// Mend everything: the body, the glass and the engine (the view restores the meshes).
     /// The workshop does it too (`repair`).
     pub fn repair_damage(&mut self) {
+        self.mend();
+        self.each_part(Self::mend);
+    }
+
+    fn mend(&mut self) {
         if let Some(i) = self.damage.smoke {
             if let Some(e) = self.particles.emitters.get_mut(i) {
                 std::sync::Arc::make_mut(&mut e.def).freq =
@@ -1008,16 +1040,6 @@ impl VehicleInstance {
     /// Take the glass panes broken by an accident for per-instance visual shattering.
     pub fn take_broken_glass(&mut self) -> Vec<BrokenGlass> {
         std::mem::take(&mut self.broken_glass).into()
-    }
-
-    /// The oldest pane still waiting in [`Self::take_broken_glass`]'s list, taken off it.
-    pub fn next_broken_glass(&mut self) -> Option<BrokenGlass> {
-        self.broken_glass.pop_front()
-    }
-
-    /// The oldest mark still waiting in [`Self::take_body_marks`]'s list, taken off it.
-    pub fn next_body_mark(&mut self) -> Option<BodyMark> {
-        self.marks.pop_front()
     }
 
     /// Drain the new dents, scratches and fallen panes so the app can apply them to this

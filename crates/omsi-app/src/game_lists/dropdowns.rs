@@ -1,6 +1,7 @@
 //! The dropdowns of the settings windows, the settings file they read and write.
 
 use super::*;
+use omsi_launcher_lib::auto_setup;
 
 #[path = "font_fallback.rs"]
 mod font_fallback;
@@ -131,6 +132,10 @@ pub(crate) fn dropdown_for(app: &App, row: usize, id: &str) -> Option<Dropdown> 
                 .map(|(i, p)| (tr(p.0), format!("preset {i}")))
                 .collect()
         }
+        "autosetup" => auto_setup::LOOKS
+            .iter()
+            .map(|(look, name)| (tr(*name), format!("autosetup {look}")))
+            .collect(),
         "gfxprofile" => omsi_launcher_lib::graphics_profiles()
             .into_keys()
             .map(|n| (n.clone(), format!("gfxprofile {n}")))
@@ -292,6 +297,26 @@ pub(crate) fn dropdown_apply(app: &mut App, action: &str) {
                     5.0,
                 ));
             }
+        }
+        "autosetup" => {
+            let computer = auto_setup::computer().unwrap_or_default();
+            let Ok(look) = serde_json::from_value(serde_json::json!(arg.trim())) else {
+                return;
+            };
+            begin_graphics_change(app);
+            store_with(app, |v| {
+                let wishes = auto_setup::Wishes {
+                    look,
+                    ..Default::default()
+                };
+                for c in auto_setup::plan(&computer, &wishes, v).changes {
+                    v[c.key.as_str()] = c.to;
+                }
+            });
+            app.service_msg = Some((
+                omsi_ui::tr("Graphics preset selected. Confirm to apply.").into_owned(),
+                5.0,
+            ));
         }
         "gfxprofile" => {
             let name = arg.trim();

@@ -33,6 +33,17 @@ impl Crashes {
         }
     }
 
+    /// The crashes of the parts that follow (`part_hits`), in the front's frame.
+    pub(super) fn add_followers(&mut self, followers: super::part_hits::Crash) {
+        self.energy += followers.energy;
+        if let Some(hit) = followers.worst {
+            if self.worst.is_none_or(|worst| hit.energy > worst.energy) {
+                self.worst = Some(hit);
+            }
+        }
+        self.touching.extend(followers.touching);
+    }
+
     /// Wheels stopped by a face they cannot climb (a platform, a step in the road).
     pub(super) fn add_wheels(&mut self, wheel_impacts: &[Impact]) {
         for hit in wheel_impacts {
@@ -121,6 +132,7 @@ impl VehicleInstance {
         let into = to_body.mul_vec3(-hit.push).normalize_or_zero();
         let past = obstacle.velocity.as_vec2().extend(0.0);
         let slide = to_body.mul_vec3(body.velocity - past);
+        let at = body.origin() + body.orientation.mul_vec3(hit.point).as_dvec3();
         // a brush that takes less than a kilojoule is no accident (a broken post is), and a car
         // still inside the bus from the frame before is the same accident
         if hit.speed < CRASH_SPEED
@@ -135,14 +147,14 @@ impl VehicleInstance {
             // car the bus was pushing stood as a wall once its first blow had set it sliding at
             // the bus's own speed - the bus froze against it or was thrown back.
             if hit.speed > 0.0 {
-                self.hand_on(body, striking_mass, obstacle, hit, 0.0);
+                self.hand_on(at, striking_mass, obstacle, hit, 0.0);
             }
             return;
         }
         if section == Section::Front {
             self.take_hit(hit.point, into, hit.speed, hit.energy, slide);
         }
-        self.hand_on(body, striking_mass, obstacle, hit, hit.energy);
+        self.hand_on(at, striking_mass, obstacle, hit, hit.energy);
         crashes.add(hit);
     }
 

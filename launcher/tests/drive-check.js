@@ -4,6 +4,7 @@ import { Tours } from '../ui/js/pages/drive-duty.js';
 import { BusPicker, favKey } from '../ui/js/pages/bus-picker.js';
 import { MapPicker } from '../ui/js/pages/map-picker.js';
 import { continueIsPrimary } from '../ui/js/pages/drive-classic.js';
+import { openAutoSetup } from '../ui/js/pages/auto-setup.js';
 import { S, set, remember } from '../ui/js/store.js';
 import { applyTheme, choose, curTour, duty, resolveTour, transportRefusal, CHOICE_DEFAULTS, LAUNCHER_LAYOUTS } from '../ui/js/data.js';
 
@@ -588,6 +589,29 @@ async function mobileContinuePrimary() {
   return issues;
 }
 
+async function autoSetup() {
+  const out = [];
+  const before = S.settings;
+  const press = async (name) => {
+    const button = [...document.querySelectorAll('.dialog button')].find((b) => label(b) === name);
+    if (!button || button.disabled) return out.push(`no "${name}" to press`);
+    button.click();
+    await settle(200);
+  };
+  openAutoSetup();
+  await settle(500);
+  if (document.querySelectorAll('.auto-level').length !== 3) out.push('a look without its level');
+  if (/\d fps/.test(document.querySelector('.dialog').textContent)) out.push('a look promises a frame rate');
+  document.querySelectorAll('.auto-choice')[2]?.click();
+  for (const step of ['Next', 'Next', 'Next']) await press(step);
+  if (document.querySelector('.auto-result b')?.textContent !== 'High') out.push('the summary is not of the look picked');
+  if (/\d fps/.test(document.querySelector('.dialog').textContent)) out.push('the summary promises a frame rate');
+  await press('Use these settings');
+  if (S.settings.min_fps !== 45 || document.querySelector('.dialog')) out.push('the settings were not taken');
+  set({ settings: before, autoSetup: false });
+  return out;
+}
+
 export async function run({ themes = ['dark', 'light'], layouts = LAUNCHER_LAYOUTS.map(([id]) => id), check = ['options', 'use'] } = {}) {
   const report = {};
   const clock = S.settings?.time_format;
@@ -620,6 +644,7 @@ export async function run({ themes = ['dark', 'light'], layouts = LAUNCHER_LAYOU
     set({ settings: { ...S.settings, time_format: clock } });
   }
   report['duplicate tour numbers'] = await duplicateTourNumbers();
+  report['set up my game'] = await autoSetup();
   report['duty date'] = await dateOutsideTheMapsYears();
   report['transport modes'] = transportModes();
   const primaryCases = [

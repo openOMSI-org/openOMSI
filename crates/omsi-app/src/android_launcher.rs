@@ -93,6 +93,9 @@ impl omsi_launcher_api::Platform for Phone {
             Ok(out)
         })())
     }
+    fn probe(&self) -> Option<Result<Value, String>> {
+        Some(Ok(omsi_probe::measure(&crate::startup::graphics_instance())))
+    }
     // (the game runs in this app: a crash took the launcher down with it)
     fn previous_run_crash(&self) -> Option<(String, String)> {
         crate::android::previous_run_crash()

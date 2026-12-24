@@ -315,6 +315,10 @@ pub fn run() -> Result<()> {
         let rest: Vec<String> = std::env::args().skip(2).collect();
         return check::run(&rest, crate::startup::find_root);
     }
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    if std::env::args().nth(1).as_deref() == Some("--probe") {
+        return omsi_probe::run(&crate::startup::graphics_instance());
+    }
     // (the players' internet addresses cut to their network, see `logmask`)
     logmask::init();
     // a panic goes into the log (which the launcher keeps per session) with where it

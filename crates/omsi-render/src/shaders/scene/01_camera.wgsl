@@ -30,9 +30,9 @@ struct Camera {
     // Windy trees: xy the weather's wind (m/s, world; 0 with the setting off), zw how far
     // the air has carried the gusts since the start (m, modulo PATTERN_PERIOD)
     tree_wind: vec4<f32>,
-    // an articulated bus's rear section (as inside_*): read by the snowfall only - a test of
-    // it here, inlined into every use of inside_vehicle, brought Apple's M4 shader compiler
-    // down (see 0.2.21's Metal note)
+    // an articulated bus's rear section (as inside_*): read by the snowfall and, for the rain
+    // on a vehicle's parts, by `rear_section_open` - a test of it here, inlined into every use
+    // of inside_vehicle, brought Apple's M4 shader compiler down (see 0.2.21's Metal note)
     inside2_a: vec4<f32>,
     inside2_b: vec4<f32>,
     inside2_c: vec4<f32>,
@@ -230,4 +230,22 @@ fn weather_outside_n(world: vec3<f32>, n: vec3<f32>, terrain: bool, surface: f32
     let skin_y = h.y - abs(y) < 0.35 && ny * sign(y) > 0.5;
     let skin_z = h.z - z < 0.35 && n.z > 0.5;
     return select(0.0, 1.0, skin_x || skin_y || skin_z);
+}
+
+// 0 in the saloon of an articulated bus's rear section, which `weather_outside_n` knows
+// nothing of: its walls, seats and ceiling took the rain's film and drops as the paint
+// outside does (#5118). The same box and the same skin as there, on a vehicle's parts alone.
+// (asked for by the rain only, and without branches or short-circuits: see `inside2_a`)
+fn rear_section_open(world: vec3<f32>, n: vec3<f32>, surface: f32) -> f32 {
+    let d = world - camera.inside2_a.xyz;
+    let sh = camera.inside2_a.w;
+    let ch = camera.inside2_b.x;
+    let p = vec3<f32>(d.x * ch - d.y * sh, d.x * sh + d.y * ch, d.z) - camera.inside2_c.xyz;
+    let m = vec3<f32>(n.x * ch - n.y * sh, n.x * sh + n.y * ch, n.z);
+    let h = camera.inside2_b.yzw;
+    let side = vec3<f32>(sign(p.xy), 1.0);
+    let within = vec4<bool>(p.z > -h.z - 0.6, p * side < h - vec3<f32>(0.03));
+    let skin = (h - p * side < vec3<f32>(0.35)) & (m * side > vec3<f32>(0.5));
+    let saloon = vec4<bool>(camera.inside2_c.w > 0.5, surface < -500.0, all(within), !any(skin));
+    return select(1.0, 0.0, all(saloon));
 }

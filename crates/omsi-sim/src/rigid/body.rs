@@ -1,6 +1,7 @@
 //! The body's motion: placing it, stepping it through a frame (suspension, tyres, grip,
 //! drive and brakes) and its collisions with obstacles.
 
+use super::towed::Struck;
 use super::*;
 
 impl RigidBody {
@@ -313,47 +314,13 @@ impl RigidBody {
     /// The body's `[boundingbox]` in the world: its footprint turned with the heading, its
     /// height range over all eight corners (a pitched bus reaches lower at one end).
     pub fn body_box(&self, bb: [f32; 6]) -> Obb {
-        let (heading, _, _) = self.heading_pitch_bank();
-        let origin = self.origin();
-        let mut o = Obb::from_box(bb, origin, heading);
-        let centre = origin
-            + self
-                .orientation
-                .mul_vec3(Vec3::new(bb[3], bb[4], bb[5]))
-                .as_dvec3();
-        let (mut lo, mut hi) = (f64::MAX, f64::MIN);
-        for sx in [-0.5f32, 0.5] {
-            for sy in [-0.5f32, 0.5] {
-                for sz in [-0.5f32, 0.5] {
-                    let z = centre.z
-                        + self
-                            .orientation
-                            .mul_vec3(Vec3::new(bb[0] * sx, bb[1] * sy, bb[2] * sz))
-                            .z as f64;
-                    lo = lo.min(z);
-                    hi = hi.max(z);
-                }
-            }
-        }
-        o.z0 = lo;
-        o.z1 = hi;
-        o
+        towed::footprint(bb, self.origin(), self.orientation)
     }
 
     /// The body's `[boundingbox]` as it stands, turned, pitched and banked, grown by
     /// `margin` on every side.
     pub fn body_solid(&self, bb: [f32; 6], margin: f32) -> crate::collision::Box3 {
-        let r = self.orientation;
-        let centre = self.origin() + r.mul_vec3(Vec3::new(bb[3], bb[4], bb[5])).as_dvec3();
-        crate::collision::Box3 {
-            center: centre,
-            axes: [
-                r.mul_vec3(Vec3::X).as_dvec3(),
-                r.mul_vec3(Vec3::Y).as_dvec3(),
-                r.mul_vec3(Vec3::Z).as_dvec3(),
-            ],
-            half: (Vec3::new(bb[0], bb[1], bb[2]) * 0.5 + Vec3::splat(margin)).as_dvec3(),
-        }
+        towed::solid(bb, self.origin(), self.orientation, margin)
     }
 
     /// One substep of `h` seconds: every force on the body, and the velocities they give it.
@@ -1213,26 +1180,54 @@ impl RigidBody {
         skip: &dyn Fn(usize) -> bool,
         dt: f32,
     ) -> Vec<Impact> {
+        let start_position = self.position;
+        let mut spawned_inside = self.spawned_inside.take();
+        let mut impacts = Self::answer(self, bb, &mut spawned_inside, obstacles, skip, dt);
+        self.spawned_inside = spawned_inside;
+        // (and should a crash still come out at NaN, the bus stays where it was before it -
+        // step() only guards its own motion)
+        if !(self.position.is_finite() && self.velocity.is_finite() && self.omega.is_finite()) {
+            static ONCE: std::sync::Once = std::sync::Once::new();
+            ONCE.call_once(|| log::warn!("vehicle physics: a crash put the body at no number; it stays where it was, at rest"));
+            self.position = start_position;
+            (self.velocity, self.omega) = (Vec3::ZERO, Vec3::ZERO);
+            impacts.clear();
+        }
+        // a blow the tyres have to catch: they slide until the body is back on its wheels
+        if impacts.iter().any(|m| m.speed >= CRASH_SPEED) {
+            self.holding = false;
+        }
+        impacts
+    }
+
+    /// [`RigidBody::collide`]'s answer to the obstacles, for the body or a part towed by it.
+    pub(super) fn answer<S: Struck>(
+        s: &mut S,
+        bb: [f32; 6],
+        spawned_inside: &mut Option<Vec<i64>>,
+        obstacles: &[Obb],
+        skip: &dyn Fn(usize) -> bool,
+        dt: f32,
+    ) -> Vec<Impact> {
         let mut impacts: Vec<Impact> = Vec::new();
         let mut answered: Vec<usize> = Vec::new();
         {
-            let me = self.body_box(bb);
+            let me = s.footprint(bb);
             let touching: Vec<i64> = obstacles
                 .iter()
                 .enumerate()
                 .filter(|(i, o)| o.id >= 0 && o.mass <= 0.0 && !skip(*i) && me.contact(o).is_some())
                 .map(|(_, o)| o.id)
                 .collect();
-            match self.spawned_inside.as_mut() {
-                None => self.spawned_inside = Some(touching),
+            match spawned_inside.as_mut() {
+                None => *spawned_inside = Some(touching),
                 // (once out of one, it counts again)
                 Some(list) => list.retain(|id| touching.contains(id)),
             }
         }
-        let inside = self.spawned_inside.clone().unwrap_or_default();
-        let start_position = self.position;
+        let inside = spawned_inside.clone().unwrap_or_default();
         for _ in 0..4 {
-            let me = self.body_box(bb);
+            let me = s.footprint(bb);
             let mut deepest: Option<(usize, crate::collision::Contact)> = None;
             for (i, o) in obstacles.iter().enumerate() {
                 if skip(i) || answered.contains(&i) || (o.id >= 0 && inside.contains(&o.id)) {
@@ -1247,10 +1242,8 @@ impl RigidBody {
                     ONCE.call_once(|| log::warn!("vehicle physics: obstacle {i} (id {}) touches with no number (centre {:?}, heading {}); left out", o.id, o.center, o.heading));
                     continue;
                 }
-                let rel = (glam::DVec2::new(self.velocity.x as f64, self.velocity.y as f64)
-                    - o.velocity)
-                    .length()
-                    + self.omega.z.abs() as f64 * 6.0;
+                let rel = (s.velocity_at(Vec3::ZERO).truncate().as_dvec2() - o.velocity).length()
+                    + s.turning().abs() as f64 * 6.0;
                 if c.depth > 0.5 + rel * dt as f64 * 2.0 {
                     continue;
                 }
@@ -1265,8 +1258,8 @@ impl RigidBody {
             // A wall as tall as the vehicle stops it at the height of its centre of gravity (a
             // real front is stiffest down at the frame; the middle of a double-decker's face
             // tipped it onto its rear wheels); a low bollard or a high beam acts where it is.
-            let z = self.position.z.clamp(c.z0, c.z1.max(c.z0));
-            let r = (DVec3::new(c.point.x, c.point.y, z) - self.position).as_vec3();
+            let z = s.centre().z.clamp(c.z0, c.z1.max(c.z0));
+            let r = (DVec3::new(c.point.x, c.point.y, z) - s.centre()).as_vec3();
             // A moving obstacle (an AI car) has a mass of its own, which shares the impulse and
             // the way out of the overlap. But the AI moves it by itself and never gives up its
             // speed: answered with its full approach, it came back every frame and shoved the
@@ -1274,14 +1267,14 @@ impl RigidBody {
             // the bus's motion into it; its own run into the bus counts as the crash it is, and
             // pushes nothing.
             let v_other = Vec3::new(o.velocity.x as f32, o.velocity.y as f32, 0.0);
-            let v_body = self.velocity + self.orientation.mul_vec3(self.omega).cross(r);
+            let v_body = s.velocity_at(r);
             let vn_full = (v_body - v_other).dot(n);
             let v_c = v_body - (v_other - n * v_other.dot(n).max(0.0));
             let vn = v_c.dot(n);
             let inv_other = if o.mass > 0.0 { 1.0 / o.mass } else { 0.0 };
-            let k_body = self.inv_mass_at(r, n);
+            let k_body = s.inv_mass_at(r, n);
             let k_n = k_body + inv_other;
-            let before = self.kinetic_energy();
+            let before = s.kinetic_energy();
             // The scripts are told where the bodies meet, low down where the bumpers are
             // (the stock buses damage their rear engine only below 1.10 m), not where the
             // blow is taken: at the centre of gravity every wall and car read 1.2-1.3 m.
@@ -1290,11 +1283,7 @@ impl RigidBody {
                 c.point.y,
                 crate::collision::impact_height(c.z0, c.z1),
             );
-            let point = self
-                .orientation
-                .inverse()
-                .mul_vec3((seen - self.position).as_vec3())
-                + self.cog;
+            let point = s.own_frame(seen);
             if let Some((mass_t, load_kn)) = o.pole.filter(|_| vn < 0.0) {
                 // A post breaks at its foot when stopping the vehicle would take more than it
                 // can bear; the vehicle then only loses what it takes to throw the post.
@@ -1302,11 +1291,11 @@ impl RigidBody {
                 if -vn > CRASH_SPEED && stop > load_kn.max(0.1) * 1000.0 {
                     let m_pole = (mass_t * 1000.0).max(5.0);
                     let j = -(1.0 + RESTITUTION) * vn / (k_n + 1.0 / m_pole);
-                    self.apply_impulse(r, n * j);
+                    s.apply_impulse(r, n * j);
                     impacts.push(Impact {
                         point,
                         speed: -vn,
-                        energy: (before - self.kinetic_energy()).max(0.0),
+                        energy: (before - s.kinetic_energy()).max(0.0),
                         obstacle: i,
                         broke: true,
                         push: -n,
@@ -1329,7 +1318,7 @@ impl RigidBody {
             } else {
                 c.depth as f32 + 0.001
             };
-            self.position += (n * out).as_dvec3();
+            s.shift(r, n, out);
             if vn_full >= 0.0 {
                 continue;
             }
@@ -1341,15 +1330,14 @@ impl RigidBody {
             let vt = Vec3::new(vt.x, vt.y, 0.0);
             if vt.length() > 1e-3 {
                 let t = vt.normalize();
-                let jt =
-                    (vt.length() / (self.inv_mass_at(r, t) + inv_other)).min(SCRAPE_FRICTION * j);
+                let jt = (vt.length() / (s.inv_mass_at(r, t) + inv_other)).min(SCRAPE_FRICTION * j);
                 p -= t * jt;
             }
-            self.apply_impulse(r, p);
+            s.apply_impulse(r, p);
             // what the crash destroyed: the closing motion of the two, less what bounced back
             // (the bus alone may even gain energy when the other one does the hitting)
             let energy =
-                (before - self.kinetic_energy()).max(0.5 * vn_full * vn_full * (1.0 - e * e) / k_n);
+                (before - s.kinetic_energy()).max(0.5 * vn_full * vn_full * (1.0 - e * e) / k_n);
             impacts.push(Impact {
                 point,
                 speed: -vn_full,
@@ -1358,19 +1346,6 @@ impl RigidBody {
                 broke: false,
                 push: -n,
             });
-        }
-        // (and should a crash still come out at NaN, the bus stays where it was before it -
-        // step() only guards its own motion)
-        if !(self.position.is_finite() && self.velocity.is_finite() && self.omega.is_finite()) {
-            static ONCE: std::sync::Once = std::sync::Once::new();
-            ONCE.call_once(|| log::warn!("vehicle physics: a crash put the body at no number; it stays where it was, at rest"));
-            self.position = start_position;
-            (self.velocity, self.omega) = (Vec3::ZERO, Vec3::ZERO);
-            impacts.clear();
-        }
-        // a blow the tyres have to catch: they slide until the body is back on its wheels
-        if impacts.iter().any(|m| m.speed >= CRASH_SPEED) {
-            self.holding = false;
         }
         impacts
     }

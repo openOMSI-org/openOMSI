@@ -386,7 +386,7 @@ impl VehicleInstance {
                         0.0,
                     );
                     let slide = Vec3::new(0.0, self.physics.speed, 0.0);
-                    self.take_hit(Vec3::from_array(coll_pos), into, speed, e, slide);
+                    self.take_hit_on_train(Vec3::from_array(coll_pos), into, speed, e, slide);
                     if hit.mass > 0.0 && hit.id <= -2 && e >= 1000.0 {
                         self.dynamic_impacts.push(DynamicImpact {
                             obstacle_id: hit.id,
@@ -737,6 +737,9 @@ impl VehicleInstance {
             );
             self.follow_front_off_an_obstacle(&rb, stood);
         }
+        let mut followers = part_hits::Crash::default();
+        self.collide_parts(&mut rb, dt, &mut followers);
+        front_crashes.add_followers(followers);
         self.report_crashes(front_crashes, rear_crashes);
         self.position = rb.origin();
         let (heading, pitch, bank) = rb.heading_pitch_bank();

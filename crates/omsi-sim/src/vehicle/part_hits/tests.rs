@@ -1,0 +1,216 @@
+use super::*;
+use crate::collision::CollisionWorld;
+use crate::vehicle::tests::coupling_test_type;
+
+const BOX: [f32; 6] = [2.5, 9.0, 3.0, 0.0, 0.0, 1.5];
+
+fn section(mass: f32, axles: &[f32]) -> Arc<VehicleType> {
+    let mut ty = (*coupling_test_type(None)).clone();
+    ty.def.bounding_box = Some(BOX);
+    ty.def.mass = mass;
+    ty.def.moment_of_inertia = [300.0, 80.0, 300.0];
+    ty.def.cog_height = 1.2;
+    ty.def.axles = axles
+        .iter()
+        .map(|&long| omsi_vehicle::Axle {
+            long,
+            max_width: 2.4,
+            min_width: 1.76,
+            wheel_diameter: 0.94,
+            spring: 260.0,
+            max_force: 100.0,
+            damper: 20.0,
+            ..Default::default()
+        })
+        .collect();
+    ty.model.meshes = vec![omsi_model::MeshDef {
+        file: "body.o3d".into(),
+        ..Default::default()
+    }];
+    ty.meshes = vec![VehicleMesh {
+        def_index: 0,
+        data: MeshData::default(),
+        file: PathBuf::from("body.o3d"),
+        stamp: 0,
+        materials: Vec::new(),
+        overrides: Vec::new(),
+        pivot: Mat4::IDENTITY,
+        viewpoint: 0,
+        skin: Vec::new(),
+        keep_winding: false,
+    }];
+    ty.mesh_bounds = vec![(Vec3::ZERO, 0.0)];
+    ty.mesh_boxes = vec![(Vec3::new(-1.25, -4.5, 0.3), Vec3::new(1.25, 4.5, 3.0))];
+    Arc::new(ty)
+}
+
+/// An articulated bus on level ground, heading north at `speed`: its front section's origin
+/// is at zero, its rear section's 10 m behind.
+fn bus(speed: f32) -> VehicleInstance {
+    let mut v = VehicleInstance::new(
+        section(11.0, &[3.2, -2.6]),
+        VehicleHost::new(Default::default()),
+    );
+    v.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
+        below: Some(0.0),
+        above: None,
+    }));
+    v.attach_trailer(section(7.2, &[-1.0]));
+    v.enable_rigid_body();
+    for _ in 0..5 {
+        v.update(DT);
+    }
+    v.set_speed(speed);
+    v
+}
+
+const DT: f32 = 1.0 / 60.0;
+
+fn wall(half: [f64; 2], x: f64, y: f64, heading: f64) -> Obb {
+    let size = [
+        2.0 * half[0] as f32,
+        2.0 * half[1] as f32,
+        4.0,
+        0.0,
+        0.0,
+        2.0,
+    ];
+    Obb {
+        id: 5,
+        ..Obb::from_box(size, DVec3::new(x, y, 0.0), heading)
+    }
+}
+
+fn into_wall(v: &mut VehicleInstance, wall: Obb) {
+    let mut world = CollisionWorld::default();
+    world.add(wall);
+    v.collision = Some(Arc::new(world));
+}
+
+fn rear_box(v: &VehicleInstance) -> Obb {
+    Obb::from_box(BOX, v.trailers[0].position, v.trailers[0].body_heading())
+}
+
+fn parts_marked(v: &mut VehicleInstance) -> Vec<usize> {
+    let mut parts: Vec<_> = std::iter::from_fn(|| v.next_body_mark())
+        .map(|(part, _)| part)
+        .collect();
+    parts.dedup();
+    parts
+}
+
+#[test]
+fn reversing_into_a_wall_the_rear_section_stops_the_bus_and_is_dented() {
+    let mut v = bus(-3.0);
+    let wall = wall([10.0, 0.5], 0.0, -16.0, 0.0);
+    into_wall(&mut v, wall);
+    for _ in 0..90 {
+        v.update(DT);
+        let c = rear_box(&v).contact(&wall);
+        assert!(c.is_none_or(|c| c.depth < 0.06), "{c:?}");
+    }
+    assert!(v.physics.speed > -0.1, "{}", v.physics.speed);
+    assert_eq!(v.crashes, 1);
+    assert!(v.last_impact > 20_000.0, "{}", v.last_impact);
+    assert_eq!(parts_marked(&mut v), [1], "only the rear section");
+    assert!(v.has_damage());
+    v.repair_damage();
+    assert!(!v.has_damage());
+}
+
+/// A wall only the rear section leans into, near its tail: it is turned out of it about
+/// the joint and scratched, while the bus drives on.
+#[test]
+fn a_wall_beside_the_rear_section_turns_it_and_the_bus_drives_on() {
+    let mut v = bus(5.0);
+    let wall = wall([0.5, 1.0], 1.65, -12.0, 0.0);
+    into_wall(&mut v, wall);
+    let (mut touched, mut turned) = (false, 0.0f64);
+    for _ in 0..180 {
+        v.update(DT);
+        touched |= v.trailers[0].damage.any();
+        turned = turned.max(((v.trailers[0].heading + 180.0).rem_euclid(360.0) - 180.0).abs());
+    }
+    assert!(touched && turned > 0.2, "{touched} {turned}");
+    assert!(
+        v.position.y > 8.0 && v.physics.speed > 2.5,
+        "{:?}",
+        v.position
+    );
+    assert!(!parts_marked(&mut v).contains(&0));
+}
+
+#[test]
+fn a_car_the_rear_section_backs_into_is_handed_the_blow() {
+    let mut v = bus(-3.0);
+    let car = Obb::from_box(
+        [1.8, 4.2, 1.5, 0.0, 0.0, 0.8],
+        DVec3::new(0.0, -17.0, 0.0),
+        0.0,
+    )
+    .moving(glam::DVec2::ZERO, 1_200.0, 7);
+    let mut hits = Vec::new();
+    for _ in 0..30 {
+        v.dynamic_boxes = vec![car];
+        v.update(DT);
+        hits.extend(v.take_dynamic_impacts());
+    }
+    let first = hits.first().expect("the car was never handed the hit");
+    assert_eq!(first.obstacle_id, -9);
+    assert!(first.energy > 1000.0 && first.push.y < -0.9, "{first:?}");
+    assert!((first.point.y + 14.9).abs() < 0.5, "{first:?}");
+}
+
+/// Put down with its rear section inside a depot hall's box, the bus drives out of it.
+#[test]
+fn a_rear_section_put_down_inside_a_box_is_left_alone() {
+    let mut v = bus(0.0);
+    into_wall(&mut v, wall([1.0, 1.0], 1.5, -12.0, 0.0));
+    v.trailers[0].realign();
+    v.update(DT);
+    v.set_speed(4.0);
+    for _ in 0..60 {
+        v.update(DT);
+    }
+    assert!(v.position.y > 3.0, "{:?}", v.position);
+    assert_eq!(v.crashes, 0);
+}
+
+/// An AI articulated bus hit in its rear section takes the dent there.
+#[test]
+fn a_blow_from_outside_lands_on_the_section_it_hits() {
+    let mut v = bus(0.0);
+    v.receive_dynamic_impact(Vec3::new(1.25, -11.0, 0.8), -Vec3::X, 8.0, 60_000.0);
+    assert_eq!(parts_marked(&mut v), [1]);
+    v.receive_dynamic_impact(Vec3::new(1.25, 1.0, 0.8), -Vec3::X, 8.0, 60_000.0);
+    assert_eq!(parts_marked(&mut v), [0]);
+}
+
+/// A pusher's scripts see the engine in its rear section, and mend or break that one.
+#[test]
+fn the_scripts_see_and_set_the_engine_of_the_rear_section() {
+    let mut v = VehicleInstance::new(section(11.0, &[3.2]), VehicleHost::new(Default::default()));
+    v.model_only_vars.push("damage_engine".into());
+    v.set_var("Damage_Engine", 0.0);
+    let mut rear = section(7.2, &[-1.0]);
+    Arc::get_mut(&mut rear).unwrap().def.damage.engine =
+        omsi_vehicle::EnginePlace::At([0.0, -4.0, 0.8]);
+    v.attach_trailer(rear);
+    let engines = |v: &VehicleInstance| [v.damage.engine, v.trailers[0].damage.engine];
+    v.trailers[0].damage.engine = 1.0;
+    v.update_damage(DT);
+    assert_eq!(v.var("Damage_Engine"), Some(1.0));
+    assert_eq!(v.engine_torque_factor(), 0.0);
+    v.set_var("Damage_Engine", 0.0);
+    v.update_damage(DT);
+    assert_eq!(engines(&v), [0.0, 0.0]);
+    assert_eq!(v.engine_torque_factor(), 1.0);
+    v.set_var("Damage_Engine", 0.5);
+    v.update_damage(DT);
+    assert_eq!(engines(&v), [0.0, 0.5]);
+    v.damage.engine = 0.4;
+    v.set_var("Damage_Engine", 0.2);
+    v.update_damage(DT);
+    assert_eq!(engines(&v), [0.2, 0.2]);
+    assert_eq!(v.var("Damage_Engine"), Some(0.2));
+}
