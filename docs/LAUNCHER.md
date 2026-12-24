@@ -311,7 +311,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Upscaling (`upscaler`) | Standard (Catmull-Rom), AMD FSR 1, and DLSS / FSR 3 / MetalFX where available | Standard |
 | NVIDIA DLSS runtime | Windows with RTX: installs NVIDIA's DLLs after you accept their terms | |
 | Upscaling quality (`upscale_quality`) | DLSS / FSR 3 / MetalFX: Native to Ultra performance | Quality |
-| Frame generation (`frame_generation`) | MetalFX: a generated frame between two drawn ones | Off |
+| Frame generation (`frame_generation`) | DLSS / FSR 3 / MetalFX: generated frames between the drawn ones | Off |
 | FSR quality (`fsr_quality`) | FSR 1: Ultra Quality (77 %) to Performance (50 %), Automatic, or the render scale | Quality (67 %) |
 | FSR sharpness (`fsr_sharpness`) | FSR 1's sharpening | 80 % |
 | Render scale (`render_scale`) | draw smaller and upscale: Auto, 100 % to 50 % | Auto |
@@ -323,7 +323,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Shadow distance (`shadow_distance`) | how far smaller things cast shadows: normal (140 m), far or farthest (up to 700 m) | normal |
 | Detail texturing up close (`detail_textures`) | fine grain on ground and roads | on |
 | Ground bump from texture (`ground_bump`) | Enhanced: fine relief on terrain with no normal map, read from its own texture; road splines need a supplied normal map | off |
-| Brightness (`brightness`) | every map and weather: the world's light, 0–150 % | 100 % |
+| Brightness (`brightness`) | every map and weather: the world's light, 0–200 % | 100 % |
 | Night brightness (`night_brightness`) | Enhanced: lifts the night, Off to +3 | Off |
 | Nightmap glow (`nightmap_glow`) | Enhanced: glow around nightmap-lit surfaces in the main view, Off to 4 | Off |
 | LED glow (`led_glow`) | Enhanced: LED destination dots' glow, Off to 15 | 6 |
@@ -357,7 +357,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Window size (`resolution`) | Automatic, or 1280 x 720 to 5120 x 1440 (including 3440 x 1440) | Automatic |
 | 16:9 HUD safe area (`hud_safe_area`) | desktop only: centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout | off |
 | V-sync (`vsync`) | | on |
-| Simulation on its own thread (`sim_thread`) | | off |
+| Simulation on its own thread (`sim_thread`) | | on (off on phones) |
 | Frame limit (`max_fps`) | screen refresh rate, 30 to 144 fps, Unlimited | screen refresh rate |
 | Minimum frame rate (`min_fps`) | Off, 30, 45, 50, 60 fps: under it the game lowers the costly graphics step by step during the drive (mirrors, light shadows, fog, glow, street light, ambient occlusion, clouds, rain, render scale) and raises them again with room; the saved settings are not changed | Off |
 | Graphics API (`graphics_api`) | Windows: Automatic, Vulkan, DirectX 12, DirectX 11 (through ANGLE), OpenGL; Linux/Android: Automatic, Vulkan, OpenGL; not on a Mac | Automatic |
@@ -376,7 +376,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Shadows in the mirrors (`mirror_shadows`) | | off |
 | Smoke and spray in the mirrors (`mirror_particles`) | | off |
 | Video memory (`video_memory`) | Automatic (nine tenths of the card), or 1 to 16 GB | Automatic |
-| Lower texture quality to save video memory (`texture_vram_saver`) | on: textures turn blurry when the card runs short of memory, which can spare a small card from running out; off: they always keep their full quality | off |
+| Lower texture quality to save video memory (`texture_vram_saver`) | on: textures turn blurry when the card runs short of memory, which can spare a small card from running out; off: those near you always keep their full quality, and only those 150 m away or more are made smaller when the card is full | off |
 | Compress textures on loading (`texture_compression`) | | on |
 | DXT/BC textures stay compressed on the GPU (`gpu_texture_compression`) | off: for a driver that mishandles them, at 4–8 times the memory | on |
 
@@ -467,6 +467,7 @@ Column *Game controllers*. **Set up a wheel or pedals** opens Controls → Game 
 | Head moves with the bus (`head_movement`) | | on |
 | Camera glides between viewpoints (`driverview_smooth`) | | on |
 | Driver's hands in the cab view (`hands_in_cab`) | | off |
+| Driver's body in the cab view (`body_in_cab`) | only the head hidden | off |
 | Driver sits as in OMSI 2 (`driver_like_omsi`) | | off |
 | Right mouse button turns the view (`alt_view`) | off: right zooms as in OMSI, the wheel button turns | on |
 | Mirror panels on the screen (`mirror_hud`) | first panels for a bus without a layout: Off, Left, Right, Left and right, Left right and front | Off |
@@ -543,11 +544,13 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 | Standing passengers (`standing_chance`) | Never, 5 % to Always | 5 % |
 | Passenger animations (`passenger_animation`) | Original OMSI, or Natural (procedural, with IK) | Original OMSI |
 | Character models (`character_models`) | Original, or High quality (Rocketbox avatars) | Original |
-| Passengers pay the exact fare (`exact_fare`) | off: they overpay and need change | on |
+| Passengers pay the exact fare (`exact_fare`) | off: they overpay and need change, as in OMSI | off |
 | Passengers react to bad driving (`pax_bad_driving`) | complaints, getting off early | on |
+| Passengers board by the destination sign only (`pax_need_sign`) | the duty alone fills no bus, as in OMSI 2 | off |
 | Passenger connections between lines (`passenger_connections`) | onward trips, single player only | off |
 | Connection chance (`passenger_transfer_percent`) | 0–100 % | 20 % |
 | Passengers signal approaching buses (`passenger_hailing`) | with natural animations | off |
+| Signal only at request stops (`passenger_hailing_requests`) | not where the timetable has the bus stop anyway | off |
 | Passengers react to full buses (`passenger_full_bus_reaction`) | | off |
 | Passengers add weight to the bus (`passenger_mass`) | each rider's weight on the bus's physics, as in OMSI 2, see below | on |
 | Passenger weight (`passenger_weight_kg`) | for passengers whose `.hum` gives no `[mass]`, 40–120 kg | 75 kg |
@@ -597,6 +600,9 @@ OMSI's own options.
 | Collisions with objects (`collision_objects`) | walls, poles, bridges; off is OMSI's `no_collision` | on |
 | Collisions with people (`collision_pedestrians`) | | on |
 | Realistic damage (`realistic_damage`) | dents, scratches, broken glass, an engine that runs worse and smokes; off is as in OMSI 2 | on |
+| Lamps that fail (`damage_lamps`) | with realistic damage: a lamp hit close by flickers or goes out until the bus is repaired | on |
+| Steering damage (`damage_steering`) | with realistic damage: after a hard blow at the front the steering pulls, turns slower and less far, and jams once wrecked | on |
+| Engine damage (`damage_engine`) | with realistic damage: an engine hit close by smokes black, stumbles and loses power, and gives no drive once wrecked | on |
 | Start at the real time (`use_real_time`) | | off |
 | Start on today's date (`use_real_date`) | | off |
 | Keep today's year (`use_real_year`) | even outside the map's years | off |

@@ -43,6 +43,9 @@ pub(super) struct LinesText {
     comma: bool,
 }
 
+/// How high a row of the list is (at a scale of 1).
+const ROW_H: f32 = 27.0;
+
 /// The languages that write a decimal with a comma.
 fn decimal_comma(lang: &str) -> bool {
     let base = lang.split(['-', '_']).next().unwrap_or("");
@@ -63,6 +66,7 @@ fn decimal_comma(lang: &str) -> bool {
             | "hu"
             | "be"
             | "kk"
+            | "bg"
             | "id"
             | "vi"
             | "ka"
@@ -581,11 +585,6 @@ impl Navigator {
         let ink = Color::rgba(22, 26, 33, 1.0);
         let pad = 14.0 * s;
         let mut hits: Vec<(Rect, LinesHit)> = Vec::new();
-        let num = |v: f32, dec: usize| {
-            let t = format!("{v:.dec$}");
-            if lt.comma { t.replace('.', ",") } else { t }
-        };
-
         // --- the data card
         let card = Rect::new(x0, top, pw, card_h);
         ui.rounded(card, 8.0 * s, ink);
@@ -626,209 +625,8 @@ impl Navigator {
             }
         }
         if let Some(i) = focus {
-            let l = &lines[i];
-            // (the button is there while the timetable is being read; if the line has none after all it goes)
-            // (nothing is read for it: until the timetable has been read, by pressing the button, every line has one)
-            if self
-                .line_times_read()
-                .is_none_or(|t| t.line(&l.number).is_some())
-            {
-                let tw = self
-                    .fonts
-                    .width(lt.timetable.as_str(), 11.5 * s, Weight::Bold)
-                    + 40.0 * s;
-                let rr = Rect::new(x0 + pw - pad - tw, top + 8.0 * s, tw, 22.0 * s);
-                ui.rounded(
-                    rr,
-                    4.0 * s,
-                    if self.city.lines.sheet {
-                        Color::rgba(60, 98, 156, 1.0)
-                    } else {
-                        Color::rgba(40, 46, 56, 1.0)
-                    },
-                );
-                ui.icon(
-                    &mut self.atlas,
-                    "schedule",
-                    Vec2::new(rr.x + 15.0 * s, rr.center().y),
-                    14.0 * s,
-                    TEXT,
-                );
-                ui.text_in(
-                    &mut self.atlas,
-                    &self.fonts,
-                    lt.timetable.as_str(),
-                    11.5 * s,
-                    Weight::Bold,
-                    Rect::new(rr.x + 24.0 * s, rr.y, rr.w - 26.0 * s, rr.h),
-                    Align::Center,
-                    TEXT,
-                );
-                hits.push((rr, LinesHit::Sheet));
-            }
-            let ri = self
-                .city
-                .lines
-                .route
-                .get(&i)
-                .copied()
-                .unwrap_or(0)
-                .min(l.routes.len().saturating_sub(1));
-            let r = &l.routes[ri];
-            ui.rect(
-                Rect::new(x0, top + 6.0 * s, 4.0 * s, card_h - 12.0 * s),
-                line_color(i),
-            );
-            let nw = ui.text(
-                &mut self.atlas,
-                &self.fonts,
-                &l.number,
-                18.0 * s,
-                Weight::Bold,
-                Vec2::new(x0 + pad + 4.0 * s, top + 48.0 * s),
-                Align::Left,
-                TEXT,
-            );
-            let name = self.fonts.fit(
-                &l.name,
-                16.0 * s,
-                Weight::Bold,
-                pw - 2.0 * pad - nw - 18.0 * s,
-            );
-            ui.text(
-                &mut self.atlas,
-                &self.fonts,
-                &name,
-                16.0 * s,
-                Weight::Bold,
-                Vec2::new(x0 + pad + 4.0 * s + nw + 10.0 * s, top + 48.0 * s),
-                Align::Left,
-                TEXT,
-            );
-            let itin = self.fonts.fit(
-                &r.itinerary,
-                11.5 * s,
-                Weight::Medium,
-                pw - 2.0 * pad - 4.0 * s,
-            );
-            ui.text(
-                &mut self.atlas,
-                &self.fonts,
-                &itin,
-                11.5 * s,
-                Weight::Medium,
-                Vec2::new(x0 + pad + 4.0 * s, top + 68.0 * s),
-                Align::Left,
-                TEXT_DIM,
-            );
-            // length, stops, trip time
-            let colw = (pw - 2.0 * pad) / 3.0;
-            let stats = [
-                (
-                    lt.length.as_str(),
-                    format!("{} {}", num(r.km, 1), omsi_ui::tr("km")),
-                ),
-                (lt.stops.as_str(), format!("{}", r.stops_n)),
-                (
-                    lt.trip.as_str(),
-                    format!("{} {}", r.minutes, lt.minutes.as_str()),
-                ),
-            ];
-            for (k, (label, value)) in stats.iter().enumerate() {
-                let sx = x0 + pad + 4.0 * s + colw * k as f32;
-                ui.text(
-                    &mut self.atlas,
-                    &self.fonts,
-                    &self
-                        .fonts
-                        .fit(label, 10.0 * s, Weight::Medium, colw - 6.0 * s),
-                    10.0 * s,
-                    Weight::Medium,
-                    Vec2::new(sx, top + 92.0 * s),
-                    Align::Left,
-                    TEXT_DIM,
-                );
-                ui.text(
-                    &mut self.atlas,
-                    &self.fonts,
-                    value,
-                    17.0 * s,
-                    Weight::Bold,
-                    Vec2::new(sx, top + 114.0 * s),
-                    Align::Left,
-                    TEXT,
-                );
-            }
-            let meta = [
-                r.days.as_str(),
-                r.model.as_str(),
-                if r.circular {
-                    lt.circular.as_str()
-                } else {
-                    lt.out_back.as_str()
-                },
-            ]
-            .into_iter()
-            .filter(|p| !p.is_empty())
-            .collect::<Vec<_>>()
-            .join("  |  ");
-            let meta = self
-                .fonts
-                .fit(&meta, 11.0 * s, Weight::Medium, pw - 2.0 * pad - 4.0 * s);
-            ui.text(
-                &mut self.atlas,
-                &self.fonts,
-                &meta,
-                11.0 * s,
-                Weight::Medium,
-                Vec2::new(x0 + pad + 4.0 * s, top + 138.0 * s),
-                Align::Left,
-                TEXT_DIM,
-            );
-            let n = on_line.get(&i).copied().unwrap_or(0);
-            ui.text(
-                &mut self.atlas,
-                &self.fonts,
-                &format!("{}: {}", lt.vehicles.as_str(), n),
-                12.0 * s,
-                Weight::Bold,
-                Vec2::new(x0 + pad + 4.0 * s, top + 162.0 * s),
-                Align::Left,
-                if n > 0 {
-                    Color::hex(0x7bd88f)
-                } else {
-                    TEXT_DIM
-                },
-            );
-            if l.routes.len() > 1 {
-                let mut tx = x0 + pw - pad;
-                for k in (0..l.routes.len()).rev() {
-                    let label = format!("{} {}", lt.route.as_str(), k + 1);
-                    let tw = self.fonts.width(&label, 11.5 * s, Weight::Bold) + 16.0 * s;
-                    let rr = Rect::new(tx - tw, top + 148.0 * s, tw, 22.0 * s);
-                    ui.rounded(
-                        rr,
-                        4.0 * s,
-                        if k == ri {
-                            Color::rgba(60, 98, 156, 1.0)
-                        } else {
-                            Color::rgba(40, 46, 56, 1.0)
-                        },
-                    );
-                    ui.text_in(
-                        &mut self.atlas,
-                        &self.fonts,
-                        &label,
-                        11.5 * s,
-                        Weight::Bold,
-                        rr,
-                        Align::Center,
-                        TEXT,
-                    );
-                    hits.push((rr, LinesHit::RoutePick(k)));
-                    tx -= tw + 6.0 * s;
-                }
-            }
+            let on_road = on_line.get(&i).copied().unwrap_or(0);
+            self.line_card(ui, &lines[i], i, card, pad, s, lt, on_road, &mut hits);
         }
 
         // --- the list of the map's lines
@@ -895,53 +693,248 @@ impl Navigator {
         };
         let bw = self.fonts.width(label, 11.5 * s, Weight::Bold) + 20.0 * s;
         let br = Rect::new(x0 + pw - pad - bw, ly + 6.0 * s, bw, 22.0 * s);
-        ui.rounded(
-            br,
-            4.0 * s,
-            if all_on {
-                Color::rgba(60, 98, 156, 1.0)
-            } else {
-                Color::rgba(40, 46, 56, 1.0)
-            },
+        self.lines_choice(ui, br, label, 11.5 * s, s, all_on);
+        hits.push((br, LinesHit::All));
+        let ty = self.lines_tabs(ui, x0 + pad, ly + 30.0 * s, s, lt, present, &mut hits);
+        let rows = Rect::new(
+            x0,
+            ty + 2.0 * s,
+            pw,
+            (list_panel.bottom() - ty - 8.0 * s).max(ROW_H * s),
         );
-        ui.text_in(
+        self.lines_rows(ui, lines, &shown, rows, pad, s, &mut hits);
+        self.city.lines.panel = Some(Rect::new(x0, top, pw, ly + panel_h - top));
+        self.city.lines.list = Some(rows);
+        self.city.lines.hits = hits;
+    }
+
+    /// The data of the line in focus (line `i`, `on_road` of its vehicles on the road now).
+    #[allow(clippy::too_many_arguments)]
+    fn line_card(
+        &mut self,
+        ui: &mut Painter,
+        l: &omsi_map::package::LineInfo,
+        i: usize,
+        card: Rect,
+        pad: f32,
+        s: f32,
+        lt: &LinesText,
+        on_road: usize,
+        hits: &mut Vec<(Rect, LinesHit)>,
+    ) {
+        let (x0, top, pw, card_h) = (card.x, card.y, card.w, card.h);
+        // (the button is there while the timetable is being read; if the line has none after all it goes)
+        // (nothing is read for it: until the timetable has been read, by pressing the button, every line has one)
+        if self
+            .line_times_read()
+            .is_none_or(|t| t.line(&l.number).is_some())
+        {
+            let tw = self
+                .fonts
+                .width(lt.timetable.as_str(), 11.5 * s, Weight::Bold)
+                + 40.0 * s;
+            let rr = Rect::new(x0 + pw - pad - tw, top + 8.0 * s, tw, 22.0 * s);
+            ui.rounded(
+                rr,
+                4.0 * s,
+                if self.city.lines.sheet {
+                    Color::rgba(60, 98, 156, 1.0)
+                } else {
+                    Color::rgba(40, 46, 56, 1.0)
+                },
+            );
+            ui.icon(
+                &mut self.atlas,
+                "schedule",
+                Vec2::new(rr.x + 15.0 * s, rr.center().y),
+                14.0 * s,
+                TEXT,
+            );
+            ui.text_in(
+                &mut self.atlas,
+                &self.fonts,
+                lt.timetable.as_str(),
+                11.5 * s,
+                Weight::Bold,
+                Rect::new(rr.x + 24.0 * s, rr.y, rr.w - 26.0 * s, rr.h),
+                Align::Center,
+                TEXT,
+            );
+            hits.push((rr, LinesHit::Sheet));
+        }
+        let ri = self
+            .city
+            .lines
+            .route
+            .get(&i)
+            .copied()
+            .unwrap_or(0)
+            .min(l.routes.len().saturating_sub(1));
+        let r = &l.routes[ri];
+        ui.rect(
+            Rect::new(x0, top + 6.0 * s, 4.0 * s, card_h - 12.0 * s),
+            line_color(i),
+        );
+        let nw = ui.text(
             &mut self.atlas,
             &self.fonts,
-            label,
-            11.5 * s,
+            &l.number,
+            18.0 * s,
             Weight::Bold,
-            br,
-            Align::Center,
+            Vec2::new(x0 + pad + 4.0 * s, top + 48.0 * s),
+            Align::Left,
             TEXT,
         );
-        hits.push((br, LinesHit::All));
-        let mut ty = ly + 30.0 * s;
+        let name = self.fonts.fit(
+            &l.name,
+            16.0 * s,
+            Weight::Bold,
+            pw - 2.0 * pad - nw - 18.0 * s,
+        );
+        ui.text(
+            &mut self.atlas,
+            &self.fonts,
+            &name,
+            16.0 * s,
+            Weight::Bold,
+            Vec2::new(x0 + pad + 4.0 * s + nw + 10.0 * s, top + 48.0 * s),
+            Align::Left,
+            TEXT,
+        );
+        let itin = self.fonts.fit(
+            &r.itinerary,
+            11.5 * s,
+            Weight::Medium,
+            pw - 2.0 * pad - 4.0 * s,
+        );
+        ui.text(
+            &mut self.atlas,
+            &self.fonts,
+            &itin,
+            11.5 * s,
+            Weight::Medium,
+            Vec2::new(x0 + pad + 4.0 * s, top + 68.0 * s),
+            Align::Left,
+            TEXT_DIM,
+        );
+        let num = |v: f32, dec: usize| {
+            let t = format!("{v:.dec$}");
+            if lt.comma { t.replace('.', ",") } else { t }
+        };
+        // length, stops, trip time
+        let colw = (pw - 2.0 * pad) / 3.0;
+        let stats = [
+            (
+                lt.length.as_str(),
+                format!("{} {}", num(r.km, 1), omsi_ui::tr("km")),
+            ),
+            (lt.stops.as_str(), format!("{}", r.stops_n)),
+            (
+                lt.trip.as_str(),
+                format!("{} {}", r.minutes, lt.minutes.as_str()),
+            ),
+        ];
+        for (k, (label, value)) in stats.iter().enumerate() {
+            let sx = x0 + pad + 4.0 * s + colw * k as f32;
+            ui.text(
+                &mut self.atlas,
+                &self.fonts,
+                &self
+                    .fonts
+                    .fit(label, 10.0 * s, Weight::Medium, colw - 6.0 * s),
+                10.0 * s,
+                Weight::Medium,
+                Vec2::new(sx, top + 92.0 * s),
+                Align::Left,
+                TEXT_DIM,
+            );
+            ui.text(
+                &mut self.atlas,
+                &self.fonts,
+                value,
+                17.0 * s,
+                Weight::Bold,
+                Vec2::new(sx, top + 114.0 * s),
+                Align::Left,
+                TEXT,
+            );
+        }
+        let meta = [
+            r.days.as_str(),
+            r.model.as_str(),
+            if r.circular {
+                lt.circular.as_str()
+            } else {
+                lt.out_back.as_str()
+            },
+        ]
+        .into_iter()
+        .filter(|p| !p.is_empty())
+        .collect::<Vec<_>>()
+        .join("  |  ");
+        let meta = self
+            .fonts
+            .fit(&meta, 11.0 * s, Weight::Medium, pw - 2.0 * pad - 4.0 * s);
+        ui.text(
+            &mut self.atlas,
+            &self.fonts,
+            &meta,
+            11.0 * s,
+            Weight::Medium,
+            Vec2::new(x0 + pad + 4.0 * s, top + 138.0 * s),
+            Align::Left,
+            TEXT_DIM,
+        );
+        ui.text(
+            &mut self.atlas,
+            &self.fonts,
+            &format!("{}: {}", lt.vehicles.as_str(), on_road),
+            12.0 * s,
+            Weight::Bold,
+            Vec2::new(x0 + pad + 4.0 * s, top + 162.0 * s),
+            Align::Left,
+            if on_road > 0 {
+                Color::hex(0x7bd88f)
+            } else {
+                TEXT_DIM
+            },
+        );
+        if l.routes.len() > 1 {
+            let mut tx = x0 + pw - pad;
+            for k in (0..l.routes.len()).rev() {
+                let label = format!("{} {}", lt.route.as_str(), k + 1);
+                let tw = self.fonts.width(&label, 11.5 * s, Weight::Bold) + 16.0 * s;
+                let rr = Rect::new(tx - tw, top + 148.0 * s, tw, 22.0 * s);
+                let on = k == ri;
+                self.lines_choice(ui, rr, &label, 11.5 * s, s, on);
+                hits.push((rr, LinesHit::RoutePick(k)));
+                tx -= tw + 6.0 * s;
+            }
+        }
+    }
+
+    /// The tabs over the list: the kinds of vehicle the map has lines of (`present`), and the
+    /// groups of the buses. Returns where the list goes on.
+    #[allow(clippy::too_many_arguments)]
+    fn lines_tabs(
+        &mut self,
+        ui: &mut Painter,
+        x: f32,
+        mut ty: f32,
+        s: f32,
+        lt: &LinesText,
+        present: [bool; 4],
+        hits: &mut Vec<(Rect, LinesHit)>,
+    ) -> f32 {
         // a tab for each kind of vehicle the map has lines of
         if present.iter().filter(|&&p| p).count() > 1 {
-            let mut tx = x0 + pad;
+            let mut tx = x;
             for k in (0..4u8).filter(|&k| present[k as usize]) {
                 let label = lt.modals[k as usize].as_str();
                 let tw = self.fonts.width(label, 12.0 * s, Weight::Bold) + 20.0 * s;
                 let rr = Rect::new(tx, ty, tw, 24.0 * s);
-                ui.rounded(
-                    rr,
-                    4.0 * s,
-                    if self.city.lines.modal == k {
-                        Color::rgba(60, 98, 156, 1.0)
-                    } else {
-                        Color::rgba(40, 46, 56, 1.0)
-                    },
-                );
-                ui.text_in(
-                    &mut self.atlas,
-                    &self.fonts,
-                    label,
-                    12.0 * s,
-                    Weight::Bold,
-                    rr,
-                    Align::Center,
-                    TEXT,
-                );
+                let on = self.city.lines.modal == k;
+                self.lines_choice(ui, rr, label, 12.0 * s, s, on);
                 hits.push((rr, LinesHit::Modal(k)));
                 tx += tw + 6.0 * s;
             }
@@ -949,7 +942,7 @@ impl Navigator {
         }
         // the groups of the buses
         if self.city.lines.modal == MODAL_BUS {
-            let mut tx = x0 + pad;
+            let mut tx = x;
             for (k, label) in [
                 (0u8, lt.all.as_str()),
                 (GROUP_BRT, lt.brt.as_str()),
@@ -958,37 +951,31 @@ impl Navigator {
             ] {
                 let tw = self.fonts.width(label, 11.5 * s, Weight::Bold) + 16.0 * s;
                 let rr = Rect::new(tx, ty, tw, 22.0 * s);
-                ui.rounded(
-                    rr,
-                    4.0 * s,
-                    if self.city.lines.filter == k {
-                        Color::rgba(60, 98, 156, 1.0)
-                    } else {
-                        Color::rgba(40, 46, 56, 1.0)
-                    },
-                );
-                ui.text_in(
-                    &mut self.atlas,
-                    &self.fonts,
-                    label,
-                    11.5 * s,
-                    Weight::Bold,
-                    rr,
-                    Align::Center,
-                    TEXT,
-                );
+                let on = self.city.lines.filter == k;
+                self.lines_choice(ui, rr, label, 11.5 * s, s, on);
                 hits.push((rr, LinesHit::Filter(k)));
                 tx += tw + 6.0 * s;
             }
             ty += 28.0 * s;
         }
-        let row_h = 27.0 * s;
-        let rows = Rect::new(
-            x0,
-            ty + 2.0 * s,
-            pw,
-            (list_panel.bottom() - ty - 8.0 * s).max(row_h),
-        );
+        ty
+    }
+
+    /// The rows of the list: a tick box, the number, the name and the group's badge of each line,
+    /// and the scroll bar.
+    #[allow(clippy::too_many_arguments)]
+    fn lines_rows(
+        &mut self,
+        ui: &mut Painter,
+        lines: &[omsi_map::package::LineInfo],
+        shown: &[usize],
+        rows: Rect,
+        pad: f32,
+        s: f32,
+        hits: &mut Vec<(Rect, LinesHit)>,
+    ) {
+        let row_h = ROW_H * s;
+        let (x0, pw) = (rows.x, rows.w);
         let vis = ((rows.h / row_h).floor() as usize).max(1);
         let max_scroll = shown.len().saturating_sub(vis) as f32;
         self.city.lines.scroll = self.city.lines.scroll.clamp(0.0, max_scroll);
@@ -1090,8 +1077,28 @@ impl Navigator {
                 Color::WHITE.alpha(0.35),
             );
         }
-        self.city.lines.panel = Some(Rect::new(x0, top, pw, ly + panel_h - top));
-        self.city.lines.list = Some(rows);
-        self.city.lines.hits = hits;
+    }
+
+    /// A button of the panel, lit while it is `on`.
+    fn lines_choice(&mut self, ui: &mut Painter, r: Rect, label: &str, px: f32, s: f32, on: bool) {
+        ui.rounded(
+            r,
+            4.0 * s,
+            if on {
+                Color::rgba(60, 98, 156, 1.0)
+            } else {
+                Color::rgba(40, 46, 56, 1.0)
+            },
+        );
+        ui.text_in(
+            &mut self.atlas,
+            &self.fonts,
+            label,
+            px,
+            Weight::Bold,
+            r,
+            Align::Center,
+            TEXT,
+        );
     }
 }

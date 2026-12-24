@@ -217,6 +217,16 @@ pub(crate) fn screen_rate(fps: u32, short: bool) {
     let _ = (fps, short);
 }
 
+/// The frame limit `asked` for, lower while a phone is hot.
+pub(crate) fn frame_limit(asked: u32) -> u32 {
+    #[cfg(target_os = "android")]
+    return omsi_platform::heat::frame_limit(asked, omsi_platform::heat::status);
+    #[cfg(target_os = "ios")]
+    return omsi_platform::heat::frame_limit(asked, || crate::apple::thermal().0);
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    asked
+}
+
 /// The phone or tablet a profile was taken on and how hot it is now: a phone slows its chip
 /// down as it heats up, so two runs compare only at the same thermal state. Null on a computer.
 pub(crate) fn device_state() -> serde_json::Value {

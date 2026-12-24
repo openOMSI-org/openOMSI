@@ -214,7 +214,7 @@ impl TrafficSim {
                 right,
                 half_len: ((st.front + st.rear) * 0.5) as f64,
                 half_w: c.half_width as f64,
-                speed: st.speed,
+                speed: st.signed_speed(),
                 z: c.vehicle.position.z,
             });
             for t in &c.vehicle.trailers {
@@ -222,7 +222,7 @@ impl TrafficSim {
                     out.push(Footprint::from_obb(
                         i,
                         &crate::collision::Obb::from_box(bb, t.position, t.body_heading()),
-                        st.speed,
+                        st.signed_speed(),
                     ));
                 }
             }
@@ -354,11 +354,12 @@ impl TrafficSim {
         }
         let hw = car.half_width as f64;
         let mut d = st.front + 0.2;
-        let mut p3 = st.way_point(&self.net, d);
+        let way = st.way(&self.net);
+        let mut p3 = way.point(d);
         while d <= reach {
             // (finer close by, where the gap matters)
             let step = if d < st.front + 20.0 { 0.75 } else { 1.5 };
-            let q3 = st.way_point(&self.net, d + step);
+            let q3 = way.point(d + step);
             let (p, q) = (p3.truncate(), q3.truncate());
             let dir = (q - p).normalize_or_zero();
             let across = DVec2::new(dir.y, -dir.x);
@@ -411,12 +412,13 @@ impl TrafficSim {
     /// against that, `AiBody::sweep_clearance`; `usize::MAX` the player's bus), the cars
     /// ahead in its own lane that it follows anyway. Moving vehicles further on are the
     /// lane's gaps' business (`can_merge`, `oncoming_block`).
+    /// The places looked at are `step` m apart (the scenery's every second one).
     /// Returns what is in the way.
     pub fn ghost_blocked(
         &self,
         i: usize,
         way: &dyn Fn(f32) -> DVec3,
-        len: f32,
+        (len, step): (f32, f32),
         feet: &super::foot_grid::Feet,
         skip: &[usize],
         extra: &[Obb],
@@ -497,9 +499,13 @@ impl TrafficSim {
             .filter(|(p, _, _)| (p.truncate() - pos).length() < reach + 3.0)
             .collect();
         let v = st.speed.max(3.0);
-        let mut d = 0.0f32;
         let mut k = 0usize;
-        while d <= len {
+        loop {
+            let d = k as f32 * step;
+            // (a hair over: the last of steps that divide `len` counts)
+            if d > len + step * 1e-3 {
+                break;
+            }
             let g = ghost(d);
             let t = d / v;
             for f in &bodies {
@@ -558,7 +564,6 @@ impl TrafficSim {
                     return Some(format!("the scenery {d:.1} m on"));
                 }
             }
-            d += 1.0;
             k += 1;
         }
         None
@@ -597,6 +602,18 @@ impl TrafficSim {
         let car = &self.cars[i];
         let st = &car.state;
         let (centre, heading, half_len, _, speed) = *player;
+        let stop_key = ((centre.x / 25.0).floor() as i64 as u64).rotate_left(17)
+            ^ (centre.y / 25.0).floor() as i64 as u64;
+        if car.bus.is_none()
+            && self.net.lanes[st.lane].kind == LaneKind::Street
+            && random::event(
+                car.seed,
+                0x5949_454c_445f_4f55 ^ stop_key,
+                self.recklessness * 0.2,
+            )
+        {
+            return None;
+        }
         // (a bus that indicates and stays for long is not waited for: it is passed)
         if self.player_signal_age > 1.0
             || speed.abs() > 3.0
@@ -640,6 +657,7 @@ impl TrafficSim {
         let (bus, touching) = (centre, (half_w + half_width) as f64);
         let centre = centre + (right * (out * widen * 0.5)).extend(0.0);
         let half_w = half_w + (widen * 0.5) as f32;
+        let way = st.way(&self.net);
         let own = player.0 == self.player.map_or(DVec3::NAN, |p| p.0);
         let horizon = if self.player_priority {
             5.0
@@ -648,7 +666,7 @@ impl TrafficSim {
         } else {
             1.5
         };
-        let way_dir = (st.way_point(&self.net, 3.0) - st.way_point(&self.net, 0.0)).truncate();
+        let way_dir = (way.point(3.0) - way.point(0.0)).truncate();
         let ahead = player_reach_ahead(half_len, speed, horizon, fwd, way_dir);
         let behind = half_len as f64 + ((-speed).max(0.0) * horizon) as f64;
         let wide = (half_w + half_width + 0.35) as f64;
@@ -675,7 +693,7 @@ impl TrafficSim {
         let mut d = 0.0f32;
         let mut step = 1.5f32;
         while d <= st.front + look {
-            let p = st.way_point(&self.net, d.max(0.0));
+            let p = way.point(d.max(0.0));
             if inside(p) {
                 // where between the samples the way enters the box: the gap to a standing bus
                 // used to come in steps of a metre and a half (and up to that much too long,
@@ -684,17 +702,15 @@ impl TrafficSim {
                 if d > 0.0 {
                     for _ in 0..5 {
                         let mid = 0.5 * (lo + hi);
-                        if inside(st.way_point(&self.net, mid)) {
+                        if inside(way.point(mid)) {
                             hi = mid;
                         } else {
                             lo = mid;
                         }
                     }
                 }
-                let q = st.way_point(&self.net, hi + 1.0);
-                let dir = (q - st.way_point(&self.net, hi))
-                    .truncate()
-                    .normalize_or_zero();
+                let q = way.point(hi + 1.0);
+                let dir = (q - way.point(hi)).truncate().normalize_or_zero();
                 let along = (fwd.dot(dir) as f32 * speed).max(0.0);
                 return Some(Lead {
                     gap: (hi - st.front).max(0.0),

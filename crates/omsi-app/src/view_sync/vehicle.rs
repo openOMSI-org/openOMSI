@@ -327,8 +327,10 @@ pub(crate) fn sync_materials(
             if freetex_key_is(f.current.as_deref(), current, None) {
                 continue;
             }
-            changed = true;
             let name = current.to_ascii_lowercase();
+            if f.waits_for(&name) {
+                continue;
+            }
             if !f.pictures.contains_key(&name) {
                 let dirs: Vec<&Path> = f.dirs.iter().map(|p| p.as_path()).collect();
                 let found = if let Some(remote) = f.remote {
@@ -344,10 +346,14 @@ pub(crate) fn sync_materials(
                             current
                         );
                     }
+                    if resolved.as_ref().is_some_and(|p| f.read_ahead(&name, p)) {
+                        continue;
+                    }
                     resolved.and_then(|path| f.load_picture(renderer, scene, path))
                 };
                 f.pictures.insert(name.clone(), found);
             }
+            changed = true;
             f.image = f.pictures.get(&name).copied().flatten();
             f.current = Some(name);
         }

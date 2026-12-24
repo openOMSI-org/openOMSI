@@ -17,7 +17,6 @@ use omsi_render::{Renderer, Scene};
 use omsi_sim::VehicleType;
 use omsi_sim::traffic::TrafficLightController;
 use omsi_sim::view_events::{CarLooks, FrameSnapshot, LookLimits, PartFrame, TrafficEvent};
-use omsi_texture::Image;
 use std::sync::Arc;
 
 pub(super) const SCRIPT_UPLOAD_BUDGET: usize = 4 << 20;
@@ -53,6 +52,18 @@ pub(crate) struct TrafficView {
     drivers: HashMap<u64, crate::driver::DriverFigure>,
     /// Figures let go by their bus, hidden, for the next one (their GPU meshes stay).
     driver_pool: Vec<crate::driver::DriverFigure>,
+    /// The player's driver just waved, from here, driving this way (#1920).
+    pub(crate) waved: Option<(glam::DVec3, glam::DVec2)>,
+}
+
+/// How far off (m) a bus driver sees the player's wave.
+const WAVE_SEEN: f64 = 60.0;
+
+/// Whether the driver of a bus at `bus`, driving towards `way`, has somebody who waves from
+/// `from`, driving towards `heading`, coming the other way: ahead of both, near by.
+fn meets(from: glam::DVec3, heading: glam::DVec2, bus: glam::DVec3, way: glam::DVec2) -> bool {
+    let to = (bus - from).truncate();
+    to.length() < WAVE_SEEN && to.dot(heading) > 0.0 && to.dot(way) < 0.0 && heading.dot(way) < -0.5
 }
 
 impl TrafficView {
@@ -291,13 +302,13 @@ impl Traffic {
             return;
         };
         let dt = snap.drivers_dt().max(1.0 / 120.0);
-        let mut keep: HashSet<u64> = HashSet::new();
+        let mut keep: HashSet<u64> = HashSet::with_capacity(view.drivers.len());
+        let waved = view.waved.take();
         for bus in snap.driver_buses() {
             let car = crate::driver::SnapshotBus { snap, bus };
-            let d = (bus.position - eye).length();
             keep.insert(bus.id);
             if !view.drivers.contains_key(&bus.id) {
-                if d > DRIVER_NEAR {
+                if (bus.position - eye).length_squared() > DRIVER_NEAR * DRIVER_NEAR {
                     continue;
                 }
                 let figure = match view.driver_pool.pop() {
@@ -319,6 +330,11 @@ impl Traffic {
                 }
             }
             if let (Some(f), Some(r)) = (view.drivers.get_mut(&bus.id), view.cars.get(&bus.id)) {
+                let way = bus.rotation.y_axis.truncate().as_dvec3().truncate();
+                if waved.is_some_and(|(from, heading)| meets(from, heading, bus.position, way)) {
+                    // (a moment to see it and wave back)
+                    f.wave(0.4 + (bus.id % 5) as f32 * 0.1);
+                }
                 f.update(renderer, scene, &car, &r.body, dt, true, false);
             }
         }
@@ -499,15 +515,18 @@ impl Traffic {
                     near.map(|p| (lamp.pos - p).length()).unwrap_or(0.0)
                 );
             }
-            let dist = near.map(|p| (lamp.pos - p).length()).unwrap_or(0.0);
-            if dist > 1200.0 {
+            let dist_sq = near.map(|p| (lamp.pos - p).length_squared()).unwrap_or(0.0);
+            if dist_sq > 1200.0 * 1200.0 {
                 continue;
             }
             let key = lamp
                 .script
                 .map(|k| k as usize)
                 .unwrap_or(lamp.parent as usize ^ lamp.index);
-            if dist > LAMP_NEAR && !lamp.animated && !lamp_turn_now(key, self.lamp_turn) {
+            if dist_sq > LAMP_NEAR * LAMP_NEAR
+                && !lamp.animated
+                && !lamp_turn_now(key, self.lamp_turn)
+            {
                 if lamp.script.is_some() {
                     *self.lamp_owed.entry(key).or_default() += frame_dt;
                 }
@@ -596,7 +615,7 @@ impl Traffic {
                     for (tex, st) in lamp
                         .texts
                         .iter_mut()
-                        .filter(|(_, st)| dist < TEXT_NEAR || st.last_text.is_none())
+                        .filter(|(_, st)| dist_sq < TEXT_NEAR * TEXT_NEAR || st.last_text.is_none())
                     {
                         let text = s.str_var(st.def.variable.trim()).to_string();
                         if st.update(&text) {
@@ -834,16 +853,7 @@ fn show_looks(
     let text = |renderer: &Renderer, scene: &mut Scene, render: &VehicleRender, part: u32| {
         for (_, i, width, height, rgba) in looks.text_uploads.iter().filter(|u| u.0 == part) {
             if let Some(Some(tex)) = render.text_textures.get(*i) {
-                renderer.update_texture_mips_rebound(
-                    scene,
-                    *tex,
-                    &Image {
-                        width: *width,
-                        height: *height,
-                        rgba: rgba.clone(),
-                        has_alpha: true,
-                    },
-                );
+                renderer.update_display(scene, *tex, (*width, *height), rgba, true);
             }
         }
     };
@@ -865,18 +875,8 @@ fn show_looks(
         let Some(Some(tex)) = render.script_textures.get(u.index) else {
             continue;
         };
-        let img = Image {
-            width: u.width,
-            height: u.height,
-            rgba: u.rgba.clone(),
-            has_alpha: true,
-        };
-        if u.mipmaps {
-            if renderer.update_texture_mips(scene, *tex, &img) {
-                rebound.push(*tex);
-            }
-        } else {
-            renderer.update_texture(scene, *tex, &img);
+        if renderer.update_display(scene, *tex, (u.width, u.height), &u.rgba, u.mipmaps) {
+            rebound.push(*tex);
         }
     }
     renderer.rebind_textures(scene, &rebound);
@@ -961,7 +961,8 @@ fn pose_part(
     }
     for (inst, m) in r.instances.iter().zip(meshes) {
         renderer.set_transform(scene, *inst, part.position, m.local);
-        // The renderer enforces the alpha rules for every vehicle, without a scratch copy.
+        // set_params already clamps opaque slots to 1.0, including on AI models
+        // whose cockpit scripts left their alpha variables at zero.
         let (shown, mirror) = mesh_shown(m.viewpoint, inside);
         renderer.set_params(
             scene,
@@ -1008,6 +1009,19 @@ fn lamp_turn_now(key: usize, turn: u32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Only a bus coming the other way, ahead and near, sees the player's wave (#1920).
+    #[test]
+    fn a_wave_is_for_the_bus_coming_the_other_way() {
+        use glam::{DVec2, DVec3};
+        let sees = |bus: DVec3, way: DVec2| meets(DVec3::ZERO, DVec2::Y, bus, way);
+        let ahead = DVec3::new(-3.5, 30.0, 0.0);
+        assert!(sees(ahead, -DVec2::Y));
+        assert!(!sees(ahead, DVec2::Y), "driving ahead the same way");
+        assert!(!sees(ahead, DVec2::X), "crossing");
+        assert!(!sees(-ahead, -DVec2::Y), "past already");
+        assert!(!sees(ahead * 3.0, -DVec2::Y), "too far off");
+    }
 
     /// A far lamp gets its turn once in every `LAMP_TURNS` frames, and the lamps' turns are
     /// spread over those frames.

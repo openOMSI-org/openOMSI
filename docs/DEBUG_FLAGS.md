@@ -55,6 +55,7 @@ The list is kept in `crates/omsi-cfg/src/flags.rs`. A test there fails when the 
 | `OMSI_ENHANCED` | flag | Enhanced graphics for this run. |
 | `OMSI_ENHANCED_PLUS` | flag | Enhanced+ (ray traced) graphics for this run. |
 | `OMSI_BACKEND` | `vulkan`, `dx12`, `metal`, `gl`, `angle` (Windows: also `dx11`, `d3d11`); default: the setting | The graphics API tried first. The launcher and Android set it at runtime. |
+| `OMSI_ADAPTER` | part of a card's name, any case; default: the graphics card, then the processor's graphics | The graphics cards whose name holds this text are tried first. |
 | `OMSI_PRESENT_MODE` | `fifo`, `fifo_relaxed`, `mailbox`, `immediate` or `auto`; default `auto` | How frames reach the screen. `fifo` is vsync. A mode the screen does not support falls back to `auto`. |
 | `OMSI_FSR1` | `1`, `true` or `on`; unset: off | Experimental FSR 1 spatial upscaling (EASU + RCAS) for scaled window views. Needs a restart. |
 | `OMSI_OPENXR` | flag | Start in OpenXR (VR) mode. |
@@ -97,11 +98,12 @@ Values for looking at and comparing pictures. The defaults are what the game use
 | `OMSI_MAX_FPS` | number; default: the setting | Frame rate limit for this run. |
 | `OMSI_VIDEO_MEMORY` | MB; default: the setting | How much the game may hold on the graphics card in total (textures, meshes, render targets). |
 | `OMSI_TEXTURE_MEMORY` | MB; default: the setting | Texture budget. |
-| `OMSI_SIM_THREAD` | `0`/`false`/`off`/`no`, or anything else; default: the `sim_thread` setting (off) | Run the AI traffic, people and scenery scripts on their own thread while the picture is drawn (one frame later). The offscreen run ignores it. |
+| `OMSI_SIM_THREAD` | `0`/`false`/`off`/`no`, or anything else; default: the `sim_thread` setting (on; off on phones) | Run the AI traffic, people and scenery scripts on their own thread while the picture is drawn (one frame later). The offscreen run ignores it. |
 | `OMSI_FIXED_SCALE` | flag | Keep the render scale fixed (no dynamic resolution). |
 | `OMSI_FULL_GPU` | flag | Keep the requested settings on a small or shared graphics chip, and 8x MSAA with Enhanced+. |
 | `OMSI_INTEL_FULL_GPU` | flag | Keep the requested settings on an Intel Vulkan adapter. |
 | `OMSI_BASIC_PIPELINES` | flag | Use the reduced (basic) render pipelines, as after a driver failed to build the full ones. |
+| `OMSI_NO_DRY_SHADING` | flag | Draw dry weather with the full shading, the rain's and the snow's code in it (A/B). |
 | `OMSI_NO_PIPELINE_CACHE` | flag | Compile every pipeline at each start, without the cache in `~/.openomsi/cache/pipelines-*.bin`. |
 | `OMSI_NO_TEXTURE_CACHE` | flag | Compress every texture at each start, without the cache in `~/.openomsi/cache/textures`. |
 | `OMSI_KEEP_ALLOCATOR` | flag | Skip the restart that swaps in the faster allocator at start. |
@@ -175,7 +177,7 @@ LAN play and the services the game talks to. See [Playing together](MULTIPLAYER.
 | --- | --- | --- |
 | `OMSI_LAN_IP` | `a.b.c.d[,e.f.g.h]` | LAN addresses to offer first, when the detection gets them wrong. |
 | `OMSI_LAN_JOIN_TIMEOUT` | seconds; default: built-in | How long to wait when joining a LAN game. |
-| `OMSI_MOD_UPLOAD_KIB_PER_SEC` | KiB/s; default `1024`; `0` disables the limit | Aggregate encrypted mod-upload rate shared by all workers. Positive values are clamped to `64`–`1048576`; invalid values use the default. Read when the first mod frame is sent; restart to change it. Gameplay UDP uses a separate transport. |
+| `OMSI_MOD_UPLOAD_KIB_PER_SEC` | KiB/s; default `10240`; `0` disables the limit | Aggregate encrypted mod-upload rate shared by all workers. Positive values are clamped to `64`–`1048576`; invalid values use the default. Read when the first mod frame is sent; restart to change it. Gameplay UDP uses a separate transport. |
 | `OMSI_NET_STATS` | seconds | A game hosting a session, or the dedicated server: log every this many seconds what it sent and received, by kind of message (the ten largest each way, KB/s and datagrams/s). The measure for the relay (see [the dedicated server](DEDICATED-SERVER.md)). |
 | `OMSI_NO_BRIDGE` | flag | LAN: leave the internet alone - no rendezvous bridge, no tunnel (tests, LAN parties). |
 | `OMSI_NO_STATE_BATCH` | flag | LAN: the game asks the host for one datagram per state, as before the batches (A/B). |
@@ -612,6 +614,7 @@ comparing the two.
 | `OMSI_NO_SURF` | flag | Every road as smooth as before (no surface texture) (A/B). |
 | `OMSI_NO_WHEEL_SLIP` | flag | Every wheel grips, as before wheels turned on their own (A/B). |
 | `OMSI_OLD_WORLD_GRID` | flag | Maps with world coordinates take the one tile size of 371.9 m (comparison). |
+| `OMSI_RELAY` | host:port | An openOMSI relay (`relay.openomsi.net:27000`): a hosted session is reached through it before a Cloudflare tunnel is tried. |
 | `OMSI_ROAD_CUT` | flag | Take the ground away under every road surface (Omsi.exe does not). |
 | `OMSI_TERRAIN_ALIGN` | flag | Align the terrain to the splines again at load (A/B; Omsi.exe does not). |
 | `OMSI_TUNNEL_URL` | URL; default: built-in | Base URL of the service that opens a backup tunnel when the quick tunnel does not answer. |

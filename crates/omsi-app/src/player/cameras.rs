@@ -499,23 +499,44 @@ pub(crate) fn sync_vehicle_transforms(
 ) {
     scene::sync_vehicle_materials(renderer, scene, vehicle, render);
     scene::sync_skinned(renderer, scene, vehicle, render, trailer_renders);
-    for (i, inst) in render.instances.iter().enumerate() {
-        renderer.set_transform(
+    let mut alpha = Vec::new();
+    let mut show = |scene: &mut Scene, inst: usize, p: &omsi_sim::vehicle::MeshProps, vp: i32| {
+        let vp_ok = vp == 0 || (inside && vp & 2 != 0) || (!inside && vp & 1 != 0);
+        // the outside of the bus seen from the cab: not in the picture, but in the mirrors,
+        // which look at the bus from outside (its flanks were missing from them)
+        let mirror = inside && vp & 1 != 0 && vp & 2 == 0;
+        alpha.clear();
+        alpha.extend_from_slice(&p.slot_alpha);
+        for (a, mat) in alpha.iter_mut().zip(&scene.instances[inst].materials) {
+            let mat = scene.materials.get(*mat);
+            if mat.is_some_and(|m| m.alpha == omsi_render::AlphaMode::Opaque) {
+                *a = 1.0;
+            }
+        }
+        // (a shadow blob is left out by the renderer while it draws the sun's shadows)
+        renderer.set_params(
             scene,
-            *inst,
-            vehicle.position,
-            vehicle.mesh_local_transform(i),
+            inst,
+            &alpha,
+            p.visible && (vp_ok || mirror),
+            &p.slot_uv,
         );
-        let p = &vehicle.mesh_props[i];
-        let def = &vehicle.ty.model.meshes[vehicle.ty.meshes[i].def_index];
-        sync_player_mesh(renderer, scene, *inst, p, def.viewpoint, inside);
+        renderer.set_mirror_only(scene, inst, mirror);
+        renderer.set_slot_light(scene, inst, &p.slot_light);
+        renderer.set_slot_night(scene, inst, &p.slot_night);
+        renderer.set_interior(scene, inst, p.interior);
+    };
+    for (i, inst) in render.instances.iter().enumerate() {
+        let at = vehicle.position;
+        renderer.set_transform(scene, *inst, at, vehicle.mesh_local_transform(i));
+        let vp = vehicle.ty.model.meshes[vehicle.ty.meshes[i].def_index].viewpoint;
+        show(scene, *inst, &vehicle.mesh_props[i], vp);
     }
     for (t, r) in vehicle.trailers.iter().zip(trailer_renders.iter()) {
         for (i, inst) in r.instances.iter().enumerate() {
             renderer.set_transform(scene, *inst, t.position, t.mesh_local_transform(i));
-            let p = &t.mesh_props[i];
-            let def = &t.ty.model.meshes[t.ty.meshes[i].def_index];
-            sync_player_mesh(renderer, scene, *inst, p, def.viewpoint, inside);
+            let vp = t.ty.model.meshes[t.ty.meshes[i].def_index].viewpoint;
+            show(scene, *inst, &t.mesh_props[i], vp);
         }
     }
     let mut budget = usize::MAX;
@@ -525,32 +546,6 @@ pub(crate) fn sync_vehicle_transforms(
         scene::sync_vehicle_part(renderer, scene, &vehicle, t, r, &mut budget);
     }
     vehicle.trailers = trailers;
-}
-
-/// Apply the same cab visibility and material rules to the leading and coupled meshes.
-fn sync_player_mesh(
-    renderer: &Renderer,
-    scene: &mut Scene,
-    inst: usize,
-    p: &omsi_sim::vehicle::MeshProps,
-    vp: i32,
-    inside: bool,
-) {
-    let vp_ok = vp == 0 || (inside && vp & 2 != 0) || (!inside && vp & 1 != 0);
-    // Exterior meshes hidden in the cab must still appear in its mirrors.
-    let mirror = inside && vp & 1 != 0 && vp & 2 == 0;
-    // The renderer already enforces opaque, cutout and transmap alpha rules.
-    renderer.set_params(
-        scene,
-        inst,
-        &p.slot_alpha,
-        p.visible && (vp_ok || mirror),
-        &p.slot_uv,
-    );
-    renderer.set_mirror_only(scene, inst, mirror);
-    renderer.set_slot_light(scene, inst, &p.slot_light);
-    renderer.set_slot_night(scene, inst, &p.slot_night);
-    renderer.set_interior(scene, inst, p.interior);
 }
 
 /// The place among all `total` driver cameras of the bus (the front's `front` first) of the

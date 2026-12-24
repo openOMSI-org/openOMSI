@@ -50,7 +50,9 @@ use std::sync::Arc;
 
 mod cab_fold;
 mod car;
+mod person_frame;
 mod rig;
+mod wave;
 pub use car::{DriverCar, PartCar, SnapshotBus};
 
 use rig::*;
@@ -293,6 +295,8 @@ pub struct DriverFigure {
     shown: bool,
     /// Posed at least once (the first pose is settled, not eased in from standing).
     settled: bool,
+    /// Time since the figure was last posed (s), while only the mirrors show it.
+    owed: f32,
     /// How far the seat is slid forward so that the hands reach the rim (m): a figure of
     /// the stock size on the LiAZ's `[drivpos]` sat 0.7 m behind its wheel with its arms
     /// stretched out in the air.
@@ -324,6 +328,7 @@ pub struct DriverFigure {
     /// working it is doing.
     shifter: Option<Shifter>,
     shift: ShiftState,
+    wave: wave::Wave,
 }
 
 /// The upper-arm and forearm bone slots of each side (0 left, 1 right) in `Posed::bones`,
@@ -572,6 +577,7 @@ impl DriverFigure {
             omsi_folded: false,
             shown: false,
             settled: false,
+            owed: 0.0,
             slide: 0.0,
             hands: [Hand::default(); 2],
             hands_placed: false,
@@ -587,6 +593,7 @@ impl DriverFigure {
             blend: Default::default(),
             shifter: None,
             shift: ShiftState::default(),
+            wave: Default::default(),
             cab: None,
         };
         f.seat_in(v, seat);
@@ -619,6 +626,7 @@ impl DriverFigure {
         self.wheel = find_wheel(v, hip);
         self.shifter = find_shifter(v, hip, seat.rot);
         self.shift = ShiftState::default();
+        self.wave = Default::default();
         let r = self
             .wheel
             .as_ref()
@@ -774,6 +782,7 @@ impl DriverFigure {
         if self.settled {
             self.update_shift(v, dt);
         }
+        self.wave.advance(dt);
         if let Some(theta) = self.wheel_angle(v) {
             self.steer_hands(theta, if self.settled { dt } else { 0.0 });
         }
@@ -871,6 +880,13 @@ impl DriverFigure {
             );
             return self.update(renderer, scene, v, render, dt, show, mirror_only);
         }
+        self.owed += dt;
+        if mirror_only && !force_visible_in_cab && self.owed < 1.0 / 30.0 && !self.skins.is_empty()
+        {
+            self.place(renderer, scene, v, render);
+            return;
+        }
+        let dt = std::mem::take(&mut self.owed);
         let targets = self.hand_targets(v, dt);
         if let (Some(t), true) = (&targets, omsi_cfg::flags::OMSI_DEBUG_DRIVER.is_set()) {
             log::info!(
@@ -955,7 +971,9 @@ impl DriverFigure {
         }
         self.skins
             .resize_with(self.ty.meshes.len(), Default::default);
-        let open = [0, 1].map(|k| self.hands[k].open().max(self.shift_open(k)));
+        let mut open = [0, 1].map(|k| self.hands[k].open().max(self.shift_open(k)));
+        let waves = &mut open[self.waving_hand()];
+        *waves = waves.max(self.wave.raised());
         for (k, m) in self.ty.meshes.iter().enumerate() {
             let (pos, nrm) = &mut self.skins[k];
             if open.iter().any(|&o| o > 0.01) {
@@ -1315,6 +1333,12 @@ impl DriverFigure {
                     palm = q * Vec3::Y;
                 }
             }
+            if k == self.waving_hand() {
+                let side = if k == 1 { 1.0 } else { -1.0 };
+                let across = fwd.cross(Vec3::Z) * (0.14 * side);
+                let shoulder = self.hip + fwd * self.slide + Vec3::Z * 0.55 + across;
+                (tube, dir, palm) = self.wave.carry(k, shoulder, fwd, (tube, dir, palm));
+            }
             // the hand turns into its new frame over a moment, not in one frame
             let (dir, palm) = match self.frames[k] {
                 Some((d0, p0)) if dt > 0.0 => {
@@ -1361,40 +1385,6 @@ impl DriverFigure {
             grip_lean: self.lean,
             ..Default::default()
         }
-    }
-
-    /// A model-frame point in the person's frame (feet at the slid floor point, facing the
-    /// seat's heading), and back.
-    fn to_person(&self, q: Vec3) -> Vec3 {
-        let h = self.heading.to_radians();
-        let d = q - (self.floor + Vec3::new(h.sin(), h.cos(), 0.0) * self.slide);
-        Vec3::new(
-            d.x * h.cos() - d.y * h.sin(),
-            d.x * h.sin() + d.y * h.cos(),
-            d.z,
-        )
-    }
-
-    fn from_person(&self, d: Vec3) -> Vec3 {
-        let h = self.heading.to_radians();
-        let floor = self.floor + Vec3::new(h.sin(), h.cos(), 0.0) * self.slide;
-        floor
-            + Vec3::new(
-                d.x * h.cos() + d.y * h.sin(),
-                -d.x * h.sin() + d.y * h.cos(),
-                d.z,
-            )
-    }
-
-    /// Keep the posed elbows (person frame) for the next hands' frames; how far they moved.
-    fn keep_elbows(&mut self, posed: &[Vec3; 2]) -> f32 {
-        let now = posed.map(|e| self.from_person(e));
-        let moved = self
-            .elbows
-            .map(|e| (0..2).map(|k| (e[k] - now[k]).length()).fold(0.0, f32::max))
-            .unwrap_or(1.0);
-        self.elbows = Some(now);
-        moved
     }
 
     /// Move the wrists' targets by `gain` of what separates the bar the posed fingers hold
@@ -1467,6 +1457,7 @@ impl DriverFigure {
         if let Some(sh) = &self.shifter {
             a[sh.hand] = self.shift.w > 0.0;
         }
+        a[self.waving_hand()] |= self.wave.raised() > 0.0;
         a
     }
 

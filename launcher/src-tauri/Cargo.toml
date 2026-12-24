@@ -29,6 +29,11 @@ omsi-launcher-api = { path = "../../crates/omsi-launcher-api" }
 omsi-cfg = { path = "../../crates/omsi-cfg" }
 omsi-platform = { path = "../../crates/omsi-platform" }
 
+[target.'cfg(windows)'.dependencies]
+# (the versions Tauri's own web view uses, see `src/webview2.rs`)
+webview2-com = "0.39"
+windows = "0.62"
+
 [profile.release]
 opt-level = "s"
 lto = "thin"

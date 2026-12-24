@@ -26,9 +26,9 @@ pub(crate) fn apply_ai_context(
 /// the car's trip changes, not for every car in range on every 0.1 s tick for every client.
 #[derive(Default)]
 pub(super) struct Trips {
-    trips: std::collections::HashMap<u32, (u64, Option<omsi_net::ai_context::Trip>, f32)>,
-    clock: f32,
-    swept: f32,
+    trips: std::collections::HashMap<u32, (u64, Option<omsi_net::ai_context::Trip>, f64)>,
+    clock: f64,
+    swept: f64,
 }
 
 /// What tells one trip from the next without laying it out: the line, the terminus, how many
@@ -59,7 +59,7 @@ fn trip_key(host: &omsi_sim::VehicleHost) -> u64 {
 impl Trips {
     /// Time passes; the trips of cars no client was told about for ten seconds go.
     pub(super) fn tick(&mut self, dt: f32) {
-        self.clock += dt;
+        self.clock += dt as f64;
         if self.clock - self.swept >= 1.0 {
             self.swept = self.clock;
             let now = self.clock;

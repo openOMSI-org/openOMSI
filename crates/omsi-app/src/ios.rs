@@ -342,8 +342,7 @@ impl ApplicationHandler for Shell {
     }
 
     fn memory_warning(&mut self, _event_loop: &ActiveEventLoop) {
-        log::warn!("the system is short of memory");
-        crate::memory::release_free_memory();
+        crate::memory::system_short_of_memory(self.game.as_deref());
     }
 
     fn exiting(&mut self, event_loop: &ActiveEventLoop) {

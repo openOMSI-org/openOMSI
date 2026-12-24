@@ -10,9 +10,9 @@
 //! An update to a release newer than this build is installed only when its manifest is
 //! there, its signature checks against the built-in key, it names this version and this
 //! platform's file, and the file and everything unpacked from it match the manifest
-//! (`trusted`, `check_unpacked`). A release older than this build (going back to an earlier
-//! stable when the project lists this one as broken) may predate the manifests: it still
-//! needs GitHub's SHA-256, as before.
+//! (`trusted`, `check_unpacked`). The same holds when going back to an earlier release
+//! (when the project lists this build as broken) from [`FIRST_SIGNED`] on; one made before
+//! the manifests needs GitHub's SHA-256.
 //!
 //! `OMSI_UPDATE_KEY=<hex>` adds a key, only together with `OMSI_UPDATE_URL` (the start
 //! guard's end-to-end test signs its fake releases with a key of its own).
@@ -24,6 +24,9 @@ use std::path::Path;
 /// The project's update signing key (Ed25519, public). Its private half is the release
 /// workflow's secret `OPENOMSI_UPDATE_SIGNING_KEY`; see docs/VERSIONING.md, Signed updates.
 pub const UPDATE_KEY: &str = "78a16bf9041eb6d34c3a99f0ef048aa77df822c09c480c457380a8c1ee177e04";
+
+/// The first release published with a signed manifest.
+const FIRST_SIGNED: &str = "0.3.60";
 
 /// The manifest's file name in a release.
 pub fn manifest_name(version: &str) -> String {
@@ -149,8 +152,8 @@ pub fn manifest_of(r: &super::Release) -> anyhow::Result<Option<Manifest>> {
 
 /// `r` as its signed manifest vouches for it: size and SHA-256 from the manifest (GitHub's
 /// own SHA-256 must agree), and the archive's files to check once unpacked. A release newer
-/// than this build without a valid manifest is refused; an older one keeps GitHub's
-/// SHA-256, without which it is refused too.
+/// than this build, or from `FIRST_SIGNED` on, is refused without a valid manifest; one from
+/// before keeps GitHub's SHA-256, without which it is refused too.
 pub fn trusted(r: &super::Release, current: &str) -> anyhow::Result<super::Release> {
     let m = manifest_of(r)
         .map_err(|e| anyhow::anyhow!("openOMSI {} was not installed: {e}", r.version))?;
@@ -163,7 +166,7 @@ pub(crate) fn trusted_with(
     m: Option<Manifest>,
 ) -> anyhow::Result<super::Release> {
     let Some(m) = m else {
-        if super::newer(&r.version, current) {
+        if super::newer(&r.version, current) || !super::newer(FIRST_SIGNED, &r.version) {
             anyhow::bail!(
                 "openOMSI {} has no signed manifest, so it cannot be checked and is not installed",
                 r.version
@@ -349,8 +352,13 @@ mod tests {
         win.asset_name = "openOMSI-0.9.2-windows-x64.zip".into();
         assert!(trusted_with(&win, "0.9.1", m()).is_err());
         // going back to a release made before the manifests: GitHub's SHA-256 is needed
-        assert!(trusted_with(&release("0.9.0", Some(sha)), "0.9.1", None).is_ok());
-        assert!(trusted_with(&release("0.9.0", None), "0.9.1", None).is_err());
+        assert!(trusted_with(&release("0.3.59", Some(sha)), "0.9.1", None).is_ok());
+        assert!(trusted_with(&release("0.3.59", None), "0.9.1", None).is_err());
+        // going back to one made since: its manifest is needed as well
+        for v in ["0.3.60", "0.3.60.1", "0.9.0"] {
+            assert!(trusted_with(&release(v, Some(sha)), "0.9.1", None).is_err());
+        }
+        assert!(trusted_with(&release("0.9.2", Some(sha)), "0.9.3", m()).is_ok());
     }
 
     #[test]

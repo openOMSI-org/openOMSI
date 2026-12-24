@@ -58,6 +58,9 @@ fn the_games_options_survive_a_save() {
         ("head_tracking", json!(true)),
         ("collision_objects", json!(false)),
         ("realistic_damage", json!(false)),
+        ("damage_lamps", json!(false)),
+        ("damage_steering", json!(false)),
+        ("damage_engine", json!(false)),
         ("driver_like_omsi", json!(true)),
         ("led_mips", json!(2.5)),
         ("led_glow", json!(11)),
@@ -111,6 +114,9 @@ fn the_games_options_survive_a_save() {
         "head_tracking",
         "collision_objects",
         "realistic_damage",
+        "damage_lamps",
+        "damage_steering",
+        "damage_engine",
         "driver_like_omsi",
         "led_mips",
         "led_glow",
@@ -1227,7 +1233,6 @@ fn the_doors_the_passengers_board_at_are_kept_in_the_settings_file() {
     );
 }
 
-#[test]
 #[test]
 fn whether_the_ibis_follows_the_stops_is_kept_in_the_settings_file() {
     // (#2267) off by default - the driver presses the IBIS's "next stop" key, as in OMSI.

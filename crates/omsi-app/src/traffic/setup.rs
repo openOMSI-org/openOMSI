@@ -204,7 +204,9 @@ impl Traffic {
         sim.laws =
             omsi_sim::ai_traffic::laws::TrafficLaws::for_map(world.global.traffic_rules.as_deref());
         sim.extended = extended;
-        Ok(Traffic::with_sim(sim, root))
+        let mut traffic = Traffic::with_sim(sim, root);
+        traffic.sim.police.available = traffic.has_police();
+        Ok(traffic)
     }
 
     /// Take in what the tiles loaded since the last call handed over (`inbox`): their lanes
@@ -258,6 +260,8 @@ pub(crate) fn apply_settings(sim: &mut TrafficSim, settings: &crate::settings::S
     // (#4557: nor at those, the layover and the last stop apart)
     // (cars stopping in the road with their hazards on, #2372)
     sim.double_parking = (settings.ai_double_parking / 100.0).clamp(0.0, 1.0);
+    // (drivers who speed, run late reds and the like, #4901)
+    sim.recklessness = (settings.ai_recklessness / 100.0).clamp(0.0, 1.0);
     sim.early_waits = omsi_sim::ai_traffic::bus_service::EarlyWaits {
         timed_only: settings.ai_wait_timed_stops_only,
         never: settings.ai_never_wait_early,

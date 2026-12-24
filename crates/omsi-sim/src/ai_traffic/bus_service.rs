@@ -489,6 +489,12 @@ impl BusService {
         }
     }
 
+    /// Standing with the doors shut until it is time: at a stop ahead of its departure (its
+    /// layover above all), or at the end of a trip with the next one still to come.
+    pub fn rests(&self) -> bool {
+        matches!(self.phase, Phase::Waiting | Phase::TripDone)
+    }
+
     pub fn trip_done(&self) -> bool {
         self.phase == Phase::TripDone
     }
@@ -607,6 +613,16 @@ impl BusService {
         last || self.layover
             || self.always.contains(&stop.id)
             || (early > EARLY_STOP_SHORT && self.serve_early.contains(&stop.id))
+    }
+
+    /// The stops it calls at on any day, early or late (see `must_serve`), and the one it
+    /// stands at already (`arrive` ends the layover of a trip's first stop).
+    pub fn stops_anyway(&self) -> Vec<i64> {
+        let sure = self.layover || self.phase != Phase::Running;
+        let front = self.stops.front().filter(|_| sure).map(|s| s.id);
+        let mut stops = self.always.clone();
+        stops.extend(front.into_iter().chain(self.last_stop));
+        stops
     }
 
     /// Whether the bus waits at its front stop for the departure time. True at the trip's

@@ -8,6 +8,44 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **iPhone and iPad: Game Center**: twelve achievements, for kilometres, stops, tickets, hours and
+  levels, a run on time and a smooth run, and three leaderboards: the most stops on time in one run,
+  the kilometres of the week and the experience. On iOS 26 you can challenge your friends to the
+  most stops on time. *Profile → Game Center* shows them all; the runs you have already driven on
+  the device count.
+- **Rain, snow and fog cost fewer frames in Enhanced**: the light of the headlights in the air is
+  worked out only where the beams are. In the rain at 1440p a Radeon RX 7900 XT draws about 10 %
+  more frames at noon, 15 % more in the morning and 12 % more at night.
+- **Trees in sunlight** (Enhanced): a crown no longer has black wedges with straight edges where
+  one of its pictures shaded the next, and its far side keeps the light its leaves let through.
+- **Clean asphalt and paving** (Enhanced and Vanilla+): the grain laid over the ground to hide
+  repeating textures is much fainter; it looked like clouds of smoke on the road.
+- **Puddles look like water** (Enhanced): they mirror the sky and the street and lie about as bright
+  as the wet road round them, instead of dark stains like oil.
+- **Car windows look like glass** (Enhanced): the stock cars' windows let you see through them and
+  mirror a little, instead of a white or grey sheet.
+- **Phones and tablets: arrange the driving controls yourself**: *Arrange the controls* (in the
+  cab panel, or in the game menu under *Controls*) lets you drag every control to where you want
+  it, make it smaller or larger, take it off the screen, or put any button of the cab panel
+  straight onto it. The arrangement is kept on the device.
+- **Phones and tablets: the older wheel and pedals are back as a choice**: *Settings → Driving →
+  Touch controls → Older screen wheel* and *Older screen pedals*, each on its own. The older wheel
+  has its horn button beside it again. The current look stays the default.
+- **Phones: larger menus with room for their content**: texts and buttons of the game menu are a
+  fifth larger. Held across, the settings use the whole screen: their pages stand in a list on the
+  left, the search is in the title's row, and descriptions are no longer cut short. Drop-down
+  lists open over the middle of the screen, lists run on after a swipe, and a slider's knob is
+  easier to take.
+- **Cinematic camera**: `Ctrl+F3` films your bus like a TV crew: static cameras beside the road ahead
+  that pan as the bus passes, low chase shots, and a slow orbit while it stands at a stop, with a
+  cut every few seconds. The cameras keep out of buildings and the ground.
+- **The police come to an accident**: *Call the police* now sends a police car. It sets off out of
+  sight, the traffic makes way for it, and it stops short of the scene with its hazard lights on.
+  The vehicles you hit stay where they are until it is done (about 45 seconds), then everybody
+  drives on; you may leave as soon as you have called. The car is the map's own police car where
+  its traffic has one, else the VW T3 police van of OMSI 2 (which has no siren sound and a blue
+  light that does not flash). Without either, or when no car can get there, the accident is
+  cleared as before. In LAN play every player sees the car the host sends.
 - **Minimum frame rate**: *Settings → Graphics → Display → Minimum frame rate* (Off, 30, 45, 50
   or 60 fps; Off by default, and then nothing changes). Under the rate you chose, the game lowers
   the costly graphics one step at a time while you drive - mirrors drawn less often, fewer light
@@ -60,8 +98,186 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   such buses they kept before when they start. A new setting, *Share my bus with other players*
   (on by default), lets you keep your own bus to yourself. See
   [Sharing and paid content](docs/MULTIPLAYER.md#sharing-and-paid-content).
+- **Vanilla and Vanilla+ draw faster**: the painted ground (roads and pavements painted on the
+  tiles) no longer shades the parts its paint leaves empty. The picture is the same; on an
+  RX 7900 XT a frame takes 5-20 % less time than in 0.3.62, most on graphics-bound machines.
+- **Pedestrians dress for the weather**: when the installed human models offer such variants,
+  people wear warm clothes at 15 °C or below, cold-weather clothes at 5 °C or below, rain clothes
+  while it rains and winter clothes in winter. Without such variants nothing changes.
+- **Traffic jams no longer pile up**: while the cars near you stand or crawl, fewer new cars are
+  added there, a lane takes no more once it is three quarters full, and jammed cars left behind out
+  of range disappear after a while. Traffic comes back once the jam clears.
+- **More frames on weak processors**: on a computer, the traffic, the people and the scenery's scripts
+  now step on a thread of their own beside the drawing (*Simulation on its own thread*, on by default;
+  phones are unchanged). Settings saved by an earlier version, where the launcher had written its old
+  default, are read as on; you can switch it off again. The driver in the mirrors, the smoke and the
+  scenery's sounds cost less per frame too. The picture is the same.
+- **A steadier view while driving**: the game steps 60 times a second, and between two steps the bus was
+  drawn on its way but the driver's head, the steering wheel, the needles, the wipers, the doors and the
+  view on foot stood still. On a screen faster than 60 Hz they moved in small jerks; they now move in
+  every picture.
+- **With V-sync the game moves in whole screen refreshes**, so small errors in the measured time no longer
+  show as uneven motion.
+- **More frames in dry weather, most on integrated graphics**: while it neither rains nor snows, the
+  game draws with shaders that leave out the rain's and the snow's code. They are prepared in the
+  background when a drive starts, so the gain can come a few seconds later. On an integrated Radeon at
+  1280x720, Vanilla went from 43 to 67 fps, Vanilla+ from 27 to 34 and Enhanced from 15 to 19; on an
+  RX 7900 XT, Enhanced at 1440p went from 324 to 375 fps. The picture is meant to be the same.
+- **Phones: a light mode for slow chips** (*Light mode*: Auto, On, Off). On Auto, a phone that
+  cannot hold its frame rate gets it from the next drive: a lower render scale, cheaper roads and
+  decals, no sun shadows and a shorter view distance while driving. On a Mali-G57 phone the drive
+  went from about 9 to 29 fps. Fast phones are not touched.
+- **Android and iOS: sound without delay**: doors, buttons, horn and engine follow the touch; on
+  Android the game uses the system's low-latency audio output, on iOS sounds come about 30 ms
+  sooner. On an iPad or iPhone that cannot quite hold the frame limit, frames are evener, and an
+  iPad drives in landscape as phones do.
+- **Android (Google Play): the game's files go in `Android/data/<package>/files`**, where the
+  system no longer refuses textures copied from a computer. An existing install in `Android/media`
+  keeps working until it is moved (its `README.txt` says how).
+- **More frames in Enhanced, by day, at night and in the rain**: surfaces that no lamp reaches leave the
+  lamps' work out, by day a headlamp counts only where its light can be seen, the rain is drawn
+  without the snow's work, and the graphics card no longer keeps room for ray tracing where it is off.
+  Most helped are integrated graphics.
+- **More frames at night in Vanilla and Vanilla+**: each lamp takes less work per pixel. On an integrated
+  Radeon at 1280x720, a night drive in Vanilla went from 27 to 33 fps.
+- **The first start after an update waits less for its shaders**: those of the puddles' reflections in
+  Vanilla and Vanilla+ are made in the background, instead of before the first picture in every mode,
+  and up to sixteen cores work on the others. On an RX 7900 XT with a 24-thread processor the wait went
+  from 31 to 18 seconds in Enhanced and from 15 to 6 in Vanilla.
+- **More frames in the rain in Vanilla and Vanilla+**: only what the rain wets is drawn with the wet
+  shading. On the same Radeon, a rainy drive in Vanilla went from 25 to 29 fps.
+- **No long frame every minute**: the drive's record for *Optimise for my PC* is written beside the
+  game instead of holding the picture until the disk was done.
+- **No long frame when another bus changes its destination**: its new sign is read from the disk beside
+  the game; the bus shows the old one a moment longer.
+- **Lighter rain and snow in every graphics mode**: the drops and flakes behind the camera and beside
+  the picture are no longer worked out, and the drops on the glass and the puddles take less work.
+- **"Place a vehicle..." takes fewer steps**: *Place a vehicle* puts it down as soon as the bus is
+  chosen (a random livery, the map's depot file, an automatic number plate), the buses starred in the
+  launcher come first, the liveries can be searched, and *Back* returns to the step before.
+- **Small graphics cards: no more slideshow when the textures do not fit.** With *Lower texture
+  quality to save video memory* off, textures filled the card past its memory and the driver moved
+  them back and forth. Now what is 150 m away or more is made smaller when the card is full,
+  at 256 pixels no less, and comes back whole as you get near. What is near you is never touched.
+- **The buses to place stand under their makes, as in the launcher**: *Place a vehicle* opens a make in
+  place to its models and versions, in the launcher's order, with your depot and your starred buses in
+  sections of their own above. A search shows what it found under the makes, and *Back* from the livery
+  finds the list as you left it.
+- **The same settings in the game and in the launchers**: the game's menu has the touch pedals and
+  doors, the AI drivers, rear door boarding, the shadow distance and the navigator's size; the
+  launcher has the game's sound, cab, announcement and downpour settings; the Mac, iPhone and iPad
+  launcher has the units, time format, passengers, traffic and volumes it lacked. Deleting a graphics
+  profile asks first.
+- **The launcher shows a map sooner**: the roads come without waiting for the trip's route, the
+  lines without waiting for the weather, and a map already read is read again only when its files
+  change. Changing the date or coming back to a map takes a fraction of the time it took.
+- **The city map's ground is worked out in about half the time** the first time a map is opened.
+- **Bus previews appear a little sooner**: a texture's transparency is read only where the model
+  uses it.
+- **The game starts sooner**: the timetable's vehicles, your bus and its textures are read side
+  by side on all cores, and the puddles' shaders are prepared the same way.
+- **Blue hour in Enhanced**: the sky after sunset is blue over a yellow and orange horizon, as in
+  reality, instead of pink and purple, and the streets under it lose their mauve cast.
+- **Shade with detail in Enhanced**: by day the darkest parts of the picture - hedges, the cab's
+  pillars, the ground under trees - keep their drawing instead of running to black. Sunlit surfaces
+  and nights are unchanged.
+- **Lighter bad weather in Enhanced**: noon under snowfall or heavy rain is a grey day again, not a
+  dusk; snow on the ground looks whiter.
+- **Mirrors lit as the street in Enhanced**: the plainly drawn mirrors take the light of the sky
+  you see through the windows. At dusk and at night the road in them was bright and violet, and in
+  snow it was too dark.
+- **Trolleybuses: one-way overhead wires**: a map's `trolley.txt` can set `one_way 1` under
+  `[trolley_net]`. A wire then feeds only a trolleybus running in the direction it is drawn in:
+  with the poles on the wire of the opposite direction there is no power until they are put on the
+  right one, a message says so, and raising the poles picks the wire of your direction where one is
+  in reach. AI trolleybuses that end up on the wire of the opposite direction stop and put their
+  poles on the right one as well. Off by default; maps without the line behave as before.
 
 ### Fixes
+
+- **Mac App Store: a drive starts.** The game was closed by macOS the moment the launcher started
+  it. iPhone, iPad and the Mac download were not affected.
+- **The navigator and the information bar show a stop request on more buses**: on buses whose
+  scripts keep it under a name of their own (the Citaro C2 among them) the sign never came up.
+- **The MileZero volume slider in the game answers where it is drawn**, also with the interface moved to a
+  part of the window.
+- **A crash no longer whitens the windscreen or bends the dashboard**: on buses whose windows are all
+  one mesh (the MAN EN92 among them) the windscreen was taken for a side window: it went milky over
+  the driver's view and fell out a second later. It now cracks where it was struck and stays. The
+  steering wheel and the dashboard keep their shape however hard and often the bus is hit; the body
+  round them still dents. The picture no longer stops for a moment at a heavy impact.
+- **Small collisions mark the paint**: a light knock at the rear or a brush along the side now leaves
+  a dark rub mark, 20 to 40 cm long and different each time (realistic damage on).
+- **A crash can leave lamps out and the steering bent**: a headlamp, an indicator or a tail lamp hit
+  close by flickers or goes out, only that one. After a hard blow at the front the steering pulls to
+  the side that was hit, turns slower and less far, and jams once wrecked. The workshop's repair mends
+  both. Each has its own switch under **Realistic damage**, **Lamps that fail** and **Steering
+  damage**, both on.
+- **The cab is no longer pitch dark under a street lamp in Vanilla and Vanilla+**: since 0.3.58
+  a pole's lamp was taken for a vehicle's headlight there, so it no longer lit the inside of the
+  bus and lit the road a second time. Both are as they were in 0.3.57.
+- **The sun no longer shines through the bus's roof in Vanilla and Vanilla+**
+  ([#5058](https://github.com/openOMSI-org/openOMSI/issues/5058)): its glow kept the strength it had
+  when the sun was last in the picture.
+- **AI cars no longer circle a roundabout for ever**: a car does not turn back onto a lane it has
+  just driven while another way is open, and where the ways on are equally empty it draws one
+  instead of always taking the first
+  ([#5067](https://github.com/openOMSI-org/openOMSI/issues/5067)).
+- **No more endless people at a stop when the bus drives into them**: after somebody waiting is
+  knocked down, nobody new comes to that stop for 10 to 15 seconds
+  ([#4952](https://github.com/openOMSI-org/openOMSI/issues/4952)).
+- **Phones and tablets: turning the wheel no longer turns the camera**: a thumb that came down just
+  beside or below the wheel took the camera. That room now belongs to the wheel; a short tap there
+  still presses the switch behind it.
+- **Phones and tablets: *look straight ahead* is a button at the top again**, beside the camera
+  button; it had moved into the cab panel.
+- **Touch settings changed in the game menu are kept**: the camera mode, the camera's return and
+  the calmer wheel went back to what they were at the next start.
+- **Emergency vehicles at red lights**: at junctions whose light hangs on a stop line path of its
+  own, as in Spandau, an ambulance with its siren on waited for green. It now crosses the red
+  carefully, as at the other junctions.
+- **Puddles reflect the scene again in Vanilla and Vanilla+**: since 0.3.60 the water on a wet road
+  showed only a flat sky colour, without the trees, buildings and vehicles around it.
+- **Rain on the bus glass looks like rain again in Vanilla and Vanilla+**: at rain quality Medium
+  and High the panes show small drops and runners again instead of big hollow rings; at Low the
+  bus's own rain texture stays, with drops a third the size.
+- **Mirrors**: with mirror refresh on Full, a mirror showing another mirror keeps its full rate,
+  and two mirrors in view no longer drop to a few frames a second (CW Iveco, MB O530). Mirrors no
+  longer stay blurry in the cab after a look from outside or from the passenger view.
+- **Glow of lights on DirectX 12**: lamps hidden behind a building, a bus or a tree no longer
+  shine through it as bright dots.
+- **F3 and F4 cameras are back to how they were before 0.3.62**: the F4 view is smooth and free
+  to move again.
+- **Grand Paris-Moulon: the SAE login works again**: after the driver PIN and VALIDER, the SAE goes
+  on to the service screen instead of jumping back to the first one.
+- **Detailed trees no longer end in a straight line that moves along ahead of the bus**: leaves
+  seen from the side thin out little by little instead of being cut at one angle.
+- **Detailed trees no longer have a black underside**: under a high sun the lower half of a crown
+  was black, cut off along a hard line.
+- **Snow on the bus's glass is seen from both sides again**: panes modelled as two faces showed it
+  from outside only or from the cab only
+  ([#5020](https://github.com/openOMSI-org/openOMSI/issues/5020)).
+- **Clear snow**: side windows cleared by hand no longer show rain drops in the frost, and the snow
+  gathers on them little by little instead of coming back at once.
+- **The windscreen heater thins the snow on the glass in Vanilla and Vanilla+ too**, as it does in
+  Enhanced ([#4965](https://github.com/openOMSI-org/openOMSI/issues/4965)).
+- **Glow of lights**: a lamp just outside the picture no longer throws its glare in through a wall,
+  nor does the glare jump as the lamp comes into the picture
+  ([#5023](https://github.com/openOMSI-org/openOMSI/issues/5023)).
+- **VR and triple screens: the glow of lights is the same in both eyes and on all screens**; the
+  left eye's flickered and showed through houses
+  ([#5048](https://github.com/openOMSI-org/openOMSI/issues/5048)).
+- **Android: no "app not responding" while a drive loads**, and a fix Google Play asked for
+  (intent redirection) is in.
+- **A friend's paid bus is drawn at once when you have it too**, also when your copy differs by a
+  file or a paint: it was a grey box for three minutes, then a stand-in without doors and
+  animations. Paid buses are still never passed on
+  ([#5076](https://github.com/openOMSI-org/openOMSI/issues/5076)).
+- **The launcher has the *Driver's body in the cab view* switch**, beside the one for the hands
+  ([#4922](https://github.com/openOMSI-org/openOMSI/issues/4922)).
+- **The OMSI 2 folder chosen in setup.exe counts when its path has accents or Cyrillic letters**;
+  a folder noted by an older installer is read too.
+- **Updates**: releases from 0.3.60 on are checked against their signed list also when going back.
 
 - **Online sessions no longer depend on Cloudflare's free quick tunnels alone**: when the address of
   a host's quick tunnel does not answer, as for everybody on 15 December 2026, the game opens a
@@ -91,6 +307,17 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   steering wheel at full strength while it was turned, and with the steering centred every bus's
   front bumps came through at 0.55. With the realistic model's developer flag, a rear wheel's
   kerb hit no longer kicks the steering wheel either.
+
+### Fixes
+
+- **A force feedback wheel no longer stays stiff after, or while, another window is in front, with
+  "Keep driving in the background" on**: Windows gives the wheel its own centring spring back when
+  the game's window loses the front, and the game, which keeps the wheel in that mode, never
+  switched it off again - a Logitech G29 stayed stiff until the game was restarted. The game now
+  takes the wheel again at once when its window loses the front, a tenth of a second, half a
+  second and two and a half seconds after that, and at once when it returns: centring off, its
+  steering force and shaking started again. A steering force stopped because the wheel had to be
+  taken again after a failed read is started again as well.
 
 ## 0.3.60
 

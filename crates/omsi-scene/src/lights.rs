@@ -7,6 +7,8 @@ use omsi_render::{Corona, LightMode, Lighting, PointLight, Scene};
 
 use omsi_sim::{Daylight, VehicleInstance};
 
+#[cfg(test)]
+mod broken_lamp_tests;
 mod vehicle;
 
 pub(crate) use vehicle::CookieFades;
@@ -333,6 +335,7 @@ pub fn collect(
     scene.coronas.clear();
     scene.smoke.clear();
     omsi_sim::particles::set_eye(camera_pos);
+    *world.particle_eye.lock() = Some(camera_pos);
     let night = daylight.night;
     {
         let mut near = world.near_lights.lock();
@@ -347,7 +350,7 @@ pub fn collect(
             || near.lamps_on != daylight.lamps_on
             || near.lamps_light != lamps_light
             || near.counts != (static_lights.len(), static_coronas.len())
-            || (near.centre - camera_pos).length() > NEAR_MARGIN;
+            || (near.centre - camera_pos).length_squared() > NEAR_MARGIN * NEAR_MARGIN;
         if stale {
             *near = NearLights {
                 generation,
@@ -358,20 +361,22 @@ pub fn collect(
                 lights: Vec::new(),
                 coronas: Vec::new(),
             };
+            let light_near_sq = (MAP_LIGHT_RANGE + NEAR_MARGIN) * (MAP_LIGHT_RANGE + NEAR_MARGIN);
             if lamps_light {
-                near.lights.extend(static_lights.iter().filter(|l| {
-                    (l.position - camera_pos).length() < MAP_LIGHT_RANGE + NEAR_MARGIN
-                }));
+                near.lights.extend(
+                    static_lights
+                        .iter()
+                        .filter(|l| (l.position - camera_pos).length_squared() < light_near_sq),
+                );
             }
+            let corona_near_sq = (CORONA_RANGE + NEAR_MARGIN) * (CORONA_RANGE + NEAR_MARGIN);
             for c in static_coronas.iter() {
                 let on = match &c.switch {
                     LightSwitch::Constant(x) => *x,
                     LightSwitch::Night => daylight.lamps_on as i32 as f32,
                     LightSwitch::Variable(_) => daylight.lamps_on as i32 as f32,
                 };
-                if on <= 0.0
-                    || (c.corona.position - camera_pos).length() > CORONA_RANGE + NEAR_MARGIN
-                {
+                if on <= 0.0 || (c.corona.position - camera_pos).length_squared() > corona_near_sq {
                     continue;
                 }
                 let mut corona = c.corona;
@@ -379,24 +384,27 @@ pub fn collect(
                 near.coronas.push(corona);
             }
         }
+        let map_light_sq = MAP_LIGHT_RANGE * MAP_LIGHT_RANGE;
         scene.lights.extend(
             near.lights
                 .iter()
-                .filter(|l| (l.position - camera_pos).length() < MAP_LIGHT_RANGE)
+                .filter(|l| (l.position - camera_pos).length_squared() < map_light_sq)
                 .map(|l| PointLight {
                     intensity: l.intensity * lamp_level,
                     ..*l
                 }),
         );
+        let corona_sq = CORONA_RANGE * CORONA_RANGE;
         scene.coronas.extend(
             near.coronas
                 .iter()
-                .filter(|c| (c.position - camera_pos).length() <= CORONA_RANGE),
+                .filter(|c| (c.position - camera_pos).length_squared() <= corona_sq),
         );
     }
     // traffic lamps glow with what they show, by day as well
+    let lamp_range_sq = 1500.0 * 1500.0;
     for lamp in world.light_objects.lock().iter() {
-        if (lamp.pos - camera_pos).length() > 1500.0 {
+        if (lamp.pos - camera_pos).length_squared() > lamp_range_sq {
             continue;
         }
         for ((c, _), lit) in lamp.coronas.iter().zip(&lamp.lit) {
@@ -417,7 +425,7 @@ pub fn collect(
     );
     for list in world.particle_objects.lock().values() {
         for po in list {
-            if (po.pos - camera_pos).length() < 1500.0 {
+            if (po.pos - camera_pos).length_squared() < lamp_range_sq {
                 particle_sprites(&po.set, &mut scene.smoke, &mut scene.coronas);
             }
         }
@@ -449,12 +457,14 @@ pub fn collect(
         1.0
     };
     let beams = cars_with_beams(vehicles, camera_pos, dark);
+    let corona_sq = CORONA_RANGE * CORONA_RANGE;
+    let unseen_sq = UNSEEN_LIGHT_RANGE * UNSEEN_LIGHT_RANGE;
     for (k, v) in vehicles.iter().enumerate() {
         // (what is not drawn does not shine: a car out of the view and beyond the mirrors'
         // reach, or past the coronas' range, is left out whole - at night with hundreds of
         // cars about their lamps made up most of the lights and coronas of a frame)
-        let d = (v.position - camera_pos).length();
-        if d > CORONA_RANGE || (!v.ai_visuals && d > UNSEEN_LIGHT_RANGE) {
+        let d_sq = (v.position - camera_pos).length_squared();
+        if d_sq > corona_sq || (!v.ai_visuals && d_sq > unseen_sq) {
             continue;
         }
         let corona_start = scene.coronas.len();

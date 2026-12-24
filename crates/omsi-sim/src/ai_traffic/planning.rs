@@ -103,7 +103,10 @@ impl TrafficSim {
                     let (d, v) = if foreign {
                         (offset + (os - s_from) - o.state.front, 0.0)
                     } else {
-                        (offset + (os - s_from) - o.state.rear, o.state.speed)
+                        (
+                            offset + (os - s_from) - o.state.rear,
+                            o.state.signed_speed(),
+                        )
                     };
                     if best.map(|b| d < b.0).unwrap_or(true) {
                         best = Some((d.max(0.0), v, j));
@@ -737,6 +740,9 @@ impl TrafficSim {
         {
             stop.ri = if added { stop.ri + 2 } else { stop.ri - 2 };
         }
+        if let Some((ri, _)) = car.police.as_mut().filter(|p| p.0 >= at) {
+            *ri = if added { *ri + 2 } else { *ri - 2 };
+        }
     }
 
     /// On a road with one lane each way: pull out onto the other half round something
@@ -1156,8 +1162,9 @@ impl TrafficSim {
                 }
                 break;
             }
+            let way = hyp.way(&self.net);
             let c = car.body.sweep_clearance(
-                &|d| hyp.way_point(&self.net, d),
+                &|d| way.point(d),
                 st.speed,
                 st.reaction,
                 accel,
@@ -1482,17 +1489,16 @@ impl TrafficSim {
                 target * (1.0 - smooth((d - until) / back))
             }
         };
+        let base = base.way(net);
         let way = |d: f32| {
-            let p = base.way_point(net, d);
-            let dir = (base.way_point(net, d + 1.0) - p)
-                .truncate()
-                .normalize_or_zero();
+            let p = base.point(d);
+            let dir = (base.point(d + 1.0) - p).truncate().normalize_or_zero();
             p + DVec3::new(dir.y, -dir.x, 0.0) * lat(d) as f64
         };
         self.ghost_blocked(
             i,
             &way,
-            until + back + st.front,
+            (until + back + st.front, 1.0),
             feet,
             plan.who.as_slice(),
             extra,

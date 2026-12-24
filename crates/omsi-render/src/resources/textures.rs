@@ -275,6 +275,11 @@ pub(crate) fn texture_bytes(format: wgpu::TextureFormat, w: u32, h: u32, levels:
         .sum()
 }
 
+#[path = "mip_upload.rs"]
+mod mip_upload;
+pub use mip_upload::PendingMipUpload;
+use mip_upload::upload_mip_base;
+
 /// A texture on the GPU, made on a worker thread; [`Renderer::add_prepared_texture`] puts it
 /// into a scene.
 pub struct PreparedTexture(GpuTexture);
@@ -559,15 +564,25 @@ pub(crate) fn fit_size(w: u32, h: u32, max: u32) -> (u32, u32) {
 /// than the graphics chip takes, halved until it fits (None when it fits as it is). Made at
 /// its full size, the texture was a device error, and so was every frame's write into it.
 pub(crate) fn fit_image(img: &omsi_texture::Image, max: u32) -> Option<omsi_texture::Image> {
-    if img.width <= max && img.height <= max {
+    fit_rgba(img.width, img.height, &img.rgba, img.has_alpha, max)
+}
+
+fn fit_rgba(
+    width: u32,
+    height: u32,
+    rgba: &[u8],
+    has_alpha: bool,
+    max: u32,
+) -> Option<omsi_texture::Image> {
+    if width <= max && height <= max {
         return None;
     }
     let data = omsi_texture::TextureData {
-        width: img.width,
-        height: img.height,
+        width,
+        height,
         format: omsi_texture::PixelFormat::Rgba8,
-        levels: vec![img.rgba.clone()],
-        has_alpha: img.has_alpha,
+        levels: vec![rgba.to_vec()],
+        has_alpha,
         gpu_mips: true,
     };
     let small = fit_texture(&data, max)?;
@@ -575,7 +590,7 @@ pub(crate) fn fit_image(img: &omsi_texture::Image, max: u32) -> Option<omsi_text
         width: small.width,
         height: small.height,
         rgba: small.levels.into_iter().next().unwrap_or_default(),
-        has_alpha: img.has_alpha,
+        has_alpha,
     })
 }
 
@@ -915,33 +930,7 @@ impl Renderer {
             );
             return stand_in_texture(&self.device, &self.queue);
         }
-        let img = RgbaRef {
-            width,
-            height,
-            rgba,
-        };
-        let mip_count = (32 - img.width.max(img.height).leading_zeros()).max(1);
-        let size = wgpu::Extent3d {
-            width: img.width,
-            height: img.height,
-            depth_or_array_layers: 1,
-        };
-        let made = create_texture_checked(
-            &self.device,
-            &wgpu::TextureDescriptor {
-                label: None,
-                size,
-                mip_level_count: mip_count,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: wgpu::TextureFormat::Rgba8UnormSrgb,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING
-                    | wgpu::TextureUsages::COPY_DST
-                    | wgpu::TextureUsages::COPY_SRC
-                    | wgpu::TextureUsages::RENDER_ATTACHMENT,
-                view_formats: &[],
-            },
-        );
+        let made = upload_mip_base(&self.device, &self.queue, width, height, rgba);
         let texture = match made {
             Ok(texture) => texture,
             Err(TextureCreationError::OutOfMemory)
@@ -953,31 +942,22 @@ impl Renderer {
             }
             Err(_) => return stand_in_texture(&self.device, &self.queue),
         };
-        self.queue.write_texture(
-            wgpu::TexelCopyTextureInfo {
-                texture: &texture,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            img.rgba,
-            wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(img.width * 4),
-                rows_per_image: Some(img.height),
-            },
-            size,
-        );
+        self.finish_mip_upload(texture, average)
+    }
+
+    fn finish_mip_upload(&self, texture: wgpu::Texture, average: MipAverage) -> GpuTexture {
+        let mip_count = texture.mip_level_count();
+        let (width, height) = (texture.width(), texture.height());
         self.generate_mip_chain(&texture, mip_count, average);
         let view = texture.create_view(&Default::default());
         GpuTexture {
             texture,
             view,
-            size: (img.width, img.height),
+            size: (width, height),
             bytes: texture_bytes(
                 wgpu::TextureFormat::Rgba8UnormSrgb,
-                img.width,
-                img.height,
+                width,
+                height,
                 mip_count,
             ),
             generation: next_gen(),
@@ -1260,29 +1240,29 @@ impl Renderer {
         // than its texture is not written - a device error each frame)
         let fitted = fit_image(img, self.device.limits().max_texture_dimension_2d);
         let img = fitted.as_ref().unwrap_or(img);
-        if img.width > gt.size.0
-            || img.height > gt.size.1
-            || img.rgba.len() < (img.width * img.height * 4) as usize
-        {
+        self.write_pixels(gt, img.width, img.height, &img.rgba);
+    }
+
+    fn write_pixels(&self, gt: &GpuTexture, width: u32, height: u32, rgba: &[u8]) {
+        if width > gt.size.0 || height > gt.size.1 || rgba.len() < (width * height * 4) as usize {
             return;
         }
-        let t = &gt.texture;
         self.queue.write_texture(
             wgpu::TexelCopyTextureInfo {
-                texture: t,
+                texture: &gt.texture,
                 mip_level: 0,
                 origin: wgpu::Origin3d::ZERO,
                 aspect: wgpu::TextureAspect::All,
             },
-            &img.rgba,
+            rgba,
             wgpu::TexelCopyBufferLayout {
                 offset: 0,
-                bytes_per_row: Some(img.width * 4),
-                rows_per_image: Some(img.height),
+                bytes_per_row: Some(width * 4),
+                rows_per_image: Some(height),
             },
             wgpu::Extent3d {
-                width: img.width,
-                height: img.height,
+                width,
+                height,
                 depth_or_array_layers: 1,
             },
         );
@@ -1337,39 +1317,47 @@ impl Renderer {
         id: TextureId,
         img: &omsi_texture::Image,
     ) -> bool {
-        let Some(old) = scene.textures.get(id) else {
-            return false;
-        };
-        let need = (img.width as usize)
-            .saturating_mul(img.height as usize)
+        self.update_display(scene, id, (img.width, img.height), &img.rgba, true)
+    }
+
+    /// Borrow a display from a traffic snapshot directly until the queue has
+    /// copied its pixels. Returns true if its materials need rebinding.
+    pub fn update_display(
+        &self,
+        scene: &mut Scene,
+        id: TextureId,
+        (width, height): (u32, u32),
+        rgba: &[u8],
+        mipmaps: bool,
+    ) -> bool {
+        let need = (width as usize)
+            .saturating_mul(height as usize)
             .saturating_mul(4);
-        if img.width == 0 || img.height == 0 || img.rgba.len() < need {
+        if id >= scene.textures.len() || need == 0 || rgba.len() < need {
             return false;
         }
-        let fitted = fit_image(img, self.device.limits().max_texture_dimension_2d);
-        let img = fitted.as_ref().unwrap_or(img);
-        let levels = (32 - img.width.max(img.height).leading_zeros()).max(1);
-        if old.bytes == 0
-            || old.size != (img.width, img.height)
-            || old.texture.mip_level_count() != levels
-        {
-            let replacement = self.upload_rgba_mips_with(
-                img.width,
-                img.height,
-                &img.rgba,
-                MipAverage::Independent,
-            );
-            // A failed allocation must not replace a working display with a stand-in.
+        self.invalidate_texture_visibility(scene, id);
+        let old = &scene.textures[id];
+        let max = self.device.limits().max_texture_dimension_2d;
+        let fitted = fit_rgba(width, height, rgba, true, max);
+        let (width, height, rgba) = fitted
+            .as_ref()
+            .map(|img| (img.width, img.height, img.rgba.as_slice()))
+            .unwrap_or((width, height, rgba));
+        let levels = (32 - width.max(height).leading_zeros()).max(1);
+        if mipmaps && (old.size != (width, height) || old.texture.mip_level_count() != levels) {
+            let replacement =
+                self.upload_rgba_mips_with(width, height, rgba, MipAverage::Independent);
+            // (a failed allocation does not put a stand-in over a working display)
             if replacement.bytes == 0 {
                 return false;
             }
-            self.invalidate_texture_visibility(scene, id);
             scene.textures[id] = replacement;
             return true;
         }
-        self.update_texture(scene, id, img);
-        if levels > 1 {
-            self.generate_mip_chain(&scene.textures[id].texture, levels, MipAverage::Independent);
+        self.write_pixels(old, width, height, rgba);
+        if mipmaps && levels > 1 {
+            self.generate_mip_chain(&old.texture, levels, MipAverage::Independent);
         }
         false
     }
@@ -1614,18 +1602,11 @@ impl Renderer {
         }
         let mut n = 0;
         for m in scene.materials.iter_mut() {
-            let uses = [
-                m.texture,
-                m.nightmap,
-                m.lightmap,
-                m.envmap.map(|e| e.0),
-                m.transmap.map(|t| t.0),
-                m.env_mask,
-                m.bump.map(|b| b.0),
-            ]
-            .iter()
-            .flatten()
-            .any(|&t| set.get(t).copied().unwrap_or(false));
+            let uses = m
+                .textures()
+                .into_iter()
+                .flatten()
+                .any(|t| set.get(t).copied().unwrap_or(false));
             if !uses {
                 continue;
             }

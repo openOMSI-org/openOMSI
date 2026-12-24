@@ -32,17 +32,21 @@ pub(crate) const BATCH_V1: &str = "batch-v1";
 /// state datagram as it came.
 pub const BATCH_MAGIC: u8 = 0xC8;
 
-/// The states of `queued` in as few datagrams as `MAX_DATAGRAM` allows (a state too big
-/// for a batch goes alone, as it came).
+/// The longest batch: as the traffic's datagrams, short of `MAX_DATAGRAM`, so that with the
+/// encryption and a VPN's or a relay's header around it nothing is cut in fragments.
+const BATCH_ROOM: usize = crate::traffic_table::wire::MAX_DATAGRAM;
+
+/// The states of `queued` in as few datagrams as `BATCH_ROOM` allows (a state too big for a
+/// batch goes alone, as it came).
 pub(crate) fn batches(queued: &[Vec<u8>]) -> Vec<Vec<u8>> {
     let mut out: Vec<Vec<u8>> = Vec::new();
     let mut cur: Vec<u8> = Vec::new();
     for state in queued {
-        if 4 + state.len() > MAX_DATAGRAM || state.len() > u16::MAX as usize {
+        if 4 + state.len() > BATCH_ROOM || state.len() > u16::MAX as usize {
             out.push(state.clone());
             continue;
         }
-        if !cur.is_empty() && (cur.len() + 2 + state.len() > MAX_DATAGRAM || cur[1] == u8::MAX) {
+        if !cur.is_empty() && (cur.len() + 2 + state.len() > BATCH_ROOM || cur[1] == u8::MAX) {
             out.push(std::mem::take(&mut cur));
         }
         if cur.is_empty() {
@@ -200,7 +204,7 @@ mod tests {
             .collect();
         let out = batches(&states);
         assert!(out.len() >= 3 && out.len() <= 5, "{} datagrams", out.len());
-        assert!(out.iter().all(|d| d.len() <= MAX_DATAGRAM));
+        assert!(out.iter().all(|d| d.len() <= BATCH_ROOM));
         let back: Vec<Vec<u8>> = out
             .iter()
             .flat_map(|d| unbatch(d).unwrap())
@@ -214,7 +218,7 @@ mod tests {
         longer.push(0);
         assert!(unbatch(&longer).is_none());
         // a state too big for a batch goes alone
-        let big = vec![wire::STATE_MAGIC; MAX_DATAGRAM - 2];
+        let big = vec![wire::STATE_MAGIC; BATCH_ROOM - 2];
         assert_eq!(batches(std::slice::from_ref(&big)), vec![big]);
     }
 }

@@ -82,6 +82,7 @@ pub(crate) fn process_instructions() -> Option<u64> {
     }
 }
 
+#[cfg(test)]
 pub(crate) fn shift_held_now(keys: &hashbrown::HashSet<KeyCode>) -> bool {
     keys.contains(&KeyCode::ShiftLeft) || keys.contains(&KeyCode::ShiftRight)
 }
@@ -189,7 +190,7 @@ pub(crate) fn find_root() -> Option<PathBuf> {
         first.push(p);
     }
     if let Some(memo) = root_memo() {
-        if let Ok(text) = std::fs::read_to_string(&memo) {
+        if let Ok(text) = omsi_cfg::vfs::read_text(&memo) {
             first.push(PathBuf::from(text.trim()));
         }
     }

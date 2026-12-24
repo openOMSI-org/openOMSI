@@ -180,11 +180,13 @@ impl Network {
         }
     }
 
-    /// Visit unique lanes of the requested kind in the nine cells around a point.
-    /// Preserve the existing traversal order, including ties in nearest-lane searches.
-    fn for_each_near_lane(&self, p: DVec3, kind: LaneKind, mut visit: impl FnMut(usize)) {
+    /// Like [`nearest_lane`](Self::nearest_lane), but only among the lanes in the grid cells
+    /// around `p` (a cell is [`GRID_CELL`]): None when there are none there, never a search
+    /// of the whole network.
+    pub fn nearest_lane_near(&self, p: DVec3, kind: LaneKind) -> Option<(usize, f32, f64)> {
         let (cx, cy) = Self::grid_cell(p);
-        let mut seen = Vec::new();
+        let mut best: Option<(usize, f32, f64)> = None;
+        let mut seen: Vec<usize> = Vec::new();
         for dx in -1..=1 {
             for dy in -1..=1 {
                 let Some(list) = self.grid.get(&(cx + dx, cy + dy)) else {
@@ -195,26 +197,18 @@ impl Network {
                         continue;
                     }
                     seen.push(i);
-                    if self.lanes[i].kind == kind {
-                        visit(i);
+                    let l = &self.lanes[i];
+                    if l.kind != kind {
+                        continue;
+                    }
+                    if let Some((s, d)) = l.nearest_point(p) {
+                        if best.map(|b| d < b.2).unwrap_or(true) {
+                            best = Some((i, s, d));
+                        }
                     }
                 }
             }
         }
-    }
-
-    /// Like [`nearest_lane`](Self::nearest_lane), but only among the lanes in the grid cells
-    /// around `p` (a cell is [`GRID_CELL`]): None when there are none there, never a search
-    /// of the whole network.
-    pub fn nearest_lane_near(&self, p: DVec3, kind: LaneKind) -> Option<(usize, f32, f64)> {
-        let mut best: Option<(usize, f32, f64)> = None;
-        self.for_each_near_lane(p, kind, |i| {
-            if let Some((s, d)) = self.lanes[i].nearest_point(p) {
-                if best.map(|b| d < b.2).unwrap_or(true) {
-                    best = Some((i, s, d));
-                }
-            }
-        });
         best
     }
 
@@ -229,20 +223,34 @@ impl Network {
         max_dist: f64,
         max_turn: f64,
     ) -> Option<(usize, f32, f64)> {
+        let (cx, cy) = Self::grid_cell(p);
         let mut best: Option<(usize, f32, f64)> = None;
-        self.for_each_near_lane(p, kind, |i| {
-            let l = &self.lanes[i];
-            let Some((s, d)) = l.nearest_point(p) else {
-                return;
-            };
-            if d > max_dist || best.map(|b| d >= b.2).unwrap_or(false) {
-                return;
+        let mut seen: Vec<usize> = Vec::new();
+        for dx in -1..=1 {
+            for dy in -1..=1 {
+                let Some(list) = self.grid.get(&(cx + dx, cy + dy)) else {
+                    continue;
+                };
+                for &i in list {
+                    let l = &self.lanes[i];
+                    let reach = best.map_or(max_dist, |b| b.2.min(max_dist));
+                    if l.kind != kind || !l.may_reach(p, reach) || seen.contains(&i) {
+                        continue;
+                    }
+                    seen.push(i);
+                    let Some((s, d)) = l.nearest_point(p) else {
+                        continue;
+                    };
+                    if d > max_dist || best.map(|b| d >= b.2).unwrap_or(false) {
+                        continue;
+                    }
+                    let turn = (l.at(s).1 as f64 - heading + 540.0).rem_euclid(360.0) - 180.0;
+                    if turn.abs() <= max_turn {
+                        best = Some((i, s, d));
+                    }
+                }
             }
-            let turn = (l.at(s).1 as f64 - heading + 540.0).rem_euclid(360.0) - 180.0;
-            if turn.abs() <= max_turn {
-                best = Some((i, s, d));
-            }
-        });
+        }
         best
     }
 
@@ -346,5 +354,56 @@ mod tests {
             None,
             "too far"
         );
+    }
+
+    /// Passing over the lanes that lie too far off finds the lane a look at each of them does.
+    #[test]
+    fn the_lane_along_is_the_one_a_look_at_every_lane_finds() {
+        let mut net = Network::default();
+        for k in 0..60 {
+            let (x, y) = ((k * 37 % 211) as f64, (k * 53 % 197) as f64);
+            let mut lane = LaneBuilder::arc(
+                DVec3::new(x, y, (k % 3) as f64),
+                (k * 71 % 360) as f64,
+                8.0 + (k * 29 % 140) as f64,
+                [0.0, 25.0, -40.0][k % 3],
+                0.0,
+                LaneKind::Street,
+                3.0,
+            );
+            // (as a deformed junction's: raised after it was measured)
+            for (n, q) in lane.points.iter_mut().enumerate() {
+                q.z += n as f64 * 0.3;
+            }
+            net.lanes.push(lane);
+        }
+        net.build_grid();
+        let every_lane = |p: DVec3, heading: f64, max_dist: f64| {
+            let (cx, cy) = Network::grid_cell(p);
+            let mut best: Option<(usize, f32, f64)> = None;
+            for cell in (-1..=1).flat_map(|dx| (-1..=1).map(move |dy| (cx + dx, cy + dy))) {
+                for &i in net.grid.get(&cell).into_iter().flatten() {
+                    let (s, d) = net.lanes[i].nearest_point(p).unwrap();
+                    let turn = (net.lanes[i].at(s).1 as f64 - heading + 540.0).rem_euclid(360.0);
+                    if d <= max_dist && best.is_none_or(|b| d < b.2) && (turn - 180.0).abs() <= 45.0
+                    {
+                        best = Some((i, s, d));
+                    }
+                }
+            }
+            best
+        };
+        let mut found = 0;
+        for k in 0..4000 {
+            let p = DVec3::new((k * 7 % 260) as f64, (k * 13 % 250) as f64, (k % 4) as f64);
+            let (heading, reach) = ((k * 17 % 360) as f64, [2.5, 4.0, 25.0][k % 3]);
+            let want = every_lane(p, heading, reach);
+            found += want.is_some() as usize;
+            assert_eq!(
+                net.lane_along(p, heading, LaneKind::Street, reach, 45.0),
+                want
+            );
+        }
+        assert!(found > 200, "{found}");
     }
 }

@@ -5,7 +5,7 @@
 use crate::arc_fx::ArcFx;
 use glam::{DVec3, Mat4, Vec2, Vec3};
 use omsi_geometry::MeshData;
-use omsi_render::{AlphaMode, Corona, MaterialId, MeshId, PointLight, Renderer, Scene};
+use omsi_render::{AlphaMode, Corona, MaterialId, MeshId, Renderer, Scene};
 use omsi_sim::VehicleInstance;
 use omsi_trolley::{PoleMode, Spark, WireNet};
 use std::sync::Arc;
