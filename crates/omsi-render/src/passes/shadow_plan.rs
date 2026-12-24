@@ -76,6 +76,56 @@ impl ShadowPhase {
     }
 }
 
+/// An opaque sun shadow reads the instance's transform, visibility and surface flag.
+/// All three are shared across its slots. The shader needs neither the colour material
+/// nor the slot's UV shift, so adjoining triangles can share a single draw.
+#[derive(Clone, Copy)]
+struct SolidCaster {
+    mesh: u32,
+    first: u32,
+    count: u32,
+    entry: u32,
+}
+
+impl SolidCaster {
+    fn append_to(self, items: &mut Vec<Self>, instance_start: usize) {
+        // Never cross into the previous instance, even when it uses the same mesh.
+        if items.len() > instance_start {
+            let last = items.last_mut().unwrap();
+            if last.first.checked_add(last.count) == Some(self.first)
+                && last.count.is_multiple_of(3)
+                && let Some(total) = last.count.checked_add(self.count)
+            {
+                last.count = total;
+                return;
+            }
+        }
+        items.push(self);
+    }
+
+    fn batch(items: &mut [Self], list: &mut Vec<u32>, out: &mut Vec<Batch>) {
+        // Two instances can have different cutouts on the very same mesh. Include
+        // both ends of the solid run in the key before instancing them together.
+        let key = |d: &Self| (d.mesh, d.first, d.count);
+        items.sort_unstable_by_key(key);
+        list.reserve(items.len());
+        out.reserve(items.len());
+        for group in items.chunk_by(|a, b| key(a) == key(b)) {
+            let start = list.len() as u32;
+            list.extend(group.iter().map(|d| d.entry));
+            let d = group[0];
+            out.push(Batch {
+                pipe: PIPE_OPAQUE,
+                mesh: d.mesh,
+                first: d.first,
+                count: d.count,
+                material: 0,
+                instances: start..list.len() as u32,
+            });
+        }
+    }
+}
+
 /// What casts into which shadow list (`plan_draws`), shared by the worker pool.
 struct CasterSearch<'a> {
     scene: &'a Scene,
@@ -138,6 +188,7 @@ impl CasterSearch<'_> {
         &self,
         span: std::ops::Range<usize>,
         out: &mut [Vec<DrawItem>],
+        solids: &mut [Vec<SolidCaster>; 3],
         ranges: &mut Vec<(u8, u32, u32, usize, u32)>,
         sig: &mut LampSigs,
     ) {
@@ -158,6 +209,34 @@ impl CasterSearch<'_> {
         } = self;
         let first = span.start;
         for (at, inst) in scene.instances[span].iter().enumerate() {
+            // Most of the city is outside the active sun maps. Read the packed
+            // spheres first so a miss need not touch the instance or its mesh.
+            let (c, r) = if scene.cache_bounds {
+                scene.view_spheres[first + at]
+            } else {
+                Renderer::bounding_sphere(scene, inst)
+            };
+            let mut hits = active;
+            for (cascade, &(range, lvp, _)) in boxes.iter().enumerate() {
+                if !active[cascade] {
+                    continue;
+                }
+                let lc = lvp.project_point3(c);
+                let rr = r / range;
+                if lc.x.abs() > 1.0 + rr || lc.y.abs() > 1.0 + rr {
+                    if dbg_shadow && cascade == 0 && r >= dbg_r {
+                        log::info!(
+                            "shadow: mesh r={r:.1} outside the light box at ({:.2}, {:.2})",
+                            lc.x,
+                            lc.y
+                        );
+                    }
+                    hits[cascade] = false;
+                }
+            }
+            if lamp_shadows.is_empty() && precip_box.is_none() && hits == [false; 3] {
+                continue;
+            }
             // (the roof map takes the ground and the roads as well, which cast no shadow:
             // the splashes land on them, see rain.wgsl `splash`)
             let caster = inst.casts_shadow && !(omsi_shadow_casters && !inst.omsi_caster);
@@ -177,23 +256,6 @@ impl CasterSearch<'_> {
             if m.ranges.is_empty() {
                 continue;
             }
-            let (c, r) = if scene.cache_bounds {
-                scene.view_spheres[first + at]
-            } else {
-                Renderer::bounding_sphere(scene, inst)
-            };
-            if inst.lod.0 > 0.0 || inst.lod.1 < f32::MAX {
-                let size = self.lod_size(inst);
-                if size < inst.lod.0 || (inst.lod.1 < f32::MAX && size >= inst.lod.1) {
-                    if dbg_shadow && r >= dbg_r {
-                        log::info!(
-                            "shadow: mesh r={r:.1} at {:?} is another LOD than the one shown",
-                            inst.origin
-                        );
-                    }
-                    continue;
-                }
-            }
             // Which maps the instance falls into, before its materials are looked at: on
             // most frames only the close cascade (30 m round the camera) is drawn, and
             // most of a city's instances lie outside it - looking up the materials of
@@ -202,9 +264,8 @@ impl CasterSearch<'_> {
                 && !lamp_shadows.is_empty()
                 && !(m.bounds_radius > 0.0 && m.bounds_radius < 0.1)
                 && self.lamp_reach(c, r);
-            let mut hits = [false; 3];
-            for (cascade, &(range, lvp, min_radius)) in boxes.iter().enumerate() {
-                if !active[cascade] {
+            for (cascade, &(_, _, min_radius)) in boxes.iter().enumerate() {
+                if !hits[cascade] {
                     continue;
                 }
                 if m.bounds_radius > 0.0 && m.bounds_radius < min_radius {
@@ -215,18 +276,7 @@ impl CasterSearch<'_> {
                             m.ranges.len()
                         );
                     }
-                    continue;
-                }
-                let lc = lvp.project_point3(c);
-                let rr = r / range;
-                if lc.x.abs() > 1.0 + rr || lc.y.abs() > 1.0 + rr {
-                    if dbg_shadow && cascade == 0 && r >= dbg_r {
-                        log::info!(
-                            "shadow: mesh r={r:.1} outside the light box at ({:.2}, {:.2})",
-                            lc.x,
-                            lc.y
-                        );
-                    }
+                    hits[cascade] = false;
                     continue;
                 }
                 hits[cascade] = caster;
@@ -241,6 +291,18 @@ impl CasterSearch<'_> {
             });
             if !lamp_hit && !roof_hit && hits == [false; 3] {
                 continue;
+            }
+            if inst.lod.0 > 0.0 || inst.lod.1 < f32::MAX {
+                let size = self.lod_size(inst);
+                if size < inst.lod.0 || (inst.lod.1 < f32::MAX && size >= inst.lod.1) {
+                    if dbg_shadow && r >= dbg_r {
+                        log::info!(
+                            "shadow: mesh r={r:.1} at {:?} is another LOD than the one shown",
+                            inst.origin
+                        );
+                    }
+                    continue;
+                }
             }
             ranges.clear();
             for (ri, (_, _, slot)) in m.ranges.iter().enumerate() {
@@ -364,25 +426,33 @@ impl CasterSearch<'_> {
                         ranges.iter().map(|x| x.0).collect::<Vec<_>>()
                     );
                 }
+                let solid = &mut solids[cascade];
+                let start = solid.len();
                 for &(kind, ri, slot, mat_id, look) in ranges.iter() {
-                    let kind = if kind == PIPE_KINDS {
-                        if cascade != 1 {
-                            continue;
+                    if kind == PIPE_KINDS && cascade != 1 {
+                        continue;
+                    }
+                    let mesh = inst.mesh as u32;
+                    let entry = inst.base + slot;
+                    if kind == PIPE_OPAQUE || kind == PIPE_KINDS {
+                        let (first, count, _) = m.ranges[ri as usize];
+                        SolidCaster {
+                            mesh,
+                            first,
+                            count,
+                            entry,
                         }
-                        PIPE_OPAQUE
+                        .append_to(solid, start);
                     } else {
-                        kind
-                    };
-                    // (after the remap: a traced-opaque one is drawn as the opaque it is)
-                    let (material, look) = depth_only_material(kind, mat_id, look);
-                    out[cascade].push(DrawItem {
-                        pipe: kind,
-                        mesh: inst.mesh as u32,
-                        range: ri,
-                        material,
-                        look,
-                        entry: inst.base + slot,
-                    });
+                        out[cascade].push(DrawItem {
+                            pipe: kind,
+                            mesh,
+                            range: ri,
+                            material: mat_id as u32,
+                            look,
+                            entry,
+                        });
+                    }
                 }
             }
         }
@@ -701,7 +771,7 @@ impl Renderer {
 }
 
 impl CasterSearch<'_> {
-    /// Dry frames without lamp maps need just three vectors per worker result.
+    /// Dry frames without lamp maps need only the three sun cascades.
     /// Keep the full set when a lamp or the precipitation roof needs its fixed slot.
     fn gather<const N: usize>(
         &self,
@@ -716,9 +786,11 @@ impl CasterSearch<'_> {
         let blocks = Renderer::cull_blocks(self.scene);
         let mut found: [Vec<DrawItem>; N] = std::array::from_fn(|_| Vec::new());
         let mut sigs = LampSigs::default();
-        for (part, sig) in run_parts(pool, parts, |p| {
-            let mut out: [Vec<DrawItem>; N] = std::array::from_fn(|k| {
-                if k < 3 && self.active[k] {
+        let mut solids: [Vec<SolidCaster>; 3] = Default::default();
+        for (part, solid, sig) in run_parts(pool, parts, |p| {
+            let mut out: [Vec<DrawItem>; N] = std::array::from_fn(|_| Vec::new());
+            let mut solid: [Vec<SolidCaster>; 3] = std::array::from_fn(|k| {
+                if self.active[k] {
                     Vec::with_capacity(chunk / 8)
                 } else {
                     Vec::new()
@@ -734,12 +806,15 @@ impl CasterSearch<'_> {
                     let (c, r) = bl[b / CULL_BLOCK];
                     self.reaches_block(c, r)
                 }) {
-                    self.add(b..next, &mut out, &mut ranges, &mut sig);
+                    self.add(b..next, &mut out, &mut solid, &mut ranges, &mut sig);
                 }
                 b = next;
             }
-            (out, sig)
+            (out, solid, sig)
         }) {
+            for (a, b) in solids.iter_mut().zip(solid) {
+                a.extend(b);
+            }
             for (a, b) in found.iter_mut().zip(part) {
                 a.extend(b);
             }
@@ -751,10 +826,15 @@ impl CasterSearch<'_> {
             if cascade < 3 && !self.active[cascade] {
                 continue;
             }
-            if debug {
-                log::info!("shadow cascade {cascade}: {} draws", items.len());
+            let out = &mut batches[cascade];
+            if let Some(solid) = solids.get_mut(cascade) {
+                SolidCaster::batch(solid, list, out);
             }
-            batch_items(self.scene, items, true, list, &mut batches[cascade]);
+            if debug {
+                let draws = items.len() + solids.get(cascade).map_or(0, Vec::len);
+                log::info!("shadow cascade {cascade}: {draws} draws");
+            }
+            batch_items(self.scene, items, true, list, out);
         }
         sigs
     }
@@ -763,6 +843,39 @@ impl CasterSearch<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_contiguous_solid_faces_of_one_instance_share_a_shadow_draw() {
+        let mut solid = Vec::new();
+        let face = |first, entry| SolidCaster {
+            mesh: 7,
+            first,
+            count: 3,
+            entry,
+        };
+        face(0, 4).append_to(&mut solid, 0);
+        face(3, 5).append_to(&mut solid, 0);
+        face(9, 7).append_to(&mut solid, 0); // gap for a pane
+        let next = solid.len();
+        face(12, 8).append_to(&mut solid, next);
+        assert_eq!(solid.len(), 3);
+        let next = solid.len();
+        face(0, 10).append_to(&mut solid, next);
+        face(3, 11).append_to(&mut solid, next);
+        let next = solid.len();
+        face(0, 14).append_to(&mut solid, next); // a cutout in the second slot
+        let mut list = vec![99];
+        let mut batches = Vec::new();
+        SolidCaster::batch(&mut solid, &mut list, &mut batches);
+        assert_eq!(batches.len(), 4);
+        assert_eq!(list[0], 99);
+        assert_eq!(batches[0].count, 3);
+        assert_eq!(list[1], 14);
+        assert_eq!(batches[1].count, 6);
+        assert_eq!(batches[1].instances, 2..4);
+        list[2..4].sort_unstable();
+        assert_eq!(list, [99, 14, 4, 10, 7, 8]);
+    }
 
     #[test]
     fn precipitation_needs_roof_occlusion_for_rain_and_snow() {
