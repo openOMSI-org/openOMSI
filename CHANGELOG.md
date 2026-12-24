@@ -203,6 +203,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Cars no longer cut into your bus as you leave a stop**: a car going round your standing bus on the
+  other side of the road stops when you drive off beside it, lets you by and moves back in behind
+  you. With your indicator on towards the road, the cars behind you no longer start to go round you
+  (for up to 20 seconds while you stand).
 - **Mac App Store: a drive starts.** The game was closed by macOS the moment the launcher started
   it. iPhone, iPad and the Mac download were not affected.
 - **The police come when you call them on more buses and maps**: on buses whose scripts have no
