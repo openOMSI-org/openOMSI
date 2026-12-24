@@ -282,6 +282,17 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the zoom and the views picked in the game's button list, which did nothing.
 - **Zoom, looking around, the radio, the route arrows and the free camera's keys can be given a key** in
   the launcher; a key it had taken for the radio without effect now works.
+- **Trams and trains driven by their own scripts pull and brake as in OMSI 2** (#5204, #5059, #3435):
+  they crept up a slope, took far too long to reach their speed and to stop, and their wheels turned
+  too fast on some models. The force their scripts ask for now moves the whole train, as OMSI 2 does,
+  and each car's own wheel brakes count. As there, such a train feels no slope and no bend.
+- **Two devices under one entry of `gamectrler.cfg` no longer hold a pedal down** (#4876): a wheel that
+  Windows lists twice gave full throttle or brake as soon as a map was loaded. The second one now
+  counts once its axis has moved.
+- **Enhanced+ on a card short of video memory** (#5117): when the ray tracing's own textures do not
+  fit, the game goes on in Enhanced at once.
+- **The buses' own triggers are found for controller buttons in the launcher** (#5095): typing in a
+  button's list searches them too, and a key filter that finds nothing leads to the same search.
 - **A crash no longer whitens the windscreen or bends the dashboard**: on buses whose windows are all
   one mesh (the MAN EN92 among them) the windscreen was taken for a side window: it went milky over
   the driver's view and fell out a second later. It now cracks where it was struck and stays. The
