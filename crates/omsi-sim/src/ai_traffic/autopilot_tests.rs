@@ -45,6 +45,8 @@ fn bus_at(y: f64) -> Bus {
         wheelbase: 6.0,
         lock: 0.12,
         doors_open: false,
+        key_doors_open: false,
+        released: None,
     }
 }
 
@@ -62,7 +64,14 @@ fn drive(b: &mut Bus, d: &Drive) {
     b.position = pivot - DVec3::new(h.sin(), h.cos(), 0.0) * b.pivot as f64;
     if d.door_key {
         assert!(b.speed < 0.3, "the doors open at {} m/s", b.speed);
-        b.doors_open = !b.doors_open;
+        // (with a release that is off the key does nothing)
+        if b.released != Some(false) {
+            b.doors_open = !b.doors_open;
+            b.key_doors_open = b.doors_open;
+        }
+    }
+    if d.release_key {
+        b.released = b.released.map(|on| !on);
     }
 }
 
@@ -140,6 +149,49 @@ fn it_calls_at_a_stop_and_goes_on() {
         b.position.y > 230.0 || b.position.x > 10.0,
         "it is still there"
     );
+}
+
+#[test]
+fn it_works_the_door_release_and_gives_up_on_doors_that_do_not_open() {
+    let f = Fixture::new();
+    let t = traffic(&f, way_round_a_bend());
+    let due = due_at(DVec3::new(2.5, 200.0, 0.0), false);
+    let mut b = bus_at(170.0);
+    b.released = Some(false);
+    let mut a = Autopilot::new(vec![0, 1, 2]);
+    let mut opened = false;
+    for _ in 0..(90.0 / DT) as usize {
+        let d = a.step(&t, &b, Some(&due), DT).expect("it is on its way");
+        drive(&mut b, &d);
+        opened |= b.doors_open;
+        if b.doors_open || b.released == Some(true) {
+            assert!(b.speed < 0.1, "it rolls with the doors released");
+        }
+    }
+    assert!(opened, "the doors never opened");
+    assert_eq!((b.doors_open, b.released), (false, Some(false)));
+    assert!(b.position.y > 230.0 || b.position.x > 10.0, "{b:?}");
+
+    // the doors do not do what the key says
+    let mut b = bus_at(170.0);
+    let mut a = Autopilot::new(vec![0, 1, 2]);
+    let mut over = None;
+    for _ in 0..(120.0 / DT) as usize {
+        match a.step(&t, &b, Some(&due), DT) {
+            Ok(d) => drive(
+                &mut b,
+                &Drive {
+                    door_key: false,
+                    ..d
+                },
+            ),
+            Err(o) => {
+                over = Some(o);
+                break;
+            }
+        }
+    }
+    assert_eq!(over, Some(Over::Doors));
 }
 
 #[test]

@@ -70,9 +70,20 @@ impl App {
         const OFF: &str = "Autopilot off";
         const NO_WAY: &str = "The autopilot cannot find the way of this trip";
         let doors_open = crate::plugin_io::bus::doors_open(self).unwrap_or(false);
-        let (Some(a), Some(p)) = (self.input.autopilot.as_mut(), self.player.as_ref()) else {
+        let (Some(a), Some(p)) = (self.input.autopilot.as_mut(), self.player.as_mut()) else {
             return Err(OFF);
         };
+        // (asked of the bus's scripts, so only at a stop)
+        let doors = if a.pilot.at_a_stop() {
+            let v = &mut p.vehicle;
+            (
+                crate::player::key_doors_open(v),
+                crate::player::door_release_on(v),
+            )
+        } else {
+            (false, None)
+        };
+        let p = &*p;
         if self.session.on_foot.is_some() || driver_acts(p, a.wheel_at) {
             return Err(OFF);
         }
@@ -89,7 +100,7 @@ impl App {
             a.pilot.set_route(sch.trip_way(w, t, &d.trip().name));
             a.route_of = route_of;
         }
-        let Some(bus) = bus_now(p, t.player.as_ref(), doors_open) else {
+        let Some(bus) = bus_now(p, t.player.as_ref(), doors_open, doors) else {
             return Ok(());
         };
         let stops = &d.trip().stops;
@@ -111,6 +122,7 @@ impl App {
             Ok(drive) => drive,
             Err(Over::Arrived) => return Err("The autopilot has reached the last stop"),
             Err(Over::Lost) => return Err(NO_WAY),
+            Err(Over::Doors) => return Err(OFF),
         };
         a.steering = drive.steering;
         let was = std::mem::replace(&mut a.indicator, drive.indicator);
@@ -119,6 +131,9 @@ impl App {
                 set_indicator(p, was, drive.indicator);
             }
             hold(p, &drive);
+            if drive.release_key {
+                p.door_release();
+            }
         }
         if drive.door_key {
             crate::plugin_io::bus::door_key(self, 0);
@@ -174,6 +189,7 @@ fn bus_now(
     p: &Player,
     seen: Option<&omsi_sim::ai_traffic::model::PlayerBox>,
     doors_open: bool,
+    (key_doors_open, released): (bool, Option<bool>),
 ) -> Option<Bus> {
     let &(centre, heading, half_len, half_width, _) = seen?;
     let v = &p.vehicle;
@@ -192,6 +208,8 @@ fn bus_now(
         wheelbase: (axle - def.rot_pnt_long).clamp(1.0, 15.0),
         lock: def.inv_min_turn_radius,
         doors_open,
+        key_doors_open,
+        released,
     })
 }
 

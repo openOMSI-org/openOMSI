@@ -1,7 +1,7 @@
 //! The bus's autopilot (#1027), a first version: it drives the player's bus along its
 //! trip's lanes, keeps to the limits, the lights and what is in its way, calls at the
 //! stops and opens and shuts the doors there. It only works the pedals, the wheel, the
-//! indicator and the door keys, as a driver would: the bus's own physics and scripts do
+//! indicator, the door keys and the door release, as a driver would: the bus's own physics and scripts do
 //! the rest.
 //!
 //! It changes lanes where the trip's way does. What it does not do yet: pull into a bay, go
@@ -32,8 +32,14 @@ const NO_LIMIT: f32 = 50.0;
 const DWELL: f32 = 8.0;
 /// Seconds between two presses of the door keys.
 const DOOR_AGAIN: f32 = 6.0;
+/// Seconds from the door release to the door key: the bus's scripts put the stop brake on.
+const RELEASED: f32 = 1.0;
+/// Seconds the doors take to shut, before their release goes.
+const SHUTTING: f32 = 3.0;
 /// Seconds it waits for somebody who does not get done getting on or off.
 const PATIENCE: f32 = 120.0;
+/// Seconds it waits for doors that do not open, or do not shut.
+const NO_DOORS: f32 = 45.0;
 /// Seconds it stands where the lanes it knows of end before it hands the bus back.
 const NO_MORE_ROAD: f32 = 20.0;
 
@@ -54,6 +60,11 @@ pub struct Bus {
     pub wheelbase: f32,
     pub lock: f32,
     pub doors_open: bool,
+    /// The doors that the door key works are open (or opening): the automatic ones behind
+    /// open and shut by themselves.
+    pub key_doors_open: bool,
+    /// The door release with its stop brake is on; none: the doors need none.
+    pub released: Option<bool>,
 }
 
 /// The stop the duty is due at.
@@ -82,6 +93,8 @@ pub struct Drive {
     pub indicator: u8,
     /// The key of all doors is pressed.
     pub door_key: bool,
+    /// The door release is pressed.
+    pub release_key: bool,
 }
 
 /// Why it hands the bus back.
@@ -91,6 +104,8 @@ pub enum Over {
     Lost,
     /// The trip's last stop.
     Arrived,
+    /// The doors do not open or do not shut.
+    Doors,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -144,6 +159,8 @@ pub struct Autopilot {
     /// The call it has made.
     served: Option<(usize, usize)>,
     door_wait: f32,
+    /// Seconds the doors have not done what they were told.
+    no_doors: f32,
     /// Seconds it has stood at the end of the lanes.
     ended: f32,
     last: Drive,
@@ -157,6 +174,7 @@ impl Autopilot {
             phase: Phase::Driving,
             served: None,
             door_wait: 0.0,
+            no_doors: 0.0,
             ended: 0.0,
             last: Drive::default(),
         }
@@ -168,6 +186,11 @@ impl Autopilot {
             self.route = route;
             self.at = None;
         }
+    }
+
+    /// It is at a stop, with the doors to see to.
+    pub fn at_a_stop(&self) -> bool {
+        self.phase != Phase::Driving
     }
 
     pub fn step(
@@ -204,6 +227,7 @@ impl Autopilot {
             .and_then(|s| self.stop_ahead(&t.net, s, &way.lanes, bus));
         if stop.is_some_and(|gap| gap < 2.5) && v < 0.1 {
             self.phase = Phase::Open(0.0);
+            self.no_doors = 0.0;
         }
         let mut target = free_speed(&places, bus);
         if let Some(gap) = stop {
@@ -336,17 +360,22 @@ impl Autopilot {
         dt: f32,
         drive: &mut Drive,
     ) -> Result<bool, Over> {
-        let mut press = |wait: &mut f32| {
-            if *wait <= 0.0 {
-                *wait = DOOR_AGAIN;
-                drive.door_key = true;
-            }
-        };
+        let ready = self.door_wait <= 0.0;
+        self.no_doors += dt;
         match self.phase {
             Phase::Driving => return Ok(false),
             Phase::Open(secs) => {
-                if !bus.doors_open && secs == 0.0 {
-                    press(&mut self.door_wait);
+                if !bus.key_doors_open && secs == 0.0 {
+                    if self.no_doors > NO_DOORS {
+                        return Err(Over::Doors);
+                    }
+                    if ready && bus.released == Some(false) {
+                        self.door_wait = RELEASED;
+                        drive.release_key = true;
+                    } else if ready {
+                        self.door_wait = DOOR_AGAIN;
+                        drive.door_key = true;
+                    }
                     return Ok(true);
                 }
                 let secs = secs + dt;
@@ -361,11 +390,24 @@ impl Autopilot {
                 let wait = due.is_some_and(|d| (d.busy && secs < PATIENCE) || d.leaves_in > 0.0);
                 if secs > DWELL && !wait {
                     self.phase = Phase::Shut(0.0);
+                    self.no_doors = 0.0;
+                    self.door_wait = 0.0;
                 }
             }
             Phase::Shut(secs) => {
-                if bus.doors_open {
-                    press(&mut self.door_wait);
+                let released = bus.released == Some(true);
+                if bus.key_doors_open || released || bus.doors_open {
+                    if self.no_doors > NO_DOORS {
+                        return Err(Over::Doors);
+                    }
+                    // (the key first: on some buses it does nothing without the release)
+                    if ready && bus.key_doors_open {
+                        self.door_wait = SHUTTING;
+                        drive.door_key = true;
+                    } else if ready && released {
+                        self.door_wait = DOOR_AGAIN;
+                        drive.release_key = true;
+                    }
                     self.phase = Phase::Shut(0.0);
                 } else if secs > 2.0 {
                     return Ok(false);
