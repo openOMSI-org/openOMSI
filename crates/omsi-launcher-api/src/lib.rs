@@ -1172,6 +1172,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         )),
         "update_install" => Ok(updates::install(p)),
         "update_dismiss" => Ok(updates::dismiss()),
+        "store_update" => Ok(json!(updates::in_store())),
         "storage_status" => to_json(core::storage::status()),
         "storage_cleanup" => to_json(core::storage::cleanup(
             &arg::<String>(args, "scope")?,

@@ -196,7 +196,9 @@ is not seen at 30 fps; the body's motion is the same.
 ## Known, not changed here
 
 * **`StreetCond` for the scripts is unchanged**: `snow_on_road` only tells the grip snow from a
-  soaked road at `StreetCond` 1; the value the vehicle scripts and sounds read is the same.
+  soaked road at `StreetCond` 1; the value the vehicle scripts read is the same. Only the sound
+  configurations hear it otherwise under snow: the liquid water on it, none at or below 0 degC
+  (`soundset::set_snowy_road`).
 * **Articulated rear sections turn about the joint as a body on their own tyres** (the player's
   bus, `vehicle/trailer.rs` `Swing`), replicating OMSI's joint between the sections: each
   section is a body on its own tyres, and each frame the
