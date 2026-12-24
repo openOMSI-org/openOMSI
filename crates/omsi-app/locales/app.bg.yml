@@ -2019,3 +2019,5 @@
 "Hand the bus over and back, with everybody aboard": "Предаване на автобуса и обратно с всички на борда"
 "A profile keeps every key and every controller setting. Before each drive the launcher switches to the bus's own profile, or to the default one.": "Профилът пази всички клавиши и всички настройки на контролерите. Преди всяко каране стартерът превключва на профила на автобуса или на този по подразбиране."
 "Profile {name} in use": "Използва се профил {name}"
+"Drive as an extra bus": "Карай като допълнителен автобус"
+"The AI's bus of your tour runs as well, and you drive beside it to take some of the passengers. Off, you drive in its place": "Автобусът на ИИ от вашата обиколка също се движи, а вие карате до него и поемате част от пътниците. Ако е изключено, карате вместо него"

@@ -593,6 +593,7 @@ are drawn with simple shapes.
 | Timetable vehicles (`ai_max_scheduled`) | All, or at most 10, 25, 50 | All |
 | Parked cars (`ai_max_parked`) | None, Every space, at most 35, 100, 250 | Every space |
 | People at once (`ai_max_humans`) | 50 to 1000 | 200 |
+| Drive as an extra bus (`extra_bus`) | off: the timetable leaves your tour to you; on: its own bus of the tour runs as well, OMSI 2's "Driving as Amplifyer" (in a LAN game, as the host has it) | off |
 | Timetable buses ahead of time wait only at timed stops (`ai_wait_timed_stops_only`) | off: an early bus waits at every stop, as in OMSI | off |
 | AI drives through cars parked in its lane (`ai_drive_through_parked`) | on: as in OMSI 2, for maps with cars left in the lane where there is no way round; off: the AI stops behind such a car and goes round it | off |
 

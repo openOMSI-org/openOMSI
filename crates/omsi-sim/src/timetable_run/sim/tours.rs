@@ -379,6 +379,25 @@ impl ScheduleSim {
         n
     }
 
+    /// The player drives as an extra bus (`on`): the AI's bus of the tour runs as well. Set
+    /// while a tour is driven, the tour's departures to come are the AI's again; taken back,
+    /// they are the player's and the AI's bus goes off the road.
+    pub fn set_extra_bus(&mut self, on: bool) {
+        if on == self.extra_bus {
+            return;
+        }
+        let tour = self.player_tour.clone();
+        if on && tour.is_some() {
+            let trip = self.player_departure;
+            self.give_tour_back(None);
+            (self.player_tour, self.player_departure) = (tour.clone(), trip);
+        }
+        self.extra_bus = on;
+        if let Some((line, tour)) = tour.filter(|_| !on) {
+            self.reserve_tour(&line, &tour);
+        }
+    }
+
     pub(super) fn find_twins(&mut self) {
         self.player_twins.clear();
         let mut twins = HashSet::new();
@@ -471,7 +490,7 @@ impl ScheduleSim {
         }
     }
 
-    /// Does a player drive departure `i` (we, or another LAN player)?
+    /// Does a player drive departure `i` in the AI's place (we, or another LAN player)?
     pub(super) fn is_player_tour(&self, i: usize) -> bool {
         if self.player_twins.contains(&i) {
             return true;
@@ -484,6 +503,9 @@ impl ScheduleSim {
             {
                 return true;
             }
+        }
+        if self.extra_bus {
+            return false;
         }
         match (&self.player_tour, self.departures.get(i)) {
             (Some((line, tour)), Some(d)) => {

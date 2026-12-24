@@ -3821,3 +3821,5 @@
 "The AI cannot drive the bus on from here: put it on a street first": "Az MI innen nem tud továbbmenni: előbb állítsa a buszt egy utcára"
 "The AI drives now. To take the wheel back, use the AI driver button again": "Most az MI vezet. A kormány visszavételéhez nyomja meg újra az MI-sofőr gombot"
 "Hand the bus over and back, with everybody aboard": "A busz átadása és visszavétele, mindenkivel a fedélzeten"
+"Drive as an extra bus": "Vezetés mentesítő buszként"
+"The AI's bus of your tour runs as well, and you drive beside it to take some of the passengers. Off, you drive in its place": "Az Ön fordájának MI-busza is közlekedik, Ön pedig mellette vezet, és felveszi az utasok egy részét. Kikapcsolva helyette vezet"

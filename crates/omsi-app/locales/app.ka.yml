@@ -4970,3 +4970,5 @@
 "The AI cannot drive the bus on from here: put it on a street first": "AI აქედან ვერ გააგრძელებს: ჯერ ავტობუსი ქუჩაზე დააყენეთ"
 "The AI drives now. To take the wheel back, use the AI driver button again": "ახლა AI მართავს. საჭის დასაბრუნებლად კვლავ გამოიყენეთ ღილაკი „AI მძღოლი“"
 "Hand the bus over and back, with everybody aboard": "ავტობუსის გადაცემა და დაბრუნება ყველა მგზავრით"
+"Drive as an extra bus": "დამატებითი ავტობუსით მართვა"
+"The AI's bus of your tour runs as well, and you drive beside it to take some of the passengers. Off, you drive in its place": "თქვენი მორიგეობის AI ავტობუსიც მოძრაობს, თქვენ კი მის გვერდით მართავთ და მგზავრების ნაწილს გადაიყვანთ. გამორთვისას მის ნაცვლად მართავთ"

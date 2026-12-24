@@ -89,8 +89,10 @@ impl Schedule {
     /// `clock` gives the date: tours carry a validity mask (bits 0-6 Monday…Sunday, 7 public
     /// holiday, 8 school days, 9 school holidays) that selects which run today.
     pub fn new(root: &Path, world: &World, clock: &omsi_sim::SimClock) -> Schedule {
+        let mut sim = ScheduleSim::new(root, &*world.data(), clock);
+        sim.set_extra_bus(crate::settings::Settings::load().extra_bus);
         Schedule {
-            sim: ScheduleSim::new(root, &*world.data(), clock),
+            sim,
             next_number: 0,
             fleet_reading: HashMap::new(),
             fleet_ready: Default::default(),

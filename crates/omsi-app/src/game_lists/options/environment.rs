@@ -185,6 +185,14 @@ pub(super) fn toggle_set_more(
     bit: String,
 ) -> Option<(&'static str, String)> {
     match id {
+        // (at once: the AI's bus comes at its next departure, or goes off the road)
+        "extra_bus" => {
+            app.settings.extra_bus = on;
+            if let Some(s) = app.session.schedule.as_mut() {
+                s.sim.set_extra_bus(on);
+            }
+            Some(("extra_bus", bit))
+        }
         "tyre_dust" => {
             app.settings.tyre_dust = on;
             Some(("tyre_dust", bit))

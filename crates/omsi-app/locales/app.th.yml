@@ -3529,3 +3529,5 @@
 "The AI cannot drive the bus on from here: put it on a street first": "AI ขับต่อจากที่นี่ไม่ได้: ให้วางรถบัสบนถนนก่อน"
 "The AI drives now. To take the wheel back, use the AI driver button again": "ตอนนี้ AI กำลังขับ หากต้องการรับพวงมาลัยคืน ให้ใช้ปุ่มคนขับ AI อีกครั้ง"
 "Hand the bus over and back, with everybody aboard": "มอบรถบัสและรับคืนพร้อมผู้โดยสารทุกคน"
+"Drive as an extra bus": "ขับเป็นรถเสริม"
+"The AI's bus of your tour runs as well, and you drive beside it to take some of the passengers. Off, you drive in its place": "รถบัส AI ในกะของคุณจะวิ่งด้วย และคุณขับคู่กันเพื่อรับผู้โดยสารบางส่วน หากปิด คุณจะขับแทนรถคันนั้น"

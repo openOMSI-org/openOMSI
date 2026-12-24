@@ -302,3 +302,33 @@ fn the_bus_given_drives_on_without_a_jump() {
     }
     assert!(served, "it stops at the 43");
 }
+
+/// OMSI 2's "Driving as Amplifyer": the tour the player drives stays the AI's as well.
+#[test]
+fn an_extra_bus_leaves_the_tour_to_the_ai() {
+    let (mut sim, ..) = town(&Fixture::new());
+    sim.set_extra_bus(true);
+    assert_eq!(sim.reserve_tour("1", "1"), 0);
+    assert!(sim.departures.iter().all(|d| !d.spawned));
+    sim.bus_runs(9, 1);
+    assert!(sim.begin_tick(36_000.0).is_empty(), "its bus stays");
+    assert_eq!(sim.car_of_departure(1), Some(9));
+
+    // back to driving in its place: the AI's bus goes and no other comes
+    sim.set_extra_bus(false);
+    assert!(sim.is_player_tour(1) && sim.departures[1].spawned);
+    assert_eq!(sim.begin_tick(36_000.0), [9]);
+
+    // and an extra bus again in the middle of the day: the AI has what leaves from now on
+    sim.last_tod = 37_000.0;
+    sim.set_extra_bus(true);
+    let out: Vec<bool> = sim.departures.iter().map(|d| d.spawned).collect();
+    assert_eq!(out, [true, false, false, false]);
+    sim.set_extra_bus(false);
+    let out: Vec<bool> = sim.departures.iter().map(|d| d.spawned).collect();
+    assert_eq!(
+        out,
+        [true, true, false, true],
+        "the player's tour is known still"
+    );
+}

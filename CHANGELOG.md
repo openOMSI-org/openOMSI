@@ -61,6 +61,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   another version of it with the same textures and sounds - and from what an earlier session
   fetched. They no longer count towards the 2 GB a bus may take, and your files are read through
   once instead of again in every game.
+- **Drive as an extra bus**, OMSI 2's "Driving as Amplifyer" (Options > Traffic, and the
+  launcher's settings): the timetable's own bus of your tour runs as well, instead of leaving its
+  place to you. Off by default; switched while driving, it counts from the next departure.
 - **A server panel for everybody**: the dedicated server's panel says step by step what is missing
   before the first start, shows the join code to hand out, and has every key of `server.cfg` by
   topic with what it does, a search, and a warning beside a value that cannot be. What can change

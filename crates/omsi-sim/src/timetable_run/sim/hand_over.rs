@@ -19,9 +19,12 @@ pub struct GivenTrip {
 
 impl ScheduleSim {
     /// The departure `duty`'s trip is.
+    /// (None for an extra bus: the AI has a bus of its own on that trip.)
     pub fn duty_departure(&self, duty: &PlayerDuty) -> Option<usize> {
         let mut out = TourBuses::default();
-        self.duty_bus(duty, &mut out);
+        if !self.extra_bus {
+            self.duty_bus(duty, &mut out);
+        }
         out.0.values().map(|v| v.0).min_by_key(|&i| {
             let d = &self.departures[i];
             // (its own tour before one it stands in for)

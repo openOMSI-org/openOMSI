@@ -300,6 +300,7 @@ impl ScheduleSim {
             trip_departures,
             boards_made: f64::NEG_INFINITY,
             player_tour: None,
+            extra_bus: false,
             player_bus: None,
             player_departure: None,
             purge_player_tour: false,

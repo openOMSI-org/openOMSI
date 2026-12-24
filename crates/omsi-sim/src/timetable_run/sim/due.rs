@@ -207,7 +207,13 @@ impl ScheduleSim {
             }
         }
         if let Some(i) = own {
-            out.insert(self.bus_key(i), i, duty.next_stop);
+            // (an extra bus beside the tour's own, which has the tour's key)
+            let key = if self.extra_bus {
+                !self.tour_key(i)
+            } else {
+                self.bus_key(i)
+            };
+            out.insert(key, i, duty.next_stop);
         }
     }
 }

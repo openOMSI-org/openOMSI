@@ -3873,3 +3873,5 @@
 "The AI cannot drive the bus on from here: put it on a street first": "ここからはAIが運転できません。先にバスを道路に置いてください"
 "The AI drives now. To take the wheel back, use the AI driver button again": "AIが運転中です。運転を取り戻すには、もう一度「AI運転手」ボタンを使ってください"
 "Hand the bus over and back, with everybody aboard": "乗客を乗せたままバスを任せたり引き継いだりします"
+"Drive as an extra bus": "増発バスとして運転する"
+"The AI's bus of your tour runs as well, and you drive beside it to take some of the passengers. Off, you drive in its place": "あなたの仕業のAIバスも走り、あなたは並んで運転して乗客の一部を乗せます。オフの場合は、AIバスの代わりに運転します"
