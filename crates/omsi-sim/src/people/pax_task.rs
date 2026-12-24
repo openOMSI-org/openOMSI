@@ -642,9 +642,15 @@ impl PeopleSim {
                             // passengers while its release is on, and with that their riders
                             // never chose a point and asked only once the stop was in
                             // reach, a few metres before it, #2346)
-                            let departing = (bn.speed.abs() > 0.1
+                            let under_way = (bn.speed.abs() > 0.1
                                 && !bn.entry_open.iter().chain(&bn.exit_open).any(|open| *open))
                                 || bn.speed.abs() > 3.0;
+                            // (near the stop they ask all the same: the bus may have gone
+                            // round the station it was to pass)
+                            let waits = b == BusId::Player
+                                && self.player_passes_first
+                                && (bn.pos - stop.pos).length() > LATEST_REQUEST;
+                            let departing = under_way && !waits;
                             let arrived = reg.next == Some(stop.id)
                                 && bn.speed.abs() < 1.0
                                 && bn.exit_open.iter().any(|open| *open);

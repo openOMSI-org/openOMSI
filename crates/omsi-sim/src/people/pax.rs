@@ -68,6 +68,9 @@ impl Task {
 /// at the stop (`Pax::door_since`).
 pub const DOOR_GIVE_UP: f64 = 25.0;
 
+/// Metres before their stop at which the last riders ask for it.
+pub const LATEST_REQUEST: f64 = 100.0;
+
 /// One continuous wait at a shut entry: when it began and whether it is past `DOOR_GIVE_UP`.
 /// An open door ends it, so a later closure starts a fresh wait.
 pub fn shut_door_wait(previous: Option<f64>, now: f64, at_shut_door: bool) -> (Option<f64>, bool) {
@@ -317,7 +320,7 @@ impl Pax {
                 return false;
             }
             // Keep a nonzero random interval even when the stops are close together.
-            let late = (distance * 0.5).min(100.0);
+            let late = (distance * 0.5).min(LATEST_REQUEST);
             let request_m = late + (distance - late) * self.stop_request_random;
             self.stop_request_at = Some((stop.id, request_m));
         }

@@ -279,6 +279,9 @@ pub struct PeopleSim {
     pub cabins: HashMap<Vec<(PathBuf, bool)>, Option<Arc<Cabin>>>,
     pub player_cabin: Option<Arc<Cabin>>,
     pub player_next_stop: Option<RequestStop>,
+    /// A station the player's trip only passes still lies before that stop
+    /// (`timetable_run::passes_before_calling`).
+    pub player_passes_first: bool,
     /// Which places of each bus are taken.
     pub seats: HashMap<BusId, Vec<bool>>,
     /// The bus stops as Omsi.exe keeps them for the people (see `humans_pax`).
