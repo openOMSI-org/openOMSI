@@ -3,6 +3,7 @@
 //! (`App::player_to_drawn_pose`, `TrafficSim::show_between_at`).
 
 use super::*;
+use crate::ui::{Notice, NoticeKind};
 use omsi_sim::replay::{Recorder, View};
 
 /// How far the arrow keys go (s).
@@ -23,6 +24,8 @@ pub(crate) struct Showing {
     /// What it was before: the game paused, the view.
     was_paused: bool,
     was_view: String,
+    /// Its line on the screen.
+    said: String,
     pub(crate) view: View,
 }
 
@@ -45,6 +48,7 @@ impl App {
                 moved: std::time::Instant::now(),
                 was_paused: std::mem::replace(&mut self.paused, true),
                 was_view,
+                said: String::new(),
                 view: View::default(),
             });
             return;
@@ -60,7 +64,7 @@ impl App {
         };
         self.paused = s.was_paused;
         self.view = s.was_view;
-        self.service_msg = None;
+        self.menus.notices.retain(|n| n.text != s.said);
         if let Some(t) = self.session.traffic.as_mut() {
             t.sim.replayed.clear();
         }
@@ -77,6 +81,13 @@ impl App {
             KeyCode::F1 | KeyCode::F2 | KeyCode::F3 | KeyCode::F4 | KeyCode::F12
         ) {
             return false;
+        }
+        // (Ctrl and Shift of its own key are let go here: still held for the game, they made
+        // F1 to F4 other keys)
+        if !pressed {
+            self.input.keys.remove(&code);
+        } else if keys::is_modifier(code) {
+            self.input.keys.insert(code);
         }
         match code {
             _ if !pressed => {}
@@ -132,6 +143,65 @@ impl App {
             "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)",
             &[("{time}", &ago)],
         );
-        self.service_msg = Some((text, 0.5));
+        // (one line that counts, not a new one every second)
+        let notices = &mut self.menus.notices;
+        if let Some(n) = notices.iter_mut().find(|n| n.text == s.said) {
+            n.total += 1.0 - n.left;
+            n.left = 1.0;
+            n.text.clone_from(&text);
+        } else {
+            let mut n = Notice::new(NoticeKind::Info, text.clone());
+            (n.left, n.total) = (1.0, 1.0);
+            crate::ui::push_notice(notices, n);
+        }
+        s.said = text;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn app_with_a_recording() -> App {
+        let mut app = crate::assemble_app(
+            <crate::cli::Args as clap::Parser>::parse_from(["openomsi"]),
+            Default::default(),
+        );
+        let vehicle = crate::schedule::tests::script_test_vehicle("{end}\n", "hits\n", "");
+        let p = crate::spawn::test_player(vehicle, Vec::new());
+        for t in [0.0, 10.0] {
+            app.cam.replay.recorder.take(t, p.uid, &p.vehicle, None);
+        }
+        app.player = Some(p);
+        app
+    }
+
+    #[test]
+    fn the_keys_that_started_it_are_let_go() {
+        let mut app = app_with_a_recording();
+        for k in [KeyCode::ControlLeft, KeyCode::ShiftLeft, KeyCode::KeyR] {
+            app.input.keys.insert(k);
+        }
+        app.start_replay();
+        for k in [KeyCode::KeyR, KeyCode::ShiftLeft, KeyCode::ControlLeft] {
+            assert!(app.replay_key(k, false, false));
+        }
+        assert!(app.input.keys.is_empty());
+        assert!(!app.replay_key(KeyCode::F1, true, false));
+    }
+
+    #[test]
+    fn its_line_counts_and_goes_with_it() {
+        let mut app = app_with_a_recording();
+        app.start_replay();
+        app.frame_replay();
+        assert!(app.paused && app.menus.notices[0].text.contains("0:10"));
+        app.replay_key(KeyCode::Space, true, false);
+        app.replay_key(KeyCode::ArrowRight, true, false);
+        app.frame_replay();
+        assert_eq!(app.menus.notices.len(), 1);
+        assert!(app.menus.notices[0].text.contains("0:05"));
+        app.replay_key(KeyCode::Escape, true, false);
+        assert!(!app.paused && app.menus.notices.is_empty());
     }
 }
