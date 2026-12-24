@@ -224,3 +224,19 @@ fn xr_culling_retains_each_eyes_lod_size_hysteresis() {
         assert_eq!(s.renderer.history.xr_culling[eye].drawn, vec![0]);
     }
 }
+
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn a_small_mirror_keeps_the_bus_it_hangs_on() {
+    let mut s = StereoScene::new();
+    s.lighting.min_obj_size = 0.09;
+    s.renderer.options.min_obj_size = 0.013;
+    let mut drawn = |radius: f32| {
+        s.renderer
+            .set_object_culling(&mut s.scene, 2, radius, 50.0, false);
+        s.desktop();
+        s.renderer.history.cull_drawn.borrow()[0] & (1 << 2) != 0
+    };
+    assert!(drawn(12.0), "the camera is within the vehicle");
+    assert!(!drawn(6.0), "a vehicle small in the picture is left out");
+}

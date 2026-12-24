@@ -214,6 +214,7 @@ function Keyboard() {
   // a key of its own, as an [entry] added to keyboard.cfg by hand is
   const newAction = filter.trim();
   const canAdd = sec !== 'shortcuts' && !shown.length && newAction.length > 1 && /^[A-Za-z0-9_]+$/.test(newAction);
+  const toSearch = canAdd || (sec === 'vehicles' && !shown.length && !!q);
 
   const preset = s.settings?.drive_keys ?? 'simple';
   const presetName = { wasd: 'W A S D only', arrows: 'Arrow keys only' }[preset] || 'W A S D + arrows';
@@ -270,8 +271,11 @@ function Keyboard() {
           <div class="grow"><${Search} value=${filter} placeholder="Filter..." onInput=${(v) => setFilters({ ...filters, [sec]: v })} /></div>
           ${sec === 'vehicles' && html`<${Button} icon="plus" label="Add binding" onClick=${() => setPicker(true)} />`}
         </div>
-        ${canAdd &&
-        html`<div><${Button} icon="plus" onClick=${() => setCapture({ sec, insert: list.length, action: newAction, modifier: 0 })}>${t('Add "{name}" and give it a key', { name: newAction })}</${Button}></div>`}
+        ${toSearch &&
+        html`<div class="row wrap">
+          ${sec === 'vehicles' && html`<${Button} kind="primary" icon="search" label="Search actions..." onClick=${() => setPicker(true)} />`}
+          ${canAdd && html`<${Button} icon="plus" onClick=${() => setCapture({ sec, insert: list.length, action: newAction, modifier: 0 })}>${t('Add "{name}" and give it a key', { name: newAction })}</${Button}>`}
+        </div>`}
         ${sec === 'shortcuts'
           ? html`<${AppShortcuts} filter=${q} keys=${[...(kb.game || []), ...(kb.vehicles || [])]} />`
           : shown.length
@@ -303,7 +307,7 @@ function Keyboard() {
                 })}
               </tbody>
             </table>`
-          : !canAdd && html`<${Empty} icon="search" title="No matching actions." />`}
+          : !toSearch && html`<${Empty} icon="search" title="No matching actions." />`}
       </div>
     </${Card}>
 
@@ -321,6 +325,7 @@ function Keyboard() {
     html`<${ActionPicker}
       bindings=${kb}
       playing=${!!s.poll?.instances?.length}
+      start=${shown.length ? '' : filter}
       onClose=${() => setPicker(false)}
       onPick=${(action) => {
         setPicker(false);
@@ -514,8 +519,8 @@ function pickerOptions(cat, bindings) {
     .sort((a, b) => order.compare(a.find, b.find));
 }
 
-function ActionPicker({ bindings, playing, onClose, onPick }) {
-  const [q, setQ] = useState('');
+function ActionPicker({ bindings, playing, start, onClose, onPick }) {
+  const [q, setQ] = useState(start);
   const [bus, setBus] = useState('');
   const [open, setOpen] = useState(null);
   const [rows, setRows] = useState(PICKER_ROWS);

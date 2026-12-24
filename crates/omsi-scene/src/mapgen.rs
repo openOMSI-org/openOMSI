@@ -18,7 +18,7 @@
 //! tiles' sizes and dates, so only the first visit of a map pays for the read (some seconds
 //! on a big map, on a worker thread).
 
-use glam::{DVec2, Vec2, Vec3};
+use glam::{DVec2, Vec2, Vec3, Vec4};
 use hashbrown::HashMap;
 use omsi_map::layers::{self, Building, Layers, Line};
 use omsi_map::tile_size;
@@ -27,7 +27,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
 mod street_rims;
+mod unnamed_ground;
 use street_rims::{distance_to_outside, fill_nodes, seal_hairlines};
+use unnamed_ground::{Face, class_unnamed_ground, on_the_ground};
 
 /// What one object type contributes, in its own frame.
 #[derive(Default)]
@@ -385,6 +387,10 @@ fn class_by_color(c: Vec3) -> usize {
 }
 
 fn mean_color(texture: &str, dirs: &[&Path]) -> Option<Vec3> {
+    mean_rgba(texture, dirs).map(|c| c.truncate())
+}
+
+fn mean_rgba(texture: &str, dirs: &[&Path]) -> Option<Vec4> {
     let found = omsi_texture::find_texture(texture, dirs)?;
     let img = omsi_texture::decode_file(&found).ok()?;
     let n = (img.width * img.height) as usize;
@@ -392,13 +398,29 @@ fn mean_color(texture: &str, dirs: &[&Path]) -> Option<Vec3> {
         return None;
     }
     let step = (n / 4096).max(1);
-    let mut sum = Vec3::ZERO;
+    let mut sum = Vec4::ZERO;
     let mut k = 0.0;
     for px in img.rgba.chunks_exact(4).step_by(step) {
-        sum += Vec3::new(px[0] as f32, px[1] as f32, px[2] as f32) / 255.0;
+        sum += Vec4::new(px[0] as f32, px[1] as f32, px[2] as f32, px[3] as f32) / 255.0;
         k += 1.0;
     }
     (k > 0.0).then(|| sum / k)
+}
+
+/// Where an object's own textures are looked for.
+fn object_texture_dirs(
+    sco: &omsi_scenery::sco::SceneryObject,
+    root: &Path,
+    model_dir: &Path,
+    publisher_texture_dirs: &[PathBuf],
+) -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    if let Some(d) = sco.path.parent() {
+        dirs.push(omsi_cfg::resolve_path(d, "texture"));
+    }
+    dirs.extend(crate::terrain_paint::texture_dirs(root, model_dir));
+    crate::world::insert_publisher_texture_dirs(&mut dirs, publisher_texture_dirs, root);
+    dirs
 }
 
 /// What an object type gives the map (see the module's notes).
@@ -439,7 +461,7 @@ fn type_info(
         return Some(info);
     }
     // (every mesh of the most detailed level: the triangles with their textures)
-    let mut tris: Vec<([Vec3; 3], Option<usize>, [Vec2; 3], usize)> = Vec::new();
+    let mut tris: Vec<Face> = Vec::new();
     let mut texs: Vec<String> = Vec::new();
     for md in model.lod_meshes(0) {
         if md.mouse_event.is_some() || md.is_shadow {
@@ -499,14 +521,14 @@ fn type_info(
     }
     // the ground's faces as the model lays them, pressed flat (carriageways, pavements, kerbs,
     // islands): the faces seen from above near its foot
+    let texture_dirs = || object_texture_dirs(&sco, root, &model_dir, publisher_texture_dirs);
+    if sco.surface || sco.paths.iter().any(|p| p.kind == 0) {
+        class_unnamed_ground(&sco, &mut tris, &texs, &texture_dirs(), lo.z);
+    }
     let mut flats: Vec<([Vec2; 3], [Vec2; 3], usize)> = Vec::new();
     for (t, class, uv, slot) in &tris {
         let Some(class) = class else { continue };
-        let n = (t[1] - t[0]).cross(t[2] - t[0]);
-        if n.length_squared() < 1e-6
-            || n.z.abs() < n.length() * 0.5
-            || t.iter().any(|p| p.z > lo.z + 1.5)
-        {
+        if !on_the_ground(t, lo.z) {
             continue;
         }
         let class = if *class == layers::PAVE_ROAD && sco.paths.is_empty() {
@@ -525,13 +547,7 @@ fn type_info(
         }
     }
     if !flats.is_empty() {
-        let mut dirs: Vec<PathBuf> = Vec::new();
-        if let Some(d) = sco.path.parent() {
-            dirs.push(omsi_cfg::resolve_path(d, "texture"));
-        }
-        dirs.extend(crate::terrain_paint::texture_dirs(root, &model_dir));
-        crate::world::insert_publisher_texture_dirs(&mut dirs, publisher_texture_dirs, root);
-        info.paint = crate::road_paint::face_paint(&flats, &texs, &dirs, paints);
+        info.paint = crate::road_paint::face_paint(&flats, &texs, &texture_dirs(), paints);
     }
     if sco.surface
         || !sco.paths.is_empty()

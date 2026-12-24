@@ -2193,7 +2193,7 @@ mod sun_glow;
 mod transparency;
 mod tree_crowns;
 mod vanilla_lighting;
-
+mod vehicle_surfaces;
 mod xr_culling;
 mod xr_diagnostics;
 mod xr_targets;

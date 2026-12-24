@@ -681,3 +681,29 @@ fn emission_of_a_slot() {
     assert!(!e.textured && !e.dimmed);
     assert_eq!(glow_mask(&[&lit]), None);
 }
+
+/// The road wheels, and the hubs that hang on them, take no road dirt (#5193).
+#[test]
+fn a_part_that_rolls_with_a_wheel_is_known() {
+    let mesh = |ident: &str, parent: Option<&str>, variable: &str| MeshDef {
+        mesh_ident: Some(ident.into()),
+        anim_parent: parent.map(Into::into),
+        animations: vec![omsi_model::Animation {
+            variable: variable.into(),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let meshes = [
+        mesh("tyre", None, "Wheel_Rotation_0_L"),
+        mesh("hub", Some("Tyre "), ""),
+        mesh("body", None, "Axle_Suspension_0_L"),
+        mesh("a", Some("b"), ""),
+        mesh("b", Some("a"), ""),
+    ];
+    let rolls: Vec<bool> = meshes
+        .iter()
+        .map(|m| crate::vehicles::turns_with_a_wheel(&meshes, m))
+        .collect();
+    assert_eq!(rolls, [true, true, false, false, false]);
+}

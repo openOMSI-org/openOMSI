@@ -24,10 +24,12 @@ mod focus;
 mod held;
 use held::HeldButtons;
 mod identity;
+mod shared_entry;
 #[cfg(test)]
 pub(crate) use identity::find_device_cfg;
 pub(crate) use identity::find_device_cfg_for;
 pub use identity::{find_connected, find_connected_for};
+use shared_entry::{AxisStart, axis_started, share_an_entry};
 mod ffb;
 #[cfg(windows)]
 use ffb::VIB_SHARE;
@@ -1403,6 +1405,8 @@ pub struct Controllers {
     /// Devices nobody set up whose X axis has left its centre: only from then on does it
     /// steer (an idle joystick beside the keyboard took the arrow keys for looking, #1476).
     moved: Vec<String>,
+    /// Axes of devices that share one entry, until each has moved (see [`AxisStart`]).
+    started: Vec<AxisStart>,
     /// A message for the screen: a wheel that is not set up.
     pub notice: Option<String>,
     /// Devices nobody set up: their axes as they lie untouched (`auto_setup`).
@@ -1556,6 +1560,7 @@ impl Controllers {
             actions: Vec::new(),
             announced: Vec::new(),
             moved: Vec::new(),
+            started: Vec::new(),
             notice: None,
             rests: Default::default(),
             auto_saved: None,
@@ -1754,7 +1759,8 @@ impl Controllers {
             })
             .map(|(_, device)| device.name.to_ascii_lowercase())
             .collect();
-        for (cfg, c) in pads {
+        let shared = share_an_entry(&pads);
+        for (n, (cfg, c)) in pads.into_iter().enumerate() {
             if let Some((k, v)) = c.axes.iter().find(|(_, v)| v.abs() > 0.5) {
                 let key = format!("axis:{}", c.name);
                 if !self.announced.contains(&key) {
@@ -1799,6 +1805,9 @@ impl Controllers {
                                 steer = Some((c.name.clone(), position, c.ff));
                                 steer_guid = c.guid.clone();
                             }
+                            continue;
+                        }
+                        if shared[n] && !axis_started(&mut self.started, (n, k), &c, v) {
                             continue;
                         }
                         let v = if inverted { -v } else { v };

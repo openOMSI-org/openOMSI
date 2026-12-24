@@ -277,8 +277,8 @@ impl RtBlame {
             return self.spells.len() >= 3;
         }
         // (a resource that could not be made for want of memory, used: no fault of the
-        // ray tracing's)
-        !(memory_short && text.contains("is invalid"))
+        // ray tracing's, unless it is one of its own, "rt ...")
+        !(memory_short && text.contains("is invalid")) || text.contains("with 'rt ")
     }
 }
 
@@ -306,6 +306,15 @@ mod rt_blame_tests {
         ));
         assert!(!b.blames(true, "Out of Memory", true, t0 + Duration::from_secs(12)));
         assert!(b.blames(true, "Out of Memory", true, t0 + Duration::from_secs(25)));
+    }
+
+    #[test]
+    fn its_own_textures_without_memory_end_the_ray_tracing_at_once() {
+        let t0 = Instant::now();
+        let mut b = RtBlame::default();
+        assert!(!b.blames(true, "Out of Memory", true, t0));
+        let invalid = "In Texture::create_view     Texture with 'rt filter' label is invalid";
+        assert!(b.blames(false, invalid, true, t0));
     }
 
     #[test]

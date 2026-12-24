@@ -188,9 +188,7 @@ impl Trip {
                 }
                 "trainreverse" => t.train_reverse = true,
                 "station_typ2" => t.stations.push(r.i64()),
-                "station" => t
-                    .stations_legacy
-                    .push((0..8).map(|_| r.str().to_string()).collect()),
+                "station" => t.stations_legacy.push(legacy_station(&mut r)),
                 "profile" => {
                     let name = r.str().to_string();
                     let factor = r.f32();
@@ -238,26 +236,46 @@ impl Track {
         let mut r = f.reader();
         while let Some(k) = r.next_keyword() {
             if k == "track_entry" {
+                // six values, seven in newer files, two in OMSI 1's
                 let mut values = Vec::with_capacity(7);
-                for _ in 0..6 {
-                    values.push(r.f64());
-                }
-                // optional 7th value in newer files
-                let save = r.pos();
-                let l = r.str();
-                if !l.trim().is_empty()
-                    && omsi_cfg::keyword_of(l).is_none()
-                    && !l.trim().ends_with(':')
-                {
+                while values.len() < 7 {
+                    let save = r.pos();
+                    let l = r.str().trim();
+                    if l.is_empty() || l.ends_with(':') || omsi_cfg::keyword_of(l).is_some() {
+                        r.seek(save);
+                        break;
+                    }
                     values.push(omsi_cfg::parse_f64(l));
-                } else {
-                    r.seek(save);
                 }
-                t.entries.push(TrackEntry { values });
+                // (without its tile and length an entry cannot be placed)
+                if values.len() >= 5 {
+                    t.entries.push(TrackEntry { values });
+                }
             }
         }
         Ok(t)
     }
+}
+
+/// The lines of a `[station]` record: eight, or the first two alone in OMSI 1's files, whose
+/// next record starts right after them. A name may stand in brackets, so only the keywords a
+/// `.ttp` goes on with end a record.
+fn legacy_station(r: &mut omsi_cfg::CfgReader) -> Vec<String> {
+    let mut lines = Vec::with_capacity(8);
+    while lines.len() < 8 {
+        let save = r.pos();
+        let l = r.str();
+        if omsi_cfg::keyword_of(l).is_some_and(|k| {
+            ["station", "station_typ2", "profile", "trainreverse"]
+                .iter()
+                .any(|end| k.eq_ignore_ascii_case(end))
+        }) {
+            r.seek(save);
+            break;
+        }
+        lines.push(l.to_string());
+    }
+    lines
 }
 
 impl Line {
@@ -924,6 +942,60 @@ mod stock_line_tests {
             }
         }
         eprintln!("{n} lines");
+    }
+}
+
+#[cfg(test)]
+mod omsi1_record_tests {
+    use super::*;
+
+    #[test]
+    fn two_line_stations_do_not_swallow_the_next_ones() {
+        let t = Trip::parse(&CfgFile::from_str(
+            "T.ttp",
+            "[trip]\n\nHbf\n301\n\n[station]\n101\n0\n\n[station]\n102\n5\n\n[station]\n103\n9\n\n[profile]\nWeekday\n12.5\n",
+        ));
+        assert_eq!(t.station_ids(), [101, 102, 103]);
+        assert_eq!(t.stations_legacy[1][1], "5");
+        assert_eq!(t.profiles.len(), 1);
+        assert_eq!(t.profiles[0].factor, 12.5);
+    }
+
+    #[test]
+    fn a_full_station_keeps_its_eight_lines_and_a_name_in_brackets() {
+        let t = Trip::parse(&CfgFile::from_str(
+            "T.ttp",
+            "[station]\n101\n24\n[Depot]\n50\n-0.029\n1514.738\n34.345\n10.000\n\n[station]\n102\n46\nWest\n49\n0\n1\n2\n3\n",
+        ));
+        assert_eq!(
+            t.stations_legacy[0],
+            [
+                "101", "24", "[Depot]", "50", "-0.029", "1514.738", "34.345", "10.000"
+            ]
+        );
+        assert_eq!(t.stations_legacy[1][2], "West");
+    }
+
+    #[test]
+    fn a_track_of_two_line_entries_names_no_place_and_full_ones_stay() {
+        let track = |text: &str| {
+            let p = std::env::temp_dir().join(format!(
+                "openomsi-ttr-{}-{}.ttr",
+                text.len(),
+                std::process::id()
+            ));
+            std::fs::write(&p, text).unwrap();
+            let t = Track::load(&p).unwrap();
+            std::fs::remove_file(&p).ok();
+            t
+        };
+        let short = track("   0:\n[track_entry]\n7\n0\n\n   1:\n[track_entry]\n8\n1\n");
+        assert!(short.entries.is_empty());
+        let full = track(
+            "   0:\n[track_entry]\n7\n0\n1\n13\n300.0\n0\n   1:\n[track_entry]\n8\n0\n1\n68\n140.0\n0\n1\n",
+        );
+        assert_eq!(full.entries[0].values, [7.0, 0.0, 1.0, 13.0, 300.0, 0.0]);
+        assert_eq!(full.entries[1].values.len(), 7);
     }
 }
 
