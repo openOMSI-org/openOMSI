@@ -257,7 +257,7 @@ impl App {
                     let part = p.trailer_driver_seat().map(|s| s.0);
                     p.vehicle.follow_driver_camera(part);
                 }
-                let mut cam = p.camera_look(&self.view, &base, head_look, self.cam.orbit);
+                let mut cam = p.camera_look(&self.view, &base, head_look, self.cam.orbit_dist(Some(p)));
                 finish(&mut cam);
                 // Smooth cockpit camera switch (arrow keys): the camera left comes closer to the one
                 // taken in the bus's own frame each frame, as in Omsi.exe (`cam_approach`); the bus's
@@ -294,7 +294,8 @@ impl App {
         if outside {
             if let Some(w) = self.world.as_ref() {
                 let objects = self.settings.camera_collision;
-                cam = p.camera_clipped(cam, w, self.cam.orbit, dt, objects);
+                let orbit = self.cam.orbit_dist(Some(p));
+                cam = p.camera_clipped(cam, w, orbit, dt, objects);
             }
         } else {
             p.arm.reset();

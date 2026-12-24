@@ -185,7 +185,12 @@ impl Player {
     }
 
     pub(crate) fn camera(&self, view: &str, fallback: &Camera) -> Camera {
-        self.camera_look(view, fallback, (0.0, 0.0), ORBIT_DEFAULT)
+        self.camera_look(view, fallback, (0.0, 0.0), self.orbit_default())
+    }
+
+    /// How far the outside camera stands from this bus until the player zooms.
+    pub(crate) fn orbit_default(&self) -> f32 {
+        orbit_default(self.vehicle.orbit_reach() as f32)
     }
 
     /// The outside camera must not go through walls or under the road: it stands short of

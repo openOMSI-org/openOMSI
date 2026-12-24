@@ -933,7 +933,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             view_zoom: Default::default(),
             zoom_hold: Default::default(),
             cam_zooms: Default::default(),
-            orbit: ORBIT_DEFAULT,
+            orbit: None,
             cinema: None,
         },
         ui,

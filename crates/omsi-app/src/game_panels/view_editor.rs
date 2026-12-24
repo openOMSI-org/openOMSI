@@ -146,7 +146,7 @@ fn look_at_mirror(app: &mut crate::App, i: usize) {
         _ => (0.0, 16.0 / 9.0),
     };
     let camera = |l: (f32, f32)| {
-        let mut c = p.camera_look("driver", &fallback, l, app.cam.orbit);
+        let mut c = p.camera_look("driver", &fallback, l, app.cam.orbit_dist(Some(p)));
         c.fov_deg = crate::app_impl::drawn_fov(c.fov_deg, view_fov, fov_setting, zoom);
         c
     };

@@ -26,7 +26,7 @@ impl App {
             return false;
         }
         let value = match self.view.as_str() {
-            "outside" => self.cam.orbit,
+            "outside" => self.cam.orbit_dist(self.player.as_ref()),
             "driver" | "pax" => *self.cam.view_zoom.get(&self.view).unwrap_or(&1.0),
             _ => return false,
         };
@@ -402,7 +402,7 @@ impl App {
             // moving up widens the view as it backs the outside camera away)
             if self.view == "outside" {
                 let k = (1.0 + (y0 - y) / 500.0).max(0.05);
-                self.cam.orbit = (v0 * k).clamp(ORBIT_MIN, ORBIT_MAX);
+                self.cam.orbit = Some((v0 * k).clamp(ORBIT_MIN, ORBIT_MAX));
             } else if self.settings.precision_zoom {
                 // precision zoom from the press anchor (drag down zooms in):
                 // the FOV-multiplier curve instead of the linear way, same

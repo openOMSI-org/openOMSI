@@ -26,6 +26,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Phones and tablets: the older wheel and pedals are back as a choice**: *Settings → Driving →
   Touch controls → Older screen wheel* and *Older screen pedals*, each on its own. The older wheel
   has its horn button beside it again. The current look stays the default.
+- **Outside view: farther back for longer buses**: F3 starts far enough away to show the
+  whole tail of a 15, 18 or 21 m bus, instead of hanging over its rear section. The cinematic
+  camera's chase and orbit shots back away too. 12 m buses look as before.
 - **Phones: larger menus with room for their content**: texts and buttons of the game menu are a
   fifth larger. Held across, the settings use the whole screen: their pages stand in a list on the
   left, the search is in the title's row, and descriptions are no longer cut short. Drop-down

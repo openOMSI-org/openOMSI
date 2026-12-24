@@ -399,9 +399,18 @@ pub(crate) struct ViewState {
     /// look), and its field of view there (None: the camera's own or the setting's).
     pub(crate) view_yaw: f32,
     pub(crate) view_fov: Option<f32>,
-    pub(crate) orbit: f32,
+    /// How far the player set the outside camera (None: the bus's own distance).
+    pub(crate) orbit: Option<f32>,
     /// The cinematic camera, while it films the bus from the outside view.
     pub(crate) cinema: Option<crate::cinematic::Director>,
+}
+
+impl ViewState {
+    /// How far the outside camera is asked to stand from the bus.
+    pub(crate) fn orbit_dist(&self, player: Option<&Player>) -> f32 {
+        self.orbit
+            .unwrap_or_else(|| player.map_or(ORBIT_DEFAULT, |p| p.orbit_default()))
+    }
 }
 
 /// What the player's hands and head do: the keys and buttons held, the cursor, mouse and

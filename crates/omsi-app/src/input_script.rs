@@ -1334,7 +1334,7 @@ impl App {
                 // `look yaw,pitch`: turn the head, as a right-drag does
                 "look" => self.cam.look = xy(),
                 // `orbit <m>`: how far the outside camera stands off, as the mouse wheel sets it
-                "orbit" => self.cam.orbit = xy().0.clamp(ORBIT_MIN, ORBIT_MAX),
+                "orbit" => self.cam.orbit = Some(xy().0.clamp(ORBIT_MIN, ORBIT_MAX)),
                 // `set name=value`: put a script variable somewhere (a switch half way)
                 "set" => {
                     if let (Some((k, v)), Some(p)) = (arg.split_once('='), self.player.as_mut()) {
@@ -1363,7 +1363,7 @@ impl App {
                         self.input.both_drag.is_some(),
                         self.input.mouse_look,
                         self.cam.view_zoom.get(&self.view),
-                        self.cam.orbit
+                        self.cam.orbit_dist(self.player.as_ref())
                     );
                 }
                 "press" => {
