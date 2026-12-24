@@ -255,6 +255,20 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **iPhone and iPad: the bus preview stays closed during a drive**: the launcher behind the game opened
   it again while the map was loading, with a second copy of the bus and its own graphics engine, which
   took memory from the game.
+- **Your bus stays in small mirrors**: a bus whose model asks to be left out early when it is small
+  (a large `[detail_factor]`) lost its whole body in mirrors that take little room on the screen,
+  while its passengers stayed.
+- **Paint and stickers on windows are lit at night** (Enhanced): a livery's paint over the glass was
+  black in the dark beside the lit body.
+- **No dark band under the roof and along the walls inside buses** (Enhanced): where a bus's lining lies
+  a little outside the box its files give, it took the light of the street.
+- **Road dirt no longer covers the wheels**: it was laid out over the turning
+  wheels as over the body and hid the rims and tyres. The rain still wets them.
+- **Clouds no longer move in jerks** (Enhanced): in most winds the whole sky moved in
+  steps of over a metre, a few times a second.
+- **Misted windows clear again**: after an hour with many passengers in a cold cabin, the water on
+  the glass took one to two hours to dry, even with every door open at the terminus. It now takes
+  about 20 minutes, less with the heating on.
 - **Cars no longer cut into your bus as you leave a stop**: a car going round your standing bus on the
   other side of the road stops when you drive off beside it, lets you by and moves back in behind
   you. With your indicator on towards the road, the cars behind you no longer start to go round you
