@@ -393,6 +393,10 @@ fn start_administration(cfg: &ServerCfg, path: &Path) {
         omsi_admin::Audit::new(audit, 1 << 20),
     ));
     omsi_lan::admin::install_hub(hub.clone());
+    if cfg.relay.is_some() && !cfg.tunnel {
+        log::warn!("server: relay is set but tunnel = 0: no public address is opened");
+    }
+    omsi_net::tunnel::use_relay(cfg.relay.clone());
     omsi_net::ws::believe_cf_connecting_ip(cfg.gateway_cf_connecting_ip);
     // the web panel and its API on the gateway (`admin_web`: who may reach them)
     let web = omsi_admin::WebCfg {

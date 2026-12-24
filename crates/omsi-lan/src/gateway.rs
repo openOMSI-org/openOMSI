@@ -253,7 +253,7 @@ impl tunnel_watch::Env for LiveTunnel {
     }
 
     fn start(&mut self, transport: omsi_net::tunnel::Transport) -> Result<(), String> {
-        if omsi_cfg::flags::OMSI_RELAY.live_os().is_some() {
+        if omsi_net::tunnel::relay().is_some() {
             match omsi_net::tunnel::Tunnel::start_relay(self.game, self.port) {
                 Ok(t) => return self.adopt(t),
                 Err(e) => log::warn!("relay: {e}; a Cloudflare tunnel instead"),
