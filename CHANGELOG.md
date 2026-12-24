@@ -241,6 +241,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   now give a tram a red drop with a tram in it. Trains stay off the navigator.
 - **Work out the change yourself**: *Notes: work out the change* switches off the change due in the notes; the ticket asked for and the money paid stay. On by default (#3111).
 - **Wet road noise**: a volume of its own for the hiss of the tyres on a wet road, in *Sound* (#5189).
+- **AI bus drivers can greet you**: with *Gameplay → Traffic → AI bus drivers greet you*, drivers of
+  timetable buses coming the other way raise a hand to you as you meet; not every driver does. Off
+  by default (#1074).
 - **A volume for the passengers' voices**: *Sound → Passengers*, in the game and in the launcher (#4875).
 - **A dead zone per axis**: steering and each pedal of a wheel can have their own dead zone, in the game menu and the launcher (#1344).
 - **Head tracking**: the UDP port opentrack sends to can be changed, when another program needs 4242 (#5174).
