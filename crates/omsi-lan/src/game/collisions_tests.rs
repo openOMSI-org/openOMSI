@@ -15,6 +15,8 @@ struct Side {
     game: LanGame,
     bus: VehicleInstance,
     on: bool,
+    /// Added to the speed told to the others (km/h).
+    boast: f32,
 }
 
 impl Side {
@@ -29,6 +31,7 @@ impl Side {
             game,
             bus,
             on: true,
+            boast: 0.0,
         }
     }
 
@@ -40,7 +43,7 @@ impl Side {
             y: self.bus.position.y,
             z: self.bus.position.z,
             heading: self.bus.heading as f32,
-            speed_kmh: self.bus.physics.speed * 3.6,
+            speed_kmh: self.bus.physics.speed * 3.6 + self.boast,
             ..Default::default()
         }
     }
@@ -256,18 +259,28 @@ fn a_blow_that_cannot_be_is_not_taken() {
         on_command(&mut a.game, Some(&mut a.bus), id, text);
         assert_eq!(a.bus.crashes, 0, "{text}");
     }
-    on_command(
-        &mut a.game,
-        Some(&mut a.bus),
-        id + 7,
-        "bump 0 6 1 0 -1 14 0 1000000",
-    );
-    assert_eq!(a.bus.crashes, 0);
-    on_command(
-        &mut a.game,
-        Some(&mut a.bus),
-        id,
-        "bump 0 6 1 0 -1 14 0 1000000",
-    );
-    assert_eq!(a.bus.crashes, 1);
+    let hit = |a: &mut Side, id: u32, text: &str| {
+        on_command(&mut a.game, Some(&mut a.bus), id, text);
+        a.bus.crashes
+    };
+    let far = "bump 0 6 1 0 -1 40 0 1000000";
+    assert_eq!(hit(&mut a, id, far), 0, "8 m away, both standing");
+    b.boast = 140.0;
+    run(&mut a, &mut b, 2.0);
+    assert_eq!(hit(&mut a, id, far), 0, "it says it is fast and stands");
+    b.boast = 0.0;
+    run(&mut a, &mut b, 10.0);
+    b.bus.heading = 180.0;
+    b.bus.enable_rigid_body();
+    b.bus.set_speed(12.0);
+    while a.copy().position.y > 16.0 {
+        run(&mut a, &mut b, DT * 1.5);
+    }
+    assert_eq!(hit(&mut a, id + 7, far), 0, "nobody we know");
+    assert_eq!(hit(&mut a, id, "bump 0 6 1 0 -1 40 40 1000000"), 1);
+    let most = crash_energy(at_most(12.5), 10_000.0, 10_000.0) * 1.5;
+    assert!(a.bus.last_impact <= most, "{}", a.bus.last_impact);
+    a.bus.update(DT);
+    let thrown = a.bus.physics.speed.abs();
+    assert!(thrown > 2.0 && thrown < 12.0, "{thrown}");
 }

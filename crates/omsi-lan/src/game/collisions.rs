@@ -21,6 +21,8 @@ const APART: f64 = 0.5;
 const SETTLE: f32 = 1.5;
 const STALE: Duration = Duration::from_secs(1);
 const MAX_SPEED: f32 = 40.0;
+/// A speed kept for a blow still on its way wears off by this (m/s²).
+const FADE: f32 = 5.0;
 /// A command may be lost on its way: sent again after these times (s).
 const RESEND: [f32; 2] = [0.15, 0.3];
 
@@ -31,6 +33,10 @@ struct Pair {
     thrown: bool,
     /// Still near and willing this frame.
     near: bool,
+    /// How fast (m/s) our bus went lately, the other by its own word, and as it moved here.
+    own: f32,
+    told: f32,
+    seen: f32,
 }
 
 #[derive(Default)]
@@ -106,7 +112,31 @@ fn velocity_of(rv: &RemoteVehicle) -> DVec2 {
     DVec2::new(h.sin(), h.cos()) * (rv.last.speed_kmh as f64 / 3.6)
 }
 
+/// How fast (m/s) the other bus really moved by its last places.
+fn moved(peer: &omsi_net::Peer) -> f32 {
+    let (Some((t0, a)), Some((t1, b))) = (peer.history.front(), peer.history.back()) else {
+        return 0.0;
+    };
+    let way = DVec3::new(b.x - a.x, b.y - a.y, b.z - a.z).length();
+    (way / (*t1 - *t0).as_secs_f64().max(0.001)) as f32
+}
+
+/// The most another game may say of a speed we saw as `v`: it was a little later there.
+fn at_most(v: f32) -> f32 {
+    v * 1.2 + 0.5
+}
+
 impl Pair {
+    fn watch(&mut self, own: f32, told: f32, moved: f32, dt: f32) {
+        for (kept, now) in [
+            (&mut self.own, own),
+            (&mut self.told, told),
+            (&mut self.seen, told.min(moved)),
+        ] {
+            *kept = now.max(*kept - FADE * dt);
+        }
+    }
+
     fn step(&mut self, gap: f64, closing: f64, dt: f32) {
         if gap > APART {
             self.solid = true;
@@ -218,6 +248,12 @@ pub(super) fn step(
         let bodies = bodies_of(&rv.vehicle);
         let pair = c.pairs.entry(id).or_default();
         pair.near = true;
+        pair.watch(
+            p.physics.speed.abs(),
+            velocity.length() as f32,
+            moved(peer),
+            dt,
+        );
         pair.step(
             gap(&mine[..1], &bodies),
             velocity.length() + p.physics.speed.abs() as f64,
@@ -319,14 +355,20 @@ pub fn on_command(
     ) else {
         return true;
     };
-    let Some(bump) = Bump::parse(args, p).filter(|_| pair.solid || pair.settled > 0.0) else {
+    let Some(mut bump) = Bump::parse(args, p).filter(|_| pair.solid || pair.settled > 0.0) else {
         return true;
     };
+    bump.speed = bump.speed.min(at_most(pair.own + pair.told));
+    let own = at_most(pair.own);
+    bump.before = bump.before.clamp(-own, own);
     let mass = rv.vehicle.physics.mass_kg;
     let most = crash_energy(bump.speed, p.physics.mass_kg, mass);
     let energy = bump.energy.min(most);
-    let reach = 2.0 + bump.speed as f64 * 0.5;
-    if energy < 1000.0 || gap(&bodies_of(p), &bodies_of(&rv.vehicle)) > reach {
+    let reach = 2.0 + bump.speed.min(at_most(pair.own + pair.seen)) as f64 * 0.5;
+    if bump.speed < CRASH_SPEED
+        || energy < 1000.0
+        || gap(&bodies_of(p), &bodies_of(&rv.vehicle)) > reach
+    {
         return true;
     }
     if !std::mem::replace(&mut pair.thrown, true) {
