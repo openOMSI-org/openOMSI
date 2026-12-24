@@ -3,7 +3,7 @@
 use super::*;
 
 mod environment;
-use environment::{option_set_environment, set_connection_percent};
+use environment::{option_set_environment, set_announce_approach, set_connection_percent};
 mod passengers;
 use passengers::toggle_set_passengers;
 mod tag_preset;
@@ -221,14 +221,7 @@ pub(super) fn option_set(
                 app.settings.passenger_weight_kg.to_string(),
             ))
         }
-        "announce_approach_m" => {
-            // (#4033: how far before the stop the approach announcement plays)
-            app.settings.announce_approach_m = v.clamp(0.0, 1000.0);
-            Some((
-                "announce_approach_m",
-                app.settings.announce_approach_m.to_string(),
-            ))
-        }
+        "announce_approach_m" => set_announce_approach(app, v),
         "live_prediction_max_speed_kmh" => super::live_prediction::set_max_speed(app, v),
         "volume" => {
             app.settings.volume = v;
