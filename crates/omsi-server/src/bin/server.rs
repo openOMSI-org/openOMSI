@@ -122,8 +122,12 @@ fn main() -> Result<()> {
         &|root, map| omsi_map::airports::nearest_airport(&root.to_string_lossy(), map),
     )?;
     if simulation {
-        runtime::simulated_roam(&root, &plan, max_ticks)
+        runtime::simulated_roam(&root, &plan, max_ticks)?;
     } else {
-        runtime::free_roam(&root, &plan, max_ticks)
+        runtime::free_roam(&root, &plan, max_ticks)?;
     }
+    if omsi_server::console::new_start_requested() {
+        std::process::exit(omsi_server::RESTART_EXIT);
+    }
+    Ok(())
 }

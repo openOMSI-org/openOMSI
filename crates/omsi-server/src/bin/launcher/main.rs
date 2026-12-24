@@ -20,7 +20,6 @@
 //! In the terminal mode `OMSI_ROOT` and `OPENOMSI_SERVER_CFG` stand for `--root` and
 //! `--config`.
 
-mod cfg_edit;
 mod server_api;
 mod settings;
 mod setup;

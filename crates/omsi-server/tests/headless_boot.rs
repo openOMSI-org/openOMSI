@@ -142,7 +142,10 @@ fn native_server_boots_a_cpu_map_and_stops_after_bounded_ticks() {
         String::from_utf8_lossy(&simulated.stderr)
     );
     let diagnostic = String::from_utf8_lossy(&simulated.stderr);
-    assert!(diagnostic.contains("CPU SIMULATION"), "{diagnostic}");
+    assert!(
+        diagnostic.contains("the server's own world is on: up to 4 AI cars"),
+        "{diagnostic}"
+    );
     assert!(
         diagnostic.contains("server console: /reload: no changes"),
         "local /reload was not executed through the active simulation: {diagnostic}"

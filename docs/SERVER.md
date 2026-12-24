@@ -286,7 +286,7 @@ Old keys `voice_server_uid`, `voice_channel` and `voice_channel_password` are ig
 | `log_keep` | `5` | Earlier `server.log` files kept (`server.1.log` is the newest). `0` keeps none. |
 | `log_max_mb` | `20` | A new `server.log` is begun past this size. `0`: no limit. |
 
-`log_keep` and `log_max_mb` are applied by `run-server` and `start.sh`. See [What the server keeps](#what-the-server-keeps).
+`log_keep` and `log_max_mb` are applied by `run-server`, `start.sh` and the [server's launcher](DEDICATED-SERVER.md#stopping-and-the-log). See [What the server keeps](#what-the-server-keeps).
 
 ## Uploads
 

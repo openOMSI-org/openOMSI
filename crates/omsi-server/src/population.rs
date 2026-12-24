@@ -17,6 +17,12 @@ const SPAWN_RADIUS: f64 = 390.0;
 const MIN_PLAYER_DISTANCE: f64 = 100.0;
 const MIN_CAR_GAP: f64 = 24.0;
 
+/// How many random cars are to drive about now: `most` (`traffic`) at the map's normal
+/// density, fewer when the map has fewer (at night) or `ai_unsched_factor` asks for less.
+pub fn wanted_cars(most: usize, density: f32) -> usize {
+    ((most as f32 * density.max(0.0)).round() as usize).min(most)
+}
+
 /// Scheduled line buses have a separate budget; they must not consume random
 /// AI slots or make cars disappear when a timetable starts a new departure.
 pub fn random_slots(target: usize, active_unscheduled: usize) -> usize {
@@ -212,6 +218,15 @@ mod tests {
     use omsi_sim::ai_traffic::setup::RandomTypes;
     use omsi_sim::traffic::Network;
     use omsi_sim::world_data::WorldData;
+
+    #[test]
+    fn the_night_and_the_traffic_share_thin_the_cars_out_and_never_pass_the_most() {
+        assert_eq!(wanted_cars(30, 1.0), 30);
+        assert_eq!(wanted_cars(30, 0.2), 6);
+        assert_eq!(wanted_cars(30, 3.0), 30);
+        assert_eq!(wanted_cars(30, -1.0), 0);
+        assert_eq!(wanted_cars(0, 1.0), 0);
+    }
 
     #[test]
     fn cpu_ai_ground_never_uses_terrain_inside_an_explicit_tunnel_cutout() {

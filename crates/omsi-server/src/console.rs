@@ -4,7 +4,9 @@
 //! drains a bounded queue and executes commands on its own tick, through the
 //! existing administrative command path. No extra web endpoint is opened.
 
+use crate::settings::{self, Applies};
 use std::io::{self, BufRead};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock, mpsc};
 
@@ -16,6 +18,94 @@ static INPUT: OnceLock<Mutex<mpsc::Receiver<String>>> = OnceLock::new();
 static STOP: AtomicBool = AtomicBool::new(false);
 static RELOAD: AtomicBool = AtomicBool::new(false);
 static RESTART: AtomicBool = AtomicBool::new(false);
+static NEW_START: AtomicBool = AtomicBool::new(false);
+static CONFIG: OnceLock<PathBuf> = OnceLock::new();
+
+/// The console's commands by what they are for: the command and what it does.
+const HELP: &[(&str, &[(&str, &str)])] = &[
+    (
+        "server",
+        &[
+            ("status", "players connected and how the server keeps up"),
+            ("restart", "build the world again; the players stay"),
+            ("restart server", "start the whole server again"),
+            ("stop", "end the server"),
+            (
+                "update",
+                "look for a new version (update download, update status)",
+            ),
+        ],
+    ),
+    (
+        "settings",
+        &[
+            (
+                "settings [word]",
+                "every setting and its value, or those about a word",
+            ),
+            ("get <setting>", "one setting, explained"),
+            (
+                "set <setting> <value>",
+                "change a setting and save it in server.cfg",
+            ),
+            ("reload", "apply what you changed in server.cfg yourself"),
+        ],
+    ),
+    (
+        "players",
+        &[
+            ("list", "who is here, with their numbers"),
+            ("say <text>", "a message to everybody"),
+            ("tell <number> <text>", "a message to one player"),
+            ("kick <number> [reason]", "send a player away"),
+            ("ban <number> [reason]", "send a player away for good"),
+            (
+                "hwban <number> session|all [12h|3d] [reason]",
+                "ban the machine, here or in all your servers",
+            ),
+            ("unban <ban number>", "let a banned player in again"),
+            (
+                "vmute <number>",
+                "silence a player's voice chat (vunmute allows it again)",
+            ),
+            ("unstick <number>", "put a player's bus back on its wheels"),
+            (
+                "service repair|refuel|wash <number>|all",
+                "look after the buses",
+            ),
+        ],
+    ),
+    (
+        "world",
+        &[
+            (
+                "clock <seconds>",
+                "the time of day, in seconds since midnight (28800 is 08:00)",
+            ),
+            ("time <seconds>", "move the clock on, or back with a minus"),
+            ("speed <1-30>", "how fast the clock runs"),
+            (
+                "weather next",
+                "the next weather (weather cycle: by itself; weather set <file>)",
+            ),
+            (
+                "traffic <cars>",
+                "how many AI cars (traffic clear takes them away)",
+            ),
+            ("passengers <0-3>", "how many passengers, 1 as the map says"),
+        ],
+    ),
+    (
+        "timings",
+        &[
+            ("tps", "simulation steps a second"),
+            (
+                "timings on|off|report|reset",
+                "where the server's time goes",
+            ),
+        ],
+    ),
+];
 
 /// Start reading lines in a separate thread. In non-interactive containers with
 /// closed stdin this thread simply exits; the host continues to serve players.
@@ -86,6 +176,7 @@ enum Builtin {
     Stop,
     Reload,
     Restart,
+    NewStart,
     UpdateCheck,
     UpdateDownload,
     UpdateStatus,
@@ -104,6 +195,7 @@ fn builtin(command: &str) -> Option<Builtin> {
         "stop" => Some(Builtin::Stop),
         "reload" => Some(Builtin::Reload),
         "restart" => Some(Builtin::Restart),
+        "restart server" => Some(Builtin::NewStart),
         "update" | "update check" => Some(Builtin::UpdateCheck),
         "update download" => Some(Builtin::UpdateDownload),
         "update status" => Some(Builtin::UpdateStatus),
@@ -127,24 +219,17 @@ pub fn run_builtin(
     metrics: &omsi_admin::metrics::TickMeter,
     profiler: &mut omsi_admin::profiler::Profiler,
 ) -> bool {
+    if let Some(word) = command.strip_prefix("help ") {
+        say(&help(word.trim()));
+        return true;
+    }
+    if let Some(answer) = settings_command(command) {
+        say(&answer);
+        return true;
+    }
     match builtin(command) {
         Some(Builtin::Help) => {
-            log::info!(
-                "server console commands: help, list, status, tps, reload, restart, update, stop"
-            );
-            log::info!("timings on|off|report|reset (also: spark start|stop|report|reset)");
-            log::info!(
-                "update [check|status|download]: official headless ZIP, SHA-256 verified; install only after stopping the process"
-            );
-            log::info!(
-                "administration: say <message>, kick <id> [reason], ban <id> [reason], unban <ban-id>, hwban <id> <session|all> [duration] [reason]"
-            );
-            log::info!(
-                "world: clock <seconds>, time <offset-seconds>, speed <factor>, weather next|set <file>, traffic <count|clear>, passengers <density>"
-            );
-            log::info!(
-                "players: tell <id> <message>, vmute <id>, vunmute <id>, unstick <id>, service <repair|refuel|wash> <id|all>"
-            );
+            say(&help(""));
         }
         Some(Builtin::List) => {
             let players: Vec<_> = lan
@@ -235,6 +320,17 @@ pub fn run_builtin(
                 "server console: in-session simulation restart requested (LAN identity retained)"
             );
         }
+        Some(Builtin::NewStart) => {
+            if std::env::var_os(crate::SUPERVISED).is_some() {
+                NEW_START.store(true, Ordering::SeqCst);
+                STOP.store(true, Ordering::SeqCst);
+                log::info!("server console: the server starts again; the players have to rejoin");
+            } else {
+                log::warn!(
+                    "server console: only openomsi-server-launcher starts the server again: `stop` it and start it yourself"
+                );
+            }
+        }
         Some(Builtin::UpdateCheck) => crate::updates::start(false),
         Some(Builtin::UpdateDownload) => crate::updates::start(true),
         Some(Builtin::UpdateStatus) => crate::updates::report(),
@@ -247,6 +343,168 @@ pub fn run_builtin(
     true
 }
 
+fn say(lines: &[String]) {
+    for line in lines {
+        log::info!("{line}");
+    }
+}
+
+/// The commands, or those that hold `word`.
+fn help(word: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for (group, commands) in HELP {
+        let whole = word.is_empty() || group.eq_ignore_ascii_case(word);
+        let list: Vec<_> = commands
+            .iter()
+            .filter(|(c, what)| whole || c.contains(word) || what.contains(word))
+            .collect();
+        if !list.is_empty() {
+            out.push(format!("{}:", group.to_uppercase()));
+        }
+        out.extend(list.iter().map(|(c, what)| format!("  {c}  -  {what}")));
+    }
+    if out.is_empty() {
+        out.push(format!(
+            "nothing about {:?}: `help` lists every command",
+            omsi_admin::clean(word, 40)
+        ));
+    } else if word.is_empty() {
+        out.push("`help <word>` shows only the commands about it. Players go by the number `list` gives.".into());
+    }
+    out
+}
+
+/// The `server.cfg` this server runs with, which `set` changes.
+pub fn use_config(path: &Path) {
+    let _ = CONFIG.set(path.to_path_buf());
+}
+
+/// `settings`, `get` and `set`, answered; None: another command.
+fn settings_command(command: &str) -> Option<Vec<String>> {
+    let (verb, rest) = command.split_once(' ').unwrap_or((command, ""));
+    if !matches!(verb, "settings" | "get" | "set") {
+        return None;
+    }
+    let Some(path) = CONFIG.get() else {
+        return Some(vec!["the settings are not ready yet".into()]);
+    };
+    Some(match std::fs::read_to_string(path) {
+        Err(e) => vec![format!("{} cannot be read: {e}", path.display())],
+        Ok(text) if verb == "set" => match set(path, &text, rest.trim()) {
+            Ok((answer, applies)) => {
+                if applies == Some(Applies::Live) {
+                    RELOAD.store(true, Ordering::SeqCst);
+                }
+                vec![answer]
+            }
+            Err(e) => vec![e],
+        },
+        Ok(text) if verb == "get" => get(&text, rest.trim()),
+        Ok(text) => list(&text, rest.trim()),
+    })
+}
+
+/// A setting's value as the console shows it: a password never.
+fn shown(s: &settings::Setting, text: &str) -> String {
+    let v = s.value_in(text);
+    match (s.is_password(), v.is_empty()) {
+        (_, true) => "(empty)".into(),
+        (true, false) => "(set)".into(),
+        (false, false) => match (s.kind.as_str(), v.as_str()) {
+            ("flag", "1") => "on".into(),
+            ("flag", "0") => "off".into(),
+            _ => v,
+        },
+    }
+}
+
+fn list(text: &str, word: &str) -> Vec<String> {
+    let mut out: Vec<String> = settings::matching(word)
+        .iter()
+        .map(|s| format!("  {} = {}  -  {}", s.key, shown(s, text), s.label))
+        .collect();
+    if out.is_empty() {
+        out.push(format!(
+            "no setting about {:?}: `settings` lists them all",
+            omsi_admin::clean(word, 40)
+        ));
+    } else {
+        out.push("`get <setting>` explains one, `set <setting> <value>` changes it".into());
+    }
+    out
+}
+
+fn unknown(key: &str) -> String {
+    if settings::UNUSED.contains(&key) {
+        return format!("{key} does nothing on this server");
+    }
+    let key = omsi_admin::clean(key, 40);
+    let near: Vec<&str> = settings::matching(&key)
+        .iter()
+        .map(|s| s.key.as_str())
+        .take(5)
+        .collect();
+    if near.is_empty() || key.is_empty() {
+        format!("there is no setting {key:?}: `settings` lists them all")
+    } else {
+        format!("there is no setting {key:?}. Perhaps: {}", near.join(", "))
+    }
+}
+
+fn get(text: &str, key: &str) -> Vec<String> {
+    let Some(s) = settings::find(key) else {
+        return vec![unknown(key)];
+    };
+    let new = settings::default_of(&s.key);
+    vec![
+        format!("{} = {}  -  {}", s.key, shown(s, text), s.label),
+        format!("  {}", s.help),
+        format!(
+            "  {}; a new server has {}",
+            match s.applies {
+                Applies::Live => "a change applies at once",
+                Applies::World => "a change applies after `restart` (the players stay)",
+                Applies::Restart => "a change applies after `restart server`",
+            },
+            if new.is_empty() {
+                "it empty".into()
+            } else {
+                new
+            }
+        ),
+    ]
+}
+
+/// `set <key> <value>`: the file changed, and what is left to do for it to apply.
+fn set(path: &Path, text: &str, rest: &str) -> Result<(String, Option<Applies>), String> {
+    let (key, value) = rest.split_once(' ').unwrap_or((rest, ""));
+    let s = settings::find(key).ok_or_else(|| unknown(key))?;
+    if value.trim().is_empty() && !s.empty {
+        return Err(format!("say the value too: set {} <value>", s.key));
+    }
+    let value = match value.trim() {
+        "\"\"" => "",
+        v => v,
+    };
+    let value = s.check(value).map_err(|e| format!("{}: {e}", s.key))?;
+    let next = crate::cfg_edit::set(text, &s.key, &value);
+    settings::check_together(&next)?;
+    if settings::changed(text, &next).is_empty() {
+        return Ok((format!("{} already is {}", s.key, shown(s, &next)), None));
+    }
+    crate::cfg_edit::write(path, &next)
+        .map_err(|e| format!("{} cannot be written: {e}", path.display()))?;
+    let then = match s.applies {
+        Applies::Live => "saved, and applied now",
+        Applies::World => "saved; `restart` applies it (the players stay)",
+        Applies::Restart => "saved; `restart server` applies it",
+    };
+    Ok((
+        format!("{} = {}: {then}", s.key, shown(s, &next)),
+        Some(s.applies),
+    ))
+}
+
 /// One-shot local-console request. The simulation thread alone validates
 /// and applies the config; no input thread mutates host/network state.
 pub fn take_reload_requested() -> bool {
@@ -257,6 +515,11 @@ pub fn take_reload_requested() -> bool {
 /// session key/code and WebSocket gateway. Consumed only by the tick thread.
 pub fn take_restart_requested() -> bool {
     RESTART.swap(false, Ordering::SeqCst)
+}
+
+/// Whether the stop asked for is to be followed by a new start (`restart server`).
+pub fn new_start_requested() -> bool {
+    NEW_START.load(Ordering::SeqCst)
 }
 
 pub fn stop_requested() -> bool {
@@ -281,6 +544,7 @@ mod tests {
         assert_eq!(builtin("update download"), Some(Builtin::UpdateDownload));
         assert_eq!(builtin("update status"), Some(Builtin::UpdateStatus));
         assert_eq!(builtin("update apply"), None);
+        assert_eq!(builtin("restart server"), Some(Builtin::NewStart));
         assert_eq!(builtin("restart now"), None);
         assert_eq!(normalize(" /reload "), Some("reload"));
         assert_eq!(builtin("reload now"), None);
@@ -289,5 +553,80 @@ mod tests {
         assert_eq!(builtin("timings on"), Some(Builtin::TimingStart));
         assert_eq!(builtin("spark stop"), Some(Builtin::TimingStop));
         assert_eq!(builtin("admin password"), None);
+    }
+
+    #[test]
+    fn help_is_found_by_a_word_and_names_real_commands() {
+        let all = help("");
+        assert!(all.iter().any(|l| l.contains("set <setting> <value>")));
+        let some = help("ban").join("\n");
+        assert!(
+            some.contains("unban") && !some.contains("weather"),
+            "{some}"
+        );
+        assert!(help("players").len() > 5);
+        assert_eq!(help("xyzzy").len(), 1);
+        // (each command of the help is one the server takes, with an example of its arguments)
+        for (_, commands) in HELP {
+            for (c, _) in *commands {
+                let line = c
+                    .replace("<number>|all", "3")
+                    .replace("<number>", "3")
+                    .replace("<ban number>", "a1b2")
+                    .replace("<seconds>", "60")
+                    .replace("<1-30>", "2")
+                    .replace("<0-3>", "1")
+                    .replace("<cars>", "10")
+                    .replace("<text>", "hello")
+                    .replace("session|all", "session")
+                    .replace("repair|refuel|wash", "repair")
+                    .replace("on|off|report|reset", "on");
+                let line = line.split(" [").next().unwrap_or_default();
+                let known = builtin(line).is_some()
+                    || matches!(line.split(' ').next(), Some("settings" | "get" | "set"))
+                    || omsi_lan::admin::Action::parse(line).is_some();
+                assert!(known, "{c}: {line}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_setting_is_shown_explained_and_changed_from_the_console() {
+        let path = std::env::temp_dir().join(format!("omsi-set-{}.cfg", std::process::id()));
+        let text = "# mine\ntraffic = 30\nadmin_password = a long secret\n";
+        std::fs::write(&path, text).unwrap();
+        let (said, applies) = set(&path, text, "traffic 12").unwrap();
+        assert_eq!(said, "traffic = 12: saved, and applied now");
+        assert_eq!(applies, Some(Applies::Live));
+        let now = std::fs::read_to_string(&path).unwrap();
+        assert!(now.starts_with("# mine\ntraffic = 12\n"), "{now}");
+        // (said again it changes nothing, and a wrong value is explained)
+        assert_eq!(set(&path, &now, "traffic 12").unwrap().1, None);
+        let wrong = set(&path, &now, "max_players many").unwrap_err();
+        assert_eq!(wrong, "max_players: a whole number from 1 to 64");
+        assert!(
+            set(&path, &now, "name")
+                .unwrap_err()
+                .contains("say the value")
+        );
+        assert!(
+            set(&path, &now, "player 3")
+                .unwrap_err()
+                .contains("max_players")
+        );
+        assert!(
+            set(&path, &now, "radius 3")
+                .unwrap_err()
+                .contains("nothing")
+        );
+        // (a password is never said back)
+        let (said, _) = set(&path, &now, "admin_password another secret").unwrap();
+        assert!(said.starts_with("admin_password = (set)"), "{said}");
+        let all = [list(&now, ""), get(&now, "admin_password")]
+            .concat()
+            .join("\n");
+        assert!(!all.contains("a long secret"));
+        assert!(all.contains("traffic = 12"));
+        std::fs::remove_file(path).unwrap();
     }
 }

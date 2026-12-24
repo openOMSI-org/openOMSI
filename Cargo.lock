@@ -4290,6 +4290,7 @@ dependencies = [
  "omsi-scenery",
  "omsi-sim",
  "omsi-vehicle",
+ "omsi-weather",
  "omsi-world",
  "serde_json",
  "sha2",

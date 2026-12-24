@@ -67,6 +67,12 @@ pub fn prepare(
         }
     });
     let mut weather = cfg.weather.clone();
+    if omsi_weather::weather_cycle::is_cycle(weather.as_deref()) {
+        let month = omsi_sim::SimClock::starting(cfg.date.as_deref(), None, &cfg.time)
+            .day_month()
+            .1;
+        weather = crate::weather::first_of_cycle(month);
+    }
     if let Some(icao) = station.as_ref() {
         match crate::metar::try_metar(icao).and_then(|w| crate::metar::report_wire(&w)) {
             Some(wire) => weather = Some(wire),

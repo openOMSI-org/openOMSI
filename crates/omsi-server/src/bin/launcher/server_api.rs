@@ -164,10 +164,10 @@ fn unchunk(mut rest: &str) -> String {
 /// Where the server is reached, from `server.cfg`'s text.
 pub fn reach_of(cfg: &str) -> Reach {
     Reach {
-        web_port: crate::cfg_edit::get(cfg, "web_port")
+        web_port: omsi_server::cfg_edit::get(cfg, "web_port")
             .and_then(|v| v.parse().ok())
             .unwrap_or(27025),
-        password: crate::cfg_edit::get(cfg, "admin_password").unwrap_or_default(),
+        password: omsi_server::cfg_edit::get(cfg, "admin_password").unwrap_or_default(),
     }
 }
 

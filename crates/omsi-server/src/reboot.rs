@@ -18,28 +18,33 @@ use crate::timetable::{CpuTimetable, scheduled_budget};
 /// sharing, admin settings and ports are deliberately immutable.
 const REBUILDABLE: &[&str] = &["timetable", "passengers", "ai_max_humans"];
 
-pub fn read_config(path: &Path, active: &ServerCfg, simulated: bool) -> Result<ServerCfg> {
+/// The settings the rebuilt world runs with: the file's hot and rebuildable ones, and the
+/// running server's for all the others, whose keys come with it (they wait for a new start).
+pub fn read_config(
+    path: &Path,
+    active: &ServerCfg,
+    simulated: bool,
+) -> Result<(ServerCfg, Vec<&'static str>)> {
     ensure!(path.is_file(), "configuration file is missing");
     let text =
         std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
     crate::reload::check_hot_values(&text)?;
     let next = ServerCfg::load(path, crate::population::MAX_EXPERIMENTAL_TRAFFIC)?;
     crate::mod_policy::verify_explicit_opt_in(&next, path)?;
-    if simulated {
-        crate::runtime::allow_simulated_roam(&next)?;
-    } else {
-        crate::runtime::allow_free_roam(&next)?;
-    }
-    let blocked: Vec<_> = crate::reload::restart_required(active, &next)
+    let waiting: Vec<_> = crate::reload::restart_required(active, &next)
         .into_iter()
         .filter(|field| !REBUILDABLE.contains(field))
         .collect();
-    ensure!(
-        blocked.is_empty(),
-        "full process restart required for {} (LAN code and tunnel unchanged)",
-        blocked.join(", ")
-    );
-    Ok(next)
+    let mut merged = crate::reload::with_hot(active, &next);
+    merged.timetable = next.timetable;
+    merged.passengers = next.passengers;
+    merged.ai_limits.max_humans = next.ai_limits.max_humans;
+    if simulated {
+        crate::runtime::allow_simulated_roam(&merged)?;
+    } else {
+        crate::runtime::allow_free_roam(&merged)?;
+    }
+    Ok((merged, waiting))
 }
 
 pub struct Prepared {
@@ -173,7 +178,7 @@ mod tests {
     }
 
     #[test]
-    fn restart_accepts_human_budget_and_timetable_but_not_socket_or_map_change() {
+    fn restart_takes_the_human_budget_and_timetable_and_keeps_the_socket_and_the_map() {
         let n = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
@@ -185,15 +190,18 @@ mod tests {
         let current = ServerCfg::load(&path, 320).unwrap();
         let next = format!("{original}\npassengers = 0\ntimetable = 0\nai_max_humans = 2000\n");
         std::fs::write(&path, &next).unwrap();
-        let accepted = read_config(&path, &current, true).unwrap();
+        let (accepted, waiting) = read_config(&path, &current, true).unwrap();
+        assert!(waiting.is_empty(), "{waiting:?}");
         assert!(!accepted.passengers);
         assert!(!accepted.timetable);
         assert_eq!(accepted.ai_limits.max_humans, Some(2000));
         let changed = format!("{next}\nport = 27016\n");
         std::fs::write(&path, &changed).unwrap();
-        assert!(read_config(&path, &current, true).is_err());
+        let (kept, waiting) = read_config(&path, &current, true).unwrap();
+        assert_eq!((kept.port, waiting), (current.port, vec!["port"]));
         std::fs::write(&path, format!("{next}\nmap = Maps/Other/global.cfg\n")).unwrap();
-        assert!(read_config(&path, &current, true).is_err());
+        let (kept, waiting) = read_config(&path, &current, true).unwrap();
+        assert_eq!((&kept.map, waiting), (&current.map, vec!["map"]));
         std::fs::remove_file(path).unwrap();
     }
 }

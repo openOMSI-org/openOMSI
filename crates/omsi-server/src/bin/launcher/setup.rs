@@ -4,9 +4,9 @@
 //! and no complete setup (or with `--setup`); `--cli` and Docker never ask: their setup
 //! comes from the command line, the environment and the files.
 
-use crate::cfg_edit;
 use crate::settings::Settings;
 use anyhow::{Context, Result, bail};
+use omsi_server::{cfg_edit, settings};
 use std::io::{BufRead, IsTerminal, Write};
 use std::path::PathBuf;
 
@@ -87,19 +87,18 @@ pub fn run(mut s: Settings) -> Result<Settings> {
     text = cfg_edit::set(&text, "map", &map);
     let name = ask("Server name", &value(&text, "name"))?;
     text = cfg_edit::set(&text, "name", &name);
-    for (key, question, max) in [
-        ("port", "UDP port for the players", 65535),
-        ("web_port", "Port of the server's status page", 65535),
-        ("max_players", "Players at most", 4096),
-    ] {
+    for key in ["port", "web_port", "max_players"] {
+        let Some(setting) = settings::find(key) else {
+            continue;
+        };
+        println!("  {}", setting.help);
         let n = loop {
-            let answer = ask(question, &value(&text, key))?;
-            match answer.parse::<u32>() {
-                Ok(n) if (1..=max).contains(&n) => break n,
-                _ => println!("  a number from 1 to {max}"),
+            match setting.check(&ask(&setting.label, &setting.value_in(&text))?) {
+                Ok(n) => break n,
+                Err(why) => println!("  {why}"),
             }
         };
-        text = cfg_edit::set(&text, key, &n.to_string());
+        text = cfg_edit::set(&text, key, &n);
     }
     let set = !value(&text, "admin_password").is_empty();
     loop {
@@ -114,7 +113,7 @@ pub fn run(mut s: Settings) -> Result<Settings> {
         }
         println!("  at least 12 characters: the panel and the players' admin commands use it");
     }
-    write_cfg(&s.config, &text).with_context(|| format!("writing {}", s.config.display()))?;
+    cfg_edit::write(&s.config, &text).with_context(|| format!("writing {}", s.config.display()))?;
     s.save()
         .with_context(|| format!("writing {}", s.file.display()))?;
     println!();
@@ -126,13 +125,6 @@ pub fn run(mut s: Settings) -> Result<Settings> {
 fn map_name(map: &str) -> &str {
     map.trim_start_matches("maps/")
         .trim_end_matches("/global.cfg")
-}
-
-fn write_cfg(path: &std::path::Path, text: &str) -> std::io::Result<()> {
-    if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
-        std::fs::create_dir_all(dir)?;
-    }
-    std::fs::write(path, text)
 }
 
 #[cfg(test)]

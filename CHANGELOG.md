@@ -55,6 +55,15 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   another version of it with the same textures and sounds - and from what an earlier session
   fetched. They no longer count towards the 2 GB a bus may take, and your files are read through
   once instead of again in every game.
+- **A server panel for everybody**: the dedicated server's panel says step by step what is missing
+  before the first start, shows the join code to hand out, and has every key of `server.cfg` by
+  topic with what it does, a search, and a warning beside a value that cannot be. What can change
+  while players drive does so on saving; for the rest it says what waits for a restart. In English
+  and Portuguese, usable by keyboard and screen reader, and on a phone's screen.
+- **The server's console explains itself**: `help` by topic, `settings`, `get` and `set` to read and
+  change `server.cfg` from there, and `restart server`. The launcher now asks the server to stop
+  instead of cutting it off, keeps older logs (`log_keep`, `log_max_mb`), and the AI traffic thins
+  out at night as the map says (`ai_unsched_factor` works).
 - **A dedicated server can use openOMSI's relay**: `relay = 1` in `server.cfg` (or the
   `host:port` of one's own) puts its public address there instead of on a quick tunnel, which it
   falls back to. Off unless asked for, and games hosted by a player are as before.
@@ -322,6 +331,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **A dedicated server's `weather = cycle` changes the weather**: one that suits the month follows
+  another every 25 to 60 minutes of the day, the same for everybody; the weather stayed as it was.
+  The status, the admins' menu and the public list name the weather an admin chose, no longer the
+  one the server started with.
+- **Frost and snow on the panes**: the frost glowed white in the dark (#4965); it is now as dark as
+  the night around it, and the defroster clears the snow too, in Vanilla and Enhanced.
 - **Multiplayer: all of another player's passengers are seen**: past about twenty getting in at
   once the host threw away what they look like, and they stayed invisible to everybody else; so
   did anybody whose description was lost on the way.

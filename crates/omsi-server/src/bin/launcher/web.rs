@@ -5,18 +5,23 @@
 //! Every call to its API carries the token the page was given, so another site open in the
 //! same browser cannot start, stop or reconfigure the server.
 
-use crate::cfg_edit;
 use crate::server_api::{self, ServerApi};
 use crate::settings::Settings;
 use crate::supervisor::Supervisor;
+use omsi_server::cfg_edit;
+use omsi_server::settings::{self, Applies};
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::Path;
 
 const PAGE: &str = include_str!("ui.html");
-/// A request body larger than this is refused (the page sends a few keys).
-const MAX_BODY: usize = 64 << 10;
+const STYLE: &str = include_str!("ui.css");
+const SCRIPT: &str = include_str!("ui.js");
+/// A request body larger than this is refused (the server's icon is the largest one).
+const MAX_BODY: usize = 256 << 10;
+/// The picture players see beside the server's name (`ServerCfg::load`).
+const ICON: &str = "server-icon.png";
 
 pub struct Web {
     pub sup: Supervisor,
@@ -77,13 +82,31 @@ impl Web {
                 page.as_bytes(),
             );
         }
+        // (nothing of this server's: any page may read them)
+        if let ("GET", Some((kind, text))) = (
+            method,
+            match path {
+                "/ui.css" => Some(("text/css; charset=utf-8", STYLE)),
+                "/ui.js" => Some(("text/javascript; charset=utf-8", SCRIPT)),
+                _ => None,
+            },
+        ) {
+            return respond(&mut stream, 200, kind, text.as_bytes());
+        }
         if !path.starts_with("/api/") {
             return respond(&mut stream, 404, "text/plain", b"not found");
         }
         if token != self.token {
             return respond(&mut stream, 403, "text/plain", b"bad token");
         }
-        let body: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+        if (method, path) == ("GET", "/api/icon") {
+            return match std::fs::read(self.icon_file()) {
+                Ok(b) => respond(&mut stream, 200, "image/png", &b),
+                Err(_) => respond(&mut stream, 404, "text/plain", b"no icon"),
+            };
+        }
+        let bytes = body;
+        let body: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
         let out = match (method, path) {
             ("GET", "/api/state") => Ok(self.state()),
             ("POST", "/api/start") => self.start(),
@@ -97,6 +120,13 @@ impl Web {
             }
             ("POST", "/api/settings") => self.save_settings(&body),
             ("POST", "/api/server-cfg") => self.save_server_cfg(&body),
+            ("GET", "/api/catalog") => Ok(catalog()),
+            ("GET", "/api/vehicles") => Ok(json!({ "vehicles": vehicles(&self.settings().root) })),
+            ("POST", "/api/find-root") => omsi_cfg::install_search::find_original_install(&[])
+                .map(|p| json!({ "root": p.display().to_string() }))
+                .ok_or_else(|| "OMSI 2 was not found on this computer".to_string()),
+            ("POST", "/api/icon") => self.save_icon(&bytes),
+            ("POST", "/api/command") => self.command(body["line"].as_str().unwrap_or_default()),
             ("GET", "/api/live") => Ok(self.live()),
             ("GET", "/api/weathers") => Ok(json!({
                 "weathers": server_api::weathers(&self.settings().root)
@@ -125,18 +155,27 @@ impl Web {
 
     fn state(&self) -> Value {
         let s = self.settings();
-        let text = std::fs::read_to_string(&s.config).unwrap_or_default();
+        let text = self.cfg_text();
         let mut cfg = serde_json::Map::new();
-        for key in cfg_edit::KEYS {
-            let v = cfg_edit::get(&text, key);
-            if *key == "admin_password" {
+        for setting in settings::all() {
+            let v = setting.value_in(&text);
+            if setting.is_password() {
                 // (never shown: only whether one is set)
-                let set = v.is_some_and(|p| !p.is_empty());
-                cfg.insert("admin_password_set".into(), json!(set));
+                cfg.insert(format!("{}_set", setting.key), json!(!v.is_empty()));
             } else {
-                cfg.insert((*key).into(), json!(v));
+                cfg.insert(setting.key.clone(), json!(v));
             }
         }
+        // (what the running server does not have yet; the live ones it takes at once)
+        let waiting: Vec<Value> = self
+            .sup
+            .started_with()
+            .map(|old| settings::changed(&old, &text))
+            .unwrap_or_default()
+            .iter()
+            .filter(|c| c.applies != Applies::Live)
+            .map(|c| json!({ "key": c.key, "world": c.applies == Applies::World }))
+            .collect();
         json!({
             "status": self.sup.status().to_json(),
             "settings": {
@@ -148,6 +187,8 @@ impl Web {
                 "root_missing": crate::missing_original(&s.root),
             },
             "server_cfg": cfg,
+            "waiting": waiting,
+            "has_icon": self.icon_file().is_file(),
             "server_cfg_exists": s.config.is_file(),
             "maps": crate::installed_maps(&s.root),
             "version": option_env!("OPENOMSI_VERSION").unwrap_or(env!("CARGO_PKG_VERSION")),
@@ -227,40 +268,122 @@ impl Web {
         Ok(json!({}))
     }
 
+    /// `server.cfg` as it is, or as a new one would be.
+    fn cfg_text(&self) -> String {
+        std::fs::read_to_string(self.settings().config)
+            .unwrap_or_else(|_| omsi_lan::server_cfg::DEFAULT_CFG.to_string())
+    }
+
     fn save_server_cfg(&self, body: &Value) -> Result<Value, String> {
         let s = self.settings();
         let Some(obj) = body.as_object() else {
             return Err("expected an object".into());
         };
-        let mut text = std::fs::read_to_string(&s.config)
-            .unwrap_or_else(|_| omsi_lan::server_cfg::DEFAULT_CFG.to_string());
-        for (k, v) in obj {
-            if !cfg_edit::KEYS.contains(&k.as_str()) {
-                return Err(format!("{k} is not changed from here"));
-            }
-            let value = match v {
-                Value::String(s) => s.clone(),
-                Value::Bool(b) => (if *b { "1" } else { "0" }).to_string(),
-                Value::Number(n) => n.to_string(),
-                _ => return Err(format!("{k}: unsupported value")),
-            };
-            if k == "admin_password" && !value.is_empty() && value.chars().count() < 12 {
-                return Err("the admin password needs at least 12 characters".into());
-            }
-            text = cfg_edit::set(&text, k, &value);
+        let old = self.cfg_text();
+        let text = with_values(&old, obj)?;
+        cfg_edit::write(&s.config, &text).map_err(|e| e.to_string())?;
+        let live: Vec<&str> = settings::changed(&old, &text)
+            .iter()
+            .filter(|c| c.applies == Applies::Live)
+            .map(|c| c.key.as_str())
+            .collect();
+        if !live.is_empty() && self.sup.status().running {
+            self.sup.command("reload")?;
+            self.sup.took_over(&live, &text);
         }
-        write_atomic(&s.config, &text).map_err(|e| e.to_string())?;
-        Ok(json!({ "restart_needed": self.sup.status().running }))
+        Ok(json!({ "live": live }))
+    }
+
+    /// A line for the server's console; `restart` also has the world take its settings over.
+    fn command(&self, line: &str) -> Result<Value, String> {
+        let line = line.trim();
+        if line.is_empty() || line.len() > 500 || line.chars().any(char::is_control) {
+            return Err("one command, please".into());
+        }
+        self.sup.command(line)?;
+        if line.trim_start_matches('/').eq_ignore_ascii_case("restart") {
+            let world: Vec<&str> = settings::all()
+                .iter()
+                .filter(|s| s.applies != Applies::Restart)
+                .map(|s| s.key.as_str())
+                .collect();
+            self.sup.took_over(&world, &self.cfg_text());
+        }
+        Ok(json!({}))
+    }
+
+    fn icon_file(&self) -> std::path::PathBuf {
+        self.settings().config.with_file_name(ICON)
+    }
+
+    /// The picture players see, as the server takes it: a PNG under 256 KB; none: the
+    /// server's own is taken again.
+    fn save_icon(&self, png: &[u8]) -> Result<Value, String> {
+        let file = self.icon_file();
+        if png.is_empty() {
+            return match std::fs::remove_file(&file) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+                _ => Ok(json!({})),
+            };
+        }
+        if !png.starts_with(b"\x89PNG") {
+            return Err("the picture has to be a PNG file".into());
+        }
+        std::fs::write(&file, png).map_err(|e| e.to_string())?;
+        Ok(json!({}))
     }
 }
 
-fn write_atomic(path: &Path, text: &str) -> std::io::Result<()> {
-    if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
-        std::fs::create_dir_all(dir)?;
+/// The settings, with the values a new `server.cfg` has.
+fn catalog() -> Value {
+    let mut v: Value = serde_json::from_str(settings::CATALOG).unwrap_or_default();
+    for s in v["settings"].as_array_mut().into_iter().flatten() {
+        let key = s["key"].as_str().unwrap_or_default().to_string();
+        s["default"] = json!(settings::default_of(&key));
     }
-    let tmp = path.with_extension("cfg.tmp");
-    std::fs::write(&tmp, text)?;
-    std::fs::rename(tmp, path)
+    v
+}
+
+/// `text` with the values of `obj`, each checked; the error names the key (`key: why`).
+fn with_values(text: &str, obj: &serde_json::Map<String, Value>) -> Result<String, String> {
+    let mut text = text.to_string();
+    for (k, v) in obj {
+        let s = settings::find(k).ok_or_else(|| format!("{k} is not changed from here"))?;
+        let value = match v {
+            Value::String(s) => s.clone(),
+            Value::Bool(b) => (if *b { "1" } else { "0" }).to_string(),
+            Value::Number(n) => n.to_string(),
+            _ => return Err(format!("{k}: unsupported value")),
+        };
+        let value = s.check(&value).map_err(|e| format!("{k}: {e}"))?;
+        text = cfg_edit::set(&text, &s.key, &value);
+    }
+    settings::check_together(&text)?;
+    Ok(text)
+}
+
+/// The buses of the OMSI 2 folder (and the content folder), as `vehicles` names them.
+fn vehicles(root: &Path) -> Vec<String> {
+    let mut list = Vec::new();
+    for base in [Some(root.to_path_buf()), omsi_cfg::content_dir()]
+        .into_iter()
+        .flatten()
+    {
+        let folders = std::fs::read_dir(base.join("Vehicles"));
+        for folder in folders.into_iter().flatten().flatten() {
+            let name = folder.file_name().to_string_lossy().into_owned();
+            let files = std::fs::read_dir(folder.path());
+            for f in files.into_iter().flatten().flatten() {
+                let file = f.file_name().to_string_lossy().into_owned();
+                if file.to_ascii_lowercase().ends_with(".bus") {
+                    list.push(format!("Vehicles/{name}/{file}"));
+                }
+            }
+        }
+    }
+    list.sort_unstable_by_key(|v| v.to_ascii_lowercase());
+    list.dedup();
+    list
 }
 
 fn respond(stream: &mut TcpStream, code: u16, kind: &str, body: &[u8]) -> std::io::Result<()> {
@@ -273,9 +396,43 @@ fn respond(stream: &mut TcpStream, code: u16, kind: &str, body: &[u8]) -> std::i
     };
     write!(
         stream,
-        "HTTP/1.1 {code} {reason}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nContent-Security-Policy: default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {code} {reason}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nContent-Security-Policy: default-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'none'\r\nConnection: close\r\n\r\n",
         body.len()
     )?;
     stream.write_all(body)?;
     stream.flush()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_page_changes_only_settings_and_only_to_what_they_take() {
+        let change = |v: Value| with_values("name = A\n", v.as_object().unwrap());
+        assert_eq!(
+            change(json!({ "name": "B", "tunnel": false, "traffic": 12 })).unwrap(),
+            "name = B\ntraffic = 12\ntunnel = 0\n"
+        );
+        assert!(
+            change(json!({ "max_players": "900" }))
+                .unwrap_err()
+                .starts_with("max_players: ")
+        );
+        assert!(change(json!({ "rm": "x" })).is_err());
+        assert!(change(json!({ "motd": "a\nport = 1" })).is_err());
+    }
+
+    #[test]
+    fn the_page_has_every_kind_of_field_the_catalog_uses() {
+        let c = catalog();
+        for s in c["settings"].as_array().unwrap() {
+            let kind = s["kind"].as_str().unwrap();
+            assert!(
+                SCRIPT.contains(&format!("{kind}:")),
+                "{kind} has no field in ui.js"
+            );
+            assert!(s["default"].is_string());
+        }
+    }
 }

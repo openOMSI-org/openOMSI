@@ -2,18 +2,38 @@
 //!
 //! Never recreate a socket, remount assets, replace the CPU road network, or
 //! change transfer/auth/public exposure policies while peers are connected.
-//! A changed restart-only field rejects the *whole* reload (no partial state).
+//! A changed restart-only field keeps its running value until the server starts
+//! again, and is named; the hot ones are applied. A wrong value rejects it all.
 
 use anyhow::{Context, Result, ensure};
 use omsi_lan::server_cfg::ServerCfg;
 use std::path::Path;
 
-pub const PARSE_TRAFFIC_MAX: usize = 320;
+pub const PARSE_TRAFFIC_MAX: usize = crate::population::MAX_EXPERIMENTAL_TRAFFIC;
 
 #[derive(Debug)]
 pub struct Reloaded {
     pub config: ServerCfg,
     pub changed: Vec<&'static str>,
+    /// Changed in the file too, but only a new start of the server applies them.
+    pub waiting: Vec<&'static str>,
+}
+
+/// `active` with the hot values of `next`: what a running server may take over.
+pub(crate) fn with_hot(active: &ServerCfg, next: &ServerCfg) -> ServerCfg {
+    let mut merged = active.clone();
+    merged.traffic = next.traffic;
+    merged.time_speed = next.time_speed;
+    merged.passenger_density = next.passenger_density;
+    merged.speed_limit_kmh = next.speed_limit_kmh;
+    merged.ai_limits.max_scheduled = next.ai_limits.max_scheduled;
+    merged.ai_limits.unsched_factor = next.ai_limits.unsched_factor;
+    merged
+}
+
+/// The random traffic's share of the map's density (`ai_unsched_factor`, percent).
+pub(crate) fn unsched_share(cfg: &ServerCfg) -> f32 {
+    cfg.ai_limits.unsched_factor.unwrap_or(100.0) / 100.0
 }
 
 /// The normal config reader is intentionally tolerant (invalid numbers can
@@ -71,10 +91,30 @@ pub(crate) fn check_hot_values(text: &str) -> Result<()> {
                     "ai_max_scheduled exceeds the supported range"
                 );
             }
+            "ai_unsched_factor" => {
+                let share: f32 = value
+                    .trim_end_matches('%')
+                    .parse()
+                    .context("ai_unsched_factor must be a number")?;
+                ensure!(
+                    (0.0..=300.0).contains(&share),
+                    "ai_unsched_factor must be between 0 and 300"
+                );
+            }
             _ => {}
         }
     }
     Ok(())
+}
+
+/// The key of `server.cfg` a field is read from, where their names differ.
+fn key_of(field: &'static str) -> &'static str {
+    match field {
+        "admin_forwarding_proxies" => "admin_trusted_proxies",
+        "gateway_cf_connecting_ip" => "gateway_proxy_header",
+        "icon" => "server-icon.png",
+        other => other,
+    }
 }
 
 /// Names only, never values: admin passwords and private proxy configuration
@@ -86,7 +126,7 @@ pub fn restart_required(old: &ServerCfg, next: &ServerCfg) -> Vec<&'static str> 
         ($($field:ident),+ $(,)?) => {
             $(
                 if format!("{:?}", old.$field) != format!("{:?}", next.$field) {
-                    changed.push(stringify!($field));
+                    changed.push(key_of(stringify!($field)));
                 }
             )+
         };
@@ -122,6 +162,7 @@ pub fn restart_required(old: &ServerCfg, next: &ServerCfg) -> Vec<&'static str> 
         vehicles,
         plugins,
         share_positions,
+        share_ai,
         accept_uploads,
         uploads_keep_days,
         parked_buses,
@@ -135,9 +176,6 @@ pub fn restart_required(old: &ServerCfg, next: &ServerCfg) -> Vec<&'static str> 
         log_addresses,
         dir
     );
-    if old.ai_limits.unsched_factor != next.ai_limits.unsched_factor {
-        changed.push("ai_unsched_factor");
-    }
     if old.ai_limits.max_parked != next.ai_limits.max_parked {
         changed.push("ai_max_parked");
     }
@@ -161,17 +199,13 @@ pub fn read_checked(path: &Path, active: &ServerCfg, simulated: bool) -> Result<
     check_hot_values(&text)?;
     let next = ServerCfg::load(path, PARSE_TRAFFIC_MAX)?;
     crate::mod_policy::verify_explicit_opt_in(&next, path)?;
+    let waiting = restart_required(active, &next);
+    let next = with_hot(active, &next);
     if simulated {
         crate::runtime::allow_simulated_roam(&next)?;
     } else {
         crate::runtime::allow_free_roam(&next)?;
     }
-    let restart = restart_required(active, &next);
-    ensure!(
-        restart.is_empty(),
-        "restart required for {} (no changes applied)",
-        restart.join(", ")
-    );
     let mut changed = Vec::new();
     if active.traffic != next.traffic {
         changed.push("traffic");
@@ -188,9 +222,13 @@ pub fn read_checked(path: &Path, active: &ServerCfg, simulated: bool) -> Result<
     if active.ai_limits.max_scheduled != next.ai_limits.max_scheduled {
         changed.push("ai_max_scheduled");
     }
+    if active.ai_limits.unsched_factor != next.ai_limits.unsched_factor {
+        changed.push("ai_unsched_factor");
+    }
     Ok(Reloaded {
         config: next,
         changed,
+        waiting,
     })
 }
 
@@ -208,7 +246,17 @@ pub fn apply(
     rules: &mut omsi_lan::admin::ServerRules<'_>,
     admin: &mut omsi_lan::admin::ServerAdmin,
 ) -> Result<()> {
-    let Reloaded { config, changed } = read_checked(path, active, simulated)?;
+    let Reloaded {
+        config,
+        changed,
+        waiting,
+    } = read_checked(path, active, simulated)?;
+    if !waiting.is_empty() {
+        log::info!(
+            "server console: waiting for a restart: {} (timetable, passengers and ai_max_humans: `restart`; the others: `restart server`)",
+            waiting.join(", ")
+        );
+    }
     if changed.is_empty() {
         log::info!("server console: /reload: no changes in {}", path.display());
         return Ok(());
@@ -222,6 +270,7 @@ pub fn apply(
         config.time_speed
     };
     simulation.traffic.time_scale = speed;
+    simulation.traffic.unsched_factor = unsched_share(&config);
     transport.session_mut().clock_speed = speed;
     simulation.people.density = if simulated && config.passengers {
         config.passenger_density.unwrap_or(1.0).clamp(0.0, 3.0)
@@ -296,15 +345,16 @@ mod tests {
         assert_eq!(accepted.config.traffic, 16);
         assert_eq!(accepted.config.time_speed, 2.0);
         assert_eq!(accepted.changed.len(), 5);
+        // (what only a restart applies keeps its running value, and is named)
         std::fs::write(&path, updated.replace("share_maps = 0", "share_maps = 1")).unwrap();
-        assert!(read_checked(&path, &old, true).is_err());
+        let some = read_checked(&path, &old, true).unwrap();
+        assert_eq!(some.waiting, ["share_maps"]);
+        assert!(!some.config.share_maps);
+        assert_eq!(some.config.traffic, 16);
         std::fs::write(&path, updated.replace("port = 27015", "port = 27016")).unwrap();
-        assert!(
-            read_checked(&path, &old, true)
-                .unwrap_err()
-                .to_string()
-                .contains("port")
-        );
+        let some = read_checked(&path, &old, true).unwrap();
+        assert_eq!(some.waiting, ["port"]);
+        assert_eq!(some.config.port, 27015);
         std::fs::write(&path, updated.replace("traffic = 16", "traffic = garbage")).unwrap();
         assert!(read_checked(&path, &old, true).is_err());
         std::fs::remove_file(&path).unwrap();

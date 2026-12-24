@@ -11,8 +11,18 @@ pub const VERSION: &str = match option_env!("OPENOMSI_VERSION") {
     None => env!("CARGO_PKG_VERSION"),
 };
 
+/// How the line that says the session's join code begins, which the launcher's panel reads.
+pub const JOIN_CODE_LINE: &str = "join code: ";
+
+/// The exit code of a server that is to be started again at once (`restart server`).
+pub const RESTART_EXIT: i32 = 75;
+
+/// Set by a launcher that starts the server again when it ends with [`RESTART_EXIT`].
+pub const SUPERVISED: &str = "OPENOMSI_SUPERVISED";
+
 pub mod admin;
 pub mod ai_sync;
+pub mod cfg_edit;
 mod chrono;
 pub mod clock;
 pub mod collision;
@@ -34,6 +44,7 @@ pub mod reboot;
 pub mod reload;
 pub mod runtime;
 mod scenery_ground;
+pub mod settings;
 pub mod signals;
 pub mod simulation;
 pub mod startup;

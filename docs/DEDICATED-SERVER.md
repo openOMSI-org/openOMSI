@@ -22,7 +22,7 @@ folder and `server.cfg`). With a screen, the first time it asks in its terminal 
 
 It writes them into `launcher.cfg` and `server.cfg` beside it. `--setup` asks again. Then
 the server runs in that terminal: its output there and in `server.log` beside `server.cfg`,
-and its console's commands typed there (`help` lists them). The server's own web panel is the
+and its console's commands typed there ([The console](#the-console)). The server's own web panel is the
 panel of this mode: `http://127.0.0.1:<web_port>/admin/` with the admin password (the server
 says the address when it starts; `admin_web` in `server.cfg` decides who reaches it).
 
@@ -45,15 +45,22 @@ setup in `server.cfg` and the environment.
 `openomsi-server-app` (or `run-server.cmd`) opens the server's whole panel in a window of its
 own, as the desktop launcher does for the game. Put it beside the launcher: it starts
 `openomsi-server-launcher --app`, which serves the panel on this machine only (`127.0.0.1`)
-and keeps the server. The panel shows:
+and keeps the server. The panel is in English and
+Portuguese (chosen by the system's language, and at its top), works with the keyboard alone and
+with a screen reader, and has three pages:
 
-- whether the server runs, its version and its UDP port, with start, stop and restart;
-- the map, the players (of the most), the session's time and its weather;
-- the weather and the session's time to change, and a message to every player;
-- the players connected, each with kick and ban (the reason is asked, and shown to the
-  player), and the bans, each with unban;
-- the settings (the OMSI 2 folder and the main keys of `server.cfg`) to change and save;
-- the server's log, following the newest lines.
+- **Server**: what is still missing before the first start (the OMSI 2 folder, the map, the admin
+  password), each with a button that goes there; start, restart and stop; the join code and the
+  address to hand to the players; the map, the players, the session's time and weather, and
+  whether the machine keeps up; the weather, the time and a message to change or send now; the
+  players connected, each with kick and ban, and the bans, each with unban.
+- **Settings**: every key of `server.cfg`, by topic, each with what it does and when it counts. A
+  search finds one by any word of it, in both languages; the rarely needed ones are hidden until
+  *Show the advanced ones*. A value the server would not take is said beside its field and not
+  saved. Saving puts what can change into the running server at once; for the rest the panel names
+  what is waiting and offers to build the world again (the players stay connected) or to restart
+  the server.
+- **Console**: the server's output and a line for its commands.
 
 The panel reaches the running server through the server's own administration on its web port
 (`admin_web = local`, the default), logged in with the admin password of `server.cfg`.
@@ -62,6 +69,30 @@ weather or time, nor moderate. Closing the window stops the server.
 
 `openomsi-server-launcher --web` serves the same panel and opens it in the browser instead,
 beside its terminal (`--port N` picks its port, `--no-browser` only prints its address).
+
+## The console
+
+The same commands work in the terminal and on the panel's Console page. `help` lists them by
+topic and `help <word>` those that have to do with that word. For the settings:
+
+| Command | What it does |
+|---|---|
+| `settings [word]` | The settings with their values, or those that have to do with the word (`settings weather`). Passwords only say whether they are set. |
+| `get <key>` | One setting: its value, what it is for and what it may be. |
+| `set <key> <value>` | Writes it into `server.cfg`, with the comments left as they are, and puts it into the running server when that can be done at once. |
+| `reload` | Reads a `server.cfg` changed by hand. What can change does, and the keys still waiting for a restart are named. |
+| `restart` | Builds the world again from `server.cfg`; the players stay connected. |
+| `restart server` | Stops the whole server and starts it anew: for the name, the map, the ports and the like. Only under the launcher. |
+
+## Stopping and the log
+
+*Stop*, *Restart* and closing the window ask the server to stop, so that it says goodbye to the
+players and ends its files; one that has not done so after six seconds is ended. `server.log` is
+begun anew at every start and past `log_max_mb`; `log_keep` older ones stay as `server.1.log` (the
+newest), `server.2.log` and so on.
+
+Two keys of older `server.cfg` files do nothing here: `radius` (this server loads the
+map around the players by itself) and `ai_max_parked` (it makes no parked cars).
 
 ## The server alone
 

@@ -2,8 +2,8 @@
 //! server.cfg, and whether to start the server again after a crash. In the terminal mode
 //! the same can come from the command line or the environment (Docker).
 
-use crate::cfg_edit;
 use crate::supervisor::Plan;
+use omsi_server::cfg_edit;
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug)]

@@ -395,6 +395,7 @@ pub(crate) fn make_cpu_sim(
     };
     sim.traffic.day_time = initial_time;
     sim.traffic.time_scale = if cfg.real_time { 1.0 } else { cfg.time_speed };
+    sim.traffic.unsched_factor = crate::reload::unsched_share(cfg);
 
     sim
 }
@@ -499,7 +500,7 @@ fn advance_native_ai_population(
     clock: &omsi_sim::SimClock,
 ) -> usize {
     let centers = sim.traffic.lan_centers.clone();
-    let target = sim.traffic.target;
+    let target = crate::population::wanted_cars(sim.traffic.target, sim.traffic.street_density());
     population.tick(&mut sim.traffic, &sim.world, &centers, target, clock, 1.0)
 }
 
@@ -769,11 +770,18 @@ fn process_console_changes(
         return false;
     }
     // Build the candidate before modifying active simulation or LAN state.
-    let result = crate::reboot::read_config(config_path, live_cfg, simulated).and_then(|next| {
-        let current_clock = calendar.at(clock + admin_state.shift).clone();
-        crate::reboot::prepare(root, &next, &current_clock, simulated)
-            .map(|prepared| (next, prepared))
-    });
+    let result =
+        crate::reboot::read_config(config_path, live_cfg, simulated).and_then(|(next, waiting)| {
+            if !waiting.is_empty() {
+                log::info!(
+                    "server console: waiting for a new start (`restart server`): {}",
+                    waiting.join(", ")
+                );
+            }
+            let current_clock = calendar.at(clock + admin_state.shift).clone();
+            crate::reboot::prepare(root, &next, &current_clock, simulated)
+                .map(|prepared| (next, prepared))
+        });
     match result {
         Ok((next, prepared)) => {
             if let Some(old) = install_cpu_world(
@@ -903,6 +911,10 @@ fn load_initial_cpu_world(root: &Path, cfg: &ServerCfg, simulated: bool) -> Resu
     })
 }
 
+fn on_off(on: bool) -> &'static str {
+    if on { "on" } else { "off" }
+}
+
 /// Publish readiness and diagnostics once the authenticated transport is live.
 fn announce_native_host(
     net: &mut HostTransport,
@@ -911,30 +923,29 @@ fn announce_native_host(
     simulated: bool,
 ) {
     // Do not advertise or hash an untransferable bus fleet in relay-only mode.
-    log::warn!(
-        "EXPERIMENTAL headless ONLY: {} static boxes, {} exact collision meshes; {} unresolved mesh files, {} tilted objects, {} attachments; traffic {}, passengers {}, timetable {}",
+    log::info!(
+        "collision world: {} boxes, {} meshes; not in it: {} mesh files that cannot be read, {} tilted objects, {} attachments",
         collisions.static_boxes,
         collisions.static_meshes,
         collisions.pending_meshes,
         collisions.pending_tilted,
-        collisions.pending_attachments,
-        if simulated { cfg.traffic } else { 0 },
-        simulated && cfg.passengers,
-        simulated && cfg.timetable
+        collisions.pending_attachments
     );
-    eprintln!(
-        "Experimental headless {}: AI timetable experimental, no authoritative player-bus parity",
-        if simulated {
-            "CPU SIMULATION"
-        } else {
-            "FREE-ROAM relay"
-        }
-    );
+    if simulated {
+        eprintln!(
+            "the server's own world is on: up to {} AI cars, passengers {}, timetable buses {}",
+            cfg.traffic,
+            on_off(cfg.passengers),
+            on_off(cfg.timetable)
+        );
+    } else {
+        eprintln!("free roam: no AI cars, passengers or timetable buses");
+    }
     net.ready();
     admin::start_public_list(cfg, crate::VERSION);
     if cfg.public_server {
         log::warn!(
-            "EXPERIMENTAL public server listed: enable a firewall, configure moderation, and only share redistributable mods"
+            "this server is on the public list: anybody can come. Set moderator passwords, keep the firewall on and share only mods that may be passed on"
         );
     }
     let port = net
@@ -943,7 +954,7 @@ fn announce_native_host(
         .map_or(cfg.port, |addr| addr.port());
     log::info!("native headless test host ready; UDP port {port}");
     if let Some(code) = net.session().code() {
-        log::info!("join code for approved testers: {}", code.encode());
+        log::info!("{}{}", crate::JOIN_CODE_LINE, code.encode());
     }
     log::info!(
         "web gateway on TCP port {} (visibility follows public_server, tunnel, and firewall settings)",
@@ -958,6 +969,7 @@ fn run(
     simulated: bool,
 ) -> Result<()> {
     let cfg = &plan.config;
+    console::use_config(&plan.config_path);
     // A separate applied snapshot changes only after full /reload validation.
     let mut live_cfg = cfg.clone();
     let weather = plan.weather.as_deref();
@@ -1055,6 +1067,7 @@ fn run(
             .then(|| crate::startup::SERVER_METAR.get().cloned().flatten())
             .flatten(),
         weather.unwrap_or_default(),
+        omsi_weather::weather_cycle::is_cycle(cfg.weather.as_deref()),
     );
     let mut n = 0_u64;
     let mut report = Instant::now();
@@ -1096,7 +1109,9 @@ fn run(
             let current_date = calendar.at(clock + admin_state.shift).date_code();
             chrono_refresh.manual_restart(current_date);
         }
-        weather_state.tick(net.session_mut());
+        let month = calendar.at(clock + admin_state.shift).day_month().1;
+        let passed = f64::from(FIXED_DT) * net.session().clock_speed;
+        weather_state.tick(net.session_mut(), month, passed);
         sync_native_simulation_settings(&mut sim, &net, &admin_state, &live_cfg, simulated);
         clock += f64::from(FIXED_DT) * net.session().clock_speed;
         if live_cfg.real_time && n % 60 == 0 {

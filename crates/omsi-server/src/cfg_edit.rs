@@ -1,24 +1,10 @@
 //! Reading and changing a few keys of `server.cfg` in place: every other line, comment and
 //! key stays as it was, and a key that is missing is added at the end.
 
-/// The keys the launcher shows and changes (all others are left to the file).
-pub const KEYS: &[&str] = &[
-    "name",
-    "motd",
-    "map",
-    "max_players",
-    "port",
-    "web_port",
-    "tunnel",
-    "traffic",
-    "timetable",
-    "passengers",
-    "admin_password",
-];
-
-/// The value of `key` in `text` (`key = value`; `#` starts a comment line).
+/// The value of `key` in `text` (`key = value`; `#` starts a comment line). A key that stands
+/// twice has its last value, as the server reads it.
 pub fn get(text: &str, key: &str) -> Option<String> {
-    text.lines().find_map(|line| {
+    text.lines().rev().find_map(|line| {
         let (k, v) = split(line)?;
         k.eq_ignore_ascii_case(key).then(|| v.to_string())
     })
@@ -26,24 +12,28 @@ pub fn get(text: &str, key: &str) -> Option<String> {
 
 /// `text` with `key` set to `value`: the key's line replaced where it is, else added.
 pub fn set(text: &str, key: &str, value: &str) -> String {
-    let value = clean(value);
-    let mut done = false;
-    let mut out: Vec<String> = text
-        .lines()
-        .map(|line| match split(line) {
-            Some((k, _)) if !done && k.eq_ignore_ascii_case(key) => {
-                done = true;
-                format!("{key} = {value}")
-            }
-            _ => line.to_string(),
-        })
-        .collect();
-    if !done {
-        out.push(format!("{key} = {value}"));
+    let line = format!("{key} = {}", clean(value));
+    let mut out: Vec<String> = text.lines().map(str::to_string).collect();
+    match out
+        .iter()
+        .rposition(|l| split(l).is_some_and(|(k, _)| k.eq_ignore_ascii_case(key)))
+    {
+        Some(at) => out[at] = line,
+        None => out.push(line),
     }
     let mut s = out.join("\n");
     s.push('\n');
     s
+}
+
+/// `text` written to `path` whole or not at all: a server that reads it never sees half.
+pub fn write(path: &std::path::Path, text: &str) -> std::io::Result<()> {
+    if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
+        std::fs::create_dir_all(dir)?;
+    }
+    let tmp = path.with_extension("cfg.tmp");
+    std::fs::write(&tmp, text)?;
+    std::fs::rename(tmp, path)
 }
 
 fn split(line: &str) -> Option<(&str, &str)> {
@@ -78,6 +68,13 @@ mod tests {
             "# my server\nname = New name\nmap = maps/A/global.cfg\n"
         );
         assert_eq!(get(&out, "name").as_deref(), Some("New name"));
+    }
+
+    #[test]
+    fn a_key_that_stands_twice_is_read_and_changed_where_the_server_reads_it() {
+        let text = "port = 1\nport = 2\n";
+        assert_eq!(get(text, "port").as_deref(), Some("2"));
+        assert_eq!(set(text, "port", "3"), "port = 1\nport = 3\n");
     }
 
     #[test]

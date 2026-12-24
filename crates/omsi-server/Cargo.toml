@@ -19,6 +19,7 @@ omsi-o3d = { path = "../omsi-o3d" }
 omsi-model = { path = "../omsi-model" }
 omsi-scenery = { path = "../omsi-scenery" }
 omsi-content = { path = "../omsi-content" }
+omsi-weather = { path = "../omsi-weather" }
 anyhow.workspace = true
 log.workspace = true
 ureq.workspace = true
