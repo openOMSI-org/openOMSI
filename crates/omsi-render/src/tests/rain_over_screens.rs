@@ -1,5 +1,7 @@
 use super::*;
 
+mod rear_section;
+
 const SIZE: usize = 256;
 
 fn quad(half: f32, y: f32) -> MeshData {

@@ -417,7 +417,8 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
             let env_light = clamp(camera.sun_color.r * camera.sun_dir.w + camera.sky_color.r + camera.ambient.r, 0.05, 1.0) * env_night;
             var wet = 0.0;
             if (!DRY) {
-                wet = camera.shadow.w * weather_outside_n(in.world, n, false, in.params2.w);
+                wet = camera.shadow.w * weather_outside_n(in.world, n, false, in.params2.w)
+                    * rear_section_open(in.world, n, in.params2.w);
             }
             lit = lit * (1.0 - 0.30 * wet);
             // the water film mirrors the (overcast) sky a little, mostly at grazing
