@@ -1106,7 +1106,7 @@ impl App {
             Btn::LookReset => {
                 self.input.touch.clear_camera_arrows();
                 self.game_action("view_reset_direction");
-                self.cam.orbit = ORBIT_DEFAULT;
+                self.cam.orbit = None;
             }
             Btn::Map => {
                 if let Some(n) = self.menus.navigator.as_mut() {

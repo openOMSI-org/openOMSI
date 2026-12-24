@@ -163,6 +163,7 @@ struct Params {
     sun_light: [f32; 4],
     light_grid: [f32; 4],
     gi: [f32; 4],
+    jitter: [f32; 4],
 }
 
 /// The traced lighting's textures for one picture size (all rgba16float: r the ambient
@@ -171,7 +172,9 @@ struct Params {
 pub(super) struct Targets {
     pub(super) size: (u32, u32),
     raw: wgpu::TextureView,
+    tmp_tex: wgpu::Texture,
     tmp: wgpu::TextureView,
+    out_tex: wgpu::Texture,
     /// What the main pass reads (camera bind group binding 8 in place of the SSAO).
     pub(super) out: wgpu::TextureView,
 }
@@ -211,6 +214,8 @@ pub(super) struct RayTracer {
     frame: u64,
     /// Last frame's view-projection, render origin and player vehicle (origin, heading deg).
     prev: Option<(Mat4, DVec3, Option<(DVec3, f64)>)>,
+    /// Last frame's temporal upscaler sub-pixel jitter (render pixels), for unjittered motion vectors.
+    prev_jitter: [f32; 2],
     /// Which structures to build this frame.
     to_build: Vec<BlasKey>,
     pub(super) instances: usize,
@@ -387,6 +392,7 @@ impl RayTracer {
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                     count: None,
                 },
+                texture_entry(9, wgpu::TextureSampleType::Float { filterable: false }),
             ],
         });
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -608,6 +614,7 @@ impl RayTracer {
             targets: None,
             frame: 0,
             prev: None,
+            prev_jitter: [0.0, 0.0],
             to_build: Vec::new(),
             instances: 0,
             refl_layout,
@@ -671,33 +678,39 @@ impl RayTracer {
             return false;
         }
         let mk = |label: &str| {
-            device
-                .tracked_texture(&wgpu::TextureDescriptor {
-                    label: Some(label),
-                    size: wgpu::Extent3d {
-                        width: w,
-                        height: h,
-                        depth_or_array_layers: 1,
-                    },
-                    mip_level_count: 1,
-                    sample_count: 1,
-                    dimension: wgpu::TextureDimension::D2,
-                    format: wgpu::TextureFormat::Rgba16Float,
-                    usage: wgpu::TextureUsages::STORAGE_BINDING
-                        | wgpu::TextureUsages::TEXTURE_BINDING
-                        | wgpu::TextureUsages::COPY_SRC
-                        | wgpu::TextureUsages::COPY_DST,
-                    view_formats: &[],
-                })
-                .create_view(&Default::default())
+            let tex = device.tracked_texture(&wgpu::TextureDescriptor {
+                label: Some(label),
+                size: wgpu::Extent3d {
+                    width: w,
+                    height: h,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba16Float,
+                usage: wgpu::TextureUsages::STORAGE_BINDING
+                    | wgpu::TextureUsages::TEXTURE_BINDING
+                    | wgpu::TextureUsages::COPY_SRC
+                    | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[],
+            });
+            let view = tex.create_view(&Default::default());
+            (tex, view)
         };
+        let (_, raw) = mk("rt rays");
+        let (tmp_tex, tmp) = mk("rt filter");
+        let (out_tex, out) = mk("rt lighting");
         self.targets = Some(Targets {
             size: (w, h),
-            raw: mk("rt rays"),
-            tmp: mk("rt filter"),
-            out: mk("rt lighting"),
+            raw,
+            tmp_tex,
+            tmp,
+            out_tex,
+            out,
         });
         self.prev = None;
+        self.prev_jitter = [0.0, 0.0];
         true
     }
 }
@@ -984,6 +997,10 @@ impl Renderer {
         grid: [f32; 4],
         temporal_frame: bool,
     ) -> bool {
+        let (cur_jitter, temporal_reset) = self
+            .temporal_pending
+            .as_ref()
+            .map_or(([0.0, 0.0], false), |t| (t.jitter, t.reset));
         let motion_on = self.rt_motion_ready(temporal_frame, w, h);
         let Some(rt) = self.rt.as_mut() else {
             return false;
@@ -1041,6 +1058,8 @@ impl Renderer {
             dt,
             grid,
             frame,
+            cur_jitter,
+            temporal_reset,
         );
         true
     }
@@ -1059,6 +1078,8 @@ impl Renderer {
         dt: f32,
         grid: [f32; 4],
         frame: u64,
+        cur_jitter: [f32; 2],
+        temporal_reset: bool,
     ) {
         let ro = scene.render_origin;
         // --- the parameters
@@ -1068,7 +1089,7 @@ impl Renderer {
         let (prev_vp, history) = match rt.prev {
             Some((vp, prev_ro, _)) => (
                 vp * Mat4::from_translation((ro - prev_ro).as_vec3()),
-                dt < 3.0,
+                dt < 3.0 && !temporal_reset,
             ),
             None => (view_proj, false),
         };
@@ -1117,11 +1138,18 @@ impl Renderer {
             sun_light: [0.0; 4],
             light_grid: gi::light_grid(scene, grid),
             gi: gi::frame_params(rt, history, frame),
+            jitter: [
+                rt.prev_jitter[0] - cur_jitter[0],
+                rt.prev_jitter[1] - cur_jitter[1],
+                0.0,
+                0.0,
+            ],
         };
         queue.write_buffer(&rt.params, 0, bytemuck::bytes_of(&p));
         // (the reflections' a-trous passes' steps, `reflect::refl_steps`)
         queue.write_buffer(&rt.steps, 0, &reflect::refl_steps(rt.step_stride));
         rt.prev = Some((view_proj, ro, vehicle));
+        rt.prev_jitter = cur_jitter;
     }
 
     /// The mean colours of the textures the records name that have none yet (or were replaced).
@@ -1230,7 +1258,17 @@ impl Renderer {
         timed: &mut Vec<&'static str>,
     ) {
         self.encode_texture_means(encoder, scene);
+        let motion_tex = self
+            .temporal
+            .as_ref()
+            .and_then(|d| d.targets.as_ref())
+            .map(|t| t.motion_view.clone());
+        let fallback_motion = self.black_texture.view.clone();
         let Some(rt) = self.rt.as_mut() else { return };
+        let motion = motion_tex
+            .as_ref()
+            .filter(|_| rt.motion_on)
+            .unwrap_or(&fallback_motion);
         rt.tex.encode_uvs(&self.device, &self.queue, encoder);
         let Some(depth) = self.targets.ao.as_ref().map(|a| &a.depth_view) else {
             return;
@@ -1307,13 +1345,23 @@ impl Renderer {
                         binding: 8,
                         resource: wgpu::BindingResource::Sampler(&self.tone.lin_sampler),
                     },
+                    wgpu::BindGroupEntry {
+                        binding: 9,
+                        resource: wgpu::BindingResource::TextureView(motion),
+                    },
                 ],
             })
         };
-        // (each pass's input never is its output)
+        // (each pass's input never is its output; `t.tmp` holds last frame's denoised lighting)
         let key: RtBindKey = (
             rt.bind_gen,
-            vec![depth.clone(), t.tmp.clone(), t.raw.clone(), t.out.clone()],
+            vec![
+                depth.clone(),
+                motion.clone(),
+                t.tmp.clone(),
+                t.raw.clone(),
+                t.out.clone(),
+            ],
         );
         if rt.trace_groups.as_ref().is_none_or(|g| g.0 != key) {
             rt.trace_groups = Some((
@@ -1341,6 +1389,16 @@ impl Renderer {
             pass.set_bind_group(0, bg, &[]);
             pass.dispatch_workgroups(gx, gy, 1);
         }
+        // Keep this frame's denoised lighting in `tmp` for the next frame's temporal reprojection.
+        encoder.copy_texture_to_texture(
+            t.out_tex.as_image_copy(),
+            t.tmp_tex.as_image_copy(),
+            wgpu::Extent3d {
+                width: t.size.0,
+                height: t.size.1,
+                depth_or_array_layers: 1,
+            },
+        );
         self.encode_rt_gi(encoder, scene, queries, timed);
     }
 }

@@ -20,11 +20,18 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   empty bus no longer means 0 %. Stops a diversion closed, or that lay before the point where you
   took the duty over, are not held against you. Leaving out much of the line, a collision or an
   injured pedestrian limits the verdict. The ratings in the driver's personnel file are unchanged.
+- **Launcher: choose a bus's setvars**: *Vehicle settings & details* lists the variables the bus's
+  repaints set (doors, mirrors, grilles…), each with the values they use or one you type. The bus
+  preview shows the choice. On phones it is the *Setvars* row under *Drive*.
 - **iPhone and iPad: Game Center**: twelve achievements, for kilometres, stops, tickets, hours and
   levels, a run on time and a smooth run, and three leaderboards: the most stops on time in one run,
   the kilometres of the week and the experience. On iOS 26 you can challenge your friends to the
   most stops on time. *Profile → Game Center* shows them all; the runs you have already driven on
   the device count.
+- **More frames on small computers and Macs**: clear bus windows, sun shadows, ambient occlusion
+  and the ground's grain take less work, for the same picture. A MacBook Air M3 draws 34 % more
+  frames in Vanilla+ and 13 % more in Enhanced, a laptop's integrated Radeon 16 % more with the
+  Medium preset and 9 % more in Enhanced.
 - **More frames on slower processors**: signals, sounds and other scenery whose script would only
   repeat its last answer no longer run it every frame, and AI cars find their way with less work.
   In busy Berlin-Spandau in Vanilla that gives 3 to 7 % more frames.
@@ -36,6 +43,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Buildings are matt** (Enhanced): walls and other scenery no longer shine like satin paint because
   of their 3D exporter's default highlight. Scenery with an environment map or PBR maps keeps its
   reflections.
+- **Autosave: choose how often, or turn it off**: *Gameplay → Simulation → Autosave* saves the
+  drive every minute, every 3, 5 (as before) or 10 minutes, or when the bus stops. *Off* saves only
+  when you leave the game. If you turned the autosave off in OMSI 2, it starts off here too.
 - **Trees in sunlight** (Enhanced): a crown no longer has black wedges with straight edges where
   one of its pictures shaded the next, and its far side keeps the light its leaves let through.
 - **Dry roads and pavements are matt** (Enhanced): a low sun in front of the bus no longer turns them
@@ -53,6 +63,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Phones and tablets: the older wheel and pedals are back as a choice**: *Settings → Driving →
   Touch controls → Older screen wheel* and *Older screen pedals*, each on its own. The older wheel
   has its horn button beside it again. The current look stays the default.
+- **Outside view: farther back for longer buses**: F3 starts far enough away to show the
+  whole tail of a 15, 18 or 21 m bus, instead of hanging over its rear section. The cinematic
+  camera's chase and orbit shots back away too. 12 m buses look as before.
 - **Phones: larger menus with room for their content**: texts and buttons of the game menu are a
   fifth larger. Held across, the settings use the whole screen: their pages stand in a list on the
   left, the search is in the title's row, and descriptions are no longer cut short. Drop-down
@@ -61,6 +74,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Cinematic camera**: `Ctrl+F3` films your bus like a TV crew: static cameras beside the road ahead
   that pan as the bus passes, low chase shots, and a slow orbit while it stands at a stop, with a
   cut every few seconds. The cameras keep out of buildings and the ground.
+- **The outside view (F3) stays above the ground**, also with *Camera collisions* switched off. Turned
+  too low, the camera skims the road and keeps its distance instead of moving into the bus.
 - **The police come to an accident**: *Call the police* now sends a police car. It sets off out of
   sight, the traffic makes way for it, and it stops short of the scene with its hazard lights on.
   The vehicles you hit stay where they are until it is done (about 45 seconds), then everybody
@@ -223,6 +238,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   (for up to 20 seconds while you stand).
 - **Mac App Store: a drive starts.** The game was closed by macOS the moment the launcher started
   it. iPhone, iPad and the Mac download were not affected.
+- **The last drive is kept when the game's folder takes no file** (Program Files, for example): it
+  is saved in the settings folder instead, like the other saves, and the launcher finds it there.
 - **The police come when you call them on more buses and maps**: on buses whose scripts have no
   hazard switch of the stock name (the Citaro C2 among them) the call was refused with the hazard
   lights on, and on maps whose streets are laid as invisible lanes (St-Servan) no police car was

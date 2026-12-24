@@ -984,6 +984,8 @@ pub struct Prepared {
     pub tx: i32,
     pub ty: i32,
     pub(super) terrain: Option<MeshData>,
+    /// Which of its faces can cast a sun shadow (`None`: any, see [`World::cut_terrain`]).
+    pub(super) steep: Option<omsi_geometry::SteepFaces>,
     /// The terrain's exposed sides, drawn separately so the hole mask cannot cut them.
     pub(super) hole_walls: MeshData,
     /// Ground painting: for every `[groundtex]` layer above the first that is painted on

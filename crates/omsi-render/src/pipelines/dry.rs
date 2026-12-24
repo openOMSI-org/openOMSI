@@ -330,6 +330,28 @@ fn make_unlit(
     })
 }
 
+/// The `PANE` shading (`simple_pane`) in its slots of a Vanilla set; `scene` is set to the dry
+/// look. The panes on a depth bias keep the rich shading: rare, and each slot is a compilation.
+fn add_clear_panes(
+    scene: &SceneBase,
+    device: &wgpu::Device,
+    pipelines: &mut [wgpu::RenderPipeline],
+    format: wgpu::TextureFormat,
+    fs: &str,
+    msaa: u32,
+) -> Option<()> {
+    let slots = [PIPE_BLEND, PIPE_BLEND_NO_WRITE]
+        .into_iter()
+        .flat_map(|kind| [0, 2].map(|cull| (kind * 16 + cull) as usize));
+    let made = make_slots(device, slots.clone(), |i| {
+        scene.pipeline_at_for(device, format, fs, msaa, i, rt_gbuf(), false)
+    })?;
+    for (i, p) in slots.zip(made.into_iter().flatten()) {
+        pipelines[i] = p;
+    }
+    Some(())
+}
+
 fn rain_set(look: Look, reflections: bool) -> usize {
     look as usize * 2 + reflections as usize
 }
@@ -370,6 +392,9 @@ fn make_rainy(
     for (i, p) in free().zip(dry.into_iter().flatten()) {
         set.pipelines[i] = p;
     }
+    if look != Look::Enhanced {
+        add_clear_panes(&scene, device, &mut set.pipelines, format, fs, msaa)?;
+    }
     log::info!(
         "renderer: the rain's shading ({look:?}) made in {:.1} s",
         started.elapsed().as_secs_f32()
@@ -399,7 +424,10 @@ fn make(
     let made = make_slots(device, own_slots(fs), |i| {
         scene.pipeline_at_for(device, format, fs, msaa, i, rt_gbuf(), false)
     })?;
-    let pipelines = take_scene(&mut made.into_iter(), false, fs);
+    let mut pipelines = take_scene(&mut made.into_iter(), false, fs);
+    if look != Look::Enhanced && weather == Weather::Dry {
+        add_clear_panes(&scene, device, &mut pipelines, format, fs, msaa)?;
+    }
     log::info!(
         "renderer: the shading for {weather:?} weather ({look:?}) made in {:.1} s",
         started.elapsed().as_secs_f32()
