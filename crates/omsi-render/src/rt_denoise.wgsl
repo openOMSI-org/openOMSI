@@ -147,7 +147,9 @@ fn refl_inv_z_grad(q: vec2<i32>, size: vec2<i32>, iz_c: f32) -> vec2<f32> {
 }
 
 fn refl_plane_dist(dist: f32, ms_x: f32, iz_c: f32, grad_iz: vec2<f32>, off: vec2<f32>) -> f32 {
-    return abs(1.0 - ms_x * (iz_c + dot(grad_iz, off))) * dist;
+    // Cap plane extrapolation by raw distance difference so noisy 1-cell slopes on curved
+    // trim, bumpers and wet kerbs do not reject same-surface neighbours at larger steps.
+    return min(abs(1.0 - ms_x * (iz_c + dot(grad_iz, off))) * dist, abs(ms_x - dist));
 }
 
 // 3 x 3 Gaussian pre-filter of temporal variance (SVGF pass 0), kept on the same surface.
@@ -278,9 +280,9 @@ fn cs_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
                 moving = true;
                 ref_z = clip_w;
                 ptol = 0.08 * clip_w + 0.25;
+                puv = muv;
+                have_uv = true;
             }
-            puv = muv;
-            have_uv = true;
         }
         if (have_uv) {
             let mirror = (1.0 - smoothstep(0.1, 0.35, rough)) * select(1.0, 0.0, on_vehicle || moving);
@@ -390,7 +392,8 @@ fn cs_atrous(@builtin(global_invocation_id) gid: vec3<u32>) {
         var_c = refl_filtered_variance(q, size, iz_c, grad_iz, n, dist, rough);
     }
     let lc = luma(c.rgb);
-    let inv_sigma_l = -1.0 / (4.0 * sqrt(max(var_c, 0.0)) + 1e-3);
+    let fresh_l = select(0.0, 0.35 * (1.0 - smoothstep(1.0, 4.0, c.a)), pass0);
+    let inv_sigma_l = -1.0 / (4.0 * sqrt(max(var_c, 0.0)) + 0.04 * max(lc, 0.0) + fresh_l + 1e-3);
     let inv_ptol = -1.0 / (0.015 * dist + 0.04);
     let inv_2r2 = -0.5 / (radius * radius);
     let step2 = f32(step * step);
