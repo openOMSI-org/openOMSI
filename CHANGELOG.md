@@ -418,6 +418,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Hosting or joining by code no longer freezes the game when the internet names do not answer**: with
+  a slow or broken name service (DNS) everything stood still for ten seconds and more. A dedicated
+  server started that much later, too.
 - **A dedicated server's `weather = cycle` changes the weather**: one that suits the month follows
   another every 25 to 60 minutes of the day, the same for everybody; the weather stayed as it was.
   The status, the admins' menu and the public list name the weather an admin chose, no longer the
