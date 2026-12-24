@@ -3411,6 +3411,8 @@
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Setiap pemandu menunggu dalam barisan perhentian yang sesak selagi dia sabar, kemudian membuka pintu di tempat bas berhenti; bas yang lewat menunggu lebih singkat"
 "AI cars overtake a slow bus": "Kereta AI memotong bas yang perlahan"
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "Di jalan dengan satu lorong setiap arah, kereta di belakang bas yang perlahan memotongnya apabila sebelah bertentangan kosong cukup lama. Mati: kereta menunggu sehingga bas berhenti"
+"AI bus drivers greet you": "Pemandu bas AI menyapa anda"
+"Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "Pemandu bas berjadual dari arah bertentangan mengangkat tangan apabila berselisih dengan anda; tidak semua pemandu berbuat demikian"
 "AI drives through cars parked in its lane": "AI melalui kereta yang diletakkan di lorongnya"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Seperti dalam OMSI 2: untuk peta dengan kereta yang ditinggalkan di tengah jalan tanpa jalan untuk mengelak. Jika dimatikan, AI berhenti di belakang kereta itu dan mengelilinginya"
 "Delete this map?": "Padam peta ini?"

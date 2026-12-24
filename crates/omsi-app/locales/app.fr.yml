@@ -4855,6 +4855,8 @@
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Chaque chauffeur attend dans la file d'un arrêt chargé aussi longtemps que sa patience le permet, puis ouvre les portes là où le bus se trouve ; un bus en retard attend moins"
 "AI cars overtake a slow bus": "Les voitures de l'IA doublent un bus lent"
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "Sur une route à une voie par sens, une voiture derrière un bus lent le double quand l'autre côté est libre assez longtemps. Désactivé : elle attend que le bus s'arrête"
+"AI bus drivers greet you": "Les chauffeurs de bus de l'IA vous saluent"
+"Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "Les chauffeurs des bus de ligne qui arrivent en face lèvent la main quand vous vous croisez ; tous ne le font pas"
 "AI drives through cars parked in its lane": "L'IA traverse les voitures garées sur sa voie"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Comme dans OMSI 2 : pour les cartes où des voitures restent au milieu de la chaussée sans possibilité de les contourner. Désactivé, l'IA s'arrête derrière une telle voiture et la contourne"
 "Delete this map?": "Supprimer cette carte ?"

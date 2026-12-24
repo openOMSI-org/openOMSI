@@ -4855,6 +4855,8 @@
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "თითოეული მძღოლი გადატვირთულ გაჩერებასთან რიგში იმდენ ხანს ელოდება, რამდენიც მოთმინება ჰყოფნის, შემდეგ კი კარს იქ აღებს, სადაც ავტობუსი დგას; დაგვიანებული ავტობუსი ნაკლებს ელოდება"
 "AI cars overtake a slow bus": "AI მანქანები უსწრებენ ნელ ავტობუსს"
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "გზაზე, სადაც თითო მიმართულებით ერთი ზოლია, ნელი ავტობუსის უკან მყოფი მანქანა უსწრებს მას, როცა შემხვედრი მხარე საკმარისად დიდხანს თავისუფალია. გამორთული: ელოდება ავტობუსის გაჩერებას"
+"AI bus drivers greet you": "AI ავტობუსის მძღოლები გესალმებიან"
+"Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "შემხვედრი განრიგის ავტობუსების მძღოლები შეხვედრისას ხელს აგიწევენ; ყველა მძღოლი ამას არ აკეთებს"
 "AI drives through cars parked in its lane": "AI გადის საკუთარ ზოლზე გაჩერებულ მანქანებში"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "როგორც OMSI 2-ში: რუკებისთვის, სადაც მანქანები გზის შუაშია დატოვებული და მათი გვერდის ავლა შეუძლებელია. გამორთულისას AI ასეთი მანქანის უკან ჩერდება და გვერდს უვლის"
 "Delete this map?": "წავშალოთ ეს რუკა?"

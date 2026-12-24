@@ -3715,6 +3715,8 @@
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Her şoför kalabalık bir durağın kuyruğunda sabrı yettiğince bekler, sonra otobüsün durduğu yerde kapıları açar; geciken otobüs daha az bekler"
 "AI cars overtake a slow bus": "Yapay zekâ araçları yavaş otobüsü sollar"
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "Her yönde tek şeritli yolda, yavaş bir otobüsün arkasındaki araç, karşı taraf yeterince uzun süre boşsa onu sollar. Kapalı: otobüs durana kadar bekler"
+"AI bus drivers greet you": "Yapay zekâ otobüs şoförleri sizi selamlar"
+"Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "Karşıdan gelen tarifeli otobüslerin şoförleri karşılaştığınızda el kaldırır; her şoför bunu yapmaz"
 "AI drives through cars parked in its lane": "Yapay zekâ kendi şeridinde park etmiş araçların içinden geçer"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "OMSI 2'deki gibi: yolun ortasında bırakılmış ve etrafından dolaşılamayan araçların olduğu haritalar için. Kapalıyken yapay zekâ böyle bir aracın arkasında durur ve etrafından dolaşır"
 "Delete this map?": "Bu harita silinsin mi?"
