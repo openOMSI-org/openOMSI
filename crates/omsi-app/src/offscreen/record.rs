@@ -240,6 +240,7 @@ impl Offscreen<'_> {
             reverb_mix,
             surround: self.settings.audio_surround,
         });
+        crate::weather_setup::tell_sounds_of_snow(Some(&self.weather));
         if let Some(p) = self.player.as_mut() {
             if let Some(ss) = p.sounds.as_mut() {
                 ss.set_announce_gain(self.settings.vol_announce);

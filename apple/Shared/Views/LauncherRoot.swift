@@ -239,7 +239,7 @@ struct DriverChip: View {
     }
 }
 
-/// A crash of the last game, a server that sent the player away.
+/// A crash of the last game, a server that sent the player away, a newer version in the App Store.
 struct Dialogs: View {
     @Environment(LauncherStore.self) private var store
     @State private var bootCrash: CrashReport?
@@ -253,6 +253,16 @@ struct Dialogs: View {
             } else if let d = store.snapshot.disconnected {
                 dialog(title: "Disconnected from the server", text: d, detail: nil) {
                     store.act("dismiss_disconnected")
+                }
+            } else if let page = store.storeUpdate, !store.snapshot.in_game {
+                frame(title: "A new version of openOMSI is available") {
+                    Text("Update the app to get the latest features and fixes.").font(.inter(14)).foregroundStyle(Theme.text2)
+                } buttons: {
+                    Button("Not now") { store.storeUpdate = nil }.buttonStyle(.secondary)
+                    Button("Update now") {
+                        store.storeUpdate = nil
+                        Platform.openURL(page.absoluteString)
+                    }.buttonStyle(.primary)
                 }
             }
         }
