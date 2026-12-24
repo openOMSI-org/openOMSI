@@ -176,12 +176,12 @@ impl Director {
                 let want = heading as f32 + 22.0 * self.spin;
                 self.yaw = ease_angle(self.yaw, want, 2.0, dt);
                 cam.yaw = self.yaw;
-                cam = p.camera_clipped(cam, world, 9.0, dt);
+                cam = p.camera_clipped(cam, world, p.orbit_default() - 1.0, dt, true);
             }
             Kind::Orbit => {
                 self.yaw = (self.yaw + 12.0 * self.spin * dt).rem_euclid(360.0);
                 cam.yaw = self.yaw;
-                cam = p.camera_clipped(cam, world, 12.0, dt);
+                cam = p.camera_clipped(cam, world, p.orbit_default() + 2.0, dt, true);
             }
         }
         cam
@@ -232,7 +232,7 @@ fn clear_view(world: &scene::World, from: DVec3, to: DVec3) -> bool {
     let dir = d / dist;
     let right = dir.cross(DVec3::Z).normalize_or_zero();
     let up = right.cross(dir);
-    camera_arm::free_length(world, from, dir, right, up, dist) >= dist - 0.05
+    camera_arm::free_length(world, from, dir, right, up, dist, true) >= dist - 0.05
 }
 
 #[cfg(test)]

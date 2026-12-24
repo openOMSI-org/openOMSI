@@ -108,7 +108,7 @@ impl App {
             log::info!(
                 "input script: both buttons up: zoom {:?}, orbit {:.1}",
                 self.cam.view_zoom.get(&self.view),
-                self.cam.orbit
+                self.cam.orbit_dist(self.player.as_ref())
             );
         }
     }
