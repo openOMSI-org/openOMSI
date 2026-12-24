@@ -13,6 +13,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   more frames at noon, 15 % more in the morning and 12 % more at night.
 - **Trees in sunlight** (Enhanced): a crown no longer has black wedges with straight edges where
   one of its pictures shaded the next, and its far side keeps the light its leaves let through.
+- **Dry roads and pavements are matt** (Enhanced): a low sun in front of the bus no longer turns them
+  white. Wet roads and puddles shine as before.
 - **Clean asphalt and paving** (Enhanced and Vanilla+): the grain laid over the ground to hide
   repeating textures is much fainter; it looked like clouds of smoke on the road.
 - **Puddles look like water** (Enhanced): they mirror the sky and the street and lie about as bright
