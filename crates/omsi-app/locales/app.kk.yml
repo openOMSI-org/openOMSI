@@ -3701,6 +3701,8 @@
 "Timetable buses ahead of time never wait on their way": "Кестеден озып кеткен автобустар жолда ешқашан күтпейді"
 "Bus drivers differ in how long they queue for a stop": "Автобус жүргізушілері аялдамаға кезекте әртүрлі күтеді"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Әр жүргізуші толы аялдамаға кезекте шыдамы жеткенше күтеді, содан кейін автобус тұрған жерде есікті ашады; кешігіп келе жатқан автобус азырақ күтеді"
+"AI cars overtake a slow bus": "ЖИ көліктері баяу автобусты басып озады"
+"On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "Әр бағытта бір жолағы бар жолда баяу автобустың артындағы көлік қарсы жақ жеткілікті уақыт бос болғанда оны басып озады. Өшірулі: автобус тоқтағанша күтеді"
 "AI drives through cars parked in its lane": "ЖИ өз жолағында тұрған көліктерден өтіп кетеді"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "OMSI 2-дегідей: жолдың ортасында қалдырылған, айналып өтуге болмайтын көліктері бар карталар үшін. Өшірулі болса, ЖИ мұндай көліктің артында тоқтап, оны айналып өтеді"
 "Delete this map?": "Бұл картаны жою керек пе?"

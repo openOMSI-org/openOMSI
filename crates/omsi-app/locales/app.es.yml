@@ -4857,6 +4857,8 @@
 "Timetable buses ahead of time never wait on their way": "Los autobuses de horario adelantados nunca esperan por el camino"
 "Bus drivers differ in how long they queue for a stop": "Los conductores de autobús esperan distinto tiempo en la cola de una parada"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Cada conductor espera en la cola de una parada llena lo que le dure la paciencia y luego abre las puertas donde está el autobús; un autobús con retraso espera menos"
+"AI cars overtake a slow bus": "Los coches de la IA adelantan a un autobús lento"
+"On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "En una carretera de un carril por sentido, un coche detrás de un autobús lento lo adelanta cuando el otro lado está libre el tiempo suficiente. Desactivado: espera a que el autobús se detenga"
 "AI drives through cars parked in its lane": "La IA atraviesa los coches aparcados en su carril"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Como en OMSI 2: para mapas con coches dejados en mitad de la calzada donde no se pueden rodear. Desactivado, la IA se detiene detrás de ese coche y lo rodea"
 "Delete this map?": "¿Eliminar este mapa?"
