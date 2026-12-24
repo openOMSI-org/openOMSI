@@ -149,6 +149,16 @@ impl HazardWatch {
     }
 }
 
+/// A bus's hazard switch, as `HazardWatch::on` takes it. Its script tells OMSI of its hazards
+/// by both `AI_Blinker_L` and `AI_Blinker_R`, whatever it calls its own switch and lamps.
+pub fn hazard_switch(var: impl Fn(&str) -> Option<f32>) -> Option<f32> {
+    let told = |n: &str| var(n).is_some_and(|v| v > 0.5);
+    if told("AI_Blinker_L") && told("AI_Blinker_R") {
+        return Some(1.0);
+    }
+    var("lights_sw_warnblinker")
+}
+
 /// OMSI 2 (manual 2.11): the police are called with the bus standing and its hazard lights on.
 pub fn police_may_be_called(
     hazard_switch: Option<f32>,

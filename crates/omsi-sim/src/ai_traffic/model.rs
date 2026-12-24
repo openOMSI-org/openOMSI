@@ -1042,6 +1042,11 @@ impl TrafficSim {
         speed: Option<f32>,
         mut bus: Option<BusSetup>,
     ) -> u64 {
+        let starter = bus
+            .as_ref()
+            .filter(|_| kind == LaneKind::Street)
+            .map(|_| super::bus_service::manual_doors::Starter::for_spawn(&vehicle))
+            .unwrap_or_default();
         let mut state = AiState::new(lane, s, seed);
         state.veh_type = if bus.is_some() {
             -1
@@ -1198,7 +1203,11 @@ impl TrafficSim {
             jam_warn: 0.0,
             crawl: 0.0,
             progress: (0.0, 0.0),
-            bus: bus.map(|b| Box::new(BusService::new(b.stops))),
+            bus: bus.map(|b| {
+                let mut schedule = Box::new(BusService::new(b.stops));
+                schedule.starter = starter;
+                schedule
+            }),
             half_width,
             yielding: false,
             exit_wait: false,
