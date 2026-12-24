@@ -13,6 +13,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the kilometres of the week and the experience. On iOS 26 you can challenge your friends to the
   most stops on time. *Profile → Game Center* shows them all; the runs you have already driven on
   the device count.
+- **More frames on slower processors**: signals, sounds and other scenery whose script would only
+  repeat its last answer no longer run it every frame, and AI cars find their way with less work.
+  In busy Berlin-Spandau in Vanilla that gives 3 to 7 % more frames.
 - **Rain, snow and fog cost fewer frames in Enhanced**: the light of the headlights in the air is
   worked out only where the beams are. In the rain at 1440p a Radeon RX 7900 XT draws about 10 %
   more frames at noon, 15 % more in the morning and 12 % more at night.
