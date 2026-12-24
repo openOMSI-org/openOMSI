@@ -9,7 +9,9 @@ pub(super) enum Switch {
     Idle,
     Requested,
     Recovering,
+    Pressed,
     Opened,
+    Failed,
     Closing,
     Skip,
 }
@@ -33,7 +35,7 @@ fn manual(v: &VehicleInstance) -> bool {
         && v.script_stores(TARGETS[1])
         && v.script_stores("DoorOpen_Unlocked")
         && v.script_stores("door_open_supervisor")
-        && v.pax_reports_open("Entry", 0)
+        && v.script_stores("PAX_Entry0_Open")
         && v.door_anim(0).is_some()
 }
 
@@ -41,10 +43,6 @@ fn targeted(v: &VehicleInstance) -> bool {
     TARGETS
         .iter()
         .any(|name| v.var(name).is_some_and(|x| x > 0.5))
-}
-
-fn shut(v: &VehicleInstance) -> bool {
-    (0..8).all(|i| v.door_anim(i).is_none_or(|x| x.abs() <= 0.01))
 }
 
 fn press(v: &mut VehicleInstance) {
@@ -60,6 +58,9 @@ impl BusService {
         }
         if self.switch == Unknown {
             self.switch = if manual(v) { Idle } else { Native };
+        }
+        if self.switch == Pressed && (targeted(v) || !v.door_leaves_shut()) {
+            self.switch = Opened;
         }
         if self.switch == Idle && v.has_door_request() {
             self.switch = Requested;
@@ -81,7 +82,7 @@ impl BusService {
             self.switch = Recovering;
             return;
         }
-        if !shut(v) {
+        if !v.door_leaves_shut() {
             if self.switch != Recovering {
                 self.switch = Skip;
             }
@@ -92,18 +93,31 @@ impl BusService {
         {
             press(v);
             // A script can defer the target change until its next frame.
-            self.switch = Opened;
+            self.switch = Pressed;
         }
     }
 
+    pub(in crate::ai_traffic) fn door_failure(&self) -> bool {
+        self.switch == Switch::Failed
+    }
+
     pub(super) fn manual_closed(&mut self, v: &mut VehicleInstance) -> bool {
+        // An unanswered press may still take effect. Never toggle blindly or
+        // leave with a delayed opening queued.
+        if self.switch == Switch::Pressed {
+            if !targeted(v) {
+                return false;
+            }
+            self.switch = Switch::Opened;
+        }
         if self.switch == Switch::Opened {
             if targeted(v) {
                 press(v);
             }
             self.switch = Switch::Closing;
         }
-        matches!(self.switch, Switch::Unknown | Switch::Native) || (!targeted(v) && shut(v))
+        matches!(self.switch, Switch::Unknown | Switch::Native)
+            || (!targeted(v) && v.door_leaves_shut())
     }
 }
 

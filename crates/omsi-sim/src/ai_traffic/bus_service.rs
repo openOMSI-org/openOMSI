@@ -841,7 +841,17 @@ impl BusService {
     /// `CLOSE_MAX`: then, with its doors open, the bus stands (it does not drive off with
     /// people in the doorway), else it leaves - both kept as a fault.
     fn doors_shut(&mut self, vehicle: &mut VehicleInstance, ctx: &Ctx) -> bool {
+        if self.door_failure() {
+            return false;
+        }
         if !self.manual_closed(vehicle) {
+            if self.phase_t >= DOORS_GIVE_UP {
+                self.switch = manual_doors::Switch::Failed;
+                log::warn!(
+                    "timetable bus {} retired after a door interlock timeout",
+                    ctx.id
+                );
+            }
             return false;
         }
         if !script_answers(vehicle) {

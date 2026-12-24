@@ -401,3 +401,82 @@ fn a_delayed_target_takes_priority_even_during_pressure_recovery() {
     assert_eq!(v.var("calls"), Some(0.0));
     assert_eq!(v.pax_open("Entry", 0), Some(1.0));
 }
+
+#[test]
+fn a_jammed_leaf_never_releases_the_bus_or_repeats_the_close() {
+    let mut v = bus(FRAME);
+    let mut s = service();
+    steps(&mut s, &mut v, 35, "PAX_Entry0_Req");
+    s.set_phase(Phase::Closing);
+    for _ in 0..440 {
+        v.set_var("door_3", 0.3);
+        steps(&mut s, &mut v, 1, "");
+    }
+    assert!(!s.door_failure());
+    for _ in 0..30 {
+        v.set_var("door_3", 0.3);
+        steps(&mut s, &mut v, 1, "");
+    }
+    assert!(s.door_failure());
+    assert_eq!(s.phase, Phase::Closing);
+    assert_eq!(v.var("calls"), Some(2.0));
+}
+
+#[test]
+fn an_unanswered_open_command_expires_without_a_second_press() {
+    let keys = KEYS.replace("(L.L.DoorOpen_Unlocked)", "0");
+    let mut v = script_test_vehicle(&format!("{keys}{FRAME}"), VARS, "");
+    v.trigger("synthetic_interlock");
+    let mut s = service();
+    s.leave_at = 90.0;
+    steps(&mut s, &mut v, 530, "PAX_Entry0_Req");
+    assert_eq!(v.var("calls"), Some(1.0));
+    assert!(s.door_failure());
+    assert_eq!(s.phase, Phase::Closing);
+}
+
+#[test]
+fn a_late_open_target_is_closed_once_before_departure() {
+    let mut v = bus(FRAME);
+    let mut s = service();
+    steps(&mut s, &mut v, 10, "PAX_Entry0_Req");
+    assert_eq!(v.var("calls"), Some(1.0));
+    v.set_var("doorTarget_01", 0.0);
+    v.set_var("doorTarget_23", 0.0);
+    s.set_phase(Phase::Closing);
+    steps(&mut s, &mut v, 30, "");
+    assert_eq!(s.phase, Phase::Closing);
+    v.set_var("doorTarget_01", 1.0);
+    steps(&mut s, &mut v, 20, "");
+    assert_eq!(v.var("calls"), Some(2.0));
+    assert_eq!(s.phase, Phase::Running);
+}
+
+#[test]
+fn an_entry_declaration_alone_is_not_a_passenger_controller() {
+    let mut v = bus(&FRAME.replace("(S.L.PAX_Entry0_Open)", ""));
+    steps(&mut service(), &mut v, 30, "PAX_Entry0_Req");
+    assert_eq!(v.var("calls"), Some(0.0));
+}
+
+#[test]
+fn resuming_service_after_manual_operation_uses_a_fresh_request() {
+    let mut v = bus(FRAME);
+    let mut s = service();
+    steps(&mut s, &mut v, 40, "PAX_Entry0_Req");
+    v.trigger("door_all");
+    v.trigger("door_all_off");
+    v.set_var("PAX_Entry0_Req", 0.0);
+    for _ in 0..22 {
+        v.update(0.1);
+    }
+    s.restart(service().stops.into(), false);
+    assert!(!s.door_failure());
+    s.set_phase(Phase::Boarding);
+    s.leave_at = 100.0;
+    steps(&mut s, &mut v, 30, "");
+    assert_eq!(v.var("calls"), Some(2.0));
+    steps(&mut s, &mut v, 30, "PAX_Exit2_Req");
+    assert_eq!(v.pax_open("Exit", 2), Some(1.0));
+    assert_eq!(v.var("calls"), Some(3.0));
+}
