@@ -104,7 +104,7 @@ impl App {
             return;
         }
         // the developer tools: Ctrl+Shift+D, and their text fields' keys
-        if self.devtools_key(code, pressed, repeat) {
+        if self.replay_key(code, pressed, repeat) || self.devtools_key(code, pressed, repeat) {
             return;
         }
         // The mirror panels (see mirror_hud.rs): Ctrl+M shows or hides them, Ctrl+Shift+M
@@ -937,7 +937,7 @@ impl App {
                 .find(|s| bound!(s.id))
                 .and_then(|s| omsi_input::shortcuts::change_value(s.id));
             let (cabin, wave) = (bound!("cabin_temperature"), bound!("wave"));
-            self.shortcut_services(change, cabin, wave);
+            self.shortcut_services(change, cabin, wave, bound!("replay"));
             // I by default: every saloon light circuit of the bus at once (OMSI has a
             // key for each: 7, 8, 9 - see Player::toggle_saloon_lights).
             if self.view != "free"

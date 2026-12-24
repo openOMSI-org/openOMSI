@@ -114,13 +114,13 @@ fn a_fast_car_with_weak_brakes_keeps_its_parking_plan_and_signal() {
 }
 
 /// A vehicle type with no model and no scripts, in a folder of its own.
-pub(super) struct Fixture {
+pub(crate) struct Fixture {
     dir: std::path::PathBuf,
     ty: Arc<VehicleType>,
 }
 
 impl Fixture {
-    pub(super) fn new() -> Fixture {
+    pub(crate) fn new() -> Fixture {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         let dir = std::env::temp_dir().join(format!(
             "omsi-traffic-lateral-{}-{}",
@@ -133,6 +133,11 @@ impl Fixture {
         let ty = Arc::new(VehicleType::load_ai(&dir, &dir.join("car.bus")).unwrap());
         Fixture { dir, ty }
     }
+
+    pub(crate) fn vehicle(&self) -> VehicleInstance {
+        let host = crate::VehicleHost::new(crate::SimClock::default());
+        VehicleInstance::new(self.ty.clone(), host)
+    }
 }
 
 impl Drop for Fixture {
@@ -141,7 +146,7 @@ impl Drop for Fixture {
     }
 }
 
-pub(super) fn traffic(f: &Fixture, mut net: Network) -> TrafficSim {
+pub(crate) fn traffic(f: &Fixture, mut net: Network) -> TrafficSim {
     net.build_grid();
     net.compute_reach();
     let random = RandomTypes {
@@ -164,7 +169,7 @@ pub(super) fn traffic(f: &Fixture, mut net: Network) -> TrafficSim {
     )
 }
 
-pub(super) fn add_car(
+pub(crate) fn add_car(
     t: &mut TrafficSim,
     f: &Fixture,
     lane: usize,
@@ -190,7 +195,7 @@ pub(super) fn add_car(
     )
 }
 
-pub(super) fn street(x: f64, y: f64, heading: f64, length: f64) -> Lane {
+pub(crate) fn street(x: f64, y: f64, heading: f64, length: f64) -> Lane {
     LaneBuilder::arc(
         DVec3::new(x, y, 0.0),
         heading,
@@ -209,7 +214,7 @@ fn bus_lane(mut l: Lane) -> Lane {
     l
 }
 
-pub(super) fn net_of(lanes: Vec<Lane>, beside: &[(usize, usize)]) -> Network {
+pub(crate) fn net_of(lanes: Vec<Lane>, beside: &[(usize, usize)]) -> Network {
     let mut net = Network {
         lanes,
         ..Default::default()

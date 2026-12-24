@@ -242,7 +242,7 @@ impl App {
             "screenshot" => self.take_screenshot(),
             "flashlight" => self.toggle_flashlight(),
             "wave" => self.wave_to_drivers(),
-            "cabin_temperature" => self.shortcut_services(None, true, false),
+            "cabin_temperature" => self.shortcut_services(None, true, false, false),
             "timetable" => self.menus.timetable = !self.menus.timetable,
             "timetable_camera" => {
                 if !self.special_camera(true) {
