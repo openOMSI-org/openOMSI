@@ -336,9 +336,12 @@ pub struct RequestStop {
 }
 
 impl RequestStop {
+    /// (a destination is the object's id where `Busstops.cfg` does not list the stop, #5040)
     pub fn is_named(&self, name: &str) -> bool {
         let name = name.trim();
-        name == self.name.trim() || (!self.alias.is_empty() && name == self.alias.trim())
+        name == self.name.trim()
+            || (!self.alias.is_empty() && name == self.alias.trim())
+            || name.parse() == Ok(self.id)
     }
 }
 
