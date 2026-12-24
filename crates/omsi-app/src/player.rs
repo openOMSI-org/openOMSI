@@ -238,6 +238,8 @@ pub(crate) struct Player {
     /// Coins and notes by value the change shortcuts asked for (#3719), handed out in the
     /// map's money by the passengers' frame.
     pub(crate) change_values: Vec<f32>,
+    /// Immutable for this player's vehicle. A button press never rescans frame scripts.
+    pub(crate) door_groups: Vec<Vec<String>>,
     /// The triggers a controller button's door action (`door_<n>`, `doors_all`) fired, by
     /// action: let go, their `_off` is fired (see [`Player::door_key`]).
     pub(crate) door_buttons: hashbrown::HashMap<String, Vec<String>>,
@@ -452,7 +454,7 @@ impl Player {
     /// close the ones open when any is (leaving the others as they are) and else open them
     /// all; the door release switch (`bus_dooraft` of the Berlin buses) is not a door then.
     pub(crate) fn door_key(&mut self, n: usize) -> Vec<String> {
-        let groups = door_keys(&self.vehicle.ty);
+        let groups = &self.door_groups;
         let fire: Vec<String> = if n == 0 {
             let doors: Vec<&Vec<String>> = groups
                 .iter()

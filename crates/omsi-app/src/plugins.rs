@@ -980,8 +980,9 @@ impl PluginIo for Io<'_> {
         pbus::doors_open(self.app()?)
     }
     fn bus_door_count(&self) -> usize {
-        self.veh()
-            .map_or(0, |v| crate::player::door_keys(&v.ty).len())
+        self.app()
+            .and_then(|a| a.player.as_ref())
+            .map_or(0, |p| p.door_groups.len())
     }
     fn bus_door_key(&mut self, n: usize) -> bool {
         self.app_mut().is_some_and(|a| pbus::door_key(a, n))

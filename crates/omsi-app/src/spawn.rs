@@ -319,15 +319,6 @@ pub(crate) fn spawn_player_prepared(
         vt.program.blocks.len(),
         vt.program.var_names.len()
     );
-    let doors = crate::player::door_keys(&vt);
-    if !doors.is_empty() {
-        let keys: Vec<String> = doors
-            .iter()
-            .enumerate()
-            .map(|(i, g)| format!("Shift+{} = {}", i + 1, g.join(" + ")))
-            .collect();
-        log::info!("door keys: {}", keys.join(", "));
-    }
     let mut host = vehicle_host(args, world, &vt);
     // (before the scripts' {init}, which asks for its fonts: one not found then stays not found)
     host.font_lib = Some(fonts.clone());
@@ -785,6 +776,15 @@ fn new_player(
     vt: &Arc<omsi_sim::VehicleType>,
 ) -> Player {
     static NEXT_UID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    let doors = crate::player::door_keys(vt);
+    if !doors.is_empty() {
+        let keys: Vec<String> = doors
+            .iter()
+            .enumerate()
+            .map(|(i, g)| format!("Shift+{} = {}", i + 1, g.join(" + ")))
+            .collect();
+        log::info!("door keys: {}", keys.join(", "));
+    }
     let rail_placed_z = vehicle.position.z;
     Player {
         uid: NEXT_UID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
@@ -810,6 +810,7 @@ fn new_player(
         give_ticket: false,
         give_change: false,
         change_values: Vec::new(),
+        door_groups: doors,
         door_buttons: hashbrown::HashMap::new(),
         pending_trigger_frames: hashbrown::HashSet::new(),
         queued_trigger_releases: Vec::new(),
