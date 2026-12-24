@@ -33,6 +33,21 @@ pub(super) struct Struck {
     pub velocity: Vec3,
     /// From its frame to the leading body's, the train taken as straight.
     pub behind: Vec3,
+    /// What strikes a car with it (kg).
+    pub mass: f32,
+}
+
+impl Struck {
+    /// A rigid body of the train, `behind` the leading one.
+    pub fn body(body: &RigidBody, mass: f32, behind: Vec3) -> Self {
+        Struck {
+            origin: body.origin(),
+            orientation: body.orientation,
+            velocity: body.velocity,
+            behind,
+            mass,
+        }
+    }
 }
 
 impl VehicleInstance {
@@ -92,14 +107,14 @@ impl VehicleInstance {
                 // first blow had set it sliding at the bus's own speed - the bus froze
                 // against it or was thrown back.
                 if hit.speed > 0.0 {
-                    self.hand_on(at, self.physics.mass_kg, o, hit, 0.0);
+                    self.hand_on(at, body.mass, o, hit, 0.0);
                 }
                 continue;
             }
             self.on_body(part.as_deref_mut(), |v| {
                 v.take_hit(hit.point, into, hit.speed, hit.energy, slide)
             });
-            self.hand_on(at, self.physics.mass_kg, o, hit, hit.energy);
+            self.hand_on(at, body.mass, o, hit, hit.energy);
             crash.add(Impact {
                 point: hit.point + body.behind,
                 ..*hit
@@ -204,6 +219,7 @@ impl VehicleInstance {
                     orientation: Quat::from_mat4(&rot),
                     velocity: rb.velocity,
                     behind,
+                    mass: self.physics.mass_kg,
                 };
                 self.take_impacts(struck, Some(t), &impacts, &obstacles, crash);
             }

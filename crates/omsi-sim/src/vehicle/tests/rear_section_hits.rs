@@ -126,12 +126,12 @@ fn a_standing_car_the_rear_section_swings_into_is_handed_the_push() {
     }
 }
 
-/// Omsi.exe tells the scripts a coupled part's crash at its place on that part
-/// (`coll_pos_*` in the part's own frame), and a part that shares the front's scripts
-/// (`[scriptshare]`) tells the front's; one with scripts of its own tells those alone.
-/// The driver's record counts it either way.
+/// A rear section that shares the front's scripts (`[scriptshare]`) tells those of its crash,
+/// at its place behind the front (`coll_pos_*` in the front's frame, the bus taken as
+/// straight, as for a part that follows); one with scripts of its own tells those alone, at
+/// the place on it. The driver's record counts it either way.
 #[test]
-fn the_scripts_the_rear_section_runs_on_are_told_of_its_crash_at_its_place_on_it() {
+fn the_scripts_the_rear_section_runs_on_are_told_of_its_crash_where_it_was_hit() {
     const TOLD: &str = "{trigger:collision}\n(L.L.told) 1 + (S.L.told)\n(L.S.coll_pos_x) (S.L.told_x)\n(L.S.coll_pos_y) (S.L.told_y)\n(L.S.coll_energy) (S.L.told_energy)\n{end}\n{frame}\n{end}\n";
     const TOLD_VARIABLES: &str = "told\ntold_x\ntold_y\ntold_energy\n";
     for shared in [true, false] {
@@ -169,8 +169,11 @@ fn the_scripts_the_rear_section_runs_on_are_told_of_its_crash_at_its_place_on_it
         };
         // the post stands inside the bend, at the rear section's right side
         assert!((point[0] - 1.25).abs() < 0.2, "shared {shared}: {point:?}");
+        // (its box reaches from 5.1 m ahead of its origin to 1.9 m behind, and that origin
+        // stands 10.2 m behind the front's)
+        let behind = if shared { 10.2 } else { 0.0 };
         assert!(
-            (-1.9..=5.1).contains(&point[1]),
+            (-1.9..=5.1).contains(&(point[1] + behind)),
             "shared {shared}: {point:?}"
         );
         assert!(

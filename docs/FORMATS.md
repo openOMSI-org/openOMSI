@@ -624,9 +624,10 @@ openOMSI adds `PAX_Entry8..15`, `PAX_Exit8..15` and `PAX_Entry{n}_Busy`/`PAX_Exi
 
 The engine fires `{trigger:collision}` on the vehicle after a crash. `coll_energy` is that
 crash's energy in kJ and reads the same however often the script asks. `coll_pos_*` is where
-the bodies met (vehicle frame, metres), down at the bumpers. When the rear section of the player's
-articulated bus is hit, it is that section's own frame, and the trigger runs in the front section's
-scripts if the rear section has `[scriptshare]`, else in the rear section's own. The SD200/SD202/NL202 scripts add
+the bodies met (vehicle frame, metres), down at the bumpers. A hit on a rear section or a trailer is
+given in the front section's frame, the vehicle taken as straight. (The player's rear section with a
+single joint and without `[scriptshare]` is told in its own scripts instead, in its own frame.) The
+SD200/SD202/NL202 scripts add
 the energy to the engine's account only for a hit behind `coll_pos_y` < -4.70 and below
 `coll_pos_z` < 1.10.
 

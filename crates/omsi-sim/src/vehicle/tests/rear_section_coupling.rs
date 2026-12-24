@@ -336,3 +336,22 @@ fn an_articulated_bus_comes_to_rest_without_a_dead_stop() {
         );
     }
 }
+
+/// A speed the game sets (its cruise control, a vehicle taken over on the move) is both
+/// sections' speed. (Set on the front alone, the joint gave a standing rear section its share
+/// of it: 4 m/s became 2.4.)
+#[test]
+fn a_speed_set_is_the_speed_of_both_sections() {
+    for realistic in [false, true] {
+        let mut bus = articulated_bus(0.85);
+        bus.rigid.as_mut().unwrap().realistic = realistic;
+        bus.set_speed(4.0);
+        frame(&mut bus, 0.85, 0.0, 0.0, 0.0);
+        let front = bus.rigid.as_ref().unwrap().forward_speed();
+        let rear = bus.trailers[0].body.as_ref().unwrap().forward_speed();
+        assert!(
+            (front - 4.0).abs() < 0.05 && (rear - 4.0).abs() < 0.05,
+            "realistic {realistic}: the front goes at {front} m/s, the rear section at {rear} m/s"
+        );
+    }
+}

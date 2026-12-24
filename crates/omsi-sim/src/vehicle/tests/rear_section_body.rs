@@ -534,8 +534,8 @@ pub(super) fn post_where_the_follower_cuts_in(rear: VehicleType) -> DVec3 {
 
 /// The rear section, a body of its own, runs into what stands in its way: a post inside a
 /// tight bend that the front section clears and the rear section's inner side cuts across
-/// stops it. The follower ran through it (openOMSI #3160), while OMSI 2's rear section is a
-/// vehicle with a collision box of its own.
+/// stops it (openOMSI #3160). Where it cuts across is shown by the follower and by the body
+/// themselves, with no post there.
 #[test]
 fn the_rear_section_runs_into_a_post_it_cuts_across_in_a_bend() {
     let drive = |body: bool, post: Option<DVec3>, placed: bool| -> (f64, f64) {
@@ -600,7 +600,7 @@ fn the_rear_section_runs_into_a_post_it_cuts_across_in_a_bend() {
         (rear_depth, front_depth)
     };
     let post = post_where_the_follower_cuts_in(rear_section(true));
-    let (follower_rear, follower_front) = drive(false, Some(post), true);
+    let (follower_rear, follower_front) = drive(false, Some(post), false);
     assert!(
         follower_front < 1e-6 && follower_rear > 0.2,
         "the post must lie where only the rear section passes: the follower's rear {follower_rear} m into it, its front {follower_front} m"

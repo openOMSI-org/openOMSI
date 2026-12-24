@@ -387,7 +387,7 @@ impl AngleHold {
 
 /// The world offset of a point (given from the model origin in the body frame) from the
 /// body's centre of gravity, and the point in the world.
-fn arm(body: &RigidBody, point: Vec3) -> (Vec3, DVec3) {
+pub(super) fn arm(body: &RigidBody, point: Vec3) -> (Vec3, DVec3) {
     let offset = body.orientation.mul_vec3(point - body.cog);
     (offset, body.position + offset.as_dvec3())
 }

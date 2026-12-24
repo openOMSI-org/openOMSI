@@ -33,6 +33,7 @@ mod anchor;
 mod body;
 mod frame;
 mod ground_omsi;
+pub mod joined;
 pub mod joint;
 pub mod load;
 pub mod realism;

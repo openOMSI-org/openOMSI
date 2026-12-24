@@ -2,7 +2,7 @@
 //! starting it, stepping it with the front, its collisions, and its pose and wheels for the
 //! scripts.
 
-use super::hits::{Crashes, Section};
+use super::part_hits::{Crash, Struck};
 use super::trailer::TrailerPart;
 use super::*;
 
@@ -23,9 +23,12 @@ impl VehicleInstance {
     pub(super) fn start_rear_body(&mut self, front: &crate::rigid::RigidBody) {
         if !self.rear_section_body || self.trailers.len() != 1 || self.ty.def.is_rail() {
             // (a vehicle coupled on behind by hand: the rear section follows again, from
-            // where its body stands)
-            for part in self.trailers.iter_mut().filter(|part| part.body.is_some()) {
-                part.set_pose(part.position, part.heading);
+            // where its body stands, and the boxes that body was put down in go with it)
+            for part in &mut self.trailers {
+                if let Some(body) = part.body.take() {
+                    part.set_pose(part.position, part.heading);
+                    part.spawned_inside = body.spawned_inside;
+                }
             }
             return;
         }
@@ -59,6 +62,9 @@ impl VehicleInstance {
         body.position +=
             joint_point(front, part.coupling_back) - joint_point(&body, part.coupling_front);
         body.velocity = front.velocity;
+        // (what it was put down in while it followed; everything it touches else counts on:
+        // a wall it is pressed against holds it as before)
+        body.spawned_inside = part.spawned_inside.take();
         part.wheels_shown = body.wheels.iter().map(|wheel| wheel.turned).collect();
         part.body = Some(body);
     }
@@ -186,6 +192,31 @@ impl VehicleInstance {
         }
     }
 
+    /// The front meets the obstacles, a rear section body behind it.
+    pub(super) fn collide_front(
+        &mut self,
+        front: &mut crate::rigid::RigidBody,
+        dt: f32,
+        crash: &mut Crash,
+    ) {
+        let Some(bounding_box) = self.ty.def.bounding_box else {
+            return;
+        };
+        let stood = (front.position, front.orientation);
+        let mut rear = self.trailers.first_mut().and_then(|part| part.body.take());
+        let hung_on = rear.as_mut().map(|rear| {
+            let joint = self.rear_joint();
+            (rear, [joint.front_point, joint.rear_point], false)
+        });
+        let (impacts, obstacles) = self.meet_obstacles(front, hung_on, bounding_box, dt);
+        if rear.is_some() {
+            self.trailers[0].body = rear;
+        }
+        let struck = Struck::body(front, self.physics.mass_kg, Vec3::ZERO);
+        self.take_impacts(struck, None, &impacts, &obstacles, crash);
+        self.follow_front_off_an_obstacle(front, stood);
+    }
+
     /// The front pushed out of an obstacle (it stood at `stood` before): the joint closed again
     /// by the rear section alone, so what holds the front out pulls the rear section along
     /// through the joint.
@@ -212,42 +243,31 @@ impl VehicleInstance {
         &mut self,
         front: &mut crate::rigid::RigidBody,
         dt: f32,
-    ) -> Crashes {
-        let mut crashes = Crashes::default();
+    ) -> Crash {
+        let mut crash = Crash::default();
         let Some(mut rear) = self.trailers.first_mut().and_then(|part| part.body.take()) else {
-            return crashes;
+            return crash;
         };
-        crashes.add_wheels(&rear.wheel_impacts);
+        let behind = self.trailers[0].behind_the_front();
+        crash.add_wheels(&rear.wheel_impacts, behind);
         if let Some(bounding_box) = self.trailers[0].ty.def.bounding_box {
             let (pushed_from, turned_from) = (rear.position, rear.orientation);
-            let joint_at = rear.position
-                + rear
-                    .orientation
-                    .mul_vec3(self.trailers[0].coupling_front - rear.cog)
-                    .as_dvec3();
-            self.meet_obstacles(&mut rear, bounding_box, Section::Rear, dt, &mut crashes);
-            // pushed out, it keeps that as a turn about the joint, as Omsi.exe's contacts turn
-            // its coupled part and its coupling keeps the turn: the joint would pull it back
-            // across the push
-            if rear.position != pushed_from {
-                let (from, to) = (
-                    (pushed_from - joint_at).truncate(),
-                    (rear.position - joint_at).truncate(),
-                );
-                let turn = from.perp_dot(to).atan2(from.dot(to)) as f32;
-                rear.orientation =
-                    (glam::Quat::from_rotation_z(turn) * rear.orientation).normalize();
-            }
+            let joint = self.rear_joint();
+            let hung_on = Some((&mut *front, [joint.rear_point, joint.front_point], true));
+            let (impacts, obstacles) = self.meet_obstacles(&mut rear, hung_on, bounding_box, dt);
+            let struck = Struck::body(&rear, rear.mass, behind);
+            let mut parts = std::mem::take(&mut self.trailers);
+            self.take_impacts(struck, parts.first_mut(), &impacts, &obstacles, &mut crash);
+            self.trailers = parts;
             // the joint closed again by the front alone: what holds the rear section out of the
-            // obstacle (pushed or turned) pushes the front through the joint; what the obstacle
-            // took of its speed the joint shares between both in the next step's first substep,
-            // before either moves on
+            // obstacle (pushed or turned) pushes the front through the joint (the speeds
+            // of both have answered the obstacle together already, `rigid::joined`)
             if rear.position != pushed_from || rear.orientation != turned_from {
                 self.rear_joint().close_onto_rear(front, &rear);
             }
         }
         self.trailers[0].body = Some(rear);
-        crashes
+        crash
     }
 }
 
@@ -264,6 +284,12 @@ impl TrailerPart {
         self.swing = None;
         self.axle_z = None;
         self.axle_vz = 0.0;
+        self.spawned_inside = None;
+    }
+
+    /// From this first part's frame to the front's, the two taken as straight.
+    pub(super) fn behind_the_front(&self) -> Vec3 {
+        self.coupling_back - self.coupling_front
     }
 
     /// The curvature (1/m) a rear section body's turning line runs on: the part in front's

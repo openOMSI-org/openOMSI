@@ -1,7 +1,7 @@
 //! The driving physics: the scripts' torque and brakes into the simple or the rigid-body model,
 //! and the wheels, springs and contact back into the scripts' variables.
 
-use super::hits::{Crashes, Section};
+use super::part_hits::Crash;
 use super::*;
 
 /// Scripts often test a stopped bus with `!Velocity_Ground`, so do not expose tiny solver drift.
@@ -236,6 +236,15 @@ impl VehicleInstance {
         self.physics.speed = v;
         if let Some(rb) = self.rigid.as_mut() {
             rb.velocity = rb.orientation.mul_vec3(Vec3::Y) * v;
+        }
+        // (a rear section that is a body of its own too: left standing, it took its share of
+        // the speed back through the joint)
+        for body in self
+            .trailers
+            .iter_mut()
+            .filter_map(|part| part.body.as_mut())
+        {
+            body.velocity = body.orientation.mul_vec3(Vec3::Y) * v;
         }
     }
 
@@ -723,24 +732,13 @@ impl VehicleInstance {
         self.reset_rear_brake_forces();
         // a rail vehicle's speed is the rails', not the road tyres'
         self.rail_override(&mut rb, dt, v0, m_wheel, brakes);
-        let mut front_crashes = Crashes::default();
-        front_crashes.add_wheels(&rb.wheel_impacts);
-        let rear_crashes = self.collide_rear_body(&mut rb, dt);
-        if let Some(bounding_box) = self.ty.def.bounding_box {
-            let stood = (rb.position, rb.orientation);
-            self.meet_obstacles(
-                &mut rb,
-                bounding_box,
-                Section::Front,
-                dt,
-                &mut front_crashes,
-            );
-            self.follow_front_off_an_obstacle(&rb, stood);
-        }
-        let mut followers = part_hits::Crash::default();
-        self.collide_parts(&mut rb, dt, &mut followers);
-        front_crashes.add_followers(followers);
-        self.report_crashes(front_crashes, rear_crashes);
+        // what the crashes of this step destroyed, and the worst of them
+        let mut crash = Crash::default();
+        crash.add_wheels(&rb.wheel_impacts, Vec3::ZERO);
+        let rear_crash = self.collide_rear_body(&mut rb, dt);
+        self.collide_front(&mut rb, dt, &mut crash);
+        self.collide_parts(&mut rb, dt, &mut crash);
+        self.report_crashes(crash, rear_crash);
         self.position = rb.origin();
         let (heading, pitch, bank) = rb.heading_pitch_bank();
         self.heading = heading;
