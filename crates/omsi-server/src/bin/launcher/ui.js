@@ -132,7 +132,7 @@ function open(id, focus) {
     const on = t.getAttribute("aria-controls") === id;
     t.setAttribute("aria-selected", on);
     t.tabIndex = on ? 0 : -1;
-    $(t.getAttribute("aria-controls")).hidden = !on;
+    document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
     if (on && focus) t.focus();
   }
   if (id === "log-panel") showLog(true);

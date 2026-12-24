@@ -4,7 +4,8 @@ pub(crate) use omsi_lan::logmask::with_record;
 
 /// The logger of the game: env_logger's, every line it is given with the public addresses cut.
 pub(crate) fn init() {
-    let inner = env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).build();
+    let inner =
+        env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).build();
     let max = inner.filter();
     if log::set_boxed_logger(Box::new(Masked(inner))).is_ok() {
         log::set_max_level(max);

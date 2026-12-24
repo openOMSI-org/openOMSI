@@ -131,7 +131,8 @@ mod tests {
     // (a tip missing there, or worded otherwise, would stay English in every language)
     #[test]
     fn every_tip_is_an_interface_text_and_comes_once() {
-        let texts = include_str!("../../omsi-app/locales/app.yml");
+        // (a checkout on Windows ends the lines with CR LF)
+        let texts = include_str!("../../omsi-app/locales/app.yml").replace("\r\n", "\n");
         for (i, tip) in LOADING_TIPS.iter().enumerate() {
             assert!(texts.contains(&format!("\n\"{tip}\":\n")), "{tip}");
             assert!(!LOADING_TIPS[..i].contains(tip), "{tip}");
