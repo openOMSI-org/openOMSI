@@ -45,6 +45,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   memory* on, textures behind the camera shrink first under pressure, and mirrors draw at
   most one picture a frame when the frame rate collapses.
 
+- **iPhone and iPad: Game Center**: twelve achievements, for kilometres, stops, tickets, hours and
+  levels, a run on time and a smooth run, and three leaderboards: the most stops on time in one run,
+  the kilometres of the week and the experience. On iOS 26 you can challenge your friends to the
+  most stops on time. *Profile → Game Center* shows them all; the runs you have already driven on
+  the device count.
 - **Rain, snow and fog cost fewer frames in Enhanced**: the light of the headlights in the air is
   worked out only where the beams are. In the rain at 1440p a Radeon RX 7900 XT draws about 10 %
   more frames at noon, 15 % more in the morning and 12 % more at night.
@@ -294,6 +299,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The app's shortcuts are on the launcher's Controls page** (#5092, #5094): *Controls →
   Keyboard → App shortcuts* lists the timetable window, *Give change* and all the others; a
   `give_change_…` entry added by name to the bus's keys works as well.
+- **Mac App Store: a drive starts.** The game was closed by macOS the moment the launcher started
+  it. iPhone, iPad and the Mac download were not affected.
 - **The navigator and the information bar show a stop request on more buses**: on buses whose
   scripts keep it under a name of their own (the Citaro C2 among them) the sign never came up.
 - **The MileZero volume slider in the game answers where it is drawn**, also with the interface moved to a
