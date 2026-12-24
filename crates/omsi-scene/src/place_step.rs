@@ -857,6 +857,9 @@ impl World {
                 .entry(key)
                 .or_default()
                 .extend(instances);
+            if super::route_arrows::marks_stop(&ot.sco.path) {
+                self.help_stops.lock().entry(key).or_default().push(pos);
+            }
         }
         if parked {
             let instances: Vec<usize> = all_instances
