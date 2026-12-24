@@ -113,20 +113,36 @@ struct Placed {
     surface: bool,
 }
 
-/// The steps the surfaces of `object` lying in `flat`'s plane under `over` may take themselves.
-fn own_steps(object: &Placed, flat: &Flat, over: &Flat) -> u8 {
+impl Placed {
+    /// The surfaces whose boxes are within `gap` of the box of `other`.
+    fn beside<'a>(&'a self, other: &'a Placed, gap: f32) -> impl Iterator<Item = &'a Flat> {
+        let gap = Vec3::splat(gap);
+        let near = move |f: &&Flat| {
+            (f.lo - gap).cmple(other.hi).all() && (other.lo - gap).cmple(f.hi).all()
+        };
+        self.flats.iter().filter(near)
+    }
+}
+
+/// The steps the surfaces of `object` (`beside` the other one) lying in `flat`'s plane under
+/// `over` may take themselves.
+fn own_steps(object: &Placed, beside: &[&Flat], flat: &Flat, over: &Flat) -> u8 {
+    const MOST: usize = MAX_LEVEL as usize + 1;
     if object.surface {
         return 0;
     }
-    let mut slots: Vec<u32> = object
-        .flats
-        .iter()
-        .filter(|g| lies_on(g, flat) && boxes_overlap(g, over, FRONT_GAP))
-        .map(|g| g.slot)
-        .collect();
-    slots.sort_unstable();
-    slots.dedup();
-    (slots.len().saturating_sub(1)).min(MAX_LEVEL as usize) as u8
+    let (mut slots, mut n) = ([0; MOST], 0);
+    for g in beside {
+        if n < MOST
+            && !slots[..n].contains(&g.slot)
+            && boxes_overlap(g, over, FRONT_GAP)
+            && lies_on(g, flat)
+        {
+            slots[n] = g.slot;
+            n += 1;
+        }
+    }
+    n.saturating_sub(1) as u8
 }
 
 /// Calls `f` with each two objects (in the order of their lowest x) whose boxes are within `gap`.
@@ -162,8 +178,7 @@ fn over_each_other(f: &Flat, g: &Flat, gap: f32) -> Option<(f32, f32)> {
 /// Whether the low object `a` lies on `ground`.
 fn lies_on_ground(a: &Placed, ground: &Placed) -> bool {
     a.hi.z - a.lo.z <= LOW
-        && a.flats
-            .iter()
+        && a.beside(ground, PULLED_OVER)
             .filter(|f| f.normal.z * f.orientation > 0.9)
             .any(|f| {
                 ground.flats.iter().any(|g| {
@@ -220,32 +235,49 @@ pub fn object_layers(objects: &[LayerObject]) -> Vec<ObjectLayer> {
     }
     // (which object has to be at least how many steps over which other)
     let mut over: Vec<(usize, usize, u8)> = Vec::new();
+    let (mut upper, mut lower) = (Vec::new(), Vec::new());
     near_pairs(&placed, FRONT_GAP, |i, j| {
         let (a, b) = (&placed[i], &placed[j]);
         if a.pulled != b.pulled {
             return;
         }
         let (first, later) = if a.order < b.order { (a, b) } else { (b, a) };
-        for f in &later.flats {
-            for g in &first.flats {
+        upper.clear();
+        upper.extend(later.beside(first, FRONT_GAP));
+        lower.clear();
+        lower.extend(first.beside(later, FRONT_GAP));
+        let (mut later_over, mut first_over) = (None, None);
+        for &f in &upper {
+            for &g in &lower {
                 let Some((gap, tilt)) = over_each_other(f, g, FRONT_GAP) else {
                     continue;
                 };
-                if gap < CENTRE_GAP + tilt {
-                    over.push((later.order.1, first.order.1, own_steps(first, g, f) + 1));
-                } else if gap < FRONT_GAP {
-                    let (front, back, steps) = if ahead_of(f, g) > 0.0 {
-                        (later, first, own_steps(first, g, f))
-                    } else {
-                        (first, later, own_steps(later, f, g))
-                    };
-                    over.push((front.order.1, back.order.1, steps));
+                let same_plane = gap < CENTRE_GAP + tilt;
+                if !same_plane && gap >= FRONT_GAP {
+                    continue;
                 }
+                let later_in_front = same_plane || ahead_of(f, g) > 0.0;
+                let most = if later_in_front {
+                    &mut later_over
+                } else {
+                    &mut first_over
+                };
+                if *most == Some(MAX_LEVEL) {
+                    continue;
+                }
+                let steps = if later_in_front {
+                    own_steps(first, &lower, g, f) + same_plane as u8
+                } else {
+                    own_steps(later, &upper, f, g)
+                };
+                *most = (*most).max(Some(steps.min(MAX_LEVEL)));
             }
         }
+        let (first, later) = (first.order.1, later.order.1);
+        over.extend(later_over.map(|steps| (later, first, steps)));
+        over.extend(first_over.map(|steps| (first, later, steps)));
     });
     over.sort_unstable();
-    over.dedup();
     for _ in 0..=MAX_LEVEL {
         for &(front, back, steps) in &over {
             let step = (layers[back].step + steps).min(MAX_LEVEL);
