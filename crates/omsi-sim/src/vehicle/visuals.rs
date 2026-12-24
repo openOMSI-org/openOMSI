@@ -150,8 +150,9 @@ impl VehicleInstance {
         });
         let wheel = self.cab_wheel.step(wheel, self.physics.max_steer_deg, dt);
         let shake = self.cab_wheel_shake;
-        for (i, a) in self.animators.iter_mut().enumerate() {
-            self.mesh_transforms[i] = a.update_shaken(dt, &self.state.vars, wheel, shake);
+        for &i in &self.animated_indices {
+            self.mesh_transforms[i] =
+                self.animators[i].update_shaken(dt, &self.state.vars, wheel, shake);
         }
         if let Some((id, v)) = raw {
             self.state.vars[id] = v;
@@ -275,7 +276,7 @@ impl VehicleInstance {
                     if !b.is_finite() {
                         *b = target;
                     }
-                    *b = if l.time_const <= 0.001 {
+                    *b = if l.time_const <= 0.001 || (target - *b).abs() <= 1e-5 {
                         target
                     } else {
                         let rate = if target > *b { 1.0 } else { 1.31 } / l.time_const;

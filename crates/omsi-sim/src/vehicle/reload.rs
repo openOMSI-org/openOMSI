@@ -18,6 +18,8 @@ impl VehicleInstance {
         // a model.cfg read again with other slots or lights kept the old ones)
         self.props_plan = PropsPlan::default();
         self.program_ids = std::sync::OnceLock::new();
+        self.engine_running_plan = std::sync::OnceLock::new();
+        self.scheme_vars_cache = None;
         self.glazed_box = std::sync::OnceLock::new();
     }
 
@@ -144,6 +146,12 @@ impl VehicleInstance {
                 .collect::<Vec<_>>(),
         );
         self.anim_parent_order = crate::anim::parent_order(&animators);
+        self.animated_indices = animators
+            .iter()
+            .enumerate()
+            .filter_map(|(i, a)| a.has_animations().then_some(i))
+            .collect();
+        self.mesh_transforms.fill(Mat4::IDENTITY);
         self.animators = animators;
         // (the cab wheel scaled again: the new animators have the model's factors)
         self.cab_wheel = Default::default();

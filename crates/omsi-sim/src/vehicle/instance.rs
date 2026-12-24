@@ -291,6 +291,11 @@ impl VehicleInstance {
             heading: 0.0,
             pitch: 0.0,
             bank: 0.0,
+            animated_indices: animators
+                .iter()
+                .enumerate()
+                .filter_map(|(i, a)| a.has_animations().then_some(i))
+                .collect(),
             animators,
             anim_parent_order,
             cab_wheel_rotation: 0,
@@ -337,6 +342,7 @@ impl VehicleInstance {
             var_index: std::sync::Arc::new(var_index),
             model_only_vars,
             scheme_overrides: chosen_vars,
+            scheme_vars_cache: None,
             paint_base,
             props_plan: PropsPlan::default(),
             pax_vars: std::sync::OnceLock::new(),
@@ -348,6 +354,7 @@ impl VehicleInstance {
             sway_cars: Vec::new(),
             active_cab: None,
             program_ids: std::sync::OnceLock::new(),
+            engine_running_plan: std::sync::OnceLock::new(),
             glazed_box: std::sync::OnceLock::new(),
             trolley,
             rail_env: None,
@@ -547,10 +554,20 @@ impl VehicleInstance {
         let Some(Some(i)) = self.host.paint_scheme else {
             return;
         };
-        if let Some(s) = self.ty.paint_schemes.get(i) {
-            if s.set_vars.is_empty() {
+        let var_count = self.var_index.len();
+        if let Some((cached_scheme, cached_len, vars)) = self.scheme_vars_cache.as_ref() {
+            if *cached_scheme == Some(i) && *cached_len == var_count {
+                for &(id, v) in vars {
+                    self.state.vars[id as usize] = v;
+                }
                 return;
             }
+        }
+        let Some(s) = self.ty.paint_schemes.get(i) else {
+            return;
+        };
+        let mut resolved = Vec::with_capacity(s.set_vars.len());
+        if !s.set_vars.is_empty() {
             let vars = s.set_vars.clone();
             for (var, v) in vars {
                 let v = self
@@ -558,9 +575,13 @@ impl VehicleInstance {
                     .iter()
                     .find(|(n, _)| n.eq_ignore_ascii_case(&var))
                     .map_or(v, |(_, o)| *o);
-                self.set_var(&var, v);
+                if let Some(&id) = self.var_index.get(&var.to_ascii_lowercase()) {
+                    self.state.vars[id as usize] = v;
+                    resolved.push((id, v));
+                }
             }
         }
+        self.scheme_vars_cache = Some((Some(i), var_count, resolved));
     }
 
     pub fn repaint(&mut self, scheme: Option<usize>) {
@@ -583,6 +604,7 @@ impl VehicleInstance {
             }
         }
         self.host.paint_scheme = Some(scheme);
+        self.scheme_vars_cache = None;
         self.apply_paint_vars(scheme);
     }
 
@@ -600,6 +622,7 @@ impl VehicleInstance {
         self.scheme_overrides
             .retain(|(n, _)| !n.eq_ignore_ascii_case(name));
         self.scheme_overrides.push((name.to_string(), v));
+        self.scheme_vars_cache = None;
         true
     }
 }

@@ -37,28 +37,47 @@ impl PeopleSim {
     /// Omsi.exe drops them (its request arrays have eight slots). Past the eighth they were
     /// written to no variable at all.
     pub fn write_door_requests(v: &mut VehicleInstance, doors: &DoorWants) {
+        Self::write_door_requests_slices(
+            v,
+            &doors.entry_req,
+            &doors.exit_req,
+            &doors.entry_busy,
+            &doors.exit_busy,
+            &doors.places,
+        );
+    }
+
+    pub(super) fn write_door_requests_slices(
+        v: &mut VehicleInstance,
+        entry_req: &[bool],
+        exit_req: &[bool],
+        entry_busy: &[bool],
+        exit_busy: &[bool],
+        places: &[(String, bool)],
+    ) {
         for (kind, flags, what) in [
-            ("Entry", &doors.entry_req, "Req"),
-            ("Exit", &doors.exit_req, "Req"),
-            ("Entry", &doors.entry_busy, "Busy"),
-            ("Exit", &doors.exit_busy, "Busy"),
+            ("Entry", entry_req, "Req"),
+            ("Exit", exit_req, "Req"),
+            ("Entry", entry_busy, "Busy"),
+            ("Exit", exit_busy, "Busy"),
         ] {
-            let mut slots = vec![false; flags.len().min(crate::vehicle::PAX_DOORS)];
+            let n = flags.len().min(crate::vehicle::PAX_DOORS);
+            let mut slots = [false; crate::vehicle::PAX_DOORS];
             for (i, r) in flags.iter().enumerate() {
                 let slot = if Self::own_pax_door(v, kind, i) {
                     i
                 } else {
                     OMSI_PAX_DOORS - 1
                 };
-                if let Some(s) = slots.get_mut(slot) {
-                    *s |= *r;
+                if slot < n {
+                    slots[slot] |= *r;
                 }
             }
-            for (i, r) in slots.iter().enumerate() {
+            for (i, r) in slots[..n].iter().enumerate() {
                 v.set_pax_var(kind, i, what, if *r { 1.0 } else { 0.0 });
             }
         }
-        for (name, on) in &doors.places {
+        for (name, on) in places {
             v.set_var(name, if *on { 1.0 } else { 0.0 });
         }
     }
@@ -67,12 +86,32 @@ impl PeopleSim {
     /// own scripts (see [`Self::doors_open_cabin`]) into that car's own `PAX_Entry<n>_Req` /
     /// `_Busy`, by its own count of its doors.
     pub fn write_door_requests_cabin(v: &mut VehicleInstance, doors: &DoorWants, cabin: &Cabin) {
-        Self::write_door_requests(v, doors);
+        Self::write_door_requests_cabin_slices(
+            v,
+            &doors.entry_req,
+            &doors.exit_req,
+            &doors.entry_busy,
+            &doors.exit_busy,
+            &doors.places,
+            cabin,
+        );
+    }
+
+    pub(super) fn write_door_requests_cabin_slices(
+        v: &mut VehicleInstance,
+        entry_req: &[bool],
+        exit_req: &[bool],
+        entry_busy: &[bool],
+        exit_busy: &[bool],
+        places: &[(String, bool)],
+        cabin: &Cabin,
+    ) {
+        Self::write_door_requests_slices(v, entry_req, exit_req, entry_busy, exit_busy, places);
         for (kind, list, flags, what) in [
-            ("Entry", &cabin.entries, &doors.entry_req, "Req"),
-            ("Exit", &cabin.exits, &doors.exit_req, "Req"),
-            ("Entry", &cabin.entries, &doors.entry_busy, "Busy"),
-            ("Exit", &cabin.exits, &doors.exit_busy, "Busy"),
+            ("Entry", &cabin.entries, entry_req, "Req"),
+            ("Exit", &cabin.exits, exit_req, "Req"),
+            ("Entry", &cabin.entries, entry_busy, "Busy"),
+            ("Exit", &cabin.exits, exit_busy, "Busy"),
         ] {
             for (door, on) in list.iter().zip(flags) {
                 let (part, n) = door.part;

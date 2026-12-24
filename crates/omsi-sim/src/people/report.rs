@@ -120,20 +120,29 @@ impl PeopleSim {
 
     /// Report the waiting and alighting passengers to the bus script, the way OMSI does.
     pub fn write_pax_vars(&self, b: &mut VehicleInstance) {
-        let doors = DoorWants {
-            entry_req: self.entry_req.clone(),
-            exit_req: self.exit_req.clone(),
-            entry_busy: self.entry_busy.clone(),
-            exit_busy: self.exit_busy.clone(),
-            places: self
-                .pax_places
-                .get(&BusId::Player)
-                .cloned()
-                .unwrap_or_default(),
-        };
+        let places = self
+            .pax_places
+            .get(&BusId::Player)
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
         match self.cabin_made(b) {
-            Some(cabin) => Self::write_door_requests_cabin(b, &doors, &cabin),
-            None => Self::write_door_requests(b, &doors),
+            Some(cabin) => Self::write_door_requests_cabin_slices(
+                b,
+                &self.entry_req,
+                &self.exit_req,
+                &self.entry_busy,
+                &self.exit_busy,
+                places,
+                &cabin,
+            ),
+            None => Self::write_door_requests_slices(
+                b,
+                &self.entry_req,
+                &self.exit_req,
+                &self.entry_busy,
+                &self.exit_busy,
+                places,
+            ),
         }
     }
 
