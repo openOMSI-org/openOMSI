@@ -345,3 +345,6 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
 mod contract_tests;
 #[cfg(test)]
 mod touch_tests;
+
+#[cfg(test)]
+mod colour_tests;

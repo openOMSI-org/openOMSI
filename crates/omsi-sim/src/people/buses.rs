@@ -239,6 +239,7 @@ impl PeopleSim {
             .filter(|name| !name.trim().is_empty())
             .map(str::to_string)
             .or_else(|| loaded.map(|stop| stop.name.clone()))
+            .or_else(|| self.stop_names.as_ref()?.get(&id).cloned())
             .unwrap_or_else(|| id.to_string());
         let alias = loaded
             .map(|stop| {

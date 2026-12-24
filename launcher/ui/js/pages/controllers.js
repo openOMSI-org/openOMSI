@@ -576,16 +576,21 @@ function ByAction({ actions, by, q, setQ, fresh, capturing, latching, startCaptu
 
 const HITS = 100;
 
-function SearchHits({ q, all, row }) {
+/** The installed buses' own triggers, those of `all` and the game's actions left out. */
+function useBusActions(all) {
   const kb = S.cache?.keys;
   const [cat] = useKeyCatalog((kb?.vehicles || []).map((b) => b.action), !!S.poll?.instances?.length);
-  const [rows, setRows] = useState(HITS);
-  useEffect(() => setRows(HITS), [q]);
-  const more = useMemo(() => {
+  return useMemo(() => {
     const ours = new Set(all.map((a) => a.toLowerCase()));
     const game = new Set((kb?.game || []).map((b) => b.action.toLowerCase()));
     return (cat?.options || []).map((o) => o.action).filter((a) => !ours.has(a.toLowerCase()) && !game.has(a.toLowerCase()) && !/^(vr_|chat_)/.test(a));
   }, [cat, all.join('\n'), kb]);
+}
+
+function SearchHits({ q, all, row }) {
+  const [rows, setRows] = useState(HITS);
+  useEffect(() => setRows(HITS), [q]);
+  const more = useBusActions(all);
   const query = q.trim().toLowerCase();
   const hits = useMemo(() => {
     const find = (a) => actionText(a).toLowerCase().includes(query) || a.toLowerCase().includes(query);
@@ -610,6 +615,8 @@ function ByButton({ d, live, actions, fresh, hats: seen, change, bind, assign, u
   const bound = [...d.buttons.map(([a], i) => (a ? i : -1)), ...(d.more || []).map(([b]) => b)].filter((i) => i >= HATS);
   const hats = [...new Set([...bound.map((i) => Math.floor((i - HATS) / 4)), ...seen])].sort((a, b) => a - b);
   const options = [['', t('Nothing')], ...actions.map((a) => [a, actionText(a)]).sort((x, y) => x[1].localeCompare(y[1]))];
+  const more = useBusActions(actions);
+  const found = useMemo(() => more.map((a) => [a, actionText(a)]).sort((x, y) => x[1].localeCompare(y[1])), [more, actionNamesVersion()]);
   const opts = (a) => (options.some(([v]) => v === a) ? options : [...options, [a, actionText(a)]]);
   const ref = useRef();
   useEffect(() => {
@@ -636,18 +643,18 @@ function ByButton({ d, live, actions, fresh, hats: seen, change, bind, assign, u
       <span class=${'kbd' + (n === fresh ? ' on' : '')}>${buttonName(n)}</span>
       <div class="button-actions">
         <div class="button-action">
-          <${Select} value=${a} options=${opts(a)} raw onChange=${(v) => bind(n, v)} />
+          <${Select} value=${a} options=${opts(a)} found=${found} raw onChange=${(v) => bind(n, v)} />
           <${Button} small kind="ghost" icon="plus" title="Add another action" disabled=${!a || adding === n} onClick=${() => setAdding(n)} />
         </div>
         ${more.map(
           (x) => html`<div class="button-action">
-            <${Select} value=${x} options=${opts(x)} raw onChange=${(v) => (unbind(n, x), v && assign(n, v))} />
+            <${Select} value=${x} options=${opts(x)} found=${found} raw onChange=${(v) => (unbind(n, x), v && assign(n, v))} />
             <${Button} small kind="ghost" icon="x" title="Remove" onClick=${() => unbind(n, x)} />
           </div>`,
         )}
         ${adding === n &&
         html`<div class="button-action">
-          <${Select} value="" options=${options.slice(1)} raw placeholder="Choose…" onChange=${(v) => (setAdding(null), v && assign(n, v))} />
+          <${Select} value="" options=${options.slice(1)} found=${found} raw placeholder="Choose…" onChange=${(v) => (setAdding(null), v && assign(n, v))} />
           <${Button} small kind="ghost" icon="x" title="Cancel" onClick=${() => setAdding(null)} />
         </div>`}
         <div class="button-switches">

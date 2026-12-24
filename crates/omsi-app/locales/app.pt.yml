@@ -4888,6 +4888,26 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "Volante na tela mais suave em velocidade"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "O volante na tela e a inclinação viram menos o ônibus quanto mais rápido ele vai"
+
+"Colour grading": "Correção de cores"
+
+"Colour saturation": "Saturação das cores"
+
+"Colour contrast": "Contraste das cores"
+
+"Tone mapping": "Mapeamento de tons"
+
+"Enhanced: strength of the automatic colour filter; 0% turns it off": "Enhanced: intensidade do filtro automático de cores; 0% desativa"
+
+"Enhanced: colour intensity; 100% keeps the original saturation": "Enhanced: intensidade das cores; 100% mantém a saturação original"
+
+"Enhanced: tone curve contrast; 100% keeps the original contrast": "Enhanced: contraste da curva tonal; 100% mantém o contraste original"
+
+"Enhanced: choose the curve used to display bright light": "Enhanced: escolha a curva de exibição das luzes intensas"
+
+"AgX": "AgX"
+
+"PBR Neutral": "PBR neutro"
 "Drag the OMSI 2 folder into {path}.": "Arraste a pasta OMSI 2 para {path}."
 "Cabin temperature": "Temperatura da cabine"
 "Coolant temperature": "Temperatura do líquido de arrefecimento"
@@ -4913,6 +4933,34 @@
 "The wheel drawn as before, with the horn as a button beside it": "O volante desenhado como antes, com a buzina em um botão ao lado"
 "The pedals drawn as before": "Os pedais desenhados como antes"
 "Move the screen controls, change their size, take them off or add the cab panel's buttons": "Mova os controles da tela, mude o tamanho, remova-os ou adicione botões do painel da cabine"
+"Set up my game": "Configurar meu jogo"
+"What matters most to you?": "O que mais importa para você?"
+"What do you drive with?": "Com o que você dirige?"
+"How do you like to drive?": "Como você gosta de dirigir?"
+"Your settings": "Suas configurações"
+"Beautiful": "Bonita"
+"Smooth": "Fluida"
+"The best picture this device can draw at a steady pace": "A melhor imagem que este dispositivo consegue desenhar em ritmo constante"
+"A good picture that stays fluid": "Uma boa imagem que continua fluida"
+"Fluid driving first, with a lighter picture": "Fluidez em primeiro lugar, com uma imagem mais simples"
+"The mouse steers, accelerates and brakes": "O mouse esterça, acelera e freia"
+"Its axes are set up under Controls": "Os eixos são configurados em Controles"
+"Relaxed": "Tranquila"
+"As in OMSI 2": "Como no OMSI 2"
+"Realistic": "Realista"
+"Gears by themselves, exact change, no wear and no damage": "Marchas automáticas, valor exato, sem desgaste nem danos"
+"You give change and passengers complain; no wear": "Você dá o troco e os passageiros reclamam; sem desgaste"
+"Wear, refuelling, passengers who read your destination sign": "Desgaste, abastecimento, passageiros que leem seu letreiro de destino"
+"Keep my settings": "Manter minhas configurações"
+"Your next drive measures the real frame rate for about a minute and corrects the graphics if needed. You can go back to your current settings at any time.": "Sua próxima partida mede a taxa de quadros real por cerca de um minuto e corrige os gráficos, se necessário. Você pode voltar às configurações atuais a qualquer momento."
+"{n} settings change": "{n} configurações mudam"
+"Measuring this device…": "Medindo este dispositivo…"
+"This device could not be measured: the settings start low and your next drive adjusts them.": "Não foi possível medir este dispositivo: as configurações começam baixas e sua próxima partida as ajusta."
+"Use these settings": "Usar estas configurações"
+"Your game is set up. Have a good drive!": "Seu jogo está configurado. Boa viagem!"
+"Let the game choose its settings for this device: beautiful, smooth, or a bit of both.": "Deixe o jogo escolher as configurações para este dispositivo: bonito, fluido ou um pouco dos dois."
+"A few questions, and every setting fits this device and the way you drive.": "Algumas perguntas, e cada configuração se ajusta a este dispositivo e ao seu jeito de dirigir."
+"Every graphics setting chosen for this device: beautiful, smooth, or a bit of both": "Todas as configurações gráficas escolhidas para este dispositivo: bonito, fluido ou um pouco dos dois"
 "First class": "Primeira classe"
 "Right on track": "No caminho certo"
 "Bumpy ride": "Viagem agitada"

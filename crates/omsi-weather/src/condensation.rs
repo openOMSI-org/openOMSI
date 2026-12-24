@@ -163,6 +163,9 @@ const WET_COAT: f32 = 30.0;
 const FRESH_AIR: f32 = 15.0;
 /// The film of fine droplets whose optical depth is 1: some 3 g/m² turns glass milky.
 pub const MILKY: f32 = 3.0;
+/// Past this the water runs down the pane: the film hides no more, it would only take hours to
+/// dry (#4939).
+const RUNS_DOWN: f32 = 3.0 * MILKY;
 
 impl CabinAir {
     pub fn new() -> CabinAir {
@@ -276,7 +279,7 @@ impl CabinAir {
                 Self::glass_temp(H_INSIDE, self.temp, i.outside, i.speed * stream[k] + 1.0);
             // mass transfer coefficient by Lewis' analogy: h / (rho c_p) (m/s)
             let flux = H_INSIDE / AIR_RHO_CP * (self.vapour - saturation_on(t_glass));
-            *film = (*film + flux * dt).clamp(0.0, 80.0);
+            *film = (*film + flux * dt).clamp(0.0, RUNS_DOWN);
         }
         // the defroster's patch grows as fast as its jet dries the windscreen's film, and
         // closes again as fast as the water condenses where it no longer dries
@@ -455,6 +458,34 @@ mod tests {
             c.step(1.0, &dry);
         }
         assert!(c.film[1] < fogged * 0.5, "{fogged} -> {}", c.film[1]);
+    }
+
+    #[test]
+    fn a_window_misted_for_an_hour_clears_at_the_terminus() {
+        let winter = CabinInputs {
+            outside: 2.0,
+            dew_point: 1.0,
+            people: 61,
+            scripted: Some(ScriptedCabinAir {
+                temperature: 10.0,
+                front_air: None,
+                blower_known: false,
+            }),
+            ..inputs()
+        };
+        let mut c = run(winter, 60.0);
+        assert!(milky(&c, 1) > 0.9, "{c:?}");
+        let terminus = CabinInputs {
+            speed: 0.0,
+            people: 1,
+            doors_open: 3,
+            precip: false,
+            ..winter
+        };
+        for _ in 0..25 * 60 {
+            c.step(1.0, &terminus);
+        }
+        assert!(milky(&c, 1) < 0.3, "{c:?}");
     }
 
     #[test]
