@@ -23,16 +23,17 @@ impl Renderer {
         let m =
             (Mat4::from_translation((i.origin - ro).as_vec3()) * i.transform).to_cols_array_2d();
         let vis = if i.visible { 1.0 } else { 0.0 };
-        let normal_matrix =
-            if mesh.depth_normals.is_empty() || !i.slot_levels.iter().any(|&level| level > 0) {
-                Mat4::IDENTITY
-            } else {
-                i.transform.inverse().transpose()
-            };
+        let normal_matrix = if mesh.depth_normals.is_empty()
+            || !(0..i.slot_alpha.len()).any(|k| slot_level(i, k) > 0)
+        {
+            Mat4::IDENTITY
+        } else {
+            i.transform.inverse().transpose()
+        };
         for (k, a) in i.slot_alpha.iter().enumerate() {
             let mut m = m;
             m[0][3] = draw_order_level(i, k);
-            let normal = if i.slot_levels.get(k).copied().unwrap_or(0) > 0 {
+            let normal = if slot_level(i, k) > 0 {
                 super::depth_plane::encode(
                     normal_matrix,
                     mesh.depth_normals.get(k).copied().unwrap_or(Vec3::ZERO),
@@ -589,6 +590,17 @@ impl Renderer {
     }
 }
 
+/// The step of slot `slot` of `i`: its own over the object's earlier surfaces (none for what
+/// lies on the ground, but for a spline laid on another) and the whole object's.
+fn slot_level(i: &Instance, slot: usize) -> u8 {
+    let own = if i.surface && i.render_phase != crate::scene::RenderPhase::Spline {
+        0
+    } else {
+        i.slot_levels.get(slot).copied().unwrap_or(0)
+    };
+    (own + i.object_step).min(crate::scene::overlay::MAX_LEVEL)
+}
+
 /// The depth step of a draw (slot `slot` of `i`) for the vertex shader's `scene_clip`: of
 /// two of an object's surfaces in one plane - a dashboard and the instruments printed on it,
 /// a plate and the lines on it - the one later in the model is seen, as Omsi.exe draws a
@@ -616,13 +628,8 @@ pub(crate) fn draw_order_level(i: &Instance, slot: usize) -> f32 {
                 .unwrap_or(0)
         }
     });
-    let level = i.slot_levels.get(slot).copied().unwrap_or(0);
-    let spline = i.surface && i.render_phase == crate::scene::RenderPhase::Spline;
-    if mode == 3
-        || level == 0
-        || (i.surface && !spline)
-        || i.render_phase == crate::scene::RenderPhase::Terrain
-    {
+    let level = slot_level(i, slot);
+    if mode == 3 || level == 0 || i.render_phase == crate::scene::RenderPhase::Terrain {
         return 0.0;
     }
     let max = crate::scene::overlay::MAX_LEVEL as u64;

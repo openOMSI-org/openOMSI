@@ -991,3 +991,133 @@ fn shading_normals_do_not_bend_a_flat_layers_depth() {
         );
     }
 }
+
+/// Two footway plates of a tile in one plane, the second placed later (#5019), and a sticker of
+/// another object a millimetre in front of a sign with prints of its own (#3385): the steps of
+/// `object_layers` show the plate placed later at every pixel and the sticker at every distance.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn between_objects_the_one_placed_later_and_the_one_in_front_are_seen() {
+    let mut renderer = renderer();
+    let mut scene = renderer.new_scene();
+    let colours = [[1.0, 0.0, 0.0, 1.0], [0.0, 1.0, 0.0, 1.0]];
+    let [red, green] =
+        colours.map(|c| renderer.add_material(&mut scene, None, AlphaMode::Opaque, c, true));
+    let place =
+        |renderer: &Renderer, scene: &mut Scene, objects: &[(Vec<MeshData>, f32, usize)]| {
+            let flats: Vec<_> = objects
+                .iter()
+                .map(|o| ObjectFlats::of(o.0.iter()))
+                .collect();
+            let list: Vec<_> = (objects.iter().zip(&flats))
+                .map(|(o, flats)| LayerObject {
+                    flats,
+                    transform: Mat4::from_translation(Vec3::new(0.0, 0.0, o.1)),
+                    phase: RenderPhase::Normal,
+                    pulled: false,
+                })
+                .collect();
+            for (o, layer) in objects.iter().zip(object_layers(&list)) {
+                renderer.begin_object(scene);
+                for mesh in &o.0 {
+                    let mesh = renderer.add_mesh(scene, mesh);
+                    let at = DVec3::new(0.0, 0.0, o.1 as f64);
+                    let i = renderer.add_instance(scene, mesh, at, Mat4::IDENTITY, vec![o.2]);
+                    renderer.set_object_layer(scene, i, layer);
+                }
+            }
+        };
+    let plates = [
+        (vec![grid(0.0, 0.0, 0.0, 150.0, 60, 0.0, false)], 0.0, red),
+        (
+            vec![grid(0.0, 0.0, 0.0, 400.0, 100, 33.0, true)],
+            0.0,
+            green,
+        ),
+    ];
+    place(&renderer, &mut scene, &plates);
+    let [r, g, _] = count(&mut renderer, &mut scene);
+    assert!(
+        g > 15_000 && r <= g / 200,
+        "plates: {r} of the first, {g} of the second"
+    );
+
+    let mut scene = renderer.new_scene();
+    let [red, green] =
+        colours.map(|c| renderer.add_material(&mut scene, None, AlphaMode::Opaque, c, true));
+    let sign = (0..3)
+        .map(|k| grid(0.0, 0.0, 0.0, 4.0 - 0.5 * k as f32, 4, 0.0, k == 1))
+        .collect();
+    let objects = [
+        (vec![grid(0.0, 0.0, 0.0, 2.0, 4, 0.0, false)], 0.001, green),
+        (sign, 0.0, red),
+    ];
+    place(&renderer, &mut scene, &objects);
+    let lighting = Lighting {
+        shadows: false,
+        fog_density: 0.0,
+        ..Default::default()
+    };
+    for d in [5.0, 40.0, 80.0] {
+        let camera = Camera {
+            position: DVec3::new(0.0, 0.0, d),
+            yaw: 0.0,
+            pitch: -90.0,
+            roll: 0.0,
+            fov_deg: 10.0,
+            near: 0.1,
+            far: 3000.0,
+        };
+        scene.dirty = true;
+        let rgba = renderer
+            .render_to_image(&mut scene, 256, 256, &camera, &lighting)
+            .unwrap();
+        // (the middle of the picture, all of it the sticker's)
+        let middle = &rgba[(128 * 256 + 128) * 4..][..3];
+        assert!(middle[1] > 150 && middle[0] < 60, "at {d} m: {middle:?}");
+    }
+}
+
+/// A footway that is not marked `[surface]`, a centimetre over a `[surface]` plate: seen from
+/// above as well as flat (#5019).
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn a_footway_over_a_surface_plate_is_seen_from_every_angle() {
+    let mut renderer = renderer();
+    let mut scene = renderer.new_scene();
+    let colours = [[1.0, 0.0, 0.0, 1.0], [0.0, 1.0, 0.0, 1.0]];
+    let [red, green] =
+        colours.map(|c| renderer.add_material(&mut scene, None, AlphaMode::Opaque, c, true));
+    let (plate, footway) = (
+        grid(0.0, 0.0, 0.0, 150.0, 60, 0.0, false),
+        grid(0.0, 0.0, 0.0, 150.0, 60, 0.0, true),
+    );
+    let flats = [&plate, &footway].map(|m| ObjectFlats::of(std::iter::once(m)));
+    let up = DVec3::new(0.0, 0.0, 0.01);
+    let layers = object_layers(&[
+        LayerObject {
+            flats: &flats[0],
+            transform: Mat4::IDENTITY,
+            phase: RenderPhase::Normal,
+            pulled: true,
+        },
+        LayerObject {
+            flats: &flats[1],
+            transform: Mat4::from_translation(up.as_vec3()),
+            phase: RenderPhase::Normal,
+            pulled: false,
+        },
+    ]);
+    let plate = renderer.add_mesh(&mut scene, &plate);
+    let i =
+        renderer.add_surface_instance(&mut scene, plate, DVec3::ZERO, Mat4::IDENTITY, vec![red]);
+    scene.instances[i].decal = true;
+    let footway = renderer.add_mesh(&mut scene, &footway);
+    let i = renderer.add_instance(&mut scene, footway, up, Mat4::IDENTITY, vec![green]);
+    renderer.set_object_layer(&mut scene, i, layers[1]);
+    let [r, g, _] = count(&mut renderer, &mut scene);
+    assert!(
+        g > 15_000 && r <= g / 200,
+        "{r} pixels of the plate, {g} of the footway"
+    );
+}

@@ -392,6 +392,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   steering wheel at full strength while it was turned, and with the steering centred every bus's
   front bumps came through at 0.55. With the realistic model's developer flag, a rear wheel's
   kerb hit no longer kicks the steering wheel either.
+- **Objects laid on each other no longer change places as you move**: of two footway plates or signs
+  in one plane the one the map placed later is seen, as in OMSI 2, instead of a mix of both that
+  changed with the camera. A sticker a millimetre in front of another object's sign no longer goes
+  behind it from some 30 m away, and a low footway on a road plate no longer disappears when it is
+  seen from above ([#5019](https://github.com/openOMSI-org/openOMSI/issues/5019),
+  [#4974](https://github.com/openOMSI-org/openOMSI/issues/4974),
+  [#3385](https://github.com/openOMSI-org/openOMSI/issues/3385)).
 
 ### Fixes
 

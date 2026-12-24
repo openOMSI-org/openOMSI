@@ -47,6 +47,8 @@ pub struct ObjectType {
     pub lod0_min: f32,
     /// Number of `[CTC]` paint schemes the object offers.
     pub paint_scheme_count: usize,
+    /// Its larger flat surfaces, found the first time a tile with it is prepared.
+    pub flats: std::sync::OnceLock<omsi_render::ObjectFlats>,
     /// Runtime scenery texture groups (`[CTC]` and `[texchanges]`), each selected by its own
     /// script variable and supplying one or more material texture replacements per choice.
     pub dynamic_textures: Vec<DynamicTextureGroup>,
@@ -943,6 +945,8 @@ pub struct PlacedObject {
     /// A tile's own `[object]` record standing on the ground: the object editor may move it.
     pub(super) editable: bool,
     pub(super) script: Option<omsi_sim::scenery::SceneryInstance>,
+    /// How it is drawn over the objects it lies on (`omsi_render::object_layers`).
+    pub(super) layer: omsi_render::ObjectLayer,
 }
 
 /// A scenery object the object editor can take hold of (see [`World::edit_objects`]).
