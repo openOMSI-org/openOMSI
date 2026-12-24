@@ -9,7 +9,7 @@ private struct SetupChoice: Identifiable {
     static let looks = [
         SetupChoice(id: "beautiful", icon: "star.fill", name: "Beautiful", help: "The best picture this device can draw at a steady pace"),
         SetupChoice(id: "balanced", icon: "circle.lefthalf.filled", name: "Balanced", help: "A good picture that stays fluid"),
-        SetupChoice(id: "smooth", icon: "play.fill", name: "Smooth", help: "As many frames as your screen shows, before anything else"),
+        SetupChoice(id: "smooth", icon: "play.fill", name: "Smooth", help: "Fluid driving first, with a lighter picture"),
     ]
     static let drives = [
         SetupChoice(id: "keyboard", icon: "keyboard", name: "Keyboard", help: ""),
@@ -141,7 +141,7 @@ struct AutoSetupSheet: View {
                     case "look":
                         Text("What matters most to you?").font(.inter(15, .semibold))
                         computer
-                        choices(SetupChoice.looks, $look, fps: true)
+                        choices(SetupChoice.looks, $look, levels: true)
                     case "drive":
                         Text("What do you drive with?").font(.inter(15, .semibold))
                         choices(SetupChoice.drives + [SetupChoice.keep], $drive)
@@ -189,7 +189,7 @@ struct AutoSetupSheet: View {
         }
     }
 
-    private func choices(_ list: [SetupChoice], _ value: Binding<String>, fps: Bool = false) -> some View {
+    private func choices(_ list: [SetupChoice], _ value: Binding<String>, levels: Bool = false) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 8)], spacing: 8) {
             ForEach(list) { c in
                 let on = c.id == value.wrappedValue
@@ -203,11 +203,8 @@ struct AutoSetupSheet: View {
                             }
                         }
                         Spacer(minLength: 0)
-                        if fps, let n = plans?[c.id]?["fps"]?.string {
-                            VStack(alignment: .trailing, spacing: 2) {
-                                Text(LocalizedStringKey(plans?[c.id]?["preset"]?.string ?? "")).font(.inter(12, .semibold))
-                                Text(fill("about {fps} fps", "fps", n)).font(.inter(12)).foregroundStyle(Theme.text2)
-                            }
+                        if levels, let level = plans?[c.id]?["preset"]?.string {
+                            Text(LocalizedStringKey(level)).font(.inter(12, .semibold))
                         }
                     }
                     .padding(12)
@@ -227,11 +224,7 @@ struct AutoSetupSheet: View {
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(LocalizedStringKey(plan["preset"]?.string ?? "")).font(.inter(24, .semibold))
-                if let n = plan["fps"]?.string {
-                    Text(fill("about {fps} fps expected", "fps", n))
-                } else {
-                    Text(fill("{fps} fps aimed at", "fps", plan["target"]?.string ?? ""))
-                }
+                Text(LocalizedStringKey(SetupChoice.looks.first { $0.id == look }?.help ?? ""))
             }
             Text("Your next drive measures the real frame rate for about a minute and corrects the graphics if needed. You can go back to your current settings at any time.")
                 .font(.inter(12.5)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)

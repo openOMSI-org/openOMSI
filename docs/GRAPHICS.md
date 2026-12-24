@@ -143,6 +143,8 @@ only comes with *Beautiful*:
 | Balanced | 60 fps | 45 fps |
 | Smooth | the screen's, at most 100 fps (60 on a phone) | 60 fps |
 
+These are aims, not promises: the map, the bus, the traffic and the weather all count.
+
 The next drive then checks the real frame rate, as *Optimise for my PC* does. **Restore my previous
 settings** beside it brings every setting back. Asked again later, it also goes by the frame rates
 of your last drives, so it learns what your computer really does on the maps you drive. The very first start of the game uses the same

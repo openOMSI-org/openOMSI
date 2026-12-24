@@ -10,7 +10,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **Set up my game**: the launcher measures your computer in a second, asks what matters most
   (beautiful, smooth, or a bit of both), what you drive with and how you like to drive, and chooses
-  every setting. It shows the frame rate to expect and what changes, your next drive checks it, and
+  every setting. It shows the quality chosen and what changes, your next drive corrects it, and
   one button brings your own settings back. The game's first start uses the same measurement.
 - **iPhone and iPad: Game Center**: twelve achievements, for kilometres, stops, tickets, hours and
   levels, a run on time and a smooth run, and three leaderboards: the most stops on time in one run,

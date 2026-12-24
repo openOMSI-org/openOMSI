@@ -13,7 +13,7 @@ const OFFERED = 'auto-setup-offered';
 const LOOKS = [
   ['beautiful', 'star', 'Beautiful', 'The best picture this device can draw at a steady pace'],
   ['balanced', 'balance', 'Balanced', 'A good picture that stays fluid'],
-  ['smooth', 'play', 'Smooth', 'As many frames as your screen shows, before anything else'],
+  ['smooth', 'play', 'Smooth', 'Fluid driving first, with a lighter picture'],
 ];
 const DRIVES = [
   ['keyboard', 'keyboard', 'Keyboard', ''],
@@ -62,12 +62,12 @@ function ComputerLine({ found }) {
   return html`<div class="muted small auto-computer"><${Icon} name="check" size=${16} />${parts.join(' · ')}</div>`;
 }
 
-function Summary({ plan }) {
+function Summary({ plan, look }) {
   const graphics = plan.changes;
   return html`<div class="stack">
     <div class="auto-result">
       <b>${t(plan.preset)}</b>
-      ${plan.fps ? html`<span>${t('about {fps} fps expected', { fps: plan.fps })}</span>` : html`<span>${t('{fps} fps aimed at', { fps: plan.target })}</span>`}
+      <span>${t(LOOKS.find(([id]) => id === look)[3])}</span>
     </div>
     <p class="muted small">${t('Your next drive measures the real frame rate for about a minute and corrects the graphics if needed. You can go back to your current settings at any time.')}</p>
     ${graphics.length
@@ -122,7 +122,7 @@ export function AutoSetup({ onClose }) {
       setBusy(false);
     }
   };
-  const fps = (id) => plans?.[id]?.fps && html`<span class="auto-fps"><b>${t(plans[id].preset)}</b> ${t('about {fps} fps', { fps: plans[id].fps })}</span>`;
+  const level = (id) => plans?.[id] && html`<b class="auto-level">${t(plans[id].preset)}</b>`;
   return html`<${Dialog} modal class="auto-setup" title=${t('Set up my game')} onClose=${busy ? undefined : onClose} footer=${html`
       ${step > 0 && html`<${Button} label="Back" disabled=${busy} onClick=${() => setStep(step - 1)} />`}
       <${Button} kind="primary" label=${last ? 'Use these settings' : 'Next'} disabled=${busy || !plans} onClick=${last ? apply : () => setStep(step + 1)} />`}>
@@ -134,10 +134,10 @@ export function AutoSetup({ onClose }) {
         : found
           ? html`<${ComputerLine} found=${found} />`
           : html`<${Notice}>${t('This device could not be measured: the settings start low and your next drive adjusts them.')}</${Notice}>`)}
-      ${now === 'look' && html`<${Choices} list=${LOOKS} value=${wishes.look} onPick=${pick('look')} note=${fps} />`}
+      ${now === 'look' && html`<${Choices} list=${LOOKS} value=${wishes.look} onPick=${pick('look')} note=${level} />`}
       ${now === 'drive' && html`<${Choices} list=${[...DRIVES, KEEP]} value=${wishes.drive} onPick=${pick('drive')} />`}
       ${now === 'style' && html`<${Choices} list=${[...STYLES, KEEP]} value=${wishes.style} onPick=${pick('style')} />`}
-      ${last && plans && html`<${Summary} plan=${plans[wishes.look]} />`}
+      ${last && plans && html`<${Summary} plan=${plans[wishes.look]} look=${wishes.look} />`}
     </div>
   </${Dialog}>`;
 }

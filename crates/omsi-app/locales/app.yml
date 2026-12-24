@@ -9912,8 +9912,8 @@ _version: 2
   en: "The best picture this device can draw at a steady pace"
 "A good picture that stays fluid":
   en: "A good picture that stays fluid"
-"As many frames as your screen shows, before anything else":
-  en: "As many frames as your screen shows, before anything else"
+"Fluid driving first, with a lighter picture":
+  en: "Fluid driving first, with a lighter picture"
 "The mouse steers, accelerates and brakes":
   en: "The mouse steers, accelerates and brakes"
 "Its axes are set up under Controls":
@@ -9932,12 +9932,6 @@ _version: 2
   en: "Wear, refuelling, passengers who read your destination sign"
 "Keep my settings":
   en: "Keep my settings"
-"about {fps} fps expected":
-  en: "about {fps} fps expected"
-"about {fps} fps":
-  en: "about {fps} fps"
-"{fps} fps aimed at":
-  en: "{fps} fps aimed at"
 "Your next drive measures the real frame rate for about a minute and corrects the graphics if needed. You can go back to your current settings at any time.":
   en: "Your next drive measures the real frame rate for about a minute and corrects the graphics if needed. You can go back to your current settings at any time."
 "{n} settings change":

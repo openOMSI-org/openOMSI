@@ -599,7 +599,8 @@ async function autoSetup() {
   };
   openAutoSetup();
   await settle(500);
-  if (document.querySelectorAll('.auto-fps').length !== 3) out.push('a look without its frame rate');
+  if (document.querySelectorAll('.auto-level').length !== 3) out.push('a look without its level');
+  if (/\d fps/.test(document.querySelector('.dialog').textContent)) out.push('a look promises a frame rate');
   document.querySelectorAll('.auto-choice')[2]?.click();
   for (const step of ['Next', 'Next', 'Next']) await press(step);
   if (document.querySelector('.auto-result b')?.textContent !== 'High') out.push('the summary is not of the look picked');
