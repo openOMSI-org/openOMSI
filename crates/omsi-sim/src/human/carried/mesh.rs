@@ -21,7 +21,7 @@ pub const TRIMS: [[f32; 3]; 3] = [[0.05, 0.05, 0.06], [0.6, 0.61, 0.64], [0.025,
 /// Generated geometry: tubes, boxes and rings, in up to four material slots (0 the piece's
 /// colour, 1 dark trims, 2 metal, 3 tyres).
 #[derive(Default)]
-struct Shape {
+pub(super) struct Shape {
     pos: Vec<Vec3>,
     nrm: Vec<Vec3>,
     idx: [Vec<u32>; 4],
@@ -33,13 +33,13 @@ const METAL: usize = 2;
 const TYRE: usize = 3;
 
 impl Shape {
-    fn vertex(&mut self, p: Vec3, n: Vec3) -> u32 {
+    pub(super) fn vertex(&mut self, p: Vec3, n: Vec3) -> u32 {
         self.pos.push(p);
         self.nrm.push(n);
         (self.pos.len() - 1) as u32
     }
 
-    fn tri(&mut self, slot: usize, a: u32, b: u32, c: u32) {
+    pub(super) fn tri(&mut self, slot: usize, a: u32, b: u32, c: u32) {
         self.idx[slot].extend([a, b, c]);
     }
 
@@ -66,7 +66,7 @@ impl Shape {
     }
 
     /// A round tube of radius `r` from `a` to `b` (open ends: too thin to see into).
-    fn tube(&mut self, slot: usize, a: Vec3, b: Vec3, r: f32) {
+    pub(super) fn tube(&mut self, slot: usize, a: Vec3, b: Vec3, r: f32) {
         const SIDES: usize = 6;
         let axis = (b - a).normalize_or(Vec3::Z);
         let (u, v) = axis.any_orthonormal_pair();
@@ -137,7 +137,7 @@ impl Shape {
         }
     }
 
-    fn finish(self) -> MeshData {
+    pub(super) fn finish(self) -> MeshData {
         let mut ranges = Vec::new();
         let mut indices = Vec::new();
         for (slot, list) in self.idx.iter().enumerate() {

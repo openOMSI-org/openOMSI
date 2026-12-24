@@ -12,6 +12,7 @@ use omsi_sim::human::carried::{
 use omsi_sim::people::Carry;
 use omsi_sim::view_events::PersonFrame;
 
+use crate::people_umbrellas::{Umbrella, Umbrellas};
 pub use carried::{back_of, in_wheelchair, needs_back, pose};
 
 /// A piece of somebody's: the instances of its body and of its wheels, each with its axle.
@@ -44,6 +45,7 @@ pub struct Worn {
     pub pose: carried::Pose,
     /// Visibility as last given to the renderer.
     shown: [bool; 2],
+    pub umbrella: Umbrella,
 }
 
 /// The pieces' meshes and materials, made when first needed, and the instances of people
@@ -61,6 +63,7 @@ pub struct Kit {
     spare: [Vec<Vec<Drawn>>; PIECES],
     /// Where the backs of the figures are (see `back_of`).
     pub backs: Backs,
+    umbrellas: Umbrellas,
 }
 
 impl Default for Kit {
@@ -74,6 +77,7 @@ impl Default for Kit {
             trims: Vec::new(),
             spare: Default::default(),
             backs: Backs::default(),
+            umbrellas: Umbrellas::default(),
         }
     }
 }
@@ -155,8 +159,13 @@ impl Kit {
         (variant, drawn)
     }
 
-    /// Somebody has gone: their pieces hidden (`hidden`) and kept for the next person.
-    pub fn give_back(&mut self, worn: &mut Worn, hidden: &mut Vec<usize>) {
+    /// Person `id` has gone: their things hidden (`hidden`) and kept for the next person.
+    pub fn give_back(&mut self, id: u32, worn: &mut Worn, hidden: &mut Vec<usize>) {
+        self.umbrellas.give_back(id, &mut worn.umbrella, hidden);
+        self.put_down(worn, hidden);
+    }
+
+    fn put_down(&mut self, worn: &mut Worn, hidden: &mut Vec<usize>) {
         for (piece, variant, drawn) in worn.inst.iter_mut().filter_map(Option::take) {
             hidden.extend(drawn.all());
             let spare = &mut self.spare[piece as usize];
@@ -183,8 +192,11 @@ impl Kit {
         interior: f32,
         hidden: &mut Vec<usize>,
     ) {
+        let u = &mut worn.umbrella;
+        self.umbrellas
+            .place(renderer, scene, p, u, at, xf, interior, hidden);
         if worn.carry != p.carry {
-            self.give_back(worn, hidden);
+            self.put_down(worn, hidden);
             worn.carry = p.carry;
         }
         if p.carry == Carry::None {

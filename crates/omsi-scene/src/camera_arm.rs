@@ -297,6 +297,24 @@ pub struct Blocker {
     pub radius: f64,
 }
 
+/// Whether something keeps the rain off somebody standing at `at`: a deck or a canopy
+/// (`World::roofed_at`), or the roof of a shelter or a house.
+pub fn sheltered(world: &World, at: DVec3) -> bool {
+    const UP: f64 = 15.0;
+    if world.roofed_at(at.x, at.y, at.z) {
+        return true;
+    }
+    let from = at + DVec3::Z * 1.5;
+    world
+        .camera_blockers(at.truncate(), at.truncate())
+        .iter()
+        .any(|(ot, b)| {
+            ot.camera_shape().is_some_and(|shape| {
+                ray_object(ot, shape, b.pos, &b.xf, from, DVec3::Z, UP).is_some()
+            })
+        })
+}
+
 /// Where along the ray (origin, unit dir) up to `max` it first meets a solid triangle of
 /// the placed object, if it does.
 fn ray_object(

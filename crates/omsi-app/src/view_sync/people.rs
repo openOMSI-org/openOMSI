@@ -34,6 +34,8 @@ use omsi_scene::people_props as belongings;
 /// of the pool (see `omsi_cfg::par`).
 const POSE_SECS: f64 = 25e-6;
 const POSE_PER_HELPER: f64 = 0.5e-3;
+/// How many people a frame are looked at for a roof over them, for their umbrellas.
+const ROOFS_PER_FRAME: u32 = 4;
 
 /// The renderer's side of the people, kept apart from the simulation (`view_sync::SimView`):
 /// it starts afresh with every `Humans` (`PeopleView::new`, by `Humans::new`).
@@ -141,10 +143,12 @@ fn apply_optional_bus_visual(
             let waiting_forward = bones[torso].transform_vector3(Vec3::Y);
             st.hail_look.advance(&ty.rig, bones, target, looking, dt);
             if st.hail_strength > 0.001 {
+                // (the other arm with an umbrella up in the right hand)
+                let umbrella = st.worn.umbrella.held.raised(p);
                 omsi_sim::human::accessory_hail_arm(
                     &ty.rig,
                     bones,
-                    1,
+                    (umbrella != Some(1)) as usize,
                     waiting_forward,
                     st.hail_strength,
                     wave,
@@ -461,7 +465,7 @@ impl PeopleView {
     fn retire_meshes(&mut self, id: u32, tkey: usize, variant: usize) {
         let mut person = self.people.remove(&id);
         if let Some(p) = person.as_mut() {
-            self.kit.give_back(&mut p.worn, &mut self.hidden);
+            self.kit.give_back(id, &mut p.worn, &mut self.hidden);
         }
         // (an avatar's meshes go to the next person drawn with the same avatar)
         let (tkey, variant) = match person.as_ref().and_then(|p| p.avatar.as_ref()) {
@@ -1067,6 +1071,7 @@ impl PeopleView {
             };
             apply_optional_bus_visual(p, st, &ty, &mut bones, enhanced, camera, dt);
             belongings::pose(p, &ty, &mut bones, &mut st.worn.pose, backs, dt);
+            st.worn.umbrella.pose(p, &ty, &mut bones, dt);
             let (near, face_now, face_was) =
                 update_avatar_face(p, st, &ty, camera, dt, hour, frame_no);
             let PersonView {
@@ -1118,6 +1123,12 @@ impl PeopleView {
             *skin_bones = Some(bones);
             *pose_changed = true;
         };
+        let mut looks = ROOFS_PER_FRAME;
+        for (p, st) in frame.people.iter().zip(states.iter_mut()) {
+            let (rain, stand) = (frame.umbrellas, &frame.buses);
+            let umbrella = &mut st.worn.umbrella;
+            umbrella.look(world, rain, stand, p, sdt, &mut looks);
+        }
         // Posed on this thread, with workers of the pool joining in only when there is work
         // for them (`frame_each`): handed to the pool whole (a par_iter from this thread) the
         // frame waited for its busy workers - Spandau, 9 people a frame: 2.4 ms against ~0.2

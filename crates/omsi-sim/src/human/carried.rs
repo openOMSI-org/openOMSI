@@ -16,6 +16,7 @@ mod carried_tests;
 pub(super) mod chair;
 pub mod mesh;
 pub mod model;
+pub mod umbrella;
 pub mod wheels;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -116,6 +117,7 @@ pub struct Pose {
     drive: chair::Drive,
     /// Of a piece on wheels, as they go over the floor.
     pub rolled: wheels::Rolled,
+    pub umbrella: umbrella::Held,
 }
 
 /// Where the back of a figure is: its depth behind the spine (m, negative) and the height of

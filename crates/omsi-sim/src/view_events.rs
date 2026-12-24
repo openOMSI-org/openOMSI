@@ -279,6 +279,8 @@ pub struct PeopleFrame {
     pub buses: Arc<Vec<crate::people::cabin::BusNow>>,
     /// Everybody, in the simulation's order.
     pub people: Vec<PersonFrame>,
+    /// It rains, and people carry things: umbrellas (None: nobody carries anything).
+    pub umbrellas: Option<bool>,
     /// Reused cache: capacity is checked only for targeted buses.
     pub capacity_cache: Vec<(crate::people::BusId, bool)>,
     /// The one person flagging each bus down, kept while they still can (`one_hand_per_bus`).
@@ -332,6 +334,7 @@ impl crate::people::PeopleSim {
         out.time = self.time;
         out.eye = self.eye;
         out.buses.clone_from(&self.last_buses);
+        out.umbrellas = self.belongings.then(|| self.rains());
         out.people.clear();
         out.capacity_cache.clear();
         let capacity_cache = &mut out.capacity_cache;

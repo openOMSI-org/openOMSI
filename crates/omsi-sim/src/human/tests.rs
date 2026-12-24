@@ -8,7 +8,7 @@ fn standard_bone_names_have_engine_ids() {
 }
 
 /// A rig like the stock adults', without a mesh.
-pub(super) fn rig() -> Rig {
+pub(crate) fn rig() -> Rig {
     let def = Human {
         height: 1.77,
         seat_height: 0.82,

@@ -21,6 +21,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   arms hang for a moment before they are crossed, and the feet stay on the floor while somebody
   sits down. Running looks like running. With *High quality* character models all of this shows
   as well: the recorded clips covered it. *Original OMSI* is not changed.
+- **People put up umbrellas in the rain**: about half the grown-ups with a hand free have one, most of
+  them dark and some in colours. They raise it and open it, fold it under a roof, in a shelter and at the
+  door of a bus, and carry it closed in the hand or between the knees. They come with the things passengers
+  carry (*Passengers with luggage and mobility aids*), and everybody in a multiplayer game sees the same ones.
 - **Object complexity** (*Graphics*), as in OMSI 2: leaves out what the map's author marked as decoration, for
   slower computers. *All* shows everything as before; the *Low* preset leaves some out. A lower level counts
   from the next start, and OMSI 2's own two values are taken over with its options.
