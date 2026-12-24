@@ -4890,6 +4890,8 @@
 "Timetable buses ahead of time never wait on their way": "Автобусы по расписанию, идущие с опережением, никогда не ждут в пути"
 "Bus drivers differ in how long they queue for a stop": "Водители автобусов по-разному ждут в очереди к остановке"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Каждый водитель ждёт в очереди к загруженной остановке, сколько хватает терпения, а потом открывает двери там, где стоит автобус; опаздывающий автобус ждёт меньше"
+"AI cars overtake a slow bus": "Машины ИИ обгоняют медленный автобус"
+"On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "На дороге с одной полосой в каждую сторону машина за медленным автобусом обгоняет его, когда встречная сторона достаточно долго свободна. Выключено: она ждёт, пока автобус остановится"
 "AI drives through cars parked in its lane": "ИИ проезжает сквозь машины, припаркованные на его полосе"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Как в OMSI 2: для карт, где машины оставлены посреди дороги и их невозможно объехать. Если выключено, ИИ останавливается за такой машиной и объезжает её"
 "Delete this map?": "Удалить эту карту?"

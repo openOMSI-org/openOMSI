@@ -4860,6 +4860,8 @@
 "Timetable buses ahead of time never wait on their way": "Аутобуси по реду вожње који иду пре времена никад не чекају успут"
 "Bus drivers differ in how long they queue for a stop": "Возачи аутобуса различито дуго чекају у реду за стајалиште"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Сваки возач чека у реду за препуно стајалиште колико му трпљење дозвољава, а онда отвара врата где аутобус стоји; аутобус који касни чека краће"
+"AI cars overtake a slow bus": "AI аутомобили претичу спор аутобус"
+"On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "На путу са једном траком у сваком смеру, ауто иза спорог аутобуса претиче га када је супротна страна довољно дуго слободна. Искључено: чека да аутобус стане"
 "AI drives through cars parked in its lane": "AI prolazi kroz automobile parkirane u svojoj traci"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Kao u OMSI 2: za mape sa automobilima ostavljenim nasred kolovoza koje nije moguće zaobići. Isključeno: AI staje iza takvog automobila i zaobilazi ga"
 "Delete this map?": "Обрисати ову мапу?"

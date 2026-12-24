@@ -1951,6 +1951,8 @@
 "Start with the engine warm": "Започване със загрят двигател"
 "Start with the air tanks filled": "Започване с пълни въздушни резервоари"
 "The poles are on the wire of the opposite direction: put them on the right one": "Щангите са на проводника за обратната посока: поставете ги на правилния"
+"AI cars overtake a slow bus": "Колите на ИИ изпреварват бавен автобус"
+"On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "На път с една лента във всяка посока кола зад бавен автобус го изпреварва, когато насрещната страна е свободна достатъчно дълго. Изключено: изчаква автобусът да спре"
 "This key is already used by: {actions}": "Този клавиш вече се използва от: {actions}"
 "Press it once more to use it anyway, or press another key.": "Натиснете го още веднъж, за да го използвате въпреки това, или натиснете друг клавиш."
 "Choose it once more to reset every key.": "Изберете го още веднъж, за да нулирате всички клавиши."
