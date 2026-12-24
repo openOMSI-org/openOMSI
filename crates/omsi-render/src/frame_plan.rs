@@ -498,6 +498,30 @@ pub(crate) fn dry_glass(pipe: u8) -> u8 {
     }
 }
 
+/// Whether `u` is a clear pane as the buses have them: glass with or without an environment map
+/// and none of the features the `PANE` shading leaves out.
+pub(crate) fn simple_pane(u: &MaterialUniform) -> bool {
+    let bits = (u.params2[3] + 0.5) as u32;
+    u.params[0] > 1.5
+        && (u.params[1] == 0.0 || (0.2..0.3).contains(&u.params[1]))
+        && u.extra[0] == 0.0
+        && u.extra[3] == 0.0
+        && u.params2[0] <= 0.5
+        && u.params2[2] <= 0.0
+        && bits & 16 == 0
+        && u.emissive[3] < 1.5
+        && u.emissive[..3].iter().any(|&c| c <= 0.99)
+        && u.bump[1] == 0.0
+        && u.pbr == [0.0; 4]
+        && u.base_color[3] == 0.0
+        && u.emission[3] == 0.0
+        && u.glow[0] <= 0.0
+        && u.ambient[3] <= 1.5
+        && u.sway[0] <= 0.5
+        && u.wipe_bounds[2] == 0.0
+        && u.wipe_bounds[3] >= 0.0
+}
+
 /// Whether the draw takes the shading with the road dirt: the rich shading always, the plain
 /// one only on a vehicle part while a body is dirty or the roads are wet (the drops on the
 /// bodies; the shader's own condition, from upload.rs).
