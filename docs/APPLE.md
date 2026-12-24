@@ -123,7 +123,7 @@ The Xcode project builds the Rust library itself before the Swift sources, throu
 
 1. **Apple Developer:** create the App ID `io.github.turbo-devv.openomsi` (one for iPhone, iPad and Mac). Give it the capabilities *Increased Memory Limit* and *Extended Virtual Addressing*. For LAN sessions found by broadcast, also *Multicast Networking* (Apple grants it on request).
 2. **App Store Connect:** create the app record (iOS and macOS), and an API key for the CI (**Users and Access → Integrations**, role App Manager).
-3. **GitHub:** add the secrets `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8_BASE64`.
-4. Run the *Apple* workflow (`.github/workflows/apple.yml`, started by hand). `platform` chooses `ios` (the .ipa, the default), `mac` (the Mac App Store package) or `all`, each platform in its own job. `upload` sends the result to App Store Connect. `notarized` also builds the notarised Mac app, kept as a file of the run. Promoting a beta starts it with `all`.
+3. **GitHub:** add the secrets `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8_BASE64`. They live in the environment `app-store`, which has no reviewers; the reviewers are on `app-store-approval`, asked once per run.
+4. Run the *Apple* workflow (`.github/workflows/apple.yml`, started by hand). `platform` chooses `ios` (the .ipa, the default), `mac` (the Mac App Store package) or `all`, each platform in its own job. `upload` sends the result to App Store Connect. `notarized` also builds the notarised Mac app, kept as a file of the run. Promoting a beta starts it with `all`. When GitHub has no free Mac, `.github/workflows/apple_retry.yml` starts the refused jobs again, without a new approval.
 
 App Store builds never look for or install updates (`updater::STORE_BUILD`); iOS builds always count as store builds. The Mac App Store game program uses `openomsi-game-AppStore.entitlements`.
