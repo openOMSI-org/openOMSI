@@ -594,6 +594,8 @@ pub(super) struct StagedObject {
     pub(super) parked: bool,
     /// The record is an `[object]` (its position goes into `object_positions`).
     pub(super) map_object: bool,
+    /// The record's detail level (see `complexity`).
+    pub(super) detail: u8,
     /// The instance of a spline-attachment row this object represents.
     pub(super) instance: usize,
     /// What the collisions call this object: its map id, or for an object of a spline

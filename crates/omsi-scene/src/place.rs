@@ -298,6 +298,9 @@ impl World {
                         .extend(waiting_places(&cabin, o.id, pos, xf, heading));
                 }
             }
+            if crate::complexity::left_out(o, self.settings.object_complexity()) {
+                continue;
+            }
             if let Some(mut tree) = tree_of(&ot, o, pos, heading) {
                 // (a season's phase: this tree's own look)
                 tree.1 = self.tree_look_texture(&ot, &tree.1, o.key, pos);
@@ -1826,6 +1829,7 @@ mod hidden_script_tests {
             lamp_parent: parent,
             parked: false,
             map_object: true,
+            detail: 0,
             instance: 0,
             key: 11,
         }

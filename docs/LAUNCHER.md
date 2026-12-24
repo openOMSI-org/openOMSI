@@ -382,6 +382,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Force minimum loading (`force_minimum_loading`) | on: only the tile you are on and its eight neighbours stay loaded (9 tiles), whatever the view distance says, never adapting up; the least memory and loading work possible | off |
 | Object distance (`max_obj_dist`) | Automatic, 300 to 3000 m | Automatic |
 | Small objects (`min_obj_size`) | All, Normal, Fewer, Few | Normal |
+| Object complexity (`object_complexity`) | All (3), Normal (2), Fewer (1), Few (0): OMSI 2's *Max. complexity* - decoration that its `.sco` (`[complexity]`) or its record on the map marks above this is neither drawn nor run into; roads, stops, signals, waiting places and what makes a sound always stay; from the next start | All (1 in the *Low* preset) |
 | Mirrors (`mirror_size`) | Off, 128, 256, 512, 1024 | 256 |
 | Bus mirror refresh (`mirror_refresh`) | None (frozen), Economical, Full, Every frame | Full |
 | Mirror quality (`mirror_quality`) | Enhanced: Standard, or As the picture | Standard |

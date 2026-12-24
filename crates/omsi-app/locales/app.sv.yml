@@ -4493,3 +4493,5 @@
 "Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Förutsäger förväntade ankomsttider för alla hållplatser var 5:e s (och vid omruttning) utifrån aktuell hastighet, hastighetsgränser, trafikljus och köer i stället för kartans tidtabell"
 "Bus max speed limit": "Bussens maxhastighet"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Högsta hastighet bussen kan nå i realtidsprognosen (beror på bussmodell och land); standard 80 km/h"
+"Object complexity": "Objektens komplexitet"
+"Fewer decorative objects for slower PCs, as in OMSI 2: leaves out what the map and the objects mark as less important. Roads, stops and signals always stay. From the next start": "Färre dekorativa objekt för långsammare datorer, som i OMSI 2: utelämnar det som kartan och objekten anger som mindre viktigt. Vägar, hållplatser och signaler finns alltid kvar. Från nästa start"

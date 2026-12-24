@@ -4162,3 +4162,5 @@
 "Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Przewiduje oczekiwane czasy przyjazdu na wszystkie przystanki co 5 s (oraz przy przeliczeniu trasy) na podstawie aktualnej prędkości, ograniczeń prędkości, sygnalizacji i korków zamiast rozkładu mapy"
 "Bus max speed limit": "Maksymalna prędkość autobusu"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Maksymalna prędkość, jaką autobus może osiągnąć w prognozie rozkładu na żywo (zależna od modelu autobusu i kraju); domyślnie 80 km/h"
+"Object complexity": "Złożoność obiektów"
+"Fewer decorative objects for slower PCs, as in OMSI 2: leaves out what the map and the objects mark as less important. Roads, stops and signals always stay. From the next start": "Mniej obiektów ozdobnych dla wolniejszych komputerów, jak w OMSI 2: pomija to, co mapa i obiekty oznaczają jako mniej ważne. Drogi, przystanki i sygnalizatory zawsze zostają. Od następnego uruchomienia"

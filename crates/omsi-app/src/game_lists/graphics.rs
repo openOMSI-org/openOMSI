@@ -418,6 +418,7 @@ pub(super) fn restore_runtime_graphics(
     target.min_fps = source.min_fps;
     target.max_obj_dist = source.max_obj_dist.clone();
     target.min_obj_size = source.min_obj_size.clone();
+    target.object_complexity = source.object_complexity;
     target.mirror_size = source.mirror_size.clone();
     target.mirror_refresh = source.mirror_refresh.clone();
     target.mirror_quality = source.mirror_quality.clone();

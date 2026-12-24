@@ -44,3 +44,19 @@ fn force_minimum_loading_is_off_until_turned_on() {
     let text = omsi_launcher_lib::settings_to_text(&launcher, None);
     assert!(Settings::from_text(&text).force_minimum_loading);
 }
+
+/// Every object is shown unless a lower complexity is chosen; no more than OMSI's four levels.
+#[test]
+fn object_complexity_shows_everything_until_lowered() {
+    assert_eq!(Settings::from_text("msaa=2\n").object_complexity, 3);
+    assert_eq!(
+        Settings::from_text("object_complexity=9\n").object_complexity,
+        3
+    );
+    let launcher = omsi_launcher_lib::settings_from_text(Some("object_complexity=1\n"));
+    let text = omsi_launcher_lib::settings_to_text(&launcher, None);
+    let game = Settings::from_text(&text);
+    assert_eq!(game.object_complexity, 1);
+    assert_eq!(Settings::from_text(&game.to_text()), game);
+    assert!(omsi_launcher_lib::GRAPHICS_PROFILE_KEYS.contains(&"object_complexity"));
+}

@@ -482,3 +482,6 @@ fsr_quality
 
 dlss_sharpness
   default 0.25 | [number > same]: 0 1 0.1 0.3; [1.0 > 1]: 2 1.7 3 15.5 46 100 250 1000 1e9; [0.0 > 0]: -1 -1e9; [0.25 > 0.25]: else | page [1]: 2 5000 2.6; [0]: -5; [same]: 0.3; [0.25]: else
+
+object_complexity
+  default 3 | [whole > same]: 0 1 2 3; [1 > 1]: 1.7; [15 > 3]: 15.5; [whole > 3]: 46 100 250 1000 1e9; [9223372036854775807 > 3]: inf; [50 > 3]: 50%; [0 > 0]: else | page [same]: 2; [0]: -5 0.3; [2]: 2.6 "2.6"; [3]: else

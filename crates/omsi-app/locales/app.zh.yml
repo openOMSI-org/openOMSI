@@ -5077,3 +5077,5 @@
 "Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "依据当前车速、道路限速、红绿灯和拥堵情况，每 5 秒（以及重新规划路线时）预测所有站点的预计到站时间，而不使用地图自带时刻表"
 "Bus max speed limit": "巴士最高限速"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "实时时刻表预测中巴士可达到的最高车速（取决于车型和国家/地区）；默认 80 km/h"
+"Object complexity": "物体复杂度"
+"Fewer decorative objects for slower PCs, as in OMSI 2: leaves out what the map and the objects mark as less important. Roads, stops and signals always stay. From the next start": "与 OMSI 2 相同，为较慢的电脑减少装饰物体：省略地图和物体标记为不太重要的内容。道路、站点和信号始终保留。下次启动时生效"

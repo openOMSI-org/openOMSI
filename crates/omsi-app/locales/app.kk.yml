@@ -3895,3 +3895,5 @@
 "Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Карта кестесінің орнына ағымдағы жылдамдық, жол шектеулері, бағдаршамдар және кептелістер бойынша әр 5 с сайын (және бағыт өзгергенде) барлық аялдамаларға келу уақытын болжайды"
 "Bus max speed limit": "Автобустың ең жоғары жылдамдығы"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Нақты уақыттағы кесте болжамында автобус жете алатын ең жоғары жылдамдық (автобус үлгісі мен елге байланысты); әдепкі 80 км/сағ"
+"Object complexity": "Нысандардың күрделілігі"
+"Fewer decorative objects for slower PCs, as in OMSI 2: leaves out what the map and the objects mark as less important. Roads, stops and signals always stay. From the next start": "OMSI 2-дегідей, баяу компьютерлерге арналған безендіру нысандары азырақ: карта мен нысандар маңыздылығы төмен деп белгілегенін алып тастайды. Жолдар, аялдамалар мен сигналдар әрқашан қалады. Келесі іске қосудан бастап"

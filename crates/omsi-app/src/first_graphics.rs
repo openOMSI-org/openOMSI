@@ -1,7 +1,8 @@
 use std::path::Path;
 
-const IMPORTED_FROM_OMSI: [&str; 5] = [
+const IMPORTED_FROM_OMSI: [&str; 6] = [
     "min_obj_size",
+    "object_complexity",
     "max_obj_dist",
     "anisotropy",
     "mirror_size",

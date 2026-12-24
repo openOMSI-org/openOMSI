@@ -3898,3 +3898,5 @@
 "Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "A térkép menetrendje helyett az aktuális sebesség, a sebességkorlátozások, a közlekedési lámpák és a torlódások alapján 5 másodpercenként (és újratervezéskor) megjósolja a várható érkezési időket minden megállóhoz"
 "Bus max speed limit": "Busz maximális sebességkorlátja"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "A busz által az élő menetrend-előrejelzésben elérhető legnagyobb sebesség (buszmodelltől és országtól függ); alapértelmezett 80 km/h"
+"Object complexity": "Objektumok összetettsége"
+"Fewer decorative objects for slower PCs, as in OMSI 2: leaves out what the map and the objects mark as less important. Roads, stops and signals always stay. From the next start": "Kevesebb díszítő objektum lassabb gépekhez, mint az OMSI 2-ben: kihagyja, amit a térkép és az objektumok kevésbé fontosnak jelölnek. Az utak, a megállók és a jelzők mindig maradnak. A következő indítástól"

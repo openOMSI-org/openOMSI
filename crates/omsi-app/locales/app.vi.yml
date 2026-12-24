@@ -3606,3 +3606,5 @@
 "Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Dự đoán thời gian đến dự kiến cho mọi điểm dừng mỗi 5 giây (và khi đổi lộ trình) dựa trên tốc độ hiện tại, giới hạn tốc độ, đèn giao thông và ùn tắc thay cho lịch trình của bản đồ"
 "Bus max speed limit": "Giới hạn tốc độ tối đa của xe buýt"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Tốc độ tối đa xe buýt có thể đạt được trong dự đoán lịch trình trực tiếp (tùy theo mẫu xe và quốc gia); mặc định 80 km/h"
+"Object complexity": "Độ phức tạp của vật thể"
+"Fewer decorative objects for slower PCs, as in OMSI 2: leaves out what the map and the objects mark as less important. Roads, stops and signals always stay. From the next start": "Ít vật trang trí hơn cho máy chậm, như trong OMSI 2: bỏ những gì bản đồ và vật thể đánh dấu là kém quan trọng. Đường, trạm dừng và tín hiệu luôn được giữ lại. Từ lần khởi động sau"

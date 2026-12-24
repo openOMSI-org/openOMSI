@@ -54,6 +54,7 @@ pub mod wheel_surface;
 pub mod window_wipers;
 
 mod batching;
+pub mod complexity;
 mod cut_terrain;
 mod far_textures;
 mod lightmaps;

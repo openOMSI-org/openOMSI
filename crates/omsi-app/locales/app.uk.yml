@@ -3995,3 +3995,5 @@
 "Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Прогнозує очікуваний час прибуття на всі зупинки кожні 5 с (і при зміні маршруту) за поточною швидкістю, обмеженнями швидкості, світлофорами та заторами замість розкладу карти"
 "Bus max speed limit": "Макс. обмеження швидкості автобуса"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Максимальна швидкість, яку автобус може розвивати в живому прогнозі розкладу (залежить від моделі автобуса та країни); за замовчуванням 80 км/год"
+"Object complexity": "Складність об'єктів"
+"Fewer decorative objects for slower PCs, as in OMSI 2: leaves out what the map and the objects mark as less important. Roads, stops and signals always stay. From the next start": "Менше декоративних об'єктів для слабших ПК, як в OMSI 2: прибирає те, що карта й об'єкти позначають як менш важливе. Дороги, зупинки та сигнали залишаються завжди. З наступного запуску"

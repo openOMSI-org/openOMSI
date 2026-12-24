@@ -3657,3 +3657,5 @@
 "Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "지도 시간표 대신 현재 속도, 도로 제한 속도, 신호등 및 정체 상황을 바탕으로 5초마다(및 경로 재탐색 시) 모든 정류장의 예상 도착 시각을 예측합니다"
 "Bus max speed limit": "버스 최고 속도 제한"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "실시간 시간표 예측에서 버스가 낼 수 있는 최고 속도(버스 모델 및 국가에 따라 다름); 기본값 80 km/h"
+"Object complexity": "오브젝트 복잡도"
+"Fewer decorative objects for slower PCs, as in OMSI 2: leaves out what the map and the objects mark as less important. Roads, stops and signals always stay. From the next start": "OMSI 2처럼 느린 PC를 위해 장식용 오브젝트를 줄입니다. 맵과 오브젝트가 덜 중요하다고 표시한 것을 뺍니다. 도로, 정류장, 신호는 항상 남습니다. 다음 시작부터"

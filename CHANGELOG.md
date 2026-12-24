@@ -21,6 +21,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   arms hang for a moment before they are crossed, and the feet stay on the floor while somebody
   sits down. Running looks like running. With *High quality* character models all of this shows
   as well: the recorded clips covered it. *Original OMSI* is not changed.
+- **Object complexity** (*Graphics*), as in OMSI 2: leaves out what the map's author marked as decoration, for
+  slower computers. *All* shows everything as before; the *Low* preset leaves some out. A lower level counts
+  from the next start, and OMSI 2's own two values are taken over with its options.
 - **Wheelchair users drive their chair** (*Natural*): both hands push the rims and the body goes
   with them, each wheel at its own pace in a bend; the feet are on the footrest, and once the
   chair stands the hands go to the lap. Wheelchairs, prams and bags in a bus that did not face

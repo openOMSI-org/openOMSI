@@ -104,6 +104,8 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("driver", true),
     whole("max_fps", 0, 0, i64::MAX, cut),
     level("min_obj_size", 0.013, f64::MIN, f64::MAX),
+    // (OMSI's [maxcomplexity]: 3 leaves nothing out)
+    whole("object_complexity", 3, 0, 3, percent),
     own(
         "max_obj_dist",
         || json!("auto"),

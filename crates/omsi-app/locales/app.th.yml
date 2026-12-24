@@ -3606,3 +3606,5 @@
 "Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "คำนวณเวลาถึงที่คาดไว้สำหรับทุกป้ายทุก 5 วินาที (และเมื่อคำนวณเส้นทางใหม่) จากความเร็วปัจจุบัน ขีดจำกัดความเร็ว ไฟจราจร และสภาพการจราจรแทนตารางเวลาของแผนที่"
 "Bus max speed limit": "ความเร็วสูงสุดของรถโดยสาร"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "ความเร็วสูงสุดที่รถโดยสารสามารถทำความเร็วได้ในการคาดการณ์ตารางเดินรถ (ขึ้นอยู่กับรุ่นรถและประเทศ); ค่าเริ่มต้น 80 กม./ชม."
+"Object complexity": "ความซับซ้อนของวัตถุ"
+"Fewer decorative objects for slower PCs, as in OMSI 2: leaves out what the map and the objects mark as less important. Roads, stops and signals always stay. From the next start": "ลดวัตถุตกแต่งสำหรับพีซีที่ช้ากว่า เหมือนใน OMSI 2: ตัดสิ่งที่แผนที่และวัตถุระบุว่าสำคัญน้อยกว่าออก ถนน ป้ายหยุดรถ และสัญญาณยังคงอยู่เสมอ มีผลเมื่อเริ่มเกมครั้งถัดไป"

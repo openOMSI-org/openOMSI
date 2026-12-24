@@ -3606,3 +3606,5 @@
 "Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Meramalkan jangkaan masa tiba untuk semua perhentian setiap 5 saat (dan semasa laluan semula) daripada kelajuan semasa, had laju jalan, lampu isyarat dan kesesakan berbanding jadual peta"
 "Bus max speed limit": "Had laju maksimum bas"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Kelajuan maksimum yang boleh dicapai bas dalam ramalan jadual langsung (bergantung pada model bas dan negara); lalai 80 km/j"
+"Object complexity": "Kerumitan objek"
+"Fewer decorative objects for slower PCs, as in OMSI 2: leaves out what the map and the objects mark as less important. Roads, stops and signals always stay. From the next start": "Kurang objek hiasan untuk PC yang lebih perlahan, seperti dalam OMSI 2: meninggalkan apa yang ditandakan kurang penting oleh peta dan objek. Jalan, hentian dan isyarat sentiasa kekal. Mulai pelancaran seterusnya"
