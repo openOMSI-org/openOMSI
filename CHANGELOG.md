@@ -8,6 +8,18 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **A real report at the end of each trip**: once the bus stands at the terminus, the trip's report
+  opens over the whole window. The bus runs along your line, each stop takes the colour of how you
+  served it, and the verdict climbs with the mark out of 100: *Off course*, *Bumpy ride*,
+  *Right on track* or *First class*. Below it are the five things the mark is made of, what cost you
+  points and a tip for the next trip; *Stops* shows the timetable. On phones and tablets the driving
+  controls leave the screen while it is open. A tap skips the animation, driving on closes it.
+- **Fairer marks for a trip**: a stop served late costs more the later you are, instead of all or
+  nothing after three minutes. Jolts count by how hard they were and by the kilometres driven with
+  passengers, so a long trip is no longer ruined by three of them. One grumbling passenger in an
+  empty bus no longer means 0 %. Stops a diversion closed, or that lay before the point where you
+  took the duty over, are not held against you. Leaving out much of the line, a collision or an
+  injured pedestrian limits the verdict. The ratings in the driver's personnel file are unchanged.
 - **Launcher: choose a bus's setvars**: *Vehicle settings & details* lists the variables the bus's
   repaints set (doors, mirrors, grilles…), each with the values they use or one you type. The bus
   preview shows the choice. On phones it is the *Setvars* row under *Drive*.
@@ -34,6 +46,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Autosave: choose how often, or turn it off**: *Gameplay → Simulation → Autosave* saves the
   drive every minute, every 3, 5 (as before) or 10 minutes, or when the bus stops. *Off* saves only
   when you leave the game. If you turned the autosave off in OMSI 2, it starts off here too.
+- **More of the game's settings in the launcher**: the microphone, the theme pack, the information bar,
+  driving motion blur, tyre dust, the smoothing and dead zone of a Tobii tracker, the airport of the METAR
+  report, the parked buses of a server and others could only be changed in the game or in the
+  settings file.
 - **Trees in sunlight** (Enhanced): a crown no longer has black wedges with straight edges where
   one of its pictures shaded the next, and its far side keeps the light its leaves let through.
 - **Dry roads and pavements are matt** (Enhanced): a low sun in front of the bus no longer turns them
@@ -156,6 +172,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   Android the game uses the system's low-latency audio output, on iOS sounds come about 30 ms
   sooner. On an iPad or iPhone that cannot quite hold the frame limit, frames are evener, and an
   iPad drives in landscape as phones do.
+- **Android (Google Play): OMSI 2 can be copied without a computer**: Android's Files app shows
+  openOMSI's folder in its side menu, so an OMSI 2 folder on the phone, an SD card or a USB drive
+  can be copied into it. The first start lists every way (Files app, USB cable, Steam, another file
+  manager) with what each one needs.
 - **Android (Google Play): the game's files go in `Android/data/<package>/files`**, where the
   system no longer refuses textures copied from a computer. An existing install in `Android/media`
   keeps working until it is moved (its `README.txt` says how).
@@ -243,6 +263,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   part of the window.
 - **Passengers keep quiet at red lights**: somebody at the door for the next stop complained about the
   shut doors wherever the bus stood. They now do so only at a stop.
+- **The launcher lists the app shortcuts** (#5094): the timetable window and camera, giving change by its
+  value and waving to other drivers get their keys under *Controls → Keyboard → App shortcuts*; they
+  were only in the game's own menu.
+- **Give change works from a controller button** (#5092), and so do the timetable window and camera,
+  the zoom and the views picked in the game's button list, which did nothing.
+- **Zoom, looking around, the radio, the route arrows and the free camera's keys can be given a key** in
+  the launcher; a key it had taken for the radio without effect now works.
 - **A crash no longer whitens the windscreen or bends the dashboard**: on buses whose windows are all
   one mesh (the MAN EN92 among them) the windscreen was taken for a side window: it went milky over
   the driver's view and fell out a second later. It now cracks where it was struck and stays. The

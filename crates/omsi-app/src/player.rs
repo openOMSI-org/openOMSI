@@ -663,6 +663,12 @@ impl Player {
             }
             return true;
         }
+        if let Some(v) = omsi_input::shortcuts::change_value(&name.to_ascii_lowercase()) {
+            if pressed {
+                self.change_values.push(v);
+            }
+            return true;
+        }
         // the ticket key of Inputs/keyboard.cfg (T): sell the ticket the passenger at the
         // desk asked for, on buses whose script has no ticket printer
         if let Some(n) = door_action(name) {

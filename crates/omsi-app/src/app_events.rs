@@ -451,6 +451,10 @@ impl App {
             }
             return;
         }
+        if self.trip_report_shown() {
+            self.shell.wheel(amount);
+            return;
+        }
         if self.xr.vr_nav_edit.is_some() {
             self.vr_nav_scroll(amount);
             return;

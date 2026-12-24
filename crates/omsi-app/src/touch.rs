@@ -478,7 +478,9 @@ impl App {
             let d = p - t.wheel_c;
             Role::Wheel(d.y.atan2(d.x), d.length())
         };
-        let role = if let Some(k) = t.button_at(p) {
+        let role = if self.trip_report_shown() {
+            Role::Menu
+        } else if let Some(k) = t.button_at(p) {
             Role::Button(k, t.buttons[k].btn)
         } else if t.editing() {
             Role::Place(t.control_at(p))

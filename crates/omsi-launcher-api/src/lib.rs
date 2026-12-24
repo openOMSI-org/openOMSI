@@ -7,6 +7,7 @@
 
 mod addons;
 mod folders;
+mod game_choices;
 pub mod i18n;
 mod lines;
 mod photos;
@@ -1327,6 +1328,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
             p,
             json!({ "lang": arg::<Option<String>>(args, "lang")?, "actions": arg::<Option<Vec<String>>>(args, "actions")?, "vehicles": arg::<Option<Vec<String>>>(args, "vehicles")?, "catalog": arg::<Option<bool>>(args, "catalog")?, "scan": arg::<Option<bool>>(args, "scan")?, "have": arg::<Option<String>>(args, "have")? }),
         ),
+        "app_shortcuts" | "setting_choices" | "ws_host" => game_choices::answer(cmd, args, p),
         "controllers_load" => controllers(p, "load", json!({}), 20),
         "controllers_state" => controllers(
             p,

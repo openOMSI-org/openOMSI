@@ -853,17 +853,12 @@ impl App {
                 // and one with scan code 0 is unbound - Insert opened the timetable all the
                 // same (#1245). On a key of its own the window alone, the camera stays (#3115).
                 _ if bound!("timetable") && !self.schedule_key(code, shift_now, ctrl, alt) => {
-                    self.menus.timetable = !self.menus.timetable;
+                    self.game_action("timetable");
                     return true;
                 }
                 // (#3115) the bus's timetable camera alone, the window as it is
                 _ if bound!("timetable_camera") => {
-                    if !self.special_camera(true) {
-                        self.service_msg = Some((
-                            omsi_ui::tr("This bus has no timetable camera").into_owned(),
-                            3.0,
-                        ));
-                    }
+                    self.game_action("timetable_camera");
                     return true;
                 }
                 _ => {}
