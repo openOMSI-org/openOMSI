@@ -3699,6 +3699,8 @@
 "Timetable buses ahead of time never wait on their way": "Аўтобусы па раскладзе, якія спяшаюцца, не чакаюць па дарозе"
 "Bus drivers differ in how long they queue for a stop": "Вадзіцелі аўтобусаў па-рознаму чакаюць у чарзе да прыпынку"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Кожны вадзіцель чакае ў чарзе да загружанага прыпынку, колькі хапае цярпення, а потым адчыняе дзверы там, дзе стаіць аўтобус; аўтобус, які спазняецца, чакае менш"
+"AI cars overtake a slow bus": "Аўтамабілі ШІ абганяюць павольны аўтобус"
+"On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "На дарозе з адной паласой у кожны бок аўтамабіль за павольным аўтобусам абганяе яго, калі сустрэчны бок дастаткова доўга вольны. Выключана: ён чакае, пакуль аўтобус спыніцца"
 "AI drives through cars parked in its lane": "ШІ праязджае праз машыны, прыпаркаваныя на яго паласе"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Як у OMSI 2: для карт, дзе машыны пакінутыя пасярод дарогі і іх няма як аб'ехаць. Калі выключана, ШІ спыняецца за такой машынай і аб'язджае яе"
 "Delete this map?": "Выдаліць гэтую карту?"

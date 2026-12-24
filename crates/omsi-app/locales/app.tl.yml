@@ -3408,6 +3408,8 @@
 "Nothing has been installed since the launcher started.": "Wala pang na-install mula nang magsimula ang launcher."
 "Bus drivers differ in how long they queue for a stop": "Iba-iba ang tagal ng paghihintay ng mga drayber ng bus sa pila sa hintuan"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Bawat drayber ay naghihintay sa pila sa mataong hintuan hangga't kaya ng pasensya niya, saka binubuksan ang pinto kung saan nakatigil ang bus; mas maikli ang hintay ng bus na huli"
+"AI cars overtake a slow bus": "Nilalampasan ng mga AI na kotse ang mabagal na bus"
+"On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "Sa kalsadang may tig-isang linya bawat direksyon, nilalampasan ng kotse ang mabagal na bus sa unahan kapag sapat na matagal na bakante ang kabilang panig. Naka-off: hinihintay nitong huminto ang bus"
 "AI drives through cars parked in its lane": "Dumadaan ang AI sa mga kotseng nakaparada sa linya nito"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Gaya sa OMSI 2: para sa mga mapang may kotseng iniwan sa gitna ng kalsada na walang malulusutan. Kapag naka-off, hihinto ang AI sa likod ng kotseng iyon at iikot dito"
 "Delete this map?": "Burahin ang mapang ito?"

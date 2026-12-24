@@ -638,6 +638,8 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("ai_never_wait_early", false),
     // the drivers' own patience in a queue for a full stop (#4680)
     switch("ai_queue_styles", false),
+    // cars overtake a slow bus on the move (#1575)
+    switch("ai_overtake_buses", false),
     // the AI drives on through a parked car standing in its lane, as Omsi.exe's does, for maps
     // with cars left in the lane where there is no way round (off: it stops behind it and
     // goes round it)
