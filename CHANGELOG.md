@@ -240,6 +240,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **A server without a tunnel can appear in the public server list**: the list service could not
+  read the status page of a server listed by its IP address and reported that it answered 403.
+  It now reads it directly. Nothing to update on the server.
 - **Cars no longer cut into your bus as you leave a stop**: a car going round your standing bus on the
   other side of the road stops when you drive off beside it, lets you by and moves back in behind
   you. With your indicator on towards the road, the cars behind you no longer start to go round you
