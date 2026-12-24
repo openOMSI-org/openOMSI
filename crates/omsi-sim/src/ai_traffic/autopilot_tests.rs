@@ -332,6 +332,39 @@ fn goes_in_behind(start: f64) {
     assert!(got.y > 250.0, "{start}: it only got to {got:?}");
 }
 
+/// Beside one that stands at the stop: it creeps past along its own lane and does not turn
+/// towards it before there is room.
+#[test]
+fn it_does_not_turn_towards_who_stands_beside_it() {
+    let f = Fixture::new();
+    let lanes = vec![
+        road(0.0, 0.0, 0.0, 200.0, 0.0),
+        road(3.5, 100.0, 0.0, 100.0, 0.0),
+        road(3.5, 200.0, 0.0, 300.0, 0.0),
+    ];
+    let mut t = traffic(&f, net_of(lanes, &[]));
+    add_car(&mut t, &f, 1, 1.0, 0xa1, Some(0.0));
+    let mut b = bus_at(95.0);
+    let mut a = Autopilot::new(vec![0, 1, 2]);
+    for _ in 0..(150.0 / DT) as usize {
+        let d = a.step(&t, &b, None, DT);
+        let d = d.unwrap_or_else(|o| panic!("{o:?} at {:?}", b.position));
+        drive(&mut b, &d);
+        let past = b.position.y - b.rear as f64 > 103.0;
+        assert!(
+            past || (b.heading.abs() < 1.0 && b.position.x < 0.3),
+            "{:.1} degrees towards it at {:?}",
+            b.heading,
+            b.position
+        );
+        if b.position.y > 260.0 {
+            break;
+        }
+    }
+    let got = b.position;
+    assert!(got.y > 250.0, "it only got to {got:?}");
+}
+
 #[test]
 fn it_goes_on_after_a_lane_change_it_missed() {
     let f = Fixture::new();

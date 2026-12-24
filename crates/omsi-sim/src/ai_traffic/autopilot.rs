@@ -396,8 +396,9 @@ impl Autopilot {
                 if let Beside::Behind(gap, speed) = taken {
                     out.behind = Some((gap, speed));
                 }
-                if from < 1.0 && taken != Beside::Free {
-                    let gap = net.route_change_wait_distance(last, l, at);
+                // (from where the wheel would already turn for the new lane)
+                if from < sight(bus) + STEP && taken != Beside::Free {
+                    let gap = from + net.route_change_wait_distance(last, l, at);
                     out.waits = Some((gap, side));
                     break;
                 }
@@ -617,8 +618,9 @@ fn beside(t: &TrafficSim, bus: &Bus, from: usize, to: usize, s: f32) -> Beside {
         let faster = (f.speed - v).max(0.0);
         let closing = (v - f.speed.max(0.0)).max(0.0);
         // (beyond the lane's own half and that of the vehicle: on another lane)
+        // (ahead: room to brake as it does behind others, and half a second)
         let clear = d > 1.0 + f.half_w
-            || ahead > 2.0 + closing * closing / 4.0
+            || ahead > 2.0 + closing * 0.5 + closing * closing / (2.0 * FIRM)
             || behind > 3.0 + faster * 4.0;
         if clear {
             continue;
@@ -705,18 +707,18 @@ fn free_speed(places: &[Place], bus: &Bus) -> f32 {
     v
 }
 
+/// How far ahead of its origin the wheel looks (m): further the faster, it stays calm.
+fn sight(bus: &Bus) -> f32 {
+    (bus.speed.max(0.0) * 0.9 + 4.0).clamp(7.0, 22.0) + bus.pivot + bus.wheelbase * 0.5
+}
+
 /// The wheel: the arc from the point the bus turns about to one ahead on its way.
 fn steer(places: &[Place], bus: &Bus) -> f32 {
     let h = bus.heading.to_radians();
     let fwd = DVec2::new(h.sin(), h.cos());
     let pivot = bus.position.truncate() + fwd * bus.pivot as f64;
-    // (further ahead the faster: the wheel stays calm)
-    let look = (bus.speed.max(0.0) * 0.9 + 4.0).clamp(7.0, 22.0);
-    let Some(p) = places
-        .iter()
-        .find(|p| p.d >= look + bus.pivot + bus.wheelbase * 0.5)
-        .or(places.last())
-    else {
+    let sight = sight(bus);
+    let Some(p) = places.iter().find(|p| p.d >= sight).or(places.last()) else {
         return 0.0;
     };
     let to = p.at.truncate() - pivot;
