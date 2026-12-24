@@ -228,7 +228,7 @@ impl Renderer {
     /// `angle::compile`: on this thread's stack the D3D compiler overflowed it). With it,
     /// whether the device reported an error while it was built (a resource the card had no
     /// memory for, left invalid: see `rebuild_in_place`).
-    pub(crate) fn rebuilt_checked(&self, options: RenderOptions) -> (Renderer, Option<String>) {
+    fn rebuilt_checked(&self, options: RenderOptions) -> (Option<Renderer>, Option<String>) {
         let (device, queue, name, format) = (
             self.device.clone(),
             self.queue.clone(),
@@ -245,20 +245,25 @@ impl Renderer {
             let memory = pollster::block_on(memory.pop());
             (renderer, memory, validation)
         };
-        let (renderer, memory, validation) =
+        let (built, memory, validation) =
             if cfg!(windows) && gl_backend() && self.adapter_name.contains("ANGLE") {
                 angle::compile(&self.device, build)
             } else {
                 build()
             };
-        if memory.is_some() {
+        let (renderer, build_err) =
+            built.map_or_else(|e| (None, Some(format!("{e:#}"))), |r| (Some(r), None));
+        if memory.is_some() || build_err.is_some() {
             crate::pipelines::errors::note_out_of_memory();
-            renderer
-                .errors
+            let errors = renderer.as_ref().map_or(&self.errors, |r| &r.errors);
+            errors
                 .out_of_memory
                 .store(true, std::sync::atomic::Ordering::Relaxed);
         }
-        let error = memory.or(validation).map(|e| gpu_error_text(&e));
+        let error = memory
+            .or(validation)
+            .map(|e| gpu_error_text(&e))
+            .or(build_err);
         #[cfg(test)]
         let error = error.or_else(|| {
             REBUILDS.set(REBUILDS.get() + 1);
@@ -410,7 +415,9 @@ impl Renderer {
         let _ = wait_gpu(&self.device, None);
         let ceiling_before = ceiling();
         let (built, error) = self.rebuilt_checked(options);
-        let shadows_short = built.options.shadow_size < options.shadow_size;
+        let shadows_short = built
+            .as_ref()
+            .is_some_and(|b| b.options.shadow_size < options.shadow_size);
         self.take_over(scene, built, upscaler);
         // What the old renderer still held (its shadow maps, its pipelines' resources) is
         // gone now: a build that the card could not give all its memory to - an error, or
@@ -491,50 +498,6 @@ impl Renderer {
         scene.shadow_bind_group = None;
         scene.precip_bind_group = None;
         scene.sky_bind_group = None;
-    }
-
-    /// `built` in the place of this renderer, with what goes on from the old one.
-    fn take_over(
-        &mut self,
-        scene: &mut Scene,
-        built: Renderer,
-        upscaler: Option<temporal::Runtime>,
-    ) {
-        let adapter = self.adapter.clone();
-        let nightmap_glow = self.nightmap_glow;
-        let (mesh_pages, frame_generation) = (self.mesh_pages, self.frame_generation.take());
-        let (upscaler_retry, upscaler_retried) = (self.upscaler_retry, self.upscaler_retried);
-        let rejected = self.errors.rejected.get();
-        let pending_oom = self
-            .errors
-            .out_of_memory
-            .load(std::sync::atomic::Ordering::Relaxed);
-        // (the app hands the game's smoke picture over once, at the start)
-        let smoke = self.lights.smoke_bind_group.clone();
-        *self = Renderer {
-            adapter,
-            mesh_pages,
-            temporal_kept: upscaler,
-            frame_generation,
-            nightmap_glow,
-            upscaler_retry,
-            upscaler_retried,
-            ..built
-        };
-        self.lights.smoke_bind_group = smoke;
-        self.errors.rejected.set(rejected);
-        if pending_oom {
-            self.errors
-                .out_of_memory
-                .store(true, std::sync::atomic::Ordering::Relaxed);
-        }
-        scene.dirty = true;
-        scene.model_buf = None;
-        scene.params_buf = None;
-        scene.camera_bind_group = None;
-        scene.shadow_bind_group = None;
-        scene.precip_bind_group = None;
-        self.remake_sky_bind_group(scene);
     }
 
     /// Strength of the soft glow around nightmap-lit surfaces (0 = off). Set by the game each

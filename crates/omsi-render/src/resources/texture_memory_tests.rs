@@ -131,6 +131,39 @@ fn malformed_mips_are_not_mistaken_for_memory_pressure() {
 }
 
 #[test]
+fn exhausted_gpu_reuses_preallocated_stand_in_without_new_allocation() {
+    let renderer = renderer(true);
+    let mut scene = renderer.new_scene();
+    let data = picture(64, 64);
+    let img = omsi_texture::Image::solid([200, 100, 50, 255]);
+    let scope = renderer
+        .device
+        .push_error_scope(wgpu::ErrorFilter::Validation);
+    let _limit = AllocationLimit::set(0);
+    // Checked stand-in and startup defaults return None/Err instead of creating invalid handles.
+    assert!(try_stand_in_texture(&renderer.device, &renderer.queue).is_none());
+    assert!(crate::pipelines::defaults::build(&renderer.device, &renderer.queue, 1).is_err());
+    // Worker prepare_texture declines to allocate an invalid stand-in when OOM.
+    assert!(prepare_texture(&renderer.device, &renderer.queue, &data).is_none());
+    // All runtime upload paths fall back to Renderer's pre-allocated 1x1 stand-in safely.
+    let ids = [
+        renderer.add_texture_data(&mut scene, &data),
+        renderer.add_texture(&mut scene, &img, false),
+        renderer.add_data_texture(&mut scene, &img),
+        renderer.add_blank_texture(&mut scene, 32, 32, false),
+    ];
+    for id in ids {
+        assert_eq!(scene.texture_size_of(id), Some((1, 1)));
+        assert_eq!(scene.texture_bytes_of(id), 0);
+        let _ = renderer.add_material(&mut scene, Some(id), AlphaMode::Opaque, [1.0; 4], true);
+    }
+    assert!(
+        pollster::block_on(scope.pop()).is_none(),
+        "no invalid texture handle should reach wgpu validation"
+    );
+}
+
+#[test]
 fn snapshot_upload_reuses_a_matching_texture_and_rebinds_after_resize() {
     let renderer = renderer(true);
     let mut scene = renderer.new_scene();

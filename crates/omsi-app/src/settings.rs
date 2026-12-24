@@ -1477,11 +1477,12 @@ impl Settings {
     }
 
     /// Lighter graphics after the graphics device was lost `n` times this session: no
-    /// multisampling, no SSAO, smaller shadow and mirror maps, fewer textures kept; a second
-    /// loss also a smaller picture and no shadows.
+    /// multisampling, no SSAO, forces `texture_vram_saver` on (overriding `OMSI_FULL_GPU=1`),
+    /// smaller shadow and mirror maps, fewer textures kept; a second loss cuts picture/shadows.
     pub fn apply_safe_gpu(&mut self, n: u32) {
         self.msaa = 1;
         self.ssao = false;
+        self.texture_vram_saver = true;
         if omsi_render::TemporalUpscaler::parse(&self.upscaler).is_some() {
             self.upscaler = "default".into();
         }
@@ -1509,7 +1510,7 @@ impl Settings {
             self.render_scale = if self.render_scale > 0.0 { self.render_scale.min(0.75) } else { 0.75 };
             self.mirror_size = self.mirror_size.min(128);
         }
-        log::warn!("safer graphics after a lost graphics device ({n}): msaa 1, SSAO off, shadows {} ({}), video memory {} of its limit, render scale {}", self.shadows, self.shadow_size, if n >= 2 { "half" } else { "two thirds" }, self.render_scale_text());
+        log::warn!("safer graphics after a lost graphics device ({n}): msaa 1, SSAO off, texture memory saver on, shadows {} ({}), video memory {} of its limit, render scale {}", self.shadows, self.shadow_size, if n >= 2 { "half" } else { "two thirds" }, self.render_scale_text());
     }
 
     /// The render scale the picture is drawn at: FSR 1's quality's, or the render scale's (0:

@@ -209,6 +209,10 @@ fn the_texture_memory_saver_is_off_until_turned_on() {
     let text =
         omsi_launcher_lib::settings_to_text(&omsi_launcher_lib::settings_from_text(None), None);
     assert!(!Settings::from_text(&text).texture_vram_saver);
+    let mut lost = Settings::default();
+    assert!(!lost.texture_vram_saver);
+    lost.apply_safe_gpu(1);
+    assert!(lost.texture_vram_saver);
 }
 
 /// DXT/BC on the GPU: on unless the file says off; the launcher and the game start
