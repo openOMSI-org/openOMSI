@@ -2059,3 +2059,5 @@
 "How loud the passengers speak": "Колко силно говорят пътниците"
 "Passengers get up near their stop": "Пътниците стават близо до своята спирка"
 "On a long leg nobody rings and stands up more than 500 m before their stop. Off, they can do so anywhere along the way": "При дълъг участък никой не звъни и не става на повече от 500 м преди спирката си. Когато е изключено, това може да стане навсякъде по пътя"
+"Others can move their own bus": "Другите могат да местят своя автобус"
+"In a LAN game you host, the other players can put their own bus elsewhere with the map or a start point. Off, only you move vehicles": "В LAN игра, на която сте домакин, другите играчи могат да преместят своя автобус чрез картата или начална точка. Когато е изключено, само вие местите превозни средства"

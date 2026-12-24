@@ -296,6 +296,8 @@
 "Boarding": "Embarque"
 "Passengers get up near their stop": "Os passageiros se levantam perto do ponto deles"
 "On a long leg nobody rings and stands up more than 500 m before their stop. Off, they can do so anywhere along the way": "Em um trecho longo, ninguém toca a campainha nem se levanta a mais de 500 m do seu ponto. Desativado, podem fazer isso em qualquer lugar do caminho"
+"Others can move their own bus": "Os outros podem mover o próprio ônibus"
+"In a LAN game you host, the other players can put their own bus elsewhere with the map or a start point. Off, only you move vehicles": "Em um jogo em rede local hospedado por você, os outros jogadores podem colocar o próprio ônibus em outro lugar pelo mapa ou por um ponto de partida. Desativado, só você move veículos"
 "Rear door boarding": "Embarque pela porta traseira"
 "Passengers get in at the rear and middle doors too: each walks to the nearest door on their side of the bus and asks for it, instead of queueing at the front. Open that door as usual (its key, all doors, or the door release)": "Os passageiros entram também pelas portas traseiras e centrais: cada um vai à porta mais próxima do seu lado do ônibus e a solicita, em vez de fazer fila na frente. Abra essa porta como de costume (sua tecla, todas as portas ou a liberação de portas)"
 "Pay and take the ticket": "Pagar e pegar a passagem"

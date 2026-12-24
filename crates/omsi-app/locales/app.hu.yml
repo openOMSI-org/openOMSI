@@ -259,6 +259,8 @@
 "Boarding": "Felszállás"
 "Passengers get up near their stop": "Az utasok a megállójuk közelében állnak fel"
 "On a long leg nobody rings and stands up more than 500 m before their stop. Off, they can do so anywhere along the way": "Hosszú szakaszon senki sem jelez és áll fel a megállója előtt 500 méternél korábban. Kikapcsolva ezt útközben bárhol megtehetik"
+"Others can move their own bus": "Mások is áthelyezhetik a buszukat"
+"In a LAN game you host, the other players can put their own bus elsewhere with the map or a start point. Off, only you move vehicles": "Az általad indított LAN-játékban a többi játékos a térképpel vagy egy kezdőponttal máshova teheti a saját buszát. Kikapcsolva csak te helyezhetsz át járművet"
 "Rear door boarding": "Felszállás a hátsó ajtón"
 "Passengers get in at the rear and middle doors too: each walks to the nearest door on their side of the bus and asks for it, instead of queueing at the front. Open that door as usual (its key, all doors, or the door release)": "Az utasok a hátsó és középső ajtókon is felszállnak: mindenki a busz saját oldalán lévő legközelebbi ajtóhoz megy és ott kéri az ajtót, ahelyett hogy elöl sorakozna. Ezt az ajtót a szokásos módon nyissa ki (a saját gombjával, az összes ajtóval vagy az ajtófrigövel)"
 "Pay and take the ticket": "Egyszerű jegyeladás"

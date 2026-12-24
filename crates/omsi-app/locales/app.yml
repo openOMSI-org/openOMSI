@@ -615,6 +615,10 @@ _version: 2
   en: "Passengers get up near their stop"
 "On a long leg nobody rings and stands up more than 500 m before their stop. Off, they can do so anywhere along the way":
   en: "On a long leg nobody rings and stands up more than 500 m before their stop. Off, they can do so anywhere along the way"
+"Others can move their own bus":
+  en: "Others can move their own bus"
+"In a LAN game you host, the other players can put their own bus elsewhere with the map or a start point. Off, only you move vehicles":
+  en: "In a LAN game you host, the other players can put their own bus elsewhere with the map or a start point. Off, only you move vehicles"
 "Rear door boarding":
   en: "Rear door boarding"
 "Passengers get in at the rear and middle doors too: each walks to the nearest door on their side of the bus and asks for it, instead of queueing at the front. Open that door as usual (its key, all doors, or the door release)":

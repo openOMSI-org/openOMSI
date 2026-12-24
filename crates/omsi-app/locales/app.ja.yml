@@ -259,6 +259,8 @@
 "Boarding": "乗車"
 "Passengers get up near their stop": "乗客は降車停留所の近くで席を立つ"
 "On a long leg nobody rings and stands up more than 500 m before their stop. Off, they can do so anywhere along the way": "長い区間でも、降りる停留所の500m手前より前にはブザーを押して立ち上がりません。オフの場合は、途中のどこでも行います"
+"Others can move their own bus": "他のプレイヤーも自分のバスを移動可能"
+"In a LAN game you host, the other players can put their own bus elsewhere with the map or a start point. Off, only you move vehicles": "ホストしているLANゲームで、他のプレイヤーは地図や開始地点を使って自分のバスを移動できます。オフの場合、車両を移動できるのはあなただけです"
 "Rear door boarding": "後ろのドアから乗車"
 "Passengers get in at the rear and middle doors too: each walks to the nearest door on their side of the bus and asks for it, instead of queueing at the front. Open that door as usual (its key, all doors, or the door release)": "乗客は後ろと中央のドアからも乗車します。それぞれがバスの自分の側で最も近いドアへ行き、そこでドアを要求します（前に並ぶ代わり）。そのドアはいつもどおり開けてください（ドアのキー、すべてのドア、またはドア解除）"
 "Pay and take the ticket": "支払って乗車券を受け取る"

@@ -613,6 +613,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     ),
     switch("bench_log", false),
     switch("rear_door_boarding", false),
+    switch("lan_player_teleport", false),
     switch("pax_stand_near_stop", false),
     switch("texture_vram_saver", false).unset(),
     switch("mirror_hud_every_frame", false),

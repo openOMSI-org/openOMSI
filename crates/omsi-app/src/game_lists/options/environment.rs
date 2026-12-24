@@ -184,6 +184,7 @@ pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
         "touch_steer_calm" => s.touch_steer_calm,
         "touch_on_foot_hud" => s.touch_on_foot_hud,
         "rear_door_boarding" => s.rear_door_boarding,
+        "lan_player_teleport" => s.lan_player_teleport,
         "pax_stand_near_stop" => s.pax_stand_near_stop,
         "touch_classic_wheel" => s.touch_hud.classic_wheel,
         "touch_classic_pedals" => s.touch_hud.classic_pedals,
@@ -246,6 +247,11 @@ pub(super) fn toggle_set_more(
             app.settings.pax_stand_near_stop = on;
             (app.session.humans.iter_mut()).for_each(|h| h.stand_near_stop = on);
             Some(("pax_stand_near_stop", bit))
+        }
+        "lan_player_teleport" => {
+            app.settings.lan_player_teleport = on;
+            app.tell_teleport_policy();
+            Some(("lan_player_teleport", bit))
         }
         "rear_door_boarding" => {
             app.settings.rear_door_boarding = on;
