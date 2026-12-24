@@ -36,7 +36,7 @@ pub(crate) struct Gradient {
     pub(crate) stops: Vec<GStop>,
 }
 
-/// `box-shadow`: offsets, blur, spread and colour (the first shadow only; `inset` is ignored).
+/// `box-shadow`: offsets, blur, spread and colour (the first shadow only).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Shadow {
     pub(crate) dx: f32,
@@ -44,6 +44,7 @@ pub(crate) struct Shadow {
     pub(crate) blur: f32,
     pub(crate) spread: f32,
     pub(crate) color: [u8; 4],
+    pub(crate) inset: bool,
 }
 
 /// `background-size`.
@@ -110,8 +111,23 @@ pub(crate) struct Style {
     pub(crate) m_auto: [bool; 4],
     pub(crate) flex: bool,
     pub(crate) inline_flex: bool,
-    /// `display: grid`: laid out as a column of its children (no grid tracks).
+    /// `display: grid` (see `grid.rs`).
     pub(crate) grid: bool,
+    pub(crate) grid_cols: String,
+    pub(crate) grid_rows: String,
+    pub(crate) grid_col: crate::grid::GridPos,
+    pub(crate) grid_row: crate::grid::GridPos,
+    /// As `align_items` / `align_self`, across the other axis of a grid.
+    pub(crate) justify_items: u8,
+    pub(crate) justify_self: Option<u8>,
+    /// `row-gap`, `column-gap` as written: a grid takes their percentages of itself.
+    pub(crate) gap_len: [Len; 2],
+    /// `container-type`: `cqw` / `cqh` inside are measured against this box.
+    pub(crate) container: bool,
+    /// The nearest container's content size, inherited; 0: none, the viewport.
+    pub(crate) cq: [f32; 2],
+    /// `white-space: pre-line` / `pre-wrap` / `pre`: newlines break the line.
+    pub(crate) newlines: bool,
     /// 0 row, 1 row-reverse, 2 column, 3 column-reverse.
     pub(crate) dir: u8,
     /// 0 nowrap, 1 wrap, 2 wrap-reverse.
@@ -186,6 +202,16 @@ impl Default for Style {
             flex: false,
             inline_flex: false,
             grid: false,
+            grid_cols: String::new(),
+            grid_rows: String::new(),
+            grid_col: Default::default(),
+            grid_row: Default::default(),
+            justify_items: 0,
+            justify_self: None,
+            gap_len: [Len::Px(0.0); 2],
+            container: false,
+            cq: [0.0; 2],
+            newlines: false,
             dir: 0,
             wrap: 0,
             justify: 0,
@@ -211,6 +237,22 @@ impl Default for Style {
 }
 
 impl Style {
+    /// `property: inherit`: the parent's value.
+    pub(crate) fn inherit_property(&mut self, prop: &str, parent: &Style) {
+        match prop {
+            "color" => self.color = parent.color,
+            "font" => {
+                (self.font_px, self.bold, self.line_h) =
+                    (parent.font_px, parent.bold, parent.line_h)
+            }
+            "font-size" => self.font_px = parent.font_px,
+            "font-weight" => self.bold = parent.bold,
+            "line-height" => self.line_h = parent.line_h,
+            "text-align" => self.align = parent.align,
+            _ => {}
+        }
+    }
+
     pub(crate) fn inherit(&self) -> Style {
         Style {
             color: self.color,
@@ -220,6 +262,8 @@ impl Style {
             line_h: self.line_h,
             hidden: self.hidden,
             nowrap: self.nowrap,
+            newlines: self.newlines,
+            cq: self.cq,
             transform: self.transform,
             letter_px: self.letter_px,
             underline: self.underline,
@@ -388,6 +432,9 @@ pub(crate) fn parse_color(s: &str) -> Option<[u8; 4]> {
 }
 
 pub(crate) struct Units {
+    /// The container `cqw` and `cqh` measure.
+    pub(crate) cw: f32,
+    pub(crate) ch: f32,
     pub(crate) font: f32,
     pub(crate) vw: f32,
     pub(crate) vh: f32,
@@ -423,6 +470,12 @@ fn plain_len(v: &str, u: &Units) -> Option<Len> {
     }
     // (longer suffixes first: `vmin` before `in`, `rem` before `em`)
     for (suffix, k) in [
+        ("cqmin", u.cw.min(u.ch) / 100.0),
+        ("cqmax", u.cw.max(u.ch) / 100.0),
+        ("cqw", u.cw / 100.0),
+        ("cqh", u.ch / 100.0),
+        ("cqi", u.cw / 100.0),
+        ("cqb", u.ch / 100.0),
         ("vmin", u.vw.min(u.vh) / 100.0),
         ("vmax", u.vw.max(u.vh) / 100.0),
         ("rem", 16.0),
@@ -753,12 +806,18 @@ pub(crate) fn box_values(v: &str, u: &Units) -> ([f32; 4], bool) {
 impl Style {
     pub(crate) fn apply(&mut self, prop: &str, val: &str, parent_font: f32, vw: f32, vh: f32) {
         let val = val.trim().trim_end_matches("!important").trim();
+        let cq = |v: f32, none: f32| if v > 0.0 { v } else { none };
+        let (cw, ch) = (cq(self.cq[0], vw), cq(self.cq[1], vh));
         let u = Units {
+            cw,
+            ch,
             font: parent_font,
             vw,
             vh,
         };
         let own = Units {
+            cw,
+            ch,
             font: self.font_px,
             vw,
             vh,
@@ -776,6 +835,7 @@ impl Style {
             }
             "background" if val.to_ascii_lowercase().contains("linear-gradient(") => {
                 self.bg_img = None;
+                self.bg = [0; 4];
                 self.gradient = parse_gradient(val, &own);
                 // (any colour next to it is the fallback under the gradient)
                 if let Some(c) = split_top(val).into_iter().find_map(parse_color) {
@@ -864,6 +924,26 @@ impl Style {
                     self.font_px = px;
                 } else if let Some(l) = parse_len(val, &u) {
                     self.font_px = l.px(parent_font).max(1.0);
+                }
+            }
+            // `font: [style] [weight] size[/line-height] family`: what it leaves out is reset
+            "font" => {
+                let mut bold = false;
+                for t in val.split_whitespace() {
+                    let (size, line) = t.split_once('/').map_or((t, None), |(a, b)| (a, Some(b)));
+                    if size.starts_with(|c: char| c.is_ascii_digit() || c == '.')
+                        && size.chars().any(|c| c.is_alphabetic() || c == '%')
+                    {
+                        self.bold = bold;
+                        self.apply("font-size", size, own.font, vw, vh);
+                        self.line_h = 1.2;
+                        if let Some(line) = line {
+                            self.apply("line-height", line, own.font, vw, vh);
+                        }
+                        break;
+                    }
+                    bold |=
+                        matches!(t, "bold" | "bolder") || t.parse::<u32>().is_ok_and(|w| w >= 600);
                 }
             }
             "font-weight" => {
@@ -1150,19 +1230,22 @@ impl Style {
             "align-items" => self.align_items = align_code(val).unwrap_or(0),
             "align-self" => self.align_self = if val == "auto" { None } else { align_code(val) },
             "gap" | "grid-gap" => {
-                let v: Vec<f32> = split_top(val)
-                    .into_iter()
-                    .filter_map(len)
-                    .map(|l| l.px(vw))
-                    .collect();
+                let v: Vec<Len> = split_top(val).into_iter().filter_map(len).collect();
                 match v.as_slice() {
-                    [a] => self.gap = [*a, *a],
-                    [a, b] => self.gap = [*a, *b],
+                    [a] => self.gap_len = [*a; 2],
+                    [a, b, ..] => self.gap_len = [*a, *b],
                     _ => {}
                 }
+                self.gap = [self.gap_len[0].px(vw), self.gap_len[1].px(vw)];
             }
-            "row-gap" => self.gap[0] = len(val).map_or(0.0, |l| l.px(vw)),
-            "column-gap" => self.gap[1] = len(val).map_or(0.0, |l| l.px(vw)),
+            "row-gap" => {
+                self.gap_len[0] = len(val).unwrap_or(Len::Px(0.0));
+                self.gap[0] = self.gap_len[0].px(vw);
+            }
+            "column-gap" => {
+                self.gap_len[1] = len(val).unwrap_or(Len::Px(0.0));
+                self.gap[1] = self.gap_len[1].px(vw);
+            }
             "flex-grow" => self.grow = val.parse().unwrap_or(0.0),
             "flex-shrink" => self.shrink = val.parse().unwrap_or(1.0),
             "flex-basis" => {
@@ -1196,7 +1279,31 @@ impl Style {
             }
             "order" => self.order = val.parse().unwrap_or(0),
             // ---- text
-            "white-space" => self.nowrap = matches!(val, "nowrap" | "pre"),
+            "white-space" => {
+                self.nowrap = matches!(val, "nowrap" | "pre");
+                self.newlines = matches!(val, "pre" | "pre-line" | "pre-wrap");
+            }
+            "container-type" => self.container = matches!(val, "size" | "inline-size"),
+            "grid-template-columns" => self.grid_cols = val.to_string(),
+            "grid-template-rows" => self.grid_rows = val.to_string(),
+            "grid-template" => {
+                if let Some((rows, cols)) = val.split_once('/') {
+                    self.grid_rows = rows.trim().to_string();
+                    self.grid_cols = cols.trim().to_string();
+                }
+            }
+            "grid-column" => self.grid_col = crate::grid::parse_pos(val),
+            "grid-row" => self.grid_row = crate::grid::parse_pos(val),
+            "justify-items" => self.justify_items = align_code(val).unwrap_or(0),
+            "justify-self" => {
+                self.justify_self = if val == "auto" { None } else { align_code(val) }
+            }
+            "place-items" => {
+                let mut t = val.split_whitespace();
+                let a = t.next().and_then(align_code).unwrap_or(0);
+                self.align_items = a;
+                self.justify_items = t.next().and_then(align_code).unwrap_or(a);
+            }
             "text-transform" => {
                 self.transform = match val {
                     "uppercase" => 1,
@@ -1270,9 +1377,7 @@ fn parse_shadow(val: &str, u: &Units) -> Option<Shadow> {
         }
         &val[..end]
     };
-    if first.split_whitespace().any(|t| t == "inset") {
-        return None;
-    }
+    let inset = first.split_whitespace().any(|t| t == "inset");
     let mut nums = Vec::new();
     let mut color = [0, 0, 0, 255];
     for t in split_top(first) {
@@ -1291,6 +1396,7 @@ fn parse_shadow(val: &str, u: &Units) -> Option<Shadow> {
         blur: nums.get(2).copied().unwrap_or(0.0).max(0.0),
         spread: nums.get(3).copied().unwrap_or(0.0),
         color,
+        inset,
     })
 }
 

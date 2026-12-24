@@ -26,7 +26,10 @@ use omsi_sim::vehicle_api::ApiValue;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command {
-    Action { name: String, down: bool },
+    Action {
+        name: String,
+        down: bool,
+    },
     Game(String),
     Indicator(u8),
     StartUp,
@@ -36,6 +39,19 @@ pub enum Command {
     Destination(usize),
     ClearLine,
     NextStop(usize),
+    /// A press, move or release on the vehicle's screen, `u`/`v` 0..1 across it.
+    Screen {
+        u: f32,
+        v: f32,
+        touch: Touch,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Touch {
+    Down,
+    Move,
+    Up,
 }
 
 #[derive(Clone)]
@@ -81,6 +97,9 @@ pub(crate) struct Shared {
     pub skins: Mutex<HashMap<String, Arc<Vec<u8>>>>,
     pub sign: Mutex<Option<Arc<Vec<u8>>>>,
     pub sign_seq: AtomicU64,
+    /// The vehicle's screen: its name and its picture (JPEG).
+    pub screen: Mutex<Option<(String, Arc<Vec<u8>>)>>,
+    pub screen_seq: AtomicU64,
     pub drive: Mutex<Option<Drive>>,
     pub unpaired: Mutex<HashMap<std::net::IpAddr, usize>>,
     pub trusted: Mutex<std::collections::HashSet<std::net::IpAddr>>,
@@ -154,6 +173,8 @@ impl Remote {
             skins: Mutex::new(HashMap::new()),
             sign: Mutex::new(None),
             sign_seq: AtomicU64::new(0),
+            screen: Mutex::new(None),
+            screen_seq: AtomicU64::new(0),
             drive: Mutex::new(None),
             unpaired: Mutex::new(HashMap::new()),
             trusted: Mutex::default(),
@@ -233,6 +254,7 @@ impl Remote {
     pub fn set_vehicle(&self, vehicle: Option<Vehicle>) {
         lock(&self.shared.skins).clear();
         self.set_sign(None);
+        self.set_screen(None);
         *lock(&self.shared.vehicle) = vehicle.map(Arc::new);
         self.shared.rebuild_vehicle();
     }
@@ -252,6 +274,16 @@ impl Remote {
     pub fn set_sign(&self, png: Option<Vec<u8>>) {
         *lock(&self.shared.sign) = png.map(Arc::new);
         self.shared.sign_seq.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// The picture of the vehicle's screen (name, width, height, RGBA), or none.
+    pub fn set_screen(&self, screen: Option<(&str, u32, u32, &[u8])>) {
+        let screen = screen.and_then(|(name, w, h, rgba)| {
+            let rgb = picture::rgb_rows(rgba, w.checked_mul(4)?, w, h, false)?;
+            Some((name.to_string(), Arc::new(picture::encode(w, h, &rgb)?)))
+        });
+        *lock(&self.shared.screen) = screen;
+        self.shared.screen_seq.fetch_add(1, Ordering::Relaxed);
     }
 
     pub fn set_skins(&self, skins: Vec<(String, Vec<u8>)>) {

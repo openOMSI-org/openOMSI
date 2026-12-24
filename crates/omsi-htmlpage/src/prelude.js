@@ -194,6 +194,8 @@
     set hidden(v) { if (v) H('setAttr', this._i, 'hidden', ''); else H('removeAttr', this._i, 'hidden'); }
     get checked() { return H('attr', this._i, 'checked') !== null; }
     set checked(v) { if (v) H('setAttr', this._i, 'checked', ''); else H('removeAttr', this._i, 'checked'); }
+    get hidden() { return H('attr', this._i, 'hidden') !== null; }
+    set hidden(v) { if (v) H('setAttr', this._i, 'hidden', ''); else H('removeAttr', this._i, 'hidden'); }
     get disabled() { return H('attr', this._i, 'disabled') !== null; }
     set disabled(v) { if (v) H('setAttr', this._i, 'disabled', ''); else H('removeAttr', this._i, 'disabled'); }
     getAttribute(n) { const v = H('attr', this._i, String(n).toLowerCase()); return v === undefined ? null : v; }
