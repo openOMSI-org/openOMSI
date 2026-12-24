@@ -13,9 +13,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the kilometres of the week and the experience. On iOS 26 you can challenge your friends to the
   most stops on time. *Profile → Game Center* shows them all; the runs you have already driven on
   the device count.
-- **More frames on small computers and Macs**: clear bus windows, sun shadows and ambient occlusion
-  take less work, for the same picture. A MacBook Air M3 draws 28 % more frames in Vanilla+, a
-  laptop's integrated Radeon 16 % more with the Medium preset and 5 % more in Enhanced.
+- **More frames on small computers and Macs**: clear bus windows, sun shadows, ambient
+  occlusion and the ground's grain take less work, for the same picture. A MacBook Air M3 draws 28 % more frames in Vanilla+, a
+  laptop's integrated Radeon 16 % more with the Medium preset and 9 % more in Enhanced.
 - **Rain, snow and fog cost fewer frames in Enhanced**: the light of the headlights in the air is
   worked out only where the beams are. In the rain at 1440p a Radeon RX 7900 XT draws about 10 %
   more frames at noon, 15 % more in the morning and 12 % more at night.
