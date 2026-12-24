@@ -148,8 +148,31 @@ fn picture(look: Look, wetness: f32, snow: f32, second: bool) -> (Vec<u8>, bool)
             },
         ));
     }
+    // (blended, but no glass: a plain layer, a masked body, a layer that writes no depth)
+    let mask = Some((texture, true));
+    for (mask, no_z_write) in [(None, false), (mask, false), (None, true)] {
+        let layer = renderer.add_material_extra(
+            &mut scene,
+            Some(texture),
+            AlphaMode::Blend,
+            [0.9, 0.8, 0.7, 0.8],
+            false,
+            mask,
+            None,
+            None,
+            None,
+            [0.0; 3],
+            MaterialExtra {
+                no_z_write,
+                ..Default::default()
+            },
+        );
+        let uniform = &scene.materials[layer].uniform;
+        assert!(simple_pane(uniform) && !clear_glass(uniform));
+        materials.push(layer);
+    }
     // (the panes of a bus: a reflection, a mask; both take the `PANE` shading)
-    for (mask, env) in [(None, Some((texture, 0.4))), (Some((texture, true)), None)] {
+    for (mask, env) in [(None, Some((texture, 0.4))), (mask, None)] {
         let pane = renderer.add_material_extra(
             &mut scene,
             Some(texture),
@@ -168,7 +191,8 @@ fn picture(look: Look, wetness: f32, snow: f32, second: bool) -> (Vec<u8>, bool)
                 ..Default::default()
             },
         );
-        assert!(simple_pane(&scene.materials[pane].uniform));
+        let uniform = &scene.materials[pane].uniform;
+        assert!(simple_pane(uniform) && clear_glass(uniform));
         materials.push(pane);
     }
     for (k, material) in materials.into_iter().enumerate() {

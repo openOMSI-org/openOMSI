@@ -523,9 +523,12 @@ pub(crate) fn simple_pane(u: &MaterialUniform) -> bool {
 }
 
 /// `simple_pane` for the Enhanced picture, whose `PANE` shading takes every draw for glass:
-/// not a screen's or a display's rich layer.
+/// only what the full shading takes for glass too (`glass` in enhanced/04_shade.wgsl).
 pub(crate) fn clear_glass(u: &MaterialUniform) -> bool {
-    simple_pane(u) && u.flags[0] < 0.5 && u.emissive[3] > -0.5
+    let named = u.emissive[3] > 0.5;
+    simple_pane(u)
+        && u.flags[0] < 0.5
+        && (named || (u.bump[2] > 0.5 && (u.params2[1] > 0.0 || u.params[2] > 0.5)))
 }
 
 /// Whether the draw takes the shading with the road dirt: the rich shading always, the plain
