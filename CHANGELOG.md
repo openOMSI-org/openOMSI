@@ -8,19 +8,36 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Launcher: choose a bus's setvars**: *Vehicle settings & details* lists the variables the bus's
+  repaints set (doors, mirrors, grilles…), each with the values they use or one you type. The bus
+  preview shows the choice. On phones it is the *Setvars* row under *Drive*.
 - **iPhone and iPad: Game Center**: twelve achievements, for kilometres, stops, tickets, hours and
   levels, a run on time and a smooth run, and three leaderboards: the most stops on time in one run,
   the kilometres of the week and the experience. On iOS 26 you can challenge your friends to the
   most stops on time. *Profile → Game Center* shows them all; the runs you have already driven on
   the device count.
+- **More frames on small computers and Macs**: clear bus windows, sun shadows, ambient occlusion
+  and the ground's grain take less work, for the same picture. A MacBook Air M3 draws 34 % more
+  frames in Vanilla+ and 13 % more in Enhanced, a laptop's integrated Radeon 16 % more with the
+  Medium preset and 9 % more in Enhanced.
 - **More frames on slower processors**: signals, sounds and other scenery whose script would only
   repeat its last answer no longer run it every frame, and AI cars find their way with less work.
   In busy Berlin-Spandau in Vanilla that gives 3 to 7 % more frames.
+- **App Store and Google Play: told about a new version**: when the store you installed openOMSI from
+  has a newer version, the launcher says so when it starts and takes you to its page.
 - **Rain, snow and fog cost fewer frames in Enhanced**: the light of the headlights in the air is
   worked out only where the beams are. In the rain at 1440p a Radeon RX 7900 XT draws about 10 %
   more frames at noon, 15 % more in the morning and 12 % more at night.
+- **Buildings are matt** (Enhanced): walls and other scenery no longer shine like satin paint because
+  of their 3D exporter's default highlight. Scenery with an environment map or PBR maps keeps its
+  reflections.
+- **Autosave: choose how often, or turn it off**: *Gameplay → Simulation → Autosave* saves the
+  drive every minute, every 3, 5 (as before) or 10 minutes, or when the bus stops. *Off* saves only
+  when you leave the game. If you turned the autosave off in OMSI 2, it starts off here too.
 - **Trees in sunlight** (Enhanced): a crown no longer has black wedges with straight edges where
   one of its pictures shaded the next, and its far side keeps the light its leaves let through.
+- **Dry roads and pavements are matt** (Enhanced): a low sun in front of the bus no longer turns them
+  white. Wet roads and puddles shine as before.
 - **Clean asphalt and paving** (Enhanced and Vanilla+): the grain laid over the ground to hide
   repeating textures is much fainter; it looked like clouds of smoke on the road.
 - **Puddles look like water** (Enhanced): they mirror the sky and the street and lie about as bright
@@ -34,6 +51,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Phones and tablets: the older wheel and pedals are back as a choice**: *Settings → Driving →
   Touch controls → Older screen wheel* and *Older screen pedals*, each on its own. The older wheel
   has its horn button beside it again. The current look stays the default.
+- **Outside view: farther back for longer buses**: F3 starts far enough away to show the
+  whole tail of a 15, 18 or 21 m bus, instead of hanging over its rear section. The cinematic
+  camera's chase and orbit shots back away too. 12 m buses look as before.
 - **Phones: larger menus with room for their content**: texts and buttons of the game menu are a
   fifth larger. Held across, the settings use the whole screen: their pages stand in a list on the
   left, the search is in the title's row, and descriptions are no longer cut short. Drop-down
@@ -42,6 +62,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Cinematic camera**: `Ctrl+F3` films your bus like a TV crew: static cameras beside the road ahead
   that pan as the bus passes, low chase shots, and a slow orbit while it stands at a stop, with a
   cut every few seconds. The cameras keep out of buildings and the ground.
+- **The outside view (F3) stays above the ground**, also with *Camera collisions* switched off. Turned
+  too low, the camera skims the road and keeps its distance instead of moving into the bus.
 - **The police come to an accident**: *Call the police* now sends a police car. It sets off out of
   sight, the traffic makes way for it, and it stops short of the scene with its hazard lights on.
   The vehicles you hit stay where they are until it is done (about 45 seconds), then everybody
@@ -198,8 +220,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Cars no longer cut into your bus as you leave a stop**: a car going round your standing bus on the
+  other side of the road stops when you drive off beside it, lets you by and moves back in behind
+  you. With your indicator on towards the road, the cars behind you no longer start to go round you
+  (for up to 20 seconds while you stand).
 - **Mac App Store: a drive starts.** The game was closed by macOS the moment the launcher started
   it. iPhone, iPad and the Mac download were not affected.
+- **The last drive is kept when the game's folder takes no file** (Program Files, for example): it
+  is saved in the settings folder instead, like the other saves, and the launcher finds it there.
 - **The police come when you call them on more buses and maps**: on buses whose scripts have no
   hazard switch of the stock name (the Citaro C2 among them) the call was refused with the hazard
   lights on, and on maps whose streets are laid as invisible lanes (St-Servan) no police car was
@@ -208,6 +236,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   scripts keep it under a name of their own (the Citaro C2 among them) the sign never came up.
 - **Shattered side windows**: the white haze over the cracks is much lighter, and a pane's inner and
   outer faces fall out together. Often one of them stayed behind as a white sheet.
+- **No rain sound on a snowy road in a frost**: a snowfall soaked the road as rain does, at -7 °C
+  too, so buses and cars rolled over snow with the hiss of a wet road. At or below 0 °C they are now
+  quiet, as in OMSI 2; in a thaw the slush still hisses.
 - **The MileZero volume slider in the game answers where it is drawn**, also with the interface moved to a
   part of the window.
 - **Passengers keep quiet at red lights**: somebody at the door for the next stop complained about the

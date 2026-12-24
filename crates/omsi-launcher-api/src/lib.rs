@@ -831,18 +831,19 @@ fn plate_seed() -> u64 {
 
 // --- the game's renderer: the bus preview and the city map (see `service`) -----------
 
-/// What the bus preview shows: the bus, its paint, and the map, weather, time and date that
-/// light it.
+/// What the bus preview shows: the bus, its paint and chosen `[setvar]`s, and the map, weather,
+/// time and date that light it.
 fn preview_look(
     p: &dyn Platform,
     bus: String,
     paint: String,
+    setvars: Option<std::collections::BTreeMap<String, String>>,
     map: String,
     weather: String,
     time: i32,
     date: String,
 ) -> Answer {
-    p.renderer(json!({ "cmd": "look", "bus": bus, "paint": paint, "map": map, "weather": weather, "time": time, "date": date }), Duration::from_secs(10))?;
+    p.renderer(json!({ "cmd": "look", "bus": bus, "paint": paint, "setvars": setvars.unwrap_or_default(), "map": map, "weather": weather, "time": time, "date": date }), Duration::from_secs(10))?;
     Ok(json!(true))
 }
 
@@ -1172,6 +1173,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         )),
         "update_install" => Ok(updates::install(p)),
         "update_dismiss" => Ok(updates::dismiss()),
+        "store_update" => Ok(json!(updates::in_store())),
         "storage_status" => to_json(core::storage::status()),
         "storage_cleanup" => to_json(core::storage::cleanup(
             &arg::<String>(args, "scope")?,
@@ -1305,6 +1307,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
             p,
             arg::<String>(args, "bus")?,
             arg::<String>(args, "paint")?,
+            arg(args, "setvars")?,
             arg::<String>(args, "map")?,
             arg::<String>(args, "weather")?,
             arg::<i32>(args, "time")?,

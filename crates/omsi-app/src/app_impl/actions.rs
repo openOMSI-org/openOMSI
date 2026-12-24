@@ -377,7 +377,7 @@ impl App {
                         crate::on_foot::seat_in_cab(p, Some(k));
                     }
                 }
-                self.cam.orbit = ORBIT_DEFAULT;
+                self.cam.orbit = None;
                 if eyed {
                     self.cam.view_looks.clear();
                     self.cam.view_zoom.retain(|k, _| k == "driver");

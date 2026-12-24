@@ -674,6 +674,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("pax_no_ticket", false),
     // which doors the passengers get in through (#3124): as the vehicle says
     word("pax_entry_doors", "as_bus", entry_doors),
+    word("autosave", "5", autosave),
     switch("announce_arrival", true),
     switch("announce_departure", true),
     switch("announce_approach", false),

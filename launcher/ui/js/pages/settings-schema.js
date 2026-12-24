@@ -498,6 +498,7 @@ const gameplay = {
       title: 'Simulation',
       rows: [
         { type: 'select', key: 'maintenance', label: 'Maintenance', options: [['0', 'Infinite (no wear)'], ['1', 'Very bad'], ['2', 'Bad'], ['3', 'Normal'], ['4', 'Good']] },
+        { type: 'select', key: 'autosave', label: 'Autosave', options: [['off', 'Off'], ['1', 'Every minute'], ['3', 'Every 3 minutes'], ['5', 'Every 5 minutes'], ['10', 'Every 10 minutes'], ['stop', 'When the bus stops']], help: 'Saves the drive while you play, to continue it from the launcher. Leaving the game always saves it. Not in multiplayer' },
         { type: 'toggle', key: 'collision_vehicles', label: 'Collisions with vehicles' },
         { type: 'toggle', key: 'collision_objects', label: 'Collisions with objects (walls, poles)' },
         { type: 'toggle', key: 'collision_pedestrians', label: 'Collisions with people' },
