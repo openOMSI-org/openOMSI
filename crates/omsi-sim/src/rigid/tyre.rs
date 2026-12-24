@@ -3,20 +3,132 @@
 
 use super::*;
 
-/// A truck tyre's cornering stiffness per newton of load (1/rad): 8-10 for radial bus and
-/// truck tyres (0.15 rad of slip angle peaks the force at 1.2 times the load x grip).
-pub(super) const CORNERING: f32 = 14.0;
-/// The tyre's relaxation length in tyre radii: about 0.5-1 m on a truck tyre.
+/// The tyre's relaxation length in tyre radii: about 0.42 m on a bus tyre, the lower end of
+/// what Hjort et al. 2021 (VTI, HVTT16, Fig. 7) measured for new heavy tyres at their nominal
+/// load (0.38–0.72 m, rising with the load; worn ones 0.6–0.95 m).
 pub(super) const RELAXATION: f32 = 0.9;
+
+/// How much of its tyres' cornering stiffness an axle keeps, its steering linkage and its
+/// guidance giving under the side force: the steer axle 0.48, every other axle 0.65. From the
+/// one 12 m transit bus measured in steady circles (Yu, HVTT, Penn State, eq. 5, p. 8, and
+/// Table 1: the front axle 2748 N/° on 42.07 kN, the rear 6830 N/° on 79.51 kN on twin tyres)
+/// against this model's own tyre at those loads: the front over two tyres at 21.03 kN, 0.479;
+/// the rear over two twin pairs ([`TWIN_PAIR`]) at 19.88 kN a tyre, 0.649. A heavy truck's
+/// steer axle keeps 0.70 (Fancher et al. 1986, UMTRI-86-12, Fig. 2.3.8, p. 80); the measured
+/// bus keeps less.
+pub(super) const STEER_AXLE_COMPLIANCE: f32 = 0.48;
+/// See [`STEER_AXLE_COMPLIANCE`].
+pub(super) const OTHER_AXLE_COMPLIANCE: f32 = 0.65;
+/// A twin pair corners 1.91 times as stiffly as one of its tyres at the same load per tyre
+/// (UMTRI truck tyre data compilation, Vol. I, Table 4, p. 233).
+pub(super) const TWIN_PAIR: f32 = 1.91;
+/// A vehicle heavier than this when empty (kg, its `[mass]`) runs twin tyres where a city bus
+/// does: the EU's boundary between a minibus and a bus, category M3 being "more than eight
+/// seating positions ... and a maximum mass exceeding 5 tonnes" (Regulation (EU) 2018/858,
+/// Art. 4). The `.bus` file gives the empty mass, which is below the maximum: a vehicle empty
+/// above 5 t is an M3 bus (or a heavy lorry) whatever it carries.
+pub(super) const TWIN_TYRE_MASS: f32 = 5_000.0;
+
+/// Whether axle `axle` of `def` runs a twin pair of tyres on each side, by the axle's role
+/// (its `achse_antrieb` and `achse_long`, which drive the physics), as city buses are shod:
+/// the steer axle (`steer_axle`) single - twin tyres cannot turn on a kingpin; a driven axle
+/// twins; a non-driven axle ahead of a driven one (an articulated bus's centre axle), or on a
+/// part driven by another (a pusher's front section, a puller's rear section, a trailer),
+/// twins; one behind every driven axle (a tag axle) single. A vehicle of [`TWIN_TYRE_MASS`]
+/// or less empty (`empty_kg`: a coupled part's is the whole train's, front and parts, whose
+/// drive and weight its axles carry; a lone vehicle's its own) runs single tyres. The fitments: the Mercedes-Benz Citaro G (Technical
+/// information, p. 4) carries 7245 kg on its front axle, 10 000 kg on its centre axle and
+/// 13 000 kg on its drive axle, all on 275/70 R 22.5; the CapaCity L's trailing axle 6930 kg
+/// (Facts CapaCity). Two single 275/70 R 22.5 (load index 152, 3550 kg each) carry 7100 kg:
+/// the front and the tag axle run singles, the centre and the drive axle need four tyres.
+pub(super) fn runs_twin_tyres(
+    def: &omsi_vehicle::Vehicle,
+    axle: usize,
+    steer_axle: bool,
+    empty_kg: f32,
+) -> bool {
+    let Some(this) = def.axles.get(axle) else {
+        return false;
+    };
+    if empty_kg <= TWIN_TYRE_MASS || steer_axle {
+        return false;
+    }
+    if this.driven {
+        return true;
+    }
+    let mut driven = def
+        .axles
+        .iter()
+        .filter(|other| other.driven)
+        .map(|other| other.long);
+    let Some(first) = driven.next() else {
+        return true;
+    };
+    driven.fold(first, f32::min) < this.long
+}
+
+/// One radial bus tyre's cornering stiffness (N/rad) under `tyre_load` (N): the Michelin
+/// 12R22.5 at 100 psi, a city bus's tyre, as Al-Solihat 2008 fitted its flat-bed
+/// measurements (Concordia, Table 4.1, p. 87; Fig. 4.7, 5–30 kN): 88.7 kN/rad at 10 kN,
+/// 158.7 at 20, 201.9 at 30: 8.9 to 6.7 per radian per newton, within the 6.5–8.3 that
+/// Hjort et al. 2021 (eq. 1) found for 21 new heavy tyres. Below the fitted range in
+/// proportion to the load, above it no stiffer.
+pub(super) fn tyre_cornering_stiffness(tyre_load: f32) -> f32 {
+    const FITTED_FROM: f32 = 5_000.0;
+    const FITTED_TO: f32 = 30_000.0;
+    let fitted =
+        |load: f32| -1.36e-9 * load * load * load - 52.32e-6 * load * load + 9.52 * load + 58.44;
+    if tyre_load < FITTED_FROM {
+        fitted(FITTED_FROM) * tyre_load.max(0.0) / FITTED_FROM
+    } else {
+        fitted(tyre_load.min(FITTED_TO))
+    }
+}
+
+/// The cornering stiffness (N/rad) of one side of an axle (its tyre, or its twin pair, as
+/// the wheel `wheel` is) under `load` (N), with the axle's compliance.
+pub(super) fn side_cornering_stiffness(load: f32, wheel: &RigidWheel) -> f32 {
+    let tyres = if wheel.twin_tyres {
+        TWIN_PAIR * tyre_cornering_stiffness(load / 2.0)
+    } else {
+        tyre_cornering_stiffness(load)
+    };
+    let compliance = if wheel.steered {
+        STEER_AXLE_COMPLIANCE
+    } else {
+        OTHER_AXLE_COMPLIANCE
+    };
+    tyres * compliance
+}
 /// How far from critical the patch is damped at a standstill (the vehicle's share at the tyre).
 pub(super) const STANDSTILL_DAMPING: f32 = 0.35;
 
-/// The spring of a tyre's patch (N/m) on a load `load` (N): its cornering stiffness
-/// (`CORNERING` × load, less than in proportion to the load - a tyre loaded far beyond what it
-/// was built for, `rated`, gives less per newton) over its relaxation length.
-pub(super) fn patch_stiffness(load: f32, rated: f32, radius: f32) -> f32 {
-    let rated = rated.max(1.0);
-    CORNERING * load * (rated / load.max(0.2 * rated)).powf(0.15).min(1.5)
+/// The spring of a tyre's patch across (N/m) under `load` (N): one side's cornering stiffness
+/// ([`side_cornering_stiffness`]) over its relaxation length.
+///
+/// It was 14 per radian × the load × (`achse_maxforce` / load)^0.15 (at most 1.5) on every
+/// axle. That gave the front and the rear axle nearly the same stiffness per newton, so the
+/// bus steered neutrally whatever the constant (0.02 °/g on the NL202), where a measured 12 m
+/// transit bus understeers 2.3–5.1 °/g (Yu 2007, Penn State, Table 4-4, p. 81; Yu, HVTT,
+/// p. 7) and answers a step steer in 0.40 s (Table 4-5, p. 86); 14 per radian is a nearly bald
+/// tyre (Hjort et al. 2021, eq. 1), and `achse_maxforce` is the strut's force cap in OMSI and
+/// a load limit per axle side (90 / 116 kN on the NL202, about three to four times a 12R22.5's
+/// rated load), not the tyre's rating.
+pub(super) fn patch_stiffness(load: f32, wheel: &RigidWheel) -> f32 {
+    side_cornering_stiffness(load, wheel) / (RELAXATION * wheel.radius.max(0.2))
+}
+
+/// The spring across a standing tyre's tread as [`patch_stiffness`] gave it before the axle's
+/// compliance and the measured tyre: 14 per radian × the load × (`axle_load_limit` /
+/// load)^0.15, at most 1.5, over the relaxation length. The standing hold's spring along the
+/// tyre (`anchor`) keeps its value from it: the axle's compliance is a cornering measurement,
+/// and there is no source at hand for how far a standing tread gives along the tyre.
+pub(super) fn tread_spring_before_compliance(load: f32, axle_load_limit: f32, radius: f32) -> f32 {
+    let axle_load_limit = axle_load_limit.max(1.0);
+    14.0 * load
+        * (axle_load_limit / load.max(0.2 * axle_load_limit))
+            .powf(0.15)
+            .min(1.5)
         / (RELAXATION * radius.max(0.2))
 }
 

@@ -307,6 +307,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   steering wheel at full strength while it was turned, and with the steering centred every bus's
   front bumps came through at 0.55. With the realistic model's developer flag, a rear wheel's
   kerb hit no longer kicks the steering wheel either.
+- **Realistic road model (development only): a bus understeers as measured buses do**: each axle's
+  cornering stiffness comes from a measured city-bus tyre, twin tyres on a bus's driven and centre
+  axles (by the axle's role, not its width), and the give of the axle's linkage. Every axle had
+  nearly the same stiffness per newton, so the bus steered neutrally (0.02 °/g on the NL202). The
+  single-decker NL202 now understeers 4.7–4.8 °/g, where a measured 12 m city bus does 2.3–5.1; the
+  double-deckers SD200 and SD202 5.3–5.8 °/g, where a measured double-decker does 5.2–10.9. OMSI 2's
+  road physics are unchanged.
 
 ### Fixes
 

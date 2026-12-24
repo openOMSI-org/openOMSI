@@ -393,13 +393,16 @@ With the flag, everything comes from the vehicle's own file and the map:
 * **Road roughness** by surface after ISO 8608. Cobbles, gravel, grass and the joints of an old
   concrete-slab road shake the bus. The rear axle drives over what the front axle drove over.
 * **Slip-angle tyres.** Side forces come from the slip angle (relaxation length 0.9 tyre radii,
-  cornering stiffness 14 per radian of load, friction ellipse with the longitudinal force),
-  instead of OMSI's "follows its wheels" rule.
+  friction ellipse with the longitudinal force), instead of OMSI's "follows its wheels" rule. The
+  cornering stiffness is a measured city-bus tyre's (the Michelin 12R22.5 by its load), a twin
+  pair's 1.91 times one tyre's (on the driven axles and the axles ahead of them of a vehicle over
+  5 t; the steer and the tag axle run singles), and each axle keeps part of it as its linkage gives
+  (the steer axle 0.48, the others 0.65): the bus understeers as measured buses do.
 * **Sliding wheels.** A locked or spinning wheel rubs mu N against the way it slides, along and
   across together, and its own turning takes the same force back. A rear axle locked on ice
   swaps ends at the rate a single-track model with the same data gives, not faster.
 * **Braked tyres that stand.** A braked tyre that stands holds on to its point of the road on the
-  spring of its tread (twice as stiff along the tyre as across) and slides only beyond its grip, so
+  spring of its tread and slides only beyond its grip, so
   a parked bus neither creeps nor turns with its wheels turned. With the setting off, a braked bus
   that stands is held as a whole, as in OMSI 2.
 

@@ -1653,6 +1653,7 @@ fn the_weather_changes_the_drag_the_scripts_give() {
 }
 
 mod anchor;
+mod cornering;
 mod ground_omsi;
 mod modes;
 mod pitch;

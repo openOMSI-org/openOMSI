@@ -75,6 +75,13 @@ impl RigidBody {
                     radius: r,
                     driven: a.driven,
                     steered: (a.long - front_long).abs() < 0.01,
+                    // (a coupled part's front-most axle is no steer axle: the front's steers)
+                    twin_tyres: tyre::runs_twin_tyres(
+                        def,
+                        ai,
+                        (a.long - front_long).abs() < 0.01 && def.coupling_front.is_none(),
+                        def.mass_kg(),
+                    ),
                     steer: 0.0,
                     tyre_k,
                     tyre_c,
@@ -271,6 +278,17 @@ impl RigidBody {
 
     /// Inverse of the effective mass the body shows along world direction `n` at world
     /// offset `r` from its centre of gravity.
+    /// The tyres of a coupled part's body (`def`, its own definition) as the train runs it:
+    /// twin pairs by its axles' roles and the train's empty mass `train_empty_kg` (the front
+    /// and every part), not its own: an articulated bus's 3.5 t rear section carries the
+    /// train's drive and weight on its axle ([`tyre::runs_twin_tyres`]).
+    pub fn shoe_for_train(&mut self, def: &Vehicle, train_empty_kg: f32) {
+        for (wheel, &axle) in self.wheels.iter_mut().zip(&self.wheel_axle) {
+            let steer_axle = wheel.steered && def.coupling_front.is_none();
+            wheel.twin_tyres = tyre::runs_twin_tyres(def, axle, steer_axle, train_empty_kg);
+        }
+    }
+
     pub(super) fn inv_mass_at(&self, r: Vec3, n: Vec3) -> f32 {
         let inv = self.orientation.inverse();
         let (rb, nb) = (inv.mul_vec3(r), inv.mul_vec3(n));
@@ -1253,7 +1271,7 @@ impl RigidBody {
             }
             let w = &mut self.wheels[i];
             let n_tyre = c.grip;
-            let k_y = tyre::patch_stiffness(n_tyre, w.max_force, w.radius);
+            let k_y = tyre::patch_stiffness(n_tyre, w);
             let sigma = tyre::RELAXATION * w.radius.max(0.2);
             // damping: at a standstill only (at speed the lag in the deflection damps it)
             let c_y = tyre::standstill_damper(k_y, self.mass / n);
