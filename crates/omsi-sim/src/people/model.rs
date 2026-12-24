@@ -545,6 +545,8 @@ pub struct PeopleSim {
     /// The chance a boarding passenger takes a standing place although a seat is free
     /// (`standing_chance` in the settings).
     pub stand_chance: f32,
+    /// When the standing riders look for a free seat next (`time`, see `seat_change`).
+    pub seat_look: f64,
     pub short_rides_stand: bool,
     /// Nobody walks to a bus that is still rolling in, nor to its shut doors: they wait at
     /// the stop until it stands still with a door open (#2757). Off as OMSI had it.

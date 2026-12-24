@@ -505,10 +505,13 @@ impl PeopleSim {
     }
 
     /// Whether person `i` is one a preferential seat is for: somebody walking with a
-    /// cane or a rollator, or of `PRIORITY_SEAT_AGE` or over.
+    /// cane or a rollator, of `PRIORITY_SEAT_AGE` or over, a child under `SMALL_CHILD_AGE`,
+    /// or whose `.hum` says so (`[priority_seat]`: expecting, a leg in plaster).
     pub fn wants_priority_seat(&self, i: usize) -> bool {
         self.people.get(i).is_some_and(|p| {
-            matches!(p.carry, Carry::Cane | Carry::Rollator) || p.age >= PRIORITY_SEAT_AGE
+            matches!(p.carry, Carry::Cane | Carry::Rollator)
+                || !(SMALL_CHILD_AGE..PRIORITY_SEAT_AGE).contains(&p.age)
+                || p.ty.def.priority_seat
         })
     }
 
@@ -646,11 +649,13 @@ impl PeopleSim {
 /// The age from which somebody takes a preferential seat first: 60, as Brazil's
 /// Estatuto do Idoso has it (Isaac's buses are mostly Brazilian).
 pub const PRIORITY_SEAT_AGE: f32 = 60.0;
+/// Under this age a child has a preferential seat too.
+pub const SMALL_CHILD_AGE: f32 = 5.0;
 
 /// The free seats `sit` somebody picks among: the preferential ones where `priority`
 /// and one is free, else the ordinary ones where one is free - a preferential seat is
 /// still taken once it is all there is.
-fn by_preference(sit: Vec<usize>, places: &[Seat], priority: bool) -> Vec<usize> {
+pub(super) fn by_preference(sit: Vec<usize>, places: &[Seat], priority: bool) -> Vec<usize> {
     let (pref, plain): (Vec<usize>, Vec<usize>) =
         sit.into_iter().partition(|&k| places[k].preferential);
     match (priority, pref.is_empty(), plain.is_empty()) {

@@ -237,6 +237,7 @@ impl PeopleSim {
             boarding: "auto".into(),
             rear_door_boarding: false,
             stand_chance: 0.05,
+            seat_look: 0.0,
             short_rides_stand: false,
             give_ticket: false,
             ticket_key: "T".into(),
@@ -1061,6 +1062,8 @@ impl PeopleSim {
             pax.bus = Some(id);
             pax.inside = Some(id);
             pax.seat = Some(k);
+            // (as many as would rather stand keep standing)
+            pax.stands = (self.rand_f() as f32) < self.stand_chance;
             pax.km_start = km;
             pax.ride_km = match id {
                 BusId::Player => r * 19.0 + 1.0,

@@ -152,6 +152,8 @@ pub struct Pax {
     pub restored: bool,
     /// The place reserved in the bus (+0x610).
     pub seat: Option<usize>,
+    /// They stand because they would rather (`seat_change`).
+    pub stands: bool,
     /// +0x61c, the ticket (1-based, +0x61d) and its price (+0x620), what was paid (+0x624),
     /// the change was wrong (+0x628), the cash desk was free (+0x629), the ticket sale
     /// step (+0x6c6).
@@ -294,6 +296,7 @@ impl Pax {
             stop_request_at: None,
             restored: false,
             seat: None,
+            stands: false,
             ticket: TICKET_NONE,
             ticket_id: 0,
             price: 0.0,

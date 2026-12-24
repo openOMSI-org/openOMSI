@@ -52,6 +52,8 @@ fn a_cane_a_rollator_or_age_asks_for_a_preferential_seat() {
     let p = &mut h.people[0];
     (p.carry, p.age) = (Carry::None, 30.0);
     assert!(!h.wants_priority_seat(0));
+    h.people[0].age = 4.0;
+    assert!(h.wants_priority_seat(0));
     h.people[0].age = PRIORITY_SEAT_AGE;
     assert!(h.wants_priority_seat(0));
     for carry in [Carry::Cane, Carry::Rollator] {

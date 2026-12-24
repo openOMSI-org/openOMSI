@@ -1394,6 +1394,7 @@ model\man01.cfg
 | `[walk_param]` | Walking parameters |
 | `[mass]` | Mass |
 | `[age]` | Age |
+| `[priority_seat]` | No value: a preferential seat is for them (openOMSI, see [Modding overview](MODDING.md#accessible-buses)) |
 
 - `[links]` are for the right side, model frame x right / y forward / z up. The mesh is stored
   in a T-pose. Left is −x in every mesh checked.

@@ -628,7 +628,7 @@ impl PeopleSim {
                                     .flatten()
                             })
                         {
-                            self.pax_mut(i).unwrap().seat = Some(k);
+                            self.take_place(i, k, bn, &off);
                             if !self.pax(i).unwrap().is_inspector {
                                 let (tk, id) = self.decide_pax_ticket(i, bn);
                                 let price = self

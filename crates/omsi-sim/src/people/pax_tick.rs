@@ -55,6 +55,7 @@ impl PeopleSim {
             exit.fill(false);
         }
         self.keep_tip_up_seats_folded(buses, bus_ix);
+        self.seats_come_free(buses, bus_ix);
         self.check_ticket_inspection(buses, bus_ix, world, remove);
         self.make_aisle_room(dt, buses, bus_ix);
         // (`remove` as a mask, brought up to date with what was added to it before each

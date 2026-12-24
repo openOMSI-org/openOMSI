@@ -801,10 +801,13 @@ other - after any other block it marks nothing. On a seated place (seat height a
 it is ignored and warned about: a bay is a standing place.
 
 Mark a preferential seat the same way, with a `{preferential}` line after a seated
-`[passpos]`. Somebody walking with a cane or a rollator, or aged 60 or over, takes a free
-preferential seat first and sits whenever any seat is free; anybody else takes one only
-once no ordinary seat is free. Nothing is invented: a cabin without the mark has no
-preferential seats. On a standing place the mark is ignored and warned about.
+`[passpos]`. Somebody walking with a cane or a rollator, aged 60 or over, a child under 5
+(the `[age]` of the `.hum`), or whose `.hum` holds the line `[priority_seat]` - for a figure
+who is expecting, or has a leg in plaster - takes a free preferential seat first and sits
+whenever any seat is free; anybody else takes one only once no ordinary seat is free, and gets
+up again for somebody standing near who needs it. Nothing is invented: a cabin without the
+mark has no preferential seats. On a standing place the mark is ignored and warned about.
+OMSI 2 knows neither the mark nor `[priority_seat]`.
 
 Declare the dedicated way in and out with `[wheelchair_path]`: a count, then that many
 `paths.cfg` point indices, from the accessible door to the bay. Getting off walks it

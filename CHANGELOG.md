@@ -25,6 +25,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   with them, each wheel at its own pace in a bend; the feet are on the footrest, and once the
   chair stands the hands go to the lap. Wheelchairs, prams and bags in a bus that did not face
   north were drawn a little beside the person they belong to; no longer.
+- **Standing passengers sit down once a seat comes free**: when somebody gets up, the nearest of
+  those who stand only because the bus was full walks over and takes the seat, people who need
+  one first. Who would rather stand, or gets off soon, stays where they are. A
+  preferential seat (`{preferential}` in `passengercabin.cfg`) is now also for children under 5
+  and for figures whose `.hum` says `[priority_seat]`, and whoever sits there without
+  needing it gets up for somebody who does.
 - **Choose your driver's character** (*Settings → Camera → Outside views → Driver's character*,
   or in the game menu's Camera page): one of 87 people, from a woman in a jacket to a police
   officer, at the wheel and on foot. Always one of the high quality people, also with
