@@ -29,6 +29,8 @@ struct Pair {
     solid: bool,
     settled: f32,
     thrown: bool,
+    /// Still near and willing this frame.
+    near: bool,
 }
 
 #[derive(Default)]
@@ -85,6 +87,12 @@ impl Collisions {
     pub fn take_began(&mut self) -> bool {
         std::mem::take(&mut self.began)
     }
+}
+
+fn bodies_of(v: &VehicleInstance) -> Vec<Obb> {
+    #[cfg(test)]
+    tests::BODIES_BUILT.with(|n| n.set(n.get() + 1));
+    vehicle_bodies(v)
 }
 
 fn gap(a: &[Obb], b: &[Obb]) -> f64 {
@@ -182,30 +190,34 @@ pub(super) fn step(
     };
     p.peers.boxes.clear();
     p.peers.settled.clear();
-    let mine = vehicle_bodies(p);
-    let ready = c.ready;
-    c.pairs.retain(|id, _| game.remotes.contains_key(id));
-    for (id, rv) in &game.remotes {
-        let willing = ready
-            && !omsi_net::is_parked(*id)
-            && rv.vehicle.position.distance(p.position) < NEAR
-            && lan
-                .peers()
-                .find(|peer| peer.pose.id == *id)
-                .is_some_and(|peer| {
-                    peer.pose.collisions
-                        && peer
-                            .history
-                            .back()
-                            .is_some_and(|(at, _)| at.elapsed() < STALE)
-                });
-        if !willing {
-            c.pairs.remove(id);
+    if !c.ready {
+        c.pairs.clear();
+        return;
+    }
+    for pair in c.pairs.values_mut() {
+        pair.near = false;
+    }
+    let mut mine = None;
+    for peer in lan.peers() {
+        let id = peer.pose.id;
+        let willing = peer.pose.collisions
+            && !omsi_net::is_parked(id)
+            && peer
+                .history
+                .back()
+                .is_some_and(|(at, _)| at.elapsed() < STALE);
+        let Some(rv) = game
+            .remotes
+            .get(&id)
+            .filter(|rv| willing && rv.vehicle.position.distance(p.position) < NEAR)
+        else {
             continue;
-        }
+        };
+        let mine = mine.get_or_insert_with(|| bodies_of(p));
         let velocity = velocity_of(rv);
-        let bodies = vehicle_bodies(&rv.vehicle);
-        let pair = c.pairs.entry(*id).or_default();
+        let bodies = bodies_of(&rv.vehicle);
+        let pair = c.pairs.entry(id).or_default();
+        pair.near = true;
         pair.step(
             gap(&mine[..1], &bodies),
             velocity.length() + p.physics.speed.abs() as f64,
@@ -215,12 +227,13 @@ pub(super) fn step(
             let mass = rv.vehicle.physics.mass_kg;
             p.peers
                 .boxes
-                .extend(bodies.into_iter().map(|b| peer_box(b, velocity, mass, *id)));
+                .extend(bodies.into_iter().map(|b| peer_box(b, velocity, mass, id)));
         }
         if pair.settled > 0.0 {
-            p.peers.settled.push(*id);
+            p.peers.settled.push(id);
         }
     }
+    c.pairs.retain(|_, pair| pair.near);
 }
 
 /// One player's bus ran into another's: where and which way (world frame), how fast they
@@ -308,7 +321,7 @@ pub fn on_command(
     let most = crash_energy(bump.speed, p.physics.mass_kg, mass);
     let energy = bump.energy.min(most);
     let reach = 2.0 + bump.speed as f64 * 0.5;
-    if energy < 1000.0 || gap(&vehicle_bodies(p), &vehicle_bodies(&rv.vehicle)) > reach {
+    if energy < 1000.0 || gap(&bodies_of(p), &bodies_of(&rv.vehicle)) > reach {
         return true;
     }
     if !std::mem::replace(&mut pair.thrown, true) {

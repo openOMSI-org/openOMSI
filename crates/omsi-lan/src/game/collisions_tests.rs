@@ -5,6 +5,10 @@ use std::sync::Arc;
 
 const DT: f32 = 1.0 / 30.0;
 
+thread_local! {
+    pub(super) static BODIES_BUILT: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
 /// One player's game: their session, their bus and their copy of the other's.
 struct Side {
     lan: LanSession,
@@ -164,6 +168,29 @@ fn a_bus_that_has_just_appeared_or_does_not_want_it_is_driven_through() {
         assert!(a.bus.position.y > 20.0, "{}", a.bus.position);
         assert!(a.game.remotes.len() == 1 && b.game.remotes.len() == 1);
     }
+}
+
+#[test]
+fn switched_off_in_the_grace_or_with_nobody_willing_no_boxes_are_built_or_kept() {
+    let built = |a: &mut Side, b: &mut Side, seconds| {
+        let before = BODIES_BUILT.get();
+        run(a, b, seconds);
+        BODIES_BUILT.get() - before
+    };
+    let (mut a, mut b) = two(20.0);
+    a.on = false;
+    assert_eq!(built(&mut a, &mut b, GRACE + 1.0), 0);
+    a.on = true;
+    assert_eq!(built(&mut a, &mut b, GRACE - 1.0), 0);
+    assert!(built(&mut a, &mut b, 2.0) > 0);
+    assert!(!a.bus.peers.boxes.is_empty() && !a.game.collisions.pairs.is_empty());
+    a.on = false;
+    a.bus.peers.settled.push(7);
+    a.frame();
+    assert!(a.bus.peers.boxes.is_empty() && a.bus.peers.settled.is_empty());
+    assert!(a.game.collisions.pairs.is_empty());
+    run(&mut a, &mut b, 0.5);
+    assert_eq!(built(&mut a, &mut b, 1.0), 0);
 }
 
 #[test]
