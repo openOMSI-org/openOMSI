@@ -90,16 +90,16 @@ fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
 impl Navigator {
     /// Where OMSI 2's dynamic route arrows stand on the route ahead (the `nav_dynamic_arrows`
     /// setting): every junction lane of the next `reach` metres with the way through it
-    /// (`L`, `R`, or `dn` for straight on). Each: a key that stays the same while it is ahead,
-    /// the place, the heading, the kind and its text.
-    /// `stop_pose` is kept so callers need not change with the route stops; no bus-stop helper
-    /// is put down any more: the map already draws one H at every stop, and a second at the
-    /// stops of the player's route looked like a doubled symbol (#3739).
+    /// (`L`, `R`, or `dn` for straight on), and the next two stops of the trip with their
+    /// names (`busstop`). Each: a key that stays the same while it is ahead, the place, the
+    /// heading, the kind and its text.
+    /// `stop_pose` gives a stop object's place and heading: Omsi.exe puts the stop's helper
+    /// on the stop object itself, turned as the mapper set it down (0x61fc04).
     pub fn arrow_spots(
         &self,
         traffic: Option<&Network>,
         reach: f64,
-        _stop_pose: &dyn Fn(i64) -> Option<(DVec3, f64)>,
+        stop_pose: &dyn Fn(i64) -> Option<(DVec3, f64)>,
     ) -> Vec<(u64, DVec3, f64, &'static str, String)> {
         let mut out = Vec::new();
         if !self.arrows {
@@ -179,6 +179,12 @@ impl Navigator {
             }
             prev_end = Some(h1);
             acc += len as f64;
+        }
+        for (p, name, h, id) in self.stop_spots.iter().take(2) {
+            let (p, h) = stop_pose(*id).unwrap_or((*p, *h));
+            if (p - self.bus_at).truncate().length() < reach {
+                out.push(((1u64 << 40) + *id as u64, p, h, "busstop", name.clone()));
+            }
         }
         out
     }

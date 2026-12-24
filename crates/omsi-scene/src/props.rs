@@ -29,6 +29,15 @@ impl World {
         Some(pos)
     }
 
+    /// Whether the map shows a stop helper of its own at `at` (metres across only: it hangs
+    /// over the stop).
+    pub fn map_marks_stop(&self, at: DVec3) -> bool {
+        self.help_arrows_shown
+            .load(std::sync::atomic::Ordering::Relaxed)
+            && (self.help_stops.lock().values().flatten())
+                .any(|p| (*p - at).truncate().length() < 15.0)
+    }
+
     /// Show or hide route arrows placed by the map author. Tiles placed later follow it.
     pub fn show_help_arrows(&self, renderer: &Renderer, scene: &mut Scene, on: bool) {
         if self
