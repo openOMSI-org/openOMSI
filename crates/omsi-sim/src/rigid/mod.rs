@@ -39,6 +39,7 @@ mod stand;
 mod surface;
 #[cfg(test)]
 mod tests;
+pub mod towed;
 mod tyre;
 
 use ground_omsi::{omsi_split, omsi_strut};

@@ -268,7 +268,13 @@ final class LauncherStore {
     }
 
     func say(_ text: String, error: Bool) {
-        notice = (text, error, Date())
+        let at = Date()
+        notice = (text, error, at)
+        // nothing else redraws the message once its time is over
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(8))
+            if notice?.at == at { notice = nil }
+        }
     }
 
     func start() {
@@ -304,6 +310,11 @@ final class LauncherStore {
                 self.overviewLoading = false
             }
         }
+    }
+
+    /// The whole settings as the launcher's core has just saved them.
+    func take(settings: JSON) {
+        if case .object(let o) = settings { act("settings", ["values": o.mapValues(\.any), "replace": true]) }
     }
 
     func closeOnboarding() {

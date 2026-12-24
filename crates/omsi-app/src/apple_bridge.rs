@@ -213,6 +213,11 @@ impl omsi_launcher_api::Platform for Apple {
     ) -> Result<(Value, Vec<u8>), String> {
         Err("the Apple launcher draws its pictures through openomsi_preview_frame".into())
     }
+    fn probe(&self) -> Option<Result<Value, String>> {
+        Some(Ok(
+            omsi_probe::measure(&crate::startup::graphics_instance()),
+        ))
+    }
     #[cfg(target_os = "ios")]
     fn previous_run_crash(&self) -> Option<(String, String)> {
         crate::ios::previous_run_crash()

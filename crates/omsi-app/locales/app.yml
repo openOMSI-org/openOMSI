@@ -9926,6 +9926,62 @@ _version: 2
   en: "The pedals drawn as before"
 "Move the screen controls, change their size, take them off or add the cab panel's buttons":
   en: "Move the screen controls, change their size, take them off or add the cab panel's buttons"
+"Set up my game":
+  en: "Set up my game"
+"What matters most to you?":
+  en: "What matters most to you?"
+"What do you drive with?":
+  en: "What do you drive with?"
+"How do you like to drive?":
+  en: "How do you like to drive?"
+"Your settings":
+  en: "Your settings"
+"Beautiful":
+  en: "Beautiful"
+"Smooth":
+  en: "Smooth"
+"The best picture this device can draw at a steady pace":
+  en: "The best picture this device can draw at a steady pace"
+"A good picture that stays fluid":
+  en: "A good picture that stays fluid"
+"Fluid driving first, with a lighter picture":
+  en: "Fluid driving first, with a lighter picture"
+"The mouse steers, accelerates and brakes":
+  en: "The mouse steers, accelerates and brakes"
+"Its axes are set up under Controls":
+  en: "Its axes are set up under Controls"
+"Relaxed":
+  en: "Relaxed"
+"As in OMSI 2":
+  en: "As in OMSI 2"
+"Realistic":
+  en: "Realistic"
+"Gears by themselves, exact change, no wear and no damage":
+  en: "Gears by themselves, exact change, no wear and no damage"
+"You give change and passengers complain; no wear":
+  en: "You give change and passengers complain; no wear"
+"Wear, refuelling, passengers who read your destination sign":
+  en: "Wear, refuelling, passengers who read your destination sign"
+"Keep my settings":
+  en: "Keep my settings"
+"Your next drive measures the real frame rate for about a minute and corrects the graphics if needed. You can go back to your current settings at any time.":
+  en: "Your next drive measures the real frame rate for about a minute and corrects the graphics if needed. You can go back to your current settings at any time."
+"{n} settings change":
+  en: "{n} settings change"
+"Measuring this device…":
+  en: "Measuring this device…"
+"This device could not be measured: the settings start low and your next drive adjusts them.":
+  en: "This device could not be measured: the settings start low and your next drive adjusts them."
+"Use these settings":
+  en: "Use these settings"
+"Your game is set up. Have a good drive!":
+  en: "Your game is set up. Have a good drive!"
+"Let the game choose its settings for this device: beautiful, smooth, or a bit of both.":
+  en: "Let the game choose its settings for this device: beautiful, smooth, or a bit of both."
+"A few questions, and every setting fits this device and the way you drive.":
+  en: "A few questions, and every setting fits this device and the way you drive."
+"Every graphics setting chosen for this device: beautiful, smooth, or a bit of both":
+  en: "Every graphics setting chosen for this device: beautiful, smooth, or a bit of both"
 "First class":
   en: "First class"
 "Right on track":
@@ -10016,3 +10072,11 @@ _version: 2
   en: "The Files app cannot be opened on this phone. Choose another way."
 "Ways to copy OMSI 2 onto this device":
   en: "Ways to copy OMSI 2 onto this device"
+"Live timetable prediction":
+  en: "Live timetable prediction"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable":
+  en: "Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable"
+"Bus max speed limit":
+  en: "Bus max speed limit"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h":
+  en: "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h"

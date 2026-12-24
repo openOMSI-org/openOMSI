@@ -918,8 +918,8 @@ impl Renderer {
             };
             let [validation, memory, internal] = scopes;
             let errors = [validation.await, memory.await, internal.await];
-            match errors.iter().flatten().chain(&caught).next() {
-                None => {
+            match (renderer, errors.iter().flatten().chain(&caught).next()) {
+                (Ok(renderer), None) => {
                     if msaa != options.msaa || basic {
                         log::warn!(
                             "{}: drawing with {}x MSAA{}",
@@ -953,7 +953,7 @@ impl Renderer {
                     });
                     break;
                 }
-                Some(e) => {
+                (renderer, Some(e)) => {
                     log::error!(
                         "{}: the renderer's pipelines failed ({}x MSAA{}): {}",
                         info.name,
@@ -963,6 +963,15 @@ impl Renderer {
                     );
                     made = Err(anyhow!("renderer pipelines: {}", gpu_error_text(e)));
                     drop(renderer);
+                }
+                (Err(e), None) => {
+                    log::error!(
+                        "{}: the renderer's startup resources failed ({}x MSAA{}): {e:#}",
+                        info.name,
+                        msaa,
+                        if basic { ", basic pipelines" } else { "" },
+                    );
+                    made = Err(e);
                 }
             }
         }
@@ -977,7 +986,7 @@ impl Renderer {
         format: wgpu::TextureFormat,
         options: RenderOptions,
         report: &(dyn Fn(usize) + Sync),
-    ) -> Renderer {
+    ) -> Result<Renderer> {
         use pipelines::{
             coronas, defaults, enhanced, errors, mip, overlays, passes, post, scene, sky, ssao,
             upscale,
@@ -1000,13 +1009,13 @@ impl Renderer {
         let scene = scene::SceneBase::new(&device, leave_out_enhanced, &adapter_name, &options);
         let hdr_format = wgpu::TextureFormat::Rgba16Float;
         let (shadows, options) = build_shadow_maps(&device, &scene, options, leave_out_enhanced);
-        let defaults = defaults::build(&device, &queue, options.anisotropy);
-        let (coronas, corona_texture) = coronas::Coronas::new(&device, &queue, &scene);
+        let defaults = defaults::build(&device, &queue, options.anisotropy)?;
+        let (coronas, _) =
+            coronas::Coronas::new(&device, &queue, &scene, &defaults.stand_in_texture);
         let precip = crate::passes::PrecipMap::new(&device);
         let flakes = crate::precip::FlakeAtlas::new(&device, &queue);
         let snow = coronas::Precip::snow(&device, &scene.camera_layout, &precip.view, &flakes);
         let rain = coronas::Precip::rain(&device, &scene.camera_layout, &precip.view, &flakes);
-        drop(corona_texture);
         let sky = sky::SkyBase::new(&device, &queue, &scene.camera_layout, !leave_out_enhanced);
         report(1);
         let sky_pipelines = sky.pipeline_base();
@@ -1079,7 +1088,7 @@ impl Renderer {
         let rt = options.ray_tracing.then(|| rt::RayTracer::new(&device));
         let cookie_atlas = cookies::CookieAtlas::new();
         report(4);
-        Renderer {
+        Ok(Renderer {
             mirror_visibility: mirror_occlusion::Visibility::new(&scene),
             sun_sight: crate::lighting::SunSight::new(&device),
             targets: Targets {
@@ -1247,6 +1256,7 @@ impl Renderer {
             white_texture: defaults.white_texture,
             black_texture: defaults.black_texture,
             flat_normal_texture: defaults.flat_normal_texture,
+            stand_in_texture: defaults.stand_in_texture,
             format,
             shadow_blobs: options.shadow_blobs,
             options,
@@ -1260,19 +1270,7 @@ impl Renderer {
             frame_draws: (0, 0),
             profiling: omsi_cfg::flags::OMSI_PROFILE.is_set(),
             draw_audit_at: std::time::Instant::now(),
-            encoding_pool: if omsi_cfg::flags::OMSI_NO_RENDER_POOL.is_set() {
-                None
-            } else {
-                let workers = std::thread::available_parallelism()
-                    .map(|n| n.get() / 2)
-                    .unwrap_or(2)
-                    .clamp(2, worker_limit);
-                rayon::ThreadPoolBuilder::new()
-                    .num_threads(workers)
-                    .thread_name(|i| format!("omsi-render-{i}"))
-                    .build()
-                    .ok()
-            },
+            encoding_pool: build_encoding_pool(worker_limit),
             cull_restrict: None,
             pending_meshes: Default::default(),
             pending_skin: Default::default(),
@@ -1280,8 +1278,23 @@ impl Renderer {
             freed: std::cell::OnceCell::new(),
             rt,
             mesh_pages: false,
-        }
+        })
     }
+}
+
+fn build_encoding_pool(worker_limit: usize) -> Option<rayon::ThreadPool> {
+    if omsi_cfg::flags::OMSI_NO_RENDER_POOL.is_set() {
+        return None;
+    }
+    let workers = std::thread::available_parallelism()
+        .map(|n| n.get() / 2)
+        .unwrap_or(2)
+        .clamp(2, worker_limit);
+    rayon::ThreadPoolBuilder::new()
+        .num_threads(workers)
+        .thread_name(|i| format!("omsi-render-{i}"))
+        .build()
+        .ok()
 }
 
 fn build_shadow_maps(

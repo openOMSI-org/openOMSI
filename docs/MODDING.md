@@ -397,6 +397,10 @@ openOMSI writes them every frame.
 | `Damage_Misfire` | `1` while the engine misfires. |
 | `Damage_Repair` | Set it to `1` and everything is mended. It goes back to `0`. |
 
+On an articulated bus or a bus with a trailer, `Damage_Engine` is the worst engine of the whole
+train, and a value a script sets goes to the section that has that engine. `Damage_Repair` mends
+every section. `Damage_Body`, the four zones and `Damage_Glass` are those of the front section only.
+
 A script can, for example, switch on a warning lamp above `Damage_Engine` 0.5, cut the
 engine when it reaches 1, or let the driver mend the bus with a key.
 

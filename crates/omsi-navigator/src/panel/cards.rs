@@ -518,6 +518,11 @@ impl Navigator {
         let pad = 12.0 * s;
         let mut y = r.y + 6.0 * s;
         let late = f.delay.unwrap_or(0.0);
+        let preds = self
+            .destination
+            .is_none()
+            .then(|| self.live_prediction.predictions())
+            .flatten();
         for (k, st) in f.stops.iter().take(5).enumerate() {
             let row = Rect::new(r.x + pad, y, r.w - 2.0 * pad, 22.0 * s);
             // a line of dots down the left, as a route's stops
@@ -567,7 +572,18 @@ impl Navigator {
             if st.closed.is_some() {
                 strike(ui, name_r.x, w, name_r, s, pal.card_dim);
             }
-            let exp = st.arrival + late;
+            let (exp, delta) = match preds.and_then(|p| p.get(k)).filter(|p| p.0 == st.object_id) {
+                Some(&(_, pred_t)) => {
+                    let mut d = pred_t - st.arrival;
+                    if d > 43200.0 {
+                        d -= 86400.0;
+                    } else if d < -43200.0 {
+                        d += 86400.0;
+                    }
+                    (pred_t, d)
+                }
+                None => (st.arrival + late, late),
+            };
             let e = format!(
                 "{:02}:{:02}",
                 (exp / 3600.0).rem_euclid(24.0) as i32,
@@ -581,9 +597,9 @@ impl Navigator {
                 Weight::Medium,
                 row,
                 Align::Right,
-                if late > 59.0 {
+                if delta > 59.0 {
                     style::TRAFFIC[2]
-                } else if late < -59.0 {
+                } else if delta < -59.0 {
                     style::TRAFFIC[0]
                 } else {
                     pal.card_dim
