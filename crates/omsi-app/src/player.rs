@@ -479,6 +479,7 @@ impl Player {
                     fire.extend(door_group_to_fire(&mut self.vehicle, g));
                 }
             }
+            remove_redundant_buttons(&mut self.vehicle, &mut fire);
             fire
         } else {
             let Some(group) = groups.get(n - 1) else {
