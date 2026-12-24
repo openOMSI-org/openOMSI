@@ -302,6 +302,7 @@ pub struct PeopleSim {
     /// The player's bus standing at a stop with its doors shut, and the exits open last
     /// frame: who complains about it and when (#3462).
     pub shut_doors: super::door_complaints::ShutDoors,
+    pub missed_stop: super::door_complaints::MissedStop,
     /// The first populate put people at the stops; later stops fill on foot when in sight.
     pub started: bool,
     /// The first strollers are out; later ones come in where the player doesn't notice.
