@@ -272,6 +272,7 @@ impl FrustumPlanes {
 /// Whether a sphere may lie in the view of `view_proj` (render-origin relative): it does not
 /// touch the side planes of the frustum, nor the near and far ones, whichever way depth runs.
 /// A plane the projection makes none of (an infinite far one) is not tested.
+#[cfg(test)]
 pub(crate) fn sphere_in_view(view_proj: &Mat4, center: Vec3, radius: f32) -> bool {
     FrustumPlanes::from_view_proj(view_proj).contains_sphere(center, radius)
 }

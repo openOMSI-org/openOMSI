@@ -12,6 +12,7 @@
 //! holds it; a nearer one that plays it takes it over; one that falls silent, or whose
 //! object is gone or no longer updated, gives it up.
 
+#[cfg(test)]
 use omsi_vehicle::SoundEntry;
 use std::collections::HashMap;
 use std::sync::Mutex;
