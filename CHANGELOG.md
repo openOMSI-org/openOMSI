@@ -244,6 +244,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Optimise for my PC**: with V-sync on, a screen kept at 60 fps counts as on target. It could
+  measure as 59.9, and the next start then lowered the view distance, the mirrors or the ray tracing
+  for nothing.
+- **Mac, iPhone and iPad launcher**: a message such as *Your previous settings are back* leaves the
+  screen after a few seconds instead of staying until something else changed.
 - **Cars no longer cut into your bus as you leave a stop**: a car going round your standing bus on the
   other side of the road stops when you drive off beside it, lets you by and moves back in behind
   you. With your indicator on towards the road, the cars behind you no longer start to go round you
