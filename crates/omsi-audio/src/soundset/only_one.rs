@@ -128,6 +128,7 @@ impl Drop for OnlyOne {
 
 /// How far a sound pack reaches, what Omsi.exe divides its distance by to sort the packs
 /// (see [`crate::packs::pack_range`]).
+#[cfg(test)]
 pub(super) fn pack_range<'a>(entries: impl Iterator<Item = &'a SoundEntry>) -> f32 {
     crate::packs::pack_range(entries)
 }
