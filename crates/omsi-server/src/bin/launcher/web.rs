@@ -132,6 +132,7 @@ impl Web {
                 "weathers": server_api::weathers(&self.settings().root)
             })),
             ("POST", "/api/op") => self.op(&body),
+            ("GET", "/api/said") => self.said(target.split_once("after=").map_or("", |t| t.1)),
             _ => Err("unknown call".to_string()),
         };
         let (code, value) = match out {
@@ -217,6 +218,17 @@ impl Web {
             Ok(v) => v,
             Err(e) => json!({ "running": true, "error": e }),
         }
+    }
+
+    /// The chat after line `after` and what the admins did, newest last.
+    fn said(&self, after: &str) -> Result<Value, String> {
+        let after: u64 = after.parse().unwrap_or(0);
+        let text = std::fs::read_to_string(self.settings().config).unwrap_or_default();
+        let reach = server_api::reach_of(&text);
+        let mut api = self.api.lock().unwrap_or_else(|e| e.into_inner());
+        let chat = api.get(&reach, &format!("/api/admin/chat?after={after}"))?;
+        let done = api.get(&reach, "/api/admin/events")?;
+        Ok(json!({ "chat": chat["chat"], "ops": done["ops"] }))
     }
 
     /// One of the panel's operations (`server_api::PANEL_OPS`) to the running server.
@@ -421,6 +433,22 @@ mod tests {
         );
         assert!(change(json!({ "rm": "x" })).is_err());
         assert!(change(json!({ "motd": "a\nport = 1" })).is_err());
+    }
+
+    /// A second function of a name quietly takes the first one's place.
+    #[test]
+    fn no_two_functions_of_the_page_share_a_name() {
+        let mut names: Vec<&str> = SCRIPT
+            .lines()
+            .filter_map(|l| {
+                let l = l.strip_prefix("async ").unwrap_or(l);
+                l.strip_prefix("function ")?.split('(').next()
+            })
+            .collect();
+        names.sort_unstable();
+        let all = names.len();
+        names.dedup();
+        assert!(all > 20 && names.len() == all, "{names:?}");
     }
 
     #[test]

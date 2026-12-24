@@ -550,6 +550,10 @@ fn get(hub: &Hub, req: &Request, s: &SessionInfo, path: &str) -> Response {
                 json!({ "players": found, "total": snap.players.len(), "age_ms": age_ms(snap.at) }),
             )
         }
+        "/api/admin/chat" => {
+            let after = req.param("after").and_then(|v| v.parse().ok()).unwrap_or(0);
+            json_answer("200 OK", json!({ "chat": hub.chat_since(after) }))
+        }
         "/api/admin/events" => {
             let after = req.param("after").and_then(|v| v.parse().ok()).unwrap_or(0);
             let audit_after = req
@@ -638,6 +642,7 @@ mod tests {
             tour: String::new(),
             aboard: None,
             online_secs: 60,
+            voice_muted: false,
             admin: None,
         };
         h.publish(Snapshot {
@@ -728,6 +733,7 @@ mod tests {
             "/api/admin/state",
             "/api/admin/players",
             "/api/admin/events",
+            "/api/admin/chat",
             "/api/admin/session",
             "/api/admin/ops/1",
         ] {

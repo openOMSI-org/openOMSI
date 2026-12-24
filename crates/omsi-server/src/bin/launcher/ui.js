@@ -9,9 +9,19 @@ const TEXT = {
     stepPassword: "Set an admin password, so that this page can control the running server",
     stepStart: "Press Start. A big map takes a while to load.", go: "Open",
     codeName: "Join code", urlName: "Internet address", copy: "Copy", copied: "Copied",
+    findPlayer: "Find a player", noMatch: "Nobody by that name.", offlinePeople: "Start the server to see its players and chat.",
+    manage: "Open", joining: "joining", driving: "driving", on_foot: "on foot", aboard: "a passenger", admin: "admin", moderator: "moderator",
+    lineOf: "line {v}", onlineFor: "here for {v}", muted: "voice silenced",
+    repair: "Repair", refuel: "Refuel", wash: "Wash", unstick: "Free a stuck bus", mute: "Silence the voice", unmute: "Allow the voice",
+    run: "Until the server restarts", day: "1 day", week: "7 days", month: "30 days", good: "For good",
+    until: "until {v}", from: "every server of yours", here: "this server", by: "by {v}", nobodyWrote: "Nobody has written yet.", noHistory: "Nothing yet.",
+    did_kick: "Kicked", did_ban: "Banned until the restart", did_hwban: "Banned", did_unban: "Lifted a ban", did_say: "To everybody", did_tell: "To",
+    did_service: "Service:", did_unstick: "Freed the bus of", did_vmute: "Silenced the voice of", did_vunmute: "Allowed the voice of",
+    did_clock: "Clock", did_weather: "Weather",
+    applied: "done", pending: "sent", queued: "waiting", rejected: "refused", unreadChat: "new",
     offline: "Start the server to change these.", sent: "Sent.", noPlayers: "No players connected.",
     player: "Player", vehicle: "Bus", line: "Line", online: "Online", kick: "Kick", ban: "Ban", unban: "Unban",
-    kickAsk: "Kick {name}?", banAsk: "Ban {name}?", unbanAsk: "Let {name} in again?",
+    unbanAsk: "Let {name} in again?",
     stopAsk: "Stop the server with {n} players connected?", restartAsk: "Restart the server with {n} players connected? They have to rejoin.",
     waiting: "Saved, but the running server does not have it yet: {list}.",
     found: "{n} settings", none: "No setting matches. Try another word.", more: "{n} advanced settings hidden.",
@@ -41,9 +51,22 @@ const TEXT = {
     stepPassword: "Criar uma senha de admin, pra esta página controlar o servidor ligado",
     stepStart: "Apertar Iniciar. Mapa grande demora um pouco pra carregar.", go: "Abrir",
     codeName: "Código pra entrar", urlName: "Endereço na internet", copy: "Copiar", copied: "Copiado",
+    findPlayer: "Procurar um jogador", noMatch: "Ninguém com esse nome.", offlinePeople: "Ligue o servidor pra ver os jogadores e o chat.",
+    tabChat: "Chat", chatTitle: "Chat da sessão", history: "O que os admins fizeram", noBans: "Ninguém está banido.", close: "Fechar",
+    gone: "Este jogador saiu.", tell: "Mensagem que só este jogador lê", help: "Ações", away: "Mandar embora",
+    banLong: "Quanto dura um banimento", banAll: "Em todos os meus servidores",
+    manage: "Abrir", joining: "entrando", driving: "dirigindo", on_foot: "a pé", aboard: "de passageiro", admin: "admin", moderator: "moderador",
+    lineOf: "linha {v}", onlineFor: "aqui há {v}", muted: "voz silenciada",
+    repair: "Consertar", refuel: "Abastecer", wash: "Lavar", unstick: "Soltar ônibus preso", mute: "Silenciar a voz", unmute: "Liberar a voz",
+    run: "Até o servidor reiniciar", day: "1 dia", week: "7 dias", month: "30 dias", good: "Pra sempre",
+    until: "até {v}", from: "todos os seus servidores", here: "este servidor", by: "por {v}", nobodyWrote: "Ninguém escreveu ainda.", noHistory: "Nada ainda.",
+    did_kick: "Expulsou", did_ban: "Baniu até reiniciar", did_hwban: "Baniu", did_unban: "Tirou um banimento", did_say: "Pra todos", did_tell: "Pra",
+    did_service: "Serviço:", did_unstick: "Soltou o ônibus de", did_vmute: "Silenciou a voz de", did_vunmute: "Liberou a voz de",
+    did_clock: "Relógio", did_weather: "Clima",
+    applied: "feito", pending: "enviado", queued: "esperando", rejected: "recusado", unreadChat: "novas",
     offline: "Ligue o servidor pra mudar isto.", sent: "Enviado.", noPlayers: "Nenhum jogador conectado.",
     player: "Jogador", vehicle: "Ônibus", line: "Linha", online: "Online", kick: "Expulsar", ban: "Banir", unban: "Desbanir",
-    kickAsk: "Expulsar {name}?", banAsk: "Banir {name}?", unbanAsk: "Deixar {name} entrar de novo?",
+    unbanAsk: "Deixar {name} entrar de novo?",
     stopAsk: "Parar o servidor com {n} jogadores conectados?", restartAsk: "Reiniciar o servidor com {n} jogadores conectados? Eles vão ter que entrar de novo.",
     waiting: "Salvo, mas o servidor ligado ainda não tem: {list}.",
     found: "{n} configurações", none: "Nada com essa palavra. Tente outra.", more: "{n} avançadas escondidas.",
@@ -113,6 +136,7 @@ function open(id, focus) {
     if (on && focus) t.focus();
   }
   if (id === "log-panel") showLog(true);
+  if (id === "chat") { read = said.at(-1)?.seq || 0; showChat(true); }
 }
 tabs.forEach((t, i) => {
   t.onclick = () => open(t.getAttribute("aria-controls"));
@@ -200,14 +224,13 @@ function table(head, rows) {
 function showLive() {
   const on = live.running && !live.error && live.server;
   for (const id of ["w-sel", "w-apply", "t-in", "t-set", "say-in", "say"]) $(id).disabled = !on;
-  const said = on ? "" : live.running ? live.error || "" : T("offline");
-  if ($("ctl-note").dataset.sent !== "1" && $("ctl-note").textContent !== said) $("ctl-note").textContent = said;
-  // (drawn again only when it changed: a focused Kick button stays where it is)
-  const sign = lang + JSON.stringify([on && live.players, on && live.bans]);
-  if ($("players").dataset.sign !== sign) {
-    $("players").dataset.sign = sign;
-    showPlayers(on ? live.players || [] : [], on ? live.bans || [] : []);
-  }
+  const why = said => on ? "" : live.running ? live.error || "" : T(said);
+  if ($("ctl-note").dataset.sent !== "1") put("ctl-note", why("offline"));
+  put("people-note", why("offlinePeople"));
+  put("chat-note", why("offlinePeople"));
+  showPlayers(on ? live.players || [] : [], on);
+  showBans(on ? live.bans || [] : []);
+  showPlayer();
   if (!on) {
     $("s-players").textContent = `0 / ${state?.server_cfg.max_players ?? "-"}`;
     $("s-time").textContent = $("s-weather").textContent = $("s-health").textContent = "-";
@@ -221,44 +244,163 @@ function showLive() {
   const share = srv.tps == null ? null : Math.min(100, Math.round(100 * srv.tps / srv.target_tps));
   $("s-health").textContent = share == null ? T("warming") : T(share >= 90 ? "steady" : "slow", { v: share + "%" });
 }
-function showPlayers(players, bans) {
-  const button = (verb, name, cls, onclick) => el("button", { className: cls, onclick, "aria-label": `${T(verb)} ${name}` }, T(verb));
-  $("players").replaceChildren(players.length
-    ? table([T("player"), T("vehicle"), T("line"), T("online"), ""], players.map(p => {
-      const target = { id: p.id, conn: p.conn };
-      return [p.name, p.vehicle || "-", [p.line, p.tour].filter(Boolean).join(" / ") || "-", p.online_secs == null ? "-" : seconds(p.online_secs),
-        [button("kick", p.name, "", () => moderate("kick", p.name, target)), button("ban", p.name, "danger", () => moderate("ban", p.name, target))]];
-    }))
-    : el("p", { className: "muted" }, T("noPlayers")));
-  $("bans-box").hidden = !bans.length;
-  $("bans").replaceChildren(table(null, bans.map(b => [b.name, b.reason || "-", [button("unban", b.name, "", async () => {
-    if (await ask(T("unbanAsk", { name: b.name }), T("unban"), false) !== null) op({ op: "unban", id: b.id });
-  })]])));
+const put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
+const day = s => new Date(s * 1000).toLocaleString(lang === "pt" ? "pt-BR" : "en-GB", { dateStyle: "short", timeStyle: "short" });
+// (`web#1 (127.0.0.1)`: this very page; the address says nothing here)
+const byWhom = a => a.replace(/ \([\d.:a-f]+\)$/i, "");
+const busName = v => (v || "").split(/[\\/]/).pop().replace(/\.(bus|ovh)$/i, "");
+// `box` drawn again only when what it shows changed, the button that had the focus keeping it.
+function drawIn(box, sign, make) {
+  sign = lang + JSON.stringify(sign);
+  if (box.dataset.sign === sign) return;
+  box.dataset.sign = sign;
+  const key = box.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+  box.replaceChildren(...make());
+  if (key) [...box.querySelectorAll("[data-key]")].find(b => b.dataset.key === key)?.focus();
 }
-// A question on the page itself (the app's window shows no browser dialogs): the reason
-// typed, or "" without one; null when cancelled.
-function ask(text, yes, why) {
+const action = (verb, name, key, onclick, cls) => el("button", { className: cls || "", onclick, "data-key": key, "aria-label": `${T(verb)}: ${name}` }, T(verb));
+function showPlayers(players, on) {
+  put("n-players", players.length ? `(${players.length})` : "");
+  const q = $("who").value.trim().toLowerCase();
+  const rows = players.filter(p => `${p.name} #${p.id}`.toLowerCase().includes(q)).map(p => [p.id, p.conn, p.name,
+    [p.admin && T(p.admin), p.voice_muted && T("muted")].filter(Boolean).join(", "), p.state === "driving" ? busName(p.vehicle) : T(p.state),
+    [p.line, p.tour].filter(Boolean).join(" / ") || "-", seconds(p.online_secs)]);
+  drawIn($("players"), [on, players.length, rows], () => rows.length
+    ? [table([T("player"), T("vehicle"), T("line"), T("online"), ""], rows.map(([id, conn, name, tags, ...cells]) =>
+      [el("span", {}, name, " ", el("small", { className: "muted" }, `#${id}${tags ? " · " + tags : ""}`)), ...cells,
+        [action("manage", name, `p${id}#${conn}`, () => openPlayer({ id, conn, name }))]]))]
+    : on ? [el("p", { className: "muted" }, T(players.length ? "noMatch" : "noPlayers"))] : []);
+}
+function showBans(bans) {
+  $("ban-none").hidden = bans.length > 0;
+  drawIn($("bans"), bans, () => !bans.length ? [] : [table(null, bans.map(b => [b.name,
+    [b.reason, b.until ? T("until", { v: day(b.until) }) : T("good"), T(b.scope === "all" ? "from" : "here"), T("by", { v: byWhom(b.by) })].filter(Boolean).join(" · "),
+    [action("unban", b.name, "b" + b.id, async () => {
+      if (await ask(T("unbanAsk", { name: b.name }), T("unban"))) op({ op: "unban", id: b.id }, "people-note");
+    })]]))]);
+}
+
+// ---- one player ---------------------------------------------------------------------------
+let picked = null;
+function openPlayer(p) {
+  picked = p;
+  for (const id of ["pl-text", "pl-reason"]) $(id).value = "";
+  $("pl-all").checked = false;
+  put("pl-note", "");
+  $("pl-long").replaceChildren(...["run", "day", "week", "month", "good"].map(k => new Option(T(k), k)));
+  $("pl-long").onchange();
+  showPlayer();
+  $("player").showModal();
+}
+function showPlayer() {
+  if (!picked) return;
+  const p = live.players?.find(p => p.id === picked.id && p.conn === picked.conn);
+  put("pl-name", picked.name);
+  $("pl-gone").hidden = !!p;
+  put("pl-facts", !p ? "" : [`#${p.id}`, p.admin && T(p.admin), T(p.state), busName(p.vehicle), p.line && T("lineOf", { v: p.line }),
+    T("onlineFor", { v: seconds(p.online_secs) }), p.voice_muted && T("muted")].filter(Boolean).join(" · "));
+  const tag = `${picked.id}#${picked.conn}`;
+  const orders = [["repair", `service repair ${tag}`], ["refuel", `service refuel ${tag}`], ["wash", `service wash ${tag}`], ["unstick", `unstick ${tag}`],
+    p?.voice_muted ? ["unmute", `vunmute ${tag}`] : ["mute", `vmute ${tag}`]];
+  drawIn($("pl-help"), [orders, !!p], () => orders.map(([verb, line], i) => {
+    const b = action(verb, picked.name, "h" + i, () => order(line));
+    b.disabled = !p;
+    return b;
+  }));
+  for (const b of [...$("pl-tell").querySelectorAll("button"), $("pl-kick"), $("pl-ban")]) b.disabled = !p;
+}
+async function order(line) {
+  try { await api("/api/command", { line }); put("pl-note", T("sent")); setTimeout(refreshLive, 900); }
+  catch (e) { put("pl-note", e.message); }
+}
+$("pl-close").onclick = () => $("player").close();
+$("player").onclose = () => { picked = null; };
+$("pl-long").onchange = () => { $("pl-all").disabled = $("pl-long").value === "run"; if ($("pl-all").disabled) $("pl-all").checked = false; };
+$("pl-tell").onsubmit = e => {
+  e.preventDefault();
+  const text = $("pl-text").value.trim();
+  if (text && picked) { op({ op: "tell", target: target(), text }, "pl-note"); $("pl-text").value = ""; }
+};
+const target = () => ({ id: picked.id, conn: picked.conn });
+$("pl-kick").onclick = () => op({ op: "kick", target: target(), reason: $("pl-reason").value.trim() }, "pl-note");
+$("pl-ban").onclick = () => {
+  const long = $("pl-long").value, reason = $("pl-reason").value.trim(), hours = { day: 24, week: 168, month: 720 }[long];
+  op(long === "run" ? { op: "ban", target: target(), reason }
+    : { op: "hwban", target: target(), reason, scope: $("pl-all").checked ? "all" : "session", ...(hours ? { hours } : {}) }, "pl-note");
+};
+$("who").oninput = () => { if (live) showLive(); };
+
+// ---- the chat and the admins' record --------------------------------------------------------
+let said = [], read = 0, ops = [];
+async function refreshSaid() {
+  if (!state?.status.running) { if (said.length || ops.length) { said = []; ops = []; read = 0; showChat(); showHistory(); } return; }
+  try {
+    const v = await api("/api/said?after=" + (said.at(-1)?.seq || 0));
+    ops = v.ops || [];
+    // (two looks may be under way at once: a line is taken in once)
+    const last = said.at(-1)?.seq || 0, more = (v.chat || []).filter(l => l.seq > last);
+    if (more.length) said = [...said, ...more].slice(-300);
+    showChat();
+    showHistory();
+  } catch { /* said beside the players */ }
+}
+function showChat(now) {
+  const box = $("chat-lines"), open = !$("chat").hidden && !document.hidden;
+  if (open) read = said.at(-1)?.seq || 0;
+  const fresh = said.filter(l => l.seq > read && l.id != null).length;
+  put("n-chat", fresh ? `(${fresh} ${T("unreadChat")})` : "");
+  // (at its end it follows the new lines; somebody reading further up stays there)
+  const end = now || box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  drawIn(box, [said.length, said.at(-1)?.seq, !!live?.running], () => said.length ? said.map(l => el("li", {},
+    el("time", {}, day(l.at).split(/,? /).pop()), " ",
+    l.id == null ? el("b", {}, l.name) : el("button", { className: "link", "data-key": "c" + l.seq, onclick: () => {
+      const p = live?.players?.find(p => p.id === l.id && p.name === l.name);
+      openPlayer(p || { id: l.id, conn: -1, name: l.name });
+    } }, l.name), " ", el("span", {}, l.text)))
+    : live?.running ? [el("li", { className: "muted" }, T("nobodyWrote"))] : []);
+  if (end) box.scrollTop = box.scrollHeight;
+}
+// An operation in words: `Kicked Lukas (#3): afk`. One without words of its own, as recorded.
+function deed(o) {
+  const verb = "did_" + o.op, texts = ["say", "tell", "kick", "ban", "hwban"];
+  if (!TEXT.en[verb]) return o.summary;
+  const rest = texts.includes(o.op) ? o.summary.split(": ").slice(1).join(": ") : o.target_name ? "" : o.summary.split(" ").slice(1).join(" ");
+  const kind = o.op === "service" ? T(o.summary.split(" ")[1]) : "";
+  return [T(verb), kind, o.target_name].filter(Boolean).join(" ") + (rest ? ": " + rest : "");
+}
+function showHistory() {
+  drawIn($("history"), ops, () => ops.length
+    ? [table(null, [...ops].reverse().map(o => [day(o.at), byWhom(o.actor),
+      deed(o),
+      el("span", { className: o.status === "rejected" ? "bad" : "" }, T(o.status), o.status === "rejected" && o.message ? `: ${o.message}` : "")]))]
+    : [el("p", { className: "muted" }, T("noHistory"))]);
+}
+// A question on the page itself (the app's window shows no browser dialogs).
+function ask(text, yes) {
   $("ask-text").textContent = text;
   $("ask-yes").textContent = yes;
-  $("ask-why").hidden = !why;
-  $("ask-reason").value = "";
   const d = $("ask");
   d.returnValue = "";
   d.showModal();
-  (why ? $("ask-reason") : $("ask-yes")).focus();
-  return new Promise(done => { d.onclose = () => done(d.returnValue === "yes" ? $("ask-reason").value.trim() : null); });
+  $("ask-yes").focus();
+  return new Promise(done => { d.onclose = () => done(d.returnValue === "yes"); });
 }
-// (Enter in the reason is the answer yes, not the first button of the form)
-$("ask-reason").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("ask").close("yes"); } };
-async function moderate(verb, name, target) {
-  const reason = await ask(T(verb + "Ask", { name }), T(verb), true);
-  if (reason !== null) op({ op: verb, target, reason });
-}
-async function op(body) {
-  const n = $("ctl-note");
+// An operation, and what the server made of it a moment later, in the note `where`.
+async function op(body, where = "ctl-note") {
+  const n = $(where);
   n.dataset.sent = "1";
-  try { await api("/api/op", body); n.textContent = T("sent"); setTimeout(refreshLive, 800); }
-  catch (e) { n.textContent = e.message; }
+  try {
+    const { op: { id } } = await api("/api/op", body);
+    put(where, T("sent"));
+    for (let i = 0; i < 6; i++) {
+      await new Promise(r => setTimeout(r, 400));
+      await refreshSaid();
+      const o = ops.find(o => o.id === id);
+      if (o?.status === "rejected") { put(where, `${T("rejected")}: ${o.message}`); break; }
+      if (o && o.status !== "queued") break;
+    }
+    setTimeout(refreshLive, 700);
+  } catch (e) { put(where, e.message); }
   setTimeout(() => { n.dataset.sent = ""; }, 6000);
 }
 
@@ -502,15 +644,18 @@ async function refreshLive() { try { live = await api("/api/live"); showLive(); 
 async function act(path) { try { note(""); const p = api(path, {}); setTimeout(refresh, 200); await p; } catch (e) { return note(e.message); } await refresh(); }
 async function sure(question, verb) {
   const n = live?.server?.players || 0;
-  return !n || await ask(T(question, { n }), T(verb), false) !== null;
+  return !n || await ask(T(question, { n }), T(verb));
 }
 $("start").onclick = () => act("/api/start");
 $("stop").onclick = async () => { if (await sure("stopAsk", "stop")) act("/api/stop"); };
 $("restart").onclick = $("apply-restart").onclick = async () => { if (await sure("restartAsk", "restart")) act("/api/restart"); };
 $("apply-world").onclick = async () => { try { await api("/api/command", { line: "restart" }); } catch (e) { note(e.message); } refresh(); };
 $("w-apply").onclick = () => { if ($("w-sel").value) op({ op: "weather", file: $("w-sel").value }); };
-$("say").onclick = () => { const text = $("say-in").value.trim(); if (text) { op({ op: "say", text }); $("say-in").value = ""; } };
-$("say-in").onkeydown = e => { if (e.key === "Enter") $("say").click(); };
+$("say-form").onsubmit = e => {
+  e.preventDefault();
+  const text = $("say-in").value.trim();
+  if (text) { op({ op: "say", text }, "chat-note"); $("say-in").value = ""; }
+};
 $("t-set").onclick = () => {
   const m = /^(\d\d):(\d\d)/.exec($("t-in").value);
   if (m) op({ op: "clock", seconds: +m[1] * 3600 + +m[2] * 60 });
@@ -519,16 +664,19 @@ document.querySelectorAll("[data-t]").forEach(e => english.set(e.dataset.t, e.te
 function speak() {
   document.documentElement.lang = lang === "pt" ? "pt-BR" : "en";
   document.querySelectorAll("[data-t]").forEach(e => { e.textContent = T(e.dataset.t); });
+  $("who").placeholder = T("findPlayer");
+  $("who").setAttribute("aria-label", T("findPlayer"));
   $("lang").value = lang;
   problems.clear();
   drawSettings();
   if (state) showState();
-  if (live) showLive();
+  if (live) { showLive(); showChat(); showHistory(); }
 }
 $("lang").onchange = () => { lang = $("lang").value; store("lang", lang); speak(); };
 open("home");
 speak();
 Promise.all([api("/api/catalog").then(c => { catalog = c; }), readWeathers()])
-  .then(refresh).then(refreshLive).catch(e => note(e.message));
+  .then(refresh).then(refreshLive).then(refreshSaid).catch(e => note(e.message));
 setInterval(refresh, 1500);
 setInterval(refreshLive, 3000);
+setInterval(refreshSaid, 2000);

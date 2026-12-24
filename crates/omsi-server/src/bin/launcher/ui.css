@@ -1,4 +1,6 @@
+/* (color-scheme: the browser draws its own parts, the clock of a time field, to match) */
 :root {
+  color-scheme: dark;
   --primary: #f47f30; --primary-text: #ff9a55; --ok: #3fb950; --danger: #ff7b72;
   --background: #0d0f12; --surface: #16191e; --surface-2: #1d2128; --on-surface: #e8eaee;
   --secondary-text: #a9b0ba; --outline: rgba(255, 255, 255, .34); --card-border: rgba(255, 255, 255, .1);
@@ -6,7 +8,7 @@
   --title: "Barlow Condensed", "Arial Narrow", Inter, system-ui, sans-serif;
 }
 @media (prefers-color-scheme: light) {
-  :root { --primary-text: #a84300; --ok: #1a7f37; --danger: #c62828;
+  :root { color-scheme: light; --primary-text: #a84300; --ok: #1a7f37; --danger: #c62828;
     --background: #f4f5f7; --surface: #fff; --surface-2: #f3f4f6; --on-surface: #16181c;
     --secondary-text: #545a64; --outline: rgba(16, 18, 24, .5); --card-border: rgba(16, 18, 24, .14); }
 }
@@ -39,17 +41,24 @@ p { margin: 0 0 10px; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 20px; margin: 0; }
 .stats dt { color: var(--secondary-text); font-size: .9rem; }
 .stats dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
-.cols { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 18px; align-items: start; }
-@media (max-width: 800px) { .cols { grid-template-columns: 1fr; } }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 28px; }
 label, legend { font-weight: 650; }
 .ctl { margin-bottom: 16px; }
-.ctl label, #cmd-form label { display: block; margin-bottom: 8px; }
+.between input[type=search] { width: 260px; }
+.lines { list-style: none; margin: 0 0 16px; padding: 10px 12px; height: 420px; overflow: auto; background: var(--background);
+  border: 1px solid var(--card-border); border-radius: 7px; }
+.lines li { padding: 3px 0; overflow-wrap: anywhere; }
+.lines time { color: var(--secondary-text); font: .85rem var(--mono); margin-right: 6px; }
+.lines b, .lines .link { font-weight: 700; margin-right: 4px; }
+#player { width: min(620px, 94vw); }
+#player h3 { margin-top: 20px; }
+.ctl label, #cmd-form label, .filter label[for] { display: block; margin-bottom: 8px; }
 input, select, textarea { width: 100%; min-height: 42px; padding: 8px 11px; border-radius: 7px; border: 1px solid var(--outline);
   background: var(--surface-2); color: var(--on-surface); font: inherit; }
 textarea { min-height: 96px; resize: vertical; }
 input[type=checkbox] { width: 22px; height: 22px; min-height: 0; flex: none; margin: 0; accent-color: var(--primary); }
 button { min-height: 42px; padding: 8px 16px; border-radius: 7px; border: 1px solid var(--outline); background: var(--surface-2);
-  color: var(--on-surface); font: 650 1rem/1.2 inherit; font-family: inherit; cursor: pointer; }
+  color: var(--on-surface); font: inherit; font-weight: 650; line-height: 1.2; cursor: pointer; }
 button:hover { border-color: var(--on-surface); }
 button.go { background: var(--primary); border-color: var(--primary); color: #1a0d02; }
 button.danger { border-color: var(--danger); color: var(--danger); }
@@ -71,6 +80,12 @@ th { text-align: left; font-size: .9rem; color: var(--secondary-text); padding: 
 td { padding: 8px 10px 8px 0; border-top: 1px solid var(--card-border); overflow-wrap: anywhere; }
 td.acts { text-align: right; white-space: nowrap; }
 .scroll { overflow-x: auto; }
+@media (max-width: 600px) {
+  thead { display: none; }
+  tr { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; padding: 10px 0; border-top: 1px solid var(--card-border); }
+  td { padding: 0; border: 0; }
+  td.acts { margin-left: auto; }
+}
 .bad { color: var(--danger); }
 .note:empty { display: none; }
 fieldset { margin: 0; border: 0; padding: 0; min-width: 0; }
@@ -84,7 +99,9 @@ fieldset legend { font-size: 1.15rem; padding: 0; margin-bottom: 4px; }
 .field .error { color: var(--danger); font-weight: 650; }
 .field.wide { grid-template-columns: 1fr; }
 @media (max-width: 700px) { .field { grid-template-columns: 1fr; } }
-.filter { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: end; }
+.filter { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: end; margin-bottom: 10px; }
+.filter .check { min-height: 42px; }
+#cmd-form { margin-bottom: 18px; }
 @media (max-width: 600px) { .filter { grid-template-columns: 1fr; } }
 .check { display: flex; align-items: center; gap: 10px; }
 .savebar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--surface); border-top: 1px solid var(--outline); padding: 12px 20px; }

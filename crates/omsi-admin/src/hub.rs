@@ -18,6 +18,8 @@ use std::time::{Duration, Instant};
 const QUEUE: usize = 64;
 /// Records kept.
 const RECORDS: usize = 200;
+/// Chat lines kept, in memory only.
+const CHAT: usize = 300;
 /// A request the loop has not come to in this long is refused (the server was stuck).
 const STALE: Duration = Duration::from_secs(30);
 
@@ -197,6 +199,19 @@ pub struct BanView {
     pub scope: String,
 }
 
+/// A line of the session's chat, for the panels.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ChatLine {
+    /// Counted up from 1 for this server run (`after=` of the chat).
+    pub seq: u64,
+    /// Seconds since 1970.
+    pub at: u64,
+    /// Who wrote it (None: the server itself).
+    pub id: Option<u32>,
+    pub name: String,
+    pub text: String,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Snapshot {
     pub server: ServerState,
@@ -246,6 +261,7 @@ pub struct Hub {
     snapshot: Mutex<Arc<Snapshot>>,
     queue: Mutex<VecDeque<Job>>,
     records: Mutex<VecDeque<OpRecord>>,
+    chat: Mutex<VecDeque<ChatLine>>,
     next: AtomicU64,
 }
 
@@ -262,6 +278,7 @@ impl Hub {
             snapshot: Mutex::new(Arc::new(Snapshot::default())),
             queue: Mutex::new(VecDeque::new()),
             records: Mutex::new(VecDeque::new()),
+            chat: Mutex::new(VecDeque::new()),
             next: AtomicU64::new(1),
         }
     }
@@ -476,6 +493,28 @@ impl Hub {
             .collect()
     }
 
+    /// A chat line said in the session (the loop, as it comes to it).
+    pub fn chat(&self, id: Option<u32>, name: &str, text: &str) {
+        let mut v = lock(&self.chat);
+        if v.len() >= CHAT {
+            v.pop_front();
+        }
+        let seq = v.back().map_or(1, |l| l.seq + 1);
+        v.push_back(ChatLine {
+            seq,
+            at: crate::unix_now(),
+            id,
+            name: crate::op::clean(name, 64),
+            text: crate::op::clean(text, 400),
+        });
+    }
+
+    /// The chat lines after `seq`, oldest first.
+    pub fn chat_since(&self, seq: u64) -> Vec<ChatLine> {
+        let v = lock(&self.chat);
+        v.iter().filter(|l| l.seq > seq).cloned().collect()
+    }
+
     pub fn publish(&self, snap: Snapshot) {
         *lock(&self.snapshot) = Arc::new(snap);
     }
@@ -540,6 +579,21 @@ mod tests {
 
     /// The role decides, whatever the panel showed: a moderator's world operation is refused
     /// and noted, and never reaches the loop.
+    #[test]
+    fn the_chat_is_kept_for_the_panels_and_only_so_much_of_it() {
+        let h = hub();
+        for n in 0..CHAT + 5 {
+            h.chat(Some(3), "Ana\n", &format!("line {n}"));
+        }
+        h.chat(None, "Server", "hello");
+        let all = h.chat_since(0);
+        assert_eq!(all.len(), CHAT);
+        assert_eq!((all[0].seq, all[0].name.as_str()), (7, "Ana"));
+        let last = h.chat_since(CHAT as u64 + 5);
+        assert_eq!(last.len(), 1);
+        assert_eq!((last[0].id, last[0].text.as_str()), (None, "hello"));
+    }
+
     #[test]
     fn a_request_needs_its_permission() {
         let h = hub();

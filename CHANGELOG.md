@@ -65,7 +65,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   before the first start, shows the join code to hand out, and has every key of `server.cfg` by
   topic with what it does, a search, and a warning beside a value that cannot be. What can change
   while players drive does so on saving; for the rest it says what waits for a restart. In English
-  and Portuguese, usable by keyboard and screen reader, and on a phone's screen.
+  and Portuguese, usable by keyboard and screen reader, and on a phone's screen. Its *Players* and
+  *Chat* pages show who drives what, read and answer the chat, repair or free a bus, silence a
+  voice, kick, ban for a day, a week, a month or for good, and list what the admins did.
 - **The server's console explains itself**: `help` by topic, `settings`, `get` and `set` to read and
   change `server.cfg` from there, and `restart server`. The launcher now asks the server to stop
   instead of cutting it off, keeps older logs (`log_keep`, `log_max_mb`), and the AI traffic thins

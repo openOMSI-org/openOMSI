@@ -35,6 +35,7 @@ fn session() -> View {
                 tour: String::new(),
                 aboard: None,
                 online_secs: 60,
+                voice_muted: false,
                 admin: (i == 0).then_some(Role::Admin),
             })
             .collect(),

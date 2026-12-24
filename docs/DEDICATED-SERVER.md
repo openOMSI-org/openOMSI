@@ -47,13 +47,19 @@ own, as the desktop launcher does for the game. Put it beside the launcher: it s
 `openomsi-server-launcher --app`, which serves the panel on this machine only (`127.0.0.1`)
 and keeps the server. The panel is in English and
 Portuguese (chosen by the system's language, and at its top), works with the keyboard alone and
-with a screen reader, and has three pages:
+with a screen reader, and has five pages:
 
 - **Server**: what is still missing before the first start (the OMSI 2 folder, the map, the admin
   password), each with a button that goes there; start, restart and stop; the join code and the
   address to hand to the players; the map, the players, the session's time and weather, and
-  whether the machine keeps up; the weather, the time and a message to change or send now; the
-  players connected, each with kick and ban, and the bans, each with unban.
+  whether the machine keeps up; the weather and the time to change now.
+- **Players**: who is connected, with a search, their bus, line and time on the server. *Open* on
+  one gives a message only they read, repair, refuel, wash, freeing a stuck bus, silencing their
+  voice, kick, and a ban until the restart, for 1, 7 or 30 days or for good, on this server or on
+  every one of yours. Below, the bans, each with unban, and what the admins did, with what came
+  of it.
+- **Chat**: what the players write (the last 300 lines, kept in memory only) and a line to write
+  to all of them. A name opens that player. The tab counts the lines not read yet.
 - **Settings**: every key of `server.cfg`, by topic, each with what it does and when it counts. A
   search finds one by any word of it, in both languages; the rarely needed ones are hidden until
   *Show the advanced ones*. A value the server would not take is said beside its field and not

@@ -180,7 +180,20 @@ pub fn publish_status(
     omsi_lan::server_cfg::enforce_vehicles(lan);
     tick_status(lan, time, weather);
     omsi_lan::gateway::update_server_world(world);
+    // (the chat lines go to the panels; taken in any case, as nobody else here takes them)
+    let events = lan.take_events();
     if let Some(hub) = omsi_lan::admin::hub() {
+        for e in events {
+            if let omsi_net::LanEvent::Chat {
+                id,
+                name,
+                text,
+                mine,
+            } = e
+            {
+                hub.chat((!mine).then_some(id), &name, &text);
+            }
+        }
         let state = admin_state(
             time,
             lan.clock_speed,

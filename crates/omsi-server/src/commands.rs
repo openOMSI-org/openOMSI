@@ -39,7 +39,9 @@ pub fn service_commands(
         if omsi_lan::parked::server_admin(&text, &|x, y, near| floor(x, y, near)) {
             continue;
         }
-        if omsi_lan::admin::Action::parse(&text).is_none() {
+        // (a player may be named `<number>#<connection>`, as the panel does)
+        let (plain, _) = omsi_lan::admin::split_guard(&text);
+        if omsi_lan::admin::Action::parse(&plain).is_none() {
             let verb = text.split_whitespace().next().unwrap_or("");
             log::warn!(
                 "server console: unknown command {:?} (type help)",

@@ -162,6 +162,7 @@ pub fn players(lan: &LanSession, adm: &ServerAdmin) -> Vec<Player> {
                 tour: q.tour.clone(),
                 aboard: q.walker.and_then(|w| w.aboard).map(|a| a.owner),
                 online_secs: p.joined.elapsed().as_secs(),
+                voice_muted: lan.voice_muted(q.id),
                 admin: adm.admins.get(&q.id).copied(),
             }
         })

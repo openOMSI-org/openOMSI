@@ -34,6 +34,8 @@
   </section>
   <div class="tabs" role="tablist">
     <button role="tab" id="tab-home" aria-controls="home" data-t="tabHome">Server</button>
+    <button role="tab" id="tab-people" aria-controls="people"><span data-t="players">Players</span> <span id="n-players"></span></button>
+    <button role="tab" id="tab-chat" aria-controls="chat"><span data-t="tabChat">Chat</span> <span id="n-chat"></span></button>
     <button role="tab" id="tab-settings" aria-controls="settings" data-t="tabSettings">Settings</button>
     <button role="tab" id="tab-log" aria-controls="log-panel" data-t="tabLog">Console</button>
   </div>
@@ -57,23 +59,44 @@
         <div><dt data-t="health">Keeps up</dt><dd id="s-health">-</dd></div>
       </dl>
     </section>
-    <div class="cols">
-      <section class="card">
-        <h2 data-t="controls">Change it now</h2>
-        <p class="muted" id="ctl-note" role="status"></p>
+    <section class="card">
+      <h2 data-t="controls">Change it now</h2>
+      <p class="muted" id="ctl-note" role="status"></p>
+      <div class="pair">
         <div class="ctl"><label for="w-sel" data-t="weather">Weather</label>
           <div class="row"><select id="w-sel"></select><button id="w-apply" data-t="apply">Apply</button></div></div>
         <div class="ctl"><label for="t-in" data-t="time">Session time</label>
           <div class="row"><input id="t-in" type="time"><button id="t-set" data-t="apply">Apply</button></div></div>
-        <div class="ctl"><label for="say-in" data-t="sayAll">Message to every player</label>
-          <div class="row"><input id="say-in" maxlength="200"><button id="say" data-t="send">Send</button></div></div>
-      </section>
-      <section class="card">
-        <h2 data-t="connected">Connected players</h2>
-        <div id="players" class="scroll"></div>
-        <div id="bans-box" hidden><h3 data-t="bans">Banned</h3><div id="bans" class="scroll"></div></div>
-      </section>
-    </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="people" role="tabpanel" aria-labelledby="tab-people" hidden>
+    <section class="card">
+      <div class="between"><h2 data-t="connected">Connected players</h2>
+        <input id="who" type="search" autocomplete="off" aria-label="Find a player" placeholder="Find a player"></div>
+      <p class="muted" id="people-note" role="status"></p>
+      <div id="players" class="scroll"></div>
+    </section>
+    <section class="card">
+      <h2 data-t="bans">Banned</h2>
+      <p class="muted" id="ban-none" data-t="noBans">Nobody is banned.</p>
+      <div id="bans" class="scroll"></div>
+    </section>
+    <section class="card">
+      <h2 data-t="history">What the admins did</h2>
+      <div id="history" class="scroll"></div>
+    </section>
+  </div>
+
+  <div id="chat" role="tabpanel" aria-labelledby="tab-chat" hidden>
+    <section class="card">
+      <h2 data-t="chatTitle">Session chat</h2>
+      <p class="muted" id="chat-note" role="status"></p>
+      <ul id="chat-lines" class="lines" tabindex="0" aria-label="Chat" role="log"></ul>
+      <form id="say-form" class="ctl"><label for="say-in" data-t="sayAll">Message to every player</label>
+        <div class="row"><input id="say-in" maxlength="160" autocomplete="off"><button id="say" class="go" data-t="send">Send</button></div></form>
+    </section>
   </div>
 
   <div id="settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
@@ -104,11 +127,25 @@
   <div class="row"><span id="unsaved" role="status"></span>
     <button id="discard" data-t="discard">Discard</button><button id="save" class="go" data-t="save">Save</button></div>
 </div>
+<dialog id="player" aria-labelledby="pl-name">
+  <div class="between"><h2 id="pl-name"></h2><button id="pl-close" data-t="close">Close</button></div>
+  <p class="muted" id="pl-facts"></p>
+  <p class="bad" id="pl-gone" data-t="gone" hidden>This player has left.</p>
+  <p id="pl-note" role="status"></p>
+  <form id="pl-tell" class="ctl"><label for="pl-text" data-t="tell">Message only this player reads</label>
+    <div class="row"><input id="pl-text" maxlength="160" autocomplete="off"><button data-t="send">Send</button></div></form>
+  <h3 data-t="help">Actions</h3>
+  <div class="row" id="pl-help"></div>
+  <h3 data-t="away">Send them away</h3>
+  <div class="ctl"><label for="pl-reason" data-t="reason">Reason (optional), which the player sees</label>
+    <input id="pl-reason" maxlength="120" autocomplete="off"></div>
+  <div class="ctl"><label for="pl-long" data-t="banLong">How long a ban lasts</label><select id="pl-long"></select></div>
+  <label class="check ctl"><input id="pl-all" type="checkbox"><span data-t="banAll">On every server of mine</span></label>
+  <div class="row"><button id="pl-kick" data-t="kick">Kick</button><button id="pl-ban" class="danger" data-t="ban">Ban</button></div>
+</dialog>
 <dialog id="ask" aria-labelledby="ask-text">
   <form method="dialog">
     <h2 id="ask-text"></h2>
-    <div id="ask-why" class="ctl"><label for="ask-reason" data-t="reason">Reason (optional), which the player sees</label>
-      <input id="ask-reason" maxlength="200"></div>
     <div class="row"><button value="" data-t="cancel">Cancel</button><button value="yes" id="ask-yes" class="go"></button></div>
   </form>
 </dialog>
