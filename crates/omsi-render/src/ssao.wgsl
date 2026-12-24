@@ -46,9 +46,9 @@ fn view_pos(px: vec2<i32>) -> vec3<f32> {
     let size = vec2<i32>(i32(p.params.z), i32(p.params.w));
     let c = clamp(px, vec2<i32>(0), size - vec2<i32>(1));
     let d = textureLoad(t_depth, c * ao_div(), 0);
+    let z = lin(d);
     let ndc = vec2<f32>((f32(c.x) + 0.5) / p.params.z * 2.0 - 1.0, 1.0 - (f32(c.y) + 0.5) / p.params.w * 2.0);
-    let h = p.inv_proj * vec4<f32>(ndc, d, 1.0);
-    return h.xyz / h.w;
+    return vec3<f32>((ndc.x + p.shift.x) * -z * p.inv_proj[0][0], (ndc.y + p.shift.y) * -z * p.inv_proj[1][1], z);
 }
 
 // view-space depth (negative, metres) of a raw depth value
@@ -262,27 +262,30 @@ const TENT = array<f32, 36>(
 fn fs_blur(in: VsOut) -> @location(0) vec4<f32> {
     let px = vec2<i32>(in.clip.xy);
     let size = vec2<i32>(i32(p.params.z), i32(p.params.w));
-    let d0 = textureLoad(t_depth, px * ao_div(), 0);
-    let z0 = lin(d0);
+    let center = textureLoad(t_ao, px, 0);
+    let dist0 = center.g;
+    if (dist0 >= 50000.0) {
+        return vec4<f32>(1.0, 60000.0, 0.0, 0.0);
+    }
     // Without bounced light (every pipeline but the Enhanced one, and the Enhanced with the
     // bounce off) the blur is the plain 4x4 one: as cheap and as it always was.
     if (p.wide.z <= 0.0) {
         var sum0 = 0.0;
         var wsum0 = 0.0;
+        let tol0 = 0.3 + 0.02 * dist0;
         // 4x4 window: every rotation of the 4x4 pattern exactly once, and the depth weight keeps the occlusion from bleeding across an edge (a
         // relative tolerance: far surfaces are allowed a larger step)
         for (var y = -2; y <= 1; y = y + 1) {
             for (var x = -2; x <= 1; x = x + 1) {
                 let c = clamp(px + vec2<i32>(x, y), vec2<i32>(0), size - vec2<i32>(1));
-                let z = lin(textureLoad(t_depth, c * ao_div(), 0));
-                let tol0 = 0.3 + 0.02 * abs(z0);
-                let w = select(0.0, 1.0, abs(z - z0) < tol0);
-                sum0 = sum0 + textureLoad(t_ao, c, 0).r * w;
+                let tap = textureLoad(t_ao, c, 0);
+                let w = select(0.0, 1.0, abs(tap.g - dist0) < tol0);
+                sum0 = sum0 + tap.r * w;
                 wsum0 = wsum0 + w;
             }
         }
         let blurred0 = select(1.0, sum0 / wsum0, wsum0 > 0.0);
-        return vec4<f32>(select(1.0, blurred0, (bitcast<u32>(blurred0) & 0x7f800000u) != 0x7f800000u), select(-z0, 60000.0, d0 <= 0.0), 0.0, 0.0);
+        return vec4<f32>(select(1.0, blurred0, (bitcast<u32>(blurred0) & 0x7f800000u) != 0x7f800000u), dist0, 0.0, 0.0);
     }
     var sum = 0.0;
     var gi_sum = vec3<f32>(0.0);
@@ -293,14 +296,13 @@ fn fs_blur(in: VsOut) -> @location(0) vec4<f32> {
     // pixel to pixel came near it); the bounced light, smooth by nature and noisier by its
     // few hits, takes a looser depth tolerance and a tent over the window, so one hit
     // leaves a soft spot, not a square.
-    let tol = 0.3 + 0.04 * abs(z0);
-    let gtol = 0.5 + 0.1 * abs(z0);
+    let tol = 0.3 + 0.04 * dist0;
+    let gtol = 0.5 + 0.1 * dist0;
     for (var y = -2; y <= 1; y = y + 1) {
         for (var x = -2; x <= 1; x = x + 1) {
             let c = clamp(px + vec2<i32>(x, y), vec2<i32>(0), size - vec2<i32>(1));
-            let z = lin(textureLoad(t_depth, c * ao_div(), 0));
-            let dz = abs(z - z0);
             let tap = textureLoad(t_ao, c, 0);
+            let dz = abs(tap.g - dist0);
             let w = 1.0 - smoothstep(0.5 * tol, tol, dz);
             sum = sum + tap.r * w;
             wsum = wsum + w;
@@ -312,5 +314,5 @@ fn fs_blur(in: VsOut) -> @location(0) vec4<f32> {
     let blurred = select(1.0, sum / wsum, wsum > 0.0);
     let gi = select(vec3<f32>(0.0), gi_sum / gsum, gsum > 0.0);
     let pk = bounce_pack(gi);
-    return vec4<f32>(select(1.0, blurred, (bitcast<u32>(blurred) & 0x7f800000u) != 0x7f800000u), select(-z0, 60000.0, d0 <= 0.0), pk.x, pk.y);
+    return vec4<f32>(select(1.0, blurred, (bitcast<u32>(blurred) & 0x7f800000u) != 0x7f800000u), dist0, pk.x, pk.y);
 }

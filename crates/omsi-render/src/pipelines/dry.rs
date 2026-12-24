@@ -24,6 +24,8 @@ pub(crate) struct DryShading {
     snow_sets: [Set; 2],
     /// Enhanced night without sun/moon shadows (`DAYLIGHT` off): [0] dry, [1] rain.
     night_sets: [Set; 2],
+    /// Enhanced night unlit (`DAYLIGHT` off, `LAMPS` off): [0] dry, [1] rain.
+    night_unlit_sets: [Set; 2],
 }
 
 /// The weather a set of pipelines leaves code out for.
@@ -136,6 +138,7 @@ impl DryShading {
             rain_sets: Default::default(),
             snow_sets: Default::default(),
             night_sets: Default::default(),
+            night_unlit_sets: Default::default(),
         })
     }
 
@@ -164,8 +167,19 @@ impl DryShading {
         device: &wgpu::Device,
         lit: &'s PassPipelines,
     ) -> &'s PassPipelines {
+        self.unlit_with(set, device, lit, false)
+    }
+
+    fn unlit_with<'s>(
+        &self,
+        set: &'s Set,
+        device: &wgpu::Device,
+        lit: &'s PassPipelines,
+        night: bool,
+    ) -> &'s PassPipelines {
         set.get(|| {
-            let (scene, device, lit) = (self.scene.clone(), device.clone(), lit.clone());
+            let (mut scene, device, lit) = (self.scene.clone(), device.clone(), lit.clone());
+            scene.night = night;
             let msaa = self.msaa;
             move || make_unlit(scene, &device, &lit, msaa)
         })
@@ -220,12 +234,8 @@ impl DryShading {
                 }
             }
         })?;
-        let unlit_set = if rainy {
-            &self.rain_sets[rain_set(Look::Unlit, false)]
-        } else {
-            &self.sets[Look::Unlit as usize]
-        };
-        Some(self.unlit(unlit_set, device, lit))
+        let unlit_set = &self.night_unlit_sets[usize::from(rainy)];
+        Some(self.unlit_with(unlit_set, device, lit, true))
     }
 
     /// The set for a `snowy_frame` standing in for `full`, once it is made.

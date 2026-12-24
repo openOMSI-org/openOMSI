@@ -127,7 +127,9 @@ pub(super) fn prepass_items(
                         kept.extend_from_slice(&items);
                         any_cut = true;
                     }
-                    if pre_kind == 0 {
+                    if pre_kind == 0
+                        && (!deferred || phase as u8 >= RenderPhase::BeforeNormal as u8)
+                    {
                         cut_items.push(item);
                     }
                 } else if any_cut {

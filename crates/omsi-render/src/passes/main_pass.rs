@@ -56,7 +56,6 @@ impl Renderer {
             && !f.xr_view
             && !f.eye_color
             && plan.msaa_prepass(self, f)
-            && !plan.presurface_prefill(self, f)
             && !self.shares_prepass_depth(f, plan);
         if want_mask {
             self.ensure_pane_depth(width, height);
@@ -159,30 +158,37 @@ impl Renderer {
             .then_some(())
             .and(self.prefill_pipelines(f.eye_color))
             .map(|pipes| (plan.prefill_batches(), pipes));
-        let masked = prefill.filter(|_| want_mask).and_then(|_| {
-            let (panes, cut) = plan.masked.as_ref()?;
-            let mask = self.pane_mask.as_ref()?;
-            let (_, view, bg) = self.pane_depth.as_ref()?;
-            let pass_encoder = lead.as_mut().unwrap_or(&mut *encoder);
-            let mut pass = pass_encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("pane depth"),
-                color_attachments: &[],
-                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view,
-                    depth_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(0.0),
-                        store: wgpu::StoreOp::Store,
+        let masked = (prefill.is_some() || (presurface_prefill && targets.is_some()))
+            .then_some(())
+            .filter(|_| want_mask)
+            .and_then(|_| {
+                let (panes, cut) = plan.masked.as_ref()?;
+                let mask = self.pane_mask.as_ref()?;
+                let (_, view, bg) = self.pane_depth.as_ref()?;
+                let pass_encoder = lead.as_mut().unwrap_or(&mut *encoder);
+                let mut pass = pass_encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("pane depth"),
+                    color_attachments: &[],
+                    depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                        view,
+                        depth_ops: Some(wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(0.0),
+                            store: wgpu::StoreOp::Store,
+                        }),
+                        stencil_ops: None,
                     }),
-                    stencil_ops: None,
-                }),
-                timestamp_writes: pass_timer(timers.set.as_ref(), &mut timers.timed, "pane depth"),
-                occlusion_query_set: None,
-                multiview_mask: None,
+                    timestamp_writes: pass_timer(
+                        timers.set.as_ref(),
+                        &mut timers.timed,
+                        "pane depth",
+                    ),
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                });
+                pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
+                encode_batches(&mut pass, scene, panes, |pipe| &mask.panes[pipe as usize]);
+                Some((&cut[..], &mask.prefill, bg))
             });
-            pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
-            encode_batches(&mut pass, scene, panes, |pipe| &mask.panes[pipe as usize]);
-            Some((&cut[..], &mask.prefill, bg))
-        });
         let mut main_parts: Vec<wgpu::CommandEncoder> = Vec::new();
         {
             // The enhanced sky dome was meant to cover everything, so this used to clear to
@@ -539,6 +545,7 @@ impl Renderer {
                     &plan.msaa_safe_batches,
                     self.prepass_msaa_pipelines.as_ref().unwrap(),
                 );
+                encode_masked(&mut pass, scene, masked);
                 section_stamp(&mut pass, prefill_timer, true);
             }
             if let Some((batches, pipes)) = prefill {
@@ -724,6 +731,7 @@ impl Renderer {
             let pipes = self.prefill_pipelines(f.eye_color).unwrap();
             section_stamp(&mut pass, prefill_timer, false);
             self.encode_prefill(&mut pass, scene, f, &plan.msaa_safe_batches, pipes);
+            encode_masked(&mut pass, scene, masked);
             section_stamp(&mut pass, prefill_timer, true);
         } else if let Some((batches, pipes)) = prefill {
             section_stamp(&mut pass, prefill_timer, false);
