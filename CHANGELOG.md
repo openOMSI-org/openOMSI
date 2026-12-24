@@ -376,6 +376,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   seen from the side thin out little by little instead of being cut at one angle.
 - **Detailed trees no longer have a black underside**: under a high sun the lower half of a crown
   was black, cut off along a hard line.
+- **A server without a tunnel can appear in the public server list**: the list service could not
+  read the status page of a server listed by its IP address and reported that it answered 403.
+  It now reads it directly. Nothing to update on the server.
 - **Snow on the bus's glass is seen from both sides again**: panes modelled as two faces showed it
   from outside only or from the cab only
   ([#5020](https://github.com/openOMSI-org/openOMSI/issues/5020)).
