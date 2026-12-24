@@ -842,3 +842,63 @@ fn the_floor_is_felt_by_the_way_somebody_faces() {
     // facing the bus's right side, its front is on their left
     near(bus.sway_facing(90.0), 2.0, 0.0);
 }
+
+/// #5114: the terminus of the bus lies within 60 m of the stop somebody got in at (another
+/// platform, the other side of the square). They stay in until the bus has driven on.
+#[test]
+fn nobody_gets_out_again_where_they_got_in() {
+    let (mut h, mut bus) = setup("just-boarded", None);
+    let world = crate::world_data::WorldData::default();
+    let mut end = h.build_pax_stop(
+        &world,
+        None,
+        43,
+        DVec3::new(30.0, 30.0, 0.0),
+        0.0,
+        "Elsewhere",
+    );
+    end.side = 0;
+    h.stops.insert(43, end);
+    bus.served = None;
+    bus.next_stop = None;
+    let bus_ix: HashMap<BusId, usize> = [(bus.id, 0)].into_iter().collect();
+    let boarded = |h: &mut PeopleSim, at: Option<f64>| {
+        let pax = h.pax_mut(0).unwrap();
+        pax.task = Task::SittingInBus;
+        pax.inside = Some(BusId::Ai(3));
+        pax.dest = Some("Far away".into());
+        pax.boarded_km = at;
+    };
+    let step = |h: &mut PeopleSim, bus: &BusNow| {
+        let at_stops = h.register_buses(std::slice::from_ref(bus), 0.1);
+        assert!(at_stops[&bus.id].all_exit || bus.terminus.is_none());
+        h.pax_task(
+            0,
+            0.1,
+            &world,
+            std::slice::from_ref(bus),
+            &bus_ix,
+            &at_stops,
+            None,
+            &mut false,
+            &mut Vec::new(),
+        );
+        h.pax(0).unwrap().task
+    };
+    h.odometer.insert(bus.id, 12.0);
+    boarded(&mut h, Some(12.0));
+    assert_eq!(step(&mut h, &bus), Task::SittingInBus);
+    h.odometer.insert(bus.id, 12.2);
+    assert_eq!(
+        step(&mut h, &bus),
+        Task::InBusToExit,
+        "driven on: as before"
+    );
+    // somebody aboard from before gets off there
+    boarded(&mut h, None);
+    assert_eq!(step(&mut h, &bus), Task::InBusToExit);
+    // and a bus taken out of service at the stop empties at once
+    boarded(&mut h, Some(12.2));
+    bus.terminus = None;
+    assert_eq!(step(&mut h, &bus), Task::InBusToExit);
+}

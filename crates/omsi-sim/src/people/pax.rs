@@ -140,6 +140,8 @@ pub struct Pax {
     pub alt_m: f32,
     pub ride_km: f32,
     pub km_start: f64,
+    /// What the bus had driven (km) when they got in here; none for riders put aboard.
+    pub boarded_km: Option<f64>,
     /// Drawn once per passenger: where between departure and the approach they ask
     /// to get off. The stop and its request distance are settled when that leg begins.
     pub stop_request_random: f64,
@@ -285,6 +287,7 @@ impl Pax {
             alt_m: 0.0,
             ride_km: 0.0,
             km_start: 0.0,
+            boarded_km: None,
             stop_request_random,
             stop_request_at: None,
             restored: false,
@@ -340,6 +343,12 @@ impl Pax {
             ramp_pressed: f64::NEG_INFINITY,
             access_hold: false,
         }
+    }
+
+    /// Still where they got in, the bus standing or only just moving off: nobody gets out
+    /// again there.
+    pub(super) fn just_boarded(&self, km: f64) -> bool {
+        self.boarded_km.is_some_and(|at| km - at < 0.03)
     }
 
     pub fn wants_stop_at(&mut self, stop: &RequestStop, bus_pos: DVec3, departing: bool) -> bool {

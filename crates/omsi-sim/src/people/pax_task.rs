@@ -155,6 +155,7 @@ impl PeopleSim {
                 let p = self.pax_mut(i).unwrap();
                 p.pax_state = 1.0;
                 p.km_start = km;
+                p.boarded_km = Some(km);
                 p.door = None;
                 if wheelchair {
                     p.access_phase = AccessPhase::CrossingBoard;
@@ -693,6 +694,12 @@ impl PeopleSim {
                 }
                 let reg = at_stops.get(&b).cloned().unwrap_or_default();
                 let km = self.odometer.get(&b).copied().unwrap_or(0.0);
+                // (the terminus, or the stop they are going to, within 60 m of the one they
+                // got in at: they walked in and straight out again, #5114. A bus taken out of
+                // service there still empties)
+                if p.just_boarded(km) && bn.is_some_and(|bn| bn.terminus.is_some()) {
+                    return;
+                }
                 if let Some(bn) = bn {
                     if let Some(stop) = bn.next_stop.as_ref().or(reg.request_next.as_ref()) {
                         let force_exit = reg.all_exit
