@@ -3493,6 +3493,8 @@
 "Nothing has been installed since the launcher started.": "런처를 시작한 뒤 설치한 것이 없습니다."
 "Bus drivers differ in how long they queue for a stop": "버스 기사마다 정류장 대기 줄에서 기다리는 시간이 다름"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "기사마다 붐비는 정류장 대기 줄에서 참을 수 있는 만큼 기다린 뒤 버스가 서 있는 곳에서 문을 엽니다. 늦은 버스는 덜 기다립니다"
+"AI cars overtake a slow bus": "AI 자동차가 느린 버스를 추월"
+"On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "방향마다 한 차로인 도로에서 느린 버스 뒤의 자동차는 반대편이 충분히 오래 비어 있을 때 추월합니다. 끔: 버스가 설 때까지 기다립니다"
 "AI drives through cars parked in its lane": "AI가 자기 차로에 주차된 차를 통과해 지나감"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "OMSI 2와 같음: 도로 한가운데 차가 서 있어 돌아갈 길이 없는 맵용입니다. 끄면 AI가 그런 차 뒤에 멈췄다가 돌아서 지나갑니다"
 "Delete this map?": "이 맵을 삭제할까요?"

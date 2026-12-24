@@ -507,6 +507,8 @@ const gameplay = {
         { type: 'toggle', key: 'ai_never_wait_early', label: 'Timetable buses ahead of time never wait on their way' },
         // (#4680: off, a bus further back waits for the stop unless it is taken for long)
         { type: 'toggle', key: 'ai_queue_styles', label: 'Bus drivers differ in how long they queue for a stop', help: 'Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less' },
+        // (#1575: one that stands is passed either way)
+        { type: 'toggle', key: 'ai_overtake_buses', label: 'AI cars overtake a slow bus', help: 'On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops' },
         // (off: the AI stops behind a car left standing in its lane and goes round it when it can)
         { type: 'toggle', key: 'ai_drive_through_parked', label: 'AI drives through cars parked in its lane', help: 'As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it' },
         // (#2372: a honk from behind moves them on)

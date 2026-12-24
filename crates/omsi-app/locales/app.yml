@@ -9896,6 +9896,10 @@ _version: 2
   en: "Bus drivers differ in how long they queue for a stop"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less":
   en: "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less"
+"AI cars overtake a slow bus":
+  en: "AI cars overtake a slow bus"
+"On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops":
+  en: "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops"
 "AI drives through cars parked in its lane":
   en: "AI drives through cars parked in its lane"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it":
