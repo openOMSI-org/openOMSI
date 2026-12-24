@@ -223,6 +223,7 @@ impl PeopleSim {
             stand_chance: 0.05,
             short_rides_stand: false,
             give_ticket: false,
+            stand_near_stop: false,
             ticket_key: "T".into(),
             eye: None,
             center: DVec3::ZERO,

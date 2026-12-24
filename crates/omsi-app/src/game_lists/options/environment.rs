@@ -184,6 +184,7 @@ pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
         "touch_steer_calm" => s.touch_steer_calm,
         "touch_on_foot_hud" => s.touch_on_foot_hud,
         "rear_door_boarding" => s.rear_door_boarding,
+        "pax_stand_near_stop" => s.pax_stand_near_stop,
         "touch_classic_wheel" => s.touch_hud.classic_wheel,
         "touch_classic_pedals" => s.touch_hud.classic_pedals,
         "metar_sun_sync" => s.metar_sun_sync,
@@ -240,6 +241,11 @@ pub(super) fn toggle_set_more(
         "touch_on_foot_hud" => {
             app.settings.touch_on_foot_hud = on;
             Some(("touch_on_foot_hud", bit))
+        }
+        "pax_stand_near_stop" => {
+            app.settings.pax_stand_near_stop = on;
+            (app.session.humans.iter_mut()).for_each(|h| h.stand_near_stop = on);
+            Some(("pax_stand_near_stop", bit))
         }
         "rear_door_boarding" => {
             app.settings.rear_door_boarding = on;

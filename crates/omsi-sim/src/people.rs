@@ -117,6 +117,7 @@ pub mod pose_facts;
 #[rustfmt::skip]
 pub mod money;
 pub mod aisle_room;
+mod near_stop;
 pub mod make_room;
 #[rustfmt::skip]
 pub mod world;

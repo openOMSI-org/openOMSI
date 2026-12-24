@@ -522,6 +522,8 @@ pub struct PeopleSim {
     /// (`standing_chance` in the settings).
     pub stand_chance: f32,
     pub short_rides_stand: bool,
+    /// `pax_stand_near_stop` (#5120): riders ring and get up only near their stop.
+    pub stand_near_stop: bool,
     /// Nobody walks to a bus that is still rolling in, nor to its shut doors: they wait at
     /// the stop until it stands still with a door open (#2757). Off as OMSI had it.
     pub board_when_stopped: bool,

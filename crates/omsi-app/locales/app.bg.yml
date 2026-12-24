@@ -2057,3 +2057,5 @@
 "Bus max speed limit": "Максимална скорост на автобуса"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Максималната скорост, която автобусът може да достигне в прогнозите на разписанието в реално време (зависи от модела на автобуса и държавата); по подразбиране 80 km/h"
 "How loud the passengers speak": "Колко силно говорят пътниците"
+"Passengers get up near their stop": "Пътниците стават близо до своята спирка"
+"On a long leg nobody rings and stands up more than 500 m before their stop. Off, they can do so anywhere along the way": "При дълъг участък никой не звъни и не става на повече от 500 м преди спирката си. Когато е изключено, това може да стане навсякъде по пътя"

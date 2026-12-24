@@ -32,6 +32,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the kilometres of the week and the experience. On iOS 26 you can challenge your friends to the
   most stops on time. *Profile → Game Center* shows them all; the runs you have already driven on
   the device count.
+- **Passengers get up near their stop**, as an option: on a long leg nobody rings and stands up
+  more than 500 m before their stop. Off, as before (#5120).
 - **More frames on small computers, phones and Macs**: clear bus windows, sun shadows, ambient
   occlusion, flat ground and its grain take less work, for the same picture. A MacBook Air M3 draws
   34 % more frames in Vanilla+ and 13 % more in Enhanced, a Redmi Note 15 31 % more, a slow
