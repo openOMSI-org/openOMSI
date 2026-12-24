@@ -1108,7 +1108,6 @@
 "Steer and control the pedals using the mouse": "Рулить и управлять педалями при помощи мыши"
 "Adjust how much the steering wheel turns based on mouse movement": "Настройте, насколько сильно поворачивается руль в зависимости от движения мыши"
 "Keyboard steering at OMSI's steady pace": "Управление рулём с клавиатуры в постоянном темпе OMSI"
-"The wheel stays where the keys left it": "Руль остаётся там, где его оставили клавиши"
 "The steering keys act slower at speed": "Клавиши руля действуют медленнее на скорости"
 "Enable force feedback for the steering wheel and vibration for controllers": "Включить силовую отдачу для руля и вибрацию для контроллеров"
 "For wheels without a saved direction": "Для рулей без сохранённого направления"
@@ -4986,3 +4985,4 @@
 "Close openOMSI completely and start it again: it looks there only when it starts.": "Полностью закройте openOMSI и запустите снова: туда он смотрит только при запуске."
 "The Files app cannot be opened on this phone. Choose another way.": "На этом телефоне не удаётся открыть приложение «Файлы». Выберите другой способ."
 "Ways to copy OMSI 2 onto this device": "Способы скопировать OMSI 2 на это устройство"
+"The wheel stays where the keys or a gamepad stick left it": "Руль остаётся там, где его оставили клавиши или стик геймпада"

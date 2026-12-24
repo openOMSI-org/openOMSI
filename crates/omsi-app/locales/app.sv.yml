@@ -1101,7 +1101,6 @@
 "Steer and control the pedals using the mouse": "Styr och kontrollera pedalerna med musen"
 "Adjust how much the steering wheel turns based on mouse movement": "Justera hur mycket ratten vrids utifrån musrörelsen"
 "Keyboard steering at OMSI's steady pace": "Tangentbordsstyrning i OMSI:s jämna takt"
-"The wheel stays where the keys left it": "Ratten stannar där tangenterna lämnade den"
 "The steering keys act slower at speed": "Styrtangenterna verkar långsammare vid hög fart"
 "Enable force feedback for the steering wheel and vibration for controllers": "Aktivera force feedback för ratten och vibrationer för handkontroller"
 "For wheels without a saved direction": "För rattar utan sparad riktning"
@@ -4404,3 +4403,4 @@
 "Close openOMSI completely and start it again: it looks there only when it starts.": "Stäng openOMSI helt och starta det igen: det tittar där bara vid start."
 "The Files app cannot be opened on this phone. Choose another way.": "Appen Filer kan inte öppnas på den här telefonen. Välj ett annat sätt."
 "Ways to copy OMSI 2 onto this device": "Sätt att kopiera OMSI 2 till den här enheten"
+"The wheel stays where the keys or a gamepad stick left it": "Ratten står kvar där tangenterna eller gamepadens spak lämnade den"

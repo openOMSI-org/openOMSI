@@ -1108,7 +1108,6 @@
 "Steer and control the pedals using the mouse": "使用滑鼠轉向和控制踏板"
 "Adjust how much the steering wheel turns based on mouse movement": "根據滑鼠移動調整方向盤轉動的程度"
 "Keyboard steering at OMSI's steady pace": "鍵盤操控以 OMSI 的穩定速度進行"
-"The wheel stays where the keys left it": "方向盤停留在按鍵松開時的位置"
 "The steering keys act slower at speed": "車速較高時，按鍵轉向速度會減慢"
 "Enable force feedback for the steering wheel and vibration for controllers": "啟用方向盤的力回饋和控制器的振動"
 "For wheels without a saved direction": "對於沒有保存方向的方向盤"
@@ -4956,3 +4955,4 @@
 "Close openOMSI completely and start it again: it looks there only when it starts.": "完全關閉 openOMSI 後重新啟動：它只在啟動時檢查該位置。"
 "The Files app cannot be opened on this phone. Choose another way.": "無法在這支手機上開啟「檔案」應用程式。請選擇其他方式。"
 "Ways to copy OMSI 2 onto this device": "將 OMSI 2 複製到此裝置的方式"
+"The wheel stays where the keys or a gamepad stick left it": "方向盤會停留在鍵盤按鍵或手把搖桿最後放開的位置"

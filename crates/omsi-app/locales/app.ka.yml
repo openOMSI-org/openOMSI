@@ -1108,7 +1108,6 @@
 "Steer and control the pedals using the mouse": "საჭისა და პედლების მართვა მაუსით"
 "Adjust how much the steering wheel turns based on mouse movement": "არეგულირებს, რამდენად ბრუნავს საჭე მაუსის მოძრაობისას"
 "Keyboard steering at OMSI's steady pace": "კლავიატურით მართვა OMSI-ს მუდმივი ტემპით"
-"The wheel stays where the keys left it": "საჭე რჩება იქ, სადაც კლავიშებმა დატოვეს"
 "The steering keys act slower at speed": "მართვის კლავიშები სიჩქარეზე უფრო ნელა მოქმედებს"
 "Enable force feedback for the steering wheel and vibration for controllers": "საჭის უკუკავშირისა და კონტროლერების ვიბრაციის ჩართვა"
 "For wheels without a saved direction": "საჭეებისთვის შენახული მიმართულების გარეშე"
@@ -4956,3 +4955,4 @@
 "Close openOMSI completely and start it again: it looks there only when it starts.": "სრულად დახურეთ openOMSI და თავიდან გაუშვით: იქ მხოლოდ გაშვებისას იხედება."
 "The Files app cannot be opened on this phone. Choose another way.": "აპი „ფაილები“ ამ ტელეფონზე ვერ იხსნება. აირჩიეთ სხვა გზა."
 "Ways to copy OMSI 2 onto this device": "OMSI 2-ის ამ მოწყობილობაზე კოპირების გზები"
+"The wheel stays where the keys or a gamepad stick left it": "საჭე რჩება იქ, სადაც კლავიშებმა ან გეიმპადის სტიკმა დატოვა"

@@ -1109,7 +1109,6 @@
 "Steer and control the pedals using the mouse": "Gira i controla els pedals amb el ratolí"
 "Adjust how much the steering wheel turns based on mouse movement": "Ajusta quant gira el volant segons el moviment del ratolí"
 "Keyboard steering at OMSI's steady pace": "Direcció amb teclat al ritme constant d'OMSI"
-"The wheel stays where the keys left it": "El volant es queda on l'han deixat les tecles"
 "The steering keys act slower at speed": "Les tecles de direcció actuen més lentament a velocitat alta"
 "Enable force feedback for the steering wheel and vibration for controllers": "Activa el retorn de força del volant i la vibració dels comandaments"
 "For wheels without a saved direction": "Per a volants sense sentit desat"
@@ -4651,3 +4650,4 @@
 "Close openOMSI completely and start it again: it looks there only when it starts.": "Tanqueu openOMSI del tot i torneu-lo a obrir: només hi mira en iniciar-se."
 "The Files app cannot be opened on this phone. Choose another way.": "No es pot obrir l'app Fitxers en aquest telèfon. Trieu una altra manera."
 "Ways to copy OMSI 2 onto this device": "Maneres de copiar OMSI 2 en aquest dispositiu"
+"The wheel stays where the keys or a gamepad stick left it": "El volant es queda on l'han deixat les tecles o la palanca del comandament"

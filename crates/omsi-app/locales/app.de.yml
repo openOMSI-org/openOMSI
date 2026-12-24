@@ -1109,7 +1109,6 @@
 "Steer and control the pedals using the mouse": "Lenken und Pedale mit der Maus bedienen"
 "Adjust how much the steering wheel turns based on mouse movement": "Stellt ein, wie stark sich das Lenkrad mit der Mausbewegung dreht"
 "Keyboard steering at OMSI's steady pace": "Lenken per Tastatur im gleichmäßigen OMSI-Tempo"
-"The wheel stays where the keys left it": "Das Lenkrad bleibt, wo die Tasten es gelassen haben"
 "The steering keys act slower at speed": "Die Lenktasten wirken bei hohem Tempo langsamer"
 "Enable force feedback for the steering wheel and vibration for controllers": "Force Feedback für das Lenkrad und Vibration für Controller einschalten"
 "For wheels without a saved direction": "Für Lenkräder ohne gespeicherte Richtung"
@@ -4964,3 +4963,4 @@
 "Close openOMSI completely and start it again: it looks there only when it starts.": "Schließe openOMSI vollständig und starte es neu: Es sieht dort nur beim Start nach."
 "The Files app cannot be opened on this phone. Choose another way.": "Die App Dateien lässt sich auf diesem Handy nicht öffnen. Wähle einen anderen Weg."
 "Ways to copy OMSI 2 onto this device": "Wege, OMSI 2 auf dieses Gerät zu kopieren"
+"The wheel stays where the keys or a gamepad stick left it": "Das Lenkrad bleibt dort stehen, wo Tasten oder der Gamepad-Stick es gelassen haben"

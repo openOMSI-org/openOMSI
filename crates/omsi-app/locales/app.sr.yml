@@ -1109,7 +1109,6 @@
 "Steer and control the pedals using the mouse": "Upravljajte i kontrolišite pedale pomoću miša"
 "Adjust how much the steering wheel turns based on mouse movement": "Podesite koliko se volan okreće na osnovu kretanja miša"
 "Keyboard steering at OMSI's steady pace": "Upravljanje tastaturom OMSI-jevim stabilnim tempom"
-"The wheel stays where the keys left it": "Točak ostaje tamo gde su ga ostavili ključevi"
 "The steering keys act slower at speed": "Tasteri upravljača deluju sporije pri brzini"
 "Enable force feedback for the steering wheel and vibration for controllers": "Uključite povratnu silu za volan i vibraciju za kontrolere"
 "For wheels without a saved direction": "Za točkove bez sačuvanog smera"
@@ -4956,3 +4955,4 @@
 "Close openOMSI completely and start it again: it looks there only when it starts.": "Potpuno zatvorite openOMSI i pokrenite ga ponovo: tamo gleda samo pri pokretanju."
 "The Files app cannot be opened on this phone. Choose another way.": "Aplikacija Datoteke ne može da se otvori na ovom telefonu. Izaberite drugi način."
 "Ways to copy OMSI 2 onto this device": "Načini za kopiranje OMSI 2 na ovaj uređaj"
+"The wheel stays where the keys or a gamepad stick left it": "Upravljač ostaje tamo gde su ga ostavili tasteri ili palica gejmpeda"

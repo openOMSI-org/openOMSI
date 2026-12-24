@@ -1101,7 +1101,6 @@
 "Steer and control the pedals using the mouse": "Sturen en pedalen bedienen met de muis"
 "Adjust how much the steering wheel turns based on mouse movement": "Stel in hoeveel het stuur draait bij een muisbeweging"
 "Keyboard steering at OMSI's steady pace": "Sturen met toetsenbord op de vaste snelheid van OMSI"
-"The wheel stays where the keys left it": "Het stuur blijft staan waar de toetsen het achterlaten"
 "The steering keys act slower at speed": "Stuurtoetsen reageren trager bij hogere snelheid"
 "Enable force feedback for the steering wheel and vibration for controllers": "Schakel forcefeedback voor het stuur en trillingen voor controllers in"
 "For wheels without a saved direction": "Voor sturen zonder opgeslagen richting"
@@ -4180,3 +4179,4 @@
 "Close openOMSI completely and start it again: it looks there only when it starts.": "Sluit openOMSI helemaal af en start het opnieuw: het kijkt daar alleen bij het starten."
 "The Files app cannot be opened on this phone. Choose another way.": "De app Bestanden kan op deze telefoon niet worden geopend. Kies een andere manier."
 "Ways to copy OMSI 2 onto this device": "Manieren om OMSI 2 naar dit apparaat te kopiëren"
+"The wheel stays where the keys or a gamepad stick left it": "Het stuur blijft staan waar de toetsen of de stick van een gamepad het hebben achtergelaten"
