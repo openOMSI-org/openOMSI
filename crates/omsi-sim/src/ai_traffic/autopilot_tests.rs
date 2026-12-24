@@ -356,3 +356,37 @@ fn braking_distances() {
     assert!((slow_to(0.0, 50.0, 1.0) - 10.0).abs() < 1e-4);
     assert!((slow_to(6.0, 32.0, 1.0) - 10.0).abs() < 1e-4);
 }
+
+/// In reverse gear its throttle would only make the bus faster; uphill it may roll back a
+/// little as it pulls away.
+#[test]
+fn it_hands_back_a_bus_that_rolls_backwards() {
+    let f = Fixture::new();
+    let t = traffic(&f, way_round_a_bend());
+    let mut b = bus_at(100.0);
+    let mut a = Autopilot::new(vec![0, 1, 2]);
+    b.speed = -0.4;
+    assert!(a.step(&t, &b, None, DT).is_ok());
+    b.speed = -1.5;
+    assert_eq!(a.step(&t, &b, None, DT), Err(Over::Backwards));
+}
+
+/// Online, on a computer that only shows the host's traffic, the other players' buses are in
+/// its way as well; the bus's own rear section is not.
+#[test]
+fn it_stops_behind_another_players_bus_on_a_client() {
+    let f = Fixture::new();
+    let mut t = traffic(&f, way_round_a_bend());
+    t.mirror = true;
+    let mut b = bus_at(20.0);
+    let mut a = Autopilot::new(vec![0, 1, 2]);
+    for _ in 0..(60.0 / DT) as usize {
+        let part = |y: f64| (DVec3::new(0.0, y, 0.0), 0.0, 6.0, 1.25, 0.0);
+        t.others = vec![(7, part(206.0)), (0xFFFF_0001, part(b.position.y - 11.0))];
+        t.tick(DT, None);
+        let d = a.step(&t, &b, None, DT).expect("it is on its way");
+        drive(&mut b, &d);
+        assert!(b.position.y + (b.front as f64) < 200.0, "it drives into it");
+    }
+    assert!(b.position.y > 170.0, "it only got to {:?}", b.position);
+}

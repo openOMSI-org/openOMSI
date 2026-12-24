@@ -12,8 +12,10 @@ pub(crate) struct AutoDrive {
     pilot: Autopilot,
     /// The trip its way is of and the state of the lanes it was made from.
     route_of: (usize, u64),
-    /// Where the wheel or stick on the desk was when it was switched on.
+    /// Where the wheel or stick on the desk was when it was switched on (`desk_wheel`).
     wheel_at: Option<f32>,
+    /// The stop it was due at in the step before.
+    due: Option<Due>,
     /// The indicator it has set.
     indicator: u8,
     steering: f32,
@@ -28,12 +30,14 @@ impl App {
         } else if self.session.duty.is_none() || self.player.is_none() {
             "The autopilot needs a timetable trip"
         } else {
+            let (mouse, stick) = (self.input.mouse_drive, self.input.last_ctl_steer);
             if let Some(p) = self.player.as_mut() {
                 p.cruise = None;
                 self.input.autopilot = Some(AutoDrive {
                     pilot: Autopilot::new(Vec::new()),
                     route_of: (usize::MAX, 0),
-                    wheel_at: p.analog.steering,
+                    wheel_at: desk_wheel(&p.analog, mouse, stick),
+                    due: None,
                     indicator: 0,
                     steering: 0.0,
                 });
@@ -68,6 +72,7 @@ impl App {
 
     fn autopilot_drive(&mut self, dt: f32) -> Result<(), &'static str> {
         const OFF: &str = "Autopilot off";
+        const ARRIVED: &str = "The autopilot has reached the last stop";
         const NO_WAY: &str = "The autopilot cannot find the way of this trip";
         let doors_open = crate::plugin_io::bus::doors_open(self).unwrap_or(false);
         let (Some(a), Some(p)) = (self.input.autopilot.as_mut(), self.player.as_mut()) else {
@@ -84,7 +89,8 @@ impl App {
             (false, None)
         };
         let p = &*p;
-        if self.session.on_foot.is_some() || driver_acts(p, a.wheel_at) {
+        let wheel = desk_wheel(&p.analog, self.input.mouse_drive, self.input.last_ctl_steer);
+        if self.session.on_foot.is_some() || driver_acts(p, wheel, a.wheel_at) {
             return Err(OFF);
         }
         let (Some(d), Some(sch), Some(t), Some(w)) = (
@@ -95,34 +101,41 @@ impl App {
         ) else {
             return Err("The autopilot needs a timetable trip");
         };
+        let bus = bus_now(p, doors_open, doors);
+        let people = self.session.humans.as_ref();
+        let busy = people.is_some_and(|h| at_the_doors(&h.sim));
+        // (the duty is on the next trip as soon as the doors open at the last stop: this one
+        // ends there all the same, once everybody is off)
+        let ending = a
+            .due
+            .filter(|s| s.last && s.call.0 != d.trip_index)
+            .map(|s| Due { busy, ..s });
+        if ending.is_some() && !a.pilot.at_a_stop() {
+            return Err(ARRIVED);
+        }
         let route_of = (d.trip_index, t.lanes_generation);
-        if a.route_of != route_of {
+        if ending.is_none() && a.route_of != route_of {
             a.pilot.set_route(sch.trip_way(w, t, &d.trip().name));
             a.route_of = route_of;
         }
-        let Some(bus) = bus_now(p, t.player.as_ref(), doors_open, doors) else {
-            return Ok(());
-        };
         let stops = &d.trip().stops;
-        let due = stops.get(d.next_stop).filter(|s| s.calls()).and_then(|s| {
+        let next = stops.get(d.next_stop).filter(|s| s.calls()).and_then(|s| {
             Some(Due {
                 call: (d.trip_index, d.next_stop),
                 position: s.position?,
                 side: w.data.peek().stop_side(s.object_id) as u8,
                 last: d.next_stop + 1 == stops.len(),
                 leaves_in: s.dep - self.clock.time,
-                busy: self
-                    .session
-                    .humans
-                    .as_ref()
-                    .is_some_and(|h| at_the_doors(&h.sim)),
+                busy,
             })
         });
+        let due = ending.or(next);
+        a.due = due;
         let drive = match a.pilot.step(&t.sim, &bus, due.as_ref(), dt) {
             Ok(drive) => drive,
-            Err(Over::Arrived) => return Err("The autopilot has reached the last stop"),
+            Err(Over::Arrived) => return Err(ARRIVED),
             Err(Over::Lost) => return Err(NO_WAY),
-            Err(Over::Doors) => return Err(OFF),
+            Err(Over::Doors | Over::Backwards) => return Err(OFF),
         };
         a.steering = drive.steering;
         let was = std::mem::replace(&mut a.indicator, drive.indicator);
@@ -142,13 +155,17 @@ impl App {
     }
 }
 
+/// Where the wheel or the stick on the desk is. A gamepad's stick as it reads (`stick`): its
+/// steering starts from where the bus's wheel is, and that is the autopilot's doing.
+fn desk_wheel(a: &crate::controllers::Analog, mouse: bool, stick: Option<f32>) -> Option<f32> {
+    if a.stick && !mouse { stick } else { a.steering }
+}
+
 /// The driver's hands or feet are on the controls.
-fn driver_acts(p: &Player, wheel_at: Option<f32>) -> bool {
+fn driver_acts(p: &Player, wheel: Option<f32>, wheel_at: Option<f32>) -> bool {
     let (k, a) = (&p.axes, &p.analog);
     let pedal = |x: Option<f32>| x.is_some_and(|x| x > 0.1);
-    let turned = a
-        .steering
-        .is_some_and(|s| (s - wheel_at.unwrap_or(0.0)).abs() > 0.08);
+    let turned = wheel.is_some_and(|s| (s - wheel_at.unwrap_or(0.0)).abs() > 0.08);
     k.throttle_key
         || k.brake_key
         || k.left_key
@@ -184,20 +201,15 @@ fn set_indicator(p: &mut Player, was: u8, want: u8) {
     }
 }
 
-/// The bus as the autopilot sees it, its size from the box the traffic has of it.
-fn bus_now(
-    p: &Player,
-    seen: Option<&omsi_sim::ai_traffic::model::PlayerBox>,
-    doors_open: bool,
-    (key_doors_open, released): (bool, Option<bool>),
-) -> Option<Bus> {
-    let &(centre, heading, half_len, half_width, _) = seen?;
+/// The bus as the autopilot sees it, its size from the box the traffic is given of it.
+fn bus_now(p: &Player, doors_open: bool, (key_doors_open, released): (bool, Option<bool>)) -> Bus {
+    let (centre, heading, half_len, half_width, _) = player_outline(p);
     let v = &p.vehicle;
     let h = heading.to_radians();
     let ahead = (centre - v.position).dot(DVec3::new(h.sin(), h.cos(), 0.0)) as f32;
     let def = &v.ty.def;
     let axle = def.axles.iter().map(|a| a.long).fold(f32::MIN, f32::max);
-    Some(Bus {
+    Bus {
         position: v.position,
         heading: v.heading,
         speed: v.physics.velocity_kmh() / 3.6,
@@ -210,7 +222,7 @@ fn bus_now(
         doors_open,
         key_doors_open,
         released,
-    })
+    }
 }
 
 /// Somebody is on the way into the player's bus or out of it.
@@ -223,4 +235,26 @@ fn at_the_doors(people: &omsi_sim::people::PeopleSim) -> bool {
         },
         _ => false,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::desk_wheel;
+    use crate::controllers::Analog;
+
+    /// With a gamepad plugged in the bus's own steering, which the autopilot turns, is not
+    /// taken for the driver's hand; a wheel and the mouse are read as they steer.
+    #[test]
+    fn a_resting_stick_is_no_hand_on_the_wheel() {
+        let mut a = Analog {
+            steering: Some(0.4),
+            stick: true,
+            ..Default::default()
+        };
+        assert_eq!(desk_wheel(&a, false, Some(0.0)), Some(0.0));
+        assert_eq!(desk_wheel(&a, false, Some(0.6)), Some(0.6));
+        assert_eq!(desk_wheel(&a, true, Some(0.0)), Some(0.4));
+        a.stick = false;
+        assert_eq!(desk_wheel(&a, false, Some(0.0)), Some(0.4));
+    }
 }

@@ -46,6 +46,9 @@ const NO_DOORS: f32 = 45.0;
 const NO_GAP: f32 = 40.0;
 /// From this far before a lane change it keeps behind who is on the other lane (m).
 const BEFORE: f32 = 60.0;
+/// Faster than this backwards it hands the bus back (m/s): pulling away uphill rolls back a
+/// little.
+const BACKWARDS: f32 = 1.0;
 /// How far round it goes to be on its way again after a lane change it missed (m).
 const ROUND: f32 = 250.0;
 /// Seconds it stands where the lanes it knows of end before it hands the bus back.
@@ -114,6 +117,8 @@ pub enum Over {
     Arrived,
     /// The doors do not open or do not shut.
     Doors,
+    /// The bus rolls backwards: in reverse gear the throttle would only make it faster.
+    Backwards,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -213,6 +218,9 @@ impl Autopilot {
         due: Option<&Due>,
         dt: f32,
     ) -> Result<Drive, Over> {
+        if bus.speed < -BACKWARDS {
+            return Err(Over::Backwards);
+        }
         self.at = Some(self.locate(&t.net, bus).ok_or(Over::Lost)?);
         self.mend(&t.net);
         self.door_wait -= dt;
@@ -690,7 +698,10 @@ fn red_light(t: &TrafficSim, way: &[(usize, f32)], bus: &Bus) -> Option<f32> {
 fn bodies(t: &TrafficSim, bus: &Bus) -> Vec<Footprint> {
     let origin = bus.position.truncate();
     let near = |c: DVec2| (c - origin).length() < LOOK as f64;
-    let others = t.others_now.iter().map(|&(c, h, hl, hw, speed)| {
+    // (as they were given to the traffic: a client's does not step them; and not the bus's own
+    // rear sections, whose ids come last)
+    let others = t.others.iter().filter(|o| o.0 < 0xFFFF_0000);
+    let others = others.map(|&(_, (c, h, hl, hw, speed))| {
         let half = (hl as f64, hw as f64);
         let b = Obb::vehicle(c.truncate(), h, half.0, half.0, half.1);
         Footprint {
