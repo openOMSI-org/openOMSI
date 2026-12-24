@@ -1274,6 +1274,7 @@ impl Renderer {
                     .ok()
             },
             cull_restrict: None,
+            mirror_coronas_ready: None,
             pending_meshes: Default::default(),
             pending_skin: Default::default(),
             skin_pipelines: std::cell::OnceCell::new(),

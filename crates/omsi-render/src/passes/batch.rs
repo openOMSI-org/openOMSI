@@ -9,7 +9,7 @@ mod order;
 mod range_clip;
 
 use depth_plan::prepass_items;
-use range_clip::RangeClip;
+use range_clip::{RangeClip, RangeView};
 
 fn sort_blended_draws(keyed: &mut [(u8, f32, usize)], draw_order: impl Fn(usize) -> u64) {
     keyed.sort_unstable_by(|a, b| {
@@ -180,7 +180,7 @@ fn surface_depth_items(
 fn opaque_items(
     scene: &Scene,
     visible: &[(usize, f32, bool)],
-    view: Option<&Mat4>,
+    view: Option<&RangeView>,
     exclude_texture: Option<TextureId>,
     dirt_on: bool,
     look: Look,
@@ -197,7 +197,7 @@ fn opaque_items(
         let mut has_blend = false;
         let cull = culls_back_faces(scene, inst);
         let unlit = unlit_code(scene, i, inst, unlit);
-        let clip = RangeClip::for_instance(view, scene, inst);
+        let clip = RangeClip::for_instance(view, scene, i, inst);
         for (ri, (_, _, slot)) in scene.meshes[inst.mesh].ranges.iter().enumerate() {
             let mat_id = inst.materials.get(*slot as usize).copied().unwrap_or(0);
             let Some(mat) = scene.materials.get(mat_id) else {
@@ -243,7 +243,7 @@ fn opaque_items_parts(
     pool: Option<&rayon::ThreadPool>,
     scene: &Scene,
     visible: &[(usize, f32, bool)],
-    view: Option<&Mat4>,
+    view: Option<&RangeView>,
     exclude_texture: Option<TextureId>,
     dirt_on: bool,
     look: Look,
@@ -294,7 +294,7 @@ fn opaque_items_parts(
 fn blended_items(
     scene: &Scene,
     keyed: Vec<(u8, f32, usize)>,
-    view: Option<&Mat4>,
+    view: Option<&RangeView>,
     exclude_texture: Option<TextureId>,
     frost_on: bool,
     dirt_on: bool,
@@ -315,7 +315,7 @@ fn blended_items(
         } else {
             &mut *items
         };
-        let clip = RangeClip::for_instance(view, scene, inst);
+        let clip = RangeClip::for_instance(view, scene, i, inst);
         for (ri, (_, _, slot)) in scene.meshes[inst.mesh].ranges.iter().enumerate() {
             let mat_id = inst.materials.get(*slot as usize).copied().unwrap_or(0);
             let Some(mat) = scene.materials.get(mat_id) else {
@@ -447,7 +447,7 @@ impl Renderer {
             by_phase[effective_render_phase(inst) as usize].push(entry);
         }
         let deferred = has_presurface && f.enhanced;
-        let pool = self.encoding_pool.as_ref();
+        let pool = f.pool(self.encoding_pool.as_ref());
         // Both depth and colour consume the same view's depth bands. Build them
         // only if a pass actually needs them, once even with parallel planning.
         let depth_bands = std::sync::OnceLock::new();
@@ -1057,7 +1057,7 @@ impl Renderer {
             }
             let mut recorded = record_bundles(
                 &self.device,
-                self.encoding_pool.as_ref(),
+                (!f.secondary()).then_some(self.encoding_pool.as_ref()),
                 scene,
                 &pending,
                 pp,

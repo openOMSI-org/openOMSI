@@ -796,7 +796,7 @@ impl Renderer {
             // Keep the same cell coverage and light ranking, but prepare the
             // light's invariant data once, and the Y distance once per row.
             let radius2 = radius * radius;
-            if in_view {
+            if enhanced && in_view {
                 scene
                     .grid_lights
                     .push(LampReach::new(l, p, radius, cam_rel, exposure));
@@ -882,9 +882,11 @@ impl Renderer {
             // ahead of map lamps even after an in-place eviction.
             grid[base..base + n].sort_by_key(|&g| g >= road_light_end);
         }
-        scene
-            .grid_light_index
-            .rebuild(&scene.grid_lights, origin, side as f32 * LIGHT_CELL);
+        if enhanced {
+            scene
+                .grid_light_index
+                .rebuild(&scene.grid_lights, origin, side as f32 * LIGHT_CELL);
+        }
         let tiles = if lamp_shadows && enhanced {
             wants.tiles(
                 scene,

@@ -309,15 +309,19 @@ impl Renderer {
                 && self.shadows.shadow_pipelines.len() > 6,
         );
         let sun_glow = self.sun_glow_frame(enhanced, with_overlays && !xr_view, exclude_texture);
-        self.prepare_coronas(
-            scene,
-            lighting.night,
-            lighting
-                .inside
-                .as_ref()
-                .filter(|v| point_in_vehicle_box(camera.position, v)),
-            sun_glow,
-        );
+        let corona_cab = lighting
+            .inside
+            .as_ref()
+            .filter(|v| point_in_vehicle_box(camera.position, v));
+        let mirror_corona_key =
+            (exclude_texture.is_some() && !sun_glow && self.cull_restrict.is_some())
+                .then_some((ro, corona_cab.is_some()));
+        if mirror_corona_key.is_none() || self.mirror_coronas_ready != mirror_corona_key {
+            self.prepare_coronas(scene, lighting.night, corona_cab, sun_glow);
+            if mirror_corona_key.is_some() {
+                self.mirror_coronas_ready = mirror_corona_key;
+            }
+        }
         // (the mirrors draw no smoke, see `encode_main_late`)
         if exclude_texture.is_none() {
             // (the mirrors' smoke, when they have any, is this one: then none is left out)

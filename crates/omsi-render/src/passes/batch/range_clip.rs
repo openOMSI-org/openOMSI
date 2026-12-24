@@ -4,13 +4,18 @@
 use super::*;
 use glam::Vec4;
 
+pub(super) struct RangeView {
+    vp: Mat4,
+    sides: [Vec4; 4],
+}
+
 pub(super) struct RangeClip<'a> {
     mesh: &'a GpuMesh,
     planes: Mat4,
 }
 
 impl<'a> RangeClip<'a> {
-    pub(super) fn view(f: &FrameCtx) -> Option<Mat4> {
+    pub(super) fn view(f: &FrameCtx) -> Option<RangeView> {
         // Reflections can use draws outside the camera. Temporal and XR
         // views have their own projections. Keep those lists intact.
         (f.with_overlays
@@ -20,12 +25,19 @@ impl<'a> RangeClip<'a> {
             && !f.puddles_wanted
             && !f.enhanced
             && !omsi_cfg::flags::OMSI_NO_CULL.is_set())
-        .then(|| f.camera.view_proj(f.aspect, f.ro))
+        .then(|| {
+            let vp = f.camera.view_proj(f.aspect, f.ro);
+            RangeView {
+                vp,
+                sides: crate::lighting::picture_sides(vp),
+            }
+        })
     }
 
     pub(super) fn for_instance(
-        view: Option<&Mat4>,
+        view: Option<&RangeView>,
         scene: &'a Scene,
+        inst_idx: usize,
         inst: &Instance,
     ) -> Option<Self> {
         let view = view?;
@@ -40,9 +52,17 @@ impl<'a> RangeClip<'a> {
         {
             return None;
         }
+        // A mesh whose bounding sphere lies wholly inside all four side planes
+        // cannot have any sub-range box wholly outside the frustum.
+        if scene.cache_bounds && inst_idx < scene.view_spheres.len() {
+            let (c, r) = scene.view_spheres[inst_idx];
+            if r > 0.0 && view.sides.iter().all(|p| p.dot(c.extend(1.0)) >= r) {
+                return None;
+            }
+        }
         let model =
             Mat4::from_translation((inst.origin - scene.render_origin).as_vec3()) * inst.transform;
-        let planes = side_planes(*view * model);
+        let planes = side_planes(view.vp * model);
         Some(Self { mesh, planes })
     }
 

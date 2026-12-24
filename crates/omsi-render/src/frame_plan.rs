@@ -644,7 +644,7 @@ pub(crate) fn bundle_chunks<'b>(scene: &Scene, batches: &'b [Batch]) -> Vec<&'b 
 /// batches' order (the blended ones are far to near). None where a part could not be recorded.
 pub(crate) fn record_bundles(
     device: &wgpu::Device,
-    pool: Option<&rayon::ThreadPool>,
+    parallel: Option<Option<&rayon::ThreadPool>>,
     scene: &Scene,
     chunks: &[&[Batch]],
     pp: &PassPipelines,
@@ -706,6 +706,9 @@ pub(crate) fn record_bundles(
     if chunks.is_empty() {
         return Vec::new();
     }
+    let Some(pool) = parallel.filter(|_| chunks.len() > 1) else {
+        return chunks.iter().map(|c| record(c)).collect();
+    };
     // (a thread per part without a pool)
     let parts = chunks.len().min(pool.map_or(4, |_| usize::MAX));
     let share = chunks.len().div_ceil(parts);

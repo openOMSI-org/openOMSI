@@ -300,6 +300,9 @@ pub struct Renderer {
     /// `Renderer::render_to_textures`): the per-mirror cull then tests only these
     /// instead of the whole scene, once per mirror.
     cull_restrict: Option<Vec<usize>>,
+    /// Prepared corona state reused across mirrors in one `render_to_textures` batch:
+    /// `(render_origin, camera_in_cab)` when `sun_glow` is off.
+    mirror_coronas_ready: Option<(DVec3, bool)>,
     _device_poller: Option<DevicePoller>,
     /// Vertex data of changed meshes (skinned people, the driver) waiting for the next
     /// picture. Keep the latest pose in its original allocation until upload.

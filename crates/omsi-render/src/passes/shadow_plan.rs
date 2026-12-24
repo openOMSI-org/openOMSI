@@ -238,14 +238,17 @@ impl CasterSearch<'_> {
                     hits[cascade] = false;
                 }
             }
-            let lamp_in_union = !lamp_shadows.is_empty() && self.lamp_reach(c, r);
-            if !lamp_in_union && precip_box.is_none() && hits == [false; 3] {
+            if lamp_shadows.is_empty() && precip_box.is_none() && hits == [false; 3] {
                 continue;
             }
             // (the roof map takes the ground and the roads as well, which cast no shadow:
             // the splashes land on them, see rain.wgsl `splash`)
             let caster = inst.casts_shadow && !(omsi_shadow_casters && !inst.omsi_caster);
             if !inst.visible || (!caster && precip_box.is_none()) {
+                continue;
+            }
+            let lamp_in_union = caster && !lamp_shadows.is_empty() && self.lamp_reach(c, r);
+            if !lamp_in_union && precip_box.is_none() && hits == [false; 3] {
                 continue;
             }
             // a stand-in for far tiles (`set_near_only`) left out of the picture casts no
