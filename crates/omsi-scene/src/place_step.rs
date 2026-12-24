@@ -212,6 +212,7 @@ impl World {
             ..
         } = *g;
         let id = gpu.add_mesh(renderer, scene, mesh);
+        scene.meshes[id].steep = p.steep;
         tg.meshes.push(id);
         // the tile's night light map (lamp light pools on the ground)
         let lm = p.light_map.as_ref().map(|img| {

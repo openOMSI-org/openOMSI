@@ -78,10 +78,14 @@ fn a_picture_without_ray_tracing_leaves_its_code_out() {
         ]
         .join("\n"),
     );
+    assert!(
+        text.contains("camera.clouds.w <= 1.5"),
+        "Apple's compiler crashes on the cut-outs without the film's test"
+    );
     for line in text.lines().filter(|l| !l.trim_start().starts_with("//")) {
         for test in line.split("camera.clouds.w ").skip(1) {
             assert!(
-                ["> 0.5", "< 0.5", "> 1.1"]
+                ["> 0.5", "< 0.5", "> 1.1", "<= 1.5"]
                     .iter()
                     .any(|o| test.starts_with(o)),
                 "a traced frame's test is left: {line}"

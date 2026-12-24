@@ -1406,3 +1406,16 @@ fn an_articulated_bus_on_its_body_runs_steady_at_any_frame_rate() {
         );
     }
 }
+
+#[test]
+fn the_outside_camera_counts_the_sections_behind_its_centre() {
+    let ty = coupling_test_type(None);
+    let mut v = VehicleInstance::new(ty.clone(), VehicleHost::new(Default::default()));
+    assert_eq!(v.orbit_reach(), 5.0);
+    v.attach_trailer(ty.clone());
+    assert_eq!(v.orbit_reach(), 15.0);
+    v.attach_trailer(ty);
+    v.heading = 40.0;
+    v.update_visuals(0.02);
+    assert_eq!(v.orbit_reach(), 25.0, "a bend does not move the camera");
+}

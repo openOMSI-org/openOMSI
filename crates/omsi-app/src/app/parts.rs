@@ -38,7 +38,7 @@ pub(crate) struct ClockPart<'p> {
     pub(crate) world_day: &'p mut Option<(i32, Option<String>)>,
     pub(crate) clock_jump: &'p mut f64,
     pub(crate) pending_time: &'p mut Option<f64>,
-    pub(crate) autosave_t: &'p mut f64,
+    pub(crate) autosave: &'p mut crate::app_impl::saves::Autosave,
     /// The fixed step's accumulator, when it is on (`ticked`).
     pub(crate) fixed_tick: &'p mut omsi_sim::tick::SimTicks,
 }
@@ -227,7 +227,7 @@ impl App {
             safe_pose,
             safe_age,
             pending_time,
-            autosave_t,
+            autosave,
             pumping,
             career,
             journey,
@@ -260,7 +260,7 @@ impl App {
                 world_day,
                 clock_jump,
                 pending_time,
-                autosave_t,
+                autosave,
                 fixed_tick,
             },
             weather: WeatherPart {

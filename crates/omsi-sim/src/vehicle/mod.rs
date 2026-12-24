@@ -44,6 +44,7 @@ pub use wiper_blades::WiperSweep;
 mod instance;
 mod light_emitters;
 mod load;
+mod looks;
 mod panto;
 mod pose;
 mod program_ids;
@@ -67,6 +68,7 @@ pub use contact::*;
 pub use coupling::*;
 #[cfg(test)]
 use drive::*;
+pub use looks::Looks;
 pub use panto::{Catenary, PantoGear};
 pub use pose::*;
 pub use program_ids::ScriptedCabinAir;

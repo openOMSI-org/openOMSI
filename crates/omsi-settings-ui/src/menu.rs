@@ -51,9 +51,23 @@ pub fn tabs(
 
 /// A category of the pause menu in its list.
 pub fn category_button(ui: &mut Ui, category: Category, selected: bool, rect: Rect) -> bool {
-    let (hovered, _, clicked) = ui.interact(id_of(&format!("pause-category-{category:?}")), rect);
+    let name = format!("pause-category-{category:?}");
+    let (icon, title) = (category.icon(), category.title());
+    rail_button(ui, &name, icon, title, selected, rect)
+}
+
+/// A line of the rail beside a page.
+pub fn rail_button(
+    ui: &mut Ui,
+    name: &str,
+    icon: &str,
+    title: &str,
+    selected: bool,
+    rect: Rect,
+) -> bool {
+    let (hovered, _, clicked) = ui.interact(id_of(name), rect);
     let t = ui.anim(
-        id_of(&format!("pause-category-hover-{category:?}")),
+        id_of(&format!("{name}-hover")),
         if hovered { 1.0 } else { 0.0 },
         0.08,
     );
@@ -71,13 +85,8 @@ pub fn category_button(ui: &mut Ui, category: Category, selected: bool, rect: Re
     } else {
         th().ink_2.mix(th().ink, t)
     };
-    ui.icon(
-        category.icon(),
-        Vec2::new(rect.x + 23.0, rect.center().y),
-        22.0,
-        color,
-    );
-    let title = omsi_ui::tr(category.title());
+    ui.icon(icon, Vec2::new(rect.x + 23.0, rect.center().y), 22.0, color);
+    let title = omsi_ui::tr(title);
     if rect.h < 45.0 {
         // (a phone's: the whole name, smaller where it is long)
         let room = Rect::new(rect.x + 44.0, rect.y, (rect.w - 50.0).max(0.0), rect.h);
@@ -98,6 +107,56 @@ pub fn category_button(ui: &mut Ui, category: Category, selected: bool, rect: Re
         Vec2::new(rect.right() - 15.0, rect.center().y),
         15.0,
         color.alpha(0.6),
+    );
+    clicked
+}
+
+/// The large button of a rail: Resume, Quit.
+pub fn session_button(
+    ui: &mut Ui,
+    name: &str,
+    icon: &str,
+    label: &str,
+    primary: bool,
+    rect: Rect,
+) -> bool {
+    let (hovered, _, clicked) = ui.interact(id_of(name), rect);
+    let t = ui.anim(
+        id_of(&format!("{name}-hover")),
+        if hovered { 1.0 } else { 0.0 },
+        0.08,
+    );
+    let fill = if primary {
+        th().accent.mix(th().accent_hover, t)
+    } else {
+        th().surface_2.mix(th().danger_2.alpha(0.15), t)
+    };
+    let ink = if primary {
+        th().accent_ink
+    } else {
+        th().danger_2
+    };
+    // (a button is solid in every look, glass or not: the glass is the panels')
+    ui.p().rounded(rect, corner(12.0), fill);
+    if !primary && th().glass.is_some() {
+        // (on glass a hairline of the red sets it off, as the add-ons' own danger buttons)
+        ui.p().rounded_border(
+            rect,
+            corner(12.0),
+            1.0,
+            th().danger_2.alpha(0.35 + 0.25 * t),
+        );
+    }
+    let width = ui.width(label, 18.0, Weight::Bold);
+    let x = rect.center().x - (width + 32.0) * 0.5;
+    ui.icon(icon, Vec2::new(x + 12.0, rect.center().y), 24.0, ink);
+    ui.text_in(
+        label,
+        Rect::new(x + 32.0, rect.y, width + 2.0, rect.h),
+        18.0,
+        Weight::Bold,
+        ink,
+        Align::Left,
     );
     clicked
 }

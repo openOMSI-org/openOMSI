@@ -113,8 +113,8 @@ pub(crate) struct TemporalState {
 pub(crate) struct TemporalFrame {
     vp: Mat4,
     vp_prev_here: Mat4,
-    jitter: [f32; 2],
-    reset: bool,
+    pub(crate) jitter: [f32; 2],
+    pub(crate) reset: bool,
     aspect: f32,
     dt: f32,
 }
