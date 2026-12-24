@@ -478,6 +478,7 @@ mod tests {
     /// And the PANE override: a clear bus pane's own shading.
     /// And the shadow tent read with four filtered comparisons.
     /// And the ambient occlusion read twice, not four times.
+    /// And the ground's grain hashed without integer multiplications.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -486,7 +487,7 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (198658, 566970058692443474));
+        assert_eq!((scene.len(), fnv1a(&scene)), (199360, 16196391539186140209));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
             (168800, 2286720827472795926)
