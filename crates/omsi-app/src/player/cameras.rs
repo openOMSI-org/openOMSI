@@ -213,7 +213,8 @@ impl Player {
         let right = cam.right().as_dvec3().normalize_or_zero();
         let up = back.cross(right).normalize_or_zero();
         let t0 = Instant::now();
-        let free = camera_arm::free_length(world, centre, back, right, up, want as f64, objects) as f32;
+        let free =
+            camera_arm::free_length(world, centre, back, right, up, want as f64, objects) as f32;
         let len = if dt <= 0.0 {
             self.arm.reset();
             free
