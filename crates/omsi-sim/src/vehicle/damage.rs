@@ -265,7 +265,7 @@ impl VehicleInstance {
         if o.mass <= 0.0 || o.id > -2 {
             return;
         }
-        self.dynamic_impacts.push(DynamicImpact {
+        self.hand_impact(DynamicImpact {
             obstacle_id: o.id,
             point,
             push: hit.push.as_dvec3(),
