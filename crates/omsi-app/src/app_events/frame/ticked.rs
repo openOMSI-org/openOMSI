@@ -14,8 +14,8 @@ pub(crate) struct DrawnPose {
     head: super::eyes::Head,
     sim: Vec<omsi_sim::tick::BodyPose>,
     drawn: Vec<omsi_sim::tick::BodyPose>,
-    /// Drawn from the replay, whose variables the bus has meanwhile.
-    replayed: bool,
+    /// Drawn from the replay, whose variables the bus has meanwhile: its looks before.
+    replayed: Option<omsi_sim::vehicle::Looks>,
 }
 
 impl App {
@@ -79,7 +79,8 @@ impl App {
         let parts = self
             .player
             .as_mut()
-            .filter(|_| sim.is_some())
+            // (a replay's parts are where its own variables have them)
+            .filter(|_| sim.as_ref().is_some_and(|d| d.replayed.is_none()))
             .map(|p| self.fixed_tick.parts_to_drawn(&mut p.vehicle));
         super::driving::player_to_scene(super::driving::PlayerToSceneCx::of(&mut self.parts()), dt);
         if let (Some(p), Some(parts)) = (self.player.as_mut(), parts) {
@@ -92,6 +93,8 @@ impl App {
 
     pub(crate) fn player_to_drawn_pose(&mut self) -> Option<DrawnPose> {
         if let (Some(p), Some(s)) = (self.player.as_mut(), self.cam.replay.showing.as_mut()) {
+            // (paused: the head is where it was)
+            let head = self.cam.eyes.head_to_drawn(p, 1.0);
             let (view, v) = (&mut s.view, &mut p.vehicle);
             if view.vars.len() != v.state.vars.len() || view.bus.is_empty() {
                 return None;
@@ -101,9 +104,10 @@ impl App {
             std::mem::swap(&mut v.state.vars, &mut view.vars);
             return Some(DrawnPose {
                 uid: p.uid,
+                head,
                 sim,
                 drawn: omsi_sim::tick::poses_of(v),
-                replayed: true,
+                replayed: Some(v.look_of_vars()),
             });
         }
         let p = self.player.as_mut().filter(|_| !self.paused)?;
@@ -113,7 +117,7 @@ impl App {
             head: self.cam.eyes.head_to_drawn(p, self.fixed_tick.alpha()),
             sim,
             drawn,
-            replayed: false,
+            replayed: None,
         })
     }
 
@@ -135,9 +139,10 @@ impl App {
         d.head.back(p);
         if omsi_sim::tick::poses_of(&p.vehicle) == d.drawn {
             omsi_sim::tick::put(&mut p.vehicle, &d.sim);
-            if let (true, Some(s)) = (d.replayed, self.cam.replay.showing.as_mut()) {
-                std::mem::swap(&mut p.vehicle.state.vars, &mut s.view.vars);
-            }
+        }
+        if let (Some(looks), Some(s)) = (d.replayed, self.cam.replay.showing.as_mut()) {
+            p.vehicle.looks_back(looks);
+            std::mem::swap(&mut p.vehicle.state.vars, &mut s.view.vars);
         }
     }
 }
