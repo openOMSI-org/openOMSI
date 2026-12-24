@@ -25,7 +25,7 @@ use std::sync::Arc;
 mod only_one;
 use only_one::OnlyOne;
 mod road;
-pub use road::set_snowy_road;
+pub use road::{set_snowy_road, set_wet_road_volume};
 
 struct RuntimeSound {
     def: SoundEntry,
@@ -58,6 +58,8 @@ struct RuntimeSound {
     /// without a file of its own, or one a `(T.F.)` has played); the settings' announcement
     /// slider scales it (#4402).
     announce: bool,
+    /// A wet road's hiss: the settings' wet road slider scales it.
+    wet_road: bool,
 }
 
 /// The places of an entry's variables in its set's table of variables read each frame: its
@@ -143,6 +145,7 @@ impl RuntimeSound {
         let curve_inputs = def.vol_curves.iter().map(CurveInput::of).collect();
         let traction = def.traction;
         let announce = def.file.trim().parse::<i32>().is_ok();
+        let wet_road = road::is_wet_road(&def);
         RuntimeSound {
             clip,
             voice: None,
@@ -158,6 +161,7 @@ impl RuntimeSound {
                 .then(|| OnlyOne::new(def.file.trim().to_ascii_lowercase())),
             traction,
             announce,
+            wet_road,
             def,
         }
     }
@@ -1272,6 +1276,9 @@ impl Ctx {
             now
         };
         vol *= curves;
+        if s.wet_road {
+            vol *= road::wet_volume();
+        }
         // `[3d]`: full up to the range, then range / distance
         let dist_gain =
             pos.map(|p| crate::mixer::distance_gain(def.range, (p - self.listener).length()));

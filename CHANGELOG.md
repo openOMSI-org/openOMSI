@@ -240,6 +240,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **AI trams on the navigator**: they show there with their line, as on the city map, and both maps
   now give a tram a red drop with a tram in it. Trains stay off the navigator.
 - **Work out the change yourself**: *Notes: work out the change* switches off the change due in the notes; the ticket asked for and the money paid stay. On by default (#3111).
+- **Wet road noise**: a volume of its own for the hiss of the tyres on a wet road, in *Sound* (#5189).
 
 ### Fixes
 

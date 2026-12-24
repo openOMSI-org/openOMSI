@@ -137,6 +137,7 @@ pub(super) fn player_step(cx: PlayerStepCx, dt: f32) {
         if let Some(ss) = p.sounds.as_mut() {
             ss.set_announce_gain(cx.common.settings.vol_announce);
         }
+        omsi_audio::soundset::set_wet_road_volume(cx.common.settings.vol_wet_road);
         // (the settings' own bus volume: all of the bus's sounds, #4039)
         if let Some(ss) = p.sounds.as_mut() {
             ss.set_master(cx.common.settings.vol_own_bus);

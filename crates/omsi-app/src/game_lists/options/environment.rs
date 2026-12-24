@@ -108,6 +108,10 @@ pub(super) fn option_set_environment(
             app.settings.vol_own_bus = (v * 100.0).round() / 100.0;
             Some(("vol_own_bus", app.settings.vol_own_bus.to_string()))
         }
+        "vol_wet_road" => {
+            app.settings.vol_wet_road = (v * 100.0).round() / 100.0;
+            Some(("vol_wet_road", app.settings.vol_wet_road.to_string()))
+        }
         "vol_radio" => {
             app.settings.vol_radio = (v * 100.0).round() / 100.0;
             Some(("vol_radio", app.settings.vol_radio.to_string()))
@@ -284,6 +288,7 @@ pub(super) fn option_now_more(app: &App, verb: &str) -> Option<f32> {
         "vol_announce" => s.vol_announce,
         "vol_own_bus" => s.vol_own_bus,
         "vol_radio" => s.vol_radio,
+        "vol_wet_road" => s.vol_wet_road,
         "ai_reaction" => s.ai_reaction,
         "ai_honk_factor" => s.ai_honk_factor,
         "nav_size" => app.menus.navigator.as_ref().map_or(s.nav_size, |n| n.size),

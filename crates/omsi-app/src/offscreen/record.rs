@@ -241,6 +241,7 @@ impl Offscreen<'_> {
             surround: self.settings.audio_surround,
         });
         crate::weather_setup::tell_sounds_of_snow(Some(&self.weather));
+        omsi_audio::soundset::set_wet_road_volume(self.settings.vol_wet_road);
         if let Some(p) = self.player.as_mut() {
             if let Some(ss) = p.sounds.as_mut() {
                 ss.set_announce_gain(self.settings.vol_announce);
