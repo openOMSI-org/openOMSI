@@ -180,7 +180,7 @@ struct Upstream {
 struct UpView {
     acc: f32,
     sent: HashMap<u32, ([i64; 4], f32)>,
-    told: looks::Telling,
+    told: omsi_lan::telling::Telling,
     gone: Vec<(u32, f32)>,
 }
 
@@ -413,7 +413,7 @@ impl LanWorld {
         for d in v.told.take(tell) {
             lan.send_desc_up(&d);
         }
-        v.told.keep(&seen);
+        v.told.keep(|id| seen.contains(&id));
         let gone: Vec<u32> = v
             .sent
             .keys()

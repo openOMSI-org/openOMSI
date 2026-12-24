@@ -1409,6 +1409,14 @@ pub fn train_heading(heading: f64, trailers: &[PartFrame], local: Vec3) -> f64 {
 }
 
 impl BusNow {
+    /// How the floor accelerates as somebody feels it who faces `heading` (degrees, 0 the way
+    /// the bus goes, clockwise) in it: to their right, forwards (m/s²).
+    pub fn sway_facing(&self, heading: f64) -> glam::Vec2 {
+        let (s, c) = heading.to_radians().sin_cos();
+        let a = self.accel;
+        DVec2::new(a.x * c - a.y * s, a.x * s + a.y * c).as_vec2()
+    }
+
     pub fn world(&self, local: Vec3) -> DVec3 {
         train_point(self.pos, &self.rot, &self.trailers, local)
     }
