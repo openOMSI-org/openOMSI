@@ -168,6 +168,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   Android the game uses the system's low-latency audio output, on iOS sounds come about 30 ms
   sooner. On an iPad or iPhone that cannot quite hold the frame limit, frames are evener, and an
   iPad drives in landscape as phones do.
+- **Android (Google Play): OMSI 2 can be copied without a computer**: Android's Files app shows
+  openOMSI's folder in its side menu, so an OMSI 2 folder on the phone, an SD card or a USB drive
+  can be copied into it. The first start lists every way (Files app, USB cable, Steam, another file
+  manager) with what each one needs.
 - **Android (Google Play): the game's files go in `Android/data/<package>/files`**, where the
   system no longer refuses textures copied from a computer. An existing install in `Android/media`
   keeps working until it is moved (its `README.txt` says how).
