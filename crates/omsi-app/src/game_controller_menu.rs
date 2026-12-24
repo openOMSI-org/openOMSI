@@ -278,7 +278,6 @@ fn pad_kind(app: &App, connected: &[crate::controllers::Connected]) -> PadKind {
         .unwrap_or(PadKind::Xbox)
 }
 
-/// The Gamepad page: which pad it is, how its stick steers and what its buttons do.
 /// An axis's own dead zone (#1344): below zero it follows the general one.
 fn zone_row(app: &App, axis: &str, name: &str) -> Option<(String, String)> {
     crate::game_lists::slider_row(
@@ -296,6 +295,7 @@ fn zone_row(app: &App, axis: &str, name: &str) -> Option<(String, String)> {
     )
 }
 
+/// The Gamepad page: which pad it is, how its stick steers and what its buttons do.
 fn gamepad_rows(app: &App, connected: &[crate::controllers::Connected]) -> Rows {
     let mut out: Rows = Vec::new();
     out.push(("Controller".into(), HEADING.into()));
