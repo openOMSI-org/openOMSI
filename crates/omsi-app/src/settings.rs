@@ -451,7 +451,6 @@ pub struct Settings {
     /// Volumes 0..1: traction motor (`vol_traction`, #3336), announcements (`vol_announce`,
     /// #4402), own bus and bus radio (#4039).
     pub vol_traction: f32, pub vol_announce: f32,
-    /// The hiss of the tyres on a wet road, 0..1 (#5189).
     pub vol_wet_road: f32,
     pub vol_own_bus: f32, pub vol_radio: f32,
     /// openOMSI's ambience from recordings (the place, the weather, the creatures, the town's
