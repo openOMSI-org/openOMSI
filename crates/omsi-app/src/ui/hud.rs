@@ -140,7 +140,7 @@ impl Ui {
         let dim = self.hud.dim;
         let tex = self
             .text
-            .cached(r, scene, ("\u{0}grip".to_string(), n, dim), (n, n), || {
+            .cached(r, scene, ("\u{0}grip", n, dim), (n, n), || {
                 grip_pixels(n, n as f32 / 13.0, dim)
             });
         let (x1, y1) = ((rect[2] - 4.0 * s).round(), (rect[3] - 4.0 * s).round());

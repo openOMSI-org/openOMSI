@@ -19,7 +19,7 @@ fn fixture(sel: usize) -> PauseView<'static> {
             tabs: None,
             items: vec![
                 ("search", "Search..."),
-                ("maker test", "Manufacturer"),
+                ("maker Test", "Test"),
                 ("bus Vehicles/Test/Bus.bus", "Double decker"),
                 ("back", "Back"),
             ],
@@ -27,7 +27,7 @@ fn fixture(sel: usize) -> PauseView<'static> {
             preview: None,
             pane_first: None,
             dropdown: None,
-            key: "PlaceTypeTest".into(),
+            key: crate::game_lists::ListKind::PlaceMaker.key(),
         }),
     }
 }
@@ -62,7 +62,7 @@ fn in_game_bus_preview_click_selects_without_spawning_and_continue_keeps_the_ind
         v.list.as_mut().unwrap().items[2].0 = action;
         sh.begin(1440.0, 900.0, 1.0, 0.016);
         super::super::draw(&mut sh, &v);
-        let row = sh.ui.drawn[&id_of("pause-lr-PlaceTypeTest-2")];
+        let row = sh.ui.drawn[&id_of("pause-lr-PlaceMaker-2")];
         let button = sh.ui.drawn[&id_of("pause-bus-continue")];
         sh.finish();
         sh.begin(1440.0, 900.0, 1.0, 0.016);
@@ -83,6 +83,22 @@ fn in_game_bus_preview_click_selects_without_spawning_and_continue_keeps_the_ind
 }
 
 #[test]
+fn the_place_button_places_the_marked_line() {
+    let mut sh = Shell::new();
+    let v = fixture(2);
+    sh.begin(1440.0, 900.0, 1.0, 0.016);
+    super::super::draw(&mut sh, &v);
+    let button = sh.ui.drawn[&id_of("pause-bus-place")];
+    sh.finish();
+    sh.begin(1440.0, 900.0, 1.0, 0.016);
+    sh.ui.input.mouse = button.center();
+    sh.ui.input.pressed = true;
+    sh.ui.input.released = true;
+    super::super::draw(&mut sh, &v);
+    assert_eq!(sh.actions, [Action::PlaceNow(2)]);
+}
+
+#[test]
 fn in_game_bus_preview_keeps_search_and_manufacturer_navigation() {
     for k in [0, 1] {
         let mut sh = Shell::new();
@@ -90,7 +106,7 @@ fn in_game_bus_preview_keeps_search_and_manufacturer_navigation() {
         sh.begin(1440.0, 900.0, 1.0, 0.016);
         super::super::draw(&mut sh, &v);
         assert!(!sh.ui.drawn.contains_key(&id_of("pause-bus-continue")));
-        let row = sh.ui.drawn[&id_of(&format!("pause-lr-PlaceTypeTest-{k}"))];
+        let row = sh.ui.drawn[&id_of(&format!("pause-lr-PlaceMaker-{k}"))];
         sh.finish();
         sh.begin(1440.0, 900.0, 1.0, 0.016);
         sh.ui.input.mouse = row.center();
@@ -99,6 +115,25 @@ fn in_game_bus_preview_keeps_search_and_manufacturer_navigation() {
         super::super::draw(&mut sh, &v);
         assert_eq!(sh.actions, [Action::Choose(k)]);
     }
+}
+
+#[test]
+fn a_long_bus_list_opens_on_the_chosen_line_and_draws_only_what_shows() {
+    let mut v = fixture(150);
+    let list = v.list.as_mut().unwrap();
+    list.items = vec![("search", "Search...")];
+    list.items.resize(300, ("bus Vehicles/Test/Bus.bus", "Bus"));
+    let mut sh = Shell::new();
+    for _ in 0..40 {
+        sh.begin(1440.0, 900.0, 1.0, 0.05);
+        super::super::draw(&mut sh, &v);
+        sh.finish();
+    }
+    let row = |k: usize| sh.ui.drawn.get(&id_of(&format!("pause-lr-PlaceMaker-{k}")));
+    let chosen = row(150).expect("the chosen line is in view");
+    assert!(chosen.y > 98.0 && chosen.bottom() < 880.0, "{chosen:?}");
+    assert!((1..300).filter(|k| row(*k).is_some()).count() < 25);
+    assert!(row(0).is_some(), "the search stays above the list");
 }
 
 #[test]
@@ -247,4 +282,133 @@ fn in_game_bus_preview_render_real_vehicle() {
     if owns_root {
         omsi_cfg::remove_content_root(&root);
     }
+}
+
+/// (make, type, file) of invented buses.
+fn invented_buses() -> Vec<(String, String, String)> {
+    let mut out = Vec::new();
+    let mut add = |make: &str, folder: &str, types: &[&str]| {
+        for (i, ty) in types.iter().enumerate() {
+            let file = format!("Vehicles/{folder}/{folder}_{i}.bus");
+            out.push((make.to_string(), ty.to_string(), file));
+        }
+    };
+    add(
+        "Arvelo",
+        "AR_City",
+        &["City 9", "City 12", "City 12 Hybrid", "City 18"],
+    );
+    add("Arvelo", "AR_Coach", &["Coach 400"]);
+    add(
+        "Brenholt",
+        "BR_SL",
+        &["SL 200", "SL 202", "SL 202 Automatic"],
+    );
+    add("Brenholt", "BR_DD", &["Double decker 88"]);
+    add("Cortava", "Cortava_M6", &["M6"]);
+    add("Dunmere", "Dunmere_L", &["Liner 10", "Liner 11"]);
+    add("Halden-Werke", "HW_E", &["E-Bus 10", "E-Bus 12"]);
+    add(
+        "Halden-Werke",
+        "HW_G",
+        &["Gelenkbus G2 with the long name of a 2004 rebuild"],
+    );
+    add("Korvex", "Korvex_300", &["300", "300 K", "300 L"]);
+    add("Lumira", "Lumira_T", &["Trolley 1", "Trolley 2"]);
+    add("Nordhavn", "NH_7", &["7000", "7100", "7500"]);
+    add("Ostrand", "Ostrand_X", &["X1"]);
+    add("Tavari", "Tavari_U", &["Urban", "Urban G"]);
+    add("Velmont", "Velmont_R", &["R 312", "R 314"]);
+    add("", "Old_bus", &["Workshop bus"]);
+    out
+}
+
+#[test]
+#[ignore = "Requires a graphics adapter, OPENOMSI_PAUSE_PREVIEW and a throw-away OMSI_USER_DIR"]
+fn place_list_write_pictures() {
+    use crate::game_lists::ListKind;
+    use clap::Parser;
+    let user = std::path::PathBuf::from(std::env::var_os("OMSI_USER_DIR").expect("OMSI_USER_DIR"));
+    let out = std::path::PathBuf::from(
+        std::env::var_os("OPENOMSI_PAUSE_PREVIEW").expect("preview directory"),
+    );
+    std::fs::create_dir_all(&out).unwrap();
+    std::fs::create_dir_all(&user).unwrap();
+    omsi_ui::i18n::set_lookup(|lang, text| {
+        crate::_rust_i18n_try_translate(lang, text).map(|value| value.into_owned())
+    });
+    omsi_ui::i18n::set_language("en");
+    std::fs::write(
+        user.join("favourite-buses.txt"),
+        "vehicles/korvex_300/korvex_300_1.bus\nvehicles/tavari_u/tavari_u_1.bus\n",
+    )
+    .unwrap();
+    let mut depot = omsi_launcher_lib::depot::Depot::default();
+    for (name, plate) in [("Old faithful", "AB 12"), ("Night bus", "")] {
+        depot.add(omsi_launcher_lib::depot::DepotBus {
+            name: name.into(),
+            plate: plate.into(),
+            bus: "Vehicles/BR_SL/BR_SL_1.bus".into(),
+            ..Default::default()
+        });
+    }
+    omsi_launcher_lib::depot::save(&depot).unwrap();
+    let mut app = crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
+    for (make, ty, file) in invented_buses() {
+        let name = format!("{make} {ty}").trim().to_string();
+        app.menus.vehicle_list.push((name, file.clone()));
+        app.menus.vehicle_meta.insert(file, (make, ty));
+    }
+    let renderer = pollster::block_on(omsi_render::Renderer::new(
+        &wgpu::Instance::default(),
+        None,
+        Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+    ))
+    .unwrap();
+    let shots = [
+        ("desktop", 1440, 900, 1.0, false),
+        ("light", 1440, 900, 1.0, true),
+        ("narrow", 540, 860, 1.0, false),
+        ("touch-landscape", 1688, 780, 2.0, false),
+        ("touch-portrait", 780, 1688, 2.0, false),
+    ];
+    app.open_list(ListKind::PlaceMaker);
+    let write = |app: &crate::app::App, step: &str| {
+        for (size, w, h, scale, light) in &shots {
+            crate::themes::sync("", *light);
+            let mut sh = Shell::new();
+            let mut v = fixture(app.menus.chooser.unwrap());
+            let list = v.list.as_mut().unwrap();
+            list.key = app.menus.list_kind.as_ref().unwrap().key();
+            let rows = app.menus.admin_list.as_ref().unwrap();
+            let items = rows.iter().map(|r| (r.1.as_str(), r.0.as_str()));
+            list.items = items.collect();
+            let (_, title, meta) = crate::game_lists::bus_preview::selection(app);
+            sh.bus_preview.select(None, title, meta);
+            for _ in 0..30 {
+                sh.begin(*w as f32, *h as f32, *scale, 0.05);
+                super::super::draw(&mut sh, &v);
+                sh.finish();
+            }
+            let pixels = sh.picture_for_shot(&renderer, *w, *h).unwrap();
+            let file = out.join(format!("after-{step}-{size}.png"));
+            image::save_buffer(file, &pixels, *w, *h, image::ColorType::Rgba8).unwrap();
+        }
+        crate::themes::sync("", false);
+    };
+    write(&app, "1-opened");
+    let line = |app: &crate::app::App, start: &str| {
+        let rows = app.menus.admin_list.as_ref().unwrap();
+        rows.iter().position(|r| r.1.starts_with(start)).unwrap()
+    };
+    for start in ["maker Arvelo", "model arvelo"] {
+        let k = line(&app, start);
+        app.chooser_pick(k);
+    }
+    app.menus.chooser = Some(line(&app, "bus Vehicles/AR_City/AR_City_1"));
+    write(&app, "2-make-chosen");
+    app.close_list();
+    app.menus.menu_search = "10".into();
+    app.open_list(ListKind::PlaceMaker);
+    write(&app, "3-search");
 }

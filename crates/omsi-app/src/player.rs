@@ -340,7 +340,7 @@ pub(crate) struct Player {
     pub(crate) plugin_hold: Option<(omsi_plugin::HeldControls, f32)>,
     pub(crate) trolley_sound: omsi_audio::trolley::TrolleySound,
     /// The stop announcements the game presses the IBIS on for (see `auto_announce`).
-    pub(crate) announce: crate::auto_announce::AutoAnnounce,
+    pub(crate) announce: omsi_sim::timetable_run::auto_announce::AutoAnnounce,
 }
 
 // Putting a bus into service (Shift+U, `--autostart`) is `omsi_sim::startup`: it presses
@@ -1503,7 +1503,9 @@ impl Player {
         let fired_files: Vec<(String, String)> =
             std::mem::take(&mut self.vehicle.host.fired_file_triggers);
         for (t, f) in &fired_files {
-            log::info!("announcement: {t} -> {f}");
+            if !f.trim().is_empty() {
+                log::info!("announcement: {t} -> {f}");
+            }
         }
         let part_fired: part_sounds::PartFired = self.vehicle.take_part_fired();
         if let (Some(a), Some(ss)) = (audio, self.sounds.as_mut()) {

@@ -132,12 +132,40 @@ pub struct Streamer {
     lists_due: Option<std::time::Instant>,
     /// Loaded tiles to be read again (see `reload`).
     stale: hashbrown::HashSet<(i32, i32)>,
+    /// When it last looked for tiles to load and to take away; `None`: look now.
+    looked: Option<std::time::Instant>,
 }
 
 /// How long the lists of the world (`World::refresh_tile_lists`) may leave out tiles that
 /// came in: they are made again for all the loaded tiles at once, 0.3 to 6 ms on
 /// Berlin-Spandau, and while driving a tile came in every few frames.
 const LISTS_AFTER_LOADS: std::time::Duration = std::time::Duration::from_millis(400);
+
+/// How often the streamer looks for tiles to load or to take away while none comes or goes.
+const LOOK_EVERY: std::time::Duration = std::time::Duration::from_millis(100);
+
+/// What a tile this close to the edge of the load radius (m) may take of one frame: it is
+/// barely in view, and the bus needs seconds to come any nearer.
+const EDGE: f64 = 150.0;
+const EDGE_BUDGET: std::time::Duration = std::time::Duration::from_millis(2);
+
+/// The share of a frame for a tile at `distance`, `waiting` tiles in the queue with it.
+fn upload_budget(
+    budget: std::time::Duration,
+    distance: f64,
+    load_radius: f64,
+    waiting: usize,
+) -> std::time::Duration {
+    // (more than a batch waiting: they come in faster than they go up)
+    if distance > load_radius - EDGE && waiting <= BATCH {
+        budget.min(EDGE_BUDGET)
+    } else {
+        budget
+    }
+}
+
+/// Tiles the worker prepares at a time while the game runs.
+const BATCH: usize = 3;
 
 impl Streamer {
     /// Start streaming around `centers`: the tiles within `initial_radius` of them form the
@@ -186,6 +214,7 @@ impl Streamer {
             relieve,
             lists_due: None,
             stale: Default::default(),
+            looked: None,
         };
         let first: hashbrown::HashSet<(i32, i32)> = s
             .tiles
@@ -238,6 +267,7 @@ impl Streamer {
                 self.world.loaded_tiles()
             }
         };
+        self.looked = None;
         for k in &keys {
             self.failed.remove(k);
             if !self.requested.contains(k) {
@@ -299,6 +329,7 @@ impl Streamer {
         let first_area = self.initial.is_some();
         while let Ok((asked, prepared, stats, secs)) = self.rx.try_recv() {
             self.inflight = false;
+            self.looked = None;
             if let Some((keys, started)) = self.inflight_batch.take() {
                 let elapsed = started.elapsed().as_secs_f64();
                 if elapsed >= 2.0 {
@@ -340,9 +371,15 @@ impl Streamer {
         let t0 = std::time::Instant::now();
         let mut uploaded = 0usize;
         let mut freed_types = false;
-        let deadline = t0 + budget;
+        *self.world.incoming_tile.lock() = None;
         while let Some(mut p) = self.queue.pop_front() {
             let key = p.key();
+            let distance = Self::nearest(centers, key.0, key.1);
+            let share = if first_area {
+                budget
+            } else {
+                upload_budget(budget, distance, self.load_radius, self.queue.len() + 1)
+            };
             let initial = self
                 .initial
                 .as_ref()
@@ -351,7 +388,7 @@ impl Streamer {
             if initial && self.initial_upload.as_ref().map(|(k, _)| *k) != Some(key) {
                 self.initial_upload = Some((key, std::time::Instant::now()));
             }
-            if !initial && Self::nearest(centers, key.0, key.1) > self.unload_radius {
+            if !initial && distance > self.unload_radius {
                 // gone out of range while it was being prepared: what it already holds on
                 // the GPU goes back with it
                 self.requested.remove(&key);
@@ -359,24 +396,24 @@ impl Streamer {
                 changed = true;
                 continue;
             }
+            if uploaded > 0 && t0.elapsed() >= share {
+                self.queue.push_front(p);
+                break;
+            }
             let t = std::time::Instant::now();
             // its new textures and object types first, then the tile itself, a little a frame
             let ready = self
                 .world
-                .upload_step(renderer, scene, &mut p, Some(deadline))
+                .upload_step(renderer, scene, &mut p, Some(t0 + share))
                 && self
                     .world
-                    .place_step(renderer, scene, &mut p, Some(deadline));
+                    .place_step(renderer, scene, &mut p, Some(t0 + share));
             let ms = t.elapsed().as_secs_f64() * 1000.0;
-            if self
-                .initial
-                .as_ref()
-                .map(|(_, done)| *done > 0)
-                .unwrap_or(true)
-            {
+            if !first_area {
                 self.worst_upload_ms = self.worst_upload_ms.max(ms);
             }
             if !ready {
+                *self.world.incoming_tile.lock() = Some(key);
                 self.queue.push_front(p);
                 break;
             }
@@ -416,11 +453,11 @@ impl Streamer {
             }
             changed = true;
             uploaded += 1;
-            if t0.elapsed() >= budget {
-                break;
-            }
         }
         let t_upload = t0.elapsed();
+        let look = self.initial.is_some()
+            || changed
+            || self.looked.is_none_or(|t| t.elapsed() >= LOOK_EVERY);
         let mut unloaded = 0usize;
         if self
             .initial
@@ -441,9 +478,9 @@ impl Streamer {
         // as fit in the budget (at least one a frame): a camera jump across a big map had
         // 42 tiles taken away in one frame of 400 ms. Unloading gets its own share of the
         // budget, so that a busy upload queue cannot hold the memory of the old area.
-        if self.initial.is_none() {
+        if self.initial.is_none() && look {
             let now = std::time::Instant::now();
-            let unload_deadline = deadline.max(now + budget / 2);
+            let unload_deadline = now + budget / 2;
             let loaded = self.world.loaded_tiles();
             if !self.stale.is_empty() {
                 let now_loaded: hashbrown::HashSet<(i32, i32)> = loaded.iter().copied().collect();
@@ -484,9 +521,15 @@ impl Streamer {
         if changed {
             self.lists_due.get_or_insert_with(std::time::Instant::now);
         }
+        // (at most as long again while tiles are going up: not in the same frame)
+        let wait = if t_upload.as_millis() == 0 {
+            LISTS_AFTER_LOADS
+        } else {
+            LISTS_AFTER_LOADS * 2
+        };
         let lists_now = self
             .lists_due
-            .is_some_and(|t| unloaded > 0 || first_area || t.elapsed() >= LISTS_AFTER_LOADS);
+            .is_some_and(|t| unloaded > 0 || first_area || t.elapsed() >= wait);
         if lists_now {
             self.lists_due = None;
             self.world.refresh_tile_lists();
@@ -529,7 +572,7 @@ impl Streamer {
             }
         }
         let total = t0.elapsed();
-        if self.initial.is_none() && total.as_secs_f64() * 1000.0 > 16.0 {
+        if !first_area && total.as_secs_f64() * 1000.0 > 16.0 {
             self.slow_frames += 1;
             if omsi_cfg::flags::OMSI_PROFILE.is_set() {
                 log::info!(
@@ -541,7 +584,7 @@ impl Streamer {
                 );
             }
         }
-        if self.initial.is_none() {
+        if !first_area {
             self.worst_frame_ms = self.worst_frame_ms.max(total.as_secs_f64() * 1000.0);
         }
 
@@ -604,12 +647,17 @@ impl Streamer {
             }
         }
 
-        if !self.inflight {
+        self.looked = match (look, changed) {
+            (_, true) => None,
+            (true, false) => Some(std::time::Instant::now()),
+            (false, false) => self.looked,
+        };
+        if !self.inflight && look {
             let missing = self.missing(centers);
             if !missing.is_empty() {
                 // the first area in bigger bites (the loading screen shows the progress),
                 // then a few tiles at a time
-                let n = if self.initial.is_some() { 6 } else { 3 };
+                let n = if self.initial.is_some() { 6 } else { BATCH };
                 let batch: Vec<(i32, i32, PathBuf)> =
                     missing.into_iter().take(n).map(|(_, t)| t).collect();
                 let keys: Vec<(i32, i32)> = batch.iter().map(|t| (t.0, t.1)).collect();
@@ -667,6 +715,16 @@ impl Streamer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_tile_at_the_edge_of_the_view_gets_the_small_share() {
+        let full = std::time::Duration::from_millis(6);
+        assert_eq!(upload_budget(full, 1190.0, 1200.0, 1), EDGE_BUDGET);
+        assert_eq!(upload_budget(full, 900.0, 1200.0, 1), full);
+        assert_eq!(upload_budget(full, 1190.0, 1200.0, BATCH + 1), full);
+        let small = std::time::Duration::from_millis(1);
+        assert_eq!(upload_budget(small, 1190.0, 1200.0, 1), small);
+    }
 
     #[test]
     fn first_area_stall_log_is_delayed_and_rate_limited() {

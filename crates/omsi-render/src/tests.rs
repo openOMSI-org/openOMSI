@@ -1222,8 +1222,8 @@ fn terrain_paint_fast_path_preserves_composition() {
                 for &mat in &paint_materials {
                     scene.materials[mat].uniform.ambient[3] = 2.0;
                     renderer.queue.write_buffer(
-                        &scene.materials[mat].buf,
-                        0,
+                        &scene.materials[mat].buf.page,
+                        scene.materials[mat].buf.offset,
                         bytemuck::bytes_of(&scene.materials[mat].uniform),
                     );
                 }
@@ -1253,7 +1253,7 @@ fn terrain_paint_fast_path_preserves_composition() {
                 fn pass(renderer: &mut Renderer, target: u8) -> &mut PassPipelines {
                     match target {
                         0 => renderer.hdr_pass.as_mut().unwrap(),
-                        2 => renderer.reflection_pass.as_mut().unwrap(),
+                        2 => renderer.reflection_pass.as_mut().unwrap().made_mut(),
                         _ => &mut renderer.pass,
                     }
                 }
@@ -1519,13 +1519,10 @@ fn cached_bounds_follow_transforms_skinning_and_recycled_resources() {
     let check = |scene: &Scene, i: usize| {
         let inst = &scene.instances[i];
         let expected = InstanceBounds::new(&scene.meshes[inst.mesh], inst.transform);
-        assert_eq!(
-            Renderer::bounding_sphere(scene, inst),
-            (
-                expected.centre + (inst.origin - scene.render_origin).as_vec3(),
-                expected.radius
-            )
-        );
+        let centre = expected.centre + (inst.origin - scene.render_origin).as_vec3();
+        let sphere = Renderer::bounding_sphere(scene, inst);
+        assert_eq!(sphere, (centre, expected.radius));
+        assert_eq!(scene.view_spheres[i], sphere);
         assert_eq!(Renderer::instance_scale(scene, inst), expected.scale);
     };
     renderer.prepare(&mut scene);
@@ -1730,9 +1727,12 @@ fn presurface_reveals_excavation_before_terrain_is_drawn() {
             } else {
                 "presurface prepass batches"
             };
-            assert!(
+            // Single-sample presurface prefill is exclusive to Apple GPUs.
+            // Still check the excavation pixels on every backend below.
+            assert_eq!(
                 renderer.counts.borrow().get(key).copied().unwrap_or(0.0) > 0.0,
-                "an excavation must not disable depth prefilling for the rest of the view"
+                renderer.options.msaa > 1 || cfg!(target_vendor = "apple"),
+                "unexpected excavation prefill for {msaa}x MSAA"
             );
         }
         if enhanced {
@@ -2169,6 +2169,7 @@ fn flares_show_through_the_glass_of_the_vehicle_the_camera_is_in() {
 // (the rest of the renderer's tests, in a file of their own for the size budget)
 mod bundles;
 mod coplanar;
+mod dry_shading;
 mod fog;
 mod fsr;
 mod glare_sight;

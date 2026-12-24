@@ -23,6 +23,12 @@ pub(crate) struct SceneBase {
     /// setting (`road_mip_bias`).
     road_mip_bias: f64,
     light: bool,
+    /// The shading without the weather's code (`DRY`, see `dry.rs`).
+    pub(crate) dry: Option<super::dry::Look>,
+    /// The shading of a rainy frame without snow (`SNOW` off).
+    pub(crate) rain: Option<super::dry::Look>,
+    /// The shading of a snowy frame without rain (`WET` off).
+    pub(crate) snow: Option<super::dry::Look>,
     pub(crate) trees: &'static [(&'static str, f64)],
 }
 
@@ -249,6 +255,9 @@ impl SceneBase {
             bias,
             road_mip_bias: road_mip_bias(options.anisotropy),
             light: options.light,
+            dry: None,
+            rain: None,
+            snow: None,
             trees: if options.detailed_trees
                 && !GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed)
             {
@@ -305,6 +314,19 @@ impl SceneBase {
                 .then_some(("GLASS", 0.0)),
         )
         .chain((!weather_glass).then_some(("WEATHER_GLASS", 0.0)))
+        .chain(self.dry.map(|_| ("DRY", 1.0)))
+        .chain(self.rain.map(|_| ("SNOW", 0.0)))
+        .chain(self.snow.map(|_| ("WET", 0.0)))
+        .chain(
+            [self.dry, self.rain]
+                .contains(&Some(super::dry::Look::Classic))
+                .then_some(("CLASSIC", 1.0)),
+        )
+        .chain(
+            [self.dry, self.rain, self.snow]
+                .contains(&Some(super::dry::Look::Unlit))
+                .then_some(("LAMPS", 0.0)),
+        )
         .chain(self.trees.iter().copied())
         .collect();
         if crate::gl_backend() {

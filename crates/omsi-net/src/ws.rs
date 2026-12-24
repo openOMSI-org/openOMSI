@@ -1051,8 +1051,6 @@ fn html(s: &str) -> String {
         .replace('>', "&gt;")
 }
 
-/// Carry datagrams both ways between a WebSocket and a UDP socket until either side goes.
-/// `send` hands a message from the WebSocket to the UDP side.
 fn flush_ws<S: Read + Write>(ws: &mut WebSocket<S>) -> Result<(), String> {
     match ws.flush() {
         Ok(()) => Ok(()),
@@ -1065,6 +1063,8 @@ fn flush_ws<S: Read + Write>(ws: &mut WebSocket<S>) -> Result<(), String> {
     }
 }
 
+/// Carry datagrams both ways between a WebSocket and a UDP socket until either side goes.
+/// `send` hands a message from the WebSocket to the UDP side.
 fn pump<S: Read + Write>(
     ws: &mut WebSocket<S>,
     udp: &UdpSocket,

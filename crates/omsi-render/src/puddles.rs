@@ -2,6 +2,7 @@
 //! for its complete geometry. Both use at most 518400 pixels (high), 129600 (low).
 
 use super::*;
+use crate::pipelines::parallel::{Job, compile_all};
 
 const MAX_TRACE_PIXELS: f32 = 960.0 * 540.0;
 /// The low quality's ray budget: a quarter of the high one's, at a quarter of the picture.
@@ -101,6 +102,29 @@ pub(super) struct Pipelines {
     vehicle_bg: wgpu::BindGroup,
     /// Bound where there is no reflection probe: only Enhanced reads it.
     no_probe: wgpu::TextureView,
+}
+
+/// What a bind group holds where no surroundings were captured.
+fn no_probe(device: &wgpu::Device) -> wgpu::TextureView {
+    device
+        .tracked_texture(&wgpu::TextureDescriptor {
+            label: Some("puddle probe placeholder"),
+            size: wgpu::Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 6,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: HDR_FORMAT,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        })
+        .create_view(&wgpu::TextureViewDescriptor {
+            dimension: Some(wgpu::TextureViewDimension::Cube),
+            ..Default::default()
+        })
 }
 
 impl Pipelines {
@@ -211,7 +235,7 @@ impl Pipelines {
             bind_group_layouts: &[Some(camera_layout), Some(material_layout)],
             immediate_size: 0,
         });
-        let glass = [false, true].map(|cull| {
+        let glass = |cull| {
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some("puddle glass depth"),
                 layout: Some(&glass_layout),
@@ -243,7 +267,7 @@ impl Pipelines {
                 multiview_mask: None,
                 cache: crate::pipeline_cache::get(device).as_ref(),
             })
-        });
+        };
         let vehicle_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("puddle vehicle plane"),
             entries: &[wgpu::BindGroupLayoutEntry {
@@ -282,15 +306,11 @@ impl Pipelines {
             ],
             immediate_size: 0,
         });
-        let mut vehicle = Vec::new();
-        for kind in 0..PIPE_KINDS {
-            let first = vehicle.len();
-            for cull in [false, true] {
-                for _surface in [false, true] {
-                    let mut primitive = one_sided_primitive(cull);
-                    // Mirroring reverses winding. Keep authored one-sided geometry.
-                    primitive.front_face = wgpu::FrontFace::Ccw;
-                    vehicle.push(device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        let capture = |kind, cull| {
+            let mut primitive = one_sided_primitive(cull);
+            // Mirroring reverses winding. Keep authored one-sided geometry.
+            primitive.front_face = wgpu::FrontFace::Ccw;
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                         label: Some("puddle vehicle capture"),
                         layout: Some(&capture_layout),
                         vertex: wgpu::VertexState {
@@ -324,76 +344,84 @@ impl Pipelines {
                         }),
                         multiview_mask: None,
                         cache: crate::pipeline_cache::get(device).as_ref(),
-                    }));
-                }
-            }
-            // (the slots without the PBR code, and those without the dirt, take the same shading)
-            vehicle.extend_from_within(first..);
-            vehicle.extend_from_within(first..);
-        }
-        let chassis = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("puddle closed chassis"),
-            layout: Some(&capture_layout),
-            vertex: wgpu::VertexState {
-                module: scene_shader,
-                entry_point: Some("vs_puddle_chassis"),
-                buffers: &[],
-                compilation_options: Default::default(),
-            },
-            primitive: wgpu::PrimitiveState {
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: Default::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: scene_shader,
-                entry_point: Some("fs_puddle_chassis"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: HDR_FORMAT,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            multiview_mask: None,
-            cache: crate::pipeline_cache::get(device).as_ref(),
-        });
-        let no_probe = device
-            .tracked_texture(&wgpu::TextureDescriptor {
-                label: Some("puddle probe placeholder"),
-                size: wgpu::Extent3d {
-                    width: 1,
-                    height: 1,
-                    depth_or_array_layers: 6,
+                    })
+        };
+        let chassis = || {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("puddle closed chassis"),
+                layout: Some(&capture_layout),
+                vertex: wgpu::VertexState {
+                    module: scene_shader,
+                    entry_point: Some("vs_puddle_chassis"),
+                    buffers: &[],
+                    compilation_options: Default::default(),
                 },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: HDR_FORMAT,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
+                primitive: wgpu::PrimitiveState {
+                    cull_mode: None,
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: DEPTH_FORMAT,
+                    depth_write_enabled: Some(true),
+                    depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
+                multisample: Default::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: scene_shader,
+                    entry_point: Some("fs_puddle_chassis"),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: HDR_FORMAT,
+                        blend: None,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                    compilation_options: Default::default(),
+                }),
+                multiview_mask: None,
+                cache: crate::pipeline_cache::get(device).as_ref(),
             })
-            .create_view(&wgpu::TextureViewDescriptor {
-                dimension: Some(wgpu::TextureViewDimension::Cube),
-                ..Default::default()
-            });
+        };
+        let (pipeline, glass, capture) = (&pipeline, &glass, &capture);
+        let mut jobs: Vec<Job<wgpu::RenderPipeline>> = Vec::new();
+        for kind in 0..PIPE_KINDS {
+            for cull in [false, true] {
+                jobs.push(Box::new(move || capture(kind, cull)));
+            }
+        }
+        for cull in [false, true] {
+            jobs.push(Box::new(move || glass(cull)));
+        }
+        for entry in [
+            "fs_trace",
+            "fs_blur_x",
+            "fs_blur_y",
+            "fs_accumulate",
+            "fs_resolve",
+        ] {
+            jobs.push(Box::new(move || pipeline(entry)));
+        }
+        jobs.push(Box::new(chassis));
+        let mut made = compile_all(device, jobs).into_iter();
+        let mut next = || made.next().expect("a puddle pipeline");
+        let mut vehicle = Vec::new();
+        for _ in 0..PIPE_KINDS {
+            let (open, culled) = (next(), next());
+            // (the slots without the PBR code, and those without the dirt, take the same shading)
+            for _ in 0..3 {
+                vehicle.extend([open.clone(), open.clone(), culled.clone(), culled.clone()]);
+            }
+        }
         Self {
-            no_probe,
-            trace: pipeline("fs_trace"),
-            blur_x: pipeline("fs_blur_x"),
-            blur_y: pipeline("fs_blur_y"),
-            accumulate: pipeline("fs_accumulate"),
-            resolve: pipeline("fs_resolve"),
-            glass,
+            no_probe: no_probe(device),
+            glass: [next(), next()],
+            trace: next(),
+            blur_x: next(),
+            blur_y: next(),
+            accumulate: next(),
+            resolve: next(),
+            chassis: next(),
             vehicle,
-            chassis,
             vehicle_params,
             vehicle_bg,
             layout,
@@ -853,7 +881,7 @@ impl Renderer {
                     pass.draw(0..6, 0..origins.len() as u32);
                 }
                 encode_batches(&mut pass, scene, &vehicle_batches, |pipe| {
-                    &pipelines.vehicle[pipe as usize]
+                    &pipelines.vehicle[(pipe & !PIPE_UNLIT) as usize]
                 });
             }
         }

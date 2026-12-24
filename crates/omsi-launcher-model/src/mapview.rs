@@ -454,25 +454,34 @@ pub fn map_network(
     (roads.origin, roads.net.clone(), roads.layers())
 }
 
+type RoadsKey = (PathBuf, Vec<PathBuf>, u64);
+
+/// What `read_map` depends on: the map, the chrono folders of the day and the files in them.
+fn roads_key(look: &Look) -> RoadsKey {
+    let map_dir = look.global.parent().unwrap_or(Path::new(""));
+    let chrono = omsi_launcher_lib::chrono_dirs_for_date(map_dir, &look.date);
+    let mut dirs = vec![map_dir.to_path_buf()];
+    dirs.extend_from_slice(&chrono);
+    let stamp = omsi_launcher_lib::index::folder_stamp(&dirs);
+    (look.global.clone(), chrono, stamp)
+}
+
 /// The map's data (`read_map`) for `look`'s map and date, read once and kept for the next
-/// call on the same map and date: the route map and the ground the game builds for the
-/// launcher's map (`map_network`) share it.
+/// call: the route map and the ground the game builds for the launcher's map (`map_network`)
+/// share it, and so do two dates with the same chrono folders.
 fn roads_of(look: &Look) -> Arc<Roads> {
-    static CACHE: std::sync::Mutex<Option<(PathBuf, String, Arc<Roads>)>> =
-        std::sync::Mutex::new(None);
-    let cached = CACHE
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .as_ref()
-        .filter(|(g, d, _)| *g == look.global && *d == look.date)
-        .map(|c| c.2.clone());
-    if let Some(roads) = cached {
-        return roads;
-    }
-    let roads = Arc::new(read_map(look));
-    *CACHE.lock().unwrap_or_else(|e| e.into_inner()) =
-        Some((look.global.clone(), look.date.clone(), roads.clone()));
-    roads
+    type Read = Arc<std::sync::OnceLock<Arc<Roads>>>;
+    static CACHE: std::sync::Mutex<Option<(RoadsKey, Read)>> = std::sync::Mutex::new(None);
+    let key = roads_key(look);
+    let read = {
+        let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+        match cache.as_ref().filter(|(k, _)| *k == key) {
+            Some((_, read)) => read.clone(),
+            None => cache.insert((key, Read::default())).1.clone(),
+        }
+    };
+    // (outside the lock: another map's reading does not wait for this one)
+    read.get_or_init(|| Arc::new(read_map(look))).clone()
 }
 
 /// The map's own data, read the way the game reads it for its city map: every tile's paths
@@ -704,6 +713,27 @@ mod package_tests {
             v.to_string().len()
         );
         assert!(triangles > 0);
+    }
+
+    #[test]
+    fn a_map_is_read_again_only_when_its_files_change() {
+        let dir = std::env::temp_dir().join(format!("omsi-mapview-key-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let global = dir.join("global.cfg");
+        std::fs::write(&global, "[name]\nTest\n").unwrap();
+        std::fs::write(dir.join("tile_0_0.map"), "a").unwrap();
+        let key = |date: &str| {
+            roads_key(&Look {
+                global: global.clone(),
+                date: date.into(),
+                ..Default::default()
+            })
+        };
+        let first = key("1989-05-30");
+        assert!(first == key("1989-05-31"));
+        std::fs::write(dir.join("tile_0_0.map"), "longer").unwrap();
+        assert!(first != key("1989-05-30"));
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

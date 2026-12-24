@@ -81,7 +81,7 @@ impl World {
                 .parent()
                 .map(|p| p.to_path_buf())
                 .unwrap_or_default();
-            omsi_cfg::resolve_path(&dir, rel)
+            Arc::new(omsi_cfg::resolve_path(&dir, rel).into())
         });
         pl.light_objects.push(LightObject {
             parent,

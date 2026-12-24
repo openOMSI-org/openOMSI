@@ -302,14 +302,13 @@ impl Traffic {
             return;
         };
         let dt = snap.drivers_dt().max(1.0 / 120.0);
-        let mut keep: HashSet<u64> = HashSet::new();
+        let mut keep: HashSet<u64> = HashSet::with_capacity(view.drivers.len());
         let waved = view.waved.take();
         for bus in snap.driver_buses() {
             let car = crate::driver::SnapshotBus { snap, bus };
-            let d = (bus.position - eye).length();
             keep.insert(bus.id);
             if !view.drivers.contains_key(&bus.id) {
-                if d > DRIVER_NEAR {
+                if (bus.position - eye).length_squared() > DRIVER_NEAR * DRIVER_NEAR {
                     continue;
                 }
                 let figure = match view.driver_pool.pop() {
@@ -516,15 +515,18 @@ impl Traffic {
                     near.map(|p| (lamp.pos - p).length()).unwrap_or(0.0)
                 );
             }
-            let dist = near.map(|p| (lamp.pos - p).length()).unwrap_or(0.0);
-            if dist > 1200.0 {
+            let dist_sq = near.map(|p| (lamp.pos - p).length_squared()).unwrap_or(0.0);
+            if dist_sq > 1200.0 * 1200.0 {
                 continue;
             }
             let key = lamp
                 .script
                 .map(|k| k as usize)
                 .unwrap_or(lamp.parent as usize ^ lamp.index);
-            if dist > LAMP_NEAR && !lamp.animated && !lamp_turn_now(key, self.lamp_turn) {
+            if dist_sq > LAMP_NEAR * LAMP_NEAR
+                && !lamp.animated
+                && !lamp_turn_now(key, self.lamp_turn)
+            {
                 if lamp.script.is_some() {
                     *self.lamp_owed.entry(key).or_default() += frame_dt;
                 }
@@ -613,7 +615,7 @@ impl Traffic {
                     for (tex, st) in lamp
                         .texts
                         .iter_mut()
-                        .filter(|(_, st)| dist < TEXT_NEAR || st.last_text.is_none())
+                        .filter(|(_, st)| dist_sq < TEXT_NEAR * TEXT_NEAR || st.last_text.is_none())
                     {
                         let text = s.str_var(st.def.variable.trim()).to_string();
                         if st.update(&text) {
@@ -781,9 +783,6 @@ impl Traffic {
         };
         self.sim
             .snapshot_looks(&mut self.snapshot, &mut self.looks, &limits);
-        // one buffer for the per-mesh alpha of every car: a fresh copy for each mesh of each
-        // car was thousands of small allocations a frame in a busy street
-        let mut alpha: Vec<f32> = Vec::new();
         let snap = &self.snapshot;
         for frame in &snap.cars {
             let Some(r) = view.cars.get_mut(&frame.id) else {
@@ -820,7 +819,6 @@ impl Traffic {
                     part,
                     r,
                     self.ridden == Some(frame.id),
-                    &mut alpha,
                 );
             }
         }
@@ -945,7 +943,7 @@ fn show_looks(
 }
 
 /// Bring one vehicle part's instances (`r`) to `part` of the snapshot: their transforms and
-/// per-slot values. `alpha`: a buffer for the slots' alpha, kept by the caller.
+/// per-slot values.
 fn pose_part(
     renderer: &Renderer,
     scene: &mut Scene,
@@ -953,7 +951,6 @@ fn pose_part(
     part: &PartFrame,
     r: &VehicleRender,
     inside: bool,
-    alpha: &mut Vec<f32>,
 ) {
     let meshes = snap.meshes(part);
     // the lower levels of detail stand where the body does; the renderer draws them or the
@@ -964,27 +961,16 @@ fn pose_part(
     }
     for (inst, m) in r.instances.iter().zip(meshes) {
         renderer.set_transform(scene, *inst, part.position, m.local);
-        // AI vehicles do not run every cockpit/material script that the player
-        // vehicle runs.  Some models consequently leave an `[alphascale]`
-        // variable at zero; applying it to an opaque body makes the traffic bus
-        // translucent and reveals the interior through its panels.  Opaque slots
-        // are never allowed to be faded by a dynamic alpha value; windows and
-        // explicitly alpha-tested/blended slots retain their authored behavior.
-        alpha.clear();
-        alpha.extend_from_slice(snap.slot_alpha(m));
-        for (slot, mat) in scene.instances[*inst].materials.iter().enumerate() {
-            if scene
-                .materials
-                .get(*mat)
-                .is_some_and(|m| m.alpha == omsi_render::AlphaMode::Opaque)
-            {
-                if let Some(a) = alpha.get_mut(slot) {
-                    *a = 1.0;
-                }
-            }
-        }
+        // set_params already clamps opaque slots to 1.0, including on AI models
+        // whose cockpit scripts left their alpha variables at zero.
         let (shown, mirror) = mesh_shown(m.viewpoint, inside);
-        renderer.set_params(scene, *inst, alpha, m.visible && shown, snap.slot_uv(m));
+        renderer.set_params(
+            scene,
+            *inst,
+            snap.slot_alpha(m),
+            m.visible && shown,
+            snap.slot_uv(m),
+        );
         renderer.set_mirror_only(scene, *inst, mirror);
         renderer.set_slot_light(scene, *inst, snap.slot_light(m));
         renderer.set_slot_night(scene, *inst, snap.slot_night(m));

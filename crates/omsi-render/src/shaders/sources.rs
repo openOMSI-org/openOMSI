@@ -1,6 +1,7 @@
 //! The WGSL modules as each device gets them: the parts joined, and rewritten where a
 //! backend cannot take them as they are (OpenGL, no storage buffers, phone compilers).
 
+use crate::precip_field::whole_cells;
 use crate::*;
 
 /// The scene shader: the vanilla path and the enhanced fragment shader in one module.
@@ -61,6 +62,15 @@ pub(crate) fn scene_shader_for(gl: bool, path: ArrayPath) -> String {
     } else {
         src
     }
+}
+
+/// Ray tracing off: no frame is a traced one (`camera.clouds.w` 2 or 3), and what only such
+/// a frame uses would still cost every pixel its registers.
+pub(crate) fn without_traced(src: String) -> String {
+    src.replace("camera.clouds.w > 1.5", "false")
+        .replace("camera.clouds.w < 1.5", "true")
+        .replace("camera.clouds.w > 2.5", "false")
+        .replace("camera.clouds.w < 2.5", "true")
 }
 
 fn without_tree_fade(src: &str) -> String {
@@ -406,7 +416,14 @@ fn scene_shader_forms_with_scene(
     let src = if rt_gbuf() {
         src.replace("//RT ", "")
     } else {
+        without_traced(src)
+    };
+    let src = if crate::lighting::debug_view() > 0.0 {
         src
+    } else {
+        // (a view of one term keeps every term in a register to the end)
+        src.replace("enh.debug.x > 0.5", "false")
+            .replace("enh.debug.x <= 0.5", "true")
     };
     let src = if basic_pipelines() {
         lean_scene(src)
@@ -627,7 +644,8 @@ pub(crate) fn snowfall_flakes(s: f32) -> ([u32; 3], f32) {
             (70000.0 * k) as u32,
             (55000.0 * k) as u32,
             (25000.0 * k) as u32,
-        ],
+        ]
+        .map(whole_cells),
         0.0006 + 0.0034 * s * s,
     )
 }
@@ -666,6 +684,7 @@ pub(crate) fn rainfall_drops(r: f32, quality: u8) -> [u32; 4] {
         (60000.0 * k) as u32,
         (25000.0 * k) as u32,
     ]
+    .map(whole_cells)
 }
 
 /// Enhanced: the lamps' light in the fog over the drawn picture (`fog_lamps.wgsl`; not

@@ -360,7 +360,7 @@ impl VehicleInstance {
         {
             return None;
         }
-        Some(self.vm.stacks.st[0])
+        Some(self.vm.stacks.top())
     }
 
     /// Run one of the engine's service triggers with `secs` on the clock: OMSI holds

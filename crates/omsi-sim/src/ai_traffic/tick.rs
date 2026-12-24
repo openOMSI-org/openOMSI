@@ -83,6 +83,7 @@ fn step_body(net: &Network, dt: f32, scripts: bool, profile: bool, w: &mut BodyW
     }
     let trail = &*trail;
     let behind = |d: f64| rail_behind(trail, state, net, d);
+    let way = state.way(net);
     // (watched near the scenery, and where it got to for the planner's next step)
     let link = guard.step(
         body,
@@ -91,7 +92,7 @@ fn step_body(net: &Network, dt: f32, scripts: bool, profile: bool, w: &mut BodyW
             if rail && d < 0.0 {
                 behind(-d as f64)
             } else {
-                state.way_point(net, d)
+                way.point(d)
             }
         },
         ground
@@ -159,7 +160,7 @@ impl TrafficSim {
             return;
         }
         let t_start = std::time::Instant::now();
-        self.time += dt;
+        omsi_cfg::add_seconds(&mut self.time, &mut self.time_rest, dt);
         self.day_time += dt as f64 * self.time_scale;
         self.last_dt = dt;
         self.held_at_red = 0;
@@ -1206,6 +1207,12 @@ impl TrafficSim {
                 .and_then(|p| self.letting_out(i, &p))
                 .map(|g| self.cars[i].state.front + (g - 1.0).max(0.0))
         };
+        // a trolleybus on the wire of the opposite direction has no current: it brakes gently to
+        // a stand and stays until its poles are off that wire
+        let no_current = self.cars[i].vehicle.ai_without_current().then(|| {
+            let st = &self.cars[i].state;
+            st.front + 0.1 + st.speed * st.speed / 3.0
+        });
         let stop_at = [
             light,
             yield_at,
@@ -1215,6 +1222,7 @@ impl TrafficSim {
             parked_wait,
             let_out,
             make_way,
+            no_current,
             horn_room,
         ]
         .into_iter()
@@ -1230,6 +1238,7 @@ impl TrafficSim {
             ("pull_out", parked_wait),
             ("let_out", let_out),
             ("emergency", make_way),
+            ("no_current", no_current),
             ("horn_room", horn_room),
         ] {
             if let Some(v) = v {
