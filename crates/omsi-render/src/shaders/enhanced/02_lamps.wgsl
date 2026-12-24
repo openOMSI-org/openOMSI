@@ -287,14 +287,22 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
         if (li == 0xffffffffu) {
             break;
         }
-        // Load pos + extra once and reject out-of-range lights before touching color/dir.
+        // Load pos + extra once and reject out-of-range and back-facing lights before
+        // touching color/dir or computing inverseSqrt.
         let l_pos = lights[li].pos;
         let l_extra = lights[li].extra;
         let pos = l_pos.xyz;
         let d = pos - p;
         let dist2 = dot(d, d);
         let range = l_extra.w;
-        if (dist2 >= range * range) {
+        let range2 = range * range;
+        if (dist2 >= range2) {
+            continue;
+        }
+        let nd = dot(n, d);
+        let direct_needed = map_lighting && (thin || nd > 0.0);
+        let ground_needed = (reflect_ground || (map_lighting && camera.clouds.w < 2.5 && seen > 0.0)) && d.z > 0.0;
+        if (!direct_needed && !ground_needed) {
             continue;
         }
         let l_color = lights[li].color;
@@ -305,19 +313,14 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
         let l = PointLight(l_pos, l_color, l_dir, l_extra);
         let inv_d = inverseSqrt(max(dist2, 1e-6));
         let ld = d * inv_d;
-        let nl = dot(n, ld);
-        let direct_needed = map_lighting && (thin || nl > 0.0);
-        let ground_needed = (reflect_ground || (map_lighting && camera.clouds.w < 2.5 && seen > 0.0)) && ld.z > 0.0;
-        if (!direct_needed && !ground_needed) {
-            continue;
-        }
+        let nl = nd * inv_d;
         // inverse-square beyond the core with a soft knee at it, not flat within it; windowed to zero at
         // the range so the grid cut-off does not show
         let housed_street = l.extra.z == 0.0 && l.dir.w < -1.5 && l.dir.z < -0.5;
         if (check_own_veh && !housed_street && own_vehicle_blocks_local(receiver_local, pos)) {
             continue;
         }
-        let q = dist2 / (range * range);
+        let q = dist2 / range2;
         let w1 = 1.0 - q * q;
         let window = w1 * w1;
         var e: f32;

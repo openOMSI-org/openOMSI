@@ -191,7 +191,9 @@ fn cloud_density(p: vec3<f32>, h: f32, lod: f32, sky: CloudSky, fine: bool) -> f
     }
     let kind = clamp(sky.kind + (w.g - 0.5) * 0.5 * (1.0 - sky.deck), 0.0, 1.0);
     let prof = cloud_profile(h, kind, max(w.b, sky.storm));
-    if (prof <= 0.0 && sky.storm < 0.05) {
+    // Since `base <= 1.0`, `base * prof - (1.0 - cov) <= 0` whenever `prof <= 1.0 - cov`,
+    // so non-storm empty sky steps can exit before fetching the 3D base volume.
+    if (sky.storm <= 0.05 && prof <= 1.0 - cov) {
         return 0.0;
     }
     let bxy = p.xy + cloud_drift() * BASE_DRIFT;
@@ -271,10 +273,12 @@ fn cloud_march(d: vec3<f32>, below: vec3<f32>, steps: i32, jitter: f32, pix: f32
     let cos_l = dot(d, ld);
     // (the phase of each octave: weaker and flatter, Hillaire 2016)
     var phase: array<f32, 3>;
-    var c = 1.0;
-    for (var o = 0; o < 3; o = o + 1) {
-        phase[o] = mix(hg_phase(cos_l, 0.8 * c), hg_phase(cos_l, -0.3 * c), 0.3);
-        c = c * 0.5;
+    if (!night || moon_lit) {
+        var c = 1.0;
+        for (var o = 0; o < 3; o = o + 1) {
+            phase[o] = mix(hg_phase(cos_l, 0.8 * c), hg_phase(cos_l, -0.3 * c), 0.3);
+            c = c * 0.5;
+        }
     }
     let sky_top = sh_irradiance(vec3<f32>(0.0, 0.0, 1.0)) / PI;
     let ground = sh_irradiance(vec3<f32>(0.0, 0.0, -1.0)) / PI;
