@@ -1,6 +1,5 @@
 //! The game's own panels over the picture, made of the plugins' cards (`omsi.ui`'s elements,
-//! laid out and drawn by `plugin_ui`): OMSI 2's quick menu behind a tap of Alt, the trip's
-//! summary at its end, the destination form, the view editor and the question whether to
+//! laid out and drawn by `plugin_ui`): OMSI 2's quick menu behind a tap of Alt, the destination form, the view editor and the question whether to
 //! move the bus where the map camera was clicked.
 //!
 //! They have a `UiState` of their own - the plugins' may not be there at all, and theirs
@@ -46,7 +45,7 @@ pub(crate) struct GamePanels {
     /// Alt is down and nothing else has been pressed with it: let go, it opens the quick menu.
     alt_alone: bool,
     pub(crate) quick: Option<quick_menu::QuickMenu>,
-    pub(crate) trip: Option<trip_summary::TripPanel>,
+    pub(crate) trip: Option<omsi_trip_ui::TripReport>,
     pub(crate) dest: Option<dest_form::DestForm>,
     pub(crate) multiplayer: Option<multiplayer::Multiplayer>,
     pub(crate) view: Option<view_editor::ViewEditor>,
@@ -270,7 +269,6 @@ impl crate::App {
             let el = c.element.as_deref().unwrap_or("");
             match c.panel.as_str() {
                 "quick" => quick_menu::click(self, el),
-                "trip" => trip_summary::click(self, el),
                 "dest" => dest_form::click(self, el),
                 "multiplayer" => multiplayer::click(self, el),
                 "view" => view_editor::click(self, el),
@@ -292,23 +290,7 @@ impl crate::App {
                 _ => {}
             }
         }
-        // A completed trip's summary waits until the bus stops: the panel takes the mouse.
-        let speed = self
-            .player
-            .as_ref()
-            .map_or(f32::INFINITY, |p| p.vehicle.physics.velocity_kmh());
-        let still = if self.paused { 0.0 } else { dt };
-        if let Some(j) = self.session.journey.as_mut() {
-            if self.settings.trip_summary {
-                if let Some(s) = j.take_summary_when_stopped(speed, still) {
-                    self.menus.game_panels.trip = Some(trip_summary::TripPanel::new(s));
-                }
-            } else {
-                // Disabled summaries are consumed, so enabling the setting later cannot
-                // open a report from an earlier trip. The quick menu still has it.
-                j.take_summary();
-            }
-        }
+        self.trip_report_opens(dt, vr_active);
         let pal = crate::themes::palette(self.settings.is_light_theme());
         // (the quick menu's tile under the mouse is the one chosen, its name shown)
         let gp = &mut self.menus.game_panels;
@@ -335,10 +317,6 @@ impl crate::App {
                     .view
                     .as_ref()
                     .map(|v| v.panel(self, pal)),
-            ),
-            (
-                "trip",
-                self.menus.game_panels.trip.as_ref().map(|t| t.panel(pal)),
             ),
             (
                 "dest",
@@ -429,7 +407,11 @@ impl crate::App {
                 crate::platform::phone_keyboard(self.window.as_deref(), typing);
             }
         }
-        let clean = self.clean_screen_shown();
+        let hidden = vr_active
+            || self.menu_or_map_open()
+            || self.photo.is_some()
+            || self.trip_report_shown()
+            || self.clean_screen_shown();
         let (Some(r), Some(scene)) = (self.renderer.as_ref(), self.scene.as_mut()) else {
             return;
         };
@@ -437,26 +419,13 @@ impl crate::App {
             .window
             .as_ref()
             .map_or(1.0, |w| w.scale_factor() as f32);
-        let mut size = crate::ui::size_factor(
+        let size = crate::ui::size_factor(
             hud[3],
             dpi,
             self.settings.ui_scale,
             self.settings.ui_scale_window,
         );
-        // (the trip's summary shrinks to fit a small screen - a phone - rather than spill off it)
-        if let Some((w, h)) = self.menus.game_panels.trip.as_ref().map(|t| t.extent()) {
-            size = size
-                .min(hud[2] * 0.96 / (w * dpi))
-                .min(hud[3] * 0.96 / (h * dpi));
-        }
         self.menus.game_panels.laid_out = Some((hud, dpi * size));
-        let map_open = self.menus.navigator.as_ref().is_some_and(|n| n.map_open());
-        let hidden = vr_active
-            || self.menus.game_menu.is_some()
-            || self.menus.chooser.is_some()
-            || map_open
-            || self.photo.is_some()
-            || clean;
         let frame = crate::plugin_ui::PanelsFrame {
             hud,
             scale: dpi * size,
@@ -499,6 +468,9 @@ impl crate::App {
     /// panels closes the quick menu, and goes on to the bus while only the view editor is
     /// open (its mirrors and switches are to be tried with it).
     pub(crate) fn game_panel_click(&mut self, pressed: bool) -> bool {
+        if self.trip_report_shown() {
+            return false;
+        }
         let gp = &mut self.menus.game_panels;
         if !gp.ui.focused() {
             return false;
@@ -522,7 +494,6 @@ impl crate::App {
                 return true;
             }
             return gp.multiplayer.is_some()
-                || gp.trip.is_some()
                 || gp.dest.is_some()
                 || gp.move_to.is_some()
                 || gp.take.is_some()
@@ -563,6 +534,14 @@ impl crate::App {
         text: Option<&str>,
     ) -> bool {
         use winit::keyboard::KeyCode;
+        if self.trip_report_shown()
+            && matches!(
+                code,
+                KeyCode::Escape | KeyCode::Enter | KeyCode::NumpadEnter
+            )
+        {
+            return self.close_game_panel();
+        }
         let gp = &mut self.menus.game_panels;
         if gp.ui.typing().is_some() {
             match code {
@@ -586,6 +565,10 @@ impl crate::App {
     /// Esc: the panel on top closes (the quick menu, the question, the form, the summary,
     /// the view editor - which keeps what was set without saving it). True when one did.
     pub(crate) fn close_game_panel(&mut self) -> bool {
+        if self.trip_report_shown() {
+            self.menus.game_panels.trip = None;
+            return true;
+        }
         if self.menus.game_panels.multiplayer.take().is_some() {
             self.net.room.cancel();
             return true;

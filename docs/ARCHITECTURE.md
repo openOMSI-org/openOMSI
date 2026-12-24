@@ -67,6 +67,7 @@ Files in, plain data out.
 | `omsi-navigator` | The route map and the full-screen city map, drawn with `omsi-ui` into a renderer texture |
 | `omsi-plugin-ui` | The Lua plugins' panels and notifications |
 | `omsi-multiplayer-ui` | The multiplayer player, world and device-ban panels |
+| `omsi-trip-ui` | The report at the end of a trip: its marks, its grade and its stops |
 | `omsi-bench` | Measuring a run: frame-time summaries (OMSI_PROFILE) and the benchmark recording (`bench_log`) |
 | `omsi-mt` | Offline machine translation of untranslated interface text (NLLB-200 through CTranslate2) |
 

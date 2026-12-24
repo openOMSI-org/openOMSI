@@ -719,12 +719,16 @@ impl App {
         self.menus.clean_screen = !self.menus.clean_screen;
     }
 
+    pub(crate) fn menu_or_map_open(&self) -> bool {
+        self.menus.game_menu.is_some()
+            || self.menus.chooser.is_some()
+            || self.menus.navigator.as_ref().is_some_and(|n| n.map_open())
+    }
+
     pub(crate) fn clean_screen_shown(&self) -> bool {
         self.menus.clean_screen
-            && self.menus.game_menu.is_none()
-            && self.menus.chooser.is_none()
+            && !self.menu_or_map_open()
             && !self.has_process_permission_prompt()
-            && !self.menus.navigator.as_ref().is_some_and(|n| n.map_open())
             && self.net.remotes.chat.typing.is_none()
             && !self.menus.game_panels.any()
             && !self.gfx.mirror_hud.editing()
