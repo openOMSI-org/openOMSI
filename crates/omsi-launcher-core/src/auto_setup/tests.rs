@@ -128,7 +128,7 @@ fn undo_after_a_later_setup_keeps_what_was_changed_by_hand() {
     let _ = std::fs::remove_dir_all(&dir);
     let mut own = settings_from_text(None);
     let mut now = own.clone();
-    let mut set_up = |now: &mut Value, speed: f64| {
+    let set_up = |now: &mut Value, speed: f64| {
         let c = computer(speed, 55_000.0, "discrete", 16_000);
         let plan = plan_on(&c, &wish(Look::Balanced), now, false);
         apply_in(&dir, &wish(Look::Balanced), &plan, now).unwrap();
