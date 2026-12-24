@@ -1281,3 +1281,36 @@ fn second_distinct_signal_in_same_crossing_adds_wait() {
         preds_stopped
     );
 }
+
+#[test]
+fn another_approach_or_a_stub_behind_the_stop_line_adds_no_wait() {
+    let crossing_lane = |x0, x1, tl| {
+        let mut l = straight_lane(x0, x1, 50.0);
+        l.source = 2;
+        l.key = Some(omsi_sim::traffic::LaneKey {
+            tile: (0, 0),
+            id: 42,
+            path: 0,
+        });
+        l.traffic_light = tl;
+        l
+    };
+    let kept = |first_len: f32, prev_of_second: Vec<usize>| {
+        let x = first_len as f64;
+        let net = Network {
+            lanes: vec![
+                crossing_lane(0.0, x, Some((0, 0))),
+                crossing_lane(x, x + 30.0, Some((0, 1))),
+                straight_lane(x, x + 30.0, 50.0),
+            ],
+            prev: vec![vec![], prev_of_second, vec![]],
+            ..Default::default()
+        };
+        let mut state = LivePredictionState::default();
+        state.sync_route_lights(&net, &[0, 1], 1, Some(&net), 1, 1);
+        state.route_lights[1]
+    };
+    assert_eq!(kept(20.0, vec![0]), Some((0, 1)));
+    assert_eq!(kept(20.0, vec![0, 2]), None);
+    assert_eq!(kept(1.0, vec![0]), None);
+}

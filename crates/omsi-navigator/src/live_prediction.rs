@@ -2,6 +2,7 @@
 //! navigation path changes), independent of the map's authored `.ttp`/`.ttl` stop times.
 
 use super::*;
+use omsi_sim::ai_traffic::lights::SECOND_STOP_MIN_GAP;
 
 const UPDATE_INTERVAL_S: f32 = 5.0;
 const OBSERVE_INTERVAL_S: f32 = 0.25;
@@ -156,6 +157,7 @@ impl LivePredictionState {
                 self.route_lights.push(tl_by_global.get(l).copied());
             }
         }
+        self.route_lights = lights_that_hold(net, route_lanes, &self.route_lights);
         self.route_lights_key = key;
     }
 
@@ -534,6 +536,42 @@ fn lane_crossing_object(lane: &omsi_sim::traffic::Lane) -> Option<((i32, i32), i
     lane.key
         .filter(|_| lane.source == 2)
         .map(|key| (key.tile, key.id))
+}
+
+/// The route's lights without those inside a crossing that do not hold the bus again: another
+/// approach's on a path its turn joins, or a stop line right behind the one just passed (as
+/// `omsi_sim::ai_traffic::lights::entry_light` does for the cars).
+fn lights_that_hold(
+    net: &Network,
+    route_lanes: &[usize],
+    route_lights: &[Option<(usize, usize)>],
+) -> Vec<Option<(usize, usize)>> {
+    let object = |l: usize| net.lanes.get(l).and_then(lane_crossing_object);
+    let mut held = route_lights.to_vec();
+    for (k, &l) in route_lanes.iter().enumerate() {
+        let (Some(light), Some(here)) = (route_lights[k], object(l)) else {
+            continue;
+        };
+        let mut gap = 0.0;
+        for i in (0..k).rev() {
+            if object(route_lanes[i]) != Some(here) {
+                break;
+            }
+            gap += net.lanes[route_lanes[i]].length();
+            let Some(passed) = route_lights[i] else {
+                continue;
+            };
+            let joins_an_approach = net
+                .prev
+                .get(l)
+                .is_some_and(|p| p.iter().any(|&x| object(x) != Some(here)));
+            if passed != light && (joins_an_approach || gap < SECOND_STOP_MIN_GAP) {
+                held[k] = None;
+            }
+            break;
+        }
+    }
+    held
 }
 
 fn initial_active_crossing(
