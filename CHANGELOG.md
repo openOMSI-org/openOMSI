@@ -10,8 +10,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **Collisions between players in multiplayer**: *Settings → Interface → Collisions with other
   players*, off at first. The buses of two players who both turned it on crash into each other with
-  the push of any other collision and visible damage on both, more on the one that was run into. For
-  10 seconds after you appear or are moved to another place nobody can hit you.
+  the push of any other collision and visible damage on both, more on the one that was run into. Only
+  the driver who ran into the other loses points for it. For 10 seconds after you appear or are moved
+  to another place nobody can hit you.
 - **A real report at the end of each trip**: once the bus stands at the terminus, the trip's report
   opens over the whole window. The bus runs along your line, each stop takes the colour of how you
   served it, and the verdict climbs with the mark out of 100: *Off course*, *Bumpy ride*,

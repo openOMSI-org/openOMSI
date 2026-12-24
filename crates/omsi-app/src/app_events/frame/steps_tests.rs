@@ -192,8 +192,9 @@ fn only_the_driver_who_ran_into_another_player_loses_points() {
         let vehicle = crate::schedule::tests::script_test_vehicle("", "", "");
         let mut p = crate::spawn::test_player(vehicle, vec![]);
         p.vehicle.physics.speed = 10.0;
-        career_step(&mut career, &mut p, 3, false, 0.03, true);
-        career_step(&mut career, &mut p, 3, false, 0.03, true);
+        for _ in 0..100 {
+            career_step(&mut career, &mut p, 3, false, 0.03, true);
+        }
         let before = (career.harsh, career.driving_rating());
         p.vehicle
             .run_into_by_player(if struck { 1.0 } else { 0.0 });
@@ -201,7 +202,8 @@ fn only_the_driver_who_ran_into_another_player_loses_points() {
         p.vehicle.physics.speed = 2.0;
         assert!(career_step(&mut career, &mut p, 3, false, 0.03, true) > 0.0);
         assert_eq!(career.crashes[0], !struck as i32);
-        assert_eq!((career.harsh, career.driving_rating()) == before, struck);
-        assert_eq!(career.harsh > before.0, !struck);
+        let lost = before.1 - career.driving_rating();
+        assert_eq!(career.harsh - before.0, !struck as i32);
+        assert_eq!(lost > 0.0, !struck, "{lost}");
     }
 }
