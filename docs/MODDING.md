@@ -620,6 +620,103 @@ where the mod declares how - a bay, the way to it, a ramp or lift - the passenge
 exactly that. Everything below is openOMSI's; OMSI 2 skips the keywords and lines, so one
 mod serves both.
 
+#### Start here: a bus for wheelchair users in five steps
+
+Copy, then change the numbers and names to your bus's. The sections after this one explain every
+line.
+
+**1. Say in the `.bus` file how a wheelchair gets in.** One of these three:
+
+```text
+A low floor, no step:     A ramp:                   A lift:
+
+[accessible]              [accessible]              [accessible]
+1                         1                         1
+[accessible_ramp]         [accessible_ramp]         [accessible_ramp]
+0                         1                         2
+                                                    [accessible_platform]
+                                                    lift_platform
+```
+
+`lift_platform` is the `[mesh_ident]` of your platform's mesh in `model.cfg`; the passenger rides
+up and down on it.
+
+**2. Mark where the wheelchair stands**, in `passengercabin.cfg`: a standing place (the fourth
+number, the seat height, is 0) with `{wheelchair}` right after it.
+
+```text
+[passpos]
+0.55
+-1.2
+0.35
+0
+180
+{wheelchair}
+```
+
+**3. Say which way it takes from the door to that place**, in the same file: how many points, then
+their numbers in `paths.cfg`. The first is the `[entry]`/`[exit]` point of the door with the ramp,
+the last one stands beside the place, and no two are more than 3 m apart. (Without it the
+passenger finds their own way along the ordinary paths.)
+
+```text
+[wheelchair_path]
+4
+7
+8
+9
+10
+```
+
+**4. Move the ramp or the lift by script.** A low-floor bus needs none. For the others there is a
+script to copy in [`examples/accessible-bus`](examples/accessible-bus):
+
+- [`ramp.osc`](examples/accessible-bus/ramp.osc) with `ramp_varlist.txt`: the ramp goes out by
+  itself once a wheelchair user asks, the door is open and the bus stands, and back in after they
+  are through.
+- [`lift.osc`](examples/accessible-bus/lift.osc) with `lift_varlist.txt`: the driver works the
+  lift with two buttons, out/in and down/up.
+
+Put the `.osc` in the bus's `[script]` list and the varlist in its `[varnamelist]` (and raise the
+count of each by one), and call the script's macro in `{frame}` of the main script. Then animate
+the meshes in `model.cfg` by the script's variables:
+
+```text
+A ramp that folds out:    A lift, out and then down:
+
+[newanim]                 [newanim]
+origin_from_mesh          anim_trans
+anim_rot                  lift_pos_x
+wheelchair_ramp           0.8
+170                       [newanim]
+                          origin_rot_y
+                          -90
+                          anim_trans
+                          lift_pos_z
+                          1
+```
+
+The ramp turns about the x axis of its mesh's own origin: put that origin on the hinge. The lift
+goes 0.8 m out to the right (`-0.8`: to the left), then down as many metres as the script says.
+
+The bus already has a ramp or lift with a script of its own? Keep it, and only let it write 1 to
+`PAX_Ramp_Ready` when it is out and safe, 0 otherwise ([the ramp handshake](#the-ramp-handshake)).
+
+**5. Try it.** Switch *Passengers carry things* on, stop where a wheelchair user waits, open that
+door. What goes wrong is in the log: a mark in the wrong place, a path with a gap. Somebody who
+only waits is waiting for the door, the bus to stand still, or the ramp's ready; after 45 seconds
+they give up.
+
+| What you see | What is missing |
+| --- | --- |
+| They let the bus go | `[accessible] 1`, or every wheelchair place is taken |
+| They wait at the door for ever | nothing writes `PAX_Ramp_Ready` 1 (a ramp), or `lift_pos_x`/`lift_pos_z` never get there (a lift) |
+| They take the wrong door | the first point of `[wheelchair_path]` is not that door's `[entry]`/`[exit]` point |
+| They stand in the aisle | no `{wheelchair}` after the place, or the place is a seat |
+| They float beside the lift | `[accessible_platform]` does not name the platform's `[mesh_ident]` |
+
+OMSI 2 skips all of these lines, so the same bus works there too.
+
 #### Declaring the bus accessible
 
 In the `.bus` file:

@@ -116,6 +116,8 @@ pub mod entry_doors;
 pub mod pose_facts;
 
 pub mod access;
+#[cfg(test)]
+mod access_example_tests;
 pub mod access_signals;
 mod access_state;
 pub mod belongings;
