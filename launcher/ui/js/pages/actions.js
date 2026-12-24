@@ -2,6 +2,9 @@ import { useState, useEffect, useRef } from '../../vendor/preact-htm.js';
 import { t, language } from '../i18n.js';
 import { call } from '../api.js';
 
+const CHANGE = ['0001', '0002', '0005', '0010', '0020', '0050', '0100', '0200', '0500', '1000', '2000', '5000'];
+const GIVE_CHANGE = CHANGE.map((c) => `give_change_${c}`);
+
 export const KNOWN = {
   throttle: 'Throttle',
   brake: 'Brake',
@@ -84,9 +87,16 @@ export const KNOWN = {
   radio_volume_down: 'Radio: quieter',
   screenshot: 'Screenshot',
   photo_mode: 'Photo mode',
+  flashlight: 'Flashlight',
+  view_cinema: 'Cinematic camera',
+  view_set_map: 'Free camera',
   quicksave: 'Quicksave',
   wave: 'Wave to other drivers',
   autopilot: 'Autopilot',
+  timetable: 'Timetable window',
+  timetable_camera: 'Timetable camera',
+  cabin_temperature: 'Passenger compartment to 20 °C',
+  ...Object.fromEntries(CHANGE.map((c) => [`give_change_${c}`, `Give change: ${(c / 100).toFixed(2)}`])),
   clean_screen: 'Hide / show the whole interface',
   get_up: 'Get up from the seat (on foot)',
   toggel_mouse_ctrl: 'Toggle mouse steering',
@@ -192,12 +202,12 @@ export function actionText(a) {
 export const H_GEARS = ['R', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'].map((g) => `kw_s_${g}_fest`);
 
 export const PAD_ACTION_GROUPS = [
-  ['Driving', ['horn', 'parking_brake_toggle', 'kw_m_enginestart', 'cp_batterietrennschalter_toggle', 'throttle_amplify', 'cruise_control', 'autopilot', 'wave']],
+  ['Driving', ['horn', 'parking_brake_toggle', 'kw_m_enginestart', 'cp_batterietrennschalter_toggle', 'throttle_amplify', 'cruise_control', 'autopilot', 'wave', 'cabin_temperature']],
   ['Gearbox', ['gear_up', 'gear_down', 'automatic_D', 'automatic_N', 'automatic_R', ...H_GEARS]],
   ['Lights and indicators', ['blinker_left_set', 'blinker_right_set', 'blinker_off', 'blinker_left_toggle', 'blinker_right_toggle', 'blinker_warn_toggle', 'kw_scheinwerfer_toggle', 'kw_fernlicht_toggle', 'headlight_flash', 'kw_wipermode_up']],
-  ['Doors and tickets', ['doors_all', 'door_1', 'door_2', 'door_3', 'door_4', 'doors_release', 'bus_doorfront0', 'bus_doorfront1', 'bus_dooraft', 'ticket_give', 'pax_door_request']],
-  ['Views', ['view_look_left', 'view_look_right', 'view_look_up', 'view_look_down', 'view_reset_direction', 'view_reset_all_directions', 'view_toggle_viewpoint', 'view_toggle_interior', 'view_toggle_route_arrows', 'view_set_driver', 'view_set_passenger', 'view_set_outside', 'view_interiorcam_plus', 'view_interiorcam_minus', 'view_zoom_in', 'view_zoom_out', 'view_zoom_hold', 'view_camera_keys_toggle', 'head_tracking_recenter']],
-  ['The game', ['open_menu', 'sim_pause', 'screenshot', 'quicksave', 'voice_nearby', 'voice_radio', 'toggel_ctrler', 'toggel_mouse_ctrl', 'radio_power', 'radio_next', 'radio_previous', 'radio_volume_up', 'radio_volume_down', 'clean_screen', 'get_up']],
+  ['Doors and tickets', ['doors_all', 'door_1', 'door_2', 'door_3', 'door_4', 'doors_release', 'bus_doorfront0', 'bus_doorfront1', 'bus_dooraft', 'ticket_give', ...GIVE_CHANGE, 'pax_door_request']],
+  ['Views', ['view_look_left', 'view_look_right', 'view_look_up', 'view_look_down', 'view_reset_direction', 'view_reset_all_directions', 'view_toggle_viewpoint', 'view_toggle_interior', 'view_toggle_route_arrows', 'view_set_driver', 'view_set_passenger', 'view_set_outside', 'view_set_map', 'view_cinema', 'view_interiorcam_plus', 'view_interiorcam_minus', 'view_zoom_in', 'view_zoom_out', 'view_zoom_hold', 'view_camera_keys_toggle', 'head_tracking_recenter', 'timetable', 'timetable_camera']],
+  ['The game', ['open_menu', 'sim_pause', 'screenshot', 'photo_mode', 'flashlight', 'quicksave', 'voice_nearby', 'voice_radio', 'toggel_ctrler', 'toggel_mouse_ctrl', 'radio_power', 'radio_next', 'radio_previous', 'radio_volume_up', 'radio_volume_down', 'clean_screen', 'get_up']],
 ];
 
 export function padActions(bindings, devices) {

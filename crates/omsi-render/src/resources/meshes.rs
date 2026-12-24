@@ -30,6 +30,8 @@ pub struct GpuMesh {
     pub one_sided: bool,
     /// Source asset for the optional draw-cost audit.
     pub source: Option<String>,
+    /// Ground: the faces that can cast a sun shadow (`None`: any face of the mesh).
+    pub steep: Option<omsi_geometry::SteepFaces>,
     /// Its flat surfaces by material slot, for the draw order's depth step of a surface
     /// lying on another of its object (`scene::overlay`).
     /// Earlier slots with a later coplanar duplicate, calculated once at mesh upload.
@@ -403,6 +405,7 @@ impl MeshPage {
             bounds_radius: radius,
             one_sided: data.one_sided,
             source: None,
+            steep: None,
             flats,
             duplicate_surface_slots,
             depth_normals: crate::scene::depth_plane::normals(data),
@@ -431,6 +434,7 @@ impl GpuMesh {
             one_sided: false,
             duplicate_surface_slots: Vec::new(),
             source: None,
+            steep: None,
             flats: Vec::new(),
             depth_normals: Vec::new(),
             skin: None,

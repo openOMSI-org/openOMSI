@@ -853,17 +853,12 @@ impl App {
                 // and one with scan code 0 is unbound - Insert opened the timetable all the
                 // same (#1245). On a key of its own the window alone, the camera stays (#3115).
                 _ if bound!("timetable") && !self.schedule_key(code, shift_now, ctrl, alt) => {
-                    self.menus.timetable = !self.menus.timetable;
+                    self.game_action("timetable");
                     return true;
                 }
                 // (#3115) the bus's timetable camera alone, the window as it is
                 _ if bound!("timetable_camera") => {
-                    if !self.special_camera(true) {
-                        self.service_msg = Some((
-                            omsi_ui::tr("This bus has no timetable camera").into_owned(),
-                            3.0,
-                        ));
-                    }
+                    self.game_action("timetable_camera");
                     return true;
                 }
                 _ => {}
@@ -1335,7 +1330,7 @@ impl App {
                 // `look yaw,pitch`: turn the head, as a right-drag does
                 "look" => self.cam.look = xy(),
                 // `orbit <m>`: how far the outside camera stands off, as the mouse wheel sets it
-                "orbit" => self.cam.orbit = xy().0.clamp(ORBIT_MIN, ORBIT_MAX),
+                "orbit" => self.cam.orbit = Some(xy().0.clamp(ORBIT_MIN, ORBIT_MAX)),
                 // `set name=value`: put a script variable somewhere (a switch half way)
                 "set" => {
                     if let (Some((k, v)), Some(p)) = (arg.split_once('='), self.player.as_mut()) {
@@ -1364,7 +1359,7 @@ impl App {
                         self.input.both_drag.is_some(),
                         self.input.mouse_look,
                         self.cam.view_zoom.get(&self.view),
-                        self.cam.orbit
+                        self.cam.orbit_dist(self.player.as_ref())
                     );
                 }
                 "press" => {

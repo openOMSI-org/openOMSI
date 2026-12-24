@@ -55,7 +55,9 @@ impl PeopleSim {
             let Some(c) = bad_ride_complaint(p.discomfort, p.complaint, p.bad_at) else {
                 continue;
             };
+            let upset = c >= 2 && p.complaint < 2;
             p.complaint = c;
+            self.upset += upset as u32;
             if debug_pax() {
                 log::info!(
                     "t={:.1} pax {} complains about the driving ({c}, toll {:.2})",

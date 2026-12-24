@@ -39,6 +39,24 @@ fn vnoise_f(p: vec2<f32>, freq: f32, offset: vec2<f32>) -> f32 {
 }
 
 
+// `vnoise_f` for the ground's grain, hashed without integer multiplications: they are slow on small GPUs.
+fn grain_noise(p: vec2<f32>, freq: f32) -> f32 {
+    let q = p * freq;
+    let cells = round(PATTERN_PERIOD * freq);
+    let i = floor(q);
+    let f = q - i;
+    let u = f * f * (3.0 - 2.0 * f);
+    let c0 = i - cells * floor(i / cells);
+    let c1 = select(c0 + 1.0, vec2<f32>(0.0), c0 + 1.0 >= vec2<f32>(cells));
+    let x = fract(vec2<f32>(c0.x, c1.x) * 0.1031);
+    let y = fract(vec2<f32>(c0.y, c1.y) * 0.1031);
+    let a = x.xyxy;
+    let b = y.xxyy;
+    let d = a * (b + 33.33) + b * (a + 33.33) + a * (a + 33.33);
+    let h = fract((a + b + 2.0 * d) * (a + d));
+    return mix(mix(h.x, h.y, u.x), mix(h.z, h.w, u.x), u.y);
+}
+
 // Enough to break a texture's repeats; at 0.42 clean asphalt wore clouds of smoke.
 const DETAIL_CONTRAST: f32 = 0.16;
 fn detail_noise(p: vec2<f32>, near: f32) -> f32 {
@@ -58,13 +76,13 @@ fn detail_noise(p: vec2<f32>, near: f32) -> f32 {
     var n1 = 0.5;
     var n2 = 0.5;
     if (fade0 > 0.0) {
-        n0 = mix(0.5, vnoise_f(p, 2.9, vec2<f32>(0.0)), fade0);
+        n0 = mix(0.5, grain_noise(p, 2.9), fade0);
     }
     if (fade1 > 0.0) {
-        n1 = mix(0.5, vnoise_f(p, 0.73, vec2<f32>(0.0)), fade1);
+        n1 = mix(0.5, grain_noise(p, 0.73), fade1);
     }
     if (fade2 > 0.0) {
-        n2 = mix(0.5, vnoise_f(p, 0.19, vec2<f32>(0.0)), fade2);
+        n2 = mix(0.5, grain_noise(p, 0.19), fade2);
     }
     return n0 * 0.5 + n1 * 0.3 + n2 * 0.2;
 }
