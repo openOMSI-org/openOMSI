@@ -1090,7 +1090,11 @@ mod orbit_default_tests {
             ((1.2 + d * up) / (d * back - reach)).atan().to_degrees() - 15.0
         };
         for reach in [7.5, 12.0, 15.0, 18.0] {
-            assert!((foot(reach) - foot(6.0)).abs() < 1.5, "{reach}: {}", foot(reach));
+            assert!(
+                (foot(reach) - foot(6.0)).abs() < 1.5,
+                "{reach}: {}",
+                foot(reach)
+            );
         }
         assert_eq!(orbit_default(100.0), ORBIT_MAX);
     }
