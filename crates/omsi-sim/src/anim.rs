@@ -88,6 +88,9 @@ pub struct AnimState {
     pub value: f32,
     pub initialized: bool,
     wheel: Option<Box<WheelAnimation>>,
+    origin_inv: Mat4,
+    last_angle: Option<u32>,
+    last_mat: Mat4,
 }
 
 /// Precomputed animation chain for one mesh.
@@ -130,15 +133,19 @@ impl MeshAnimator {
                 if var.is_none() && !a.variable.is_empty() {
                     log::warn!("animation variable {} not found", a.variable);
                 }
+                let origin = origin_matrix(&a.origins, pivot);
                 (
                     a.clone(),
-                    origin_matrix(&a.origins, pivot),
+                    origin,
                     AnimState {
                         var,
                         value: 0.0,
                         initialized: false,
                         wheel: (a.cab_wheel && a.kind == Some(AnimKind::Rot))
                             .then(|| Box::new(WheelAnimation::default())),
+                        origin_inv: origin.inverse(),
+                        last_angle: None,
+                        last_mat: Mat4::IDENTITY,
                     },
                 )
             })
@@ -188,8 +195,11 @@ impl MeshAnimator {
         wheel: Option<CabWheelFrame>,
         shake: f32,
     ) -> Mat4 {
+        if self.anims.is_empty() {
+            return Mat4::IDENTITY;
+        }
         let mut m = Mat4::IDENTITY;
-        for (a, origin, st) in &mut self.anims {
+        for (idx, (a, origin, st)) in self.anims.iter_mut().enumerate() {
             let target = st.var.map(|v| vars[v as usize]).unwrap_or(0.0) * a.factor + a.offset;
             if !st.initialized {
                 st.value = target;
@@ -229,19 +239,28 @@ impl MeshAnimator {
                 } else {
                     0.0
                 };
-            m = animation_transform(a.kind, *origin, angle) * m;
+            let bits = angle.to_bits();
+            if st.last_angle != Some(bits) {
+                st.last_mat = animation_transform(a.kind, *origin, st.origin_inv, angle);
+                st.last_angle = Some(bits);
+            }
+            if idx == 0 {
+                m = st.last_mat;
+            } else {
+                m = st.last_mat * m;
+            }
         }
         m
     }
 }
 
-fn animation_transform(kind: Option<AnimKind>, origin: Mat4, angle: f32) -> Mat4 {
+fn animation_transform(kind: Option<AnimKind>, origin: Mat4, origin_inv: Mat4, angle: f32) -> Mat4 {
     let local = match kind {
         Some(AnimKind::Rot) => Mat4::from_quat(Quat::from_rotation_x(-angle.to_radians())),
         Some(AnimKind::Trans) => Mat4::from_translation(Vec3::new(angle, 0.0, 0.0)),
         None => Mat4::IDENTITY,
     };
-    origin * local * origin.inverse()
+    origin * local * origin_inv
 }
 
 /// `[animparent]`: a mesh hangs on the mesh whose `[mesh_ident]` it names and moves with
@@ -281,20 +300,17 @@ pub fn link_parents(animators: &mut [MeshAnimator], defs: &[&MeshDef]) {
     }
 }
 
-/// Put the parents' movement onto their children: a child's own animation happens in the
-/// model frame first, then everything its parent chain does (the original multiplies the
-/// child's matrix by the parent's, row-vector style). Parents may be listed after their
-/// children and chains may be deep; a loop is cut where it closes.
-pub fn apply_parents(animators: &[MeshAnimator], transforms: &mut [Mat4]) {
+/// Precompute the flat topological `(child, parent)` order for `apply_parent_order`,
+/// matching `apply_parents` exactly (including deep/reverse chains and cycle-breaking).
+pub fn parent_order(animators: &[MeshAnimator]) -> Vec<(usize, usize)> {
     if animators.iter().all(|a| a.parent.is_none()) {
-        return;
+        return Vec::new();
     }
-    let n = transforms.len().min(animators.len());
-    let local: Vec<Mat4> = transforms[..n].to_vec();
+    let n = animators.len();
     let mut done = vec![false; n];
     let mut chain: Vec<usize> = Vec::new();
+    let mut order: Vec<(usize, usize)> = Vec::new();
     for start in 0..n {
-        // walk up to the first mesh that is finished (or has no parent) ...
         chain.clear();
         let mut k = start;
         while !done[k] {
@@ -307,18 +323,38 @@ pub fn apply_parents(animators: &[MeshAnimator], transforms: &mut [Mat4]) {
                 None => break,
             }
         }
-        // ... and come back down, each mesh taking its parent's final transform
         for &c in chain.iter().rev() {
             if done[c] {
                 continue;
             }
-            transforms[c] = match animators[c].parent.filter(|p| *p < n && done[*p]) {
-                Some(p) => transforms[p] * local[c],
-                None => local[c],
-            };
+            if let Some(p) = animators[c].parent.filter(|p| *p < n && done[*p]) {
+                order.push((c, p));
+            }
             done[c] = true;
         }
     }
+    order
+}
+
+/// Apply precomputed `(child, parent)` transforms in place with zero allocations.
+#[inline]
+pub fn apply_parent_order(order: &[(usize, usize)], transforms: &mut [Mat4]) {
+    let n = transforms.len();
+    for &(c, p) in order {
+        if c < n && p < n {
+            transforms[c] = transforms[p] * transforms[c];
+        }
+    }
+}
+
+/// Put the parents' movement onto their children: a child's own animation happens in the
+/// model frame first, then everything its parent chain does (the original multiplies the
+/// child's matrix by the parent's, row-vector style). Parents may be listed after their
+/// children and chains may be deep; a loop is cut where it closes.
+pub fn apply_parents(animators: &[MeshAnimator], transforms: &mut [Mat4]) {
+    let n = transforms.len().min(animators.len());
+    let order = parent_order(&animators[..n]);
+    apply_parent_order(&order, &mut transforms[..n]);
 }
 
 #[cfg(test)]

@@ -211,7 +211,22 @@ impl Shape {
         road_z: f64,
         poses: &[SectionPose],
     ) -> Vec<Obb> {
-        let mut out = vec![self.main_box(origin, heading, road_z)];
+        let mut out = Vec::with_capacity(1 + self.sections.len());
+        self.boxes_into(origin, heading, road_z, poses, &mut out);
+        out
+    }
+
+    /// Write every box of the vehicle into a reusable buffer.
+    pub fn boxes_into(
+        &self,
+        origin: DVec2,
+        heading: f64,
+        road_z: f64,
+        poses: &[SectionPose],
+        out: &mut Vec<Obb>,
+    ) {
+        out.clear();
+        out.push(self.main_box(origin, heading, road_z));
         for (s, p) in self.sections.iter().zip(poses) {
             out.push(Obb {
                 center: p.coupling + to_world(s.center, p.heading),
@@ -222,7 +237,6 @@ impl Shape {
                 ..Obb::point(DVec3::ZERO, 0.0)
             });
         }
-        out
     }
 }
 
@@ -335,19 +349,24 @@ pub fn first_contact(
             touching[k] = true;
         }
     }
-    let touches = |origin: DVec2, heading: f64, z: f64, sections: &[SectionPose]| -> Option<Hit> {
-        for (part, bx) in shape.boxes(origin, heading, z, sections).iter().enumerate() {
-            for (o, _) in obstacles.iter().zip(&touching).filter(|(_, t)| !**t) {
-                if let Some(h) = hit_of(bx, o, part) {
-                    return Some(h);
+    let mut box_buf = Vec::with_capacity(1 + shape.sections.len());
+    let mut touches =
+        |origin: DVec2, heading: f64, z: f64, sections: &[SectionPose]| -> Option<Hit> {
+            shape.boxes_into(origin, heading, z, sections, &mut box_buf);
+            for (part, bx) in box_buf.iter().enumerate() {
+                for (o, _) in obstacles.iter().zip(&touching).filter(|(_, t)| !**t) {
+                    if let Some(h) = hit_of(bx, o, part) {
+                        return Some(h);
+                    }
                 }
             }
-        }
-        None
-    };
+            None
+        };
     let z0 = way(0.0).z;
     let mut sections = poses.to_vec();
-    let mut last = (0.0f32, origin, body.heading, sections.clone());
+    let mut last_sections = poses.to_vec();
+    let mut mid = Vec::with_capacity(poses.len());
+    let mut last = (0.0f32, origin, body.heading);
     let mut hit = None;
     body.predict(way, speed, STEP, distance, &mut |x, b| {
         let origin = b.position.truncate();
@@ -355,19 +374,21 @@ pub fn first_contact(
         let z = road_z + (way(x).z - z0);
         if let Some(h) = touches(origin, b.heading, z, &sections) {
             // (where between the last pose and this one)
-            let (x0, o0, h0, s0) = &last;
+            let (x0, o0, h0) = last;
             for k in 1..=5 {
                 let u = k as f64 / 5.0;
                 let lerp = |a: f64, b: f64| a + wrap(b - a) * u;
-                let mid: Vec<SectionPose> = s0
-                    .iter()
-                    .zip(&sections)
-                    .map(|(a, b)| SectionPose {
-                        coupling: a.coupling.lerp(b.coupling, u),
-                        heading: lerp(a.heading, b.heading),
-                    })
-                    .collect();
-                if let Some(h) = touches(o0.lerp(origin, u), lerp(*h0, b.heading), z, &mid) {
+                mid.clear();
+                mid.extend(
+                    last_sections
+                        .iter()
+                        .zip(&sections)
+                        .map(|(a, b)| SectionPose {
+                            coupling: a.coupling.lerp(b.coupling, u),
+                            heading: lerp(a.heading, b.heading),
+                        }),
+                );
+                if let Some(h) = touches(o0.lerp(origin, u), lerp(h0, b.heading), z, &mid) {
                     hit = Some(Hit {
                         at: x0 + (x - x0) * u as f32,
                         ..h
@@ -378,7 +399,8 @@ pub fn first_contact(
             hit = Some(Hit { at: x, ..h });
             return true;
         }
-        last = (x, origin, b.heading, sections.clone());
+        last = (x, origin, b.heading);
+        last_sections.clone_from(&sections);
         false
     });
     hit

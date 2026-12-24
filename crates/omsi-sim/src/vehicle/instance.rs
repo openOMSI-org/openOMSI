@@ -171,6 +171,7 @@ impl VehicleInstance {
                 .map(|m| &ty.model.meshes[m.def_index])
                 .collect::<Vec<_>>(),
         );
+        let anim_parent_order = crate::anim::parent_order(&animators);
         let n = ty.meshes.len();
         let physics = VehiclePhysics::from_definition(&ty.def);
         let v = |name: &str| program.var(name);
@@ -281,6 +282,7 @@ impl VehicleInstance {
             pitch: 0.0,
             bank: 0.0,
             animators,
+            anim_parent_order,
             cab_wheel_rotation: 0,
             cab_wheel: Default::default(),
             cab_wheel_shake: 0.0,

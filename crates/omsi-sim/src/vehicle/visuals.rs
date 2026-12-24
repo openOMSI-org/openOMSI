@@ -156,7 +156,7 @@ impl VehicleInstance {
         if let Some((id, v)) = raw {
             self.state.vars[id] = v;
         }
-        crate::anim::apply_parents(&self.animators, &mut self.mesh_transforms);
+        crate::anim::apply_parent_order(&self.anim_parent_order, &mut self.mesh_transforms);
         self.seat_wheels();
         self.track_wipers(dt);
         if let Some(want) = omsi_cfg::flags::OMSI_DEBUG_ANIM.var() {

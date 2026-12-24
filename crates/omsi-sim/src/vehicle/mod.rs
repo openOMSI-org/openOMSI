@@ -142,6 +142,7 @@ pub struct VehicleInstance {
     seat: (f32, f32, Vec3),
     pub bank: f32,
     pub animators: Vec<MeshAnimator>,
+    pub(super) anim_parent_order: Vec<(usize, usize)>,
     /// The cab wheel's rotation lock to lock the steering wheel's animations are scaled to
     /// (degrees; 0 = the model's own, see `set_cab_wheel_rotation`).
     cab_wheel_rotation: u32,

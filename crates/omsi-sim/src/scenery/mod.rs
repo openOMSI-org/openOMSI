@@ -201,6 +201,7 @@ pub struct SceneryInstance {
     pub vm: Vm,
     pub host: VehicleHost,
     animators: Vec<MeshAnimator>,
+    anim_parent_order: Vec<(usize, usize)>,
     /// `[visible]` per mesh: its conditions (`MeshDef::visible_any`) with their variables
     /// (none: one the object does not declare, which reads 0 - Omsi.exe registers it as it
     /// reads the model). None: always shown.
@@ -255,6 +256,7 @@ impl SceneryInstance {
             &mut animators,
             &meshes.iter().map(|(d, _)| *d).collect::<Vec<_>>(),
         );
+        let anim_parent_order = crate::anim::parent_order(&animators);
         let visible_conds = meshes
             .iter()
             .map(|(d, _)| {
@@ -282,6 +284,7 @@ impl SceneryInstance {
             vm,
             host,
             animators,
+            anim_parent_order,
             visible_conds,
             mesh_transforms: vec![Mat4::IDENTITY; n],
             mesh_visible: vec![true; n],
@@ -347,7 +350,7 @@ impl SceneryInstance {
         for (i, a) in self.animators.iter_mut().enumerate() {
             self.mesh_transforms[i] = a.update(dt, &self.state.vars);
         }
-        crate::anim::apply_parents(&self.animators, &mut self.mesh_transforms);
+        crate::anim::apply_parent_order(&self.anim_parent_order, &mut self.mesh_transforms);
         for (i, c) in self.visible_conds.iter().enumerate() {
             self.mesh_visible[i] = match c {
                 Some(groups) => groups.iter().any(|g| {
