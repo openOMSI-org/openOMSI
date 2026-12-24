@@ -46,9 +46,11 @@ const NO_DOORS: f32 = 45.0;
 /// Seconds it stands beside the lane of its stop, waiting for a gap, before it calls there
 /// from where it is.
 const NO_GAP: f32 = 40.0;
-/// The same with nobody in the way: it came to the stop before it was over on its lane, and
-/// standing there it does not get over either.
-const NO_ROOM: f32 = 2.0;
+/// So far past the place of its stop it goes on to get over onto the lane there (m): from a
+/// lane further out nobody gets on.
+const PAST: f32 = 12.0;
+/// Seconds it stands short of that lane, with nobody in the way, before it calls there.
+const NO_ROOM: f32 = 8.0;
 /// From this far before a lane change it keeps behind who is on the other lane (m).
 const BEFORE: f32 = 60.0;
 /// This far beyond the ends of a lane it looks for others on it (m).
@@ -142,7 +144,8 @@ impl Due {
 pub fn at_the_doors(people: &PeopleSim) -> bool {
     people.people.iter().any(|h| match &h.state {
         State::Pax(x) => match x.task {
-            Task::ToBus | Task::WalkingToBus => x.bus == Some(BusId::Player),
+            // (not `ToBus`: they see it, but it is full or stands where nobody gets on)
+            Task::WalkingToBus => x.bus == Some(BusId::Player),
             Task::InBusToExit => x.inside == Some(BusId::Player),
             _ => false,
         },
@@ -304,9 +307,12 @@ impl Autopilot {
             self.phase = Phase::Driving;
         }
         let v = bus.speed.max(0.0);
-        // (its front is over before it is: until it is on the new lane it is not at a stop there)
-        let over = way.waits.is_some() || way.changes.iter().any(|c| c.from < 1.0);
-        if !over && way.behind.is_none() {
+        // (its front is over before it is: until it is on the new lane it is not at a stop there.
+        // A change away from the platform comes after the stop)
+        let kerb = |side: u8| due.is_none_or(|s| s.side == 2 || side == platform(&t.net, s));
+        let mut sides = way.changes.iter().filter(|c| c.from < 1.0).map(|c| c.side);
+        let over = way.waits.is_some_and(|w| kerb(w.1)) || sides.any(kerb);
+        if way.waits.is_none() && !over && way.behind.is_none() {
             self.waited = 0.0;
         } else if v < 0.1 {
             self.waited += dt;
@@ -324,7 +330,8 @@ impl Autopilot {
         }
         let mut target = free_speed(&places, bus);
         if let Some(gap) = stop {
-            target = target.min(slow_to(0.0, gap - 0.5, EASY));
+            let past = if over && !held { PAST } else { 0.0 };
+            target = target.min(slow_to(0.0, gap + past - 0.5, EASY));
         }
         if let Some(gap) = red_light(t, &way.lanes, bus) {
             target = target.min(slow_to(0.0, gap - 1.0, FIRM));
@@ -478,11 +485,11 @@ impl Autopilot {
     fn stop_ahead(&self, net: &Network, due: &Due, way: &[(usize, f32)], bus: &Bus) -> Option<f32> {
         let (k, s) = self.at?;
         // (the place of the front may be past it by a little: it is still that stop)
-        let from = (k, (s - 5.0).max(0.0));
+        let from = (k, (s - 8.0).max(0.0));
         let ahead = &self.route[..(k + way.len()).min(self.route.len())];
         let (ri, ss, _) = net.first_stop_on_route(ahead, due.position, 25.0, from, due.side)?;
         let (_, start) = way.get(ri.checked_sub(k)?)?;
-        Some(start + ss - bus.front).filter(|gap| *gap > -6.0)
+        Some(start + ss - bus.front).filter(|gap| *gap > -PAST - 2.0)
     }
 
     /// Whether it still stands at the stop.
@@ -564,6 +571,15 @@ fn change_place(net: &Network, a: usize, b: usize, s: f32) -> Option<f32> {
         at += STEP;
     }
     None
+}
+
+/// The side of the road the platform of `due` is on (1 left, 2 right).
+fn platform(net: &Network, due: &Due) -> u8 {
+    if net.left_hand != (due.side == 1) {
+        1
+    } else {
+        2
+    }
 }
 
 /// The side of lane `a` that `b` is on at `s` (1 left, 2 right).

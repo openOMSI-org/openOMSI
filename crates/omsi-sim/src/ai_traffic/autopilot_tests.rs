@@ -365,10 +365,10 @@ fn it_does_not_turn_towards_who_stands_beside_it() {
     assert!(got.y > 250.0, "it only got to {got:?}");
 }
 
-/// At the stop, but not yet over on its lane, with nobody in the way: standing it does not
-/// get there, so it opens the doors soon and does not wait for a gap.
+/// Nearly at the stop, but not yet over on its lane, with nobody in the way: it goes on a
+/// little past, onto that lane, and does not stand there waiting for a gap.
 #[test]
-fn it_does_not_wait_for_a_gap_with_nobody_there() {
+fn it_gets_onto_the_lane_of_its_stop_before_it_opens_the_doors() {
     let f = Fixture::new();
     let lanes = vec![
         road(0.0, 0.0, 0.0, 200.0, 0.0),
@@ -377,7 +377,7 @@ fn it_does_not_wait_for_a_gap_with_nobody_there() {
     ];
     let t = traffic(&f, net_of(lanes, &[]));
     let due = due_at(DVec3::new(6.0, 102.0, 0.0), false);
-    let mut b = bus_at(95.0);
+    let mut b = bus_at(88.0);
     let mut a = Autopilot::new(vec![0, 1, 2]);
     let mut opened = None;
     for k in 0..(60.0 / DT) as usize {
@@ -385,11 +385,41 @@ fn it_does_not_wait_for_a_gap_with_nobody_there() {
         drive(&mut b, &d);
         if b.doors_open && opened.is_none() {
             opened = Some(k as f32 * DT);
+            let at = b.position;
+            assert!(at.x > 1.7 && at.y < 109.0, "it opens the doors at {at:?}");
         }
     }
     let opened = opened.expect("the doors never opened");
     assert!(opened < 15.0, "the doors opened after {opened:.0} s");
     assert!(b.position.y > 150.0, "it is still at {:?}", b.position);
+}
+
+/// Behind the stop its way goes over to the lane further out: that one is not waited for.
+#[test]
+fn it_calls_at_a_stop_before_a_lane_change_away_from_it() {
+    let f = Fixture::new();
+    let lanes = vec![
+        road(0.0, 0.0, 0.0, 200.0, 0.0),
+        road(-3.5, 0.0, 0.0, 200.0, 0.0),
+        road(-3.5, 200.0, 0.0, 300.0, 0.0),
+    ];
+    let mut t = traffic(&f, net_of(lanes, &[]));
+    add_car(&mut t, &f, 1, 95.0, 0xa1, Some(0.0));
+    let due = due_at(DVec3::new(2.5, 102.0, 0.0), false);
+    let mut b = bus_at(95.0);
+    let mut a = Autopilot::new(vec![0, 1, 2]);
+    let opened = (0..(20.0 / DT) as usize).find(|_| {
+        let d = a.step(&t, &b, Some(&due), DT).expect("it is on its way");
+        drive(&mut b, &d);
+        b.doors_open
+    });
+    let secs = opened.expect("the doors never opened") as f32 * DT;
+    assert!(secs < 10.0, "the doors opened after {secs:.0} s");
+    assert!(
+        b.position.x.abs() < 0.5,
+        "it opens them at {:?}",
+        b.position
+    );
 }
 
 #[test]
