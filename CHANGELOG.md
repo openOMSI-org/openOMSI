@@ -289,8 +289,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 ### Fixes
 
 - **Stops stand where they are on the route map**: on a map put together from others, such as Berlin
-  186, a stop could share its number with a sign elsewhere. The launcher's route map and the
-  navigator then drew it there, on the far side of the map
+  186, a stop could share its number with a sign elsewhere. The launcher's route map then drew it
+  there, on the far side of the map
   ([#5001](https://github.com/openOMSI-org/openOMSI/issues/5001)).
 - **AI buses** pull out of bays more smoothly near junctions and merging lanes. Cars behind them
   react sooner when a bus starts moving into their lane.
