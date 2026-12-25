@@ -47,6 +47,11 @@ fn section(mass: f32, axles: &[f32]) -> Arc<VehicleType> {
 /// An articulated bus on level ground, heading north at `speed`: its front section's origin
 /// is at zero, its rear section's 10 m behind.
 fn bus(speed: f32) -> VehicleInstance {
+    bus_of(speed, true)
+}
+
+/// [`bus`], its rear section a body of its own or one that follows, as with two joints.
+fn bus_of(speed: f32, own_body: bool) -> VehicleInstance {
     let mut v = VehicleInstance::new(
         section(11.0, &[3.2, -2.6]),
         VehicleHost::new(Default::default()),
@@ -55,11 +60,13 @@ fn bus(speed: f32) -> VehicleInstance {
         below: Some(0.0),
         above: None,
     }));
+    v.rear_section_body = own_body;
     v.attach_trailer(section(7.2, &[-1.0]));
     v.enable_rigid_body();
     for _ in 0..5 {
         v.update(DT);
     }
+    assert_eq!(v.trailers[0].body.is_some(), own_body);
     v.set_speed(speed);
     v
 }
@@ -215,6 +222,177 @@ fn the_scripts_see_and_set_the_engine_of_the_rear_section() {
     assert_eq!(v.var("Damage_Engine"), Some(0.2));
 }
 
+/// The step's hits on a wall come from one solver, whichever the rear section has: one crash,
+/// that destroys no more than the bus brought along, and dents on that section alone.
+#[test]
+fn either_kind_of_rear_section_meets_a_wall_once() {
+    for own_body in [true, false] {
+        let mut v = bus_of(-3.0, own_body);
+        let wall = wall([10.0, 0.5], 0.0, -16.0, 0.0);
+        into_wall(&mut v, wall);
+        for _ in 0..90 {
+            v.update(DT);
+            let c = rear_box(&v).contact(&wall);
+            assert!(c.is_none_or(|c| c.depth < 0.06), "own {own_body}: {c:?}");
+        }
+        assert!(
+            v.physics.speed > -0.1,
+            "own {own_body}: {}",
+            v.physics.speed
+        );
+        assert_eq!(v.crashes, 1, "own {own_body}");
+        let brought = 0.5 * (11_000.0 + 7_200.0) * 3.0f32.powi(2);
+        assert!(
+            v.last_crash > 0.3 * brought && v.last_crash < 1.05 * brought,
+            "own {own_body}: {} J of {brought} J",
+            v.last_crash
+        );
+        assert_eq!(parts_marked(&mut v), [1], "own {own_body}");
+        v.repair_damage();
+        assert!(!v.has_damage(), "own {own_body}");
+    }
+}
+
+/// A rear section that follows is still turned out of a wall beside it about its joint.
+#[test]
+fn a_wall_beside_a_rear_section_that_follows_turns_it() {
+    let mut v = bus_of(5.0, false);
+    into_wall(&mut v, wall([0.5, 1.0], 1.65, -12.0, 0.0));
+    let (mut touched, mut turned) = (false, 0.0f64);
+    for _ in 0..180 {
+        v.update(DT);
+        touched |= v.trailers[0].damage.any();
+        turned = turned.max(((v.trailers[0].heading + 180.0).rem_euclid(360.0) - 180.0).abs());
+    }
+    assert!(touched && turned > 0.2, "{touched} {turned}");
+    assert!(v.position.y > 8.0, "{:?}", v.position);
+    assert!(!parts_marked(&mut v).contains(&0));
+}
+
+/// A car takes the blow of the section that strikes it: the front's own mass, or that of a
+/// rear section that is a body of its own; one that follows strikes with the front's.
+#[test]
+fn a_car_is_struck_with_the_mass_of_the_section_that_hits_it() {
+    let struck_with = |speed: f32, own_body: bool| {
+        let mut v = bus_of(speed, own_body);
+        let ahead = if speed > 0.0 { 7.0 } else { -17.0 };
+        let car = Obb::from_box(
+            [1.8, 4.2, 1.5, 0.0, 0.0, 0.8],
+            DVec3::new(0.0, ahead, 0.0),
+            0.0,
+        )
+        .moving(glam::DVec2::ZERO, 1_200.0, 7);
+        for _ in 0..30 {
+            v.dynamic_boxes = vec![car];
+            v.update(DT);
+            if let Some(hit) = v.take_dynamic_impacts().first() {
+                return hit.mass;
+            }
+        }
+        panic!("the car was never struck");
+    };
+    assert_eq!(struck_with(3.0, true), 11_000.0);
+    assert_eq!(struck_with(3.0, false), 11_000.0);
+    assert_eq!(struck_with(-3.0, true), 7_200.0);
+    assert_eq!(struck_with(-3.0, false), 11_000.0);
+}
+
+/// A bus with two joints has no section with a body of its own: the last one, backed into a
+/// wall, takes the dent and stops the bus.
+#[test]
+fn a_bus_with_two_joints_backs_into_a_wall_with_its_last_section() {
+    let mut v = bus(0.0);
+    v.attach_trailer(section(7.2, &[-1.0]));
+    for _ in 0..5 {
+        v.update(DT);
+    }
+    assert!(v.trailers.iter().all(|t| t.body.is_none()));
+    v.set_speed(-3.0);
+    into_wall(&mut v, wall([10.0, 0.5], 0.0, -26.0, 0.0));
+    for _ in 0..90 {
+        v.update(DT);
+    }
+    assert!(v.physics.speed > -0.3, "{}", v.physics.speed);
+    assert_eq!(v.crashes, 1);
+    assert_eq!(parts_marked(&mut v), [2]);
+}
+
+/// Pressed against a wall, the rear section goes from a body of its own to one that follows
+/// and back (a vehicle coupled on behind by hand and taken off again): the wall is no second
+/// crash, and still holds it. (A body started without what the part had known took the wall
+/// for a box it was put down in and went through it.)
+#[test]
+fn a_wall_holds_the_rear_section_through_coupling_and_uncoupling() {
+    let mut v = bus(-3.0);
+    let wall = wall([10.0, 0.5], 0.0, -16.0, 0.0);
+    into_wall(&mut v, wall);
+    let run = |v: &mut VehicleInstance, steps: usize, when: &str| {
+        for _ in 0..steps {
+            v.update(DT);
+            let c = rear_box(v).contact(&wall);
+            assert!(c.is_none_or(|c| c.depth < 0.06), "{when}: {c:?}");
+        }
+    };
+    run(&mut v, 60, "backed into it");
+    assert_eq!(v.crashes, 1);
+    // (a short one, that the wall behind leaves alone where it is put)
+    v.attach_trailer(section(1.0, &[-1.0]));
+    run(&mut v, 30, "coupled");
+    assert!(v.trailers[0].body.is_none());
+    v.detach_last_trailer();
+    run(&mut v, 30, "uncoupled");
+    assert!(v.trailers[0].body.is_some());
+    assert_eq!(v.crashes, 1, "the same wall counted again");
+    v.set_speed(-1.0);
+    run(&mut v, 60, "pushed back again");
+    assert!(v.physics.speed > -0.1, "{}", v.physics.speed);
+}
+
+/// Put down in a bend with its rear section inside a box (a LAN spawn beside a hall), the
+/// section follows for a step and is a body from the next: that box is no crash in either,
+/// and the bus drives out of it.
+#[test]
+fn a_box_the_rear_section_is_put_down_in_stays_left_alone_when_its_body_starts() {
+    let mut v = bus(0.0);
+    into_wall(&mut v, wall([1.0, 1.0], 1.5, -12.0, 0.0));
+    let (position, rotation) = (v.position, v.body_rotation());
+    let part = &mut v.trailers[0];
+    part.realign();
+    let behind = DVec3::Y * part.pivot_length() as f64;
+    part.place_pivot(part.coupling_point(position, rotation) - behind);
+    v.update(DT);
+    assert!(v.trailers[0].body.is_none());
+    v.update(DT);
+    assert!(v.trailers[0].body.is_some());
+    v.set_speed(4.0);
+    for _ in 0..60 {
+        v.update(DT);
+    }
+    assert!(v.position.y > 3.0, "{:?}", v.position);
+    assert_eq!(v.crashes, 0);
+}
+
+/// Driven into a wall, the front section stops with the rear one behind it: one crash, that
+/// takes what the whole bus brought along when that one is a body of its own, and dents on
+/// the front alone.
+#[test]
+fn a_wall_ahead_stops_both_sections_in_one_crash() {
+    let mut v = bus(3.0);
+    into_wall(&mut v, wall([10.0, 0.5], 0.0, 7.0, 0.0));
+    for _ in 0..90 {
+        v.update(DT);
+    }
+    assert!(v.physics.speed < 0.1, "{}", v.physics.speed);
+    assert_eq!(v.crashes, 1);
+    let brought = 0.5 * (11_000.0 + 7_200.0) * 3.0f32.powi(2);
+    assert!(
+        v.last_crash > 0.7 * brought && v.last_crash < 1.05 * brought,
+        "{} J of {brought} J",
+        v.last_crash
+    );
+    assert_eq!(parts_marked(&mut v), [0]);
+}
+
 fn players_bus(at: [f64; 2], heading: f64, coming: f64) -> Obb {
     let size = [2.5, 12.0, 3.0, 0.0, 0.0, 1.5];
     let body = Obb::from_box(size, DVec3::new(at[0], at[1], 0.0), heading);
@@ -225,58 +403,77 @@ fn players_bus(at: [f64; 2], heading: f64, coming: f64) -> Obb {
 
 #[test]
 fn the_rear_section_alone_runs_into_another_players_bus() {
-    let mut v = bus(-3.0);
-    v.peers.boxes = vec![players_bus([0.0, -21.0], 0.0, 0.0)];
-    let mut hits = Vec::new();
-    for _ in 0..90 {
-        v.update(DT);
-        hits.extend(v.take_peer_hits());
-        let c = rear_box(&v).contact(&v.peers.boxes[0]);
-        assert!(c.is_none_or(|c| c.depth < 0.06), "{c:?}");
+    for own_body in [true, false] {
+        let mut v = bus_of(-3.0, own_body);
+        v.peers.boxes = vec![players_bus([0.0, -21.0], 0.0, 0.0)];
+        let mut hits = Vec::new();
+        for _ in 0..90 {
+            v.update(DT);
+            hits.extend(v.take_peer_hits());
+            let c = rear_box(&v).contact(&v.peers.boxes[0]);
+            assert!(c.is_none_or(|c| c.depth < 0.06), "{c:?}");
+        }
+        let [(7, hit)] = hits[..] else {
+            panic!("{hits:?}")
+        };
+        assert!(hit.push.y < -0.9 && (hit.point.y + 15.0).abs() < 0.3);
+        assert_eq!(v.crashes, 1);
+        let pair = crate::vehicle::crash_energy(hit.speed, v.physics.mass_kg, 10_000.0);
+        assert!((v.last_impact - 0.5 * pair.min(hit.energy)).abs() < 1.0);
+        assert_eq!(parts_marked(&mut v), [1]);
     }
-    let [(7, hit)] = hits[..] else {
-        panic!("{hits:?}")
-    };
-    assert!(hit.push.y < -0.9 && (hit.point.y + 15.0).abs() < 0.3);
-    assert_eq!(v.crashes, 1);
-    let pair = crate::vehicle::crash_energy(hit.speed, v.physics.mass_kg, 10_000.0);
-    assert!((v.last_impact - 0.5 * pair.min(hit.energy)).abs() < 1.0);
-    assert_eq!(parts_marked(&mut v), [1]);
 }
 
 #[test]
 fn a_player_who_runs_into_the_rear_section_tells_of_it() {
-    let mut v = bus(0.0);
-    v.peers.boxes = vec![players_bus([7.2, -11.0], 270.0, 8.0)];
-    for _ in 0..4 {
-        v.update(DT);
+    for own_body in [true, false] {
+        let mut v = bus_of(0.0, own_body);
+        v.peers.boxes = vec![players_bus([7.2, -11.0], 270.0, 8.0)];
+        for _ in 0..4 {
+            v.update(DT);
+        }
+        assert!(v.crashes == 0 && v.take_peer_hits().is_empty());
     }
-    assert!(v.crashes == 0 && v.take_peer_hits().is_empty());
 }
 
 #[test]
 fn a_players_blow_on_the_rear_section_dents_it_and_turns_it_about_the_joint() {
-    let blow = |point, push| crate::vehicle::Blow {
-        point,
-        push,
-        speed: 8.0,
-        before: 0.0,
-        mass: 10_000.0,
-    };
-    let mut v = bus(0.0);
-    let side = blow(DVec3::new(1.5, -13.0, 1.0), -DVec3::X);
-    v.dented_by(side.point, side.push, side.speed, 60_000.0);
-    v.thrown_by(&side);
-    assert_eq!(parts_marked(&mut v), [1]);
-    let start = v.trailers[0].position;
-    for _ in 0..30 {
-        v.update(DT);
-    }
-    let (rear, front) = (v.trailers[0].position.x - start.x, v.position.x);
-    assert!(rear < -0.2 && front.abs() < -0.3 * rear, "{rear} {front}");
+    for own_body in [true, false] {
+        let blow = |point, push| crate::vehicle::Blow {
+            point,
+            push,
+            speed: 8.0,
+            before: 0.0,
+            mass: 10_000.0,
+        };
+        let mut v = bus_of(0.0, own_body);
+        let side = blow(DVec3::new(1.5, -13.0, 1.0), -DVec3::X);
+        v.dented_by(side.point, side.push, side.speed, 60_000.0);
+        v.thrown_by(&side);
+        assert_eq!(parts_marked(&mut v), [1]);
+        let start = v.trailers[0].position;
+        for _ in 0..30 {
+            v.update(DT);
+        }
+        let (rear, front) = (v.trailers[0].position.x - start.x, v.position.x);
+        assert!(rear < -0.2 && front.abs() < -0.3 * rear, "{rear} {front}");
 
-    let mut v = bus(0.0);
-    v.thrown_by(&blow(DVec3::new(0.0, -15.0, 1.0), DVec3::Y));
-    v.update(DT);
-    assert!((2.0..6.0).contains(&v.physics.speed), "{}", v.physics.speed);
+        let mut v = bus_of(0.0, own_body);
+        v.thrown_by(&blow(DVec3::new(0.0, -15.0, 1.0), DVec3::Y));
+        v.update(DT);
+        assert!((2.0..6.0).contains(&v.physics.speed), "{}", v.physics.speed);
+
+        let mut v = bus_of(0.0, own_body);
+        v.thrown_by(&blow(DVec3::new(0.0, 4.5, 1.0), -DVec3::Y));
+        v.update(DT);
+        assert!(
+            (-6.0..-2.0).contains(&v.physics.speed),
+            "{}",
+            v.physics.speed
+        );
+        if let Some(rear) = &v.trailers[0].body {
+            let apart = rear.forward_speed() - v.physics.speed;
+            assert!(apart.abs() < 0.3, "both sections move: {apart}");
+        }
+    }
 }

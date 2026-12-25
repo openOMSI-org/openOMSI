@@ -304,6 +304,7 @@ impl VehicleInstance {
             collided: false,
             last_crash: 0.0,
             wheel_walls: true,
+            rear_section_body: true,
             radio_text: None,
             radio_frequency: None,
             crashes: 0,
