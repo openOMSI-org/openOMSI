@@ -82,9 +82,7 @@ fn valid_state(owner: u32, near: DVec3, state: &PersonState) -> bool {
         } => {
             bus == (world::PLAYER_BUS | owner)
                 && heading.is_finite()
-                && [x, y, z]
-                    .iter()
-                    .all(|v| v.is_finite() && v.abs() <= 100.0)
+                && [x, y, z].iter().all(|v| v.is_finite() && v.abs() <= 100.0)
         }
     }
 }
@@ -186,30 +184,35 @@ impl ClientUpstream {
         near: DVec3,
         limit: usize,
     ) -> Vec<(PersonState, Described)> {
-        let mut visible = Vec::new();
-        for (&owner, source) in &self.sources {
-            if owner == observer {
-                continue;
-            }
-            for rider in source.riders.values() {
-                let Some(state) = rider.state else { continue };
-                if rider.updated.elapsed() > STALE_AFTER {
-                    continue;
+        let now = Instant::now();
+        let mut sources: Vec<_> = self
+            .sources
+            .iter()
+            .filter(|(owner, _)| **owner != observer)
+            .map(|(_, source)| ((source.position - near).truncate().length(), source))
+            .filter(|(away, _)| *away <= OWNER_RADIUS + OBSERVER_RADIUS)
+            .collect();
+        sources.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+        let mut visible: Vec<(PersonState, Described)> = Vec::new();
+        for (away, source) in sources {
+            let first = visible.len();
+            visible.extend(source.riders.values().filter_map(|rider| {
+                let state = rider.state?;
+                if now.duration_since(rider.updated) > STALE_AFTER {
+                    return None;
                 }
                 let nearby = match state.place {
                     PersonPlace::Foot { x, y, .. } => {
                         (DVec3::new(x, y, near.z) - near).length() <= OBSERVER_RADIUS
                     }
-                    PersonPlace::Aboard { .. } => {
-                        (source.position - near).truncate().length() <= BUS_RADIUS
-                    }
+                    PersonPlace::Aboard { .. } => away <= BUS_RADIUS,
                 };
-                if nearby {
-                    visible.push((state, rider.file.clone()));
-                    if visible.len() >= limit {
-                        return visible;
-                    }
-                }
+                nearby.then(|| (state, rider.file.clone()))
+            }));
+            visible[first..].sort_unstable_by_key(|(state, _)| state.id);
+            if visible.len() >= limit {
+                visible.truncate(limit);
+                break;
             }
         }
         visible
@@ -339,6 +342,56 @@ mod tests {
         }
         assert!(!valid_state(1, DVec3::ZERO, &rider(0.5, f32::NAN)));
         assert!(!valid_state(1, DVec3::ZERO, &rider(180.0, 0.0)));
+    }
+
+    #[test]
+    fn the_riders_of_the_nearest_buses_are_the_ones_shown() {
+        let mut up = ClientUpstream::default();
+        let at = |peer: u32| DVec3::new(f64::from(peer) * 30.0, 0.0, 0.0);
+        up.retain_peers(&(0..30).map(|p| (p, at(p))).collect());
+        for peer in (1..30).rev() {
+            for id in 0..10 {
+                let file = format!("Humans/{peer}.hum");
+                up.describe(
+                    peer,
+                    Desc::Person {
+                        id,
+                        file,
+                        look: None,
+                    },
+                );
+                let place = PersonPlace::Aboard {
+                    bus: world::PLAYER_BUS | peer,
+                    x: 0.0,
+                    y: 0.0,
+                    z: 0.0,
+                    heading: 0.0,
+                    seat: None,
+                };
+                let person = PersonState {
+                    id,
+                    activity: Activity::Sit,
+                    place,
+                };
+                up.frame(
+                    peer,
+                    WorldFrame {
+                        people: vec![person],
+                        ..Default::default()
+                    },
+                );
+            }
+        }
+        let shown = up.visible(0, DVec3::ZERO, 25);
+        assert_eq!(shown.len(), 25);
+        let buses: Vec<&str> = shown.iter().map(|p| p.1.0.as_str()).collect();
+        assert!(buses[..10].iter().all(|b| *b == "Humans/1.hum"));
+        assert!(buses[10..20].iter().all(|b| *b == "Humans/2.hum"));
+        assert!(buses[20..].iter().all(|b| *b == "Humans/3.hum"));
+        let ids = |v: &[(PersonState, Described)]| v.iter().map(|p| p.0.id).collect::<Vec<_>>();
+        assert_eq!(ids(&shown), ids(&up.visible(0, DVec3::ZERO, 25)));
+        // (500 m: the bus at 510 m is out of sight)
+        assert_eq!(up.visible(0, DVec3::ZERO, 1000).len(), 160);
     }
 
     #[test]
