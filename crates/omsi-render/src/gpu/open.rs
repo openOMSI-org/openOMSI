@@ -450,7 +450,7 @@ fn log_device_options(
         options.shadow_size,
         options.ssao,
         if options.render_scale > 0.0 {
-            format!("{:.2}", options.render_scale.clamp(0.5, 1.0))
+            format!("{:.2}", options.render_scale.clamp(0.5, MAX_RENDER_SCALE))
         } else {
             "auto".to_string()
         },

@@ -49,7 +49,8 @@ const TROLLEY: Color = Color::rgba(46, 184, 92, 1.0);
 const TRANSIT: Color = Color::rgba(52, 168, 83, 1.0);
 const TRANSIT_TEXT: Color = Color::rgba(80, 200, 110, 1.0);
 const BUS: Color = Color::rgba(226, 58, 52, 1.0);
-const TRAM: Color = Color::rgba(240, 190, 30, 1.0);
+const TRAM: Color = Color::rgba(226, 58, 52, 1.0);
+const TRAM_TEXT: Color = Color::rgba(255, 130, 120, 1.0);
 
 /// The other players of a LAN session or server: an arrow the way they face, with their name.
 const PLAYER: Color = Color::rgba(190, 96, 255, 1.0);
@@ -86,8 +87,9 @@ fn traffic_kind(c: &omsi_sim::ai_traffic::model::AiCar) -> (Color, Option<String
     (color, line)
 }
 /// The public transport's mark, as the city transport maps draw it: a green drop with a bus
-/// in it, its point the way the vehicle heads (`dir`, on the screen), and the line beside it
-/// in green on a dark tag where there is room (`taken`: what is drawn there already).
+/// in it (a red one with a tram for a tram), its point the way the vehicle heads (`dir`, on
+/// the screen), and the line beside it on a dark tag where there is room (`taken`: what is
+/// drawn there already).
 #[allow(clippy::too_many_arguments)]
 fn transit_drop(
     ui: &mut Painter,
@@ -96,6 +98,7 @@ fn transit_drop(
     p: Vec2,
     dir: Vec2,
     line: Option<&str>,
+    tram: bool,
     s: f32,
     taken: &mut Vec<Rect>,
     pal: &style::Palette,
@@ -116,8 +119,13 @@ fn transit_drop(
         pts
     };
     ui.convex(&drop(r + 1.6 * s), Color::rgba(255, 255, 255, 0.95));
-    ui.convex(&drop(r), TRANSIT);
-    ui.icon(atlas, "directions_bus", p, 11.5 * s, Color::WHITE);
+    let (fill, ink, icon) = if tram {
+        (TRAM, TRAM_TEXT, "tram")
+    } else {
+        (TRANSIT, TRANSIT_TEXT, "directions_bus")
+    };
+    ui.convex(&drop(r), fill);
+    ui.icon(atlas, icon, p, 11.5 * s, Color::WHITE);
     taken.push(Rect::new(p.x - r, p.y - r, 2.0 * r, 2.0 * r));
     let Some(line) = line.map(str::trim).filter(|l| !l.is_empty()) else {
         return;
@@ -140,16 +148,7 @@ fn transit_drop(
         }
         taken.push(tag);
         ui.rounded(tag, 4.0 * s, pal.card);
-        ui.text_in(
-            atlas,
-            fonts,
-            &l,
-            px,
-            Weight::Bold,
-            tag,
-            Align::Center,
-            TRANSIT_TEXT,
-        );
+        ui.text_in(atlas, fonts, &l, px, Weight::Bold, tag, Align::Center, ink);
         return;
     }
 }

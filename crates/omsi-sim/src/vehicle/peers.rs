@@ -152,6 +152,9 @@ impl VehicleInstance {
         let n = blow.push.as_vec3().with_z(0.0).normalize_or_zero();
         let (body, at) = self.on_train(blow.point);
         let rails = self.on_rails();
+        if self.throw_sections(body > 0, at, n, |m| blow.leaves(m)) {
+            return;
+        }
         let Some(rb) = self.rigid.as_mut() else {
             let h = self.heading.to_radians();
             let along = Vec3::new(h.sin() as f32, h.cos() as f32, 0.0).dot(n);

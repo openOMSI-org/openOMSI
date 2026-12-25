@@ -31,7 +31,10 @@ use omsi_vehicle::Vehicle;
 
 mod anchor;
 mod body;
+mod frame;
 mod ground_omsi;
+pub mod joined;
+pub mod joint;
 pub mod load;
 pub mod realism;
 mod settle;
@@ -545,6 +548,28 @@ pub fn wheel_rest_loads(def: &Vehicle) -> Vec<f32> {
     loads.into_iter().map(|l| l as f32).collect()
 }
 
+/// What a body pushes with and what its wheels bear, for a stand test (see
+/// `RigidBody::stands`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct StandInputs {
+    /// What pushes the body (N, world): its drive, the slope, its rolling wheels.
+    pub push: Vec3,
+    /// What it takes to stop the body within the substep (N), along its own way: that is the
+    /// way its brakes work, however the joint stands.
+    pub momentum: f32,
+    /// What its brakes bear along it (N).
+    pub brakes: f32,
+    /// What its tyres grip across it (N).
+    pub across: f32,
+    /// What all its tyres grip (N).
+    pub grip: f32,
+    /// Whether all its wheels are on the ground and none rolls, slips or moves across: one
+    /// that rolls has its brake already in what pushes it, and keeps the train from standing.
+    pub wheels_stand: bool,
+    /// Whether one of its wheels is braked.
+    pub braked: bool,
+}
+
 /// A wheel on the ground in one substep, before its tyre forces are settled.
 struct Contact {
     /// Contact point relative to the centre of gravity, tyre forward and right (world).
@@ -766,6 +791,18 @@ pub struct RigidBody {
     /// The parts coupled behind (see [`CoupledPart`]); `drive_torque` is shared by their
     /// driven wheels and the body's own.
     pub coupled: Vec<CoupledPart>,
+    /// OMSI 2's model, a front section: the stand inputs of the rear section body coupled to it
+    /// from that body's last substep, for its stand test, which decides for the whole train
+    /// (see `RigidBody::stands`).
+    pub(crate) rear_stand: Option<StandInputs>,
+    /// OMSI 2's model, a rear section body: whether the front it is coupled to stands, as
+    /// the front's stand test decided for the train in this substep. It stands with the
+    /// front and never on its own, as Omsi.exe's coupled part takes its leader's stand and
+    /// is otherwise kept from standing. `None` for a body that decides its stand itself.
+    pub(crate) front_stands: Option<bool>,
+    /// A rear section's stand inputs from its last substep, standing or not, for the
+    /// front's stand test (`rear_stand`).
+    pub(crate) stand_inputs: Option<StandInputs>,
     /// Obstacles (by id) the body was put down inside: left alone until it is out of them
     /// (a bus spawned in a shelter's or a depot hall's box was held there for good - every
     /// move towards the nearest side pushed it back in). `None` until the first collision

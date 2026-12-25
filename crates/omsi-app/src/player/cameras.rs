@@ -270,6 +270,13 @@ impl Player {
         seat_of_view(self.cam_choice.0, self.seat)
     }
 
+    /// `shown`, drawn on camera `old`, as a glide to the camera taken now starts from it: the
+    /// seat `driver_world` adds differs between the two, and the eye jumped by it (#5178).
+    pub(crate) fn carry_seat(&self, shown: &mut omsi_vehicle::Camera, old: usize) {
+        let pos = Vec3::from_array(shown.pos) + seat_carried(old, self.cam_choice.0, self.seat);
+        shown.pos = pos.to_array();
+    }
+
     /// The chosen driver camera's place among all of the bus's (the front's from its first,
     /// then each coupled part's): the choice counts from the front's `[set_camera_std]`, and
     /// the keys only go on into the next part past the front's last camera and back from
@@ -566,6 +573,10 @@ fn seat_of_view(choice: usize, seat: Vec3) -> Vec3 {
     if choice == 0 { seat } else { Vec3::ZERO }
 }
 
+fn seat_carried(old: usize, new: usize, seat: Vec3) -> Vec3 {
+    seat_of_view(old, seat) - seat_of_view(new, seat)
+}
+
 fn driver_camera_slot(std: usize, front: usize, choice: usize, total: usize) -> usize {
     (std % front.max(1) + choice) % total.max(1)
 }
@@ -677,5 +688,14 @@ mod tests {
         assert_eq!(super::seat_of_view(0, seat), seat);
         assert_eq!(super::seat_of_view(1, seat), glam::Vec3::ZERO);
         assert_eq!(super::seat_of_view(10, seat), glam::Vec3::ZERO);
+    }
+
+    #[test]
+    fn a_glide_starts_where_the_eye_was() {
+        let seat = glam::Vec3::new(0.05, -0.3, 0.08);
+        for (old, new) in [(0, 1), (1, 0), (1, 2), (0, 0)] {
+            let start = super::seat_carried(old, new, seat) + super::seat_of_view(new, seat);
+            assert_eq!(start, super::seat_of_view(old, seat), "{old} to {new}");
+        }
     }
 }
