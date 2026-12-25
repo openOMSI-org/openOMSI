@@ -152,3 +152,13 @@ pub extern "system" fn Java_org_openomsi_game_LauncherBridge_bytes<'a>(
     };
     env.byte_array_from_slice(&out).map(JByteArray::into_raw).unwrap_or(std::ptr::null_mut())
 }
+
+/// `LauncherBridge.pads(list)`: the gamepads connected now.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_openomsi_game_LauncherBridge_pads<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    list: JString<'a>,
+) {
+    omsi_input::android_pads::set_devices(&take(&mut env, &list));
+}

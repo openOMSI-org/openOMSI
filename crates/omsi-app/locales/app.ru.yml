@@ -2866,6 +2866,7 @@
 "Shows the map's own water, green land, rivers and rail under the roads of the Minimap and the city map, when the map has a package": "Показывает собственную воду, зелёные зоны, реки и железную дорогу карты под дорогами на миникарте и карте города, если у карты есть соответствующий пакет"
 "The Minimap and the city map in a light look": "Миникарта и карта города в светлом оформлении"
 " is not set up: it steers; set up its pedals and buttons in the launcher (Controls → Game controllers)": " не настроено: оно рулит; настройте его педали и кнопки в лаунчере (Управление → Игровые контроллеры)"
+" is not set up: set up its wheel, pedals and buttons in the launcher (Controls → Game controllers)": " не настроено: настройте руль, педали и кнопки в лаунчере (Управление → Игровые контроллеры)"
 "{device} was set up by itself ({axes}); change it in the launcher (Controls → Game controllers)": "{device} настроено автоматически ({axes}); измените в лаунчере (Управление → Игровые контроллеры)"
 "steering": "руль"
 "throttle": "газ"

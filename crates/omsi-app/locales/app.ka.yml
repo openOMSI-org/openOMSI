@@ -2866,6 +2866,7 @@
 "Shows the map's own water, green land, rivers and rail under the roads of the Minimap and the city map, when the map has a package": "აჩვენებს რუკის საკუთარ წყალს, მწვანე მიწას, მდინარეებს და რკინიგზას მინირუკის და ქალაქის რუკის გზების ქვეშ, როცა რუკას პაკეტი აქვს"
 "The Minimap and the city map in a light look": "მინირუკა და ქალაქის რუკა ღია ფერებში"
 " is not set up: it steers; set up its pedals and buttons in the launcher (Controls → Game controllers)": " არ არის მორგებული: ის მხოლოდ საჭეს მართავს; მოარგეთ მისი პედლები და ღილაკები გამშვებში (მართვის საშუალებები → სათამაშო კონტროლერები)"
+" is not set up: set up its wheel, pedals and buttons in the launcher (Controls → Game controllers)": " არ არის მორგებული: მოარგეთ მისი საჭე, პედლები და ღილაკები გამშვებში (მართვის საშუალებები → სათამაშო კონტროლერები)"
 "{device} was set up by itself ({axes}); change it in the launcher (Controls → Game controllers)": "{device} თავისით მოირგო ({axes}); შეცვალეთ ის გამშვებში (მართვის საშუალებები → სათამაშო კონტროლერები)"
 "steering": "საჭე"
 "throttle": "აქსელერატორი"
