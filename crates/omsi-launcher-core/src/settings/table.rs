@@ -92,12 +92,16 @@ pub(super) static SETTINGS: &[Setting] = &[
     level("vol_announce", 1.0, f64::MIN, f64::MAX).unset(),
     level("vol_own_bus", 1.0, f64::MIN, f64::MAX).unset(),
     level("vol_radio", 1.0, f64::MIN, f64::MAX).unset(),
+    level("vol_wet_road", 1.0, 0.0, 1.0).unset(),
+    level("vol_passengers", 1.0, f64::MIN, f64::MAX).unset(),
     own(
         "mirror_size",
         || json!(256),
         |x| json!(x.parse().map_or(256, mirror_size)),
         |page| mirror_size(page_whole(page, "mirror_size", 256)).to_string(),
     ),
+    switch("audio_headphones", false),
+    switch("audio_acoustics", false),
     switch("doppler", true),
     // #2037: five speakers for the [3d] sounds
     switch("audio_surround", false),
@@ -305,6 +309,20 @@ pub(super) static SETTINGS: &[Setting] = &[
     number("night_brightness", 0.0, 0.0, 3.0),
     number("nightmap_glow", 0.0, 0.0, 4.0),
     number("brightness", 1.0, 0.0, 2.0).unset(),
+    number("colour_grade", 1.0, 0.0, 1.0),
+    number("colour_saturation", 1.0, 0.0, 2.0),
+    number("colour_contrast", 1.0, 0.5, 1.5),
+    own(
+        "tone_mapping",
+        || json!(0.0),
+        |x| json!(finite(x).unwrap_or(0.0).clamp(0.0, 3.0).round()),
+        |page| {
+            page_number(page, "tone_mapping", 0.0)
+                .clamp(0.0, 3.0)
+                .round()
+                .to_string()
+        },
+    ),
     switch("driving_motion_blur", false),
     number("driving_motion_blur_intensity", 0.5, 0.0, 1.0),
     number("ui_scale", 1.0, 0.5, 2.0),
@@ -316,6 +334,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("notes_trip", true),
     switch("notes_tickets", true),
     switch("notes_tickets_right", false),
+    switch("notes_change", true),
     switch("mouse_steering", false),
     switch("mouse_right_off", false),
     switch("mouse_smooth", true),
@@ -437,6 +456,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("voice_all_off", false),
     // our bus to the servers we join, unless the player turns it off
     switch("share_my_bus", true),
+    switch("player_collisions", false),
     own(
         "pause_quick_actions",
         || json!("default"),
@@ -461,6 +481,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     one_of("touch_camera_mode", "both", &["drag", "arrows"]),
     switch("touch_camera_return", true),
     switch("touch_steer_calm", true),
+    switch("touch_hide_with_pad", true),
     switch("touch_classic_wheel", false),
     switch("touch_classic_pedals", false),
     text("touch_layout", ""),
@@ -596,6 +617,8 @@ pub(super) static SETTINGS: &[Setting] = &[
     ),
     switch("bench_log", false),
     switch("rear_door_boarding", false),
+    switch("lan_player_teleport", false),
+    switch("pax_stand_near_stop", false),
     switch("texture_vram_saver", false).unset(),
     switch("mirror_hud_every_frame", false),
     switch("mirror_hud_blinkers", false),
@@ -624,16 +647,23 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("ai_never_wait_early", false),
     // the drivers' own patience in a queue for a full stop (#4680)
     switch("ai_queue_styles", false),
+    // cars overtake a slow bus on the move (#1575)
+    switch("ai_overtake_buses", false),
+    // the drivers of timetable buses wave first (#1074)
+    switch("ai_greet", false),
     // the AI drives on through a parked car standing in its lane, as Omsi.exe's does, for maps
     // with cars left in the lane where there is no way round (off: it stops behind it and
     // goes round it)
     switch("ai_drive_through_parked", false),
     // the game's menus switch these: saved through this page's writer, unknown they were dropped
     switch("trip_summary", true),
+    switch("live_timetable_prediction", false),
+    number("live_prediction_max_speed_kmh", 80.0, 40.0, 160.0),
     switch("full_tank", true),
     switch("ibis_auto_stop", false),
     switch("pax_bad_driving", true),
     switch("pax_need_sign", false),
+    switch("pax_make_way", false),
     number("pax_late_tolerance_min", 5.0, 0.0, 120.0),
     number("pax_stamp_reject_percent", 0.0, 0.0, 10.0),
     // cars stopping with their hazards on (#2372)
@@ -659,6 +689,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("pax_no_ticket", false),
     // which doors the passengers get in through (#3124): as the vehicle says
     word("pax_entry_doors", "as_bus", entry_doors),
+    word("autosave", "5", autosave),
     switch("announce_arrival", true),
     switch("announce_departure", true),
     switch("announce_approach", false),
@@ -670,11 +701,32 @@ pub(super) static SETTINGS: &[Setting] = &[
     // human posing; the original OMSI behavior remains the default
     one_of("passenger_animation", "original", &["enhanced"]),
     // the people as drawn: the content's own, or the Rocketbox avatars (this computer only)
-    one_of("character_models", "original", &["improved"]),
+    one_of("character_models", "original", &["improved", "mixed"]),
     one_of("time_format", "24h", &["12h"]),
     word("units", "metric", units),
     // a Tobii eye tracker read natively, beside opentrack (the game's menu switches these)
     word("head_tracking_source", "auto", head_tracking_source),
+    own(
+        "head_tracking_port",
+        || json!("4242"),
+        |x| {
+            json!(
+                x.parse::<u16>()
+                    .ok()
+                    .filter(|p| *p > 0)
+                    .unwrap_or(4242)
+                    .to_string()
+            )
+        },
+        |page| {
+            let port = page.get("head_tracking_port").and_then(|x| {
+                x.as_u64()
+                    .or_else(|| x.as_str().and_then(|s| s.trim().parse().ok()))
+            });
+            let port = port.filter(|p| (1..=65535).contains(p));
+            port.unwrap_or(4242).to_string()
+        },
+    ),
     switch("tobii_edges", false),
     own(
         "head_tracking_smoothing",

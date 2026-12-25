@@ -365,13 +365,8 @@ impl Renderer {
         };
         // (only the bind group is made again, by `upload_draw_list`: dropping the instance
         // buffers for it wrote every instance's entries again at each render-scale step)
-        if prepass_on
-            && self.ensure_ao(
-                width,
-                height,
-                crate::lighting::bounce_wanted(ao_on, enhanced_frame, self.street_light()),
-            )
-        {
+        let bounce = crate::lighting::bounce_wanted(ao_on, enhanced_frame, self.street_light());
+        if prepass_on && self.ensure_ao(width, height, bounce, depth_wanted) {
             // a new AO texture: the camera bind group must point at it
             scene.camera_bind_group = None;
             self.targets.hdr_targets.clear();
@@ -716,18 +711,22 @@ impl Renderer {
                 None => [0.0; 4],
             },
             inside_b: match lighting.inside {
-                Some((_, h, bb)) => [
-                    (h as f32).to_radians().cos(),
-                    bb[0] * 0.5,
-                    bb[1] * 0.5,
-                    bb[2] * 0.5,
-                ],
+                Some((_, h, bb)) => {
+                    let bb = lighting.inside_glass.unwrap_or(bb);
+                    [
+                        (h as f32).to_radians().cos(),
+                        bb[0] * 0.5,
+                        bb[1] * 0.5,
+                        bb[2] * 0.5,
+                    ]
+                }
                 None => [1.0, 0.0, 0.0, 0.0],
             },
             inside_c: match lighting.inside {
                 Some(v @ (_, _, bb)) => {
                     let block = !f.env.no_own_vehicle_lamp_block
                         && point_in_vehicle_box(camera.position, &v);
+                    let bb = lighting.inside_glass.unwrap_or(bb);
                     [bb[3], bb[4], bb[5], if block { 2.0 } else { 1.0 }]
                 }
                 None => [0.0; 4],

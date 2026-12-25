@@ -49,7 +49,7 @@ impl ScheduleSim {
             if d.time > tod + PAX_SPAWN_AHEAD {
                 break;
             }
-            if !self.runs(i) {
+            if !self.runs(i) && !self.off_day_driven.contains(&i) {
                 continue;
             }
             let tt = self.times_of(i);
@@ -142,7 +142,7 @@ impl ScheduleSim {
         for (i, d) in self.departures.iter().enumerate() {
             if !d.line.eq_ignore_ascii_case(line)
                 || !d.tour.eq_ignore_ascii_case(tour)
-                || !self.runs(i)
+                || !(self.runs(i) || self.off_day_driven.contains(&i))
             {
                 continue;
             }
@@ -387,5 +387,32 @@ mod tests {
         assert!(!buses.passed(&call(2, 1)), "the stop it makes for is not");
         // (an AI bus of the tour is another bus)
         assert_ne!(sim.bus_key(0), sim.tour_key(0));
+    }
+
+    /// A tour driven on a day it does not run, by the player or by a LAN player, brings its
+    /// people all the same.
+    #[test]
+    fn a_tour_driven_on_another_day_than_its_own_brings_people() {
+        for lan in [false, true] {
+            let mut sim = schedule();
+            three(&mut sim);
+            sim.departures[0].mask = 0;
+            sim.departures[2].mask = 0;
+            sim.departures[1].time = 37_000.0;
+            let now = sim.day_base + 36_300.0;
+            assert_eq!(sim.due_destinations(now).share_of(43), 0.0);
+            let tour = ("1".to_string(), "1".to_string());
+            if lan {
+                sim.set_lan_tours([tour].into_iter().collect());
+            } else {
+                sim.reserve_tour(&tour.0, &tour.1);
+            }
+            assert!(sim.due_destinations(now).share_of(43) > 0.5, "lan: {lan}");
+            // one that has a twin among the day's own tours is counted once, as the twin
+            sim.departures[1].time = sim.departures[0].time;
+            sim.set_lan_tours(Default::default());
+            sim.reserve_tour("1", "1");
+            assert_eq!(sim.due_destinations(now).visits[&43].len(), 1);
+        }
     }
 }

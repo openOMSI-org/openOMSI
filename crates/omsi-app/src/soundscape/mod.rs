@@ -9,6 +9,8 @@
 //! sounds (`Sounds\rain_outside.wav`, its ambient sound objects, an object's `[sound]`) keep
 //! playing; ours give way to them.
 
+mod survey;
+
 use omsi_soundscape::voices;
 pub use omsi_soundscape::{pack, place, rules};
 
@@ -37,6 +39,8 @@ pub struct Moment<'a> {
     pub people: u32,
     pub paused: bool,
     pub dt: f32,
+    /// Buildings hide sounds and the place echoes (`Settings::audio_acoustics`).
+    pub acoustics: bool,
 }
 
 /// Seconds between two looks at what stands around (or when the listener jumped).
@@ -68,6 +72,12 @@ pub struct Soundscape {
     rng: u64,
     /// What is heard (for `OMSI_DEBUG_SOUND` and the debug line).
     pub last: String,
+    /// How much of a tunnel's and a built-up street's echo there is here (0..1).
+    pub echo: [f32; 2],
+    acoustics_on: bool,
+    echo_given: bool,
+    /// The low-pass the cab is now (0: none).
+    cab: f32,
 }
 
 impl Soundscape {
@@ -99,6 +109,10 @@ impl Soundscape {
             now: 0.0,
             rng: 0x9E37_79B9_7F4A_7C15,
             last: String::new(),
+            echo: [0.0; 2],
+            echo_given: false,
+            acoustics_on: false,
+            cab: 0.0,
         }
     }
 
@@ -124,9 +138,13 @@ impl Soundscape {
         let placing = Placing {
             at: Some(at),
             range: reference(slot),
-            lowpass: air(at, ear),
+            lowpass: duller(self.cab, self.air(at, ear)),
         };
         self.strokes.push((slot, placing, self.now + delay as f64));
+    }
+
+    fn air(&self, at: DVec3, ear: DVec3) -> f32 {
+        air(at, ear, self.acoustics_on)
     }
 
     /// Whether there are recordings to play (the map's own rain then gives way to ours).
@@ -141,8 +159,66 @@ impl Soundscape {
         (self.rng >> 40) as f32 / (1u64 << 24) as f32
     }
 
+    /// What stands around: twice a second, or at once after a jump.
+    fn look(&mut self, m: &Moment) -> bool {
+        if let Some((at, t)) = self.looked.as_mut() {
+            if *t < LOOK_EVERY && (*at - m.ear).length() <= 30.0 {
+                *t += m.dt;
+                return false;
+            }
+        }
+        if let Some(w) = m.world {
+            self.place = w.sound_place(m.ear);
+            if omsi_cfg::flags::OMSI_DEBUG_SOUND.is_set() && self.looked.is_none() {
+                for (k, at, id) in &self.place.spots {
+                    log::info!(
+                        "ambience: {} #{id} at ({:.0}, {:.0}, {:.0}), {:.0} m",
+                        k.name(),
+                        at.x,
+                        at.y,
+                        at.z,
+                        (*at - m.ear).length()
+                    );
+                }
+            }
+        }
+        self.looked = Some((m.ear, 0.0));
+        true
+    }
+
+    fn acoustics(&mut self, engine: &AudioEngine, m: &Moment) {
+        let Some(w) = m.world else { return };
+        if !self.echo_given {
+            if let Some(p) = &self.pack {
+                let clip = |slot| p.takes(slot).first().map(|t| t.path.clone());
+                let paths: Vec<_> = ["ir.tunnel", "ir.street"]
+                    .into_iter()
+                    .filter_map(clip)
+                    .collect();
+                if engine.clips_ready(&paths) {
+                    self.echo_given = true;
+                    if let [Some(tunnel), Some(street)] =
+                        [0, 1].map(|k| paths.get(k).and_then(|p| engine.load_clip(p)))
+                    {
+                        engine.set_echo(tunnel, street);
+                    }
+                }
+            }
+        }
+        let data = w.data.peek();
+        let boxes = &data.lists.collision;
+        if self.look(m) {
+            self.echo = [self.place.tunnel as u8 as f32, survey::walls(boxes, m.ear)];
+        }
+        engine.look_around(|ear, at| survey::hidden(boxes, ear, at));
+    }
+
     /// One frame.
     pub fn update(&mut self, engine: &AudioEngine, m: Moment) {
+        self.acoustics_on = m.acoustics;
+        if m.acoustics && !m.paused {
+            self.acoustics(engine, &m);
+        }
         let Some(mut pack) = self.pack.take() else {
             return;
         };
@@ -153,34 +229,15 @@ impl Soundscape {
         }
         self.now += m.dt as f64;
         let dt = m.dt;
-        // what stands around: twice a second, or at once after a jump
-        let again = self
-            .looked
-            .is_none_or(|(at, t)| t >= LOOK_EVERY || (at - m.ear).length() > 30.0);
-        if again {
+        if !m.acoustics {
+            self.look(&m);
+        }
+        if self.lht.is_none() {
             if let Some(w) = m.world {
-                self.place = w.sound_place(m.ear);
-                if omsi_cfg::flags::OMSI_DEBUG_SOUND.is_set() && self.looked.is_none() {
-                    for (k, at, id) in &self.place.spots {
-                        log::info!(
-                            "ambience: {} #{id} at ({:.0}, {:.0}, {:.0}), {:.0} m",
-                            k.name(),
-                            at.x,
-                            at.y,
-                            at.z,
-                            (*at - m.ear).length()
-                        );
-                    }
-                }
-                if self.lht.is_none() {
-                    let uk = w.global.left_hand_traffic;
-                    self.lht = Some(uk);
-                    pack.set_region(if uk { "uk" } else { "de" });
-                }
+                let uk = w.global.left_hand_traffic;
+                self.lht = Some(uk);
+                pack.set_region(if uk { "uk" } else { "de" });
             }
-            self.looked = Some((m.ear, 0.0));
-        } else if let Some((_, t)) = self.looked.as_mut() {
-            *t += dt;
         }
         let place = std::mem::take(&mut self.place);
         let c = self.ctx(&m, &place);
@@ -196,6 +253,7 @@ impl Soundscape {
         } else {
             0.0
         };
+        self.cab = lowpass;
         let master = self.volume * through;
         // ---- the layers around
         let mut wanted: hashbrown::HashMap<&'static str, (f32, Option<(DVec3, f32)>)> =
@@ -257,7 +315,7 @@ impl Soundscape {
             layer.placing = Placing {
                 at: Some(at),
                 range,
-                lowpass: lowpass.max(air(at, m.ear)),
+                lowpass: duller(lowpass, air(at, m.ear, m.acoustics)),
             };
             layer.tick(engine, &pack, self.now, dt, level(key.0), r);
         }
@@ -349,7 +407,7 @@ impl Soundscape {
                 Placing {
                     at: Some(at),
                     range: reference(slot),
-                    lowpass: lowpass.max(air(at, c.ear)),
+                    lowpass: duller(lowpass, self.air(at, c.ear)),
                 },
             ));
         }
@@ -360,7 +418,7 @@ impl Soundscape {
                     Placing {
                         at: Some(at),
                         range,
-                        lowpass: lowpass.max(air(at, c.ear)),
+                        lowpass: duller(lowpass, self.air(at, c.ear)),
                     },
                 ));
             }
@@ -381,7 +439,7 @@ impl Soundscape {
             let placing = Placing {
                 at: Some(t.at),
                 range: t.range,
-                lowpass: lowpass.max(air(t.at, c.ear)),
+                lowpass: duller(lowpass, self.air(t.at, c.ear)),
             };
             if t.strokes > 1 || t.slot == "church.strike" {
                 for k in 0..t.strokes {
@@ -476,7 +534,7 @@ impl Soundscape {
         known.dedup();
         let p = c.place;
         format!(
-            "day {:.0} {:02.0}:{:02.0} wd {}{}, sun {:.0}, rain {:.2} snow {:.2} wind {:.1} temp {:.0}; ear ({:.0}, {:.0}, {:.0}), urban {:.2} h {:.0} m, trees {:.2}/{:.2}, open {:.2}, water {}, roads {:.2}/{:.2}, tracks {}, wire {}, tunnel {}, {} objects ({}); layers {}; objects {}; waiting {}",
+            "day {:.0} {:02.0}:{:02.0} wd {}{}, sun {:.0}, rain {:.2} snow {:.2} wind {:.1} temp {:.0}; ear ({:.0}, {:.0}, {:.0}), urban {:.2} h {:.0} m, trees {:.2}/{:.2}, open {:.2}, water {}, roads {:.2}/{:.2}, tracks {}, wire {}, tunnel {}, echo {:.2}/{:.2}, {} objects ({}); layers {}; objects {}; waiting {}",
             c.doy,
             c.hour.floor(),
             (c.hour.fract() * 60.0).floor(),
@@ -503,6 +561,8 @@ impl Soundscape {
             p.tracks,
             p.wire.map(|w| format!("{w:.0} m")).unwrap_or("-".into()),
             p.tunnel,
+            self.echo[0],
+            self.echo[1],
             p.spots.len(),
             known.join(", "),
             beds.iter()
@@ -611,13 +671,33 @@ fn reference(slot: &str) -> f32 {
     }
 }
 
+/// Two low-passes one behind the other, as one: the lower (0: none).
+fn duller(a: f32, b: f32) -> f32 {
+    if a > 0.0 && b > 0.0 {
+        a.min(b)
+    } else {
+        a.max(b)
+    }
+}
+
 /// The air takes the treble of a far sound (some 5 dB per km at 4 kHz): a low-pass that
-/// closes with the distance.
-fn air(at: DVec3, ear: DVec3) -> f32 {
+/// closes with the distance (with the acoustics on, the mixer's own does it).
+fn air(at: DVec3, ear: DVec3, acoustics: bool) -> f32 {
     let d = (at - ear).length() as f32;
-    if d < 300.0 {
+    if d < 300.0 || acoustics {
         0.0
     } else {
         (16_000.0 * 300.0 / d).clamp(1200.0, 16_000.0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_far_sound_is_no_brighter_in_the_cab_than_a_near_one() {
+        assert_eq!(super::duller(500.0, 0.0), 500.0);
+        assert_eq!(super::duller(500.0, 12_000.0), 500.0);
+        assert_eq!(super::duller(0.0, 1_200.0), 1_200.0);
+        assert_eq!(super::duller(0.0, 0.0), 0.0);
     }
 }

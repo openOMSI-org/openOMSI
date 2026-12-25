@@ -10,6 +10,7 @@
 //! passengers are aboard), pedal see-saw or crash moves P a part of the way to 1 and the
 //! kilometres driven wear it down.
 
+use crate::score::Tally;
 use glam::DVec3;
 use omsi_content::Driver;
 use omsi_sim::VehicleInstance;
@@ -22,6 +23,9 @@ const HARSH_ALONG: f32 = 5.0;
 const JOLT_WEIGHT: f64 = 0.1;
 /// More than four changes between throttle and brake (either over 0.2) within four seconds.
 const SEESAW_WEIGHT: f64 = 0.05;
+/// Blows closer together than this (s) are one collision in a trip's report: a bus scraping
+/// along a wall reports one every frame.
+const SAME_COLLISION: f64 = 2.0;
 /// Kilometres that wear the penalty down by one (P −= km / 30).
 const PENALTY_KM: f64 = 30.0;
 /// A stop's arrival later than this (s) is late, its departure earlier than minus that early.
@@ -52,6 +56,9 @@ pub struct Career {
     pub content: i32,
     pub ticket_requests: i32,
     pub ticket_points: i32,
+    /// What a trip's report counts beyond the above (`tally`).
+    counted: Tally,
+    last_blow: Option<f64>,
     /// The driving penalty P (0..1), carried on from the personnel file.
     pub penalty: f64,
     /// When the pedals changed between throttle and brake lately (seconds of the session),
@@ -104,14 +111,11 @@ struct TripRun {
 }
 
 /// Where ratings count from: a driving penalty of their own (from 0, moved as the
-/// session's is) and the people's counters then.
+/// session's is) and the counters then.
 #[derive(Clone, Copy)]
 struct RatingStart {
     penalty: f64,
-    stepped_in: i32,
-    content: i32,
-    ticket_requests: i32,
-    ticket_points: i32,
+    tally: Tally,
 }
 
 /// The counters of this session already written into the personnel file: a second save
@@ -143,6 +147,8 @@ impl Default for Career {
             content: 0,
             ticket_requests: 0,
             ticket_points: 0,
+            counted: Tally::default(),
+            last_blow: None,
             penalty: 0.0,
             seesaw: Default::default(),
             pedal: 0,
@@ -245,6 +251,9 @@ impl Career {
             if step <= (v.abs() * dt) as f64 * 2.0 + 2.0 {
                 self.metres += step;
                 step_km = step / 1000.0;
+                if riders > 0 {
+                    self.counted.ridden_metres += step;
+                }
                 self.bus_step(&bus.ty.def.manufacturer, &bus.ty.def.type_name, step);
             }
         }
@@ -272,7 +281,9 @@ impl Career {
             self.worst_accel = self.worst_accel.max(along.abs()).max(across.abs());
         }
         self.harsh_cool = (self.harsh_cool - dt).max(0.0);
-        self.record_jolt(along, across, v, riders);
+        if !bus.blameless() {
+            self.record_jolt(along, across, v, riders);
+        }
         // see-sawing between throttle and brake
         let c = bus.physics.controls;
         let pedal = if c.throttle > 0.2 {
@@ -306,6 +317,7 @@ impl Career {
             })
         {
             self.door_seconds += dt;
+            self.counted.door_seconds += dt as f64;
         }
     }
 
@@ -330,11 +342,23 @@ impl Career {
     fn rating_start(&self) -> RatingStart {
         RatingStart {
             penalty: 0.0,
+            tally: self.tally(),
+        }
+    }
+
+    fn tally(&self) -> Tally {
+        Tally {
             stepped_in: self.stepped_in,
             content: self.content,
-            ticket_requests: self.ticket_requests,
+            tickets_asked: self.ticket_requests,
             ticket_points: self.ticket_points,
+            ..self.counted
         }
+    }
+
+    /// The riders the driving has upset this session.
+    pub fn set_upset(&mut self, riders: i32) {
+        self.counted.upset = riders;
     }
 
     /// The jolts since the last call.
@@ -392,6 +416,7 @@ impl Career {
         self.content = other.content;
         self.ticket_requests = other.ticket_requests;
         self.ticket_points = other.ticket_points;
+        self.counted = other.counted;
         // (in the other driver's file already: not again in this one's)
         self.written.tickets = other.tickets;
         self.written.counters = [
@@ -415,23 +440,18 @@ impl Career {
             .filter(|t| t.run == run && t.next.is_none())?;
         t.next = Some(now);
         let f = t.from;
+        let d = now.tally.since(&f.tally);
         Some([
             100.0 * (1.0 - f.penalty.clamp(0.0, 1.0)),
-            comfort_percent(now.content - f.content, now.stepped_in - f.stepped_in),
-            ticket_percent(
-                now.ticket_points - f.ticket_points,
-                now.ticket_requests - f.ticket_requests,
-            ),
+            comfort_percent(d.content, d.stepped_in),
+            ticket_percent(d.ticket_points, d.tickets_asked),
         ])
     }
 
-    pub fn trip_people(&self, run: u64) -> Option<(i32, i32)> {
+    /// What was counted on the trip run `run`, once its end was told.
+    pub fn trip_tally(&self, run: u64) -> Option<Tally> {
         let t = self.trip.as_ref().filter(|t| t.run == run)?;
-        let n = t.next?;
-        Some((
-            n.stepped_in - t.from.stepped_in,
-            n.ticket_requests - t.from.ticket_requests,
-        ))
+        Some(t.next?.tally.since(&t.from.tally))
     }
 
     /// A timetable stop the bus arrived at `arrival` seconds after its time and left
@@ -453,7 +473,22 @@ impl Career {
         if energy > 50_000.0 {
             self.crashes[3] += 1;
         }
-        self.penalise((speed.abs() / 5.0).min(1.0) as f64);
+        let weight = (speed.abs() / 5.0).min(1.0) as f64;
+        self.penalise(weight);
+        if self
+            .last_blow
+            .is_none_or(|t| self.seconds - t > SAME_COLLISION)
+        {
+            self.counted.collisions += 1;
+            self.counted.collision_weight += weight;
+        }
+        self.last_blow = Some(self.seconds);
+    }
+
+    /// Pedestrians the bus knocked down.
+    pub fn knocked_down(&mut self, people: i32) {
+        self.crashes[1] += people;
+        self.counted.hurt += people;
     }
 
     /// Check whether an acceleration qualifies as a jolt and apply the penalty (#3898).
@@ -465,6 +500,16 @@ impl Career {
             self.harsh_cool = 1.0;
             self.harsh += 1;
             self.penalise(JOLT_WEIGHT);
+            let (a, c) = (along.abs() / HARSH_ALONG, across.abs() / HARSH_ACROSS);
+            self.counted.roughness += a.max(c).min(2.0) as f64;
+            let kind = if c > a {
+                &mut self.counted.hard_cornering
+            } else if along < 0.0 {
+                &mut self.counted.hard_braking
+            } else {
+                &mut self.counted.hard_acceleration
+            };
+            *kind += 1;
             self.jolts.push(Jolt {
                 along,
                 across,
@@ -740,10 +785,11 @@ mod tests {
         // the same run goes on
         c.trip_driven(1);
         assert_eq!(c.trip_ended(2), None, "another run's end");
-        assert_eq!(c.trip_people(1), None);
+        assert_eq!(c.trip_tally(1), None);
         assert_eq!(c.trip_ended(1), Some([50.0, 75.0, 50.0]));
-        assert_eq!(c.trip_people(1), Some((4, 2)));
-        assert_eq!(c.trip_people(2), None);
+        let t = c.trip_tally(1).expect("counted");
+        assert_eq!((t.stepped_in, t.tickets_asked, t.collisions), (4, 2, 1));
+        assert_eq!(c.trip_tally(2), None);
         assert_eq!(c.trip_ended(1), None, "told once");
         c.trip_driven(3);
         c.no_trip();
@@ -797,6 +843,36 @@ mod tests {
         assert_eq!(next.last_v, 10.0);
         assert_eq!(next.trip_ended(5).map(|r| r[0]), Some(50.0));
         assert_eq!(next.written.tickets, (10, 21.0));
+    }
+
+    #[test]
+    fn a_scrape_is_one_collision_and_a_jolt_is_told_by_its_kind() {
+        let mut c = Career::default();
+        c.trip_driven(1);
+        for _ in 0..30 {
+            c.crashed(1000.0, 2.5);
+            c.seconds += 0.1;
+        }
+        c.seconds += 5.0;
+        c.crashed(1000.0, 10.0);
+        for (along, across) in [(-6.0, 0.0), (5.5, 0.0), (-5.5, 4.5), (0.0, -3.5)] {
+            c.harsh_cool = 0.0;
+            assert!(c.record_jolt(along, across, 10.0, 3));
+        }
+        c.knocked_down(1);
+        c.trip_ended(1);
+        let t = c.trip_tally(1).unwrap();
+        assert_eq!((t.collisions, t.collision_weight, t.hurt), (2, 1.5, 1));
+        assert_eq!(
+            (t.hard_braking, t.hard_acceleration, t.hard_cornering),
+            (1, 1, 2)
+        );
+        assert!(t.roughness > 4.0 && t.roughness < 8.0);
+        assert_eq!(
+            c.crashes[..2],
+            [31, 1],
+            "the personnel file's are as before"
+        );
     }
 
     /// Harsh accelerations are only registered and penalised when passengers are aboard (#3898).

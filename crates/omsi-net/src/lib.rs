@@ -849,6 +849,9 @@ pub struct Pose {
     pub sent_ms: u32,
     /// The driver is keying the map-wide bus radio (voice chat, `voice_net`).
     pub radio_keyed: bool,
+    /// Their bus may collide with other players' now (they want it and are past the grace
+    /// after a spawn); an older game never says so.
+    pub collisions: bool,
 }
 
 /// A player on foot: where, facing where, how fast, and whether sitting in some bus.

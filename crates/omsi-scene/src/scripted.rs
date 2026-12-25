@@ -88,7 +88,8 @@ pub(crate) fn push_script_lamp_glows(
     range: f64,
     out: &mut Vec<omsi_render::Corona>,
 ) {
-    let near = |v: &&ScriptedView| v.pos.distance(camera_pos) <= range;
+    let range_sq = range * range;
+    let near = |v: &&ScriptedView| v.pos.distance_squared(camera_pos) <= range_sq;
     for view in views.iter().filter(near) {
         for lamp in view.script_lamps.iter().filter(|l| l.level > 0.0) {
             let mut glow = lamp.glow;
@@ -253,13 +254,16 @@ impl World {
         brightness: f32,
     ) {
         let day = self.day_kind(clock);
+        let mut buf: Vec<f32> = Vec::new();
         for m in self.night_modes.lock().iter() {
             let v = if m.use_.lit(clock.time, day, brightness) {
                 1.0
             } else {
                 0.0
             };
-            renderer.set_slot_night(scene, m.inst, &vec![v; m.slots]);
+            buf.clear();
+            buf.resize(m.slots, v);
+            renderer.set_slot_night(scene, m.inst, &buf);
         }
     }
 
@@ -943,16 +947,15 @@ impl World {
             // the simulation drove them, here come their pictures)
             for (index, w, h, rgba) in s.pages.drain(..) {
                 if let Some((_, tex)) = v.htmls.iter().find(|(i, _)| *i == index) {
-                    renderer.update_texture(
-                        scene,
-                        *tex,
-                        &Image {
-                            width: w,
-                            height: h,
-                            rgba,
-                            has_alpha: true,
-                        },
-                    );
+                    let img = Image {
+                        width: w,
+                        height: h,
+                        rgba,
+                        has_alpha: true,
+                    };
+                    if renderer.update_page_texture(scene, *tex, &img) {
+                        renderer.rebind_textures(scene, &[*tex]);
+                    }
                 }
             }
             // [sound] of scenery objects: crossing bells, ambient loops

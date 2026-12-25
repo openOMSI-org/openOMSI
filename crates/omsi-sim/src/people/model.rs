@@ -279,6 +279,9 @@ pub struct PeopleSim {
     pub cabins: HashMap<Vec<(PathBuf, bool)>, Option<Arc<Cabin>>>,
     pub player_cabin: Option<Arc<Cabin>>,
     pub player_next_stop: Option<RequestStop>,
+    /// A station the player's trip only passes still lies before that stop
+    /// (`timetable_run::passes_before_calling`).
+    pub player_passes_first: bool,
     /// Which places of each bus are taken.
     pub seats: HashMap<BusId, Vec<bool>>,
     /// The bus stops as Omsi.exe keeps them for the people (see `humans_pax`).
@@ -299,6 +302,7 @@ pub struct PeopleSim {
     /// The player's bus standing at a stop with its doors shut, and the exits open last
     /// frame: who complains about it and when (#3462).
     pub shut_doors: super::door_complaints::ShutDoors,
+    pub missed_stop: super::door_complaints::MissedStop,
     /// The first populate put people at the stops; later stops fill on foot when in sight.
     pub started: bool,
     /// The first strollers are out; later ones come in where the player doesn't notice.
@@ -361,6 +365,9 @@ pub struct PeopleSim {
     /// for the wrong (ticket selling = points / 2 × asked).
     pub stepped_in: u32,
     pub content: u32,
+    /// Riders of the player's bus who have complained of the driving more than once (nearly
+    /// everybody says the first word).
+    pub upset: u32,
     pub ticket_requests: u32,
     pub ticket_points: u32,
     //sale events to play money sounds
@@ -496,6 +503,10 @@ pub struct PeopleSim {
     /// The passengers go by the player's destination sign alone, as OMSI 2's do: the duty
     /// fills no bus whose sign is not set (#5047).
     pub sign_only: bool,
+    /// The riders standing in the aisle step aside for those getting off (#4987), and how
+    /// many stand aside now (`make_aisle_room`).
+    pub aisle_room: bool,
+    pub asides: usize,
     /// Which doors the passengers may get in through (#3124): as the vehicle says, the
     /// front one only, the first two, or the rear one. Set by the app from the settings.
     pub entry_doors: crate::people::entry_doors::EntryDoors,
@@ -511,10 +522,15 @@ pub struct PeopleSim {
     /// get in at any door of the bus on their side of it, not only the front one - each walks
     /// to the nearest and asks for it there.
     pub rear_door_boarding: bool,
+    /// The entries somebody waited at in vain while another was open (`choose_entry`): nobody
+    /// else tries them until they open or the bus leaves (#5190).
+    pub left_shut: HashMap<BusId, Vec<usize>>,
     /// The chance a boarding passenger takes a standing place although a seat is free
     /// (`standing_chance` in the settings).
     pub stand_chance: f32,
     pub short_rides_stand: bool,
+    /// `pax_stand_near_stop` (#5120): riders ring and get up only near their stop.
+    pub stand_near_stop: bool,
     /// Nobody walks to a bus that is still rolling in, nor to its shut doors: they wait at
     /// the stop until it stands still with a door open (#2757). Off as OMSI had it.
     pub board_when_stopped: bool,
@@ -656,6 +672,8 @@ pub struct VoiceLine {
     pub position: DVec3,
     /// Who says it (the person's id): their lips move with it.
     pub speaker: u32,
+    /// They stand in the player's own bus.
+    pub own_bus: bool,
     pub path: std::path::PathBuf,
 }
 

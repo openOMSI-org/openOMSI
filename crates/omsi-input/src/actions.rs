@@ -13,8 +13,12 @@ pub fn is_game_action(name: &str) -> bool {
                 | "photo_mode"
                 | "flashlight"
                 | "wave"
+                | "timetable"
+                | "timetable_camera"
+                | "cabin_temperature"
                 | "headlight_flash"
                 | "cruise_control"
+                | "autopilot"
                 | "clean_screen"
                 | "get_up"
                 | "quicksave"
@@ -69,6 +73,7 @@ pub fn bus_uses_action(
             | "change_take"
     ) || door_action(&n).is_some()
         || is_door_release(&n)
+        || crate::shortcuts::change_value(&n).is_some()
         || crate::hpattern::resolve(program, name).is_some()
         || program.trigger(name).is_some()
         || aliases
@@ -194,6 +199,17 @@ mod tests {
     fn the_head_tracking_recentre_is_a_game_action() {
         assert!(is_game_action("head_tracking_recenter"));
         assert!(is_game_action("Head_Tracking_Recenter"));
+    }
+
+    #[test]
+    fn shortcuts_without_a_key_of_omsi_are_actions_for_a_button() {
+        for a in ["wave", "timetable", "timetable_camera", "cabin_temperature"] {
+            assert!(is_game_action(a), "{a}");
+        }
+        assert!(
+            !is_game_action("give_change_0050"),
+            "the bus's: Player::action"
+        );
     }
 
     /// The momentary full-beam flash is a game action, not a bus key (#2184).

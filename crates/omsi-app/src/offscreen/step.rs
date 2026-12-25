@@ -1032,13 +1032,7 @@ impl Offscreen<'_> {
             );
             h.set_remote_buses(remotes_off.remotes.iter().map(|(id, r)| (*id, r.vehicle())));
             h.set_duty(duty.as_ref());
-            h.set_player_next_stop(duty.as_ref().and_then(|d| {
-                let stops = &d.trip().stops;
-                stops.get(omsi_sim::timetable_run::next_calling_stop(
-                    stops,
-                    d.next_stop,
-                ))
-            }));
+            h.set_player_next_stop(duty.as_ref());
             steps::set_human_clothing_conditions(h, world, &self.run_clock, Some(&self.weather));
             let took = steps::tick_humans(
                 h,
@@ -1118,6 +1112,7 @@ impl Offscreen<'_> {
             ref mut schedule,
             ref mut real_time,
             ref mut next_ticks,
+            ref settings,
             ..
         } = *self;
         if let Some(l) = lan_off.as_mut() {
@@ -1144,6 +1139,7 @@ impl Offscreen<'_> {
                 walker: None,
                 inside_of: None,
                 radio_keyed: false,
+                collisions: settings.player_collisions,
                 figure: player
                     .as_ref()
                     .and_then(|p| p.driver.as_ref())
@@ -1230,6 +1226,11 @@ impl Offscreen<'_> {
                 traffic.as_ref().map(|t| &t.net),
                 &frame,
             );
+            // (a dedicated server has taken its commands already, see `server_step`)
+            for (from, text) in l.take_commands() {
+                let bus = player.as_mut().map(|p| &mut p.vehicle);
+                lan::collisions::on_command(remotes_off, bus, from, &text);
+            }
             crate::view_sync::apply_lan(
                 remotes_off,
                 &mut sim_view.lan,

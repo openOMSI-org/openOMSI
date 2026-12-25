@@ -393,3 +393,51 @@ fn a_button_of_the_bars_can_be_put_back_after_it_was_taken_off() {
         assert!(super::editor::STANDARD.iter().any(|s| s.0 == id), "{id}");
     }
 }
+
+#[test]
+fn the_controls_leave_the_screen_while_the_trip_report_shows() {
+    use clap::Parser;
+    let mut app = crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
+    app.input.touch.enabled = true;
+    app.touch_layout_in(1600.0, 720.0);
+    assert!(!app.input.touch.buttons.is_empty());
+    app.menus.game_panels.trip = Some(omsi_trip_ui::TripReport::new(Default::default(), true));
+    app.touch_layout_in(1600.0, 720.0);
+    assert!(app.input.touch.buttons.is_empty() && !app.input.touch.driving);
+}
+
+#[test]
+fn a_gamepad_puts_the_controls_away_until_a_finger_or_its_end() {
+    let mut t = driving();
+    (t.enabled, t.hidden) = (true, false);
+    t.pad(false, true);
+    assert!(!t.hidden, "a pad that only lies there changes nothing");
+    t.pad(true, true);
+    assert!(t.hidden);
+    assert!(t.back_from_pad() && !t.hidden);
+    t.pad(true, true);
+    t.pad(false, false);
+    assert!(!t.hidden, "the pad left");
+    t.hidden = true;
+    t.pad(true, true);
+    t.pad(false, false);
+    assert!(t.hidden, "the player put them away himself");
+}
+
+#[test]
+fn a_touch_wins_over_a_stick_still_held() {
+    use clap::Parser;
+    let mut app = crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
+    app.input.touch.enabled = true;
+    app.input.touch.pad(true, true);
+    assert!(app.input.touch.hidden);
+    assert!(app.touch_ends_pad(), "while driving that is all it does");
+    app.input.touch.pad(true, true);
+    assert!(!app.input.touch.hidden, "the stick was not let go yet");
+    app.input.touch.pad(false, true);
+    app.input.touch.pad(true, true);
+    assert!(app.input.touch.hidden, "used anew");
+    app.menus.game_menu = Some(0);
+    assert!(!app.touch_ends_pad(), "a menu's card takes the touch");
+    assert!(!app.input.touch.hidden);
+}

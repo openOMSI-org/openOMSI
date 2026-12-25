@@ -6,6 +6,7 @@
 
 use crate::App;
 pub(crate) mod bus_preview;
+mod live_prediction;
 /// The cloud types of OMSI's weather (`Weather/clouds.cfg`): the name in a weather file and
 /// the name shown.
 use crate::weather_setup::CLOUD_KINDS;
@@ -708,20 +709,7 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
         | ListKind::ControllerButtonSettings(..)
         | ListKind::ControllerButton(..)
         | ListKind::ControllerCapture(_) => return crate::game_controller_menu::items(app, kind),
-        ListKind::Controls => {
-            return vec![
-                opens(
-                    "Keyboard",
-                    "Change driving, vehicle, game and camera key bindings",
-                    "keyboard",
-                ),
-                opens(
-                    "Game controllers",
-                    "Configure wheels, pedals, gamepads and force feedback",
-                    "controllers",
-                ),
-            ];
-        }
+        ListKind::Controls => return controls_page::rows(),
         ListKind::Keyboard(tab) => {
             return keyboard_pages(app).swap_remove((*tab).min(2)).1;
         }
@@ -1123,6 +1111,10 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
             match verb {
                 "keyboard" => Some(ListKind::Keyboard(0)),
                 "controllers" => Some(ListKind::ControllerDevices(0)),
+                "profile" => {
+                    controls_page::use_profile(app, arg);
+                    Some(kind.clone())
+                }
                 _ => Some(kind.clone()),
             }
         }
@@ -1243,6 +1235,7 @@ pub(crate) fn set_identity_to_player_vehicle(
 // the settings windows (options, vehicle, world), one concern a file
 mod bus_state;
 mod clock_lines;
+mod controls_page;
 mod dropdowns;
 mod duty;
 mod graphics;

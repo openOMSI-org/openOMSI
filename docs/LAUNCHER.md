@@ -157,7 +157,11 @@ program folder keeps them. Keys saved beside the program are brought over there.
 
 ### Keyboard
 
-The keys are in two lists: the game's (views, menu, chat …) and the bus's (*Driving & the bus*).
+The keys are in three lists: the game's (views, menu, chat …), the bus's (*Driving & the bus*) and
+**App shortcuts**, openOMSI's own (timetable window, change by its value, wave to other drivers …),
+some of which have no key at first. The app shortcuts are kept in the settings: every controls
+profile shares them. The game's list also holds the view's zoom, the four look directions, the radio,
+the route arrows and the free camera's keys, unbound until you give them one.
 
 1. Click a key, then press the new one. Hold Shift, Ctrl or Alt for a combination. `Esc` cancels,
    `Backspace` or `Delete` clears the key.
@@ -176,6 +180,9 @@ A profile is a named set of every key and every controller setting. One is in us
 default for every bus, and a bus can have its own (**Use for {bus}**). Before each drive the
 launcher switches to the bus's profile, or to the default one. Profiles can be duplicated,
 renamed and deleted.
+
+In the game, **Options > Controls** lists the profiles too: switching one on puts its keys and
+controllers in use at once, without leaving the drive.
 
 ### Game controllers
 
@@ -306,6 +313,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Real-Time Ray Tracing (`ray_tracing`) | Enhanced: traced sun shadows (when Sun shadows is on), occlusion, reflections; next start | off |
 | Ray-traced global illumination (`rt_gi`) | experimental, with Real-Time Ray Tracing: light bounced between surfaces | off |
 | Quality preset | Low, Medium, High, Extra, Max, Ultra, or Custom | Medium |
+| Set up my game | chooses every setting for this device and the way you drive (see [Graphics](GRAPHICS.md)) | |
 | Optimise for my PC | measures your next drive and adjusts the graphics | |
 | Anti-aliasing (`msaa`) | Off, 2x, 4x, 8x MSAA | 2x |
 | Upscaling (`upscaler`) | Standard (Catmull-Rom), AMD FSR 1, and DLSS / FSR 3 / MetalFX where available | Standard |
@@ -314,7 +322,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Frame generation (`frame_generation`) | DLSS / FSR 3 / MetalFX: generated frames between the drawn ones | Off |
 | FSR quality (`fsr_quality`) | FSR 1: Ultra Quality (77 %) to Performance (50 %), Automatic, or the render scale | Quality (67 %) |
 | FSR sharpness (`fsr_sharpness`) | FSR 1's sharpening | 80 % |
-| Render scale (`render_scale`) | draw smaller and upscale: Auto, 100 % to 50 % | Auto |
+| Render scale (`render_scale`) | draw smaller and upscale: Auto, 100 % to 50 %; on a computer also 150 % and 200 %, drawn larger and scaled down for smoother edges on a strong card | Auto |
 | Anisotropic (`anisotropy`) | texture filtering, Off to 16x | 8x |
 | Shadow map (`shadow_size`) | 256 to 4096 | 2048 |
 | Ambient occlusion (`ssao`) | not in Vanilla | on |
@@ -334,6 +342,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Traffic headlight brightness (`traffic_headlights`) | other vehicles' headlamps, 0–200 % | 100 % |
 | Clouds (`clouds`) | | on |
 | Sun glow (`sun_glow`) | Vanilla and Vanilla+: the glow and star round the sun while it is in sight, as in OMSI 2 | on |
+| Driving motion blur (`driving_motion_blur`) | the view streaks away from the centre with speed; with its strength (`driving_motion_blur_intensity`), 0–100 % | off, 50 % |
 | Cloud quality (`cloud_quality`) | Enhanced: High or Low | High |
 | Street light (`street_light`) | Enhanced: shade and bounced light of a whole street; Auto, On, Off | Off |
 | Light has shadows (`light_shadows`) | Enhanced: Off, Street lamps and vehicles, Every light | Off |
@@ -341,6 +350,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Glow of lights (`light_glow`) | Enhanced: glare and halos round lights | off |
 | Volumetric fog (`volumetric_fog`) | Enhanced: fog you can see light in | on |
 | Rain quality (`rain_quality`) | High, Medium, Low | High |
+| Tyre dust (`tyre_dust`) | wheels on dirt, grass or gravel throw dust on a dry road; needs a rain quality above Low | off |
 | Vehicle smoke (`vehicle_smoke`) | All vehicles, Player only, Off | All vehicles |
 | Puddles / Real-Time Reflections (`puddles`) | wet-road reflections: High, Low, Off | High |
 | Frosted windows (`window_frost`) | frost on the bus's panes in freezing weather; a warm cabin and the defroster clear it | off |
@@ -360,6 +370,8 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Simulation on its own thread (`sim_thread`) | | on (off on phones) |
 | Frame limit (`max_fps`) | screen refresh rate, 30 to 144 fps, Unlimited | screen refresh rate |
 | Minimum frame rate (`min_fps`) | Off, 30, 45, 50, 60 fps: under it the game lowers the costly graphics step by step during the drive (mirrors, light shadows, fog, glow, street light, ambient occlusion, clouds, rain, render scale) and raises them again with room; the saved settings are not changed | Off |
+| Lighten the picture when the card is slow (`auto_lighten`) | at the smallest render scale, ambient occlusion and frame generation go off for the drive | on |
+| Draw the mouse cursor in the game (`software_cursor`) | for a G-SYNC screen that stutters when the mouse moves | off |
 | Graphics API (`graphics_api`) | Windows: Automatic, Vulkan, DirectX 12, DirectX 11 (through ANGLE), OpenGL; Linux/Android: Automatic, Vulkan, OpenGL; not on a Mac | Automatic |
 
 ### World and memory
@@ -390,7 +402,8 @@ graphics settings, not the full screen choice or the graphics API.
 
 **Settings → Driving**, column *Keyboard & mouse*. On phones *Touch controls* come first: **Door
 buttons** (Standard / Direct OMSI triggers, default Standard), **Pedal length** (80–160 %,
-default 100 %) and **Pedal rest zone** (0–40 %, default 15 %).
+default 100 %), **Pedal rest zone** (0–40 %, default 15 %) and **Hide the touch controls while a
+gamepad is used** (`touch_hide_with_pad`, default on).
 
 | Setting | What it does | Default |
 | --- | --- | --- |
@@ -428,7 +441,7 @@ Column *Game controllers*. **Set up a wheel or pedals** opens Controls → Game 
 | The arrows’ view stays (`arrow_look_stays`) | when camera switching is off: keep the view instead of returning to the road | on |
 | Keep driving in the background (`ctrl_background`) | controllers work while the window is not in front | off |
 | Gamepad type (`pad_type`) | Automatic, Xbox, PlayStation 4, PlayStation 5 | Automatic |
-| Default gamepad buttons (`pad_buttons`) | indicators, doors, views, gears, menu, pause | on |
+| Default gamepad buttons (`pad_buttons`) | indicators, doors, views, gears, horn, menu, pause | on |
 | Stick steering speed (`pad_steer_speed`) | 0.8–5 s | 2.0 s |
 | Stick steering smoothing (`pad_steer_smooth`) | Off to 300 ms | 120 ms |
 | Stick dead zone (`pad_deadzone`) | 0–40 % | 8 % |
@@ -484,11 +497,13 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| Camera collisions (`camera_collision`) | outside view | on |
+| Camera collisions (`camera_collision`) | outside view: objects stop the camera (the ground always does) | on |
 | Driver at the wheel (`driver`) | outside views | on |
 | Head tracking (`head_tracking`) | TrackIR / opentrack, natively | off |
 | Head tracking with (`head_tracking_source`) | Automatic, Tobii eye tracker, opentrack (UDP 4242) | Automatic |
 | Look further at the screen's edges (`tobii_edges`) | Tobii | off |
+| Smoothing (`head_tracking_smoothing`) | Tobii, 0–100 % | 50 % |
+| Dead zone (`head_tracking_dead_zone`) | Tobii, 0–1° | 0.1° |
 | Yaw, pitch, roll, X, Y, Z sensitivity | per axis, 0 switches it off | 100 % |
 | Invert yaw … Invert Z | per axis | off |
 | Three screen projections (`triple_screen`) | | off |
@@ -515,9 +530,12 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 | Setting | What it does | Default |
 | --- | --- | --- |
 | Volume (`volume`) | master volume | 60 % |
+| Passengers (`vol_passengers`) | what the passengers say | 100 % |
 | Traffic (`vol_ai`) | AI vehicles | 100 % |
 | Surroundings (`vol_scenery`) | scenery sounds | 100 % |
 | Doppler effect (`doppler`) | | on |
+| 3D sound for headphones (`audio_headphones`) | each `[3d]` sound comes from where it is, all round the head; no effect with 5.1 or 7.1 output | off |
+| Buildings and echoes (`audio_acoustics`) | buildings hide the sounds behind them, far sounds are duller, tunnels, streets and the inside of your bus echo | off |
 | Ambience (`ambient`) | places, weather, nature, town | on |
 | Ambience volume (`vol_ambient`) | | 80 % |
 | Passenger voices (`pax_voices`) | Greetings and tickets, Only the ticket asked for, Silent | Greetings and tickets |
@@ -531,6 +549,10 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 | Show who is talking (`voice_talker_list`) | | on |
 | Everybody else's voice chat off (`voice_all_off`) | | off |
 
+If the sound crackles with *3D sound for headphones* or *Buildings and echoes* on, look at the sample rate
+of the sound device: at 96 kHz both cost about twice as much as at 48 kHz, at 192 kHz about four times.
+Set the device to 48 kHz in the system's sound settings, or turn the two off.
+
 The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md)). Voice chat:
 [Voice chat](VOICE.md).
 
@@ -543,10 +565,12 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 | Boarding (`boarding`) | Pay and take the ticket, The driver sells the ticket, Just walk in | Pay and take the ticket |
 | Standing passengers (`standing_chance`) | Never, 5 % to Always | 5 % |
 | Passenger animations (`passenger_animation`) | Original OMSI, or Natural (procedural, with IK) | Original OMSI |
-| Character models (`character_models`) | Original, or High quality (Rocketbox avatars) | Original |
+| Character models (`character_models`) | Original, High quality (Rocketbox avatars), or Mixed (half of the people each) | Original |
 | Passengers pay the exact fare (`exact_fare`) | off: they overpay and need change, as in OMSI | off |
+| Passengers get up near their stop (`pax_stand_near_stop`) | on long legs they ring and get up in the last 500 m | off |
 | Passengers react to bad driving (`pax_bad_driving`) | complaints, getting off early | on |
 | Passengers board by the destination sign only (`pax_need_sign`) | the duty alone fills no bus, as in OMSI 2 | off |
+| Riders in the aisle make way (`pax_make_way`) | standing riders step aside for those getting off | off |
 | Passenger connections between lines (`passenger_connections`) | onward trips, single player only | off |
 | Connection chance (`passenger_transfer_percent`) | 0–100 % | 20 % |
 | Passengers signal approaching buses (`passenger_hailing`) | with natural animations | off |
@@ -557,6 +581,7 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 | Short rides stand by a door (`pax_short_rides_stand`) | | off |
 | Arrival announcements at the stop (`auto_announce`) | depot files with two recordings per stop | off |
 | How many passengers (`pax_density`) | 0–200 % | 100 % |
+| Read the map's passenger numbers exactly (`pax_stop_numbers_exact`) | a stop's numbers as the map writes them, not rounded as in OMSI 2 | off |
 | Ability to get up (`get_up`) | `Ctrl+Shift+G` gets up and walks | off |
 | Start with a full tank (`full_tank`) | | on |
 | Trip summary (`trip_summary`) | | on |
@@ -579,7 +604,10 @@ the people stay the content's own.
 | Timetable vehicles (`ai_max_scheduled`) | All, or at most 10, 25, 50 | All |
 | Parked cars (`ai_max_parked`) | None, Every space, at most 35, 100, 250 | Every space |
 | People at once (`ai_max_humans`) | 50 to 1000 | 200 |
+| Parked buses on a server (`parked_buses_drawn`) | Automatic, None, at most 5, 10 or 25 | Automatic |
 | Timetable buses ahead of time wait only at timed stops (`ai_wait_timed_stops_only`) | off: an early bus waits at every stop, as in OMSI | off |
+| AI cars overtake a slow bus (`ai_overtake_buses`) | on: on a road with one lane each way a car goes past a slow bus on the move when the other side is free for long enough; off: it goes past only a bus that stands | off |
+| AI bus drivers greet you (`ai_greet`) | on: drivers of timetable buses coming the other way raise a hand to you as you meet, though not every driver does; off: they wave back only when you wave | off |
 | AI drives through cars parked in its lane (`ai_drive_through_parked`) | on: as in OMSI 2, for maps with cars left in the lane where there is no way round; off: the AI stops behind such a car and goes round it | off |
 
 The time-of-day settings multiply the map's own traffic schedule, so leaving them at 100 %
@@ -596,6 +624,7 @@ OMSI's own options.
 | Setting | What it does | Default |
 | --- | --- | --- |
 | Maintenance (`maintenance`) | Infinite (no wear), Very bad, Bad, Normal, Good | Infinite |
+| Autosave (`autosave`) | Off, every minute, every 3, 5 or 10 minutes, or when the bus stops (at most once a minute); leaving the game always saves; not in multiplayer | every 5 minutes |
 | Collisions with vehicles (`collision_vehicles`) | impacts deform the struck AI vehicle where its model allows | on |
 | Collisions with objects (`collision_objects`) | walls, poles, bridges; off is OMSI's `no_collision` | on |
 | Collisions with people (`collision_pedestrians`) | | on |
@@ -608,9 +637,11 @@ OMSI's own options.
 | Keep today's year (`use_real_year`) | even outside the map's years | off |
 | Sync the clock with the real time (`time_sync`) | locks the time; the host's in multiplayer | off |
 | Sync the weather with METAR (`metar_sync`) | locks the weather; see [Weather and seasons](WEATHER.md) | off |
+| Airport (`metar_station`) | whose METAR report is used | the nearest to the map |
 | Time speed (`time_speed`) | Real time, x2 to x30; not in multiplayer | Real time |
 
-`collision_objects` is taken from OMSI's own options when openOMSI starts the first time.
+`collision_objects` and `autosave` (OMSI's `noAutoSave`) are taken from OMSI's own options when
+openOMSI starts the first time.
 
 ## General settings
 
@@ -627,17 +658,23 @@ OMSI's own options.
 | Discord Rich Presence (`discord_status`) | your status in Discord (Discord must run on this computer) | off |
 | Discord: the map / bus / line / next stop / multiplayer / buttons | what Discord shows | on |
 | Disable plugins (`disable_plugins`) | next game without Lua or OMSI plugins | on (new installs) |
+| WebSocket host 1–3 (`ws_host_1` to `ws_host_3`) | hosts a plugin may connect to, see [Plugins](PLUGINS.md) | not set |
+| Remote cockpit (`remote_cockpit`) | the cockpit on a phone or tablet of the same network; the address and the code are in the game menu | off |
 | Game interface size (`ui_scale`) | 50–200 % | 100 % |
 | Interface grows with the window (`ui_scale_window`) | above 1080 lines, up to twice | on |
 | Interface opacity (`ui_opacity`) | backgrounds only, texts stay solid; 20–100 % | 85 % |
+| Theme pack (`ui_theme_pack`) | see [Interface themes](THEMES.md) | openOMSI |
 | Name of the button under the mouse (`tooltips`) | | on |
 | Frame rate in the corner (`show_fps`) | | off |
 | Performance details (`perf_overlay`) | Off, Compact, Detailed | Off |
 | Benchmark recording (`bench_log`) | every 10 s while playing: frame rate, slow frames and where the time went, into `benchmarks/bench-<time>.jsonl` in the settings folder | off |
+| Information bar (`info_bar`) | time, speed and more at the top of the screen (`Shift+Y`) | off |
 | Notes in the top-left corner (`notes`) | and each kind of note | on |
+| Notes: tickets and change on the right (`notes_tickets_right`) | for head tracking | off |
 | Chat in online games (`chat`) | | on |
 | Chat size (`chat_size`) | 50–300 %; `Ctrl+wheel` over the chat too | 100 % |
 | Other players' names above their buses (`name_tags`) | | on |
+| Collisions with other players (`player_collisions`) | multiplayer: your bus and those of players who also turned it on can crash into each other, see [Multiplayer](MULTIPLAYER.md#collisions-between-players) | off |
 | Photo mode (`photo_mode`) | Simple, or Advanced (for photographers) | Simple |
 
 OMSI's own texts (such as cockpit switch names) exist in English, German and French only; other
@@ -721,7 +758,6 @@ menus.
 | `lamp_shadows` | Enhanced: street lamp and headlamp shadow maps | on |
 | `rain_lights` | in a downpour some house windows light up by day | on |
 | `units` | units of the game's texts: `metric`, `uk`, `us` | `metric` |
-| `info_bar` | OMSI's information bar (`Shift+Y`), as last left | off |
 | `mouse_steering` | mouse steering as last left (`O`) | off |
 | `milezero` | the MileZero radio card over the navigator | off |
 | `milezero_volume` | how loud the MileZero stream plays, 0 to 1 | 0.8 |
@@ -729,18 +765,13 @@ menus.
 | `pax_late_tolerance_min` | minutes late before boarders complain; 0 off; a map's `[pax_late_tolerance_min]` overrides it | 5 |
 | `pax_free_drive` | stops fill in free drive: `auto`, `on`, `off` | `auto` |
 | `pax_board_when_stopped` | people walk to the bus only once it stands with a door open | off |
-| `pax_stop_numbers_exact` | a stop's passenger numbers as the map writes them | off |
 | `passenger_weight_fixed` | with `passenger_mass`: everybody weighs `passenger_weight_kg`, whatever their `.hum` says | off |
 | `passenger_weight_spread` | with `passenger_mass`: how much one person's weight varies either way, 0–50 % | 0 |
-| `parked_buses_drawn` | a server's parked buses drawn at most; −1 automatic | −1 |
 | `ctrl_deadzone` | dead zone of set-up controller axes (0–0.3) | 0 |
 | `ctrl_off` | controllers switched off, by name, separated by `\|` | empty |
 | `head_tracking_port` | opentrack's UDP port | 4242 |
-| `head_tracking_smoothing`, `head_tracking_dead_zone` | Tobii tracker smoothing (0–1) and dead zone (degrees) | 0.5, 0.1 |
-| `metar_station` | ICAO code for the METAR sync; empty: nearest | empty |
 | `pause_quick_actions` | the quick menu's actions | `default` |
-| `ui_theme_pack` | interface theme, see [Interface themes](THEMES.md) | `openomsi` |
-| `remote_cockpit`, `remote_cockpit_port` | the remote cockpit on a phone or tablet | off, 8642 |
+| `remote_cockpit_port` | the remote cockpit's port | 8642 |
 | `version` | the file's version | |
 
 ## Updates

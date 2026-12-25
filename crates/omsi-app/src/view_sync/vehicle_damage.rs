@@ -6,19 +6,21 @@ use crate::scene::*;
 use omsi_geometry::damage::{self as shape, Glass};
 use omsi_render::{Renderer, Scene};
 use omsi_sim::vehicle::{BodyMark, BrokenGlass};
+use omsi_sim::view_events::{CarLooks, FrameSnapshot, PartFrame};
 use std::time::{Duration, Instant};
 
 /// What a frame of the game gives to new damage: a crash's marks come over a few frames.
 pub const DAMAGE_BUDGET: Duration = Duration::from_millis(2);
 
-/// Draw all the damage `vehicle` took since.
+/// Draw all the damage `vehicle` took since, on its `render` and its coupled `parts`'.
 pub fn sync_vehicle_damage(
     renderer: &Renderer,
     scene: &mut Scene,
     vehicle: &mut omsi_sim::VehicleInstance,
     render: &mut VehicleRender,
+    parts: &mut [VehicleRender],
 ) {
-    sync_vehicle_damage_within(renderer, scene, vehicle, render, Duration::MAX);
+    sync_vehicle_damage_within(renderer, scene, vehicle, render, parts, Duration::MAX);
 }
 
 /// As [`sync_vehicle_damage`]; past `budget` the rest waits for the next call.
@@ -27,47 +29,77 @@ pub fn sync_vehicle_damage_within(
     scene: &mut Scene,
     vehicle: &mut omsi_sim::VehicleInstance,
     render: &mut VehicleRender,
+    parts: &mut [VehicleRender],
     budget: Duration,
 ) {
     let start = Instant::now();
-    let local = |m: usize| vehicle.mesh_local_transform(m);
-    place_cracks(renderer, scene, render, vehicle.position, local);
-    while let Some(glass) = vehicle.next_broken_glass() {
-        let Some(transform) = vehicle.mesh_transforms.get(glass.mesh) else {
+    let mut renders: Vec<&mut VehicleRender> = std::iter::once(render)
+        .chain(parts.iter_mut().take(vehicle.trailers.len()))
+        .collect();
+    for (part, render) in renders.iter().enumerate() {
+        let position = vehicle.part_body(part).1;
+        place_cracks(renderer, scene, render, position, |m| {
+            vehicle.part_mesh_transform(part, m)
+        });
+    }
+    while let Some((part, glass)) = vehicle.next_broken_glass() {
+        let Some(render) = renders.get_mut(part) else {
             continue;
         };
-        let glass = BrokenGlass {
-            point: transform.inverse().transform_point3(glass.point),
-            ..glass
-        };
-        let local = vehicle.mesh_local_transform(glass.mesh);
-        add_crack(
-            renderer,
-            scene,
-            render,
-            &vehicle.ty,
-            vehicle.position,
-            &glass,
-            local,
-        );
+        let local = vehicle.part_mesh_transform(part, glass.mesh);
+        let (ty, position) = vehicle.part_body(part);
+        add_crack(renderer, scene, render, ty, position, &glass, local);
         if start.elapsed() >= budget {
             return;
         }
     }
-    while let Some(mark) = vehicle.next_body_mark() {
-        let local = |m: usize| vehicle.mesh_local_transform(m);
+    while let Some((part, mark)) = vehicle.next_body_mark() {
+        let Some(render) = renders.get_mut(part) else {
+            continue;
+        };
+        let local = |m: usize| vehicle.part_mesh_transform(part, m);
+        let (ty, position) = vehicle.part_body(part);
+        add_mark(renderer, scene, render, ty, position, &mark, local);
+        if start.elapsed() >= budget {
+            return;
+        }
+    }
+}
+
+/// Draw the damage part `index` of an AI vehicle took, as the snapshot has it.
+pub(crate) fn sync_part_damage(
+    renderer: &Renderer,
+    scene: &mut Scene,
+    snap: &FrameSnapshot,
+    looks: &CarLooks,
+    index: usize,
+    part: &PartFrame,
+    render: &mut VehicleRender,
+) {
+    let meshes = snap.meshes(part);
+    let local = |m: usize| meshes.get(m).map_or(glam::Mat4::IDENTITY, |f| f.local);
+    place_cracks(renderer, scene, render, part.position, local);
+    for (_, glass, local) in looks.cracks.iter().filter(|c| c.0 == index) {
+        add_crack(
+            renderer,
+            scene,
+            render,
+            &part.ty,
+            part.position,
+            glass,
+            *local,
+        );
+    }
+    for (_, mark) in looks.marks.iter().filter(|m| m.0 == index) {
         add_mark(
             renderer,
             scene,
             render,
-            &vehicle.ty,
-            vehicle.position,
-            &mark,
+            &part.ty,
+            part.position,
+            mark,
             local,
         );
-        if start.elapsed() >= budget {
-            return;
-        }
     }
 }
 
@@ -144,11 +176,12 @@ pub(crate) fn add_crack(
             [0.72, 0.94, 1.0, 1.0],
             [0.86, 0.93, 0.95, 0.55],
         ],
-        // (the crumbs' faces catch the light all over: the pane goes milky)
+        // (the crumbs' faces catch the light all over: a light haze, laid twice where the pane
+        // has an inner and an outer mesh)
         Glass::Tempered => [
             [0.05, 0.11, 0.13, 0.9],
             [0.82, 0.93, 0.96, 0.85],
-            [0.8, 0.88, 0.9, 0.38],
+            [0.8, 0.88, 0.9, 0.1],
         ],
     };
     let mats = overlay_materials(renderer, scene, render, colors);

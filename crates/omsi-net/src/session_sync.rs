@@ -612,11 +612,12 @@ impl LanSession {
         );
         let msg = match self.peers.get(&id) {
             Some(p) if p.home == Some(to) => {
-                let nonce = p.nonce.unwrap_or(0);
-                let msg = format!("{msg}|{}|{nonce:016x}", admission::secret_hex(&p.secret));
+                let echo = p.nonce.map_or("0".repeat(16), |n| format!("{n:016x}"));
+                let msg = format!("{msg}|{}|{echo}", admission::secret_hex(&p.secret));
                 // Use an independent, per-session badge key so a private game
                 // session code remains private even on direct address joins.
-                if let Some(endpoint) = badge_endpoint
+                if let Some(nonce) = p.nonce
+                    && let Some(endpoint) = badge_endpoint
                     && let Some(seal) = self.badge_host_seal(
                         parse_session_hex(&session).unwrap_or(0),
                         id,

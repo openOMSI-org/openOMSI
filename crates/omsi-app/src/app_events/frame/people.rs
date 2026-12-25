@@ -52,6 +52,7 @@ impl App {
                 );
             }
         }
+        self.autopilot_step(dt);
         if let Some(p) = self.player.as_mut() {
             let riders = self
                 .session
@@ -214,17 +215,12 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
                 d.buses = s.tour_buses(Some(&t.sim), duty);
             }
         }
-        if h.stop_targets.is_none() {
-            h.stop_targets = cx.traffic.schedule.as_ref().map(|s| s.stop_targets());
-            h.stop_names = cx.traffic.schedule.as_ref().map(|s| s.stop_names());
-            h.stop_target_objects = cx
-                .traffic
-                .schedule
-                .as_ref()
-                .map(|s| s.stop_target_objects());
-            if let Some(t) = &h.stop_targets {
-                log::info!("people: {} bus stops with timetable targets", t.len());
-            }
+        if let (None, Some(s)) = (&h.stop_targets, cx.traffic.schedule.as_ref()) {
+            h.stop_names = Some(s.stop_names());
+            h.set_duty(cx.duty.duty.as_ref());
+            let targets = s.stop_targets();
+            log::info!("people: {} bus stops with timetable targets", targets.len());
+            h.set_stop_targets(&*w.data(), targets, s.stop_target_objects());
         }
         // (whom the player's bus takes on: by the duty, or in free drive by its terminus)
         h.set_duty(cx.duty.duty.as_ref());
@@ -289,13 +285,7 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
         );
         // (and the vehicles the player placed and left, with their riders)
         h.set_placed_buses(cx.player.placed.iter().map(|q| (q.uid, &q.vehicle)));
-        h.set_player_next_stop(cx.duty.duty.as_ref().and_then(|d| {
-            let stops = &d.trip().stops;
-            stops.get(omsi_sim::timetable_run::next_calling_stop(
-                stops,
-                d.next_stop,
-            ))
-        }));
+        h.set_player_next_stop(cx.duty.duty.as_ref());
         let step_dt = if *cx.clock.paused { 0.0 } else { dt };
         // (OMSI_SIM_THREAD: what the people's step made during the last picture is taken
         // now, and their next step goes there with this frame's, see `sim_thread`)

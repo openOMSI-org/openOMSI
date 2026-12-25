@@ -32,6 +32,7 @@ omsi-texture = { path = "../omsi-texture" }
 omsi-geometry = { path = "../omsi-geometry" }
 omsi-render = { path = "../omsi-render" }
 omsi-photo = { path = "../omsi-photo" }
+omsi-probe = { path = "../omsi-probe" }
 omsi-mt = { path = "../omsi-mt" }
 omsi-sim = { path = "../omsi-sim" }
 omsi-transit = { path = "../omsi-transit" }
@@ -71,6 +72,7 @@ omsi-ui = { path = "../omsi-ui" }
 omsi-loading = { path = "../omsi-loading", features = ["presentation"] }
 omsi-settings-ui = { path = "../omsi-settings-ui" }
 omsi-multiplayer-ui = { path = "../omsi-multiplayer-ui" }
+omsi-trip-ui = { path = "../omsi-trip-ui" }
 omsi-launcher-core = { path = "../omsi-launcher-core" }
 omsi-launcher-model = { path = "../omsi-launcher-model" }
 serde.workspace = true

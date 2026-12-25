@@ -3,10 +3,21 @@ use super::*;
 pub(super) fn option_set_environment(
     app: &mut App,
     verb: &str,
-    _arg: &str,
+    arg: &str,
     v: f32,
 ) -> Option<(&'static str, String)> {
     match verb {
+        "ctrl_zone" => {
+            app.settings.ctrl_deadzone_axes = omsi_input::controllers::Zones::with(
+                &app.settings.ctrl_deadzone_axes,
+                arg,
+                (v > -0.005).then_some(v),
+            );
+            Some((
+                "ctrl_deadzone_axes",
+                app.settings.ctrl_deadzone_axes.clone(),
+            ))
+        }
         // the clock set directly: the hour or the minute (the seconds stay)
         "hour" | "minute" => {
             if app
@@ -108,9 +119,17 @@ pub(super) fn option_set_environment(
             app.settings.vol_own_bus = (v * 100.0).round() / 100.0;
             Some(("vol_own_bus", app.settings.vol_own_bus.to_string()))
         }
+        "vol_wet_road" => {
+            app.settings.vol_wet_road = (v * 100.0).round() / 100.0;
+            Some(("vol_wet_road", app.settings.vol_wet_road.to_string()))
+        }
         "vol_radio" => {
             app.settings.vol_radio = (v * 100.0).round() / 100.0;
             Some(("vol_radio", app.settings.vol_radio.to_string()))
+        }
+        "vol_passengers" => {
+            app.settings.vol_passengers = (v * 100.0).round() / 100.0;
+            Some(("vol_passengers", app.settings.vol_passengers.to_string()))
         }
         // (these two are percents in the file)
         "ai_reaction" => {
@@ -157,17 +176,23 @@ pub(super) fn option_set_environment(
 pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
     let s = &app.settings;
     Some(match id {
+        "ai_greet" => s.ai_greet,
+        "player_collisions" => s.player_collisions,
         "tyre_dust" => s.tyre_dust,
         "touch_camera_drag" => s.touch_camera_mode != "arrows",
         "touch_camera_arrows" => s.touch_camera_mode != "drag",
         "touch_camera_return" => s.touch_camera_return,
         "touch_steer_calm" => s.touch_steer_calm,
+        "touch_hide_with_pad" => s.touch_hide_with_pad,
         "touch_on_foot_hud" => s.touch_on_foot_hud,
         "rear_door_boarding" => s.rear_door_boarding,
+        "lan_player_teleport" => s.lan_player_teleport,
+        "pax_stand_near_stop" => s.pax_stand_near_stop,
         "touch_classic_wheel" => s.touch_hud.classic_wheel,
         "touch_classic_pedals" => s.touch_hud.classic_pedals,
         "metar_sun_sync" => s.metar_sun_sync,
         "notes_tickets_right" => s.notes_tickets_right,
+        "notes_change" => s.notes_change,
         "window_frost" => s.window_frost,
         "hud_safe_area" => s.hud_safe_area,
         "ground_bump" => s.ground_bump,
@@ -185,6 +210,25 @@ pub(super) fn toggle_set_more(
     bit: String,
 ) -> Option<(&'static str, String)> {
     match id {
+        "audio_headphones" => {
+            app.settings.audio_headphones = on;
+            Some(("audio_headphones", bit))
+        }
+        "audio_acoustics" => {
+            app.settings.audio_acoustics = on;
+            Some(("audio_acoustics", bit))
+        }
+        "ai_greet" => {
+            app.settings.ai_greet = on;
+            if let Some(t) = app.session.traffic.as_mut() {
+                t.drivers_greet = on;
+            }
+            Some(("ai_greet", bit))
+        }
+        "player_collisions" => {
+            app.settings.player_collisions = on;
+            Some(("player_collisions", bit))
+        }
         "tyre_dust" => {
             app.settings.tyre_dust = on;
             Some(("tyre_dust", bit))
@@ -209,9 +253,23 @@ pub(super) fn toggle_set_more(
             app.settings.touch_steer_calm = on;
             Some(("touch_steer_calm", bit))
         }
+        "touch_hide_with_pad" => {
+            app.settings.touch_hide_with_pad = on;
+            Some(("touch_hide_with_pad", bit))
+        }
         "touch_on_foot_hud" => {
             app.settings.touch_on_foot_hud = on;
             Some(("touch_on_foot_hud", bit))
+        }
+        "pax_stand_near_stop" => {
+            app.settings.pax_stand_near_stop = on;
+            (app.session.humans.iter_mut()).for_each(|h| h.stand_near_stop = on);
+            Some(("pax_stand_near_stop", bit))
+        }
+        "lan_player_teleport" => {
+            app.settings.lan_player_teleport = on;
+            app.tell_teleport_policy();
+            Some(("lan_player_teleport", bit))
         }
         "rear_door_boarding" => {
             app.settings.rear_door_boarding = on;
@@ -239,6 +297,10 @@ pub(super) fn toggle_set_more(
         "mirror_hud_blinkers" => {
             app.settings.mirror_hud_blinkers = on;
             Some(("mirror_hud_blinkers", bit))
+        }
+        "notes_change" => {
+            app.settings.notes_change = on;
+            Some(("notes_change", bit))
         }
         "notes_tickets_right" => {
             app.settings.notes_tickets_right = on;
@@ -270,15 +332,21 @@ pub(super) fn toggle_set_more(
 
 /// Sliders added after options.rs reached its size cap, read here from `option_now`'s last arm
 /// (set in `option_set_environment` above).
-pub(super) fn option_now_more(app: &App, verb: &str) -> Option<f32> {
+pub(super) fn option_now_more(app: &App, verb: &str, arg: &str) -> Option<f32> {
     let s = &app.settings;
     Some(match verb {
+        // (below nothing: no zone of its own)
+        "ctrl_zone" => omsi_input::controllers::Zones::parse(&s.ctrl_deadzone_axes)
+            .get(arg)
+            .unwrap_or(-0.01),
         "nightmap_glow" => s.nightmap_glow,
         "ai_recklessness" => s.ai_recklessness,
         "driving_motion_blur_intensity" => s.driving_motion_blur_intensity,
         "vol_announce" => s.vol_announce,
         "vol_own_bus" => s.vol_own_bus,
         "vol_radio" => s.vol_radio,
+        "vol_wet_road" => s.vol_wet_road,
+        "vol_passengers" => s.vol_passengers,
         "ai_reaction" => s.ai_reaction,
         "ai_honk_factor" => s.ai_honk_factor,
         "nav_size" => app.menus.navigator.as_ref().map_or(s.nav_size, |n| n.size),
@@ -307,5 +375,55 @@ pub(super) fn set_connection_percent(app: &mut App, value: f32) -> Option<(&'sta
     Some((
         "passenger_transfer_percent",
         app.settings.passenger_transfer_percent.to_string(),
+    ))
+}
+
+/// Live picture sliders; no renderer rebuild is needed.
+fn set_graphics_brightness(app: &mut App, verb: &str, v: f32) -> Option<(&'static str, String)> {
+    match verb {
+        "colour_grade" => {
+            app.settings.colour_grade = v.clamp(0.0, 1.0);
+            Some(("colour_grade", app.settings.colour_grade.to_string()))
+        }
+        "colour_saturation" => {
+            app.settings.colour_saturation = v.clamp(0.0, 2.0);
+            Some((
+                "colour_saturation",
+                app.settings.colour_saturation.to_string(),
+            ))
+        }
+        "colour_contrast" => {
+            app.settings.colour_contrast = v.clamp(0.5, 1.5);
+            Some(("colour_contrast", app.settings.colour_contrast.to_string()))
+        }
+        "tone_mapping" => {
+            app.settings.tone_mapping = v.clamp(0.0, 3.0).round();
+            Some(("tone_mapping", app.settings.tone_mapping.to_string()))
+        }
+        "brightness" => {
+            app.settings.brightness = v.clamp(0.0, 2.0);
+            Some(("brightness", app.settings.brightness.to_string()))
+        }
+        "road_glare" => {
+            app.settings.road_glare = v.clamp(0.0, 2.0);
+            Some(("road_glare", app.settings.road_glare.to_string()))
+        }
+        "traffic_headlights" => {
+            app.settings.traffic_headlights = v.clamp(0.0, 2.0);
+            Some((
+                "traffic_headlights",
+                app.settings.traffic_headlights.to_string(),
+            ))
+        }
+        _ => None,
+    }
+}
+
+/// How far before the stop the approach announcement plays (#4033).
+pub(super) fn set_announce_approach(app: &mut App, v: f32) -> Option<(&'static str, String)> {
+    app.settings.announce_approach_m = v.clamp(0.0, 1000.0);
+    Some((
+        "announce_approach_m",
+        app.settings.announce_approach_m.to_string(),
     ))
 }

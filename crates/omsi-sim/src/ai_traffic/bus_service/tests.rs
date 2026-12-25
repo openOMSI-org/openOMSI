@@ -954,3 +954,6 @@ fn the_first_stop_is_served_anyway_all_through_the_layover() {
     s.phase = Phase::Running;
     assert_eq!(s.stops_anyway(), [3], "on to a request stop");
 }
+
+mod departure;
+mod manual_doors;

@@ -68,6 +68,13 @@ impl Task {
 /// at the stop (`Pax::door_since`).
 pub const DOOR_GIVE_UP: f64 = 25.0;
 
+/// Seconds they stand at a shut door while another one of the bus is open, with
+/// `rear_door_boarding`: time enough for a door that opens on request.
+pub const OTHER_DOOR_AFTER: f64 = 6.0;
+
+/// Metres before their stop at which the last riders ask for it.
+pub const LATEST_REQUEST: f64 = 100.0;
+
 /// One continuous wait at a shut entry: when it began and whether it is past `DOOR_GIVE_UP`.
 /// An open door ends it, so a later closure starts a fresh wait.
 pub fn shut_door_wait(previous: Option<f64>, now: f64, at_shut_door: bool) -> (Option<f64>, bool) {
@@ -176,6 +183,8 @@ pub struct Pax {
     pub scan_fails: u8,
     /// Stepped back from the kerb for the player's horn (#3440).
     pub kerb_room: Option<super::make_room::Room>,
+    /// Stepped aside in the aisle for somebody getting off (#4987).
+    pub aside: Option<super::aisle_room::Aside>,
     /// `HeightOfSeat` (+0x648) and `PAX_State` (+0x64c: 0 stand, 1 walk, 2 sit).
     pub seat_h: f32,
     pub pax_state: f32,
@@ -270,6 +279,7 @@ impl Pax {
             stamper: None,
             scan_fails: 0,
             kerb_room: None,
+            aside: None,
             seat_h: 0.0,
             pax_state: 0.0,
             timer: 0.0,
@@ -314,7 +324,7 @@ impl Pax {
                 return false;
             }
             // Keep a nonzero random interval even when the stops are close together.
-            let late = (distance * 0.5).min(100.0);
+            let late = (distance * 0.5).min(LATEST_REQUEST);
             let request_m = late + (distance - late) * self.stop_request_random;
             self.stop_request_at = Some((stop.id, request_m));
         }
@@ -333,9 +343,12 @@ pub struct RequestStop {
 }
 
 impl RequestStop {
+    /// (a destination is the object's id where `Busstops.cfg` does not list the stop, #5040)
     pub fn is_named(&self, name: &str) -> bool {
         let name = name.trim();
-        name == self.name.trim() || (!self.alias.is_empty() && name == self.alias.trim())
+        name == self.name.trim()
+            || (!self.alias.is_empty() && name == self.alias.trim())
+            || name.parse() == Ok(self.id)
     }
 }
 

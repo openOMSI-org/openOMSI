@@ -54,7 +54,11 @@ impl PeopleSim {
             entry.fill(false);
             exit.fill(false);
         }
+        let player = bus_ix.get(&BusId::Player).map(|k| &buses[*k]);
+        let near = at_stops.get(&BusId::Player).map_or(&[][..], |r| &r.near);
+        self.missed_stop_complaints(player, near);
         self.check_ticket_inspection(buses, bus_ix, world, remove);
+        self.make_aisle_room(dt, buses, bus_ix);
         // (`remove` as a mask, brought up to date with what was added to it before each
         // look: a search of the list per person was quadratic)
         let mut gone = std::mem::take(&mut self.scratch.gone);
@@ -483,8 +487,11 @@ impl PeopleSim {
         p.clamp_open = false;
         p.clamp_left = false;
         p.clamp_x = -1e9;
-        // (stepping back for a horn they walk in place of this: `make_room`)
-        p.moved = p.kerb_room.map_or(0.0, |r| r.walked());
+        // (stepping back for a horn, or aside in the aisle, they walk in place of this:
+        // `make_room`, `make_aisle_room`)
+        p.moved = (p.kerb_room.map(|r| r.walked()))
+            .or(p.aside.map(|a| a.walked()))
+            .unwrap_or(0.0);
         p.speed_des = 0.0;
         p.block = block;
         p.free_r = free_r;

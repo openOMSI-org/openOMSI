@@ -8,8 +8,8 @@ mod words;
 
 pub use omsi_options::{OmsiOptions, omsi_options, option_presets};
 pub use words::{
-    graphics_mode, head_tracking_source, head_tracking_value, light_mode, perf_overlay_mode,
-    puddles, resolution_text, shadow_distance, upscaler_word, vehicle_smoke,
+    autosave, graphics_mode, head_tracking_source, head_tracking_value, light_mode,
+    perf_overlay_mode, puddles, resolution_text, shadow_distance, upscaler_word, vehicle_smoke,
 };
 
 use crate::{data_dir, find_game, load_config_raw, root};
@@ -345,3 +345,6 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
 mod contract_tests;
 #[cfg(test)]
 mod touch_tests;
+
+#[cfg(test)]
+mod colour_tests;

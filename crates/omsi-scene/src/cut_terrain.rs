@@ -129,7 +129,7 @@ impl World {
         let key = (p.tx, p.ty);
         let (tx, ty) = key;
         let (x0, y0) = (tx as f64 * tile_size(), ty as f64 * tile_size());
-        let (mut ts, mut hole_rims, openings, wheel_meshes) =
+        let (mut ts, mut hole_rims, wheel_meshes) =
             self.tile_surface(p, staged, layout, debug_raster);
         // (before the paint is cut: under a road the ground's layer is never asked for)
         ts.sound = self.ground_sound(p, staged.get(&key).map(|q| q.as_ref()), &ts.drive);
@@ -177,7 +177,7 @@ impl World {
                     .collect();
                 // A spline whose rim lies well under the saved hill (a cutting, a tunnel
                 // approach), or whose `.sli` gives its own `[terrainholeprofile]`, keeps
-                // Omsi.exe's hole and soil walls; the rest are fitted.
+                // Omsi.exe's hole; the rest are fitted.
                 let mut profiles = Vec::new();
                 let mut cuttings: Vec<&Vec<Vec<DVec3>>> = Vec::new();
                 for q in &order {
@@ -218,7 +218,7 @@ impl World {
                     .collect();
                 let fit_started = std::time::Instant::now();
                 for rims in cuttings {
-                    cut_spline_rims(&mut ts, &mut hole_rims, rims, key, origin);
+                    cut_rims(&mut ts, &mut hole_rims, rims, key, origin);
                 }
                 p.terrain = Some(finish_spline_fit(
                     omsi_geometry::try_build_fitted_terrain_mesh_with_roads(
@@ -246,14 +246,14 @@ impl World {
         if p.terrain.is_none() {
             p.terrain = tile_terrain.as_deref().map(build_terrain_mesh);
         }
-        p.hole_walls = tile_terrain
-            .as_ref()
-            .map(|terrain| {
-                omsi_geometry::terrain_hole_walls_with_roads(
-                    &hole_rims, terrain, &ts.drive, &openings,
-                )
-            })
-            .unwrap_or_default();
+        if let Some(mesh) = p.terrain.as_mut() {
+            omsi_geometry::merge_flat_ground(mesh, &hole_rims);
+            let laid = omsi_geometry::lay_ground_on_rims(mesh, &hole_rims);
+            if !laid.is_empty() {
+                laid.into_iter().for_each(|f| ts.rim_ground.push_ground(f));
+                ts.rim_ground.build(tile_size() as f32);
+            }
+        }
         // How much of the ground the old cut rule ("anything below the terrain takes
         // it away") would have removed with nothing to put in its place: a hole in
         // the world you can see the sky through.
@@ -267,6 +267,14 @@ impl World {
         );
         let terrain_at =
             move |x: f32, y: f32| tile_terrain.as_ref().map(|t| t.sample(x, y)).unwrap_or(0.0);
+        // (what lies in a cutting or a tunnel is under the ground, all of which shades it)
+        let under = |x: f32, y: f32, z: f32| z < terrain_at(x, y) - 1.0;
+        let sunken = (hole_rims.iter().flatten())
+            .any(|v| under(v.x as f32, v.y as f32, v.z as f32))
+            || (ts.drive.tris.iter().flatten()).any(|v| under(v.x, v.y, v.z));
+        p.steep = (p.terrain.as_mut())
+            .filter(|_| !sunken)
+            .and_then(omsi_geometry::steepest_first);
         // the hole the roads cut into the ground, as an alpha image in tile space
         let cut = if ts.cuts_anything(&terrain_at, surface_flush()) {
             if debug {
@@ -304,7 +312,7 @@ impl World {
         staged: &HashMap<(i32, i32), Arc<StagedTile>>,
         layout: &TileLayout,
         debug_raster: Option<(f64, f64)>,
-    ) -> (TileSurface, Vec<Vec<DVec3>>, Vec<Vec<DVec2>>, usize) {
+    ) -> (TileSurface, Vec<Vec<DVec3>>, usize) {
         let key = (p.tx, p.ty);
         let (tx, ty) = key;
         let (x0, y0) = (tx as f64 * tile_size(), ty as f64 * tile_size());
@@ -315,7 +323,6 @@ impl World {
         order.sort_by_key(|q| (q.tx, q.ty));
         let mut ts = TileSurface::new(SURFACE_RASTER);
         let mut hole_rims = Vec::new();
-        let mut openings: Vec<Vec<DVec2>> = Vec::new();
         // meshes the wheels stand on, and of them low objects they climb
         let mut wheel_meshes = 0usize;
         let report =
@@ -391,38 +398,6 @@ impl World {
                     continue;
                 }
                 for h in &ot.holes {
-                    // (a tunnel mouth's cut can reach a tile the sheet itself is not on)
-                    if let Some(portal) = omsi_geometry::hole_portal(h, &pose.rot, pose.pos) {
-                        let data = self.data.peek();
-                        let dz = p.origin.z;
-                        let ground = |q: DVec2| {
-                            let k = (
-                                (q.x / tile_size()).floor() as i32,
-                                (q.y / tile_size()).floor() as i32,
-                            );
-                            let t = data.ground.terrains.get(&k)?;
-                            Some(
-                                t.sample(
-                                    (q.x - k.0 as f64 * tile_size()) as f32,
-                                    (q.y - k.1 as f64 * tile_size()) as f32,
-                                ) as f64
-                                    + dz,
-                            )
-                        };
-                        if omsi_geometry::portal_is_buried(&portal, &ground) {
-                            continue;
-                        }
-                        let outline = omsi_geometry::portal_outline(&portal, &ground);
-                        ts.add_outline(&outline, tx, ty);
-                        let local = p.origin.truncate();
-                        openings.push(
-                            omsi_geometry::portal_clearing(&outline)
-                                .into_iter()
-                                .map(|q| q - local)
-                                .collect(),
-                        );
-                        continue;
-                    }
                     if !outside(&mesh_bounds(h, &pose.rot, pose.pos)) {
                         // (a stray junction left at height zero dug a 30 m pit: Spandau, tile 2382/11287)
                         if hole_is_buried(h, &pose.rot, pose.pos, &|x, y| {
@@ -430,16 +405,18 @@ impl World {
                         }) {
                             continue;
                         }
-                        ts.rasterize_hole(h, &pose.rot, pose.pos, tx, ty);
-                        // and cut exactly along its rim, as along a spline's outline:
-                        // by texel alone the ground stood a metre into the road at
-                        // the edges of a junction (Spandau, Bahnstr./Hansastr.)
-                        for rim in omsi_geometry::hole_mesh_rims(h, &pose.rot, pose.pos) {
+                        let rims: Vec<_> = omsi_geometry::hole_mesh_rims(h, &pose.rot, pose.pos)
+                            .iter()
+                            .map(|rim| omsi_geometry::inset_rim(rim))
+                            .collect();
+                        let clean = |rim: &Vec<DVec3>| {
                             let ring: Vec<_> = rim.iter().map(|v| v.truncate()).collect();
-                            if !omsi_geometry::outline_crosses_itself(&ring) {
-                                ts.add_outline(&ring, tx, ty);
-                                hole_rims.push(rim.iter().map(|v| *v - p.origin).collect());
-                            }
+                            !omsi_geometry::outline_crosses_itself(&ring)
+                        };
+                        if !rims.is_empty() && rims.iter().all(clean) {
+                            cut_rims(&mut ts, &mut hole_rims, &rims, key, p.origin);
+                        } else {
+                            ts.rasterize_hole(h, &pose.rot, pose.pos, tx, ty);
                         }
                     }
                 }
@@ -547,7 +524,7 @@ impl World {
             }
         }
         ts.finish();
-        (ts, hole_rims, openings, wheel_meshes)
+        (ts, hole_rims, wheel_meshes)
     }
 
     // The textures of object types, splines and trees that are not on the GPU yet are
@@ -818,30 +795,14 @@ impl World {
 /// painted car parks and paths are wider than that).
 const GROUND_SOUND_CELLS: usize = 64;
 
-/// The painted ground layers of a tile without what the roads cut away (`p.paint`), and
-/// the same masks uncut for the walls of the holes (`p.wall_paint`).
+/// The painted ground layers of a tile without what the roads cut away (`p.paint`).
 fn cut_paint(p: &mut Prepared, cut: Option<&Image>) {
     let masks = std::mem::take(&mut p.paint_masks);
-    p.wall_paint.clear();
     p.paint = masks
         .into_iter()
         .filter_map(|(layer, img)| {
             let (mut rgba, w, h) =
                 smooth_paint_mask(&img.rgba, img.width as usize, img.height as usize);
-            if !p.hole_walls.indices.is_empty() && rgba.chunks_exact(4).any(|v| v[3] > 8) {
-                p.wall_paint.push((
-                    layer,
-                    tile_texture(
-                        Image {
-                            width: w as u32,
-                            height: h as u32,
-                            rgba: rgba.clone(),
-                            has_alpha: true,
-                        },
-                        true,
-                    ),
-                ));
-            }
             let img = Image {
                 width: w as u32,
                 height: h as u32,
@@ -1097,7 +1058,7 @@ fn restore_spline_holes(
         }
         for (rim, segments) in &q.hole_rims {
             if ground_over_spline(ts, terrain, rim, *segments, origin) {
-                cut_spline_rims(ts, hole_rims, std::slice::from_ref(rim), (tx, ty), origin);
+                cut_rims(ts, hole_rims, std::slice::from_ref(rim), (tx, ty), origin);
             }
         }
     }
@@ -1210,7 +1171,7 @@ fn fallback_compares_a_steep_spline_and_ground_at_the_same_point() {
 }
 
 /// Cut Omsi.exe's outlines (world space) of aligned splines out of this tile's ground.
-fn cut_spline_rims(
+fn cut_rims(
     ts: &mut TileSurface,
     hole_rims: &mut Vec<Vec<DVec3>>,
     rims: &[Vec<DVec3>],

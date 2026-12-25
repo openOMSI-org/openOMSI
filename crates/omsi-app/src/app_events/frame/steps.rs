@@ -270,7 +270,7 @@ pub(crate) fn people_in_career(
     career_from_humans(career, h);
     let hurt = if collide { h.run_over(&p.vehicle) } else { 0 };
     if hurt > 0 {
-        career.crashes[1] += hurt as i32;
+        career.knocked_down(hurt as i32);
     }
     hurt
 }
@@ -293,7 +293,7 @@ pub(crate) fn career_step(
     if tick {
         career.tick(dt, &p.vehicle, riders);
     }
-    if crash > 0.0 {
+    if crash > 0.0 && !p.vehicle.blameless() {
         career.crashed(crash, p.vehicle.physics.velocity_kmh() / 3.6);
     }
     crash
@@ -500,6 +500,7 @@ pub(crate) fn career_from_humans(career: &mut career::Career, h: &humans::Humans
     career.content = h.content as i32;
     career.ticket_requests = h.ticket_requests as i32;
     career.ticket_points = h.ticket_points as i32;
+    career.set_upset(h.upset as i32);
 }
 
 /// The player's duty at `time`: a stop picked on the bus's HTML display, the stops served
@@ -589,15 +590,13 @@ pub(crate) fn duty_step(
     let rated = ended.as_ref().and_then(|f| career.trip_ended(f.run));
     // (the trip's summary, for the game to show)
     if let (Some(f), Some(j)) = (ended.as_ref(), journey.as_mut()) {
-        let (passengers, tickets_asked) = career.trip_people(f.run).unwrap_or_default();
-        let rating = rated.map(|[driving, comfort, tickets]| crate::journey::TripRating {
-            driving,
-            comfort,
-            tickets,
-            passengers,
-            tickets_asked,
-        });
-        j.trip_ended(f.index, rating, |km| {
+        let closed = |stop: usize| {
+            d.trips
+                .get(f.index)
+                .and_then(|t| t.stops.get(stop))
+                .is_some_and(|s| s.closed.is_some())
+        };
+        j.trip_ended(f.index, career.trip_tally(f.run), closed, |km| {
             omsi_ui::units::Units::now().long_distance(km, 1)
         });
     }
@@ -820,6 +819,7 @@ pub(crate) fn dress_lighting(
     // tram declares none, and with no box at all its classic headlight lit its own front, #4559)
     // (taken once: without a `[boundingbox]` it is folded from every mesh's box)
     let boxed = inside.and_then(|v| v.ty.body_box().map(|bb| (v, bb)));
+    lighting.inside_glass = inside.and_then(|v| v.glazed_box());
     lighting.inside = boxed.map(|(v, bb)| (v.position, v.body_heading(), bb));
     lighting.inside_rotation = boxed.map(|(v, _)| v.body_rotation());
     lighting.pane_tilt = boxed.map_or([0.0, 1.0, 0.0, 1.0], |(v, _)| pane_tilt(v));
@@ -852,6 +852,10 @@ pub(crate) fn dress_lighting(
     }
     lighting.night_brightness = settings.night_brightness;
     lighting.brightness = settings.brightness;
+    lighting.colour_grade = settings.colour_grade;
+    lighting.colour_saturation = settings.colour_saturation;
+    lighting.colour_contrast = settings.colour_contrast;
+    lighting.tone_mapping = settings.tone_mapping;
     lighting.reflection_strength = settings.reflections;
     lighting.road_glare = settings.road_glare;
     lighting.puddles = match settings.puddles.as_str() {

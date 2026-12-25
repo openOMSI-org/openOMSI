@@ -441,3 +441,51 @@ fn lane_spans_within_are_where_the_lanes_run() {
     assert!(net.grid.len() * 2 > 17 * 17, "{} cells", net.grid.len());
     check(&net);
 }
+
+/// Points as a map lays them over a junction (#5038): 1 m of track with a light for each
+/// way, both on the same metre, and the fork after them in the junction itself.
+#[test]
+fn signalized_points_laid_on_one_another_lead_on_to_the_fork() {
+    let rail = |id: i64, path: u16, to: DVec3, from: DVec3, light: bool| {
+        let mut l = LaneBuilder::polyline(vec![from, to], LaneKind::Rail, 1.435);
+        l.key = Some(LaneKey {
+            tile: (0, 0),
+            id,
+            path,
+        });
+        l.source = 2;
+        l.traffic_light = light.then_some((0, path as usize));
+        l
+    };
+    let at = |x: f64, y: f64| DVec3::new(x, y, 0.0);
+    let all = vec![
+        rail(1, 0, at(0.0, 10.0), at(0.0, 0.0), false),
+        rail(1, 1, at(0.0, 30.0), at(0.0, 11.0), false),
+        rail(1, 2, at(3.0, 30.0), at(0.0, 11.0), false),
+        rail(2, 0, at(0.0, 11.0), at(0.0, 10.0), true),
+        rail(2, 1, at(0.0, 11.0), at(0.0, 10.0), true),
+    ];
+    let mut whole = Network {
+        lanes: all.clone(),
+        ..Default::default()
+    };
+    whole.link(1.5);
+    // the same with the points streamed in after the junction
+    let mut grown = Network {
+        lanes: all[..3].to_vec(),
+        ..Default::default()
+    };
+    grown.link(1.5);
+    grown.extend(all[3..].to_vec(), 1.5);
+
+    for (how, net) in [("whole", &whole), ("grown", &grown)] {
+        let next = |i: usize| {
+            let mut n = net.lanes[i].next.clone();
+            n.sort_unstable();
+            n
+        };
+        assert_eq!(next(0), [3, 4], "{how}: onto the points");
+        assert_eq!(next(3), [1, 2], "{how}: from the first way to the fork");
+        assert_eq!(next(4), [1, 2], "{how}: from the second way to the fork");
+    }
+}

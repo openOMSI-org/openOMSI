@@ -25,7 +25,7 @@ It loads the existing OMSI 2 maps, buses, scenery and mods as they are.
 
 > [!IMPORTANT]
 > **openOMSI needs an installed copy of OMSI 2.** It contains no game content of its own: it
-> plays on the maps, vehicles and other files of your OMSI 2 and **will not start without one**.
+> plays on the maps, vehicles and other files of your OMSI 2 and **no drive starts without one**.
 
 ## What you get
 
@@ -33,8 +33,8 @@ It loads the existing OMSI 2 maps, buses, scenery and mods as they are.
   HOF files, weather and plugins load the way OMSI 2.2.032 loads them. The OMSI 2 folder is
   never written to.
 * **A new engine** - 64-bit (no 2 GB limit), tiles and textures loaded on worker threads,
-  four graphics modes from *Vanilla* (looks like OMSI 2) to *Enhanced+* (physically based
-  lighting with ray-traced shadows and reflections).
+  three graphics modes from *Vanilla* (looks like OMSI 2) to *Enhanced* (physically based
+  lighting, with optional ray-traced shadows and reflections).
 * **A launcher** - pick a map, line, tour, bus and livery on one screen with a route map and a
   live bus preview; mods from a folder or a `.zip`/`.7z`/`.rar`; keys and game controllers
   (wheels, pedals, force feedback); updates on a Stable or Beta channel.
@@ -67,13 +67,17 @@ The newest stable version is always at
 [website](https://openomsi.org/download/). Newer, untested builds are published as
 *Pre-release* (beta) on the [Releases](https://github.com/openOMSI-org/openOMSI/releases) page.
 
+**On iPhone and iPad**, get openOMSI from the App Store (iOS 18.0 / iPadOS 18.0 or newer):
+
+<a href="https://apps.apple.com/app/id6846588736"><img alt="Download on the App Store" src="https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-app-store/black/en-us" height="48"></a>
+
 | Platform | File |
 | --- | --- |
 | Windows x64 / ARM64 | `openOMSI-<version>-windows-x64-setup.exe` / `-windows-arm64-setup.exe` - installs openOMSI for you, no administrator rights (or the `.zip`: run `openomsi.exe`) |
 | macOS (Apple silicon / Intel), macOS 11+ | `openOMSI-<version>-macos-arm64.dmg` / `-macos-x64.dmg` - drag `openOMSI.app` onto Applications (or the `.zip`) |
 | Linux x64 / ARM64 | `openOMSI-<version>-linux-x64.zip` / `-linux-arm64.zip` - run `openomsi` |
 | Android 8.0+ (arm64) | `openOMSI-<version>-android-arm64.apk` - see [docs/ANDROID.md](docs/ANDROID.md) |
-| iPhone and iPad | coming soon on the App Store - see [docs/APPLE.md](docs/APPLE.md) |
+| iPhone and iPad, iOS / iPadOS 18.0+ | [App Store](https://apps.apple.com/app/id6846588736) - see [docs/APPLE.md](docs/APPLE.md) |
 | Dedicated server | `openOMSI-<version>-server-<linux\|windows>-<x64\|arm64>.zip` - see [docs/SERVER.md](docs/SERVER.md) |
 
 `SHA256SUMS` in each release lists the checksums of all files.

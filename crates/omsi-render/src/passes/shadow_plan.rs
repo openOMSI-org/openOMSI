@@ -18,6 +18,8 @@ fn precipitation_roof_needed(raining: bool, snowing: bool) -> bool {
 /// The shadow cascades of a frame (see `Renderer::plan_shadow_cache`).
 pub(crate) struct ShadowPlan {
     pub moon_shadows: bool,
+    /// Towards the sun, or the moon.
+    pub sun: Vec3,
     pub shadows: bool,
     pub draw_shadows: bool,
     pub redraw_near: bool,
@@ -76,7 +78,7 @@ impl ShadowPhase {
     }
 }
 
-/// What casts into which shadow list (`plan_shadow_casters`), shared by the worker pool.
+/// What casts into which shadow list (`plan_draws`), shared by the worker pool.
 struct CasterSearch<'a> {
     scene: &'a Scene,
     camera: &'a Camera,
@@ -137,7 +139,7 @@ impl CasterSearch<'_> {
     fn add(
         &self,
         span: std::ops::Range<usize>,
-        out: &mut [Vec<DrawItem>; SHADOW_LISTS],
+        out: &mut [Vec<DrawItem>],
         ranges: &mut Vec<(u8, u32, u32, usize, u32)>,
         sig: &mut LampSigs,
     ) {
@@ -177,7 +179,11 @@ impl CasterSearch<'_> {
             if m.ranges.is_empty() {
                 continue;
             }
-            let (c, r) = Renderer::bounding_sphere(scene, inst);
+            let (c, r) = if scene.cache_bounds {
+                scene.view_spheres[first + at]
+            } else {
+                Renderer::bounding_sphere(scene, inst)
+            };
             if inst.lod.0 > 0.0 || inst.lod.1 < f32::MAX {
                 let size = self.lod_size(inst);
                 if size < inst.lod.0 || (inst.lod.1 < f32::MAX && size >= inst.lod.1) {
@@ -423,6 +429,7 @@ impl Renderer {
             return ShadowPlan {
                 precip: None,
                 moon_shadows,
+                sun,
                 shadows: kept,
                 draw_shadows: false,
                 redraw_near: false,
@@ -567,6 +574,7 @@ impl Renderer {
         ShadowPlan {
             precip,
             moon_shadows,
+            sun,
             shadows,
             draw_shadows,
             redraw_near,
@@ -577,21 +585,20 @@ impl Renderer {
         }
     }
 
-    /// The shadow casters of each cascade (near, far, close) and of the street lamps'
-    /// maps, as batches over the frame's draw list.
-    pub(crate) fn plan_shadow_casters(
+    /// Plan the view and its shadow maps independently. Only the main thread touches
+    /// the view history and the cabin and lamp caches.
+    pub(crate) fn plan_draws(
         &self,
         scene: &Scene,
         f: &FrameCtx,
         sh: &ShadowPlan,
-        list: &mut Vec<u32>,
-    ) -> [Vec<Batch>; SHADOW_LISTS] {
+        clock: &mut StageClock,
+    ) -> (
+        Vec<(usize, f32, bool)>,
+        DrawPlan,
+        [Vec<Batch>; SHADOW_LISTS],
+    ) {
         let lamp_shadows = &f.lamp_shadows;
-        let debug_draws = f.env.debug_draws;
-        // near, far, close
-        // (3..: each street lamp's map, every caster within that lamp's reach under its head;
-        // a source embedded in a pole's fixture leaves its own fixture out, see `PointLight::shadow_owner`)
-        let mut shadow_batches: [Vec<Batch>; SHADOW_LISTS] = std::array::from_fn(|_| Vec::new());
         // (what stands still in the player's vehicle, for its saloon lamps' tiles)
         if let Some(cabin) = lamp_shadows.iter().find_map(|l| l.cabin.as_ref()) {
             self.shadows.cabin_motion.borrow_mut().update(scene, cabin);
@@ -635,68 +642,135 @@ impl Renderer {
                 .and_then(|v| v.trim().parse().ok())
                 .unwrap_or(3.0),
         };
-        let active = search.active;
-        if active.iter().any(|a| *a) || !lamp_shadows.is_empty() || precip_box.is_some() {
-            let n = scene.instances.len();
-            let parts = instance_parts(self.encoding_pool.as_ref(), n);
-            let chunk = n.div_ceil(parts).div_ceil(CULL_BLOCK) * CULL_BLOCK;
-            let blocks = Self::cull_blocks(scene);
-            let lit = |b: usize| {
-                blocks.as_ref().is_none_or(|bl| {
-                    let (c, r) = bl[b];
-                    search.reaches_block(c, r)
-                })
-            };
-            let mut found: [Vec<DrawItem>; SHADOW_LISTS] = std::array::from_fn(|_| Vec::new());
-            let mut sigs = LampSigs::default();
-            for (part, sig) in run_parts(self.encoding_pool.as_ref(), parts, |p| {
-                let mut out: [Vec<DrawItem>; SHADOW_LISTS] = std::array::from_fn(|_| Vec::new());
-                let mut sig = LampSigs::default();
-                let mut ranges = Vec::new();
-                let end = ((p + 1) * chunk).min(n);
-                let mut b = p * chunk;
-                while b < end {
-                    let next = (b + CULL_BLOCK).min(end);
-                    if lit(b / CULL_BLOCK) {
-                        search.add(b..next, &mut out, &mut ranges, &mut sig);
-                    }
-                    b = next;
+        let pool = self.encoding_pool.as_ref();
+        let mut shadow_list = Vec::new();
+        let mut batches = std::array::from_fn(|_| Vec::new());
+        let mut sigs = LampSigs::default();
+        let sun_only = lamp_shadows.is_empty() && precip_box.is_none();
+        let debug = f.env.debug_draws;
+        let mut shadows = || {
+            if sun_only {
+                if sh.draw_shadows {
+                    search.gather::<3>(pool, &mut shadow_list, &mut batches, debug);
                 }
-                (out, sig)
-            }) {
-                for (a, b) in found.iter_mut().zip(part) {
-                    a.extend(b);
-                }
-                sigs.merge(&sig);
+            } else {
+                sigs = search.gather::<SHADOW_LISTS>(pool, &mut shadow_list, &mut batches, debug);
             }
-            if !lamp_shadows.is_empty() {
-                let mut tiles = self.shadows.lamp_tiles.get();
-                tiles.frame = sigs;
-                self.shadows.lamp_tiles.set(tiles);
-            }
-            for cascade in 0..SHADOW_LISTS {
-                if cascade < 3 && !active[cascade] {
-                    continue;
+        };
+        let view = |clock: &mut StageClock| {
+            let visible = self.cull_view(scene, f, clock);
+            let plan = self.batch_draws(scene, f, &visible, Vec::new());
+            (visible, plan)
+        };
+        let (visible, mut plan) = if let Some(pool) = pool.filter(|p| {
+            sh.draw_shadows
+                && !f.secondary()
+                && p.current_num_threads() > 1
+                && scene.instances.len() >= 4096
+        }) {
+            // The camera never reads the casters. Charge only the time left waiting for
+            // them to "shadow items" so the stage totals still measure wall time.
+            let result = pool.in_place_scope(|scope| {
+                scope.spawn(move |_| shadows());
+                let result = view(clock);
+                clock.stage(self, "items", "mirror.items");
+                result
+            });
+            clock.stage(self, "shadow items", "mirror.shadow items");
+            result
+        } else {
+            shadows();
+            clock.stage(self, "shadow items", "mirror.shadow items");
+            view(clock)
+        };
+        // (the ground's faces that are never turned away from the sun cast nothing)
+        for list in &mut batches[..3] {
+            list.retain_mut(|b| {
+                let steep = scene.meshes[b.mesh as usize].steep;
+                if let Some(n) = steep.and_then(|s| s.casting(sh.sun)) {
+                    b.count = b.count.min(n);
                 }
-                if debug_draws {
-                    log::info!("shadow cascade {cascade}: {} draws", found[cascade].len());
-                }
-                batch_items(
-                    scene,
-                    &mut found[cascade],
-                    true,
-                    list,
-                    &mut shadow_batches[cascade],
-                );
-            }
+                b.count > 0
+            });
         }
-        if sh.shadows && debug_draws {
+        if !lamp_shadows.is_empty() {
+            let mut tiles = self.shadows.lamp_tiles.get();
+            tiles.frame = sigs;
+            self.shadows.lamp_tiles.set(tiles);
+        }
+        if sh.shadows && debug {
             log::info!(
                 "shadow passes: {} batches",
-                shadow_batches.iter().map(|b| b.len()).sum::<usize>()
+                batches.iter().map(|b| b.len()).sum::<usize>()
             );
         }
-        shadow_batches
+        // The camera's batches keep their offsets (and bundles) as the cascades alternate.
+        let at = plan.list.len() as u32;
+        for b in batches.iter_mut().flatten() {
+            b.instances = b.instances.start + at..b.instances.end + at;
+        }
+        plan.list.extend(shadow_list);
+        (visible, plan, batches)
+    }
+}
+
+impl CasterSearch<'_> {
+    /// Dry frames without lamp maps need just three vectors per worker result.
+    /// Keep the full set when a lamp or the precipitation roof needs its fixed slot.
+    fn gather<const N: usize>(
+        &self,
+        pool: Option<&rayon::ThreadPool>,
+        list: &mut Vec<u32>,
+        batches: &mut [Vec<Batch>; SHADOW_LISTS],
+        debug: bool,
+    ) -> LampSigs {
+        let n = self.scene.instances.len();
+        let parts = instance_parts(pool, n);
+        let chunk = n.div_ceil(parts).div_ceil(CULL_BLOCK) * CULL_BLOCK;
+        let blocks = Renderer::cull_blocks(self.scene);
+        let mut found: [Vec<DrawItem>; N] = std::array::from_fn(|_| Vec::new());
+        let mut sigs = LampSigs::default();
+        for (part, sig) in run_parts(pool, parts, |p| {
+            let mut out: [Vec<DrawItem>; N] = std::array::from_fn(|k| {
+                if k < 3 && self.active[k] {
+                    Vec::with_capacity(chunk / 8)
+                } else {
+                    Vec::new()
+                }
+            });
+            let mut sig = LampSigs::default();
+            let mut ranges = Vec::new();
+            let end = ((p + 1) * chunk).min(n);
+            let mut b = p * chunk;
+            while b < end {
+                let next = (b + CULL_BLOCK).min(end);
+                if blocks.as_ref().is_none_or(|bl| {
+                    let (c, r) = bl[b / CULL_BLOCK];
+                    self.reaches_block(c, r)
+                }) {
+                    self.add(b..next, &mut out, &mut ranges, &mut sig);
+                }
+                b = next;
+            }
+            (out, sig)
+        }) {
+            for (a, b) in found.iter_mut().zip(part) {
+                a.extend(b);
+            }
+            if N > 3 {
+                sigs.merge(&sig);
+            }
+        }
+        for (cascade, items) in found.iter_mut().enumerate() {
+            if cascade < 3 && !self.active[cascade] {
+                continue;
+            }
+            if debug {
+                log::info!("shadow cascade {cascade}: {} draws", items.len());
+            }
+            batch_items(self.scene, items, true, list, &mut batches[cascade]);
+        }
+        sigs
     }
 }
 

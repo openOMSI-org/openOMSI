@@ -65,6 +65,16 @@ pub fn folder_stamp(dirs: &[PathBuf]) -> u64 {
     h.finish()
 }
 
+/// Whether a vehicle's folder called `name` holds only pictures or sounds (`Texture`,
+/// `Sound`): thousands of files among which no vehicle file ever is, so neither the search
+/// for them nor the stamp of a vehicle folder lists it (#3942). What a repaint's folder in it
+/// holds is watched on its own (the entry's dependencies).
+pub fn only_media(name: &std::ffi::OsStr) -> bool {
+    ["texture", "sound"]
+        .iter()
+        .any(|m| name.eq_ignore_ascii_case(m))
+}
+
 /// Stamp of single files (their times and sizes).
 pub fn files_stamp(files: &[PathBuf]) -> u64 {
     let mut h = hasher();
@@ -83,6 +93,23 @@ fn deps_stamp(deps: &[PathBuf]) -> u64 {
     for d in deps {
         d.hash(&mut h);
         mtime_ns(d).hash(&mut h);
+        // a repaint's .cti saved again in place leaves its folder's own time as it was
+        // (times and sizes from the folder's listing: asking each file for them sent a hard
+        // disk to every one of thousands at every start, #3942)
+        let mut paints: Vec<(PathBuf, Option<std::time::SystemTime>, u64)> = std::fs::read_dir(d)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| (e.path(), e))
+            .filter(|(p, _)| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("cti")))
+            .map(|(p, e)| {
+                let md = e.metadata().ok();
+                let time = md.as_ref().and_then(|m| m.modified().ok());
+                (p, time, md.map_or(0, |m| m.len()))
+            })
+            .collect();
+        paints.sort();
+        paints.hash(&mut h);
     }
     h.finish()
 }
@@ -255,4 +282,31 @@ pub fn content_stamp(bases: &[PathBuf], inbox: Option<&Path>) -> String {
         folder_stamp(&[i.to_path_buf(), i.join(crate::install::WAITING)]).hash(&mut h);
     }
     format!("{:016x}", h.finish())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_picture_and_sound_folders_are_left_out() {
+        let media = |n: &str| only_media(std::ffi::OsStr::new(n));
+        assert!(media("Texture") && media("sound") && media("SOUND"));
+        assert!(!media("Model") && !media("Script") && !media("Texture_Pack"));
+    }
+
+    #[test]
+    fn a_repaint_saved_again_in_place_makes_the_entry_stale() {
+        let dir = std::env::temp_dir().join(format!("openomsi-index-cti-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cti = dir.join("mine.cti");
+        std::fs::write(&cti, "[item]\n").unwrap();
+        let (deps, folder) = (vec![dir.clone()], mtime_ns(&dir));
+        let before = deps_stamp(&deps);
+        assert_eq!(before, deps_stamp(&deps));
+        std::fs::write(&cti, "[item]\nMy repaint\nskin\nmine.dds\n").unwrap();
+        assert_eq!(folder, mtime_ns(&dir), "the folder itself did not change");
+        assert_ne!(before, deps_stamp(&deps));
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }

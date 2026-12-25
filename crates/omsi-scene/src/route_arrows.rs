@@ -1,9 +1,9 @@
 //! OMSI 2's dynamic route arrows (the `nav_dynamic_arrows` setting): the scenery objects
 //! `Sceneryobjects\Generic\routearrow_{L,R,dn}_dyn.sco` stand over the junctions of the
-//! player's route, each with a text on it. Here the navigator says where the route goes
-//! (`Navigator::arrow_spots`) and the objects are put into the world outside the tiles
-//! (`World::add_helper_object`), the ones behind the bus taken away. Stops are left to the
-//! map: its single H sign must not get a second one from the route (#3739).
+//! player's route and `routearrows_busstop.sco` at its stops, each with a text on it. Here
+//! the navigator says where the route goes (`Navigator::arrow_spots`) and the objects are put
+//! into the world outside the tiles (`World::add_helper_object`), the ones behind the bus
+//! taken away. A stop where the map shows an H of its own gets no second one (#3739).
 
 use crate::{TileGpu, World};
 use glam::DVec3;
@@ -21,8 +21,20 @@ fn sco(kind: &str) -> &'static str {
     match kind {
         "L" => "Sceneryobjects\\Generic\\routearrow_L_dyn.sco",
         "R" => "Sceneryobjects\\Generic\\routearrow_R_dyn.sco",
+        "busstop" => "Sceneryobjects\\Generic\\routearrows_busstop.sco",
         _ => "Sceneryobjects\\Generic\\routearrow_dn_dyn.sco",
     }
+}
+
+/// Whether a map's own `[helparrow]` object marks a stop, not a way (`routearrow_L.sco`,
+/// `routearrows_deadend.sco`).
+pub(crate) fn marks_stop(sco: &std::path::Path) -> bool {
+    let name = sco
+        .file_stem()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_lowercase();
+    !name.starts_with("routearrow") || name.contains("stop")
 }
 
 impl RouteArrows {
@@ -40,6 +52,10 @@ impl RouteArrows {
             return;
         }
         self.wait = 0.5;
+        let spots: Vec<_> = spots
+            .iter()
+            .filter(|s| s.3 != "busstop" || !world.map_marks_stop(s.1))
+            .collect();
         let wanted: Vec<u64> = spots
             .iter()
             .map(|s| s.0 ^ (s.3.len() as u64) << 56)
@@ -60,10 +76,10 @@ impl RouteArrows {
             }
             let (_, pos, heading, kind, text) = s;
             // (on the road surface there, not the lane's own height: a lane may lie a few
-            // centimetres off it)
+            // centimetres off it; a stop's helper stands where the stop object stands)
             let z = world
                 .walk_height(pos.x, pos.y)
-                .filter(|z| (z - pos.z).abs() < 1.5)
+                .filter(|z| *kind != "busstop" && (z - pos.z).abs() < 1.5)
                 .unwrap_or(pos.z);
             if let Some(tg) = world.add_helper_object(
                 renderer,
@@ -110,5 +126,15 @@ impl RouteArrows {
             world.remove_helper_object(renderer, scene, tg);
         }
         self.wait = 0.0;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_maps_stop_helper_is_told_from_its_arrows() {
+        let marks = |f: &str| super::marks_stop(std::path::Path::new(f));
+        assert!(marks("Generic/routearrows_busstop.sco") && marks("Town/H_Sign.sco"));
+        assert!(!marks("Generic/routearrow_L.sco") && !marks("Generic/RouteArrows_deadend.sco"));
     }
 }

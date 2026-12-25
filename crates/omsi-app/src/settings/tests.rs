@@ -209,6 +209,10 @@ fn the_texture_memory_saver_is_off_until_turned_on() {
     let text =
         omsi_launcher_lib::settings_to_text(&omsi_launcher_lib::settings_from_text(None), None);
     assert!(!Settings::from_text(&text).texture_vram_saver);
+    let mut lost = Settings::default();
+    assert!(!lost.texture_vram_saver);
+    lost.apply_safe_gpu(1);
+    assert!(lost.texture_vram_saver);
 }
 
 /// DXT/BC on the GPU: on unless the file says off; the launcher and the game start
@@ -415,24 +419,27 @@ fn the_announcement_volume_is_full_at_first_and_kept() {
     assert_eq!(super::Settings::from_text(&text).vol_announce, 0.25);
 }
 
-/// The own bus and radio volumes (#4039) are full at first, kept through a save, by the
+/// The own bus, radio (#4039) and passengers' (#4875) volumes are full at first, kept through a save, by the
 /// launcher too, and held to 0..1.
 #[test]
 fn the_own_bus_and_radio_volumes_are_full_at_first_and_kept() {
     let d = super::Settings::default();
     assert_eq!((d.vol_own_bus, d.vol_radio), (1.0, 1.0));
+    assert_eq!(d.vol_passengers, 1.0);
     let s = super::Settings::from_text("vol_own_bus=0.4\nvol_radio=0.9\n");
     assert_eq!((s.vol_own_bus, s.vol_radio), (0.4, 0.9));
     let again = super::Settings::from_text(&s.to_text());
     assert_eq!((again.vol_own_bus, again.vol_radio), (0.4, 0.9));
     let loud = super::Settings::from_text("vol_own_bus=2\nvol_radio=-1\n");
     assert_eq!((loud.vol_own_bus, loud.vol_radio), (1.0, 0.0));
-    let mut launcher = omsi_launcher_lib::settings_from_text(Some("vol_radio=0.3\n"));
+    let mut launcher =
+        omsi_launcher_lib::settings_from_text(Some("vol_radio=0.3\nvol_passengers=0.7\n"));
     assert_eq!(launcher["vol_radio"], 0.3);
     launcher["vol_own_bus"] = serde_json::json!(0.25);
     let text = omsi_launcher_lib::settings_to_text(&launcher, None);
     let saved = super::Settings::from_text(&text);
     assert_eq!((saved.vol_own_bus, saved.vol_radio), (0.25, 0.3));
+    assert_eq!(saved.vol_passengers, 0.7);
 }
 
 #[test]
@@ -609,9 +616,9 @@ fn photo_mode_setting_round_trip() {
 #[test]
 fn character_models_setting_round_trip() {
     assert_eq!(Settings::default().character_models, "original");
-    let s = Settings::from_text("character_models=improved\n");
-    assert_eq!(s.character_models, "improved");
-    assert!(s.to_text().contains("character_models=improved"));
+    let s = Settings::from_text("character_models=mixed\n");
+    assert_eq!(s.character_models, "mixed");
+    assert!(s.to_text().contains("character_models=mixed"));
     assert_eq!(
         Settings::from_text("character_models=whatever\n").character_models,
         "original"

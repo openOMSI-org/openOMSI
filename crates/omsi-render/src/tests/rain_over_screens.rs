@@ -1,5 +1,7 @@
 use super::*;
 
+mod rear_section;
+
 const SIZE: usize = 256;
 
 fn quad(half: f32, y: f32) -> MeshData {
@@ -152,10 +154,9 @@ fn rain_on_the_pane_is_seen_through_a_see_through_layer() {
     assert!(on_screen > 100 && beside > 100, "{on_screen}, {beside}");
 }
 
-/// #4965: the classic pictures laid the snow on the windscreen as if the heater were off.
-#[test]
-#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
-fn the_defroster_thins_the_snow_in_every_picture() {
+/// The light of a snowed windscreen seen from the cab, the defroster at `defrost` and the
+/// cabin's lamps at `lamps`.
+fn light_of_a_snowed_pane(enhanced: bool, defrost: f32, lamps: f32) -> u64 {
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
     let mut r = pollster::block_on(Renderer::new_with(
         &instance,
@@ -204,7 +205,8 @@ fn the_defroster_thins_the_snow_in_every_picture() {
         .add_window_wetness_material(&mut scene, film, mask, drops, bounds, true)
         .unwrap();
     let mesh = r.add_mesh(&mut scene, &quad(1.0, 0.6));
-    r.add_instance(&mut scene, mesh, DVec3::ZERO, Mat4::IDENTITY, vec![snow]);
+    let pane = r.add_instance(&mut scene, mesh, DVec3::ZERO, Mat4::IDENTITY, vec![snow]);
+    scene.instances[pane].interior = lamps;
     let camera = Camera {
         position: DVec3::ZERO,
         yaw: 0.0,
@@ -214,25 +216,42 @@ fn the_defroster_thins_the_snow_in_every_picture() {
         near: 0.1,
         far: 100.0,
     };
+    let lighting = Lighting {
+        enhanced,
+        shadows: false,
+        fog_density: 0.0,
+        sky_color: Vec3::ZERO,
+        condensation: [0.0, 0.0, 0.0, defrost * 0.85],
+        glass_defrost: defrost,
+        animation_time: Some(10.0),
+        inside: Some((DVec3::ZERO, 0.0, [8.0, 8.0, 8.0, 0.0, 0.0, 0.0])),
+        ..Default::default()
+    };
+    r.render_to_image(&mut scene, SIZE as u32, SIZE as u32, &camera, &lighting)
+        .unwrap()
+        .iter()
+        .map(|&v| v as u64)
+        .sum()
+}
+
+/// #4965: the classic pictures laid the snow on the windscreen as if the heater were off.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn the_defroster_thins_the_snow_in_every_picture() {
     for enhanced in [false, true] {
-        let mut light = |defrost: f32| {
-            let lighting = Lighting {
-                enhanced,
-                shadows: false,
-                fog_density: 0.0,
-                sky_color: Vec3::ZERO,
-                condensation: [0.0, 0.0, 0.0, defrost * 0.85],
-                glass_defrost: defrost,
-                animation_time: Some(10.0),
-                inside: Some((DVec3::ZERO, 0.0, [8.0, 8.0, 8.0, 0.0, 0.0, 0.0])),
-                ..Default::default()
-            };
-            let image = r
-                .render_to_image(&mut scene, SIZE as u32, SIZE as u32, &camera, &lighting)
-                .unwrap();
-            image.iter().map(|&v| v as u64).sum::<u64>()
-        };
-        let (cold, warm) = (light(0.0), light(1.0));
+        let cold = light_of_a_snowed_pane(enhanced, 0.0, 0.0);
+        let warm = light_of_a_snowed_pane(enhanced, 1.0, 0.0);
         assert!(warm < cold, "enhanced {enhanced}: {cold} cold, {warm} warm");
+    }
+}
+
+/// #4965: with the cab lights on, the snow was a white wall.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn the_cabins_lamps_do_not_light_the_snow_on_a_pane() {
+    for enhanced in [false, true] {
+        let dark = light_of_a_snowed_pane(enhanced, 0.0, 0.0);
+        let lit = light_of_a_snowed_pane(enhanced, 0.0, 0.9);
+        assert_eq!(dark, lit, "enhanced {enhanced}");
     }
 }

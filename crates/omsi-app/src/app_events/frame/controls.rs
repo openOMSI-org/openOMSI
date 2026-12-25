@@ -10,6 +10,7 @@ impl App {
         &mut self,
         dt: f32,
     ) -> (crate::controllers::Analog, Vec<(String, bool)>) {
+        self.gear_answer(dt);
         // the tutorial's pages, once the world is there
         if self.world.is_some() {
             if let Some(n) = self.args.tutorial.take() {
@@ -23,6 +24,7 @@ impl App {
             .as_deref()
             .and_then(crate::controllers::window_handle);
         let process_prompt = self.has_process_permission_prompt();
+        let report = self.trip_report_shown();
         let ctl = self
             .input
             .controllers
@@ -93,7 +95,20 @@ impl App {
         ctl.set_editing(
             self.menus.game_menu.is_some() || self.menus.chooser.is_some() || self.photo.is_some(),
         );
+        ctl.pad_answers = report;
         let mut analog = ctl.poll();
+        // (a list that waits for a button takes all of them)
+        let menus = (self.menus.game_menu.is_some() || self.menus.chooser.is_some())
+            && self.photo.is_none()
+            && !matches!(
+                self.menus.list_kind,
+                Some(crate::game_lists::ListKind::ControllerCapture(_))
+            );
+        self.input.menu_presses = self.input.menu_pad.step(&ctl.pad, menus || report, dt);
+        self.input.touch.pad(
+            ctl.pad.used(),
+            ctl.pad.there && self.settings.touch_hide_with_pad,
+        );
         if !analog.stick {
             analog.steering = analog
                 .steering
@@ -217,6 +232,25 @@ impl App {
         (analog, actions)
     }
 
+    /// Old Steering with a gamepad: the stick turns the keys' wheel instead of placing it.
+    fn stick_turns_the_wheel(&mut self, dt: f32, analog: &mut crate::controllers::Analog) {
+        if !analog.stick || !self.settings.old_steering || self.settings.pad_steer_linear {
+            return;
+        }
+        let x = analog.steering.take().filter(|x| *x != 0.0 && !self.paused);
+        if let (Some(x), Some(p)) = (x, self.player.as_mut()) {
+            let now = &p.vehicle.physics;
+            p.axes.steering = wheel_after_stick(
+                now.controls.steering,
+                x,
+                now.velocity_kmh() as f32,
+                self.settings.pad_steer_speed,
+                dt,
+            );
+            p.axes.centering = false;
+        }
+    }
+
     /// The head turned by a stick, a gamepad's steering, and OMSI's mouse steering: the
     /// controllers' axes as the bus is to take them.
     pub(super) fn frame_mouse_drive(
@@ -243,6 +277,7 @@ impl App {
             let k = LOOK_STICK_DEG_S * dt * self.settings.look_sens;
             self.look_by(analog.look[0] * k, analog.look[1] * k);
         }
+        self.stick_turns_the_wheel(dt, &mut analog);
         // a gamepad's stick: a target the wheel turns towards at a hand's pace (from the
         // middle to the full lock in `pad_steer_speed` seconds), not the wheel's place
         // itself (#200). The target is smoothed first (`pad_steer_smooth`)
@@ -466,8 +501,11 @@ impl App {
                     self.input.pad_voice_nearby = *down;
                     return false;
                 }
-                if n == "view_zoom_hold" {
-                    self.input.pad_zoom_hold = *down;
+                if let Some(k) = ["view_zoom_in", "view_zoom_out", "view_zoom_hold"]
+                    .iter()
+                    .position(|x| *x == n)
+                {
+                    self.input.pad_zoom[k] = *down;
                     return false;
                 }
                 if gear_step(&n).is_some() {
@@ -548,9 +586,12 @@ impl App {
 /// Whether the steering keys have the wheel over a gamepad's stick at `x` (its place past the
 /// dead zone): the stick at rest while the keys' own wheel (`keys_steering`) is turned.
 fn controller_notice(text: &str, tr: impl Fn(&str) -> String) -> String {
-    const UNSET: &str = " is not set up: it steers; set up its pedals and buttons in the launcher (Controls → Game controllers)";
-    if let Some(name) = text.strip_suffix(UNSET) {
-        return format!("{name}{}", tr(UNSET));
+    const STEERS: &str = " is not set up: it steers; set up its pedals and buttons in the launcher (Controls → Game controllers)";
+    const IDLE: &str = " is not set up: set up its wheel, pedals and buttons in the launcher (Controls → Game controllers)";
+    for unset in [STEERS, IDLE] {
+        if let Some(name) = text.strip_suffix(unset) {
+            return format!("{name}{}", tr(unset));
+        }
     }
     if let Some(body) =
         text.strip_suffix("); change it in the launcher (Controls → Game controllers)")
@@ -578,19 +619,38 @@ fn gear_step(name: &str) -> Option<bool> {
     }
 }
 
+/// Where a wheel at `wheel` is `dt` later with a gamepad's stick at `x` under Old Steering: the
+/// stick turns it at a hand's pace and leaves it there when centred (#3177).
+fn wheel_after_stick(wheel: f32, x: f32, kmh: f32, to_lock_s: f32, dt: f32) -> f32 {
+    let turn = crate::controllers::gamepad_steering(x, kmh) * dt / to_lock_s.max(0.3);
+    (wheel + turn).clamp(-1.0, 1.0)
+}
+
 fn keys_steer_over_idle_stick(x: f32, keys_steering: f32) -> bool {
     x == 0.0 && keys_steering != 0.0
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{controller_notice, gear_step, keys_steer_over_idle_stick};
+    use super::{controller_notice, gear_step, keys_steer_over_idle_stick, wheel_after_stick};
+
+    #[test]
+    fn under_old_steering_a_centred_stick_leaves_the_wheel() {
+        let turned = wheel_after_stick(0.0, 1.0, 0.0, 2.0, 1.0);
+        assert!((turned - 0.5).abs() < 1e-6, "{turned}");
+        assert_eq!(wheel_after_stick(turned, 0.0, 0.0, 2.0, 1.0), turned);
+        assert!(wheel_after_stick(turned, -1.0, 0.0, 2.0, 1.0).abs() < 1e-6);
+        assert_eq!(wheel_after_stick(0.9, 1.0, 0.0, 2.0, 1.0), 1.0);
+    }
 
     #[test]
     fn controller_notices_translate_fixed_text_and_keep_device_name() {
         let tr = |key: &str| match key {
             " is not set up: it steers; set up its pedals and buttons in the launcher (Controls → Game controllers)" => {
                 "尚未設定".into()
+            }
+            " is not set up: set up its wheel, pedals and buttons in the launcher (Controls → Game controllers)" => {
+                "請設定".into()
             }
             "{device} was set up by itself ({axes}); change it in the launcher (Controls → Game controllers)" => {
                 "{device} 已自動完成設定（{axes}）".into()
@@ -605,6 +665,13 @@ mod tests {
                 tr
             ),
             "Wheel尚未設定"
+        );
+        assert_eq!(
+            controller_notice(
+                "Wheel is not set up: set up its wheel, pedals and buttons in the launcher (Controls → Game controllers)",
+                tr
+            ),
+            "Wheel請設定"
         );
         assert_eq!(
             controller_notice(

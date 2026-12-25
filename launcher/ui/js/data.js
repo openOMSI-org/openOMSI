@@ -159,6 +159,7 @@ export function fixChoice() {
   // to give way to another one takes a date the new map allows)
   if (mapChanged) c.date = fitDateToMap(c.date, c.map);
   Object.assign(c, allowedBus(c));
+  if (c.bus !== S.choice?.bus) c.setvars = {};
   set({ choice: c });
 }
 

@@ -235,7 +235,13 @@ fn player_view(
         crate::player::driver_head_look(look_of(args), &args.view, settings.seat_pitch_deg, false);
     let cam = p.camera_look(&args.view, base, look, offscreen_orbit());
     if args.view == "outside" {
-        p.camera_clipped(cam, world, offscreen_orbit(), 0.0)
+        p.camera_clipped(
+            cam,
+            world,
+            offscreen_orbit(),
+            0.0,
+            settings.camera_collision,
+        )
     } else {
         cam
     }
@@ -260,7 +266,13 @@ fn pose_player(
     }
     p.panto_fx.update(0.0, &mut p.vehicle);
     p.finish_window_paints(renderer, scene);
-    crate::scene::sync_vehicle_damage(renderer, scene, &mut p.vehicle, &mut p.render);
+    crate::scene::sync_vehicle_damage(
+        renderer,
+        scene,
+        &mut p.vehicle,
+        &mut p.render,
+        &mut p.trailer_renders,
+    );
     p.sync_driver_hands(
         renderer,
         scene,

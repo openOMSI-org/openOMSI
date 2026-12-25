@@ -96,37 +96,43 @@ pub(crate) fn batch_items(
         let pipe_shift = look_shift + bits(look);
         if pipe_shift + 8 <= 64 {
             // one number a draw sorts twice as fast as comparing the four fields
-            let mut keys: Vec<(u64, u32, u32)> = items
-                .iter()
-                .map(|d| {
+            thread_local! {
+                static SORT_KEYS: std::cell::RefCell<Vec<(u64, u32, u32)>> =
+                    const { std::cell::RefCell::new(Vec::new()) };
+            }
+            SORT_KEYS.with_borrow_mut(|keys| {
+                keys.clear();
+                keys.reserve(items.len());
+                keys.extend(items.iter().map(|d| {
                     let key = (d.pipe as u64) << pipe_shift
                         | (d.look as u64) << look_shift
                         | (d.mesh as u64) << mesh_shift
                         | d.range as u64;
                     (key, d.entry, d.material)
-                })
-                .collect();
-            keys.sort_unstable_by_key(|k| k.0);
-            let field =
-                |key: u64, from: u32, to: u32| ((key >> from) & ((1 << (to - from)) - 1)) as u32;
-            let mut k = 0;
-            while k < keys.len() {
-                let (key, _, material) = keys[k];
-                let d = DrawItem {
-                    pipe: (key >> pipe_shift) as u8,
-                    mesh: field(key, mesh_shift, look_shift),
-                    range: field(key, 0, mesh_shift),
-                    material,
-                    look: field(key, look_shift, pipe_shift),
-                    entry: 0,
+                }));
+                keys.sort_unstable_by_key(|k| k.0);
+                let field = |key: u64, from: u32, to: u32| {
+                    ((key >> from) & ((1 << (to - from)) - 1)) as u32
                 };
-                let start = align_bundle(scene, &d, list, out);
-                while k < keys.len() && keys[k].0 == key {
-                    list.push(keys[k].1);
-                    k += 1;
+                let mut k = 0;
+                while k < keys.len() {
+                    let (key, _, material) = keys[k];
+                    let d = DrawItem {
+                        pipe: (key >> pipe_shift) as u8,
+                        mesh: field(key, mesh_shift, look_shift),
+                        range: field(key, 0, mesh_shift),
+                        material,
+                        look: field(key, look_shift, pipe_shift),
+                        entry: 0,
+                    };
+                    let start = align_bundle(scene, &d, list, out);
+                    while k < keys.len() && keys[k].0 == key {
+                        list.push(keys[k].1);
+                        k += 1;
+                    }
+                    push(&d, start, list, out);
                 }
-                push(&d, start, list, out);
-            }
+            });
             return;
         }
         items.sort_unstable_by_key(|d| (d.pipe, d.look, d.mesh, d.range));
@@ -150,7 +156,7 @@ pub(crate) fn batch_items(
 /// of each start at a multiple of `BUNDLE_ALIGN` in the draw list: a draw come or gone changes
 /// the bundle it is in, and those after it can be kept (`record_main_bundles`). Cut by number,
 /// with the entries packed, all after it were recorded anew in most frames of a drive.
-const BUNDLE_ALIGN: usize = 128;
+pub(crate) const BUNDLE_ALIGN: usize = 128;
 /// The fewest batches of a bundle (twice as many on average).
 const BUNDLE_MIN: usize = 128;
 
@@ -293,10 +299,18 @@ pub(crate) fn state_changes_by_material(batches: &[Batch]) -> (usize, usize) {
             k += 1;
         }
         run.clear();
-        run.extend(batches[start..k].iter().map(|b| (b.material, b.pipe)));
-        run.sort_unstable_by_key(|&(material, pipe)| (pipe_kind(pipe), material, pipe));
-        for &(material, pipe) in &run {
-            count(pipe, material);
+        // Consecutive draws with identical state stay together after sorting.
+        // Only the first can switch a pipeline or a material.
+        for b in &batches[start..k] {
+            let key =
+                ((pipe_kind(b.pipe) as u64) << 40) | ((b.material as u64) << 8) | b.pipe as u64;
+            if run.last() != Some(&key) {
+                run.push(key);
+            }
+        }
+        run.sort_unstable();
+        for &key in &run {
+            count(key as u8, (key >> 8) as u32);
         }
     }
     (pipes, binds)
@@ -484,11 +498,43 @@ pub(crate) fn dry_glass(pipe: u8) -> u8 {
     }
 }
 
+/// Whether `u` is a clear pane as the buses have them: glass with or without an environment map
+/// and none of the features the `PANE` shading leaves out.
+pub(crate) fn simple_pane(u: &MaterialUniform) -> bool {
+    let bits = (u.params2[3] + 0.5) as u32;
+    u.params[0] > 1.5
+        && (u.params[1] == 0.0 || (0.2..0.3).contains(&u.params[1]))
+        && u.extra[0] == 0.0
+        && u.extra[3] == 0.0
+        && u.params2[0] <= 0.5
+        && u.params2[2] <= 0.0
+        && bits & 16 == 0
+        && u.emissive[3] < 1.5
+        && u.emissive[..3].iter().any(|&c| c <= 0.99)
+        && u.bump[1] == 0.0
+        && u.pbr == [0.0; 4]
+        && u.base_color[3] == 0.0
+        && u.emission[3] == 0.0
+        && u.glow[0] <= 0.0
+        && u.ambient[3] <= 1.5
+        && u.sway[0] <= 0.5
+        && u.wipe_bounds[2] == 0.0
+        && u.wipe_bounds[3] >= 0.0
+}
+
+/// `simple_pane` for the Enhanced picture, whose `PANE` shading takes every draw for glass:
+/// only what the full shading takes for glass too (`glass` in enhanced/04_shade.wgsl).
+pub(crate) fn clear_glass(u: &MaterialUniform) -> bool {
+    let named = u.emissive[3] > 0.5;
+    simple_pane(u)
+        && u.flags[0] < 0.5
+        && (named || (u.bump[2] > 0.5 && (u.params2[1] > 0.0 || u.params[2] > 0.5)))
+}
+
 /// Whether the draw takes the shading with the road dirt: the rich shading always, the plain
-/// one only on a vehicle part while a body is dirty or the roads are wet (the drops on the
-/// bodies; the shader's own condition, from upload.rs).
-pub(crate) fn dirt_draw(plain: bool, vehicle_part: bool, dirt_on: bool) -> bool {
-    !plain || (vehicle_part && dirt_on)
+/// one only on a part of a vehicle in reach of it (`DirtReach`).
+pub(crate) fn dirt_draw(plain: bool, soiled: bool) -> bool {
+    !plain || soiled
 }
 
 /// Whether the draw takes the shading without the PBR and glass code: a material with no PBR

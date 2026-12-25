@@ -350,6 +350,13 @@ impl PeopleSim {
         let doors = self.entry_doors;
         let entry_count = bn.cabin.entries.len();
         let group_entries = bn.cabin.in_group(bn.cabin.entry_points(), group);
+        // (a shut wing gives way to the open one beside it, #5113)
+        let other_wing = |k: usize| bn.cabin.open_wing_beside(k, &bn.entry_open);
+        let allowed = |k: usize| {
+            doors.allows(k, entry_count)
+                || (0..entry_count)
+                    .any(|j| doors.allows(j, entry_count) && other_wing(j) == Some(k))
+        };
         let has_allowed = group_entries.iter().enumerate().any(|(k, point)| {
             point.is_some()
                 && bn
@@ -357,7 +364,7 @@ impl PeopleSim {
                     .entries
                     .get(k)
                     .is_some_and(|door| entry_on_platform(side, door.side))
-                && (is_inspector || doors.allows(k, entry_count))
+                && (is_inspector || allowed(k))
         });
         let list: Vec<_> = group_entries
             .into_iter()
@@ -368,7 +375,8 @@ impl PeopleSim {
                     .entries
                     .get(k)
                     .is_some_and(|door| entry_on_platform(side, door.side))
-                    && (!is_player || is_inspector || !has_allowed || doors.allows(k, entry_count))
+                    && other_wing(k).is_none()
+                    && (!is_player || is_inspector || !has_allowed || allowed(k))
                 {
                     point
                 } else {
@@ -413,14 +421,37 @@ impl PeopleSim {
         // Rear door boarding (#4055): the doors past the front one count too, open or shut,
         // so the nearest one wins instead of the queue filing to the front. A door that stays
         // shut while another of the bus is open - a bus whose script never opens it - sends
-        // the passenger back to the open doors after half the `DOOR_GIVE_UP` wait, so the
-        // option cannot leave anybody standing at a door that will not open.
+        // the passenger back to the open doors after `OTHER_DOOR_AFTER`, and the others with
+        // them (#5190), so the option cannot leave anybody standing at a door that will not
+        // open.
         let pt = if self.rear_door_boarding {
             let fallback = p
                 .door_since
-                .is_some_and(|since| self.time - since > DOOR_GIVE_UP * 0.5);
-            bn.cabin
-                .entry_nearest(here, &search_list, is_buying, &flags, &open, fallback)
+                .is_some_and(|since| self.time - since > OTHER_DOOR_AFTER);
+            let own = p.door;
+            let entry = |fallback| {
+                bn.cabin
+                    .entry_nearest(here, &search_list, is_buying, &flags, &open, fallback)
+            };
+            let is_shut = |d: &usize| !open.get(*d).copied().unwrap_or(false);
+            let door_of =
+                |pt: Option<usize>| pt.and_then(|t| list.iter().position(|e| *e == Some(t)));
+            let left_shut = self.left_shut.entry(bn.id).or_default();
+            left_shut.retain(is_shut);
+            let pt = entry(fallback);
+            let door = door_of(pt);
+            if fallback {
+                if let Some(d) = own.filter(|d| door.is_some_and(|k| !is_shut(&k)) && is_shut(d)) {
+                    if !left_shut.contains(&d) {
+                        left_shut.push(d);
+                    }
+                }
+                pt
+            } else if door.is_some_and(|d| left_shut.contains(&d)) {
+                entry(true)
+            } else {
+                pt
+            }
         } else {
             bn.cabin
                 .omsi_nearest(
@@ -642,17 +673,28 @@ impl PeopleSim {
                             // passengers while its release is on, and with that their riders
                             // never chose a point and asked only once the stop was in
                             // reach, a few metres before it, #2346)
-                            let departing = (bn.speed.abs() > 0.1
+                            let under_way = (bn.speed.abs() > 0.1
                                 && !bn.entry_open.iter().chain(&bn.exit_open).any(|open| *open))
                                 || bn.speed.abs() > 3.0;
+                            // (near the stop they ask all the same: the bus may have gone
+                            // round the station it was to pass)
+                            let waits = b == BusId::Player
+                                && self.player_passes_first
+                                && (bn.pos - stop.pos).length() > LATEST_REQUEST;
+                            let departing = under_way && !waits;
                             let arrived = reg.next == Some(stop.id)
                                 && bn.speed.abs() < 1.0
                                 && bn.exit_open.iter().any(|open| *open);
+                            let seen = if self.stand_near_stop {
+                                super::near_stop::seen_from(bn.pos, stop.pos)
+                            } else {
+                                bn.pos
+                            };
                             if arrived
                                 || self
                                     .pax_mut(i)
                                     .unwrap()
-                                    .wants_stop_at(stop, bn.pos, departing)
+                                    .wants_stop_at(stop, seen, departing)
                             {
                                 self.set_task(i, Task::InBusToExit, buses, bus_ix, world);
                             }
@@ -747,11 +789,12 @@ impl PeopleSim {
         // ten minutes and more).
         // (with rear door boarding the door they stand at is what counts, #4055: one other
         // door being open does not send them away, but their own staying shut for
-        // `DOOR_GIVE_UP` takes them back to the open ones - see `choose_entry`)
-        let walking_to_open_fallback = p.st == 1
+        // `OTHER_DOOR_AFTER` takes them back to the open ones - see `choose_entry`)
+        let walking_to_open_fallback = self.rear_door_boarding
+            && p.st == 1
             && open
             && p.door_since
-                .is_some_and(|s| self.time - s > DOOR_GIVE_UP * 0.5);
+                .is_some_and(|s| self.time - s > OTHER_DOOR_AFTER);
         let at_shut_door =
             p.st == 2 && (!bn.entry_open.iter().any(|o| *o) || (self.rear_door_boarding && !open));
         let (since, give_up) = if walking_to_open_fallback {
@@ -980,9 +1023,12 @@ impl PeopleSim {
                     pp.pt_target = target;
                     pp.st = 5;
                 }
-                pp.door = pp
-                    .pt_target
-                    .and_then(|t| exits.iter().position(|e| *e == Some(t)));
+                // (of the wings of a double door that share a point, the open one)
+                pp.door = pp.pt_target.and_then(|t| {
+                    (0..exits.len())
+                        .filter(|k| exits[*k] == Some(t))
+                        .min_by_key(|k| !open[*k])
+                });
             }
             if bn.id == BusId::Player {
                 self.stop_request = true;

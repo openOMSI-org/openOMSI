@@ -497,7 +497,8 @@ fn vanilla_gl_build_omits_unused_enhanced_resources() {
             ..Default::default()
         },
         &|_| {},
-    );
+    )
+    .expect("test renderer build");
     assert!(renderer.hdr_pass.is_none());
     assert!(renderer.tone.probe.is_none());
     assert!(renderer.sky.cloud_shape_cpu.is_empty());
@@ -905,7 +906,7 @@ fn render_scale_auto_keeps_ordinary_windows_sharp() {
     }
     // never below half size
     assert_eq!(scene_scale_for(0.0, 16384, 16384), 0.5);
-    // what is asked for, within 0.5..1 - on a Mac or a phone a scale over the pixel
+    // what is asked for, within 0.5..2 - on a Mac or a phone a scale over the pixel
     // budget is capped like the automatic one
     let s = scene_scale_for(0.75, 3200, 1800);
     if cfg!(target_os = "macos") || cfg!(target_os = "android") {
@@ -916,7 +917,15 @@ fn render_scale_auto_keeps_ordinary_windows_sharp() {
     }
     // a small window under the budget keeps what it asked for
     assert_eq!(scene_scale_for(0.3, 1600, 900), 0.5);
-    assert_eq!(scene_scale_for(1.4, 1600, 900), 1.0);
+    assert_eq!(scene_scale_for(1.0, 1600, 900), 1.0);
+    // supersampling (#2779): within a phone's budget, as asked for on a computer
+    assert_eq!(scene_scale_for(1.5, 1280, 720), 1.5);
+    let s = scene_scale_for(3.0, 2560, 1440);
+    if cfg!(any(target_os = "android", target_os = "ios")) {
+        assert!(s < 1.0, "{s}");
+    } else {
+        assert_eq!(s, 2.0);
+    }
 }
 
 #[test]
@@ -2236,7 +2245,8 @@ fn a_texture_the_card_refuses_is_drawn_plain_without_cutting_the_texture_budget(
     assert!(crate::resources::try_create_texture(&renderer.device, &empty).is_none());
     // the stand-in is a valid texture: a material made with it is no device error
     let mut scene = renderer.new_scene();
-    let t = crate::resources::stand_in_texture(&renderer.device, &renderer.queue);
+    let t = crate::resources::try_stand_in_texture(&renderer.device, &renderer.queue)
+        .expect("stand-in texture");
     assert_eq!((t.size, t.bytes), ((1, 1), 0));
     scene.textures.push(t);
     let id = scene.textures.len() - 1;

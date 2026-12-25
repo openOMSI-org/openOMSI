@@ -45,6 +45,10 @@ pub const SHORTCUTS: &[Shortcut] = &[
     Shortcut { id: "cabin_temperature", label: "Passenger compartment to 20 °C", default: "" },
     // (#1920) the driver raises a hand to the drivers coming the other way: no key at first
     Shortcut { id: "wave", label: "Wave to other drivers", default: "" },
+    // (#902) the last minutes of the drive again, recorded only while it has a key
+    Shortcut { id: "replay", label: "Replay", default: "" },
+    // (#1027) the bus drives its trip by itself: no key at first
+    Shortcut { id: "autopilot", label: "Autopilot", default: "" },
     Shortcut { id: "devtools", label: "Developer tools", default: "Ctrl+Shift+D" },
     Shortcut { id: "mirror_toggle", label: "Mirror panels", default: "Ctrl+M" },
     Shortcut { id: "mirror_edit", label: "Mirror panel editor", default: "Ctrl+Shift+M" },
@@ -249,6 +253,23 @@ impl Bindings {
         *self = Self::parse(&Self::render(&entries));
     }
 
+    /// [`Self::set`], with the chord taken from any other shortcut the player had given it to.
+    /// False, and nothing changed, when the settings file cannot hold the chord.
+    pub fn take(&mut self, id: &str, chord: Option<Chord>) -> bool {
+        if let Some(c) = chord {
+            if Chord::parse(&c.display()) != Some(c) {
+                return false;
+            }
+            for other in SHORTCUTS.iter().filter(|s| s.id != id) {
+                if self.changed(other.id) && self.chord(other.id) == Some(c) {
+                    self.set(other.id, None);
+                }
+            }
+        }
+        self.set(id, chord);
+        true
+    }
+
     /// One shortcut back to its old chord.
     pub fn clear(&mut self, id: &str) {
         let Some(i) = SHORTCUTS.iter().position(|s| s.id == id) else {
@@ -376,6 +397,20 @@ mod tests {
         let b = Bindings::parse("view_cinematic=Ctrl+F7");
         assert!(b.matches("view_cinematic", scan("F7"), ctrl));
         assert!(!b.matches("view_cinematic", scan("F3"), ctrl));
+    }
+
+    #[test]
+    fn a_taken_chord_leaves_the_shortcut_that_had_it() {
+        let f10 = Chord::parse("F10");
+        let mut b = Bindings::default();
+        assert!(b.take("timetable", f10));
+        assert!(b.take("give_change_0050", f10));
+        assert_eq!(b.chord("give_change_0050"), f10);
+        assert_eq!(b.chord("timetable"), None);
+        let before = b.clone();
+        assert!(!b.take("wave", Some(Chord::new(39, 0))), "';' separates");
+        assert!(!b.take("wave", Some(Chord::new(42, 0))), "a lone Shift");
+        assert_eq!(b, before);
     }
 
     #[test]

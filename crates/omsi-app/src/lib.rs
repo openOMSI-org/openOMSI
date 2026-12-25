@@ -315,6 +315,10 @@ pub fn run() -> Result<()> {
         let rest: Vec<String> = std::env::args().skip(2).collect();
         return check::run(&rest, crate::startup::find_root);
     }
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    if std::env::args().nth(1).as_deref() == Some("--probe") {
+        return omsi_probe::run(&crate::startup::graphics_instance());
+    }
     // (the players' internet addresses cut to their network, see `logmask`)
     logmask::init();
     // a panic goes into the log (which the launcher keeps per session) with where it
@@ -830,7 +834,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             safe_age: 0.0,
             pending_time: None,
             world_day: None,
-            autosave_t: 0.0,
+            autosave: Default::default(),
             pumping: None,
             career: Default::default(),
             depot_base: Default::default(),
@@ -933,23 +937,13 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             view_zoom: Default::default(),
             zoom_hold: Default::default(),
             cam_zooms: Default::default(),
-            orbit: ORBIT_DEFAULT,
+            orbit: None,
             cinema: None,
+            replay: Default::default(),
         },
         ui,
         perf: PerfState::new(input_script, fps_t),
-        sound: SoundState {
-            radio,
-            milezero: Default::default(),
-            switch_sound: Default::default(),
-            audio: None,
-            ambience: None,
-            soundscape: None,
-            voice: None,
-            voice_mutes: crate::voice_chat::load_mutes(),
-            foot_in: None,
-            voices_waiting: Vec::new(),
-        },
+        sound: SoundState::new(radio),
         clock: omsi_sim::SimClock::default(),
         started,
         view,
@@ -969,8 +963,11 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             clock_hold: 0.0,
             pad_look: [false; 4],
             pad_repeat: Vec::new(),
+            menu_pad: Default::default(),
+            menu_presses: Vec::new(),
+            gear_asked: None,
             pad_voice_radio: false,
-            pad_zoom_hold: false,
+            pad_zoom: [false; 3],
             pad_voice_nearby: false,
             arrow_glance: false,
             headtrack: None,
@@ -986,6 +983,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             steer_cursor: None,
             center_cursor: false,
             cruise: None,
+            autopilot: None,
             look_lock: None,
             cursor_hidden: None,
             cursor_stale: false,

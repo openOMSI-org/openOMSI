@@ -295,7 +295,35 @@ pub fn train_parts(v: &VehicleInstance) -> Vec<TrainPart<'_>> {
     out
 }
 
+/// Where the doors of `v` are, just outside them, as each of its sections has them in its own
+/// frame (the front one first).
+pub fn door_points(v: &VehicleInstance) -> Vec<Vec<Vec3>> {
+    let parts = train_parts(v);
+    let Some(c) = Cabin::load_train(&parts) else {
+        return Vec::new();
+    };
+    let doors = || c.entries.iter().chain(&c.exits).map(|d| d.outside);
+    parts
+        .iter()
+        .map(|(_, offset, _, turned)| doors().map(|d| turn_point(d - *offset, *turned)).collect())
+        .collect()
+}
+
 impl Cabin {
+    /// The open entry beside entry `k`, itself shut: the other wing of a double door, whose
+    /// wings have a path point each.
+    pub fn open_wing_beside(&self, k: usize, open: &[bool]) -> Option<usize> {
+        const WINGS_APART: f32 = 1.2;
+        let is_open = |j: usize| open.get(j).copied().unwrap_or(false);
+        let own = self.entries.get(k).filter(|_| !is_open(k))?;
+        self.entries.iter().enumerate().position(|(j, d)| {
+            is_open(j)
+                && d.part.0 == own.part.0
+                && d.side == own.side
+                && d.inside.distance(own.inside) < WINGS_APART
+        })
+    }
+
     /// The cabin of a train of vehicles (see [`train_parts`]): the front one's, with the
     /// sections behind joined on as far as they have a cabin and a path network.
     pub fn load_train(parts: &[TrainPart<'_>]) -> Option<Cabin> {

@@ -115,6 +115,7 @@ Each keyword is described in a section below or on its own page.
 |---|---|---|
 | `PAX_Entry8_Open` … `PAX_Entry15_Open`, the same with `_Req` and for `PAX_Exit` | Doors 9 to 16 | [Doors](#passenger-doors) |
 | `PAX_Entry<n>_Busy`, `PAX_Exit<n>_Busy` | Someone stands in the doorway | [Doors](#passenger-doors) |
+| `articulation_<n>_damping` | The joint's damping, declared in a varlist and set by the script | [Articulation](FORMATS.md) |
 | `ev_Stamper<n>`, `PAX_Stamper_Used`, `PAX_Stamper<n>_Used` | A ticket was stamped at validator *n* | [Ticket validators](#ticket-validators) |
 | `(M.V.GetRadioName)`, `(M.V.GetRadioSong)` | The radio's station and song | [Bus radio display](#bus-radio-display) |
 | `Snd_Radio_Text` | Station and song text for a radio display | [Bus radio display](#bus-radio-display) |
@@ -396,6 +397,10 @@ openOMSI writes them every frame.
 | `Damage_Glass` | How many panes are broken. |
 | `Damage_Misfire` | `1` while the engine misfires. |
 | `Damage_Repair` | Set it to `1` and everything is mended. It goes back to `0`. |
+
+On an articulated bus or a bus with a trailer, `Damage_Engine` is the worst engine of the whole
+train, and a value a script sets goes to the section that has that engine. `Damage_Repair` mends
+every section. `Damage_Body`, the four zones and `Damage_Glass` are those of the front section only.
 
 A script can, for example, switch on a warning lamp above `Damage_Engine` 0.5, cut the
 engine when it reaches 1, or let the driver mend the bus with a key.

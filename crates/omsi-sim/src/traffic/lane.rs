@@ -2,6 +2,7 @@
 //! and the builders that lay lanes along arcs and polylines.
 
 use super::*;
+use std::cell::Cell;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LaneKind {
@@ -233,6 +234,21 @@ impl Lane {
 
     /// Segment and fraction along it at distance `s` (clamped to the lane).
     fn locate(&self, s: f32) -> (usize, f32) {
+        self.locate_near(s, &Cell::new(0))
+    }
+
+    /// [`Lane::locate`], looking first at the segment found last (`hint`) and the next one.
+    fn locate_near(&self, s: f32, hint: &Cell<usize>) -> (usize, f32) {
+        let h = hint.get();
+        for i in [h, h + 1] {
+            // (strictly inside: on a sample the search below decides)
+            if let Some(&[d0, d1]) = self.dist.get(i..i + 2) {
+                if d0 < s && s < d1 {
+                    hint.set(i);
+                    return (i, (s - d0) / (d1 - d0));
+                }
+            }
+        }
         // (a position gone NaN takes the lane's start rather than stopping the game)
         let s = if s.is_nan() {
             0.0
@@ -243,6 +259,7 @@ impl Lane {
             Ok(i) => i.min(self.points.len() - 2),
             Err(i) => i.saturating_sub(1).min(self.points.len() - 2),
         };
+        hint.set(i);
         let (d0, d1) = (self.dist[i], self.dist[i + 1]);
         (i, if d1 > d0 { (s - d0) / (d1 - d0) } else { 0.0 })
     }
@@ -252,13 +269,17 @@ impl Lane {
     /// instead of becoming a chain of chords: a car following the chords turned in small
     /// jerks at every sample and at every lane joint.
     pub fn at(&self, s: f32) -> (DVec3, f32) {
+        self.at_near(s, &Cell::new(0))
+    }
+
+    fn at_near(&self, s: f32, hint: &Cell<usize>) -> (DVec3, f32) {
         if self.points.len() < 2 {
             return (
                 self.points.first().copied().unwrap_or(DVec3::ZERO),
                 self.headings.first().copied().unwrap_or(0.0),
             );
         }
-        let (i, t) = self.locate(s);
+        let (i, t) = self.locate_near(s, hint);
         let (h0, h1) = (self.headings[i], self.headings[i + 1]);
         (self.hermite(i, t as f64), h0 + wrap_deg(h1 - h0) * t)
     }
@@ -287,7 +308,9 @@ impl Lane {
 
     /// Position and heading at `s`, continued straight along the end tangents beyond either
     /// end of the lane.
-    pub fn at_ext(&self, s: f32) -> (DVec3, f32) {
+    // (called for every car in every step: out of line it cost 2 % of the traffic step)
+    #[inline(always)]
+    pub(crate) fn at_ext(&self, s: f32, hint: &Cell<usize>) -> (DVec3, f32) {
         if s < 0.0 {
             let h = self.start_heading();
             let d = heading_dir(h as f64) * s as f64;
@@ -297,7 +320,7 @@ impl Lane {
             let d = heading_dir(h as f64) * (s - self.length()) as f64;
             (self.end() + DVec3::new(d.x, d.y, 0.0), h)
         } else {
-            self.at(s)
+            self.at_near(s, hint)
         }
     }
 

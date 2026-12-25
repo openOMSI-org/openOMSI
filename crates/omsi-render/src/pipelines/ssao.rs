@@ -30,7 +30,7 @@ fn depth_reading_layout(
         ),
         texture_entry(
             2,
-            wgpu::TextureSampleType::Float { filterable: false },
+            wgpu::TextureSampleType::Float { filterable: true },
             wgpu::TextureViewDimension::D2,
         ),
     ];

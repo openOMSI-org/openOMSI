@@ -86,6 +86,8 @@ impl Humans {
         self.visual_full_bus_reaction = s.passenger_full_bus_reaction && enhanced;
         self.bad_driving = s.pax_bad_driving;
         self.sign_only = s.pax_need_sign;
+        self.stand_near_stop = s.pax_stand_near_stop;
+        self.aisle_room = s.pax_make_way;
         self.entry_doors = EntryDoors::from_setting(&s.pax_entry_doors);
         self.no_ticket = s.pax_no_ticket;
         let late_min = map.map_or(s.pax_late_tolerance_min, |g| {
@@ -198,7 +200,11 @@ impl Humans {
     }
 
     /// The stop the player's duty is due at next (see `PeopleSim::set_player_next_stop`).
-    pub fn set_player_next_stop(&mut self, stop: Option<&crate::schedule::PlannedStop>) {
+    pub fn set_player_next_stop(&mut self, duty: Option<&crate::schedule::PlayerDuty>) {
+        use omsi_sim::timetable_run::{next_calling_stop, passes_before_calling};
+        let at = duty.map(|d| (&d.trip().stops, d.next_stop));
+        self.sim.player_passes_first = at.is_some_and(|(s, next)| passes_before_calling(s, next));
+        let stop = at.and_then(|(s, next)| s.get(next_calling_stop(s, next)));
         self.sim
             .set_player_next_stop(stop.map(|s| (s.object_id, s.name.as_str(), s.position)));
     }
@@ -212,6 +218,9 @@ impl Humans {
         };
         // the trip the IBIS is given: on a works trip from the depot the next one with a line
         let (t, next) = d.trip_for_ibis();
+        if self.sim.end_duty_trip_unseen(&t.name, t.departure) {
+            return;
+        }
         let done = std::ptr::eq(t, d.trip()) && d.trip_done();
         let trip = match self.sim.duty.take() {
             Some((trip, ..)) if trip.name == t.name && trip.departure == t.departure => trip,

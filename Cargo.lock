@@ -3612,6 +3612,7 @@ dependencies = [
  "omsi-platform",
  "omsi-plugin",
  "omsi-plugin-ui",
+ "omsi-probe",
  "omsi-remote",
  "omsi-render",
  "omsi-scene",
@@ -3623,6 +3624,7 @@ dependencies = [
  "omsi-texture",
  "omsi-timetable",
  "omsi-transit",
+ "omsi-trip-ui",
  "omsi-trolley",
  "omsi-ui",
  "omsi-vehicle",
@@ -4150,6 +4152,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "omsi-probe"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "log",
+ "omsi-cfg",
+ "omsi-platform",
+ "omsi-render",
+ "pollster",
+ "serde_json",
+ "wgpu",
+ "winit",
+]
+
+[[package]]
 name = "omsi-relay"
 version = "0.1.0"
 dependencies = [
@@ -4392,6 +4409,19 @@ name = "omsi-transit"
 version = "0.1.0"
 dependencies = [
  "omsi-cfg",
+]
+
+[[package]]
+name = "omsi-trip-ui"
+version = "0.1.0"
+dependencies = [
+ "glam",
+ "image",
+ "omsi-career",
+ "omsi-settings-ui",
+ "omsi-ui",
+ "pollster",
+ "wgpu",
 ]
 
 [[package]]

@@ -134,7 +134,8 @@ impl App {
         // (not under the open game menu: the pause menu's rail covers the left
         // edge, and the navigator's panel stood out from under it)
         let clean = self.clean_screen_shown();
-        let nav_hidden = (!vr_active && self.menus.game_menu.is_some()) || clean;
+        let nav_hidden =
+            (!vr_active && self.menus.game_menu.is_some()) || self.trip_report_shown() || clean;
         // (a plugin's panel for the navigator's board, as tall as it was laid out last: the
         // navigator makes room for it and says where it goes - under its map, or the whole
         // frame for one that fills it, its map where the panel has it)
@@ -155,7 +156,7 @@ impl App {
         // under the game's own interface; not under its menus, nor in VR
         let plugin_focus = crate::plugin_ui::focused(&self.integrations.plugins);
         self.frame_plugin_panels(dt, hud, vr_active);
-        // the game's own panels (the quick menu, the trip summary, ...: `game_panels`)
+        // the game's own panels (the quick menu, the forms, ...: `game_panels`)
         self.frame_game_panels(dt, hud, vr_active);
         // the mirror panels (Ctrl+M): over the picture and the navigator, under the notes
         // and the menus - drawn after them, they covered the pause menu (#1880)
@@ -370,6 +371,7 @@ impl App {
                     .map(|(name, value)| (name.as_str(), *value)),
                 h.paid,
                 h.change_due,
+                self.settings.notes_change,
             );
             if self.settings.notes_tickets_right {
                 ticket_notes.extend(lines);
@@ -572,6 +574,7 @@ impl App {
                     self.settings.ui_scale_window
                 },
                 dt,
+                paused: self.paused,
                 info_rect: self
                     .ui
                     .as_ref()
@@ -584,6 +587,8 @@ impl App {
                     .filter(|_| self.input.touch.enabled && !vr_active)
                     .map(|[l, r, b]| [l - hud[0], r - hud[0], b]),
             };
+            nav.set_live_prediction(self.settings.live_timetable_prediction);
+            nav.set_live_prediction_max_speed_kmh(self.settings.live_prediction_max_speed_kmh);
             let __tn = Instant::now();
             nav.frame_at(r, scene, &frame, hud[0]);
             nav.enabled = old_enabled;
@@ -916,6 +921,10 @@ impl App {
                         timetable_rows(
                             self.session.duty.as_ref(),
                             self.player.as_ref().map(|p| p.vehicle.host.tt_delay as f64),
+                            self.menus
+                                .navigator
+                                .as_ref()
+                                .and_then(|n| n.predicted_stop_times()),
                         )
                     })
                     .flatten(),
@@ -976,6 +985,7 @@ fn ticket_note_lines(
     request: Option<(&str, f32)>,
     paid: Option<(f32, f32)>,
     change_due: Option<f32>,
+    work_out: bool,
 ) -> Vec<(String, crate::ui::NoticeKind)> {
     use crate::ui::NoticeKind;
     let mut lines = Vec::new();
@@ -988,12 +998,14 @@ fn ticket_note_lines(
         lines.push((t, NoticeKind::Action));
     }
     if let Some((paid, value)) = paid {
-        lines.push((
-            format!("paid: {paid:.2}  (change {:.2})", (paid - value).max(0.0)),
-            NoticeKind::Info,
-        ));
+        let line = if work_out {
+            format!("paid: {paid:.2}  (change {:.2})", (paid - value).max(0.0))
+        } else {
+            format!("paid: {paid:.2}")
+        };
+        lines.push((line, NoticeKind::Info));
     }
-    if let Some(owed) = change_due {
+    if let Some(owed) = change_due.filter(|_| work_out) {
         let t = omsi_ui::tr("Change due: {owed:.2}").replace("{owed:.2}", &format!("{owed:.2}"));
         lines.push((t, NoticeKind::Action));
     }
@@ -1063,8 +1075,13 @@ mod tests {
     #[test]
     fn the_ticket_note_keeps_the_request_and_the_change() {
         use crate::ui::NoticeKind::*;
-        let lines =
-            super::ticket_note_lines(None, Some(("Single", 2.5)), Some((5.0, 2.5)), Some(2.5));
+        let lines = super::ticket_note_lines(
+            None,
+            Some(("Single", 2.5)),
+            Some((5.0, 2.5)),
+            Some(2.5),
+            true,
+        );
         assert_eq!(lines.len(), 3);
         assert!(lines[0].0.contains("Single") && lines[0].0.contains("2.50"));
         assert_eq!(lines[0].1, Action);
@@ -1073,8 +1090,11 @@ mod tests {
         assert!(lines[2].0.contains("2.50"));
         assert_eq!(lines[2].1, Action);
         // a hint takes the place of the request, but the money still goes on the panel
-        let hinted = super::ticket_note_lines(Some("Scan the ticket"), None, None, None);
+        // switched off: what was paid stays, what to give back is not said (#3111)
+        let own = super::ticket_note_lines(None, None, Some((5.0, 2.5)), Some(2.5), false);
+        assert_eq!(own, vec![("paid: 5.00".to_string(), Info)]);
+        let hinted = super::ticket_note_lines(Some("Scan the ticket"), None, None, None, true);
         assert_eq!(hinted, vec![("Scan the ticket".to_string(), Action)]);
-        assert!(super::ticket_note_lines(None, None, None, None).is_empty());
+        assert!(super::ticket_note_lines(None, None, None, None, true).is_empty());
     }
 }

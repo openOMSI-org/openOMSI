@@ -171,6 +171,8 @@ pub struct Renderer {
     black_texture: GpuTexture,
     /// A tangent-space normal pointing straight out (the PBR normal map's stand-in).
     flat_normal_texture: GpuTexture,
+    /// Pre-allocated 1x1 grey fallback reused on OOM without making new GPU allocations.
+    stand_in_texture: GpuTexture,
     format: wgpu::TextureFormat,
     ao_sampler: wgpu::Sampler,
     ao_layout: wgpu::BindGroupLayout,
@@ -263,6 +265,7 @@ pub struct Renderer {
     mip_pipeline: wgpu::RenderPipeline,
     /// The same for text and script textures (`MipAverage::Independent`).
     mip_text_pipeline: wgpu::RenderPipeline,
+    mip_screen_pipeline: wgpu::RenderPipeline,
     mip_layout: wgpu::BindGroupLayout,
     mip_sampler: wgpu::Sampler,
     /// The headset's pictures: the heading (degrees) the `[matl_envmap]` sphere maps are
@@ -302,10 +305,8 @@ pub struct Renderer {
     cull_restrict: Option<Vec<usize>>,
     _device_poller: Option<DevicePoller>,
     /// Vertex data of changed meshes (skinned people, the driver) waiting for the next
-    /// picture: (mesh, bytes). Written with one staging buffer and a copy each at the start
-    /// of the frame - a `write_buffer` per mesh made wgpu create a staging buffer for every
-    /// one of them, forty a frame with a crowd at a stop.
-    pending_meshes: std::cell::RefCell<Vec<(MeshId, Vec<u8>)>>,
+    /// picture. Keep the latest pose in its original allocation until upload.
+    pending_meshes: std::cell::RefCell<Vec<(MeshId, Vec<Vertex>)>>,
     /// Meshes posed on the GPU this frame, to be dispatched before the passes that draw
     /// them (see `Renderer::pose_skinned_mesh`).
     pending_skin: std::cell::RefCell<Vec<MeshId>>,
@@ -357,7 +358,8 @@ pub struct RenderOptions {
     /// Opt-in quarter-resolution raster AO; does not enable AO by itself.
     pub ssao_cheap: bool,
     /// The 3D picture of the window drawn at this fraction of its size and scaled up
-    /// (0.5..1); 0 = automatic: full size up to `AUTO_SCALE_PIXELS`, smaller above.
+    /// (0.5..2, over 1 drawn larger and scaled down); 0 = automatic: full size up to
+    /// `AUTO_SCALE_PIXELS`, smaller above.
     pub render_scale: f32,
     /// Experimental FSR1 spatial upscaler (at the start, or later with `set_upscaler`).
     pub fsr1: bool,
@@ -712,8 +714,8 @@ impl Renderer {
             return full;
         }
         let snowy = pipelines::dry::snowy_frame(f.lighting, f.enhanced);
-        if let Some(d) = self.dry_shading.as_ref().filter(|_| snowy) {
-            return d.get_snowy(&self.device, full).unwrap_or(full);
+        if let Some((d, look)) = self.dry_shading.as_ref().zip(snowy) {
+            return d.get_snowy(&self.device, full, look).unwrap_or(full);
         }
         self.dry_shading
             .as_ref()
@@ -740,6 +742,8 @@ impl Renderer {
     pub fn scene_scale(&self, width: u32, height: u32) -> f32 {
         let s = scene_scale_for(self.options.render_scale, width, height);
         let s = scene_scale_within(s, self.options.max_scene, width, height);
+        let largest = self.device.limits().max_texture_dimension_2d as f32;
+        let s = s.min((largest / width.max(height).max(1) as f32).max(1.0));
         // (a fixed render scale is the player's choice: the governor works on automatic)
         if self.options.render_scale > 0.0 {
             s
@@ -861,9 +865,7 @@ impl Renderer {
     /// FSR 1 upscales the window's picture now (asked for, built, and the picture drawn
     /// smaller than the window).
     pub fn fsr_active(&self, width: u32, height: u32) -> bool {
-        self.options.fsr1
-            && self.scale.fsr.is_some()
-            && self.scene_size(width, height) != (width, height)
+        self.options.fsr1 && self.scale.fsr.is_some() && self.scene_size(width, height).0 < width
     }
 
     /// The upscaler the window's picture goes through now, as the frame rate names it: DLSS or
@@ -909,7 +911,7 @@ impl Renderer {
     /// `scene_size` by the render scale alone: what a picture no upscaler takes is drawn at.
     pub(crate) fn scaled_size(&self, width: u32, height: u32) -> (u32, u32) {
         let s = self.scene_scale(width, height);
-        if s >= 0.999 {
+        if (s - 1.0).abs() < 0.001 {
             return (width, height);
         }
         (
@@ -919,22 +921,26 @@ impl Renderer {
     }
 }
 
-/// The render scale for a picture of this size: the requested one (0.5..1), or with 0
+/// The highest render scale a player can ask for: four pixels drawn for each one shown.
+pub const MAX_RENDER_SCALE: f32 = 2.0;
+
+/// The render scale for a picture of this size: the requested one (0.5..2), or with 0
 /// (automatic) full size up to `AUTO_SCALE_PIXELS` and that many pixels above it.
 /// A requested one keeps to the same budget on a Mac or a phone: the Low preset's fixed
 /// 0.75 of a Retina window drew more pixels than the budget allows (3.24 of 2.8 million
 /// on a 3200x1800 window), and the automatic scale would never have drawn that many.
+/// Over 1, on a computer, it is taken at its word.
 fn scene_scale_for(requested: f32, width: u32, height: u32) -> f32 {
     let pixels = width as f32 * height as f32;
     if requested > 0.0 {
-        let requested = requested.clamp(0.5, 1.0);
+        let requested = requested.clamp(0.5, MAX_RENDER_SCALE);
         if cfg!(any(
             target_os = "macos",
             target_os = "android",
             target_os = "ios"
-        )) && pixels > AUTO_SCALE_PIXELS
+        )) && (requested <= 1.0 || !cfg!(target_os = "macos"))
         {
-            return requested.min((AUTO_SCALE_PIXELS / pixels).sqrt().clamp(0.5, 1.0));
+            return requested.min((AUTO_SCALE_PIXELS / pixels).sqrt().max(0.5));
         }
         return requested;
     }

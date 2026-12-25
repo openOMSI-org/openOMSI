@@ -219,6 +219,11 @@ pub struct Touch {
     pub(crate) voice_held: [bool; 2],
     panel: bool,
     hidden: bool,
+    /// ... by a gamepad in use, until the screen is touched or the pad leaves.
+    by_pad: bool,
+    /// The screen was touched since the gamepad was last at rest: a stick still held does not
+    /// put the controls away again.
+    touched: bool,
     /// The wheel and the pedals are laid out this frame.
     driving: bool,
     /// The older look: the wheel, the pedals.
@@ -251,7 +256,7 @@ pub struct Touch {
     /// What `painter` holds was painted from (`paint::Painted`).
     painted: Option<paint::Painted>,
     /// The gear button pressed last (the gearbox's variables differ from bus to bus).
-    gear: Option<&'static str>,
+    pub(crate) gear: Option<&'static str>,
     /// A word about what a button did (bottom middle), and how long it stays.
     note: Option<(String, f32)>,
     /// The room the information bar has (`ui::Frame::info_room`): between the buttons along
@@ -263,6 +268,26 @@ pub struct Touch {
 }
 
 impl Touch {
+    /// The driving controls step aside while a gamepad is used (`wanted`: one is connected and
+    /// the setting is on).
+    pub(crate) fn pad(&mut self, used: bool, wanted: bool) {
+        self.touched &= used;
+        if !wanted {
+            self.back_from_pad();
+        } else if used && self.enabled && !self.hidden && !self.touched && self.fingers.is_empty() {
+            self.hidden = true;
+            self.by_pad = true;
+            self.panel = false;
+        }
+    }
+
+    /// Show the controls a gamepad hid; true when it did.
+    fn back_from_pad(&mut self) -> bool {
+        let was = std::mem::take(&mut self.by_pad);
+        self.hidden &= !was;
+        was
+    }
+
     pub(crate) fn pointing(&self) -> bool {
         self.fingers
             .iter()
@@ -282,6 +307,8 @@ impl Touch {
             voice_held: [false; 2],
             panel: false,
             hidden: false,
+            by_pad: false,
+            touched: false,
             driving: false,
             classic: [false; 2],
             edit: None,
@@ -456,12 +483,22 @@ impl App {
             return;
         }
         let p = Vec2::new(f.location.x as f32, f.location.y as f32);
+        if f.phase == TouchPhase::Started && self.touch_ends_pad() {
+            return;
+        }
         match f.phase {
             TouchPhase::Started => self.finger_down(event_loop, f.id, p),
             TouchPhase::Moved => self.finger_move(f.id, p),
             TouchPhase::Ended => self.finger_up(event_loop, f.id, p, false),
             TouchPhase::Cancelled => self.finger_up(event_loop, f.id, p, true),
         }
+    }
+
+    /// A finger brings back what a gamepad hid; true when that was all it did. A menu's or the
+    /// photo mode's buttons are on the screen all the while and take the touch.
+    fn touch_ends_pad(&mut self) -> bool {
+        self.input.touch.touched = true;
+        self.input.touch.back_from_pad() && !self.touch_menu_mode() && !self.photo_on()
     }
 
     pub(crate) fn finger_down(&mut self, event_loop: &ActiveEventLoop, id: u64, p: Vec2) {
@@ -478,7 +515,9 @@ impl App {
             let d = p - t.wheel_c;
             Role::Wheel(d.y.atan2(d.x), d.length())
         };
-        let role = if let Some(k) = t.button_at(p) {
+        let role = if self.trip_report_shown() {
+            Role::Menu
+        } else if let Some(k) = t.button_at(p) {
             Role::Button(k, t.buttons[k].btn)
         } else if t.editing() {
             Role::Place(t.control_at(p))
@@ -971,7 +1010,7 @@ impl App {
     }
 
     /// A vehicle action of `Inputs/keyboard.cfg` (the axes' own, or the scripts').
-    fn vehicle_action(&mut self, name: &str, down: bool) {
+    pub(crate) fn vehicle_action(&mut self, name: &str, down: bool) {
         if let Some(p) = self.player.as_mut() {
             if let Some(a) = omsi_sim::engine_action(name) {
                 p.engine_key(a, down);
@@ -1104,7 +1143,7 @@ impl App {
             Btn::LookReset => {
                 self.input.touch.clear_camera_arrows();
                 self.game_action("view_reset_direction");
-                self.cam.orbit = ORBIT_DEFAULT;
+                self.cam.orbit = None;
             }
             Btn::Map => {
                 if let Some(n) = self.menus.navigator.as_mut() {
@@ -1116,6 +1155,7 @@ impl App {
             Btn::Panel => self.input.touch.panel = !self.input.touch.panel,
             Btn::Hide => {
                 self.input.touch.hidden = !self.input.touch.hidden;
+                self.input.touch.by_pad = false;
                 self.input.touch.panel = false;
             }
             Btn::Screenshot => self.take_screenshot(),

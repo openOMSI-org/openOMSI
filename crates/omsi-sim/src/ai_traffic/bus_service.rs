@@ -114,6 +114,8 @@ pub enum ServiceFault {
 
 #[derive(Debug, Clone)]
 pub struct BusService {
+    switch: manual_doors::Switch,
+    pub(super) starter: manual_doors::Starter,
     pub stops: VecDeque<Stop>,
     pub phase: Phase,
     /// Seconds in the current phase.
@@ -431,6 +433,8 @@ impl BusService {
 
     pub fn new(stops: Vec<Stop>) -> BusService {
         BusService {
+            switch: Default::default(),
+            starter: Default::default(),
             stops: stops.into(),
             phase: Phase::Running,
             phase_t: 0.0,
@@ -577,6 +581,7 @@ impl BusService {
         self.near_d = f32::INFINITY;
         self.serve = None;
         self.stops = stops.into();
+        self.switch = Default::default();
         self.phase = Phase::Running;
         self.phase_t = 0.0;
         self.boarding = 0.0;
@@ -598,6 +603,9 @@ impl BusService {
     }
 
     fn set_phase(&mut self, p: Phase) {
+        if p != Phase::Closing {
+            self.switch = Default::default();
+        }
         self.phase = p;
         self.phase_t = 0.0;
         self.pulling_out = false;
@@ -761,6 +769,71 @@ impl BusService {
         }
     }
 
+    /// Rejoin before the next conflict where possible. A long piece of road
+    /// can start at the stop and have its only meeting place at the far end.
+    fn return_length(st: &AiState, vehicle: &VehicleInstance, ctx: &Ctx) -> f32 {
+        let side = st.lateral.abs();
+        let normal = (side * 8.0).clamp(8.0, 30.0);
+        let mut room = normal;
+        // Keep the existing metre of clearance in front of the bus.
+        let nose = st.front + 1.0;
+        // Roughly 14 degrees either side of parallel.
+        const ALIGNED_COS: f32 = 0.97;
+        for &(lane, start) in ctx.way {
+            if !start.is_finite() || start >= room + nose {
+                continue;
+            }
+            let road = &ctx.net.lanes[lane];
+            let Some(conflicts) = ctx.net.crossings.get(lane) else {
+                continue;
+            };
+            for crossing in conflicts {
+                // A stop can be partway along the same spline as the junction.
+                // Skip past meetings, not the entire current spline.
+                if !crossing.at.is_finite() || start + crossing.at < 0.0 {
+                    continue;
+                }
+                let (p, heading) = road.at(crossing.at);
+                let turn = (heading - road.start_heading()).to_radians();
+                let at = if road.turn != 0 || turn.cos() < ALIGNED_COS {
+                    // Be in line before turning, not halfway round the bend.
+                    0.0
+                } else if crossing.merge {
+                    // A through lane continues up to the join.
+                    crossing.at
+                } else {
+                    // Network also records near passes. Hurrying towards a
+                    // parallel path on the far side only brings us closer to
+                    // it. Keep the usual conflict and yielding checks intact.
+                    let (q, other) = ctx.net.lanes[crossing.other].at(crossing.other_at);
+                    let (sin, cos) = (heading as f64).to_radians().sin_cos();
+                    let across = (q.x - p.x) * cos - (q.y - p.y) * sin;
+                    if across * (st.lateral.signum() as f64) < -0.05
+                        && (other - heading).to_radians().cos() > ALIGNED_COS
+                    {
+                        continue;
+                    }
+                    crossing.at - crossing.before
+                };
+                room = room.min(start + at - nose);
+            }
+        }
+        if room >= normal {
+            return normal;
+        }
+        // Peak curvature of a straight smoothstep is 6 * side / lengthÂ˛.
+        // Where the nose is already at the junction, finish the return
+        // along the route. Limit peak slope (1.5 * side / length) to 1:4.
+        let def = &vehicle.ty.def;
+        let radius = if def.inv_min_turn_radius > 0.0 {
+            def.inv_min_turn_radius.recip()
+        } else {
+            crate::ai_motion::rotation_point(def).1 / 35_f32.to_radians().tan()
+        };
+        let minimum = (6.0 * side * radius).sqrt().max(6.0 * side).max(8.0);
+        room.max(minimum).min(normal)
+    }
+
     /// Off from the stop: the next one is the front.
     fn depart(&mut self, st: &mut AiState, vehicle: &mut VehicleInstance, ctx: &Ctx) {
         let bay = self.stops.front().map(|s| s.bay).unwrap_or(0.0);
@@ -804,15 +877,8 @@ impl BusService {
         // out of the bay, and back in the lane before the next junction
         let lat = st.lateral;
         self.pulling_out = lat.abs() > ALIGNED;
-        if lat.abs() > 0.05 && !ctx.passing {
-            let junction = ctx
-                .way
-                .iter()
-                .find(|&&(l, dl)| dl > 0.0 && !ctx.net.crossings[l].is_empty())
-                .map(|w| (w.1 - st.front - 1.0).max(4.0));
-            let len = (lat.abs() * 8.0)
-                .clamp(8.0, 30.0)
-                .min(junction.unwrap_or(f32::MAX));
+        if lat.is_finite() && lat.abs() > 0.05 && !ctx.passing {
+            let len = Self::return_length(st, vehicle, ctx);
             st.lateral_target = 0.0;
             st.lateral_ramp = (lat, 0.0, st.odometer, len);
         }
@@ -832,7 +898,20 @@ impl BusService {
     /// after `CLOSE_MIN` as well. A script that has the variable and never answers is waited for
     /// `CLOSE_MAX`: then, with its doors open, the bus stands (it does not drive off with
     /// people in the doorway), else it leaves - both kept as a fault.
-    fn doors_shut(&mut self, vehicle: &VehicleInstance, ctx: &Ctx) -> bool {
+    fn doors_shut(&mut self, vehicle: &mut VehicleInstance, ctx: &Ctx) -> bool {
+        if self.door_failure() {
+            return false;
+        }
+        if !self.manual_closed(vehicle) {
+            if self.phase_t >= DOORS_GIVE_UP {
+                self.switch = manual_doors::Switch::Failed;
+                log::warn!(
+                    "timetable bus {} retired after a door interlock timeout",
+                    ctx.id
+                );
+            }
+            return false;
+        }
         if !script_answers(vehicle) {
             return self.phase_t >= CLOSE_MIN;
         }
@@ -875,6 +954,15 @@ impl BusService {
         berths: &mut Berths,
     ) -> Option<f32> {
         self.phase_t += ctx.dt;
+        if !matches!(self.starter, manual_doors::Starter::Off) {
+            let parked = self.at_stop()
+                && self.phase != Phase::Closing
+                && st.speed.abs() < 0.01
+                && self.engine_running(ctx.day_time)
+                && self.phase_t >= 3.0;
+            self.starter.step(vehicle, parked, ctx.dt);
+        }
+        self.serve_manual_doors(vehicle, st.speed);
         let here = Some(st.front);
         self.fit_bay_to_kerb(st, vehicle, ctx);
         self.keep_berth(st, ctx, berths);
@@ -1386,5 +1474,6 @@ pub fn stop_shift(ty: &crate::VehicleType, rail: bool) -> f32 {
 }
 
 pub(crate) mod kerb;
+pub(super) mod manual_doors;
 #[cfg(test)]
 mod tests;

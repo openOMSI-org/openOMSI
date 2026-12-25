@@ -24,6 +24,10 @@ pub struct Passing {
     /// Started from a standstill close behind the obstacle: the car edges out
     /// (`PULL_OUT_ACCEL`) until its front is past the obstacle's corner.
     pub creep: bool,
+    /// It goes round the player's bus or a LAN player's.
+    pub round_player: bool,
+    /// That bus drives off beside it: it stands at `hold`, still out, until the bus is by.
+    pub waits: bool,
 }
 
 impl Passing {
@@ -254,6 +258,10 @@ impl AiCar {
         is_train(&self.vehicle.ty.def)
     }
 
+    pub fn is_tram(&self) -> bool {
+        self.is_rail() && is_tram(&self.vehicle.ty.def)
+    }
+
     /// Boarding at a stop: the script is told to open the doors (`AI_Scheduled_AtStation`).
     pub fn at_station(&self) -> bool {
         self.bus.as_ref().map(|b| b.at_station()).unwrap_or(false)
@@ -385,6 +393,11 @@ pub type PlayerBox = (DVec3, f64, f32, f32, f32);
 /// the lights on its rails within its own search range (`ai_search_range`).
 pub fn is_train(def: &omsi_vehicle::Vehicle) -> bool {
     matches!(def.kind, omsi_vehicle::VehicleKind::Other(2))
+}
+
+// (`is_train` says yes to a tram with `[type]` 2: the weight tells them apart)
+pub fn is_tram(def: &omsi_vehicle::Vehicle) -> bool {
+    def.rail_mode() == Some(omsi_cfg::transport::TransportMode::Tram)
 }
 
 /// How far ahead (m) an AI vehicle's path search runs, by its `[type]`: Omsi.exe's AI
@@ -676,7 +689,8 @@ pub fn personality(state: &mut AiState, seed: u64, heavy: bool, rowdy_factor: Op
     } else if heavy {
         (0.93 + 0.05 * rg(3)).clamp(0.8, 1.2)
     } else {
-        (1.01 + 0.11 * rg(3)).clamp(0.7, 1.3)
+        // (nobody well under the limit: the slowest leads the queue behind him, #4978)
+        (1.01 + 0.11 * rg(3)).clamp(0.95, 1.3)
     };
 
     let r_bias = rowdy.map(|r| r.clamp(-1.5, 1.5)).unwrap_or(0.0);
@@ -967,6 +981,23 @@ mod personality_tests {
     use crate::traffic::AiState;
 
     #[test]
+    fn no_ordinary_driver_leads_a_queue_well_under_the_limit() {
+        let mut fast = 0;
+        for seed in 1..500u64 {
+            let mut st = AiState::new(0, 0.0, seed);
+            personality(
+                &mut st,
+                seed.wrapping_mul(0x9e37_79b9_7f4a_7c15),
+                false,
+                None,
+            );
+            assert!(st.desire >= 0.95, "seed {seed}: {:.2}", st.desire);
+            fast += (st.desire > 1.05) as usize;
+        }
+        assert!(fast > 100, "they still differ: {fast}");
+    }
+
+    #[test]
     fn rowdy_factor_influences_speed_desire_and_driving_personality() {
         let mut slow_st = AiState::new(0, 0.0, 12345);
         personality(&mut slow_st, 12345, false, Some((-1.0, -1.0)));
@@ -1042,6 +1073,11 @@ impl TrafficSim {
         speed: Option<f32>,
         mut bus: Option<BusSetup>,
     ) -> u64 {
+        let starter = bus
+            .as_ref()
+            .filter(|_| kind == LaneKind::Street)
+            .map(|_| super::bus_service::manual_doors::Starter::for_spawn(&vehicle))
+            .unwrap_or_default();
         let mut state = AiState::new(lane, s, seed);
         state.veh_type = if bus.is_some() {
             -1
@@ -1198,7 +1234,11 @@ impl TrafficSim {
             jam_warn: 0.0,
             crawl: 0.0,
             progress: (0.0, 0.0),
-            bus: bus.map(|b| Box::new(BusService::new(b.stops))),
+            bus: bus.map(|b| {
+                let mut schedule = Box::new(BusService::new(b.stops));
+                schedule.starter = starter;
+                schedule
+            }),
             half_width,
             yielding: false,
             exit_wait: false,
@@ -1264,5 +1304,21 @@ impl TrafficSim {
             }
         }
         id
+    }
+}
+
+#[cfg(test)]
+mod tram_tests {
+    #[test]
+    fn a_light_car_on_bogies_is_a_tram_even_with_type_2() {
+        let car = |mass| omsi_vehicle::Vehicle {
+            mass,
+            kind: omsi_vehicle::VehicleKind::Other(2),
+            boogies: Some(5.0),
+            ..Default::default()
+        };
+        assert!(super::is_train(&car(30.0)) && super::is_tram(&car(30.0)));
+        assert!(!super::is_tram(&car(70.0)));
+        assert!(!super::is_tram(&omsi_vehicle::Vehicle::default()));
     }
 }

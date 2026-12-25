@@ -144,6 +144,11 @@ impl App {
         let hud = &self.settings.touch_hud;
         t.classic = [hud.classic_wheel, hud.classic_pedals];
         let mut b: Vec<Button> = Vec::new();
+        if self.trip_report_shown() {
+            self.input.touch.stick_r = 0.0;
+            self.input.touch.buttons = b;
+            return;
+        }
         if self.touch_menu_mode() {
             self.touch_layout_menu(&mut b, w, pad, u);
             self.input.touch.buttons = b;
@@ -175,11 +180,9 @@ impl App {
         self.input.touch.buttons = b;
     }
 
-    /// A menu, a list or the city map has the screen.
+    /// A menu, a list, the city map or the trip's report has the screen.
     pub(super) fn touch_menu_mode(&self) -> bool {
-        self.menus.game_menu.is_some()
-            || self.menus.chooser.is_some()
-            || self.menus.navigator.as_ref().is_some_and(|n| n.map_open())
+        self.menu_or_map_open() || self.trip_report_shown()
     }
 
     fn touch_layout_menu(&mut self, b: &mut Vec<Button>, w: f32, pad: f32, u: f32) {
@@ -252,10 +255,12 @@ impl App {
             .menus
             .navigator
             .as_ref()
-            .filter(|n| n.enabled && !self.input.touch.hidden)
+            .filter(|n| n.enabled)
             .map(|n| n.panel_width())
             .filter(|nw| *nw > 0.0)
             .map_or(0.0, |nw| nw + 8.0 * u);
+        // (open to the right: the navigator's corner is the whole screen's, past the safe area)
+        self.input.touch.top_gap = Some([left_end + 6.0 * u, f32::MAX, pad + r * 2.0]);
         let mut x = w - pad - r - nav_w;
         let hidden = self.input.touch.hidden;
         dot(
@@ -298,8 +303,6 @@ impl App {
             );
         }
         self.input.touch.info_room = Some(info_room(w, pad, left_end, x - r, pad + r * 2.0, u));
-        // (open to the right: the navigator's corner is the whole screen's, past the safe area)
-        self.input.touch.top_gap = Some([left_end + 6.0 * u, f32::MAX, pad + r * 2.0]);
         (r, left_end, x - r, hidden, driving, free)
     }
 
@@ -571,7 +574,7 @@ impl App {
                 .map(Btn::DirectDoor)
                 .collect()
         } else {
-            (1..=crate::player::door_keys(&p.vehicle.ty).len().clamp(1, 4))
+            (1..=p.door_groups.len().clamp(1, 4))
                 .map(Btn::Door)
                 .collect()
         };

@@ -1,3 +1,4 @@
+use omsi_launcher_lib::auto_setup;
 use std::path::Path;
 
 const IMPORTED_FROM_OMSI: [&str; 5] = [
@@ -16,34 +17,19 @@ pub(crate) fn choose(app: &mut crate::App) -> Option<&'static str> {
     {
         return None;
     }
-    let adapters = pollster::block_on(
-        app.gfx
-            .instance
-            .as_ref()?
-            .enumerate_adapters(wgpu::Backends::all()),
-    );
-    let best = adapters
-        .iter()
-        .min_by_key(|a| rank(a.get_info().device_type))?;
-    let info = best.get_info();
-    let preset = pick(
-        info.device_type,
-        omsi_render::card_vram_mb(best),
-        &info.name,
-    );
-    let (_, values) = omsi_launcher_lib::graphics_presets()
-        .into_iter()
-        .find(|(n, _)| *n == preset)?;
+    let mut found = omsi_probe::measure(&crate::startup::graphics_instance());
+    if let Some(m) = app.window.as_ref().and_then(|w| w.current_monitor()) {
+        found["screen"] = omsi_probe::screen_of(&m);
+    }
+    auto_setup::save_computer(&found).ok()?;
+    let computer = auto_setup::computer()?;
     let mut v = omsi_launcher_lib::get_settings().ok()?;
-    merge(&mut v, &values);
+    let plan = auto_setup::plan(&computer, &auto_setup::Wishes::default(), &v);
+    merge(&mut v, &plan.changes);
     omsi_launcher_lib::save_settings(&v).ok()?;
     take(app, crate::settings::Settings::load());
-    log::info!(
-        "first start: graphics preset {preset} for {} ({:?})",
-        info.name,
-        info.device_type
-    );
-    Some(preset)
+    log::info!("first start: graphics preset {} for {found}", plan.preset);
+    Some(plan.preset)
 }
 
 fn first_start(dir: &Path) -> bool {
@@ -52,16 +38,11 @@ fn first_start(dir: &Path) -> bool {
         .all(|f| !dir.join(f).exists())
 }
 
-fn merge(v: &mut serde_json::Value, preset: &serde_json::Value) {
-    let imported = v
-        .get("imported_from_omsi")
-        .and_then(|x| x.as_bool())
-        .unwrap_or(false);
-    if let (Some(dst), Some(src)) = (v.as_object_mut(), preset.as_object()) {
-        for (k, x) in src {
-            if !(imported && IMPORTED_FROM_OMSI.contains(&k.as_str())) {
-                dst.insert(k.clone(), x.clone());
-            }
+fn merge(v: &mut serde_json::Value, changes: &[auto_setup::Change]) {
+    let imported = v["imported_from_omsi"].as_bool().unwrap_or(false);
+    for c in changes {
+        if !(imported && IMPORTED_FROM_OMSI.contains(&c.key.as_str())) {
+            v[c.key.as_str()] = c.to.clone();
         }
     }
 }
@@ -72,33 +53,6 @@ fn take(app: &mut crate::App, settings: crate::settings::Settings) {
         crate::startup::SessionSettings::for_session(&app.settings, &app.args);
     app.session.sky.look = app.args.session_settings;
     app.session.spray.graphics = app.args.session_settings.graphics();
-}
-
-fn rank(t: wgpu::DeviceType) -> u8 {
-    match t {
-        wgpu::DeviceType::DiscreteGpu => 0,
-        wgpu::DeviceType::IntegratedGpu => 1,
-        wgpu::DeviceType::VirtualGpu | wgpu::DeviceType::Other => 2,
-        wgpu::DeviceType::Cpu => 3,
-    }
-}
-
-fn pick(kind: wgpu::DeviceType, vram_mb: Option<u64>, name: &str) -> &'static str {
-    let name = name.to_ascii_lowercase();
-    match kind {
-        wgpu::DeviceType::Cpu | wgpu::DeviceType::VirtualGpu => "Low",
-        _ if name.contains("apple") => "High",
-        _ if name.contains("intel") && (name.contains("hd graphics") || name.contains("uhd")) => {
-            "Low"
-        }
-        wgpu::DeviceType::IntegratedGpu => "Medium",
-        _ => match vram_mb {
-            Some(m) if m >= 10_000 => "Extra",
-            Some(m) if m >= 6_000 => "High",
-            Some(m) if m < 3_000 => "Low",
-            _ => "Medium",
-        },
-    }
 }
 
 #[cfg(test)]

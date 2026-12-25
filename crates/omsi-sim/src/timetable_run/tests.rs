@@ -1194,3 +1194,29 @@ fn a_trip_asks_for_more_of_a_stops_people_as_it_draws_near() {
     assert_eq!(pax_share(-40.0 * 60.0), 0.0);
     assert_eq!(pax_share(-60.0 * 60.0), 0.0);
 }
+
+#[test]
+fn a_station_passed_without_stopping_lies_before_the_next_call_until_it_is_left() {
+    let mut stops = planned(
+        0.0,
+        &[(0.0, 0.0, 0.0), (900.0, 60.0, 60.0), (9e3, 90.0, 90.0)],
+    )
+    .stops;
+    assert!((0..=3).all(|next| !passes_before_calling(&stops, next)));
+    stops[1].stops = false;
+    let before = |stops: &[PlannedStop]| -> Vec<bool> {
+        (0..=3)
+            .map(|next| passes_before_calling(stops, next))
+            .collect()
+    };
+    assert_eq!(before(&stops), [false, true, false, false]);
+    // a station whose place nobody knows is never seen to be passed
+    stops[1].position = None;
+    assert_eq!(before(&stops), [false; 4]);
+    // a works trip calls nowhere, a closed stop is no such station
+    stops.iter_mut().for_each(|s| s.stops = false);
+    assert_eq!(before(&stops), [false; 4]);
+    stops.iter_mut().for_each(|s| s.stops = true);
+    stops[1].closed = Some(String::new());
+    assert_eq!(before(&stops), [false; 4]);
+}

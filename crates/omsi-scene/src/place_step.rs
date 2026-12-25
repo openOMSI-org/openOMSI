@@ -189,8 +189,7 @@ impl World {
         done
     }
 
-    /// The ground of a tile: its terrain (cut under the roads and lit by its light map) and
-    /// the walls of the holes.
+    /// The ground of a tile: its terrain, cut under the roads and lit by its light map.
     #[allow(clippy::too_many_arguments)]
     fn place_ground(
         &self,
@@ -212,6 +211,7 @@ impl World {
             ..
         } = *g;
         let id = gpu.add_mesh(renderer, scene, mesh);
+        scene.meshes[id].steep = p.steep;
         tg.meshes.push(id);
         // the tile's night light map (lamp light pools on the ground)
         let lm = p.light_map.as_ref().map(|img| {
@@ -282,26 +282,8 @@ impl World {
             }
         };
         pl.terrain_mapping_mat = Some(uncut);
-        let wall_id = if p.hole_walls.indices.is_empty() {
-            None
-        } else {
-            let wall = gpu.add_mesh(renderer, scene, &p.hole_walls);
-            tg.meshes.push(wall);
-            let wi = instance!(gpu, renderer, scene, tg; renderer.add_instance(
-                scene,
-                wall,
-                p.origin,
-                Mat4::IDENTITY,
-                vec![uncut]
-            ));
-            if let Some(inst) = scene.instances.get_mut(wi) {
-                inst.render_phase = RenderPhase::Terrain;
-            }
-            Some(wall)
-        };
         pl.placed_ground = Some(PlacedGround {
             mesh: id,
-            walls: wall_id,
             light_map: lm,
         });
     }
@@ -325,16 +307,10 @@ impl World {
         // tile is the same tile mesh once more, blended in through its own mask - which
         // is how OMSI's car parks get their asphalt, its side streets their cobbles and
         // its meadows their fields.
-        let ground = p.paint.iter().map(|l| (placed.mesh, l.0, &l.1, Some(l.2)));
-        // Exposed sides keep the original brush layers. The horizontal ground's
-        // masks include the hole cut and would erase these vertical faces again.
-        let walls = placed
-            .walls
-            .into_iter()
-            .flat_map(|wall| p.wall_paint.iter().map(move |l| (wall, l.0, &l.1, None)));
-        let Some((mesh, layer, mask, painted)) = ground.chain(walls).nth(pl.next) else {
+        let Some((layer, mask, painted)) = p.paint.get(pl.next) else {
             return false;
         };
+        let layer = *layer;
         pl.next += 1;
         let Some(gt) = self.global.ground_textures.get(layer) else {
             return true;
@@ -371,7 +347,7 @@ impl World {
         tg.materials.push(m);
         let li = instance!(gpu, renderer, scene, tg; renderer.add_surface_instance(
             scene,
-            mesh,
+            placed.mesh,
             p.origin,
             Mat4::IDENTITY,
             vec![m]
@@ -380,7 +356,7 @@ impl World {
             inst.ground_layer = true;
             inst.render_phase = RenderPhase::Terrain;
         }
-        if let (Some(painted), true) = (painted, omsi_cfg::flags::OMSI_DEBUG_SURFACES.is_set()) {
+        if omsi_cfg::flags::OMSI_DEBUG_SURFACES.is_set() {
             log::info!(
                 "tile ({}, {}): ground layer {layer} '{}' painted on {:.1} % of the tile, mask {:?}",
                 p.tx,
@@ -546,13 +522,14 @@ impl World {
         // instead, it stood over the ground the editor had aligned to it (the
         // footways of Spandau's Hansastr. lie at the ground's height), and under
         // every kerb and footway edge one saw into the hole cut beneath it (#823).
-        for (data, phase) in [
+        for (mut data, phase) in [
             (road, RenderPhase::Spline),
             (paint, RenderPhase::BeforeNormal),
         ] {
             if data.is_empty() {
                 continue;
             }
+            join_spline_ranges(&mut data);
             let id = gpu.add_mesh(renderer, scene, &data);
             tg.meshes.push(id);
             scene.meshes[id].source = Some(st.def.path.display().to_string());
@@ -684,6 +661,7 @@ impl World {
             parked,
             editable,
             script: mut early_script,
+            layer,
         } = o;
         let script_strings: &[String] = match (&lamp, strings.as_slice()) {
             (&Some((_, _, false)), [_, rest @ ..]) => rest,
@@ -810,6 +788,10 @@ impl World {
                 renderer.set_object_culling(scene, *inst, radius, detail, any_distance);
                 renderer.set_near_only(scene, *inst, near_only);
             }
+            if layer != Default::default() {
+                let instances = [all_instances.as_slice(), lod_instances.as_slice()].concat();
+                renderer.set_object_layer(scene, &instances, layer);
+            }
         }
         if ot.sco.crash_mode_pole.is_some() && !ot.sco.no_collision {
             let instances: Vec<usize> = all_instances
@@ -855,6 +837,9 @@ impl World {
                 .entry(key)
                 .or_default()
                 .extend(instances);
+            if super::route_arrows::marks_stop(&ot.sco.path) {
+                self.help_stops.lock().entry(key).or_default().push(pos);
+            }
         }
         if parked {
             let instances: Vec<usize> = all_instances

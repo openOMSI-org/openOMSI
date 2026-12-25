@@ -6,7 +6,7 @@ use super::*;
 crate::app::stage_ctx!(
     /// The lighting stage's part of the game.
     LightingCx {
-        reads: [net, world, clock],
+        reads: [net, world, clock, view],
         writes: [weather, player]
     }
 );
@@ -153,7 +153,7 @@ impl App {
             }
             // the photo mode's pictures (the window shows the developed photo)
             if self.photo.is_some() {
-                self.photo_render(lighting);
+                self.photo_render_own_size(lighting);
             }
             // Driving motion blur follows the player bus's own speed, not the weather's.
             // Set after the photo and screenshot renders, so those stay unchanged.

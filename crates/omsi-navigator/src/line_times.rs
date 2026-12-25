@@ -119,6 +119,7 @@ impl LineTimes {
                                     s.first().and_then(|v| v.trim().parse::<i64>().ok()) == Some(id)
                                 })
                                 .and_then(|s| s.get(2).cloned())
+                                .filter(|n| !n.trim().is_empty())
                                 .or_else(|| {
                                     data.bus_stops
                                         .iter()

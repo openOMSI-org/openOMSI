@@ -58,7 +58,7 @@ impl App {
         press: bool,
         release: bool,
     ) {
-        if self.game_panels_mouse() {
+        if self.game_panels_mouse() && !self.trip_report_shown() {
             // (on the game's panels as the window's button)
             if press {
                 self.game_panel_click(true);
@@ -108,7 +108,7 @@ impl App {
             log::info!(
                 "input script: both buttons up: zoom {:?}, orbit {:.1}",
                 self.cam.view_zoom.get(&self.view),
-                self.cam.orbit
+                self.cam.orbit_dist(self.player.as_ref())
             );
         }
     }

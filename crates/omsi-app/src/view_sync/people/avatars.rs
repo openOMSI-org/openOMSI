@@ -11,7 +11,15 @@ use omsi_sim::human::HumanType;
 use omsi_sim::human::avatar::AvatarInfo;
 use omsi_sim::human::clips::{Kind, Mix, Motion};
 use parking_lot::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
+
+/// "Character models: Mixed" (#3510): every other person stays the content's own.
+static MIXED: AtomicBool = AtomicBool::new(false);
+
+fn stays_original(id: u32, mixed: bool) -> bool {
+    mixed && (id as u64).wrapping_mul(0xD6E8_FEB8_6659_FD93) >> 63 == 0
+}
 
 /// Beyond this distance (m) a face is not posed (nobody sees a blink there).
 pub(super) const FACE_DISTANCE: f64 = 14.0;
@@ -22,8 +30,12 @@ pub(super) fn enabled() -> bool {
     let mode = omsi_cfg::flags::OMSI_CHARACTER_MODELS
         .live_var()
         .unwrap_or_else(|_| crate::settings::Settings::load().character_models);
-    let on =
-        mode.eq_ignore_ascii_case("improved") || mode.eq_ignore_ascii_case("high") || mode == "1";
+    let mixed = mode.eq_ignore_ascii_case("mixed");
+    MIXED.store(mixed, Ordering::Relaxed);
+    let on = mixed
+        || mode.eq_ignore_ascii_case("improved")
+        || mode.eq_ignore_ascii_case("high")
+        || mode == "1";
     if on {
         // (loaded in the background; until then the people are the content's own)
         start_loading();
@@ -233,6 +245,9 @@ impl Pool {
     /// The avatar person `id` (of the content's type `ty`) is drawn with: one of the same
     /// kind, the same for the same person.
     pub(super) fn pick(&self, id: u32, ty: &HumanType) -> Option<Arc<HumanType>> {
+        if stays_original(id, MIXED.load(Ordering::Relaxed)) {
+            return None;
+        }
         let (female, child) = (is_female(ty), is_child(ty));
         let list = [
             kind_index(female, child),
@@ -449,7 +464,17 @@ impl Warm {
         false
     }
 
-    /// Have the pictures of the map's own figures (in their default clothes) decoded ahead,
+    /// Let go of the pictures read ahead that somebody drawn meanwhile brought onto the card.
+    pub(super) fn drop_uploaded(
+        &self,
+        on_card: &hashbrown::HashMap<std::path::PathBuf, Option<omsi_render::TextureId>>,
+    ) {
+        if let Some(f) = &self.figures {
+            f.out.lock().retain(|(path, _)| !on_card.contains_key(path));
+        }
+    }
+
+    /// Have the pictures of the map's own figures (their default clothes first) decoded ahead,
     /// up to `FIGURES_AHEAD_BYTES`: the first person of a figure otherwise read and decoded
     /// them on the frame - a busy stop with a big pack of figures stalled for up to half a
     /// second at a time. The person is drawn at once all the same; whatever is not there yet
@@ -509,7 +534,17 @@ fn reserve_figure_bytes(decoded: &std::sync::atomic::AtomicUsize, bytes: usize) 
         .is_ok()
 }
 
-/// Read `types`' default pictures on a thread of their own, into `read`'s output and budget
+/// (clothes, figure) of figures with that many other clothes each: everybody's default ones
+/// (0) before anybody's others.
+fn clothes_in_turn(others: &[usize]) -> Vec<(usize, usize)> {
+    let most = others.iter().copied().max().unwrap_or(0);
+    (0..=most)
+        .flat_map(|v| (0..others.len()).map(move |i| (v, i)))
+        .filter(|&(v, i)| v <= others[i])
+        .collect()
+}
+
+/// Read `types`' pictures on a thread of their own, into `read`'s output and budget
 /// (see `FigureRead`).
 fn read_figures_ahead(types: &[Arc<HumanType>], root: &std::path::Path, read: &FigureRead) {
     use std::sync::atomic::Ordering;
@@ -519,7 +554,12 @@ fn read_figures_ahead(types: &[Arc<HumanType>], root: &std::path::Path, read: &F
         .name("figure pictures".into())
         .spawn(move || {
             let mut seen = hashbrown::HashSet::new();
-            for t in &list {
+            let others: Vec<usize> = list.iter().map(|t| t.variants.len()).collect();
+            for (variant, i) in clothes_in_turn(&others) {
+                let t = &list[i];
+                if t.is_weather_variant(variant) {
+                    continue;
+                }
                 let dirs = t.texture_dirs(&root);
                 for m in t.meshes.iter().flat_map(|hm| hm.materials.iter()) {
                     if halt.load(Ordering::Relaxed)
@@ -527,7 +567,7 @@ fn read_figures_ahead(types: &[Arc<HumanType>], root: &std::path::Path, read: &F
                     {
                         return;
                     }
-                    let Some(path) = material_texture(t, &dirs, &m.texture, 0) else {
+                    let Some(path) = material_texture(t, &dirs, &m.texture, variant) else {
                         continue;
                     };
                     if !seen.insert(path.clone()) {
@@ -551,6 +591,15 @@ fn read_figures_ahead(types: &[Arc<HumanType>], root: &std::path::Path, read: &F
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn mixed_keeps_about_half_the_people_as_they_are() {
+        let kept = (0..1000)
+            .filter(|id| super::stays_original(*id, true))
+            .count();
+        assert!((400..600).contains(&kept), "{kept}");
+        assert!((0..100).all(|id| !super::stays_original(id, false)));
+    }
+
     #[test]
     fn everyday_avatars_outweigh_uniforms() {
         assert_eq!(super::weight("Female_Adult_01"), 10);
@@ -583,8 +632,17 @@ mod speech_cache_tests {
 
 #[cfg(test)]
 mod figure_budget_tests {
-    use super::{FIGURES_AHEAD_BYTES, reserve_figure_bytes};
+    use super::{FIGURES_AHEAD_BYTES, clothes_in_turn, reserve_figure_bytes};
     use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[test]
+    fn every_figures_default_clothes_are_read_before_other_ones() {
+        assert_eq!(
+            clothes_in_turn(&[2, 0, 1]),
+            [(0, 0), (0, 1), (0, 2), (1, 0), (1, 2), (2, 0)]
+        );
+        assert!(clothes_in_turn(&[]).is_empty());
+    }
 
     #[test]
     fn figure_read_ahead_never_exceeds_its_budget() {

@@ -126,20 +126,13 @@ pub(super) fn ai_ground(world: &World) -> Arc<dyn Fn(f64, f64) -> Option<f64> + 
         {
             return Some(h as f64);
         }
-        Some(d.ground.terrains.get(&(tx, ty))?.sample(lx, ly) as f64)
+        d.ground.terrain_height(x, y)
     })
 }
 
 /// The bare ground at a point (no roads, decks or platforms on it).
 pub(super) fn terrain_height(world: &World, x: f64, y: f64) -> Option<f64> {
-    let tx = (x / omsi_map::tile_size()).floor() as i32;
-    let ty = (y / omsi_map::tile_size()).floor() as i32;
-    let d = world.data.peek();
-    let terrain = d.ground.terrains.get(&(tx, ty))?;
-    Some(terrain.sample(
-        (x - tx as f64 * omsi_map::tile_size()) as f32,
-        (y - ty as f64 * omsi_map::tile_size()) as f32,
-    ) as f64)
+    world.data.peek().ground.terrain_height(x, y)
 }
 
 /// How deep under the ground at its own place a vehicle must be to come and go near the

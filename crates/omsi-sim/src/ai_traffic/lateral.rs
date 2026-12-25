@@ -199,8 +199,11 @@ impl TrafficSim {
             out.park = self.park_step(i);
         }
         self.pull_out_step(i, ts);
-        self.guard_pass(i, &ts.by_lane);
-        self.finish_pass(i);
+        if !self.overtake_step(i, ts) {
+            self.guard_pass(i, &ts.by_lane);
+            self.let_passed_bus_go(i);
+            self.finish_pass(i);
+        }
         let car = &self.cars[i];
         let mut why = if car.state.change.is_some() {
             "change"
@@ -264,20 +267,23 @@ impl TrafficSim {
                 // this game's player is known to be signalling, and `can_merge` keeps every
                 // player's bus out of the lane moved into. Otherwise it stops and lets the
                 // bus out.
-                let yield_out = if (self.yield_out_lane_change || self.recklessness > 0.0)
-                    && sc.player == self.player
-                    && sc.lead.is_some_and(|(_, who)| who == Some(usize::MAX))
-                {
-                    sc.player.and_then(|p| self.letting_out(i, &p))
-                } else {
-                    None
-                };
-                self.plan_bypass(i, sc.lead, sc.standing, yield_out, ts);
+                let let_out = sc.player.filter(|_| sc.player == self.player);
+                let let_out = let_out.and_then(|p| self.letting_out(i, &p));
+                let yield_out = let_out.filter(|_| {
+                    (self.yield_out_lane_change || self.recklessness > 0.0)
+                        && sc.lead.is_some_and(|(_, who)| who == Some(usize::MAX))
+                });
+                if let_out.is_none() || yield_out.is_some() {
+                    self.plan_bypass(i, sc.lead, sc.standing, yield_out, ts);
+                }
                 if self.cars[i].state.change.is_some() {
                     why = "bypass";
-                } else {
+                } else if let_out.is_none() {
                     let way_now = self.way_lanes(&self.cars[i].state, 120.0);
                     self.plan_pass(i, sc, &way_now, ts);
+                    if self.cars[i].passing.is_none() {
+                        self.plan_overtake(i, sc, ts);
+                    }
                     if self.cars[i].passing.is_some() {
                         why = "pass";
                     }
@@ -359,6 +365,10 @@ impl TrafficSim {
         for l in st.upcoming() {
             if d > CLOSING_LOOK {
                 return None;
+            }
+            // (planned for want of an open way on: it moves over where it can, #5129)
+            if !lane_open_to(&self.net.lanes[l], st) {
+                return self.open_neighbour(i, d).is_some().then_some(d);
             }
             d += self.net.lanes[l].length();
             last = l;
@@ -811,10 +821,12 @@ impl TrafficSim {
     /// A pass on the other half of the road: given up before it got out (held there for
     /// long), cleared once the car stands behind what it gave up going round, back into the
     /// lane once past.
-    fn finish_pass(&mut self, i: usize) {
+    pub(super) fn finish_pass(&mut self, i: usize) {
+        let siren = self.emergency.is_siren(self.cars[i].id);
         let car = &mut self.cars[i];
         let Some(mut p) = car.passing else { return };
         if !p.aborted
+            && !p.waits
             && car.stopped > 8.0
             && car.state.odometer < p.until
             && car.state.lateral.abs() < p.side * 0.5
@@ -832,7 +844,7 @@ impl TrafficSim {
             if car.state.speed < 0.1 && (car.state.odometer >= p.hold - 0.3 || car.stopped > 1.0) {
                 car.passing = None;
             }
-        } else if car.state.odometer >= p.until {
+        } else if car.state.odometer >= p.until && !p.waits {
             car.state.lateral_target = 0.0;
             let odo = car.state.odometer;
             let from = car.state.lateral;
@@ -841,7 +853,10 @@ impl TrafficSim {
                 // the speed it has here and the room ahead
                 car.state.lateral_ramp = (from, 0.0, odo, p.back);
             }
-            if car.state.lateral.abs() < 0.05 {
+            // (an emergency vehicle stopped behind the next car before it is quite straight)
+            if car.state.lateral.abs() < 0.05
+                || (siren && car.stopped > 1.0 && car.state.lateral.abs() < 1.6)
+            {
                 car.passing = None;
             }
         }

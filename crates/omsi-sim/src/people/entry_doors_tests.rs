@@ -4,6 +4,14 @@ use super::entry_doors::EntryDoors;
 use super::*;
 
 fn bus_with_cabin_entries(tag: &str, cabin_entries: &str) -> (PeopleSim, BusNow) {
+    bus_with_paths(
+        tag,
+        "[pathpnt]\n-1.1\n4\n0.4\n\n[pathpnt]\n-1.1\n0\n0.5\n\n[pathpnt]\n-1.1\n-4\n0.5\n\n[pathlink]\n0\n1\n\n[pathlink]\n1\n2\n",
+        cabin_entries,
+    )
+}
+
+fn bus_with_paths(tag: &str, paths: &str, cabin_entries: &str) -> (PeopleSim, BusNow) {
     let dir = std::env::temp_dir().join(format!("omsi-entry-doors-{tag}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(
@@ -11,11 +19,7 @@ fn bus_with_cabin_entries(tag: &str, cabin_entries: &str) -> (PeopleSim, BusNow)
         "[boundingbox]\n2.5\n12\n3\n0\n0\n1.5\n\n[passengercabin]\ncabin.cfg\n\n[paths]\npaths.cfg\n",
     )
     .unwrap();
-    std::fs::write(
-        dir.join("paths.cfg"),
-        "[pathpnt]\n-1.1\n4\n0.4\n\n[pathpnt]\n-1.1\n0\n0.5\n\n[pathpnt]\n-1.1\n-4\n0.5\n\n[pathlink]\n0\n1\n\n[pathlink]\n1\n2\n",
-    )
-    .unwrap();
+    std::fs::write(dir.join("paths.cfg"), paths).unwrap();
     std::fs::write(
         dir.join("cabin.cfg"),
         format!("{cabin_entries}[passpos]\n-0.5\n0\n0.9\n0.45\n0\n"),
@@ -395,4 +399,87 @@ fn player_default_as_bus_ticket_buyers_keep_fallback_when_all_doors_are_noticket
     h.pax_mut(0).unwrap().ticket = TICKET_BUY;
     h.entry_doors = EntryDoors::AsBus;
     assert!(door_chosen(&mut h, &bus).is_some());
+}
+
+/// #5113: one wing of the front double door locked, the other open.
+#[test]
+fn the_open_wing_serves_for_the_shut_one_beside_it() {
+    let paths = "[pathpnt]\n-1.1\n4\n0.4\n\n[pathpnt]\n-1.1\n3.3\n0.4\n\n[pathpnt]\n-1.1\n-4\n0.5\n\n[pathlink]\n0\n1\n\n[pathlink]\n1\n2\n";
+    for (tag, front) in [
+        ("plain", "[entry]\n0\n\n[entry]\n1\n{noticketsale}\n\n"),
+        (
+            "button",
+            "[entry]\n0\n{withbutton}\n\n[entry]\n1\n{noticketsale}\n\n",
+        ),
+    ] {
+        let (mut h, mut bus) = bus_with_paths(
+            &format!("wing-{tag}"),
+            paths,
+            &format!("{front}[entry]\n2\n\n[exit]\n2\n\n"),
+        );
+        h.pax_mut(0).unwrap().pos = DVec3::new(-3.0, 5.0, 0.0);
+        for doors in [EntryDoors::AsBus, EntryDoors::First, EntryDoors::FirstTwo] {
+            h.entry_doors = doors;
+            for ticket in [TICKET_NONE, TICKET_BUY] {
+                h.pax_mut(0).unwrap().ticket = ticket;
+                bus.entry_open = vec![false, true, false];
+                assert_eq!(
+                    door_chosen(&mut h, &bus),
+                    Some(1),
+                    "{tag} {doors:?} {ticket}"
+                );
+                bus.entry_open = vec![true, false, false];
+                assert_eq!(
+                    door_chosen(&mut h, &bus),
+                    Some(0),
+                    "{tag} {doors:?} {ticket}"
+                );
+            }
+        }
+        h.entry_doors = EntryDoors::First;
+        bus.entry_open = vec![false, false, true];
+        assert_eq!(
+            door_chosen(&mut h, &bus),
+            Some(0),
+            "{tag}: not the rear door"
+        );
+    }
+}
+
+/// #5056: two exits at one path point, the wings of a double door, and only the second opens.
+#[test]
+fn riders_leave_by_the_open_wing_of_a_door_whose_wings_share_a_point() {
+    let (mut h, mut bus) = bus_with_cabin_entries(
+        "exit-wings",
+        "[entry]\n0\n\n[exit]\n0\n\n[exit]\n0\n{withbutton}\n\n",
+    );
+    bus.exit_open = vec![false, true];
+    let p = h.pax_mut(0).unwrap();
+    p.task = Task::InBusToExit;
+    p.inside = Some(BusId::Player);
+    p.pos = DVec3::new(-1.1, 4.0, 0.4);
+    p.pt = Some(0);
+    p.pt_target = Some(0);
+    p.door = Some(0);
+    p.st = 7;
+    let bus_ix = [(BusId::Player, 0)].into_iter().collect();
+    let stop = BusAtStops {
+        next: Some(42),
+        ..Default::default()
+    };
+    let at_stops = [(BusId::Player, stop)].into_iter().collect();
+    let world = crate::world_data::WorldData::default();
+    // the way is found once with the timer run out, then taken
+    for _ in 0..2 {
+        h.pax_mut(0).unwrap().timer = -1.0;
+        h.task_to_exit(
+            0,
+            std::slice::from_ref(&bus),
+            &bus_ix,
+            &at_stops,
+            &world,
+            &mut Vec::new(),
+        );
+    }
+    assert!(h.pax(0).is_none_or(|p| p.inside.is_none()), "got off");
 }

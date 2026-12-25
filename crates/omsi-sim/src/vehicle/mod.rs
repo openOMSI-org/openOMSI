@@ -16,6 +16,7 @@ use std::sync::Arc;
 
 mod damage;
 mod engine_vars;
+mod hits;
 mod pax_vars;
 use engine_vars::Ev;
 pub use pax_vars::PaxVars;
@@ -35,6 +36,7 @@ mod contact;
 mod coupling;
 mod drive;
 mod emission;
+mod glazed_box;
 pub mod road_dirt;
 pub use road_dirt::{DirtWeather, RoadDirt};
 pub mod wiper_blades;
@@ -42,12 +44,18 @@ pub use wiper_blades::WiperSweep;
 mod instance;
 mod light_emitters;
 mod load;
+mod looks;
 mod panto;
+mod part_hits;
+mod part_place;
+mod peers;
+pub use peers::{Blow, Peers, crash_energy, crash_toll, peer_box};
 mod pose;
 mod program_ids;
 mod props;
 mod radio;
 mod rail;
+mod rear_body;
 pub mod start_state;
 mod sway;
 mod track_feel;
@@ -64,6 +72,7 @@ pub use contact::*;
 pub use coupling::*;
 #[cfg(test)]
 use drive::*;
+pub use looks::Looks;
 pub use panto::{Catenary, PantoGear};
 pub use pose::*;
 pub use program_ids::ScriptedCabinAir;
@@ -180,6 +189,7 @@ pub struct VehicleInstance {
     pub dynamic_boxes: Vec<crate::collision::Obb>,
     /// Contacts with moving vehicles, handed back to traffic after the player's physics step.
     pub dynamic_impacts: Vec<DynamicImpact>,
+    pub peers: Peers,
     /// New dents, scratches and fallen panes waiting for the view (see `damage`).
     marks: std::collections::VecDeque<BodyMark>,
     /// The realistic damage the vehicle carries (see `damage`).
@@ -193,6 +203,9 @@ pub struct VehicleInstance {
     /// Faces the wheels cannot climb stop the vehicle (see `RigidBody::wheel_walls`); the
     /// player's bus follows the setting for collisions with objects.
     pub wheel_walls: bool,
+    /// The player's articulated bus runs its rear section as a body of its own (see
+    /// `rigid::joint`); off, the rear section follows the front (`trailer`'s swing).
+    pub rear_section_body: bool,
     /// What the radio plays, cut to what a text display shows (see `show_radio_text`):
     /// `None` leaves the scripts' own texts alone, an empty text is a radio that is off.
     pub radio_text: Option<String>,
@@ -313,6 +326,7 @@ pub struct VehicleInstance {
     pub active_cab: Option<usize>,
     /// The program's own variables the engine uses every frame (see `program_ids`).
     program_ids: std::sync::OnceLock<program_ids::ProgramIds>,
+    glazed_box: std::sync::OnceLock<Option<[f32; 6]>>,
     /// A trolleybus's poles and traction (see `trolley`); None for every other vehicle.
     pub trolley: Option<Box<TrolleyGear>>,
     /// A rail vehicle's pantograph against the wire (see `panto`); None without one.
