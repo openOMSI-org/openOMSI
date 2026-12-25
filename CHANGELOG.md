@@ -45,9 +45,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   took the duty over, are not held against you. Leaving out much of the line, a collision or an
   injured pedestrian limits the verdict. The ratings in the driver's personnel file are unchanged.
 - **Your marks are kept**: the driver's *Profile* in the launcher lists the last trips with their
-  mark and verdict, and the best mark of each line and tour. Experience now comes from the marks: a
-  finished trip earns by its kilometres and stops, times its mark, and standing still earns nothing.
-  Runs driven before this version keep the experience they gave.
+  mark and verdict, and the best mark of each line and tour. Every
+  kilometre gives experience, and the stops of a finished trip give more the better its mark, so
+  finishing a trip never earns less than leaving it. In a run without a finished trip, free driving
+  included, stops and tickets earn no experience. Standing still earns nothing. Runs driven before
+  this version keep the experience they gave.
 - **Launcher: choose a bus's setvars**: *Vehicle settings & details* lists the variables the bus's
   repaints set (doors, mirrors, grilles…), each with the values they use or one you type. The bus
   preview shows the choice. On phones it is the *Setvars* row under *Drive*.
@@ -331,6 +333,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   folder that has other files in it, instead of writing over a game with mods.
 - **Settings, mods and key profiles** are no longer replaced by the defaults when their file cannot be
   read for a moment. A damaged list of mods or profiles is kept beside the new one as `.damaged`.
+- **A train or bus still on its way at midnight** no longer appears a second time at its start once
+  it has left the area around you: it stood there for its departure of the next evening.
+- **A late train or bus that arrives after midnight** runs again the next evening; that departure was
+  left out for a day.
 - **Timetable with the clock sped up**: buses that leave between two looks at the timetable come out
   too; at x30 most first trips of a tour never did. A trip that starts before midnight and ends after
   it keeps its bus, and runs again the next evening.

@@ -264,6 +264,7 @@ impl ScheduleSim {
         window: f64,
     ) -> bool {
         let tod = day_time - self.day_base;
+        self.last_tod = tod;
         let window = if std::mem::take(&mut self.restarted) {
             window.max(20.0 * 60.0)
         } else {
@@ -459,7 +460,15 @@ impl ScheduleSim {
 
     /// The next due departure to put on the road.
     pub fn next_pending(&mut self) -> Option<usize> {
-        self.pending.pop_front()
+        while let Some(i) = self.pending.pop_front() {
+            let d = &mut self.departures[i];
+            if d.one_off || d.time <= self.last_tod + TOUR_LAYOVER_MAX {
+                return Some(i);
+            }
+            // (left over from last night: since midnight it is this evening's, not due yet)
+            d.spawned = false;
+        }
+        None
     }
 
     /// What became of due departure `i` at `day_time` (taken from `next_pending`).

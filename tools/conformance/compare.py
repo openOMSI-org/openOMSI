@@ -3,16 +3,20 @@
 
     compare.py <original folder> <openomsi folder>
 
-Both folders hold <bus>/<manoeuvre>.csv. A manoeuvre one side lacks is shown as "-".
+Both folders hold <bus>/<manoeuvre>.csv, or <manoeuvre>-1.csv, -2.csv... for one played several
+times, whose median counts. A manoeuvre one side lacks is shown as "-".
 """
 
 import argparse
 import csv
 import math
+import statistics
 from pathlib import Path
 
 # The pedal a manoeuvre is measured under: anything less is another manoeuvre.
 FULL = 0.95
+# Wheel angles further apart than this draw circles that cannot be compared.
+SAME_ANGLE = 1.03
 
 
 def load(path):
@@ -97,6 +101,12 @@ def steady_bend(rows):
     ]
 
 
+def wheel_angle(rows):
+    """The mean angle over the steady bend."""
+    bend = steady_bend(rows)
+    return sum(abs(r["steering_deg"]) for r in bend) / len(bend)
+
+
 def turn(rows):
     bend = steady_bend(rows)
     metres = turned = 0.0
@@ -108,9 +118,8 @@ def turn(rows):
         turned += (b["heading"] - a["heading"] + 540.0) % 360.0 - 180.0
     if abs(turned) < 90.0:
         return None, "less than a quarter turn at a steady wheel"
-    angle = sum(abs(r["steering_deg"]) for r in bend) / len(bend)
     speed = sum(r["speed_kmh"] for r in bend) / len(bend)
-    return metres / math.radians(abs(turned)), f"wheels at {angle:.1f} deg, {speed:.1f} km/h"
+    return metres / math.radians(abs(turned)), f"wheels at {wheel_angle(rows):.1f} deg, {speed:.1f} km/h"
 
 
 MANOEUVRES = {
@@ -121,11 +130,38 @@ MANOEUVRES = {
 }
 
 
+def recordings(folder, bus, manoeuvre):
+    """(name, rows) of each recording of a manoeuvre."""
+    paths = sorted((folder / bus).glob("*.csv"))
+    return [(p.stem, load(p)) for p in paths if p.stem.split("-")[0] == manoeuvre]
+
+
 def measure(folder, bus, manoeuvre):
-    path = folder / bus / f"{manoeuvre}.csv"
-    if not path.is_file():
-        return None, None
-    return MANOEUVRES[manoeuvre][1](load(path))
+    """The median over the recordings (None without any), and what there is to say of them."""
+    values, notes = [], []
+    for name, rows in recordings(folder, bus, manoeuvre):
+        value, note = MANOEUVRES[manoeuvre][1](rows)
+        if value is not None:
+            values.append(value)
+        if note:
+            notes.append(f"{name}: {note}")
+    median = statistics.median(values) if values else None
+    if len(values) > 1:
+        low, high = min(values), max(values)
+        spread = (high - low) / median * 100
+        notes.append(
+            f"{manoeuvre}: {len(values)} recordings, {low:.2f} to {high:.2f} ({spread:.1f} % of the median)"
+        )
+    return median, notes
+
+
+def angle_note(original, ours, bus):
+    """What to say when the turns of a bus, on either side, were driven at different wheel angles."""
+    turns = [rows for f in (original, ours) for _, rows in recordings(f, bus, "turn")]
+    angles = [wheel_angle(rows) for rows in turns if turn(rows)[0] is not None]
+    if angles and max(angles) > SAME_ANGLE * min(angles):
+        return f"turn: wheels at {min(angles):.1f} to {max(angles):.1f} deg, the radii are not of the same turn"
+    return None
 
 
 def buses(folder):
@@ -143,9 +179,10 @@ def table(original, ours):
             gap = "-" if a is None or b is None else f"{(b - a) / a * 100:+.1f} %"
             shown = ["-" if v is None else f"{v:.2f}" for v in (a, b)]
             out.append(line(bus, label, *shown, gap))
-            for side, (_, note) in zip(("original", "openOMSI"), sides):
-                if note:
-                    notes.append(f"  {bus} {name}, {side}: {note}")
+            for side, (_, said) in zip(("original", "openOMSI"), sides):
+                notes += [f"  {bus}, {side}, {note}" for note in said]
+        if note := angle_note(original, ours, bus):
+            notes.append(f"  {bus}, {note}")
     if notes:
         out += ["", "Notes:", *notes]
     return "\n".join(out)

@@ -15,6 +15,8 @@ openOMSI does not include OMSI 2's content. You copy your own OMSI 2 folder onto
 
 ## Install
 
+**Video:** [Install OMSI 2 on Android](https://youtu.be/ThmUnmNsXYg) (2:12).
+
 1. Download the APK. The newest stable one is always at `releases/latest/download/openOMSI-android.apk` on the project's GitHub page.
 2. Open the APK. When Android asks, allow installing apps from this source.
 3. Start openOMSI. When Android asks, allow **access to all files**.
@@ -34,6 +36,8 @@ Maps and buses work exactly as on a computer. There are three ways to add mods:
 - Copy mod folders or `.zip`, `.7z` and `.rar` files into `openOMSI/Mods`. They are installed the next time the launcher opens.
 - On the launcher's **Mods** page, use **Choose a folder** or **Choose an archive**.
 - Put `.zip` archives into `openOMSI/Archives`. They are used in place, without unpacking.
+
+**Video:** [Add buses and maps on iPhone and Android](https://youtu.be/MfB2Rog-xnk) (1:44).
 
 See [Mods](MODS.md) for priorities and the rest of mod handling.
 
@@ -217,7 +221,7 @@ When the phone reports that it is hot, the game draws at most 30 frames a second
 
 Google Play does not allow a game to read all files or to install its own updates. The Play version differs in two ways:
 
-- Its folder is `Android/data/org.openomsi.game/files/` in the internal storage, instead of `openOMSI/`. Copy OMSI 2 to `Android/data/org.openomsi.game/files/OMSI 2` from a computer over USB, or on the phone with Android's own Files app, which shows this folder as **openOMSI** in its side menu (other file managers cannot open `Android/data`). The first start lists every way and what it needs. Mods, archives and screenshots are beside it. Android deletes this folder when the app is uninstalled.
+- Its folder is `Android/data/org.openomsi.game/files/` in the internal storage, instead of `openOMSI/`. Copy OMSI 2 to `Android/data/org.openomsi.game/files/OMSI 2` from a computer over USB, or on the phone with Android's own Files app, which shows this folder as **openOMSI** in its side menu (other file managers cannot open `Android/data`). The first start lists every way and what it needs. Mods, archives and screenshots are beside it. On the **Mods** page, the folder button beside the Mods folder opens the Files app there, to copy a mod into `Mods`. Android deletes this folder when the app is uninstalled.
   An install from before this move kept its folder in `Android/media/org.openomsi.game/`. The game still reads it while `Android/data/org.openomsi.game/files/OMSI 2` has no map, and writes these steps into its `README.txt`: from a computer over USB, copy everything in `Android/media/org.openomsi.game/` into `Android/data/org.openomsi.game/files/`, start the game once to check the maps are there, then delete the old folder. In `Android/media` Android may refuse the game textures that another app copied there.
 - Google Play installs its updates. The launcher compares its version with `https://openomsi.org/assets/google-play-version.txt` at its start; when that one is newer, it says so and opens the Play page. The APK on GitHub does not do this.
 
