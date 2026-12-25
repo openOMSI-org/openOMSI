@@ -4,6 +4,7 @@ use super::*;
 #[path = "texture_budget.rs"]
 mod texture_budget;
 pub(super) use texture_budget::BudgetMemo;
+pub use texture_budget::card_strain;
 use texture_budget::*;
 
 #[cfg(test)]

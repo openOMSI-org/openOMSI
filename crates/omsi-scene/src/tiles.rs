@@ -174,6 +174,16 @@ fn paces(limit: Option<f32>) -> (f32, f32) {
     (20.0f32.min(limit * 0.7), 27.0f32.min(limit * 0.9))
 }
 
+/// Whether the card is too full for the tiles there are, and whether it has room for more, by its
+/// `strain` (see [`crate::card_strain`]). The textures fill a card up to the reserve on purpose,
+/// and give way over it: a ring goes only when that was not enough.
+fn card_paces(strain: Option<f32>) -> (bool, bool) {
+    (
+        strain.is_some_and(|s| s > 0.5),
+        strain.is_none_or(|s| s < 0.3),
+    )
+}
+
 /// The shortest and the longest wait (s) before a level given up comes back.
 const WAIT: (f32, f32) = (30.0, 480.0);
 
@@ -537,10 +547,10 @@ impl Streamer {
     }
 
     /// This frame's pressure, from the frame rate the streamer itself sees, the frame `limit`
-    /// the player set and the share of the card in use (`None`: unknown). Sustained pressure
+    /// the player set and the `strain` on the card (see [`crate::card_strain`]). Sustained pressure
     /// drops the neighbour count a level (freeing whole tiles), sustained relief raises it back
     /// towards what the view distance allows; see `adapt_neighbours`.
-    pub fn note_pressure(&mut self, vram_share: Option<f32>, limit: Option<f32>) {
+    pub fn note_pressure(&mut self, strain: Option<f32>, limit: Option<f32>) {
         let now = std::time::Instant::now();
         if let Some(last) = self.last_frame {
             let dt = now.duration_since(last).as_secs_f32().clamp(0.001, 0.25);
@@ -560,8 +570,9 @@ impl Streamer {
         }
         let fps = 1.0 / self.frame_ema;
         let (low, back) = paces(limit);
-        let pressure = fps < low || vram_share.is_some_and(|v| v > 0.92);
-        let relief = fps > back && vram_share.is_none_or(|v| v < 0.75);
+        let (full, room) = card_paces(strain);
+        let pressure = fps < low || full;
+        let relief = fps > back && room;
         if pressure {
             self.pressure_since.get_or_insert(now);
             self.relief_since = None;
@@ -586,12 +597,12 @@ impl Streamer {
         );
         if level != self.neighbours {
             log::info!(
-                "tile streaming: {} neighbouring tiles now ({} tiles a centre; {:.0} fps, card {})",
+                "tile streaming: {} neighbouring tiles now ({} tiles a centre; {:.0} fps, the card's reserve {})",
                 level,
                 (2 * level as usize + 1).pow(2),
                 fps,
-                vram_share
-                    .map(|v| format!("{:.0}% full", v * 100.0))
+                strain
+                    .map(|s| format!("{:.0}% taken", s * 100.0))
                     .unwrap_or_else(|| "unknown".into())
             );
             if level < self.neighbours {
@@ -1130,6 +1141,32 @@ mod tests {
             let runs_at = limit.unwrap_or(30.0).min(30.0);
             assert!(low < back && back < runs_at, "{limit:?}: {low} {back}");
         }
+    }
+
+    #[test]
+    fn a_card_the_textures_filled_keeps_its_rings_and_gets_them_back() {
+        let card = |budget: u64, total: u64| omsi_render::GpuMemory {
+            textures: total,
+            budget: Some(budget),
+            ..Default::default()
+        };
+        for gb in [1u64, 2, 4, 6, 8, 12, 16, 24] {
+            let budget = gb << 30;
+            let cap = card(budget, 0).cap(0);
+            let paces = |total| card_paces(crate::card_strain(0, card(budget, total)));
+            // where the textures' budget leaves it: nine tenths, or just under the next step
+            // of shrinking
+            let reserve = (cap / 8).clamp(128 << 20, 512 << 20);
+            let filled = cap - reserve + (32 << 20) - 1;
+            assert_eq!(paces(filled), (false, true), "{gb} GB");
+            assert_eq!(paces(cap / 10 * 9).0, false, "{gb} GB");
+            // the textures had nothing left to give
+            assert_eq!(paces(cap), (true, false), "{gb} GB");
+        }
+        assert_eq!(
+            card_paces(crate::card_strain(0, Default::default())),
+            (false, true)
+        );
     }
 
     /// How many tiles going through `way` loads after those of its first place, and the most

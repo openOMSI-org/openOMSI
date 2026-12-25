@@ -139,10 +139,22 @@ pub(super) fn card_soft_over(video_limit: u64, card: omsi_render::GpuMemory, ste
     if cap == 0 || step == 0 {
         return 0;
     }
-    // Cap the reserve on large GPUs while still protecting low-VRAM devices.
-    let reserve = (cap / 8).clamp(128 << 20, 512 << 20).min(cap / 4);
-    let soft_cap = cap.saturating_sub(reserve);
+    let soft_cap = cap.saturating_sub(card_reserve(cap));
     card.total().saturating_sub(soft_cap) / step * step
+}
+
+/// Capped on large GPUs while still protecting low-VRAM devices.
+fn card_reserve(cap: u64) -> u64 {
+    (cap / 8).clamp(128 << 20, 512 << 20).min(cap / 4)
+}
+
+/// How much of that reserve is taken: 0 as long as the textures keep out of it, 1 with the card
+/// at its cap. `None`: no cap known.
+pub fn card_strain(video_limit: u64, card: omsi_render::GpuMemory) -> Option<f32> {
+    let cap = card.cap(video_limit);
+    let reserve = card_reserve(cap);
+    let taken = card.total().saturating_sub(cap - reserve);
+    (cap > 0).then(|| taken as f32 / reserve.max(1) as f32)
 }
 
 /// Keep the original 2 ms work slice until the card is near its hard cap;

@@ -1219,14 +1219,16 @@ pub(crate) fn streaming(cx: StreamingCx) {
         return;
     }
     {
-        let card = r.gpu_memory(scene);
-        let cap = card.cap(video_memory_limit(&cx.common.settings));
+        let strain = omsi_scene::card_strain(
+            video_memory_limit(&cx.common.settings),
+            r.gpu_memory(scene),
+        );
         if cx.gfx.gfx.window_hidden {
             streamer.pause_pressure();
         } else {
             let limit = cx.common.settings.max_fps;
             streamer.note_pressure(
-                (cap > 0).then(|| card.total() as f32 / cap as f32),
+                strain,
                 (1..1000).contains(&limit).then_some(limit as f32),
             );
         }
