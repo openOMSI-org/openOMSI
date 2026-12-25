@@ -330,6 +330,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Updates**: a download that failed can be tried again at once.
 - **City map**: a map driven in another chrono year no longer shows the drawing of the year before.
 - **Passengers** keep count of the way they still have to ride when the player changes buses.
+- **Protected (payware) buses**: `--export-glb` no longer writes them out as a plain glTF file.
 - **Launcher on a hard disk**: looking for the buses skips the picture and sound folders, and a
   start no longer asks thousands of repaint files one by one whether they changed (#3942).
 - **AI buses** pull out of bays more smoothly near junctions and merging lanes. Cars behind them
