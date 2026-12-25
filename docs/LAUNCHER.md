@@ -73,7 +73,7 @@ the page is laid out:
 - **Cars around**: AI traffic, 0 (*None*) to 300 (120 on phones).
 - **Passengers**: people wait at the stops and ride along.
 - **Timetable buses**: other buses of the timetable drive their lines.
-- **Bus ready to go**: engine running, doors and lights set.
+- **Bus ready to go**: engine running, doors and lights set. On at first for a new player.
 - **Start on foot**: walk to the bus, or place one later from the menu.
 - **Weather**: see [Weather and seasons](WEATHER.md).
 - **Start with a comfortable cabin temperature**: the cabin is set to 22 °C (72 °F) at the start
