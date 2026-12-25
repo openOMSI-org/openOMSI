@@ -38,7 +38,7 @@ on:
 
 concurrency:
   group: release-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 # The builds (and the actions they use) only read the repository; `release` alone writes,
 # with its own permission below.

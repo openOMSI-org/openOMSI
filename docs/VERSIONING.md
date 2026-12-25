@@ -64,7 +64,7 @@ git commit -am "Version 1.2" && git push -u origin version-1.2
 
 A push to `main` runs the tests and builds Windows x64. Every six hours `main` is built and tested
 for every platform, if it changed since. Neither publishes anything. A newer push replaces a
-build that still runs.
+build that still runs, so on a busy day the six-hourly run may be the first complete one.
 
 1. Open **Actions → Release → Run workflow** on GitHub and run it from `main`
    (or `gh workflow run release.yml --ref main`).
