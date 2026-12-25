@@ -47,6 +47,8 @@ pub struct ObjectType {
     pub lod0_min: f32,
     /// Number of `[CTC]` paint schemes the object offers.
     pub paint_scheme_count: usize,
+    /// Its larger flat surfaces, found the first time a tile with it is prepared.
+    pub flats: std::sync::OnceLock<omsi_render::ObjectFlats>,
     /// Runtime scenery texture groups (`[CTC]` and `[texchanges]`), each selected by its own
     /// script variable and supplying one or more material texture replacements per choice.
     pub dynamic_textures: Vec<DynamicTextureGroup>,
@@ -943,6 +945,8 @@ pub struct PlacedObject {
     /// A tile's own `[object]` record standing on the ground: the object editor may move it.
     pub(super) editable: bool,
     pub(super) script: Option<omsi_sim::scenery::SceneryInstance>,
+    /// How it is drawn over the objects it lies on (`omsi_render::object_layers`).
+    pub(super) layer: omsi_render::ObjectLayer,
 }
 
 /// A scenery object the object editor can take hold of (see [`World::edit_objects`]).
@@ -986,8 +990,6 @@ pub struct Prepared {
     pub(super) terrain: Option<MeshData>,
     /// Which of its faces can cast a sun shadow (`None`: any, see [`World::cut_terrain`]).
     pub(super) steep: Option<omsi_geometry::SteepFaces>,
-    /// The terrain's exposed sides, drawn separately so the hole mask cannot cut them.
-    pub(super) hole_walls: MeshData,
     /// Ground painting: for every `[groundtex]` layer above the first that is painted on
     /// this tile, its index and the alpha mask the editor's brush left behind (as read;
     /// [`World::cut_terrain`] turns them into `paint`).
@@ -995,8 +997,6 @@ pub struct Prepared {
     /// The painted layers ready for the GPU: index, mask (with the roads' cut taken out)
     /// and the painted fraction of the tile.
     pub(super) paint: Vec<(usize, TextureData, f32)>,
-    /// The same brush masks without the hole cut, for the exposed terrain sides.
-    pub(super) wall_paint: Vec<(usize, TextureData)>,
     /// `tile.map.water`: the height of the tile's water surface at its four corners.
     pub(super) water: Option<[f32; 4]>,
     /// Spline meshes are local to the tile origin.
@@ -1035,7 +1035,6 @@ pub struct PendingUpload {
 #[derive(Clone, Copy)]
 pub(super) struct PlacedGround {
     pub(super) mesh: MeshId,
-    pub(super) walls: Option<MeshId>,
     pub(super) light_map: Option<TextureId>,
 }
 

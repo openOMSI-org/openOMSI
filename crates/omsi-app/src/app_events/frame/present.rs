@@ -153,7 +153,7 @@ impl App {
             }
             // the photo mode's pictures (the window shows the developed photo)
             if self.photo.is_some() {
-                self.photo_render(lighting);
+                self.photo_render_own_size(lighting);
             }
             // Driving motion blur follows the player bus's own speed, not the weather's.
             // Set after the photo and screenshot renders, so those stay unchanged.
@@ -1053,8 +1053,9 @@ impl App {
         };
         let mut finish = false;
         self.perf.frames += 1;
-        // (a second of play drawn: this session started well, see omsi-guard)
-        if self.perf.frames == 60 {
+        // (this session started well, see omsi-guard; not `frames`, which starts again every
+        // second and never gets there below 60 fps)
+        if self.perf.total_frames == 60 {
             omsi_guard::healthy(omsi_guard::journal::Kind::Game);
         }
         let profiling = omsi_cfg::flags::OMSI_PROFILE.is_set();

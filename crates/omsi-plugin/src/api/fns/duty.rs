@@ -252,7 +252,7 @@ pub static FNS: &[ApiFn] = &[
         "boolean",
         "Makes stop `stop` (from 1) of the trip the next one, forwards or back.",
         NEW,
-        WorldWrite,
+        Duty,
         false,
         |c, a| {
             let n = a.int(0)?;
@@ -271,7 +271,7 @@ pub static FNS: &[ApiFn] = &[
         "true, or false and the reason",
         "Takes a duty, as the game menu's \"Line and tour\" does: a line and tour of `timetable.lines`, its trip (from 1 in the order they leave; default the first) and the stop to start at (from 1 among those the trip calls at; default the first). The bus stays where it is.",
         NEW,
-        WorldWrite,
+        Duty,
         true,
         |c, a| {
             let (line, tour) = (a.str(0)?, a.str(1)?);

@@ -134,7 +134,7 @@ function TextRow({ row, compact }) {
  * step would write settings.cfg dozens of times a drag). */
 function SliderRow({ row, compact }) {
   const key = typeof row.key === 'function' ? row.key(S.settings) : row.key;
-  const stored = num(S.settings[key]);
+  const stored = num(row.get ? row.get(S.settings) : S.settings[key]);
   const [shown, setShown] = useState(null);
   const pending = useRef(null);
   const timer = useRef(0);
@@ -151,7 +151,7 @@ function SliderRow({ row, compact }) {
   }, [key]);
   const onChange = (v) => {
     setShown(v);
-    pending.current = { [key]: row.store ? row.store(v) : v, ...(row.also || {}) };
+    pending.current = row.put ? row.put(v, S.settings) : { [key]: row.store ? row.store(v) : v, ...(row.also || {}) };
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       flush();

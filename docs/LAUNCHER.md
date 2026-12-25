@@ -255,7 +255,8 @@ content = D:\openOMSI-test\content
 
 `cache = <folder>` moves only the caches (textures, map pictures, the shader cache: the many
 files that may take gigabytes) out of the settings folder, e.g. off the system drive (the
-**Cache folder** of the Setup page).
+**Cache folder** of the Setup page). They go into a folder `openOMSI-cache` inside it: cleaning
+them up deletes the oldest files, and the folder may hold others.
 
 `OMSI_USER_DIR`, `OMSI_CONTENT` and `OMSI_CACHE_DIR` win over the file. A game the launcher starts is given the
 launcher's folders, also when the **Game program** is somewhere else.
@@ -322,7 +323,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Frame generation (`frame_generation`) | DLSS / FSR 3 / MetalFX: generated frames between the drawn ones | Off |
 | FSR quality (`fsr_quality`) | FSR 1: Ultra Quality (77 %) to Performance (50 %), Automatic, or the render scale | Quality (67 %) |
 | FSR sharpness (`fsr_sharpness`) | FSR 1's sharpening | 80 % |
-| Render scale (`render_scale`) | draw smaller and upscale: Auto, 100 % to 50 % | Auto |
+| Render scale (`render_scale`) | draw smaller and upscale: Auto, 100 % to 50 %; on a computer also 150 % and 200 %, drawn larger and scaled down for smoother edges on a strong card | Auto |
 | Anisotropic (`anisotropy`) | texture filtering, Off to 16x | 8x |
 | Shadow map (`shadow_size`) | 256 to 4096 | 2048 |
 | Ambient occlusion (`ssao`) | not in Vanilla | on |
@@ -402,7 +403,8 @@ graphics settings, not the full screen choice or the graphics API.
 
 **Settings → Driving**, column *Keyboard & mouse*. On phones *Touch controls* come first: **Door
 buttons** (Standard / Direct OMSI triggers, default Standard), **Pedal length** (80–160 %,
-default 100 %) and **Pedal rest zone** (0–40 %, default 15 %).
+default 100 %), **Pedal rest zone** (0–40 %, default 15 %) and **Hide the touch controls while a
+gamepad is used** (`touch_hide_with_pad`, default on).
 
 | Setting | What it does | Default |
 | --- | --- | --- |
@@ -440,7 +442,7 @@ Column *Game controllers*. **Set up a wheel or pedals** opens Controls → Game 
 | The arrows’ view stays (`arrow_look_stays`) | when camera switching is off: keep the view instead of returning to the road | on |
 | Keep driving in the background (`ctrl_background`) | controllers work while the window is not in front | off |
 | Gamepad type (`pad_type`) | Automatic, Xbox, PlayStation 4, PlayStation 5 | Automatic |
-| Default gamepad buttons (`pad_buttons`) | indicators, doors, views, gears, menu, pause | on |
+| Default gamepad buttons (`pad_buttons`) | indicators, doors, views, gears, horn, menu, pause | on |
 | Stick steering speed (`pad_steer_speed`) | 0.8–5 s | 2.0 s |
 | Stick steering smoothing (`pad_steer_smooth`) | Off to 300 ms | 120 ms |
 | Stick dead zone (`pad_deadzone`) | 0–40 % | 8 % |
@@ -529,9 +531,12 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 | Setting | What it does | Default |
 | --- | --- | --- |
 | Volume (`volume`) | master volume | 60 % |
+| Passengers (`vol_passengers`) | what the passengers say | 100 % |
 | Traffic (`vol_ai`) | AI vehicles | 100 % |
 | Surroundings (`vol_scenery`) | scenery sounds | 100 % |
 | Doppler effect (`doppler`) | | on |
+| 3D sound for headphones (`audio_headphones`) | each `[3d]` sound comes from where it is, all round the head; no effect with 5.1 or 7.1 output | off |
+| Buildings and echoes (`audio_acoustics`) | buildings hide the sounds behind them, far sounds are duller, tunnels, streets and the inside of your bus echo | off |
 | Ambience (`ambient`) | places, weather, nature, town | on |
 | Ambience volume (`vol_ambient`) | | 80 % |
 | Passenger voices (`pax_voices`) | Greetings and tickets, Only the ticket asked for, Silent | Greetings and tickets |
@@ -545,6 +550,10 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 | Show who is talking (`voice_talker_list`) | | on |
 | Everybody else's voice chat off (`voice_all_off`) | | off |
 
+If the sound crackles with *3D sound for headphones* or *Buildings and echoes* on, look at the sample rate
+of the sound device: at 96 kHz both cost about twice as much as at 48 kHz, at 192 kHz about four times.
+Set the device to 48 kHz in the system's sound settings, or turn the two off.
+
 The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md)). Voice chat:
 [Voice chat](VOICE.md).
 
@@ -557,8 +566,9 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 | Boarding (`boarding`) | Pay and take the ticket, The driver sells the ticket, Just walk in | Pay and take the ticket |
 | Standing passengers (`standing_chance`) | Never, 5 % to Always | 5 % |
 | Passenger animations (`passenger_animation`) | Original OMSI, or Natural (procedural, with IK) | Original OMSI |
-| Character models (`character_models`) | Original, or High quality (Rocketbox avatars) | Original |
+| Character models (`character_models`) | Original, High quality (Rocketbox avatars), or Mixed (half of the people each) | Original |
 | Passengers pay the exact fare (`exact_fare`) | off: they overpay and need change, as in OMSI | off |
+| Passengers get up near their stop (`pax_stand_near_stop`) | on long legs they ring and get up in the last 500 m | off |
 | Passengers react to bad driving (`pax_bad_driving`) | complaints, getting off early | on |
 | Passengers board by the destination sign only (`pax_need_sign`) | the duty alone fills no bus, as in OMSI 2 | off |
 | Riders in the aisle make way (`pax_make_way`) | standing riders step aside for those getting off | off |
@@ -598,6 +608,7 @@ the people stay the content's own.
 | Parked buses on a server (`parked_buses_drawn`) | Automatic, None, at most 5, 10 or 25 | Automatic |
 | Timetable buses ahead of time wait only at timed stops (`ai_wait_timed_stops_only`) | off: an early bus waits at every stop, as in OMSI | off |
 | AI cars overtake a slow bus (`ai_overtake_buses`) | on: on a road with one lane each way a car goes past a slow bus on the move when the other side is free for long enough; off: it goes past only a bus that stands | off |
+| AI bus drivers greet you (`ai_greet`) | on: drivers of timetable buses coming the other way raise a hand to you as you meet, though not every driver does; off: they wave back only when you wave | off |
 | AI drives through cars parked in its lane (`ai_drive_through_parked`) | on: as in OMSI 2, for maps with cars left in the lane where there is no way round; off: the AI stops behind such a car and goes round it | off |
 
 The time-of-day settings multiply the map's own traffic schedule, so leaving them at 100 %

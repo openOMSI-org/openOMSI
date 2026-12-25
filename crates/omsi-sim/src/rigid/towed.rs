@@ -64,7 +64,7 @@ pub(super) trait Struck {
 
 /// Strike `body` at the world point `at` along `n` (level), up to the speed there that `leaves`
 /// gives for its inverse mass.
-fn throw(body: &mut impl Struck, at: DVec3, n: Vec3, leaves: impl Fn(f32) -> f32) {
+pub(super) fn throw(body: &mut impl Struck, at: DVec3, n: Vec3, leaves: impl Fn(f32) -> f32) {
     let r = (at - body.centre()).as_vec3().with_z(0.0);
     let k = body.inv_mass_at(r, n);
     let p = n * ((leaves(k) - body.velocity_at(r).dot(n)).max(0.0) / k);

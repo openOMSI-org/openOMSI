@@ -490,6 +490,28 @@ fn archive_roots(content: &Path) -> Vec<PathBuf> {
     v
 }
 
+/// A JSON file of the player's, its default when there is none. A damaged one is copied to
+/// `<name>.damaged` before it counts as none: the next save writes over it.
+pub fn read_json<T: Default + serde::de::DeserializeOwned>(p: &Path) -> Result<T> {
+    let bytes = match std::fs::read(p) {
+        Ok(b) => b,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(T::default()),
+        Err(e) => return Err(e).with_context(|| format!("reading {}", p.display())),
+    };
+    serde_json::from_slice(&bytes).or_else(|e| {
+        let mut name = p.file_name().unwrap_or_default().to_os_string();
+        name.push(".damaged");
+        let copy = p.with_file_name(name);
+        std::fs::write(&copy, &bytes).with_context(|| format!("writing {}", copy.display()))?;
+        log_to_file(&format!(
+            "{} is damaged ({e}), kept as {}",
+            p.display(),
+            copy.display()
+        ));
+        Ok(T::default())
+    })
+}
+
 fn load_config_raw() -> Config {
     std::fs::read_to_string(config_path())
         .ok()
@@ -1657,13 +1679,13 @@ pub fn list_vehicles_progress(
         .collect();
     let read = |(folder, dirs): &(String, Vec<PathBuf>), key: &String| -> Vec<VehicleInfo> {
         // the stamp covers every copy of the folder and their direct entries (Model/,
-        // Texture/ ...); the paint folders the entry read are its dependencies
+        // Script/ ...); the paint folders the entry read are its dependencies
         let mut stamped: Vec<PathBuf> = dirs.clone();
         for d in dirs {
             if let Some(list) = omsi_cfg::vfs::list_dir(d) {
                 let mut subs: Vec<PathBuf> = list
                     .into_iter()
-                    .filter(|(_, is_dir)| *is_dir)
+                    .filter(|(n, is_dir)| *is_dir && !index::only_media(n))
                     .map(|(n, _)| d.join(n))
                     .collect();
                 subs.sort();
@@ -1758,7 +1780,7 @@ fn read_vehicle_folder(
                 format!("{rel}/{name}")
             };
             if is_dir {
-                if depth > 0 && !name.starts_with('.') {
+                if depth > 0 && !name.starts_with('.') && !index::only_media(&n) {
                     walk(&d.join(&n), &r, depth - 1, out);
                 }
             } else {

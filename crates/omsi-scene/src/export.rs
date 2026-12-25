@@ -17,6 +17,24 @@ struct Prim {
     name: String,
 }
 
+/// The file is plain glTF: nothing protected or sealed may leave the game in it.
+fn refuse_protected(vt: &VehicleType, vehicle: &VehicleInstance) -> Result<()> {
+    let coupled = vehicle.trailers.iter().map(|t| &*t.ty);
+    for ty in std::iter::once(vt).chain(coupled) {
+        for m in ty.meshes.iter().chain(&ty.lod_meshes) {
+            let bytes = omsi_cfg::vfs::read(&m.file)
+                .with_context(|| format!("reading {}", m.file.display()))?;
+            if omsi_cfg::vfs::is_sealed(&m.file) || omsi_o3d::is_protected(&bytes) {
+                anyhow::bail!(
+                    "{} is a protected (payware) model: this vehicle is not exported",
+                    m.file.display()
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Write `out` from the vehicle as it stands now. `scheme` is the paint scheme index, and
 /// `protected` what [`omsi_cfg::vfs::protected_reads`] said before the vehicle was loaded:
 /// nothing that took a file of an encrypted publisher pack is written.
@@ -28,6 +46,7 @@ pub fn export_glb(
     protected: u64,
     out: &Path,
 ) -> Result<()> {
+    refuse_protected(vt, vehicle)?;
     let textures = omsi_texture::TextureCache::new();
     let dirs = vt.texture_dirs(root);
     let (subst, _scheme_dir): (

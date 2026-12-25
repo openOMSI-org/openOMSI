@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::pipelines::dry::{Look, Weather};
+use crate::vehicle_dirt::DirtReach;
 
 mod depth_plan;
 mod order;
@@ -179,7 +180,7 @@ fn opaque_items(
     scene: &Scene,
     visible: &[(usize, f32, bool)],
     exclude_texture: Option<TextureId>,
-    dirt_on: bool,
+    dirt: &DirtReach,
     look: Look,
     unlit: bool,
     items: &mut Vec<DrawItem>,
@@ -191,6 +192,7 @@ fn opaque_items(
             blended.push(i);
             continue;
         }
+        let soiled = dirt.on(inst);
         let mut has_blend = false;
         let cull = culls_back_faces(scene, inst);
         let unlit = unlit_code(scene, inst, unlit);
@@ -214,7 +216,7 @@ fn opaque_items(
                 pipe: pipe_code(
                     kind,
                     plain,
-                    dirt_draw(plain, inst.vehicle_part(), dirt_on),
+                    dirt_draw(plain, soiled),
                     cull,
                     instance_depth_bias(inst, mat),
                 ) | unlit,
@@ -237,7 +239,7 @@ fn opaque_items_parts(
     scene: &Scene,
     visible: &[(usize, f32, bool)],
     exclude_texture: Option<TextureId>,
-    dirt_on: bool,
+    dirt: &DirtReach,
     look: Look,
     unlit: bool,
     items: &mut Vec<DrawItem>,
@@ -252,7 +254,7 @@ fn opaque_items_parts(
             scene,
             visible,
             exclude_texture,
-            dirt_on,
+            dirt,
             look,
             unlit,
             items,
@@ -266,7 +268,7 @@ fn opaque_items_parts(
             scene,
             &visible[(k * chunk).min(visible.len())..((k + 1) * chunk).min(visible.len())],
             exclude_texture,
-            dirt_on,
+            dirt,
             look,
             unlit,
             &mut i,
@@ -286,7 +288,7 @@ fn blended_items(
     keyed: Vec<(u8, f32, usize)>,
     exclude_texture: Option<TextureId>,
     frost_on: bool,
-    dirt_on: bool,
+    dirt: &DirtReach,
     look: Look,
     unlit: bool,
     dry_panes: &dyn Fn(&Instance, &Material) -> bool,
@@ -296,7 +298,7 @@ fn blended_items(
     for (rank, _, i) in keyed {
         let inst = &scene.instances[i];
         let cull = culls_back_faces(scene, inst);
-        let vehicle = inst.vehicle_part();
+        let soiled = dirt.on(inst);
         let unlit = unlit_code(scene, inst, unlit);
         let surface_no_write = world_surface_phase(inst.render_phase) && !inst.presurface;
         let target = if rank == 2 {
@@ -366,7 +368,7 @@ fn blended_items(
             let pipe = pipe_code(
                 kind,
                 plain,
-                dirt_draw(plain, vehicle, dirt_on),
+                dirt_draw(plain, soiled),
                 cull,
                 instance_depth_bias(inst, mat),
             ) | unlit;
@@ -402,8 +404,7 @@ impl Renderer {
         // Match the camera uniform's Vanilla flag, including fallback rendering.
         let look = Look::of(f.lighting, f.enhanced);
         // (the rain's drops on the bodies ride in the same pipelines as the dirt)
-        let dirt_on =
-            self.vehicle_dirt.list.borrow().iter().any(|v| v.any()) || f.lighting.wetness > 0.0;
+        let dirt = &DirtReach::new(&self.vehicle_dirt.list.borrow(), f.lighting.wetness > 0.0);
         let main_set = self.main_pass(f);
         // (only these sets have the panes' own shading, `simple_pane`)
         let own_panes = f.enhanced || matches!(main_set.weather, Weather::Dry | Weather::Rain);
@@ -519,7 +520,7 @@ impl Renderer {
                     scene,
                     visible,
                     exclude_texture,
-                    dirt_on,
+                    dirt,
                     look,
                     unlit_set,
                     &mut items,
@@ -559,7 +560,7 @@ impl Renderer {
                     keyed,
                     exclude_texture,
                     f.with_overlays && f.lighting.glass_frost > 0.001,
-                    dirt_on,
+                    dirt,
                     look,
                     unlit_set,
                     &dry_panes,
@@ -1200,7 +1201,7 @@ fn same_resources(scene: &Scene, batches: &[Batch], kept: &[BatchResources]) -> 
 
 #[cfg(test)]
 mod tests {
-    use super::{prepass_items, sort_blended_draws};
+    use super::{DirtReach, prepass_items, sort_blended_draws};
     use crate::{AlphaMode, MeshData, RenderOptions, Renderer};
     use glam::{DVec3, Mat4, Vec3};
 
@@ -1262,7 +1263,7 @@ mod tests {
             &scene,
             &[(inst, 10.0, false)],
             None,
-            false,
+            &DirtReach::new(&[], false),
             crate::pipelines::dry::Look::Plain,
             false,
             &mut items,
@@ -1468,7 +1469,7 @@ mod tests {
             &scene,
             &visible,
             None,
-            false,
+            &DirtReach::new(&[], false),
             crate::pipelines::dry::Look::Plain,
             false,
             &mut a,
@@ -1479,7 +1480,7 @@ mod tests {
             &scene,
             &visible,
             None,
-            false,
+            &DirtReach::new(&[], false),
             crate::pipelines::dry::Look::Plain,
             false,
             &mut b,

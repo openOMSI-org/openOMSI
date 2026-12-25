@@ -252,6 +252,7 @@ struct SettingsPage: View {
                 SettingSlider(label: "Pedal rest zone (a finger at the foot presses nothing)", key: "touch_pedal_deadzone", range: 0 ... 0.4, step: 0.01, fallback: 0.15, round: 0.01) { pct($0) }
                 SettingToggle(label: "Older screen wheel", key: "touch_classic_wheel")
                 SettingToggle(label: "Older screen pedals", key: "touch_classic_pedals")
+                SettingToggle(label: "Hide the touch controls while a gamepad is used", key: "touch_hide_with_pad", fallback: true)
                 SectionTitle("Keyboard & mouse").padding(.top, 8)
             }
             SettingSelect(label: "Driving keys", key: "drive_keys", options: [("omsi", "Custom controls (Controls page)"), ("simple", "W A S D + arrows"), ("wasd", "W A S D only"), ("arrows", "Arrow keys only")], fallback: "simple")
@@ -373,7 +374,8 @@ struct SettingsPage: View {
                 SectionTitle("Head tracking").padding(.top, 8)
                 SettingToggle(label: "Head tracking (native TrackIR / OpenTrack)", key: "head_tracking")
                 if store.flag("head_tracking") {
-                    SettingSelect(label: "Head tracking with", key: "head_tracking_source", options: [("auto", "Automatic"), ("opentrack", "opentrack (UDP 4242)")], fallback: "auto")
+                    SettingSelect(label: "Head tracking with", key: "head_tracking_source", options: [("auto", "Automatic"), ("opentrack", "opentrack (UDP)")], fallback: "auto")
+                    SettingSelect(label: "UDP port", key: "head_tracking_port", options: ["4242", "4243", "4244", "4245", "5000", "5005", "5550", "5555"].map { ($0, $0) }, help: "The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242", fallback: "4242")
                 }
                 SectionTitle("Rotation").padding(.top, 8)
                 trackSlider("yaw", "Yaw sensitivity (left / right)")
@@ -426,9 +428,13 @@ struct SettingsPage: View {
             volume("Announcements", "vol_announce", 1)
             volume("Own bus", "vol_own_bus", 1)
             volume("Radio", "vol_radio", 1)
+            volume("Wet road noise", "vol_wet_road", 1)
+            volume("Passengers", "vol_passengers", 1)
             volume("Traffic", "vol_ai", 1)
             volume("Surroundings", "vol_scenery", 1)
             volume("Traction", "vol_traction", 1)
+            SettingToggle(label: "3D sound for headphones", key: "audio_headphones", help: "On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output")
+            SettingToggle(label: "Buildings and echoes", key: "audio_acoustics", help: "Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo")
             if !phone {
                 SettingToggle(label: "5.1 sound (five speakers)", key: "audio_surround", help: "On a 5.1 system each sound comes from the speakers where it is: a door from the side it opens on, the engine from behind the cab. Two speakers only: off")
             }
@@ -486,8 +492,9 @@ struct SettingsPage: View {
             SettingSelect(label: "Stops fill up in free drive", key: "pax_free_drive", options: [("auto", "Auto"), ("on", "Always"), ("off", "Only for due trips")], fallback: "auto")
             SettingSelect(label: "Standing passengers", key: "standing_chance", options: [("0", "Never"), ("5", "5%"), ("10", "10%"), ("25", "25%"), ("50", "50%"), ("100", "Always")], fallback: "5")
             SettingSelect(label: "Passenger animations", key: "passenger_animation", options: [("original", "Original OMSI"), ("enhanced", "Natural (procedural)")])
-            SettingSelect(label: "Character models", key: "character_models", options: [("original", "Original"), ("improved", "High quality (improved)")], help: "High quality draws the people with the Microsoft Rocketbox avatars and their living faces, on this computer only: servers and other players keep their own. They are downloaded once (about 310 MB).")
+            SettingSelect(label: "Character models", key: "character_models", options: [("original", "Original"), ("improved", "High quality (improved)"), ("mixed", "Mixed (original and high quality)")], help: "High quality draws the people with the Microsoft Rocketbox avatars and their living faces, on this computer only: servers and other players keep their own. They are downloaded once (about 310 MB).")
             SettingToggle(label: "Passengers pay the exact fare", key: "exact_fare", fallback: false)
+            SettingToggle(label: "Passengers get up near their stop", key: "pax_stand_near_stop", help: "On a long leg nobody rings and stands up more than 500 m before their stop. Off, they can do so anywhere along the way")
             SettingToggle(label: "Passengers react to bad driving", key: "pax_bad_driving", fallback: true)
             SettingToggle(label: "Passenger connections between lines", key: "passenger_connections", help: "Optional onward trips in single player only; disabled in multiplayer")
             if store.flag("passenger_connections") {
@@ -531,6 +538,7 @@ struct SettingsPage: View {
             SettingToggle(label: "Timetable buses ahead of time wait only at timed stops", key: "ai_wait_timed_stops_only")
             SettingToggle(label: "Timetable buses ahead of time never wait on their way", key: "ai_never_wait_early")
             SettingToggle(label: "Bus drivers differ in how long they queue for a stop", key: "ai_queue_styles", help: "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less")
+            SettingToggle(label: "AI bus drivers greet you", key: "ai_greet", help: "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does")
             SettingToggle(label: "AI drives through cars parked in its lane", key: "ai_drive_through_parked", help: "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it")
             SettingSlider(label: "Cars double-parked with their hazards on", key: "ai_double_parking", range: 0 ... 100, step: 5, fallback: 0, help: "Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little") { $0 > 0 ? String(format: "%.0f %%", $0) : off }
         }
@@ -590,6 +598,7 @@ struct SettingsPage: View {
             SettingToggle(label: "Notes: the bus's own messages", key: "notes_script", fallback: true)
             SettingToggle(label: "Notes: the end of a trip", key: "notes_trip", fallback: true)
             SettingToggle(label: "Notes: tickets and change", key: "notes_tickets", fallback: true)
+            SettingToggle(label: "Notes: work out the change", key: "notes_change", fallback: true, help: "Show the change due in the notes; off: only the ticket asked for and the money paid")
             SettingToggle(label: "Chat in online games", key: "chat", fallback: true)
             SettingSlider(label: "Chat size", key: "chat_size", range: 0.5 ... 3, step: 0.1, fallback: 1, round: 0.1) { pct($0) }
             SettingToggle(label: "Other players' names above their buses", key: "name_tags", fallback: true)
@@ -624,6 +633,7 @@ struct SettingsPage: View {
             }
             SettingToggle(label: "Count me in the website's \"playing now\" (anonymous)", key: "presence", fallback: true)
             SettingToggle(label: "Send servers an identifier for bans", key: "hardware_id", fallback: true, help: "Made from this computer's ID, different for each server owner, so servers cannot match you with each other. Some servers turn away players without it.")
+            SettingToggle(label: "Others can move their own bus", key: "lan_player_teleport", help: "In a LAN game you host, the other players can put their own bus elsewhere with the map or a start point. Off, only you move vehicles")
             SettingToggle(label: "Collisions with other players", key: "player_collisions", help: "Multiplayer: your bus and those of players who also turned this on can crash into each other, with the usual damage. Nobody can hit you in the first 10 seconds after you appear.")
             SettingToggle(label: "Share my bus with other players", key: "share_my_bus", fallback: true, help: "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent")
             HStack {
@@ -697,7 +707,12 @@ enum Choices {
     static let traffic = [("25", "25%"), ("50", "50%"), ("75", "75%"), ("100", "100%"), ("150", "150%"), ("200", "200%")]
     static let maintenance = [("0", "Infinite (no wear)"), ("1", "Very bad"), ("2", "Bad"), ("3", "Normal"), ("4", "Good")]
     static let msaa = [("1", "Off"), ("2", "2x MSAA"), ("4", "4x MSAA"), ("8", "8x MSAA")]
-    static let renderScale = [("auto", "Auto"), ("1", "100%"), ("0.85", "85%"), ("0.75", "75%"), ("0.67", "67%"), ("0.5", "50%")]
+    #if os(macOS)
+    private static let supersampling = [("2", "200%"), ("1.5", "150%")]
+    #else
+    private static let supersampling: [(String, String)] = []
+    #endif
+    static let renderScale = [("auto", "Auto")] + supersampling + [("1", "100%"), ("0.85", "85%"), ("0.75", "75%"), ("0.67", "67%"), ("0.5", "50%")]
     static let upscaleQuality = [("native", "Native"), ("quality", "Quality"), ("balanced", "Balanced"), ("performance", "Performance"), ("ultra_performance", "Ultra performance")]
 
     /// The temporal upscalers the launcher's core found (`temporal_upscalers`), as the menu names them.

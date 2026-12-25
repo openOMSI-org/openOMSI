@@ -36,6 +36,7 @@
 //! (`emergency_begin_step`), so neither the order the cars plan in nor the frame rate
 //! changes who makes way.
 
+use super::planning::PASS_SPEED;
 use super::*;
 use crate::traffic::{EMERGENCY_LIMIT_FACTOR, EMERGENCY_LIMIT_PLUS};
 
@@ -1093,6 +1094,9 @@ impl TrafficSim {
     /// The length of road the cars standing aside for car `i` from car `j` on fill (m), for
     /// going round them as a whole.
     pub fn aside_queue(&self, j: usize, i: usize) -> f32 {
+        let st = &self.cars[i].state;
+        // the most room `plan_pass` asks for to get back in: less than that is no gap to use
+        let no_gap = st.length + 4.0 + PASS_SPEED * PASS_SPEED / (2.0 * st.decel.max(1.0));
         let mut k = j;
         let mut len = self.cars[j].state.front + self.cars[j].state.rear;
         for _ in 0..8 {
@@ -1102,7 +1106,7 @@ impl TrafficSim {
             let Some(&n) = self.index_of.get(&id) else {
                 break;
             };
-            if gap > 15.0
+            if gap > no_gap
                 || self.cars[n]
                     .make_way
                     .is_none_or(|w| w.from != self.cars[i].id)

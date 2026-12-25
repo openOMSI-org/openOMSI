@@ -13,7 +13,7 @@ impl World {
             (at.y - key.1 as f64 * tile_size()) as f32,
         );
         let data = self.data.peek();
-        let terrain = data.ground.terrains.get(&key).map(|t| t.sample(lx, ly));
+        let terrain = data.ground.terrain_height(at.x, at.y).map(|h| h as f32);
         let s = data.ground.surfaces.get(&key)?;
         Some(s.surface_under(lx, ly, at.z as f32, terrain))
     }

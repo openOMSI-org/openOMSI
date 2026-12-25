@@ -5,6 +5,13 @@
 use super::*;
 use glam::DVec3;
 
+/// When a bus standing `drive` m before its trip's first stop sets off for it to leave it at
+/// `departure`: a minute early there. None: it stands at the stop.
+pub fn drive_up_at(departure: f64, drive: f32) -> Option<f64> {
+    (drive > STOP_REACH as f32)
+        .then(|| departure - (drive / DRIVE_UP_SPEED) as f64 - DRIVE_UP_AHEAD)
+}
+
 impl ScheduleSim {
     /// The tour's bus `ci` (in `traffic`), at the end of its previous trip, takes departure `i`
     /// on, placed by `p` (`ScheduleSim::place_departure`), by `way` (`tour_way`). `seen`: a
@@ -120,8 +127,7 @@ impl ScheduleSim {
                 .sum::<f32>()
                 - s0
                 + ss;
-            let leave_at = departure - (drive / DRIVE_UP_SPEED) as f64 - DRIVE_UP_AHEAD;
-            if drive > STOP_REACH as f32 && day_time < leave_at {
+            if let Some(leave_at) = drive_up_at(departure, drive).filter(|&t| day_time < t) {
                 self.tour_hold.insert(traffic.cars[ci].id, leave_at);
                 return Placed::Early;
             }

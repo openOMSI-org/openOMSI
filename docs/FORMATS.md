@@ -298,7 +298,7 @@ file; at load the flag only makes the spline cut its outline out of the ground.
   Otherwise each point's third value moves it past the end.
 - A `.sli` without `[terrainholeprofile]` gets one per string of joined `[profile]`s: its ends
   3 cm in and 3 mm down, a bottom 10 cm under its lowest point reaching 0.5 m past both ends.
-- An outline that crosses itself cuts nothing.
+- An outline that crosses itself cuts nothing, nor does one that runs back along itself.
 
 > **Note:** openOMSI differs here. Where an aligned spline lies in a trough, it fills the
 > trough with solid ground instead of cutting. It cuts as OMSI does where the saved ground
@@ -310,6 +310,16 @@ lies next to its declaring file or in its `model` folder; a `.sco`'s declaration
 when it uses a separate `model.cfg`. Explicit cutters apply even to deep excavations. Without
 them the terrain stands over the carriageway, which from the driver's seat looks like a
 missing road.
+
+- The outline is the cutter's open rim, 3 cm in and 3 mm down. OMSI keeps it beside the mesh in
+  `<mesh>.o3d.hole` (openOMSI works it out from the mesh).
+- There is no rule of its own for a tunnel: a sheet leaning into the hill cuts the narrow strip
+  it covers from above.
+
+**The ground round a hole.** The ground's triangles are cut along the outline, and the new
+corners take the **outline's** height, not the ground's. So the ground comes down to the foot
+of a tunnel's entrance, or up to a kerb, within one cell of the 5 m grid. There are no walls.
+OMSI's own `.map.terrain_x.rdy` files hold the result.
 
 **Road surfaces.** Spline profiles are extruded as they are: a road's outer points sit at kerb
 height (0.25 m on the Marcel street splines) with no skirt down to the terrain. The terrain is
@@ -624,7 +634,10 @@ openOMSI adds `PAX_Entry8..15`, `PAX_Exit8..15` and `PAX_Entry{n}_Busy`/`PAX_Exi
 
 The engine fires `{trigger:collision}` on the vehicle after a crash. `coll_energy` is that
 crash's energy in kJ and reads the same however often the script asks. `coll_pos_*` is where
-the bodies met (vehicle frame, metres), down at the bumpers. The SD200/SD202/NL202 scripts add
+the bodies met (vehicle frame, metres), down at the bumpers. A hit on a rear section or a trailer is
+given in the front section's frame, the vehicle taken as straight. (The player's rear section with a
+single joint and without `[scriptshare]` is told in its own scripts instead, in its own frame.) The
+SD200/SD202/NL202 scripts add
 the energy to the engine's account only for a hit behind `coll_pos_y` < -4.70 and below
 `coll_pos_z` < 1.10.
 
@@ -661,6 +674,14 @@ offered.
 train. The stock jackknife protection brakes over 47° while reversing. The bellows are
 `[smoothskin]` meshes whose `[setbone]` ids are **the bone mesh's position in the model's
 first LOD**; the modelled pose is the straight one.
+
+openOMSI reads `articulation_<n>_damping` if the front section's scripts declare it in a varlist and set it: the
+joint's damping of the sections' turning against each other (N·m·s/rad), read once a frame.
+It is 0 by default, as OMSI 2 has no input for a joint's damping. A real joint's hydraulic
+damping grows with the rate and lessens with the angle; a script that follows such a curve sets
+the moment it wants over the joint's rate each frame (we have no measured figure to give). It
+acts where the rear section is a body of its own - the player's bus with a single joint - not
+on AI or remote buses, nor on buses with two joints.
 
 ### Passenger cabin
 
@@ -1343,6 +1364,20 @@ How an entry plays:
   The sub-woofer gets nothing of it: the receiver's bass management feeds it. Off (the
   default, and on two speakers whatever the option), `[sound_stereo]` pans the sound
   across the pair as OMSI 2 does.
+* With *3D sound for headphones* on (`audio_headphones=1`, two channels), the loudest `[3d]`
+  sounds (32; 10 on phones) are heard through a head's own filters for their direction and the
+  delay between the ears instead of `[sound_stereo]`'s pan. A sound without `[3d]` has no place
+  and stays as it is. From inside the bus, the two channels of a stereo recording of its own are
+  placed left and right of its `[3d]` point (not on phones), and what is behind the head loses up
+  to 6 dB of treble: the engine is heard at the back. A door's sound (`door`, `tuer` or `tür` in
+  its file, trigger or curve variable) placed on the bus's middle line, as in the stock MANs, comes
+  from the nearest `[entry]` or `[exit]` of the player's bus instead, as loud as before.
+* With *Buildings and echoes* on (`audio_acoustics=1`), a `[3d]` sound behind a building is
+  quieter and duller, one far off loses its treble, and a tunnel, a street of houses or a
+  `[triggerbox_setreverb]` echoes it. An entry heard only from the cab (`[viewpoint]` with 2 and
+  without 1) is left alone. The inside of the bus answers the bus's own `[3d]` sounds with a short
+  echo of its own. The tunnel's and street's echoes come from the ambience's recordings; without them only
+  tunnels and trigger boxes echo.
 
 **Outside sounds heard in the cab.** The player's bus's outside entries (`[viewpoint]` without 2) come in at
 `Snd_OutsideVol` of their volume, as in OMSI. Traffic heard from the cab is at

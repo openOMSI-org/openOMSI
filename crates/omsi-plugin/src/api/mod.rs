@@ -76,6 +76,8 @@ pub enum Perm {
     TrafficWrite,
     /// Changing the world: weather, time, pause, teleport, the duty, game menu actions.
     WorldWrite,
+    /// Picking the player's own trip and next stop; `world_write` includes it.
+    Duty,
     /// The camera and the view.
     Camera,
     /// Playing sounds.
@@ -105,6 +107,7 @@ impl Perm {
             Perm::VehicleWrite => "vehicle_write",
             Perm::TrafficWrite => "traffic_write",
             Perm::WorldWrite => "world_write",
+            Perm::Duty => "duty",
             Perm::Camera => "camera",
             Perm::Audio => "audio",
             Perm::NetworkLocal => "network_local",
@@ -119,12 +122,13 @@ impl Perm {
         Self::ALL.into_iter().find(|p| p.as_str() == s)
     }
 
-    pub const ALL: [Perm; 12] = [
+    pub const ALL: [Perm; 13] = [
         Perm::Ui,
         Perm::Storage,
         Perm::VehicleWrite,
         Perm::TrafficWrite,
         Perm::WorldWrite,
+        Perm::Duty,
         Perm::Camera,
         Perm::Audio,
         Perm::NetworkLocal,

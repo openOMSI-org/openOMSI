@@ -387,7 +387,7 @@ pub fn write_text(path: &Path, text: &str) -> std::io::Result<()> {
     for page in pages {
         let (bytes, _, unmappable) = page.encoding().encode(text);
         if !unmappable && omsi_cfg::decode_text(&bytes) == text {
-            return std::fs::write(path, bytes);
+            return omsi_cfg::write_whole(path, &bytes);
         }
     }
     Err(std::io::Error::new(

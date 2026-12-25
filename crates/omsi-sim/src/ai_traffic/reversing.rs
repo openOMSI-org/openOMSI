@@ -8,6 +8,8 @@ pub const REVERSE_SPEED: f32 = 1.2;
 const REVERSE_STOPPING_ROOM: f32 = 1.5;
 const MAX_ATTEMPTS: u8 = 2;
 const RESET_PROGRESS: f32 = 8.0;
+/// How many vehicles of a queue are looked at for its head (`in_a_queue`).
+const QUEUE_LOOK: usize = 32;
 
 #[derive(Debug, Default)]
 pub struct Recovery {
@@ -129,7 +131,31 @@ impl TrafficSim {
                 .lanes
                 .get(state.lane)
                 .is_some_and(|l| l.kind == LaneKind::Street);
-        can_try && self.reverse_clear(i, ts, REVERSE_DISTANCE + REVERSE_STOPPING_ROOM)
+        can_try
+            && !self.in_a_queue(lead)
+            && self.reverse_clear(i, ts, REVERSE_DISTANCE + REVERSE_STOPPING_ROOM)
+    }
+
+    /// Whether the vehicle ahead stands in a queue that goes on by itself: the one at its
+    /// head moves off, or waits for a light or a gap in the traffic. (At every light that
+    /// turned green the last car of the queue backed up, #4075.)
+    fn in_a_queue(&self, lead: LeadOf) -> bool {
+        let mut ahead = lead.and_then(|l| l.1).and_then(|j| self.cars.get(j));
+        for _ in 0..QUEUE_LOOK {
+            let Some(c) = ahead else {
+                return false;
+            };
+            let st = &c.state;
+            let sets_off = !st.held || st.start_timer < st.reaction;
+            // (`why` is the last step's: the light that has just let it go)
+            // (nor has it moved since it stood at red behind the player's bus)
+            let at_light = c.light_hold || c.since_player_at_light < c.stopped;
+            if sets_off || at_light || c.why.0 == "light" || c.yielding {
+                return true;
+            }
+            ahead = c.lead_car.and_then(|id| self.car_by_id(id));
+        }
+        false
     }
 
     /// How far behind car `i` is verified clear, up to `distance` m: the scan stops
@@ -724,6 +750,61 @@ mod tests {
             !sim.may_start_reverse(i, &ts, lead, None, ("", 0.0)),
             "a car with a trailer does not"
         );
+    }
+
+    /// Behind a car that gives way, or behind one that stands behind it, a car waits its turn;
+    /// behind one that is stuck it backs up.
+    #[test]
+    fn a_car_in_a_queue_does_not_back_up() {
+        use super::super::body_tests::{Fixture, add_car, traffic};
+        use super::super::foot_grid::Feet;
+        use hashbrown::HashMap;
+
+        let f = Fixture::new();
+        let net = Network {
+            lanes: vec![LaneBuilder::arc(
+                DVec3::ZERO,
+                0.0,
+                300.0,
+                0.0,
+                0.0,
+                LaneKind::Street,
+                3.0,
+            )],
+            ..Default::default()
+        };
+        let mut sim = traffic(&f, net);
+        let ids = [140.0, 120.0, 100.0].map(|s| add_car(&mut sim, &f, 0, s, 42, Some(0.0)));
+        for (k, c) in sim.cars.iter_mut().enumerate() {
+            assert_eq!(c.id, ids[k]);
+            c.stopped = STUCK_WAIT;
+            c.state.held = true;
+            c.state.start_timer = c.state.reaction;
+            c.lead_car = k.checked_sub(1).map(|j| ids[j]);
+            c.why = ("lead", 5.0);
+        }
+        let ts = TickScene {
+            dt: 0.02,
+            debug: false,
+            player: None,
+            player_standing: 0.0,
+            others: vec![],
+            feet: Feet::new(vec![]),
+            by_lane: HashMap::new(),
+            coming: HashMap::new(),
+            walkers: HashMap::new(),
+        };
+        let gap = Lead {
+            gap: 5.0,
+            speed: 0.0,
+            acc: 0.0,
+        };
+        let mut backs_up = |yielding: bool| {
+            sim.cars[0].yielding = yielding;
+            sim.may_start_reverse(2, &ts, Some((gap, Some(1))), None, ("", 0.0))
+        };
+        assert!(backs_up(false), "the one at the head is stuck");
+        assert!(!backs_up(true), "the one at the head gives way");
     }
 
     /// The obstacles are looked for only on the lanes passing near the car: a parked car

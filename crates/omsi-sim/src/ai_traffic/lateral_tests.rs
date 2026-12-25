@@ -825,7 +825,7 @@ fn passes_parked(t: &mut TrafficSim, me: u64, secs: f32) -> bool {
     false
 }
 
-fn parked_scene(f: &Fixture, net: Network) -> (TrafficSim, u64) {
+pub(super) fn parked_scene(f: &Fixture, net: Network) -> (TrafficSim, u64) {
     let mut t = traffic(f, net);
     t.parked.entry(0).or_default().push((100.0, 0.0));
     let me = add_car(&mut t, f, 0, 40.0, 0xa0a, Some(6.0));

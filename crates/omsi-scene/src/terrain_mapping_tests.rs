@@ -121,10 +121,8 @@ fn mapped_splines_and_objects_use_uncut_base_while_ground_keeps_paint() {
         ty: 0,
         terrain: Some(triangle(0.0)),
         steep: None,
-        hole_walls: triangle(-0.5),
         paint_masks: Vec::new(),
         paint: vec![(1, TextureData::from_image(Image::solid([255; 4])), 1.0)],
-        wall_paint: vec![(1, TextureData::from_image(Image::solid([255; 4])))],
         water: None,
         // Both upload paths must agree: a spatially batched mapped spline and one
         // left in the per-spline path (OMSI_NO_GROUND_SPLINE_BATCHING).
@@ -150,6 +148,7 @@ fn mapped_splines_and_objects_use_uncut_base_while_ground_keeps_paint() {
             parked: false,
             editable: false,
             script: None,
+            layer: Default::default(),
         }],
         trees: Vec::new(),
         origin: DVec3::ZERO,
@@ -168,8 +167,8 @@ fn mapped_splines_and_objects_use_uncut_base_while_ground_keeps_paint() {
         .collect();
     assert_eq!(
         terrain.len(),
-        4,
-        "the ground and its exposed sides retain their base and painted layers"
+        2,
+        "the ground keeps its base and painted layers"
     );
     let ground_base = &scene.materials[terrain[0].materials[0]];
     assert_eq!(ground_base.texture, Some(base_texture));
@@ -177,23 +176,9 @@ fn mapped_splines_and_objects_use_uncut_base_while_ground_keeps_paint() {
         ground_base.transmap.is_some(),
         "the actual ground retains its road cut"
     );
-    let wall_base = &scene.materials[terrain[1].materials[0]];
-    assert_eq!(wall_base.texture, Some(base_texture));
-    assert_eq!(
-        wall_base.transmap, None,
-        "the hole mask must not erase its sides"
-    );
-    assert_eq!(wall_base.nightmap, ground_base.nightmap);
-    let paint = &scene.materials[terrain[2].materials[0]];
+    let paint = &scene.materials[terrain[1].materials[0]];
     assert_ne!(paint.texture, Some(base_texture));
-    assert!(terrain[2].ground_layer);
-    let wall_paint = &scene.materials[terrain[3].materials[0]];
-    assert_eq!(wall_paint.texture, paint.texture);
-    assert!(terrain[3].ground_layer);
-    assert_ne!(
-        wall_paint.transmap, paint.transmap,
-        "wall brush masks stay uncut"
-    );
+    assert!(terrain[1].ground_layer);
 
     let mapped: Vec<_> = scene
         .instances
@@ -275,10 +260,8 @@ fn a_maps_own_route_arrow_shows_only_with_the_route_arrows() {
         ty: 0,
         terrain: Some(triangle(0.0)),
         steep: None,
-        hole_walls: MeshData::default(),
         paint_masks: Vec::new(),
         paint: Vec::new(),
-        wall_paint: Vec::new(),
         water: None,
         ground_splines: Vec::new(),
         splines: Vec::new(),
@@ -296,6 +279,7 @@ fn a_maps_own_route_arrow_shows_only_with_the_route_arrows() {
             parked: false,
             editable: false,
             script: None,
+            layer: Default::default(),
         }],
         trees: Vec::new(),
         origin: DVec3::ZERO,
@@ -330,11 +314,15 @@ fn a_maps_own_route_arrow_shows_only_with_the_route_arrows() {
         shown(&scene).iter().all(|v| *v),
         "drawn once they are switched on"
     );
+    let stop = DVec3::new(5.0, 9.0, 3.0);
+    assert!(world.map_marks_stop(stop), "the map's own H stands there");
+    assert!(!world.map_marks_stop(stop + DVec3::X * 40.0));
     world.show_help_arrows(&renderer, &mut scene, false);
     assert!(
         shown(&scene).iter().all(|v| !v),
         "hidden again once they are off"
     );
+    assert!(!world.map_marks_stop(stop), "the H is hidden with them");
     world.unload_tile(&renderer, &mut scene, (0, 0), None);
     assert!(
         world.help_arrows.lock().is_empty(),
@@ -346,7 +334,7 @@ fn a_maps_own_route_arrow_shows_only_with_the_route_arrows() {
 fn a_cut_tile_still_asks_for_its_painted_ground_textures() {
     let fixture = Fixture::new();
     fixture.write("global.cfg", "[name]\nGround paint textures\n");
-    for name in ["base.png", "paint.png", "wall.png"] {
+    for name in ["base.png", "paint.png"] {
         image::save_buffer(
             fixture.0.join(name),
             &[0, 255, 0, 255],
@@ -357,7 +345,7 @@ fn a_cut_tile_still_asks_for_its_painted_ground_textures() {
         .unwrap();
     }
     let mut world = World::open(&fixture.0, &fixture.0.join("global.cfg"), 20261001).unwrap();
-    world.global.ground_textures = ["base.png", "paint.png", "wall.png"]
+    world.global.ground_textures = ["base.png", "paint.png"]
         .into_iter()
         .map(|texture| omsi_map::global::GroundTex {
             texture: texture.into(),
@@ -370,10 +358,8 @@ fn a_cut_tile_still_asks_for_its_painted_ground_textures() {
         ty: 0,
         terrain: None,
         steep: None,
-        hole_walls: MeshData::default(),
         paint_masks: Vec::new(),
         paint: vec![(1, TextureData::from_image(Image::solid([255; 4])), 1.0)],
-        wall_paint: vec![(2, TextureData::from_image(Image::solid([255; 4])))],
         water: None,
         ground_splines: batch_ground_splines(Vec::new()),
         splines: Vec::new(),
@@ -390,7 +376,6 @@ fn a_cut_tile_still_asks_for_its_painted_ground_textures() {
         .map(|(n, _)| n)
         .collect();
     assert!(names.iter().any(|n| n == "paint.png"), "{names:?}");
-    assert!(names.iter().any(|n| n == "wall.png"), "{names:?}");
 }
 
 #[test]
@@ -447,10 +432,8 @@ fn ground_texture_under_map_folder_only_is_wanted_and_found() {
         ty: 0,
         terrain: None,
         steep: None,
-        hole_walls: MeshData::default(),
         paint_masks: Vec::new(),
         paint: vec![(0, TextureData::from_image(Image::solid([255; 4])), 1.0)],
-        wall_paint: Vec::new(),
         water: None,
         ground_splines: batch_ground_splines(Vec::new()),
         splines: Vec::new(),

@@ -1,0 +1,873 @@
+//! The bus's autopilot (#1027), a first version: it drives the player's bus along its
+//! trip's lanes, keeps to the limits, the lights and what is in its way, calls at the
+//! stops and opens and shuts the doors there. It only works the pedals, the wheel, the
+//! indicator, the door keys and the door release, as a driver would: the bus's own physics and scripts do
+//! the rest.
+//!
+//! It changes lanes where the trip's way does. What it does not do yet: pull into a bay, go
+//! round what stands in its way, or give way by the rules at a junction. There it only stops for whoever is, or is
+//! about to be, on its way.
+
+use super::model::{Footprint, PlayerBox};
+use super::{TrafficSim, lights};
+use crate::collision::Obb;
+use crate::people::pax::Task;
+use crate::people::{BusId, PeopleSim, State};
+use crate::timetable_run::way_between;
+use crate::traffic::{Lane, LaneKind, Network, TrafficLightController};
+use glam::{DVec2, DVec3};
+
+/// How far it looks ahead (m).
+const LOOK: f32 = 130.0;
+/// The distance between two looked-at places of the way (m).
+const STEP: f32 = 2.0;
+/// Further than this from its way it is lost (m).
+const LOST: f64 = 8.0;
+/// The braking it plans with: for bends, limits and stops, and for lights and traffic (m/s²).
+const EASY: f32 = 0.9;
+const FIRM: f32 = 1.5;
+/// Sideways acceleration in bends (m/s²): people stand in the bus.
+const BEND: f32 = 1.1;
+/// Never faster than this (km/h), and the limit of a lane without one.
+const TOP: f32 = 80.0;
+const NO_LIMIT: f32 = 50.0;
+/// Seconds the doors stay open at least.
+const DWELL: f32 = 8.0;
+/// Seconds between two presses of the door keys.
+const DOOR_AGAIN: f32 = 6.0;
+/// Seconds from the door release to the door key: the bus's scripts put the stop brake on.
+const RELEASED: f32 = 1.0;
+/// Seconds the doors take to shut, before their release goes.
+const SHUTTING: f32 = 3.0;
+/// Seconds it waits for somebody who does not get done getting on or off.
+const PATIENCE: f32 = 120.0;
+/// Seconds it waits for doors that do not open, or do not shut.
+const NO_DOORS: f32 = 45.0;
+/// Seconds it stands beside the lane of its stop, waiting for a gap, before it calls there
+/// from where it is.
+const NO_GAP: f32 = 40.0;
+/// So far past the place of its stop it goes on to get over onto the lane there (m): from a
+/// lane further out nobody gets on.
+const PAST: f32 = 12.0;
+/// Seconds it stands short of that lane, with nobody in the way, before it calls there.
+const NO_ROOM: f32 = 8.0;
+/// From this far before a lane change it keeps behind who is on the other lane (m).
+const BEFORE: f32 = 60.0;
+/// This far beyond the ends of a lane it looks for others on it (m).
+const ON_FROM_IT: f64 = 40.0;
+/// Faster than this backwards it hands the bus back (m/s): pulling away uphill rolls back a
+/// little.
+const BACKWARDS: f32 = 1.0;
+/// How far round it goes to be on its way again after a lane change it missed (m).
+const ROUND: f32 = 250.0;
+/// Seconds it stands where the lanes it knows of end before it hands the bus back.
+const NO_MORE_ROAD: f32 = 20.0;
+
+/// The bus as it is now.
+#[derive(Debug, Clone, Copy)]
+pub struct Bus {
+    pub position: DVec3,
+    pub heading: f64,
+    /// m/s, forward.
+    pub speed: f32,
+    /// How far it reaches ahead of its origin and behind it, and half its width (m).
+    pub front: f32,
+    pub rear: f32,
+    pub half_width: f32,
+    /// Where it turns about, ahead of the origin (m; the rear axle: negative), how far ahead
+    /// of that its front axle is, and its tightest curvature (1/m).
+    pub pivot: f32,
+    pub wheelbase: f32,
+    pub lock: f32,
+    pub doors_open: bool,
+    /// The doors that the door key works are open (or opening): the automatic ones behind
+    /// open and shut by themselves.
+    pub key_doors_open: bool,
+    /// The door release with its stop brake is on; none: the doors need none.
+    pub released: Option<bool>,
+}
+
+/// The stop the duty is due at.
+#[derive(Debug, Clone, Copy)]
+pub struct Due {
+    /// Which trip and which of its stops: another one, another call.
+    pub call: (usize, usize),
+    pub position: DVec3,
+    /// The side of the road the platform is on (`Network::first_stop_on_route`).
+    pub side: u8,
+    pub last: bool,
+    /// Seconds until the departure (negative: late).
+    pub leaves_in: f64,
+    /// Somebody is still getting on or off.
+    pub busy: bool,
+}
+
+impl Bus {
+    /// The vehicle as it is, its size from the box the traffic is given of it.
+    pub fn of(
+        v: &crate::VehicleInstance,
+        outline: PlayerBox,
+        doors_open: bool,
+        (key_doors_open, released): (bool, Option<bool>),
+    ) -> Bus {
+        let (centre, heading, half_len, half_width, _) = outline;
+        let h = heading.to_radians();
+        let ahead = (centre - v.position).dot(DVec3::new(h.sin(), h.cos(), 0.0)) as f32;
+        let def = &v.ty.def;
+        let axle = def.axles.iter().map(|a| a.long).fold(f32::MIN, f32::max);
+        Bus {
+            position: v.position,
+            heading: v.heading,
+            speed: v.physics.velocity_kmh() / 3.6,
+            front: half_len + ahead,
+            rear: half_len - ahead,
+            half_width,
+            pivot: def.rot_pnt_long,
+            wheelbase: (axle - def.rot_pnt_long).clamp(1.0, 15.0),
+            lock: def.inv_min_turn_radius,
+            doors_open,
+            key_doors_open,
+            released,
+        }
+    }
+}
+
+impl Due {
+    /// The duty is on trip `trip` as soon as the doors open at the last stop of the one
+    /// before: that one ends here all the same, once everybody is off.
+    pub fn ending(self, trip: usize, busy: bool) -> Option<Due> {
+        (self.last && self.call.0 != trip).then_some(Due { busy, ..self })
+    }
+}
+
+/// Somebody is on the way into the player's bus or out of it.
+pub fn at_the_doors(people: &PeopleSim) -> bool {
+    people.people.iter().any(|h| match &h.state {
+        State::Pax(x) => match x.task {
+            // (not `ToBus`: they see it, but it is full or stands where nobody gets on)
+            Task::WalkingToBus => x.bus == Some(BusId::Player),
+            Task::InBusToExit => x.inside == Some(BusId::Player),
+            _ => false,
+        },
+        _ => false,
+    })
+}
+
+/// What it does with the bus in this step.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Drive {
+    pub throttle: f32,
+    pub brake: f32,
+    /// -1 (left) to 1 (right).
+    pub steering: f32,
+    /// 0 none, 1 left, 2 right.
+    pub indicator: u8,
+    /// The key of all doors is pressed.
+    pub door_key: bool,
+    /// The door release is pressed.
+    pub release_key: bool,
+}
+
+/// Why it hands the bus back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Over {
+    /// The bus is not on its way, or the way is not there.
+    Lost,
+    /// The trip's last stop.
+    Arrived,
+    /// The doors do not open or do not shut.
+    Doors,
+    /// The bus rolls backwards: in reverse gear the throttle would only make it faster.
+    Backwards,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Phase {
+    Driving,
+    /// At the stop: seconds with the doors open.
+    Open(f32),
+    /// Leaving it: seconds since the doors were shut.
+    Shut(f32),
+}
+
+/// A place of the way ahead.
+#[derive(Debug, Clone, Copy)]
+struct Place {
+    /// From the bus's origin (m).
+    d: f32,
+    at: DVec3,
+    heading: f32,
+    limit: f32,
+}
+
+/// A change onto the lane beside, which the trip's way takes.
+#[derive(Debug, Clone, Copy)]
+struct Change {
+    /// The new lane's index in `Way::lanes`.
+    k: usize,
+    /// Where it begins, from the bus's origin, and how long it takes (m).
+    from: f32,
+    len: f32,
+    /// 1 left, 2 right.
+    side: u8,
+}
+
+/// The lanes ahead, as far as they join.
+#[derive(Debug, Clone, Default)]
+struct Way {
+    /// Each with the distance from the bus's origin to its start (negative for the one the
+    /// bus is on, and for one it changes onto).
+    lanes: Vec<(usize, f32)>,
+    changes: Vec<Change>,
+    /// A change that waits for a gap: how far on it can wait (m), and its side.
+    waits: Option<(f32, u8)>,
+    /// The vehicle it goes in behind: the gap to it (m) and its speed.
+    behind: Option<(f32, f32)>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Autopilot {
+    route: Vec<usize>,
+    /// Where on it the bus is: the index and the distance along that lane.
+    at: Option<(usize, f32)>,
+    phase: Phase,
+    /// The call it has made.
+    served: Option<(usize, usize)>,
+    door_wait: f32,
+    /// Seconds the doors have not done what they were told.
+    no_doors: f32,
+    /// Seconds it has stood at the end of the lanes.
+    ended: f32,
+    /// Seconds it has stood waiting for a gap.
+    waited: f32,
+    /// Seconds it has stood short of its new lane with nobody in the way.
+    short: f32,
+    last: Drive,
+}
+
+impl Autopilot {
+    pub fn new(route: Vec<usize>) -> Autopilot {
+        Autopilot {
+            route,
+            at: None,
+            phase: Phase::Driving,
+            served: None,
+            door_wait: 0.0,
+            no_doors: 0.0,
+            ended: 0.0,
+            waited: 0.0,
+            short: 0.0,
+            last: Drive::default(),
+        }
+    }
+
+    /// The trip's lanes anew: more tiles have brought theirs, or the next trip began.
+    pub fn set_route(&mut self, route: Vec<usize>) {
+        if route != self.route {
+            self.route = route;
+            self.at = None;
+        }
+    }
+
+    /// It is at a stop, with the doors to see to.
+    pub fn at_a_stop(&self) -> bool {
+        self.phase != Phase::Driving
+    }
+
+    pub fn step(
+        &mut self,
+        t: &TrafficSim,
+        bus: &Bus,
+        due: Option<&Due>,
+        dt: f32,
+    ) -> Result<Drive, Over> {
+        if bus.speed < -BACKWARDS {
+            return Err(Over::Backwards);
+        }
+        self.at = Some(self.locate(&t.net, bus).ok_or(Over::Lost)?);
+        self.mend(&t.net);
+        self.door_wait -= dt;
+        let way = self.way(t, bus);
+        let places = places(&t.net, &way);
+        if places.is_empty() {
+            return Err(Over::Lost);
+        }
+        let mut drive = Drive {
+            steering: steer(&places, bus),
+            indicator: self.indicator(&t.net, &way),
+            ..Default::default()
+        };
+        if self.phase != Phase::Driving {
+            if self.at_the_stop(bus, due, dt, &mut drive)? {
+                drive.brake = 0.6;
+                drive.steering = self.last.steering;
+                self.last = drive;
+                return Ok(drive);
+            }
+            self.phase = Phase::Driving;
+        }
+        let v = bus.speed.max(0.0);
+        // (its front is over before it is: until it is on the new lane it is not at a stop there.
+        // A change away from the platform comes after the stop)
+        let kerb = |side: u8| due.is_none_or(|s| s.side == 2 || side == platform(&t.net, s));
+        let mut sides = way.changes.iter().filter(|c| c.from < 1.0).map(|c| c.side);
+        let over = way.waits.is_some_and(|w| kerb(w.1)) || sides.any(kerb);
+        if way.waits.is_none() && !over && way.behind.is_none() {
+            self.waited = 0.0;
+        } else if v < 0.1 {
+            self.waited += dt;
+        }
+        let held = way.waits.is_some() || way.behind.is_some();
+        let stands_short = over && !held && v < 0.1;
+        self.short = if stands_short { self.short + dt } else { 0.0 };
+        let patient = self.waited < NO_GAP && self.short < NO_ROOM;
+        let stop = due
+            .filter(|s| self.served != Some(s.call))
+            .and_then(|s| self.stop_ahead(&t.net, s, &way.lanes, bus));
+        if stop.is_some_and(|gap| gap < 2.5) && v < 0.1 && !(over && patient) {
+            self.phase = Phase::Open(0.0);
+            self.no_doors = 0.0;
+        }
+        let mut target = free_speed(&places, bus);
+        if let Some(gap) = stop {
+            let past = if over && !held { PAST } else { 0.0 };
+            target = target.min(slow_to(0.0, gap + past - 0.5, EASY));
+        }
+        if let Some(gap) = red_light(t, &way.lanes, bus) {
+            target = target.min(slow_to(0.0, gap - 1.0, FIRM));
+        }
+        if let Some((gap, speed)) = in_the_way(t, &places, bus) {
+            // (and a second behind one that drives)
+            target = target.min(slow_to(speed, gap - 3.0 - speed, FIRM));
+        }
+        if let Some((gap, speed)) = way.behind.filter(|_| patient) {
+            target = target.min(slow_to(speed, gap - 3.0, FIRM));
+        }
+        if let Some((gap, _)) = way.waits {
+            target = target.min(slow_to(0.0, gap, EASY));
+        }
+        // the end of the lanes it knows of: more come with the tiles, or none do
+        let end = places.last().map_or(0.0, |p| p.d);
+        if end < LOOK - STEP {
+            let gap = end - bus.front - 2.0;
+            target = target.min(slow_to(0.0, gap, EASY));
+            let stands = gap < 3.0 && v < 0.1 && way.waits.is_none();
+            self.ended = if stands { self.ended + dt } else { 0.0 };
+            if self.ended > NO_MORE_ROAD {
+                return Err(Over::Lost);
+            }
+        }
+        (drive.throttle, drive.brake) = pedals(target, v, &self.last, dt);
+        self.last = drive;
+        Ok(drive)
+    }
+
+    /// Where on its way the bus is: near where it was, or at first anywhere on it.
+    fn locate(&self, net: &Network, bus: &Bus) -> Option<(usize, f32)> {
+        let from = self.at.map_or(0, |a| a.0);
+        let look = if self.at.is_some() { 8 } else { usize::MAX };
+        let mut best: Option<(usize, f32, f64)> = None;
+        for (k, &l) in self.route.iter().enumerate().skip(from).take(look) {
+            let Some(lane) = net.lanes.get(l).filter(|l| l.kind == LaneKind::Street) else {
+                continue;
+            };
+            let Some((s, d)) = lane.nearest_point(bus.position) else {
+                continue;
+            };
+            let turn = (lane.at(s).1 as f64 - bus.heading + 540.0).rem_euclid(360.0) - 180.0;
+            // (the first of two as near: a loop comes by the same place again)
+            if d < LOST && turn.abs() < 100.0 && best.is_none_or(|b| d < b.2 - 0.5) {
+                best = Some((k, s, d));
+            }
+        }
+        best.map(|(k, s, _)| (k, s))
+    }
+
+    fn way(&self, t: &TrafficSim, bus: &Bus) -> Way {
+        let net = &t.net;
+        let mut out = Way::default();
+        let Some((k, s)) = self.at else {
+            return out;
+        };
+        out.lanes.push((self.route[k], -s));
+        // (where on the last of them it is, or comes in)
+        let mut on = s;
+        for &l in &self.route[k + 1..] {
+            let (last, d) = out.lanes[out.lanes.len() - 1];
+            let len = net.lanes[last].length();
+            if net.parallel(last, l) {
+                let Some(at) = change_place(net, last, l, on) else {
+                    break;
+                };
+                let (from, side) = (d + at, side_of(net, last, l, at));
+                if from > LOOK {
+                    break;
+                }
+                let to = net.beside_s(last, l, at);
+                let taken = if from < BEFORE {
+                    beside(t, bus, last, l, to - from)
+                } else {
+                    Beside::Free
+                };
+                if let Beside::Behind(gap, speed) = taken {
+                    out.behind = Some((gap, speed));
+                }
+                // (from where the wheel would already turn for the new lane)
+                if from < sight(bus) + STEP && taken != Beside::Free {
+                    let gap = from + net.route_change_wait_distance(last, l, at);
+                    out.waits = Some((gap, side));
+                    break;
+                }
+                let len = (bus.speed * 3.5).clamp(12.0, 30.0).min((len - at) * 0.7);
+                out.changes.push(Change {
+                    k: out.lanes.len(),
+                    from,
+                    len: len.max(6.0),
+                    side,
+                });
+                out.lanes.push((l, from - to));
+                on = to;
+                continue;
+            }
+            let start = d + len;
+            if start > LOOK || (net.lanes[l].start() - net.lanes[last].end()).length() > 5.0 {
+                break;
+            }
+            out.lanes.push((l, start));
+            on = 0.0;
+        }
+        out
+    }
+
+    /// Past the place where it could still change onto the next lane of its way: it goes on
+    /// along its own to where the two meet again.
+    fn mend(&mut self, net: &Network) {
+        let Some((k, s)) = self.at else {
+            return;
+        };
+        let (a, Some(&b)) = (self.route[k], self.route.get(k + 1)) else {
+            return;
+        };
+        if !net.parallel(a, b) || change_place(net, a, b, s).is_some() {
+            return;
+        }
+        let round = (k + 2..self.route.len().min(k + 12)).find_map(|j| {
+            let to = self.route[j];
+            let next = &net.lanes[a].next;
+            if next.contains(&to) {
+                return Some((j, Vec::new()));
+            }
+            if let Some(&n) = next.iter().find(|&&n| net.parallel(n, to)) {
+                return Some((j, vec![n]));
+            }
+            way_between(net, a, to, ROUND).map(|way| (j, way))
+        });
+        if let Some((j, way)) = round {
+            drop(self.route.splice(k + 1..j, way));
+        }
+    }
+
+    fn indicator(&self, net: &Network, way: &Way) -> u8 {
+        if let Some((_, side)) = way.waits {
+            return side;
+        }
+        if let Some(c) = way.changes.iter().find(|c| c.from < 35.0) {
+            return c.side;
+        }
+        way.lanes
+            .iter()
+            .take_while(|w| w.1 < 35.0)
+            .find_map(|w| u8::try_from(net.lanes[w.0].turn).ok().filter(|t| *t > 0))
+            .unwrap_or(0)
+    }
+
+    /// How far the front is from where it stops for `due` (m), if that is within sight.
+    fn stop_ahead(&self, net: &Network, due: &Due, way: &[(usize, f32)], bus: &Bus) -> Option<f32> {
+        let (k, s) = self.at?;
+        // (the place of the front may be past it by a little: it is still that stop)
+        let from = (k, (s - 8.0).max(0.0));
+        let ahead = &self.route[..(k + way.len()).min(self.route.len())];
+        let (ri, ss, _) = net.first_stop_on_route(ahead, due.position, 25.0, from, due.side)?;
+        let (_, start) = way.get(ri.checked_sub(k)?)?;
+        Some(start + ss - bus.front).filter(|gap| *gap > -PAST - 2.0)
+    }
+
+    /// Whether it still stands at the stop.
+    fn at_the_stop(
+        &mut self,
+        bus: &Bus,
+        due: Option<&Due>,
+        dt: f32,
+        drive: &mut Drive,
+    ) -> Result<bool, Over> {
+        let ready = self.door_wait <= 0.0;
+        self.no_doors += dt;
+        match self.phase {
+            Phase::Driving => return Ok(false),
+            Phase::Open(secs) => {
+                if !bus.key_doors_open && secs == 0.0 {
+                    if self.no_doors > NO_DOORS {
+                        return Err(Over::Doors);
+                    }
+                    if ready && bus.released == Some(false) {
+                        self.door_wait = RELEASED;
+                        drive.release_key = true;
+                    } else if ready {
+                        self.door_wait = DOOR_AGAIN;
+                        drive.door_key = true;
+                    }
+                    return Ok(true);
+                }
+                let secs = secs + dt;
+                self.phase = Phase::Open(secs);
+                if let Some(due) = due {
+                    self.served = Some(due.call);
+                    let busy = due.busy && secs < PATIENCE;
+                    if due.last && secs > DWELL && !busy {
+                        return Err(Over::Arrived);
+                    }
+                }
+                let wait = due.is_some_and(|d| (d.busy && secs < PATIENCE) || d.leaves_in > 0.0);
+                if secs > DWELL && !wait {
+                    self.phase = Phase::Shut(0.0);
+                    self.no_doors = 0.0;
+                    self.door_wait = 0.0;
+                }
+            }
+            Phase::Shut(secs) => {
+                let released = bus.released == Some(true);
+                if bus.key_doors_open || released || bus.doors_open {
+                    if self.no_doors > NO_DOORS {
+                        return Err(Over::Doors);
+                    }
+                    // (the key first: on some buses it does nothing without the release)
+                    if ready && bus.key_doors_open {
+                        self.door_wait = SHUTTING;
+                        drive.door_key = true;
+                    } else if ready && released {
+                        self.door_wait = DOOR_AGAIN;
+                        drive.release_key = true;
+                    }
+                    self.phase = Phase::Shut(0.0);
+                } else if secs > 2.0 {
+                    return Ok(false);
+                } else {
+                    self.phase = Phase::Shut(secs + dt);
+                }
+            }
+        }
+        Ok(true)
+    }
+}
+
+/// Where on lane `a`, from `s` on, a change onto `b` beside it can begin.
+fn change_place(net: &Network, a: usize, b: usize, s: f32) -> Option<f32> {
+    let end = net.lanes[a].length();
+    let mut at = s;
+    while at < end {
+        if net.route_change_locally_possible(a, b, at) {
+            return Some(at);
+        }
+        at += STEP;
+    }
+    None
+}
+
+/// The side of the road the platform of `due` is on (1 left, 2 right).
+fn platform(net: &Network, due: &Due) -> u8 {
+    if net.left_hand != (due.side == 1) {
+        1
+    } else {
+        2
+    }
+}
+
+/// The side of lane `a` that `b` is on at `s` (1 left, 2 right).
+fn side_of(net: &Network, a: usize, b: usize, s: f32) -> u8 {
+    let (p, h) = net.lanes[a].at(s);
+    let q = net.lanes[b].at(net.beside_s(a, b, s)).0;
+    let h = (h as f64).to_radians();
+    let right = (q - p).truncate().dot(DVec2::new(h.cos(), -h.sin()));
+    if right > 0.0 { 2 } else { 1 }
+}
+
+/// What is on the lane beside where the bus would be.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Beside {
+    Free,
+    Taken,
+    /// Somebody just ahead, to go in behind: the gap to them (m) and their speed.
+    Behind(f32, f32),
+}
+
+/// Where along `lane` a vehicle is, and how far to its side. Before its start and after its
+/// end as well (then the distance along is negative, or more than its length): the same lane
+/// goes on there as another piece, and whoever stands on that is in the way just as much.
+fn along_lane(lane: &Lane, f: &Footprint) -> Option<(f32, f64)> {
+    let (at, d) = lane.nearest_point(f.center.extend(f.z))?;
+    let inside = at > 0.01 && at < lane.length() - 0.01;
+    if inside {
+        return Some((at, d));
+    }
+    let (end, heading) = lane.at(at);
+    let h = (heading as f64).to_radians();
+    let fwd = DVec2::new(h.sin(), h.cos());
+    let rel = f.center - end.truncate();
+    let along = rel.dot(fwd);
+    let level = (f.z - end.z).abs() < 2.0;
+    // (those that go the same way, as far as the lane may be taken for straight)
+    if !level || along.abs() > ON_FROM_IT || f.fwd.dot(fwd) < 0.7 {
+        return Some((at, d));
+    }
+    Some((at + along as f32, rel.perp_dot(fwd).abs()))
+}
+
+/// Room for the bus on lane `to`, beside `from`, where it would be `s` along it: nobody next
+/// to it, nobody ahead it would run into, and nobody behind who comes up faster. Once well
+/// over the line it goes on.
+fn beside(t: &TrafficSim, bus: &Bus, from: usize, to: usize, s: f32) -> Beside {
+    let lanes = &t.net.lanes;
+    let off = lanes[from].nearest_point(bus.position).map_or(0.0, |n| n.1);
+    if off > 1.0 {
+        return Beside::Free;
+    }
+    let v = bus.speed.max(0.0);
+    let mut out = Beside::Free;
+    for f in bodies(t, bus) {
+        let Some((at, d)) = along_lane(&lanes[to], &f).filter(|n| n.1 < 4.0) else {
+            continue;
+        };
+        let half = f.half_len as f32;
+        let ahead = at - half - (s + bus.front);
+        let behind = (s - bus.rear) - (at + half);
+        let faster = (f.speed - v).max(0.0);
+        let closing = (v - f.speed.max(0.0)).max(0.0);
+        // (beyond the lane's own half and that of the vehicle: on another lane)
+        // (ahead: room to brake as it does behind others, and half a second)
+        let clear = d > 1.0 + f.half_w
+            || ahead > 2.0 + closing * 0.5 + closing * closing / (2.0 * FIRM)
+            || behind > 3.0 + faster * 4.0;
+        if clear {
+            continue;
+        }
+        if ahead < -bus.front {
+            return Beside::Taken;
+        }
+        let nearer = !matches!(out, Beside::Behind(gap, _) if gap < ahead);
+        if nearer {
+            out = Beside::Behind(ahead, f.speed.max(0.0));
+        }
+    }
+    out
+}
+
+/// The way ahead, place by place.
+fn places(net: &Network, way: &Way) -> Vec<Place> {
+    let change = |k: usize| way.changes.iter().find(|c| c.k == k);
+    let mut out = Vec::with_capacity((LOOK / STEP) as usize + 1);
+    let mut k = 0;
+    let mut d = 0.0f32;
+    while d <= LOOK {
+        while let Some(w) = way.lanes.get(k + 1) {
+            if change(k + 1).map_or(w.1, |c| c.from) > d {
+                break;
+            }
+            k += 1;
+        }
+        let Some(&(l, start)) = way.lanes.get(k) else {
+            break;
+        };
+        let lane = &net.lanes[l];
+        if d - start > lane.length() + STEP {
+            break;
+        }
+        let (mut at, heading) = lane.at((d - start).min(lane.length()));
+        if let Some(c) = change(k).filter(|c| d < c.from + c.len) {
+            // over from the lane before it, bit by bit
+            let (l, start) = way.lanes[k - 1];
+            let was = &net.lanes[l];
+            let w = ((d - c.from) / c.len).clamp(0.0, 1.0) as f64;
+            let from = was.at((d - start).clamp(0.0, was.length())).0;
+            at = from.lerp(at, w * w * (3.0 - 2.0 * w));
+        }
+        let limit = if lane.speed_limit_kmh > 0.0 {
+            lane.speed_limit_kmh.min(TOP)
+        } else {
+            NO_LIMIT
+        };
+        out.push(Place {
+            d,
+            at,
+            heading,
+            limit: limit / 3.6,
+        });
+        d += STEP;
+    }
+    out
+}
+
+/// The speed from which braking by `a` leads to `v` in `gap` metres (m/s).
+pub fn slow_to(v: f32, gap: f32, a: f32) -> f32 {
+    if gap <= 0.0 {
+        return if v > 0.0 { v * 0.7 } else { 0.0 };
+    }
+    (v * v + 2.0 * a * gap).sqrt()
+}
+
+/// How fast the limits and the bends let it go.
+fn free_speed(places: &[Place], bus: &Bus) -> f32 {
+    const SPAN: usize = 4;
+    let mut v = places[0].limit;
+    for (k, p) in places.iter().enumerate() {
+        let gap = (p.d - bus.front).max(0.0);
+        v = v.min(slow_to(p.limit, gap, EASY));
+        if let Some(q) = places.get(k + SPAN) {
+            let turn = (q.heading - p.heading + 540.0).rem_euclid(360.0) - 180.0;
+            let bend = turn.abs().to_radians() / (SPAN as f32 * STEP);
+            if bend > 1e-3 {
+                v = v.min(slow_to((BEND / bend).sqrt().max(2.0), gap, EASY));
+            }
+        }
+    }
+    v
+}
+
+/// How far ahead of its origin the wheel looks (m): further the faster, it stays calm.
+fn sight(bus: &Bus) -> f32 {
+    (bus.speed.max(0.0) * 0.9 + 4.0).clamp(7.0, 22.0) + bus.pivot + bus.wheelbase * 0.5
+}
+
+/// The wheel: the arc from the point the bus turns about to one ahead on its way.
+fn steer(places: &[Place], bus: &Bus) -> f32 {
+    let h = bus.heading.to_radians();
+    let fwd = DVec2::new(h.sin(), h.cos());
+    let pivot = bus.position.truncate() + fwd * bus.pivot as f64;
+    let sight = sight(bus);
+    let Some(p) = places.iter().find(|p| p.d >= sight).or(places.last()) else {
+        return 0.0;
+    };
+    let to = p.at.truncate() - pivot;
+    let side = to.dot(DVec2::new(fwd.y, -fwd.x));
+    let curvature = (2.0 * side / to.length_squared().max(4.0)) as f32;
+    let angle = |k: f32| (k * bus.wheelbase).atan();
+    (angle(curvature) / angle(bus.lock.max(0.02))).clamp(-1.0, 1.0)
+}
+
+/// The pedals towards `target`, no faster on or off than a foot.
+fn pedals(target: f32, v: f32, last: &Drive, dt: f32) -> (f32, f32) {
+    let err = target - v;
+    let (throttle, brake) = if target < 0.2 {
+        (
+            0.0,
+            if v < 0.5 {
+                0.4
+            } else {
+                (0.2 + v * 0.1).min(1.0)
+            },
+        )
+    } else if err < -0.3 {
+        (0.0, (-err * 0.25).min(1.0))
+    } else {
+        ((err * 0.3).clamp(0.0, 0.9), 0.0)
+    };
+    let toward = |from: f32, to: f32, rate: f32| {
+        if to > from {
+            to.min(from + rate * dt)
+        } else {
+            to.max(from - 3.0 * dt)
+        }
+    };
+    (
+        toward(last.throttle, throttle, 0.6),
+        toward(last.brake, brake, 2.0),
+    )
+}
+
+/// The gap to the line of the nearest light that holds it.
+fn red_light(t: &TrafficSim, way: &[(usize, f32)], bus: &Bus) -> Option<f32> {
+    (1..way.len()).find_map(|k| {
+        let gap = way[k].1 - bus.front;
+        let (c, li) = lights::entry_light(&t.net, way, k)?;
+        let state = t.lights.get(c)?.state(li);
+        let holds = lights::light_holds(TrafficLightController::aspect(state), gap);
+        // (too near to stop for: over the line before it is red)
+        let late = bus.speed * bus.speed > 2.0 * 3.5 * gap.max(0.1);
+        (holds && !late).then_some(gap)
+    })
+}
+
+/// The vehicles near the bus.
+fn bodies(t: &TrafficSim, bus: &Bus) -> Vec<Footprint> {
+    let origin = bus.position.truncate();
+    let near = |c: DVec2| (c - origin).length() < LOOK as f64;
+    // (as they were given to the traffic: a client's does not step them; and not the bus's own
+    // rear sections, whose ids come last)
+    let others = t.others.iter().filter(|o| o.0 < 0xFFFF_0000);
+    let others = others.map(|&(_, (c, h, hl, hw, speed))| {
+        let half = (hl as f64, hw as f64);
+        let b = Obb::vehicle(c.truncate(), h, half.0, half.0, half.1);
+        Footprint {
+            z: c.z,
+            ..Footprint::from_obb(usize::MAX, &b, speed)
+        }
+    });
+    t.footprints()
+        .into_iter()
+        .chain(others)
+        .filter(|f| near(f.center))
+        .collect()
+}
+
+/// The gap to whoever is on its way, or will be when it gets there, and how fast they go
+/// along it.
+fn in_the_way(t: &TrafficSim, places: &[Place], bus: &Bus) -> Option<(f32, f32)> {
+    let v = bus.speed.max(2.0);
+    let bodies = bodies(t, bus);
+    for p in places.iter().filter(|p| p.d >= bus.front) {
+        let h = (p.heading as f64).to_radians();
+        let (fwd, right) = (DVec2::new(h.sin(), h.cos()), DVec2::new(h.cos(), -h.sin()));
+        // a slice of the bus, where its front will be
+        let slice = |margin: f64| Footprint {
+            car: usize::MAX,
+            center: p.at.truncate(),
+            fwd,
+            right,
+            half_len: STEP as f64 * 0.5,
+            half_w: bus.half_width as f64 + margin,
+            speed: 0.0,
+            z: p.at.z,
+        };
+        let gap = p.d - bus.front;
+        let secs = gap / v;
+        for f in bodies.iter().filter(|f| (f.z - p.at.z).abs() < 4.0) {
+            let along = (f.fwd.dot(fwd) as f32) * f.speed;
+            if slice(0.3).overlaps(f, 0.0) {
+                return Some((gap, along.max(0.0)));
+            }
+            // one that crosses its way and will be there with it
+            let crossing = f.speed.abs() > 0.5 && f.fwd.dot(fwd).abs() < 0.9;
+            if crossing && secs < 5.0 {
+                let mut then = *f;
+                then.center += f.fwd * (f.speed * secs) as f64;
+                then.half_len += (f.speed.abs() * 0.7) as f64;
+                if slice(0.5).overlaps(&then, 0.0) {
+                    return Some((gap, 0.0));
+                }
+            }
+        }
+        for (at, vel, waiting) in &t.people {
+            if (at.z - p.at.z).abs() > 2.5 {
+                continue;
+            }
+            let rel = at.truncate() + *vel * secs.min(3.0) as f64 - p.at.truncate();
+            // (those waiting at the kerb for a bus are not walking into it)
+            let margin = if *waiting { -0.2 } else { 0.6 };
+            if rel.dot(fwd).abs() < STEP as f64 * 0.5 + 0.3
+                && rel.dot(right).abs() < bus.half_width as f64 + margin
+            {
+                return Some((gap, 0.0));
+            }
+        }
+    }
+    None
+}

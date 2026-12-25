@@ -667,13 +667,29 @@ impl TrafficSim {
             1.5
         };
         let way_dir = (way.point(3.0) - way.point(0.0)).truncate();
-        let ahead = player_reach_ahead(half_len, speed, horizon, fwd, way_dir);
+        let mut ahead = player_reach_ahead(half_len, speed, horizon, fwd, way_dir);
         let behind = half_len as f64 + ((-speed).max(0.0) * horizon) as f64;
         let wide = (half_w + half_width + 0.35) as f64;
         let margin = PLAYER_BOX_MARGIN as f64;
         // (the player's own bus bends its reach along its turn; a LAN player's goes straight)
         let turn = if own { self.player_turn } else { 0.0 };
         let body = half_len as f64 + margin;
+        // (a car in that stretch already, turning off ahead of the bus, is followed by it)
+        if way_dir.normalize_or_zero().dot(fwd) > -0.5
+            && in_player_sweep(
+                way.point(0.0),
+                centre,
+                fwd,
+                right,
+                wide,
+                body,
+                ahead + margin,
+                -body,
+                turn,
+            )
+        {
+            ahead = half_len as f64;
+        }
         let inside = |p: DVec3| {
             in_player_box(p, bus, fwd, right, touching, body, body)
                 || in_player_sweep(

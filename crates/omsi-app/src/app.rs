@@ -563,7 +563,7 @@ impl App {
         let upload = renderer.upload_speed_mb_s();
         log::info!("graphics: {upload:.0} MB/s copied towards the card");
         if upload < SLOW_UPLOAD_MB_S {
-            log::error!(
+            log::warn!(
                 "graphics: the driver copies only {upload:.0} MB/s towards the card (thousands are usual); every texture and buffer the game sends waits on it, down to a few frames a second - restarting the computer usually brings it back"
             );
             self.service_msg = Some((
@@ -1209,7 +1209,7 @@ pub(crate) fn streaming(cx: StreamingCx) {
         scene,
         Some(Instant::now() + std::time::Duration::from_millis(2)),
     );
-    r.trim_targets_for_budget(scene, video_memory_limit(&cx.common.settings));
+    r.trim_targets_for_budget(scene, w.video_memory_limit_bytes());
     w.update_texture_budget(r, scene, &centers, false);
     if centers.is_empty() {
         return;

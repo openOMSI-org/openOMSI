@@ -128,6 +128,16 @@ fn staged(path: PathBuf, ot: Arc<ObjectType>, pose: Pose) -> StagedTile {
     }
 }
 
+fn ground_covers(p: &Prepared, x: f32, y: f32) -> bool {
+    let mesh = p.terrain.as_ref().unwrap();
+    let mut faces = omsi_geometry::DriveGrid::default();
+    for t in mesh.indices.chunks_exact(3) {
+        faces.push_ground([t[0], t[1], t[2]].map(|i| mesh.positions[i as usize]));
+    }
+    faces.build(tile_size() as f32);
+    faces.probe(x, y, f32::MAX).below.is_some()
+}
+
 #[test]
 fn aligned_ditch_preparation_keeps_a_solid_floor_without_an_alpha_hole() {
     let fixture = Fixture::new();
@@ -154,8 +164,8 @@ fn aligned_ditch_preparation_keeps_a_solid_floor_without_an_alpha_hole() {
             "an aligned ditch must not punch a raster hole in its solid backing"
         );
         assert!(
-            p.hole_walls.is_empty(),
-            "the shoulders are ground geometry, not vertical walls"
+            ground_covers(p, 44.0, 50.0),
+            "the shoulders are ground geometry"
         );
         // Inject a fitting error at the production result handler. The original
         // outline must still cut the saved ground, including a neighboring tile.
@@ -657,7 +667,6 @@ fn aligned_overhead_only_spline_keeps_saved_ground() {
     assert_eq!(actual.indices, expected.indices);
     assert_eq!(actual.normals, expected.normals);
     assert!(prepared[0].cut.is_none());
-    assert!(prepared[0].hole_walls.is_empty());
 }
 
 #[test]
@@ -674,7 +683,7 @@ fn aligned_spline_with_its_own_terrain_hole_profile_keeps_the_hole() {
     let p = &prepared[0];
     assert!(!p.splines.is_empty());
     assert!(
-        p.cut.is_some(),
+        !ground_covers(p, 40.0, 50.0) && ground_covers(p, 48.0, 50.0),
         "a [terrainholeprofile] cuts the ground away, as in Omsi.exe"
     );
 }
@@ -693,7 +702,7 @@ fn aligned_spline_drawn_with_alpha_textures_keeps_its_hole() {
     let p = &prepared[0];
     assert!(!p.splines.is_empty());
     assert!(
-        p.cut.is_some(),
+        !ground_covers(p, 40.0, 50.0) && ground_covers(p, 48.0, 50.0),
         "an aligned box cut drawn with alpha textures still cuts the ground"
     );
 }

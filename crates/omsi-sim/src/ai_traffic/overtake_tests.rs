@@ -156,6 +156,41 @@ fn a_solid_line_or_a_parked_car_forbids_it() {
     assert!(!behind_the_bus(&mut t, &f, 60.0, |_| 5.5, |_| {}).out);
 }
 
+/// A post on the line between the two lanes of a road along y, every 12 m: a car fits between.
+fn bollards(b: &Obb) -> bool {
+    (0..130).any(|k| {
+        b.overlaps(&Obb {
+            half: DVec2::splat(0.1),
+            z1: 1.0,
+            ..Obb::point(DVec3::new(-1.75, k as f64 * 12.0, 0.0), 0.0)
+        })
+    })
+}
+
+#[test]
+fn no_pass_between_the_bollards_on_the_centre_line() {
+    use super::lateral_tests::{parked_scene, two_way};
+    let f = Fixture::new();
+    let (mut t, me) = parked_scene(&f, two_way(3.5, None));
+    t.scenery_probe = Some(Arc::new(bollards));
+    for _ in 0..(30.0 / DT) as usize {
+        t.tick(DT, None);
+        assert!(
+            car(&t, me).unwrap().passing.is_none(),
+            "it pulled out between the bollards"
+        );
+    }
+}
+
+#[test]
+fn bollards_between_the_lanes_forbid_it() {
+    let f = Fixture::new();
+    let mut t = traffic(&f, road());
+    t.overtaking.on = true;
+    t.scenery_probe = Some(Arc::new(bollards));
+    assert!(!behind_the_bus(&mut t, &f, 60.0, |_| 5.5, |_| {}).out);
+}
+
 /// The bus speeds up while the car is beside it: the car gets past or drops back behind it,
 /// and never cuts into it.
 #[test]
