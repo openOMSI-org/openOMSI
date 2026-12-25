@@ -457,6 +457,11 @@ fn for_map_triangles<'a>(
     }
 }
 
+/// (a map read while a drive started has none yet, and gets them at a later request)
+fn same_layers<T>(a: &Option<std::sync::Arc<T>>, b: &Option<std::sync::Arc<T>>) -> bool {
+    a.as_ref().map(std::sync::Arc::as_ptr) == b.as_ref().map(std::sync::Arc::as_ptr)
+}
+
 fn map_ground(
     map: &str,
     global: &std::path::Path,
@@ -469,18 +474,26 @@ fn map_ground(
     use std::sync::Arc;
     type Read = (
         Arc<omsi_sim::traffic::Network>,
+        Option<Arc<omsi_map::layers::Layers>>,
         Arc<omsi_navigator::MapGround>,
     );
     static LAST: Mutex<Option<Read>> = Mutex::new(None);
     let (origin, net, layers) = omsi_launcher_model::mapview::map_network(map, global, date);
     let ground = {
         let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
-        match last.as_ref().filter(|r| Arc::ptr_eq(&r.0, &net)) {
-            Some(r) => r.1.clone(),
+        match last
+            .as_ref()
+            .filter(|r| Arc::ptr_eq(&r.0, &net) && same_layers(&r.1, &layers))
+        {
+            Some(r) => r.2.clone(),
             None => {
                 let package = global.parent().and_then(omsi_map::package::Package::open);
-                let g = Arc::new(omsi_navigator::MapGround::new(net.clone(), layers, package));
-                *last = Some((net, g.clone()));
+                let g = Arc::new(omsi_navigator::MapGround::new(
+                    net.clone(),
+                    layers.clone(),
+                    package,
+                ));
+                *last = Some((net, layers, g.clone()));
                 g
             }
         }
@@ -652,4 +665,19 @@ fn encode_jpeg(pic: &Picture, quality: u8) -> anyhow::Result<Vec<u8>> {
         kind,
     )?;
     Ok(jpeg)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::same_layers;
+    use std::sync::Arc;
+
+    #[test]
+    fn a_ground_built_without_layers_is_not_kept_once_they_are_there() {
+        let layers = Some(Arc::new(1));
+        assert!(same_layers::<i32>(&None, &None));
+        assert!(!same_layers(&None, &layers));
+        assert!(same_layers(&layers, &layers.clone()));
+        assert!(!same_layers(&layers, &Some(Arc::new(1))));
+    }
 }

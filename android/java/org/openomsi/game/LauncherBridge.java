@@ -338,6 +338,11 @@ public final class LauncherBridge {
                 // (no file dialogs on a phone: mods go into openOMSI/Mods on the storage)
                 return "1null";
             case "open_path":
+                // (the Google Play build's folder, which no other app on the phone may show)
+                if (new org.json.JSONObject(args).getString("path").startsWith(String.valueOf(activity.getExternalFilesDir(null)))) {
+                    FilesProvider.open(activity);
+                }
+                return "1null";
             case "selftest_done":
                 return "1null";
             default:

@@ -815,7 +815,7 @@ impl Offscreen<'_> {
                 t.place_pivot(c - DVec3::new(h.sin(), h.cos(), 0.0) * t.pivot_length() as f64);
             }
         }
-        crate::rail_drive::frame(player, traffic.as_ref().map(|t| &t.net), world, scenery, dt);
+        crate::rail_drive::frame(player, traffic.as_deref(), world, scenery, dt);
         // (the autopilot's log: where the bus is against the ground under it, twice a
         // second, and at once when the ground is not under it any more)
         if omsi_cfg::flags::OMSI_AUTOPILOT.is_set() {
