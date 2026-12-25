@@ -226,6 +226,9 @@ impl Humans {
         };
         // the trip the IBIS is given: on a works trip from the depot the next one with a line
         let (t, next) = d.trip_for_ibis();
+        if self.sim.end_duty_trip_unseen(&t.name, t.departure) {
+            return;
+        }
         let done = std::ptr::eq(t, d.trip()) && d.trip_done();
         let trip = match self.sim.duty.take() {
             Some((trip, ..)) if trip.name == t.name && trip.departure == t.departure => trip,

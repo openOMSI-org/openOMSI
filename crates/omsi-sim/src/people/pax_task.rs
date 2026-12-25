@@ -1249,16 +1249,18 @@ impl PeopleSim {
                     pp.pt_target = target;
                     pp.st = 5;
                 }
+                // (of the wings of a double door that share a point, the open one)
+                let shut = |k: &usize| !open.get(*k).copied().unwrap_or(false);
                 pp.door = match own {
-                    Some(point) => bn
-                        .cabin
-                        .exits
-                        .iter()
-                        .position(|d| d.point == Some(point))
+                    Some(point) => (0..bn.cabin.exits.len())
+                        .filter(|k| bn.cabin.exits[*k].point == Some(point))
+                        .min_by_key(shut)
                         .or_else(|| bn.cabin.entries.iter().position(|d| d.point == Some(point))),
-                    None => pp
-                        .pt_target
-                        .and_then(|t| exits.iter().position(|e| *e == Some(t))),
+                    None => pp.pt_target.and_then(|t| {
+                        (0..exits.len())
+                            .filter(|k| exits[*k] == Some(t))
+                            .min_by_key(shut)
+                    }),
                 };
             }
             if bn.id == BusId::Player {
