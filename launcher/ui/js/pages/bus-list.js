@@ -124,6 +124,7 @@ export function BusList() {
   if (!s.vehicles) {
     return html`<div class="row muted"><${Spinner} /> ${s.vehiclesProgress ? t('Reading the buses… {done} of {total}', s.vehiclesProgress) : t('Reading the buses…')}</div>`;
   }
+  if (s.errors.vehicles) return html`<${Notice} kind="danger">${s.errors.vehicles}</${Notice}>`;
   if (!all.length) return html`<${Notice} kind="warn">${t(joined ? 'The server offers none of the vehicles installed here' : 'No bus is installed.')}</${Notice}>`;
   const everything = !!ql || show !== 'all';
   return html`<div class="bus-pick">

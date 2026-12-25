@@ -2008,6 +2008,7 @@
 "ICAO must be exactly 4 letters": "O código ICAO deve ter exatamente 4 letras"
 "Situation saved (quicksave): the launcher continues from it": "Situação salva (salvamento rápido): o launcher continua a partir dela"
 "A rail vehicle cannot be moved off its track": "Um veículo ferroviário não pode ser tirado dos trilhos"
+"No track near that point": "Não há trilhos perto desse ponto"
 "Ctrl+click on the ground to move the bus there": "Ctrl+clique no chão para mover o ônibus para lá"
 "Refuelling: {now:.0} l": "Abastecendo: {now:.0} l"
 "{n} versions": "{n} versões"
@@ -4905,6 +4906,10 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "Volante na tela mais suave em velocidade"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "O volante na tela e a inclinação viram menos o ônibus quanto mais rápido ele vai"
+"Hide the touch controls while a gamepad is used": "Ocultar os controles de toque enquanto um gamepad é usado"
+"Touch the screen to bring them back": "Toque na tela para trazê-los de volta"
+"{button}, held down": "{button}, mantido pressionado"
+"On an automatic gearbox: R, N, D": "Com câmbio automático: R, N, D"
 
 "Colour grading": "Correção de cores"
 

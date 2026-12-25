@@ -57,9 +57,16 @@ public final class LauncherBridge {
 
     private LauncherBridge() {}
 
+    private static boolean watching;
+
     /** Tell the game which gamepads are there, now and whenever that changes. */
     static void watchPads(Activity a) {
-        final InputManager input = (InputManager) a.getSystemService(Context.INPUT_SERVICE);
+        final InputManager input = (InputManager) a.getApplicationContext().getSystemService(Context.INPUT_SERVICE);
+        pads(listPads(input));
+        if (watching) {
+            return;
+        }
+        watching = true;
         InputManager.InputDeviceListener told = new InputManager.InputDeviceListener() {
             @Override
             public void onInputDeviceAdded(int id) {
@@ -77,7 +84,6 @@ public final class LauncherBridge {
             }
         };
         input.registerInputDeviceListener(told, null);
-        pads(listPads(input));
     }
 
     /** One gamepad a line, as `android_pads.rs` reads it. */

@@ -499,6 +499,7 @@ fn cards(sh: &mut Shell, v: &PauseView, category: Category, area: Rect) {
     } else {
         1
     };
+    sh.card_columns = cols;
     let (gap, high, step) = if small {
         (8.0, 60.0, 68.0)
     } else {

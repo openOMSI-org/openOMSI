@@ -2006,6 +2006,7 @@
 "ICAO must be exactly 4 letters": "ICAO 代碼必須剛好是 4 個字母"
 "Situation saved (quicksave): the launcher continues from it": "情境已快速儲存：啟動器將從這裡繼續"
 "A rail vehicle cannot be moved off its track": "軌道車輛無法移出其軌道"
+"No track near that point": "該點附近沒有軌道"
 "Ctrl+click on the ground to move the bus there": "在地面上按 Ctrl+點擊，即可將巴士移到該處"
 "Refuelling: {now:.0} l": "加油中：{now:.0} 公升"
 "{n} versions": "{n} 個版本"
@@ -4903,6 +4904,10 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "高速時螢幕方向盤更平穩"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "公車開得越快，螢幕方向盤與傾斜轉向讓它轉得越少"
+"Hide the touch controls while a gamepad is used": "使用手把時隱藏觸控按鍵"
+"Touch the screen to bring them back": "觸碰螢幕即可重新顯示"
+"{button}, held down": "{button}（按住）"
+"On an automatic gearbox: R, N, D": "自排變速箱：R、N、D"
 
 "Colour grading": "Colour grading"
 "Colour saturation": "Colour saturation"

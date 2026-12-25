@@ -1333,6 +1333,7 @@
 "ICAO must be exactly 4 letters": "Код ІКАА павінен складацца роўна з 4 літар"
 "Situation saved (quicksave): the launcher continues from it": "Сітуацыя захавана (хуткае захаванне): лаўнчар працягне з яе"
 "A rail vehicle cannot be moved off its track": "Рэйкавы транспарт нельга зрушыць з рэек"
+"No track near that point": "Побач з гэтым месцам няма рэек"
 "Ctrl+click on the ground to move the bus there": "Ctrl+клік па зямлі, каб перамясціць туды аўтобус"
 "Refuelling: {now:.0} l": "Запраўка: {now:.0} л"
 "{n} versions": "Версій: {n}"
@@ -3748,6 +3749,10 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "Спакайнейшы экранны руль на хуткасці"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "Экранны руль і нахіл тэлефона паварочваюць аўтобус тым менш, чым ён хутчэй едзе"
+"Hide the touch controls while a gamepad is used": "Хаваць экранныя элементы кіравання, пакуль выкарыстоўваецца геймпад"
+"Touch the screen to bring them back": "Дакраніцеся да экрана, каб вярнуць іх"
+"{button}, held down": "{button}, утрымліваючы"
+"On an automatic gearbox: R, N, D": "На аўтаматычнай каробцы: R, N, D"
 
 "Colour grading": "Colour grading"
 "Colour saturation": "Colour saturation"

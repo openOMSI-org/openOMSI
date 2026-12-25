@@ -1333,6 +1333,7 @@
 "ICAO must be exactly 4 letters": "ICAO कोड ठीक 4 अक्षरों का होना चाहिए"
 "Situation saved (quicksave): the launcher continues from it": "सिचुएशन सेव हुई (क्विकसेव): लॉन्चर यहीं से आगे बढ़ेगा"
 "A rail vehicle cannot be moved off its track": "रेल वाहन को उसकी पटरी से हटाया नहीं जा सकता"
+"No track near that point": "उस बिंदु के पास कोई पटरी नहीं"
 "Ctrl+click on the ground to move the bus there": "बस को वहाँ ले जाने के लिए ज़मीन पर Ctrl+क्लिक करें"
 "Refuelling: {now:.0} l": "ईंधन भरा जा रहा है: {now:.0} लीटर"
 "{n} versions": "{n} वर्ज़न"
@@ -3749,6 +3750,10 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "तेज़ गति पर शांत स्क्रीन स्टीयरिंग"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "बस जितनी तेज़ चलती है, स्क्रीन स्टीयरिंग और झुकाव उसे उतना कम मोड़ते हैं"
+"Hide the touch controls while a gamepad is used": "गेमपैड के उपयोग के दौरान टच नियंत्रण छिपाएँ"
+"Touch the screen to bring them back": "उन्हें वापस लाने के लिए स्क्रीन को छुएँ"
+"{button}, held down": "{button}, दबाए रखें"
+"On an automatic gearbox: R, N, D": "ऑटोमैटिक गियरबॉक्स पर: R, N, D"
 
 "Colour grading": "Colour grading"
 "Colour saturation": "Colour saturation"

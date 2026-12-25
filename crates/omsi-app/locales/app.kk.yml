@@ -1333,6 +1333,7 @@
 "ICAO must be exactly 4 letters": "ICAO коды дәл 4 әріптен тұруы керек"
 "Situation saved (quicksave): the launcher continues from it": "Жағдай сақталды (жылдам сақтау): лаунчер осы жерден жалғастырады"
 "A rail vehicle cannot be moved off its track": "Рельсті көлікті жолынан шығаруға болмайды"
+"No track near that point": "Бұл нүктенің жанында рельс жоқ"
 "Ctrl+click on the ground to move the bus there": "Автобусты сол жерге жылжыту үшін жерді Ctrl+басыңыз"
 "Refuelling: {now:.0} l": "Жанармай құйылуда: {now:.0} л"
 "{n} versions": "{n} нұсқа"
@@ -3747,6 +3748,10 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "Жылдамдықта экран рулі байсалдырақ"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "Автобус неғұрлым жылдам жүрсе, экран рулі мен еңкейту оны соғұрлым аз бұрады"
+"Hide the touch controls while a gamepad is used": "Геймпад қолданылғанда сенсорлық басқаруды жасыру"
+"Touch the screen to bring them back": "Қайтару үшін экранды түртіңіз"
+"{button}, held down": "{button}, басып тұру"
+"On an automatic gearbox: R, N, D": "Автоматты берілісте: R, N, D"
 
 "Colour grading": "Colour grading"
 "Colour saturation": "Colour saturation"

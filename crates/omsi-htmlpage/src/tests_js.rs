@@ -376,3 +376,23 @@ fn the_example_site_loads_and_draws() {
         "the open door is red"
     );
 }
+
+#[test]
+fn an_element_made_again_is_the_one_found() {
+    let r = page(
+        "const o = document.getElementById('o'); for (let i = 0; i < 2; i++) o.innerHTML = '<span id=x></span>';\
+        document.getElementById('x').textContent = '5';",
+    );
+    assert_eq!(out(&r), "5");
+}
+
+#[test]
+fn a_script_without_end_does_not_hold_the_game() {
+    let mut r = page("function f() { Promise.resolve().then(f); } f();");
+    r.wait = std::time::Duration::from_millis(300);
+    let t = std::time::Instant::now();
+    assert!(r.poll_frame().is_none());
+    assert!(r.poll_frame().is_none());
+    drop(r);
+    assert!(t.elapsed().as_secs() < 5);
+}

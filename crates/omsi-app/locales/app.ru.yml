@@ -2006,6 +2006,7 @@
 "ICAO must be exactly 4 letters": "Код ИКАО должен состоять ровно из 4 букв"
 "Situation saved (quicksave): the launcher continues from it": "Ситуация сохранена (быстрое сохранение): лаунчер продолжит с неё"
 "A rail vehicle cannot be moved off its track": "Рельсовый транспорт нельзя сдвинуть с рельсов"
+"No track near that point": "Рядом с этой точкой нет рельсов"
 "Ctrl+click on the ground to move the bus there": "Ctrl+клик по земле, чтобы переместить туда автобус"
 "Refuelling: {now:.0} l": "Заправка: {now:.0} л"
 "{n} versions": "Версий: {n}"
@@ -4933,6 +4934,10 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "Более спокойный экранный руль на скорости"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "Экранный руль и наклон телефона поворачивают автобус тем меньше, чем быстрее он едет"
+"Hide the touch controls while a gamepad is used": "Скрывать сенсорное управление, пока используется геймпад"
+"Touch the screen to bring them back": "Коснитесь экрана, чтобы вернуть его"
+"{button}, held down": "{button}, удерживать"
+"On an automatic gearbox: R, N, D": "С автоматической коробкой: R, N, D"
 
 "Colour grading": "Цветокоррекция"
 

@@ -1702,6 +1702,7 @@
 "ICAO must be exactly 4 letters": "De ICAO-code moet precies 4 letters hebben"
 "Situation saved (quicksave): the launcher continues from it": "Situatie opgeslagen (snel opslaan): de launcher gaat vanaf hier verder"
 "A rail vehicle cannot be moved off its track": "Een railvoertuig kan niet van zijn spoor worden gehaald"
+"No track near that point": "Geen spoor bij dat punt"
 "Ctrl+click on the ground to move the bus there": "Ctrl+klik op de grond om de bus daarheen te verplaatsen"
 "Refuelling: {now:.0} l": "Tanken: {now:.0} l"
 "{n} versions": "{n} versies"
@@ -4120,6 +4121,10 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "Rustiger schermstuur bij snelheid"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "Het schermstuur en kantelsturen draaien de bus minder naarmate hij sneller rijdt"
+"Hide the touch controls while a gamepad is used": "Aanraakbediening verbergen zolang een gamepad wordt gebruikt"
+"Touch the screen to bring them back": "Raak het scherm aan om ze terug te halen"
+"{button}, held down": "{button}, ingedrukt gehouden"
+"On an automatic gearbox: R, N, D": "Bij een automaat: R, N, D"
 
 "Colour grading": "Colour grading"
 "Colour saturation": "Colour saturation"

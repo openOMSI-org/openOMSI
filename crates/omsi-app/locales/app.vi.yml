@@ -1041,6 +1041,7 @@
 "ICAO must be exactly 4 letters": "Mã ICAO phải có đúng 4 chữ cái"
 "Situation saved (quicksave): the launcher continues from it": "Đã lưu nhanh tình huống: trình khởi chạy sẽ tiếp tục từ đây"
 "A rail vehicle cannot be moved off its track": "Không thể di chuyển phương tiện đường ray ra khỏi đường ray"
+"No track near that point": "Không có đường ray gần điểm đó"
 "Ctrl+click on the ground to move the bus there": "Ctrl+nhấp lên mặt đất để đưa xe buýt tới đó"
 "Refuelling: {now:.0} l": "Đang đổ nhiên liệu: {now:.0} l"
 "{n} versions": "{n} phiên bản"
@@ -3458,6 +3459,10 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "Vô lăng màn hình êm hơn khi chạy nhanh"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "Xe buýt càng chạy nhanh, vô lăng màn hình và nghiêng máy càng đánh lái ít hơn"
+"Hide the touch controls while a gamepad is used": "Ẩn các nút cảm ứng khi đang dùng tay cầm"
+"Touch the screen to bring them back": "Chạm vào màn hình để hiện lại"
+"{button}, held down": "{button}, giữ"
+"On an automatic gearbox: R, N, D": "Với hộp số tự động: R, N, D"
 
 "Colour grading": "Colour grading"
 "Colour saturation": "Colour saturation"

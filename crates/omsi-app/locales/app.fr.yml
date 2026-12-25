@@ -2007,6 +2007,7 @@
 "ICAO must be exactly 4 letters": "Le code OACI doit faire exactement 4 lettres"
 "Situation saved (quicksave): the launcher continues from it": "Situation enregistrée (sauvegarde rapide) : le launcher reprendra à partir d'elle"
 "A rail vehicle cannot be moved off its track": "Un véhicule ferroviaire ne peut pas quitter sa voie"
+"No track near that point": "Aucune voie ferrée près de ce point"
 "Ctrl+click on the ground to move the bus there": "Ctrl+clic sur le sol pour y déplacer le bus"
 "Refuelling: {now:.0} l": "Plein en cours : {now:.0} l"
 "{n} versions": "{n} versions"
@@ -4903,6 +4904,10 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "Volant tactile plus doux en vitesse"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "Le volant à l'écran et l'inclinaison tournent moins le bus à mesure qu'il va vite"
+"Hide the touch controls while a gamepad is used": "Masquer les commandes tactiles quand une manette est utilisée"
+"Touch the screen to bring them back": "Touchez l'écran pour les faire revenir"
+"{button}, held down": "{button}, maintenu"
+"On an automatic gearbox: R, N, D": "Avec une boîte automatique : R, N, D"
 
 "Colour grading": "Colour grading"
 "Colour saturation": "Colour saturation"

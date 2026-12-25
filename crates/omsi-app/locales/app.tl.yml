@@ -1040,6 +1040,7 @@
 "ICAO must be exactly 4 letters": "Dapat eksaktong 4 na letra ang ICAO"
 "Situation saved (quicksave): the launcher continues from it": "Na-quicksave ang sitwasyon: dito magpapatuloy ang launcher"
 "A rail vehicle cannot be moved off its track": "Hindi maaalis sa riles nito ang sasakyang de-riles"
+"No track near that point": "Walang riles malapit sa puntong iyon"
 "Ctrl+click on the ground to move the bus there": "Mag-Ctrl+click sa lupa para ilipat doon ang bus"
 "Refuelling: {now:.0} l": "Nagpapakarga ng gasolina: {now:.0} l"
 "{n} versions": "{n} bersyon"
@@ -3457,6 +3458,10 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "Mas kalmadong manibela sa screen kapag mabilis"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "Mas kaunti ang pagliko ng bus ng manibela sa screen at ng pagkiling habang bumibilis ito"
+"Hide the touch controls while a gamepad is used": "Itago ang mga touch control habang gumagamit ng gamepad"
+"Touch the screen to bring them back": "Pindutin ang screen para ibalik ang mga ito"
+"{button}, held down": "{button}, nakapindot"
+"On an automatic gearbox: R, N, D": "Sa automatic na gearbox: R, N, D"
 
 "Colour grading": "Colour grading"
 "Colour saturation": "Colour saturation"

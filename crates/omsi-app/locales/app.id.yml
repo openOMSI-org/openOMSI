@@ -1041,6 +1041,7 @@
 "ICAO must be exactly 4 letters": "Kode ICAO harus tepat 4 huruf"
 "Situation saved (quicksave): the launcher continues from it": "Situasi tersimpan (simpan cepat): peluncur melanjutkan dari sini"
 "A rail vehicle cannot be moved off its track": "Kendaraan rel tidak dapat dipindahkan keluar dari relnya"
+"No track near that point": "Tidak ada rel di dekat titik itu"
 "Ctrl+click on the ground to move the bus there": "Ctrl+klik di tanah untuk memindahkan bus ke sana"
 "Refuelling: {now:.0} l": "Mengisi bahan bakar: {now:.0} l"
 "{n} versions": "{n} versi"
@@ -3458,6 +3459,10 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "Setir layar lebih tenang saat cepat"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "Setir layar dan kemudi miring membelokkan bus lebih sedikit semakin cepat lajunya"
+"Hide the touch controls while a gamepad is used": "Sembunyikan kontrol sentuh selama gamepad dipakai"
+"Touch the screen to bring them back": "Sentuh layar untuk memunculkannya lagi"
+"{button}, held down": "{button}, ditahan"
+"On an automatic gearbox: R, N, D": "Pada transmisi otomatis: R, N, D"
 
 "Colour grading": "Colour grading"
 "Colour saturation": "Colour saturation"
