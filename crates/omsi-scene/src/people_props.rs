@@ -13,6 +13,8 @@ use omsi_sim::human::carried::{
 use omsi_sim::human::{HumanType, Pose, SLOTS};
 use omsi_sim::people::Carry;
 use omsi_sim::view_events::PersonFrame;
+use omsi_texture::gpu::TextureData;
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
 use crate::people_phones::{Phone, Phones};
 use crate::people_things::{Shelf, Things};
@@ -38,6 +40,50 @@ struct Variant {
     mesh: MeshId,
     wheels: Vec<(Vec3, MeshId)>,
     sets: Option<Vec<Vec<MaterialId>>>,
+}
+
+/// One of a piece's models as read, with its materials' pictures.
+struct Read {
+    model: carried::model::Model,
+    pictures: Vec<Option<TextureData>>,
+}
+
+/// Each piece's models, read on the background pool: on the frame, the first of each kind
+/// was a hitch.
+struct Reading {
+    done: Receiver<(Piece, Vec<Read>)>,
+    here: [Option<Vec<Read>>; PIECES],
+}
+
+impl Reading {
+    fn start() -> Reading {
+        let (send, done) = channel();
+        crate::threads::background_pool().spawn(move || {
+            for piece in Piece::ALL {
+                if send.send((piece, read_models(piece))).is_err() {
+                    return;
+                }
+            }
+        });
+        Reading {
+            done,
+            here: Default::default(),
+        }
+    }
+
+    /// The models of `piece`: None while they are being read, none in it when they cannot be.
+    fn take(&mut self, piece: Piece) -> Option<Vec<Read>> {
+        loop {
+            if let Some(models) = self.here[piece as usize].take() {
+                return Some(models);
+            }
+            match self.done.try_recv() {
+                Ok((piece, models)) => self.here[piece as usize] = Some(models),
+                Err(TryRecvError::Empty) => return None,
+                Err(TryRecvError::Disconnected) => return Some(Vec::new()),
+            }
+        }
+    }
 }
 
 /// One person's pieces as drawn.
@@ -98,9 +144,11 @@ impl Worn {
 /// gone, kept for the next.
 pub struct Kit {
     /// Each piece's variants - the base model, then the drop-ins by name, or the one
-    /// made-up shape where no model of it can be read. Loaded once, when the piece is
+    /// made-up shape where no model of it can be read. Made once, when the piece is
     /// first drawn, and shared by everybody with that variant.
     meshes: [Option<Vec<Variant>>; PIECES],
+    /// (from the first piece asked for: the renderer has said by then what textures it takes)
+    reading: Option<Reading>,
     /// The colours of bags and fabrics, then the dark trims, the metal and the tyres.
     colours: Vec<MaterialId>,
     trims: Vec<MaterialId>,
@@ -122,6 +170,7 @@ impl Default for Kit {
         carried::model::discover();
         Kit {
             meshes: Default::default(),
+            reading: None,
             colours: Vec::new(),
             trims: Vec::new(),
             spare: Default::default(),
@@ -169,16 +218,17 @@ impl Kit {
     }
 
     /// An instance of `piece` for person `id`, of the variant their id picks: one of
-    /// somebody gone with that variant, else a new one.
+    /// somebody gone with that variant, else a new one. None while its models are being read.
     fn take(
         &mut self,
         renderer: &Renderer,
         scene: &mut Scene,
         piece: Piece,
         id: u32,
-    ) -> (usize, Drawn) {
+    ) -> Option<(usize, Drawn)> {
         if self.meshes[piece as usize].is_none() {
-            let mut models = load_models(renderer, scene, piece);
+            let reading = self.reading.get_or_insert_with(Reading::start);
+            let mut models = make_models(renderer, scene, reading.take(piece)?);
             if models.is_empty() {
                 models.push(Variant {
                     mesh: renderer.add_mesh(scene, &mesh::build(piece)),
@@ -195,7 +245,7 @@ impl Kit {
             spare.resize_with(variants.len(), Vec::new);
         }
         if let Some(drawn) = spare[variant].pop() {
-            return (variant, drawn);
+            return Some((variant, drawn));
         }
         let Variant { mesh, wheels, sets } = &variants[variant];
         let (mesh, wheels, own) = (*mesh, wheels.clone(), sets.clone());
@@ -221,7 +271,7 @@ impl Kit {
             body: add(mesh),
             wheels: wheels.into_iter().map(|(axle, m)| (axle, add(m))).collect(),
         };
-        (variant, drawn)
+        Some((variant, drawn))
     }
 
     /// Somebody has gone: their things hidden (`hidden`) and kept for the next person.
@@ -283,7 +333,9 @@ impl Kit {
                 if !show {
                     continue;
                 }
-                let (variant, drawn) = self.take(renderer, scene, piece, p.id);
+                let Some((variant, drawn)) = self.take(renderer, scene, piece, p.id) else {
+                    continue;
+                };
                 hidden.retain(|h| drawn.all().all(|i| i != *h));
                 worn.inst[k] = Some((piece, variant, drawn));
                 worn.shown[k] = false;
@@ -312,19 +364,28 @@ impl Kit {
     }
 }
 
-/// `piece`'s models - the base model and its variants, each with a set of materials for each
-/// of its colours: none could be read, the piece is made.
-fn load_models(renderer: &Renderer, scene: &mut Scene, piece: Piece) -> Vec<Variant> {
+fn read_models(piece: Piece) -> Vec<Read> {
+    let picture = |file: &Option<std::path::PathBuf>| {
+        let read = omsi_texture::gpu::load_gpu(file.as_ref()?).ok();
+        read.map(|(picture, _)| picture)
+    };
     carried::model::load(piece)
         .into_iter()
-        .map(|m| {
-            let texs: Vec<_> = m
-                .materials
+        .map(|model| Read {
+            pictures: model.materials.iter().map(|(f, _)| picture(f)).collect(),
+            model,
+        })
+        .collect()
+}
+
+/// A piece's models - the base model and its variants, each with a set of materials for each
+/// of its colours: none could be read, the piece is made.
+fn make_models(renderer: &Renderer, scene: &mut Scene, read: Vec<Read>) -> Vec<Variant> {
+    read.into_iter()
+        .map(|Read { model: m, pictures }| {
+            let texs: Vec<_> = pictures
                 .iter()
-                .map(|(t, _)| {
-                    let img = t.as_ref().and_then(|t| omsi_texture::gpu::load_gpu(t).ok());
-                    img.map(|(img, _)| renderer.add_texture_data(scene, &img))
-                })
+                .map(|p| p.as_ref().map(|p| renderer.add_texture_data(scene, p)))
                 .collect();
             let base: Vec<MaterialId> = m
                 .materials
@@ -368,6 +429,24 @@ fn load_models(renderer: &Renderer, scene: &mut Scene, piece: Piece) -> Vec<Vari
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_piece_waits_for_its_models_and_is_made_up_when_they_do_not_come() {
+        let (send, done) = channel();
+        let mut reading = Reading {
+            done,
+            here: Default::default(),
+        };
+        assert!(reading.take(Piece::Pram).is_none(), "still being read");
+        for piece in [Piece::Cane, Piece::Pram] {
+            send.send((piece, read_models(piece))).unwrap();
+        }
+        assert_eq!(reading.take(Piece::Pram).unwrap().len(), 3);
+        assert!(reading.take(Piece::Suitcase).is_none());
+        drop(send);
+        assert_eq!(reading.take(Piece::Cane).unwrap().len(), 3);
+        assert!(reading.take(Piece::Suitcase).unwrap().is_empty());
+    }
 
     #[test]
     fn everything_seen_goes_with_the_body_and_nothing_hidden() {
