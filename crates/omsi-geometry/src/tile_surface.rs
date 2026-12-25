@@ -21,12 +21,6 @@ pub fn road_cut() -> bool {
 /// sunken road or an underpass, not enough for a junction plate left at height zero.
 const DEEP_CUT: f32 = 4.0;
 
-/// How far around an aligned spline's outline the mask is looked at texel by texel (m).
-const OUTLINE_EDGE: f32 = 1.2;
-/// How far inside an outline the ground is still kept (m): the filtered mask puts a slanting
-/// edge up to ~7 cm off, and past the outline (3 cm inside the road's edge) the ground gone
-/// shows the sky under a kerb's top - pale slivers every two metres along the kerbs.
-const OUTLINE_KEEP: f32 = 0.08;
 /// How far inside a `[terrainhole]` cutter's rim the ground is still kept (m): the stock
 /// junction cutters reach 10-20 cm past the kerbs and footways they lie under (Spandau,
 /// `Transition_Bahnstr_Hansastr_hole.o3d`), and cut to the rim the ground showed the sky
@@ -66,6 +60,8 @@ pub struct TileSurface {
     /// a texel of the raster is most of a metre wide and holds one height, which put a wheel
     /// next to a kerb on top of the pavement or into the road's camber.
     pub drive: DriveGrid,
+    /// The faces of the ground that end on a hole's rim ([`super::lay_ground_on_rims`]).
+    pub rim_ground: DriveGrid,
     /// What the tile's ground and trees sound like (see [`GroundSound`]).
     pub sound: GroundSound,
 }
@@ -95,7 +91,7 @@ impl SurfaceBlock {
 }
 
 impl TileSurface {
-    /// Bytes the rasters and the wheel grid hold on the heap: (rasters, wheel grid).
+    /// Bytes the rasters and the wheel grids hold on the heap: (rasters, wheel grids).
     pub fn heap_bytes(&self) -> (usize, usize) {
         let n = BLOCK * BLOCK;
         let mut rasters = self.blocks.capacity() * 8 + self.holes.capacity() * 8;
@@ -106,7 +102,10 @@ impl TileSurface {
         }
         rasters += self.holes.iter().flatten().count() * n * 4
             + self.hole_cover.iter().flatten().count() * n * 2;
-        (rasters, self.drive.heap_bytes())
+        (
+            rasters,
+            self.drive.heap_bytes() + self.rim_ground.heap_bytes(),
+        )
     }
 
     pub fn new(size: usize) -> TileSurface {
@@ -118,6 +117,7 @@ impl TileSurface {
             hole_cover: (0..blocks * blocks).map(|_| None).collect(),
             outlines: Vec::new(),
             drive: DriveGrid::default(),
+            rim_ground: DriveGrid::default(),
             sound: GroundSound::default(),
         }
     }
@@ -373,46 +373,10 @@ impl TileSurface {
                 [b[0].min(p.x), b[1].min(p.y), b[2].max(p.x), b[3].max(p.y)]
             });
         let t = tile_size() as f32;
-        if pts.len() < 3
-            || b[2] < -OUTLINE_EDGE
-            || b[3] < -OUTLINE_EDGE
-            || b[0] > t + OUTLINE_EDGE
-            || b[1] > t + OUTLINE_EDGE
-        {
+        if pts.len() < 3 || b[2] < 0.0 || b[3] < 0.0 || b[0] > t || b[1] > t {
             return;
         }
         self.outlines.push((pts, b));
-    }
-
-    /// Signed distance (m) from tile point (x, y) to the aligned splines' cut, negative
-    /// inside it, as far as `OUTLINE_EDGE` (farther: None).
-    fn outline_distance(&self, x: f32, y: f32) -> Option<f32> {
-        let p = Vec2::new(x, y);
-        let mut best: Option<f32> = None;
-        for (ring, b) in &self.outlines {
-            if x < b[0] - OUTLINE_EDGE
-                || y < b[1] - OUTLINE_EDGE
-                || x > b[2] + OUTLINE_EDGE
-                || y > b[3] + OUTLINE_EDGE
-            {
-                continue;
-            }
-            let mut d2 = f32::MAX;
-            let mut inside = false;
-            let n = ring.len();
-            for i in 0..n {
-                let (a, c) = (ring[i], ring[(i + 1) % n]);
-                let e = c - a;
-                let t = ((p - a).dot(e) / e.length_squared().max(1e-12)).clamp(0.0, 1.0);
-                d2 = d2.min((a + e * t - p).length_squared());
-                if (a.y > y) != (c.y > y) && x < a.x + (y - a.y) / (c.y - a.y) * (c.x - a.x) {
-                    inside = !inside;
-                }
-            }
-            let d = if inside { -d2.sqrt() } else { d2.sqrt() };
-            best = Some(best.map_or(d, |b: f32| b.min(d)));
-        }
-        best.filter(|d| *d < OUTLINE_EDGE)
     }
 
     /// Is tile point (x, y) inside an aligned spline's outline?
@@ -704,48 +668,6 @@ impl TileSurface {
             }
         }
         let mut out = vec![255u8; n * n * 4];
-        // the aligned splines' outlines: how much of each texel keeps its ground (4×4
-        // samples where an edge passes through it). Filtered, the half-way value lies on the
-        // outline; and a strip of ground between two holes narrower than two texels (a
-        // median, 0.96 m on the Falkenseer Chaussee) keeps its full value, where a distance
-        // field's ridge sank to the cut-off and let the sky through in lens-shaped patches.
-        if !self.outlines.is_empty() {
-            let (mut lo, mut hi) = ([usize::MAX; 2], [0usize; 2]);
-            for (_, b) in &self.outlines {
-                lo[0] = lo[0].min(((b[0] - OUTLINE_EDGE) / cell).floor().max(0.0) as usize);
-                lo[1] = lo[1].min(((b[1] - OUTLINE_EDGE) / cell).floor().max(0.0) as usize);
-                hi[0] = hi[0].max((((b[2] + OUTLINE_EDGE) / cell).ceil().max(0.0) as usize).min(n));
-                hi[1] = hi[1].max((((b[3] + OUTLINE_EDGE) / cell).ceil().max(0.0) as usize).min(n));
-            }
-            for j in lo[1]..hi[1] {
-                for i in lo[0]..hi[0] {
-                    let (cx, cy) = ((i as f32 + 0.5) * cell, (j as f32 + 0.5) * cell);
-                    let Some(d) = self.outline_distance(cx, cy) else {
-                        continue;
-                    };
-                    let a = if d < -cell * 0.75 {
-                        0
-                    } else if d > cell * 0.75 {
-                        255
-                    } else {
-                        let kept = (0..16)
-                            .filter(|q| {
-                                let (x, y) = (
-                                    cx + ((q % 4) as f32 - 1.5) * cell / 4.0,
-                                    cy + ((q / 4) as f32 - 1.5) * cell / 4.0,
-                                );
-                                !self.in_outlines(x, y)
-                                    || self
-                                        .outline_distance(x, y)
-                                        .is_some_and(|d| d > -OUTLINE_KEEP)
-                            })
-                            .count();
-                        (kept * 255 / 16) as u8
-                    };
-                    out[(j * n + i) * 4 + 3] = a;
-                }
-            }
-        }
         for j in 0..n {
             for i in 0..n {
                 // erode: cut only where the whole 3×3 neighbourhood is cut
@@ -775,6 +697,12 @@ impl TileSurface {
             }
         }
         out
+    }
+
+    /// Height of the ground as drawn at tile-local metres.
+    pub fn ground_height(&self, terrain: &Terrain, x: f32, y: f32) -> f32 {
+        (self.rim_ground.probe(x, y, f32::MAX).below)
+            .unwrap_or_else(|| super::terrain_height(terrain, x, y))
     }
 
     /// Would the ground be taken away at this point? (the per-texel decision `mask_image`
@@ -830,9 +758,6 @@ impl TileSurface {
     /// (Only the map's own holes - `[terrainhole]` meshes, the splines' `[terrainholeprofile]`
     /// - unless `road_cut`.)
     pub fn cuts_anything(&self, terrain_at: &dyn Fn(f32, f32) -> f32, flush: f32) -> bool {
-        if !self.outlines.is_empty() {
-            return true;
-        }
         let n = self.size;
         let cell = tile_size() as f32 / n as f32;
         self.touched().any(|k| {

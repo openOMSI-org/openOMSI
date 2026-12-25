@@ -689,6 +689,14 @@ _version: 2
   en: "Volume"
 "Doppler effect":
   en: "Doppler effect"
+"3D sound for headphones":
+  en: "3D sound for headphones"
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output":
+  en: "On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output"
+"Buildings and echoes":
+  en: "Buildings and echoes"
+"Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo":
+  en: "Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo"
 "5.1 sound (five speakers)":
   en: "5.1 sound (five speakers)"
 "On a 5.1 system each sound comes from the speakers where it is: a door from the side it opens on, the engine from behind the cab. Two speakers only: off":

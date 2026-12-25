@@ -3592,3 +3592,7 @@
 "Bus max speed limit": "Had laju maksimum bas"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Kelajuan maksimum yang boleh dicapai bas dalam ramalan jadual langsung (bergantung pada model bas dan negara); lalai 80 km/j"
 "How loud the passengers speak": "Betapa kuat suara penumpang bercakap"
+"3D sound for headphones": "Bunyi 3D untuk fon kepala"
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output": "Dengan fon kepala setiap bunyi datang dari tempatnya, juga dari belakang. Dengan pembesar suara: mati. Tiada kesan dengan output 5.1 atau 7.1"
+"Buildings and echoes": "Bangunan dan gema"
+"Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "Bangunan menghalang bunyi di belakangnya, bunyi jauh lebih pudar, serta terowong dan jalan bergema"

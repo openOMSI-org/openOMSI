@@ -5030,3 +5030,7 @@
 "Bus max speed limit": "Максимална брзина аутобуса"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Максимална брзина коју аутобус може достићи у предвиђању реда вожње уживо (зависи од модела аутобуса и државе); подразумевано 80 km/h"
 "How loud the passengers speak": "Koliko glasno putnici govore"
+"3D sound for headphones": "3D звук за слушалице"
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output": "У слушалицама сваки звук долази одатле где јесте, и иза вас. На звучницима: искључено. Нема дејства при излазу 5.1 или 7.1"
+"Buildings and echoes": "Зграде и одјеци"
+"Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "Зграде заклањају звукове иза себе, далеки звукови су пригушенији, а тунели и улице одјекују"
