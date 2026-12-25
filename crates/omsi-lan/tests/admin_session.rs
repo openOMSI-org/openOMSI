@@ -295,7 +295,7 @@ fn each_role_does_what_it_may() {
 }
 
 /// A duty from the web panel reaches the game of the player picked, as the game reads it; one
-/// that would be cut on its way is refused.
+/// that would be cut on its way is refused, and the game's answer is in the request's record.
 #[test]
 fn a_dispatchers_duty_reaches_the_player_picked() {
     let port = 28785;
@@ -325,9 +325,41 @@ fn a_dispatchers_duty_reaches_the_player_picked() {
         });
         s.hub.record(record).unwrap()
     };
+    let refused = ask("99");
     let long = ask(&"x".repeat(150));
     assert_eq!(long.status, Status::Rejected, "{}", long.message);
-    assert_eq!(ask("12").status, Status::Pending);
-    assert_eq!(driver.heard, ["duty 12 ZOB%201 2 7"]);
+    let taken = ask("12");
+    assert!(until(&mut s, &mut [&mut driver, &mut other], |_, ps| {
+        ps[0].heard.len() == 2
+    }));
+    assert_eq!(driver.heard, ["duty 99 ZOB%201 2 7", "duty 12 ZOB%201 2 7"]);
     assert!(other.heard.is_empty());
+    // another player's word counts for nothing; the driver's settles each request in order
+    let status = |s: &Server, id: u64| s.hub.record(id).unwrap().status;
+    other.lan.command(1, "duty-no not mine");
+    for _ in 0..20 {
+        other.step();
+        s.step();
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(status(&s, refused.id), Status::Pending);
+    driver.lan.command(1, "duty-no unknown tour or trip");
+    assert!(until(&mut s, &mut [&mut driver, &mut other], |s, _| {
+        status(s, refused.id) == Status::Rejected
+    }));
+    let why = s.hub.record(refused.id).unwrap().message;
+    assert!(why.ends_with("unknown tour or trip"), "{why}");
+    assert_eq!(status(&s, taken.id), Status::Pending);
+    driver.lan.command(1, "duty-ok 12 ZOB%201 2 7");
+    assert!(until(&mut s, &mut [&mut driver, &mut other], |s, _| {
+        status(s, taken.id) == Status::Applied
+    }));
+    let audit = s.hub.audit_since(0, 100);
+    assert!(
+        audit
+            .iter()
+            .any(|e| e.action == "duty" && e.result == "rejected" && e.actor.contains("Driver")),
+        "{audit:?}"
+    );
+    assert!(audit.iter().all(|e| !e.detail.contains("not mine")));
 }
