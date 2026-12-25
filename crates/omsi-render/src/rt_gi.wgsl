@@ -158,7 +158,7 @@ fn gi_seen(pt: vec3<f32>, nf: vec3<f32>) -> vec4<f32> {
 
 // The light a hit sends back along the ray (not pre-exposed): its colour lit by the sun, the
 // moon, the sky and the lamps, or its own light if it is unlit.
-fn gi_hit_light(pt: vec3<f32>, d: vec3<f32>, r: Record, texel: vec4<f32>, nf: vec3<f32>) -> vec3<f32> {
+fn gi_hit_light(pt: vec3<f32>, d: vec3<f32>, r: Record, prim: u32, bary: vec2<f32>, texel: vec4<f32>, nf: vec3<f32>) -> vec3<f32> {
     var albedo = r.color.rgb;
     if (texel.a >= 0.0) {
         albedo = albedo * texel.rgb;
@@ -205,7 +205,8 @@ fn gi_hit_light(pt: vec3<f32>, d: vec3<f32>, r: Record, texel: vec4<f32>, nf: ve
     }
     let sky_k = select(1.0, 0.3, in_veh);
     e = e + sky_light(nf) * sky_k + gi_lamps(pt + nf * 0.05, nf);
-    return albedo / PI * e;
+    let emit = hit_emissive(r, prim, bary, texel) / max(enh.exposure.x, 1e-6);
+    return albedo / PI * e + emit;
 }
 
 // One ray from `o` along `d`: x y z the light it brings back, w how much of the sky it saw
@@ -269,7 +270,7 @@ fn gi_ray(o: vec3<f32>, d: vec3<f32>, seed: vec3<u32>) -> GiSample {
     if (seen.w > 0.5) {
         return GiSample(vec4<f32>(seen.rgb * through * (1.0 - far), through * far), h.t);
     }
-    let l = gi_hit_light(pt, d, r, texel, nf);
+    let l = gi_hit_light(pt, d, r, h.primitive_index, h.barycentrics, texel, nf);
     return GiSample(vec4<f32>(finite(l) * through * (1.0 - far), through * far), h.t);
 }
 
