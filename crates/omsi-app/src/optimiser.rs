@@ -109,7 +109,9 @@ impl crate::App {
         }
         let at = self.situation_now();
         let Some(tuner) = self.perf.optimiser.tuner.as_mut() else {
-            self.log_session_frame(raw_dt, wait);
+            if !self.in_background() {
+                self.log_session_frame(raw_dt, wait);
+            }
             return;
         };
         tuner.set_situation(at);

@@ -27,6 +27,7 @@ pub mod index;
 pub mod input_profiles;
 pub mod install;
 pub mod instances;
+mod logbook;
 pub mod map_uses;
 pub mod min_fps;
 pub mod mods;
@@ -38,6 +39,7 @@ mod settings;
 pub mod storage;
 pub use graphics_profile_transfer::{export_graphics_profile, import_graphics_profile};
 pub use graphics_profiles::*;
+use logbook::xp_of;
 pub use settings::*;
 mod situations;
 mod trip_paths;
@@ -2646,6 +2648,8 @@ pub struct Session {
     pub driving: f64,
     pub comfort: f64,
     pub ticketing: f64,
+    /// The trips finished; none in a file written before they were kept.
+    pub trips: Option<Vec<logbook::Trip>>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -2668,6 +2672,9 @@ pub struct Profile {
     pub rating_comfort: f64,
     pub rating_tickets: f64,
     pub sessions: Vec<Session>,
+    /// The best marked trip of each line and tour, and the last trips.
+    pub records: Vec<logbook::Trip>,
+    pub trips: Vec<logbook::Trip>,
     pub exists: bool,
 }
 
@@ -2683,18 +2690,6 @@ fn sessions() -> Vec<Session> {
         .unwrap_or_default();
     out.sort_by(|a, b| b.time.cmp(&a.time));
     out
-}
-
-/// Experience: a point per hundred metres, five per stop served on time, two per ticket,
-/// minus twenty per crash and fifty per pedestrian; the level grows with the square root.
-fn xp_of(s: &Session) -> i64 {
-    let on_time = (s.stops - s.early - s.late).max(0) as i64;
-    let xp =
-        (s.metres / 100.0) as i64 + on_time * 5 + s.tickets as i64 * 2 + (s.seconds / 60.0) as i64
-            - s.crashes as i64 * 20
-            - s.hurt as i64 * 50
-            - s.jolts as i64;
-    xp.max(0)
 }
 
 fn level_of(xp: i64) -> (i64, i64) {
@@ -2768,6 +2763,9 @@ pub fn get_profile(name: &str) -> Result<Profile> {
         .filter(|s| s.driver.eq_ignore_ascii_case(name))
         .collect();
     let xp: i64 = mine.iter().map(xp_of).sum();
+    let mut trips = logbook::trips_of(&mine);
+    let records = logbook::records(&trips);
+    trips.truncate(20);
     let (level, next) = level_of(xp);
     let hours = mine.iter().map(|s| s.seconds).sum::<f64>() / 3600.0;
     let (km, stops, early, late, tickets, cash, crashes, hurt, rating) = match &driver {
@@ -2825,6 +2823,8 @@ pub fn get_profile(name: &str) -> Result<Profile> {
         rating_comfort: rating[1],
         rating_tickets: rating[2],
         sessions: mine.into_iter().take(40).collect(),
+        records,
+        trips,
         exists: driver.is_some(),
     })
 }

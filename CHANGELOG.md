@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Passengers knock on the door**: somebody who wants to get on and stands at the shut door of your
+  bus knocks after 2 to 5 seconds, and at once when you pull away without them. How soon goes by the
+  map's ticket pack (`whinge_prop`); it is silent there with 0, or with *Passenger voices* set to
+  anything but *Greetings and tickets* (#4986).
 - **3D sound for headphones** (*Settings → Sound*, off at first): each sound comes from where it is,
   behind you too - your bus's engine at the back, the car overtaking, the rear door, the bus leaving
   the stop across the road.
@@ -23,6 +27,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   (beautiful, smooth, or a bit of both), what you drive with and how you like to drive, and chooses
   every setting. It shows the quality chosen and what changes, your next drive corrects it, and
   one button brings your own settings back. The game's first start uses the same measurement.
+- **The three styles of *Set up my game* also set the world around the bus**: with *Relaxed* the
+  arrival announcements play by themselves and cars go past a slow bus; *As in OMSI 2* leaves traffic
+  and passengers as they were there; with *Realistic* some drivers are careless, cars double-park,
+  bus drivers differ in patience and passengers change lines.
+- **A new player's first bus is ready to drive**: *Bus ready to go* is on until you switch it off.
 - **A real report at the end of each trip**: once the bus stands at the terminus, the trip's report
   opens over the whole window. The bus runs along your line, each stop takes the colour of how you
   served it, and the verdict climbs with the mark out of 100: *Off course*, *Bumpy ride*,
@@ -35,6 +44,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   empty bus no longer means 0 %. Stops a diversion closed, or that lay before the point where you
   took the duty over, are not held against you. Leaving out much of the line, a collision or an
   injured pedestrian limits the verdict. The ratings in the driver's personnel file are unchanged.
+- **Your marks are kept**: the driver's *Profile* in the launcher lists the last trips with their
+  mark and verdict, and the best mark of each line and tour. Experience now comes from the marks: a
+  finished trip earns by its kilometres and stops, times its mark, and standing still earns nothing.
+  Runs driven before this version keep the experience they gave.
 - **Launcher: choose a bus's setvars**: *Vehicle settings & details* lists the variables the bus's
   repaints set (doors, mirrors, grilles…), each with the values they use or one you type. The bus
   preview shows the choice. On phones it is the *Setvars* row under *Drive*.
@@ -59,6 +72,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **More frames on slower processors**: signals, sounds and other scenery whose script would only
   repeat its last answer no longer run it every frame, and AI cars find their way with less work.
   In busy Berlin-Spandau in Vanilla that gives 3 to 7 % more frames.
+- **Lighter on your other programs**: while another window has the focus, the game draws at most 30
+  frames a second, as it already did when minimised, and goes back to full speed when you return.
+  With *Keep driving in the background* on, or in VR, it keeps its full frame rate.
 - **App Store and Google Play: told about a new version**: when the store you installed openOMSI from
   has a newer version, the launcher says so when it starts and takes you to its page.
 - **Rain, snow and fog cost fewer frames in Enhanced**: the light of the headlights in the air is
