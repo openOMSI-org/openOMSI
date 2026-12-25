@@ -18,6 +18,9 @@
 @group(0) @binding(12) var t_prev_mom: texture_2d<f32>;
 @group(0) @binding(13) var t_out_mom: texture_storage_2d<rgba16float, write>;
 @group(0) @binding(15) var s_gi_lin: sampler;
+@group(0) @binding(17) var t_dir_cur: texture_2d<f32>;
+@group(0) @binding(18) var t_dir_prev: texture_2d<f32>;
+@group(0) @binding(19) var t_dir_out: texture_storage_2d<rgba16float, write>;
 
 // (one ray per GI_DIV x GI_DIV pixels at the cell's fixed centre: rt_gi.wgsl `GI_OFF`)
 const GI_DIV: i32 = 4;
@@ -85,10 +88,12 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     let m = textureLoad(t_meta, q, 0);
     let cur = textureLoad(t_cur, q, 0);
+    let cur_dir = textureLoad(t_dir_cur, q, 0).xyz;
     if (m.x <= 0.0) {
         textureStore(t_out, q, cur);
         textureStore(t_out_m, q, vec4<f32>(0.0));
         textureStore(t_out_mom, q, vec4<f32>(0.0));
+        textureStore(t_dir_out, q, vec4<f32>(0.0));
         return;
     }
     let n = oct_decode(m.zw);
@@ -101,10 +106,12 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
     let d_tol = 0.08 * m.x + 0.15;
     let l_cur = luma(cur.rgb);
     var s_sum = cur;
+    var s_dir_sum = cur_dir;
     var lm1 = l_cur;
     var lm2 = l_cur * l_cur;
     var cnt = 1.0;
     var d_sum = cur;
+    var d_dir_sum = cur_dir;
     var d_cnt = 1.0;
     for (var j = -1; j <= 1; j++) {
         for (var i = -1; i <= 1; i++) {
@@ -120,11 +127,14 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
                 continue;
             }
             let cs = textureLoad(t_cur, s, 0);
+            let ds = textureLoad(t_dir_cur, s, 0).xyz;
             d_sum += cs;
+            d_dir_sum += ds;
             d_cnt += 1.0;
             if (dot(oct_decode(ms.zw), n) > 0.7) {
                 let l = luma(cs.rgb);
                 s_sum += cs;
+                s_dir_sum += ds;
                 lm1 += l;
                 lm2 += l * l;
                 cnt += 1.0;
@@ -132,11 +142,14 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
         }
     }
     var cur_clean = cur;
+    var cur_dir_clean = cur_dir;
     var s_mean = cur;
+    var s_dir_mean = cur_dir;
     var spatial_var = 0.0;
     var lmean = luma(cur.rgb);
     if (cnt > 0.0) {
         s_mean = s_sum / cnt;
+        s_dir_mean = s_dir_sum / cnt;
         lmean = lm1 / cnt;
         spatial_var = max(lm2 / cnt - lmean * lmean, 0.0);
         // Suppress isolated single-ray fireflies before they enter the temporal history or
@@ -145,7 +158,9 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
             let cl = luma(cur.rgb);
             let cap = lmean + 3.5 * sqrt(spatial_var) + 0.15 * lmean + 0.02;
             if (cl > cap) {
-                cur_clean = vec4<f32>(cur.rgb * (cap / max(cl, 1e-6)), cur.a);
+                let k_ff = cap / max(cl, 1e-6);
+                cur_clean = vec4<f32>(cur.rgb * k_ff, cur.a);
+                cur_dir_clean = cur_dir * k_ff;
             }
         }
     }
@@ -154,9 +169,11 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
     // doors) diverge from static reprojection
     let pc = p.prev_view_proj * vec4<f32>(vehicle_prev(pt), 1.0);
     var hist = vec4<f32>(0.0);
+    var hist_dir = vec3<f32>(0.0);
     var hist_mom = vec4<f32>(0.0);
     var count = 0.0;
     var d_hist = vec4<f32>(0.0);
+    var d_hist_dir = vec3<f32>(0.0);
     var d_hist_mom = vec4<f32>(0.0);
     var d_wsum = 0.0;
     if (p.temporal.x > 0.5) {
@@ -193,12 +210,15 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
                         let w = select(1.0 - fr.x, fr.x, i == 1) * select(1.0 - fr.y, fr.y, j == 1);
                         if (pm.x > 0.0 && abs(pm.x - ref_z) < ptol && w > 1e-3) {
                             let prev_c = textureLoad(t_prev, s, 0);
+                            let prev_d = textureLoad(t_dir_prev, s, 0).xyz;
                             let prev_mm = textureLoad(t_prev_mom, s, 0);
                             d_hist += prev_c * w;
+                            d_hist_dir += prev_d * w;
                             d_hist_mom += prev_mm * w;
                             d_wsum += w;
                             if (dot(oct_decode(pm.zw), n) > 0.8) {
                                 hist += prev_c * w;
+                                hist_dir += prev_d * w;
                                 hist_mom += prev_mm * w;
                                 csum += pm.y * w;
                                 wsum += w;
@@ -209,6 +229,7 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
             }
             if (wsum > 0.05) {
                 hist /= wsum;
+                hist_dir /= wsum;
                 hist_mom /= wsum;
                 count = csum / wsum;
             }
@@ -222,6 +243,7 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
         textureStore(t_out, q, vec4<f32>(0.0));
         textureStore(t_out_m, q, vec4<f32>(0.0));
         textureStore(t_out_mom, q, vec4<f32>(0.0));
+        textureStore(t_dir_out, q, vec4<f32>(0.0));
         return;
     }
     var total = min(count + 1.0, p.temporal.w);
@@ -238,6 +260,7 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
     let alpha = 1.0 / total;
     let cl = luma(cur_clean.rgb);
     var c = cur_clean;
+    var dir_out = cur_dir_clean;
     var lmom = vec2<f32>(cl, cl * cl);
     var hit_t = m.y;
     if (count < 0.5) {
@@ -247,21 +270,25 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
         // flash black or bright on jittered edges.
         if (cnt >= 2.0) {
             c = mix(cur_clean, s_mean, 0.7);
+            dir_out = mix(cur_dir_clean, s_dir_mean, 0.7);
             let sl = luma(c.rgb);
             lmom = vec2<f32>(sl, sl * sl + spatial_var * 0.5);
         } else if (d_wsum > 0.05) {
             let dh = d_hist / d_wsum;
             let dhm = d_hist_mom / d_wsum;
             c = mix(dh, cur_clean, 0.15);
+            dir_out = mix(d_hist_dir / d_wsum, cur_dir_clean, 0.15);
             lmom = dhm.xy;
             hit_t = dhm.z;
         } else {
             c = mix(cur_clean, d_sum / d_cnt, 0.85);
+            dir_out = mix(cur_dir_clean, d_dir_sum / d_cnt, 0.85);
             let sl = luma(c.rgb);
             lmom = vec2<f32>(sl, sl * sl + spatial_var * 0.5);
         }
     } else {
         c = mix(hist, cur_clean, alpha);
+        dir_out = mix(hist_dir, cur_dir_clean, alpha);
         lmom = mix(hist_mom.xy, lmom, alpha);
         hit_t = mix(hist_mom.z, m.y, alpha);
     }
@@ -270,6 +297,7 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
     textureStore(t_out, q, c);
     textureStore(t_out_m, q, vec4<f32>(m.x, total, m.zw));
     textureStore(t_out_mom, q, vec4<f32>(lmom, hit_t, variance));
+    textureStore(t_dir_out, q, vec4<f32>(dir_out, 0.0));
 }
 
 @compute @workgroup_size(8, 8)
@@ -281,8 +309,10 @@ fn cs_gi_atrous(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     let m = textureLoad(t_meta, q, 0);
     let c = textureLoad(t_cur, q, 0);
+    let d_c = textureLoad(t_dir_cur, q, 0).xyz;
     if (m.x <= 0.0) {
         textureStore(t_out, q, c);
+        textureStore(t_dir_out, q, vec4<f32>(0.0));
         return;
     }
     let mom_c = textureLoad(t_prev_mom, q, 0);
@@ -304,6 +334,7 @@ fn cs_gi_atrous(@builtin(global_invocation_id) gid: vec3<u32>) {
     let contact_k = select(0.0, -(1.0 - clamp(mom_c.z / 1.5, 0.35, 1.0)) * 0.7, step >= 4);
     let k = array<f32, 2>(0.5, 0.25);
     var rgb_sum = c.rgb * 0.25;
+    var dir_sum = d_c * 0.25;
     var wsum = 0.25;
     var sky_sum = c.a * 0.25;
     var sky_wsum = 0.25;
@@ -326,6 +357,7 @@ fn cs_gi_atrous(@builtin(global_invocation_id) gid: vec3<u32>) {
                 continue;
             }
             let cs = textureLoad(t_cur, s, 0);
+            let ds = textureLoad(t_dir_cur, s, 0).xyz;
             // Cap plane extrapolation by raw depth difference so noisy 1-cell slopes on grass,
             // foliage and curb edges do not reject same-depth neighbours at larger steps.
             let pdist = min(
@@ -339,12 +371,29 @@ fn cs_gi_atrous(@builtin(global_invocation_id) gid: vec3<u32>) {
             let w_sky = w_base * exp(pdist * inv_ptol);
             let w = w_sky * exp(r2 * contact_k + abs(luma(cs.rgb) - lc) * inv_phi_l);
             rgb_sum += cs.rgb * w;
+            dir_sum += ds * w;
             wsum += w;
             sky_sum += cs.a * w_sky;
             sky_wsum += w_sky;
         }
     }
-    textureStore(t_out, q, vec4<f32>(rgb_sum / max(wsum, 1e-5), sky_sum / max(sky_wsum, 1e-5)));
+    let inv_w = 1.0 / max(wsum, 1e-5);
+    textureStore(t_out, q, vec4<f32>(rgb_sum * inv_w, sky_sum / max(sky_wsum, 1e-5)));
+    textureStore(t_dir_out, q, vec4<f32>(dir_sum * inv_w, 0.0));
+}
+
+fn gi_pack_dir(rgb: vec3<f32>, dir_v: vec3<f32>, n0: vec3<f32>) -> vec4<f32> {
+    let y0 = luma(rgb);
+    if (y0 <= 1e-5) {
+        return vec4<f32>(0.0);
+    }
+    var l1 = dir_v / y0;
+    let len = length(l1);
+    if (len > 1.0) {
+        l1 = l1 / len;
+    }
+    let ref_l = max(0.5 + 0.5 * dot(l1, n0), 0.25);
+    return vec4<f32>(l1, ref_l);
 }
 
 @compute @workgroup_size(8, 8)
@@ -354,9 +403,11 @@ fn cs_gi_upsample(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (px.x >= full_size.x || px.y >= full_size.y) {
         return;
     }
+    let px_dir = px + vec2<i32>(0, full_size.y);
     let depth = textureLoad(t_depth, px, 0);
     if (depth <= 0.0) {
         textureStore(t_out, px, vec4<f32>(0.0, 0.0, 0.0, -1.0));
+        textureStore(t_out, px_dir, vec4<f32>(0.0));
         return;
     }
     let z = linear_depth(depth);
@@ -366,9 +417,10 @@ fn cs_gi_upsample(@builtin(global_invocation_id) gid: vec3<u32>) {
     let b = vec2<i32>(floor(f));
     let fr = f - floor(f);
     let tol = 0.02 * z + 0.05;
-    // Fast path: gather the four surrounding ray depths in one op and sample `t_cur` with a
-    // single hardware bilinear fetch when all four match the pixel's depth or 1 / z plane.
-    // (Corners are already separated by `cs_gi_atrous`'s pow16 normal + plane weights.)
+    let n_cell = clamp(vec2<i32>(round(f)), vec2<i32>(0), size - vec2<i32>(1));
+    let n0 = oct_decode(textureLoad(t_meta, n_cell, 0).zw);
+    // Fast path: gather the four surrounding ray depths in one op and sample `t_cur` and
+    // `t_dir_cur` with hardware bilinear fetches when all four match the pixel's depth or 1/z plane.
     if (b.x >= 0 && b.y >= 0 && b.x + 1 < size.x && b.y + 1 < size.y) {
         let uv_g = (vec2<f32>(b) + vec2<f32>(1.0)) * inv_size;
         let zs = textureGather(0, t_meta, s_gi_lin, uv_g); // w=00, z=10, x=01, y=11
@@ -384,7 +436,10 @@ fn cs_gi_upsample(@builtin(global_invocation_id) gid: vec3<u32>) {
             }
             if (flat) {
                 let uv_c = (f + vec2<f32>(0.5)) * inv_size;
-                textureStore(t_out, px, textureSampleLevel(t_cur, s_gi_lin, uv_c, 0.0));
+                let out_c = textureSampleLevel(t_cur, s_gi_lin, uv_c, 0.0);
+                let out_d = textureSampleLevel(t_dir_cur, s_gi_lin, uv_c, 0.0).xyz;
+                textureStore(t_out, px, out_c);
+                textureStore(t_out, px_dir, gi_pack_dir(out_c.rgb, out_d, n0));
                 return;
             }
         }
@@ -400,21 +455,28 @@ fn cs_gi_upsample(@builtin(global_invocation_id) gid: vec3<u32>) {
             * select(vec4<f32>(0.0), vec4<f32>(1.0), valid);
         let wsum = wd.x + wd.y + wd.z + wd.w;
         var out = vec4<f32>(0.0, 0.0, 0.0, -1.0);
+        var out_d = vec3<f32>(0.0);
         if (wsum > 0.02) {
             var acc = vec4<f32>(0.0);
+            var acc_d = vec3<f32>(0.0);
             if (wd.x > 1e-4) {
                 acc += textureLoad(t_cur, b, 0) * wd.x;
+                acc_d += textureLoad(t_dir_cur, b, 0).xyz * wd.x;
             }
             if (wd.y > 1e-4) {
                 acc += textureLoad(t_cur, b + vec2<i32>(1, 0), 0) * wd.y;
+                acc_d += textureLoad(t_dir_cur, b + vec2<i32>(1, 0), 0).xyz * wd.y;
             }
             if (wd.z > 1e-4) {
                 acc += textureLoad(t_cur, b + vec2<i32>(0, 1), 0) * wd.z;
+                acc_d += textureLoad(t_dir_cur, b + vec2<i32>(0, 1), 0).xyz * wd.z;
             }
             if (wd.w > 1e-4) {
                 acc += textureLoad(t_cur, b + vec2<i32>(1, 1), 0) * wd.w;
+                acc_d += textureLoad(t_dir_cur, b + vec2<i32>(1, 1), 0).xyz * wd.w;
             }
             out = acc / wsum;
+            out_d = acc_d / wsum;
         } else {
             let err = select(vec4<f32>(1e9), dz, valid);
             let m0 = min(err.x, err.y);
@@ -426,14 +488,18 @@ fn cs_gi_upsample(@builtin(global_invocation_id) gid: vec3<u32>) {
                     m0 <= m1,
                 );
                 out = textureLoad(t_cur, b + off, 0);
+                out_d = textureLoad(t_dir_cur, b + off, 0).xyz;
             }
         }
         textureStore(t_out, px, out);
+        textureStore(t_out, px_dir, select(vec4<f32>(0.0), gi_pack_dir(out.rgb, out_d, n0), out.a >= 0.0));
         return;
     }
     var sum = vec4<f32>(0.0);
+    var dsum = vec3<f32>(0.0);
     var wsum = 0.0;
     var best = vec4<f32>(0.0, 0.0, 0.0, -1.0);
+    var best_dir = vec3<f32>(0.0);
     var best_d = tol * 3.0;
     for (var j = 0; j <= 1; j++) {
         for (var i = 0; i <= 1; i++) {
@@ -447,14 +513,20 @@ fn cs_gi_upsample(@builtin(global_invocation_id) gid: vec3<u32>) {
                 continue;
             }
             let c = textureLoad(t_cur, s, 0);
+            let cd = textureLoad(t_dir_cur, s, 0).xyz;
             if (dz < best_d) {
                 best_d = dz;
                 best = c;
+                best_dir = cd;
             }
             let w = (select(1.0 - fr.x, fr.x, i == 1) * select(1.0 - fr.y, fr.y, j == 1) + 1e-3) * (1.0 - smoothstep(0.0, tol, dz));
             sum += c * w;
+            dsum += cd * w;
             wsum += w;
         }
     }
-    textureStore(t_out, px, select(best, sum / wsum, wsum > 0.02));
+    let out_c = select(best, sum / wsum, wsum > 0.02);
+    let out_d = select(best_dir, dsum / wsum, wsum > 0.02);
+    textureStore(t_out, px, out_c);
+    textureStore(t_out, px_dir, select(vec4<f32>(0.0), gi_pack_dir(out_c.rgb, out_d, n0), out_c.a >= 0.0));
 }

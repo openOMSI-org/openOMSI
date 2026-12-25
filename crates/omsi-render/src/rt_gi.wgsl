@@ -72,6 +72,7 @@ struct GiLight {
 };
 @group(0) @binding(17) var<storage, read> gi_lights: array<GiLight>;
 @group(0) @binding(18) var<storage, read> gi_grid: array<u32>;
+@group(0) @binding(19) var t_dir_out: texture_storage_2d<rgba16float, write>;
 
 // The street lamps' irradiance at `pt` on a surface facing `n` (02_lamps.wgsl `lamp_light`'s
 // falloff, cone and housing, no shadows, no headlamps: their beams are drawn on the road).
@@ -290,6 +291,7 @@ fn cs_gi(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (depth <= 0.0) {
         textureStore(t_out, hp, vec4<f32>(0.0, 0.0, 0.0, 1.0));
         textureStore(t_meta_out, hp, vec4<f32>(0.0));
+        textureStore(t_dir_out, hp, vec4<f32>(0.0));
         return;
     }
     let uv = (vec2<f32>(px) + vec2<f32>(0.5)) * p.size.zw;
@@ -302,6 +304,7 @@ fn cs_gi(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (fade <= 0.0) {
         textureStore(t_meta_out, hp, vec4<f32>(clip_w, p.gi.x, oct_encode(n)));
         textureStore(t_out, hp, vec4<f32>(0.0, 0.0, 0.0, 1.0));
+        textureStore(t_dir_out, hp, vec4<f32>(0.0));
         return;
     }
     let o = world + n * (0.03 + dist * 0.002);
@@ -315,6 +318,7 @@ fn cs_gi(@builtin(global_invocation_id) gid: vec3<u32>) {
     let lw = vec3<f32>(0.2126, 0.7152, 0.0722);
     let open = max(dot(sh_conv(n), lw), 1e-6);
     var sum = vec4<f32>(0.0);
+    var dir_sum = vec3<f32>(0.0);
     var hit_sum = 0.0;
     for (var k = 0u; k < rays; k++) {
         // (the R2 sequence on from this frame's blue-noise pair: the rays of a still picture spread)
@@ -328,15 +332,20 @@ fn cs_gi(@builtin(global_invocation_id) gid: vec3<u32>) {
         let lum = dot(s.rgb, lw);
         // (the sky this ray saw, weighted by the sky's light its way)
         let sky = s.a * dot(sh_irradiance(d), lw) / open;
-        s = vec4<f32>(s.rgb * min(1.0, cap / max(lum, 1e-6)), sky);
+        let k_cap = min(1.0, cap / max(lum, 1e-6));
+        let rgb_c = s.rgb * k_cap;
+        s = vec4<f32>(rgb_c, sky);
         sum += s;
+        dir_sum += d * (lum * k_cap);
     }
     sum = sum / f32(rays);
     let avg_hit = hit_sum / f32(rays);
     textureStore(t_meta_out, hp, vec4<f32>(clip_w, avg_hit, oct_encode(n)));
     // (cosine-weighted: the irradiance is pi times the rays' mean radiance)
     let e = sum.rgb * PI;
+    let dir_e = (dir_sum / f32(rays)) * PI;
     textureStore(t_out, hp, vec4<f32>(e * fade, mix(1.0, clamp(sum.a, 0.0, 2.0), fade)));
+    textureStore(t_dir_out, hp, vec4<f32>(dir_e * fade, 0.0));
 }
 
 // After the main pass: the picture at the rays' size for the next frame's rays (`gi_seen`) -

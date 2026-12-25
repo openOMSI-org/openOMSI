@@ -830,9 +830,12 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     if (screen_ao && camera.clouds.w > 2.5 && !(glass || mode > 1.5)) {
         gi = gi_at(in.clip.xy, in.world);
         if (gi.a >= 0.0) {
+            // Modulate bounced irradiance by its L1 SH dominant direction so normal maps and
+            // smooth vertex normals catch directional bounce light while keeping flat surfaces exact.
+            let dir_k = select(1.0, clamp((0.5 + 0.5 * dot(gi_dir_val.xyz, n)) / max(gi_dir_val.w, 0.25), 0.25, 2.0), gi_dir_val.w > 0.0);
             let sky_occ = min(ao, gi.a * pbr_ao);
             e_amb = mix(sky_e * sky_occ, cab_e * CAB_AMBIENT * ao, GI_CAB_SHARE * in_cab)
-                + gi.rgb * pbr_ao + flash_irradiance(n) * ao * (1.0 - 0.7 * in_cab);
+                + gi.rgb * dir_k * pbr_ao + flash_irradiance(n) * ao * (1.0 - 0.7 * in_cab);
         }
     }
 //VK     if (screen_ao && in_cab < 1.0) {
