@@ -207,7 +207,7 @@ fn take(app: &mut crate::App, id: u64) -> anyhow::Result<()> {
         paint,
         hof,
     );
-    (args.situation_vars, args.situation_strvars) = v.script_state();
+    as_it_is(&mut args, v);
     let tour = app
         .session
         .schedule
@@ -280,6 +280,14 @@ fn take(app: &mut crate::App, id: u64) -> anyhow::Result<()> {
         .unwrap_or(0);
     crate::game_lists::start_duty_at(app, &line, &tour, pos, chosen);
     Ok(())
+}
+
+/// `args` place `v` again just as it is: its scripts, its coupled cars, its odometer, its dirt.
+fn as_it_is(args: &mut crate::cli::Args, v: &omsi_sim::VehicleInstance) {
+    (args.situation_vars, args.situation_strvars) = v.script_state();
+    args.situation_cars = v.car_states();
+    args.situation_odometer_km = Some(v.odometer_km());
+    args.dirt = Some(v.dirt);
 }
 
 #[cfg(test)]
