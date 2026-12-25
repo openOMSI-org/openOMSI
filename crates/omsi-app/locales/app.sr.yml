@@ -2866,6 +2866,7 @@
 "Shows the map's own water, green land, rivers and rail under the roads of the Minimap and the city map, when the map has a package": "Kada mapa ima paket, prikazuje njenu vodu, zelenilo, reke i pruge ispod puteva na mini-mapi i mapi grada"
 "The Minimap and the city map in a light look": "Mini-mapa i mapa grada u svetloj temi"
 " is not set up: it steers; set up its pedals and buttons in the launcher (Controls → Game controllers)": " nije podešen: služi za upravljanje; podesite njegove pedale i dugmad u pokretaču (Kontrole → Kontroleri igre)"
+" is not set up: set up its wheel, pedals and buttons in the launcher (Controls → Game controllers)": " nije podešen: podesite njegov volan, pedale i dugmad u pokretaču (Kontrole → Kontroleri igara)"
 "{device} was set up by itself ({axes}); change it in the launcher (Controls → Game controllers)": "Uređaj {device} je automatski podešen ({axes}); promenite podešavanja u pokretaču (Kontrole → Kontroleri igre)"
 "steering": "upravljanje"
 "throttle": "gas"
