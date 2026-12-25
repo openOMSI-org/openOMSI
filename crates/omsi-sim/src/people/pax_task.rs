@@ -554,14 +554,8 @@ impl PeopleSim {
                     return;
                 };
                 // (a bus they gave up on at its shut doors: once it opens one)
-                if self.pax(i).unwrap().shunned == Some(b) {
-                    let open = bn.entry_open.iter().any(|o| *o);
-                    let p = self.pax_mut(i).unwrap();
-                    p.shunned_open &= open;
-                    if !open || (p.shunned_open && !super::access::ramp_offered(bn)) {
-                        return;
-                    }
-                    (p.shunned, p.shunned_open) = (None, false);
+                if self.pax_mut(i).unwrap().still_shuns(bn) {
+                    return;
                 }
                 // (#2757) with the setting on they hold where they are until the bus stands
                 // still with a door open: nobody walks into a bus still rolling in, nor

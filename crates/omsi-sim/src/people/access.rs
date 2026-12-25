@@ -560,9 +560,22 @@ pub(super) fn kept_clear(doors: &[Door], busy: Option<usize>) -> Option<usize> {
     busy.filter(|_| doors.iter().any(|d| d.point.is_some() && d.point != busy))
 }
 
-/// Whether a ramp or the lift of `bn` is out for somebody at the stop.
-pub(super) fn ramp_offered(bn: &BusNow) -> bool {
-    bn.ramp_ready || bn.ramp_doors_ready.contains(&true)
+impl Pax {
+    /// Whether they still let `bn` go, which they gave up on: until its ramp or lift is out or
+    /// it opens its doors anew.
+    pub(super) fn still_shuns(&mut self, bn: &BusNow) -> bool {
+        if self.shunned != Some(bn.id) {
+            return false;
+        }
+        let open = bn.entry_open.iter().any(|o| *o);
+        self.shunned_open &= open;
+        let offered = bn.ramp_ready || bn.ramp_doors_ready.contains(&true);
+        let still = !open || (self.shunned_open && !offered);
+        if !still {
+            (self.shunned, self.shunned_open) = (None, false);
+        }
+        still
+    }
 }
 
 /// Forget the accessible crossing: back to an ordinary passenger of the bus, or of
