@@ -12,12 +12,14 @@ mod engine_key;
 mod gears;
 mod high_beam;
 mod ibis;
+mod kneel;
 mod mouse;
 #[cfg(test)]
 pub(crate) use mouse::ClickTarget;
 mod part_sounds;
 mod picking;
 mod rp_speed_limit;
+mod wiper_step;
 
 pub(crate) use cameras::*;
 pub(crate) use doors::*;
@@ -249,6 +251,8 @@ pub(crate) struct Player {
     /// Releases held until the next real frame, so the frame script runs with a positive
     /// `Timegap` before the `_off` clears the flag (#3800, #3905).
     pub(crate) queued_trigger_releases: Vec<QueuedTriggerRelease>,
+    /// The kneeling button the quick menu holds down, and for how many seconds more.
+    pub(crate) kneel_held: Option<(String, f32)>,
     /// A flash press ignored because the high beam was already on: its release must not
     /// undo the bus's own high beam (#2184).
     pub(crate) high_beam_flash_skipped: bool,
@@ -1443,6 +1447,7 @@ impl Player {
         );
         self.vehicle.update_with_physical_wheel(dt, wheel);
         self.settle_click();
+        self.tick_kneel(dt);
         // The frame has now seen any flag a key pressed this frame set, with a real Timegap.
         self.pending_trigger_frames.clear();
         for release in std::mem::take(&mut self.queued_trigger_releases) {
