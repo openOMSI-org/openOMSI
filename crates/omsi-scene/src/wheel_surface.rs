@@ -57,6 +57,39 @@ pub fn tell_scripts(w: &crate::World, v: &mut omsi_sim::VehicleInstance) {
     for (name, id, _) in found {
         v.set_var(&name, id as f32);
     }
+    // and a rear section that runs as a body of its own: its tyres and its axles' variables,
+    // numbered on from the front's, each section's wheels their own
+    let rear: Vec<(String, u8)> = match v.rear_section_body_mut() {
+        Some((body, first_axle)) => {
+            let (position, orientation, cog) = (body.position, body.orientation, body.cog);
+            let axles = body.wheel_axle.clone();
+            body.wheels
+                .iter_mut()
+                .enumerate()
+                .map(|(k, wh)| {
+                    let hub = position + orientation.mul_vec3(wh.attach - cog).as_dvec3();
+                    let contact = glam::DVec3::new(
+                        hub.x,
+                        hub.y,
+                        if wh.ground_seen {
+                            wh.ground_z
+                        } else {
+                            hub.z - wh.radius as f64
+                        },
+                    );
+                    let byte = w.surface_under(contact).unwrap_or(0);
+                    wh.surface_flags = byte & 0x60;
+                    let axle = first_axle + axles.get(k).copied().unwrap_or(0);
+                    let side = if wh.attach.x < 0.0 { "L" } else { "R" };
+                    (format!("Axle_SurfaceID_{axle}_{side}"), byte & 0x1f)
+                })
+                .collect()
+        }
+        None => Vec::new(),
+    };
+    for (name, id) in rear {
+        v.set_var(&name, id as f32);
+    }
 }
 
 #[cfg(test)]
