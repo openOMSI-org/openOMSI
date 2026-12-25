@@ -808,17 +808,7 @@ impl Devices {
         #[cfg(any(target_os = "macos", target_os = "ios", target_os = "android"))]
         for pad in self.system.connected() {
             if !v.iter().any(|c| c.name == pad.name) {
-                let axes = pad.axes.into_iter().enumerate();
-                v.push(Connected {
-                    name: pad.name,
-                    guid: None,
-                    hardware_id: pad.id,
-                    axes: axes.filter(|(k, _)| pad.known & 1 << k != 0).collect(),
-                    gamepad: pad.gamepad,
-                    ff: false,
-                    ff_capable: false,
-                    buttons: 0,
-                });
+                v.push(pad.into());
             }
         }
         #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
@@ -1864,8 +1854,7 @@ impl Controllers {
                     }
                 }
                 None if c.gamepad => {}
-                // Android does not tell where an axis rests: a pedal guessed the wrong way
-                // round would be full throttle
+                // (Android does not tell where a pedal rests: guessed wrong, it is full throttle)
                 None if cfg!(target_os = "android") => {
                     if !self.announced.contains(&c.name) {
                         self.announced.push(c.name.clone());

@@ -1,6 +1,7 @@
 //! What the gamepads read from the system itself have in common (gilrs has no Android or iOS
 //! backend, and cannot read an Xbox pad on macOS): the numbers of their buttons and axes.
 
+use crate::controllers::Connected;
 use gilrs::Button;
 
 /// The buttons by their place in a pad's list; the D-pad comes last.
@@ -48,6 +49,22 @@ pub(crate) struct SystemPad {
     pub known: u8,
     /// Not a wheel: it drives without being set up.
     pub gamepad: bool,
+}
+
+impl From<SystemPad> for Connected {
+    fn from(pad: SystemPad) -> Connected {
+        let axes = pad.axes.into_iter().enumerate();
+        Connected {
+            name: pad.name,
+            guid: None,
+            hardware_id: pad.id,
+            axes: axes.filter(|(k, _)| pad.known & 1 << k != 0).collect(),
+            gamepad: pad.gamepad,
+            ff: false,
+            ff_capable: false,
+            buttons: 0,
+        }
+    }
 }
 
 #[cfg(test)]
