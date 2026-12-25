@@ -38,7 +38,7 @@ fn vr_mirror_updates(budget: &mut f32, dt: f32, rate: f32, mirrors: usize) -> us
 /// and at most `most` a frame: a steady count. With the credit spent as it came, frames
 /// drew 0, 1 or 2 mirrors (each a few milliseconds) as the frame times wobbled, and two
 /// after a slow frame. Now the count follows the frame time averaged over half a second:
-/// as many a frame as the rate asks for (rounded, every frame alike), or with fewer than
+/// as many a frame as the rate asks for (rounded down, every frame alike), or with fewer than
 /// one a frame due, one every so many frames, the fraction carried on and never two at
 /// once. `avg_dt`: the average kept between frames (0 at first).
 fn mirror_updates(
@@ -63,7 +63,8 @@ fn mirror_updates(
     if per_frame >= 1.0 {
         *budget = 0.0;
         let least = (min_rate.min(rate) * *avg_dt - 0.05).ceil().max(1.0) as usize;
-        return (per_frame.round() as usize).max(least).clamp(1, most);
+        // (rounded down: rounded up, a slow frame drew a second mirror and got slower still, #5151)
+        return (per_frame as usize).max(least).clamp(1, most);
     }
     *budget = (*budget + per_frame).min(1.0 + per_frame);
     if *budget >= 1.0 {
@@ -1258,6 +1259,11 @@ mod vr_mirror_tests {
             if fps > rate {
                 assert!((per_s - rate).abs() < 2.0, "fps {fps}: {per_s} a second");
             }
+        }
+        // three mirrors, 15 pictures a second of each asked for and 8 at least (#5151)
+        for (fps, want) in [(40.0, 1), (28.0, 1), (24.0, 1), (18.0, 2), (12.0, 2)] {
+            let k = mirror_updates(&mut 0.0, &mut 0.0, 1.0 / fps, 45.0, 24.0, 2);
+            assert_eq!(k, want, "{fps} fps");
         }
         // a slow frame below one a frame: one mirror, not a burst
         let (mut budget, mut avg) = (0.0, 1.0 / 140.0);
