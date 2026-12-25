@@ -1,9 +1,10 @@
 # Builds openOMSI for Windows and Linux (x64, ARM64), macOS (Apple silicon, Intel) and Android
 # (plus the dedicated server for Linux and Windows) when a maintainer runs it from main
 # (Actions -> Release -> Run workflow) and publishes them as the beta (pre-release)
-# v<MAJOR.MINOR.PATCH>; promote.yml makes a tested beta the stable release. A push to main
-# builds every platform and publishes nothing; a release of that commit publishes those files
-# instead of building them again (scripts/release/find-build.sh). See docs/VERSIONING.md.
+# v<MAJOR.MINOR.PATCH>; promote.yml makes a tested beta the stable release. A push to main runs
+# the tests and builds Windows x64. Every six hours main is built for every platform, if it
+# changed, and nothing is published; a release of that commit publishes those files instead of
+# building them again (scripts/release/find-build.sh). See docs/VERSIONING.md.
 # Pull requests run the tests on Linux and Windows and build Windows x64, without publishing. One
 # that changes dependencies, build scripts or code of one system also builds macOS (Apple silicon),
 # Linux x64 and Android; the label ci:all-platforms builds all seven (from the next push or re-run).
@@ -15,6 +16,8 @@ on:
   push:
     branches: [main]
     paths-ignore: ["docs/**", "*.md", "services/**", ".github/ISSUE_TEMPLATE/**"]
+  schedule:
+    - cron: "17 */6 * * *"
   workflow_dispatch:
     # (a beta of one platform alone, to test a fix only that platform needs; a published
     # release keeps its files, so the others never join it, and it cannot be promoted)
@@ -93,6 +96,9 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           every_os=true arches='["x64", "arm64"]'
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            every_os= arches='["x64"]'
+          fi
           # (the label is asked for: a re-run keeps the event of the first run, with its labels)
           if [ -n "$PR" ] && ! gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '.[].name' | grep -qx ci:all-platforms; then
             arches=
@@ -103,23 +109,23 @@ jobs:
           fi
           echo "every_os=$every_os" >> "$GITHUB_OUTPUT"
           echo "arches=$arches" >> "$GITHUB_OUTPUT"
-      - name: Note the version of this build
-        if: github.event_name == 'push'
-        uses: actions/upload-artifact@v7
-        with:
-          retention-days: 14
-          name: version-${{ steps.v.outputs.version }}
-          path: VERSION
-      - name: Look for the build of the push to main
+      - name: Look for a build of this commit
         id: built
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.only == 'all' && !inputs.innosetup
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.only == 'all' && !inputs.innosetup
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.v.outputs.version }}
         run: |
           run=$(sh scripts/release/find-build.sh "$VERSION") || run=
           echo "run=$run" >> "$GITHUB_OUTPUT"
-          echo "${run:+Publishing the files of run }${run:-Building every platform}" >> "$GITHUB_STEP_SUMMARY"
+          echo "${run:+Already built: run }${run:-Building every platform}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Note the version of this build
+        if: github.event_name == 'schedule' && !steps.built.outputs.run
+        uses: actions/upload-artifact@v7
+        with:
+          retention-days: 14
+          name: version-${{ steps.v.outputs.version }}
+          path: VERSION
 
   # A pull request's x64 build does not wait for `version`: it would queue for a runner twice.
   windows-pr:
@@ -415,15 +421,15 @@ jobs:
       fail-fast: false
       matrix:
         # ARM64 (Snapdragon laptops): built on the x64 runner with its ARM64 tools
-        arch: ${{ fromJSON(github.event_name == 'pull_request' && '["arm64"]' || '["x64", "arm64"]') }}
+        arch: ${{ fromJSON(github.event_name == 'pull_request' && '["arm64"]' || needs.version.outputs.arches) }}
     env:
       OPENOMSI_VERSION: ${{ needs.version.outputs.version }}
       TARGET: ${{ matrix.arch == 'arm64' && 'aarch64-pc-windows-msvc' || 'x86_64-pc-windows-msvc' }}
     steps: *windows-steps
 
-  # (a release first asks `version` whether main ran the tests already: `windows-tests-release`)
+  # (a release and the six-hourly build first ask `version` whether it is done already: `windows-tests-release`)
   windows-tests:
-    if: github.event_name != 'workflow_dispatch'
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
     timeout-minutes: 90
     runs-on: windows-latest
     env: &windows-tests-env
@@ -442,7 +448,7 @@ jobs:
   windows-tests-release:
     name: windows-tests (release)
     needs: version
-    if: ${{ github.event_name == 'workflow_dispatch' && !needs.version.outputs.built && (inputs.only == 'all' || inputs.only == 'windows') }}
+    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && !needs.version.outputs.built && (!inputs.only || inputs.only == 'all' || inputs.only == 'windows') }}
     timeout-minutes: 90
     runs-on: windows-latest
     env: *windows-tests-env
@@ -552,7 +558,7 @@ jobs:
           path: out/*.zip
 
   linux-tests:
-    if: github.event_name != 'workflow_dispatch'
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
     timeout-minutes: 90
     runs-on: ubuntu-22.04
     env: &linux-tests-env
@@ -572,7 +578,7 @@ jobs:
   linux-tests-release:
     name: linux-tests (release)
     needs: version
-    if: ${{ github.event_name == 'workflow_dispatch' && !needs.version.outputs.built && (inputs.only == 'all' || inputs.only == 'linux') }}
+    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && !needs.version.outputs.built && (!inputs.only || inputs.only == 'all' || inputs.only == 'linux') }}
     timeout-minutes: 90
     runs-on: ubuntu-22.04
     env: *linux-tests-env
