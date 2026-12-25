@@ -1,4 +1,5 @@
-//! Xbox-type controllers on macOS. Apple's own driver takes the whole USB device over
+//! The gamepads of an iPhone or an iPad (nothing else reads one there), and Xbox-type
+//! controllers on macOS. There Apple's own driver takes the whole USB device over
 //! (`ioreg`: `"UsbExclusiveOwner" = "XboxUSBDevice"`) and leaves only a pass-through HID
 //! device whose report sits entirely on a vendor-defined usage page - gilrs, and the raw
 //! HID elements `mac_hid` reads, find no axis or button on it at all. The GameController
@@ -15,6 +16,7 @@
 //! the real, current ones. So the handler is the only place axes are ever read; everywhere
 //! else reads a cache it fills in.
 
+use crate::system_pads::{AT_REST, BUTTONS, Edge, SystemPad};
 use objc2::rc::Retained;
 use objc2::runtime::Bool;
 use objc2_game_controller::{
@@ -24,39 +26,43 @@ use objc2_game_controller::{
 use std::ptr::NonNull;
 use std::sync::{Arc, Mutex};
 
-/// Buttons 0..12 as the extended gamepad profile names them, then the D-pad's four
-/// directions as the other hats on this platform are numbered (`controllers::HAT_BUTTONS`).
-const BUTTONS: usize = 16;
+type Changes = Arc<Mutex<Vec<(usize, bool)>>>;
 
-fn button_index(i: usize) -> usize {
-    if i < 12 {
-        i
-    } else {
-        crate::controllers::HAT_BUTTONS + (i - 12)
-    }
-}
-
-fn read_buttons(pad: &GCExtendedGamepad, dpad: &GCControllerDirectionPad) -> [bool; BUTTONS] {
-    unsafe {
+/// Every button tells its own changes, by its place in `system_pads::BUTTONS`: polled once a
+/// frame, a press shorter than the frame was lost.
+fn register_button_handlers(pad: &GCExtendedGamepad, changes: &Changes) {
+    let buttons = unsafe {
+        let dpad = pad.dpad();
         [
-            pad.buttonA().isPressed(),
-            pad.buttonB().isPressed(),
-            pad.buttonX().isPressed(),
-            pad.buttonY().isPressed(),
-            pad.leftShoulder().isPressed(),
-            pad.rightShoulder().isPressed(),
-            pad.leftTrigger().isPressed(),
-            pad.rightTrigger().isPressed(),
-            pad.leftThumbstickButton().is_some_and(|b| b.isPressed()),
-            pad.rightThumbstickButton().is_some_and(|b| b.isPressed()),
-            pad.buttonMenu().isPressed(),
-            pad.buttonOptions().is_some_and(|b| b.isPressed()),
-            // the directions, as DirectInput's first hat (up, right, down, left)
-            dpad.up().isPressed(),
-            dpad.right().isPressed(),
-            dpad.down().isPressed(),
-            dpad.left().isPressed(),
+            Some(pad.buttonA()),
+            Some(pad.buttonB()),
+            Some(pad.buttonX()),
+            Some(pad.buttonY()),
+            Some(pad.leftShoulder()),
+            Some(pad.rightShoulder()),
+            Some(pad.leftTrigger()),
+            Some(pad.rightTrigger()),
+            pad.leftThumbstickButton(),
+            pad.rightThumbstickButton(),
+            Some(pad.buttonMenu()),
+            pad.buttonOptions(),
+            Some(dpad.up()),
+            Some(dpad.right()),
+            Some(dpad.down()),
+            Some(dpad.left()),
         ]
+    };
+    for (place, button) in buttons.into_iter().enumerate() {
+        let Some(button) = button else { continue };
+        let changes = changes.clone();
+        let handler = block2::RcBlock::new(
+            move |_button: NonNull<GCControllerButtonInput>, _v: f32, pressed: Bool| {
+                if let Ok(mut changes) = changes.lock() {
+                    changes.push((place, pressed.as_bool()));
+                }
+            },
+        );
+        unsafe { button.setPressedChangedHandler(block2::RcBlock::as_ptr(&handler)) };
     }
 }
 
@@ -135,13 +141,38 @@ fn register_axis_handlers(gamepad: &GCExtendedGamepad, axes: &Arc<Mutex<[f32; 6]
 
 struct Pad {
     controller: Retained<GCController>,
-    gamepad: Retained<GCExtendedGamepad>,
+    /// Kept alive: the handlers are on this very object.
+    _gamepad: Retained<GCExtendedGamepad>,
     name: String,
-    buttons: [bool; BUTTONS],
+    /// The buttons held, as last told.
+    down: u16,
+    changes: Changes,
     /// Filled in by the profile's `valueChangedHandler` (see `read_axes`), not read here.
     axes: Arc<Mutex<[f32; 6]>>,
 }
 
+impl Pad {
+    fn new(
+        controller: Retained<GCController>,
+        gamepad: Retained<GCExtendedGamepad>,
+        name: String,
+    ) -> Pad {
+        let axes = Arc::new(Mutex::new(read_axes(&gamepad)));
+        register_axis_handlers(&gamepad, &axes);
+        let changes = Changes::default();
+        register_button_handlers(&gamepad, &changes);
+        Pad {
+            controller,
+            _gamepad: gamepad,
+            name,
+            down: 0,
+            changes,
+            axes,
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
 pub fn monitor_background(on: bool) {
     use objc2::ClassType;
     if GCController::class()
@@ -154,6 +185,8 @@ pub fn monitor_background(on: bool) {
 
 pub struct GcPads {
     pads: Vec<Pad>,
+    /// The releases of the pads that left.
+    left: Vec<Edge>,
     last_scan: Option<std::time::Instant>,
 }
 
@@ -165,7 +198,21 @@ impl GcPads {
     pub fn new() -> GcPads {
         GcPads {
             pads: Vec::new(),
+            left: Vec::new(),
             last_scan: None,
+        }
+    }
+
+    /// A controller of the framework's own whose values `set` gives.
+    #[cfg(test)]
+    pub fn snapshot(set: impl Fn(&GCExtendedGamepad)) -> GcPads {
+        let controller = unsafe { GCController::controllerWithExtendedGamepad() };
+        let gamepad = unsafe { controller.extendedGamepad() }.unwrap();
+        set(&gamepad);
+        GcPads {
+            pads: vec![Pad::new(controller, gamepad, "Xbox Controller".into())],
+            left: Vec::new(),
+            last_scan: Some(std::time::Instant::now()),
         }
     }
 
@@ -181,22 +228,10 @@ impl GcPads {
         self.last_scan = Some(std::time::Instant::now());
         let controllers = unsafe { GCController::controllers() };
         let mut pads = Vec::new();
-        let mut xbox = 0;
         for controller in controllers.iter() {
             let category = unsafe { controller.productCategory() };
-            let is_xbox = unsafe { GCProductCategoryXboxOne }.is_some_and(|c| *category == *c);
-            log::info!(
-                "GameController framework: {category} ({})",
-                if is_xbox {
-                    "read here"
-                } else {
-                    "left to gilrs"
-                }
-            );
-            if !is_xbox {
-                continue;
-            }
-            xbox += 1;
+            let xbox = unsafe { GCProductCategoryXboxOne }.is_some_and(|c| *category == *c);
+            let read = xbox || cfg!(target_os = "ios");
             // a controller already known keeps its exact pad, handlers and all: asking
             // the controller for its extended gamepad again, every rescan, handed back a
             // different object each time, and the handlers (registered on the first one)
@@ -206,64 +241,79 @@ impl GcPads {
                 pads.push(self.pads.remove(i));
                 continue;
             }
+            log::info!(
+                "GameController framework: {category} ({})",
+                if read { "read here" } else { "left to gilrs" }
+            );
+            if !read {
+                continue;
+            }
             let Some(gamepad) = (unsafe { controller.extendedGamepad() }) else {
                 continue;
             };
-            let name = if xbox == 1 {
+            let model = if xbox {
                 "Xbox Controller".to_string()
             } else {
-                format!("Xbox Controller {xbox}")
+                category.to_string()
             };
-            let axes = Arc::new(Mutex::new(read_axes(&gamepad)));
-            register_axis_handlers(&gamepad, &axes);
-            pads.push(Pad {
-                controller,
-                gamepad,
-                name,
-                buttons: [false; BUTTONS],
-                axes,
-            });
+            let taken = |n: &str| pads.iter().chain(&self.pads).any(|p: &Pad| p.name == n);
+            let name = std::iter::once(model.clone())
+                .chain((2..).map(|n| format!("{model} {n}")))
+                .find(|n| !taken(n))
+                .unwrap_or(model);
+            pads.push(Pad::new(controller, gamepad, name));
         }
-        self.pads = pads;
+        for pad in std::mem::replace(&mut self.pads, pads) {
+            log::info!("gamepad gone: {}", pad.name);
+            let held = (0..BUTTONS.len()).filter(|k| pad.down & 1 << k != 0);
+            self.left.extend(held.map(|k| (pad.name.clone(), k, false)));
+        }
     }
 
-    /// The buttons pressed (true) and let go since the last call, as `Devices::poll` wants
-    /// them.
-    pub fn poll(&mut self) -> Vec<(String, usize, bool)> {
+    /// The buttons pressed (true) and let go since the last call.
+    pub fn poll(&mut self) -> Vec<Edge> {
         self.scan();
-        let mut out = Vec::new();
+        let mut out = std::mem::take(&mut self.left);
         for pad in &mut self.pads {
-            let dpad = unsafe { pad.gamepad.dpad() };
-            let now = read_buttons(&pad.gamepad, &dpad);
-            for i in 0..BUTTONS {
-                if now[i] != pad.buttons[i] {
-                    out.push((pad.name.clone(), button_index(i), now[i]));
-                }
+            let changes = pad.changes.lock().map(|mut c| std::mem::take(&mut *c));
+            for (place, down) in changes.unwrap_or_default() {
+                let bit = 1 << place;
+                pad.down = if down {
+                    pad.down | bit
+                } else {
+                    pad.down & !bit
+                };
+                out.push((pad.name.clone(), place, down));
             }
-            pad.buttons = now;
         }
         out
     }
 
     /// Every controller's name and axes, as the `valueChangedHandler` last filled them in.
-    pub fn connected(&self) -> Vec<(String, Vec<(usize, f32)>)> {
+    pub fn connected(&self) -> Vec<SystemPad> {
         self.pads
             .iter()
-            .map(|p| {
-                let axes = p.axes.lock().map(|a| *a).unwrap_or_default();
-                (p.name.clone(), axes.into_iter().enumerate().collect())
+            .map(|p| SystemPad {
+                name: p.name.clone(),
+                id: None,
+                axes: p.axes.lock().map_or(AT_REST, |a| *a),
+                known: !0,
+                gamepad: true,
             })
             .collect()
     }
-}
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn a_dpad_direction_is_numbered_as_the_first_hat() {
-        assert_eq!(super::button_index(0), 0);
-        assert_eq!(super::button_index(11), 11);
-        assert_eq!(super::button_index(12), crate::controllers::HAT_BUTTONS);
-        assert_eq!(super::button_index(15), crate::controllers::HAT_BUTTONS + 3);
+    /// Let go of everything: what is let go of while the app is away may never be told.
+    #[cfg(target_os = "ios")]
+    pub fn let_go(&mut self) {
+        for pad in &mut self.pads {
+            if let (Ok(mut axes), Ok(mut changes)) = (pad.axes.lock(), pad.changes.lock()) {
+                *axes = AT_REST;
+                changes.clear();
+            }
+            let held = (0..BUTTONS.len()).filter(|k| pad.down & 1 << k != 0);
+            self.left.extend(held.map(|k| (pad.name.clone(), k, false)));
+            pad.down = 0;
+        }
     }
 }
