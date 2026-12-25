@@ -420,6 +420,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   junctions, sunken roads) the ground now comes down to the edge of the hole, as in OMSI 2, for
   the wheels too. It stood at the hill's old height up to the edge, with a wall of earth
   ([#4848](https://github.com/openOMSI-org/openOMSI/issues/4848)).
+- **Passengers get off at the last stop when the duty is already on its next trip**: where the bus
+  drives straight to the stand the next trip leaves from, as on circular lines, they stayed on board (#5225).
+- **Passengers no longer stand behind an open door**: on buses whose door wings share one place in the
+  passenger cabin, they waited for the first wing even when only the second one opened (#5056).
 - **AI cars do not overtake between posts on the centre line**, where the posts have a collision box.
 - **Emergency vehicles get past cars that make way**: with 15 to 40 m between those cars, they
   stood behind the first one for half a minute at a time.
