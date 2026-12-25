@@ -23,3 +23,16 @@ fn a_bus_given_to_the_ai_keeps_its_riders() {
     assert!(!h.stop_request);
     assert_eq!(h.take_ai_stop_requests(), vec![5]);
 }
+
+/// The kilometres of a bus go with it: whoever boarded on the way still gets off, given to
+/// the AI and taken back.
+#[test]
+fn a_bus_given_and_taken_back_keeps_its_kilometres() {
+    let mut h = PeopleSim::new(Path::new("/nonexistent"), 200);
+    h.odometer.insert(BusId::Player, 5.0);
+    h.give_to_ai(5);
+    assert_eq!(h.odometer.get(&BusId::Ai(5)), Some(&5.0));
+    assert_eq!(h.odometer.get(&BusId::Player), None);
+    h.remap_bus(BusId::Ai(5), BusId::Player);
+    assert_eq!(h.odometer.get(&BusId::Player), Some(&5.0));
+}
