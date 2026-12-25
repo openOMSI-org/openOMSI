@@ -60,7 +60,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   more than 500 m before their stop. Off, as before (#5120).
 - **Dedicated servers: a dispatcher's desk**: the web panel gives a player a duty, takes it back and
   shows who drives which one. The new `dispatcher_password` of `server.cfg` opens the panel for
-  somebody who may only do that and write to the players.
+  somebody who may only do that and write to the players. When the player's game cannot take the duty,
+  the panel says why.
 - **LAN games: the host may let others move their own bus**, with the map or a start point, as
   dedicated servers can. Off unless the host turns it on (#3412).
 - **Character models: Mixed**: half of the people drawn with the high quality avatars, half as
@@ -307,6 +308,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Change of driver during a run**: the comfort and ticket selling marks of the second driver's run
+  no longer include the first driver's passengers.
 - **Stops stand where they are on the route map**: on a map put together from others, such as Berlin
   186, a stop could share its number with a sign elsewhere. The launcher's route map then drew it
   there, on the far side of the map
@@ -365,6 +368,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   for nothing.
 - **Mac, iPhone and iPad launcher**: a message such as *Your previous settings are back* leaves the
   screen after a few seconds instead of staying until something else changed.
+- **A bus preview can no longer change the map being driven**: on phones the launcher runs beside the
+  game, and a preview that opened its own map just after a drive had started gave the driven map the
+  tile size, the side of the road and the sun of the other one. A map with world coordinates such as
+  Berlin-Spandau was then laid out at the wrong size.
 - **Android: *No preview of this bus***: an app closed while its bus was still being drawn, or closed
   during the drive after it, showed that bus without a preview until the next version. The text is no
   longer covered by the buttons either.
@@ -486,6 +493,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **No more endless people at a stop when the bus drives into them**: after somebody waiting is
   knocked down, nobody new comes to that stop for 10 to 15 seconds
   ([#4952](https://github.com/openOMSI-org/openOMSI/issues/4952)).
+- **A timetable's bus or train put on the road no longer stops the picture for a moment**: its body was
+  built, dressed and given its signs within one frame, and a train's cars were read from storage in it.
+  That work is now spread over a few frames, and signs, train cars and the bus's driver are read ahead
+  (a phone stood still for up to a tenth of a second).
 - **Phones and tablets: turning the wheel no longer turns the camera**: a thumb that came down just
   beside or below the wheel took the camera. That room now belongs to the wheel; a short tap there
   still presses the switch behind it.

@@ -18,6 +18,7 @@ use omsi_sim::VehicleType;
 use omsi_sim::traffic::TrafficLightController;
 use omsi_sim::view_events::{CarLooks, FrameSnapshot, LookLimits, PartFrame, TrafficEvent};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 pub(super) const SCRIPT_UPLOAD_BUDGET: usize = 4 << 20;
 
@@ -52,10 +53,60 @@ pub(crate) struct TrafficView {
     drivers: HashMap<u64, crate::driver::DriverFigure>,
     /// Figures let go by their bus, hidden, for the next one (their GPU meshes stay).
     driver_pool: Vec<crate::driver::DriverFigure>,
+    /// The bus whose driver is being read by a worker, and whether it is done.
+    driver_read: Option<(u64, Arc<AtomicBool>)>,
     /// The player's driver just waved, from here, driving this way (#1920).
     pub(crate) waved: Option<(glam::DVec3, glam::DVec2)>,
     /// The buses near whose driver has had the player to greet (`TrafficSim::drivers_greet`).
     greeted: HashSet<u64>,
+    /// The parts of a timetable's bus are built one picture after it was put on the road,
+    /// and first brought up to date one later: all in one picture was a hitch on a phone.
+    pub(crate) spread: bool,
+    /// The timetable did something this picture, for the next one to follow.
+    pub(crate) hold: bool,
+    late: bool,
+    /// The cars built this picture, not shown yet.
+    fresh: HashSet<u64>,
+}
+
+/// Whether the driver of bus `id` has been read; if not, `read` starts it once the last one
+/// is done. A bus without a driver's seat (None) leaves the others' reading alone.
+fn driver_is_read(
+    reading: &mut Option<(u64, Arc<AtomicBool>)>,
+    id: u64,
+    read: impl FnOnce() -> Option<Arc<AtomicBool>>,
+) -> bool {
+    if reading
+        .as_ref()
+        .is_some_and(|r| !r.1.load(Ordering::Acquire))
+    {
+        return false;
+    }
+    if reading.take_if(|r| r.0 == id).is_some() {
+        return true;
+    }
+    if let Some(done) = read() {
+        *reading = Some((id, done));
+    }
+    false
+}
+
+/// The cars the timetable put out alone, unseen: not where a train that is on the road was
+/// made anew (it would be gone for a picture).
+fn put_out(events: &[TrafficEvent]) -> HashSet<u64> {
+    if events
+        .iter()
+        .any(|e| matches!(e, TrafficEvent::Detached { .. }))
+    {
+        return HashSet::new();
+    }
+    events
+        .iter()
+        .filter_map(|e| match e {
+            TrafficEvent::Spawned { id, .. } => Some(*id),
+            _ => None,
+        })
+        .collect()
 }
 
 /// How far off (m) a bus driver sees the player's wave.
@@ -332,7 +383,13 @@ impl Traffic {
                             None
                         }
                     }
-                    None => crate::driver::DriverFigure::new(world, renderer, scene, &car, bus.id),
+                    None => {
+                        let read = || crate::driver::DriverFigure::read_ahead(world, &car, bus.id);
+                        if view.spread && !driver_is_read(&mut view.driver_read, bus.id, read) {
+                            continue;
+                        }
+                        crate::driver::DriverFigure::new(world, renderer, scene, &car, bus.id)
+                    }
                 };
                 match figure {
                     Some(f) => {
@@ -391,7 +448,23 @@ impl Traffic {
         scene: &mut Scene,
     ) {
         self.settle_parked(world);
+        view.fresh.clear();
+        if std::mem::take(&mut view.hold) {
+            view.late = true;
+            return;
+        }
+        if std::mem::take(&mut view.late) {
+            view.fresh = put_out(&self.events);
+        }
         apply_traffic(self, view, world, renderer, scene);
+        for id in &view.fresh {
+            if let Some(r) = view.cars.get_mut(id) {
+                r.body.signs_may_wait();
+                r.trailers
+                    .iter_mut()
+                    .for_each(VehicleRender::signs_may_wait);
+            }
+        }
         for r in std::mem::take(&mut view.released) {
             world.release_vehicle(renderer, scene, r);
         }
@@ -412,6 +485,9 @@ impl Traffic {
         self.sim.show_between();
         // where the cars and their meshes are drawn, as data (`FrameSnapshot`)
         self.sim.snapshot_into(&mut self.snapshot);
+        for c in &mut self.snapshot.cars {
+            c.shown &= !view.fresh.contains(&c.id);
+        }
         self.sync_drivers(view, world, renderer, scene);
         self.sync_lamps(world, scenery, renderer, scene);
         self.sync_cars(view, world, renderer, scene);
@@ -1033,6 +1109,43 @@ mod tests {
         assert!(!greets(&mut greeted, 1, true), "greeted already");
         let friendly = (0..300).filter(|&id| greets(&mut HashSet::new(), id, true));
         assert_eq!(friendly.count(), 200);
+    }
+
+    /// Bus 1 has no driver's seat, and comes first in every frame.
+    #[test]
+    fn a_bus_without_a_seat_does_not_keep_the_next_ones_driver_away() {
+        let (mut reading, mut started) = (None, 0);
+        let worker = Arc::new(AtomicBool::new(false));
+        let mut frame = || {
+            assert!(!driver_is_read(&mut reading, 1, || None));
+            driver_is_read(&mut reading, 2, || {
+                started += 1;
+                Some(worker.clone())
+            })
+        };
+        assert!(!frame());
+        assert!(!frame(), "still being read");
+        worker.store(true, Ordering::Release);
+        assert!(frame());
+        assert_eq!(started, 1);
+    }
+
+    #[test]
+    fn a_train_made_anew_stays_in_sight() {
+        let dir = std::env::temp_dir().join(format!("oo_put_out_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("a.bus"), "[model]\r\nmodel.cfg\r\n").unwrap();
+        std::fs::write(dir.join("model.cfg"), "").unwrap();
+        let ty = Arc::new(VehicleType::load_ai(&dir, &dir.join("a.bus")).unwrap());
+        std::fs::remove_dir_all(&dir).unwrap();
+        let out = |id| TrafficEvent::Spawned {
+            id,
+            ty: ty.clone(),
+            scheme: None,
+            trailers: Vec::new(),
+        };
+        assert_eq!(put_out(&[out(3), out(5)]).len(), 2);
+        assert!(put_out(&[TrafficEvent::Detached { id: 3 }, out(3)]).is_empty());
     }
 
     /// A far lamp gets its turn once in every `LAMP_TURNS` frames, and the lamps' turns are
