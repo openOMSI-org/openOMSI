@@ -30,6 +30,8 @@ Archives used in place (see below) are searched as content folders too.
 
 ## Installing a mod
 
+**Videos:** [on a PC](https://youtu.be/nVviHThnEM0) (1:26), [on iPhone and Android](https://youtu.be/MfB2Rog-xnk) (1:44).
+
 1. Open the launcher's **Mods** page.
 2. Press **Choose a folder** or **Choose archive**, and pick a mod folder or a `.zip`, `.7z` or
    `.rar`. You can also drop it onto the launcher window.
