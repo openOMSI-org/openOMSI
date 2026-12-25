@@ -1817,8 +1817,8 @@ pub fn cached_with_mounts(
     tiles: &[(i32, i32, PathBuf)],
     chrono_dirs: &[PathBuf],
 ) -> Layers {
-    let size = tile_size();
-    let key = key_of(map_dir, tiles, size);
+    let grid = omsi_map::grid_changes();
+    let key = key_of(map_dir, tiles, tile_size());
     let name = map_dir
         .file_name()
         .map(|n| n.to_string_lossy().to_string())
@@ -1833,9 +1833,9 @@ pub fn cached_with_mounts(
     let reads = omsi_cfg::vfs::protected_reads();
     let l = generate_with_mounts(root, map_dir, mounts, ground_textures, tiles, chrono_dirs);
     // layers made while encrypted publisher content was read may hold some of it
-    // (and a drive that started meanwhile has set its own map's tile size)
-    if let Some(p) =
-        path.filter(|_| omsi_cfg::vfs::protected_reads() == reads && tile_size() == size)
+    // (and another map opened meanwhile has set its own tile size)
+    if let Some(p) = path
+        .filter(|_| omsi_cfg::vfs::protected_reads() == reads && omsi_map::grid_changes() == grid)
     {
         let _ = std::fs::create_dir_all(p.parent().unwrap_or(Path::new(".")));
         let tmp = p.with_extension(format!("{}.tmp", std::process::id()));

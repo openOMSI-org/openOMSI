@@ -507,7 +507,9 @@ fn read_map(look: &Look) -> Roads {
     }
     // everything that turns a tile index and a place in the tile into world metres needs
     // this first (`[worldcoordinates]` maps use another grid)
-    if !omsi_map::configure_grid_aside(&global) && !omsi_map::grid_is_of(&global) {
+    omsi_map::configure_grid_aside(&global);
+    let grid = omsi_map::grid_changes();
+    if !omsi_map::grid_is_of(&global) {
         log::info!("map: not read, another map is being driven");
         return Roads::default();
     }
@@ -642,7 +644,7 @@ fn read_map(look: &Look) -> Roads {
         tiles,
         chrono,
         layers: Default::default(),
-        sound: omsi_map::grid_is_of(&global),
+        sound: omsi_map::grid_changes() == grid,
     }
 }
 

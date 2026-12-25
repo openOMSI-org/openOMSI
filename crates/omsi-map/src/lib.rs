@@ -99,8 +99,20 @@ fn scale_on((s, world): (f64, bool), ty: i32) -> (f64, f64) {
 /// kilometres off the map). `OMSI_OLD_WORLD_GRID`: the one size of 371.9 m for comparison.
 pub fn configure_grid(global: &GlobalCfg) {
     let (size, world) = grid_of(global);
+    let changed = !grid_is_of(global);
     set_tile_size(size);
     set_world_coordinates(world);
+    if changed {
+        GRID_CHANGES.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+static GRID_CHANGES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// How often the grid became another one: the same number before and after a long reading
+/// means one grid all through, also when another map set its own and the first came back.
+pub fn grid_changes() -> u64 {
+    GRID_CHANGES.load(std::sync::atomic::Ordering::SeqCst)
 }
 
 fn grid_of(global: &GlobalCfg) -> (f64, bool) {
