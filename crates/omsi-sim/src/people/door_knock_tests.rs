@@ -51,6 +51,25 @@ fn a_shut_door_is_knocked_on_after_a_few_seconds_and_three_times_at_most() {
 }
 
 #[test]
+fn stepping_aside_does_not_start_the_knocks_anew_but_the_door_opening_does() {
+    let (mut h, mut buses, bus_ix) = at_the_door("knockaside", 1.0);
+    let all = KNOCKS_AT_A_DOOR as usize;
+    assert_eq!(run(&mut h, &buses, &bus_ix, 30.0).len(), all);
+    // pushed off the door for a second, then back at it
+    h.pax_mut(0).unwrap().door_since = None;
+    assert!(run(&mut h, &buses, &bus_ix, 1.0).is_empty());
+    let back = h.time;
+    h.pax_mut(0).unwrap().door_since = Some(back);
+    let again = run(&mut h, &buses, &bus_ix, 30.0);
+    assert!(again.is_empty(), "{again:?}");
+    // the door opened and shut in their face
+    buses[0].entry_open = vec![true];
+    run(&mut h, &buses, &bus_ix, 1.0);
+    buses[0].entry_open = vec![false];
+    assert_eq!(run(&mut h, &buses, &bus_ix, 30.0).len(), all);
+}
+
+#[test]
 fn nobody_knocks_on_an_open_door_or_with_a_quiet_pack_or_silenced() {
     let (mut h, mut buses, bus_ix) = at_the_door("knockopen", 1.0);
     buses[0].entry_open = vec![true];

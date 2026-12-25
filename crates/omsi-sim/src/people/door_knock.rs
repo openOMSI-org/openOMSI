@@ -62,12 +62,14 @@ impl PeopleSim {
                 }
             }
         }
-        let waiting = (shut && speed < STANDING)
-            .then(|| self.at_shut_door(bn.id))
-            .flatten();
-        let Some((i, since)) = waiting else {
+        if !shut || speed >= STANDING {
             self.door_knocks.wait = None;
             self.door_knocks.at_door = 0;
+            return;
+        }
+        // (somebody stepping aside for a moment does not start the count anew)
+        let Some((i, since)) = self.at_shut_door(bn.id) else {
+            self.door_knocks.wait = None;
             return;
         };
         let wait = match self.door_knocks.wait {
@@ -75,7 +77,7 @@ impl PeopleSim {
             None => {
                 let w = first_knock(whinge, self.rand_f() as f32);
                 self.door_knocks.wait = Some(w);
-                self.door_knocks.due = since + f64::from(w);
+                self.door_knocks.due = self.door_knocks.due.max(since + f64::from(w));
                 w
             }
         };
