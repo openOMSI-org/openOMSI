@@ -165,17 +165,19 @@ final class PadFocus {
 
     func start() {
         for n in [Notification.Name.GCControllerDidConnect, .GCControllerDidDisconnect] {
-            NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { _ in
-                MainActor.assumeIsolated { PadFocus.shared.listen() }
+            NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { n in
+                let gone = n.name == .GCControllerDidDisconnect ? n.object as? GCController : nil
+                MainActor.assumeIsolated { PadFocus.shared.listen(gone: gone) }
             }
         }
         listen(true)
     }
 
-    /// (`on`: the launcher is on the screen; the game reads the pads itself)
-    func listen(_ on: Bool? = nil) {
+    /// (`on`: the launcher is on the screen; the game reads the pads itself.
+    /// `gone`: the pad just switched off, which the system's list can still hold)
+    func listen(_ on: Bool? = nil, gone: GCController? = nil) {
         if let on { active = on }
-        let pads = GCController.controllers().compactMap(\.extendedGamepad)
+        let pads = GCController.controllers().filter { $0 !== gone }.compactMap(\.extendedGamepad)
         connected = !pads.isEmpty
         if !connected { inUse = false; focus = nil }
         again?.invalidate()
@@ -332,9 +334,11 @@ final class PadFocus {
             }
         }
         let a = turned(f.frameInWindow)
+        // (sideways only to what stands beside it, not to a narrower control some rows away)
+        let from = k == .up || k == .down ? a.midY : a.maxY - 4
         func score(_ m: PadMarkView) -> CGFloat? {
             let b = turned(m.frameInWindow)
-            guard b.midY > a.midY + 1, b.minY >= a.midY else { return nil }
+            guard b.midY > a.midY + 1, b.minY >= from else { return nil }
             let aside = max(0, b.minX - a.maxX, a.minX - b.maxX)
             return max(0, b.minY - a.maxY) + 3 * aside + abs(b.midX - a.midX) * 0.05
         }
