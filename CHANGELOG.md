@@ -430,6 +430,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   ([#3909](https://github.com/openOMSI-org/openOMSI/issues/3909)).
 - **The OMSI 2 folder chosen in setup.exe counts when its path has accents or Cyrillic letters**;
   a folder noted by an older installer is read too.
+- **A readable `game.log` with a video memory limit above the card's**: the line that says so was
+  written in every frame, 55,000 times in 17 minutes. It is now written once, when a map opens.
 - **Updates**: releases from 0.3.60 on are checked against their signed list also when going back.
 
 - **Online sessions no longer depend on Cloudflare's free quick tunnels alone**: when the address of
