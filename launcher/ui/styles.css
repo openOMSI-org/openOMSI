@@ -1161,6 +1161,8 @@ html.phone, html.phone body { font-size: 15px; -webkit-tap-highlight-color: tran
 .m-stage { position: relative; background: #1a1a1a; min-height: 0; }
 .m-preview { position: absolute !important; inset: 0; height: auto !important; }
 .m-preview .hint { display: none; }
+/* between the chips above and the buttons below */
+.m-preview .state, .m-preview .state.corner { inset: 48px 12px 192px; }
 .m-chips { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; gap: 8px; flex-wrap: wrap; pointer-events: none; }
 .m-chip { pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 17px; background: rgba(18, 18, 18, 0.78); color: var(--text); font-weight: 600; font-size: 13px; max-width: 70%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .m-go { position: absolute; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }

@@ -346,6 +346,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   game, and a preview that opened its own map just after a drive had started gave the driven map the
   tile size, the side of the road and the sun of the other one. A map with world coordinates such as
   Berlin-Spandau was then laid out at the wrong size.
+- **Android: *No preview of this bus***: an app closed while its bus was still being drawn, or closed
+  during the drive after it, showed that bus without a preview until the next version. The text is no
+  longer covered by the buttons either.
 - **iPhone and iPad: the bus preview stays closed during a drive**: the launcher behind the game opened
   it again while the map was loading, with a second copy of the bus and its own graphics engine, which
   took memory from the game.
