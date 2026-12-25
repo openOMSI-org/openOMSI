@@ -3882,3 +3882,7 @@
 "Bus max speed limit": "Максімальная хуткасць аўтобуса"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Максімальная хуткасць, якую аўтобус можа развіваць у жывым прагнозе раскладу (залежыць ад мадэлі і краіны); па змаўчанні 80 км/г"
 "How loud the passengers speak": "Наколькі гучна гавораць пасажыры"
+"3D sound for headphones": "3D-гук для навушнікаў"
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output": "У навушніках кожны гук чуецца адтуль, дзе ён ёсць, і ззаду таксама. Для калонак: выкл. Не дзейнічае пры вывадзе 5.1 або 7.1"
+"Buildings and echoes": "Будынкі і рэха"
+"Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "Будынкі засланяюць гукі за імі, далёкія гукі глушэйшыя, а ў тунэлях і на вуліцах чуваць рэха"

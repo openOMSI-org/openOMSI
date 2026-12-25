@@ -239,6 +239,17 @@ impl Offscreen<'_> {
             reverb_time,
             reverb_mix,
             surround: self.settings.audio_surround,
+            headphones: self.settings.audio_headphones,
+            acoustics: self.settings.audio_acoustics,
+            echo: rec.soundscape.echo,
+            open: if inside {
+                self.player
+                    .as_ref()
+                    .and_then(|p| p.vehicle.var("Snd_OutsideVol"))
+                    .unwrap_or(0.0)
+            } else {
+                1.0
+            },
         });
         crate::weather_setup::tell_sounds_of_snow(Some(&self.weather));
         omsi_audio::soundset::set_wet_road_volume(self.settings.vol_wet_road);
@@ -283,6 +294,7 @@ impl Offscreen<'_> {
                 people,
                 paused: false,
                 dt,
+                acoustics: self.settings.audio_acoustics,
             },
         );
         if let Some(every) = omsi_cfg::flags::OMSI_DEBUG_SOUND
