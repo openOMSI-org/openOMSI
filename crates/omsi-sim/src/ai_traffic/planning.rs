@@ -100,8 +100,12 @@ impl TrafficSim {
                     // (the lateral place this car will have when it gets there: pulling out
                     // round a standing bus, it is clear of it before it arrives)
                     let mine = me.state.lateral_ahead(offset + (os - s_from));
-                    if !foreign && (lat - mine).abs() > me.half_width + o.half_width + 0.3 {
-                        continue;
+                    let width = me.half_width + o.half_width + 0.3;
+                    if !foreign && (lat - mine).abs() > width {
+                        let rear_gap = offset + (os - s_from) - o.state.rear - me.state.front;
+                        if !bay::returning(o, rear_gap, mine, width) {
+                            continue;
+                        }
                     }
                     let (d, v) = if foreign {
                         (offset + (os - s_from) - o.state.front, 0.0)
@@ -1580,5 +1584,6 @@ fn long_stopped_car_can_be_passed(
     stopped > 25.0 && !held && !light_hold && !yielding && why != "lead" && why != "keep_back"
 }
 
+mod bay;
 #[cfg(test)]
 mod standing_obstacle_tests;

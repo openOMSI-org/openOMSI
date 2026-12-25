@@ -328,9 +328,7 @@ fn saved_terrain_triangles_are_preserved_away_from_the_ditch() {
         for x in (100..290).step_by(17) {
             let p = DVec2::new(x as f64 + 0.123, y as f64 + 0.456);
             assert!(
-                (sample(&m, p.x, p.y) - super::super::terrain_walls::height(&t, p, tile_size()))
-                    .abs()
-                    < 0.00001,
+                (sample(&m, p.x, p.y) - super::height(&t, p, tile_size())).abs() < 0.00001,
                 "the original diagonals and heights must survive outside the local blend"
             );
         }
@@ -393,7 +391,7 @@ fn steep_hill_transition_does_not_step_when_the_nearest_rim_changes() {
     );
     let a = DVec2::new(40.5 - 0.0001, 50.0);
     let b = DVec2::new(40.5 + 0.0001, 50.0);
-    let terrain_at = |p| super::super::terrain_walls::height(&terrain, p, tile_size());
+    let terrain_at = |p| super::height(&terrain, p, tile_size());
     let ha = field.height(a, a.x * 3.0, &terrain_at);
     let hb = field.height(b, b.x * 3.0, &terrain_at);
     assert!(
@@ -888,7 +886,7 @@ fn adaptive_mesh_preserves_saved_terrain_and_the_full_tile_border() {
                     DVec2::splat(0.75),
                 ] {
                     let p = (DVec2::new(x as f64, y as f64) + offset) * cell;
-                    let expected = super::super::terrain_walls::height(&terrain, p, side);
+                    let expected = super::height(&terrain, p, side);
                     assert!(
                         (sample(&mesh, p.x, p.y) - expected).abs() < 1e-5,
                         "saved terrain changed at {p}"

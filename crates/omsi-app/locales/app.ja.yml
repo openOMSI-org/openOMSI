@@ -3940,3 +3940,7 @@
 "Bus max speed limit": "バスの最高速度制限"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "リアルタイム時刻表予測でバスが出せる最高速度（車両モデルや国によって異なります）。デフォルトは 80 km/h"
 "How loud the passengers speak": "乗客の話し声の大きさ"
+"3D sound for headphones": "ヘッドホン用3Dサウンド"
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output": "ヘッドホンでは、それぞれの音が実際の位置から聞こえます（後ろからも）。スピーカーではオフ。5.1chや7.1ch出力では効果がありません"
+"Buildings and echoes": "建物と反響"
+"Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "建物はその後ろの音をさえぎり、遠くの音はこもり、トンネルや街路では音が反響します"

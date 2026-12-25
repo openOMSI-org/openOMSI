@@ -210,6 +210,14 @@ pub(super) fn toggle_set_more(
     bit: String,
 ) -> Option<(&'static str, String)> {
     match id {
+        "audio_headphones" => {
+            app.settings.audio_headphones = on;
+            Some(("audio_headphones", bit))
+        }
+        "audio_acoustics" => {
+            app.settings.audio_acoustics = on;
+            Some(("audio_acoustics", bit))
+        }
         "ai_greet" => {
             app.settings.ai_greet = on;
             if let Some(t) = app.session.traffic.as_mut() {

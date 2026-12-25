@@ -614,7 +614,7 @@ scripts/ibis.oop
 
 The scripts start when the vehicle becomes the player's and stop when the player changes to another vehicle or none. They see the same `omsi.*` API as any plugin, and `omsi.var` reads their own bus. In the log they are named `vehicle:<file>`.
 
-A vehicle is content from anywhere, so its scripts get only these permissions: `ui`, `storage`, `vehicle_write` and `audio`. The world, the traffic, the camera, the LAN, UDP, WebSocket feeds and native programs are only for the player's own plugins. An `.oop` that declares more keeps only these four.
+A vehicle is content from anywhere, so its scripts get only these permissions: `ui`, `storage`, `vehicle_write`, `audio` and `duty` (picking the player's own trip, so a bus's terminal can start one). The world, the traffic, the camera, the LAN, UDP, WebSocket feeds and native programs are only for the player's own plugins. An `.oop` that declares more keeps only these five.
 
 OMSI 2 ignores the keyword and runs the vehicle's `.osc` scripts as always. A vehicle can have both.
 
@@ -631,6 +631,7 @@ Scenery objects can also have Lua scripts, named with `[lua_script]` in the `.sc
 | `vehicle_write` | driving the player's bus: variables, triggers, doors, IBIS |
 | `traffic_write` | changing AI traffic, people and other vehicles |
 | `world_write` | time, weather, duty, teleport, game commands |
+| `duty` | picking the player's trip and next stop (`duty.start`, `duty.skip_to`); part of `world_write` |
 | `camera` | moving the camera |
 | `audio` | playing sounds |
 | `network_local` | `omsi.send` (UDP to this computer) |

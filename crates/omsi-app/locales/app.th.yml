@@ -3596,3 +3596,7 @@
 "Bus max speed limit": "ความเร็วสูงสุดของรถโดยสาร"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "ความเร็วสูงสุดที่รถโดยสารสามารถทำความเร็วได้ในการคาดการณ์ตารางเดินรถ (ขึ้นอยู่กับรุ่นรถและประเทศ); ค่าเริ่มต้น 80 กม./ชม."
 "How loud the passengers speak": "ความดังของเสียงพูดของผู้โดยสาร"
+"3D sound for headphones": "เสียง 3 มิติสำหรับหูฟัง"
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output": "เมื่อใช้หูฟัง แต่ละเสียงจะมาจากตำแหน่งจริง รวมถึงจากด้านหลัง หากใช้ลำโพง: ปิด ไม่มีผลเมื่อใช้เอาต์พุต 5.1 หรือ 7.1"
+"Buildings and echoes": "อาคารและเสียงสะท้อน"
+"Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "อาคารบังเสียงที่อยู่ด้านหลัง เสียงไกลจะทึบลง และอุโมงค์กับถนนมีเสียงสะท้อน"

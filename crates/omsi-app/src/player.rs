@@ -1594,9 +1594,8 @@ impl Player {
                     let dir = path.parent().map(|p| p.to_path_buf()).unwrap_or_default();
                     let mut ss = omsi_audio::SoundSet::new(audio, &cfg, &dir);
                     log::info!(
-                        "sound config {}: {} sounds ({} of {all} for fleet number '{number}')",
+                        "sound config {}: {} of {all} sounds for fleet number '{number}'",
                         path.display(),
-                        cfg.sounds.len(),
                         cfg.sounds.len()
                     );
                     // the coupled parts' own sound configurations (the engine of a pusher
@@ -1625,6 +1624,7 @@ impl Player {
                             Err(e) => log::warn!("{e}"),
                         }
                     }
+                    ss.set_doors(&omsi_sim::people::cabin::door_points(&self.vehicle));
                     // (the variables its triggered sounds' volume curves read are kept as
                     // they stand when the trigger fires, see `SoundSet::update_fired`)
                     self.vehicle.host.snapshot_triggers = ss.curve_triggers().into_iter().collect();

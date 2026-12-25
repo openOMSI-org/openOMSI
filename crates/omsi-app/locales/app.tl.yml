@@ -3595,3 +3595,7 @@
 "Bus max speed limit": "Pinakamataas na bilis ng bus"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Pinakamataas na bilis na maaaring abutin ng bus sa live na hula ng timetable (depende sa modelo ng bus at bansa); default 80 km/h"
 "How loud the passengers speak": "Gaano kalakas magsalita ang mga pasahero"
+"3D sound for headphones": "3D na tunog para sa headphones"
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output": "Sa headphones, nanggagaling ang bawat tunog sa kinaroroonan nito, pati sa likod mo. Sa mga speaker: naka-off. Walang epekto sa 5.1 o 7.1 na output"
+"Buildings and echoes": "Mga gusali at alingawngaw"
+"Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "Tinatakpan ng mga gusali ang mga tunog sa likod nila, mas mapurol ang malalayong tunog, at umaalingawngaw ang mga tunnel at kalye"

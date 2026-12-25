@@ -3885,3 +3885,7 @@
 "Bus max speed limit": "Автобустың ең жоғары жылдамдығы"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Нақты уақыттағы кесте болжамында автобус жете алатын ең жоғары жылдамдық (автобус үлгісі мен елге байланысты); әдепкі 80 км/сағ"
 "How loud the passengers speak": "Жолаушылардың қаншалықты қатты сөйлейтіні"
+"3D sound for headphones": "Құлаққапқа арналған 3D дыбыс"
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output": "Құлаққапта әр дыбыс өз орнынан естіледі, артыңыздан да. Динамиктерде: өшірулі. 5.1 немесе 7.1 шығысында әсер етпейді"
+"Buildings and echoes": "Ғимараттар мен жаңғырық"
+"Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "Ғимараттар артындағы дыбыстарды бөгейді, алыс дыбыстар бәсеңірек, ал туннельдер мен көшелерде жаңғырық болады"
