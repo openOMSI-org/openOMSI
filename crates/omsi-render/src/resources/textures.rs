@@ -1593,6 +1593,9 @@ impl Renderer {
             }
         }
         let mut n = 0;
+        // Materials that shared a bind group share the new one too: on DirectX 12 each one
+        // takes 64 KB of the card.
+        let mut remade: HashMap<wgpu::BindGroup, wgpu::BindGroup> = HashMap::new();
         for m in scene.materials.iter_mut() {
             let uses = m
                 .textures()
@@ -1602,21 +1605,24 @@ impl Renderer {
             if !uses {
                 continue;
             }
-            m.bind_group = self.material_bind_group(
-                textures,
-                MaterialMaps {
-                    texture: m.texture,
-                    transmap: m.transmap,
-                    nightmap: m.nightmap,
-                    lightmap: m.lightmap,
-                    envmap: m.envmap,
-                    env_mask: m.env_mask,
-                    bump: m.bump,
-                    pbr: m.texture.and_then(|t| pbr_maps.get(&t)).copied(),
-                },
-                m.address,
-                &m.buf,
-            );
+            let shared = remade.entry(m.bind_group.clone()).or_insert_with(|| {
+                self.material_bind_group(
+                    textures,
+                    MaterialMaps {
+                        texture: m.texture,
+                        transmap: m.transmap,
+                        nightmap: m.nightmap,
+                        lightmap: m.lightmap,
+                        envmap: m.envmap,
+                        env_mask: m.env_mask,
+                        bump: m.bump,
+                        pbr: m.texture.and_then(|t| pbr_maps.get(&t)).copied(),
+                    },
+                    m.address,
+                    &m.buf,
+                )
+            });
+            m.bind_group = shared.clone();
             n += 1;
         }
         n

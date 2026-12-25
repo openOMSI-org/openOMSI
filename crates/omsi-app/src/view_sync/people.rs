@@ -320,6 +320,7 @@ impl Humans {
         renderer: &Renderer,
         scene: &mut Scene,
     ) {
+        view.warm.drop_uploaded(&view.gpu_textures);
         view.warm.map_figures(&self.sim.types, &world.root);
         self.replay_bodies(view, Some(world), renderer, scene);
     }
