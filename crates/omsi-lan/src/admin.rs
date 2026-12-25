@@ -3,7 +3,7 @@
 //! and the pieces the host's own game menu shares with it - the password's answer, a duty's
 //! argument, whom a notice is for.
 
-use omsi_admin::{Hub, Role};
+use omsi_admin::{Hub, Outcome, Role, Target};
 use omsi_net::LanSession;
 use std::collections::HashMap;
 
@@ -367,6 +367,15 @@ pub fn parse_self_teleport(arg: &str) -> Option<(glam::DVec3, f64)> {
     Some((glam::DVec3::new(*x, *y, *z), heading.rem_euclid(360.0)))
 }
 
+/// A player's game answered the duty it was given or lost: into the record of who asked.
+fn duty_answered(lan: &LanSession, hub: Option<&Hub>, from: u32, op: &str, out: Outcome) {
+    let conn = lan.peers().find(|p| p.pose.id == from).map(|p| p.conn);
+    if let (Some(h), Some(conn)) = (hub, conn) {
+        let who = reply::player_label(lan, from);
+        h.answered(&who, Target { id: from, conn }, op, &out);
+    }
+}
+
 /// A command a player sent the dedicated server (`hub`: the administration's records, see
 /// `exec`).
 #[allow(clippy::too_many_arguments)]
@@ -546,13 +555,27 @@ pub fn server_command(
         }
         // a player's game took the duty it was given (`duty`), or could not: said for the tool
         // that gave it
-        "duty-off-ok" => log::info!("server: player {from} left the duty"),
-        "duty-off-none" => log::info!("server: player {from} had no duty to leave"),
-        "duty-ok" => log::info!("server: player {from} took duty {}", arg.trim()),
-        "duty-no" => log::info!(
-            "server: player {from} could not take the duty: {}",
-            arg.trim()
-        ),
+        "duty-off-ok" => {
+            log::info!("server: player {from} left the duty");
+            let out = Outcome::applied("their game left the duty");
+            duty_answered(lan, hub, from, "duty_off", out);
+        }
+        "duty-off-none" => {
+            log::info!("server: player {from} had no duty to leave");
+            let out = Outcome::rejected("they had no duty");
+            duty_answered(lan, hub, from, "duty_off", out);
+        }
+        "duty-ok" => {
+            log::info!("server: player {from} took duty {}", arg.trim());
+            let out = Outcome::applied("their game took the duty");
+            duty_answered(lan, hub, from, "duty", out);
+        }
+        "duty-no" => {
+            let why = arg.trim();
+            log::info!("server: player {from} could not take the duty: {why}");
+            let out = Outcome::rejected(format!("their game could not take the duty: {why}"));
+            duty_answered(lan, hub, from, "duty", out);
+        }
         // a player's game showed a notification (`notify`): said for the tool that sent it
         "notify-seen" => log::info!("server: player {from} saw notice {}", arg.trim()),
         _ => log::info!("server: command '{text}' from player {from} not taken"),

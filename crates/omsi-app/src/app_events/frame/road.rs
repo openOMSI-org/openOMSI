@@ -154,6 +154,7 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
                     .chain(t.sim.lan_centers.iter().copied())
                     .collect();
                 let __t6 = Instant::now();
+                cx.gfx.gfx.sim_view.traffic.spread = !first && !t.loading_phase();
                 steps::schedule_tick(s, w, t, &mut cx.gfx.gfx.sim_view.traffic, r, scene, first);
                 cx.perf.profile.add(
                     crate::profile_keys::ProfKey::TrafficSchedule,

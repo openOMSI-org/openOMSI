@@ -1764,11 +1764,13 @@ fn woods_of(part: &mut Part, lo: Vec2, ts: f32) {
 }
 
 /// The key of a map's layers: the generator's version, and every tile's and painting's size
-/// and date (a map changed in the editor is read again).
-pub(crate) fn key_of(map_dir: &Path, tiles: &[(i32, i32, PathBuf)]) -> u64 {
+/// and date (a map changed in the editor is read again), and the tile size they are laid
+/// out with.
+pub(crate) fn key_of(map_dir: &Path, tiles: &[(i32, i32, PathBuf)], tile_size: f64) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     layers::VERSION.hash(&mut h);
+    tile_size.to_bits().hash(&mut h);
     let stamp = |p: &Path, h: &mut std::collections::hash_map::DefaultHasher| {
         if let Ok(m) = std::fs::metadata(p) {
             m.len().hash(h);
@@ -1815,7 +1817,8 @@ pub fn cached_with_mounts(
     tiles: &[(i32, i32, PathBuf)],
     chrono_dirs: &[PathBuf],
 ) -> Layers {
-    let mut key = key_of(map_dir, tiles);
+    let grid = omsi_map::grid_changes();
+    let mut key = key_of(map_dir, tiles, tile_size());
     // (a map of another year has other roads and houses)
     if !chrono_dirs.is_empty() {
         use std::hash::{Hash, Hasher};
@@ -1837,7 +1840,10 @@ pub fn cached_with_mounts(
     let reads = omsi_cfg::vfs::protected_reads();
     let l = generate_with_mounts(root, map_dir, mounts, ground_textures, tiles, chrono_dirs);
     // layers made while encrypted publisher content was read may hold some of it
-    if let Some(p) = path.filter(|_| omsi_cfg::vfs::protected_reads() == reads) {
+    // (and another map opened meanwhile has set its own tile size)
+    if let Some(p) = path
+        .filter(|_| omsi_cfg::vfs::protected_reads() == reads && omsi_map::grid_changes() == grid)
+    {
         let _ = std::fs::create_dir_all(p.parent().unwrap_or(Path::new(".")));
         let tmp = p.with_extension(format!("{}.tmp", std::process::id()));
         if std::fs::write(&tmp, l.to_bytes(key)).is_ok() && std::fs::rename(&tmp, &p).is_ok() {
@@ -1896,6 +1902,13 @@ mod tests {
         assert_eq!(paving_by_lanes(&[], -3.5, 3.5), None);
     }
     use super::*;
+
+    #[test]
+    fn layers_laid_out_with_another_tile_size_are_not_taken_from_the_cache() {
+        let key = |size| key_of(Path::new("no such map"), &[], size);
+        assert_eq!(key(300.0), key(300.0));
+        assert_ne!(key(300.0), key(371.9));
+    }
 
     #[test]
     fn vehicles_shelters_and_walls_are_no_houses_but_stations_are() {
