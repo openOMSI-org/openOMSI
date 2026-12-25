@@ -91,6 +91,19 @@ class CompareTests(unittest.TestCase):
             row = next(l for l in alone.splitlines() if "coast-down" in l)
             self.assertEqual(row.split()[-3:], ["-", "22.00", "-"])
 
+    def test_repeats_give_their_median_and_spread(self):
+        with tempfile.TemporaryDirectory() as folder:
+            bus = Path(folder, "BUS")
+            bus.mkdir()
+            for n, rate in enumerate((1.0, 1.1, 1.5), 1):
+                with open(bus / f"coast-{n}.csv", "w", newline="") as f:
+                    w = csv.DictWriter(f, COLUMNS)
+                    w.writeheader()
+                    w.writerows(trace(lambda t: 55 - t / rate, 40))
+            value, notes = compare.measure(Path(folder), "BUS", "coast")
+            self.assertAlmostEqual(value, 22.0, places=3)
+            self.assertEqual(notes, ["coast: 3 recordings, 20.00 to 30.00"])
+
 
 if __name__ == "__main__":
     unittest.main()
