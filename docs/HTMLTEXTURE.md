@@ -405,6 +405,19 @@ The event has `type`, `x`, `y` (texture pixels), `target`, `stopPropagation()` a
 There is no keyboard input, no hover and no drag and drop. Build keypads and lists from buttons
 or boxes and react to `click`.
 
+## The screen on another device
+
+A vehicle page with this line is also offered to devices paired with the
+[Remote cockpit](DRIVING.md): the cockpit page shows a button with the name, and the screen
+opens full size (`/screen`).
+
+```html
+<meta name="omsi-remote" content="Ticket machine">
+```
+
+The device shows the same picture as the bus and its touches go to the same page, so the two
+never differ. One page per vehicle is offered, the first that asks.
+
 ## Scenery objects
 
 A scenery object (`.sco`) can show pages too: `[htmltexture]` in its model config and

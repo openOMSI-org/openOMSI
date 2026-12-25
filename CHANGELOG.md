@@ -290,6 +290,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **Passengers' arms stay in the bus**: the elbow of somebody sitting beside a window no longer comes
   out through the side of the bus ([#4979](https://github.com/openOMSI-org/openOMSI/issues/4979)).
+- **AI buses** pull out of bays more smoothly near junctions and merging lanes. Cars behind them
+  react sooner when a bus starts moving into their lane.
 - **Ambience in a closed cab**: sounds more than 300 m away and thunder came in brighter than near
   ones; the cab dulls them all alike.
 - **Optimise for my PC**: with V-sync on, a screen kept at 60 fps counts as on target. It could
