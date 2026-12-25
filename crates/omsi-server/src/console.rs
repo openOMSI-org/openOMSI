@@ -134,6 +134,10 @@ pub fn start() {
                     }
                 }
             }
+            if std::env::var(crate::SUPERVISED).is_ok_and(|v| v == crate::SUPERVISED_BY_PANEL) {
+                log::warn!("server console: the launcher is gone: the server stops");
+                STOP.store(true, Ordering::SeqCst);
+            }
         });
     if let Err(error) = result {
         log::warn!("server console: unable to read stdin: {error}");

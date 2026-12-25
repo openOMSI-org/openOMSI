@@ -4,6 +4,7 @@
 //! (`--experimental-simulation` and `--experimental-free-roam` are still read.)
 use anyhow::{Context, Result, bail};
 use omsi_server::{runtime, startup};
+use std::io::Write;
 use std::path::PathBuf;
 
 struct ConsoleLogger;
@@ -16,7 +17,11 @@ impl log::Log for ConsoleLogger {
     fn log(&self, record: &log::Record<'_>) {
         if self.enabled(record.metadata()) {
             // (the players' internet addresses cut to their network, as in the game's log)
-            omsi_lan::logmask::with_record(record, |r| eprintln!("[{}] {}", r.level(), r.args()));
+            omsi_lan::logmask::with_record(record, |r| {
+                // (a launcher that is gone reads no more: `eprintln` would end the server here,
+                // before it said goodbye to the players)
+                let _ = writeln!(std::io::stderr(), "[{}] {}", r.level(), r.args());
+            });
         }
     }
     fn flush(&self) {}
@@ -104,10 +109,8 @@ fn main() -> Result<()> {
     omsi_cfg::add_content_root(root.clone());
     // Validate operator restrictions before initializing any administration,
     // global upload policy, gateway or console reader.
-    let parsed = omsi_lan::server_cfg::ServerCfg::load(
-        &config,
-        omsi_server::population::MAX_EXPERIMENTAL_TRAFFIC,
-    )?;
+    let (parsed, _) =
+        omsi_server::mod_policy::load(&config, omsi_server::population::MAX_EXPERIMENTAL_TRAFFIC)?;
     if simulation {
         runtime::allow_simulated_roam(&parsed)?;
     } else {

@@ -1,17 +1,21 @@
 //! In-session CPU world restart. This is deliberately NOT a process exit:
 //! the authenticated LAN session owns its port, session code and gateway.
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, anyhow, ensure};
+use omsi_lan::admin::{ServerAdmin, ServerRules};
 use omsi_lan::server_cfg::ServerCfg;
 use omsi_map::global::GlobalCfg;
 use omsi_sim::SimClock;
 use std::collections::HashSet;
 use std::path::Path;
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
+use crate::console;
 use crate::runtime::{INITIAL_TILE_LIMIT, initial_tiles, make_cpu_sim};
 use crate::simulation::CpuSimulation;
 use crate::streaming::{MAX_POPULATED_TILES, StreamWorker};
 use crate::timetable::{CpuTimetable, scheduled_budget};
+use crate::transport::HostTransport;
 
 /// Sim changes that can safely be applied after recreating the CPU world.
 /// Network identity, map, time origin, publishing, authentication, content
@@ -29,8 +33,7 @@ pub fn read_config(
     let text =
         std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
     crate::reload::check_hot_values(&text)?;
-    let next = ServerCfg::load(path, crate::population::MAX_EXPERIMENTAL_TRAFFIC)?;
-    crate::mod_policy::verify_explicit_opt_in(&next, path)?;
+    let (next, _) = crate::mod_policy::load(path, crate::population::MAX_EXPERIMENTAL_TRAFFIC)?;
     let waiting: Vec<_> = crate::reload::restart_required(active, &next)
         .into_iter()
         .filter(|field| !REBUILDABLE.contains(field))
@@ -53,6 +56,109 @@ pub struct Prepared {
     pub streamer: StreamWorker,
     pub keys: Vec<(i32, i32)>,
     pub global: GlobalCfg,
+}
+
+/// The world of a `restart` in the making, on a thread of its own: a big map takes longer to
+/// read than the players wait for a silent server (`omsi_net::TIMEOUT`).
+#[derive(Default)]
+pub struct Rebuild(Option<Receiver<Rebuilt>>);
+
+/// The settings it runs with, the date it was made for, and the world (or why there is none).
+pub type Rebuilt = (ServerCfg, i32, Result<Prepared>);
+
+impl Rebuild {
+    pub fn running(&self) -> bool {
+        self.0.is_some()
+    }
+
+    /// Begin one, for the moment `clock` tells.
+    pub fn start(&mut self, root: &Path, cfg: ServerCfg, clock: SimClock, simulated: bool) {
+        let root = root.to_path_buf();
+        self.start_with(cfg, clock.date_code(), move |cfg| {
+            prepare(&root, cfg, &clock, simulated)
+        });
+    }
+
+    fn start_with(
+        &mut self,
+        cfg: ServerCfg,
+        date: i32,
+        make: impl FnOnce(&ServerCfg) -> Result<Prepared> + Send + 'static,
+    ) {
+        let (made, take) = channel();
+        self.0 = Some(take);
+        let spawned = std::thread::Builder::new()
+            .name("omsi-world-rebuild".into())
+            .spawn(move || {
+                let world = make(&cfg);
+                let _ = made.send((cfg, date, world));
+            });
+        if let Err(e) = spawned {
+            log::warn!("server console: no thread to build the world on: {e}");
+        }
+    }
+
+    /// What became of it, once (None: still at it, or none asked for).
+    pub fn done(&mut self) -> Option<Result<Rebuilt>> {
+        let answer = match self.0.as_ref()?.try_recv() {
+            Err(TryRecvError::Empty) => return None,
+            Ok(done) => Ok(done),
+            Err(TryRecvError::Disconnected) => Err(anyhow!("the building of the world broke off")),
+        };
+        self.0 = None;
+        Some(answer)
+    }
+}
+
+/// `reload` applied, and a `restart`'s world begun.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn ask_console_changes(
+    root: &Path,
+    config_path: &Path,
+    simulated: bool,
+    clock: f64,
+    calendar: &mut crate::clock::NativeCalendar,
+    live_cfg: &mut ServerCfg,
+    sim: &mut CpuSimulation,
+    net: &mut HostTransport,
+    schedule: &mut Option<CpuTimetable>,
+    rules: &mut ServerRules<'_>,
+    admin_state: &mut ServerAdmin,
+    rebuild: &mut crate::reboot::Rebuild,
+) {
+    if console::take_reload_requested() {
+        if let Err(error) = crate::reload::apply(
+            config_path,
+            live_cfg,
+            simulated,
+            sim,
+            net,
+            schedule,
+            rules,
+            admin_state,
+        ) {
+            log::warn!("server console: /reload refused; settings unchanged: {error}");
+        }
+    }
+    if !console::take_restart_requested() {
+        return;
+    }
+    match read_config(config_path, live_cfg, simulated) {
+        Ok((next, waiting)) => {
+            if !waiting.is_empty() {
+                log::info!(
+                    "server console: waiting for a new start (`restart server`): {}",
+                    waiting.join(", ")
+                );
+            }
+            log::info!("server console: building the world again; the players drive on meanwhile");
+            let now = calendar.at(clock + admin_state.shift).clone();
+            rebuild.start(root, next, now, simulated);
+        }
+        Err(error) => {
+            log::warn!("server console: /restart refused; live world unchanged: {error:#}");
+        }
+    }
 }
 
 /// Build the candidate completely before modifying any live simulation state.
@@ -175,6 +281,37 @@ mod tests {
             retained.iter().copied().collect::<HashSet<_>>().len()
         );
         assert!(retained.len() <= MAX_POPULATED_TILES);
+    }
+
+    /// The world is built beside the server's steps, and one that fails (or breaks off)
+    /// leaves the way free for the next.
+    #[test]
+    fn a_rebuild_does_not_hold_the_server_up() {
+        let path = std::env::temp_dir().join(format!("omsi-rebuild-{}.cfg", std::process::id()));
+        let text = include_str!("../../../scripts/server-headless/server-simulation.cfg");
+        std::fs::write(&path, text).unwrap();
+        let cfg = ServerCfg::load(&path, 320).unwrap();
+        std::fs::remove_file(path).unwrap();
+        let mut rebuild = Rebuild::default();
+        assert!(rebuild.done().is_none() && !rebuild.running());
+        let (go, wait) = channel::<()>();
+        rebuild.start_with(cfg.clone(), 19890530, move |_| {
+            let _ = wait.recv();
+            Err(anyhow!("no map"))
+        });
+        assert!(rebuild.done().is_none(), "still at it");
+        assert!(rebuild.running());
+        let done = |r: &mut Rebuild| loop {
+            if let Some(d) = r.done() {
+                return d;
+            }
+            std::thread::yield_now();
+        };
+        go.send(()).unwrap();
+        let (_, date, world) = done(&mut rebuild).unwrap();
+        assert!(date == 19890530 && world.is_err() && !rebuild.running());
+        rebuild.start_with(cfg, 19890530, |_| panic!("a broken tile"));
+        assert!(done(&mut rebuild).is_err() && !rebuild.running());
     }
 
     #[test]

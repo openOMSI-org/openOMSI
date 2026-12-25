@@ -195,10 +195,10 @@ The address is shown to whoever asks the server's status.
 | Key | Default | What it sets |
 |---|---|---|
 | `vehicles` | empty | The buses players may drive, separated by `;` ([below](#allowed-buses)). Empty: every bus on the server (and with `accept_uploads = 1`, any bus a player has). |
-| `accept_uploads` | `1` | Take the buses of players who drive one the server lacks, and pass them on ([Uploads](#uploads)). |
+| `accept_uploads` | `1` (missing: `0`) | Take the buses of players who drive one the server lacks, and pass them on ([Uploads](#uploads)). |
 | `uploads_keep_days` | `30` | Days an uploaded bus nobody drives is kept, 1 to 3650. |
 | `parked_buses` | `0` | How many uploaded buses stand parked in the world for any player to take ([below](#parked-buses)). 0 to 536. Needs `accept_uploads = 1`. |
-| `share_maps` | `0` (missing: `1`) | A player who joins without the server's map gets it from the server, with everything it uses ([below](#sharing-the-map)). |
+| `share_maps` | `0` | A player who joins without the server's map gets it from the server, with everything it uses ([below](#sharing-the-map)). |
 | `share_positions` | `0` | `GET /players` on the web port tells anyone the players' names, buses, lines and positions ([below](#web-endpoints)). |
 | `share_ai` | `0` | `GET /buses` on the web port tells anyone where the AI timetable buses are, with line, tour, trip and destination ([below](#web-endpoints)). No player data. |
 | `allow_player_teleport` | `0` | `1`: every player may teleport their **own** bus (F4 map, navigator map, start points). `0`: only admins and moderators. It never moves another player. |

@@ -20,6 +20,10 @@ pub const RESTART_EXIT: i32 = 75;
 /// Set by a launcher that starts the server again when it ends with [`RESTART_EXIT`].
 pub const SUPERVISED: &str = "OPENOMSI_SUPERVISED";
 
+/// Its value where the server's input is the launcher's own (its panel, no terminal): the
+/// input's end is the launcher's, and the server ends with it instead of holding the ports.
+pub const SUPERVISED_BY_PANEL: &str = "panel";
+
 pub mod admin;
 pub mod ai_sync;
 pub mod cfg_edit;

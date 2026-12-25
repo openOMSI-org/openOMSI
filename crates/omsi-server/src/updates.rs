@@ -90,9 +90,12 @@ fn number_version(text: &str) -> Option<[u64; 3]> {
     fields.next().is_none().then_some(v)
 }
 
+/// The server's zip of a release, named as `release.yml` names it.
 fn file_for(version: &str) -> Option<String> {
     let platform = if cfg!(all(target_os = "windows", target_arch = "x86_64")) {
         "windows-x64"
+    } else if cfg!(all(target_os = "windows", target_arch = "aarch64")) {
+        "windows-arm64"
     } else if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
         "linux-x64"
     } else if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
@@ -100,7 +103,7 @@ fn file_for(version: &str) -> Option<String> {
     } else {
         return None;
     };
-    Some(format!("openOMSI-{version}-headless-test-{platform}.zip"))
+    Some(format!("openOMSI-{version}-server-{platform}.zip"))
 }
 
 fn parse_release(release: &Value, version: &str) -> Result<Option<Candidate>> {
@@ -135,7 +138,7 @@ fn parse_release(release: &Value, version: &str) -> Result<Option<Candidate>> {
     let asset = assets
         .iter()
         .find(|asset| asset["name"].as_str() == Some(filename.as_str()))
-        .context("the release has no matching headless-test package")?;
+        .context("the release has no server package for this platform")?;
     let url = asset["browser_download_url"]
         .as_str()
         .context("asset URL missing")?;
@@ -305,6 +308,20 @@ mod tests {
         assert_eq!(number_version("0.3.54-pr405"), None);
         assert_eq!(number_version("0.3.54-extra"), None);
         assert_eq!(number_version("../0.3.54"), None);
+    }
+
+    /// The name looked for is one the release makes (it was not: no update was ever found).
+    #[test]
+    fn the_package_is_named_as_the_release_names_it() {
+        let made = include_str!("../../../.github/workflows/release.yml");
+        let Some(name) = file_for("V") else { return };
+        let (os, arch) = name
+            .strip_prefix("openOMSI-V-server-")
+            .and_then(|n| n.strip_suffix(".zip"))
+            .and_then(|n| n.split_once('-'))
+            .unwrap();
+        assert!(made.contains(&format!("-server-{os}-${{{{ matrix.arch }}}}.zip")));
+        assert!(made.contains(&format!("\"{arch}\"")), "{arch}");
     }
 
     #[test]

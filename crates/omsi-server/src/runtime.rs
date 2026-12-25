@@ -720,7 +720,9 @@ fn install_cpu_world(
     population: &mut CpuTrafficPopulation,
 ) -> Option<StreamWorker> {
     let previous = streamer.replace(prepared.streamer);
-    *sim = prepared.simulation;
+    let mut next = prepared.simulation;
+    next.number_on_from(sim);
+    *sim = next;
     *schedule = prepared.timetable;
     *keys = prepared.keys;
     *active_keys = keys.clone();
@@ -732,6 +734,8 @@ fn install_cpu_world(
 
 /// Apply local console changes on the host tick. A rejected reload/restart
 /// leaves the existing world, joined peers and network services unchanged.
+/// A restart's world is built in the background (`rebuild`), and what is asked for
+/// meanwhile waits for it. The date of a world just installed.
 #[allow(clippy::too_many_arguments)]
 fn process_console_changes(
     root: &Path,
@@ -751,39 +755,29 @@ fn process_console_changes(
     stream_global: &mut omsi_map::global::GlobalCfg,
     stream_busy: &mut bool,
     population: &mut CpuTrafficPopulation,
-) -> bool {
-    if console::take_reload_requested() {
-        if let Err(error) = crate::reload::apply(
+    rebuild: &mut crate::reboot::Rebuild,
+) -> Option<i32> {
+    let result = if rebuild.running() {
+        rebuild.done()?
+    } else {
+        crate::reboot::ask_console_changes(
+            root,
             config_path,
-            live_cfg,
             simulated,
+            clock,
+            calendar,
+            live_cfg,
             sim,
             net,
             schedule,
             rules,
             admin_state,
-        ) {
-            log::warn!("server console: /reload refused; settings unchanged: {error}");
-        }
-    }
-    if !console::take_restart_requested() {
-        return false;
-    }
-    // Build the candidate before modifying active simulation or LAN state.
-    let result =
-        crate::reboot::read_config(config_path, live_cfg, simulated).and_then(|(next, waiting)| {
-            if !waiting.is_empty() {
-                log::info!(
-                    "server console: waiting for a new start (`restart server`): {}",
-                    waiting.join(", ")
-                );
-            }
-            let current_clock = calendar.at(clock + admin_state.shift).clone();
-            crate::reboot::prepare(root, &next, &current_clock, simulated)
-                .map(|prepared| (next, prepared))
-        });
-    match result {
-        Ok((next, prepared)) => {
+            rebuild,
+        );
+        return None;
+    };
+    match result.and_then(|(next, date, world)| Ok((next, date, world?))) {
+        Ok((next, date, prepared)) => {
             if let Some(old) = install_cpu_world(
                 prepared,
                 sim,
@@ -795,7 +789,7 @@ fn process_console_changes(
                 stream_busy,
                 population,
             ) {
-                old.stop();
+                crate::chrono::retire_worker(old);
             }
             // Keep LAN publisher history: clients must receive GONE/retire
             // deltas for old CPU entities after the swap, not orphaned rows.
@@ -808,11 +802,11 @@ fn process_console_changes(
             log::info!(
                 "server console: /restart completed; CPU world and timetable rebuilt, LAN session, code, mods listener and gateway retained"
             );
-            true
+            Some(date)
         }
         Err(error) => {
-            log::warn!("server console: /restart refused; live world unchanged: {error}");
-            false
+            log::warn!("server console: /restart refused; live world unchanged: {error:#}");
+            None
         }
     }
 }
@@ -978,7 +972,6 @@ fn run(
     } else {
         allow_free_roam(cfg)?;
     }
-    crate::mod_policy::verify_explicit_opt_in(cfg, &plan.config_path)?;
     let CpuBootstrap {
         date_num,
         date,
@@ -1047,6 +1040,8 @@ fn run(
     let mut pacer = TickPacer::new(Instant::now());
     let mut publishers = NativePublishers::default();
     let mut population = CpuTrafficPopulation::default();
+    let mut rebuild = crate::reboot::Rebuild::default();
+    let mut tiles_lost = false;
     let mut chrono_refresh = ChronoRefresh::new(map.map_dir.clone(), date_num);
     let mut stream_global = map.global.clone();
     // Keep already referenced lane and route identities stable during tile streaming.
@@ -1086,7 +1081,7 @@ fn run(
             &rules,
             simulated,
         );
-        let manually_restarted = process_console_changes(
+        let rebuilt_for = process_console_changes(
             root,
             &plan.config_path,
             simulated,
@@ -1104,10 +1099,10 @@ fn run(
             &mut stream_global,
             &mut stream_busy,
             &mut population,
+            &mut rebuild,
         );
-        if manually_restarted {
-            let current_date = calendar.at(clock + admin_state.shift).date_code();
-            chrono_refresh.manual_restart(current_date);
+        if let Some(date) = rebuilt_for {
+            chrono_refresh.manual_restart(date);
         }
         let month = calendar.at(clock + admin_state.shift).day_month().1;
         let passed = f64::from(FIXED_DT) * net.session().clock_speed;
@@ -1166,6 +1161,7 @@ fn run(
                 n,
                 simulated,
             ) {
+                tiles_lost = true;
                 break;
             }
         }
@@ -1244,7 +1240,9 @@ fn run(
     }
     drop(mods_server);
     omsi_lan::gateway::close_public_gateway();
-    eprintln!("Dedicated relay stopped cleanly after {n} ticks");
+    // (no clean end: the launcher starts the server again)
+    ensure!(!tiles_lost, "the loader of the map's tiles broke off");
+    log::info!("the server stopped cleanly after {n} ticks");
     Ok(())
 }
 

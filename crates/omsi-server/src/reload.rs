@@ -197,8 +197,7 @@ pub fn read_checked(path: &Path, active: &ServerCfg, simulated: bool) -> Result<
     let text =
         std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
     check_hot_values(&text)?;
-    let next = ServerCfg::load(path, PARSE_TRAFFIC_MAX)?;
-    crate::mod_policy::verify_explicit_opt_in(&next, path)?;
+    let (next, _) = crate::mod_policy::load(path, PARSE_TRAFFIC_MAX)?;
     let waiting = restart_required(active, &next);
     let next = with_hot(active, &next);
     if simulated {

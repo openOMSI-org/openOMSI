@@ -87,7 +87,7 @@ topic and `help <word>` those that have to do with that word. For the settings:
 | `get <key>` | One setting: its value, what it is for and what it may be. |
 | `set <key> <value>` | Writes it into `server.cfg`, with the comments left as they are, and puts it into the running server when that can be done at once. |
 | `reload` | Reads a `server.cfg` changed by hand. What can change does, and the keys still waiting for a restart are named. |
-| `restart` | Builds the world again from `server.cfg`; the players stay connected. |
+| `restart` | Builds the world again from `server.cfg`, in the background: the players stay connected and drive on, and the new world comes when it is ready. |
 | `restart server` | Stops the whole server and starts it anew: for the name, the map, the ports and the like. Only under the launcher. |
 
 ## Stopping and the log

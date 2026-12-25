@@ -207,7 +207,8 @@ pub fn check_together(text: &str) -> Result<(), String> {
         ));
     }
     let n = |k: &str| get(k).parse::<usize>().unwrap_or(0);
-    let off = |k: &str| matches!(get(k).as_str(), "0" | "false" | "no" | "off");
+    // (without a line of its own it is off, see `mod_policy`)
+    let off = |k: &str| matches!(get(k).as_str(), "" | "0" | "false" | "no" | "off");
     if n("parked_buses") > 0 && off("accept_uploads") {
         return Err("parked_buses: needs accept_uploads on".into());
     }
@@ -337,5 +338,6 @@ mod tests {
         assert!(check_together(&cfg("twelve chars")).is_err());
         assert!(check_together(&cfg("sixteen or more characters")).is_ok());
         assert!(check_together("parked_buses = 3\naccept_uploads = 0\n").is_err());
+        assert!(check_together("parked_buses = 3\n").is_err());
     }
 }

@@ -60,6 +60,14 @@ impl CpuSimulation {
         }
     }
 
+    /// Number the vehicles and people from where `old`, the simulation this one takes the place
+    /// of, left off: those who play know them by their number, and showed a new car as the one
+    /// that had it before.
+    pub fn number_on_from(&mut self, old: &Self) {
+        self.traffic.next_id = self.traffic.next_id.max(old.traffic.next_id);
+        self.people.next_id = self.people.next_id.max(old.people.next_id);
+    }
+
     /// Advance one fixed simulation tick. Snapshot a consistent WorldData
     /// before invoking the same traffic and passenger code as the client.
     /// The caller is responsible for scheduling real time and publishing LAN
@@ -136,6 +144,19 @@ mod tests {
         assert!(host.traffic.cars.is_empty());
         assert!((host.people.time - 1.0).abs() < 0.001);
         assert!(host.people.bodies.ops.is_empty());
+    }
+
+    /// A world built again gives no car or person a number an earlier one had.
+    #[test]
+    fn a_new_world_numbers_on() {
+        let mut old = empty_simulation();
+        (old.traffic.next_id, old.people.next_id) = (40, 700);
+        let mut new = empty_simulation();
+        new.number_on_from(&old);
+        assert_eq!((new.traffic.next_id, new.people.next_id), (40, 700));
+        new.people.next_id = 900;
+        new.number_on_from(&old);
+        assert_eq!(new.people.next_id, 900);
     }
 
     #[test]

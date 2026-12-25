@@ -242,7 +242,14 @@ impl Supervisor {
         let mut cmd = Command::new(&plan.exe);
         cmd.arg(&plan.root)
             .arg(&plan.config)
-            .env(omsi_server::SUPERVISED, "1")
+            .env(
+                omsi_server::SUPERVISED,
+                if plan.echo {
+                    "1"
+                } else {
+                    omsi_server::SUPERVISED_BY_PANEL
+                },
+            )
             .stdin(if plan.echo {
                 Stdio::inherit()
             } else {
@@ -293,7 +300,13 @@ impl Supervisor {
     }
 
     fn pump(&self, out: Box<dyn std::io::Read + Send>, log: &Mutex<LogFile>, echo: bool) {
-        for line in BufReader::new(out).lines().map_while(Result::ok) {
+        let mut out = BufReader::new(out);
+        let mut raw = Vec::new();
+        // (whatever its bytes are: reading that ended at a line of another encoding left the
+        // server writing to nobody)
+        while matches!(out.read_until(b'\n', &mut raw), Ok(1..)) {
+            let line = String::from_utf8_lossy(&raw).trim_end().to_string();
+            raw.clear();
             if echo {
                 println!("{line}");
             }
@@ -536,6 +549,23 @@ mod tests {
             assert!(Instant::now() < end, "{what}");
             std::thread::sleep(Duration::from_millis(20));
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_line_of_another_encoding_does_not_end_the_log() {
+        let (d, sup) = stand_in(
+            "encoding",
+            "printf 'Stra\\337e\\n'; echo after; echo $OPENOMSI_SUPERVISED; read l",
+        );
+        sup.start();
+        until("the lines after it", || {
+            let lines = sup.lines();
+            let at = |what: &str| lines.iter().any(|l| l == what);
+            at("Stra\u{fffd}e") && at("after") && at(omsi_server::SUPERVISED_BY_PANEL)
+        });
+        sup.stop();
+        std::fs::remove_dir_all(d).unwrap();
     }
 
     #[cfg(unix)]

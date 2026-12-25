@@ -1,8 +1,8 @@
-//! Explicit, restart-only consent for content distribution from the
-//! experimental native host. Old server.cfg files default both switches ON,
-//! so looking only at ServerCfg booleans would expose map and bus files.
+//! Explicit, restart-only consent for passing maps and buses on. A server.cfg without the
+//! switches reads as both ON (`ServerCfg`), so looking only at its booleans would expose map
+//! and bus files nobody agreed to share: without a word on it, nothing is passed on.
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result};
 use omsi_lan::server_cfg::ServerCfg;
 use std::path::Path;
 
@@ -26,73 +26,83 @@ fn explicit_enabled(text: &str, key: &str) -> bool {
         .is_some_and(|v| matches!(v, "1" | "true" | "yes" | "on"))
 }
 
-pub fn verify_explicit_opt_in(cfg: &ServerCfg, path: &Path) -> Result<()> {
-    if !cfg.accept_uploads && !cfg.share_maps {
-        return Ok(());
+/// What `cfg` would pass on only because the file `text` says nothing of it is left off;
+/// the keys left off. (A `server.cfg` older than a key has none, and the server refused to
+/// start with it.)
+fn leave_off(cfg: &mut ServerCfg, text: &str) -> Vec<&'static str> {
+    let mut left = Vec::new();
+    if cfg.share_maps && !explicit_enabled(text, "share_maps") {
+        cfg.share_maps = false;
+        left.push("share_maps");
     }
-    let text = std::fs::read_to_string(path).with_context(|| {
-        format!(
-            "reading the experimental mod-sharing policy from {}",
-            path.display()
-        )
-    })?;
-    ensure!(
-        !cfg.accept_uploads || explicit_enabled(&text, "accept_uploads"),
-        "experimental client-bus uploads require an explicit accept_uploads=1 in server.cfg"
-    );
-    ensure!(
-        !cfg.share_maps || explicit_enabled(&text, "share_maps"),
-        "experimental map distribution requires an explicit share_maps=1 in server.cfg"
-    );
-    Ok(())
+    if cfg.accept_uploads && !explicit_enabled(text, "accept_uploads") {
+        cfg.accept_uploads = false;
+        left.push("accept_uploads");
+        // (the parked buses are the players' uploads)
+        if cfg.parked_buses > 0 {
+            cfg.parked_buses = 0;
+            left.push("parked_buses");
+        }
+    }
+    left
+}
+
+/// `server.cfg` as this server takes it, and the keys left off for want of a word on them.
+pub fn load(path: &Path, traffic_max: usize) -> Result<(ServerCfg, Vec<&'static str>)> {
+    let mut cfg = ServerCfg::load(path, traffic_max)?;
+    let text =
+        std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
+    let left = leave_off(&mut cfg, &text);
+    Ok((cfg, left))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn config(text: &str) -> (ServerCfg, std::path::PathBuf) {
+    fn config(text: &str) -> (ServerCfg, Vec<&'static str>) {
         let path = std::env::temp_dir().join(format!(
             "omsi-native-mod-consent-{}-{:?}.cfg",
             std::process::id(),
             std::thread::current().id()
         ));
         std::fs::write(&path, text).unwrap();
-        let cfg = ServerCfg::load(&path, 256).unwrap();
-        (cfg, path)
+        let read = load(&path, 256).unwrap();
+        std::fs::remove_file(path).unwrap();
+        read
     }
 
     #[test]
     fn transfer_disabled_is_the_default_for_experimental_example() {
-        let (cfg, path) = config(include_str!(
+        let (cfg, left) = config(include_str!(
             "../../../scripts/server-headless/server-test.cfg"
         ));
-        assert!(!cfg.share_maps);
-        assert!(!cfg.accept_uploads);
-        assert!(verify_explicit_opt_in(&cfg, &path).is_ok());
-        std::fs::remove_file(path).unwrap();
+        assert!(!cfg.share_maps && !cfg.accept_uploads && left.is_empty());
     }
 
+    /// The file of a server older than the switches: it starts, and passes nothing on.
     #[test]
-    fn legacy_missing_switches_cannot_auto_export_mods() {
-        let (cfg, path) = config("map = Maps/Grundorf/global.cfg\n");
-        assert!(cfg.share_maps && cfg.accept_uploads);
-        assert!(verify_explicit_opt_in(&cfg, &path).is_err());
-        std::fs::remove_file(path).unwrap();
+    fn a_file_without_the_switches_starts_and_shares_nothing() {
+        let (cfg, left) = config("map = Maps/Grundorf/global.cfg\n");
+        assert!(!cfg.share_maps && !cfg.accept_uploads);
+        assert_eq!(left, ["share_maps", "accept_uploads"]);
+        crate::runtime::allow_simulated_roam(&cfg).unwrap();
+        let (cfg, left) = config("parked_buses = 4\nshare_maps = 1\n");
+        assert!(cfg.share_maps && cfg.parked_buses == 0);
+        assert_eq!(left, ["accept_uploads", "parked_buses"]);
+        crate::runtime::allow_simulated_roam(&cfg).unwrap();
     }
 
     #[test]
     fn independent_map_and_bus_upload_opt_ins_are_respected() {
         for (share, upload) in [(false, false), (true, false), (false, true), (true, true)] {
-            let (cfg, path) = config(&format!(
+            let (cfg, left) = config(&format!(
                 "share_maps = {}\naccept_uploads = {}\nparked_buses = 0\n",
                 u8::from(share),
                 u8::from(upload)
             ));
-            assert_eq!(cfg.share_maps, share);
-            assert_eq!(cfg.accept_uploads, upload);
-            assert!(verify_explicit_opt_in(&cfg, &path).is_ok());
-            std::fs::remove_file(path).unwrap();
+            assert_eq!((cfg.share_maps, cfg.accept_uploads), (share, upload));
+            assert!(left.is_empty());
         }
     }
 

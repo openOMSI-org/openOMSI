@@ -485,6 +485,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   another every 25 to 60 minutes of the day, the same for everybody; the weather stayed as it was.
   The status, the admins' menu and the public list name the weather an admin chose, no longer the
   one the server started with.
+- **A dedicated server's `restart` keeps the players**: the map is read again in the background
+  while they drive on; on a big map the server fell silent for so long that they were dropped.
+  The new cars and people are no longer shown with the looks of those that were there before.
+- **A dedicated server starts with an older `server.cfg`**: without a line for `share_maps` or
+  `accept_uploads` it refused to. It starts, passes nothing on, and says which line is missing.
+- **A dedicated server's updates are found**: it looked for a package no release has.
+- **The server's launcher starts it again when the map's loader breaks off**, goes on showing the
+  log after a line in another encoding, and does not leave the server running when it is closed.
 - **Frost and snow on the panes**: the frost glowed white in the dark (#4965); it is now as dark as
   the night around it, and the defroster clears the snow too, in Vanilla and Enhanced.
 - **Multiplayer: all of another player's passengers are seen**: past about twenty getting in at
