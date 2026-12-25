@@ -10,7 +10,6 @@ const KNEELING: &[&str] = &[
     "kneel_allowed",
     "kneeling",
     "cp_kneeling_mode",
-    "podium_dashbutton_kneeling_req",
     "buskneeling",
 ];
 
@@ -43,9 +42,11 @@ fn kneel<'a>(
         }
     }
     let first = |names: Vec<&'a String>| {
-        names
-            .into_iter()
-            .min_by_key(|t| (!t.ends_with("toggle"), t.len(), *t))
+        names.into_iter().min_by_key(|t| {
+            // the Crealis has a `cp_kneel_` pair as well, which moves nothing
+            let dashboard = t.starts_with("cluster_kneeling_");
+            (!dashboard, !t.ends_with("toggle"), t.len(), *t)
+        })
     };
     let (down, up, both) = (first(down), first(up), first(both));
     // the pair goes first: beside it, `cp_kneeling_toggle` often moves a switch no script reads
@@ -59,6 +60,10 @@ fn kneel<'a>(
 
 /// Whether the bus kneels; none when no script variable of it says so.
 pub fn is_kneeling(v: &VehicleInstance) -> Option<bool> {
+    // where the dashboard asks for it, `kneel_allowed` can stay set for good
+    if let Some(asked) = v.var("podium_dashbutton_kneeling_req") {
+        return Some(asked > 0.5);
+    }
     let mut known = KNEELING.iter().filter_map(|n| v.var(n)).peekable();
     known.peek().is_some().then(|| known.any(|x| x > 0.5))
 }
@@ -107,6 +112,21 @@ mod tests {
             Some("cp_kneel_down_toggle")
         );
         assert_eq!(found(&all, None).as_deref(), Some("cp_kneeling_toggle"));
+        let crealis = [
+            "cp_kneel_down_toggle",
+            "cp_kneel_up_toggle",
+            "cp_kneeling_toggle",
+            "cluster_ramp_kneeling_down",
+            "cluster_ramp_kneeling_up",
+            "cluster_kneeling_down",
+            "cluster_kneeling_up",
+        ];
+        for (kneeling, want) in [
+            (false, "cluster_kneeling_down"),
+            (true, "cluster_kneeling_up"),
+        ] {
+            assert_eq!(found(&crealis, Some(kneeling)).as_deref(), Some(want));
+        }
         let one = [
             "cp_autokneel_toggle",
             "cp_kneeling_toggle_off",

@@ -63,6 +63,25 @@ fn a_bus_with_its_two_names_swapped_kneels_by_its_switch() {
 }
 
 #[test]
+fn a_bus_that_kneels_from_its_dashboard_goes_down_and_up() {
+    let mut app = app_with(
+        "{trigger:cp_kneel_down_toggle}\n1 (S.L.kneel_allowed)\n{end}\n\
+         {trigger:cp_kneel_up_toggle}\n1 (S.L.cp_kneel_up_mode)\n{end}\n\
+         {trigger:cluster_kneeling_down}\n1 (S.L.podium_dashbutton_kneeling_req)\n{end}\n\
+         {trigger:cluster_kneeling_up}\n0 (S.L.podium_dashbutton_kneeling_req)\n{end}\n",
+        "kneel_allowed\ncp_kneel_up_mode\npodium_dashbutton_kneeling_req\n",
+    );
+    let bus = &mut app.player.as_mut().unwrap().vehicle;
+    bus.set_var("kneel_allowed", 1.0);
+    for want in [1.0, 0.0, 1.0] {
+        press(&mut app, "bus_kneel");
+        assert_eq!(var(&app, "podium_dashbutton_kneeling_req"), want);
+        let lit = quick_menu::TileState::of(&app).lit.contains(&"bus_kneel");
+        assert_eq!(lit, want > 0.5);
+    }
+}
+
+#[test]
 fn a_tap_lasts_until_a_frame_has_seen_it() {
     let mut app = app_with(
         "{trigger:cp_batterietrennschalter_toggle}\n1 (S.L.button)\n{end}\n\
