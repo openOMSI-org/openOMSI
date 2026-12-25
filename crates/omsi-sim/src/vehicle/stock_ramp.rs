@@ -54,8 +54,11 @@ impl VehicleInstance {
             self.trigger("ramplift_wunsch");
         }
         if !itself && (wanted || self.stock_ramp_out()) {
+            // (an AI vehicle's scripts measure no ground: the ramp fell through the kerb)
+            self.update_ground_probe();
             self.vm
                 .run_block(&p, block, &mut self.state, &mut self.host);
+            self.host.ground_probe = None;
         }
     }
 }
@@ -64,7 +67,7 @@ impl VehicleInstance {
 mod tests {
     use crate::timetable_run::tests::script_test_vehicle;
 
-    const VARS: &str = "door_handsteuerung\ncp_hub_mstr_sw\nbremse_halte\ndoor_2\nramp_soll\nramp_pos\nAI_Scheduled_AtStation\n";
+    const VARS: &str = "door_handsteuerung\ncp_hub_mstr_sw\nbremse_halte\ndoor_2\nramp_soll\nramp_pos\nramp_height\nAI_Scheduled_AtStation\n";
     /// Interlocked as the stock ramp is, and left out of the AI's frame as there.
     const SCRIPT: &str = "
 {trigger:ramplift_wunsch}
@@ -84,6 +87,7 @@ mod tests {
     {else}
         (L.L.ramp_pos) (L.S.Timegap) 0.15 * - 0 max (S.L.ramp_pos)
     {endif}
+    2.024 -0.363 0.370 (M.V.GetHeightAbovePoint) (S.L.ramp_height)
 {end}
 {frame}
     (M.L.ramplift_frame)
@@ -97,6 +101,9 @@ mod tests {
     #[test]
     fn the_driver_of_a_timetable_bus_puts_the_stock_ramp_out_and_in() {
         let mut v = script_test_vehicle(SCRIPT, VARS, "");
+        v.ground = Some(std::sync::Arc::new(|x, _| {
+            Some(if x > 1.5 { 0.15 } else { 0.0 })
+        }));
         let drive = |v: &mut crate::VehicleInstance, at_station: i32, wanted: bool, secs: usize| {
             for _ in 0..secs * 10 {
                 v.stock_ramp.wanted = wanted;
@@ -112,6 +119,8 @@ mod tests {
         assert_eq!(drive(&mut v, 1, false, 5), 0.0, "nobody asks for it");
         assert!(drive(&mut v, 1, true, 10) > 0.995, "out for a wheelchair");
         assert!(v.stock_ramp_out());
+        let height = v.var("ramp_height").unwrap();
+        assert!((height - 0.22).abs() < 0.01, "on to the kerb: {height}");
         // (still wanted, and the bus shuts its doors to go)
         assert_eq!(drive(&mut v, -1, true, 10), 0.0, "in before it goes");
         assert_eq!(v.var("door_handsteuerung"), Some(0.0));
