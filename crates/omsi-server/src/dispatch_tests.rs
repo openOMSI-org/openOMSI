@@ -339,3 +339,54 @@ fn a_tour_a_player_takes_has_no_bus_of_the_timetable_beside_it() {
     town.run(&mut timetable, &mut t, 60.0);
     assert!(t.cars.is_empty(), "the tour is the player's now");
 }
+
+#[test]
+fn a_player_on_foot_is_told_of_every_car_around_the_nearest_first() {
+    use omsi_sim::{VehicleHost, VehicleInstance, VehicleType};
+    let town = Town::new(LaneKind::Street, &buses());
+    let mut t = town.traffic(4);
+    let ty = Arc::new(VehicleType::load_ai(&town.dir, &town.dir.join("bus.bus")).unwrap());
+    // (the nearest is the last of the list)
+    for i in (1..=60).rev() {
+        let y = i * 10;
+        let car = VehicleInstance::new(ty.clone(), VehicleHost::new(SimClock::default()));
+        let (lane, s) = ((y / 300) as usize, (y % 300) as f32);
+        t.place_car(
+            car,
+            LaneKind::Street,
+            lane,
+            s,
+            ty.clone(),
+            1,
+            None,
+            None,
+            None,
+            None,
+        );
+    }
+    let mut cars = crate::ai_sync::HeadlessTrafficSync::default();
+    cars.update(&mut t, &town.dir);
+    let nearest = cars.table.id_of(t.cars[59].id).unwrap().raw();
+    let pose = omsi_net::Pose {
+        walker: Some(omsi_net::Walker::default()),
+        ..Default::default()
+    };
+    let (mut host, mut player) = joined(&pose);
+    let mut sync = crate::context_sync::HeadlessContextSync::default();
+    let mut told: Vec<u32> = Vec::new();
+    for _ in 0..90 {
+        sync.tick(&mut host, &t, &cars.table, 0.1);
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        player.tick(0.1, &pose);
+        let packets = player.take_ai_contexts();
+        told.extend(
+            packets
+                .iter()
+                .map(|p| u32::from_le_bytes(p[2..6].try_into().unwrap())),
+        );
+    }
+    assert_eq!(told.first(), Some(&nearest));
+    told.sort_unstable();
+    told.dedup();
+    assert_eq!(told.len(), 60);
+}

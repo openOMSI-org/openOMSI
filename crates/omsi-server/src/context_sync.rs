@@ -5,7 +5,6 @@
 //! script system variables and timetable display. Without them a scheduled
 //! bus may be drawn but cannot be initialized correctly on another client.
 
-use glam::DVec3;
 use omsi_net::traffic_table::TrafficTable;
 use omsi_net::{LanSession, Role};
 use omsi_sim::ai_traffic::TrafficSim;
@@ -13,7 +12,8 @@ use omsi_sim::spatial::SpatialIndex;
 use std::collections::{HashMap, HashSet};
 
 const CAR_RADIUS: f64 = 650.0;
-const MAX_CARS_PER_PEER: usize = 48;
+/// The pages a car is sent at once: a game shows no car whose timetable it does not have.
+const FIRST_PAGES: u32 = 4;
 const MAX_CONTEXT_PACKETS_PER_FRAME: usize = 4;
 const MAX_CONTEXT_BYTES_PER_FRAME: usize = 4_800;
 
@@ -27,7 +27,7 @@ struct SentContext {
 impl SentContext {
     fn due(&mut self, dt: f32, scheduled_bus: bool) -> bool {
         self.age += dt;
-        let interval = if self.sent < 4 {
+        let interval = if self.sent < FIRST_PAGES {
             0.15
         } else if scheduled_bus {
             1.0
@@ -78,11 +78,9 @@ impl HeadlessContextSync {
             (self.elapsed - omsi_net::world::MOVING_EVERY).min(omsi_net::world::MOVING_EVERY);
         let viewers: Vec<_> = lan
             .peers()
-            .filter(|peer| peer.has_pose && peer.has_info && peer.pose.has_vehicle())
+            .filter(|peer| peer.has_pose && peer.has_info)
             .filter_map(|peer| {
-                let at = DVec3::new(peer.pose.x, peer.pose.y, peer.pose.z);
-                (at.is_finite() && at.x.abs() < 1.0e8 && at.y.abs() < 1.0e8 && at.z.abs() < 1.0e8)
-                    .then_some((peer.pose.id, at))
+                crate::interest::client_position(&peer.pose).map(|at| (peer.pose.id, at))
             })
             .collect();
         let active: HashSet<_> = viewers.iter().map(|(id, _)| *id).collect();
@@ -90,9 +88,7 @@ impl HeadlessContextSync {
         if viewers.is_empty() {
             return 0;
         }
-        // Build once for the snapshot, not once per player. Keep each
-        // player's exact original radius and car-list priority, including
-        // MAX_CARS_PER_PEER, so LAN payloads and client behavior do not change.
+        // Build once for the snapshot, not once per player.
         let nearby_cars = SpatialIndex::from_positions(
             traffic
                 .cars
@@ -107,12 +103,18 @@ impl HeadlessContextSync {
             let mut sent_packets = 0;
             let mut sent_bytes = 0;
             nearby_cars.within(at.truncate(), CAR_RADIUS, &mut candidates);
-            for &index in candidates.iter().take(MAX_CARS_PER_PEER) {
-                let car = &traffic.cars[index];
-                let Some(table_id) = table.id_of(car.id) else {
-                    continue;
-                };
-                let id = table_id.raw();
+            let mut cars: Vec<_> = candidates
+                .iter()
+                .filter_map(|&index| {
+                    let car = &traffic.cars[index];
+                    let id = table.id_of(car.id)?.raw();
+                    let told = view.sent.get(&id).is_some_and(|s| s.sent >= FIRST_PAGES);
+                    let away = (car.vehicle.position - at).truncate().length_squared();
+                    Some((told, away, id, car))
+                })
+                .collect();
+            cars.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+            for (_, _, id, car) in cars {
                 nearby.insert(id);
                 let status = view.sent.entry(id).or_default();
                 if !status.due(omsi_net::world::MOVING_EVERY, car.is_bus())
@@ -172,6 +174,5 @@ mod tests {
         // A single wire page is at most the 120-byte protocol header and
         // 1000-byte layout chunk; the cap protects slow client connections.
         assert!(MAX_CONTEXT_PACKETS_PER_FRAME * 1_120 <= MAX_CONTEXT_BYTES_PER_FRAME);
-        assert!(MAX_CARS_PER_PEER <= 64);
     }
 }

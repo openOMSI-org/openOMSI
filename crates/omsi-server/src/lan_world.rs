@@ -37,7 +37,7 @@ fn light_frame(states: impl IntoIterator<Item = (i64, f64, bool)>) -> WorldFrame
 }
 
 impl HeadlessWorldSync {
-    /// Publish real CPU signal clocks to all clients near their buses.
+    /// Publish real CPU signal clocks to all clients near them.
     pub fn tick(&mut self, lan: &mut LanSession, traffic: &TrafficSim, dt: f32) -> usize {
         if lan.role != Role::Host || !dt.is_finite() || dt <= 0.0 {
             return 0;
@@ -49,11 +49,9 @@ impl HeadlessWorldSync {
         self.elapsed = (self.elapsed - LIGHTS_EVERY).min(LIGHTS_EVERY);
         let clients: Vec<(u32, DVec3)> = lan
             .peers()
-            .filter(|peer| peer.has_info && peer.has_pose && peer.pose.has_vehicle())
+            .filter(|peer| peer.has_info && peer.has_pose)
             .filter_map(|peer| {
-                let pos = DVec3::new(peer.pose.x, peer.pose.y, peer.pose.z);
-                (pos.is_finite() && pos.x.abs() <= 1.0e8 && pos.y.abs() <= 1.0e8)
-                    .then_some((peer.pose.id, pos))
+                crate::interest::client_position(&peer.pose).map(|at| (peer.pose.id, at))
             })
             .collect();
         let mut bytes = 0usize;
@@ -97,7 +95,26 @@ mod tests {
 
     #[test]
     fn live_udp_client_receives_cpu_crossing_clock() {
-        use omsi_net::{FLAG_VEHICLE, Pose, WorldInfo};
+        use omsi_net::{FLAG_VEHICLE, Pose, Walker};
+        receives_crossing_clock(Pose {
+            bus: "Vehicles/Test/test.bus".into(),
+            flags: FLAG_VEHICLE,
+            x: 12.0,
+            y: 8.0,
+            ..Default::default()
+        });
+        receives_crossing_clock(Pose {
+            walker: Some(Walker {
+                x: 12.0,
+                y: 8.0,
+                ..Default::default()
+            }),
+            ..Default::default()
+        });
+    }
+
+    fn receives_crossing_clock(bus: omsi_net::Pose) {
+        use omsi_net::{Pose, WorldInfo};
         use omsi_sim::ai_traffic::setup::RandomTypes;
         use omsi_sim::traffic::{LaneBuilder, LaneKind, Network, TrafficLightController};
         use std::net::SocketAddr;
@@ -109,14 +126,6 @@ mod tests {
         let addr = SocketAddr::from(([127, 0, 0, 1], host.local_addr().unwrap().port()));
         let mut client = LanSession::join_addr(vec![addr], None, "tester", WorldInfo::default())
             .expect("connect LAN client");
-        let bus = Pose {
-            bus: "Vehicles/Test/test.bus".into(),
-            flags: FLAG_VEHICLE,
-            x: 12.0,
-            y: 8.0,
-            z: 0.0,
-            ..Default::default()
-        };
         for _ in 0..200 {
             host.tick(0.05, &Pose::default());
             client.tick(0.05, &bus);
