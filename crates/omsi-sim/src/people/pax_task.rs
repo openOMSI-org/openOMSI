@@ -350,6 +350,13 @@ impl PeopleSim {
         let doors = self.entry_doors;
         let entry_count = bn.cabin.entries.len();
         let group_entries = bn.cabin.in_group(bn.cabin.entry_points(), group);
+        // (a shut wing gives way to the open one beside it, #5113)
+        let other_wing = |k: usize| bn.cabin.open_wing_beside(k, &bn.entry_open);
+        let allowed = |k: usize| {
+            doors.allows(k, entry_count)
+                || (0..entry_count)
+                    .any(|j| doors.allows(j, entry_count) && other_wing(j) == Some(k))
+        };
         let has_allowed = group_entries.iter().enumerate().any(|(k, point)| {
             point.is_some()
                 && bn
@@ -357,7 +364,7 @@ impl PeopleSim {
                     .entries
                     .get(k)
                     .is_some_and(|door| entry_on_platform(side, door.side))
-                && (is_inspector || doors.allows(k, entry_count))
+                && (is_inspector || allowed(k))
         });
         let list: Vec<_> = group_entries
             .into_iter()
@@ -368,7 +375,8 @@ impl PeopleSim {
                     .entries
                     .get(k)
                     .is_some_and(|door| entry_on_platform(side, door.side))
-                    && (!is_player || is_inspector || !has_allowed || doors.allows(k, entry_count))
+                    && other_wing(k).is_none()
+                    && (!is_player || is_inspector || !has_allowed || allowed(k))
                 {
                     point
                 } else {

@@ -1035,10 +1035,7 @@ fn info_line(
             .map(|tank| tank.clamp(0.0, 1.0));
         if let Some(d) = duty {
             if let Some(trip) = d.trips.get(d.trip_index) {
-                data.route = Some((
-                    trip.line.trim().to_string(),
-                    trip.terminus.trim().to_string(),
-                ));
+                data.route = Some((trip.line.trim().to_string(), route_end(trip).to_string()));
                 let next = omsi_sim::timetable_run::next_calling_stop(&trip.stops, d.next_stop);
                 data.next_stop = trip.stops.get(next).map(|s| s.name.trim().to_string());
                 let delay = p.vehicle.host.tt_delay;
@@ -1052,6 +1049,15 @@ fn info_line(
         }
     }
     info_bar(data)
+}
+
+/// Where the trip goes: its last stop's name. `terminus` is only what the depot file calls the
+/// destination, any code the map's author chose (#5123).
+fn route_end(trip: &crate::schedule::PlannedTrip) -> &str {
+    let last = trip.stops.iter().rfind(|s| s.stops);
+    last.map(|s| s.name.trim())
+        .filter(|name| !name.is_empty())
+        .unwrap_or(trip.terminus.trim())
 }
 
 /// The kilometres driven this session (`Career::metres`), to a hundred metres.
@@ -1132,6 +1138,35 @@ mod info_tests {
     #[test]
     fn passenger_count_includes_the_bus_capacity() {
         assert_eq!(passenger_count(4, Some(65)), "4/65");
+    }
+
+    #[test]
+    fn the_route_ends_at_the_last_stop_served_not_at_the_depot_files_name() {
+        let stop = |name: &str, stops: bool| omsi_sim::timetable_run::PlannedStop {
+            object_id: 0,
+            name: name.into(),
+            arr: 0.0,
+            dep: 0.0,
+            position: None,
+            dir: Default::default(),
+            stops,
+            closed: None,
+        };
+        let mut trip = crate::schedule::PlannedTrip {
+            name: String::new(),
+            line: "100".into(),
+            terminus: "Arriva 100 Porto".into(),
+            departure: 0.0,
+            end: 0.0,
+            stops: vec![
+                stop("Market", true),
+                stop("Porto ", true),
+                stop("Depot", false),
+            ],
+        };
+        assert_eq!(super::route_end(&trip), "Porto");
+        trip.stops.clear();
+        assert_eq!(super::route_end(&trip), "Arriva 100 Porto");
     }
 
     #[test]
