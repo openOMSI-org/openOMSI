@@ -134,6 +134,8 @@ impl Ambience {
             range: 1.0,
             lowpass_hz: if inside { 400.0 } else { 0.0 },
             important: false,
+            indoors: false,
+            aboard: 0.0,
         };
         match (self.rain_voice, gain > 0.001) {
             (Some(id), true) => {
@@ -218,7 +220,10 @@ impl Ambience {
                 range: self.step_range,
                 lowpass_hz: lowpass,
                 important: false,
-            };
+                indoors: false,
+                aboard: 0.0,
+            }
+            .in_the_cab(f.own_bus && listener_inside);
             engine.play(clip, params);
             played += 1;
         }

@@ -517,10 +517,8 @@ impl World {
             // (`cut_tile` makes the ground: fitted to the aligned splines, or the saved mesh)
             terrain: None,
             steep: None,
-            hole_walls: MeshData::default(),
             paint_masks: self.load_ground_paint(&st.path),
             paint: Vec::new(),
-            wall_paint: Vec::new(),
             water: st.water,
             splines,
             ground_splines,

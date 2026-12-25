@@ -387,6 +387,7 @@ impl PeopleSim {
         self.voice_lines.push(VoiceLine {
             position: self.people[i].position + DVec3::new(0.0, 0.0, 1.6),
             speaker: self.people[i].id,
+            own_bus: self.people[i].inside(BusId::Player),
             path,
         });
     }

@@ -355,9 +355,18 @@ impl ScheduleSim {
                 continue;
             }
             let prev_running = prev_end >= day_time || self.tour_bus(k, traffic).is_some();
-            if !prev_running {
-                early.push(i);
+            if prev_running {
+                continue;
             }
+            // (its bus would wait where the previous trip set down and drive up in time, as
+            // `take_trip_on` has it: put out at the first stop it held the road, #5037)
+            if let Some(at) = self.drives_up_at(k, i, world).filter(|&at| day_time < at)
+                && !self.may_be_on_rails(i)
+            {
+                self.later_layover.insert(i, at);
+                continue;
+            }
+            early.push(i);
         }
         for i in early {
             self.departures[i].spawned = true;
@@ -420,6 +429,17 @@ impl ScheduleSim {
             self.carry_on(world, traffic);
         }
         loading
+    }
+
+    /// When the bus of a tour's trip `k` sets off from its last stop for the first stop of its
+    /// next trip `i` (None: that one is right there).
+    fn drives_up_at(&self, k: usize, i: usize, world: &dyn TimetableWorld) -> Option<f64> {
+        let last = *trip_stations(self.trip_of(k)).last()?;
+        let first = *trip_stations(self.trip_of(i)).first()?;
+        let place = |id| Some(world.object_positions().get(&id)?.0);
+        let way = (place(last)? - place(first)?).truncate().length();
+        // (further off than `tour_way` looks, another bus comes for the trip)
+        drive_up_at(self.dep_time(i), way.min(400.0) as f32)
     }
 
     /// The next due departure to put on the road.

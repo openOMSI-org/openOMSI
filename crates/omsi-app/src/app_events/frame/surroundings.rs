@@ -415,14 +415,11 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
                                 clip,
                                 omsi_audio::mixer::VoiceParams {
                                     gain: cx.common.settings.vol_passengers,
-                                    pitch: 1.0,
-                                    looping: false,
                                     position: Some(line.position.as_vec3()),
-                                    doppler: true,
                                     range: 3.0,
-                                    lowpass_hz: 0.0,
-                                    important: false,
-                                },
+                                    ..Default::default()
+                                }
+                                .in_the_cab(line.own_bus && cx.view.cam.in_cab),
                             );
                         }
                         false
@@ -474,6 +471,7 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
                             people,
                             paused: *cx.clock.paused,
                             dt,
+                            acoustics: cx.common.settings.audio_acoustics,
                         },
                     );
                     s.active()

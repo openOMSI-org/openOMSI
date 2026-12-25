@@ -1112,11 +1112,13 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // Displays still need the cabin visibility even if their lamp code is zero.
     let display_lightmap = material.params2.x > 0.5 && !terrain && material.emissive.w < -0.5 && material.emissive.w >= -1.5;
     var cabin_light = vec3<f32>(0.0);
+    // (the snow on a pane lies outside: lit as a wall of the cabin it hid the road, #4965)
+    let lamp_code = select(in.params2.z, 0.0, !PANE && is_snow_pane());
     if (painted > 0.0) {
-        if (in_cab > 0.5 && camera.lamp_atlas.w > 0.5 && (in.params2.z > 0.0 || display_lightmap)) {
+        if (in_cab > 0.5 && camera.lamp_atlas.w > 0.5 && (lamp_code > 0.0 || display_lightmap)) {
             cabin_vis = cabin_visibility(in.world, n);
         }
-        cabin_light = interior_lamps_area(in.world, n, in.params2.z) * cabin_vis;
+        cabin_light = interior_lamps_area(in.world, n, lamp_code) * cabin_vis;
     }
     let cabin = sf_lit.albedo * cabin_light * mix(1.0, ao, 0.85);
     var rgb = (lit + lamps) * pre + cabin;
