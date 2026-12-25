@@ -393,6 +393,18 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Mirrors**: with mirror refresh on Full, a mirror showing another mirror keeps its full rate,
   and two mirrors in view no longer drop to a few frames a second (CW Iveco, MB O530). Mirrors no
   longer stay blurry in the cab after a look from outside or from the passenger view.
+- **AI cars use every lane before a crossing with lights**: where the map lays the lanes of an
+  approach as roads of their own, all the cars queued in one and left the other empty
+  ([#5181](https://github.com/openOMSI-org/openOMSI/issues/5181)).
+- **AI cars drive at the speed limit**: a car whose file says nothing about its driver no longer
+  leads a queue at up to 30 % under the limit.
+- **Cars enter a roundabout while a bus stands at its stop on it**, instead of waiting for it to
+  leave.
+- **AI buses no longer block their first stop for the whole layover**: a bus put out short of the
+  stop comes a minute before its departure.
+- **AI cars do not overtake between posts on the centre line**, where the posts have a collision box.
+- **Emergency vehicles get past cars that make way**: with 15 to 40 m between those cars, they
+  stood behind the first one for half a minute at a time.
 - **Glow of lights on DirectX 12**: lamps hidden behind a building, a bus or a tree no longer
   shine through it as bright dots.
 - **F3 and F4 cameras are back to how they were before 0.3.62**: the F4 view is smooth and free

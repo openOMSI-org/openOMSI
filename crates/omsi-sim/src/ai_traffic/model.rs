@@ -689,7 +689,8 @@ pub fn personality(state: &mut AiState, seed: u64, heavy: bool, rowdy_factor: Op
     } else if heavy {
         (0.93 + 0.05 * rg(3)).clamp(0.8, 1.2)
     } else {
-        (1.01 + 0.11 * rg(3)).clamp(0.7, 1.3)
+        // (nobody well under the limit: the slowest leads the queue behind him, #4978)
+        (1.01 + 0.11 * rg(3)).clamp(0.95, 1.3)
     };
 
     let r_bias = rowdy.map(|r| r.clamp(-1.5, 1.5)).unwrap_or(0.0);
@@ -978,6 +979,23 @@ mod pedal_tests {
 mod personality_tests {
     use super::personality;
     use crate::traffic::AiState;
+
+    #[test]
+    fn no_ordinary_driver_leads_a_queue_well_under_the_limit() {
+        let mut fast = 0;
+        for seed in 1..500u64 {
+            let mut st = AiState::new(0, 0.0, seed);
+            personality(
+                &mut st,
+                seed.wrapping_mul(0x9e37_79b9_7f4a_7c15),
+                false,
+                None,
+            );
+            assert!(st.desire >= 0.95, "seed {seed}: {:.2}", st.desire);
+            fast += (st.desire > 1.05) as usize;
+        }
+        assert!(fast > 100, "they still differ: {fast}");
+    }
 
     #[test]
     fn rowdy_factor_influences_speed_desire_and_driving_personality() {
