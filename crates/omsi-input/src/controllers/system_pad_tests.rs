@@ -28,3 +28,11 @@ fn a_saved_mapping_of_the_triggers_stays_as_it_is() {
     let out = xbox(1.0, 0.0, vec![saved]).poll();
     assert_eq!((out.throttle, out.brake), (Some(1.0), Some(0.0)));
 }
+
+#[test]
+fn the_pedals_are_let_go_in_the_background() {
+    let mut c = xbox(0.4, 1.0, Vec::new());
+    c.devices.system.let_go();
+    let out = c.poll();
+    assert_eq!((out.throttle, out.brake), (Some(0.0), Some(0.0)));
+}

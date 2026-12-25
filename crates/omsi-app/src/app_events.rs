@@ -154,6 +154,10 @@ impl ApplicationHandler for App {
         self.gfx.loading.release_native();
         self.gfx.loading.reset_presenter();
         self.input.touch.drop_gpu();
+        // (iOS sends no loss of focus: a trigger let go of meanwhile stayed down)
+        if let Some(ctl) = self.input.controllers.as_mut() {
+            ctl.window_focus(false, self.settings.ctrl_background);
+        }
         self.input_lost();
         self.wait_in_menu();
         self.save_last_situation();

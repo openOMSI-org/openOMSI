@@ -304,7 +304,7 @@ impl GcPads {
     }
 
     /// Let go of everything: what is let go of while the app is away may never be told.
-    #[cfg(target_os = "ios")]
+    #[cfg(any(target_os = "ios", test))]
     pub fn let_go(&mut self) {
         for pad in &mut self.pads {
             if let (Ok(mut axes), Ok(mut changes)) = (pad.axes.lock(), pad.changes.lock()) {
