@@ -22,9 +22,24 @@
 // Maximum effective frames accumulated for RT sun shadows and RTAO.
 const RT_LIGHT_HIST_MAX: f32 = 8.0;
 
-// The k-th of n points of a Hammersley set.
-fn hammersley(k: u32, n: u32) -> vec2<f32> {
-    return vec2<f32>((f32(k) + 0.5) / f32(n), f32(reverseBits(k)) * 2.3283064e-10);
+// 8 x 8 toroidal void-and-cluster blue-noise rank paired with R2 temporal progression so
+// neighbouring pixels spread evenly over the sun disc and AO hemisphere without a repeating
+// 4 x 4 screen-aligned tile pattern on depth silhouettes.
+const RT_BN_TABLE: array<u32, 64> = array<u32, 64>(
+    0u, 51u, 11u, 60u, 2u, 49u, 8u, 62u,
+    24u, 36u, 20u, 40u, 27u, 38u, 22u, 42u,
+    15u, 58u, 4u, 52u, 13u, 57u, 6u, 54u,
+    16u, 44u, 30u, 34u, 18u, 46u, 29u, 32u,
+    3u, 48u, 9u, 63u, 1u, 50u, 10u, 61u,
+    26u, 39u, 23u, 43u, 25u, 37u, 21u, 41u,
+    12u, 56u, 7u, 55u, 14u, 59u, 5u, 53u,
+    19u, 47u, 28u, 33u, 17u, 45u, 31u, 35u,
+);
+
+fn rt_bn_rank(px: vec2<i32>) -> f32 {
+    let x = u32(px.x) & 7u;
+    let y = u32(px.y) & 7u;
+    return (f32(RT_BN_TABLE[y * 8u + x]) + 0.5) / 64.0;
 }
 
 // Orthonormal tangent basis whose single branch cut sits at n.z = -0.9 (steep downward
@@ -85,15 +100,15 @@ fn cs_trace(@builtin(global_invocation_id) gid: vec3<u32>) {
     let o = world + n * (0.03 + dist * 0.002);
     // --- the sun (solid casters only: the cut-out ones are in the shadow map, see the main
     // pass)
-    let cell = u32(px.x & 3) + u32(px.y & 3) * 4u;
+    let cell = u32(px.x & 7) + u32(px.y & 7) * 8u;
     let temporal_on = p.temporal.x > 0.5 && p.temporal.z != 7.0;
     let frame_k = select(0u, u32(p.eye.w) & 63u, temporal_on);
     let r2 = select(vec2<f32>(0.0), fract(vec2<f32>(0.75487766, 0.56984029) * f32(frame_k)), temporal_on);
-    let base_u = hammersley(cell, 16u);
+    let base_u = vec2<f32>(rt_bn_rank(px), rt_bn_rank(px + vec2<i32>(3, 5)));
     var vis = 1.0;
     if (p.sun.w > 0.0) {
-        // (towards one of 16 points of the sun's disc, stratified across each 4 x 4 block and
-        // rotated across frames by R2 so soft penumbrae converge without a fixed screen checker)
+        // (towards a blue-noise stratified point of the sun's disc, rotated across frames by
+        // R2 so soft penumbrae converge without a fixed 4 x 4 screen checker)
         let su = fract(base_u + r2);
         let sb = basis(p.sun.xyz);
         let sr = sqrt(su.x) * p.sun.w;
@@ -106,9 +121,9 @@ fn cs_trace(@builtin(global_invocation_id) gid: vec3<u32>) {
         let rise = max(dot(n, sd), 0.04);
         let t0 = min(0.02 / rise, 0.5);
         vis = select(1.0, 0.0, ray_hit(RT_FORCE_OPAQUE | RT_FIRST_HIT, MASK_SHADOW, t0, 2000.0, o, sd).kind != RAY_QUERY_INTERSECTION_NONE);
-        if (vis > 0.0) {
-            // through a bus's or a car's window: tinted glass lets only part of it in
-            vis = select(1.0, 0.45, ray_hit(RT_FORCE_OPAQUE | RT_FIRST_HIT, MASK_GLASS, t0, 200.0, o, sd).kind != RAY_QUERY_INTERSECTION_NONE);
+        if (vis > 0.0 && dist < 80.0) {
+            // through a nearby bus's or car's window: tinted glass lets only part of it in
+            vis = select(1.0, 0.45, ray_hit(RT_FORCE_OPAQUE | RT_FIRST_HIT, MASK_GLASS, t0, 50.0, o, sd).kind != RAY_QUERY_INTERSECTION_NONE);
         }
     }
     // --- the sky's occlusion
@@ -198,7 +213,31 @@ fn cs_denoise(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(workgroup_
             if (iz_s > 0.0) {
                 let u = abs(iz_s - (pred_y + gx * f32(i))) * inv_tol;
                 let u2 = u * u;
-                let w = select(wy, wy * 0.5, abs(i) == 2) / (1.0 + u2 * u2);
+                // Detect 90-degree concave/convex creases (wall meeting pavement, kerb faces)
+                // on the inner 3 x 3 ring via one-step 1 / z continuation in shared memory:
+                // zero on flat planes, sharp jump where the surface bends across a corner,
+                // ignored across silhouette depth jumps.
+                var kink = 0.0;
+                if (abs(i) <= 1 && abs(j) <= 1 && (i != 0 || j != 0)) {
+                    var dk = 0.0;
+                    if (i != 0) {
+                        let iz_nx = tile_iz[si + i];
+                        let dnx = iz_nx - iz_s;
+                        if (iz_nx > 0.0 && abs(dnx) * inv_tol < 4.0) {
+                            dk += abs(dnx - gx * f32(i));
+                        }
+                    }
+                    if (j != 0) {
+                        let iz_ny = tile_iz[si + j * 12];
+                        let dny = iz_ny - iz_s;
+                        if (iz_ny > 0.0 && abs(dny) * inv_tol < 4.0) {
+                            dk += abs(dny - gy * f32(j));
+                        }
+                    }
+                    let ks = dk * inv_tol * 0.5;
+                    kink = ks * ks;
+                }
+                let w = select(wy, wy * 0.5, abs(i) == 2) / (1.0 + u2 * u2 + kink);
                 let av = unpack2x16float(tile_av[si]);
                 acc += av * w;
                 acc2 += av * av * w;
