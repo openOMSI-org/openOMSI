@@ -2039,6 +2039,7 @@
 "The bus is off its trip's route: the AI drives it on as a service trip, and your tour ends.": "Автобусът е извън маршрута на курса: ИИ го кара нататък като служебен курс, а обиколката ви приключва."
 "There is no timetable: the AI drives the bus on as a service trip.": "Няма разписание: ИИ кара автобуса нататък като служебен курс."
 "The AI cannot drive the bus on from here: put it on a street first": "ИИ не може да продължи оттук: първо поставете автобуса на улица"
+"Another player is riding in your bus: the AI takes it once they have got off": "Във вашия автобус пътува друг играч: ИИ ще го поеме, след като той слезе"
 "The AI drives now. To take the wheel back, use the AI driver button again": "Сега кара ИИ. За да си върнете волана, натиснете отново бутона „ИИ шофьор“"
 "Hand the bus over and back, with everybody aboard": "Предаване на автобуса и обратно с всички на борда"
 "Set up my game": "Настройване на играта"

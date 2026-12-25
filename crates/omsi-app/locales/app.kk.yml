@@ -3846,6 +3846,7 @@
 "The bus is off its trip's route: the AI drives it on as a service trip, and your tour ends.": "Автобус рейс бағытында емес: ЖИ оны қызметтік рейс ретінде жүргізеді, ал сіздің кезекшілігіңіз аяқталады."
 "There is no timetable: the AI drives the bus on as a service trip.": "Кесте жоқ: ЖИ автобусты қызметтік рейс ретінде жүргізеді."
 "The AI cannot drive the bus on from here: put it on a street first": "ЖИ бұл жерден жүре алмайды: алдымен автобусты көшеге қойыңыз"
+"Another player is riding in your bus: the AI takes it once they have got off": "Автобусыңызда басқа ойыншы келе жатыр: ол түскен соң ЖИ автобусты алады"
 "The AI drives now. To take the wheel back, use the AI driver button again": "Қазір ЖИ жүргізіп жатыр. Рөлді қайтару үшін «ЖИ жүргізуші» түймесін қайта басыңыз"
 "Hand the bus over and back, with everybody aboard": "Автобусты барлық жолаушымен беру және қайтарып алу"
 "Drive as an extra bus": "Қосымша автобус ретінде жүргізу"

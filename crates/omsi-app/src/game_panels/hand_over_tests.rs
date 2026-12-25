@@ -54,6 +54,49 @@ fn a_question_with_no_bus_left_is_answered_without_harm() {
     assert!(a.service_msg.is_some(), "it says why nothing happened");
 }
 
+/// Another player's figure is in the bus of player `owner`.
+fn with_rider(a: &mut crate::App, owner: u32) -> omsi_net::LanSession {
+    use omsi_net::{Aboard, LanSession, Pose, Walker};
+    let mut host = LanSession::host(0, "host", Default::default(), true).unwrap();
+    let port = host.local_addr().unwrap().port();
+    let to = vec![std::net::SocketAddr::from(([127, 0, 0, 1], port))];
+    let mut rider = LanSession::join_addr(to, None, "rider", Default::default()).unwrap();
+    let pose = Pose {
+        walker: Some(Walker {
+            aboard: Some(Aboard {
+                owner,
+                ..Default::default()
+            }),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    for _ in 0..200 {
+        host.tick(0.06, &Pose::default());
+        rider.tick(0.06, &pose);
+        if host.peers().any(|p| p.pose.walker.is_some()) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert!(host.peers().any(|p| p.pose.walker.is_some()));
+    a.net.lan = Some(host);
+    rider
+}
+
+#[test]
+fn a_bus_another_player_rides_in_is_not_given_away() {
+    let mut a = app();
+    let _rider = with_rider(&mut a, 7);
+    assert!(!carries_a_player(&a), "in a third player's bus");
+    let _rider = with_rider(&mut a, 1);
+    assert!(carries_a_player(&a));
+    a.menus.game_panels.give = Some(Offer::Trip);
+    click(&mut a, "yes");
+    let (why, _) = a.service_msg.clone().unwrap();
+    assert!(why.starts_with("Another player is riding"), "{why}");
+}
+
 #[test]
 fn the_autopilot_is_offered_for_a_trip_alone() {
     let has = |offer| {

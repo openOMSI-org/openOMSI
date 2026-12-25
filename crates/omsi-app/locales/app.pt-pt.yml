@@ -5008,6 +5008,7 @@
 "The bus is off its trip's route: the AI drives it on as a service trip, and your tour ends.": "O autocarro está fora do percurso da viagem: a IA segue com ele como viagem sem passageiros e o teu serviço termina."
 "There is no timetable: the AI drives the bus on as a service trip.": "Não há horário: a IA segue com o autocarro como viagem sem passageiros."
 "The AI cannot drive the bus on from here: put it on a street first": "A IA não consegue seguir daqui: põe primeiro o autocarro numa rua"
+"Another player is riding in your bus: the AI takes it once they have got off": "Outro jogador viaja no teu autocarro: a IA fica com ele quando esse jogador sair"
 "The AI drives now. To take the wheel back, use the AI driver button again": "Agora conduz a IA. Para retomar o volante, usa outra vez o botão Motorista IA"
 "Hand the bus over and back, with everybody aboard": "Entregar o autocarro e retomá-lo, com toda a gente a bordo"
 "Drive as an extra bus": "Conduzir como autocarro de reforço"

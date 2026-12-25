@@ -103,12 +103,28 @@ pub(crate) fn ask(app: &mut crate::App) {
     }
 }
 
+/// Another player rides in our bus: it would leave the session under them.
+fn carries_a_player(app: &crate::App) -> bool {
+    app.net.lan.as_ref().is_some_and(|l| {
+        let aboard = |p: &omsi_net::Peer| p.pose.walker.and_then(|w| w.aboard);
+        l.peers()
+            .any(|p| aboard(p).is_some_and(|a| a.owner == l.my_id))
+    })
+}
+
 fn refuse(app: &mut crate::App) {
-    let why = omsi_ui::tr("The AI cannot drive the bus on from here: put it on a street first");
+    let why = if carries_a_player(app) {
+        omsi_ui::tr("Another player is riding in your bus: the AI takes it once they have got off")
+    } else {
+        omsi_ui::tr("The AI cannot drive the bus on from here: put it on a street first")
+    };
     app.service_msg = Some((why.into_owned(), 5.0));
 }
 
 fn offer(app: &mut crate::App) -> Option<Offer> {
+    if carries_a_player(app) {
+        return None;
+    }
     let w = app.world.clone()?;
     let v = &app.player.as_ref()?.vehicle;
     let t = app.session.traffic.as_mut()?;

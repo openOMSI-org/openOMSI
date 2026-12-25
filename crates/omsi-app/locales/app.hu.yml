@@ -3849,6 +3849,7 @@
 "The bus is off its trip's route: the AI drives it on as a service trip, and your tour ends.": "A busz nincs a járat útvonalán: az MI szolgálati menetként viszi tovább, és az Ön fordája véget ér."
 "There is no timetable: the AI drives the bus on as a service trip.": "Nincs menetrend: az MI szolgálati menetként viszi tovább a buszt."
 "The AI cannot drive the bus on from here: put it on a street first": "Az MI innen nem tud továbbmenni: előbb állítsa a buszt egy utcára"
+"Another player is riding in your bus: the AI takes it once they have got off": "Egy másik játékos utazik a buszán: az MI akkor veszi át, ha leszállt"
 "The AI drives now. To take the wheel back, use the AI driver button again": "Most az MI vezet. A kormány visszavételéhez nyomja meg újra az MI-sofőr gombot"
 "Hand the bus over and back, with everybody aboard": "A busz átadása és visszavétele, mindenkivel a fedélzeten"
 "Drive as an extra bus": "Vezetés mentesítő buszként"

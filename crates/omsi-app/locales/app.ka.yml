@@ -4997,6 +4997,7 @@
 "The bus is off its trip's route: the AI drives it on as a service trip, and your tour ends.": "ავტობუსი რეისის მარშრუტზე არ არის: AI მას სამსახურებრივ რეისად წაიყვანს და თქვენი მორიგეობა დასრულდება."
 "There is no timetable: the AI drives the bus on as a service trip.": "განრიგი არ არის: AI ავტობუსს სამსახურებრივ რეისად წაიყვანს."
 "The AI cannot drive the bus on from here: put it on a street first": "AI აქედან ვერ გააგრძელებს: ჯერ ავტობუსი ქუჩაზე დააყენეთ"
+"Another player is riding in your bus: the AI takes it once they have got off": "თქვენს ავტობუსში სხვა მოთამაშე მგზავრობს: AI მას გადაიბარებს, როცა ის ჩავა"
 "The AI drives now. To take the wheel back, use the AI driver button again": "ახლა AI მართავს. საჭის დასაბრუნებლად კვლავ გამოიყენეთ ღილაკი „AI მძღოლი“"
 "Hand the bus over and back, with everybody aboard": "ავტობუსის გადაცემა და დაბრუნება ყველა მგზავრით"
 "Drive as an extra bus": "დამატებითი ავტობუსით მართვა"

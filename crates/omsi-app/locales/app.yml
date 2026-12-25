@@ -10106,6 +10106,8 @@ _version: 2
   en: "There is no timetable: the AI drives the bus on as a service trip."
 "The AI cannot drive the bus on from here: put it on a street first":
   en: "The AI cannot drive the bus on from here: put it on a street first"
+"Another player is riding in your bus: the AI takes it once they have got off":
+  en: "Another player is riding in your bus: the AI takes it once they have got off"
 "The AI drives now. To take the wheel back, use the AI driver button again":
   en: "The AI drives now. To take the wheel back, use the AI driver button again"
 "Hand the bus over and back, with everybody aboard":

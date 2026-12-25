@@ -5029,6 +5029,7 @@
 "The bus is off its trip's route: the AI drives it on as a service trip, and your tour ends.": "公交车不在班次路线上：AI 会以勤务班次继续行驶，你的值乘就此结束。"
 "There is no timetable: the AI drives the bus on as a service trip.": "没有时刻表：AI 会以勤务班次继续行驶公交车。"
 "The AI cannot drive the bus on from here: put it on a street first": "AI 无法从这里继续行驶：请先把公交车放到街道上"
+"Another player is riding in your bus: the AI takes it once they have got off": "另一位玩家正乘坐您的公交车：待其下车后 AI 才能接手"
 "The AI drives now. To take the wheel back, use the AI driver button again": "现在由 AI 驾驶。要接回方向盘，请再次使用“AI 驾驶员”按钮"
 "Hand the bus over and back, with everybody aboard": "载着所有乘客交出公交车并接回"
 "Drive as an extra bus": "作为加班车驾驶"

@@ -3863,6 +3863,7 @@
 "The bus is off its trip's route: the AI drives it on as a service trip, and your tour ends.": "Autobus je mimo trasu spoje: AI s ním pokračuje jako manipulační jízdou a váš oběh končí."
 "There is no timetable: the AI drives the bus on as a service trip.": "Není žádný jízdní řád: AI pokračuje s autobusem jako manipulační jízdou."
 "The AI cannot drive the bus on from here: put it on a street first": "AI odtud nemůže pokračovat: nejprve postavte autobus na ulici"
+"Another player is riding in your bus: the AI takes it once they have got off": "Ve vašem autobuse jede jiný hráč: AI ho převezme, až vystoupí"
 "The AI drives now. To take the wheel back, use the AI driver button again": "Nyní řídí AI. Volant převezmete zpět dalším stisknutím tlačítka Řidič AI"
 "Hand the bus over and back, with everybody aboard": "Předat autobus a převzít ho zpět i s cestujícími"
 "Drive as an extra bus": "Jet jako posilový autobus"

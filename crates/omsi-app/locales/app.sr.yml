@@ -4997,6 +4997,7 @@
 "The bus is off its trip's route: the AI drives it on as a service trip, and your tour ends.": "Autobus je van trase vožnje: AI nastavlja kao režijska vožnja, a vaša smena se završava."
 "There is no timetable: the AI drives the bus on as a service trip.": "Nema reda vožnje: AI nastavlja autobusom kao režijska vožnja."
 "The AI cannot drive the bus on from here: put it on a street first": "AI ne može da nastavi odavde: prvo postavite autobus na ulicu"
+"Another player is riding in your bus: the AI takes it once they have got off": "Drugi igrač se vozi u vašem autobusu: AI ga preuzima kad on izađe"
 "The AI drives now. To take the wheel back, use the AI driver button again": "Sada vozi AI. Da vratite volan, ponovo upotrebite dugme AI vozač"
 "Hand the bus over and back, with everybody aboard": "Predaja autobusa i preuzimanje nazad, sa svima u autobusu"
 "Drive as an extra bus": "Vozi kao dodatni autobus"

@@ -4692,6 +4692,7 @@
 "The bus is off its trip's route: the AI drives it on as a service trip, and your tour ends.": "L'autobús és fora de la ruta del viatge: la IA el continua conduint com a viatge de servei i el teu torn s'acaba."
 "There is no timetable: the AI drives the bus on as a service trip.": "No hi ha horari: la IA continua conduint l'autobús com a viatge de servei."
 "The AI cannot drive the bus on from here: put it on a street first": "La IA no pot continuar des d'aquí: primer posa l'autobús en un carrer"
+"Another player is riding in your bus: the AI takes it once they have got off": "Un altre jugador viatja al teu autobús: la IA l'agafarà quan hagi baixat"
 "The AI drives now. To take the wheel back, use the AI driver button again": "Ara condueix la IA. Per recuperar el volant, torna a prémer el botó Conductor IA"
 "Hand the bus over and back, with everybody aboard": "Cedeix l'autobús i recupera'l, amb tothom a bord"
 "Drive as an extra bus": "Condueix com a autobús de reforç"

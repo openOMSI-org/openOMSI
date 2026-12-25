@@ -3557,6 +3557,7 @@
 "The bus is off its trip's route: the AI drives it on as a service trip, and your tour ends.": "รถบัสอยู่นอกเส้นทางของเที่ยว: AI จะขับต่อเป็นเที่ยวบริการ และรอบงานของคุณจะสิ้นสุด"
 "There is no timetable: the AI drives the bus on as a service trip.": "ไม่มีตารางเวลา: AI จะขับรถบัสต่อเป็นเที่ยวบริการ"
 "The AI cannot drive the bus on from here: put it on a street first": "AI ขับต่อจากที่นี่ไม่ได้: ให้วางรถบัสบนถนนก่อน"
+"Another player is riding in your bus: the AI takes it once they have got off": "มีผู้เล่นอื่นโดยสารอยู่ในรถบัสของคุณ: AI จะรับช่วงต่อเมื่อเขาลงแล้ว"
 "The AI drives now. To take the wheel back, use the AI driver button again": "ตอนนี้ AI กำลังขับ หากต้องการรับพวงมาลัยคืน ให้ใช้ปุ่มคนขับ AI อีกครั้ง"
 "Hand the bus over and back, with everybody aboard": "มอบรถบัสและรับคืนพร้อมผู้โดยสารทุกคน"
 "Drive as an extra bus": "ขับเป็นรถเสริม"
