@@ -97,7 +97,8 @@ impl PeopleSim {
     /// The stock MAN: the lift at the front door, the automatic ramp at the
     /// middle one, each crossed at its own door. Boarding takes the system the
     /// driver puts out - the lift down at the ground (or flush), else the ramp
-    /// out with its doorway open - and waits at the lift while neither is;
+    /// out with its doorway open - and waits at the lift while neither is (at the ramp of
+    /// a timetable bus);
     /// getting off takes the lift where the driver offers it (out and up at
     /// the floor, its door open), else the middle ramp, asked out with
     /// `ramplift_wunsch`. Picked while they wait (or ride), never mid-crossing.
@@ -129,9 +130,11 @@ impl PeopleSim {
             .copied()
             .unwrap_or(false)
             && door_point_open(bn, ramp.point);
+        // (no driver of a timetable bus works the lift: they ask for the ramp)
+        let ai = matches!(bn.id, BusId::Ai(id) if remote_bus_player(id).is_none());
         let point = if boarding {
             let lift_down = matches!(bn.lift_at, Some(LiftAt::Down | LiftAt::Flush)) && lift_open;
-            if !lift_down && ramp_out {
+            if !lift_down && (ramp_out || ai) {
                 Some(ramp.point)
             } else {
                 lift
@@ -469,6 +472,31 @@ mod tests {
     }
 
     #[test]
+    fn a_timetable_man_is_boarded_by_its_ramp() {
+        use super::super::access_signals::LiftAt;
+        let (mut h, mut bus, lift, ramp) = man_bus("man-timetable");
+        let p = h.pax_mut(0).unwrap();
+        (p.inside, p.access_phase) = (None, AccessPhase::WaitingRampBoard);
+        bus.entry_open = vec![true, false, false];
+        for (id, door) in [
+            (BusId::Ai(3), ramp),
+            (BusId::Player, lift),
+            (BusId::Ai(1 << 40 | 2), lift),
+        ] {
+            bus.id = id;
+            h.pick_ramp_door(0, &bus);
+            assert_eq!(h.pax(0).unwrap().access_door_point, Some(door), "{id:?}");
+        }
+        bus.id = BusId::Ai(3);
+        h.pick_ramp_door(0, &bus);
+        assert_eq!(h.ramp_triggers(0, &bus), ["ramplift_wunsch"]);
+        // the lift standing down is taken all the same
+        bus.lift_at = Some(LiftAt::Down);
+        h.pick_ramp_door(0, &bus);
+        assert_eq!(h.pax(0).unwrap().access_door_point, Some(lift));
+    }
+
+    #[test]
     fn a_man_declared_a_ramp_bus_still_takes_each_system_at_its_door() {
         use super::super::access_signals::{AccessSignals, LiftAt, SystemPlace};
         // `[accessible] 1`, `[accessible_ramp] 1` in the .bus, as in the report
@@ -581,6 +609,7 @@ mod tests {
     fn the_man_is_boarded_by_whichever_system_the_driver_puts_out() {
         use super::super::access_signals::LiftAt;
         let (mut h, mut bus, lift, ramp) = man_bus("man-board");
+        bus.id = BusId::Player;
         {
             let p = h.pax_mut(0).unwrap();
             p.inside = None;

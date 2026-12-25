@@ -121,6 +121,7 @@ fn step_body(net: &Network, dt: f32, scripts: bool, profile: bool, w: &mut BodyW
         return;
     }
     vehicle.update_ai(std::mem::take(owed), frame);
+    vehicle.work_stock_ramp();
     *secs = t0.elapsed().as_secs_f32();
     if profile && t0.elapsed().as_secs_f64() > 0.01 {
         log::info!(

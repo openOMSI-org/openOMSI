@@ -42,6 +42,7 @@ impl Traffic {
     pub fn set_pax_requests(&mut self, id: u64, doors: &crate::humans::DoorWants) {
         if let Some(c) = self.sim.cars.iter_mut().find(|c| c.id == id) {
             crate::humans::Humans::write_door_requests(&mut c.vehicle, doors);
+            c.vehicle.stock_ramp.wanted = doors.ramp_req;
         }
     }
 }

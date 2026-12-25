@@ -854,6 +854,9 @@ impl BusService {
             }
             return false;
         }
+        if vehicle.stock_ramp_out() && self.phase_t < DOORS_GIVE_UP {
+            return false;
+        }
         if !script_answers(vehicle) {
             return self.phase_t >= CLOSE_MIN;
         }
