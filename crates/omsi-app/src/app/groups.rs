@@ -26,6 +26,23 @@ pub(crate) struct SoundState {
     pub(crate) voices_waiting: Vec<(omsi_sim::people::VoiceLine, Instant)>,
 }
 
+impl SoundState {
+    pub(crate) fn new(radio: radio::Radio) -> SoundState {
+        SoundState {
+            radio,
+            milezero: Default::default(),
+            switch_sound: Default::default(),
+            audio: None,
+            ambience: None,
+            soundscape: None,
+            voice: None,
+            voice_mutes: crate::voice_chat::load_mutes(),
+            foot_in: None,
+            voices_waiting: Vec::new(),
+        }
+    }
+}
+
 /// The VR headset: its session (Windows), the navigator shown in it, the cockpit pointer
 /// and the picture zoom.
 pub(crate) struct VrState {
@@ -494,6 +511,8 @@ pub(crate) struct InputState {
     /// `OMSI_INPUT`'s `cruise <km/h>`: the player's bus held at this speed (m/s) along its
     /// heading until its next crash (the count of crashes when it began), for collision tests.
     pub(crate) cruise: Option<(f32, u32)>,
+    /// The autopilot, while it drives the player's bus (#1027).
+    pub(crate) autopilot: Option<crate::app_impl::autopilot::AutoDrive>,
     /// Looking round with a mouse button: the cursor locked and hidden where it stands and
     /// the view turned by the mouse's own movement (`App::sync_look_hold`); `true`: the look
     /// locked it itself, `false`: it was the mouse steering's locked cursor already.

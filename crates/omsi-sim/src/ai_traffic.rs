@@ -10,6 +10,9 @@ pub mod accident;
 #[cfg(test)]
 mod accident_tests;
 pub mod admission;
+pub mod autopilot;
+#[cfg(test)]
+mod autopilot_tests;
 pub mod berths;
 pub mod blind_spot;
 pub mod blocks;
