@@ -116,6 +116,9 @@ pub struct EntryPoint {
     pub name: String,
 }
 
+/// The furthest `[openomsi_flat]` lays its tiles (121 x 121 of them).
+const MAX_FLAT_REACH: i32 = 60;
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct GlobalCfg {
     pub path: PathBuf,
@@ -327,10 +330,35 @@ impl GlobalCfg {
                         g.tiles.push(MapTileRef { x, y, file, index });
                     }
                 }
+                "openomsi_flat" => {
+                    let reach = r.i32().clamp(0, MAX_FLAT_REACH);
+                    let file = r.str().to_string();
+                    g.add_flat_tiles(reach, &file);
+                }
                 _ => g.unknown_keywords.push((k, r.block_line())),
             }
         }
         g
+    }
+
+    /// `[openomsi_flat]`: the square of tiles up to `reach` from tile (0, 0) in every
+    /// direction, all of them from the one tile file `file`. The tile (0, 0) comes first, then
+    /// row by row; a tile `[map]` has listed already keeps its own file.
+    fn add_flat_tiles(&mut self, reach: i32, file: &str) {
+        let listed: std::collections::HashSet<(i32, i32)> =
+            self.tiles.iter().map(|t| (t.x, t.y)).collect();
+        let rows = (-reach..=reach).flat_map(|y| (-reach..=reach).map(move |x| (x, y)));
+        let all = std::iter::once((0, 0)).chain(rows.filter(|t| *t != (0, 0)));
+        for (x, y) in all.filter(|t| !listed.contains(t)) {
+            let index = self.raw_tiles.len();
+            self.raw_tiles.push((x, y));
+            self.tiles.push(MapTileRef {
+                x,
+                y,
+                file: file.to_string(),
+                index,
+            });
+        }
     }
 
     /// The entry points the tiles hold that `[entrypoints]` does not list, added after the
@@ -510,6 +538,43 @@ mod tests {
         assert_eq!(g.raw_tiles, vec![(0, 0), (0, 0), (5, 5)]);
         assert_eq!(g.tiles[1].index, 2);
         assert_eq!(g.raw_tiles.get(2), Some(&(5, 5)));
+    }
+
+    /// openOMSI's empty map: one tile file for the whole square, the middle first, and a tile
+    /// listed by hand keeps its own.
+    #[test]
+    fn a_flat_map_is_a_square_of_one_tile_file() {
+        let g = GlobalCfg::parse(&omsi_cfg::CfgFile::from_str(
+            "global.cfg",
+            "[openomsi_flat]\n2\nflat.map\n",
+        ));
+        assert!(g.unknown_keywords.is_empty(), "{:?}", g.unknown_keywords);
+        assert_eq!(g.tiles.len(), 25);
+        assert_eq!((g.tiles[0].x, g.tiles[0].y), (0, 0));
+        assert!(g.tiles.iter().all(|t| t.file == "flat.map"));
+        let places: std::collections::HashSet<_> = g.raw_tiles.iter().collect();
+        assert_eq!(places.len(), 25, "every tile once");
+        let g = GlobalCfg::parse(&omsi_cfg::CfgFile::from_str(
+            "global.cfg",
+            "[map]\n1\n0\ntile_1_0.map\n[openomsi_flat]\n1\nflat.map\n",
+        ));
+        assert_eq!(g.tiles.len(), 9);
+        assert_eq!(g.tiles[0].file, "tile_1_0.map");
+    }
+
+    /// The map openOMSI brings itself can be read: ground, tiles and a place to start.
+    #[test]
+    fn the_built_in_map_is_complete() {
+        let text = include_str!(
+            "../../omsi-cfg/src/builtin/maps/openOMSI Test Area/global.cfg"
+        );
+        let g = GlobalCfg::parse(&omsi_cfg::CfgFile::from_str("global.cfg", text));
+        assert!(g.unknown_keywords.is_empty(), "{:?}", g.unknown_keywords);
+        assert_eq!(g.tiles.len(), 61 * 61);
+        assert_eq!(g.ground_textures.len(), 1);
+        assert_eq!(g.entry_points.len(), 1);
+        assert_eq!(g.entry_points[0].pos, [150.0, 150.0, 0.0]);
+        assert_eq!(g.entry_points[0].name, "Middle");
     }
 
     #[test]

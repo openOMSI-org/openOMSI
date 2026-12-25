@@ -8,6 +8,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **An empty map for trying vehicles out**: *openOMSI Test Area* is always in the list of maps. Flat
+  ground, 18 km from edge to edge, without roads, traffic, passengers or a timetable (#712).
 - **Collisions between players in multiplayer**: *Settings → Interface → Collisions with other
   players*, off at first. The buses of two players who both turned it on crash into each other with
   the push of any other collision and visible damage on both, more on the one that was run into. Only
