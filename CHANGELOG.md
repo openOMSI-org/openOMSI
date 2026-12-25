@@ -504,6 +504,18 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   steering wheel at full strength while it was turned, and with the steering centred every bus's
   front bumps came through at 0.55. With the realistic model's developer flag, a rear wheel's
   kerb hit no longer kicks the steering wheel either.
+- **Passengers on a tour of another day**: driving a tour on a date it does not run left every stop
+  of the line empty when no tour of that day makes the same trips (Grundorf's line 76, tour 2 on a
+  weekday). People now wait for it, also when another player drives it in multiplayer.
+- **A duty picked in the game without a timetable**: in a session started without the timetable, the
+  stops already loaded stayed empty for the duty chosen from the game menu. They now get its
+  passengers.
+- **Your own stops fill first**: with few people allowed on the map, or at bus stations where
+  neighbouring stops share their waiting places (U Ruhleben in Spandau), the other stops could take
+  everything and leave the one you drive to empty.
+- **A note when passengers are switched off**: the launcher remembers its *Passengers* switch, and
+  nothing in the game said why every stop was empty. A note now says so at the start, and game.log
+  has a line about it.
 - **A trip without a route number shows none**: the information bar, the timetable window, the
   navigator, the printed timetable, the trip report and the telemetry showed the name of the
   timetable's `.ttl` file in its place ("RB", or "Monday - Friday" on some maps).
