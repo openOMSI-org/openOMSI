@@ -1370,8 +1370,7 @@ impl Settings {
         text.push_str(&format!("pax_bad_driving={}\npax_need_sign={}\npax_make_way={}\n", self.pax_bad_driving as u8, self.pax_need_sign as u8, self.pax_make_way as u8));
         text.push_str(&format!("ibis_auto_stop={}\n", self.ibis_auto_stop as u8));
         text.push_str(&format!("pax_no_ticket={}\n", self.pax_no_ticket as u8));
-        text.push_str(&format!("pax_late_tolerance_min={}\npax_stamp_reject_percent={}\nai_double_parking={}\nai_recklessness={}\n", self.pax_late_tolerance_min, self.pax_stamp_reject_percent, self.ai_double_parking, self.ai_recklessness));
-        text.push_str(&format!("ai_varied_days={}\n", self.ai_varied_days as u8));
+        text.push_str(&format!("pax_late_tolerance_min={}\npax_stamp_reject_percent={}\nai_double_parking={}\nai_recklessness={}\nai_varied_days={}\n", self.pax_late_tolerance_min, self.pax_stamp_reject_percent, self.ai_double_parking, self.ai_recklessness, self.ai_varied_days as u8));
         text.push_str(&format!("pax_free_drive={}\n", self.pax_free_drive));
         text.push_str(&format!("pax_board_when_stopped={}\npax_board_at_standstill={}\n", self.pax_board_when_stopped as u8, self.pax_board_at_standstill as u8));
         text.push_str(&format!("rear_door_boarding={}\n", self.rear_door_boarding as u8));

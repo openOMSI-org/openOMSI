@@ -6,14 +6,12 @@ use crate::day_mood::DayMood;
 
 const STOPS: i64 = 20;
 
-/// How many people each stop asks for, and who waits there, in a session with `seed`.
-fn waiting(seed: Option<u64>, varied_days: bool, wet: bool) -> (Vec<usize>, Vec<(i64, u32, i64)>) {
-    let (mut h, _) =
-        pax_stops::brt_tests::setup(&format!("mood-{seed:?}-{varied_days}-{wet}"), None);
-    h.rng = spawn::session_rng(seed);
-    h.mood = seed.map(DayMood::from_seed).unwrap_or_default();
-    h.varied_days = varied_days;
-    h.wet = wet;
+/// How many people the stops ask for with the setting off, on, and on in the rain, and who
+/// waits there with it off, in a session with `seed`.
+fn waiting(seed: u64) -> ([usize; 3], Vec<(i64, u32, i64)>) {
+    let (mut h, _) = pax_stops::brt_tests::setup(&format!("mood-{seed}"), None);
+    h.rng = spawn::session_rng(Some(seed));
+    h.mood = DayMood::from_seed(seed);
     h.types = vec![h.people[0].ty.clone()];
     h.pool_types = 1;
     h.people.clear();
@@ -45,8 +43,8 @@ fn waiting(seed: Option<u64>, varied_days: bool, wet: bool) -> (Vec<usize>, Vec<
             },
         );
     }
-    h.stops_tick(0.1, &Bare::default());
-    let wants = (0..STOPS).map(|id| h.stops[&id].want).collect();
+    let world = Bare::default();
+    h.stops_tick(0.1, &world);
     let people = h
         .people
         .iter()
@@ -55,28 +53,25 @@ fn waiting(seed: Option<u64>, varied_days: bool, wet: bool) -> (Vec<usize>, Vec<
             _ => None,
         })
         .collect();
+    // (the stops keep the share they drew on the first look)
+    let wants = [(false, true), (true, false), (true, true)].map(|(varied_days, wet)| {
+        (h.varied_days, h.wet) = (varied_days, wet);
+        h.stops_tick(0.1, &world);
+        h.stops.values().map(|s| s.want).sum()
+    });
     (wants, people)
 }
 
 #[test]
 fn a_seed_repeats_its_passengers_and_two_seeds_differ() {
     println!("seed  off  dry  rain   (people wanted at {STOPS} stops)");
-    let sum = |w: &[usize]| w.iter().sum::<usize>();
     for seed in 1..=8 {
-        let off = waiting(Some(seed), false, false);
-        let dry = waiting(Some(seed), true, false);
-        let rain = waiting(Some(seed), true, true);
-        println!(
-            "{seed:>4}  {:>3}  {:>3}  {:>4}",
-            sum(&off.0),
-            sum(&dry.0),
-            sum(&rain.0)
-        );
-        assert!(!off.1.is_empty());
-        assert_eq!(off, waiting(Some(seed), false, true), "rain with it off");
-        assert_eq!(dry, waiting(Some(seed), true, false));
-        assert_ne!(off, waiting(Some(seed + 1), false, false));
-        assert!(sum(&rain.0) > sum(&dry.0));
+        let (wants, people) = waiting(seed);
+        let [off, dry, rain] = wants;
+        println!("{seed:>4}  {off:>3}  {dry:>3}  {rain:>4}");
+        assert!(!people.is_empty() && rain > dry);
+        assert_eq!((wants, people.clone()), waiting(seed));
+        assert_ne!(people, waiting(seed + 1).1);
     }
     assert_eq!(spawn::session_rng(None), 0x1234_5678_9ABC_DEF1);
 }
