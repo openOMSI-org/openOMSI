@@ -361,6 +361,31 @@ fn a_lift_that_stays_in_holds_up_nobody_else() {
     assert!(!order.contains(&5));
 }
 
+/// A lift out at the floor, or lowered a step short of the ground, lets no wheelchair on: the
+/// one door stays free for everybody else meanwhile.
+#[test]
+fn a_lift_nobody_can_roll_onto_keeps_no_door() {
+    let (mut h, mut bus) = setup("lift-up", None);
+    bus.cabin = man("lift-up", 4, 1);
+    bus.entry_open = vec![true];
+    h.people[0].carry = Carry::Wheelchair;
+    let door = bus.cabin.entries[0].inside.as_dvec3();
+    let at = DVec3::new(door.x + 2.1, door.y, 0.0);
+    let p = h.pax_mut(0).unwrap();
+    (p.pos, p.task, p.st) = (at, Task::WalkingToBus, 2);
+    p.access_phase = access::AccessPhase::WaitingRampBoard;
+    for (lift, kept) in [
+        (LiftAt::Moving, false),
+        (LiftAt::Up, false),
+        (LiftAt::Stepped, false),
+        (LiftAt::Down, true),
+    ] {
+        bus.lift_at = Some(lift);
+        h.wheelchair_turn(0, &bus);
+        assert_eq!(h.door_kept(&bus).is_some(), kept, "{lift:?}");
+    }
+}
+
 /// Two at one door, shoulder to shoulder: the nearer one waits for nobody, the other for
 /// them, whichever of the two came first.
 #[test]

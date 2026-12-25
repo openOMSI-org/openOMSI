@@ -85,7 +85,7 @@ impl PeopleSim {
             .is_some_and(|door| flat(bn.to_local(p.pos), *door) < WAITS_WITHIN);
         let out = match self.crossing_system_of(i, bn) {
             RampMode::Lift => match bn.lift_at {
-                Some(at) => at != LiftAt::Moving,
+                Some(at) => matches!(at, LiftAt::Down | LiftAt::Flush),
                 None => bn.ramp_ready,
             },
             RampMode::Ramp | RampMode::StepFree => self.ramp_ready_for(i, bn),
