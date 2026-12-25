@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Passengers knock on the door**: somebody who wants to get on and stands at the shut door of your
+  bus knocks after 2 to 5 seconds, and at once when you pull away without them. How soon goes by the
+  map's ticket pack (`whinge_prop`); it is silent there with 0, or with *Passenger voices* set to
+  anything but *Greetings and tickets* (#4986).
 - **Collisions between players in multiplayer**: *Settings → Interface → Collisions with other
   players*, off at first. The buses of two players who both turned it on crash into each other with
   the push of any other collision and visible damage on both, more on the one that was run into. Only
