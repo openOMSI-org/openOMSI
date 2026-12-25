@@ -112,6 +112,8 @@ pub struct World {
     /// The instances of the route arrows the map's author put up (`[helparrow]` objects) by
     /// tile: drawn only while OMSI 2's route arrows are on (see [`World::show_help_arrows`]).
     pub(super) help_arrows: Mutex<HashMap<(i32, i32), Vec<usize>>>,
+    /// Where those that mark a stop stand, by tile (see [`World::map_marks_stop`]).
+    pub(super) help_stops: Mutex<HashMap<(i32, i32), Vec<DVec3>>>,
     /// Whether they are drawn now.
     pub(super) help_arrows_shown: std::sync::atomic::AtomicBool,
     /// `OMSI_CHECK_ROADS`: road points under the ground, and where (over every tile this
