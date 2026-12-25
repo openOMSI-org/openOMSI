@@ -102,6 +102,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "info_bar", "Information bar (Shift+Y)", "Displays information such as the time, speed, and other details at the top of the screen"),
         switch_row(app, "exact_fare", "Passengers pay the exact fare", "No change is given at the cash desk"),
         switch_row(app, "full_tank", "Start with a full tank", "Each new bus starts with its tank full (many maps have no petrol station); a saved situation keeps its own"),
+        switch_row(app, "pax_stand_near_stop", "Passengers get up near their stop", "On a long leg nobody rings and stands up more than 500 m before their stop. Off, they can do so anywhere along the way"),
         switch_row(app, "pax_bad_driving", "Passengers react to bad driving", "They complain about rough driving and may get off at the next stop"),
         switch_row(app, "pax_need_sign", "Passengers board by the destination sign only", "They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set"), switch_row(app, "pax_make_way", "Riders in the aisle make way", "People standing in the bus step aside for those getting off, where there is room, and go back to their place"),
         switch_row(app, "pax_stop_numbers_exact", "Read the map's passenger numbers exactly", "Passengers: a stop the map gives 0.7 to keeps 0.7 people instead of being rounded up to 1 before the density multiplies, so a quiet hour (density under 1) can leave a stop empty; off: OMSI 2's own rounding"),
@@ -114,11 +115,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "passenger_full_bus_reaction", "Passengers react to full buses", "People at a stop show that they saw it when their bus comes in full. Needs the natural passenger animations"),
         switch_row(app, "pax_belongings", "Passengers with luggage and mobility aids", "Some people carry bags, backpacks, briefcases or suitcases, walk with a cane or a rollator, push a pram or use a wheelchair; they walk at their own pace, and with a pram or a wheelchair they stand by a door and press the pram button"),
         switch_row(app, "pax_short_rides_stand", "Short rides stand by a door", "Passengers with no set stop who ride only a few kilometres take a free standing place near an exit rather than a seat"),
-        switch_row(app, "auto_announce", "Arrival announcements at the stop", "On depot files that keep two recordings per stop (the Chinese maps), the arrival one is played as the bus reaches the stop: the IBIS's next stop key, pressed as the driver would"),
-        switch_row(app, "announce_arrival", "…the arrival recording at the stop", "The \"… arrived\" half of each stop, pressed as the bus stands at it; off leaves the stops to their scripts").filter(|_| s.auto_announce),
-        switch_row(app, "announce_departure", "…the departure recording when pulling out", "The \"next stop is …\" half, which the bus's own scripts play; off stops the game making up for a script that does not step its counter").filter(|_| s.auto_announce),
-        switch_row(app, "announce_approach", "…the next stop on the way in", "A city that announces before the stop rather than when pulling out: the next stop's recording is played a distance before it, once a stop").filter(|_| s.auto_announce),
-        slider_row(app, "announce_approach_m", "Approach distance", "How far before the stop the approach announcement plays; two stops closer together than twice this announce halfway between them", &|v| format!("{v:.0} m")).filter(|_| s.auto_announce && s.announce_approach),
+    ]).chain(announce_rows(app)).chain([
         pick("boarding", "Boarding", "How passengers get their tickets"),
         switch_row(app, "rear_door_boarding", "Rear door boarding", "Passengers get in at the rear and middle doors too: each walks to the nearest door on their side of the bus and asks for it, instead of queueing at the front. Open that door as usual (its key, all doors, or the door release)"),
         pick("standing_chance", "Standing passengers", "The chance a passenger stands although a seat is free"),
@@ -317,7 +314,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "mouse_hold", "Hold the cursor while steering", "The wheel reaches its lock past the window's edges; off: the system's crosshair, without delay, kept inside the window (Windows, Linux), as in OMSI"),
         slider_row(app, "key_pedal_speed", "Pedal keys speed", "How fast the throttle and brake keys press their pedals; slower is finer", &|v| if (v - 1.0).abs() < 0.01 { "OMSI".to_string() } else { format!("{:.0}%", v * 100.0) }),
         switch_row(app, "steering_linear", "Steering linearity (keys at OMSI's steady pace)", "Keyboard steering at OMSI's steady pace"),
-        switch_row(app, "old_steering", "Old Steering (the wheel stays, turn it back yourself)", "The wheel stays where the keys left it"),
+        switch_row(app, "old_steering", "Old Steering (the wheel stays, turn it back yourself)", "The wheel stays where the keys or a gamepad stick left it"),
         switch_row(app, "red_steer_spd", "Dynamic steering (slower keys at speed, OMSI's redSteerSpd)", "The steering keys act slower at speed"),
         switch_row(app, "ff", "Force feedback and vibration", "Enable force feedback for the steering wheel and vibration for controllers"),
         switch_row(app, "ff_invert", "Invert force feedback by default", "For wheels without a saved direction"),
@@ -353,10 +350,12 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "notes_script", "Notes: the bus's own messages", "What the bus's scripts write on the screen, the announcements among them").filter(|_| s.notes),
         switch_row(app, "notes_trip", "Notes: the end of a trip", "The trip's end and the next one").filter(|_| s.notes),
         switch_row(app, "notes_tickets", "Notes: tickets and change", "What a passenger asks for, what they paid and the change due").filter(|_| s.notes),
+        switch_row(app, "notes_change", "Notes: work out the change", "Show the change due in the notes; off: only the ticket asked for and the money paid").filter(|_| s.notes && s.notes_tickets),
         switch_row(app, "notes_tickets_right", "Notes: tickets and change on the right", "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)").filter(|_| s.notes && s.notes_tickets),
         switch_row(app, "chat", "Chat in online games", "Shows the chat of a LAN session"),
         slider_row(app, "chat_size", "Chat size", "The chat's texts on top of the interface size (also Ctrl + the mouse wheel over the chat)", &pct),
         switch_row(app, "name_tags", "Other players' names above their buses", "Shows the names of the other players"),
+        switch_row(app, "lan_player_teleport", "Others can move their own bus", "In a LAN game you host, the other players can put their own bus elsewhere with the map or a start point. Off, only you move vehicles"),
         switch_row(app, "player_collisions", "Collisions with other players", "Multiplayer: your bus and those of players who also turned this on can crash into each other, with the usual damage. Nobody can hit you in the first 10 seconds after you appear."),
         switch_row(app, "share_my_bus", "Share my bus with other players", "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent"),
         Some(button("Remote cockpit", "Open", &app.remote_description(), "remote_panel")),
@@ -426,6 +425,18 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         *rows = section_option_rows(title, std::mem::take(rows));
     }
     pages
+}
+
+/// The stops announced as the driver would.
+fn announce_rows(app: &App) -> [Option<(String, String)>; 5] {
+    let s = &app.settings;
+    [
+        switch_row(app, "auto_announce", "Arrival announcements at the stop", "On depot files that keep two recordings per stop (the Chinese maps), the arrival one is played as the bus reaches the stop: the IBIS's next stop key, pressed as the driver would"),
+        switch_row(app, "announce_arrival", "…the arrival recording at the stop", "The \"… arrived\" half of each stop, pressed as the bus stands at it; off leaves the stops to their scripts").filter(|_| s.auto_announce),
+        switch_row(app, "announce_departure", "…the departure recording when pulling out", "The \"next stop is …\" half, which the bus's own scripts play; off stops the game making up for a script that does not step its counter").filter(|_| s.auto_announce),
+        switch_row(app, "announce_approach", "…the next stop on the way in", "A city that announces before the stop rather than when pulling out: the next stop's recording is played a distance before it, once a stop").filter(|_| s.auto_announce),
+        slider_row(app, "announce_approach_m", "Approach distance", "How far before the stop the approach announcement plays; two stops closer together than twice this announce halfway between them", &|v| format!("{v:.0} m")).filter(|_| s.auto_announce && s.announce_approach),
+    ]
 }
 
 fn extend_display_controls(app: &App, enhanced: bool, display: &mut Vec<Option<(String, String)>>) {
@@ -509,6 +520,8 @@ fn sound_rows(app: &App, file: &serde_json::Value) -> Vec<(String, String)> {
         slider_row(app, "volume", "Volume", "Set how loud the game should be", &pct),
         slider_row(app, "vol_own_bus", "Own bus", "How loud the bus you drive is: its engine, its drivetrain and its interior", &pct),
         slider_row(app, "vol_radio", "Radio", "How loud the bus radio is, whatever the own bus slider says", &pct),
+        slider_row(app, "vol_wet_road", "Wet road noise", "How loud the tyres' hiss on a wet road is", &pct),
+        slider_row(app, "vol_passengers", "Passengers", "How loud the passengers speak", &pct),
         slider_row(app, "vol_ai", "Traffic", "How loud the other vehicles are", &pct),
         switch_row(app, "ambient", "Ambience", "The place, the weather, the birds of the season and the town's life, from real recordings"),
         slider_row(app, "vol_ambient", "Ambience volume", "How loud the ambience is", &pct),
@@ -819,6 +832,7 @@ fn head_tracking_rows(app: &App, pct: &dyn Fn(f32) -> String) -> Vec<Option<(Str
             .into_owned().replace("{}", &s.head_tracking_port.to_string())),
         // (a Tobii eye tracker read natively: its source, its look at the edges, its smoothing)
         pick("head_tracking_source", "Head tracking with", "Automatic: opentrack while it sends, else a Tobii eye tracker (Windows, with the Tobii Experience installed)").filter(|_| s.head_tracking),
+        pick("head_tracking_port", "UDP port", "The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242").filter(|_| s.head_tracking && s.head_tracking_source != "tobii"),
         switch_row(app, "tobii_edges", "Look further at the screen's edges (Tobii)", "A look at the left or right edge of the screen turns the view further that way").filter(|_| s.head_tracking && s.head_tracking_source != "opentrack"),
         slider_row(app, "head_tracking_smoothing", "Smoothing", "Steadies the view against the tracker's trembling; big turns still follow at once (0 %: it only glides between the tracker's poses). For opentrack, choose its Accela filter there", pct).filter(|_| s.head_tracking && s.head_tracking_source != "opentrack"),
         slider_row(app, "head_tracking_dead_zone", "Dead zone", "Head movements smaller than this leave the view where it is, wherever you look", &|v| format!("{v:.2}°")).filter(|_| s.head_tracking && s.head_tracking_source != "opentrack"),
@@ -920,6 +934,7 @@ fn traffic_rows(app: &App, file: &serde_json::Value, later: &str) -> Vec<(String
         slider_row(app, "ai_reaction", "AI reaction time", "", &pct),
         slider_row(app, "ai_honk_factor", "AI horn patience", "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing", &pct),
         switch_row(app, "extra_bus", "Drive as an extra bus", "The AI's bus of your tour runs as well, and you drive beside it to take some of the passengers. Off, you drive in its place"),
+        switch_row(app, "ai_greet", "AI bus drivers greet you", "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does"),
         pick("ai_max_scheduled", "Timetable vehicles", later),
         pick("ai_max_parked", "Parked cars", later),
         pick("ai_max_humans", "People at once", later),

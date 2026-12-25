@@ -288,7 +288,7 @@ pub(crate) fn dropdown_apply(app: &mut App, action: &str) {
                 }
                 // (another source: the tracker starts anew with it, a few seconds on - the
                 // old one's UDP port is let go first)
-                if key == "head_tracking_source" {
+                if key == "head_tracking_source" || key == "head_tracking_port" {
                     app.input.headtrack = None;
                     app.input.headtrack_failed = Some(std::time::Instant::now());
                 }

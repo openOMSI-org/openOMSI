@@ -122,8 +122,8 @@ pub(crate) fn saved_scale(s: &Value) -> f64 {
         _ => num(s, "render_scale", 0.0),
     };
     match x {
-        x if x > 1.5 => (x / 100.0).clamp(0.5, 1.0),
-        x if x > 0.0 => x.clamp(0.5, 1.0),
+        x if x > 2.0 => (x / 100.0).clamp(0.5, 2.0),
+        x if x > 0.0 => x.clamp(0.5, 2.0),
         _ => 0.0,
     }
 }
@@ -160,6 +160,10 @@ pub fn lighter_steps(s: &Value, limit: Limit, m: &Machine) -> Vec<Step> {
             out.push(st);
         }
     };
+    add(
+        render > 1.0 && limit != Limit::Cpu,
+        step("render_scale", json!("1"), Apply::Now),
+    );
     let mirrors_redrawn = mirror > 0 && matches!(refresh, "full" | "every");
     match limit {
         Limit::Gpu => {

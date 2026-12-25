@@ -201,6 +201,7 @@ impl TrafficSim {
             honk_factor: 1.0,
             recklessness: 0.0,
             overtaking: Default::default(),
+            drivers_greet: false,
             no_timetable_buses: false,
             viewer: None,
             occluders: None,

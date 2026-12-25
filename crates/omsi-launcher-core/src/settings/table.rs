@@ -92,6 +92,8 @@ pub(super) static SETTINGS: &[Setting] = &[
     level("vol_announce", 1.0, f64::MIN, f64::MAX).unset(),
     level("vol_own_bus", 1.0, f64::MIN, f64::MAX).unset(),
     level("vol_radio", 1.0, f64::MIN, f64::MAX).unset(),
+    level("vol_wet_road", 1.0, 0.0, 1.0).unset(),
+    level("vol_passengers", 1.0, f64::MIN, f64::MAX).unset(),
     own(
         "mirror_size",
         || json!(256),
@@ -333,6 +335,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("notes_trip", true),
     switch("notes_tickets", true),
     switch("notes_tickets_right", false),
+    switch("notes_change", true),
     switch("mouse_steering", false),
     switch("mouse_right_off", false),
     switch("mouse_smooth", true),
@@ -614,6 +617,8 @@ pub(super) static SETTINGS: &[Setting] = &[
     ),
     switch("bench_log", false),
     switch("rear_door_boarding", false),
+    switch("lan_player_teleport", false),
+    switch("pax_stand_near_stop", false),
     switch("texture_vram_saver", false).unset(),
     switch("force_minimum_loading", false),
     switch("mirror_hud_every_frame", false),
@@ -645,6 +650,8 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("ai_queue_styles", false),
     // cars overtake a slow bus on the move (#1575)
     switch("ai_overtake_buses", false),
+    // the drivers of timetable buses wave first (#1074)
+    switch("ai_greet", false),
     // the AI drives on through a parked car standing in its lane, as Omsi.exe's does, for maps
     // with cars left in the lane where there is no way round (off: it stops behind it and
     // goes round it)
@@ -696,7 +703,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     // human posing; the original OMSI behavior remains the default
     one_of("passenger_animation", "original", &["enhanced"]),
     // the people as drawn: the content's own, or the Rocketbox avatars (this computer only)
-    one_of("character_models", "original", &["improved"]),
+    one_of("character_models", "original", &["improved", "mixed"]),
     // the player's own figure, one of those avatars ("": the map's driver)
     own(
         "driver_character",
@@ -708,6 +715,27 @@ pub(super) static SETTINGS: &[Setting] = &[
     word("units", "metric", units),
     // a Tobii eye tracker read natively, beside opentrack (the game's menu switches these)
     word("head_tracking_source", "auto", head_tracking_source),
+    own(
+        "head_tracking_port",
+        || json!("4242"),
+        |x| {
+            json!(
+                x.parse::<u16>()
+                    .ok()
+                    .filter(|p| *p > 0)
+                    .unwrap_or(4242)
+                    .to_string()
+            )
+        },
+        |page| {
+            let port = page.get("head_tracking_port").and_then(|x| {
+                x.as_u64()
+                    .or_else(|| x.as_str().and_then(|s| s.trim().parse().ok()))
+            });
+            let port = port.filter(|p| (1..=65535).contains(p));
+            port.unwrap_or(4242).to_string()
+        },
+    ),
     switch("tobii_edges", false),
     own(
         "head_tracking_smoothing",

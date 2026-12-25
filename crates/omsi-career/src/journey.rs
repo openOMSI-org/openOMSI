@@ -318,16 +318,13 @@ impl Journey {
         let mut trips = Vec::new();
         let mut rows = Vec::new();
         for (t, trip) in trips_planned.iter().enumerate() {
-            let line = if trip.line.trim().is_empty() {
-                key.0.trim()
-            } else {
-                trip.line.trim()
-            };
+            let line = trip.line.trim();
             let terminus = trip.terminus.trim();
             trips.push(TripName {
                 title: format!(
-                    "Trip {}  |  {line} to {terminus}  |  {}",
+                    "Trip {}  |  {}  |  {}",
                     key.2 + t + 1,
+                    format!("{line} to {terminus}").trim_start(),
                     hms(trip.departure)
                 ),
                 line: line.to_string(),

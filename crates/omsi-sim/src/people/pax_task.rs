@@ -720,11 +720,16 @@ impl PeopleSim {
                             let arrived = reg.next == Some(stop.id)
                                 && bn.speed.abs() < 1.0
                                 && bn.exit_open.iter().any(|open| *open);
+                            let seen = if self.stand_near_stop {
+                                super::near_stop::seen_from(bn.pos, stop.pos)
+                            } else {
+                                bn.pos
+                            };
                             if arrived
                                 || self
                                     .pax_mut(i)
                                     .unwrap()
-                                    .wants_stop_at(stop, bn.pos, departing)
+                                    .wants_stop_at(stop, seen, departing)
                             {
                                 self.set_task(i, Task::InBusToExit, buses, bus_ix, world);
                             }

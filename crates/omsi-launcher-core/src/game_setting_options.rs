@@ -14,9 +14,24 @@ const TRAFFIC_CURVE_OPTIONS: [(&str, &str); 13] = [
     ("300", "300%"),
 ];
 
+const RENDER_SCALE_OPTIONS: [(&str, &str); 8] = [
+    ("auto", "Auto"),
+    ("2", "200%"),
+    ("1.5", "150%"),
+    ("1", "100%"),
+    ("0.85", "85%"),
+    ("0.75", "75%"),
+    ("0.67", "67%"),
+    ("0.5", "50%"),
+];
+
 const TOUCH_DOOR_OPTIONS: [(&str, &str); 2] = [
     ("standard", "Standard (physical doors)"),
     ("direct", "Direct OMSI triggers"),
+];
+
+const HEAD_TRACKING_PORTS: [&str; 8] = [
+    "4242", "4243", "4244", "4245", "5000", "5005", "5550", "5555",
 ];
 
 const AUTOSAVE_OPTIONS: [(&str, &str); 6] = [
@@ -69,14 +84,12 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("4", "4x MSAA"),
             ("8", "8x MSAA"),
         ],
-        "render_scale" => vec![
-            ("auto", "Auto"),
-            ("1", "100%"),
-            ("0.85", "85%"),
-            ("0.75", "75%"),
-            ("0.67", "67%"),
-            ("0.5", "50%"),
-        ],
+        "render_scale" => {
+            let phone = cfg!(any(target_os = "android", target_os = "ios"));
+            let over = |o: &(&str, &str)| matches!(o.0, "2" | "1.5");
+            let scales = RENDER_SCALE_OPTIONS.into_iter();
+            scales.filter(|o| !(phone && over(o))).collect()
+        }
         "upscaler" => [("default", "Standard (Catmull-Rom)"), ("fsr1", "AMD FSR 1")]
             .into_iter()
             .chain(omsi_cfg::upscaler_files::menu_choices())
@@ -246,8 +259,9 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
         "head_tracking_source" => vec![
             ("auto", "Automatic"),
             ("tobii", "Tobii eye tracker"),
-            ("opentrack", "opentrack (UDP 4242)"),
+            ("opentrack", "opentrack (UDP)"),
         ],
+        "head_tracking_port" => HEAD_TRACKING_PORTS.iter().map(|p| (*p, *p)).collect(),
         "pax_voices" => vec![
             ("all", "Greetings and tickets"),
             ("tickets", "Only the ticket asked for"),

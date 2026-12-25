@@ -7,6 +7,7 @@ pub(crate) mod depth_plane;
 mod instances;
 mod lod;
 pub(crate) mod overlay;
+pub use overlay::{LayerObject, ObjectFlats, ObjectLayer, object_layers};
 mod upload;
 pub(crate) use lod::object_screen_size;
 
@@ -198,6 +199,8 @@ pub struct Instance {
     pub(crate) slot_levels: Vec<u8>,
     pub(crate) slot_depth_floors: Vec<u8>,
     pub(crate) slot_depth_caps: Vec<overlay::DepthCaps>,
+    /// The step of the whole object over the ones it lies on (`object_layers`).
+    pub(crate) object_step: u8,
 }
 
 impl Instance {

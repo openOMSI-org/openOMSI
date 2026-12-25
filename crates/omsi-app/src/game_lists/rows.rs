@@ -159,8 +159,10 @@ pub(super) fn steps_of(verb: &str) -> Option<Vec<f32>> {
         "voice_volume" => (0..=200).map(|v| v as f32 / 100.0).collect(),
         "voice_mic_gain" => (0..=40).map(|v| v as f32 * 0.05).collect(),
         "vol_ai" | "vol_scenery" | "vol_traction" | "vol_announce" | "vol_own_bus"
-        | "vol_radio" | "vol_ambient" | "milezero_volume" | "radio_speaker" | "radio_hiss"
-        | "radio_dropouts" => (0..=100).map(|v| v as f32 / 100.0).collect(),
+        | "vol_radio" | "vol_wet_road" | "vol_passengers" | "vol_ambient" | "milezero_volume"
+        | "radio_speaker" | "radio_hiss" | "radio_dropouts" => {
+            (0..=100).map(|v| v as f32 / 100.0).collect()
+        }
         "wheel_range" => (6..=60).map(|v| v as f32 * 30.0).collect(),
         "cab_wheel_rotation" => std::iter::once(0.0)
             .chain((6..=60).map(|v| v as f32 * 30.0))
@@ -188,6 +190,7 @@ pub(super) fn steps_of(verb: &str) -> Option<Vec<f32>> {
         | "head_tracking_z_sens" => (0..=100).map(|v| v as f32).collect(),
         "pedal_t" | "pedal_b" => (10..=40).map(|v| v as f32 / 20.0).collect(),
         "ctrl_deadzone" => (0..=30).map(|v| v as f32 * 0.01).collect(),
+        "ctrl_zone" => (-1..=30).map(|v| v as f32 * 0.01).collect(),
         "mouse_sens" => (10..=300).map(|v| v as f32 / 100.0).collect(),
         "key_pedal_speed" => (5..=40).map(|v| v as f32 * 0.05).collect(),
         "mouse_pedal_strength" => (10..=40).map(|v| v as f32 * 0.05).collect(),

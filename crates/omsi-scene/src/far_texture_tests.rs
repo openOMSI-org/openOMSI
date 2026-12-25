@@ -132,6 +132,7 @@ fn prepared(object: Arc<ObjectType>, path: PathBuf, picture: TextureData) -> Pre
             parked: false,
             editable: false,
             script: None,
+            layer: Default::default(),
         }],
         trees: Vec::new(),
         origin: DVec3::new(1200.0, 0.0, 0.0),

@@ -83,6 +83,7 @@ pub(super) mod tests {
             embedded_lights: Default::default(),
             mesh_spheres: Default::default(),
             crossing_meshes: Default::default(),
+            flats: Default::default(),
         }
     }
 

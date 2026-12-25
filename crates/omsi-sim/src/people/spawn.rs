@@ -244,6 +244,7 @@ impl PeopleSim {
             seat_look: 0.0,
             short_rides_stand: false,
             give_ticket: false,
+            stand_near_stop: false,
             ticket_key: "T".into(),
             eye: None,
             center: DVec3::ZERO,

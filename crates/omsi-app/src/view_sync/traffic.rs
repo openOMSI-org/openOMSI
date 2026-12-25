@@ -54,10 +54,18 @@ pub(crate) struct TrafficView {
     driver_pool: Vec<crate::driver::DriverFigure>,
     /// The player's driver just waved, from here, driving this way (#1920).
     pub(crate) waved: Option<(glam::DVec3, glam::DVec2)>,
+    /// The buses near whose driver has had the player to greet (`TrafficSim::drivers_greet`).
+    greeted: HashSet<u64>,
 }
 
 /// How far off (m) a bus driver sees the player's wave.
 const WAVE_SEEN: f64 = 60.0;
+
+/// Whether the driver of bus `id` greets the player now met (`met`): two drivers in three,
+/// once for as long as the bus stays near.
+fn greets(greeted: &mut HashSet<u64>, id: u64, met: bool) -> bool {
+    met && greeted.insert(id) && id % 3 != 0
+}
 
 /// Whether the driver of a bus at `bus`, driving towards `way`, has somebody who waves from
 /// `from`, driving towards `heading`, coming the other way: ahead of both, near by.
@@ -304,6 +312,10 @@ impl Traffic {
         let dt = snap.drivers_dt().max(1.0 / 120.0);
         let mut keep: HashSet<u64> = HashSet::with_capacity(view.drivers.len());
         let waved = view.waved.take();
+        let player = self.sim.player.filter(|_| self.sim.drivers_greet).map(|p| {
+            let h = p.1.to_radians();
+            (p.0, glam::DVec2::new(h.sin(), h.cos()))
+        });
         for bus in snap.driver_buses() {
             let car = crate::driver::SnapshotBus { snap, bus };
             keep.insert(bus.id);
@@ -331,7 +343,10 @@ impl Traffic {
             }
             if let (Some(f), Some(r)) = (view.drivers.get_mut(&bus.id), view.cars.get(&bus.id)) {
                 let way = bus.rotation.y_axis.truncate().as_dvec3().truncate();
-                if waved.is_some_and(|(from, heading)| meets(from, heading, bus.position, way)) {
+                let seen = |by: Option<(glam::DVec3, glam::DVec2)>| {
+                    by.is_some_and(|(from, heading)| meets(from, heading, bus.position, way))
+                };
+                if seen(waved) || greets(&mut view.greeted, bus.id, seen(player)) {
                     // (a moment to see it and wave back)
                     f.wave(0.4 + (bus.id % 5) as f32 * 0.1);
                 }
@@ -350,6 +365,7 @@ impl Traffic {
                 view.driver_pool.push(f);
             }
         }
+        view.greeted.retain(|id| keep.contains(id));
     }
 
     pub(super) fn sync(
@@ -1008,6 +1024,17 @@ mod tests {
         assert!(!sees(ahead, DVec2::X), "crossing");
         assert!(!sees(-ahead, -DVec2::Y), "past already");
         assert!(!sees(ahead * 3.0, -DVec2::Y), "too far off");
+    }
+
+    /// A driver greets once when met, not again while the bus stays near (#1074).
+    #[test]
+    fn a_driver_greets_once_and_not_every_driver_does() {
+        let mut greeted = HashSet::new();
+        assert!(!greets(&mut greeted, 1, false), "not met yet");
+        assert!(greets(&mut greeted, 1, true));
+        assert!(!greets(&mut greeted, 1, true), "greeted already");
+        let friendly = (0..300).filter(|&id| greets(&mut HashSet::new(), id, true));
+        assert_eq!(friendly.count(), 200);
     }
 
     /// A far lamp gets its turn once in every `LAMP_TURNS` frames, and the lamps' turns are

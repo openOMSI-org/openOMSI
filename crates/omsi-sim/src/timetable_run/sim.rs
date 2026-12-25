@@ -31,7 +31,7 @@ pub use choice::{depot_file, pool_depot};
 pub use dispatch::{TOUR_ENTRY_LANES, tour_entry};
 pub use hand_over::GivenTrip;
 pub use place::Placing;
-pub use take_on::{TourWay, tour_way};
+pub use take_on::{TourWay, drive_up_at, tour_way};
 
 /// What the timetable needs of the loaded map: its folders, the AI lists, the tiles, the
 /// date and the places of the stops. The world snapshot (`crate::world_data::WorldData`)
