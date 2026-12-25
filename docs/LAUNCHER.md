@@ -288,6 +288,11 @@ recent runs. Create, choose or delete a driver here. The figures
 come from OMSI's `.odr` personnel files and the session summaries the game writes to
 `~/.openomsi/sessions`.
 
+Experience: a point per 100 m, and for each stop of a finished trip 5 points times the trip's mark
+(10 km with 20 stops: 200 at a mark of 100, 140 at 40, 100 when the trip is left before its end). A
+run without a finished trip loses 20 per crash, 50 per pedestrian hurt and 1 per jolt; in a finished
+trip these are part of the mark. Runs from before trips were kept have their older formula.
+
 ## Settings
 
 **Settings** holds every setting of `~/.openomsi/settings.cfg`. Every change is saved at once;
