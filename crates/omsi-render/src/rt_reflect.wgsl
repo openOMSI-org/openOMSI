@@ -269,9 +269,46 @@ fn on_screen(pt: vec3<f32>, d: vec3<f32>) -> vec3<f32> {
     return vec3<f32>(0.0);
 }
 
+// Self-illumination of an off-screen hit (pre-exposed HDR units): lit windows (`[matl_nightmap]`),
+// backlit signs (`[matl_lightmap]`), `[matl_glow]`, `[matl_emissive]` and `[matl_allcolor]`.
+fn hit_emissive(r: Record, prim: u32, bary: vec2<f32>, texel: vec4<f32>) -> vec3<f32> {
+    if (r.uvt.w <= 0.0) {
+        return vec3<f32>(0.0);
+    }
+    var em = vec3<f32>(1.0);
+    if ((r.flags & 128u) != 0u && r.trans != 0xffffffffu) {
+        var got = false;
+        if (r.uvs != 0xffffffffu) {
+            let q = tri_uv[(r.uvs + prim) * 2u];
+            let base = vec2<f32>(f32(i32(q.w << 16u) >> 16u), f32(i32(q.w) >> 16u));
+            let uv = base + unpack2x16float(q.x) * (1.0 - bary.x - bary.y) + unpack2x16float(q.y) * bary.x + unpack2x16float(q.z) * bary.y;
+            let mode = (r.flags >> 3u) & 3u;
+            let et = tile_texel(r.trans, uv, mode, false);
+            if (et.a >= 0.0) {
+                em = et.rgb;
+                got = true;
+            }
+        }
+        if (!got) {
+            em = tex_avg[r.trans].c.rgb;
+        }
+    }
+    if ((r.flags & 256u) != 0u) {
+        if (texel.a >= 0.0) {
+            em = em * texel.rgb;
+        } else if (r.tex != 0xffffffffu) {
+            em = em * tex_avg[r.tex].c.rgb;
+        } else {
+            em = em * r.color.rgb;
+        }
+    }
+    let scale = select(max(enh.exposure.z * 2.0, 0.8), enh.exposure.x, (r.flags & 512u) != 0u);
+    return em * r.uvt.w * scale;
+}
+
 // The light a reflected ray brings back from where it meets the scene (`sc` its place on
 // the screen): the picture's own colour there, else the mesh lit as the main pass lights it.
-fn hit_light(o: vec3<f32>, d: vec3<f32>, h: Hit, sc: vec3<f32>, texel: vec4<f32>, nh: vec3<f32>) -> vec3<f32> {
+fn hit_light(o: vec3<f32>, d: vec3<f32>, h: Hit, sc: vec3<f32>, prim: u32, bary: vec2<f32>, texel: vec4<f32>, nh: vec3<f32>) -> vec3<f32> {
     let pt = o + d * h.t;
     // (a cut-out mesh - leaves - seen through a gap shows what lies behind it there: the
     // picture's colour all the same, the same for the rays beside it; deciding leaf or gap
@@ -288,9 +325,9 @@ fn hit_light(o: vec3<f32>, d: vec3<f32>, h: Hit, sc: vec3<f32>, texel: vec4<f32>
         if (k >= 0.999) {
             return seen;
         }
-        return mix(mesh_light(pt, d, h, texel, nh), seen, k);
+        return mix(mesh_light(pt, d, h, prim, bary, texel, nh), seen, k);
     }
-    return mesh_light(pt, d, h, texel, nh);
+    return mesh_light(pt, d, h, prim, bary, texel, nh);
 }
 
 // The sky's light on a surface facing n (as the main pass's `sh_irradiance`) with what the
@@ -310,7 +347,7 @@ fn sky_light(n: vec3<f32>) -> vec3<f32> {
 // lights a matt surface - the sun's beam by its angle to the surface's own normal (`nh`,
 // from the mesh's normals; facing the ray where they are not known yet) where a shadow ray
 // finds the sun, the sky and the scattered sun over the hemisphere - and the air along the way.
-fn mesh_light(pt: vec3<f32>, d: vec3<f32>, h: Hit, texel: vec4<f32>, nh: vec3<f32>) -> vec3<f32> {
+fn mesh_light(pt: vec3<f32>, d: vec3<f32>, h: Hit, prim: u32, bary: vec2<f32>, texel: vec4<f32>, nh: vec3<f32>) -> vec3<f32> {
     let o = pt - d * h.t;
     let r = records[h.record];
     var albedo = r.color.rgb;
@@ -335,7 +372,7 @@ fn mesh_light(pt: vec3<f32>, d: vec3<f32>, h: Hit, texel: vec4<f32>, nh: vec3<f3
             sun = enh.sun.rgb * beam * nl;
         }
     }
-    var l = albedo / PI * (sun + sky_light(nf)) * enh.exposure.x;
+    var l = albedo / PI * (sun + sky_light(nf)) * enh.exposure.x + hit_emissive(r, prim, bary, texel);
     // the air along the way: from the eye to the surface and on to the hit
     let dist = length(o - p.eye.xyz) + h.t;
     let ext = exp(-(enh.fog.x + enh.fog.w) * dist);
@@ -467,7 +504,7 @@ fn cs_reflect(@builtin(global_invocation_id) gid: vec3<u32>) {
             }
             if (a > 0.01) {
                 let nh = hit_normal(rec, ch.primitive_index, ch.barycentrics, ch.world_to_object);
-                var lh = hit_light(o, d, h, sc, texel, nh);
+                var lh = hit_light(o, d, h, sc, ch.primitive_index, ch.barycentrics, texel, nh);
                 if (through < 1.0 && sc.x != 1.0) {
                     lh = lh * through;
                 }
