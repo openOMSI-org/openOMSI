@@ -965,6 +965,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             pad_repeat: Vec::new(),
             menu_pad: Default::default(),
             menu_presses: Vec::new(),
+            gear_asked: None,
             pad_voice_radio: false,
             pad_zoom: [false; 3],
             pad_voice_nearby: false,

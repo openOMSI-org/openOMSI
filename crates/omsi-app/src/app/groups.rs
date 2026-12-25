@@ -469,6 +469,8 @@ pub(crate) struct InputState {
     /// The gamepad in the menus, and what it asked of them this frame.
     pub(crate) menu_pad: omsi_input::pad_now::MenuPad,
     pub(crate) menu_presses: Vec<omsi_input::pad_now::MenuPress>,
+    /// Seconds until the gear the bus took is told (`App::gear_answer`).
+    pub(crate) gear_asked: Option<f32>,
     /// A controller button held for the multiplayer bus radio (`voice_radio`).
     pub(crate) pad_voice_radio: bool,
     /// The same for the nearby talk key (`voice_nearby`).

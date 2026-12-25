@@ -10,6 +10,7 @@ impl App {
         &mut self,
         dt: f32,
     ) -> (crate::controllers::Analog, Vec<(String, bool)>) {
+        self.gear_answer(dt);
         // the tutorial's pages, once the world is there
         if self.world.is_some() {
             if let Some(n) = self.args.tutorial.take() {

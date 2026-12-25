@@ -658,13 +658,14 @@ impl App {
                 } else {
                     at.saturating_sub(1)
                 }];
-                self.input.touch.gear = Some(to);
+                let answers = p.vehicle.var("antrieb_getr_gangvorwahl").is_some();
                 self.vehicle_action(&format!("automatic_{to}"), true);
                 self.vehicle_action(&format!("automatic_{to}"), false);
-                self.service_msg = Some((
-                    omsi_ui::i18n::tr_fill("Gear {gear}", &[("{gear}", &to)]),
-                    1.5,
-                ));
+                if answers {
+                    self.input.gear_asked = Some(0.1);
+                } else {
+                    self.tell_gear(to);
+                }
                 return true;
             }
             self.service_msg = Some(("This vehicle has no manual gearbox to shift".into(), 2.0));
@@ -925,6 +926,32 @@ mod flash_action_tests {
     }
 }
 
+impl App {
+    fn tell_gear(&mut self, gear: &'static str) {
+        self.input.touch.gear = Some(gear);
+        self.service_msg = Some((
+            omsi_ui::i18n::tr_fill("Gear {gear}", &[("{gear}", &gear)]),
+            1.5,
+        ));
+    }
+
+    /// The gear the bus took after `shift_gear`: some refuse R and D without the brake, and a
+    /// script may need a step to answer.
+    pub(crate) fn gear_answer(&mut self, dt: f32) {
+        let Some(left) = self.input.gear_asked.map(|t| t - dt) else {
+            return;
+        };
+        self.input.gear_asked = (left > 0.0).then_some(left);
+        if left > 0.0 {
+            return;
+        }
+        let p = self.player.as_ref();
+        if let Some(at) = p.and_then(|p| p.vehicle.var("antrieb_getr_gangvorwahl")) {
+            self.tell_gear(SELECTOR[selector_place(Some(at), None)]);
+        }
+    }
+}
+
 /// An automatic's selector, as its three triggers (`automatic_R` ...) name it.
 const SELECTOR: [&str; 3] = ["R", "N", "D"];
 
@@ -964,5 +991,36 @@ mod selector_tests {
         let went = [false, true, true, true, false].map(&mut shift);
         assert_eq!(went, [0.0, 1.0, 4.0, 4.0, 1.0]);
         assert_eq!(super::selector_place(None, Some("D")), 2);
+    }
+
+    #[test]
+    fn the_gear_shown_is_the_one_the_bus_took() {
+        let mut app = crate::assemble_app(
+            <crate::cli::Args as clap::Parser>::parse_from(["openomsi"]),
+            Default::default(),
+        );
+        let vehicle = crate::schedule::tests::script_test_vehicle(
+            "{trigger:automatic_D}\n(L.L.Brake) 0.05 >\n{if}\n2 (S.L.antrieb_getr_gangvorwahl)\n{endif}\n{end}\n",
+            "antrieb_getr_gangvorwahl\nBrake\n",
+            "",
+        );
+        app.player = Some(crate::spawn::test_player(vehicle, vec![]));
+        for (brake, shown) in [(0.0, "N"), (0.5, "D")] {
+            let v = &mut app.player.as_mut().unwrap().vehicle;
+            v.set_var("antrieb_getr_gangvorwahl", 1.0);
+            v.set_var("Brake", brake);
+            app.service_msg = None;
+            assert!(app.shift_gear(true));
+            app.gear_answer(0.05);
+            assert!(
+                app.service_msg.is_none(),
+                "not before the script had its step"
+            );
+            app.gear_answer(0.06);
+            assert_eq!(app.input.touch.gear, Some(shown));
+            assert!(app.service_msg.take().unwrap().0.contains(shown));
+            app.gear_answer(1.0);
+            assert!(app.service_msg.is_none(), "told once");
+        }
     }
 }

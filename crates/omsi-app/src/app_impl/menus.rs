@@ -129,6 +129,9 @@ impl App {
             if self.menus.game_menu.is_none() && self.menus.chooser.is_none() {
                 break;
             }
+            if self.pad_while_a_key_is_asked(press) {
+                continue;
+            }
             let (code, shift) = match press {
                 MenuPress::Key(code) if self.pad_walks_cards(code) => continue,
                 MenuPress::Key(code) => (code, false),
@@ -147,6 +150,15 @@ impl App {
         }
     }
 
+    /// A key is being set: a gamepad has none to give, only B counts and cancels.
+    fn pad_while_a_key_is_asked(&mut self, press: omsi_input::pad_now::MenuPress) -> bool {
+        let asked = self.menus.key_capture.is_some();
+        if asked && press == omsi_input::pad_now::MenuPress::Key(KeyCode::Escape) {
+            self.cancel_key_capture();
+        }
+        asked
+    }
+
     /// The pause menu's cards lie side by side: a gamepad moves among them as they lie, where the
     /// keyboard's left and right turn the page.
     fn pad_walks_cards(&mut self, code: KeyCode) -> bool {
@@ -160,7 +172,6 @@ impl App {
         };
         if self.menus.chooser.is_some()
             || self.menus.graphics_popup.is_some()
-            || self.menus.key_capture.is_some()
             || self.shell.pause_online.management.is_some()
             || self.shell.quick_edit
         {
@@ -1082,6 +1093,25 @@ mod tests {
             assert!(menu.contains(&("endduty", "End the tour")));
             assert!(menu.contains(&("quit", "End the session")));
         }
+    }
+
+    #[test]
+    fn a_gamepad_gives_no_key_and_only_b_cancels_the_asking() {
+        use omsi_input::pad_now::MenuPress;
+        let mut app = crate::assemble_app(Args::parse_from(["openomsi"]), Default::default());
+        app.menus.key_capture = Some((true, 0));
+        for press in [
+            MenuPress::Key(KeyCode::Enter),
+            MenuPress::Key(KeyCode::ArrowDown),
+            MenuPress::Page(true),
+            MenuPress::Leave,
+        ] {
+            assert!(app.pad_while_a_key_is_asked(press));
+            assert_eq!(app.menus.key_capture, Some((true, 0)));
+        }
+        assert!(app.pad_while_a_key_is_asked(MenuPress::Key(KeyCode::Escape)));
+        assert_eq!(app.menus.key_capture, None);
+        assert!(!app.pad_while_a_key_is_asked(MenuPress::Key(KeyCode::Enter)));
     }
 
     /// The pause key under the open game menu leaves the world standing, and closing the menu

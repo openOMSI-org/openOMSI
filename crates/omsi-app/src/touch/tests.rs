@@ -423,3 +423,21 @@ fn a_gamepad_puts_the_controls_away_until_a_finger_or_its_end() {
     t.pad(false, false);
     assert!(t.hidden, "the player put them away himself");
 }
+
+#[test]
+fn a_touch_wins_over_a_stick_still_held() {
+    use clap::Parser;
+    let mut app = crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
+    app.input.touch.enabled = true;
+    app.input.touch.pad(true, true);
+    assert!(app.input.touch.hidden);
+    assert!(app.touch_ends_pad(), "while driving that is all it does");
+    app.input.touch.pad(true, true);
+    assert!(!app.input.touch.hidden, "the stick was not let go yet");
+    app.input.touch.pad(false, true);
+    app.input.touch.pad(true, true);
+    assert!(app.input.touch.hidden, "used anew");
+    app.menus.game_menu = Some(0);
+    assert!(!app.touch_ends_pad(), "a menu's card takes the touch");
+    assert!(!app.input.touch.hidden);
+}

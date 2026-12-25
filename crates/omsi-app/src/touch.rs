@@ -221,6 +221,9 @@ pub struct Touch {
     hidden: bool,
     /// ... by a gamepad in use, until the screen is touched or the pad leaves.
     by_pad: bool,
+    /// The screen was touched since the gamepad was last at rest: a stick still held does not
+    /// put the controls away again.
+    touched: bool,
     /// The wheel and the pedals are laid out this frame.
     driving: bool,
     /// The older look: the wheel, the pedals.
@@ -268,9 +271,10 @@ impl Touch {
     /// The driving controls step aside while a gamepad is used (`wanted`: one is connected and
     /// the setting is on).
     pub(crate) fn pad(&mut self, used: bool, wanted: bool) {
+        self.touched &= used;
         if !wanted {
             self.back_from_pad();
-        } else if used && self.enabled && !self.hidden && self.fingers.is_empty() {
+        } else if used && self.enabled && !self.hidden && !self.touched && self.fingers.is_empty() {
             self.hidden = true;
             self.by_pad = true;
             self.panel = false;
@@ -304,6 +308,7 @@ impl Touch {
             panel: false,
             hidden: false,
             by_pad: false,
+            touched: false,
             driving: false,
             classic: [false; 2],
             edit: None,
@@ -478,7 +483,7 @@ impl App {
             return;
         }
         let p = Vec2::new(f.location.x as f32, f.location.y as f32);
-        if f.phase == TouchPhase::Started && self.input.touch.back_from_pad() {
+        if f.phase == TouchPhase::Started && self.touch_ends_pad() {
             return;
         }
         match f.phase {
@@ -487,6 +492,13 @@ impl App {
             TouchPhase::Ended => self.finger_up(event_loop, f.id, p, false),
             TouchPhase::Cancelled => self.finger_up(event_loop, f.id, p, true),
         }
+    }
+
+    /// A finger brings back what a gamepad hid; true when that was all it did. A menu's or the
+    /// photo mode's buttons are on the screen all the while and take the touch.
+    fn touch_ends_pad(&mut self) -> bool {
+        self.input.touch.touched = true;
+        self.input.touch.back_from_pad() && !self.touch_menu_mode() && !self.photo_on()
     }
 
     pub(crate) fn finger_down(&mut self, event_loop: &ActiveEventLoop, id: u64, p: Vec2) {
