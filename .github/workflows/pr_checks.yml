@@ -99,6 +99,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: node --test tools/revocation-worker/test.mjs
 
+      - name: Traffic gate tests
+        if: ${{ !cancelled() }}
+        run: python3 scripts/traffic-gate-test.py
+
       - name: Drive page layouts
         if: ${{ !cancelled() }}
         run: |

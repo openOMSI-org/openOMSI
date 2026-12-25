@@ -85,10 +85,7 @@ fn bootstrap(p: &dyn Platform) -> Answer {
         .unwrap_or("ENG")
         .to_string();
     let root = core::root_dir().map(|p| p.to_string_lossy().to_string());
-    let choice: Value = std::fs::read_to_string(core::data_dir().join("launcher-duty.json"))
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or(json!({}));
+    let choice = core::auto_setup::remembered_duty();
     let favourites: Vec<String> =
         std::fs::read_to_string(core::data_dir().join("favourite-buses.txt"))
             .map(|t| {
