@@ -55,7 +55,7 @@ const AXIS_DEAD_ZONES = [
   zoneRow('throttlebrake', 'Combined pedals dead zone'),
 ];
 const HATS = 128;
-const PAD_WORDS = new Set(['Cross', 'Circle', 'Square', 'Triangle', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right', 'Right stick click', 'View', 'Share']);
+const PAD_WORDS = new Set(['Cross', 'Circle', 'Square', 'Triangle', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right', 'Left stick click', 'Right stick click', 'View', 'Share']);
 const DIRS = ['Hat {n} up', 'Hat {n} right', 'Hat {n} down', 'Hat {n} left'];
 
 const deviceKey = (name, guid) => (guid ? `${name}\0${guid.trim().toLowerCase()}` : name);
@@ -800,7 +800,12 @@ function GamepadCard({ e, padButtons, change }) {
       ${S.settings?.pad_buttons !== false &&
       !custom &&
       html`<div class="pad-legend">
-        ${(padButtons || []).map((b) => html`<div><span class="kbd">${PAD_WORDS.has(b[kind]) ? t(b[kind]) : b[kind]}</span><span>${actionText(b.action)}</span></div>`)}
+        ${(padButtons || []).flatMap((b) => {
+          const name = PAD_WORDS.has(b[kind]) ? t(b[kind]) : b[kind];
+          const rows = [[name, b.action]];
+          if (b.held) rows.push([t('{button}, held down', { button: name }), b.held]);
+          return rows.map(([n, a]) => html`<div><span class="kbd">${n}</span><span>${actionText(a)}</span></div>`);
+        })}
       </div>`}
       <div class="section-title">${t('Sticks')}</div>
       <${SettingRow} row=${settingRow('pad_steer_speed')} />

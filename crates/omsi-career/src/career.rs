@@ -833,6 +833,17 @@ mod tests {
         assert_eq!([r[1], r[2]], [75.0, 75.0]);
     }
 
+    #[test]
+    fn five_faultless_sales_give_a_full_tickets_mark() {
+        let mut c = Career::default();
+        c.trip_driven(1);
+        (c.ticket_requests, c.ticket_points) = (5, 10);
+        assert_eq!(c.trip_ended(1).map(|r| r[2]), Some(100.0));
+        let s = crate::score::Score::of(None, c.trip_tally(1).as_ref());
+        let tickets = s.parts.iter().find(|p| p.0 == crate::score::Part::Tickets);
+        assert_eq!(tickets.unwrap().1, Some(100.0));
+    }
+
     /// A trip reopened after its end was told goes on from its start, and its end is told
     /// again.
     #[test]
