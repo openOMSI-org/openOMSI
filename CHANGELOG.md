@@ -576,6 +576,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Trams moved to another place of the map**: a tram put far from where it stood could end up on the
   tracks it came from, up to 3 km from the place chosen. It now waits until the tracks of the new place
   are read, and a note says so when there is no track near that place (#5038).
+- **Move the bus on the map**: near the edge of the loaded area the bus went to a loaded street up to
+  300 m from the point clicked, not to the one beside it. On maps more than 300 m above sea level it said
+  *No street near that point*. A tram now goes straight to the track nearest the point.
 - **F1**: switching from your seat view to a mirror or another view no longer starts with a lunge: the camera glides from where your eye was (#5178).
 - **Passengers board through the open wing of a double door**: with the other wing locked, they no longer stand in front of the shut one when it is the one they would take, by its button or by the *Entry doors* setting (#5113).
 - **Information bar**: the route shows the name of the trip's last stop instead of the depot file's name for the destination, which on some maps is a code (#5123).
