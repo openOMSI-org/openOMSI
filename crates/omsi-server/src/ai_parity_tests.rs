@@ -42,6 +42,22 @@ impl Drop for Fixture {
     }
 }
 
+/// The stops of a bus put out on lane `start` of the section, as `dispatch::put_out` has them.
+fn road_stops(
+    net: &Network,
+    section: &[usize],
+    start: usize,
+    raw: &[(usize, f32, f32, f64, i64, f32)],
+    ty: &VehicleType,
+) -> Vec<omsi_sim::ai_traffic::bus_service::Stop> {
+    let mut stops = raw.to_vec();
+    omsi_sim::timetable_run::place_stops(net, section, 0, &mut stops, ty, false);
+    omsi_sim::timetable_run::stops_ahead(stops, start, 0.0)
+        .into_iter()
+        .map(omsi_sim::ai_traffic::bus_service::Stop::from_tuple)
+        .collect()
+}
+
 #[test]
 fn native_docking_takes_the_stop_side_and_offset() {
     let f = Fixture::new();
@@ -62,7 +78,7 @@ fn native_docking_takes_the_stop_side_and_offset() {
             };
             let sign = if left { -1.0 } else { 1.0 };
             let raw = [(0, 50.0, sign * 4.0, 60.0, 42, 0.0)];
-            let stops = crate::timetable::road_stops(&net, &[0], 0, &raw, &f.ty);
+            let stops = road_stops(&net, &[0], 0, &raw, &f.ty);
             // (the bay is no longer cut to the lane here: the bus keeps off a kerb it finds
             // there, `omsi_sim::ai_traffic::bus_service::kerb`, as a game's does)
             assert!(stops[0].bay * sign > 0.0, "docks on the stop's side");
@@ -86,10 +102,10 @@ fn docking_shift_precedes_native_route_prefix_removal() {
     };
     // Its pole is on lane 1, but the bus's origin must stand back on lane 0.
     let raw = [(1, 0.1, 4.0, 60.0, 42, 0.0)];
-    let stops = crate::timetable::road_stops(&net, &[0, 1], 0, &raw, &f.ty);
+    let stops = road_stops(&net, &[0, 1], 0, &raw, &f.ty);
     assert_eq!(stops[0].ri, 0);
     assert!(stops[0].s > 90.0 && stops[0].s < 100.0);
-    assert!(crate::timetable::road_stops(&net, &[0, 1], 1, &raw, &f.ty).is_empty());
+    assert!(road_stops(&net, &[0, 1], 1, &raw, &f.ty).is_empty());
 }
 
 fn host_with_obstacle(f: &Fixture, turning: bool) -> (crate::simulation::CpuSimulation, Obb) {

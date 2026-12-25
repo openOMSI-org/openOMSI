@@ -229,6 +229,7 @@ pub(crate) fn prepare_with_active(
         let next = CpuTimetable::new(
             root,
             &simulation.world,
+            map.global.transport,
             clock,
             scheduled_budget(cfg.ai_limits.max_scheduled),
         );

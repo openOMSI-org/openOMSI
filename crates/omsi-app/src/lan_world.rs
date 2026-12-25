@@ -1228,10 +1228,13 @@ impl Mirror {
                 m.waiting.2 += 1;
                 continue;
             };
-            let (file, scheme, paint) = (look.file.clone(), look.scheme, look.paint.clone());
+            let (file, alone) = omsi_lan::coupled::file_of(look);
+            let (file, scheme, paint) = (file.to_string(), look.scheme, look.paint.clone());
             let hof_name = row.meta.hof.clone();
-            // Never run init with an incomplete host timetable.
-            let Some(context) = m.contexts.get(&id).cloned() else {
+            // Never run init with an incomplete host timetable. (A train's further car has none:
+            // the first one's stands for the train.)
+            let context = m.contexts.get(&id).cloned();
+            let Some(context) = context.or_else(|| alone.then(Default::default)) else {
                 m.waiting.0 += 1;
                 continue;
             };
@@ -1291,6 +1294,7 @@ impl Mirror {
                 mirror_hof(&mut m.hofs, world, &ty, &hof_name),
                 DVec3::new(first.pos[0], first.pos[1], first.pos[2]),
                 first.heading,
+                alone,
             );
             crate::view_sync::apply_traffic(t, &mut view.traffic, world, renderer, scene);
             m.drawn_cars.insert(id);

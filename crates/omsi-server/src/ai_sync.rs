@@ -60,7 +60,7 @@ fn traffic_viewer_position(pose: &omsi_net::Pose) -> Option<[f64; 3]> {
 impl HeadlessTrafficSync {
     /// Write authoritative AI rows, including paint, destination, movement
     /// and stable IDs. TrafficTable handles delayed ID reuse after despawn.
-    pub fn update(&mut self, traffic: &TrafficSim, root: &Path) {
+    pub fn update(&mut self, traffic: &mut TrafficSim, root: &Path) {
         if traffic.mirror {
             self.table.clear();
             return;
@@ -91,7 +91,8 @@ impl HeadlessTrafficSync {
                 vehicle.heading,
                 vehicle.pitch as f64,
                 vehicle.bank as f64,
-                car.state.speed as f64,
+                // (negative while backing up, as in a game's table)
+                car.state.signed_speed() as f64,
                 car.body.steer as f64,
                 car.state.blinker.clamp(0, 3) as u8,
                 car.state.braking,
@@ -107,20 +108,26 @@ impl HeadlessTrafficSync {
                     .map(|paint| paint.name.clone())
                     .unwrap_or_default(),
             };
+            // (a timetable vehicle's sign, or a random bus's depot and service trip)
+            let signed = car.is_bus() || vehicle.host.hof.is_some();
             let meta = || {
-                if car.is_bus() {
+                if signed {
                     car_meta(vehicle)
                 } else {
                     Meta::default()
                 }
             };
+            if car.is_rail() {
+                omsi_lan::coupled::renew(&mut self.table, car.id, &look().file);
+            }
             let Some(id) = self.table.upsert(car.id, kind, look, meta, row) else {
                 continue;
             };
-            if car.is_bus() && refresh {
+            if signed && refresh {
                 self.table.set_meta(id, &car_meta(vehicle));
             }
         }
+        omsi_lan::coupled::write_trains(&mut self.table, traffic, root, refresh, car_meta);
         self.table.finish();
     }
 
@@ -188,10 +195,10 @@ mod tests {
             0,
         );
         let mut sync = HeadlessTrafficSync::default();
-        sync.update(&traffic, Path::new("."));
+        sync.update(&mut traffic, Path::new("."));
         assert!(sync.table.is_empty());
         traffic.time += 1.0;
-        sync.update(&traffic, Path::new("."));
+        sync.update(&mut traffic, Path::new("."));
         assert_eq!(sync.table.len(), 0);
     }
 }

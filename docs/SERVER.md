@@ -5,7 +5,7 @@ This page is for server owners: setup, every `server.cfg` key, administration, b
 To join a server as a player, see [Playing together](MULTIPLAYER.md).
 
 The server is `openomsi-server`, a program of its own (the game's old `--server` is gone). It has no window, no sound and needs no graphics card.
-It simulates the world, the AI traffic, the timetable buses and the people exactly as a hosting player's game does, and draws nothing.
+It simulates the world, the AI traffic, the timetable's buses, trams and trains and the people exactly as a hosting player's game does, and draws nothing.
 `openomsi-server-launcher` starts it and keeps it running: see [openomsi-server and its launcher](DEDICATED-SERVER.md).
 
 ## Quick start
@@ -118,7 +118,7 @@ Two defaults are given when they differ: the value in a newly written file, and 
 | Key | Default | What it sets |
 |---|---|---|
 | `traffic` | `30` | Random AI cars. Capped at the game's own maximum. |
-| `timetable` | `1` | Timetable buses. |
+| `timetable` | `1` | The timetable's vehicles: buses, trams and trains with all their cars, as far as the map allows the means of transport. |
 | `passengers` | `1` | People at the stops and on the pavements, on or off for the whole run. A number is not a count: `passengers = 50` reads as off. |
 | `passenger_density` | `1` (missing: the machine's `settings.cfg`) | How many people, as a factor on the map's own demand ([below](#passenger-density)). 0 to 3. |
 | `ai_drive_through_parked` | `0` | `1`: the AI drives on through a parked car standing in its lane, as OMSI 2's does. `0` stops behind it and goes round when it can. Use `1` on maps where a parked car blocks a lane with no way round. |

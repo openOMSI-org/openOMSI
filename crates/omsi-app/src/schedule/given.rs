@@ -59,7 +59,8 @@ impl Schedule {
         let id = traffic.cars[ci].id;
         self.sim.started(i);
         self.sim.bus_runs(id, i);
-        self.enter_trip(i, traffic, ci, p.s, day_time, open);
+        self.sim
+            .enter_trip(i, &mut traffic.sim, ci, p.s, day_time, open);
         if open {
             self.sim.carry_later(
                 id,

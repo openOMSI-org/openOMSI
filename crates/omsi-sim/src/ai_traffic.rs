@@ -19,6 +19,7 @@ mod body_tests;
 pub mod bus_service;
 #[cfg(test)]
 mod closing_tests;
+pub mod consist;
 pub mod control;
 pub mod deadlock;
 pub mod density;

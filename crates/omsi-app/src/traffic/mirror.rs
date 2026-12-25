@@ -47,6 +47,7 @@ impl Traffic {
         hof: Option<Arc<omsi_vehicle::Hof>>,
         pos: DVec3,
         heading: f64,
+        alone: bool,
     ) -> usize {
         let mut host = omsi_sim::VehicleHost::new(omsi_sim::SimClock::default());
         host.remote_sound_triggers = true;
@@ -62,7 +63,12 @@ impl Traffic {
         // (the host's poses say where it stands; nothing here pulls it onto the ground)
         vehicle.ground = None;
         vehicle.apply_paint_vars(scheme);
-        let trailers = self.attach_trailers(&mut vehicle, scheme);
+        // (`alone`: a further car of a train, whose neighbours are cars of their own here)
+        let trailers = if alone {
+            Vec::new()
+        } else {
+            self.attach_trailers(&mut vehicle, scheme)
+        };
         if !ty.model.text_textures.is_empty() {
             vehicle.init_text_textures(&mut world.fonts.lock(), &|p| {
                 omsi_texture::decode_file(p)

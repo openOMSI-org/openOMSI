@@ -20,10 +20,12 @@ omsi-model = { path = "../omsi-model" }
 omsi-scenery = { path = "../omsi-scenery" }
 omsi-content = { path = "../omsi-content" }
 omsi-weather = { path = "../omsi-weather" }
+omsi-transit = { path = "../omsi-transit" }
 anyhow.workspace = true
 log.workspace = true
 ureq.workspace = true
 serde_json.workspace = true
+zip.workspace = true
 sha2.workspace = true
 glam.workspace = true
 hashbrown.workspace = true

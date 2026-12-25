@@ -34,6 +34,7 @@ pub mod collision_mesh;
 pub mod commands;
 pub mod console;
 pub mod context_sync;
+pub mod dispatch;
 pub mod fleet;
 pub mod interest;
 pub mod lan_world;
@@ -65,3 +66,5 @@ pub mod world;
 
 #[cfg(test)]
 mod ai_parity_tests;
+#[cfg(test)]
+mod dispatch_tests;

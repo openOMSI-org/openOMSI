@@ -1,0 +1,303 @@
+//! The timetable's vehicles on a small map of their own: a bus, a tram, a train of three cars.
+use crate::timetable::CpuTimetable;
+use glam::DVec3;
+use omsi_cfg::transport::{ModeSet, TransportMode};
+use omsi_sim::SimClock;
+use omsi_sim::ai_traffic::TrafficSim;
+use omsi_sim::ai_traffic::setup::RandomTypes;
+use omsi_sim::ai_traffic::viewer::Viewer;
+use omsi_sim::traffic::{LaneBuilder, LaneKey, LaneKind, Network};
+use omsi_sim::world_data::{WorldCell, WorldData};
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+const NOON: f64 = 12.0 * 3600.0;
+
+/// A straight way of four lanes (300 m each) running north along x = 0, with stops at 100 m
+/// and 1100 m, served by one line.
+struct Town {
+    dir: PathBuf,
+    world: Arc<WorldCell>,
+    kind: LaneKind,
+}
+
+impl Drop for Town {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+/// Lane `n` (1..=4) of the way, whose last two lie on the next tile, or (5..=8) of the way back.
+fn key(n: i64) -> LaneKey {
+    LaneKey {
+        tile: (0, if (3..=6).contains(&n) { 1 } else { 0 }),
+        id: n,
+        path: 0,
+    }
+}
+
+impl Town {
+    /// `group`: the `ailists.cfg` group "Cars".
+    fn new(kind: LaneKind, group: &str) -> Town {
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "omsi-server-town-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        let write = |name: &str, text: &str| {
+            let path = dir.join(name);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        };
+        write("model.cfg", "");
+        let body = "[model]\nmodel.cfg\n[boundingbox]\n2.5\n12\n3\n0\n0\n1.5\n";
+        write("bus.bus", &format!("{body}[mass]\n7\n"));
+        write("tram.bus", &format!("{body}[mass]\n30\n[boogies]\n6\n"));
+        write("train.zug", "tram.bus\n0\ntram.bus\n0\ntram.bus\n1\n");
+        write("map/ailists.cfg", group);
+        write(
+            "map/TTData/Busstops.cfg",
+            "[busstop]\nAlpha\n0\n101\n0\n0\n0\n[busstop]\nBeta\n0\n102\n0\n0\n0\n",
+        );
+        write(
+            "map/TTData/A.ttp",
+            "[trip]\nA\nBeta\n7\n[station_typ2]\n101\n[station_typ2]\n102\n[profile]\nNormal\n3\n",
+        );
+        let track = |lanes: std::ops::RangeInclusive<i64>| -> String {
+            lanes
+                .map(|n| format!("[track_entry]\n{n}\n0\n{}\n0\n300\n0\n0\n", key(n).tile.1))
+                .collect()
+        };
+        write("map/TTData/A.ttr", &track(1..=4));
+        write("map/TTData/B.ttr", &track(5..=8));
+        write(
+            "map/TTData/B.ttp",
+            "[trip]\nB\nAlpha\n7\n[trainreverse]\n[station_typ2]\n102\n[station_typ2]\n101\n[profile]\nNormal\n3\n",
+        );
+        let back = if kind == LaneKind::Rail {
+            "[addtrip]\nB\n0\n725\n"
+        } else {
+            ""
+        };
+        write(
+            "map/TTData/7.ttl",
+            &format!("[newtour]\n1\nCars\n1023\n[addtrip]\nA\n0\n720\n{back}"),
+        );
+        let mut data = WorldData::default();
+        let map = Arc::make_mut(&mut data.map);
+        map.root = dir.clone();
+        map.map_dir = dir.join("map");
+        map.raw_tiles = vec![(0, 0), (0, 1)];
+        map.date = 20221010;
+        map.ailists = omsi_map::AiLists::load(&dir.join("map/ailists.cfg")).unwrap();
+        data.tile_files = Some(Arc::new([(0, 0), (0, 1)].into_iter().collect()));
+        let at = |y: f64| (DVec3::new(3.0, y, 0.0), [0.0; 3]);
+        Arc::make_mut(&mut data.objects).add_index([(101, at(100.0)), (102, at(1100.0))], []);
+        let flat = omsi_map::Terrain::flat();
+        let ground = Arc::make_mut(&mut data.ground);
+        for y in 0..5 {
+            ground.terrains.insert((0, y), Arc::new(flat.clone()));
+        }
+        Town {
+            dir,
+            world: Arc::new(WorldCell::new(data)),
+            kind,
+        }
+    }
+
+    /// The first `lanes` lanes of the way are loaded.
+    fn traffic(&self, lanes: usize) -> TrafficSim {
+        let mut net = Network::default();
+        net.extend(self.lanes(0..lanes), omsi_sim::traffic::LINK_TOLERANCE);
+        let random = RandomTypes {
+            types: vec![],
+            groups: vec![],
+            group_curves: false,
+            group_uvg: vec![],
+            uvg_defaults: vec![],
+        };
+        let mut t = crate::traffic::assemble(&self.dir, net, random, vec![], vec![], 0);
+        t.lane_tiles.extend((1..=lanes as i64).map(|n| key(n).tile));
+        t.day_time = NOON - 5.0;
+        t
+    }
+
+    /// The rails back south, beside the way (their lanes 5..=8).
+    fn way_back(&self, t: &mut TrafficSim) {
+        let lanes = (0..4).map(|k| {
+            let from = DVec3::new(0.0, 1200.0 - 300.0 * k as f64, 0.0);
+            let mut l = LaneBuilder::arc(from, 180.0, 300.0, 0.0, 0.0, self.kind, 3.0);
+            l.key = Some(key(k as i64 + 5));
+            l
+        });
+        t.net
+            .extend(lanes.collect(), omsi_sim::traffic::LINK_TOLERANCE);
+    }
+
+    fn lanes(&self, range: std::ops::Range<usize>) -> Vec<omsi_sim::traffic::Lane> {
+        range
+            .map(|k| {
+                let from = DVec3::new(0.0, 300.0 * k as f64, 0.0);
+                let mut l = LaneBuilder::arc(from, 0.0, 300.0, 0.0, 0.0, self.kind, 3.0);
+                l.key = Some(key(k as i64 + 1));
+                l
+            })
+            .collect()
+    }
+
+    fn timetable(&self, modes: ModeSet) -> CpuTimetable {
+        CpuTimetable::new(&self.dir, &self.world, modes, &SimClock::default(), 8)
+    }
+
+    /// The server's world until `until` seconds past noon: its timetable, its roads, what it takes away.
+    fn run(&self, timetable: &mut CpuTimetable, t: &mut TrafficSim, until: f64) {
+        let clock = SimClock::default();
+        while t.day_time < NOON + until {
+            timetable.tick(&self.world, t, &clock, 1.0);
+            for _ in 0..20 {
+                t.advance(0.05, None);
+            }
+            crate::dispatch::clear_away(t, &self.world.snapshot());
+        }
+    }
+}
+
+fn buses() -> String {
+    "[aigroup_2]\nCars\n\nbus.bus\t1\n[end]\n".into()
+}
+
+#[test]
+fn a_bus_leaves_on_time_serves_its_stops_and_goes_at_the_end_of_its_tour() {
+    let town = Town::new(LaneKind::Street, &buses());
+    let mut timetable = town.timetable(ModeSet::of(TransportMode::Bus));
+    let mut t = town.traffic(4);
+    town.run(&mut timetable, &mut t, 30.0);
+    assert_eq!(t.cars.len(), 1, "the departure of 12:00 is out");
+    let y = t.cars[0].vehicle.position.y;
+    assert!((60.0..115.0).contains(&y), "at its first stop: {y}");
+    town.run(&mut timetable, &mut t, 90.0);
+    assert!(t.cars[0].vehicle.position.y > 150.0, "it has left");
+    town.run(&mut timetable, &mut t, 400.0);
+    assert!(t.cars.is_empty(), "its tour is over, nobody sees it go");
+}
+
+#[test]
+fn a_bus_goes_on_with_the_tiles_and_waits_for_them_at_their_edge() {
+    let town = Town::new(LaneKind::Street, &buses());
+    let mut timetable = town.timetable(ModeSet::of(TransportMode::Bus));
+    let mut t = town.traffic(2);
+    // (somebody stands at the edge of the map: the bus waits there in their sight)
+    t.lan_eyes = vec![Viewer::lan_player(DVec3::new(10.0, 560.0, 0.0), 180.0)];
+    town.run(&mut timetable, &mut t, 95.0);
+    let id = t.cars[0].id;
+    assert!(t.cars[0].route_open(), "more of its way is to come");
+    let y = t.cars[0].vehicle.position.y;
+    assert!((570.0..600.0).contains(&y), "at the edge: {y}");
+    t.lanes_generation += 1;
+    t.lane_tiles.insert((0, 1));
+    let more = town.lanes(2..4);
+    t.net.extend(more, omsi_sim::traffic::LINK_TOLERANCE);
+    town.run(&mut timetable, &mut t, 130.0);
+    let bus = t.cars.iter().find(|c| c.id == id).expect("the same bus");
+    assert!(bus.vehicle.position.y > 650.0, "{}", bus.vehicle.position.y);
+}
+
+#[test]
+fn trams_and_trains_run_with_all_their_cars() {
+    for (file, cars) in [("tram.bus", 1), ("train.zug", 3)] {
+        let group = format!("[aigroup_2]\nCars\n\n{file}\t1\n[end]\n");
+        let town = Town::new(LaneKind::Rail, &group);
+        let mut timetable = town.timetable(ModeSet::of(TransportMode::Tram));
+        let mut t = town.traffic(4);
+        town.run(&mut timetable, &mut t, 15.0);
+        assert_eq!(t.cars.len(), 1, "{file} is out");
+        assert_eq!(1 + t.cars[0].vehicle.trailers.len(), cars, "{file}");
+        town.run(&mut timetable, &mut t, 90.0);
+        let train = &t.cars[0];
+        assert!(train.vehicle.position.y > 150.0, "{file} runs");
+        for car in &train.vehicle.trailers {
+            assert!(car.position.x.abs() < 0.2, "{file}: a car off the rails");
+        }
+    }
+}
+
+#[test]
+fn players_see_every_car_of_a_train_and_it_turns_round_at_its_terminus() {
+    let group = "[aigroup_2]\nCars\n\ntrain.zug\t1\n[end]\n";
+    let town = Town::new(LaneKind::Rail, group);
+    let mut timetable = town.timetable(ModeSet::of(TransportMode::Tram));
+    let mut t = town.traffic(4);
+    town.way_back(&mut t);
+    let mut sync = crate::ai_sync::HeadlessTrafficSync::default();
+    let mut rows = |t: &mut TrafficSim| {
+        sync.update(t, &town.dir);
+        let shown = sync.table.iter().map(|slot| {
+            let look = sync.table.look(slot.look).unwrap();
+            let (file, alone) = omsi_lan::coupled::file_of(look);
+            assert_eq!(file, "tram.bus");
+            assert_eq!(omsi_lan::coupled::car_of(slot.key), t.cars[0].id);
+            let north = slot.row.heading_deg() < 1.0;
+            (
+                alone,
+                north,
+                slot.row.speed.signum(),
+                slot.row.position()[1],
+            )
+        });
+        let mut shown: Vec<_> = shown.collect();
+        shown.sort_by(|a, b| b.3.total_cmp(&a.3));
+        shown
+    };
+    town.run(&mut timetable, &mut t, 90.0);
+    let going = rows(&mut t);
+    let ways: Vec<_> = going.iter().map(|r| (r.0, r.1, r.2)).collect();
+    let (alone, turned) = ((true, true, 1), (true, false, -1));
+    assert_eq!(ways, [(false, true, 1), alone, turned], "front to back");
+    assert!(going[0].3 > going[1].3 + 5.0 && going[1].3 > going[2].3 + 5.0);
+    // 12:05: the last car leads the way back
+    let id = t.cars[0].id;
+    let leads = |t: &TrafficSim| {
+        let c = &t.cars[0];
+        c.consist_reversed && c.state.speed > 1.0 && c.vehicle.position.y < 1000.0
+    };
+    let mut until = 90.0;
+    while !leads(&t) && until < 420.0 {
+        until += 2.0;
+        town.run(&mut timetable, &mut t, until);
+    }
+    assert!(until > 300.0, "it waited for its departure");
+    assert_eq!(t.cars[0].id, id, "the same train");
+    let back = rows(&mut t);
+    let ways: Vec<_> = back.iter().map(|r| (r.0, r.1, r.2)).collect();
+    assert_eq!(ways.len(), 3);
+    assert_eq!(ways[2], (false, false, 1), "it leads, southward: {back:?}");
+    assert_eq!(ways[..2], [(true, true, -1); 2], "{back:?}");
+    // its tour is over: it goes, nobody sees it
+    town.run(&mut timetable, &mut t, 800.0);
+    assert!(t.cars.is_empty(), "the train is taken away at the end");
+}
+
+#[test]
+fn a_map_for_trams_leaves_its_buses_in_the_depot() {
+    let town = Town::new(LaneKind::Street, &buses());
+    let mut timetable = town.timetable(ModeSet::of(TransportMode::Tram));
+    let mut t = town.traffic(4);
+    town.run(&mut timetable, &mut t, 30.0);
+    assert!(t.cars.is_empty());
+}
+
+#[test]
+fn nothing_comes_or_goes_before_a_players_eyes() {
+    let town = Town::new(LaneKind::Street, &buses());
+    let mut t = town.traffic(4);
+    let at = DVec3::new(0.0, 100.0, 0.0);
+    let data = town.world.snapshot();
+    assert!(
+        crate::dispatch::unseen(&t, &data, at, 6.0),
+        "nobody is there"
+    );
+    t.lan_eyes = vec![Viewer::lan_player(at + DVec3::new(30.0, 0.0, 0.0), 180.0)];
+    assert!(!crate::dispatch::unseen(&t, &data, at, 6.0));
+}

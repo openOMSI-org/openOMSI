@@ -69,6 +69,12 @@ fn local(key: (i32, i32), x: f64, y: f64) -> (f32, f32) {
 }
 
 impl GroundTiles {
+    /// The bare ground at a point (no roads, decks or platforms on it); None: not loaded.
+    pub fn bare_height(&self, x: f64, y: f64) -> Option<f64> {
+        let (key, (lx, ly)) = omsi_map::world_to_tile_local(x, y);
+        Some(self.terrains.get(&key)?.sample(lx as f32, ly as f32) as f64)
+    }
+
     /// The surface and the terrain of tile `key`.
     pub fn tile(&self, key: (i32, i32)) -> (Option<&Arc<TileSurface>>, Option<&Arc<Terrain>>) {
         (self.surfaces.get(&key), self.terrains.get(&key))

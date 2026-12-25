@@ -415,7 +415,7 @@ impl NativePublishers {
     fn tick(
         &mut self,
         net: &mut HostTransport,
-        sim: &CpuSimulation,
+        sim: &mut CpuSimulation,
         root: &Path,
         profiler: &mut Profiler,
         allow_client_people: bool,
@@ -424,7 +424,7 @@ impl NativePublishers {
             self.signals.tick(net.session_mut(), &sim.traffic, FIXED_DT)
         });
         profile(profiler, "traffic_sync", || {
-            self.traffic.update(&sim.traffic, root);
+            self.traffic.update(&mut sim.traffic, root);
             self.traffic.publish(net.session_mut(), FIXED_DT)
         });
         // The traffic table only describes car poses and appearances:
@@ -879,6 +879,7 @@ fn load_initial_cpu_world(root: &Path, cfg: &ServerCfg, simulated: bool) -> Resu
         Some(CpuTimetable::new(
             root,
             &sim.world,
+            map.global.transport,
             &sim_clock,
             crate::timetable::scheduled_budget(cfg.ai_limits.max_scheduled),
         ))
@@ -1172,6 +1173,8 @@ fn run(
             profile(&mut profiler, "ai_population", || {
                 let viewers = sim.traffic.lan_centers.clone();
                 CpuTrafficPopulation::recycle_distant(&mut sim.traffic, &viewers);
+                let data = sim.world.snapshot();
+                crate::dispatch::clear_away(&mut sim.traffic, &data);
                 advance_native_ai_population(&mut sim, &mut population, &sim_clock)
             });
         }
@@ -1190,7 +1193,7 @@ fn run(
         if let Some(ref mut timetable) = schedule {
             if n % 60 == 0 || clock_jump.is_some() {
                 profile(&mut profiler, "timetable", || {
-                    timetable.tick(root, &sim.world, &mut sim.traffic, &sim_clock, 1.0)
+                    timetable.tick(&sim.world, &mut sim.traffic, &sim_clock, 1.0)
                 });
             }
             // Keep passenger stop demand in sync with Chrono when the
@@ -1202,7 +1205,7 @@ fn run(
         }
         publishers.tick(
             &mut net,
-            &sim,
+            &mut sim,
             root,
             &mut profiler,
             simulated && live_cfg.passengers,

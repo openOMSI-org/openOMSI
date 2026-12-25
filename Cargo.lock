@@ -4307,12 +4307,14 @@ dependencies = [
  "omsi-o3d",
  "omsi-scenery",
  "omsi-sim",
+ "omsi-transit",
  "omsi-vehicle",
  "omsi-weather",
  "omsi-world",
  "serde_json",
  "sha2",
  "ureq",
+ "zip",
 ]
 
 [[package]]

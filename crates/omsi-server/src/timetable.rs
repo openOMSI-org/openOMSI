@@ -1,41 +1,14 @@
-//! Experimental renderer-free timetable dispatcher. It reuses the game's
-//! ScheduleSim calendar, Chrono, trip routing and AI bus service callbacks.
-//! Rail consists and complex fleet rendering are intentionally excluded.
+//! The timetable without a picture: the game's ScheduleSim (calendar, Chrono, trip routing, AI
+//! bus service), its buses, trams, trains and aircraft put out and taken off by `dispatch`.
 
-use crate::population::attach_cpu_ground;
+use crate::dispatch::{self, Yard};
+use omsi_sim::SimClock;
 use omsi_sim::ai_traffic::TrafficSim;
-use omsi_sim::ai_traffic::bus_service::Stop;
-use omsi_sim::ai_traffic::model::BusSetup;
-use omsi_sim::timetable_run::{Placed, Placing, ScheduleSim};
-use omsi_sim::traffic::LaneKind;
-use omsi_sim::world_data::WorldCell;
-use omsi_sim::{SimClock, VehicleHost, VehicleInstance};
+use omsi_sim::ai_traffic::control::Removal;
+use omsi_sim::timetable_run::{Placed, ScheduleSim, TransitJob};
+use omsi_sim::world_data::{WorldCell, WorldData};
 use std::path::Path;
 use std::sync::Arc;
-
-/// Match graphical spawning: convert stop-box positions to vehicle docking positions
-/// before discarding the route prefix. The longitudinal shift can move a stop to the
-/// previous lane, and the lateral limit keeps poles behind a pavement from drawing a bus
-/// onto it. `Placing::stops` still contains raw offsets at this point.
-pub(crate) fn road_stops(
-    net: &omsi_sim::traffic::Network,
-    section: &[usize],
-    start_index: usize,
-    raw: &[(usize, f32, f32, f64, i64, f32)],
-    ty: &omsi_sim::VehicleType,
-) -> Vec<Stop> {
-    let mut stops = raw.to_vec();
-    omsi_sim::timetable_run::place_stops(net, section, 0, &mut stops, ty, false);
-    let mut stops: Vec<_> = stops
-        .into_iter()
-        .filter(|stop| stop.0 >= start_index)
-        .map(|(ri, d, bay, time, id, side)| {
-            Stop::from_tuple((ri - start_index, d, bay, time, id, side))
-        })
-        .collect();
-    stops.sort_by(|a, b| a.ri.cmp(&b.ri).then(a.s.total_cmp(&b.s)));
-    stops
-}
 
 /// Conservative default for servers without an explicit AI timetable budget.
 pub const MAX_EXPERIMENTAL_SCHEDULED: usize = 12;
@@ -58,10 +31,20 @@ pub struct CpuTimetable {
     elapsed: f32,
     starting: bool,
     max: usize,
+    modes: omsi_cfg::transport::ModeSet,
+    plates: Vec<String>,
+    /// The tracks of the map's `transport` folder, while they are being found.
+    transit: Option<TransitJob>,
 }
 
 impl CpuTimetable {
-    pub fn new(root: &Path, world: &Arc<WorldCell>, clock: &SimClock, limit: usize) -> Self {
+    pub fn new(
+        root: &Path,
+        world: &Arc<WorldCell>,
+        modes: omsi_cfg::transport::ModeSet,
+        clock: &SimClock,
+        limit: usize,
+    ) -> Self {
         let snapshot = world.snapshot();
         let sim = ScheduleSim::new(root, &*snapshot, clock);
         log::info!(
@@ -70,11 +53,24 @@ impl CpuTimetable {
             sim.data.lines.len(),
             limit.min(MAX_CONFIGURED_SCHEDULED)
         );
+        let transit = find_tracks(root, &sim, &snapshot);
         Self {
             sim,
+            transit,
             elapsed: 0.0,
             starting: true,
             max: limit.min(MAX_CONFIGURED_SCHEDULED),
+            modes,
+            plates: snapshot
+                .map
+                .chrono_dirs
+                .iter()
+                .rev()
+                .chain(std::iter::once(&snapshot.map.map_dir))
+                .map(|d| omsi_cfg::resolve_path(d, "registrations.txt"))
+                .find(|p| omsi_cfg::vfs::is_file(p))
+                .map(|p| omsi_map::ailists::load_registrations(&p))
+                .unwrap_or_default(),
         }
     }
 
@@ -91,10 +87,7 @@ impl CpuTimetable {
     pub(crate) fn restart(&mut self, traffic: &mut TrafficSim, day_time: f64) {
         let mut removed = 0;
         for id in self.sim.car_ids() {
-            if let Some(index) = traffic.cars.iter().position(|car| car.id == id) {
-                traffic.release(index);
-                removed += 1;
-            }
+            removed += usize::from(traffic.take_off_id(id, Removal::TakenOver).is_some());
             self.sim.forget_car(id);
         }
         self.sim.restart_clock(day_time, removed);
@@ -104,7 +97,6 @@ impl CpuTimetable {
 
     pub fn tick(
         &mut self,
-        root: &Path,
         world: &Arc<WorldCell>,
         traffic: &mut TrafficSim,
         clock: &SimClock,
@@ -117,10 +109,12 @@ impl CpuTimetable {
         self.elapsed %= 1.0;
         let snapshot = world.snapshot();
         let now = traffic.day_time;
+        if let Some(blocks) = self.transit.as_ref().and_then(|t| t.poll(&mut self.sim)) {
+            traffic.set_blocks(blocks);
+            self.transit = None;
+        }
         for id in self.sim.begin_tick(now) {
-            if let Some(ci) = traffic.cars.iter().position(|c| c.id == id) {
-                traffic.release(ci);
-            }
+            traffic.take_off_id(id, Removal::TakenOver);
         }
         self.sim.queue_due(
             &*snapshot,
@@ -129,25 +123,44 @@ impl CpuTimetable {
             if self.starting { 20.0 * 60.0 } else { 30.0 },
         );
         self.starting = false;
-        self.handover(&*snapshot, traffic, now);
+        let modes = self.modes;
+        let plates = std::mem::take(&mut self.plates);
+        let yard = Yard {
+            world,
+            clock,
+            modes,
+            plates: &plates,
+        };
+        // (nobody is put into a player's vehicle)
+        traffic.keep_clear = traffic
+            .others
+            .iter()
+            .map(|o| dispatch::room(&o.1))
+            .collect();
+        self.handover(&*snapshot, traffic, &yard, now);
         let mut tried = 0;
-        while self.sim.car_ids().len() < self.max && tried < 4 {
+        // (counted on the road: the timetable remembers for a while the ones that have gone)
+        let out = traffic.cars.iter().filter(|c| c.is_bus() && !c.gone);
+        let room = self.max.saturating_sub(out.count());
+        while room > 0 && tried < 6 {
             let Some(i) = self.sim.next_pending() else {
                 break;
             };
             tried += 1;
-            let result = self.spawn(root, world, traffic, clock, i, now);
+            let result = dispatch::put_out(&mut self.sim, traffic, &yard, i, now);
             self.sim.settle(i, &result, now);
             if matches!(result, Placed::Spawned) {
                 break;
             }
         }
+        self.plates = plates;
     }
 
     fn handover(
         &mut self,
         world: &dyn omsi_sim::timetable_run::TimetableWorld,
         traffic: &mut TrafficSim,
+        yard: &Yard,
         now: f64,
     ) {
         let done: Vec<u64> = traffic
@@ -169,6 +182,8 @@ impl CpuTimetable {
                 if self.sim.may_take_on(i, now) {
                     let placed = match self.sim.place_departure(i, world, traffic, now, Some(ci)) {
                         Ok(route) => {
+                            let reverse = self.sim.trip_of(i).train_reverse;
+                            dispatch::turn_train(traffic, yard, ci, &route.section, reverse);
                             let way =
                                 omsi_sim::timetable_run::tour_way(traffic, ci, &route.section);
                             let seen = hop_seen(traffic, ci, &way);
@@ -187,105 +202,43 @@ impl CpuTimetable {
                     self.sim.not_taken_on(i);
                 }
             }
-            if !taken {
-                traffic.release(ci);
+            if !taken && next.is_none() {
+                // (the tour's last trip is over: it goes at once, as Omsi.exe's does)
+                traffic.take_off_id(id, Removal::TakenOver);
                 self.sim.forget_car(id);
+            } else if !taken {
+                traffic.release(ci);
             }
         }
         self.sim.requeue_orphans(traffic);
     }
+}
 
-    fn spawn(
-        &mut self,
-        _root: &Path,
-        world: &Arc<WorldCell>,
-        traffic: &mut TrafficSim,
-        clock: &SimClock,
-        i: usize,
-        now: f64,
-    ) -> Placed {
-        let snapshot = world.snapshot();
-        let p: Placing = match self.sim.place_departure(i, &*snapshot, traffic, now, None) {
-            Ok(route) => route,
-            Err(status) => return status,
-        };
-        // Restrict this first native dispatcher to single road buses, not
-        // trains, coupled consists or aircraft whose route spans unloaded tiles.
-        let Some(choice) = self.sim.choose(i, &*snapshot) else {
-            return Placed::Drop;
-        };
-        if choice.train.is_some() || p.section.is_empty() {
-            return Placed::Wait;
-        }
-        let lane_id = p.section[p.start_index.min(p.section.len() - 1)];
-        if traffic.net.lanes[lane_id].kind != LaneKind::Street {
-            return Placed::Wait;
-        }
-        let s = p.s.clamp(0.0, traffic.net.lanes[lane_id].length());
-        let at = traffic.net.lanes[lane_id].at(s).0;
-        let (key, _) = omsi_map::world_to_tile_local(at.x, at.y);
-        if !snapshot.ground.terrains.contains_key(&key)
-            && !snapshot.ground.surfaces.contains_key(&key)
-        {
-            return Placed::Wait;
-        }
-        if traffic
-            .cars
-            .iter()
-            .any(|car| (car.vehicle.position - at).truncate().length() < 16.0)
-        {
-            return Placed::Busy;
-        }
-        let scheme = choice.scheme;
-        let timetable = self.sim.ai_timetable(i);
-        let stops = road_stops(
-            &traffic.net,
-            &p.section,
-            p.start_index,
-            &p.stops,
-            &choice.ty,
-        );
-        let mut host = VehicleHost::new(clock.clone());
-        host.hof = choice.hof.clone();
-        host.paint_scheme = Some(scheme);
-        timetable.install(&mut host, stops.first());
-        let mut vehicle = VehicleInstance::new(choice.ty.clone(), host);
-        if let Some((number, reg)) = &choice.number {
-            for (name, text) in [("number", number), ("ident", reg)] {
-                if let Some(slot) = choice.ty.program.str_var(name) {
-                    vehicle.state.str_vars[slot as usize] = text.clone();
-                }
-            }
-        }
-        attach_cpu_ground(&mut vehicle, world);
-        vehicle.apply_paint_vars(scheme);
-        let setup = BusSetup {
-            route: p.section[p.start_index..].to_vec(),
-            stops,
-            number: choice.number,
-            hof: choice.hof,
-            timetable,
-        };
-        let id = traffic.place_car(
-            vehicle,
-            LaneKind::Street,
-            lane_id,
-            s,
-            choice.ty,
-            i as u64 + 0xE995_D7A1,
-            scheme,
-            None,
-            None,
-            Some(setup),
-        );
-        self.sim.bus_runs(id, i);
-        self.sim.started(i);
-        log::info!(
-            "native timetable: scheduled road bus {id} for {}",
-            p.trip_name
-        );
-        Placed::Spawned
+/// Look for the tracks of the map's `transport` folder on the whole map, read apart from the
+/// tiles the players are on (a worker's own copy, a few tiles at a time).
+fn find_tracks(root: &Path, sim: &ScheduleSim, data: &WorldData) -> Option<TransitJob> {
+    let mut issues = Vec::new();
+    let transit = omsi_transit::TransitData::load(&data.map.map_dir, &mut issues);
+    for issue in &issues {
+        log::warn!("transport: {issue}");
     }
+    let (root, file) = (root.to_path_buf(), data.map.map_dir.join("global.cfg"));
+    let (date, objects) = (data.map.date, data.objects.clone());
+    TransitJob::start(sim, Arc::new(transit), move || {
+        let places = objects.iter().map(|(id, place)| (*id, place.0)).collect();
+        let lanes = match crate::world::HostWorld::open(&root, &file, date) {
+            Ok(mut map) => {
+                let keys: Vec<_> = map.global.tiles.iter().map(|t| (t.x, t.y)).collect();
+                let lanes = |key| map.lanes_for_tile(key).unwrap_or_default();
+                keys.into_iter().flat_map(lanes).collect()
+            }
+            Err(why) => {
+                log::warn!("transport: the map's tracks cannot be read: {why:#}");
+                Vec::new()
+            }
+        };
+        (lanes, places)
+    })
 }
 
 /// Would a player see the tour's bus `ci` jump to the start of its next trip (`way` a hop)?
