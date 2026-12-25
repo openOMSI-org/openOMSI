@@ -134,33 +134,49 @@ impl crate::App {
 
 #[cfg(test)]
 mod tests {
+    use crate::settings::Settings;
+
     #[test]
-    fn the_minimum_frame_rate_is_off_until_chosen_and_reaches_the_game_from_the_launcher() {
-        assert_eq!(crate::settings::Settings::default().min_fps, 0);
-        assert_eq!(crate::settings::Settings::from_text("").min_fps, 0);
+    fn a_computer_keeps_30_fps_until_the_player_says_otherwise() {
+        let computer = !cfg!(any(target_os = "android", target_os = "ios"));
+        let floor = if computer { 30 } else { 0 };
+        assert_eq!(Settings::default().min_fps, floor);
+        assert_eq!(Settings::phone().min_fps, 0);
+        for (old, now) in [
+            ("", floor),
+            ("version=7\nmin_fps=0\n", floor),
+            ("version=7\nmin_fps=45\n", 45),
+            ("version=8\nmin_fps=0\n", 0),
+        ] {
+            assert_eq!(Settings::from_text(old).min_fps, now, "{old:?}");
+            let launcher = omsi_launcher_lib::settings_from_text(Some(old));
+            let saved = omsi_launcher_lib::settings_to_text(&launcher, Some(old));
+            assert_eq!(Settings::from_text(&saved).min_fps, now, "{saved}");
+        }
+    }
+
+    #[test]
+    fn the_update_changes_no_other_choice() {
+        let old = "version=7\ngraphics=enhanced\nmsaa=4\nrender_scale=1\nshadow_size=4096\nmirror_size=512\nwheel_range=540\nff_road_vib=0.4\nmin_fps=0\n";
+        let before = Settings::from_text(&old.replace("version=7", "version=8"));
+        let after = Settings::from_text(old);
         assert_eq!(
-            crate::settings::Settings::from_text("min_fps=45\n").min_fps,
-            45
+            after,
+            Settings {
+                min_fps: Settings::default().min_fps,
+                ..before
+            }
         );
-        assert_eq!(
-            crate::settings::Settings::from_text("min_fps=9999\n").min_fps,
-            240
-        );
-        assert_eq!(
-            crate::settings::Settings::from_text("min_fps=-5\n").min_fps,
-            0
-        );
-        let on = crate::settings::Settings {
+    }
+
+    #[test]
+    fn the_minimum_frame_rate_is_read_within_its_bounds() {
+        let read = |x: &str| Settings::from_text(&format!("version=8\nmin_fps={x}\n")).min_fps;
+        assert_eq!((read("45"), read("9999"), read("-5")), (45, 240, 0));
+        let on = Settings {
             min_fps: 60,
             ..Default::default()
         };
-        assert_eq!(crate::settings::Settings::from_text(&on.to_text()), on);
-        let launcher = omsi_launcher_lib::settings_from_text(Some("min_fps=50\n"));
-        let saved = omsi_launcher_lib::settings_to_text(&launcher, None);
-        assert_eq!(
-            crate::settings::Settings::from_text(&saved).min_fps,
-            50,
-            "{saved}"
-        );
+        assert_eq!(Settings::from_text(&on.to_text()), on);
     }
 }
