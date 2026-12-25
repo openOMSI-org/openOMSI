@@ -634,9 +634,9 @@ fn a_car_turning_on_red_waits_for_the_players_bus_that_has_green() {
 }
 
 /// A queue of `n` cars before a light that is red for 20 s, then green, behind the player's bus
-/// that drives off 3 s after the green (`player`): when each of the cars crosses the line (s
+/// that drives off `player` s after the green: when each of the cars crosses the line (s
 /// after the green), and how far it rolled back at the most (m).
-fn queue_at_a_light(n: u64, round: u64, player: bool) -> Vec<(f32, f32)> {
+fn queue_at_a_light(n: u64, round: u64, player: Option<f32>) -> Vec<(f32, f32)> {
     let mut f = Fixture::new();
     let small = f.dir.join("small.bus");
     let text = "[model]\nmodel.cfg\n[mass]\n1.2\n[boundingbox]\n1.7\n4.4\n1.5\n0\n0\n0.75\n";
@@ -664,7 +664,7 @@ fn queue_at_a_light(n: u64, round: u64, player: bool) -> Vec<(f32, f32)> {
     let ids: Vec<u64> = (0..n)
         .map(|k| {
             let seed = 0x9E37_79B9u64.wrapping_mul(round * 100 + k + 1);
-            let at = if player { 125.0 } else { 145.0 } - 9.0 * k as f32;
+            let at = if player.is_some() { 125.0 } else { 145.0 } - 9.0 * k as f32;
             let id = add_car(&mut t, &f, 0, at, seed, Some(0.0));
             let st = &mut t.cars.last_mut().unwrap().state;
             super::model::personality(st, seed, false, Some((-0.5, 0.5)));
@@ -678,7 +678,7 @@ fn queue_at_a_light(n: u64, round: u64, player: bool) -> Vec<(f32, f32)> {
         let bus = (DVec3::new(0.0, 143.0, 0.0), 0.0, 6.0, 1.25, 0.0);
         t.tick(
             super::fixed_step::SIM_DT,
-            (player && now < 3.0).then_some(bus),
+            player.is_some_and(|off| now < off).then_some(bus),
         );
         for (c, (o, far)) in ids.iter().zip(out.iter_mut().zip(&mut furthest)) {
             let Some(c) = t.car_by_id(*c) else { continue };
@@ -696,11 +696,19 @@ fn queue_at_a_light(n: u64, round: u64, player: bool) -> Vec<(f32, f32)> {
 /// stood behind a standing car for long enough (#4075).
 #[test]
 fn nobody_in_a_queue_backs_up_when_the_light_turns_green() {
-    for (n, player) in [(2, false), (3, false), (10, false), (1, true), (2, true)] {
+    for (n, player) in [
+        (2, None),
+        (3, None),
+        (10, None),
+        (1, Some(3.0)),
+        (2, Some(3.0)),
+        (1, Some(15.0)),
+        (2, Some(15.0)),
+    ] {
         for (k, (_, back)) in queue_at_a_light(n, n, player).iter().enumerate() {
             assert!(
                 *back < 0.05,
-                "car {k} of {n} rolled back {back:.1} m (behind the player: {player})"
+                "car {k} of {n} rolled back {back:.1} m (behind the player: {player:?})"
             );
         }
     }

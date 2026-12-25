@@ -148,7 +148,8 @@ impl TrafficSim {
             let st = &c.state;
             let sets_off = !st.held || st.start_timer < st.reaction;
             // (`why` is the last step's: the light that has just let it go)
-            let at_light = c.light_hold || c.since_player_at_light < STUCK_WAIT;
+            // (nor has it moved since it stood at red behind the player's bus)
+            let at_light = c.light_hold || c.since_player_at_light < c.stopped;
             if sets_off || at_light || c.why.0 == "light" || c.yielding {
                 return true;
             }
