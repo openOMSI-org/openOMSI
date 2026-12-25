@@ -416,6 +416,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Emergency vehicles at red lights**: at junctions whose light hangs on a stop line path of its
   own, as in Spandau, an ambulance with its siren on waited for green. It now crosses the red
   carefully, as at the other junctions.
+- **No hitch when the first passengers get on**: the sound of their steps was read from the disk
+  while the picture waited (29 ms in the log of #4964). It is read in the background now.
 - **Puddles reflect the scene again in Vanilla and Vanilla+**: since 0.3.60 the water on a wet road
   showed only a flat sky colour, without the trees, buildings and vehicles around it.
 - **Rain on the bus glass looks like rain again in Vanilla and Vanilla+**: at rain quality Medium
