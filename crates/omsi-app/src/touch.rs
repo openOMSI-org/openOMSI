@@ -1220,8 +1220,9 @@ impl App {
                 self.vehicle_action("kw_fernlicht_toggle", false);
             }
             Btn::Wipers => {
-                self.vehicle_action("kw_wipermode_up", true);
-                self.vehicle_action("kw_wipermode_up", false);
+                if let Some(p) = self.player.as_mut() {
+                    p.next_wiper_step();
+                }
             }
             Btn::SaloonLights => {
                 self.tap_key(event_loop, KeyCode::KeyI, false, true);

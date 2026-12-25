@@ -1,0 +1,4 @@
+{frame}
+	(L.L.Throttle) 9000 * (S.L.M_Wheel)
+	(L.L.Brake) 60000 * (S.L.Brakeforce)
+{end}

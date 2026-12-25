@@ -1700,6 +1700,7 @@
 "Personnel file": "駕駛員檔案"
 "Trip summary": "行程摘要"
 "Alt or Esc closes the menu; the game goes on.": "按 Alt 或 Esc 關閉選單;遊戲繼續進行。"
+"{button} closes the menu; the game goes on.": "按 {button} 關閉選單；遊戲繼續進行。"
 "Plan": "預定"
 "Actual": "實際"
 "Diff": "差異"

@@ -49,6 +49,28 @@ impl App {
         }
     }
 
+    /// Shift+U: toggle a bus's service state by itself (start a shut bus, shut down a running
+    /// one), and set its IBIS to the current duty as the driver would do while putting it into
+    /// service.
+    pub(crate) fn toggle_service(&mut self) {
+        let Some(p) = self.player.as_mut() else {
+            return;
+        };
+        let mut msg = p.start_up();
+        if let Some(d) = self.session.duty.as_ref() {
+            let (trip, stop) = d.trip_for_ibis();
+            p.set_duty_destination(trip, stop);
+            // (a plugin leaves the IBIS to the driver: said, so that an empty IBIS does not
+            // look broken)
+            if !p.ibis_auto() && p.putting_into_service() {
+                msg =
+                    "Putting the vehicle into service ... A plugin leaves the IBIS for you to type."
+                        .to_string();
+            }
+        }
+        self.service_msg = Some((msg, 6.0));
+    }
+
     /// The duty gives up the stop it is due at and goes on with the one after it (the game
     /// menu's "Skip the next stop", Ctrl+Shift+H): the IBIS moves on with it, as it does
     /// when a bus page sets the next stop.

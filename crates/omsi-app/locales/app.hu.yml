@@ -1188,6 +1188,8 @@
 "Personnel file": "Személyi lap"
 "Trip summary": "Járat összefoglalója"
 "Alt or Esc closes the menu; the game goes on.": "Az Alt vagy az Esc bezárja a menüt; a játék folytatódik."
+"{button} closes the menu; the game goes on.": "{button}: a menü bezárása; a játék folytatódik."
+"Engine On/Off": "Motor be/ki"
 "Plan": "Terv"
 "Actual": "Tényleges"
 "Diff": "Eltérés"

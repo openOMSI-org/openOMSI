@@ -209,7 +209,7 @@ pub(crate) fn find_root() -> Option<PathBuf> {
 #[rustfmt::skip]
 pub(crate) fn graphics_instance() -> wgpu::Instance {
     let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
-    if crate::server::SERVER_MODE.load(std::sync::atomic::Ordering::Relaxed) {
+    if crate::server::SERVER_MODE.load(std::sync::atomic::Ordering::Relaxed) || omsi_cfg::flags::OMSI_BACKEND.var() == Some("noop") {
         // the dedicated server draws nothing: wgpu's no-op device takes every call
         descriptor.backends = wgpu::Backends::NOOP;
         descriptor.backend_options.noop = wgpu::NoopBackendOptions { enable: true };

@@ -16,7 +16,8 @@ fn the_tiles_have_icons_and_omsis_first_page() {
     }
     let ids: std::collections::HashSet<_> = TILES.iter().map(|t| t.0).collect();
     assert_eq!(ids.len(), TILES.len());
-    assert_eq!(pages(), 2);
+    assert_eq!(pages(), 3);
+    assert!(page_tiles(BUS_PAGE).iter().all(|t| t.0.starts_with("bus_")));
     assert_eq!(page_tiles(0).len(), 15);
     assert!(omsi_ui::icons::svg("chevron_right").is_some());
 }
@@ -80,7 +81,7 @@ fn the_arrows_walk_the_grid_and_turn_the_page() {
     assert_eq!((q.page, q.focus), (0, 14));
     q.focus = 0;
     q.step(-1, 0);
-    assert_eq!((q.page, q.focus), (1, 4));
+    assert_eq!((q.page, q.focus), (BUS_PAGE, 4));
     q.turn(1);
     assert_eq!(q.page, 0);
 }
@@ -227,6 +228,7 @@ fn the_page_arrow_turns_the_page_and_keeps_the_menu() {
         app.menus.game_panels.quick.as_ref().map(|q| q.page),
         Some(1)
     );
+    click(&mut app, "next");
     click(&mut app, "next");
     assert_eq!(
         app.menus.game_panels.quick.as_ref().map(|q| q.page),

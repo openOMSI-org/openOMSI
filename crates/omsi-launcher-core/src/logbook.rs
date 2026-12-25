@@ -62,35 +62,33 @@ pub(crate) fn records(trips: &[Trip]) -> Vec<Trip> {
     best
 }
 
-/// Experience. A marked trip earns a point per hundred metres and five per stop served, times
-/// its mark: punctuality, jolts, crashes and tickets are in the mark. The other metres earn a
-/// point per hundred. A session without one earns that, five per stop served on time and two
-/// per ticket, minus twenty per crash, fifty per pedestrian and one per jolt; one written before
-/// trips were kept also a point per minute, so that no level drops.
+/// Experience: a point per hundred metres, and for each stop of a finished trip five times its
+/// mark, so that finishing a trip never earns less than leaving it. A session without a finished
+/// trip loses twenty per crash, fifty per pedestrian and one per jolt; in a finished trip they are
+/// in the mark, as the tickets are. A session written before trips were kept has its old
+/// formula, so that no level drops: also five per stop on time, two per ticket, one per minute.
 pub(crate) fn xp_of(s: &Session) -> i64 {
-    if let Some(trips) = s.trips.as_ref().filter(|t| !t.is_empty()) {
-        // (a trip begun before a saved game was loaded: only what this session drove of it)
-        let (mut metres, mut stops) = (s.metres, s.stops);
-        let mut xp = 0.0;
-        for t in trips {
-            let (m, n) = (t.metres.min(metres), t.served.min(stops));
-            metres -= m;
-            stops -= n;
-            xp += (m / 100.0 + 5.0 * f64::from(n)) * t.total / 100.0;
-        }
-        return (xp + metres / 100.0) as i64;
-    }
-    let on_time = (s.stops - s.early - s.late).max(0) as i64;
-    let minutes = if s.trips.is_none() {
-        (s.seconds / 60.0) as i64
-    } else {
-        0
+    let metres = (s.metres / 100.0) as i64;
+    let penalties = s.crashes as i64 * 20 + s.hurt as i64 * 50 + s.jolts as i64;
+    let Some(trips) = &s.trips else {
+        let on_time = (s.stops - s.early - s.late).max(0) as i64;
+        let xp = metres + on_time * 5 + s.tickets as i64 * 2 + (s.seconds / 60.0) as i64;
+        return (xp - penalties).max(0);
     };
-    let xp = (s.metres / 100.0) as i64 + on_time * 5 + s.tickets as i64 * 2 + minutes
-        - s.crashes as i64 * 20
-        - s.hurt as i64 * 50
-        - s.jolts as i64;
-    xp.max(0)
+    if trips.is_empty() {
+        return (metres - penalties).max(0);
+    }
+    // (a trip begun before a saved game was loaded: only the stops this session served)
+    let mut stops = s.stops;
+    let marked: f64 = trips
+        .iter()
+        .map(|t| {
+            let n = t.served.min(stops);
+            stops -= n;
+            5.0 * f64::from(n) * t.total / 100.0
+        })
+        .sum();
+    metres + marked as i64
 }
 
 #[cfg(test)]
@@ -145,20 +143,45 @@ mod tests {
         assert_eq!(again.trips, s.trips);
     }
 
+    /// The session of `OLD` (10 km, 20 stops) with one trip of so many stops, finished with `total`.
+    fn finished(total: f64, served: i32) -> Session {
+        with_trips(&format!(
+            r#"[{{"metres": 10000.0, "served": {served}, "total": {total}}}]"#
+        ))
+    }
+
+    #[test]
+    fn a_finished_trip_never_earns_less_than_one_left() {
+        for (crashes, jolts, tickets) in [(0, 0, 0), (0, 0, 80), (2, 9, 10)] {
+            let run = |mut s: Session| {
+                (s.crashes, s.jolts, s.tickets) = (crashes, jolts, tickets);
+                xp_of(&s)
+            };
+            let left = run(with_trips("[]"));
+            let mut before = left;
+            for mark in 0..=100 {
+                let xp = run(finished(f64::from(mark), 20));
+                assert!(xp >= before, "mark {mark}: {xp} after {before}");
+                before = xp;
+            }
+        }
+    }
+
     #[test]
     fn a_trip_earns_by_its_mark_and_standing_still_nothing() {
-        let of = |total: f64, metres: f64| {
-            let t = format!(r#"[{{"metres": {metres}, "served": 20, "total": {total}}}]"#);
-            xp_of(&with_trips(&t))
-        };
-        assert_eq!(of(100.0, 10_000.0), 200);
-        assert_eq!(of(50.0, 10_000.0), 100);
-        assert_eq!(of(50.0, 8_000.0), 90 + 20, "the way to the first stop");
-        assert_eq!(of(100.0, 40_000.0), 200, "begun in the session before");
-        let mut parked = with_trips("[]");
-        (parked.metres, parked.stops, parked.tickets) = (0.0, 0, 0);
-        (parked.crashes, parked.jolts) = (0, 0);
-        assert_eq!(xp_of(&parked), 0);
+        assert_eq!(xp_of(&finished(100.0, 20)), 200);
+        assert_eq!(xp_of(&finished(40.0, 20)), 140);
+        assert_eq!(
+            xp_of(&finished(100.0, 30)),
+            200,
+            "begun in the session before"
+        );
+        let mut left = with_trips("[]");
+        assert_eq!(xp_of(&left), 100 - 20 - 3);
+        (left.crashes, left.jolts) = (0, 0);
+        assert_eq!(xp_of(&left), 100, "neither stops nor tickets");
+        left.metres = 0.0;
+        assert_eq!(xp_of(&left), 0);
     }
 
     #[test]

@@ -45,9 +45,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   took the duty over, are not held against you. Leaving out much of the line, a collision or an
   injured pedestrian limits the verdict. The ratings in the driver's personnel file are unchanged.
 - **Your marks are kept**: the driver's *Profile* in the launcher lists the last trips with their
-  mark and verdict, and the best mark of each line and tour. Experience now comes from the marks: a
-  finished trip earns by its kilometres and stops, times its mark, and standing still earns nothing.
-  Runs driven before this version keep the experience they gave.
+  mark and verdict, and the best mark of each line and tour. Every
+  kilometre gives experience, and the stops of a finished trip give more the better its mark, so
+  finishing a trip never earns less than leaving it. In a run without a finished trip, free driving
+  included, stops and tickets earn no experience. Standing still earns nothing. Runs driven before
+  this version keep the experience they gave.
 - **Launcher: choose a bus's setvars**: *Vehicle settings & details* lists the variables the bus's
   repaints set (doors, mirrors, grilles…), each with the values they use or one you type. The bus
   preview shows the choice. On phones it is the *Setvars* row under *Drive*.
@@ -370,6 +372,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Optimise for my PC**: with V-sync on, a screen kept at 60 fps counts as on target. It could
   measure as 59.9, and the next start then lowered the view distance, the mirrors or the ray tracing
   for nothing.
+- **Phones: the whole bus shows in the launcher**: the sign with the line or *Free drive* no longer covers
+  the lower half of the previewed bus, and the buttons no longer cover its inside/outside switch.
 - **Mac, iPhone and iPad launcher**: a message such as *Your previous settings are back* leaves the
   screen after a few seconds instead of staying until something else changed.
 - **A bus preview can no longer change the map being driven**: on phones the launcher runs beside the
@@ -385,6 +389,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Your bus stays in small mirrors**: a bus whose model asks to be left out early when it is small
   (a large `[detail_factor]`) lost its whole body in mirrors that take little room on the screen,
   while its passengers stayed.
+- **Android: OpenGL starts on phones with a Mali chip**: its renderer could not be made on a
+  Mali-G52, so the drive that starts on OpenGL after one that closed by itself was back on Vulkan
+  (#5283).
 - **Paint and stickers on windows are lit at night** (Enhanced): a livery's paint over the glass was
   black in the dark beside the lit body.
 - **No dark band under the roof and along the walls inside buses** (Enhanced): where a bus's lining lies
@@ -454,6 +461,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **iPhone and iPad: the launcher works with a gamepad**: the D-pad or the left stick moves a ring from
   control to control, A presses, B goes back, LB and RB change the page and Menu starts the drive.
 - **Android: the Back key opens and closes the game menu**; it did nothing while driving.
+- **The bus's switches on a gamepad**: hold View (Share on a PlayStation pad) and the quick menu opens
+  with wipers, hazard lights, stop brake, kneeling, tickets, battery, engine and lights. The D-pad
+  chooses, A presses, B closes, and you keep driving meanwhile. The same page is in the quick menu
+  of the keyboard and mouse, and a controller button can now be set to open it.
 - **Linux and Mac: the D-pad of a gamepad works without setting it up**, for the indicators and the views.
 - **Two gamepads at once**: the triggers of the one you drive with count, also when another one lies
   beside it; they were ignored when the other one was connected first.
