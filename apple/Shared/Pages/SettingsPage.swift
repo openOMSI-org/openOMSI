@@ -489,8 +489,9 @@ struct SettingsPage: View {
             SettingSelect(label: "Stops fill up in free drive", key: "pax_free_drive", options: [("auto", "Auto"), ("on", "Always"), ("off", "Only for due trips")], fallback: "auto")
             SettingSelect(label: "Standing passengers", key: "standing_chance", options: [("0", "Never"), ("5", "5%"), ("10", "10%"), ("25", "25%"), ("50", "50%"), ("100", "Always")], fallback: "5")
             SettingSelect(label: "Passenger animations", key: "passenger_animation", options: [("original", "Original OMSI"), ("enhanced", "Natural (procedural)")])
-            SettingSelect(label: "Character models", key: "character_models", options: [("original", "Original"), ("improved", "High quality (improved)")], help: "High quality draws the people with the Microsoft Rocketbox avatars and their living faces, on this computer only: servers and other players keep their own. They are downloaded once (about 310 MB).")
+            SettingSelect(label: "Character models", key: "character_models", options: [("original", "Original"), ("improved", "High quality (improved)"), ("mixed", "Mixed (original and high quality)")], help: "High quality draws the people with the Microsoft Rocketbox avatars and their living faces, on this computer only: servers and other players keep their own. They are downloaded once (about 310 MB).")
             SettingToggle(label: "Passengers pay the exact fare", key: "exact_fare", fallback: false)
+            SettingToggle(label: "Passengers get up near their stop", key: "pax_stand_near_stop", help: "On a long leg nobody rings and stands up more than 500 m before their stop. Off, they can do so anywhere along the way")
             SettingToggle(label: "Passengers react to bad driving", key: "pax_bad_driving", fallback: true)
             SettingToggle(label: "Passenger connections between lines", key: "passenger_connections", help: "Optional onward trips in single player only; disabled in multiplayer")
             if store.flag("passenger_connections") {
@@ -629,6 +630,7 @@ struct SettingsPage: View {
             }
             SettingToggle(label: "Count me in the website's \"playing now\" (anonymous)", key: "presence", fallback: true)
             SettingToggle(label: "Send servers an identifier for bans", key: "hardware_id", fallback: true, help: "Made from this computer's ID, different for each server owner, so servers cannot match you with each other. Some servers turn away players without it.")
+            SettingToggle(label: "Others can move their own bus", key: "lan_player_teleport", help: "In a LAN game you host, the other players can put their own bus elsewhere with the map or a start point. Off, only you move vehicles")
             SettingToggle(label: "Collisions with other players", key: "player_collisions", help: "Multiplayer: your bus and those of players who also turned this on can crash into each other, with the usual damage. Nobody can hit you in the first 10 seconds after you appear.")
             SettingToggle(label: "Share my bus with other players", key: "share_my_bus", fallback: true, help: "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent")
             HStack {
