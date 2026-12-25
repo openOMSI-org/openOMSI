@@ -295,6 +295,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Shadows inside the bus with DLSS, FSR 3 or MetalFX** and ray tracing: the floor, the seats and
+  other parts behind a window pane keep their fine shadows, instead of losing them or getting coarse
+  ones from some views (#3809).
 - **Stops stand where they are on the route map**: on a map put together from others, such as Berlin
   186, a stop could share its number with a sign elsewhere. The launcher's route map then drew it
   there, on the far side of the map

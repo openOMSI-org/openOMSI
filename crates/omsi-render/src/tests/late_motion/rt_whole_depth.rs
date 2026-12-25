@@ -1,4 +1,3 @@
-use super::late_motion::half;
 use super::*;
 
 /// #3809: without multisampling (always so with DLSS, FSR 3 and MetalFX) the prepass leaves out
