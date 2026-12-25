@@ -18,6 +18,8 @@ use model::{RUNGS, Rung};
 const PHONE: bool = cfg!(any(target_os = "android", target_os = "ios"));
 const BACKUP: &str = "settings-before-auto-setup.json";
 const COMPUTER: &str = "auto-setup-computer.json";
+const DUTY: &str = "launcher-duty.json";
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Look {
@@ -261,13 +263,29 @@ pub fn save_computer(found: &Value) -> Result<()> {
     write(&data_dir(), COMPUTER, found)
 }
 
+fn new_player() -> bool {
+    !data_dir().join("sessions").exists() && !crate::cache_dir().join("load-times.json").exists()
+}
+
+/// The duty remembered between launches. A new player's first bus stands ready to drive.
+pub fn remembered_duty() -> Value {
+    duty_in(&data_dir(), new_player())
+}
+
+fn duty_in(dir: &Path, new_player: bool) -> Value {
+    if new_player && !dir.join(DUTY).exists() {
+        return json!({ "autostart": true });
+    }
+    read(dir, DUTY).unwrap_or(json!({}))
+}
+
 pub fn status() -> Value {
     let done = read(&data_dir(), BACKUP);
     let part = |k: &str| done.as_ref().and_then(|d| d.get(k)).cloned();
     json!({
         "computer": read(&data_dir(), COMPUTER),
         "done": done.is_some(),
-        "new_player": !data_dir().join("sessions").exists() && !crate::cache_dir().join("load-times.json").exists(),
+        "new_player": new_player(),
         "wishes": part("wishes"),
         "preset": part("preset"),
         "target": part("target"),
