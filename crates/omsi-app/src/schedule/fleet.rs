@@ -96,6 +96,17 @@ impl Schedule {
                 }
             }
         }
+        // (a train's further cars bring the cars of their own units, towards both ends: read
+        // when the first such trip came near, they were a frame of 40 to 120 ms on a phone)
+        for (ty, rev) in self.sim.train_cars() {
+            for toward_back in [false, true] {
+                for (part, _) in t.coupled_chain(ty, *rev, toward_back) {
+                    if seen.insert(part.def.path.clone()) {
+                        crate::traffic::warm_up(world, &part, None);
+                    }
+                }
+            }
+        }
         let pooled: Vec<Arc<VehicleType>> = self.sim.pooled_types();
         for ty in &pooled {
             if seen.insert(ty.def.path.clone()) {
