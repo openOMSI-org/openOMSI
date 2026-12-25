@@ -2112,8 +2112,6 @@ impl Controllers {
                 continue;
             }
             let [x, _, look_x, look_y, left, right] = pad.axes;
-            #[cfg(target_os = "macos")]
-            let (left, right) = (right, left);
             let steers = stick_steers(
                 out.steering,
                 steering_set_up,

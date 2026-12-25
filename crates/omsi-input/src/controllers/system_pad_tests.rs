@@ -11,8 +11,8 @@ fn xbox(left: f32, right: f32, cfg: Vec<DeviceCfg>) -> Controllers {
 }
 
 #[test]
-fn the_left_trigger_is_the_throttle() {
-    let out = xbox(1.0, 0.0, Vec::new()).poll();
+fn the_right_trigger_is_the_throttle() {
+    let out = xbox(0.0, 1.0, Vec::new()).poll();
     assert_eq!((out.throttle, out.brake), (Some(1.0), Some(0.0)));
 }
 
