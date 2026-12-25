@@ -282,6 +282,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Passengers' arms stay in the bus**: the elbow of somebody sitting beside a window no longer comes
+  out through the side of the bus ([#4979](https://github.com/openOMSI-org/openOMSI/issues/4979)).
 - **Optimise for my PC**: with V-sync on, a screen kept at 60 fps counts as on target. It could
   measure as 59.9, and the next start then lowered the view distance, the mirrors or the ray tracing
   for nothing.

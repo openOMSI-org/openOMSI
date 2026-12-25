@@ -129,6 +129,23 @@ pub(super) fn bones(p: &PersonFrame, ty: &omsi_sim::human::HumanType, st: &mut P
     posed.bones
 }
 
+/// How far an arm's bones stay from the outside of the bus (m): the wall and the sleeve.
+const ARM_FROM_SIDE: f32 = 0.10;
+
+/// A passenger's arms kept inside the bus they sit in (`hold_arms_inside`), in both animation
+/// styles.
+pub(super) fn keep_seated_arms_inside(p: &PersonFrame, ty: &omsi_sim::human::HumanType, glide: Vec3, buses: &[omsi_sim::people::cabin::BusNow], bones: &mut [Affine3A; SLOTS]) {
+    let (Place::Bus(id, at), omsi_sim::human::Activity::Sit) = (p.place, p.facts.activity) else { return };
+    let Some(bus) = buses.iter().find(|b| b.id == id) else { return };
+    // (the section they sit in: a trailer has a box of its own)
+    let (half, centre) = bus.trailers.iter().rev().find(|t| omsi_sim::people::cabin::behind(t, at.y) > 0.5).map_or((bus.half.x, bus.centre.x), |t| (t.half.x, t.centre.x));
+    let x = at.x + glide.x - centre as f32;
+    let wall = x.signum();
+    let (sin, cos) = (p.lheading.to_radians() as f32).sin_cos();
+    let out = Vec3::new(cos, sin, 0.0) * wall;
+    omsi_sim::human::hold_arms_inside(bones, &ty.rig, out, half as f32 - ARM_FROM_SIDE - x.abs());
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
