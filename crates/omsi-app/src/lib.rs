@@ -268,6 +268,11 @@ fn start_server(args: &Args, config: &Path) -> i32 {
     if args.list_maps {
         cmd.arg("--list-maps");
     }
+    if !args.content_zip.is_empty() {
+        eprintln!(
+            "openomsi --server: --content-zip is not passed on to the server; name the archives in the variable OMSI_CONTENT_ZIP, separated as in PATH"
+        );
+    }
     // (a service stops the program it started: on Unix that is the launcher itself then)
     #[cfg(unix)]
     let ended = Err(std::os::unix::process::CommandExt::exec(&mut cmd));
