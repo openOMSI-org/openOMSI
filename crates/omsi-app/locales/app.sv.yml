@@ -4477,3 +4477,7 @@
 "Bus max speed limit": "Bussens maxhastighet"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Högsta hastighet bussen kan nå i realtidsprognosen (beror på bussmodell och land); standard 80 km/h"
 "How loud the passengers speak": "Hur högt passagerarna pratar"
+"3D sound for headphones": "3D-ljud för hörlurar"
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off": "I hörlurar kommer varje ljud därifrån det är, även bakifrån. Med högtalare: av"
+"Buildings and echoes": "Byggnader och ekon"
+"Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "Byggnader dämpar ljuden bakom dem, avlägsna ljud är dovare, och tunnlar och gator ekar"

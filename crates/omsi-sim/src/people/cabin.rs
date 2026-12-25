@@ -295,6 +295,17 @@ pub fn train_parts(v: &VehicleInstance) -> Vec<TrainPart<'_>> {
     out
 }
 
+/// Where the doors of `v` are, just outside them, in its own frame.
+pub fn door_points(v: &VehicleInstance) -> Vec<Vec3> {
+    Cabin::load_train(&train_parts(v)).map_or_else(Vec::new, |c| {
+        c.entries
+            .iter()
+            .chain(&c.exits)
+            .map(|d| d.outside)
+            .collect()
+    })
+}
+
 impl Cabin {
     /// The open entry beside entry `k`, itself shut: the other wing of a double door, whose
     /// wings have a path point each.

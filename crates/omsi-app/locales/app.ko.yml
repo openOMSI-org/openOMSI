@@ -3642,3 +3642,7 @@
 "Bus max speed limit": "버스 최고 속도 제한"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "실시간 시간표 예측에서 버스가 낼 수 있는 최고 속도(버스 모델 및 국가에 따라 다름); 기본값 80 km/h"
 "How loud the passengers speak": "승객이 말하는 소리의 크기"
+"3D sound for headphones": "헤드폰용 3D 사운드"
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off": "헤드폰에서는 뒤쪽을 포함해 각 소리가 실제 위치에서 들립니다. 스피커에서는 끔"
+"Buildings and echoes": "건물과 메아리"
+"Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "건물이 뒤쪽의 소리를 가리고, 먼 소리는 둔하게 들리며, 터널과 거리에서는 소리가 울립니다"

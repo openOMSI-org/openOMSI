@@ -4253,3 +4253,7 @@
 "Bus max speed limit": "Maximale bussnelheid"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Maximumsnelheid die de bus kan halen in live dienstregelingvoorspellingen (hangt af van busmodel en land); standaard 80 km/u"
 "How loud the passengers speak": "Hoe luid de passagiers praten"
+"3D sound for headphones": "3D-geluid voor koptelefoon"
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off": "Met een koptelefoon komt elk geluid van waar het is, ook van achter u. Met luidsprekers: uit"
+"Buildings and echoes": "Gebouwen en echo's"
+"Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "Gebouwen dempen de geluiden erachter, verre geluiden klinken doffer, en tunnels en straten galmen"

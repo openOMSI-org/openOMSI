@@ -5029,3 +5029,7 @@
 "Bus max speed limit": "ავტობუსის მაქსიმალური სიჩქარე"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "მაქსიმალური სიჩქარე, რომლის მიღწევაც ავტობუსს შეუძლია განრიგის ცოცხალ პროგნოზში (დამოკიდებულია მოდელზე და ქვეყანაზე); ნაგულისხმევი 80 კმ/სთ"
 "How loud the passengers speak": "რამდენად ხმამაღლა ლაპარაკობენ მგზავრები"
+"3D sound for headphones": "3D ხმა ყურსასმენებისთვის"
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off": "ყურსასმენებში ყოველი ხმა იქიდან ისმის, სადაც არის, უკნიდანაც. დინამიკებზე: გამორთული"
+"Buildings and echoes": "შენობები და ექო"
+"Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "შენობები ფარავს მათ უკან არსებულ ხმებს, შორეული ხმები უფრო ყრუა, გვირაბებსა და ქუჩებში კი ექო ისმის"

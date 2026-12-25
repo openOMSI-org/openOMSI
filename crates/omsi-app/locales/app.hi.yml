@@ -3882,3 +3882,7 @@
 "Bus max speed limit": "बस की अधिकतम गति सीमा"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "लाइव समय-सारणी पूर्वानुमान में बस जितनी अधिकतम गति तक पहुँच सकती है (बस मॉडल और देश पर निर्भर); डिफ़ॉल्ट 80 किमी/घंटा"
 "How loud the passengers speak": "यात्री कितनी ज़ोर से बोलते हैं"
+"3D sound for headphones": "हेडफ़ोन के लिए 3D ध्वनि"
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off": "हेडफ़ोन पर हर ध्वनि वहीं से आती है जहाँ वह है, आपके पीछे से भी। स्पीकर पर: बंद"
+"Buildings and echoes": "इमारतें और गूँज"
+"Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "इमारतें अपने पीछे की ध्वनियों को दबाती हैं, दूर की ध्वनियाँ धीमी और भारी होती हैं, और सुरंगों व सड़कों में गूँज होती है"

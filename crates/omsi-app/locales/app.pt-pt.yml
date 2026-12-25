@@ -5040,3 +5040,7 @@
 "Bus max speed limit": "Limite de velocidade máxima do autocarro"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Velocidade máxima que o autocarro pode atingir nas previsões de horário em tempo real (depende do modelo e do país); predefinição 80 km/h"
 "How loud the passengers speak": "Volume das vozes dos passageiros"
+"3D sound for headphones": "Som 3D para auscultadores"
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off": "Com auscultadores cada som vem de onde está, também de trás. Com altifalantes: desligado"
+"Buildings and echoes": "Edifícios e ecos"
+"Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "Os edifícios tapam os sons atrás deles, os sons distantes são mais abafados, e os túneis e as ruas ecoam"

@@ -346,6 +346,7 @@ fn sound_remote(
         {
             let number = rv.vehicle().number();
             let mut ss = omsi_audio::SoundSet::new(audio, &cfg.chosen_for(&number), &dir);
+            ss.set_doors(&omsi_sim::people::cabin::door_points(rv.vehicle()));
             for (k, c, d) in &table.part_sounds {
                 ss.add_part(
                     *k,

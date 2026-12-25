@@ -432,6 +432,8 @@ struct SettingsPage: View {
             volume("Traffic", "vol_ai", 1)
             volume("Surroundings", "vol_scenery", 1)
             volume("Traction", "vol_traction", 1)
+            SettingToggle(label: "3D sound for headphones", key: "audio_headphones", help: "On headphones each sound comes from where it is, behind you too. On loudspeakers: off")
+            SettingToggle(label: "Buildings and echoes", key: "audio_acoustics", help: "Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo")
             if !phone {
                 SettingToggle(label: "5.1 sound (five speakers)", key: "audio_surround", help: "On a 5.1 system each sound comes from the speakers where it is: a door from the side it opens on, the engine from behind the cab. Two speakers only: off")
             }

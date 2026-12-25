@@ -1593,10 +1593,10 @@ impl Player {
                     let cfg = cfg.chosen_for(&number);
                     let dir = path.parent().map(|p| p.to_path_buf()).unwrap_or_default();
                     let mut ss = omsi_audio::SoundSet::new(audio, &cfg, &dir);
+                    ss.set_doors(&omsi_sim::people::cabin::door_points(&self.vehicle));
                     log::info!(
-                        "sound config {}: {} sounds ({} of {all} for fleet number '{number}')",
+                        "sound config {}: {} of {all} sounds for fleet number '{number}'",
                         path.display(),
-                        cfg.sounds.len(),
                         cfg.sounds.len()
                     );
                     // the coupled parts' own sound configurations (the engine of a pusher
