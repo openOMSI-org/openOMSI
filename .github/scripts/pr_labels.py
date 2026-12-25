@@ -33,7 +33,7 @@ KINDS = {
 }
 NEEDED = ("What changes for the player?", "How to test", "What does this change, and why?", "What could break?")
 NOTHING = re.compile(r"\W*(no|none|nothing|n/a|not applicable|not needed)\b", re.I)
-LATER = re.compile(r"\b(to follow|not (yet )?measured|not measured yet|pending|to ?do|tbd|coming soon)\b", re.I)
+LATER = re.compile(r"\b((to|they|it) follows?|yet|not (yet )?measured|not measured yet|pending|to ?do|tbd|coming soon)\b", re.I)
 PICTURE = re.compile(r"!\[[^\]]*\]\(|<(img|video)\b|github\.com/user-attachments/assets/|\.(png|jpe?g|gif|webp|mp4|mov|webm)\b", re.I)
 
 
@@ -48,6 +48,12 @@ def has_figures(text: str) -> bool:
     rows = [line.strip().strip("|").split("|") for line in text.splitlines() if line.strip().startswith("|")]
     ruler = next((i for i, cells in enumerate(rows) if all(re.fullmatch(r"\s*:?-+:?\s*", c) for c in cells)), None)
     return ruler is not None and any(re.search(r"\d", c) for cells in rows[ruler + 1:] for c in cells[1:])
+
+
+def is_reason(text: str) -> bool:
+    """Says why there is nothing to show; "No screenshots yet, they follow" does not."""
+    first = re.split(r"\.\s|\n", text, maxsplit=1)[0]
+    return bool(NOTHING.match(text)) and not LATER.search(first)
 
 
 def kind(title: str, branch: str, files: list[str], performance: str) -> str | None:
@@ -77,14 +83,14 @@ def labels_for(title: str, body: str, branch: str, files: list[str], current: se
 
     if PICTURE.search(pictures):
         out.add("screenshots: included")
-    elif not NOTHING.match(pictures):
+    elif not is_reason(pictures):
         out.add("screenshots: missing")
 
     if has_figures(performance):
         out.add("performance table: included")
     elif types & {"type: feature", "type: performance"}:
         reason = "\n".join(line for line in performance.splitlines() if not line.strip().startswith("|") and not line.startswith("Machine, map and settings:"))
-        if not reason.strip() or (LATER.search(reason) and not NOTHING.match(reason)):
+        if not reason.strip() or (LATER.search(reason) and not is_reason(reason)):
             out.add("performance table: missing")
 
     if any(not text.get(heading.lower()) for heading in NEEDED):
