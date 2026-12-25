@@ -416,6 +416,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   leave.
 - **AI buses no longer block their first stop for the whole layover**: a bus put out short of the
   stop comes a minute before its departure.
+- **No more mound of earth in a tunnel's entrance**: round a hole in the ground (tunnels,
+  junctions, sunken roads) the ground now comes down to the edge of the hole, as in OMSI 2, for
+  the wheels too. It stood at the hill's old height up to the edge, with a wall of earth
+  ([#4848](https://github.com/openOMSI-org/openOMSI/issues/4848)).
 - **AI cars do not overtake between posts on the centre line**, where the posts have a collision box.
 - **Emergency vehicles get past cars that make way**: with 15 to 40 m between those cars, they
   stood behind the first one for half a minute at a time.

@@ -2,7 +2,7 @@
 //! nearly all of it lies in a plane.
 
 use crate::MeshData;
-use glam::Vec3;
+use glam::{DVec3, Vec3};
 
 /// How far (metres) a vertex may lie off its block's plane, and its normal off the plane's.
 const OFF_PLANE: f32 = 0.002;
@@ -10,8 +10,9 @@ const OFF_NORMAL: f32 = 0.01;
 
 /// Draw the plane blocks of a ground mesh from [`crate::build_terrain_mesh`] as fans. A block's
 /// side keeps all its vertices where a block that is not plane, or the next tile, meets it: no
-/// vertex lies on a longer edge, which would let the sky through.
-pub fn merge_flat_ground(mesh: &mut MeshData) {
+/// vertex lies on a longer edge, which would let the sky through. A block the rim of a hole
+/// passes stays whole: the ground comes down to the rim within one cell.
+pub fn merge_flat_ground(mesh: &mut MeshData, rims: &[Vec<DVec3>]) {
     let samples = mesh.positions.len().isqrt();
     let cells = samples.saturating_sub(1);
     let grid = samples * samples == mesh.positions.len() && mesh.indices.len() == cells * cells * 6;
@@ -26,6 +27,19 @@ pub fn merge_flat_ground(mesh: &mut MeshData) {
     let is_flat = |bi: usize, bj: usize| {
         let (i, j) = (bi * size, bj * size);
         let origin = mesh.positions[at(i, j)];
+        let (lo, hi) = (
+            origin.truncate(),
+            mesh.positions[at(i + size, j + size)].truncate(),
+        );
+        let passed = rims.iter().any(|rim| {
+            (0..rim.len()).any(|k| {
+                let [a, b] = [k, (k + 1) % rim.len()].map(|k| rim[k].truncate().as_vec2());
+                a.min(b).cmple(hi).all() && a.max(b).cmpge(lo).all()
+            })
+        });
+        if passed {
+            return false;
+        }
         let normal = (mesh.positions[at(i + size, j)] - origin)
             .cross(mesh.positions[at(i, j + size)] - origin)
             .normalize_or(Vec3::Z);
@@ -117,7 +131,7 @@ mod tests {
         terrain.heights = (0..n * n).map(|k| height(k % n, k / n)).collect();
         let full = crate::build_terrain_mesh(&terrain);
         let mut mesh = full.clone();
-        merge_flat_ground(&mut mesh);
+        merge_flat_ground(&mut mesh, &[]);
         (full, mesh)
     }
 

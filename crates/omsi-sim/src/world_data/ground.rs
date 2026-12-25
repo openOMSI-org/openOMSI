@@ -68,10 +68,25 @@ fn local(key: (i32, i32), x: f64, y: f64) -> (f32, f32) {
     )
 }
 
+fn ground_height(surface: Option<&TileSurface>, terrain: &Terrain, x: f32, y: f32) -> f32 {
+    match surface {
+        Some(s) => s.ground_height(terrain, x, y),
+        None => omsi_geometry::terrain_height(terrain, x, y),
+    }
+}
+
 impl GroundTiles {
     /// The surface and the terrain of tile `key`.
     pub fn tile(&self, key: (i32, i32)) -> (Option<&Arc<TileSurface>>, Option<&Arc<Terrain>>) {
         (self.surfaces.get(&key), self.terrains.get(&key))
+    }
+
+    /// Height of the ground as drawn at world (x, y), without the roads.
+    pub fn terrain_height(&self, x: f64, y: f64) -> Option<f64> {
+        let key = tile_key(x, y);
+        let (lx, ly) = local(key, x, y);
+        let (surface, terrain) = self.tile(key);
+        Some(ground_height(surface.map(|s| &**s), terrain?, lx, ly) as f64)
     }
 
     /// What a wheel stands on at world (x, y): the faces of the roads, crossings and surface
@@ -146,7 +161,12 @@ impl GroundTiles {
         let terrain = terrain?;
         let sample_offset = 0.25f32;
         let sample_height = |offset_x: f32, offset_y: f32| {
-            omsi_geometry::terrain_height(terrain, local_x + offset_x, local_y + offset_y)
+            ground_height(
+                surface.map(|s| &**s),
+                terrain,
+                local_x + offset_x,
+                local_y + offset_y,
+            )
         };
         let (grade_x, grade_y) = (
             (sample_height(sample_offset, 0.0) - sample_height(-sample_offset, 0.0))
@@ -172,7 +192,7 @@ impl GroundTiles {
             best = a.into_iter().chain(b).reduce(f32::max);
         }
         if let Some(t) = terrain {
-            let h = omsi_geometry::terrain_height(t, lx, ly);
+            let h = ground_height(surface.map(|s| &**s), t, lx, ly);
             let cut = surface.is_some_and(|s| s.cut_at(lx, ly, h, surface_flush()));
             if !cut && h <= top as f32 {
                 best = Some(best.map_or(h, |b| b.max(h)));
@@ -231,7 +251,7 @@ pub fn probe_tile(
     // ground and no wall there. Taken with the road, a terrain face over the carriageway was
     // an invisible wall under bridges, and one through it a bump that threw the bus.
     let ground = terrain.map(|t| {
-        let h = omsi_geometry::terrain_height(t, lx, ly);
+        let h = ground_height(surface, t, lx, ly);
         let cut = surface
             .map(|s| s.cut_at(lx, ly, h, surface_flush()))
             .unwrap_or(false);
@@ -297,9 +317,7 @@ impl WorldData {
 
     /// Terrain height alone at world x, y (no road surfaces).
     pub fn ground_terrain(&self, x: f64, y: f64) -> Option<f64> {
-        let key = tile_key(x, y);
-        let (lx, ly) = local(key, x, y);
-        Some(self.ground.terrains.get(&key)?.sample(lx, ly) as f64)
+        self.ground.terrain_height(x, y)
     }
 
     /// Ground height (road surface where present, else terrain) at world x, y.
@@ -312,7 +330,7 @@ impl WorldData {
                 return Some(h as f64);
             }
         }
-        Some(self.ground.terrains.get(&key)?.sample(lx, ly) as f64)
+        self.ground.terrain_height(x, y)
     }
 
     /// The height a vehicle put down at (x, y) stands at: the face its wheels would stand on
@@ -400,11 +418,7 @@ impl WorldData {
             .get(&key)
             .and_then(|s| s.sample(lx, ly))
             .map(|h| h as f64);
-        let terrain = self
-            .ground
-            .terrains
-            .get(&key)
-            .map(|t| t.sample(lx, ly) as f64);
+        let terrain = self.ground.terrain_height(x, y);
         let rough = match (surface, terrain) {
             (Some(s), Some(t)) => Some(s.max(t)),
             (s, t) => s.or(t),
