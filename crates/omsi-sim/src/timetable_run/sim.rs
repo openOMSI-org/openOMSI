@@ -302,6 +302,9 @@ pub struct ScheduleSim {
     /// the tour stays the AI's.
     player_departure: Option<f64>,
     player_twins: HashSet<usize>,
+    /// The departures players drive though their tour does not run today, with no twin: they
+    /// bring people to the stops as the day's own do.
+    off_day_driven: HashSet<usize>,
     /// A player tour was just taken over: its buses already on the road go at the next tick.
     purge_player_tour: bool,
     /// LAN play (host): how far the other players' buses have got on their tours

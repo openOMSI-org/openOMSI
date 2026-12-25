@@ -449,6 +449,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   steering wheel at full strength while it was turned, and with the steering centred every bus's
   front bumps came through at 0.55. With the realistic model's developer flag, a rear wheel's
   kerb hit no longer kicks the steering wheel either.
+- **Passengers on a tour of another day**: driving a tour on a date it does not run left every stop
+  of the line empty when no tour of that day makes the same trips (Grundorf's line 76, tour 2 on a
+  weekday). People now wait for it, also when another player drives it in multiplayer.
 
 ### Fixes
 
