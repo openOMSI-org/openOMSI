@@ -144,6 +144,7 @@ struct TakenOver {
     tickets: (i32, f64),
     boarded: i32,
     served: i32,
+    tally: Tally,
 }
 
 impl Default for Career {
@@ -450,6 +451,7 @@ impl Career {
             tickets: other.tickets,
             boarded: other.boarded,
             served: other.served,
+            tally: other.tally(),
         };
     }
 
@@ -758,6 +760,7 @@ impl Career {
             })
             .unwrap_or_else(|| "Driver".into());
         let before = self.taken_over;
+        let since = self.tally().since(&before.tally);
         let trips: Vec<serde_json::Value> = self
             .trips
             .iter()
@@ -788,8 +791,8 @@ impl Career {
             "boarded": self.boarded - before.boarded,
             "served": self.served - before.served,
             "driving": self.driving_rating(),
-            "comfort": self.comfort_rating(),
-            "ticketing": self.ticket_rating(),
+            "comfort": comfort_percent(since.content, since.stepped_in),
+            "ticketing": ticket_percent(since.ticket_points, since.tickets_asked),
             "trips": trips,
         });
         let path = self.session_file.get_or_insert_with(|| {
@@ -1090,6 +1093,30 @@ mod tests {
             let keys = ["seconds", "metres", "tickets", "cash", "boarded", "served"];
             assert_eq!(keys.map(|k| v[k].as_f64().unwrap()), figures, "{driver}");
         }
+    }
+
+    #[test]
+    fn a_second_drivers_session_is_rated_from_the_change() {
+        let dir = std::env::temp_dir().join(format!("omsi_second_driver_{}", std::process::id()));
+        let mut first = Career {
+            stepped_in: 10,
+            content: 0,
+            ticket_requests: 4,
+            ticket_points: 0,
+            ..Default::default()
+        };
+        let mut second = Career::default();
+        second.go_on_from(&mut first);
+        (second.stepped_in, second.content) = (14, 3);
+        (second.ticket_requests, second.ticket_points) = (6, 2);
+        second.write_session_in(&dir, "", "", None, None).unwrap();
+        let file = std::fs::read(second.session_file.as_ref().unwrap()).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&file).unwrap();
+        assert_eq!(
+            (&v["comfort"], &v["ticketing"]),
+            (&75.0.into(), &50.0.into())
+        );
     }
 
     /// Harsh accelerations are only registered and penalised when passengers are aboard (#3898).

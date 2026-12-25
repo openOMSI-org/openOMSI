@@ -13,6 +13,7 @@ mod report;
 mod setup;
 mod stages;
 mod step;
+mod trace;
 
 pub(crate) use stages::OFFSCREEN_STEP;
 #[cfg(test)]
@@ -60,7 +61,7 @@ struct Offscreen<'a> {
     timed: Vec<(String, f32)>,
     snapshot_times: Vec<f32>,
     drive_start: DVec3,
-    drive_profile: Vec<[f32; 4]>,
+    drive_profile: Vec<[f32; 5]>,
     drive_v0: Option<f32>,
     physics_log: f32,
     last_reasons: Vec<String>,

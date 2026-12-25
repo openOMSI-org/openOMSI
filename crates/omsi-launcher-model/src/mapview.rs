@@ -74,18 +74,20 @@ struct Roads {
     tiles: Vec<(i32, i32, PathBuf)>,
     chrono: Vec<PathBuf>,
     /// The map's own layers (ground, water, paved surfaces, houses), built on demand when requested.
-    layers: std::sync::OnceLock<Option<Arc<omsi_map::layers::Layers>>>,
+    layers: std::sync::Mutex<Option<Arc<omsi_map::layers::Layers>>>,
+    /// Read on this map's grid from the first tile to the last.
+    sound: bool,
 }
 
 impl Roads {
     fn layers(&self) -> Option<Arc<omsi_map::layers::Layers>> {
-        self.layers
-            .get_or_init(|| {
-                crate::host::host()
-                    .map_layers(&self.root, &self.map_dir, &self.tiles, &self.chrono)
-                    .map(Arc::new)
-            })
-            .clone()
+        let mut layers = self.layers.lock().unwrap_or_else(|e| e.into_inner());
+        if layers.is_none() {
+            *layers = crate::host::host()
+                .map_layers(&self.root, &self.map_dir, &self.tiles, &self.chrono)
+                .map(Arc::new);
+        }
+        layers.clone()
     }
 
     /// The lanes a trip's road piece runs on: the very `[path]` the timetable names, else -
@@ -481,7 +483,14 @@ fn roads_of(look: &Look) -> Arc<Roads> {
         }
     };
     // (outside the lock: another map's reading does not wait for this one)
-    read.get_or_init(|| Arc::new(read_map(look))).clone()
+    let roads = read.get_or_init(|| Arc::new(read_map(look))).clone();
+    if !roads.sound {
+        let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+        if cache.as_ref().is_some_and(|(_, r)| Arc::ptr_eq(r, &read)) {
+            *cache = None;
+        }
+    }
+    roads
 }
 
 /// The map's own data, read the way the game reads it for its city map: every tile's paths
@@ -498,7 +507,12 @@ fn read_map(look: &Look) -> Roads {
     }
     // everything that turns a tile index and a place in the tile into world metres needs
     // this first (`[worldcoordinates]` maps use another grid)
-    omsi_map::configure_grid(&global);
+    omsi_map::configure_grid_aside(&global);
+    let grid = omsi_map::grid_changes();
+    if !omsi_map::grid_is_of(&global) {
+        log::info!("map: not read, another map is being driven");
+        return Roads::default();
+    }
     let Some(map_dir) = look.global.parent().map(Path::to_path_buf) else {
         return Roads::default();
     };
@@ -629,7 +643,8 @@ fn read_map(look: &Look) -> Roads {
         map_dir,
         tiles,
         chrono,
-        layers: std::sync::OnceLock::new(),
+        layers: Default::default(),
+        sound: omsi_map::grid_changes() == grid,
     }
 }
 
