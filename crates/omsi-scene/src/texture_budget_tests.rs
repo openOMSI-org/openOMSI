@@ -1405,3 +1405,34 @@ fn what_is_just_behind_the_camera_is_near_all_the_same() {
 
 #[path = "far_texture_tests.rs"]
 mod far_texture_tests;
+
+#[test]
+fn the_chosen_view_distance_is_there_from_the_start() {
+    let (_fixture, mut world) = Fixture::world();
+    let row = |x: i32| (-5..=5).map(move |y| (x, y));
+    for (x, y) in (-5..=5).flat_map(row) {
+        let file = format!("tile_{x}_{y}.map");
+        std::fs::write(world.map_dir.join(&file), "").unwrap();
+        world.global.tiles.push(omsi_map::MapTileRef {
+            x,
+            y,
+            file,
+            ..Default::default()
+        });
+    }
+    let world = Arc::new(world);
+    let start = |distance, least| {
+        let at = [DVec3::new(150.0, 150.0, 0.0)];
+        let s = tiles::Streamer::new(world.clone(), &at, distance, least, || ());
+        (s.neighbours(), s.initial_progress().unwrap().1)
+    };
+    assert_eq!(
+        start(1200.0, false),
+        (3, 25),
+        "the third ring comes in the drive"
+    );
+    assert_eq!(start(2500.0, false), (7, 25));
+    assert_eq!(start(600.0, false), (2, 25));
+    assert_eq!(start(300.0, false), (1, 9));
+    assert_eq!(start(1200.0, true), (1, 9));
+}

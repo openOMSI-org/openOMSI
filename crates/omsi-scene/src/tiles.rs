@@ -35,23 +35,22 @@ fn loader_pool() -> &'static rayon::ThreadPool {
 }
 
 /// The hard ceiling of the view distance (m), wherever it came from: settings file,
-/// command line or launcher. Beyond it the resident set (a circle of tiles, every
-/// texture whole) is what pushed long sessions over the card's memory for good.
-pub const MAX_VIEW_DISTANCE: f64 = 1200.0;
+/// command line or launcher.
+pub const MAX_VIEW_DISTANCE: f64 = 2500.0;
 
-/// The view distance (m) nobody has set: one neighbouring tile, nine in all, which is what
-/// OMSI 2 starts from and what its options go back to. More is the player's choice.
-pub const DEFAULT_VIEW_DISTANCE: f64 = 300.0;
+/// The view distance (m) nobody has set: 49 tiles.
+pub const DEFAULT_VIEW_DISTANCE: f64 = 1200.0;
 
 /// Neighbouring tiles kept around a centre for a view distance, OMSI 2's way: a square
-/// of `2n+1` tiles a side. 1, 2 or 3 neighbours are 9, 25 or 49 tiles of 300x300 m.
+/// of `2n+1` tiles a side. 1, 2 or 3 neighbours are 9, 25 or 49 tiles of 300x300 m; 1500,
+/// 2000 and 2500 m are 81, 169 and 225, no more than the circle of that size they were.
 pub fn neighbours_for_distance(distance: f64) -> u8 {
     if distance <= 450.0 {
         1
     } else if distance <= 900.0 {
         2
     } else {
-        3
+        ((distance.min(MAX_VIEW_DISTANCE) / 300.0).round() as u8 - 1).max(3)
     }
 }
 
@@ -60,6 +59,11 @@ pub fn neighbours_for_distance(distance: f64) -> u8 {
 /// a centre's alone, so a free camera far from the bus doubled it and a LAN host kept 49 tiles
 /// for every player. Only the nine around each centre, the ground under it, go over this.
 pub const MOST_TILES: usize = 64;
+
+/// [`MOST_TILES`], and as much room for the squares of a farther view.
+pub fn most_tiles(level: u8) -> usize {
+    MOST_TILES.max((2 * level as usize + 2).pow(2))
+}
 
 fn tile_of(c: &DVec3) -> (i32, i32) {
     let ts = tile_size();
@@ -108,7 +112,7 @@ fn square_tiles(centers: &[(i32, i32)], neighbours: &[u8]) -> usize {
 }
 
 /// The neighbours each centre gets of `level`: all for the first, the camera, as the player chose
-/// that; one for the others, then a ring more in turn while the tiles stay within [`MOST_TILES`].
+/// that; one for the others, then a ring more in turn while the tiles stay within [`most_tiles`].
 /// The bus comes second, so the rest, which only need the ground for the traffic round them,
 /// give way.
 fn shared_neighbours(centers: &[(i32, i32)], level: u8) -> Vec<u8> {
@@ -122,7 +126,7 @@ fn shared_neighbours(centers: &[(i32, i32)], level: u8) -> Vec<u8> {
             let before = square_tiles(centers, &given);
             let had = std::mem::replace(&mut given[i], n);
             let all = square_tiles(centers, &given);
-            if had + 1 < n || (all > MOST_TILES && all > before) {
+            if had + 1 < n || (all > most_tiles(level) && all > before) {
                 given[i] = had;
             }
         }
@@ -215,7 +219,7 @@ pub struct Streamer {
     tiles: Vec<(i32, i32, PathBuf)>,
     /// Indices into `tiles`, including duplicate coordinates, in map-file order.
     tile_lookup: hashbrown::HashMap<(i32, i32), Vec<usize>>,
-    /// Neighbouring tiles kept now (1..=3, see `neighbours_for_distance`), the most the
+    /// Neighbouring tiles kept now (1..=7, see `neighbours_for_distance`), the most the
     /// view distance allows, and whether the minimum (1, nine tiles) is forced.
     neighbours: u8,
     max_neighbours: u8,
@@ -373,10 +377,12 @@ impl Streamer {
             looked: None,
         };
         s.look_around(centers);
+        // (two rings at most: the loading screen is not for what lies 700 m away)
+        let near: Vec<u8> = s.around.1.iter().map(|n| (*n).min(2)).collect();
         let first: hashbrown::HashSet<(i32, i32)> = s
             .tiles
             .iter()
-            .filter(|t| in_neighbour_square(&s.around.0, t.0, t.1, &s.around.1))
+            .filter(|t| in_neighbour_square(&s.around.0, t.0, t.1, &near))
             .map(|t| (t.0, t.1))
             .collect();
         log::info!(
@@ -486,7 +492,7 @@ impl Streamer {
         self.neighbours.max(2) as f64 * tile_size()
     }
 
-    /// Neighbouring tiles kept now (1..=3); nine, 25 or 49 tiles a centre.
+    /// Neighbouring tiles kept now (1..=7), see `neighbours_for_distance`.
     pub fn neighbours(&self) -> u8 {
         self.neighbours
     }
@@ -1002,11 +1008,23 @@ impl Streamer {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn neighbouring_tiles_are_a_square_of_nine_to_forty_nine() {
+    fn a_view_distance_is_a_square_of_tiles_no_bigger_than_its_circle() {
         assert_eq!(neighbours_for_distance(300.0), 1);
-        assert_eq!(neighbours_for_distance(DEFAULT_VIEW_DISTANCE), 1);
+        assert_eq!(neighbours_for_distance(DEFAULT_VIEW_DISTANCE), 3);
         assert_eq!(neighbours_for_distance(600.0), 2);
         assert_eq!(neighbours_for_distance(1200.0), 3);
+        for (distance, n, circle) in [(1500.0, 4, 101), (2000.0, 6, 169), (2500.0, 7, 249)] {
+            assert_eq!(neighbours_for_distance(distance), n);
+            let at = DVec3::new(150.0, 150.0, 0.0);
+            let in_circle = (-10..=10)
+                .flat_map(|x| (-10..=10).map(move |y| (x, y)))
+                .filter(|(x, y)| Streamer::distance(at, *x, *y) <= distance)
+                .count();
+            assert_eq!(in_circle, circle);
+            assert!((2 * n as usize + 1).pow(2) <= circle, "{distance} m");
+            assert!(most_tiles(n) >= (2 * n as usize + 2).pow(2));
+        }
+        assert_eq!(neighbours_for_distance(1e9), 7);
         let c = [tile_of(&DVec3::new(150.0, 150.0, 0.0))];
         for (n, want) in [(1u8, 9usize), (2, 25), (3, 49)] {
             let got = (-4..=4)
@@ -1035,6 +1053,10 @@ mod tests {
         // the ground under each is never given up
         let many: Vec<_> = (0..9).map(|i| (i * 10, 0)).collect();
         assert_eq!(tiles(&many, 1), (81, vec![1; 9]));
+        // 2500 m: the bus beside the camera, one far from it, and the LAN host's players
+        assert_eq!(tiles(&[(0, 0), (1, 1)], 7), (254, vec![7, 7]));
+        assert_eq!(tiles(&[(0, 0), (50, 0)], 7), (250, vec![7, 2]));
+        assert_eq!(tiles(&lan, 7), (252, vec![7, 7, 1, 1, 1]));
     }
 
     #[test]
@@ -1087,7 +1109,7 @@ mod tests {
         let way: Vec<_> = (0..40)
             .map(|i| DVec3::new(if i % 2 == 0 { 240.0 } else { 390.0 }, 150.0, 0.0))
             .collect();
-        for n in 1..=3u8 {
+        for n in 1..=7u8 {
             let row = 2 * n as usize + 1;
             for forced in [false, true] {
                 assert_eq!(drive(&way, n, margin(forced)).0, row, "{n} neighbours");

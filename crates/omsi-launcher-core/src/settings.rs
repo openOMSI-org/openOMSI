@@ -135,7 +135,7 @@ pub fn graphics_presets() -> [(&'static str, Value); 6] {
     let shadow = [512, 2048, 2048, 2048, 4096, 4096];
     let mirror = [128, 256, 256, 512, 512, 512];
     let refresh = ["eco", "full", "full", "full", "full", "full"];
-    let view = ["300", "auto", "auto", "auto", "1200", "1200"];
+    let view = ["300", "auto", "auto", "auto", "2000", "2000"];
     let obj_size = [0.03, 0.013, 0.013, 0.01, 0.005, 0.005];
     let obj_dist = ["300", "auto", "auto", "auto", "1500", "1500"];
     let rain = ["low", "high", "high", "high", "high", "high"];

@@ -767,7 +767,7 @@ impl App {
                         .view_distance
                         .or_else(settings::view_distance)
                         .unwrap_or(tiles::DEFAULT_VIEW_DISTANCE)
-                        .clamp(omsi_map::tile_size(), 1200.0);
+                        .clamp(omsi_map::tile_size(), tiles::MAX_VIEW_DISTANCE);
                     w.set_fast_texture_loads(true);
                     let video = video_memory_limit(&self.settings);
                     let textures = texture_budget(video);

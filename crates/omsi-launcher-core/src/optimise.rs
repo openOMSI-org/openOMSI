@@ -274,7 +274,7 @@ pub fn lighter_steps(s: &Value, limit: Limit, m: &Machine) -> Vec<Step> {
                 step("min_obj_size", json!(0.02), Apply::Now),
             );
             add(
-                distance(s, "view_distance", 300.0) > 900.0,
+                distance(s, "view_distance", 1200.0) > 900.0,
                 step("view_distance", json!("900"), Apply::NextStart),
             );
             add(

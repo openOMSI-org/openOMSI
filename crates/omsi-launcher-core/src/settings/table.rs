@@ -58,12 +58,12 @@ pub(super) static SETTINGS: &[Setting] = &[
             _ => "auto".to_string(),
         },
     ),
-    // metres, or "auto" (the game's 300 m); 1200 at most, whole ones, as the page's select has them
+    // metres, or "auto" (the game's 1200 m); 2500 at most, whole ones, as the page's select has them
     own(
         "view_distance",
         || json!("auto"),
         |x| match x.parse::<f64>() {
-            Ok(m) if m > 0.0 => json!((m.min(1200.0).round() as i64).to_string()),
+            Ok(m) if m > 0.0 => json!((m.min(2500.0).round() as i64).to_string()),
             _ => json!("auto"),
         },
         |page| page_metres(page, "view_distance", |m| m > 0.0),

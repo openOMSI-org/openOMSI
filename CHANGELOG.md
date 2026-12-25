@@ -131,19 +131,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **A dedicated server can use openOMSI's relay**: `relay = 1` in `server.cfg` (or the
   `host:port` of one's own) puts its public address there instead of on a quick tunnel, which it
   falls back to. Off unless asked for, and games hosted by a player are as before.
-- **Nine tiles by default, like OMSI 2**: with *View distance* on *Default*, only your tile and
-  its eight neighbours are loaded, for less video memory and lighter loading. It was 1200 m;
-  choose 600, 900 or 1200 m to see farther. A distance you had chosen yourself is kept.
-- **Neighbouring tiles, like OMSI 2**: the map now loads as a square of 1 to 3 neighbouring
-  tiles in each direction (9 to 49 tiles), adapting down under 20 fps or with a nearly full
-  card and back up when there is room, instead of a circle that could hold far more.
-  The view distance is capped at 1200 m wherever it comes from (an old larger value is read
-  as 1200 m). New *Force minimum loading (9 tiles)* setting keeps only your tile and its
-  eight neighbours, whatever the view distance says. At most 64 tiles are kept however many
-  places they are needed in: a free camera far from the bus no longer doubles them, nor does a
-  LAN host keep 49 for every player (each still gets the nine around it). A row of tiles left
-  behind stays until it is a tile and a half away, so a stop or a loop along a border does not
-  load it again and again.
+- **Neighbouring tiles, like OMSI 2**: the map now loads as a square of neighbouring tiles in
+  each direction instead of a circle: nine tiles at 300 m, 49 at the default 1200 m and 225 at
+  2500 m. It adapts down under 20 fps or with a nearly full card and back up when there is room.
+  New *Force minimum loading (9 tiles)* setting keeps only your tile and its eight neighbours,
+  whatever the view distance says. A free camera far from the bus no longer doubles the tiles, nor
+  does a LAN host load the whole square for every player (each still gets the nine around it). A
+  row of tiles left behind stays until it is a tile and a half away, so a stop or a loop along a
+  border does not load it again and again.
 - **Far scenery takes less video memory, like OMSI 2's low-res textures**: a compressed texture
   that only tiles 400 m away or more use goes on the card without the finest one or two levels
   nobody can see from there, and comes back whole as the bus nears. Only a full card
