@@ -334,7 +334,14 @@ pub fn assign_in(inputs: &Path, bus: &str, name: Option<&str>) -> Result<()> {
 }
 
 pub fn for_bus_in(inputs: &Path, rival: Option<&Path>, bus: &str) -> Result<Option<String>> {
-    let ix = read(inputs)?;
+    let ix = match read(inputs) {
+        Ok(ix) => ix,
+        // (no reason not to drive: the keys stay as they are)
+        Err(e) => {
+            crate::log_to_file(&format!("controls profile for {bus}: {e:#}"));
+            return Ok(None);
+        }
+    };
     let Some(want) = ix.buses.get(&bus_key(bus)).or(ix.default.as_ref()).cloned() else {
         return Ok(None);
     };

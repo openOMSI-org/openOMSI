@@ -276,8 +276,12 @@ pub fn check_target(out: &Path) -> Result<()> {
         return Ok(());
     }
     match std::fs::read_dir(out) {
-        Ok(mut files) => {
-            if files.next().is_some() {
+        Ok(files) => {
+            // (Finder and Explorer leave files of their own in an empty folder)
+            let own = |n: &std::ffi::OsStr| {
+                n.to_string_lossy().starts_with('.') || n.eq_ignore_ascii_case("desktop.ini")
+            };
+            if files.flatten().any(|f| !own(&f.file_name())) {
                 bail!(
                     "{} has files in it already: choose an empty folder for the download",
                     out.display()
@@ -440,6 +444,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         assert!(check_target(&d).is_ok(), "not there yet");
         std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join(".DS_Store"), "").unwrap();
         assert!(check_target(&d).is_ok(), "empty");
         std::fs::write(d.join("Omsi.exe"), "mine").unwrap();
         assert!(check_target(&d).is_err());
