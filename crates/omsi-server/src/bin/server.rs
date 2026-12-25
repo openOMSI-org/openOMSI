@@ -20,7 +20,8 @@ impl log::Log for ConsoleLogger {
             omsi_lan::logmask::with_record(record, |r| {
                 // (a launcher that is gone reads no more: `eprintln` would end the server here,
                 // before it said goodbye to the players)
-                let _ = writeln!(std::io::stderr(), "[{}] {}", r.level(), r.args());
+                let line = omsi_server::log_line(r.level(), r.args());
+                let _ = writeln!(std::io::stderr(), "{line}");
             });
         }
     }

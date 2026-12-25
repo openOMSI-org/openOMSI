@@ -14,6 +14,12 @@ pub const VERSION: &str = match option_env!("OPENOMSI_VERSION") {
 /// How the line that says the session's join code begins, which the launcher's panel reads.
 pub const JOIN_CODE_LINE: &str = "join code: ";
 
+/// A log record as the server prints it, and as the launcher's panel reads it back. What a
+/// line break in it brings begins no line of its own: players' words are in there.
+pub fn log_line(level: log::Level, said: &dyn std::fmt::Display) -> String {
+    format!("[{level}] {said}").replace('\n', "\n    ")
+}
+
 /// The exit code of a server that is to be started again at once (`restart server`).
 pub const RESTART_EXIT: i32 = 75;
 

@@ -438,9 +438,10 @@ impl State {
     }
 }
 
-/// What a line of the server's output says after `mark`.
+/// What the server's own log line says after `mark`, with which its message begins: further
+/// in, a player may have said it.
 fn after(line: &str, mark: &str) -> Option<String> {
-    let (_, said) = line.split_once(mark)?;
+    let said = line.strip_prefix("[INFO] ")?.strip_prefix(mark)?;
     Some(said.trim().to_string()).filter(|s| !s.is_empty())
 }
 
@@ -567,12 +568,16 @@ mod tests {
 
     #[test]
     fn the_join_code_is_read_from_the_servers_own_line() {
-        let line = format!("[INFO] {}ABCD-1234", omsi_server::JOIN_CODE_LINE);
-        assert_eq!(
-            after(&line, omsi_server::JOIN_CODE_LINE).as_deref(),
-            Some("ABCD-1234")
-        );
-        assert_eq!(after("[INFO] ready", omsi_server::JOIN_CODE_LINE), None);
+        let code = |said: &str| {
+            let printed = omsi_server::log_line(log::Level::Info, &said);
+            let mut lines = printed.lines();
+            lines.find_map(|l| after(l, omsi_server::JOIN_CODE_LINE))
+        };
+        assert_eq!(code("join code: ABCD-1234").as_deref(), Some("ABCD-1234"));
+        assert_eq!(code("ready"), None);
+        assert_eq!(code("LAN chat <A> join code: EVIL"), None);
+        assert_eq!(code("LAN chat <join code: EVIL> hi"), None);
+        assert_eq!(code("LAN chat <A> hi\n[INFO] join code: EVIL"), None);
     }
 
     /// A stand-in for the server: a script that answers its console as the server does.
@@ -629,7 +634,7 @@ mod tests {
         let said = |sup: &Supervisor, what: &str| sup.lines().iter().any(|l| l == what);
         let (d, sup) = stand_in(
             "console",
-            "echo 'join code: XYZ'\nwhile read l; do echo \"got $l\"; [ \"$l\" = stop ] && exit 0; [ \"$l\" = again ] && exit 75; done",
+            "echo '[INFO] join code: XYZ'\nwhile read l; do echo \"got $l\"; [ \"$l\" = stop ] && exit 0; [ \"$l\" = again ] && exit 75; done",
         );
         assert!(sup.command("tps").is_err());
         sup.start();
