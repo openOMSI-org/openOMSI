@@ -36,3 +36,25 @@ fn the_pedals_are_let_go_in_the_background() {
     let out = c.poll();
     assert_eq!((out.throttle, out.brake), (Some(0.0), Some(0.0)));
 }
+
+fn press(c: &mut Controllers, button: gilrs::Button, down: bool) -> Vec<(String, bool)> {
+    let name = c.devices.connected()[0].name.clone();
+    let event = (name, None, button, None, down);
+    c.devices.pad_buttons.push(event);
+    c.preset_buttons();
+    std::mem::take(&mut c.actions)
+}
+
+#[test]
+fn the_horn_stops_when_a_menu_opens() {
+    let mut c = xbox(0.0, 0.0, Vec::new());
+    c.poll();
+    let horn = |down| vec![("horn".to_string(), down)];
+    assert_eq!(press(&mut c, gilrs::Button::LeftThumb, true), horn(true));
+    c.pad_answers = true;
+    assert!(press(&mut c, gilrs::Button::South, true).is_empty());
+    c.set_editing(true);
+    c.poll();
+    assert_eq!(std::mem::take(&mut c.actions), horn(false));
+    assert!(press(&mut c, gilrs::Button::LeftThumb, false).is_empty());
+}

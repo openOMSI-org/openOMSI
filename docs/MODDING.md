@@ -278,7 +278,7 @@ Both keywords are described in full in [File formats](FORMATS.md).
 
 ## Road dirt
 
-With **Road dirt on the vehicles** on (the default, Enhanced and Enhanced+), every vehicle
+With **Road dirt on the vehicles** on (the default, in Enhanced), every vehicle
 gathers road dirt where it lands, laid out by its `.bus` file's `[boundingbox]` and axles (see
 [Graphics](GRAPHICS.md#road-dirt)). It takes the place of the vehicle's own dirt overlay: a
 material with `[alphascale] Dirt_Norm` is hidden while the road dirt is drawn, so the two

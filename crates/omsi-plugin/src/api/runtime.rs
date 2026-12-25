@@ -312,7 +312,9 @@ impl PluginState {
     pub fn allows(&self, p: Perm) -> bool {
         (p != Perm::Process || self.process_allowed)
             && (p != Perm::Native || self.native)
-            && self.perms.as_ref().is_none_or(|s| s.contains(&p))
+            && self.perms.as_ref().is_none_or(|s| {
+                s.contains(&p) || (p == Perm::Duty && s.contains(&Perm::WorldWrite))
+            })
     }
 
     pub fn ui(&self) -> std::cell::RefMut<'_, crate::ui::UiState> {

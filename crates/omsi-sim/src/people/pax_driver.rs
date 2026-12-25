@@ -19,6 +19,7 @@ impl PeopleSim {
     ) {
         // (and what they make of the doors kept shut, #3462)
         self.door_complaints(dt, buses, bus_ix);
+        self.knock_on_doors(buses, bus_ix);
         let Some(v) = bus else { return };
         if dt <= 0.0 || self.avatar_only {
             return;
@@ -273,7 +274,10 @@ impl PeopleSim {
             }
             let k = 1 + self.rand() % 2;
             self.say_ticket(i, id, k, p.plugin().voice.as_deref());
-            self.ticket_requests += 1;
+            // the ticket mark is the driver's: nothing to rate where the game sells
+            if !auto {
+                self.ticket_requests += 1;
+            }
             self.request = Some((name, value));
             self.desk_busy = Some(self.people[i].id);
             self.pardons = 0;
@@ -387,6 +391,9 @@ impl PeopleSim {
             } else {
                 pp.sub = 8;
                 self.change_due = Some(0.0);
+                if !auto {
+                    self.ticket_points += 2;
+                }
             }
             let pp = self.pax_mut(i).unwrap();
             pp.talking = false;

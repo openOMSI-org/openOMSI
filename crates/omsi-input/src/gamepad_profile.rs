@@ -164,7 +164,7 @@ impl PadKind {
 }
 
 /// The buttons that have a default action, in the order the settings list them.
-pub const PRESET_BUTTONS: [Button; 13] = [
+pub const PRESET_BUTTONS: [Button; 14] = [
     Button::South,
     Button::East,
     Button::West,
@@ -177,6 +177,7 @@ pub const PRESET_BUTTONS: [Button; 13] = [
     Button::DPadDown,
     Button::Start,
     Button::Select,
+    Button::LeftThumb,
     Button::RightThumb,
 ];
 
@@ -197,7 +198,17 @@ pub fn default_action(b: Button) -> Option<&'static str> {
         // (the menu button opens the main menu, as Esc does: a pad has no Esc)
         Button::Start => "open_menu",
         Button::Select => "sim_pause",
+        Button::LeftThumb => "horn",
         Button::RightThumb => "view_reset_all_directions",
+        _ => return None,
+    })
+}
+
+/// The action of a button held down, on top of its own at the press.
+pub fn held_action(b: Button) -> Option<&'static str> {
+    Some(match b {
+        Button::North => "parking_brake_toggle",
+        Button::RightThumb => "kw_scheinwerfer_toggle",
         _ => return None,
     })
 }
@@ -217,6 +228,9 @@ pub fn action_text(action: &str) -> &'static str {
         "view_interiorcam_minus" => "Previous interior camera",
         "open_menu" => "Open / close the main menu",
         "sim_pause" => "Pause",
+        "horn" => "Horn",
+        "parking_brake_toggle" => "Parking brake",
+        "kw_scheinwerfer_toggle" => "Headlights",
         "view_reset_all_directions" => "Reset all view directions",
         _ => "",
     }
@@ -342,12 +356,18 @@ mod tests {
     #[test]
     fn the_menu_button_opens_the_menu_and_every_default_is_handled() {
         assert_eq!(default_action(Button::Start), Some("open_menu"));
-        for b in PRESET_BUTTONS {
-            let a = default_action(b).unwrap();
+        let bus_key = |a: &str| crate::stock_keys::STOCK_KEYS.iter().any(|k| k.0 == a);
+        for a in PRESET_BUTTONS
+            .into_iter()
+            .flat_map(|b| [default_action(b), held_action(b)])
+            .flatten()
+        {
+            assert!(!action_text(a).is_empty(), "{a}");
             let handled = crate::actions::is_game_action(a)
                 || a.starts_with("gear_")
                 || a.starts_with("blinker_")
-                || crate::actions::door_action(a).is_some();
+                || crate::actions::door_action(a).is_some()
+                || bus_key(a);
             assert!(handled, "{a}");
         }
     }

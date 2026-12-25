@@ -442,6 +442,7 @@ impl Shell {
             Ok(a) => a,
             Err(e) => {
                 log::error!("the launcher's command line: {e}");
+                crate::android_launcher::session_ended();
                 return;
             }
         };
@@ -458,6 +459,7 @@ impl Shell {
                     log::error!("the game could not start: {e:#}");
                 }
                 crate::android_launcher::preview_rests(false);
+                crate::android_launcher::session_ended();
                 return;
             }
         };
@@ -481,8 +483,9 @@ impl ApplicationHandler for Shell {
 
     fn suspended(&mut self, event_loop: &ActiveEventLoop) {
         // (the system may end an app in the background without a word: see
-        // `previous_run_crash`)
+        // `previous_run_crash`, and the bus whose preview is being read)
         log::info!("app in the background");
+        crate::launcher::showroom::clear_placing_mark();
         if let Some(g) = self.game.as_mut() {
             g.suspended(event_loop);
         }

@@ -38,7 +38,15 @@ pub fn parse_glb_or_gltf(bytes: &[u8], path: &Path) -> Result<Mesh, O3dError> {
     }
     // the pictures as texture names
     let mut images: Vec<String> = Vec::new();
-    for img in gltf.images() {
+    for (img, json) in gltf.images().zip(&gltf.as_json().images) {
+        // (the library panics on a picture that names neither, or a view without its type)
+        if match json.buffer_view {
+            Some(_) => json.mime_type.is_none(),
+            None => json.uri.is_none(),
+        } {
+            images.push(String::new());
+            continue;
+        }
         let name = match img.source() {
             ::gltf::image::Source::View { view, .. } => {
                 let buf = &buffers[view.buffer().index()];
@@ -397,6 +405,17 @@ mod tests {
         let json = br#"{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"children":[0,1,1]},{"children":[0,1]}]}"#;
         let e = parse_glb_or_gltf(json, Path::new("loop.gltf")).unwrap_err();
         assert!(e.to_string().contains("no triangles"), "{e}");
+    }
+
+    #[test]
+    fn a_picture_without_a_source_is_no_texture() {
+        for image in ["{}", r#"{"mimeType":"image/png"}"#] {
+            let json = format!(
+                r#"{{"asset":{{"version":"2.0"}},"scene":0,"scenes":[{{"nodes":[0]}}],"nodes":[{{}}],"images":[{image}]}}"#
+            );
+            let e = parse_glb_or_gltf(json.as_bytes(), Path::new("bare.gltf")).unwrap_err();
+            assert!(e.to_string().contains("no triangles"), "{e}");
+        }
     }
 
     #[test]

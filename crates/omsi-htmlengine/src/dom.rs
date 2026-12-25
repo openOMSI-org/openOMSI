@@ -213,8 +213,16 @@ impl Dom {
             parent: Some(idx),
             ..Node::default()
         });
+        self.drop_kids(idx);
         self.nodes[idx].kids = vec![t];
         self.generation += 1;
+    }
+
+    /// The node's children leave the page (a script may still hold them).
+    fn drop_kids(&mut self, idx: usize) {
+        for k in std::mem::take(&mut self.nodes[idx].kids) {
+            self.nodes[k].parent = None;
+        }
     }
 
     /// A new element that hangs nowhere yet (`document.createElement`).
@@ -272,7 +280,7 @@ impl Dom {
     /// (`<style>` and `<script>` in it are not run.)
     pub(crate) fn graft(&mut self, parent: usize, html: &str) {
         let frag = Dom::parse(&format!("<body>{html}</body>"));
-        self.nodes[parent].kids.clear();
+        self.drop_kids(parent);
         for &k in &frag.nodes[frag.body].kids {
             self.copy_from(&frag, k, parent);
         }
@@ -280,9 +288,10 @@ impl Dom {
     }
 
     pub(crate) fn by_id(&self, id: &str) -> Option<usize> {
-        self.nodes
-            .iter()
-            .position(|n| n.text.is_none() && !n.id.is_empty() && n.id == id)
+        (0..self.nodes.len()).find(|&i| {
+            let n = &self.nodes[i];
+            n.text.is_none() && !n.id.is_empty() && n.id == id && self.is_inside(i, 0)
+        })
     }
 
     pub(crate) fn matches(&self, idx: usize, chain: &Chain) -> bool {
@@ -321,7 +330,8 @@ impl Dom {
 
     pub(crate) fn query(&self, sel: &str) -> Option<usize> {
         let chains: Vec<Chain> = sel.split(',').map(parse_chain).collect();
-        (0..self.nodes.len()).find(|&i| chains.iter().any(|c| self.matches(i, c)))
+        (0..self.nodes.len())
+            .find(|&i| chains.iter().any(|c| self.matches(i, c)) && self.is_inside(i, 0))
     }
 }
 
