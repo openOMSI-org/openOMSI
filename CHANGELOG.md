@@ -55,7 +55,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   more than 500 m before their stop. Off, as before (#5120).
 - **Dedicated servers: a dispatcher's desk**: the web panel gives a player a duty, takes it back and
   shows who drives which one. The new `dispatcher_password` of `server.cfg` opens the panel for
-  somebody who may only do that and write to the players.
+  somebody who may only do that and write to the players. When the player's game cannot take the duty,
+  the panel says why.
 - **LAN games: the host may let others move their own bus**, with the map or a start point, as
   dedicated servers can. Off unless the host turns it on (#3412).
 - **Character models: Mixed**: half of the people drawn with the high quality avatars, half as
