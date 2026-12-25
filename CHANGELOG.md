@@ -347,6 +347,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   they crept up a slope, took far too long to reach their speed and to stop, and their wheels turned
   too fast on some models. The force their scripts ask for now moves the whole train, as OMSI 2 does,
   and each car's own wheel brakes count. As there, such a train feels no slope and no bend.
+- **Gamepads work on phones and tablets**: on Android, iPhone and iPad the game never saw a
+  connected gamepad. It now steers, drives and has the same buttons as on a computer, also when it
+  is connected during a drive. On a Mac an Xbox controller gets the default buttons too.
+- **Mac: the right trigger of an Xbox controller is the throttle** and the left one the brake, as on
+  every other system; they were the other way round. Triggers you set up yourself stay as they are.
 - **Two devices under one entry of `gamectrler.cfg` no longer hold a pedal down** (#4876): a wheel that
   Windows lists twice gave full throttle or brake as soon as a map was loaded. The second one now
   counts once its axis has moved.

@@ -2868,6 +2868,7 @@
 "Shows the map's own water, green land, rivers and rail under the roads of the Minimap and the city map, when the map has a package": "Mostra a água, as zonas verdes, os rios e a ferrovia do próprio mapa sob as estradas do Minimapa e do mapa da cidade, quando o mapa tem um pacote"
 "The Minimap and the city map in a light look": "O Minimapa e o mapa da cidade com um aspeto claro"
 " is not set up: it steers; set up its pedals and buttons in the launcher (Controls → Game controllers)": " não está configurado: já controla a direção; configure os seus pedais e botões no launcher (Controlos → Controladores de jogo)"
+" is not set up: set up its wheel, pedals and buttons in the launcher (Controls → Game controllers)": " não está configurado: configure o volante, os pedais e os botões no launcher (Controlos → Controladores de jogo)"
 "{device} was set up by itself ({axes}); change it in the launcher (Controls → Game controllers)": "{device} foi configurado automaticamente ({axes}); altere-o no launcher (Controlos → Controladores de jogo)"
 "steering": "direção"
 "throttle": "acelerador"
