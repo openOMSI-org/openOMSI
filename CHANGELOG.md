@@ -292,7 +292,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the driver's kilometres, stops, tickets and hours are saved each time you leave the app. Coming
   back goes on with the same drive, which still counts once.
 - **Phones and tablets: tutorials can be read by touch**: a tap on the right half of a page turns to
-  the next one, a tap on the left half goes back.
+  the next one, a tap on the left half goes back, and a tap on the page number folds it away. The
+  page stands in the middle, clear of the driving controls, with its whole text on most pages.
 - **Phones and tablets: the first start says how much space OMSI 2 takes**, and warns before you copy
   it when the device has too little left.
 - **Launcher on a hard disk**: looking for the buses skips the picture and sound folders, and a

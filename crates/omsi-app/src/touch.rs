@@ -12,6 +12,7 @@
 //! or mod - is driven by them as it is by the keyboard.
 
 use super::*;
+use crate::ui::LessonTap;
 use omsi_ui::paint::Align;
 use omsi_ui::{Atlas, Color, Draw, Fonts, Gpu, Layer, Painter, Rect, Weight};
 use winit::event::{Touch as Finger, TouchPhase};
@@ -515,6 +516,8 @@ impl App {
             turn
         } else if self.game_panel_touch(p.x, p.y) {
             Role::Panel
+        } else if self.tutorial_tap(p).is_some() {
+            Role::Tutorial
         } else if self
             .menus
             .navigator
@@ -522,8 +525,6 @@ impl App {
             .is_some_and(|n| n.over_panel(p.x, p.y))
         {
             Role::Navigator
-        } else if self.tutorial_tap(p).is_some() {
-            Role::Tutorial
         } else if near {
             turn
         } else {
@@ -782,7 +783,7 @@ impl App {
         }
     }
 
-    fn tutorial_tap(&self, p: Vec2) -> Option<bool> {
+    fn tutorial_tap(&self, p: Vec2) -> Option<LessonTap> {
         self.ui.as_ref()?.tutorial_tap(p.x, p.y)
     }
 
@@ -886,9 +887,14 @@ impl App {
                 self.game_panel_click(false);
             }
             Role::Tutorial => {
-                let on = self.tutorial_tap(p).filter(|_| !f.moved && !cancelled);
-                if let (Some(on), Some(t)) = (on, self.menus.tutorial.as_mut()) {
-                    if on { t.next() } else { t.back() }
+                let tap = self.tutorial_tap(p).filter(|_| !f.moved && !cancelled);
+                if let (Some(tap), Some(t)) = (tap, self.menus.tutorial.as_mut()) {
+                    match tap {
+                        LessonTap::Next => t.next(),
+                        LessonTap::Back => t.back(),
+                        LessonTap::Fold => {}
+                    }
+                    t.hidden = tap == LessonTap::Fold && !t.hidden;
                 }
             }
             Role::Navigator => {

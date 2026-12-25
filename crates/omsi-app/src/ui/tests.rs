@@ -412,16 +412,22 @@ fn the_milezero_slider_moves_with_the_card() {
 }
 
 #[test]
-fn a_tap_on_the_lessons_right_half_goes_on_and_on_its_left_half_back() {
+fn a_tap_on_the_lesson_turns_or_folds_it() {
+    use super::LessonTap::*;
     let mut ui = super::Ui::new().unwrap();
     assert_eq!(ui.tutorial_tap(150.0, 60.0), None, "no lesson shown");
-    ui.tutorial_rect = Some([100.0, 50.0, 300.0, 250.0]);
-    assert_eq!(ui.tutorial_tap(110.0, 240.0), Some(false));
-    assert_eq!(ui.tutorial_tap(290.0, 60.0), Some(true));
-    assert_eq!(ui.tutorial_tap(290.0, 260.0), None, "under the card");
+    ui.tutorial_rects = [
+        Some([100.0, 50.0, 400.0, 250.0]),
+        Some([200.0, 50.0, 300.0, 90.0]),
+    ];
+    assert_eq!(ui.tutorial_tap(110.0, 60.0), Some(Back));
+    assert_eq!(ui.tutorial_tap(240.0, 200.0), Some(Back));
+    assert_eq!(ui.tutorial_tap(390.0, 60.0), Some(Next));
+    assert_eq!(ui.tutorial_tap(250.0, 60.0), Some(Fold));
+    assert_eq!(ui.tutorial_tap(390.0, 260.0), None, "under the card");
     ui.shift_hitboxes(1000.0);
-    assert_eq!(ui.tutorial_tap(290.0, 60.0), None);
-    assert_eq!(ui.tutorial_tap(1290.0, 60.0), Some(true));
+    assert_eq!(ui.tutorial_tap(250.0, 60.0), None);
+    assert_eq!(ui.tutorial_tap(1250.0, 60.0), Some(Fold));
 }
 
 /// A kept width is the one measured, and each size and weight has its own.

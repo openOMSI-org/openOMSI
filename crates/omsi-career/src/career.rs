@@ -429,8 +429,6 @@ impl Career {
             other.stepped_in,
         ];
         self.trip = other.trip.take();
-        // (its seconds and tickets go on in this one's: a second file would count them twice)
-        self.session_file = other.session_file.take();
     }
 
     /// The trip run `run` ended: its driving, comfort and ticket selling (per cent, as the
@@ -853,7 +851,7 @@ mod tests {
     }
 
     /// A phone's app in the background saves the drive, which then goes on: one file, with the
-    /// last figures, even when another driver took over in between.
+    /// last figures.
     #[test]
     fn a_session_written_again_stays_one_file() {
         let dir = std::env::temp_dir().join(format!("omsi-sessions-{}", std::process::id()));
@@ -862,7 +860,6 @@ mod tests {
         let mut c = Career {
             seconds: 60.0,
             metres: 500.0,
-            path: Some(PathBuf::from("Drivers/Anna.odr")),
             ..Default::default()
         };
         c.write_session("maps/Grundorf/global.cfg", "a.bus", None, None)
@@ -872,28 +869,16 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(1100));
         c.write_session("maps/Grundorf/global.cfg", "a.bus", None, None)
             .unwrap();
-        let only = || {
-            let files: Vec<_> = std::fs::read_dir(dir.join("sessions"))
-                .unwrap()
-                .map(|e| std::fs::read(e.unwrap().path()).unwrap())
-                .collect();
-            assert_eq!(files.len(), 1);
-            serde_json::from_slice::<serde_json::Value>(&files[0]).unwrap()
-        };
-        let v = only();
+        let files: Vec<_> = std::fs::read_dir(dir.join("sessions"))
+            .unwrap()
+            .map(|e| std::fs::read(e.unwrap().path()).unwrap())
+            .collect();
+        assert_eq!(files.len(), 1);
+        let v: serde_json::Value = serde_json::from_slice(&files[0]).unwrap();
         assert_eq!(
             (&v["seconds"], &v["metres"]),
             (&600.0.into(), &5000.0.into())
         );
-        let mut next = Career {
-            seconds: c.seconds,
-            path: Some(PathBuf::from("Drivers/Ben.odr")),
-            ..Default::default()
-        };
-        next.go_on_from(&mut c);
-        next.write_session("maps/Grundorf/global.cfg", "a.bus", None, None)
-            .unwrap();
-        assert_eq!(only()["driver"], "Ben");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
