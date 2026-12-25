@@ -79,8 +79,14 @@ pub(crate) fn unbatch(data: &[u8]) -> Option<Vec<&[u8]>> {
     rest.is_empty().then_some(states)
 }
 
+/// Where the player is: on foot, or in the bus. (A state with neither says nothing of it.)
 fn place(peer: &Peer) -> Option<(f64, f64)> {
-    peer.has_pose.then_some((peer.pose.x, peer.pose.y))
+    let p = &peer.pose;
+    let at = match &p.walker {
+        Some(w) => Some((w.x, w.y)),
+        None => p.has_vehicle().then_some((p.x, p.y)),
+    };
+    at.filter(|_| peer.has_pose)
 }
 
 impl LanSession {
@@ -191,6 +197,27 @@ mod tests {
         assert!(!near(Some((0.0, 0.0)), Some((1_500.0, 1_500.0))));
         assert!(near(None, Some((9_000.0, 0.0))));
         assert!(near(Some((0.0, 0.0)), None));
+    }
+
+    #[test]
+    fn a_player_on_foot_is_where_they_walk_not_where_their_bus_is() {
+        let mut peer = Peer::new(None, Pose::default());
+        assert_eq!(place(&peer), None);
+        peer.has_pose = true;
+        assert_eq!(place(&peer), None, "neither a bus nor on foot");
+        let walker = Walker {
+            x: 40_000.0,
+            y: 9_000.0,
+            ..Default::default()
+        };
+        peer.pose.walker = Some(walker);
+        assert_eq!(place(&peer), Some((40_000.0, 9_000.0)), "no bus at all");
+        peer.pose.flags = FLAG_VEHICLE;
+        peer.pose.bus = "Vehicles/A/a.bus".into();
+        (peer.pose.x, peer.pose.y) = (30_000.0, 9_000.0);
+        assert_eq!(place(&peer), Some((40_000.0, 9_000.0)), "far from the bus");
+        peer.pose.walker = None;
+        assert_eq!(place(&peer), Some((30_000.0, 9_000.0)));
     }
 
     #[test]
