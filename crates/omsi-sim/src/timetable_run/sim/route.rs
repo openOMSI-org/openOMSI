@@ -219,6 +219,38 @@ impl ScheduleSim {
         )
     }
 
+    /// The lanes a trip is driven on, as far as the tiles have brought them: `trip_route` with
+    /// its gaps bridged, as the traffic's buses have theirs.
+    pub fn trip_way(
+        &self,
+        world: &dyn TimetableWorld,
+        traffic: &mut TrafficSim,
+        trip_name: &str,
+    ) -> Vec<usize> {
+        let Some(trip) = self.data.trips.iter().find(|x| x.is_named(trip_name)) else {
+            return Vec::new();
+        };
+        let (steps, _) = self.steps_of(trip_name, &trip_stations(trip));
+        add_twins(traffic, &steps);
+        let slots = self.slots(world, traffic, &steps, None);
+        let mut out = Vec::new();
+        for run in slots.split(|s| *s == Slot::Waiting) {
+            let lanes: Vec<usize> = run
+                .iter()
+                .filter_map(|s| {
+                    if let Slot::Lane(l) = s {
+                        Some(*l)
+                    } else {
+                        None
+                    }
+                })
+                .collect();
+            add_connectors(traffic, &lanes);
+            out.extend(bridge_gaps(&traffic.net, &lanes).0);
+        }
+        out
+    }
+
     /// The lanes a trip runs on in `net` - the navigator's network of the whole map, which
     /// has every tile's lanes whether loaded or not - chosen as `slots` chooses them (of a
     /// two-way path the direction that joins the lanes before and after).
