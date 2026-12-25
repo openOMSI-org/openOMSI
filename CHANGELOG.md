@@ -310,6 +310,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Footways and signs painted on the road stay whole seen from above**: from the outside view or the
+  free camera, the road covered part of the footways, kerbs and markings laid on it, more the higher
+  the camera was, and they came back as it went down.
 - **Change of driver during a run**: the comfort and ticket selling marks of the second driver's run
   no longer include the first driver's passengers.
 - **Stops stand where they are on the route map**: on a map put together from others, such as Berlin
