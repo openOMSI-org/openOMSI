@@ -19,6 +19,7 @@ pub(super) fn ctx(view: i32, cab: bool) -> Ctx {
         announce: 1.0,
         doppler: false,
         listener: Vec3::ZERO,
+        headphones: false,
         now: std::time::Instant::now(),
     }
 }
@@ -730,4 +731,70 @@ fn the_own_bus_gain_takes_every_sound_and_the_parts() {
         .map(|v| v.1)
         .unwrap();
     assert!((gain - 0.5).abs() < 0.01, "the door at half: {gain}");
+}
+
+/// What the driver hears on headphones, in energy: the door on the right, a car's horn on the
+/// left. The stock MANs' front door sound is in the middle of the bus.
+#[test]
+fn the_door_is_heard_on_the_right_and_a_horn_from_its_side() {
+    let _g = globals();
+    let heard = |file: &str, pos: [f32; 3], headphones: bool, doors: &[Vec3], in_rear: bool| {
+        let engine = AudioEngine::capture(48_000);
+        engine.set_listener(crate::Listener {
+            position: Vec3::new(-0.6, 4.8, 1.8),
+            headphones,
+            ..Default::default()
+        });
+        let mut x = 1u32;
+        let noise = (0..24_000).map(|_| {
+            x = x.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (x >> 16) as i16 / 4
+        });
+        let clip = Arc::new(Clip {
+            sample_rate: 48_000,
+            channels: 1,
+            samples: noise.collect(),
+        });
+        let entry = SoundEntry {
+            file: file.into(),
+            volume: 1.0,
+            pos: Some(pos),
+            range: 2.0,
+            ..Default::default()
+        };
+        let make = || SoundSet::new(&engine, &SoundCfg::default(), Path::new("/nonexistent"));
+        let mut set = make();
+        let sound = RuntimeSound::new(entry, Some(clip));
+        if in_rear {
+            let mut rear = make();
+            rear.sounds.push(sound);
+            set.add_part(0, rear);
+            set.set_doors(&[Vec::new(), doors.to_vec()]);
+        } else {
+            set.sounds.push(sound);
+            set.set_doors(&[doors.to_vec()]);
+        }
+        set.update(&engine, &|_| Some(1.0), &Mat4::IDENTITY, &[]);
+        let still = |_: usize| Some(Mat4::IDENTITY);
+        set.update_parts(&engine, &|_| Some(1.0), &still, &[], &|_, _| None);
+        let out = engine.render_capture(12_000);
+        let ear = |c: usize| out.iter().skip(c).step_by(2).map(|x| x * x).sum::<f32>();
+        (ear(0), ear(1))
+    };
+    let doors = [Vec3::new(1.75, 5.7, 0.0), Vec3::new(1.75, 0.2, 0.0)];
+    let front = "D87_fdoor1_opn.wav";
+    let (l, r) = heard(front, [0.0, 6.0, 0.0], true, &doors, false);
+    assert!(r > 4.0 * l && l > 0.0, "the front door: {l} {r}");
+    let (l, r) = heard("D87_bdoor_opn.wav", [0.0, 0.0, 0.0], true, &doors, false);
+    assert!(r > 1.5 * l && l > 0.0, "the rear door: {l} {r}");
+    let (l, r) = heard("H_door.wav", [0.0, 6.0, 0.0], true, &doors, true);
+    assert!(
+        r > 4.0 * l && l > 0.0,
+        "a door of the rear section: {l} {r}"
+    );
+    let (l, r) = heard("hupe.wav", [-4.0, 4.0, 1.0], true, &doors, false);
+    assert!(l > 4.0 * r && r > 0.0, "a horn on the left: {l} {r}");
+    let off = heard(front, [0.0, 6.0, 0.0], false, &doors, false);
+    let omsi = heard(front, [0.0, 6.0, 0.0], false, &[], false);
+    assert!((off.1 / omsi.1 - 1.0).abs() < 0.01, "{off:?} {omsi:?}");
 }

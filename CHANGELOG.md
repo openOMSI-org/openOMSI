@@ -8,6 +8,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **3D sound for headphones** (*Settings → Sound*, off at first): each sound comes from where it is,
+  behind you too - your bus's engine at the back, the car overtaking, the rear door, the bus leaving
+  the stop across the road.
+- **Buildings and echoes** (*Settings → Sound*, off at first): a building hides the sounds behind
+  it, far sounds are duller, tunnels and built-up streets echo, from recordings of real ones, and
+  the inside of your bus sounds like the long room it is.
 - **Collisions between players in multiplayer**: *Settings → Interface → Collisions with other
   players*, off at first. The buses of two players who both turned it on crash into each other with
   the push of any other collision and visible damage on both, more on the one that was run into. Only
@@ -282,6 +288,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Ambience in a closed cab**: sounds more than 300 m away and thunder came in brighter than near
+  ones; the cab dulls them all alike.
 - **Optimise for my PC**: with V-sync on, a screen kept at 60 fps counts as on target. It could
   measure as 59.9, and the next start then lowered the view distance, the mirrors or the ray tracing
   for nothing.

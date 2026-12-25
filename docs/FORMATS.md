@@ -1364,6 +1364,20 @@ How an entry plays:
   The sub-woofer gets nothing of it: the receiver's bass management feeds it. Off (the
   default, and on two speakers whatever the option), `[sound_stereo]` pans the sound
   across the pair as OMSI 2 does.
+* With *3D sound for headphones* on (`audio_headphones=1`, two channels), the loudest `[3d]`
+  sounds (32; 10 on phones) are heard through a head's own filters for their direction and the
+  delay between the ears instead of `[sound_stereo]`'s pan. A sound without `[3d]` has no place
+  and stays as it is. From inside the bus, the two channels of a stereo recording of its own are
+  placed left and right of its `[3d]` point (not on phones), and what is behind the head loses up
+  to 6 dB of treble: the engine is heard at the back. A door's sound (`door`, `tuer` or `tür` in
+  its file, trigger or curve variable) placed on the bus's middle line, as in the stock MANs, comes
+  from the nearest `[entry]` or `[exit]` of the player's bus instead, as loud as before.
+* With *Buildings and echoes* on (`audio_acoustics=1`), a `[3d]` sound behind a building is
+  quieter and duller, one far off loses its treble, and a tunnel, a street of houses or a
+  `[triggerbox_setreverb]` echoes it. An entry heard only from the cab (`[viewpoint]` with 2 and
+  without 1) is left alone. The inside of the bus answers the bus's own `[3d]` sounds with a short
+  echo of its own. The tunnel's and street's echoes come from the ambience's recordings; without them only
+  tunnels and trigger boxes echo.
 
 **Outside sounds heard in the cab.** The player's bus's outside entries (`[viewpoint]` without 2) come in at
 `Snd_OutsideVol` of their volume, as in OMSI. Traffic heard from the cab is at

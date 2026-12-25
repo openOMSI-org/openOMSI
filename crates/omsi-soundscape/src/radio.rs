@@ -595,6 +595,7 @@ impl Radio {
                 doppler: false,
                 ..Default::default()
             }
+            .in_the_cab(true)
         } else {
             // heard through the bodywork from outside
             p.heard_at = None;

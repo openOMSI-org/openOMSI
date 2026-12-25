@@ -672,6 +672,8 @@ pub struct VoiceLine {
     pub position: DVec3,
     /// Who says it (the person's id): their lips move with it.
     pub speaker: u32,
+    /// They stand in the player's own bus.
+    pub own_bus: bool,
     pub path: std::path::PathBuf,
 }
 
