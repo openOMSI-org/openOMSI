@@ -505,6 +505,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   another every 25 to 60 minutes of the day, the same for everybody; the weather stayed as it was.
   The status, the admins' menu and the public list name the weather an admin chose, no longer the
   one the server started with.
+- **Multiplayer: players on foot are sent to those near them**, also without a bus or far from their parked
+  one; the host took them to be at the map's zero point or at their bus.
+- **After a jump to another place the textures there are sharp in a moment**, and those close behind the
+  camera, which the mirrors show, stay sharp when video memory runs short.
 - **A dedicated server's `restart` keeps the players**: the map is read again in the background
   while they drive on; on a big map the server fell silent for so long that they were dropped.
   The new cars and people are no longer shown with the looks of those that were there before.
