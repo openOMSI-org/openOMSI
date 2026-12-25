@@ -21,13 +21,13 @@ use std::sync::Arc;
 use crate::view_sync::people::PeopleView;
 
 // The module's API, at the paths it always had (some only returned, never named outside).
+pub use omsi_sim::people::BusId;
 #[allow(unused_imports)]
 pub use omsi_sim::people::Person;
 #[allow(unused_imports)]
 pub use omsi_sim::people::VoiceLine;
 #[allow(unused_imports)]
 pub use omsi_sim::people::{AvatarCmd, SeatSpot};
-pub use omsi_sim::people::{BusId, DoorWants};
 #[allow(unused_imports)]
 pub use omsi_sim::people::{
     LanPerson, MirrorPose, placed_bus_id, remote_bus_id, remote_bus_player,
@@ -311,12 +311,6 @@ impl Humans {
     /// The file of a human type relative to its content root (`Humans/…/x.hum`).
     pub fn type_file(ty: &HumanType) -> String {
         PeopleSim::type_file(ty)
-    }
-
-    /// Hand a bus's scripts what the passengers want of its doors and places (see
-    /// `PeopleSim::write_door_requests`).
-    pub(crate) fn write_door_requests(b: &mut VehicleInstance, doors: &DoorWants) {
-        PeopleSim::write_door_requests(b, doors)
     }
 }
 

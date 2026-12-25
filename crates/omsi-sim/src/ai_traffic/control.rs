@@ -413,6 +413,20 @@ impl TrafficSim {
         }
     }
 
+    /// Tell the scheduled buses' scripts who wants in or out (`PAX_Entry<i>_Req`,
+    /// `PAX_Exit<i>_Req`) and who stands in its doorways (`_Busy`): the stock AI door
+    /// scripts open the rear doors only for a stop request, which comes from the exit
+    /// requests.
+    pub fn set_pax_requests(&mut self, wants: Vec<(u64, crate::people::DoorWants)>) {
+        let wants: hashbrown::HashMap<_, _> = wants.into_iter().collect();
+        for c in &mut self.cars {
+            if let Some(doors) = wants.get(&c.id) {
+                crate::people::PeopleSim::write_door_requests(&mut c.vehicle, doors);
+                c.vehicle.stock_ramp.wanted = doors.ramp_req;
+            }
+        }
+    }
+
     /// A passenger of the timetable bus `id` asked for its next stop: its script gets the same
     /// vehicle trigger as the player's bus (`int_haltewunsch`), which the stock AI door scripts
     /// open the doors for.

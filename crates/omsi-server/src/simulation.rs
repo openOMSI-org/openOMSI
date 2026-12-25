@@ -93,6 +93,11 @@ impl CpuSimulation {
             .tick_inner(dt, &*snapshot, None, Some(&self.traffic));
         self.people
             .tick_done(dt, &*snapshot, started.elapsed().as_secs_f64() * 1000.0);
+        self.people.ask_traffic(&mut self.traffic);
+        if self.people.density <= 0.0 {
+            // (no passengers here: the buses call at every stop, not at none)
+            self.traffic.stop_wishes = None;
+        }
     }
 
     /// Call after the host has serialized its authoritative network updates.
@@ -102,6 +107,17 @@ impl CpuSimulation {
         self.people.bodies.ops.clear();
         self.traffic.retired.clear();
         self.traffic.honked.clear();
+        self.people.stamped.clear();
+        self.people.sale_events.clear();
+        self.people.sales.clear();
+        self.people.voice_lines.clear();
+        self.people.footfalls.clear();
+        for car in &mut self.traffic.cars {
+            let host = &mut car.vehicle.host;
+            host.fired_triggers.clear();
+            host.fired_trigger_vars.clear();
+            host.fired_file_triggers.clear();
+        }
     }
 }
 

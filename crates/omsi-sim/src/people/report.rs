@@ -7,7 +7,75 @@ use super::*;
 /// (`stop_wishes`).
 const WALKER_WAITS_BELOW: f64 = 0.5;
 
+/// A validator of `v` was used (`stamper`: which, counted over the whole cabin): the bus's
+/// `ev_Stamper` sound (every validator, as in OMSI 2) and `ev_StamperN` for the one used, with
+/// the script triggers `PAX_Stamper_Used` and `PAX_StamperN_Used`.
+/// (#1435: a rejected scan has `ev_Stamper_Reject` and `PAX_Stamper(N)_Rejected` instead)
+pub fn fire_stamper(v: &mut VehicleInstance, stamper: Option<usize>, ok: bool) {
+    let (sound, done) = if ok {
+        ("", "Used")
+    } else {
+        ("_Reject", "Rejected")
+    };
+    v.host
+        .fired_triggers
+        .push(format!("ev_Stamper{sound}").into());
+    v.trigger(&format!("PAX_Stamper_{done}"));
+    if let Some(k) = stamper {
+        v.host
+            .fired_triggers
+            .push(format!("ev_Stamper{k}{sound}").into());
+        v.trigger(&format!("PAX_Stamper{k}_{done}"));
+    }
+}
+
+/// The sound trigger of what happened at the cash desk.
+pub fn sale_trigger(event: SaleEvent) -> &'static str {
+    match event {
+        SaleEvent::PassengerGaveMoney => "ev_ticketsale_givemoney",
+        SaleEvent::PassengerTookTicket(_) => "ev_ticketsale_taketicket",
+    }
+}
+
 impl PeopleSim {
+    /// What the people want of the traffic after their step, and what they did in its buses:
+    /// where to stop, who to wait for, which doors and ramps to open. To be called after every
+    /// step, by the game and by the dedicated server.
+    pub fn ask_traffic(&mut self, t: &mut TrafficSim) {
+        for (bus, stamper, ok) in self.stamped.extract_if(.., |s| matches!(s.0, BusId::Ai(_))) {
+            if let Some(c) = t.cars.iter_mut().find(|c| BusId::Ai(c.id) == bus) {
+                fire_stamper(&mut c.vehicle, stamper, ok);
+            }
+        }
+        for (bus, event) in self
+            .sale_events
+            .extract_if(.., |s| matches!(s.0, BusId::Ai(_)))
+        {
+            if let Some(c) = t.cars.iter_mut().find(|c| BusId::Ai(c.id) == bus) {
+                c.vehicle
+                    .host
+                    .fired_triggers
+                    .push(sale_trigger(event).into());
+            }
+        }
+        let (alighting, waiting) = self.stop_wishes();
+        t.set_stop_wishes(alighting, waiting);
+        t.bus_loads = self.bus_loads();
+        for (id, stop, secs) in self.take_holds() {
+            t.hold_boarding(id, stop, secs);
+        }
+        t.set_pax_requests(self.take_ai_requests());
+        for id in self.take_ai_stop_requests() {
+            t.request_stop(id);
+        }
+        for id in self.take_ai_pram_requests() {
+            t.request_pram(id);
+        }
+        for (id, trigger) in self.take_ai_ramp_requests() {
+            t.request_ramp(id, &trigger);
+        }
+    }
+
     /// The buses somebody stamped a ticket in since the last call (the app fires their
     /// `ev_Stamper` sound trigger): `None` the player's, else the AI car's id, with the
     /// index of the `[stamper]` used (counted over the whole cabin, from 0).

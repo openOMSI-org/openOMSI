@@ -391,3 +391,97 @@ fn a_player_on_foot_is_told_of_every_car_around_the_nearest_first() {
     assert_eq!(times.len(), 200);
     assert!(times.iter().all(|&n| n > 4), "the far ones too: {times:?}");
 }
+
+/// The town with doors on its bus, people to spawn and their places at the stop "Alpha".
+fn town_with_passengers() -> (Town, CpuTimetable, crate::simulation::CpuSimulation) {
+    let town = Town::new(LaneKind::Street, &buses());
+    for (name, text) in [
+        (
+            "bus.bus",
+            "[model]\nmodel.cfg\n[boundingbox]\n2.5\n12\n3\n0\n0\n1.5\n[mass]\n7\n[passengercabin]\ncabin.cfg\n[paths]\npaths.cfg\n",
+        ),
+        (
+            "paths.cfg",
+            "[pathpnt]\n1.1\n4\n0.4\n[pathpnt]\n0\n4\n0.4\n[pathpnt]\n0\n-4\n0.4\n[pathpnt]\n1.1\n-4\n0.4\n[pathlink]\n0\n1\n[pathlink]\n1\n2\n[pathlink]\n2\n3\n",
+        ),
+        ("Humans/A/person.hum", "[model]\nmodel.cfg\n"),
+        ("Humans/A/model.cfg", ""),
+    ] {
+        let path = town.dir.join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    let mut cabin = String::from("[entry]\n0\n{noticketsale}\n[exit]\n3\n");
+    for k in 0..12 {
+        let (x, y) = ([-0.7, 0.7][k % 2], -3.0 + (k / 2) as f64);
+        cabin += &format!("[passpos]\n{x}\n{y}\n0.4\n0.45\n0\n");
+    }
+    std::fs::write(town.dir.join("cabin.cfg"), cabin).unwrap();
+    town.world.update(|data| {
+        let lists = Arc::make_mut(&mut data.lists);
+        for (id, y, name) in [(101, 100.0, "Alpha"), (102, 1100.0, "Beta")] {
+            let at = DVec3::new(3.0, y, 0.0);
+            lists.bus_stops.push((id, at, 0.0, name.into()));
+        }
+        for k in 0..8 {
+            let at = DVec3::new(9.0, 92.0 + k as f64, 0.0);
+            lists
+                .waiting_places
+                .push(omsi_sim::world_data::WaitingPlace {
+                    object: 200 + k,
+                    origin: at,
+                    pos: at,
+                    face: 270.0,
+                    height: 0.0,
+                });
+        }
+    });
+    let timetable = town.timetable(ModeSet::of(TransportMode::Bus));
+    let mut sim =
+        crate::simulation::CpuSimulation::new(&town.dir, town.world.clone(), town.traffic(4), 64);
+    sim.people.players_only = true;
+    sim.people.density = 1.0;
+    sim.people.stop_targets = Some(timetable.sim.stop_targets());
+    let world = town.world.snapshot();
+    sim.people.populate(&*world, DVec3::new(10.0, 100.0, 0.0));
+    // (nobody comes on their own)
+    sim.people.stops.get_mut(&101).unwrap().enter_max = 0.0;
+    (town, timetable, sim)
+}
+
+/// A second of the server's world.
+fn second(town: &Town, timetable: &mut CpuTimetable, sim: &mut crate::simulation::CpuSimulation) {
+    timetable.tick(&town.world, &mut sim.traffic, &SimClock::default(), 1.0);
+    for _ in 0..20 {
+        sim.step(0.05);
+        sim.discard_presentation_events_after_publish();
+    }
+}
+
+#[test]
+fn a_bus_waits_until_everybody_at_its_stop_is_in() {
+    let (town, mut timetable, mut sim) = town_with_passengers();
+    sim.people.lan_centers = vec![DVec3::new(10.0, 100.0, 0.0)];
+    let world = town.world.snapshot();
+    for _ in 0..8 {
+        assert!(sim.people.spawn_waiting(&*world, 101).is_some());
+    }
+    let mut seconds = 0;
+    while !(sim.traffic.cars.iter()).any(|c| c.vehicle.position.y > 120.0) {
+        second(&town, &mut timetable, &mut sim);
+        seconds += 1;
+        assert!(seconds < 120, "it never left");
+    }
+    let outside = sim.people.people.iter();
+    let outside = outside.filter(|p| p.place == omsi_sim::people::Place::Ground);
+    assert_eq!(outside.count(), 0, "left behind after {seconds} s");
+    assert!(sim.people.holds.is_empty());
+}
+
+#[test]
+fn without_passengers_the_buses_call_at_every_stop() {
+    let (_town, _timetable, mut sim) = town_with_passengers();
+    sim.people.density = 0.0;
+    sim.step(0.05);
+    assert!(sim.traffic.stop_wishes.is_none());
+}
