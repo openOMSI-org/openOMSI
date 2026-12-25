@@ -401,8 +401,8 @@ impl WeatherModel {
     pub fn mean_daily_precipitation(
         clock: &omsi_sim::SimClock,
         stats: &ClimateStats,
+        place: &omsi_sim::daylight::SunPlace,
     ) -> [f32; 366] {
-        let place = omsi_sim::daylight::place();
         let mut m = WeatherModel::create(clock, &place, &Some(stats.clone()), &None, false);
         let mut sums = [0.0f32; 366];
         let mut counts = [0u32; 366];
@@ -470,7 +470,7 @@ impl WeatherModel {
                     if let Some(c) = climate_cache {
                         *c
                     } else {
-                        WeatherModel::mean_daily_precipitation(clock, s)
+                        WeatherModel::mean_daily_precipitation(clock, s, place)
                     }
                 })
                 .next()
@@ -1261,6 +1261,8 @@ mod run_tests {
 
 #[cfg(test)]
 mod report {
+    use omsi_sim::daylight::SunPlace;
+
     use super::*;
 
     /// `cargo test -p omsi-app default_weather_report -- --ignored --nocapture`: day by day.
@@ -1307,7 +1309,7 @@ mod report {
             };
             let climate_cache = climate_stats
                 .clone()
-                .map(|s| WeatherModel::mean_daily_precipitation(&clock, &s));
+                .map(|s| WeatherModel::mean_daily_precipitation(&clock, &s, &place));
             let mut m = WeatherModel::new(&clock, place, climate_stats, &climate_cache);
             let mut stats = [0.0f32; 7];
             let mut snow_days = 0;
@@ -1390,7 +1392,7 @@ mod report {
                     43.0, 32.0, 26.0, 38.0, 51.0, 70.0, 81.0, 74.0, 55.0, 49.0, 43.0, 48.0,
                 ],
             };
-            let _ = WeatherModel::mean_daily_precipitation(&clock, &stats);
+            let _ = WeatherModel::mean_daily_precipitation(&clock, &stats, &SunPlace::default());
         }
     }
 }

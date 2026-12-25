@@ -46,14 +46,21 @@ fn load_map_climate(args: &Args) -> (Option<ClimateStats>, Option<[f32; 366]>) {
             timegap: 1.0 / 60.0,
             ..Default::default()
         };
-        let cache = omsi_weather::weather_model::WeatherModel::mean_daily_precipitation(&clock, s);
+        let place = omsi_weather::season_phase::map_place(&args.root, &args.map);
+        let cache =
+            omsi_weather::weather_model::WeatherModel::mean_daily_precipitation(&clock, s, &place);
         // the path the reader looks for the cache at first (ClimateStats::cache_for_map)
         let Some(cp) = ClimateStats::cache_file_path(&args.map, &args.root) else {
             log::warn!("openomsi_climate_cache.cfg: the map path has no folder, cache not written");
             return (stats, Some(cache));
         };
-        let (lat, lon) = omsi_weather::season_phase::map_lat_lon_deg(&args.root, &args.map);
-        if let Err(e) = write_climate_cache(&cp, &cache, climate_cfg_timestamp, lat, lon) {
+        if let Err(e) = write_climate_cache(
+            &cp,
+            &cache,
+            climate_cfg_timestamp,
+            place.lat_deg,
+            place.lon_deg,
+        ) {
             log::warn!("openomsi_climate_cache.cfg: cannot write the cache: {e}");
         }
         (stats, Some(cache))
