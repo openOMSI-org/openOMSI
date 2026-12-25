@@ -302,6 +302,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   for nothing.
 - **Mac, iPhone and iPad launcher**: a message such as *Your previous settings are back* leaves the
   screen after a few seconds instead of staying until something else changed.
+- **A bus preview can no longer change the map being driven**: on phones the launcher runs beside the
+  game, and a preview that opened its own map just after a drive had started gave the driven map the
+  tile size, the side of the road and the sun of the other one. A map with world coordinates such as
+  Berlin-Spandau was then laid out at the wrong size.
 - **iPhone and iPad: the bus preview stays closed during a drive**: the launcher behind the game opened
   it again while the map was loading, with a second copy of the bus and its own graphics engine, which
   took memory from the game.
