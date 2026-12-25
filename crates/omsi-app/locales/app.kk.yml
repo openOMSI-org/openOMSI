@@ -1333,6 +1333,7 @@
 "ICAO must be exactly 4 letters": "ICAO коды дәл 4 әріптен тұруы керек"
 "Situation saved (quicksave): the launcher continues from it": "Жағдай сақталды (жылдам сақтау): лаунчер осы жерден жалғастырады"
 "A rail vehicle cannot be moved off its track": "Рельсті көлікті жолынан шығаруға болмайды"
+"No track near that point": "Бұл нүктенің жанында рельс жоқ"
 "Ctrl+click on the ground to move the bus there": "Автобусты сол жерге жылжыту үшін жерді Ctrl+басыңыз"
 "Refuelling: {now:.0} l": "Жанармай құйылуда: {now:.0} л"
 "{n} versions": "{n} нұсқа"

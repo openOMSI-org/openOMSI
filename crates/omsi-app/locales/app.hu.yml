@@ -1334,6 +1334,7 @@
 "ICAO must be exactly 4 letters": "Az ICAO-kódnak pontosan 4 betűből kell állnia"
 "Situation saved (quicksave): the launcher continues from it": "Helyzet mentve (gyorsmentés): az indító innen folytatja"
 "A rail vehicle cannot be moved off its track": "Sínjárművet nem lehet elmozdítani a pályájáról"
+"No track near that point": "Ennél a pontnál nincs vágány"
 "Ctrl+click on the ground to move the bus there": "Ctrl+kattintás a talajra: oda kerül a busz"
 "Refuelling: {now:.0} l": "Tankolás: {now:.0} l"
 "{n} versions": "{n} verzió"

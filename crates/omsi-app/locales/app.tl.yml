@@ -1040,6 +1040,7 @@
 "ICAO must be exactly 4 letters": "Dapat eksaktong 4 na letra ang ICAO"
 "Situation saved (quicksave): the launcher continues from it": "Na-quicksave ang sitwasyon: dito magpapatuloy ang launcher"
 "A rail vehicle cannot be moved off its track": "Hindi maaalis sa riles nito ang sasakyang de-riles"
+"No track near that point": "Walang riles malapit sa puntong iyon"
 "Ctrl+click on the ground to move the bus there": "Mag-Ctrl+click sa lupa para ilipat doon ang bus"
 "Refuelling: {now:.0} l": "Nagpapakarga ng gasolina: {now:.0} l"
 "{n} versions": "{n} bersyon"

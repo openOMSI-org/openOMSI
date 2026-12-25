@@ -1999,6 +1999,7 @@
 "ICAO must be exactly 4 letters": "ICAO måste bestå av exakt 4 bokstäver"
 "Situation saved (quicksave): the launcher continues from it": "Situationen har sparats (snabbsparning): startprogrammet fortsätter därifrån"
 "A rail vehicle cannot be moved off its track": "Ett spårfordon kan inte flyttas bort från sitt spår"
+"No track near that point": "Inget spår nära den punkten"
 "Ctrl+click on the ground to move the bus there": "Ctrl+klicka på marken för att flytta bussen dit"
 "Refuelling: {now:.0} l": "Tankar: {now:.0} l"
 "{n} versions": "{n} versioner"

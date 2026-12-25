@@ -1347,6 +1347,7 @@
 "ICAO must be exactly 4 letters": "Il codice ICAO deve avere esattamente 4 lettere"
 "Situation saved (quicksave): the launcher continues from it": "Situazione salvata (salvataggio rapido): il launcher riprende da qui"
 "A rail vehicle cannot be moved off its track": "Un veicolo su rotaia non può essere spostato fuori dal suo binario"
+"No track near that point": "Nessun binario vicino a quel punto"
 "Ctrl+click on the ground to move the bus there": "Ctrl+clic sul terreno per spostarvi l'autobus"
 "Refuelling: {now:.0} l": "Rifornimento: {now:.0} l"
 "{n} versions": "{n} versioni"

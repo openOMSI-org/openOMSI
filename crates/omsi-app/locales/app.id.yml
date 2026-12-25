@@ -1041,6 +1041,7 @@
 "ICAO must be exactly 4 letters": "Kode ICAO harus tepat 4 huruf"
 "Situation saved (quicksave): the launcher continues from it": "Situasi tersimpan (simpan cepat): peluncur melanjutkan dari sini"
 "A rail vehicle cannot be moved off its track": "Kendaraan rel tidak dapat dipindahkan keluar dari relnya"
+"No track near that point": "Tidak ada rel di dekat titik itu"
 "Ctrl+click on the ground to move the bus there": "Ctrl+klik di tanah untuk memindahkan bus ke sana"
 "Refuelling: {now:.0} l": "Mengisi bahan bakar: {now:.0} l"
 "{n} versions": "{n} versi"

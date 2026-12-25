@@ -2006,6 +2006,7 @@
 "ICAO must be exactly 4 letters": "ICAO 代碼必須剛好是 4 個字母"
 "Situation saved (quicksave): the launcher continues from it": "情境已快速儲存：啟動器將從這裡繼續"
 "A rail vehicle cannot be moved off its track": "軌道車輛無法移出其軌道"
+"No track near that point": "該點附近沒有軌道"
 "Ctrl+click on the ground to move the bus there": "在地面上按 Ctrl+點擊，即可將巴士移到該處"
 "Refuelling: {now:.0} l": "加油中：{now:.0} 公升"
 "{n} versions": "{n} 個版本"
