@@ -518,6 +518,33 @@ fn near_scenery_comes_back_at_once_while_the_card_has_room() {
 }
 
 #[test]
+fn all_the_scenery_round_a_player_put_down_there_comes_back_in_the_next_frames() {
+    let (_fixture, world) = Fixture::world();
+    let renderer = renderer();
+    let mut scene = renderer.new_scene();
+    let (_, id) = scenery(&world, &renderer, &mut scene, "near.png", (0, 0));
+    for i in 0..60 {
+        let held = TexEntry {
+            dropped: 2,
+            far: FarHold::Due,
+            ..whole(id)
+        };
+        let path = PathBuf::from(format!("{i}.dds"));
+        world.gpu.lock().textures.insert(path, held);
+    }
+    world.set_texture_budget(4_000_000_000);
+    world.set_texture_memory_saver(false);
+    let here = [DVec3::new(150.0, 150.0, 0.0)];
+    world.update_texture_budget(&renderer, &mut scene, &here, true);
+    for frame in 1..=3 {
+        let queued = world.gpu.lock().wants_restore.len();
+        assert_eq!(queued, (frame * 24).min(60));
+        world.update_texture_budget(&renderer, &mut scene, &here, false);
+    }
+    assert!(!world.budget_checked.lock().resume);
+}
+
+#[test]
 fn a_retry_due_before_the_last_look_lets_the_budget_rest() {
     let (_fixture, world) = Fixture::world();
     let renderer = renderer();

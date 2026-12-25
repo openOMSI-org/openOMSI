@@ -312,7 +312,11 @@ pub(super) fn queue_near_restores(
     let mut queued = 0;
     let mut blocked = false;
     for (d, p) in entries {
-        if *d >= near || queued >= 24 || pending.contains(p) || gpu.wants_restore.contains(p) {
+        if *d >= near
+            || queued >= NEAR_RESTORES
+            || pending.contains(p)
+            || gpu.wants_restore.contains(p)
+        {
             continue;
         }
         let Some(e) = gpu.textures.get_mut(p) else {
@@ -572,6 +576,8 @@ mod card_pressure_tests {
 
 /// Scenery nearer than this (m) keeps its textures whole.
 pub(super) const NEAR: f64 = 150.0;
+/// Near textures sent back whole a pass; more go on in the next frame.
+pub(super) const NEAR_RESTORES: usize = 24;
 
 /// Rank scenery pictures by their nearest tile while preserving shared texture users.
 pub(super) fn texture_budget_entries(
