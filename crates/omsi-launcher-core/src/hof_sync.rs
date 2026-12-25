@@ -246,7 +246,11 @@ pub fn share_map_hofs(map: &str) -> Result<usize> {
     };
     let mut added = Vec::new();
     let mut failures = Vec::new();
-    for source in &found.sources {
+    for source in found
+        .sources
+        .iter()
+        .filter(|s| !omsi_cfg::vfs::is_sealed(s))
+    {
         let name = file_name(source);
         match omsi_cfg::vfs::read(source)
             .map_err(anyhow::Error::from)

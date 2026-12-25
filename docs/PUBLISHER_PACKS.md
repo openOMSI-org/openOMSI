@@ -99,7 +99,9 @@ can be deleted until a new licence is needed.
 **What is never written out** from an encrypted pack: `--export-glb` and the launcher's 3D
 preview refuse the bus, `--pack-map` leaves its files out and lists them (install the pack on the
 server as well), and multiplayer never sends them. Another player sees your bus when they have
-the pack installed.
+the pack installed. A saved situation keeps none of the bus's display pictures, the driver's
+timetable is not drawn on the pack's paper, the timetable editor and the depot file sharing copy
+nothing out, and the texture and terrain dump flags write nothing.
 
 **Making one (publisher)**
 

@@ -90,7 +90,10 @@ impl World {
         }
         // OMSI_DUMP_GROUND=file: every loaded tile's final terrain and how much of it the
         // roads cut away, as text (to compare a whole-map load with a streamed one)
-        if let Some(path) = omsi_cfg::flags::OMSI_DUMP_GROUND.os() {
+        if let Some(path) = omsi_cfg::flags::OMSI_DUMP_GROUND
+            .os()
+            .filter(|_| omsi_cfg::vfs::protected_reads() == 0)
+        {
             let mut out = String::new();
             let data = self.data.peek();
             let (terrains, surfaces) = (&data.ground.terrains, &data.ground.surfaces);
