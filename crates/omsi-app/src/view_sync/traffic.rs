@@ -69,6 +69,28 @@ pub(crate) struct TrafficView {
     fresh: HashSet<u64>,
 }
 
+/// Whether the driver of bus `id` has been read; if not, `read` starts it once the last one
+/// is done. A bus without a driver's seat (None) leaves the others' reading alone.
+fn driver_is_read(
+    reading: &mut Option<(u64, Arc<AtomicBool>)>,
+    id: u64,
+    read: impl FnOnce() -> Option<Arc<AtomicBool>>,
+) -> bool {
+    if reading
+        .as_ref()
+        .is_some_and(|r| !r.1.load(Ordering::Acquire))
+    {
+        return false;
+    }
+    if reading.take_if(|r| r.0 == id).is_some() {
+        return true;
+    }
+    if let Some(done) = read() {
+        *reading = Some((id, done));
+    }
+    false
+}
+
 /// The cars the timetable put out alone, unseen: not where a train that is on the road was
 /// made anew (it would be gone for a picture).
 fn put_out(events: &[TrafficEvent]) -> HashSet<u64> {
@@ -362,17 +384,10 @@ impl Traffic {
                         }
                     }
                     None => {
-                        let read = view.driver_read.as_ref();
-                        let done = read.is_none_or(|r| r.1.load(Ordering::Acquire));
-                        if view.spread && !(done && read.is_some_and(|r| r.0 == bus.id)) {
-                            if done {
-                                view.driver_read =
-                                    crate::driver::DriverFigure::read_ahead(world, &car, bus.id)
-                                        .map(|done| (bus.id, done));
-                            }
+                        let read = || crate::driver::DriverFigure::read_ahead(world, &car, bus.id);
+                        if view.spread && !driver_is_read(&mut view.driver_read, bus.id, read) {
                             continue;
                         }
-                        view.driver_read = None;
                         crate::driver::DriverFigure::new(world, renderer, scene, &car, bus.id)
                     }
                 };
@@ -1096,8 +1111,25 @@ mod tests {
         assert_eq!(friendly.count(), 200);
     }
 
-    /// A far lamp gets its turn once in every `LAMP_TURNS` frames, and the lamps' turns are
-    /// spread over those frames.
+    /// Bus 1 has no driver's seat, and comes first in every frame.
+    #[test]
+    fn a_bus_without_a_seat_does_not_keep_the_next_ones_driver_away() {
+        let (mut reading, mut started) = (None, 0);
+        let worker = Arc::new(AtomicBool::new(false));
+        let mut frame = || {
+            assert!(!driver_is_read(&mut reading, 1, || None));
+            driver_is_read(&mut reading, 2, || {
+                started += 1;
+                Some(worker.clone())
+            })
+        };
+        assert!(!frame());
+        assert!(!frame(), "still being read");
+        worker.store(true, Ordering::Release);
+        assert!(frame());
+        assert_eq!(started, 1);
+    }
+
     #[test]
     fn a_train_made_anew_stays_in_sight() {
         let dir = std::env::temp_dir().join(format!("oo_put_out_{}", std::process::id()));
@@ -1116,6 +1148,8 @@ mod tests {
         assert!(put_out(&[TrafficEvent::Detached { id: 3 }, out(3)]).is_empty());
     }
 
+    /// A far lamp gets its turn once in every `LAMP_TURNS` frames, and the lamps' turns are
+    /// spread over those frames.
     #[test]
     fn far_lamps_take_turns() {
         let mut per_frame = [0usize; LAMP_TURNS as usize];
