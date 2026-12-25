@@ -348,6 +348,7 @@ impl Offscreen<'_> {
             }
         }
         steps::deliver_player_impacts(player, self.traffic.as_mut());
+        trace::drive(&player.vehicle, t_s + dt);
         self.drive_diagnostics(i, t_s);
     }
 
@@ -461,6 +462,10 @@ impl Offscreen<'_> {
                 steering: step[3],
                 ..Default::default()
             };
+            if step[4].is_finite() {
+                let speed = player.vehicle.physics.velocity_kmh();
+                controls.throttle = ((step[4] - speed) / 10.0).clamp(0.0, 1.0);
+            }
         }
         // OMSI_AUTOPILOT=<km/h>: the player's bus follows the road network's lanes at
         // that speed (a steering wheel on a pure-pursuit point 12 m ahead, a throttle

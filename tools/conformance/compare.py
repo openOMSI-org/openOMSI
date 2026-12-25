@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""Compare the manoeuvres recorded in the original OMSI 2 with openOMSI's (docs/CONFORMANCE.md).
+
+    compare.py <original folder> <openomsi folder>
+
+Both folders hold <bus>/<manoeuvre>.csv. A manoeuvre one side lacks is shown as "-".
+"""
+
+import argparse
+import csv
+import math
+from pathlib import Path
+
+# The pedal a manoeuvre is measured under: anything less is another manoeuvre.
+FULL = 0.95
+
+
+def load(path):
+    """The rows of a trace as dicts of floats; an empty cell (a variable the bus lacks) is None."""
+    with open(path, newline="") as f:
+        return [{k: float(v) if v else None for k, v in row.items()} for row in csv.DictReader(f)]
+
+
+def crossing(rows, kmh, start=0, falling=False):
+    """(index of the first row past `kmh`, time of the crossing between two rows), or None."""
+    for i in range(max(start, 1), len(rows)):
+        a, b = rows[i - 1], rows[i]
+        if falling:
+            hit = a["speed_kmh"] > kmh >= b["speed_kmh"]
+        else:
+            hit = a["speed_kmh"] < kmh <= b["speed_kmh"]
+        if hit:
+            part = (kmh - a["speed_kmh"]) / (b["speed_kmh"] - a["speed_kmh"])
+            return i, a["t"] + part * (b["t"] - a["t"])
+    return None
+
+
+def between(rows, start, end):
+    """The rows between two crossings."""
+    return rows[start[0] : end[0]]
+
+
+def distance(rows, t0, t1):
+    """Metres driven from t0 to t1, from the speed (trapezoids, cut at both ends)."""
+    total = 0.0
+    for a, b in zip(rows, rows[1:]):
+        lo, hi = max(a["t"], t0), min(b["t"], t1)
+        if hi <= lo:
+            continue
+        slope = (b["speed_kmh"] - a["speed_kmh"]) / (b["t"] - a["t"])
+        middle = a["speed_kmh"] + slope * ((lo + hi) / 2 - a["t"])
+        total += middle / 3.6 * (hi - lo)
+    return total
+
+
+def pedal_note(rows, pedal):
+    values = [r[pedal] for r in rows if r[pedal] is not None]
+    if values and min(values) < FULL:
+        return f"{pedal} down to {min(values):.2f}"
+    return None
+
+
+def accelerate(rows):
+    start = crossing(rows, 1.0)
+    end = start and crossing(rows, 50.0, start[0])
+    if not end:
+        return None, "50 km/h not reached from standstill"
+    return end[1] - start[1], pedal_note(between(rows, start, end), "throttle")
+
+
+def brake(rows):
+    start = crossing(rows, 50.0, falling=True)
+    end = start and crossing(rows, 1.0, start[0], falling=True)
+    if not end:
+        return None, "no stop from 50 km/h"
+    return distance(rows, start[1], end[1]), pedal_note(between(rows, start, end), "brake")
+
+
+def coast(rows):
+    start = crossing(rows, 50.0, falling=True)
+    end = start and crossing(rows, 30.0, start[0], falling=True)
+    if not end:
+        return None, "30 km/h not reached from 50"
+    pressed = max(r[p] or 0.0 for r in between(rows, start, end) for p in ("throttle", "brake"))
+    return end[1] - start[1], f"pedal at {pressed:.2f}" if pressed > 1 - FULL else None
+
+
+def steady_bend(rows):
+    """The rows with the wheel within 2 % of its furthest and the bus rolling."""
+    furthest = max((abs(r["steering_deg"] or 0.0) for r in rows), default=0.0)
+    if furthest < 1.0:
+        return []
+    return [
+        r
+        for r in rows
+        if abs(r["steering_deg"] or 0.0) >= 0.98 * furthest and r["speed_kmh"] > 5.0
+    ]
+
+
+def turn(rows):
+    bend = steady_bend(rows)
+    metres = turned = 0.0
+    for a, b in zip(bend, bend[1:]):
+        dt = b["t"] - a["t"]
+        if dt > 0.5:  # the wheel was let go in between
+            continue
+        metres += (a["speed_kmh"] + b["speed_kmh"]) / 7.2 * dt
+        turned += (b["heading"] - a["heading"] + 540.0) % 360.0 - 180.0
+    if abs(turned) < 90.0:
+        return None, "less than a quarter turn at a steady wheel"
+    angle = sum(abs(r["steering_deg"]) for r in bend) / len(bend)
+    speed = sum(r["speed_kmh"] for r in bend) / len(bend)
+    return metres / math.radians(abs(turned)), f"wheels at {angle:.1f} deg, {speed:.1f} km/h"
+
+
+MANOEUVRES = {
+    "accelerate": ("time 1-50 km/h (s)", accelerate),
+    "brake": ("braking distance 50-1 km/h (m)", brake),
+    "coast": ("coast-down 50-30 km/h (s)", coast),
+    "turn": ("turn radius (m)", turn),
+}
+
+
+def measure(folder, bus, manoeuvre):
+    path = folder / bus / f"{manoeuvre}.csv"
+    if not path.is_file():
+        return None, None
+    return MANOEUVRES[manoeuvre][1](load(path))
+
+
+def buses(folder):
+    return {p.name for p in folder.iterdir() if p.is_dir()} if folder.is_dir() else set()
+
+
+def table(original, ours):
+    line = "{:<22} {:<31} {:>9} {:>9} {:>8}".format
+    out = [line("bus", "manoeuvre", "original", "openOMSI", "gap")]
+    notes = []
+    for bus in sorted(buses(original) | buses(ours)):
+        for name, (label, _) in MANOEUVRES.items():
+            sides = [measure(f, bus, name) for f in (original, ours)]
+            a, b = (value for value, _ in sides)
+            gap = "-" if a is None or b is None else f"{(b - a) / a * 100:+.1f} %"
+            shown = ["-" if v is None else f"{v:.2f}" for v in (a, b)]
+            out.append(line(bus, label, *shown, gap))
+            for side, (_, note) in zip(("original", "openOMSI"), sides):
+                if note:
+                    notes.append(f"  {bus} {name}, {side}: {note}")
+    if notes:
+        out += ["", "Notes:", *notes]
+    return "\n".join(out)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("original", type=Path)
+    parser.add_argument("openomsi", type=Path)
+    args = parser.parse_args()
+    if not buses(args.original) and not buses(args.openomsi):
+        parser.error("neither folder holds a <bus> folder")
+    print(table(args.original, args.openomsi))

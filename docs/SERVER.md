@@ -399,7 +399,7 @@ Every operation, whichever way it comes, is done by the server's own loop and re
 |---|---|
 | `queued` | Taken, not done yet. Refused if not done within 30 s. |
 | `applied` | Done: the player is gone, the clock reads the new time. |
-| `pending` | The server did its part; the rest is a player's game (a word or duty sent to it). |
+| `pending` | The server did its part; the rest is a player's game (a word or duty sent to it). A duty given in the web panel becomes `applied` or `rejected` when the game answers. |
 | `rejected` | Not done, with the reason: no such player, a different connection, not allowed for the role, real time or METAR in control, weather not installed, number out of range. |
 
 A game that asked gets `admin-result <record> <status> <message>`.
@@ -416,7 +416,7 @@ Texts are values, never commands: a line break in a reason becomes a space, and 
 The panel shows the server (map, players, clock and speed, weather, traffic, passenger density, people waiting, walking and riding), the players with a search (by name or `#number`), actions on the player picked (a duty, a word, send away, ban for this run, a machine ban), announcements, the world controls, and the result of each operation.
 Controls a role may not use are disabled with the reason.
 
-To give a duty, pick the player and write the line and the tour as the map's timetable names them, the trip of the tour and the stop to start from, both counted from 0. The players' list shows the duty once the player's game has taken it. When it stays away, the game could not take it, and the reason is in `server.log`.
+To give a duty, pick the player and write the line and the tour as the map's timetable names them, the trip of the tour and the stop to start from, both counted from 0. The players' list shows the duty once the player's game has taken it. When the game cannot take it (a tour it does not know), **What happened** says why.
 A dispatcher does not see the bans, and sees the results of their own requests only.
 
 It refreshes every 3 seconds while the tab is visible. It is in English and Portuguese, for desktop and phone.

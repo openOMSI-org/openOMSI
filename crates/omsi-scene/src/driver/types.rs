@@ -9,10 +9,19 @@ use std::sync::Arc;
 /// reads the list with the map, the original), chosen by `pick`; without the list OMSI's own
 /// driver figure `Humans/*/DBC_man04_driver.hum`. Each file is read once.
 pub fn driver_type(world: &crate::World, pick: u64) -> Option<Arc<HumanType>> {
+    type_in(&world.map_dir, &world.root, pick)
+}
+
+/// The same without the world, for the worker that reads a figure ahead.
+pub(super) fn type_in(
+    map_dir: &std::path::Path,
+    root: &std::path::Path,
+    pick: u64,
+) -> Option<Arc<HumanType>> {
     let listed: Vec<std::path::PathBuf> =
-        omsi_map::ailists::load_list(&world.map_dir.join("drivers.txt"))
+        omsi_map::ailists::load_list(&map_dir.join("drivers.txt"))
             .iter()
-            .map(|l| omsi_cfg::resolve_path(&world.root, l))
+            .map(|l| omsi_cfg::resolve_path(root, l))
             .collect();
     let path = if listed.is_empty() {
         let mut found: Vec<std::path::PathBuf> = Vec::new();

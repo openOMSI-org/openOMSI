@@ -195,6 +195,11 @@ impl ScheduleSim {
         self.depots.values().flatten()
     }
 
+    /// The cars of the timetable's trains, each with whether it is turned round.
+    pub fn train_cars(&self) -> impl Iterator<Item = &(Arc<VehicleType>, bool)> {
+        self.trains.values().flatten().flatten()
+    }
+
     /// Whether departure `i` is driven by a train or a tram. A pool not read yet counts as one:
     /// reading its vehicles here would hold up the frame.
     pub(super) fn may_be_on_rails(&self, i: usize) -> bool {
