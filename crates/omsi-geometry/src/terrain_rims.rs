@@ -188,8 +188,8 @@ pub fn lay_ground_on_rims(mesh: &mut MeshData, rims: &[Vec<DVec3>]) -> Vec<[Vec3
                 }
                 let z = (parts.iter())
                     .filter_map(|e| height_on(*e, q))
-                    .fold(f64::MAX, f64::min);
-                (None, q.extend(z))
+                    .reduce(f64::min);
+                (None, q.extend(z.unwrap_or(p[0].z)))
             });
             let corners = at.map(|v| v.1);
             if is_sliver(&corners) || in_hole(&corners) {
