@@ -1033,6 +1033,34 @@ impl Style {
         }
     }
 
+    /// The grid and container properties.
+    fn apply_grid(&mut self, prop: &str, val: &str) {
+        match prop {
+            "container-type" => self.container = matches!(val, "size" | "inline-size"),
+            "grid-template-columns" => self.grid_cols = val.to_string(),
+            "grid-template-rows" => self.grid_rows = val.to_string(),
+            "grid-template" => {
+                if let Some((rows, cols)) = val.split_once('/') {
+                    self.grid_rows = rows.trim().to_string();
+                    self.grid_cols = cols.trim().to_string();
+                }
+            }
+            "grid-column" => self.grid_col = crate::grid::parse_pos(val),
+            "grid-row" => self.grid_row = crate::grid::parse_pos(val),
+            "justify-items" => self.justify_items = align_code(val).unwrap_or(0),
+            "justify-self" => {
+                self.justify_self = if val == "auto" { None } else { align_code(val) }
+            }
+            "place-items" => {
+                let mut t = val.split_whitespace();
+                let a = t.next().and_then(align_code).unwrap_or(0);
+                self.align_items = a;
+                self.justify_items = t.next().and_then(align_code).unwrap_or(a);
+            }
+            _ => {}
+        }
+    }
+
     fn apply_more(&mut self, prop: &str, val: &str, own: &Units, vw: f32, vh: f32) {
         let len = |v: &str| parse_len(v, own);
         let side = |name: &str| {
@@ -1283,27 +1311,6 @@ impl Style {
                 self.nowrap = matches!(val, "nowrap" | "pre");
                 self.newlines = matches!(val, "pre" | "pre-line" | "pre-wrap");
             }
-            "container-type" => self.container = matches!(val, "size" | "inline-size"),
-            "grid-template-columns" => self.grid_cols = val.to_string(),
-            "grid-template-rows" => self.grid_rows = val.to_string(),
-            "grid-template" => {
-                if let Some((rows, cols)) = val.split_once('/') {
-                    self.grid_rows = rows.trim().to_string();
-                    self.grid_cols = cols.trim().to_string();
-                }
-            }
-            "grid-column" => self.grid_col = crate::grid::parse_pos(val),
-            "grid-row" => self.grid_row = crate::grid::parse_pos(val),
-            "justify-items" => self.justify_items = align_code(val).unwrap_or(0),
-            "justify-self" => {
-                self.justify_self = if val == "auto" { None } else { align_code(val) }
-            }
-            "place-items" => {
-                let mut t = val.split_whitespace();
-                let a = t.next().and_then(align_code).unwrap_or(0);
-                self.align_items = a;
-                self.justify_items = t.next().and_then(align_code).unwrap_or(a);
-            }
             "text-transform" => {
                 self.transform = match val {
                     "uppercase" => 1,
@@ -1332,7 +1339,7 @@ impl Style {
                     parse_shadow(val, own)
                 };
             }
-            _ => {}
+            _ => self.apply_grid(prop, val),
         }
     }
 }
