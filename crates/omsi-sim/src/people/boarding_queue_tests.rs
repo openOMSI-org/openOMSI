@@ -96,6 +96,8 @@ struct Driver {
     opens: f64,
     /// Seconds after the bus stands that the lift lies on the ground; none: never.
     lift: Option<f64>,
+    /// A ramp in its place.
+    ramp: bool,
 }
 
 /// `carry` wait about the stop, their places drawn from `seed`; how many seconds until the
@@ -110,6 +112,9 @@ fn board(
     let (mut h, mut bus) = setup(tag, None);
     let leaves = 2 - d.single as usize;
     bus.cabin = man(tag, 24, leaves);
+    if d.ramp {
+        Arc::get_mut(&mut bus.cabin).unwrap().ramp_mode = RampMode::Ramp;
+    }
     if d.player {
         bus.id = BusId::Player;
         h.boarding = "auto".into();
@@ -207,7 +212,7 @@ fn board(
             &world,
         );
     }
-    let (mut t, mut order) = (0.0, Vec::new());
+    let (mut t, mut order, mut rolling) = (0.0, Vec::new(), Vec::new());
     while t < limit {
         t += DT;
         for k in 0..leaves {
@@ -238,7 +243,11 @@ fn board(
             Some(s) if t >= s => LiftAt::Down,
             _ => LiftAt::Moving,
         });
-        bus.ramp_ready = down;
+        bus.ramp_ready = if d.ramp {
+            d.lift.is_some_and(|s| t >= s)
+        } else {
+            down
+        };
         let buses = std::slice::from_ref(&bus);
         let at = h.register_buses(buses, DT as f32);
         h.pax_frame(
@@ -252,6 +261,12 @@ fn board(
             &mut Vec::new(),
         );
         h.time += DT;
+        for k in rolling.drain(..) {
+            let p = h.pax(k).unwrap();
+            let back = p.task == Task::WalkingToBusstop;
+            assert!(!back, "{tag}: {k} turns round at {t:.1} s, {}", p.pos);
+        }
+        rolling.extend((0..carry.len()).filter(|k| h.pax(*k).is_some_and(|x| x.access_turn)));
         for k in 0..carry.len() + d.off {
             // (in, or off and away)
             let done = match h.pax(k) {
@@ -306,6 +321,7 @@ const STOCK: Driver = Driver {
     chair_off: false,
     opens: 2.0,
     lift: Some(12.0),
+    ramp: false,
 };
 const ONE_DOOR: Driver = Driver {
     single: true,
@@ -444,6 +460,25 @@ fn nobody_gives_up_on_a_lift_that_is_down() {
     assert!(!gives_up(103.0));
     // (whoever cannot get there does not keep the bus for good)
     assert!(gives_up(101.0 + access::RAMP_WAIT_GIVE_UP));
+}
+
+/// The same at a stop full of them, by the lift and by the ramp: whoever's turn it is rolls on.
+#[test]
+fn nobody_turns_round_on_the_platform_or_ramp() {
+    for ramp in [false, true] {
+        for tenth in (430..=460).step_by(3) {
+            let d = Driver {
+                player: true,
+                lift: Some(tenth as f64 / 10.0),
+                ramp,
+                ..STOCK
+            };
+            for seed in 1..=3 {
+                let tag = format!("just-in-time-{ramp}-{tenth}-{seed}");
+                board(&tag, seed, &[Carry::Wheelchair; 10], d, 60.0);
+            }
+        }
+    }
 }
 
 /// Two at one door, shoulder to shoulder: the nearer one waits for nobody, the other for
