@@ -108,6 +108,17 @@ pub enum Op {
         target: Target,
         text: String,
     },
+    /// A duty for one player: the trip by its place among the tour's (from 0), from this stop
+    /// of the trip (from 0).
+    Duty {
+        target: Target,
+        line: String,
+        tour: String,
+        trip: usize,
+        stop: usize,
+    },
+    /// The player's duty taken back.
+    DutyOff(Target),
     /// The clock set to this time of day (s, 0 .. 86400).
     Clock(f64),
     /// The clock moved (s, at most a day either way).
@@ -191,9 +202,8 @@ impl Op {
                 ..
             }
             | Op::Unban(_) => Perm::World,
-            Op::Kick { .. } | Op::Ban { .. } | Op::HwBan { .. } | Op::Say(_) | Op::Tell { .. } => {
-                Perm::Moderate
-            }
+            Op::Kick { .. } | Op::Ban { .. } | Op::HwBan { .. } => Perm::Moderate,
+            Op::Say(_) | Op::Tell { .. } | Op::Duty { .. } | Op::DutyOff(_) => Perm::Dispatch,
             Op::Clock(_)
             | Op::Shift(_)
             | Op::Speed(_)
@@ -212,6 +222,8 @@ impl Op {
             Op::Unban(_) => "unban",
             Op::Say(_) => "say",
             Op::Tell { .. } => "tell",
+            Op::Duty { .. } => "duty",
+            Op::DutyOff(_) => "duty_off",
             Op::Clock(_) => "clock",
             Op::Shift(_) => "shift",
             Op::Speed(_) => "speed",
@@ -226,7 +238,9 @@ impl Op {
             Op::Kick { target, .. }
             | Op::Ban { target, .. }
             | Op::HwBan { target, .. }
-            | Op::Tell { target, .. } => Some(*target),
+            | Op::Tell { target, .. }
+            | Op::Duty { target, .. }
+            | Op::DutyOff(target) => Some(*target),
             _ => None,
         }
     }
@@ -258,6 +272,17 @@ impl Op {
             Op::Unban(id) => format!("lift ban {id}"),
             Op::Say(t) => format!("say: {t}"),
             Op::Tell { target, text } => format!("tell player {}: {text}", target.id),
+            Op::Duty {
+                target,
+                line,
+                tour,
+                trip,
+                stop,
+            } => format!(
+                "duty for player {}: line {line}, tour {tour}, trip {trip} from stop {stop}",
+                target.id
+            ),
+            Op::DutyOff(target) => format!("take back player {}'s duty", target.id),
             Op::Clock(s) => format!(
                 "clock {:02}:{:02}",
                 (*s as i64) / 3600,
@@ -312,6 +337,13 @@ impl Op {
                 conn,
             })
         };
+        let place = |k: &str| match v.get(k) {
+            None | Some(Value::Null) => Ok(0),
+            Some(n) => n
+                .as_u64()
+                .and_then(|n| usize::try_from(n).ok())
+                .ok_or_else(|| format!("\"{k}\": a whole number from 0")),
+        };
         let in_range = |k: &str, lo: f64, hi: f64| -> Result<f64, String> {
             let x = num(k)?;
             if (lo..=hi).contains(&x) {
@@ -364,6 +396,14 @@ impl Op {
                 target: target()?,
                 text: text("text", MAX_TEXT).ok_or("\"text\": nothing to say")?,
             },
+            "duty" => Op::Duty {
+                target: target()?,
+                line: text("line", MAX_TEXT).ok_or("\"line\": the line's name is needed")?,
+                tour: text("tour", MAX_TEXT).ok_or("\"tour\": the tour's name is needed")?,
+                trip: place("trip")?,
+                stop: place("stop")?,
+            },
+            "duty_off" => Op::DutyOff(target()?),
             "clock" => {
                 let s = in_range("seconds", 0.0, 86_400.0)?;
                 Op::Clock(s % 86_400.0)
@@ -502,12 +542,44 @@ mod tests {
             op(json!({"op": "passenger_density", "value": 1.5})),
             Ok(Op::PassengerDensity(1.5))
         );
+        assert_eq!(
+            op(
+                json!({"op": "duty", "target": {"id": 3, "conn": 17}, "line": " 12 ", "tour": "ZOB 1", "trip": 2, "stop": 7})
+            ),
+            Ok(Op::Duty {
+                target: t,
+                line: "12".into(),
+                tour: "ZOB 1".into(),
+                trip: 2,
+                stop: 7
+            })
+        );
+        assert_eq!(
+            op(json!({"op": "duty", "target": {"id": 3, "conn": 17}, "line": "12", "tour": "1"})),
+            Ok(Op::Duty {
+                target: t,
+                line: "12".into(),
+                tour: "1".into(),
+                trip: 0,
+                stop: 0
+            })
+        );
+        assert_eq!(
+            op(json!({"op": "duty_off", "target": {"id": 3, "conn": 17}})),
+            Ok(Op::DutyOff(t))
+        );
         // what is refused, with the reason
         for bad in [
             json!({"op": "kick", "target": {"id": 3}}),
             json!({"op": "kick", "target": 3}),
             json!({"op": "kick"}),
             json!({"op": "say", "text": "  "}),
+            json!({"op": "duty", "line": "12", "tour": "1"}),
+            json!({"op": "duty", "target": {"id": 3, "conn": 17}, "tour": "1"}),
+            json!({"op": "duty", "target": {"id": 3, "conn": 17}, "line": "12", "tour": " "}),
+            json!({"op": "duty", "target": {"id": 3, "conn": 17}, "line": "12", "tour": "1", "trip": -1}),
+            json!({"op": "duty", "target": {"id": 3, "conn": 17}, "line": "12", "tour": "1", "stop": "2"}),
+            json!({"op": "duty_off"}),
             json!({"op": "clock", "seconds": -1}),
             json!({"op": "clock", "seconds": "08:00"}),
             json!({"op": "speed", "factor": 0.5}),
@@ -580,7 +652,8 @@ mod tests {
             .perm(),
             Perm::Moderate
         );
-        assert_eq!(Op::Say("x".into()).perm(), Perm::Moderate);
+        assert_eq!(Op::Say("x".into()).perm(), Perm::Dispatch);
+        assert_eq!(Op::DutyOff(t).perm(), Perm::Dispatch);
         assert_eq!(Op::PassengerDensity(1.0).perm(), Perm::World);
         assert_eq!(Op::Weather(WeatherOp::Next).perm(), Perm::World);
         assert_eq!(Op::Traffic(TrafficOp::Clear).perm(), Perm::World);

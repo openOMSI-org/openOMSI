@@ -6,6 +6,8 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 
 const PUBLISH_EVERY: f32 = 1.0 / 30.0;
+/// How often a changed vehicle screen goes to the devices.
+const SCREEN_EVERY: f32 = 0.1;
 
 type Skins = Receiver<(String, Vec<(String, Vec<u8>)>)>;
 type Ways = (Vec<Vec<usize>>, Vec<Vec<String>>);
@@ -29,6 +31,8 @@ pub struct Cockpit {
     tried: Option<Doors>,
     sign: Option<crate::sign::Sign>,
     sign_t: f32,
+    screen_t: f32,
+    screen_seq: Option<u64>,
     pub nav_t: f32,
     pub phone_steers: bool,
     door_triggers: Vec<Vec<String>>,
@@ -268,6 +272,7 @@ impl Cockpit {
         let key = v.map(vehicle_key).unwrap_or_default();
         if self.vehicle != key {
             server.release_held();
+            self.screen_seq = None;
             self.phone_steers = false;
             self.all_fired.clear();
             (self.door_ways, self.door_triggers) = Default::default();
@@ -321,6 +326,16 @@ impl Cockpit {
             self.sign_t = 0.25;
             if let Some(png) = sign.render(v) {
                 server.set_sign(png);
+            }
+        }
+        self.screen_t -= t.dt;
+        if self.screen_t <= 0.0 {
+            self.screen_t = SCREEN_EVERY;
+            let screen = v.and_then(|v| v.remote_screen());
+            let seq = screen.as_ref().map(|s| s.seq);
+            if seq != self.screen_seq {
+                self.screen_seq = seq;
+                server.set_screen(screen.map(|s| (s.name, s.width, s.height, s.rgba)));
             }
         }
         self.publish_t -= t.dt;

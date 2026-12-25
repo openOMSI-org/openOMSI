@@ -557,6 +557,44 @@ fn panels_clicks_and_focus_through_omsi_ui() {
     assert_eq!(ui.borrow().toasts().len(), 1);
 }
 
+/// A coroutine is under the same time limit as the plugin's own code.
+#[test]
+fn a_runaway_coroutine_is_stopped() {
+    let d = dir("coroutine-loop");
+    std::fs::write(
+        d.join("loop.lua"),
+        "function on_frame() coroutine.wrap(function() while true do end end)() end",
+    )
+    .unwrap();
+    let mut plugins = Plugins::load(std::slice::from_ref(&d), &HostConfig::default());
+    let mut bus = Bus::default();
+    let t = std::time::Instant::now();
+    for _ in 0..12 {
+        plugins.frame(&mut bus);
+    }
+    assert!(t.elapsed().as_secs_f32() < 10.0);
+    assert!(plugins.lua[0].disabled);
+}
+
+/// What a plugin saved in its data folder is never loaded as a plugin.
+#[test]
+fn data_folders_hold_no_plugins() {
+    let d = dir("data-folders");
+    for f in [
+        "one.data/x.opl",
+        "one.data/main.lua",
+        "Speedo/data/x.opl",
+        "Speedo/main.lua",
+        "Other/data/real.opl",
+    ] {
+        let p = d.join(f);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, "").unwrap();
+    }
+    assert_eq!(omsi_plugin::find_opls(&d), [d.join("Other/data/real.opl")]);
+    assert_eq!(omsi_plugin::lua::find_lua(&d), [d.join("Speedo/main.lua")]);
+}
+
 /// The example of docs/PLUGINS.md shows its panel.
 #[test]
 fn the_trip_panel_example_shows_its_panel() {

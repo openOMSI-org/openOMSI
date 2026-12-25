@@ -600,6 +600,7 @@ impl Offscreen<'_> {
             }
         }
         steps::deliver_player_impacts(player, self.traffic.as_mut());
+        trace::drive(&player.vehicle, t_s + dt);
         self.drive_diagnostics(i, t_s);
     }
 
@@ -685,6 +686,10 @@ impl Offscreen<'_> {
                 steering: step[3],
                 ..Default::default()
             };
+            if step[4].is_finite() {
+                let speed = player.vehicle.physics.velocity_kmh();
+                controls.throttle = ((step[4] - speed) / 10.0).clamp(0.0, 1.0);
+            }
         }
         // OMSI_AUTOPILOT=<km/h>: the player's bus follows the road network's lanes at
         // that speed (a steering wheel on a pure-pursuit point 12 m ahead, a throttle
@@ -810,7 +815,7 @@ impl Offscreen<'_> {
                 t.place_pivot(c - DVec3::new(h.sin(), h.cos(), 0.0) * t.pivot_length() as f64);
             }
         }
-        crate::rail_drive::frame(player, traffic.as_ref().map(|t| &t.net), world, scenery, dt);
+        crate::rail_drive::frame(player, traffic.as_deref(), world, scenery, dt);
         // (the autopilot's log: where the bus is against the ground under it, twice a
         // second, and at once when the ground is not under it any more)
         if omsi_cfg::flags::OMSI_AUTOPILOT.is_set() {

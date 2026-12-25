@@ -393,6 +393,7 @@ impl GlobalCfg {
             .max()
             .map_or(0, |i| i + 1);
         let mut added = 0;
+        let grid = crate::grid_of(self);
         for t in self.tiles.clone() {
             let Ok(file) = CfgFile::read(omsi_cfg::resolve_path(&dir, &t.file)) else {
                 continue;
@@ -414,13 +415,11 @@ impl GlobalCfg {
                 continue;
             }
             let mut tile = crate::Tile::parse(&file);
-            // (on a `[worldcoordinates]` map onto the grid, as `read_tile` does: the grid
-            // is the map's own from here on)
-            if self.world_coordinates {
-                crate::configure_grid(self);
-                if let Some((_, ty)) = crate::tile_index_of(&t.file) {
-                    tile.fit_to_world_grid(ty);
-                }
+            // (on a `[worldcoordinates]` map onto the grid, as `read_tile` does; this map's
+            // own, which need not be the one in force)
+            if let Some((_, ty)) = crate::tile_index_of(&t.file) {
+                let (kx, ky) = crate::scale_on(grid, ty);
+                tile.scale_onto_grid(kx, ky);
             }
             for o in &tile.objects {
                 if !is_entry(&o.file) {

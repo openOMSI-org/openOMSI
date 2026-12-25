@@ -10,6 +10,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **An empty map for trying vehicles out**: *openOMSI Test Area* is always in the list of maps. Flat
   ground, 18 km from edge to edge, without roads, traffic, passengers or a timetable (#712).
+- **Passengers knock on the door**: somebody who wants to get on and stands at the shut door of your
+  bus knocks after 2 to 5 seconds, and at once when you pull away without them. How soon goes by the
+  map's ticket pack (`whinge_prop`); it is silent there with 0, or with *Passenger voices* set to
+  anything but *Greetings and tickets* (#4986).
 - **3D sound for headphones** (*Settings → Sound*, off at first): each sound comes from where it is,
   behind you too - your bus's engine at the back, the car overtaking, the rear door, the bus leaving
   the stop across the road.
@@ -25,6 +29,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   (beautiful, smooth, or a bit of both), what you drive with and how you like to drive, and chooses
   every setting. It shows the quality chosen and what changes, your next drive corrects it, and
   one button brings your own settings back. The game's first start uses the same measurement.
+- **The three styles of *Set up my game* also set the world around the bus**: with *Relaxed* the
+  arrival announcements play by themselves and cars go past a slow bus; *As in OMSI 2* leaves traffic
+  and passengers as they were there; with *Realistic* some drivers are careless, cars double-park,
+  bus drivers differ in patience and passengers change lines.
+- **A new player's first bus is ready to drive**: *Bus ready to go* is on until you switch it off.
 - **A real report at the end of each trip**: once the bus stands at the terminus, the trip's report
   opens over the whole window. The bus runs along your line, each stop takes the colour of how you
   served it, and the verdict climbs with the mark out of 100: *Off course*, *Bumpy ride*,
@@ -37,6 +46,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   empty bus no longer means 0 %. Stops a diversion closed, or that lay before the point where you
   took the duty over, are not held against you. Leaving out much of the line, a collision or an
   injured pedestrian limits the verdict. The ratings in the driver's personnel file are unchanged.
+- **Your marks are kept**: the driver's *Profile* in the launcher lists the last trips with their
+  mark and verdict, and the best mark of each line and tour. Every
+  kilometre gives experience, and the stops of a finished trip give more the better its mark, so
+  finishing a trip never earns less than leaving it. In a run without a finished trip, free driving
+  included, stops and tickets earn no experience. Standing still earns nothing. Runs driven before
+  this version keep the experience they gave.
 - **Launcher: choose a bus's setvars**: *Vehicle settings & details* lists the variables the bus's
   repaints set (doors, mirrors, grilles…), each with the values they use or one you type. The bus
   preview shows the choice. On phones it is the *Setvars* row under *Drive*.
@@ -47,6 +62,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the device count.
 - **Passengers get up near their stop**, as an option: on a long leg nobody rings and stands up
   more than 500 m before their stop. Off, as before (#5120).
+- **Dedicated servers: a dispatcher's desk**: the web panel gives a player a duty, takes it back and
+  shows who drives which one. The new `dispatcher_password` of `server.cfg` opens the panel for
+  somebody who may only do that and write to the players. When the player's game cannot take the duty,
+  the panel says why.
 - **LAN games: the host may let others move their own bus**, with the map or a start point, as
   dedicated servers can. Off unless the host turns it on (#3412).
 - **Character models: Mixed**: half of the people drawn with the high quality avatars, half as
@@ -58,6 +77,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **More frames on slower processors**: signals, sounds and other scenery whose script would only
   repeat its last answer no longer run it every frame, and AI cars find their way with less work.
   In busy Berlin-Spandau in Vanilla that gives 3 to 7 % more frames.
+- **Lighter on your other programs**: while another window has the focus, the game draws at most 30
+  frames a second, as it already did when minimised, and goes back to full speed when you return.
+  With *Keep driving in the background* on, or in VR, it keeps its full frame rate.
 - **App Store and Google Play: told about a new version**: when the store you installed openOMSI from
   has a newer version, the launcher says so when it starts and takes you to its page.
 - **Rain, snow and fog cost fewer frames in Enhanced**: the light of the headlights in the air is
@@ -290,6 +312,63 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Change of driver during a run**: the comfort and ticket selling marks of the second driver's run
+  no longer include the first driver's passengers.
+- **Stops stand where they are on the route map**: on a map put together from others, such as Berlin
+  186, a stop could share its number with a sign elsewhere. The launcher's route map then drew it
+  there, on the far side of the map
+  ([#5001](https://github.com/openOMSI-org/openOMSI/issues/5001)).
+- **Tickets mark**: a sale with no change to give now counts as a good one, so paying with the exact
+  fare no longer pulls the mark down to almost nothing. With *Pay and take the ticket*, where the
+  game sells, tickets are no longer marked at all.
+- **Your files stay yours**: the caches go into a folder `openOMSI-cache` inside the cache folder you
+  choose, so that cleaning them up never touches anything else there. An older cache left in that
+  folder is no longer used and can be deleted by hand. The OMSI 2 download from Steam refuses a
+  folder that has other files in it, instead of writing over a game with mods.
+- **Settings, mods and key profiles** are no longer replaced by the defaults when their file cannot be
+  read for a moment. A damaged list of mods or profiles is kept beside the new one as `.damaged`.
+- **A train or bus still on its way at midnight** no longer appears a second time at its start once
+  it has left the area around you: it stood there for its departure of the next evening.
+- **A late train or bus that arrives after midnight** runs again the next evening; that departure was
+  left out for a day.
+- **Timetable with the clock sped up**: buses that leave between two looks at the timetable come out
+  too; at x30 most first trips of a tour never did. A trip that starts before midnight and ends after
+  it keeps its bus, and runs again the next evening.
+- **Slow computers and phones**: a game under 60 fps counts as started well. Two crashes, however long
+  after the start, could make the launcher change the version or turn the plugins off.
+- **Android**: the launcher comes back when a game could not start, instead of a black screen. On
+  phones, being turned away by a server is now noticed every time, not only the first.
+- **Scripts without end**: a Lua coroutine, a WebAssembly plugin's own events or a display's web page
+  that never finish are stopped instead of freezing the game. What plugins save in their data folder
+  is never loaded as a plugin.
+- **Display web pages**: an element made again with `innerHTML` is the one `getElementById` finds; the
+  old, invisible one was updated.
+- **Object editor**: saving a second time no longer moves the objects again or adds the copies twice.
+- **Damaged or unusual content**: a day name such as `piątek` in a line's `days`, a time without end, a
+  huge string count in a `.hof` and a weather report with accents no longer stop the game. Neither do
+  a glTF picture without a source, a TGA whose header asks for gigabytes, a row of objects that starts
+  far before its road, a very fine `[patchwork_chain]` or a trolley wire without its decimal point.
+- **Career**: the personnel file is also written at each autosave and when a phone puts the game into
+  the background, not only on a clean exit.
+- **Old setting names** (`rt=`, `maxfps=`, `renderer=`, ...) kept in `settings.cfg` no longer undo what
+  is chosen in the launcher.
+- **Radio stations, notes, servers, starred buses, views and timetables** are written whole or not at
+  all, so a full disk no longer empties them.
+- **Plates, names and lines that begin with a dash** (`-BUS-`) no longer keep the game from starting.
+- **Trains**: block signals and points wait for the last car, not only for the first. A script's
+  invalid number for one frame no longer stops a train, a tram or an animation for good.
+- **On foot**, triggers and pedals no longer drive the bus left behind. On Linux, a button held while
+  its button box is unplugged is let go.
+- **Launcher**: when the buses cannot be read, the bus list says why instead of "No bus is installed."
+  A Swedish text about H-pattern gears was wrong.
+- **Updates**: a download that failed can be tried again at once.
+- **City map**: a map driven in another chrono year no longer shows the drawing of the year before.
+- **Passengers** keep count of the way they still have to ride when the player changes buses.
+- **Protected (payware) buses**: `--export-glb` no longer writes them out as a plain glTF file.
+- **Launcher on a hard disk**: looking for the buses skips the picture and sound folders, and a
+  start no longer asks thousands of repaint files one by one whether they changed (#3942).
+- **AI buses** pull out of bays more smoothly near junctions and merging lanes. Cars behind them
+  react sooner when a bus starts moving into their lane.
 - **Ambience in a closed cab**: sounds more than 300 m away and thunder came in brighter than near
   ones; the cab dulls them all alike.
 - **Optimise for my PC**: with V-sync on, a screen kept at 60 fps counts as on target. It could
@@ -297,6 +376,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   for nothing.
 - **Mac, iPhone and iPad launcher**: a message such as *Your previous settings are back* leaves the
   screen after a few seconds instead of staying until something else changed.
+- **A bus preview can no longer change the map being driven**: on phones the launcher runs beside the
+  game, and a preview that opened its own map just after a drive had started gave the driven map the
+  tile size, the side of the road and the sun of the other one. A map with world coordinates such as
+  Berlin-Spandau was then laid out at the wrong size.
+- **Android: *No preview of this bus***: an app closed while its bus was still being drawn, or closed
+  during the drive after it, showed that bus without a preview until the next version. The text is no
+  longer covered by the buttons either.
 - **iPhone and iPad: the bus preview stays closed during a drive**: the launcher behind the game opened
   it again while the map was loading, with a second copy of the bus and its own graphics engine, which
   took memory from the game.
@@ -362,6 +448,19 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   is connected during a drive. On a Mac an Xbox controller gets the default buttons too.
 - **Mac: the right trigger of an Xbox controller is the throttle** and the left one the brake, as on
   every other system; they were the other way round. Triggers you set up yourself stay as they are.
+- **The game's menus can be used with a gamepad**: the D-pad and the left stick move, A chooses, B goes
+  back, LB and RB turn the page. On a phone the touch controls step aside while a gamepad is used and
+  come back when you touch the screen or the gamepad leaves (switch: Hide the touch controls while a
+  gamepad is used). Photo mode takes a gamepad on phones and on the Mac too.
+- **More on a gamepad without setting it up**: LB and RB move an automatic gearbox between R, N and D,
+  the left stick click is the horn, Y held down the parking brake and the right stick click held down
+  the headlights. What the buttons did before stays the same.
+- **Android: the Back key opens and closes the game menu**; it did nothing while driving.
+- **Linux and Mac: the D-pad of a gamepad works without setting it up**, for the indicators and the views.
+- **Two gamepads at once**: the triggers of the one you drive with count, also when another one lies
+  beside it; they were ignored when the other one was connected first.
+- **PlayStation gamepads on Windows**: the bus no longer brakes and accelerates at half when one is
+  unplugged or plugged in again, and short presses count at a low frame rate too.
 - **Two devices under one entry of `gamectrler.cfg` no longer hold a pedal down** (#4876): a wheel that
   Windows lists twice gave full throttle or brake as soon as a map was loaded. The second one now
   counts once its axis has moved.
@@ -398,6 +497,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **No more endless people at a stop when the bus drives into them**: after somebody waiting is
   knocked down, nobody new comes to that stop for 10 to 15 seconds
   ([#4952](https://github.com/openOMSI-org/openOMSI/issues/4952)).
+- **A timetable's bus or train put on the road no longer stops the picture for a moment**: its body was
+  built, dressed and given its signs within one frame, and a train's cars were read from storage in it.
+  That work is now spread over a few frames, and signs, train cars and the bus's driver are read ahead
+  (a phone stood still for up to a tenth of a second).
 - **Phones and tablets: turning the wheel no longer turns the camera**: a thumb that came down just
   beside or below the wheel took the camera. That room now belongs to the wheel; a short tap there
   still presses the switch behind it.
@@ -414,6 +517,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Emergency vehicles at red lights**: at junctions whose light hangs on a stop line path of its
   own, as in Spandau, an ambulance with its siren on waited for green. It now crosses the red
   carefully, as at the other junctions.
+- **No hitch when the first passengers get on**: the sound of their steps was read from the disk
+  while the picture waited (29 ms in the log of #4964). It is read in the background now.
 - **Puddles reflect the scene again in Vanilla and Vanilla+**: since 0.3.60 the water on a wet road
   showed only a flat sky colour, without the trees, buildings and vehicles around it.
 - **Rain on the bus glass looks like rain again in Vanilla and Vanilla+**: at rain quality Medium
@@ -569,6 +674,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   that leave out the rain's code, as Enhanced already did. The picture is the same (#4964).
 - **Mirrors on slow computers**: when the game runs slowly, it draws one mirror a frame where it rounded
   up to two, which slowed it further. Each mirror still gets at least 8 pictures a second (#5151, #4794).
+- **Trams moved to another place of the map**: a tram put far from where it stood could end up on the
+  tracks it came from, up to 3 km from the place chosen. It now waits until the tracks of the new place
+  are read, and a note says so when there is no track near that place (#5038).
+- **Move the bus on the map**: near the edge of the loaded area the bus went to a loaded street up to
+  300 m from the point clicked, not to the one beside it. On maps more than 300 m above sea level it said
+  *No street near that point*. A tram now goes straight to the track nearest the point.
+- **Parked cars that are gone**: with a limit on parked cars in the options, the AI cars could stop for
+  cars that had stood in a street before you drove away and came back, and did not see the ones there now.
 - **F1**: switching from your seat view to a mirror or another view no longer starts with a lunge: the camera glides from where your eye was (#5178).
 - **Passengers board through the open wing of a double door**: with the other wing locked, they no longer stand in front of the shut one when it is the one they would take, by its button or by the *Entry doors* setting (#5113).
 - **Information bar**: the route shows the name of the trip's last stop instead of the depot file's name for the destination, which on some maps is a code (#5123).

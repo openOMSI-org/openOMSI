@@ -135,7 +135,11 @@ fn upload_script_texture(
     };
     if !st.mipmaps {
         renderer.update_texture(scene, tex, &img);
-    } else if renderer.update_texture_mips(scene, tex, &img) {
+    } else if if st.page {
+        renderer.update_page_texture(scene, tex, &img)
+    } else {
+        renderer.update_texture_mips(scene, tex, &img)
+    } {
         rebound.push(tex);
     }
     n
@@ -332,22 +336,27 @@ pub(crate) fn sync_materials(
                 continue;
             }
             if !f.pictures.contains_key(&name) {
-                let dirs: Vec<&Path> = f.dirs.iter().map(|p| p.as_path()).collect();
                 let found = if let Some(remote) = f.remote {
                     remote
                 } else if current.is_empty() {
                     None
                 } else {
-                    let resolved = find_vehicle_freetex(current, &dirs);
+                    let current = current.to_owned();
+                    let (wanted, folders) = (current.clone(), f.dirs.clone());
+                    if f.read_ahead(&name, move || {
+                        let dirs: Vec<&Path> = folders.iter().map(|p| p.as_path()).collect();
+                        find_vehicle_freetex(&wanted, &dirs)
+                    }) {
+                        continue;
+                    }
+                    let dirs: Vec<&Path> = f.dirs.iter().map(|p| p.as_path()).collect();
+                    let resolved = find_vehicle_freetex(&current, &dirs);
                     if resolved.is_none() {
                         log::warn!(
                             "vehicle [matl_freetex] '{}' = {:?}: texture not found",
                             f.var,
                             current
                         );
-                    }
-                    if resolved.as_ref().is_some_and(|p| f.read_ahead(&name, p)) {
-                        continue;
                     }
                     resolved.and_then(|path| f.load_picture(renderer, scene, path))
                 };

@@ -156,6 +156,7 @@ fn load(saved: &mut Vec<DeviceCfg>, read_root: fn() -> std::path::PathBuf) -> Va
             let action = gamepad_profile::default_action(*b)?;
             Some(json!({
                 "action": action,
+                "held": gamepad_profile::held_action(*b),
                 "xbox": PadKind::Xbox.label(*b),
                 "ps4": PadKind::Ps4.label(*b),
                 "ps5": PadKind::Ps5.label(*b),

@@ -944,13 +944,10 @@ impl WireNet {
         let mut grid: HashMap<(i32, i32), Vec<u32>> = HashMap::new();
         for (si, s) in self.spans.iter().enumerate() {
             for w in s.pts.windows(2) {
-                let (c0, c1) = (cell_of(w[0].min(w[1])), cell_of(w[0].max(w[1])));
-                for cx in c0.0..=c1.0 {
-                    for cy in c0.1..=c1.1 {
-                        let v = grid.entry((cx, cy)).or_default();
-                        if v.last() != Some(&(si as u32)) && !v.contains(&(si as u32)) {
-                            v.push(si as u32);
-                        }
+                for cell in crossings::cells_around(w[0], w[1], 0.0) {
+                    let v = grid.entry(cell).or_default();
+                    if v.last() != Some(&(si as u32)) && !v.contains(&(si as u32)) {
+                        v.push(si as u32);
                     }
                 }
             }

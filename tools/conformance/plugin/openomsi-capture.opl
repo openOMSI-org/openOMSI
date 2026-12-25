@@ -1,0 +1,17 @@
+[dll]
+openomsi-capture.dll
+
+[varlist]
+8
+Velocity_Ground
+Throttle
+Brake
+Axle_Steering_0_L
+Axle_Steering_0_R
+A_Trans_X
+antrieb_getr_aktugang
+engine_n
+
+[systemvarlist]
+1
+Timegap

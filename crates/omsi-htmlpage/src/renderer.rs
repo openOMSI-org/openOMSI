@@ -8,12 +8,18 @@ use super::*;
 use crate::page::PageCore;
 use std::sync::mpsc;
 
+/// Longest the game waits for a page before it goes on without it.
+const PAGE_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
+
 type Job = Box<dyn FnOnce(&mut PageCore) + Send>;
 
 /// The engine as an [`HtmlRenderer`].
 pub struct EngineRenderer {
     tx: Option<mpsc::Sender<Job>>,
     worker: Option<std::thread::JoinHandle<()>>,
+    /// The page did not answer in time: it is asked nothing more, nor waited for.
+    stuck: std::cell::Cell<bool>,
+    pub(crate) wait: std::time::Duration,
 }
 
 impl EngineRenderer {
@@ -53,6 +59,8 @@ impl EngineRenderer {
         EngineRenderer {
             tx: up.then_some(tx),
             worker,
+            stuck: Default::default(),
+            wait: PAGE_WAIT,
         }
     }
 
@@ -73,13 +81,20 @@ impl EngineRenderer {
         &self,
         f: impl FnOnce(&mut PageCore) -> R + Send + 'static,
     ) -> Option<R> {
-        let tx = self.tx.as_ref()?;
+        let tx = self.tx.as_ref().filter(|_| !self.stuck.get())?;
         let (rtx, rrx) = mpsc::channel();
         tx.send(Box::new(move |core| {
             let _ = rtx.send(f(core));
         }))
         .ok()?;
-        rrx.recv().ok()
+        let r = rrx.recv_timeout(self.wait);
+        if matches!(r, Err(mpsc::RecvTimeoutError::Timeout)) {
+            // shortcut: its thread keeps running, Boa cannot be interrupted from outside; end
+            // it with a job executor of our own should such pages turn up
+            log::warn!("htmltexture: a page's script does not end, the page is stopped");
+            self.stuck.set(true);
+        }
+        r.ok()
     }
 
     /// The page's time is set directly (the tests move the clock).
@@ -142,7 +157,7 @@ impl EngineRenderer {
 impl Drop for EngineRenderer {
     fn drop(&mut self) {
         self.tx = None;
-        if let Some(w) = self.worker.take() {
+        if let Some(w) = self.worker.take().filter(|_| !self.stuck.get()) {
             let _ = w.join();
         }
     }

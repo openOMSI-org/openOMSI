@@ -282,11 +282,7 @@ fn choice_path() -> std::path::PathBuf {
 
 impl Choice {
     pub fn load() -> Choice {
-        let c: Choice = std::fs::read_to_string(choice_path())
-            .ok()
-            .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or_default();
-        Self::fresh(c)
+        Self::fresh(serde_json::from_value(core::auto_setup::remembered_duty()).unwrap_or_default())
     }
 
     /// A duty read back from the file, as a new launcher starts with it.

@@ -293,7 +293,7 @@ impl Renderer {
         let supported = |n: u32| targets.iter().all(|&f| supports_msaa(flags_of(f), f, n));
         let wanted = if ray_query && wanted > 4 && !omsi_cfg::flags::OMSI_FULL_GPU.is_set() {
             log::info!(
-                "Enhanced+: {wanted}x MSAA drawn at 4x (8x doubles the ray traced passes' cost and their targets' memory)"
+                "ray tracing: {wanted}x MSAA drawn at 4x (8x doubles the ray traced passes' cost and their targets' memory)"
             );
             4
         } else {
@@ -627,7 +627,7 @@ fn device_features(
         limits = limits.using_acceleration_structure_values(adapter.limits());
     } else if options.ray_tracing {
         log::warn!(
-            "{}: no hardware ray queries; Enhanced+ is drawn as Enhanced",
+            "{}: no hardware ray queries; ray tracing is left out",
             info.name
         );
     }
@@ -1193,6 +1193,7 @@ impl Renderer {
             _device_poller: DevicePoller::start(&device),
             mip_pipeline: mip.pipeline,
             mip_text_pipeline: mip.text_pipeline,
+            mip_screen_pipeline: mip.screen_pipeline,
             mip_layout: mip.layout,
             mip_sampler: mip.sampler,
             clamp_sampler: defaults.clamp_sampler,
