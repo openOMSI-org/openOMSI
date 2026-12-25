@@ -1366,6 +1366,9 @@ impl App {
             })
             .filter(|at| at.is_finite())
             .unwrap_or(f.pos);
+        // (the others know no place in a traffic bus: they leave a seated figure out)
+        let in_traffic =
+            matches!(self.foot_bus(), Some(BusId::Ai(x)) if x < crate::humans::remote_bus_id(0));
         Some(omsi_net::Walker {
             x: pos.x,
             y: pos.y,
@@ -1373,7 +1376,7 @@ impl App {
             heading: f.heading as f32,
             speed: f.vel.length() as f32,
             course,
-            seated: f.seat.is_some(),
+            seated: f.seat.is_some() || in_traffic,
             aboard,
             crouch: f.kneel && f.seat.is_none(),
             lift: f.lift as f32,

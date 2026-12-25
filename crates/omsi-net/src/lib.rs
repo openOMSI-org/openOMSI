@@ -186,7 +186,8 @@ pub const RECONNECT_TIMEOUT: Duration = Duration::from_secs(60);
 /// A player who joined but has sent no state yet is loading the map: it may stay silent
 /// this long.
 pub const LOAD_TIMEOUT: Duration = Duration::from_secs(120);
-/// A player without a vehicle sends its empty state this often (s), to stay in the session.
+/// A player with no vehicle and not on foot sends its empty state this often (s), to stay in
+/// the session.
 pub const HEARTBEAT: f32 = 1.0;
 /// Seconds between two INFO messages of a player whose info has not changed.
 pub const INFO_EVERY: f32 = 2.0;
@@ -2697,8 +2698,8 @@ impl LanSession {
         } else {
             self.unchanged = 0.0;
         }
-        // a heartbeat without a vehicle, the full rate while anything changes, less when not
-        let interval = if p.flags & FLAG_VEHICLE == 0 {
+        // a heartbeat with nothing to show, the full rate while anything changes, less when not
+        let interval = if p.flags & FLAG_VEHICLE == 0 && p.walker.is_none() {
             self.heartbeat
         } else if self.unchanged > 1.0 {
             1.0 / IDLE_RATE_HZ

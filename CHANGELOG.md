@@ -788,6 +788,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Information bar**: the route shows the name of the trip's last stop instead of the depot file's name for the destination, which on some maps is a code (#5123).
 - A crash report is no longer titled after the harmless warning that a frame took long to reach the graphics card (#4765).
 - **Old Steering with a gamepad**: the stick turns the wheel, and the wheel stays where it is when the stick is let go, as it does with the keys (#3177).
+- **Multiplayer, on foot**: a player who has no bus of their own is seen walking smoothly by the others, no longer in steps of a second.
 
 ### Fixes
 

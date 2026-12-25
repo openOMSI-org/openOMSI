@@ -508,6 +508,12 @@ fn walker_pose_follows_moving_bus() {
     assert_eq!(aboard.owner, owner);
     assert_eq!(aboard.seat, None);
 
+    // Standing in a traffic bus: the others leave the figure out.
+    app.session.on_foot.as_mut().unwrap().inside = Some((BusId::Ai(42), local));
+    let pose = app.walker_pose().unwrap();
+    assert!(pose.seated && pose.aboard.is_none());
+    app.session.on_foot.as_mut().unwrap().inside = Some((bus, local));
+
     // Without the bus snapshot, keep the original walker position.
     let humans = app.session.humans.as_mut().unwrap();
     Arc::make_mut(&mut humans.sim.last_buses).clear();

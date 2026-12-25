@@ -1,5 +1,5 @@
-//! The other players on foot between two states: a state tells where they were, ten times a
-//! second and later than that on a slow line, and drawn from it alone they went in jerks.
+//! The other players on foot between two states: a state tells where they were, at most twenty
+//! times a second and later than that on a slow line, and drawn from it alone they went in jerks.
 //! They walk on the way they were going, and are eased onto what the next state says.
 
 use glam::{DVec2, DVec3, Vec3};
