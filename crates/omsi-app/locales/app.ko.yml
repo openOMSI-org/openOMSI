@@ -3723,3 +3723,7 @@
 "How loud the passengers speak": "승객이 말하는 소리의 크기"
 "Autopilot: you stay at the wheel and the bus drives itself, once the engine runs, a gear is in and the parking brake is off. A pedal or the wheel gives it back to you.": "자동 운전: 운전석에 앉아 있으면, 엔진이 켜지고 기어가 들어가고 주차 브레이크가 풀린 상태에서 버스가 스스로 달립니다. 페달이나 핸들을 조작하면 운전이 돌아옵니다."
 "The autopilot waits until the ramp is back in": "자동 운전이 경사판이 들어갈 때까지 기다립니다"
+"3D sound for headphones": "헤드폰용 3D 사운드"
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output": "헤드폰에서는 뒤쪽을 포함해 각 소리가 실제 위치에서 들립니다. 스피커에서는 끔. 5.1 또는 7.1 출력에서는 효과 없음"
+"Buildings and echoes": "건물과 메아리"
+"Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "건물이 뒤쪽의 소리를 가리고, 먼 소리는 둔하게 들리며, 터널과 거리에서는 소리가 울립니다"

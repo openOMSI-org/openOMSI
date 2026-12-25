@@ -3961,3 +3961,7 @@
 "How loud the passengers speak": "Жолаушылардың қаншалықты қатты сөйлейтіні"
 "Autopilot: you stay at the wheel and the bus drives itself, once the engine runs, a gear is in and the parking brake is off. A pedal or the wheel gives it back to you.": "Автопилот: сіз рөлде қаласыз, ал қозғалтқыш жұмыс істеп, беріліс қосылып, тұрақ тежегіші босатылса, автобус өзі жүреді. Педаль не руль басқаруды сізге қайтарады."
 "The autopilot waits until the ramp is back in": "Автопилот пандустың жиналуын күтіп тұр"
+"3D sound for headphones": "Құлаққапқа арналған 3D дыбыс"
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output": "Құлаққапта әр дыбыс өз орнынан естіледі, артыңыздан да. Динамиктерде: өшірулі. 5.1 немесе 7.1 шығысында әсер етпейді"
+"Buildings and echoes": "Ғимараттар мен жаңғырық"
+"Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "Ғимараттар артындағы дыбыстарды бөгейді, алыс дыбыстар бәсеңірек, ал туннельдер мен көшелерде жаңғырық болады"

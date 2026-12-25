@@ -156,6 +156,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   memory* on, textures behind the camera shrink first under pressure, and mirrors draw at
   most one picture a frame when the frame rate collapses.
 
+- **3D sound for headphones** (*Settings → Sound*, off at first): each sound comes from where it is,
+  behind you too - your bus's engine at the back, the car overtaking, the rear door, the bus leaving
+  the stop across the road.
+- **Buildings and echoes** (*Settings → Sound*, off at first): a building hides the sounds behind
+  it, far sounds are duller, tunnels and built-up streets echo, from recordings of real ones, and
+  the inside of your bus sounds like the long room it is.
 - **Collisions between players in multiplayer**: *Settings → Interface → Collisions with other
   players*, off at first. The buses of two players who both turned it on crash into each other with
   the push of any other collision and visible damage on both, more on the one that was run into. Only
@@ -530,6 +536,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   bus are counted at the stop also when the host does not have that bus, a bus only takes over
   the people it brings where they want to go, and those it left behind go once it is away and
   nobody looks.
+- **Ambience in a closed cab**: sounds more than 300 m away and thunder came in brighter than near
+  ones; the cab dulls them all alike.
 - **Optimise for my PC**: with V-sync on, a screen kept at 60 fps counts as on target. It could
   measure as 59.9, and the next start then lowered the view distance, the mirrors or the ray tracing
   for nothing.
@@ -795,6 +803,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **A trip without a route number shows none**: the information bar, the timetable window, the
   navigator, the printed timetable, the trip report and the telemetry showed the name of the
   timetable's `.ttl` file in its place ("RB", or "Monday - Friday" on some maps).
+- **Less graphics memory on DirectX 12**: when a texture was made smaller or replaced to save memory, the
+  materials that had shared one set of bindings each got a set of their own, at 64 KB apiece. They share it
+  again (#5063).
+- **Fewer hitches when new people appear**: the pictures of the other clothes of the map's people are now
+  read in the background too, not only those of their default ones. The first person in new clothes held the
+  game up for 5 to 11 ms on a fast computer (#4968).
 - **Wipers clean snow properly**: the glass a blade has passed is clean, without stripes that never went
   away, and the blade no longer pushes a thick white bar across the windscreen (#5191).
 - **More frames in snow in Vanilla+**: while it snows on covered ground, the game draws with shaders

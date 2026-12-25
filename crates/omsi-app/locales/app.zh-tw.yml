@@ -5110,3 +5110,7 @@
 "How loud the passengers speak": "乘客說話的音量"
 "Autopilot: you stay at the wheel and the bus drives itself, once the engine runs, a gear is in and the parking brake is off. A pedal or the wheel gives it back to you.": "自動駕駛：您留在駕駛座上，只要引擎已啟動、已入檔且駐車煞車已放開，公車就會自行行駛。踩踏板或轉動方向盤即可收回駕駛。"
 "The autopilot waits until the ramp is back in": "自動駕駛正在等待坡道收回"
+"3D sound for headphones": "耳機 3D 音效"
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output": "使用耳機時，每個聲音都來自其實際位置，包括您的身後。使用喇叭時：關閉。使用 5.1 或 7.1 輸出時無效"
+"Buildings and echoes": "建築與回音"
+"Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "建築會遮擋其後方的聲音，遠處的聲音較為沉悶，隧道與街道會有回音"

@@ -2163,3 +2163,7 @@
 "Mixed (original and high quality)": "Смесени (оригинални и висококачествени)"
 "Autopilot: you stay at the wheel and the bus drives itself, once the engine runs, a gear is in and the parking brake is off. A pedal or the wheel gives it back to you.": "Автопилот: оставате зад волана, а автобусът кара сам, щом двигателят работи, има включена предавка и ръчната спирачка е освободена. Педал или воланът ви връщат управлението."
 "The autopilot waits until the ramp is back in": "Автопилотът чака рампата да се прибере"
+"3D sound for headphones": "3D звук за слушалки"
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output": "В слушалките всеки звук идва оттам, където е, включително зад вас. За високоговорители: изкл. Не действа при изход 5.1 или 7.1"
+"Buildings and echoes": "Сгради и ехо"
+"Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "Сградите скриват звуците зад тях, далечните звуци са по-глухи, а тунелите и улиците отекват"

@@ -4016,3 +4016,7 @@
 "How loud the passengers speak": "乗客の話し声の大きさ"
 "Autopilot: you stay at the wheel and the bus drives itself, once the engine runs, a gear is in and the parking brake is off. A pedal or the wheel gives it back to you.": "オートパイロット：運転席に座ったまま、エンジンがかかり、ギアが入り、駐車ブレーキが解除されていれば、バスが自動で走ります。ペダルかハンドルを操作すると運転が戻ります。"
 "The autopilot waits until the ramp is back in": "オートパイロットはスロープが格納されるのを待っています"
+"3D sound for headphones": "ヘッドホン用3Dサウンド"
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output": "ヘッドホンでは、それぞれの音が実際の位置から聞こえます（後ろからも）。スピーカーではオフ。5.1chや7.1ch出力では効果がありません"
+"Buildings and echoes": "建物と反響"
+"Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "建物はその後ろの音をさえぎり、遠くの音はこもり、トンネルや街路では音が反響します"

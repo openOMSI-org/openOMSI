@@ -721,6 +721,8 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "vr_desktop_mirror" => s.vr_desktop_mirror,
         "doppler" => s.doppler,
         "audio_surround" => s.audio_surround,
+        "audio_headphones" => s.audio_headphones,
+        "audio_acoustics" => s.audio_acoustics,
         "steering_linear" => s.steering_linear,
         "pad_steer_linear" => s.pad_steer_linear,
         "pad_buttons" => s.pad_buttons,

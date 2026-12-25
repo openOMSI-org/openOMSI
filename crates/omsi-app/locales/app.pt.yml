@@ -5121,3 +5121,7 @@
 "How loud the passengers speak": "Volume das vozes dos passageiros"
 "Autopilot: you stay at the wheel and the bus drives itself, once the engine runs, a gear is in and the parking brake is off. A pedal or the wheel gives it back to you.": "Piloto automático: você fica ao volante e o ônibus dirige sozinho, com o motor ligado, uma marcha engatada e o freio de estacionamento solto. Um pedal ou o volante devolve o ônibus a você."
 "The autopilot waits until the ramp is back in": "O piloto automático espera a rampa ser recolhida"
+"3D sound for headphones": "Som 3D para fones de ouvido"
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output": "Com fones cada som vem de onde está, também de trás. Com alto-falantes: desligado. Sem efeito com saída 5.1 ou 7.1"
+"Buildings and echoes": "Prédios e ecos"
+"Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "Os prédios encobrem os sons atrás deles, os sons distantes são mais abafados, e os túneis e as ruas ecoam"

@@ -5110,3 +5110,7 @@
 "How loud the passengers speak": "რამდენად ხმამაღლა ლაპარაკობენ მგზავრები"
 "Autopilot: you stay at the wheel and the bus drives itself, once the engine runs, a gear is in and the parking brake is off. A pedal or the wheel gives it back to you.": "ავტოპილოტი: თქვენ საჭესთან რჩებით და ავტობუსი თვითონ მიდის, როცა ძრავა მუშაობს, გადაცემა ჩართულია და სადგომი მუხრუჭი მოშვებულია. პედალი ან საჭე მართვას გიბრუნებთ."
 "The autopilot waits until the ramp is back in": "ავტოპილოტი ელოდება, სანამ პანდუსი შეიწევა"
+"3D sound for headphones": "3D ხმა ყურსასმენებისთვის"
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output": "ყურსასმენებში ყოველი ხმა იქიდან ისმის, სადაც არის, უკნიდანაც. დინამიკებზე: გამორთული. 5.1 ან 7.1 გამოსავალზე არ მოქმედებს"
+"Buildings and echoes": "შენობები და ექო"
+"Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "შენობები ფარავს მათ უკან არსებულ ხმებს, შორეული ხმები უფრო ყრუა, გვირაბებსა და ქუჩებში კი ექო ისმის"

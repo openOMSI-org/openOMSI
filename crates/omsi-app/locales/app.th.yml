@@ -3672,3 +3672,7 @@
 "How loud the passengers speak": "ความดังของเสียงพูดของผู้โดยสาร"
 "Autopilot: you stay at the wheel and the bus drives itself, once the engine runs, a gear is in and the parking brake is off. A pedal or the wheel gives it back to you.": "ระบบขับอัตโนมัติ: คุณยังนั่งที่พวงมาลัยและรถบัสขับเอง เมื่อเครื่องยนต์ติด เข้าเกียร์แล้ว และปลดเบรกจอด การเหยียบแป้นหรือหมุนพวงมาลัยจะคืนการขับให้คุณ"
 "The autopilot waits until the ramp is back in": "ระบบขับอัตโนมัติกำลังรอให้ทางลาดเก็บเข้าที่"
+"3D sound for headphones": "เสียง 3 มิติสำหรับหูฟัง"
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output": "เมื่อใช้หูฟัง แต่ละเสียงจะมาจากตำแหน่งจริง รวมถึงจากด้านหลัง หากใช้ลำโพง: ปิด ไม่มีผลเมื่อใช้เอาต์พุต 5.1 หรือ 7.1"
+"Buildings and echoes": "อาคารและเสียงสะท้อน"
+"Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "อาคารบังเสียงที่อยู่ด้านหลัง เสียงไกลจะทึบลง และอุโมงค์กับถนนมีเสียงสะท้อน"

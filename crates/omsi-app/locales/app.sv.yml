@@ -4558,3 +4558,7 @@
 "How loud the passengers speak": "Hur högt passagerarna pratar"
 "Autopilot: you stay at the wheel and the bus drives itself, once the engine runs, a gear is in and the parking brake is off. A pedal or the wheel gives it back to you.": "Autopilot: du sitter kvar vid ratten och bussen kör själv, när motorn går, en växel är i och parkeringsbromsen är lossad. En pedal eller ratten ger dig den tillbaka."
 "The autopilot waits until the ramp is back in": "Autopiloten väntar tills rampen är inne igen"
+"3D sound for headphones": "3D-ljud för hörlurar"
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output": "I hörlurar kommer varje ljud därifrån det är, även bakifrån. Med högtalare: av. Ingen effekt vid 5.1- eller 7.1-utgång"
+"Buildings and echoes": "Byggnader och ekon"
+"Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "Byggnader dämpar ljuden bakom dem, avlägsna ljud är dovare, och tunnlar och gator ekar"

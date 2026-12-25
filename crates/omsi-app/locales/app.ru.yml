@@ -5149,3 +5149,7 @@
 "How loud the passengers speak": "Насколько громко говорят пассажиры"
 "Autopilot: you stay at the wheel and the bus drives itself, once the engine runs, a gear is in and the parking brake is off. A pedal or the wheel gives it back to you.": "Автопилот: вы остаётесь за рулём, а автобус едет сам, если двигатель работает, передача включена и стояночный тормоз снят. Педаль или руль возвращают управление вам."
 "The autopilot waits until the ramp is back in": "Автопилот ждёт, пока пандус не будет убран"
+"3D sound for headphones": "3D-звук для наушников"
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output": "В наушниках каждый звук слышен оттуда, где он есть, и сзади тоже. Для колонок: выкл. Не действует при выводе 5.1 или 7.1"
+"Buildings and echoes": "Здания и эхо"
+"Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "Здания заслоняют звуки за ними, далёкие звуки глуше, а в туннелях и на улицах слышно эхо"

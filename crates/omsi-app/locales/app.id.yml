@@ -3672,3 +3672,7 @@
 "How loud the passengers speak": "Seberapa keras suara penumpang berbicara"
 "Autopilot: you stay at the wheel and the bus drives itself, once the engine runs, a gear is in and the parking brake is off. A pedal or the wheel gives it back to you.": "Pilot otomatis: Anda tetap di kemudi dan bus berjalan sendiri, setelah mesin hidup, gigi masuk, dan rem parkir dilepas. Pedal atau kemudi mengembalikannya kepada Anda."
 "The autopilot waits until the ramp is back in": "Pilot otomatis menunggu sampai ramp masuk kembali"
+"3D sound for headphones": "Suara 3D untuk headphone"
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output": "Dengan headphone setiap suara datang dari tempatnya, juga dari belakang. Dengan speaker: mati. Tidak berpengaruh pada keluaran 5.1 atau 7.1"
+"Buildings and echoes": "Bangunan dan gema"
+"Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "Bangunan meredam suara di baliknya, suara jauh lebih redup, serta terowongan dan jalan bergema"

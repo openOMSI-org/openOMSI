@@ -3,6 +3,10 @@
 
 use super::*;
 
+#[path = "drawn_bus.rs"]
+mod drawn_bus;
+pub use drawn_bus::DrawnBus;
+
 /// An `[entry]` or `[exit]` of a cabin, in the bus frame.
 #[derive(Debug, Clone)]
 pub struct Door {
@@ -628,6 +632,20 @@ pub fn train_parts(v: &VehicleInstance) -> Vec<TrainPart<'_>> {
         prev_turned = turned;
     }
     out
+}
+
+/// Where the doors of `v` are, just outside them, as each of its sections has them in its own
+/// frame (the front one first).
+pub fn door_points(v: &VehicleInstance) -> Vec<Vec<Vec3>> {
+    let parts = train_parts(v);
+    let Some(c) = Cabin::load_train(&parts) else {
+        return Vec::new();
+    };
+    let doors = || c.entries.iter().chain(&c.exits).map(|d| d.outside);
+    parts
+        .iter()
+        .map(|(_, offset, _, turned)| doors().map(|d| turn_point(d - *offset, *turned)).collect())
+        .collect()
 }
 
 impl Cabin {
@@ -1373,37 +1391,6 @@ fn train_tilt(rot: &Mat4, heading: f64, trailers: &[PartFrame], local: Vec3) -> 
         heading = t.heading;
     }
     rot * Mat4::from_rotation_z(heading.to_radians() as f32)
-}
-
-#[derive(Debug, Clone)]
-pub struct DrawnBus {
-    pub pos: DVec3,
-    pub rot: Mat4,
-    pub heading: f64,
-    pub trailers: Vec<PartFrame>,
-}
-
-impl DrawnBus {
-    pub fn of(v: &VehicleInstance, cabin: &Cabin) -> DrawnBus {
-        DrawnBus {
-            pos: v.position,
-            rot: v.body_rotation(),
-            heading: v.heading,
-            trailers: part_frames(v, cabin),
-        }
-    }
-
-    pub fn world(&self, local: Vec3) -> DVec3 {
-        train_point(self.pos, &self.rot, &self.trailers, local)
-    }
-
-    pub fn heading_at(&self, local: Vec3) -> f64 {
-        train_heading(self.heading, &self.trailers, local)
-    }
-
-    pub fn tilt_at(&self, local: Vec3) -> Mat4 {
-        train_tilt(&self.rot, self.heading, &self.trailers, local)
-    }
 }
 
 /// The heading of the floor at a point of a cabin (see [`train_point`]).
