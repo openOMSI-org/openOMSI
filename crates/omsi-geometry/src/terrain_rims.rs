@@ -177,6 +177,8 @@ pub fn lay_ground_on_rims(mesh: &mut MeshData, rims: &[Vec<DVec3>]) -> Vec<[Vec3
             cdt.insert(Point2::new(q.x, q.y)).is_ok()
         }) && terrain_constraints::add(&mut cdt, &plan, side, 1).is_ok();
         if !ready {
+            let at = p[0].truncate();
+            log::warn!("the ground cell at {at:.1} could not be cut along a hole; it stays whole");
             whole(&mut indices, &mut moved);
             continue;
         }

@@ -149,24 +149,26 @@ impl GroundTiles {
         let tile_key = tile_key(world_x, world_y);
         let (local_x, local_y) = local(tile_key, world_x, world_y);
         let (surface, terrain) = self.tile(tile_key);
-        if let Some((surface_height, surface_normal)) = surface.and_then(|surface| {
-            surface
-                .drive
-                .surface_below(local_x, local_y, face_height as f32 + 0.03)
-        }) {
-            if (surface_height as f64 - face_height).abs() <= 0.03 {
-                return Some(surface_normal);
+        let surface = surface.map(|s| &**s);
+        let faces = surface.into_iter().flat_map(|s| [&s.drive, &s.rim_ground]);
+        for grid in faces {
+            let below = grid.surface_below(local_x, local_y, face_height as f32 + 0.03);
+            if let Some((height, normal)) = below
+                && (height as f64 - face_height).abs() <= 0.03
+            {
+                return Some(normal);
             }
         }
         let terrain = terrain?;
         let sample_offset = 0.25f32;
         let sample_height = |offset_x: f32, offset_y: f32| {
-            ground_height(
-                surface.map(|s| &**s),
-                terrain,
-                local_x + offset_x,
-                local_y + offset_y,
-            )
+            let (x, y) = (local_x + offset_x, local_y + offset_y);
+            let height = ground_height(surface, terrain, x, y);
+            // (in a hole only the hill's old height is left, metres above the ground beside it)
+            match surface {
+                Some(s) if s.cut_at(x, y, height, surface_flush()) => face_height as f32,
+                _ => height,
+            }
         };
         let (grade_x, grade_y) = (
             (sample_height(sample_offset, 0.0) - sample_height(-sample_offset, 0.0))
@@ -538,6 +540,50 @@ mod tests {
         surface.add_drive_mesh(&face, &Mat4::IDENTITY, DVec3::ZERO, 0, 0);
         surface.finish();
         surface
+    }
+
+    /// A wheel on the verge right beside a deep hole: the hill's old height over the hole is
+    /// no slope under it, or the bus is thrown aside.
+    #[test]
+    fn the_ground_beside_a_hole_has_its_own_faces_slope() {
+        let rim = [
+            (102.0, 102.0),
+            (112.0, 102.0),
+            (112.0, 112.0),
+            (102.0, 112.0),
+        ]
+        .map(|(x, y)| DVec3::new(x, y, 0.0))
+        .to_vec();
+        let mut terrain = Terrain::flat();
+        terrain.heights.fill(8.0);
+        let mut mesh = omsi_geometry::build_terrain_mesh(&terrain);
+        let mut surface = TileSurface::new(128);
+        let plan: Vec<_> = rim.iter().map(|p| p.truncate()).collect();
+        surface.add_outline(&plan, 0, 0);
+        for face in omsi_geometry::lay_ground_on_rims(&mut mesh, &[rim]) {
+            surface.rim_ground.push_ground(face);
+        }
+        surface.rim_ground.build(tile_size() as f32);
+        surface.finish();
+        let mut ground = GroundTiles::default();
+        ground.surfaces.insert((0, 0), Arc::new(surface));
+        ground.terrains.insert((0, 0), Arc::new(terrain));
+        for (x, y) in [
+            (107.0, 101.9),
+            (101.9, 107.0),
+            (112.1, 107.0),
+            (107.0, 112.1),
+        ] {
+            let height = |x, y| ground.terrain_height(x, y).unwrap();
+            let away = DVec3::new(x - 107.0, y - 107.0, 0.0).normalize();
+            let rise = (height(x + away.x * 0.05, y + away.y * 0.05) - height(x, y)) / 0.05;
+            let normal = ground.face_normal(x, y, height(x, y)).unwrap().as_dvec3();
+            let grade = -normal.dot(away) / normal.z;
+            assert!(
+                (grade - rise).abs() < 0.05,
+                "({x}, {y}): {grade}, not {rise}"
+            );
+        }
     }
 
     /// A tyre's side ray that starts in one tile and ends in the next meets a kerb's face just
