@@ -77,7 +77,7 @@ The Drive page has the **Map**, **Bus**, **Duty**, **Time and weather** and **On
 | LB / RB | previous / next page |
 | Menu / Options | start the drive |
 
-Typing a text, moving on the maps and the system's own windows (Files, for example) still take a finger or a keyboard.
+Touching the screen puts the ring away; the next press on the gamepad brings it back. Typing a text, moving on the maps, opening a mod's list of files and the system's own windows (Files, for example) still take a finger or a keyboard.
 
 ## Playing
 

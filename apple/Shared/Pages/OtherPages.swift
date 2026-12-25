@@ -440,9 +440,9 @@ struct GamesPage: View {
                 try? await Task.sleep(for: .seconds(2))
             }
         }
-        .confirm("Stop this game?", isPresented: Binding(get: { stopPid != nil }, set: { if !$0 { stopPid = nil } })) {
-            Button("Stop", role: .destructive) { if let p = stopPid { store.act("stop", ["pid": p]) }; stopPid = nil }
-        } message: {
+        .confirm("Stop this game?", item: $stopPid) { p in
+            Button("Stop", role: .destructive) { store.act("stop", ["pid": p]) }
+        } message: { _ in
             Text("The game ends as if Escape and Quit were chosen; an unsaved session is lost.")
         }
     }
@@ -506,10 +506,10 @@ struct ModsPage: View {
         .onAppear { store.act("mods") }
         .onDrop(of: dropTypes, isTargeted: $dropOver, perform: drop)
         .fileImporter(isPresented: $choosingHofs, allowedContentTypes: [UTType(filenameExtension: "hof") ?? .data], allowsMultipleSelection: true, onCompletion: addHofs)
-        .confirm("Delete this mod?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
-            Button("Delete", role: .destructive) { if let m = removing { store.act("mod_remove", ["id": m.id]) } }
-        } message: {
-            Text(tr("{name} and its files are deleted from the content folder. Switch it off instead to keep it.", ["name": removing?.name ?? ""]))
+        .confirm("Delete this mod?", item: $removing) { m in
+            Button("Delete", role: .destructive) { store.act("mod_remove", ["id": m.id]) }
+        } message: { m in
+            Text(tr("{name} and its files are deleted from the content folder. Switch it off instead to keep it.", ["name": m.name]))
         }
     }
 

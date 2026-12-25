@@ -177,9 +177,8 @@ struct SaveDelete: ViewModifier {
     @Binding var item: SavedSituation?
 
     func body(content: Content) -> some View {
-        content.confirm("Delete the save", isPresented: Binding(get: { item != nil }, set: { if !$0 { item = nil } })) {
+        content.confirm("Delete the save", item: $item) { x in
             Button("Delete", role: .destructive) {
-                guard let x = item else { return }
                 do {
                     if try !JSONDecoder().decode(Bool.self, from: Bridge.call("act", ["do": "delete_situation", "file": x.file])) { store.say(String(localized: "Nothing found"), error: true) }
                 } catch {
@@ -187,8 +186,8 @@ struct SaveDelete: ViewModifier {
                 }
                 store.tick()
             }
-        } message: {
-            Text(tr("Delete \"{name}\"? It cannot be brought back.", ["name": String(localized: String.LocalizationValue(item?.name ?? ""))]))
+        } message: { x in
+            Text(tr("Delete \"{name}\"? It cannot be brought back.", ["name": String(localized: String.LocalizationValue(x.name))]))
         }
     }
 }

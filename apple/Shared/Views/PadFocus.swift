@@ -39,15 +39,45 @@ extension View {
 
     /// A confirmation: the system's own cannot be answered with a pad.
     func confirm<A: View, M: View>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, @ViewBuilder actions: @escaping () -> A, @ViewBuilder message: @escaping () -> M) -> some View {
-        #if os(iOS)
-        let pad = PadFocus.shared.inUse
-        return confirmationDialog(title, isPresented: Binding(get: { isPresented.wrappedValue && !pad }, set: { isPresented.wrappedValue = $0 }), actions: actions, message: message)
-            .sheet(isPresented: Binding(get: { isPresented.wrappedValue && pad }, set: { isPresented.wrappedValue = $0 })) {
-                PadConfirm(title: title, actions: actions, message: message)
+        confirm(title, item: Binding(get: { isPresented.wrappedValue ? true : nil }, set: { isPresented.wrappedValue = $0 != nil }), actions: { _ in actions() }, message: { _ in message() })
+    }
+
+    func confirm<T, A: View, M: View>(_ title: LocalizedStringKey, item: Binding<T?>, @ViewBuilder actions: @escaping (T) -> A, @ViewBuilder message: @escaping (T) -> M) -> some View {
+        modifier(Confirm(title: title, item: item, actions: actions, message: message))
+    }
+}
+
+private struct Confirm<T, A: View, M: View>: ViewModifier {
+    var title: LocalizedStringKey
+    @Binding var item: T?
+    var actions: (T) -> A
+    var message: (T) -> M
+    /// Kept while the question closes: `item` is empty by then.
+    @State private var asked: T?
+    @State private var open = false
+    @State private var byPad = false
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: item != nil) { _, now in
+                if let item {
+                    asked = item
+                    #if os(iOS)
+                    byPad = PadFocus.shared.inUse
+                    #endif
+                }
+                open = now
             }
-        #else
-        confirmationDialog(title, isPresented: isPresented, actions: actions, message: message)
-        #endif
+            .confirmationDialog(title, isPresented: shown(false)) { if let asked { actions(asked) } } message: { if let asked { message(asked) } }
+            #if os(iOS)
+            .sheet(isPresented: shown(true)) {
+                if let asked { PadConfirm(title: title, actions: { actions(asked) }, message: { message(asked) }) }
+            }
+            #endif
+    }
+
+    private func shown(_ pad: Bool) -> Binding<Bool> {
+        Binding(get: { open && byPad == pad }, set: { if !$0 { open = false; item = nil } })
     }
 }
 
@@ -58,6 +88,7 @@ struct PadSheet: ViewModifier {
 
 #if os(iOS)
 import GameController
+import UIKit.UIGestureRecognizerSubclass
 
 /// A button the pad can press, looking as `Look` says.
 struct PadStyle<Look: ButtonStyle>: PrimitiveButtonStyle {
@@ -145,6 +176,13 @@ final class PadMarkView: UIView {
     }
 }
 
+private final class TouchWatch: UIGestureRecognizer {
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        PadFocus.shared.touched()
+        state = .failed
+    }
+}
+
 @MainActor @Observable
 final class PadFocus {
     static let shared = PadFocus()
@@ -170,7 +208,16 @@ final class PadFocus {
                 MainActor.assumeIsolated { PadFocus.shared.listen(gone: gone) }
             }
         }
+        let touch = TouchWatch()
+        touch.cancelsTouchesInView = false
+        GameHost.shared.launcherWindow?.addGestureRecognizer(touch)
         listen(true)
+    }
+
+    func touched() {
+        guard inUse else { return }
+        inUse = false
+        focus?.ring = false
     }
 
     /// (`on`: the launcher is on the screen; the game reads the pads itself.
