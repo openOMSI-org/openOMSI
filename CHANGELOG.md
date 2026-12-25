@@ -536,6 +536,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   bus are counted at the stop also when the host does not have that bus, a bus only takes over
   the people it brings where they want to go, and those it left behind go once it is away and
   nobody looks.
+- **AI buses** pull out of bays more smoothly near junctions and merging lanes. Cars behind them
+  react sooner when a bus starts moving into their lane.
 - **Ambience in a closed cab**: sounds more than 300 m away and thunder came in brighter than near
   ones; the cab dulls them all alike.
 - **Optimise for my PC**: with V-sync on, a screen kept at 60 fps counts as on target. It could
