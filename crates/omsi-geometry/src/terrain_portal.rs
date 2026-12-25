@@ -5,6 +5,8 @@ use super::{DVec2, DVec3, Mat4, MeshData};
 
 /// How much of an upright sheet's area shows from above, at the most.
 const UPRIGHT: f64 = 0.5;
+/// How deep in plan an upright sheet is at the most, against its height (`UPRIGHT`'s lean is 0.58).
+const SHEET_DEPTH: f64 = 0.6;
 /// How far behind the opening the ground is cut when no hill rises over it (m).
 const MAX_DEPTH: f64 = 30.0;
 /// The ground counts as over the opening this far above its top (m).
@@ -68,6 +70,16 @@ pub fn hole_portal(mesh: &MeshData, transform: &Mat4, origin: DVec3) -> Option<P
         .filter(|(_, wide)| *wide >= 1.0)
         .or_else(|| farthest_pair(&feet))?;
     if wide < 1.0 {
+        return None;
+    }
+    let inward = (b - a).truncate().normalize().perp();
+    let (front, back) = points.iter().fold((f64::MAX, f64::MIN), |(l, h), p| {
+        let d = p.truncate().dot(inward);
+        (l.min(d), h.max(d))
+    });
+    let deep = back - front;
+    // A deeper mesh with a roof or a floor is a body, a tunnel's box: it cuts its own footprint.
+    if deep > (high - low) * SHEET_DEPTH && plan * 2.0 > wide * deep {
         return None;
     }
     let lean = (mean(tops) - mean(feet)).truncate();
@@ -227,6 +239,51 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(hole_portal(&flat, &Mat4::IDENTITY, DVec3::ZERO), None);
+    }
+
+    /// (taken for a sheet, its foot was the diagonal of its floor and half of the road into the
+    /// tunnel stayed under the hill)
+    #[test]
+    fn a_box_round_the_road_is_not_a_sheet() {
+        let corner = |i: u32| {
+            Vec3::new(
+                if i & 1 == 0 { -4.0 } else { 4.0 },
+                if i & 2 == 0 { 0.0 } else { 10.0 },
+                if i & 4 == 0 { 0.0 } else { 6.0 },
+            )
+        };
+        let sides = [[0, 2, 6, 4], [1, 3, 7, 5]];
+        let (roof, floor, ends) = ([4, 5, 7, 6], [0, 1, 3, 2], [[0, 1, 5, 4], [2, 3, 7, 6]]);
+        for faces in [
+            vec![sides[0], sides[1], roof, floor, ends[0], ends[1]],
+            vec![sides[0], sides[1], roof, ends[0], ends[1]],
+            vec![sides[0], sides[1], roof],
+        ] {
+            let mesh = MeshData {
+                positions: (0..8).map(corner).collect(),
+                indices: faces
+                    .iter()
+                    .flat_map(|[a, b, c, d]| [*a, *b, *c, *a, *c, *d])
+                    .collect(),
+                ..Default::default()
+            };
+            for turn in [0.0f32, 35.0] {
+                let turn = Mat4::from_rotation_z(turn.to_radians());
+                assert_eq!(hole_portal(&mesh, &turn, DVec3::ZERO), None, "{faces:?}");
+            }
+        }
+        let walls = MeshData {
+            positions: (0..8).map(corner).collect(),
+            indices: [sides[0], sides[1], ends[1]]
+                .iter()
+                .flat_map(|[a, b, c, d]| [*a, *b, *c, *a, *c, *d])
+                .collect(),
+            ..Default::default()
+        };
+        assert!(
+            hole_portal(&walls, &Mat4::IDENTITY, DVec3::ZERO).is_some(),
+            "walls alone cut nothing by their footprint"
+        );
     }
 
     #[test]

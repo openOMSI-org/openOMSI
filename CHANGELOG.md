@@ -416,6 +416,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   leave.
 - **AI buses no longer block their first stop for the whole layover**: a bus put out short of the
   stop comes a minute before its departure.
+- **No more ground across half a tunnel's entrance**: where a map cuts its hill open with a hollow
+  body round the road, the ground was cut along the body's diagonal and the rest stood on the road.
 - **AI cars do not overtake between posts on the centre line**, where the posts have a collision box.
 - **Emergency vehicles get past cars that make way**: with 15 to 40 m between those cars, they
   stood behind the first one for half a minute at a time.
