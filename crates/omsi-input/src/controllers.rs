@@ -932,6 +932,35 @@ fn xbox_direct_input_pad(id: Option<(u16, u16)>, ff_capable: bool) -> bool {
         )
 }
 
+/// (a guid: gilrs lists the same pads, with numbers of its own for buttons and axes)
+#[cfg_attr(not(windows), allow(dead_code))]
+fn direct_input_sony(c: &Connected) -> bool {
+    c.guid.is_some() && sony_pad(&c.name, c.hardware_id)
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+fn direct_input_xbox(c: &Connected) -> bool {
+    c.guid.is_some() && xbox_direct_input_pad(c.hardware_id, c.ff_capable)
+}
+
+/// A PlayStation pad's DirectInput axes as left stick, right stick, left and right trigger.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn sony_axes(axes: &[(usize, f32)]) -> [f32; 6] {
+    let axis = |k: usize| axes.iter().find(|(s, _)| *s == k).map_or(0.0, |(_, v)| *v);
+    // (unplugged, or no report yet: all at 0, which is a trigger pressed half way)
+    let silent = axes.iter().all(|(_, v)| *v == 0.0);
+    let trigger = |k| if silent { 0.0 } else { (axis(k) + 1.0) / 2.0 };
+    let stick = [axis(0), -axis(1), axis(2), -axis(5)];
+    [
+        stick[0],
+        stick[1],
+        stick[2],
+        stick[3],
+        trigger(3),
+        trigger(4),
+    ]
+}
+
 fn use_gilrs_buttons(direct_input: bool, system_gamepad: bool) -> bool {
     !direct_input || system_gamepad
 }
@@ -1684,15 +1713,13 @@ impl Controllers {
         #[cfg(windows)]
         let sony: Vec<Connected> = pads
             .iter()
-            .filter(|(cfg, c)| cfg.is_none() && c.gamepad && sony_pad(&c.name, c.hardware_id))
+            .filter(|(cfg, c)| cfg.is_none() && c.gamepad && direct_input_sony(c))
             .map(|(_, c)| c.clone())
             .collect();
         #[cfg(windows)]
         let xbox_di: Vec<Connected> = pads
             .iter()
-            .filter(|(cfg, c)| {
-                cfg.is_none() && c.gamepad && xbox_direct_input_pad(c.hardware_id, c.ff_capable)
-            })
+            .filter(|(cfg, c)| cfg.is_none() && c.gamepad && direct_input_xbox(c))
             .map(|(_, c)| c.clone())
             .collect();
         let mut steer: Option<(String, f32, bool)> = None;
@@ -1994,20 +2021,14 @@ impl Controllers {
         // as the Xbox pad's all the same
         #[cfg(windows)]
         for c in sony {
-            let axis = |k: usize| {
-                c.axes
-                    .iter()
-                    .find(|(s, _)| *s == k)
-                    .map_or(0.0, |(_, v)| *v)
-            };
-            let x = axis(0);
+            let pad = sony_axes(&c.axes);
+            let [x, _, look_x, look_y, lt, rt] = pad;
             let steers = stick_steers(
                 out.steering,
                 steering_set_up,
                 stick_deadzone_with(x, self.pad_deadzone),
             );
-            let (rt, lt) = ((axis(4) + 1.0) / 2.0, (axis(3) + 1.0) / 2.0);
-            add_axes(&mut self.pad.axes, [x, -axis(1), axis(2), -axis(5), lt, rt]);
+            add_axes(&mut self.pad.axes, pad);
             if steers {
                 out.steering = Some(stick_deadzone_with(x, self.pad_deadzone));
                 out.stick = true;
@@ -2015,7 +2036,7 @@ impl Controllers {
             let throttle = crate::pedal::pedal_curve(rt, self.pedal_throttle);
             let brake = crate::pedal::pedal_curve(lt, self.pedal_brake);
             out.press_pedals(set_up, throttle, brake);
-            out.apply_default_gamepad_look(self.right_stick_look, axis(2), -axis(5));
+            out.apply_default_gamepad_look(self.right_stick_look, look_x, look_y);
         }
         #[cfg(windows)]
         for c in xbox_di {

@@ -363,6 +363,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Linux and Mac: the D-pad of a gamepad works without setting it up**, for the indicators and the views.
 - **Two gamepads at once**: the triggers of the one you drive with count, also when another one lies
   beside it; they were ignored when the other one was connected first.
+- **PlayStation gamepads on Windows**: the bus no longer brakes and accelerates at half when one is
+  unplugged or plugged in again, and short presses count at a low frame rate too.
 - **Two devices under one entry of `gamectrler.cfg` no longer hold a pedal down** (#4876): a wheel that
   Windows lists twice gave full throttle or brake as soon as a map was loaded. The second one now
   counts once its axis has moved.

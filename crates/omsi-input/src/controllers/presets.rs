@@ -58,9 +58,8 @@ impl Controllers {
         #[cfg(windows)]
         for ((name, n, down), guid) in self.raw_buttons.iter().zip(&self.raw_button_guids) {
             let conn = find_connected_for(&connected, guid.as_deref(), name);
-            let sony = conn.is_some_and(|c| c.gamepad && sony_pad(&c.name, c.hardware_id));
-            let xbox = conn
-                .is_some_and(|c| c.gamepad && xbox_direct_input_pad(c.hardware_id, c.ff_capable));
+            let sony = conn.is_some_and(|c| c.gamepad && direct_input_sony(c));
+            let xbox = conn.is_some_and(|c| c.gamepad && direct_input_xbox(c));
             let btn = if sony {
                 gamepad_profile::sony_direct_input_button(*n, HAT_BUTTONS)
             } else if xbox {
