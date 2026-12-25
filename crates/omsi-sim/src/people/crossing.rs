@@ -122,6 +122,25 @@ impl PeopleSim {
         }
     }
 
+    /// A wheelchair user is not led back out to a door on the way to their place, where its
+    /// point is the nearest one level with it (the stock MAN's aisle lies a hair above).
+    pub(super) fn not_back_to_the_door(&mut self, i: usize, bn: &BusNow) {
+        let p = self.pax(i).unwrap();
+        let door = |point: usize| door_at(bn, point).is_some();
+        if !self.wheelchair(i) || !p.pt_target.is_some_and(door) {
+            return;
+        }
+        let Some(seat) = p.seat.and_then(|k| bn.cabin.seats.get(k)) else {
+            return;
+        };
+        let mut aisle = bn.cabin.all_points();
+        aisle.retain(|k| !k.is_some_and(door));
+        let near = (bn.cabin).omsi_nearest(seat.pos, &aisle, false, false, None, None);
+        if near.is_some() {
+            self.pax_mut(i).unwrap().pt_target = near;
+        }
+    }
+
     /// Passenger `i` starts out of `bn` by its ramp or lift: along the paths to their door,
     /// and from the last of them over it.
     pub(super) fn way_out(&mut self, i: usize, bn: &BusNow, world: &dyn World) {
@@ -380,6 +399,37 @@ mod tests {
         assert_eq!(p.st, 7, "there: {:?}", p.pos);
         assert!((p.pos.y + 4.0).abs() < 0.2, "{:?}", p.pos);
         assert!((p.pos.z - 0.4).abs() < 0.02, "{:?}", p.pos);
+    }
+
+    /// The stock MAN EN92's middle door: the only path point level with the place is the
+    /// door's own leaf, a hair lower than the ones of the aisle.
+    #[test]
+    fn in_by_the_ramp_and_not_back_to_the_door() {
+        let (mut h, mut bus) = lift_bus("crossing-ramp-in");
+        let cabin = Arc::get_mut(&mut bus.cabin).unwrap();
+        cabin.ramp_mode = RampMode::Ramp;
+        for (k, p) in cabin.graph.points.iter_mut().enumerate() {
+            p.z = if k == 0 { 0.44 } else { 0.49 };
+        }
+        cabin.entries[0].inside.z = 0.44;
+        cabin.seats[0].pos = Vec3::new(-0.9, 3.2, 0.48);
+        bus.heading = 90.0;
+        bus.rot = Mat4::from_rotation_z(-std::f32::consts::FRAC_PI_2);
+        let ix = [(bus.id, 0)].into_iter().collect();
+        let world = crate::world_data::WorldData::default();
+        let start = h.access_way(0, &bus).unwrap().start.with_z(0.15);
+        h.pax_mut(0).unwrap().pos = bus.world(start);
+        let buses = std::slice::from_ref(&bus);
+        h.set_task(0, Task::InBusToPlace, buses, &ix, &world);
+        walk(&mut h, &bus, 0.7);
+        for _ in 0..80 {
+            walk(&mut h, &bus, 0.1);
+            let p = h.pax(0).unwrap();
+            assert!(p.pos.x < 0.4 || p.yaw.sin() < -0.9, "{:?} {}", p.pos, p.yaw);
+        }
+        let p = h.pax(0).unwrap();
+        assert_eq!(p.st, 7, "there: {:?}", p.pos);
+        assert!(p.pos.x < 0.4, "clear of the door: {:?}", p.pos);
     }
 
     #[test]

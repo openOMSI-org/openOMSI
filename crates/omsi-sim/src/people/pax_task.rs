@@ -499,6 +499,7 @@ impl PeopleSim {
         }
         p.st = 5;
         p.smooth = false;
+        self.not_back_to_the_door(i, bn);
     }
 
     /// The task part of the tick (sub_62a6a0 from 0x62b984).
