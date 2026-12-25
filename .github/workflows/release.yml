@@ -123,7 +123,7 @@ jobs:
 
   # A pull request's x64 build does not wait for `version`: it would queue for a runner twice.
   windows-pr:
-    name: windows (x64)
+    name: windows
     if: github.event_name == 'pull_request'
     timeout-minutes: 90
     runs-on: windows-latest
