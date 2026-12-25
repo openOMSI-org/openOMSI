@@ -839,7 +839,7 @@ impl Player {
     }
 
     /// How many of the model's `[interiorlight]` lamps are lit now.
-    fn saloon_lamps_lit(&self) -> usize {
+    pub(crate) fn saloon_lamps_lit(&self) -> usize {
         self.vehicle
             .ty
             .model

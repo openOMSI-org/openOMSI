@@ -1188,6 +1188,8 @@
 "Personnel file": "乗務員記録"
 "Trip summary": "運行のまとめ"
 "Alt or Esc closes the menu; the game goes on.": "Alt または Esc でメニューを閉じます。ゲームは続きます。"
+"{button} closes the menu; the game goes on.": "{button} でメニューを閉じます。ゲームは続きます。"
+"Engine On/Off": "エンジン始動/停止"
 "Plan": "予定"
 "Actual": "実績"
 "Diff": "差"

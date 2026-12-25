@@ -1701,6 +1701,7 @@
 "Personnel file": "司机档案"
 "Trip summary": "行程总结"
 "Alt or Esc closes the menu; the game goes on.": "按 Alt 或 Esc 关闭菜单;游戏继续进行。"
+"{button} closes the menu; the game goes on.": "按 {button} 关闭菜单；游戏继续进行。"
 "Plan": "计划"
 "Actual": "实际"
 "Diff": "差异"

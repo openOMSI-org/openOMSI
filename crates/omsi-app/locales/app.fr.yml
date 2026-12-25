@@ -1701,6 +1701,7 @@
 "Personnel file": "Dossier du conducteur"
 "Trip summary": "Résumé du trajet"
 "Alt or Esc closes the menu; the game goes on.": "Alt ou Échap ferme le menu ; le jeu continue."
+"{button} closes the menu; the game goes on.": "{button} ferme le menu ; le jeu continue."
 "Plan": "Prévu"
 "Actual": "Réel"
 "Diff": "Écart"

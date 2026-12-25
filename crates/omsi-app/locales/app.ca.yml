@@ -1701,6 +1701,8 @@
 "Personnel file": "Expedient del conductor"
 "Trip summary": "Resum del viatge"
 "Alt or Esc closes the menu; the game goes on.": "Alt o Esc tanca el menú; el joc continua."
+"{button} closes the menu; the game goes on.": "{button} tanca el menú; el joc continua."
+"Engine On/Off": "Motor engegat/aturat"
 "Plan": "Previst"
 "Actual": "Real"
 "Diff": "Dif."
