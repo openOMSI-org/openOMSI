@@ -32,6 +32,8 @@ check({"type: feature", "performance table: included", "screenshots: included"},
 check({"type: feature", "screenshots: missing"}, branch="feat/x", shots="To follow.")
 check({"type: feature", "screenshots: missing"}, branch="feat/x", shots="No screenshots yet, they follow.")
 check({"type: feature", "performance table: missing"}, branch="feat/x", perf="No figures yet, to follow.")
+check({"type: feature"}, branch="feat/x", shots="Nothing to do with the screen.", perf="No table: nothing here runs per frame, so it was not measured.")
+check({"type: feature", "performance table: missing"}, branch="feat/x", perf="Frame times: not measured.")
 check({"type: docs"}, files=("docs/A.md", "README.md"))
 check({"type: CI"}, files=(".github/workflows/release.yml",))
 check({"type: maintenance"}, title="fix: x", current={"type: maintenance", "ci:all-platforms"})
