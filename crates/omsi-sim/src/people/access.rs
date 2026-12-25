@@ -433,7 +433,7 @@ impl PeopleSim {
 
     /// The ramp to board never came (`RAMP_WAIT_GIVE_UP` at the door): the bay is
     /// given back and they wait at the stop for the next accessible bus, this one
-    /// shunned until it opens a door. True where that happened.
+    /// shunned until its ramp is out or it opens its doors anew. True where that happened.
     pub(super) fn access_board_give_up(
         &mut self,
         i: usize,
@@ -457,6 +457,7 @@ impl PeopleSim {
         pp.seat = None;
         pp.door_since = None;
         pp.shunned = Some(bn.id);
+        pp.shunned_open = bn.entry_open.iter().any(|o| *o);
         if super::debug_pax() {
             log::info!(
                 "t={:.1} pax {} gives up waiting for the ramp of {:?}",
@@ -549,6 +550,11 @@ impl PeopleSim {
         self.request_access_door(i, bn);
         true
     }
+}
+
+/// Whether a ramp or the lift of `bn` is out for somebody at the stop.
+pub(super) fn ramp_offered(bn: &BusNow) -> bool {
+    bn.ramp_ready || bn.ramp_doors_ready.contains(&true)
 }
 
 /// Forget the accessible crossing: back to an ordinary passenger of the bus, or of
@@ -1079,6 +1085,31 @@ mod tests {
             Some(1),
             "the bay is free for the next wheelchair user"
         );
+    }
+
+    #[test]
+    fn a_bus_without_its_ramp_is_let_go_once() {
+        let (mut h, mut bus) = at_the_door("access-given-up");
+        h.time = 100.0;
+        h.pax_mut(0).unwrap().access_since = Some(0.0);
+        step(&mut h, &bus);
+        let waits_again = |h: &mut PeopleSim, bus: &BusNow| {
+            h.pax_mut(0).unwrap().task = Task::WaitingForBus;
+            step(h, bus);
+            h.pax(0).unwrap().task == Task::WaitingForBus
+        };
+        assert!(waits_again(&mut h, &bus), "its doors are still open");
+        // its ramp out after all
+        bus.ramp_ready = true;
+        assert!(!waits_again(&mut h, &bus));
+        // or shut and opened anew: another call at the stop
+        bus.ramp_ready = false;
+        let p = h.pax_mut(0).unwrap();
+        (p.shunned, p.shunned_open) = (Some(bus.id), true);
+        bus.entry_open[1] = false;
+        assert!(waits_again(&mut h, &bus));
+        bus.entry_open[1] = true;
+        assert!(!waits_again(&mut h, &bus));
     }
 
     /// The stock MAN's shape: a lift at the front door (entry 0, point 0,

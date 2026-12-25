@@ -126,6 +126,8 @@ pub struct Pax {
     /// opens a door.
     pub door_since: Option<f64>,
     pub shunned: Option<BusId>,
+    /// It stood with a door open then and no ramp: its ramp out calls them back, not the door.
+    pub shunned_open: bool,
     /// Prevent immediate re-boarding of the vehicle just left.
     pub transfer_from: Option<BusId>,
     /// Bound connections for the lifetime of this passenger.
@@ -289,6 +291,7 @@ impl Pax {
             short: false,
             door_since: None,
             shunned: None,
+            shunned_open: false,
             transfer_from: None,
             transfer_count: 0,
             clamp: false,
