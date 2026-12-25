@@ -255,7 +255,8 @@ content = D:\openOMSI-test\content
 
 `cache = <folder>` moves only the caches (textures, map pictures, the shader cache: the many
 files that may take gigabytes) out of the settings folder, e.g. off the system drive (the
-**Cache folder** of the Setup page).
+**Cache folder** of the Setup page). They go into a folder `openOMSI-cache` inside it: cleaning
+them up deletes the oldest files, and the folder may hold others.
 
 `OMSI_USER_DIR`, `OMSI_CONTENT` and `OMSI_CACHE_DIR` win over the file. A game the launcher starts is given the
 launcher's folders, also when the **Game program** is somewhere else.

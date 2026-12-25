@@ -20,6 +20,22 @@ pub struct Crossing {
 const CROSS_HEIGHT: f64 = 0.25;
 /// Wire extent in XY, including the largest allowed mitre and half spacing.
 const WIRE_REACH: f64 = 2.0;
+const MAX_CELLS: i64 = 1_000_000; // (one straight piece's: more is a missing decimal point)
+
+/// The cells of the box around a straight piece; none for a piece over `MAX_CELLS`.
+pub(super) fn cells_around(a: DVec3, b: DVec3, margin: f64) -> impl Iterator<Item = (i32, i32)> {
+    let c0 = super::cell_of(a.min(b) - DVec3::splat(margin));
+    let c1 = super::cell_of(a.max(b) + DVec3::splat(margin));
+    let side = |a: i32, b: i32| i64::from(b) - i64::from(a) + 1;
+    let fits = side(c0.0, c1.0).saturating_mul(side(c0.1, c1.1)) <= MAX_CELLS;
+    if !fits {
+        log::warn!("trolley wires: the piece from {a} to {b} is too long, left out");
+    }
+    fits.then_some(c0.0..=c1.0)
+        .into_iter()
+        .flatten()
+        .flat_map(move |cx| (c0.1..=c1.1).map(move |cy| (cx, cy)))
+}
 
 fn cross_2d(a0: DVec3, a1: DVec3, b0: DVec3, b1: DVec3) -> Option<(f64, f64)> {
     let (r, s) = (a1 - a0, b1 - b0);
@@ -97,15 +113,7 @@ impl WireNet {
     fn cells_of(&self, span: u32) -> Vec<(i32, i32)> {
         let mut cells = Vec::new();
         for w in self.spans[span as usize].pts.windows(2) {
-            let (c0, c1) = (
-                super::cell_of(w[0].min(w[1]) - DVec3::splat(WIRE_REACH)),
-                super::cell_of(w[0].max(w[1]) + DVec3::splat(WIRE_REACH)),
-            );
-            for cx in c0.0..=c1.0 {
-                for cy in c0.1..=c1.1 {
-                    cells.push((cx, cy));
-                }
-            }
+            cells.extend(cells_around(w[0], w[1], WIRE_REACH));
         }
         cells.sort_unstable();
         cells.dedup();

@@ -284,6 +284,11 @@ pub fn download(folder: String, language: String, dlc: Vec<u32>) -> Answer {
     } else {
         PathBuf::from(folder.trim())
     };
+    // (our own folder, perhaps filled before downloads were marked)
+    if folder == default_folder() {
+        omsi_steam::download::mark(&folder).map_err(err)?;
+    }
+    omsi_steam::download::check_target(&folder).map_err(err)?;
     let progress = Arc::new(Progress::default());
     let busy = with(|s| {
         if s.download

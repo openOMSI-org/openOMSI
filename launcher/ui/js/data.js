@@ -120,7 +120,7 @@ function loadVehicles() {
   vehiclesBusy = true;
   call('vehicles')
     .then((vehicles) => {
-      set({ vehicles, vehiclesProgress: null });
+      set({ vehicles, vehiclesProgress: null, errors: { ...S.errors, vehicles: null } });
       fixChoice();
       updateHof();
     })

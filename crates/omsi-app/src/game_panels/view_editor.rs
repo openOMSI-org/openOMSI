@@ -518,7 +518,10 @@ fn store(
 ) -> std::io::Result<std::path::PathBuf> {
     let path =
         views_path().ok_or_else(|| std::io::Error::other("no folder for the game's data"))?;
-    let text = std::fs::read_to_string(&path).unwrap_or_default();
+    let text = match std::fs::read_to_string(&path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        read => read?,
+    };
     let key = bus.trim().replace('\\', "/").to_ascii_lowercase();
     let mut out = String::from(
         "# openOMSI: the driver's view and the mirrors of each vehicle as set in the view editor,\n# in the .bus file's own camera entries\n",
@@ -537,7 +540,7 @@ fn store(
     if let Some(d) = path.parent() {
         std::fs::create_dir_all(d)?;
     }
-    std::fs::write(&path, out)?;
+    omsi_cfg::write_whole(&path, out.as_bytes())?;
     Ok(path)
 }
 

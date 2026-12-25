@@ -14,6 +14,9 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 
+/// Longest the callbacks queued by one call into the module may go on.
+const MAX_CALLBACK_CHAIN: std::time::Duration = std::time::Duration::from_secs(1);
+
 /// What a WebAssembly plugin is made from.
 #[derive(Clone)]
 pub struct WasmSpec {
@@ -59,6 +62,7 @@ impl WasmBinding {
             Err(_) => return,
         }
         // (taken one at a time: a callback may queue more)
+        let started = std::time::Instant::now();
         loop {
             let Some((cb, args)) = self.pending.borrow_mut().pop_front() else {
                 break;
@@ -67,6 +71,11 @@ impl WasmBinding {
             let Ok(mut m) = self.module.try_borrow_mut() else {
                 break;
             };
+            if !m.unlimited && started.elapsed() > MAX_CALLBACK_CHAIN {
+                m.disable("its callbacks kept calling each other".into());
+                self.pending.borrow_mut().clear();
+                break;
+            }
             m.callback(&mut d, cb as i64, &text);
         }
     }

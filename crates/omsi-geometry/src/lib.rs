@@ -348,6 +348,9 @@ fn station_cap(def: &Spline) -> usize {
     (2580 / points).saturating_sub(1).min(3870 / (6 * segments))
 }
 
+/// Stretches a patchwork is cut into at most: OMSI's own meshes end at 2580 vertices.
+const MAX_STRETCHES: f64 = 4096.0;
+
 /// The `[patchwork_chain]` of a spline: which part of the texture each stretch shows.
 struct Patchwork {
     /// The texture slot it belongs to.
@@ -383,7 +386,7 @@ fn patchwork(def: &Spline, curve: &SplineCurve, stations: &mut usize) -> Option<
     if !(seg > 0.0) {
         return None;
     }
-    let stretches = ((curve.length / seg).max(0.0).min(1e6) as usize) + 1;
+    let stretches = ((curve.length / seg).max(0.0).min(MAX_STRETCHES) as usize) + 1;
     let cap = station_cap(def);
     let mut count = (*stations).min(cap);
     let mut per = count / stretches + 1;

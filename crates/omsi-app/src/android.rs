@@ -442,6 +442,7 @@ impl Shell {
             Ok(a) => a,
             Err(e) => {
                 log::error!("the launcher's command line: {e}");
+                crate::android_launcher::session_ended();
                 return;
             }
         };
@@ -458,6 +459,7 @@ impl Shell {
                     log::error!("the game could not start: {e:#}");
                 }
                 crate::android_launcher::preview_rests(false);
+                crate::android_launcher::session_ended();
                 return;
             }
         };

@@ -270,7 +270,7 @@ weather's own road snow of OMSI 2 is used.
 
 ### Road dirt
 
-**Road dirt on the vehicles** (`procedural_dirt`, on by default, Enhanced and Enhanced+ only):
+**Road dirt on the vehicles** (`procedural_dirt`, on by default, Enhanced only):
 every bus, including stock, DLC and old mod buses, gathers road dirt where it would land, with
 no dirt texture of its own needed. It takes the place of the bus's own dirt overlay (OMSI's
 `Dirt_Norm` layer): with the setting on the overlay is hidden, off the overlay shows as in OMSI 2,

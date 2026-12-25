@@ -286,6 +286,8 @@ pub struct ScheduleSim {
     /// last looked at, and the time of day of the last retry.
     seen_generation: u64,
     last_retry: f64,
+    /// The time of the last look for due departures (`queue_due`).
+    last_queued: f64,
     /// The departure each timetable bus on the road runs (by car id): a bus the traffic took
     /// off with its unloaded tile goes back to `waiting` and returns with the tiles, at the
     /// place its timetable puts it then.
