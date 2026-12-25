@@ -68,16 +68,25 @@ fn local(key: (i32, i32), x: f64, y: f64) -> (f32, f32) {
     )
 }
 
-impl GroundTiles {
-    /// The bare ground at a point (no roads, decks or platforms on it); None: not loaded.
-    pub fn bare_height(&self, x: f64, y: f64) -> Option<f64> {
-        let (key, (lx, ly)) = omsi_map::world_to_tile_local(x, y);
-        Some(self.terrains.get(&key)?.sample(lx as f32, ly as f32) as f64)
+fn ground_height(surface: Option<&TileSurface>, terrain: &Terrain, x: f32, y: f32) -> f32 {
+    match surface {
+        Some(s) => s.ground_height(terrain, x, y),
+        None => omsi_geometry::terrain_height(terrain, x, y),
     }
+}
 
+impl GroundTiles {
     /// The surface and the terrain of tile `key`.
     pub fn tile(&self, key: (i32, i32)) -> (Option<&Arc<TileSurface>>, Option<&Arc<Terrain>>) {
         (self.surfaces.get(&key), self.terrains.get(&key))
+    }
+
+    /// Height of the ground as drawn at world (x, y), without the roads.
+    pub fn terrain_height(&self, x: f64, y: f64) -> Option<f64> {
+        let key = tile_key(x, y);
+        let (lx, ly) = local(key, x, y);
+        let (surface, terrain) = self.tile(key);
+        Some(ground_height(surface.map(|s| &**s), terrain?, lx, ly) as f64)
     }
 
     /// What a wheel stands on at world (x, y): the faces of the roads, crossings and surface
@@ -140,19 +149,26 @@ impl GroundTiles {
         let tile_key = tile_key(world_x, world_y);
         let (local_x, local_y) = local(tile_key, world_x, world_y);
         let (surface, terrain) = self.tile(tile_key);
-        if let Some((surface_height, surface_normal)) = surface.and_then(|surface| {
-            surface
-                .drive
-                .surface_below(local_x, local_y, face_height as f32 + 0.03)
-        }) {
-            if (surface_height as f64 - face_height).abs() <= 0.03 {
-                return Some(surface_normal);
+        let surface = surface.map(|s| &**s);
+        let faces = surface.into_iter().flat_map(|s| [&s.drive, &s.rim_ground]);
+        for grid in faces {
+            let below = grid.surface_below(local_x, local_y, face_height as f32 + 0.03);
+            if let Some((height, normal)) = below
+                && (height as f64 - face_height).abs() <= 0.03
+            {
+                return Some(normal);
             }
         }
         let terrain = terrain?;
         let sample_offset = 0.25f32;
         let sample_height = |offset_x: f32, offset_y: f32| {
-            omsi_geometry::terrain_height(terrain, local_x + offset_x, local_y + offset_y)
+            let (x, y) = (local_x + offset_x, local_y + offset_y);
+            let height = ground_height(surface, terrain, x, y);
+            // (in a hole only the hill's old height is left, metres above the ground beside it)
+            match surface {
+                Some(s) if s.cut_at(x, y, height, surface_flush()) => face_height as f32,
+                _ => height,
+            }
         };
         let (grade_x, grade_y) = (
             (sample_height(sample_offset, 0.0) - sample_height(-sample_offset, 0.0))
@@ -178,7 +194,7 @@ impl GroundTiles {
             best = a.into_iter().chain(b).reduce(f32::max);
         }
         if let Some(t) = terrain {
-            let h = omsi_geometry::terrain_height(t, lx, ly);
+            let h = ground_height(surface.map(|s| &**s), t, lx, ly);
             let cut = surface.is_some_and(|s| s.cut_at(lx, ly, h, surface_flush()));
             if !cut && h <= top as f32 {
                 best = Some(best.map_or(h, |b| b.max(h)));
@@ -237,7 +253,7 @@ pub fn probe_tile(
     // ground and no wall there. Taken with the road, a terrain face over the carriageway was
     // an invisible wall under bridges, and one through it a bump that threw the bus.
     let ground = terrain.map(|t| {
-        let h = omsi_geometry::terrain_height(t, lx, ly);
+        let h = ground_height(surface, t, lx, ly);
         let cut = surface
             .map(|s| s.cut_at(lx, ly, h, surface_flush()))
             .unwrap_or(false);
@@ -303,9 +319,7 @@ impl WorldData {
 
     /// Terrain height alone at world x, y (no road surfaces).
     pub fn ground_terrain(&self, x: f64, y: f64) -> Option<f64> {
-        let key = tile_key(x, y);
-        let (lx, ly) = local(key, x, y);
-        Some(self.ground.terrains.get(&key)?.sample(lx, ly) as f64)
+        self.ground.terrain_height(x, y)
     }
 
     /// Ground height (road surface where present, else terrain) at world x, y.
@@ -318,7 +332,7 @@ impl WorldData {
                 return Some(h as f64);
             }
         }
-        Some(self.ground.terrains.get(&key)?.sample(lx, ly) as f64)
+        self.ground.terrain_height(x, y)
     }
 
     /// The height a vehicle put down at (x, y) stands at: the face its wheels would stand on
@@ -406,11 +420,7 @@ impl WorldData {
             .get(&key)
             .and_then(|s| s.sample(lx, ly))
             .map(|h| h as f64);
-        let terrain = self
-            .ground
-            .terrains
-            .get(&key)
-            .map(|t| t.sample(lx, ly) as f64);
+        let terrain = self.ground.terrain_height(x, y);
         let rough = match (surface, terrain) {
             (Some(s), Some(t)) => Some(s.max(t)),
             (s, t) => s.or(t),
@@ -530,6 +540,50 @@ mod tests {
         surface.add_drive_mesh(&face, &Mat4::IDENTITY, DVec3::ZERO, 0, 0);
         surface.finish();
         surface
+    }
+
+    /// A wheel on the verge right beside a deep hole: the hill's old height over the hole is
+    /// no slope under it, or the bus is thrown aside.
+    #[test]
+    fn the_ground_beside_a_hole_has_its_own_faces_slope() {
+        let rim = [
+            (102.0, 102.0),
+            (112.0, 102.0),
+            (112.0, 112.0),
+            (102.0, 112.0),
+        ]
+        .map(|(x, y)| DVec3::new(x, y, 0.0))
+        .to_vec();
+        let mut terrain = Terrain::flat();
+        terrain.heights.fill(8.0);
+        let mut mesh = omsi_geometry::build_terrain_mesh(&terrain);
+        let mut surface = TileSurface::new(128);
+        let plan: Vec<_> = rim.iter().map(|p| p.truncate()).collect();
+        surface.add_outline(&plan, 0, 0);
+        for face in omsi_geometry::lay_ground_on_rims(&mut mesh, &[rim]) {
+            surface.rim_ground.push_ground(face);
+        }
+        surface.rim_ground.build(tile_size() as f32);
+        surface.finish();
+        let mut ground = GroundTiles::default();
+        ground.surfaces.insert((0, 0), Arc::new(surface));
+        ground.terrains.insert((0, 0), Arc::new(terrain));
+        for (x, y) in [
+            (107.0, 101.9),
+            (101.9, 107.0),
+            (112.1, 107.0),
+            (107.0, 112.1),
+        ] {
+            let height = |x, y| ground.terrain_height(x, y).unwrap();
+            let away = DVec3::new(x - 107.0, y - 107.0, 0.0).normalize();
+            let rise = (height(x + away.x * 0.05, y + away.y * 0.05) - height(x, y)) / 0.05;
+            let normal = ground.face_normal(x, y, height(x, y)).unwrap().as_dvec3();
+            let grade = -normal.dot(away) / normal.z;
+            assert!(
+                (grade - rise).abs() < 0.05,
+                "({x}, {y}): {grade}, not {rise}"
+            );
+        }
     }
 
     /// A tyre's side ray that starts in one tile and ends in the next meets a kerb's face just

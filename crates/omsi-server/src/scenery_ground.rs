@@ -9,7 +9,7 @@ use crate::surfaces::{SurfaceCounts, raster_overlaps_tile};
 use crate::world::HostWorld;
 use glam::{DVec2, DVec3, Mat4};
 use omsi_geometry::{MeshData, TileSurface};
-use omsi_map::{MapObject, tile::Tile, tile_size};
+use omsi_map::{MapObject, Terrain, tile::Tile, tile_size};
 use omsi_model::Model;
 use omsi_scenery::SceneryObject;
 use omsi_world::map_index::{Pose, attachment_matrix, tile_row_objects};
@@ -251,35 +251,57 @@ fn attached_pose(parent: Pose, def: &SceneryObject, obj: &MapObject) -> Pose {
     parent.attached(&attachment, obj.rot)
 }
 
-fn rasterize_holes(
+/// The rims of the holes that reach a tile, in tile space.
+pub(crate) type HoleRims = HashMap<(i32, i32), Vec<Vec<DVec3>>>;
+
+/// Cut an object's holes as the graphical host does (`World::tile_surface`).
+fn cut_holes(
     holes: &[Arc<MeshData>],
     pose: Pose,
     rasters: &mut HashMap<(i32, i32), TileSurface>,
-    ground_at: &dyn Fn(DVec2) -> Option<f64>,
+    hole_rims: &mut HoleRims,
+    ground_at: &dyn Fn(f64, f64) -> Option<f64>,
 ) {
     for hole in holes {
-        // A nearly vertical tunnel mouth needs an outline behind the opening,
-        // not the projection of its narrow upright mesh.
-        if let Some(portal) = omsi_geometry::hole_portal(hole, &pose.rot, pose.pos) {
-            if !omsi_geometry::portal_is_buried(&portal, ground_at) {
-                let outline = omsi_geometry::portal_outline(&portal, ground_at);
-                for (&target, surface) in rasters.iter_mut() {
-                    surface.add_outline(&outline, target.0, target.1);
-                }
-            }
+        if hole_is_buried(hole, &pose.rot, pose.pos, ground_at) {
             continue;
         }
-        if hole_is_buried(hole, &pose.rot, pose.pos, &|x, y| {
-            ground_at(DVec2::new(x, y))
-        }) {
-            continue;
-        }
+        let rims: Vec<_> = omsi_geometry::hole_mesh_rims(hole, &pose.rot, pose.pos)
+            .iter()
+            .map(|rim| {
+                let rim = omsi_geometry::inset_rim(rim);
+                let ring: Vec<DVec2> = rim.iter().map(|p| p.truncate()).collect();
+                (rim, ring)
+            })
+            .collect();
+        let clean = !rims.is_empty()
+            && (rims.iter()).all(|(_, ring)| !omsi_geometry::outline_crosses_itself(ring));
         for (&target, surface) in rasters.iter_mut() {
-            if raster_overlaps_tile(hole, &pose.rot, pose.pos, target) {
+            if !raster_overlaps_tile(hole, &pose.rot, pose.pos, target) {
+                continue;
+            }
+            if !clean {
                 surface.rasterize_hole(hole, &pose.rot, pose.pos, target.0, target.1);
+                continue;
+            }
+            let origin = DVec2::new(target.0 as f64, target.1 as f64) * tile_size();
+            for (rim, ring) in &rims {
+                surface.add_outline(ring, target.0, target.1);
+                let local = rim.iter().map(|p| *p - origin.extend(0.0)).collect();
+                hole_rims.entry(target).or_default().push(local);
             }
         }
     }
+}
+
+/// Bring the ground down to the rims of a tile's holes, as the graphical host draws it.
+pub(crate) fn lay_ground(surface: &mut TileSurface, terrain: &Terrain, rims: &[Vec<DVec3>]) {
+    let mut ground = omsi_geometry::build_terrain_mesh(terrain);
+    omsi_geometry::merge_flat_ground(&mut ground, rims);
+    for face in omsi_geometry::lay_ground_on_rims(&mut ground, rims) {
+        surface.rim_ground.push_ground(face);
+    }
+    surface.rim_ground.build(tile_size() as f32);
 }
 
 impl HostWorld {
@@ -379,6 +401,7 @@ impl HostWorld {
         key: (i32, i32),
         tile: &Tile,
         rasters: &mut HashMap<(i32, i32), TileSurface>,
+        hole_rims: &mut HoleRims,
         cache: &mut ScenerySurfaces,
         counts: &mut SurfaceCounts,
     ) {
@@ -416,8 +439,8 @@ impl HostWorld {
                 continue;
             };
             let ground = self.data.peek();
-            let ground_at = |q: DVec2| {
-                let (tile, (x, y)) = omsi_map::world_to_tile_local(q.x, q.y);
+            let ground_at = |x: f64, y: f64| {
+                let (tile, (x, y)) = omsi_map::world_to_tile_local(x, y);
                 ground
                     .ground
                     .terrains
@@ -435,7 +458,7 @@ impl HostWorld {
                     }
                 }
             }
-            rasterize_holes(&holes, pose, rasters, &ground_at);
+            cut_holes(&holes, pose, rasters, hole_rims, &ground_at);
         }
     }
 }
@@ -460,31 +483,40 @@ mod tests {
         assert!((pose.pos - DVec3::new(20.0, 32.0, 7.0)).length() < 1e-5);
     }
 
+    /// A road in a cutting, half of it in the next tile: the ground beside it comes down to its
+    /// rim, as in the game.
     #[test]
-    fn tunnel_portal_cuts_behind_the_upright_mesh() {
+    fn the_ground_comes_down_to_the_rim_of_a_hole_on_both_tiles() {
         let hole = Arc::new(MeshData {
             positions: vec![
-                Vec3::new(40.0, 40.0, 0.0),
-                Vec3::new(48.0, 40.0, 0.0),
-                Vec3::new(48.0, 40.5, 5.0),
-                Vec3::new(40.0, 40.5, 5.0),
+                Vec3::new(-10.0, 0.0, 0.0),
+                Vec3::new(10.0, 0.0, 0.0),
+                Vec3::new(10.0, 10.0, 0.0),
+                Vec3::new(-10.0, 10.0, 0.0),
             ],
             indices: vec![0, 1, 2, 0, 2, 3],
             ..Default::default()
         });
+        let edge = tile_size();
         let pose = Pose {
-            pos: DVec3::ZERO,
+            pos: DVec3::new(edge, 102.0, 1.0),
             rot: Mat4::IDENTITY,
         };
-        let ground = |q: DVec2| Some(((q.y - 40.0) * 0.5).max(0.0));
-        let portal = omsi_geometry::hole_portal(&hole, &pose.rot, pose.pos).unwrap();
-        let outline = omsi_geometry::portal_outline(&portal, &ground);
-        let middle = outline.iter().copied().sum::<DVec2>() / outline.len() as f64;
-        let mut rasters = HashMap::from([((0, 0), TileSurface::new(128))]);
-        rasterize_holes(&[hole], pose, &mut rasters, &ground);
-        let surface = rasters.get_mut(&(0, 0)).unwrap();
-        surface.finish();
-        assert!(surface.cut_at(middle.x as f32, middle.y as f32, 0.0, 0.12));
+        let mut hill = Terrain::flat();
+        hill.heights.fill(5.0);
+        let tiles = [(0, 0), (1, 0)];
+        let mut rasters = HashMap::from(tiles.map(|key| (key, TileSurface::new(128))));
+        let mut rims = HoleRims::new();
+        cut_holes(&[hole], pose, &mut rasters, &mut rims, &|_, _| Some(5.0));
+        for (key, x) in tiles.into_iter().zip([edge - 5.0, 5.0]) {
+            let surface = rasters.get_mut(&key).unwrap();
+            lay_ground(surface, &hill, &rims[&key]);
+            surface.finish();
+            assert!(surface.cut_at(x as f32, 107.0, 5.0, 0.12), "{key:?}");
+            let beside = surface.ground_height(&hill, x as f32, 101.99);
+            assert!((beside - 1.0).abs() < 0.2, "{key:?}: {beside}");
+            assert_eq!(surface.ground_height(&hill, x as f32, 90.0), 5.0);
+        }
     }
 
     #[test]
