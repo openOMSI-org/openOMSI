@@ -162,3 +162,64 @@ pub(super) fn geometry_record(
         uvt: [repeat, off[0], off[1], 0.0],
     }
 }
+
+impl RayTracer {
+    pub(super) fn set_top_level(&mut self, device: &wgpu::Device) {
+        let len = self.chosen_buf.len();
+        // the top level: grown when the instances outnumber it
+        if len as u32 > self.tlas_cap {
+            self.tlas_cap = (len as u32).next_power_of_two();
+            self.tlas = Self::make_tlas(device, self.tlas_cap);
+            self.tlas_used = 0;
+            self.tlas_built = false;
+            self.bind_gen += 1;
+        }
+        // (the same instances where they were, and no structure built again: the top level
+        // is kept - a bus standing at a stop with the traffic parked round it)
+        let unchanged =
+            self.tlas_built && self.to_build.is_empty() && self.chosen_buf == self.tlas_last;
+        if !unchanged {
+            for (i, &(blas_id, row_bits, base, mask)) in self.chosen_buf.iter().enumerate() {
+                let blas = &self.blas_by_id[&blas_id];
+                let rows = row_bits.map(f32::from_bits);
+                self.tlas[i] = Some(wgpu::TlasInstance::new(blas, rows, base, mask));
+            }
+            for i in len..self.tlas_used {
+                self.tlas[i] = None;
+            }
+            self.tlas_used = len;
+            self.tlas_built = false;
+        }
+        self.instances = len;
+        std::mem::swap(&mut self.tlas_last, &mut self.chosen_buf);
+    }
+
+    pub(super) fn send_records(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        // the records, in a buffer grown as needed; only from the first that changed to the last
+        let bytes: &[u8] = bytemuck::cast_slice(&self.records);
+        if bytes.len() as u64 > self.records_buf.size() {
+            self.records_buf =
+                Self::make_records(device, (self.records.len() as u64).next_power_of_two());
+            self.records_sent.clear();
+            self.bind_gen += 1;
+        }
+        let differs = |k: &usize| {
+            self.records_sent
+                .get(*k)
+                .is_none_or(|r| bytemuck::bytes_of(r) != bytemuck::bytes_of(&self.records[*k]))
+        };
+        if let Some(first) = (0..self.records.len()).find(differs) {
+            let last = (first..self.records.len())
+                .rev()
+                .find(differs)
+                .unwrap_or(first);
+            let unit = std::mem::size_of::<Record>();
+            queue.write_buffer(
+                &self.records_buf,
+                (first * unit) as u64,
+                &bytes[first * unit..(last + 1) * unit],
+            );
+        }
+        self.records_sent.clone_from(&self.records);
+    }
+}
