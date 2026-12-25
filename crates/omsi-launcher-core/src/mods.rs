@@ -418,6 +418,27 @@ fn loose_files(content: &Path, folder: &str, is_claimed: &dyn Fn(&str) -> bool) 
     out
 }
 
+/// The name an install notes a file of the inbox under: an archive's goes without its extension.
+fn noted_name(file: &str) -> &str {
+    match file.rsplit_once('.') {
+        Some((stem, x))
+            if ["zip", "7z", "rar"]
+                .iter()
+                .any(|a| x.eq_ignore_ascii_case(a)) =>
+        {
+            stem
+        }
+        _ => file,
+    }
+}
+
+/// Whether an enabled mod other than `id` owns the path `p`.
+fn owned_by_another(r: &Registry, id: &str, p: &str) -> bool {
+    r.mods
+        .iter()
+        .any(|m| m.enabled && m.id != id && m.paths.iter().any(|x| x.eq_ignore_ascii_case(p)))
+}
+
 /// The notes of the inbox installs made before `Mods/.mods.json` (`Mods/.installed-records`)
 /// taken over.
 fn import_records(content: &Path, r: &mut Registry) {
@@ -425,7 +446,21 @@ fn import_records(content: &Path, r: &mut Registry) {
     let Ok(rd) = std::fs::read_dir(&dir) else {
         return;
     };
-    let mut changed = false;
+    // (up to 0.3.65 an archive of the inbox was noted twice, the second time from its record)
+    let twice: Vec<String> = r
+        .mods
+        .iter()
+        .filter(|m| {
+            m.enabled
+                && m.installed == 0
+                && m.replaced.is_empty()
+                && noted_name(&m.name) != m.name
+                && m.paths.iter().all(|p| owned_by_another(r, &m.id, p))
+        })
+        .map(|m| m.id.clone())
+        .collect();
+    r.mods.retain(|m| !twice.contains(&m.id));
+    let mut changed = !twice.is_empty();
     for e in rd.flatten() {
         let Some(name) = e
             .file_name()
@@ -442,7 +477,7 @@ fn import_records(content: &Path, r: &mut Registry) {
             .unwrap_or_default()
             .lines()
             .map(|l| l.trim().to_string())
-            .filter(|l| !l.is_empty() && content.join(l).exists())
+            .filter(|l| !l.is_empty() && content.join(l).exists() && !owned_by_another(r, "", l))
             .collect();
         if paths.is_empty() {
             continue;
@@ -865,15 +900,24 @@ fn remove_in(content: &Path, id: &str, roots: &[PathBuf]) -> anyhow::Result<Stri
     r.mods.remove(k);
     replaced::forgotten(content, &mut r, &m);
     // (an inbox install's leftovers: gone with it, so it is not taken for a new install)
-    let installed = content.join("Mods").join("installed").join(&m.name);
-    let _ = std::fs::remove_dir_all(&installed);
-    let _ = std::fs::remove_file(&installed);
-    let _ = std::fs::remove_file(
-        content
-            .join("Mods")
-            .join(install::RECORDS)
-            .join(format!("{}.txt", m.name)),
-    );
+    for dir in ["installed", install::RECORDS] {
+        for e in std::fs::read_dir(content.join("Mods").join(dir))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            let file = e.file_name().to_string_lossy().to_string();
+            let file = if dir == install::RECORDS {
+                file.strip_suffix(".txt").unwrap_or(&file)
+            } else {
+                &file
+            };
+            if file == m.name || noted_name(file) == m.name {
+                let _ = std::fs::remove_dir_all(e.path());
+                let _ = std::fs::remove_file(e.path());
+            }
+        }
+    }
     save(content, &r)?;
     for p in plan
         .freed
@@ -969,6 +1013,68 @@ mod tests {
             .collect();
         assert!(found.contains(&"maps/Hill Town") && found.contains(&"Vehicles/Hand Made"));
         assert!(!found.contains(&"Vehicles/Big Bus"));
+        std::fs::remove_dir_all(c).unwrap();
+    }
+
+    /// What an install leaves for `maps/Hill Town` when `file` came through the inbox.
+    fn from_inbox(c: &Path, file: &str) {
+        record(c, noted_name(file), &["maps/Hill Town".into()]);
+        for (dir, name, text) in [
+            ("installed", file.to_string(), "zip"),
+            (install::RECORDS, format!("{file}.txt"), "maps/Hill Town\n"),
+        ] {
+            let d = c.join("Mods").join(dir);
+            std::fs::create_dir_all(&d).unwrap();
+            std::fs::write(d.join(name), text).unwrap();
+        }
+    }
+
+    fn hill_towns(c: &Path) -> Vec<Mod> {
+        let mut l = list(c);
+        l.retain(|m| m.paths == ["maps/Hill Town"]);
+        l
+    }
+
+    #[test]
+    fn an_archive_of_the_inbox_is_listed_once_and_goes_whole() {
+        for file in ["hill_town.zip", "hill_town.7Z", "hill_town"] {
+            let c = content();
+            from_inbox(&c, file);
+            let l = hill_towns(&c);
+            assert_eq!(l.len(), 1, "{file}: {l:?}");
+            assert_eq!(l[0].name, "hill_town");
+            set_enabled(&c, &l[0].id, false).unwrap();
+            assert!(!c.join("maps/Hill Town").exists());
+            let off = hill_towns(&c);
+            assert_eq!(off.len(), 1, "{file}: {off:?}");
+            set_enabled(&c, &off[0].id, true).unwrap();
+            assert_eq!(hill_towns(&c).len(), 1);
+            remove(&c, &l[0].id).unwrap();
+            assert!(!c.join("maps/Hill Town").exists());
+            assert!(!c.join("Mods/installed").join(file).exists());
+            assert!(hill_towns(&c).is_empty());
+            std::fs::remove_dir_all(c).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_second_note_of_an_inbox_archive_goes_and_an_old_record_is_still_taken_over() {
+        let c = content();
+        from_inbox(&c, "hill_town.zip");
+        let mut r = load(&c);
+        let mut again = r.mods[0].clone();
+        again.id = "hill_town.zip".into();
+        again.name = "hill_town.zip".into();
+        again.installed = 0;
+        r.mods.push(again);
+        save(&c, &r).unwrap();
+        let l = hill_towns(&c);
+        assert_eq!(l.len(), 1);
+        assert!(l[0].installed > 0);
+        std::fs::remove_file(registry_file(&c)).unwrap();
+        let l = hill_towns(&c);
+        assert_eq!((l.len(), l[0].name.as_str()), (1, "hill_town.zip"));
+        assert!(l[0].noted);
         std::fs::remove_dir_all(c).unwrap();
     }
 
