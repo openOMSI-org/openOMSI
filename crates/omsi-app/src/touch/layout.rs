@@ -255,10 +255,12 @@ impl App {
             .menus
             .navigator
             .as_ref()
-            .filter(|n| n.enabled && !self.input.touch.hidden)
+            .filter(|n| n.enabled)
             .map(|n| n.panel_width())
             .filter(|nw| *nw > 0.0)
             .map_or(0.0, |nw| nw + 8.0 * u);
+        // (open to the right: the navigator's corner is the whole screen's, past the safe area)
+        self.input.touch.top_gap = Some([left_end + 6.0 * u, f32::MAX, pad + r * 2.0]);
         let mut x = w - pad - r - nav_w;
         let hidden = self.input.touch.hidden;
         dot(
@@ -301,8 +303,6 @@ impl App {
             );
         }
         self.input.touch.info_room = Some(info_room(w, pad, left_end, x - r, pad + r * 2.0, u));
-        // (open to the right: the navigator's corner is the whole screen's, past the safe area)
-        self.input.touch.top_gap = Some([left_end + 6.0 * u, f32::MAX, pad + r * 2.0]);
         (r, left_end, x - r, hidden, driving, free)
     }
 

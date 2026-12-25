@@ -25,6 +25,20 @@ pub fn export_glb(
     scheme: Option<usize>,
     out: &Path,
 ) -> Result<()> {
+    // the file is plain glTF: nothing protected or sealed may leave the game in it
+    let coupled = vehicle.trailers.iter().map(|t| &*t.ty);
+    for ty in std::iter::once(vt).chain(coupled) {
+        for m in ty.meshes.iter().chain(&ty.lod_meshes) {
+            let bytes = omsi_cfg::vfs::read(&m.file)
+                .with_context(|| format!("reading {}", m.file.display()))?;
+            if omsi_cfg::vfs::is_sealed(&m.file) || omsi_o3d::is_protected(&bytes) {
+                anyhow::bail!(
+                    "{} is a protected (payware) model: this vehicle is not exported",
+                    m.file.display()
+                );
+            }
+        }
+    }
     let textures = omsi_texture::TextureCache::new();
     let dirs = vt.texture_dirs(root);
     let (subst, _scheme_dir): (
@@ -345,4 +359,73 @@ fn bytemuck_cast2(v: &[[f32; 2]]) -> &[u8] {
 }
 fn bytemuck_u32(v: &[u32]) -> &[u8] {
     unsafe { std::slice::from_raw_parts(v.as_ptr() as *const u8, v.len() * 4) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use omsi_sim::VehicleHost;
+    use std::sync::Arc;
+
+    /// A version 7 mesh of one triangle, unscrambled; flags 3 is the protected form.
+    fn o3d(flags: u8) -> Vec<u8> {
+        let mut b = vec![0x84, 0x19, 7, flags, 0xFF, 0xFF, 0xFF, 0xFF];
+        b.push(0x17);
+        b.extend(3u32.to_le_bytes());
+        for v in [[0.0f32, 0.0], [1.0, 0.0], [0.0, 1.0]] {
+            for f in [v[0], v[1], 0.0, 0.0, 0.0, 1.0, 0.0, 0.0] {
+                b.extend(f.to_le_bytes());
+            }
+        }
+        b.push(0x49);
+        b.extend(1u32.to_le_bytes());
+        for i in [0u32, 1, 2] {
+            if flags & 1 != 0 {
+                b.extend(i.to_le_bytes());
+            } else {
+                b.extend((i as u16).to_le_bytes());
+            }
+        }
+        b.extend(0u16.to_le_bytes());
+        b
+    }
+
+    /// A vehicle with a free body and a second mesh with these flags.
+    fn vehicle(dir: &Path, flags: u8) -> Arc<VehicleType> {
+        std::fs::create_dir_all(dir).unwrap();
+        for (name, data) in [
+            ("test.bus", &b"[model]\nmodel.cfg\n"[..]),
+            ("model.cfg", b"[mesh]\nbody.o3d\n[mesh]\nsecond.o3d\n"),
+            ("body.o3d", &o3d(0)),
+            ("second.o3d", &o3d(flags)),
+        ] {
+            std::fs::write(dir.join(name), data).unwrap();
+        }
+        let vt = VehicleType::load(dir, &dir.join("test.bus")).unwrap();
+        assert_eq!(vt.meshes.len(), 2);
+        Arc::new(vt)
+    }
+
+    #[test]
+    fn a_protected_mesh_is_not_written_out() {
+        let dir = std::env::temp_dir().join(format!("omsi-export-{}", std::process::id()));
+        let free = vehicle(&dir.join("free"), 0);
+        let protected = vehicle(&dir.join("protected"), 3);
+        let out = dir.join("out").join("bus.glb");
+        let export = |vt: &Arc<VehicleType>, rear: Option<&Arc<VehicleType>>| {
+            let mut v = VehicleInstance::new(vt.clone(), VehicleHost::new(Default::default()));
+            if let Some(rear) = rear {
+                v.attach_trailer(rear.clone());
+            }
+            export_glb(&dir, vt, &v, None, &out)
+        };
+        for refused in [export(&protected, None), export(&free, Some(&protected))] {
+            let e = refused.unwrap_err().to_string();
+            assert!(e.contains("second.o3d is a protected"), "{e}");
+            assert!(!dir.join("out").exists());
+        }
+        export(&free, None).unwrap();
+        assert!(std::fs::read(&out).unwrap().starts_with(b"glTF"));
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }

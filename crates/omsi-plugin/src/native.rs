@@ -475,7 +475,7 @@ pub fn find_native(dir: &Path) -> Vec<(String, PathBuf, Option<PathBuf>, PathBuf
                 own.is_dir().then_some(own),
                 dir.join(format!("{name}.data")),
             ));
-        } else if p.is_dir() && !fname.starts_with('.') {
+        } else if p.is_dir() && !fname.starts_with('.') && !omsi_cfg::is_plugin_data(&p) {
             let lib = p.join(format!("plugin{suffix}"));
             // (a folder with a `main.lua` is a Lua plugin; the library is its own to load)
             if lib.is_file() && !p.join("main.lua").is_file() {

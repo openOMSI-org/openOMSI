@@ -715,6 +715,10 @@ impl PeopleSim {
         if let Some(v) = self.bus_motion.remove(&from) {
             self.bus_motion.insert(to, v);
         }
+        // (the riders count the way they still have to go on it)
+        if let Some(km) = self.odometer.remove(&from) {
+            self.odometer.insert(to, km);
+        }
     }
 
     /// LAN play: the other players' buses this frame, by player id (their riders are drawn

@@ -317,6 +317,7 @@ impl App {
                 return;
             }
         }
+        self.menu_pad_presses(event_loop);
         let actions = std::mem::take(&mut self.shell.actions);
         for a in actions {
             log::info!("screens: {a:?}");
