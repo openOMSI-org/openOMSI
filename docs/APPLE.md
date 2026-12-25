@@ -18,6 +18,8 @@ One App ID covers iPhone, iPad and Mac. The app is free and holds no game conten
 
 The app's Documents folder is the content folder. The Files app shows it as **openOMSI**. On first start the launcher walks you through these ways:
 
+**Video:** [Install OMSI 2 on iPhone and iPad](https://youtu.be/VZTSd5qt8XM) (2:09).
+
 **From a Mac**
 
 1. Connect the iPhone or iPad to the Mac with a cable.

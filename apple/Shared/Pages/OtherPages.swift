@@ -218,6 +218,10 @@ struct ProfilePage: View {
                     StatTile(icon: "ticket.fill", value: "\(Int(p.rating_tickets)) %", label: "ticket selling")
                     StatTile(icon: "gamecontroller.fill", value: "\(p.sessions.count)", label: "runs")
                 }
+                if !p.trips.isEmpty {
+                    trips("Best mark per line and tour", p.records.prefix(20))
+                    trips("Marks of the last trips", p.trips.prefix(20))
+                }
                 runs(p.sessions)
             } else {
                 Card { EmptyState(icon: "person.fill", title: "No driver yet", text: "Create a driver to start a personnel file.") }
@@ -253,6 +257,28 @@ struct ProfilePage: View {
         guard !newName.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         store.act("profile_create", ["name": newName, "sex": sex])
         newName = ""
+    }
+
+    private func trips(_ title: LocalizedStringKey, _ trips: ArraySlice<Trip>) -> some View {
+        Card(title) {
+            VStack(alignment: .leading, spacing: 12) {
+                ForEach(trips.indices, id: \.self) { i in
+                    let t = trips[i]
+                    HStack(spacing: 10) {
+                        LineBadge(line: t.line)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("/ \(t.tour)  \(t.terminus)").font(.inter(14, .medium)).lineLimit(1)
+                            Text("\(ago(t.time)) - \(t.bus.stem) - \(mapName(t.map))").font(.inter(12.5)).foregroundStyle(Theme.muted).lineLimit(1)
+                        }
+                        Spacer()
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text("\(Int(t.total.rounded()))").font(.inter(16, .bold)).monospacedDigit()
+                            Text(LocalizedStringKey(t.grade)).font(.inter(12.5)).foregroundStyle(Theme.muted).lineLimit(1)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private func runs(_ sessions: [Session]) -> some View {

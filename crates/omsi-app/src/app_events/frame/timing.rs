@@ -166,7 +166,9 @@ impl App {
             }
             self.perf.governor.0 += raw_dt;
             self.perf.governor.1 += 1;
-            if self.perf.governor.0 >= 5.0 {
+            if self.in_background() {
+                self.perf.governor = (0.0, 0, 0.0);
+            } else if self.perf.governor.0 >= 5.0 {
                 self.governor_reading();
             }
         }
@@ -219,11 +221,25 @@ impl App {
     pub(super) fn frame_limit(&self) -> u32 {
         if self.optimiser_holds_frame_rate() {
             1000
+        } else if self.in_background() {
+            background_limit(self.settings.max_fps)
         } else {
             omsi_cfg::flags::OMSI_MAX_FPS
                 .parse::<u32>()
                 .unwrap_or_else(|| crate::platform::frame_limit(self.settings.max_fps))
         }
+    }
+
+    /// Another window has the focus and the player does not drive on behind it: the game
+    /// leaves the machine to the other programs. (Its frame rate then says nothing about
+    /// what the machine can do.)
+    pub(crate) fn in_background(&self) -> bool {
+        self.input.input_away
+            && !crate::platform::MOBILE
+            && !self.vr_active()
+            && !self.settings.ctrl_background
+            && !self.perf.optimiser.running()
+            && omsi_cfg::flags::OMSI_MAX_FPS.var().is_none()
     }
 
     /// Five seconds of frames are in: the render scale, and what goes when it is not enough.
@@ -467,6 +483,11 @@ impl App {
     }
 }
 
+/// The frame limit of a game nobody looks at (0, or 1000 and more: none asked for).
+pub(super) fn background_limit(asked: u32) -> u32 {
+    if asked == 0 { 30 } else { asked.min(30) }
+}
+
 /// Whether a slow card's picture is made lighter now (`Renderer::lighten`): two readings in a
 /// row at the smallest render scale under 30 frames a second, unless the player keeps the
 /// graphics as set (`auto_lighten` off, #4569).
@@ -487,6 +508,14 @@ pub(super) fn finds_slow(
 
 #[cfg(test)]
 mod lighten_tests {
+    #[test]
+    fn a_game_in_the_background_draws_at_most_30_frames() {
+        for asked in [0, 30, 60, 144, 1000] {
+            assert_eq!(super::background_limit(asked), 30);
+        }
+        assert_eq!(super::background_limit(20), 20, "the player's own is lower");
+    }
+
     #[test]
     fn a_slow_phone_is_found_once() {
         assert!(super::finds_slow(true, true, 2, 40.0, 60.0));

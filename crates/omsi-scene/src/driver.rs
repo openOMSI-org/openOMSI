@@ -51,6 +51,7 @@ use std::sync::Arc;
 mod cab_fold;
 mod car;
 mod person_frame;
+mod read_ahead;
 mod rig;
 mod wave;
 pub use car::{DriverCar, PartCar, SnapshotBus};
@@ -1714,10 +1715,14 @@ fn wrap(a: f32) -> f32 {
 /// The figure `DriverFigure::new` gives a driver with this `pick` (0: the player): also the
 /// player's figure on foot, so that getting out of the bus or having none changes no clothes.
 pub fn driver_type(world: &crate::World, pick: u64) -> Option<Arc<HumanType>> {
+    type_in(&world.map_dir, &world.root, pick)
+}
+
+fn type_in(map_dir: &std::path::Path, root: &std::path::Path, pick: u64) -> Option<Arc<HumanType>> {
     let listed: Vec<std::path::PathBuf> =
-        omsi_map::ailists::load_list(&world.map_dir.join("drivers.txt"))
+        omsi_map::ailists::load_list(&map_dir.join("drivers.txt"))
             .iter()
-            .map(|l| omsi_cfg::resolve_path(&world.root, l))
+            .map(|l| omsi_cfg::resolve_path(root, l))
             .collect();
     let path = if listed.is_empty() {
         let mut found: Vec<std::path::PathBuf> = Vec::new();

@@ -4,6 +4,21 @@
 use super::*;
 
 impl TrafficSim {
+    /// The parked cars of `tiles` are no longer where they were: `sort_parked` gets the ones
+    /// that stand there now.
+    pub fn forget_parked(&mut self, tiles: &[(i32, i32)]) {
+        let there = |p: DVec3| tiles.contains(&crate::world_data::tile_key(p.x, p.y));
+        self.parked_waiting.retain(|p| !there(*p));
+        let net = &self.net;
+        for (&l, list) in self.parked.iter_mut() {
+            list.retain(|&(s, lat)| {
+                let (p, h) = net.lanes[l].at(s);
+                let hr = (h as f64).to_radians();
+                !there(p + DVec3::new(hr.cos(), -hr.sin(), 0.0) * lat as f64)
+            });
+        }
+    }
+
     /// Put parked cars onto the lanes they stand in or beside: (distance along the lane,
     /// signed lateral offset, + = right). `cars` are the ones the tiles placed since the last
     /// call; the cars no lane was found for before are tried again where the lanes `added`
@@ -85,4 +100,35 @@ pub fn parked_lane_clear(
     !parked.iter().any(|&(at, lat)| {
         lat.abs() < half_width + 0.9 + 0.15 && at + 2.3 >= s - back && at - 2.3 <= s + ahead
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::scenario_tests::{Fixture, traffic};
+    use super::*;
+    use crate::traffic::LaneBuilder;
+
+    /// The parked cars of a tile that comes in again replace the ones known there, those of
+    /// the other tiles stay.
+    #[test]
+    fn a_parked_car_that_is_gone_no_longer_stands_in_the_lane() {
+        let f = Fixture::new();
+        let far = crate::world_data::tile_key(0.0, 450.0);
+        let pts = vec![DVec3::ZERO, DVec3::new(0.0, 500.0, 0.0)];
+        let mut t = traffic(
+            &f,
+            Network {
+                lanes: vec![LaneBuilder::polyline(pts, LaneKind::Street, 3.0)],
+                prev: vec![vec![]],
+                ..Default::default()
+            },
+        );
+        let car = |y: f64| (DVec3::new(0.3, y, 0.0), 0.0);
+        t.sort_parked(vec![car(100.0), car(450.0)], 0..0);
+        assert_eq!(t.parked[&0].len(), 2);
+        t.forget_parked(&[far]);
+        t.sort_parked(vec![car(480.0)], 0..0);
+        let at: Vec<f32> = t.parked[&0].iter().map(|p| p.0).collect();
+        assert_eq!(at, [100.0, 480.0]);
+    }
 }
