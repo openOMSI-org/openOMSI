@@ -324,21 +324,23 @@ impl PeopleSim {
         }
     }
 
-    /// The entry of bus `bn` kept for a wheelchair user now (`door_kept`): whoever comes
-    /// after them waits or takes another door. None where that door is no entry.
+    /// The path point of the entry of bus `bn` kept for a wheelchair user now (`door_kept`):
+    /// whoever comes after them waits or takes another door. None where that door is no entry.
     pub fn access_entry_busy(&self, bn: &BusNow) -> Option<usize> {
         let (point, _) = self.door_kept(bn)?;
-        bn.cabin.entries.iter().position(|d| d.point == Some(point))
+        let entry = bn.cabin.entries.iter().any(|d| d.point == Some(point));
+        entry.then_some(point)
     }
 
-    /// The exit a wheelchair user is crossing by, in or out: nobody else gets off through
-    /// that door then (while one still waits outside, whoever gets off goes first). None
-    /// where the boarding door is entry-only (the stock MAN's front lift door): no exit is
-    /// kept clear for it, and in particular not the middle ramp door.
+    /// The path point of the exit a wheelchair user is crossing by, in or out: nobody else
+    /// gets off through that door then (while one still waits outside, whoever gets off goes
+    /// first). None where the boarding door is entry-only (the stock MAN's front lift door):
+    /// no exit is kept clear for it, and in particular not the middle ramp door.
     pub fn access_exit_busy(&self, bn: &BusNow) -> Option<usize> {
         let (point, who) = self.door_kept(bn)?;
         self.pax(who)?.inside?;
-        bn.cabin.exits.iter().position(|d| d.point == Some(point))
+        let exit = bn.cabin.exits.iter().any(|d| d.point == Some(point));
+        exit.then_some(point)
     }
 
     /// Fill passenger `i`'s waypoints from their place's `[wheelchair_path]` - door
@@ -550,6 +552,12 @@ impl PeopleSim {
         self.request_access_door(i, bn);
         true
     }
+}
+
+/// The point `busy` of a door kept for a wheelchair user, where `doors` have another one to
+/// go to (the wings of a double door may share a point).
+pub(super) fn kept_clear(doors: &[Door], busy: Option<usize>) -> Option<usize> {
+    busy.filter(|_| doors.iter().any(|d| d.point.is_some() && d.point != busy))
 }
 
 /// Whether a ramp or the lift of `bn` is out for somebody at the stop.
@@ -1085,6 +1093,52 @@ mod tests {
             Some(1),
             "the bay is free for the next wheelchair user"
         );
+    }
+
+    #[test]
+    fn a_double_door_is_kept_for_a_wheelchair_whichever_wing() {
+        let (mut h, mut bus) = bay_bus("access-wings");
+        let cabin = Arc::get_mut(&mut bus.cabin).unwrap();
+        // (two exits at one path point, as the wings of a double door may be)
+        cabin.exits.remove(0);
+        cabin.exits.push(cabin.exits[0].clone());
+        bus.exit_open = vec![true, true];
+        let point = bus.cabin.exits[0].point.unwrap();
+        let door = bus.cabin.graph.points[point].as_dvec3();
+        let ty = h.people[0].ty.clone();
+        h.people.push(crate::people::ticket_hook_tests::boarding(
+            &ty,
+            2,
+            Task::InBusToExit,
+        ));
+        h.people[0].carry = Carry::Wheelchair;
+        for i in 0..2 {
+            let p = h.pax_mut(i).unwrap();
+            (p.task, p.st, p.timer) = (Task::InBusToExit, 7, 1.0);
+            (p.bus, p.inside) = (Some(bus.id), Some(bus.id));
+            (p.pt, p.pt_target) = (Some(point), Some(point));
+            p.pos = door;
+        }
+        let p = h.pax_mut(0).unwrap();
+        (p.access_phase, p.access_door_point) = (AccessPhase::CrossingAlight, Some(point));
+        h.pax_mut(1).unwrap().pos.x += 0.8;
+        let ix = [(bus.id, 0)].into_iter().collect();
+        let stop = BusAtStops {
+            next: Some(42),
+            ..Default::default()
+        };
+        let at_stops = [(bus.id, stop)].into_iter().collect();
+        let world = crate::world_data::WorldData::default();
+        let buses = std::slice::from_ref(&bus);
+        for wing in [0, 1] {
+            h.pax_mut(1).unwrap().door = Some(wing);
+            h.task_to_exit(1, buses, &ix, &at_stops, &world, &mut Vec::new());
+            assert!(h.pax(1).is_some_and(|p| p.inside.is_some()), "wing {wing}");
+        }
+        // the wheelchair user gone, out they get
+        h.people.remove(0);
+        h.task_to_exit(0, buses, &ix, &at_stops, &world, &mut Vec::new());
+        assert!(h.pax(0).is_none_or(|p| p.inside.is_none()));
     }
 
     #[test]

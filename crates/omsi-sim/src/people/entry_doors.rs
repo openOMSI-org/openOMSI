@@ -120,8 +120,10 @@ impl PeopleSim {
             None
         } else {
             // (who is nearer than a wheelchair user waiting outside is in before them)
-            self.access_entry_busy(bn).filter(|d| {
-                p.door != Some(*d)
+            let own = p.door.and_then(|k| bn.cabin.entries.get(k)?.point);
+            let busy = super::access::kept_clear(&bn.cabin.entries, self.access_entry_busy(bn));
+            busy.filter(|d| {
+                own != Some(*d)
                     || !self
                         .door_kept(bn)
                         .is_some_and(|(_, who)| self.comes_after(who, i, bn))
@@ -153,7 +155,7 @@ impl PeopleSim {
                 if access_door && access_point.is_some() {
                     return (access_entry == Some(k)).then_some(point).flatten();
                 }
-                if busy_door == Some(k) && bn.cabin.entries.len() > 1 {
+                if busy_door.is_some() && busy_door == point {
                     return None;
                 }
                 if bn

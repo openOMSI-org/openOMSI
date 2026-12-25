@@ -422,7 +422,7 @@ impl PeopleSim {
         let busy_exit = if wheelchair || pram_bay {
             None
         } else {
-            self.access_exit_busy(bn)
+            super::access::kept_clear(&bn.cabin.exits, self.access_exit_busy(bn))
         };
         let exits: Vec<_> = exits
             .into_iter()
@@ -432,7 +432,7 @@ impl PeopleSim {
                     (bn.cabin.exits.get(k).and_then(|d| d.point) == own_point)
                         .then_some(point)
                         .flatten()
-                } else if busy_exit == Some(k) && bn.cabin.exits.len() > 1 {
+                } else if busy_exit.is_some() && busy_exit == point {
                     None
                 } else {
                     point
@@ -1159,8 +1159,10 @@ impl PeopleSim {
         };
         let at_busy_door = self.people[i].carry != Carry::Wheelchair
             && own_point.is_none()
-            && p.door.is_some()
-            && p.door == self.access_exit_busy(bn)
+            && (self.access_exit_busy(bn)).is_some_and(|busy| {
+                let door = p.door.and_then(|k| bn.cabin.exits.get(k));
+                door.is_some_and(|d| d.point == Some(busy))
+            })
             && !self.leaves_before(i, bn);
         let may_leave =
             door_open && system_ready && (reg.next.is_some() || p.complaint == 3) && !at_busy_door;
@@ -1192,7 +1194,8 @@ impl PeopleSim {
                 // to it - the people coming down from the upper deck never got off the stairs.
                 self.pax_mut(i).unwrap().timer = 1.0;
                 let carry = self.people[i].carry;
-                let busy_door = self.access_exit_busy(bn);
+                let busy_door =
+                    super::access::kept_clear(&bn.cabin.exits, self.access_exit_busy(bn));
                 let goes_first = self.leaves_before(i, bn);
                 let all = bn.cabin.all_points();
                 let pp = self.pax_mut(i).unwrap();
@@ -1219,7 +1222,7 @@ impl PeopleSim {
                             (bn.cabin.exits.get(k).and_then(|d| d.point) == own)
                                 .then_some(point)
                                 .flatten()
-                        } else if busy_exit == Some(k) && bn.cabin.exits.len() > 1 {
+                        } else if busy_exit.is_some() && busy_exit == point {
                             None
                         } else {
                             point
