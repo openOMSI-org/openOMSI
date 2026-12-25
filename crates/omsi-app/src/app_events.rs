@@ -925,7 +925,7 @@ fn info_bar(data: InfoLineData) -> crate::ui::InfoBar {
     };
     if let Some((line, terminus)) = data.route {
         let mut route = item("Route", terminus, InfoItemStyle::Route);
-        route.badge = Some(line);
+        route.badge = Some(line).filter(|l| !l.is_empty());
         info.primary.insert(0, route);
     }
     if let Some(value) = data.speed {
@@ -1034,12 +1034,10 @@ fn info_line(
             .map(|tank| tank.clamp(0.0, 1.0));
         if let Some(d) = duty {
             if let Some(trip) = d.trips.get(d.trip_index) {
-                let line = if trip.line.trim().is_empty() {
-                    d.line.trim()
-                } else {
-                    trip.line.trim()
-                };
-                data.route = Some((line.to_string(), trip.terminus.trim().to_string()));
+                data.route = Some((
+                    trip.line.trim().to_string(),
+                    trip.terminus.trim().to_string(),
+                ));
                 let next = omsi_sim::timetable_run::next_calling_stop(&trip.stops, d.next_stop);
                 data.next_stop = trip.stops.get(next).map(|s| s.name.trim().to_string());
                 let delay = p.vehicle.host.tt_delay;
@@ -1217,6 +1215,12 @@ mod info_tests {
             ["Time"]
         );
         assert!(bare.secondary.is_empty());
+
+        let depot = super::info_bar(super::InfoLineData {
+            route: Some((String::new(), "Depot".into())),
+            ..Default::default()
+        });
+        assert_eq!(depot.primary[0].badge, None);
     }
 }
 

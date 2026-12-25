@@ -2239,8 +2239,6 @@ _version: 2
   en: "Adjust how much the steering wheel turns based on mouse movement"
 "Keyboard steering at OMSI's steady pace":
   en: "Keyboard steering at OMSI's steady pace"
-"The wheel stays where the keys left it":
-  en: "The wheel stays where the keys left it"
 "The steering keys act slower at speed":
   en: "The steering keys act slower at speed"
 "Enable force feedback for the steering wheel and vibration for controllers":
@@ -9836,6 +9834,10 @@ _version: 2
   en: "AI cars overtake a slow bus"
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops":
   en: "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops"
+"AI bus drivers greet you":
+  en: "AI bus drivers greet you"
+"Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does":
+  en: "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does"
 "AI drives through cars parked in its lane":
   en: "AI drives through cars parked in its lane"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it":
@@ -10108,6 +10110,32 @@ _version: 2
   en: "The Files app cannot be opened on this phone. Choose another way."
 "Ways to copy OMSI 2 onto this device":
   en: "Ways to copy OMSI 2 onto this device"
+"The wheel stays where the keys or a gamepad stick left it":
+  en: "The wheel stays where the keys or a gamepad stick left it"
+"Notes: work out the change":
+  en: "Notes: work out the change"
+"Show the change due in the notes; off: only the ticket asked for and the money paid":
+  en: "Show the change due in the notes; off: only the ticket asked for and the money paid"
+"Wet road noise":
+  en: "Wet road noise"
+"How loud the tyres' hiss on a wet road is":
+  en: "How loud the tyres' hiss on a wet road is"
+"Steering dead zone":
+  en: "Steering dead zone"
+"Throttle dead zone":
+  en: "Throttle dead zone"
+"Brake dead zone":
+  en: "Brake dead zone"
+"Clutch dead zone":
+  en: "Clutch dead zone"
+"Combined pedals dead zone":
+  en: "Combined pedals dead zone"
+"This axis's own dead zone; \"General\" follows the dead zone above":
+  en: "This axis's own dead zone; \"General\" follows the dead zone above"
+"UDP port":
+  en: "UDP port"
+"The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242":
+  en: "The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242"
 "Live timetable prediction":
   en: "Live timetable prediction"
 "Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable":
@@ -10116,3 +10144,5 @@ _version: 2
   en: "Bus max speed limit"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h":
   en: "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h"
+"How loud the passengers speak":
+  en: "How loud the passengers speak"

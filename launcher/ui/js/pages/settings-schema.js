@@ -333,7 +333,8 @@ const camera = {
         { type: 'section', title: 'Head tracking' },
         { type: 'toggle', key: 'head_tracking', label: 'Head tracking (native TrackIR / OpenTrack)' },
         // (a Tobii eye tracker read natively, Windows only; "Automatic" takes opentrack while it sends)
-        { type: 'select', key: 'head_tracking_source', label: 'Head tracking with', options: [['auto', 'Automatic'], ['tobii', 'Tobii eye tracker'], ['opentrack', 'opentrack (UDP 4242)']], when: (s) => s.head_tracking },
+        { type: 'select', key: 'head_tracking_source', label: 'Head tracking with', options: [['auto', 'Automatic'], ['tobii', 'Tobii eye tracker'], ['opentrack', 'opentrack (UDP)']], when: (s) => s.head_tracking },
+        { type: 'select', key: 'head_tracking_port', label: 'UDP port', help: "The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242", options: [['4242', '4242'], ['4243', '4243'], ['4244', '4244'], ['4245', '4245'], ['5000', '5000'], ['5005', '5005'], ['5550', '5550'], ['5555', '5555']], raw: true, when: (s) => s.head_tracking && s.head_tracking_source !== 'tobii' },
         { type: 'toggle', key: 'tobii_edges', label: "Look further at the screen's edges (Tobii)", when: (s) => s.head_tracking && s.head_tracking_source !== 'opentrack' },
         { type: 'slider', key: 'head_tracking_smoothing', label: 'Smoothing', help: "Steadies the view against the tracker's trembling; big turns still follow at once (0 %: it only glides between the tracker's poses). For opentrack, choose its Accela filter there", min: 0, max: 1, step: 0.05, def: 0.5, format: pct, store: snap(0.05), when: (s) => s.head_tracking && s.head_tracking_source !== 'opentrack' },
         { type: 'slider', key: 'head_tracking_dead_zone', label: 'Dead zone', help: 'Head movements smaller than this leave the view where it is, wherever you look', min: 0, max: 1, step: 0.05, def: 0.1, format: (v) => `${v.toFixed(2)}°`, store: snap(0.05), when: (s) => s.head_tracking && s.head_tracking_source !== 'opentrack' },
@@ -394,6 +395,8 @@ const sound = {
         vol('vol_announce', 'Announcements', 1),
         vol('vol_own_bus', 'Own bus', 1),
         vol('vol_radio', 'Radio', 1),
+        vol('vol_wet_road', 'Wet road noise', 1),
+        vol('vol_passengers', 'Passengers', 1),
         vol('vol_ai', 'Traffic', 1),
         vol('vol_scenery', 'Surroundings', 1),
         vol('vol_traction', 'Traction', 1),
@@ -504,6 +507,7 @@ const gameplay = {
         { type: 'toggle', key: 'ai_queue_styles', label: 'Bus drivers differ in how long they queue for a stop', help: 'Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less' },
         // (#1575: one that stands is passed either way)
         { type: 'toggle', key: 'ai_overtake_buses', label: 'AI cars overtake a slow bus', help: 'On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops' },
+        { type: 'toggle', key: 'ai_greet', label: 'AI bus drivers greet you', help: 'Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does' },
         // (off: the AI stops behind a car left standing in its lane and goes round it when it can)
         { type: 'toggle', key: 'ai_drive_through_parked', label: 'AI drives through cars parked in its lane', help: 'As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it' },
         // (#2372: a honk from behind moves them on)
@@ -583,6 +587,7 @@ const general = {
         { type: 'toggle', key: 'notes_script', label: "Notes: the bus's own messages", when: (s) => s.notes !== false },
         { type: 'toggle', key: 'notes_trip', label: 'Notes: the end of a trip', when: (s) => s.notes !== false },
         { type: 'toggle', key: 'notes_tickets', label: 'Notes: tickets and change', when: (s) => s.notes !== false },
+        { type: 'toggle', key: 'notes_change', label: 'Notes: work out the change', help: 'Show the change due in the notes; off: only the ticket asked for and the money paid', when: (s) => s.notes !== false && s.notes_tickets !== false },
         { type: 'toggle', key: 'notes_tickets_right', label: 'Notes: tickets and change on the right', help: 'Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)', when: (s) => s.notes !== false && s.notes_tickets !== false },
         { type: 'toggle', key: 'chat', label: 'Chat in online games' },
         // (on top of the interface's size; Ctrl + the wheel over it in the game)

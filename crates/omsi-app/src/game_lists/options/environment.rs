@@ -3,10 +3,21 @@ use super::*;
 pub(super) fn option_set_environment(
     app: &mut App,
     verb: &str,
-    _arg: &str,
+    arg: &str,
     v: f32,
 ) -> Option<(&'static str, String)> {
     match verb {
+        "ctrl_zone" => {
+            app.settings.ctrl_deadzone_axes = omsi_input::controllers::Zones::with(
+                &app.settings.ctrl_deadzone_axes,
+                arg,
+                (v > -0.005).then_some(v),
+            );
+            Some((
+                "ctrl_deadzone_axes",
+                app.settings.ctrl_deadzone_axes.clone(),
+            ))
+        }
         // the clock set directly: the hour or the minute (the seconds stay)
         "hour" | "minute" => {
             if app
@@ -108,9 +119,17 @@ pub(super) fn option_set_environment(
             app.settings.vol_own_bus = (v * 100.0).round() / 100.0;
             Some(("vol_own_bus", app.settings.vol_own_bus.to_string()))
         }
+        "vol_wet_road" => {
+            app.settings.vol_wet_road = (v * 100.0).round() / 100.0;
+            Some(("vol_wet_road", app.settings.vol_wet_road.to_string()))
+        }
         "vol_radio" => {
             app.settings.vol_radio = (v * 100.0).round() / 100.0;
             Some(("vol_radio", app.settings.vol_radio.to_string()))
+        }
+        "vol_passengers" => {
+            app.settings.vol_passengers = (v * 100.0).round() / 100.0;
+            Some(("vol_passengers", app.settings.vol_passengers.to_string()))
         }
         // (these two are percents in the file)
         "ai_reaction" => {
@@ -157,6 +176,7 @@ pub(super) fn option_set_environment(
 pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
     let s = &app.settings;
     Some(match id {
+        "ai_greet" => s.ai_greet,
         "player_collisions" => s.player_collisions,
         "tyre_dust" => s.tyre_dust,
         "touch_camera_drag" => s.touch_camera_mode != "arrows",
@@ -169,6 +189,7 @@ pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
         "touch_classic_pedals" => s.touch_hud.classic_pedals,
         "metar_sun_sync" => s.metar_sun_sync,
         "notes_tickets_right" => s.notes_tickets_right,
+        "notes_change" => s.notes_change,
         "window_frost" => s.window_frost,
         "hud_safe_area" => s.hud_safe_area,
         "ground_bump" => s.ground_bump,
@@ -186,6 +207,13 @@ pub(super) fn toggle_set_more(
     bit: String,
 ) -> Option<(&'static str, String)> {
     match id {
+        "ai_greet" => {
+            app.settings.ai_greet = on;
+            if let Some(t) = app.session.traffic.as_mut() {
+                t.drivers_greet = on;
+            }
+            Some(("ai_greet", bit))
+        }
         "player_collisions" => {
             app.settings.player_collisions = on;
             Some(("player_collisions", bit))
@@ -245,6 +273,10 @@ pub(super) fn toggle_set_more(
             app.settings.mirror_hud_blinkers = on;
             Some(("mirror_hud_blinkers", bit))
         }
+        "notes_change" => {
+            app.settings.notes_change = on;
+            Some(("notes_change", bit))
+        }
         "notes_tickets_right" => {
             app.settings.notes_tickets_right = on;
             Some(("notes_tickets_right", bit))
@@ -275,15 +307,21 @@ pub(super) fn toggle_set_more(
 
 /// Sliders added after options.rs reached its size cap, read here from `option_now`'s last arm
 /// (set in `option_set_environment` above).
-pub(super) fn option_now_more(app: &App, verb: &str) -> Option<f32> {
+pub(super) fn option_now_more(app: &App, verb: &str, arg: &str) -> Option<f32> {
     let s = &app.settings;
     Some(match verb {
+        // (below nothing: no zone of its own)
+        "ctrl_zone" => omsi_input::controllers::Zones::parse(&s.ctrl_deadzone_axes)
+            .get(arg)
+            .unwrap_or(-0.01),
         "nightmap_glow" => s.nightmap_glow,
         "ai_recklessness" => s.ai_recklessness,
         "driving_motion_blur_intensity" => s.driving_motion_blur_intensity,
         "vol_announce" => s.vol_announce,
         "vol_own_bus" => s.vol_own_bus,
         "vol_radio" => s.vol_radio,
+        "vol_wet_road" => s.vol_wet_road,
+        "vol_passengers" => s.vol_passengers,
         "ai_reaction" => s.ai_reaction,
         "ai_honk_factor" => s.ai_honk_factor,
         "nav_size" => app.menus.navigator.as_ref().map_or(s.nav_size, |n| n.size),
