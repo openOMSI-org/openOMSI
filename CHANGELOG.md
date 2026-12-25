@@ -389,6 +389,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   seen from the side thin out little by little instead of being cut at one angle.
 - **Detailed trees no longer have a black underside**: under a high sun the lower half of a crown
   was black, cut off along a hard line.
+- **Multiplayer: impossible positions from the network are refused**: a host's command to move a bus
+  or an object with a number that is none, or far outside any map, is left out, and a bus always
+  faces a heading between 0 and 360 degrees.
 - **A server without a tunnel can appear in the public server list**: the list service could not
   read the status page of a server listed by its IP address and reported that it answered 403.
   It now reads it directly. Nothing to update on the server.
