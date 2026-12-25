@@ -199,10 +199,9 @@ fn preview_is_skipped(dir: &Path, version: &str, bus: &str) -> bool {
     std::fs::read_to_string(skip).is_ok_and(|t| t.lines().any(|b| b.trim() == bus.trim()))
 }
 
-/// The launcher ends in order (closed, or a test's time is up) while a preview is being
-/// placed: that is no hang, and the bus must not be left out of the previews from then on
-/// (a test ended mid-placing put the bus it showed into the skip list).
-pub(super) fn clear_placing_mark() {
+/// The launcher ends in order, leaves the screen or starts a drive while a preview is being
+/// placed: that is no hang, and the bus must not be left out of the previews from then on.
+pub(crate) fn clear_placing_mark() {
     let _ = std::fs::remove_file(placing_mark());
 }
 
@@ -280,9 +279,9 @@ impl Showroom {
             }
         }
         self.loaders = running;
-        if self.loaders.is_empty() {
-            clear_placing_mark();
-        } else {
+        // The page got as far as a drive: whatever ends the app from here on is not this preview.
+        clear_placing_mark();
+        if !self.loaders.is_empty() {
             log::warn!(
                 "showroom: {} loader(s) still reading a bus as the game starts",
                 self.loaders.len()
@@ -521,7 +520,7 @@ impl Showroom {
         let loader = std::thread::spawn(move || {
             let r = (|| -> Result<Ready> {
                 let t0 = std::time::Instant::now();
-                let world = Arc::new(scene::World::open(&root, &map_cfg, date)?);
+                let world = Arc::new(scene::World::open_aside(&root, &map_cfg, date)?);
                 log::info!(
                     "showroom: {} opened in {:.2} s",
                     map_cfg.display(),
@@ -1041,10 +1040,13 @@ mod tests {
         showroom.loaders.push(std::thread::spawn(move || {
             let _ = stuck.recv();
         }));
+        std::fs::create_dir_all(omsi_launcher_lib::data_dir()).unwrap();
+        std::fs::write(placing_mark(), "Vehicles/a/a.bus").unwrap();
         let t0 = std::time::Instant::now();
         showroom.rest();
         assert!(t0.elapsed() < REST_WAIT + std::time::Duration::from_secs(1));
         assert_eq!(showroom.loaders.len(), 1);
+        assert!(!placing_mark().exists());
         drop(release);
         let until = std::time::Instant::now() + std::time::Duration::from_secs(2);
         while !showroom.loaders[0].is_finished() && std::time::Instant::now() < until {

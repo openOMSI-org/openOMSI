@@ -106,6 +106,7 @@ The launcher window itself is `launcher/` (Tauri, a workspace of its own). The S
 | `omsi-app` | The glue: `App` and its field groups, the frame stages, view sync, the adapters that hold the crates' state, startup, the offscreen run. Also a library (`openomsi_game`) for Android and Apple |
 | `omsi-srcscan` | A source scan used by tests that check stage declarations against code |
 | `tools/omsi-check` | Loads every content file of an install and reports failures |
+| `tools/conformance` | Records a bus in the original OMSI 2 and here and compares them ([Conformance bench](CONFORMANCE.md)); its plugin is built apart from the workspace |
 | `crates/omsi-plugin/demo` | A plugin with OMSI's plugin interface, for `omsi-plugin`'s tests |
 
 ### Renderer

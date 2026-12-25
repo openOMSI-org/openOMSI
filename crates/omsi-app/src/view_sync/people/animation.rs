@@ -175,7 +175,9 @@ pub(super) fn keep_seated_arms_inside(
         .iter()
         .rev()
         .find(|t| omsi_sim::people::cabin::behind(t, at.y) > 0.5)
-        .map_or((bus.half.x, bus.centre.x), |t| (t.half.x, t.centre.x));
+        .map_or((bus.half.x, bus.centre.x), |t| {
+            (t.half.x, t.centre.x + t.offset.x as f64)
+        });
     let x = at.x + glide.x - centre as f32;
     let wall = x.signum();
     let (sin, cos) = (p.lheading.to_radians() as f32).sin_cos();

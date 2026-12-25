@@ -73,7 +73,7 @@ the page is laid out:
 - **Cars around**: AI traffic, 0 (*None*) to 300 (120 on phones).
 - **Passengers**: people wait at the stops and ride along.
 - **Timetable buses**: other buses of the timetable drive their lines.
-- **Bus ready to go**: engine running, doors and lights set.
+- **Bus ready to go**: engine running, doors and lights set. On at first for a new player.
 - **Start on foot**: walk to the bus, or place one later from the menu.
 - **Weather**: see [Weather and seasons](WEATHER.md).
 - **Start with a comfortable cabin temperature**: the cabin is set to 22 °C (72 °F) at the start
@@ -255,7 +255,8 @@ content = D:\openOMSI-test\content
 
 `cache = <folder>` moves only the caches (textures, map pictures, the shader cache: the many
 files that may take gigabytes) out of the settings folder, e.g. off the system drive (the
-**Cache folder** of the Setup page).
+**Cache folder** of the Setup page). They go into a folder `openOMSI-cache` inside it: cleaning
+them up deletes the oldest files, and the folder may hold others.
 
 `OMSI_USER_DIR`, `OMSI_CONTENT` and `OMSI_CACHE_DIR` win over the file. A game the launcher starts is given the
 launcher's folders, also when the **Game program** is somewhere else.
@@ -282,9 +283,15 @@ They come from OMSI 2's `Tutorials` folder.
 ## Profile
 
 The driver whose personnel file the game writes: hours, kilometres, punctuality, tickets,
-experience and level, and the recent runs. Create, choose or delete a driver here. The figures
+experience and level, the best mark of each line and tour, the marks of the last trips and the
+recent runs. Create, choose or delete a driver here. The figures
 come from OMSI's `.odr` personnel files and the session summaries the game writes to
 `~/.openomsi/sessions`.
+
+Experience: a point per 100 m, and for each stop of a finished trip 5 points times the trip's mark
+(10 km with 20 stops: 200 at a mark of 100, 140 at 40, 100 when the trip is left before its end). A
+run without a finished trip loses 20 per crash, 50 per pedestrian hurt and 1 per jolt; in a finished
+trip these are part of the mark. Runs from before trips were kept have their older formula.
 
 ## Settings
 
@@ -368,7 +375,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | 16:9 HUD safe area (`hud_safe_area`) | desktop only: centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout | off |
 | V-sync (`vsync`) | | on |
 | Simulation on its own thread (`sim_thread`) | | on (off on phones) |
-| Frame limit (`max_fps`) | screen refresh rate, 30 to 144 fps, Unlimited | screen refresh rate |
+| Frame limit (`max_fps`) | screen refresh rate, 30 to 144 fps, Unlimited; at most 30 fps while another window has the focus | screen refresh rate |
 | Minimum frame rate (`min_fps`) | Off, 30, 45, 50, 60 fps: under it the game lowers the costly graphics step by step during the drive (mirrors, light shadows, fog, glow, street light, ambient occlusion, clouds, rain, render scale) and raises them again with room; the saved settings are not changed | Off |
 | Lighten the picture when the card is slow (`auto_lighten`) | at the smallest render scale, ambient occlusion and frame generation go off for the drive | on |
 | Draw the mouse cursor in the game (`software_cursor`) | for a G-SYNC screen that stutters when the mouse moves | off |
@@ -402,7 +409,8 @@ graphics settings, not the full screen choice or the graphics API.
 
 **Settings → Driving**, column *Keyboard & mouse*. On phones *Touch controls* come first: **Door
 buttons** (Standard / Direct OMSI triggers, default Standard), **Pedal length** (80–160 %,
-default 100 %) and **Pedal rest zone** (0–40 %, default 15 %).
+default 100 %), **Pedal rest zone** (0–40 %, default 15 %) and **Hide the touch controls while a
+gamepad is used** (`touch_hide_with_pad`, default on).
 
 | Setting | What it does | Default |
 | --- | --- | --- |
@@ -438,9 +446,9 @@ Column *Game controllers*. **Set up a wheel or pedals** opens Controls → Game 
 | H-pattern shifter: return to neutral (`momentary_gears`) | for a shifter with no neutral button | off |
 | Arrow keys switch the cameras with a wheel too (`arrows_switch_cams`) | off: with a wheel the arrows turn the view | off |
 | The arrows’ view stays (`arrow_look_stays`) | when camera switching is off: keep the view instead of returning to the road | on |
-| Keep driving in the background (`ctrl_background`) | controllers work while the window is not in front | off |
+| Keep driving in the background (`ctrl_background`) | controllers work and the frame rate stays full while the window is not in front | off |
 | Gamepad type (`pad_type`) | Automatic, Xbox, PlayStation 4, PlayStation 5 | Automatic |
-| Default gamepad buttons (`pad_buttons`) | indicators, doors, views, gears, menu, pause | on |
+| Default gamepad buttons (`pad_buttons`) | indicators, doors, views, gears, horn, menu, pause | on |
 | Stick steering speed (`pad_steer_speed`) | 0.8–5 s | 2.0 s |
 | Stick steering smoothing (`pad_steer_smooth`) | Off to 300 ms | 120 ms |
 | Stick dead zone (`pad_deadzone`) | 0–40 % | 8 % |
@@ -533,7 +541,7 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 | Traffic (`vol_ai`) | AI vehicles | 100 % |
 | Surroundings (`vol_scenery`) | scenery sounds | 100 % |
 | Doppler effect (`doppler`) | | on |
-| 3D sound for headphones (`audio_headphones`) | each `[3d]` sound comes from where it is, all round the head; not on 5.1 | off |
+| 3D sound for headphones (`audio_headphones`) | each `[3d]` sound comes from where it is, all round the head; no effect with 5.1 or 7.1 output | off |
 | Buildings and echoes (`audio_acoustics`) | buildings hide the sounds behind them, far sounds are duller, tunnels, streets and the inside of your bus echo | off |
 | Ambience (`ambient`) | places, weather, nature, town | on |
 | Ambience volume (`vol_ambient`) | | 80 % |
@@ -547,6 +555,10 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 | Nearby voice range when you host (`voice_range`) | 10–300 m | 75 m |
 | Show who is talking (`voice_talker_list`) | | on |
 | Everybody else's voice chat off (`voice_all_off`) | | off |
+
+If the sound crackles with *3D sound for headphones* or *Buildings and echoes* on, look at the sample rate
+of the sound device: at 96 kHz both cost about twice as much as at 48 kHz, at 192 kHz about four times.
+Set the device to 48 kHz in the system's sound settings, or turn the two off.
 
 The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md)). Voice chat:
 [Voice chat](VOICE.md).

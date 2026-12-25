@@ -118,6 +118,36 @@ mod tests {
     }
 
     #[test]
+    fn a_pad_gilrs_reads_is_not_read_as_a_direct_input_pad_as_well() {
+        let mut pad = super::Connected {
+            name: "Sony DualShock4 Gamepad".into(),
+            guid: None,
+            hardware_id: Some((0x054c, 0x09cc)),
+            axes: Vec::new(),
+            gamepad: true,
+            ff: false,
+            ff_capable: false,
+            buttons: 0,
+        };
+        assert!(!super::direct_input_sony(&pad));
+        pad.guid = Some("634fde30-007c-11f2-8001-444553540000".into());
+        assert!(super::direct_input_sony(&pad));
+        pad.hardware_id = Some((0x045e, 0x0b12));
+        assert!(super::direct_input_xbox(&pad));
+        pad.guid = None;
+        assert!(!super::direct_input_xbox(&pad));
+    }
+
+    #[test]
+    fn a_playstation_pad_without_a_report_presses_no_pedal() {
+        assert_eq!(super::sony_axes(&[]), [0.0; 6]);
+        let zero: Vec<_> = (0..6).map(|k| (k, 0.0)).collect();
+        assert_eq!(super::sony_axes(&zero)[4..], [0.0, 0.0]);
+        let held = [(0, 0.5), (1, 0.0), (2, 0.0), (3, -1.0), (4, 0.5), (5, 0.0)];
+        assert_eq!(super::sony_axes(&held), [0.5, 0.0, 0.0, 0.0, 0.0, 0.75]);
+    }
+
+    #[test]
     fn an_xbox_named_ff_wheel_stays_visible_in_the_launcher() {
         assert!(super::include_di_device(
             "G920 Driving Force Racing Wheel for Xbox One",
