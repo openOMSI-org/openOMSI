@@ -265,6 +265,7 @@ pub struct Renderer {
     mip_pipeline: wgpu::RenderPipeline,
     /// The same for text and script textures (`MipAverage::Independent`).
     mip_text_pipeline: wgpu::RenderPipeline,
+    mip_screen_pipeline: wgpu::RenderPipeline,
     mip_layout: wgpu::BindGroupLayout,
     mip_sampler: wgpu::Sampler,
     /// The headset's pictures: the heading (degrees) the `[matl_envmap]` sphere maps are

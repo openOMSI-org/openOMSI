@@ -733,6 +733,9 @@ impl VehicleInstance {
             match self.host.script_textures.get_mut(index) {
                 Some(st) if st.width == w && st.height == h && st.rgba.len() == rgba.len() => {
                     st.rgba = rgba;
+                    // (a page's thin text shimmers on a screen drawn small without them)
+                    st.mipmaps = true;
+                    st.page = true;
                     st.dirty = true;
                 }
                 Some(st) => log::debug!(

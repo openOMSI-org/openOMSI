@@ -963,7 +963,12 @@ impl Renderer {
         let mip_count = texture.mip_level_count();
         let (width, height) = (texture.width(), texture.height());
         self.generate_mip_chain(&texture, mip_count, average);
-        let view = texture.create_view(&Default::default());
+        // (a page is read from its full or half size only: further down, its text is gone
+        // long before the screen is too small to show it)
+        let view = texture.create_view(&wgpu::TextureViewDescriptor {
+            mip_level_count: (average == MipAverage::Screen).then(|| mip_count.min(2)),
+            ..Default::default()
+        });
         GpuTexture {
             texture,
             view,
@@ -987,10 +992,10 @@ impl Renderer {
         mip_count: u32,
         average: MipAverage,
     ) {
-        let pipeline = if average == MipAverage::Independent {
-            &self.mip_text_pipeline
-        } else {
-            &self.mip_pipeline
+        let pipeline = match average {
+            MipAverage::Independent => &self.mip_text_pipeline,
+            MipAverage::ByCoverage => &self.mip_pipeline,
+            MipAverage::Screen => &self.mip_screen_pipeline,
         };
         let mut encoder = self
             .device
@@ -1334,6 +1339,17 @@ impl Renderer {
         self.update_display(scene, id, (img.width, img.height), &img.rgba, true)
     }
 
+    /// [`Self::update_texture_mips`] for an `[htmltexture]` page (`MipAverage::Screen`).
+    pub fn update_page_texture(
+        &self,
+        scene: &mut Scene,
+        id: TextureId,
+        img: &omsi_texture::Image,
+    ) -> bool {
+        let size = (img.width, img.height);
+        self.update_display_averaged(scene, id, size, &img.rgba, Some(MipAverage::Screen))
+    }
+
     /// Borrow a display from a traffic snapshot directly until the queue has
     /// copied its pixels. Returns true if its materials need rebinding.
     pub fn update_display(
@@ -1344,6 +1360,20 @@ impl Renderer {
         rgba: &[u8],
         mipmaps: bool,
     ) -> bool {
+        let average = mipmaps.then_some(MipAverage::Independent);
+        self.update_display_averaged(scene, id, (width, height), rgba, average)
+    }
+
+    /// `average` is how the smaller levels are made, `None` for a texture without them.
+    fn update_display_averaged(
+        &self,
+        scene: &mut Scene,
+        id: TextureId,
+        (width, height): (u32, u32),
+        rgba: &[u8],
+        average: Option<MipAverage>,
+    ) -> bool {
+        let mipmaps = average.is_some();
         self.invalidate_texture_visibility(scene, id);
         let Some(old) = scene.textures.get(id) else {
             return false;
@@ -1356,13 +1386,13 @@ impl Renderer {
             .unwrap_or((width, height, rgba));
         let levels = (32 - width.max(height).leading_zeros()).max(1);
         if mipmaps && (old.size != (width, height) || old.texture.mip_level_count() != levels) {
-            scene.textures[id] =
-                self.upload_rgba_mips_with(width, height, rgba, MipAverage::Independent);
+            let average = average.unwrap_or(MipAverage::Independent);
+            scene.textures[id] = self.upload_rgba_mips_with(width, height, rgba, average);
             return true;
         }
         self.write_pixels(old, width, height, rgba);
-        if mipmaps && levels > 1 {
-            self.generate_mip_chain(&old.texture, levels, MipAverage::Independent);
+        if let (Some(average), true) = (average, levels > 1) {
+            self.generate_mip_chain(&old.texture, levels, average);
         }
         false
     }
