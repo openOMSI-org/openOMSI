@@ -119,6 +119,7 @@ pub(crate) fn update_host_interest_with_dispatch(
     traffic.others.clear();
     traffic.other_blinkers.clear();
     people.lan_centers.clear();
+    people.remote_at.clear();
 
     for peer in lan.peers() {
         if !peer.has_pose || !peer.has_info {
@@ -139,7 +140,8 @@ pub(crate) fn update_host_interest_with_dispatch(
             .push(Viewer::lan_player(position, f64::from(heading)));
         // Pedestrians and the tile streamer follow players on foot too,
         // but do not pretend that a walking client owns a collision bus.
-        if let Some((_, body)) = vehicle_box(&peer.pose) {
+        if let Some((at, body)) = vehicle_box(&peer.pose) {
+            people.remote_at.push((peer.pose.id, at, f64::from(body.4)));
             traffic.others.push((peer.pose.id, body));
             traffic
                 .other_blinkers
@@ -324,6 +326,7 @@ mod tests {
             flags: omsi_net::FLAG_VEHICLE,
             x: -50.0,
             y: 20.0,
+            speed_kmh: 36.0,
             width: 2.5,
             length: 8.0,
             ..Default::default()
@@ -363,6 +366,10 @@ mod tests {
         assert_eq!(traffic.lan_eyes.len(), 2);
         assert_eq!(traffic.others.len(), 2);
         assert_eq!(people.lan_centers.len(), 2);
+        // (a stop counts the people a bus there takes until that bus has left)
+        let at = |id| *people.remote_at.iter().find(|r| r.0 == id).unwrap();
+        assert!((at(a.my_id).1.x - 100.0).abs() < 0.01 && at(a.my_id).2 == 0.0);
+        assert!((at(b.my_id).1.x + 50.0).abs() < 0.01 && at(b.my_id).2 > 9.0);
         assert!(
             traffic
                 .lan_centers
@@ -380,6 +387,7 @@ mod tests {
         assert_eq!(status.visible_players, 1);
         assert_eq!(traffic.others.len(), 1);
         assert_eq!(people.lan_centers.len(), 1);
+        assert_eq!(people.remote_at.len(), 1);
     }
 
     #[test]
@@ -431,7 +439,7 @@ mod tests {
         assert_eq!(status.visible_players, 1);
         assert_eq!(traffic.lan_centers.len(), 1);
         assert_eq!(people.lan_centers.len(), 1);
-        assert!(traffic.others.is_empty());
+        assert!(traffic.others.is_empty() && people.remote_at.is_empty());
         assert!((people.lan_centers[0].x - 4_000.0).abs() < 0.01);
         assert_eq!(client_position(&pose).unwrap().x, 4_000.0);
     }
