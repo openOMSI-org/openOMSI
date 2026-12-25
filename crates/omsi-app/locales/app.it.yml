@@ -2445,6 +2445,7 @@
 "invalid Tomorrow.io JSON": "JSON di Tomorrow.io non valido"
 "Tomorrow.io response has no weather values": "La risposta di Tomorrow.io non contiene valori meteo"
 "The graphics card cannot keep up: {what} for this drive": "La scheda grafica non regge: {what} per questa partita"
+"Under {n} fps: lighter graphics for this drive, your settings stay saved": "Sotto {n} fps: grafica più leggera per questa partita, le tue impostazioni restano salvate"
 "frame generation off": "generazione di fotogrammi disattivata"
 "shadows off": "ombre disattivate"
 "ambient occlusion (SSAO) off": "occlusione ambientale (SSAO) disattivata"

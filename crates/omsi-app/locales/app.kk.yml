@@ -2428,6 +2428,7 @@
 "invalid Tomorrow.io JSON": "Tomorrow.io JSON жарамсыз"
 "Tomorrow.io response has no weather values": "Tomorrow.io жауабында ауа райы мәндері жоқ"
 "The graphics card cannot keep up: {what} for this drive": "Видеокарта үлгермейді: осы сапарға {what}"
+"Under {n} fps: lighter graphics for this drive, your settings stay saved": "{n} fps-тен төмен: осы сапарға жеңілірек графика, баптауларыңыз сақталған күйде қалады"
 "frame generation off": "кадрларды генерациялау өшірілді"
 "shadows off": "көлеңкелер өшірілді"
 "ambient occlusion (SSAO) off": "қоршаған көлеңкелеу (SSAO) өшірілді"

@@ -683,7 +683,7 @@ pub(super) fn reload_settings(app: &mut App) {
     // (the seat is the bus's, see `bus_seats`: it is read again for the bus)
     let previous_drive_keys = app.settings.drive_keys.clone();
     // (a choice made now starts the steps over from it)
-    app.perf.min_fps.lowered.clear();
+    let lowered = !std::mem::take(&mut app.perf.min_fps).lowered.is_empty();
     app.settings = settings_in_mode(session_mode(app), &[]);
     sync_driving_keys(app, &previous_drive_keys);
     app.session.seat_bus.clear();
@@ -691,6 +691,9 @@ pub(super) fn reload_settings(app: &mut App) {
     crate::units::Units::from_setting(&app.settings.units).set();
     crate::units::ClockFormat::from_setting(&app.settings.time_format).set();
     sync_live(app);
+    if lowered {
+        app.picture_to_settings(false);
+    }
 }
 
 /// A layout picked during the drive must reach the key handlers too. Keeping the old

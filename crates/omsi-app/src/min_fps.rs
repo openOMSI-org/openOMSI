@@ -1,36 +1,29 @@
 use omsi_launcher_lib::min_fps::{Move, Readings, ladder};
-use omsi_launcher_lib::optimise::{Machine, Step};
+use omsi_launcher_lib::optimise::{GPU_SHARE, Machine, Step};
 
 const WINDOW_S: f32 = 5.0;
+/// A longer frame is a wait for the disk or another program, not a frame rate.
+const HITCH_S: f32 = 1.0;
 
 #[derive(Default)]
 pub(crate) struct MinFps {
     secs: f32,
     frames: u32,
+    waited: f32,
+    told: bool,
     readings: Readings,
     /// The steps taken down, applied over the saved settings for the drive.
     pub(crate) lowered: Vec<Step>,
 }
 
-fn label(key: &str) -> &str {
-    match key {
-        "mirror_refresh" => "mirrors drawn less often",
-        "light_shadows" => "fewer lights cast shadows",
-        "cloud_shadows" => "cloud shadows off",
-        "volumetric_fog" => "volumetric fog off",
-        "light_glow" => "light glow off",
-        "street_light" => "street light off",
-        "ssao" => "ambient occlusion off",
-        "cloud_quality" => "cloud quality low",
-        "rain_quality" => "rain quality medium",
-        "render_scale" => "smaller render scale",
-        other => other,
-    }
-}
-
 impl crate::App {
-    pub(crate) fn min_fps_frame(&mut self, dt: f32) {
-        let aim = self.settings.min_fps;
+    pub(crate) fn min_fps_frame(&mut self, dt: f32, waited: f32) {
+        // (`auto_lighten` off promises the graphics as set, however low the frame rate)
+        let aim = if self.settings.auto_lighten {
+            self.settings.min_fps
+        } else {
+            0
+        };
         let driving = !self.paused
             && self.player.is_some()
             && self.world.is_some()
@@ -46,7 +39,7 @@ impl crate::App {
             || self.in_background()
         {
             let m = &mut self.perf.min_fps;
-            (m.secs, m.frames) = (0.0, 0);
+            (m.secs, m.frames, m.waited) = (0.0, 0, 0.0);
             if (aim == 0 || tuning) && !m.lowered.is_empty() {
                 *m = Default::default();
                 crate::game_lists::apply_lowered(self);
@@ -54,14 +47,21 @@ impl crate::App {
             }
             return;
         }
+        if dt > HITCH_S {
+            return;
+        }
         let m = &mut self.perf.min_fps;
         m.secs += dt;
         m.frames += 1;
+        m.waited += waited;
         if m.secs < WINDOW_S {
             return;
         }
         let fps = m.frames as f32 / m.secs;
-        (m.secs, m.frames) = (0.0, 0);
+        let share = m.waited / m.secs;
+        (m.secs, m.frames, m.waited) = (0.0, 0, 0.0);
+        // (a phone's wait for its card hides in the driver's calls, see `render_scale_step`)
+        let card_is_the_limit = crate::platform::MOBILE || share >= GPU_SHARE;
         let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
         let machine = match omsi_render::ceiling() {
             Some(c) => Machine {
@@ -77,7 +77,11 @@ impl crate::App {
                 ..Default::default()
             },
         };
-        let steps = ladder(&crate::game_lists::settings_file(), &machine);
+        let steps = ladder(
+            &crate::game_lists::settings_file(),
+            &machine,
+            card_is_the_limit,
+        );
         let limit = (1..1000)
             .contains(&self.settings.max_fps)
             .then_some(self.settings.max_fps as f32);
@@ -94,38 +98,32 @@ impl crate::App {
             (Some(a), Some(b)) => Some(a.min(b)),
             (a, b) => a.or(b),
         };
+        let at = self.situation_now();
         let m = &mut self.perf.min_fps;
-        let level = m.lowered.len().min(steps.len());
-        let go = m.readings.next(fps, aim as f32, cap, level, steps.len());
-        let level = match go {
-            Move::Lower => level + 1,
-            Move::Raise => level - 1,
-            Move::Hold => level,
-        };
+        m.readings.set_situation(at);
+        let go = m
+            .readings
+            .next(fps, aim as f32, cap, &mut m.lowered, &steps);
+        let taken: Vec<String> = m
+            .lowered
+            .iter()
+            .map(|s| format!("{}={}", s.key, s.to))
+            .collect();
         log::info!(
-            "minimum frame rate {aim}: {fps:.0} fps, {level} of {} steps taken",
-            steps.len()
+            "minimum frame rate {aim}: {fps:.0} fps, {:.0} % of the time waiting for the graphics card, {go:?}, lowered: [{}]",
+            share * 100.0,
+            taken.join(", ")
         );
+        if m.readings.helped() && !std::mem::replace(&mut m.told, true) {
+            self.service_msg = Some((
+                format!(
+                    "Under {aim} fps: lighter graphics for this drive, your settings stay saved"
+                ),
+                5.0,
+            ));
+        }
         if go == Move::Hold {
             return;
-        }
-        m.lowered = steps[..level].to_vec();
-        if go == Move::Lower {
-            let step = &steps[level - 1];
-            log::info!(
-                "minimum frame rate: lowered {} = {} ({fps:.0} fps)",
-                step.key,
-                step.to
-            );
-            self.service_msg = Some((
-                format!("Under {aim} fps: {} for this drive", label(step.key)),
-                4.0,
-            ));
-        } else {
-            log::info!(
-                "minimum frame rate: {} back as saved ({fps:.0} fps)",
-                steps[level].key
-            );
         }
         crate::game_lists::apply_lowered(self);
         self.picture_to_settings(false);

@@ -2188,6 +2188,7 @@
 "invalid Tomorrow.io JSON": "Tomorrow.io JSON이 잘못되었습니다"
 "Tomorrow.io response has no weather values": "Tomorrow.io 응답에 날씨 값이 없습니다"
 "The graphics card cannot keep up: {what} for this drive": "그래픽 카드가 따라가지 못합니다: 이번 운전에서 {what}"
+"Under {n} fps: lighter graphics for this drive, your settings stay saved": "{n} fps 미만: 이번 운전에서는 그래픽을 가볍게 합니다. 저장된 설정은 그대로입니다"
 "frame generation off": "프레임 생성 끔"
 "shadows off": "그림자 끔"
 "ambient occlusion (SSAO) off": "앰비언트 오클루전 (SSAO) 끔"

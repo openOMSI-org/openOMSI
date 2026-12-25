@@ -2429,6 +2429,7 @@
 "invalid Tomorrow.io JSON": "Tomorrow.io का JSON अमान्य है"
 "Tomorrow.io response has no weather values": "Tomorrow.io के जवाब में मौसम के मान नहीं हैं"
 "The graphics card cannot keep up: {what} for this drive": "ग्राफ़िक्स कार्ड साथ नहीं दे पा रहा: इस ड्राइव के लिए {what}"
+"Under {n} fps: lighter graphics for this drive, your settings stay saved": "{n} fps से कम: इस ड्राइव के लिए हल्के ग्राफ़िक्स, आपकी सेटिंग्स सहेजी हुई रहेंगी"
 "frame generation off": "फ़्रेम जनरेशन बंद"
 "shadows off": "छाया बंद"
 "ambient occlusion (SSAO) off": "एम्बिएंट ऑक्लूज़न (SSAO) बंद"

@@ -2137,6 +2137,7 @@
 "invalid Tomorrow.io JSON": "JSON ของ Tomorrow.io ไม่ถูกต้อง"
 "Tomorrow.io response has no weather values": "การตอบกลับของ Tomorrow.io ไม่มีค่าสภาพอากาศ"
 "The graphics card cannot keep up: {what} for this drive": "การ์ดจอทำงานไม่ทัน: {what} สำหรับการขับครั้งนี้"
+"Under {n} fps: lighter graphics for this drive, your settings stay saved": "ต่ำกว่า {n} fps: ลดกราฟิกสำหรับการขับครั้งนี้ การตั้งค่าของคุณยังบันทึกไว้เหมือนเดิม"
 "frame generation off": "ปิดการสร้างเฟรม"
 "shadows off": "ปิดเงา"
 "ambient occlusion (SSAO) off": "ปิดการบดบังแสงโดยรอบ (SSAO)"

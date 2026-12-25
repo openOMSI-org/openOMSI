@@ -3035,6 +3035,7 @@
 "invalid Tomorrow.io JSON": "ogiltig Tomorrow.io-JSON"
 "Tomorrow.io response has no weather values": "svaret från Tomorrow.io saknar vädervärden"
 "The graphics card cannot keep up: {what} for this drive": "Grafikkortet hänger inte med: {what} för den här körningen"
+"Under {n} fps: lighter graphics for this drive, your settings stay saved": "Under {n} fps: lättare grafik för den här körningen, dina inställningar förblir sparade"
 "frame generation off": "bildrutegenerering av"
 "shadows off": "skuggor av"
 "ambient occlusion (SSAO) off": "omgivningsskuggning (SSAO) av"
