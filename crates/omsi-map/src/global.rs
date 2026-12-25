@@ -565,9 +565,7 @@ mod tests {
     /// The map openOMSI brings itself can be read: ground, tiles and a place to start.
     #[test]
     fn the_built_in_map_is_complete() {
-        let text = include_str!(
-            "../../omsi-cfg/src/builtin/maps/openOMSI Test Area/global.cfg"
-        );
+        let text = include_str!("../../omsi-cfg/src/builtin/maps/openOMSI Test Area/global.cfg");
         let g = GlobalCfg::parse(&omsi_cfg::CfgFile::from_str("global.cfg", text));
         assert!(g.unknown_keywords.is_empty(), "{:?}", g.unknown_keywords);
         assert_eq!(g.tiles.len(), 61 * 61);
