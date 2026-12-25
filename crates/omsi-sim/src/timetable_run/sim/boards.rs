@@ -1031,8 +1031,14 @@ pub(crate) mod tests {
     /// ended there, in time to drive up where it set down elsewhere (#5037).
     #[test]
     fn a_layover_after_a_trip_that_ends_elsewhere_does_not_hold_the_first_stop() {
-        // (a tram or a train takes its next trip on at once, wherever it set down)
-        for (last, rail, early) in [(42, false, true), (43, false, false), (43, true, true)] {
+        // (a tram or a train takes its next trip on at once, wherever it set down; a pool not
+        // read yet is not read for this, and its vehicle comes at once)
+        for (last, pool, early) in [
+            (42, "bus", true),
+            (43, "bus", false),
+            (43, "train", true),
+            (43, "not read", true),
+        ] {
             let mut sim = schedule();
             let (mut world, mut traffic) = (no_world(), no_traffic());
             let at = |x| (glam::DVec3::new(x, 0.0, 0.0), [0.0; 3]);
@@ -1041,12 +1047,15 @@ pub(crate) mod tests {
             tours(&mut sim, &[(36_000.0, "1", None), (37_800.0, "1", Some(0))]);
             sim.data.trips[0].stations = vec![42, last];
             sim.departures[0].spawned = true;
-            if rail {
-                let group = sim.departures[1].ai_group.to_ascii_lowercase();
-                sim.trains.insert(group, vec![vec![]]);
+            let group = sim.departures[1].ai_group.to_ascii_lowercase();
+            match pool {
+                "bus" => drop(sim.pools.insert(group.clone(), Vec::new())),
+                "train" => drop(sim.trains.insert(group.clone(), vec![vec![]])),
+                _ => {}
             }
             sim.queue_due(&world, &mut traffic, 37_800.0 - 900.0, 1.0);
-            assert_eq!(sim.next_pending(), early.then_some(1), "ends at {last}");
+            assert_eq!(sim.next_pending(), early.then_some(1), "{pool} to {last}");
+            assert_eq!(sim.pools.contains_key(&group), pool == "bus", "{pool}");
             if !early {
                 // (60 m at 5 m/s, and a minute)
                 sim.queue_due(&world, &mut traffic, 37_800.0 - 73.0, 1.0);

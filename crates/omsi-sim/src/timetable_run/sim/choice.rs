@@ -195,18 +195,17 @@ impl ScheduleSim {
         self.depots.values().flatten()
     }
 
-    /// Whether departure `i` is driven by a train or a tram.
-    pub(super) fn on_rails(&mut self, i: usize, world: &dyn TimetableWorld) -> bool {
+    /// Whether departure `i` is driven by a train or a tram. A pool not read yet counts as one:
+    /// reading its vehicles here would hold up the frame.
+    pub(super) fn may_be_on_rails(&self, i: usize) -> bool {
         let group = self.departures[i].ai_group.to_ascii_lowercase();
         if self.trains.contains_key(&group) {
             return true;
         }
         match self.depots.get(&group).filter(|v| !v.is_empty()) {
             Some(depot) => depot.iter().any(|v| v.0.def.is_rail()),
-            None => {
-                let pool = self.pool(world.root(), world, &group);
-                pool.iter().any(|ty| ty.def.is_rail())
-            }
+            None => (self.pools.get(&group))
+                .is_none_or(|pool| pool.iter().any(|ty| ty.def.is_rail())),
         }
     }
 
