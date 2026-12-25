@@ -47,7 +47,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Your marks are kept**: the driver's *Profile* in the launcher lists the last trips with their
   mark and verdict, and the best mark of each line and tour. Every
   kilometre gives experience, and the stops of a finished trip give more the better its mark, so
-  finishing a trip never earns less than leaving it. Standing still earns nothing. Runs driven before
+  finishing a trip never earns less than leaving it. In a run without a finished trip, free driving
+  included, stops and tickets earn no experience. Standing still earns nothing. Runs driven before
   this version keep the experience they gave.
 - **Launcher: choose a bus's setvars**: *Vehicle settings & details* lists the variables the bus's
   repaints set (doors, mirrors, grilles…), each with the values they use or one you type. The bus
