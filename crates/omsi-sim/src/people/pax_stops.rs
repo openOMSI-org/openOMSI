@@ -397,7 +397,11 @@ impl PeopleSim {
     /// `raised_by_ground`), never lowers it: at a sloped kerb it found the road.
     pub fn waiting_height(&self, i: usize) -> Option<f64> {
         let p = self.pax(i)?;
-        if p.inside.is_some() || !matches!(p.task, Task::WaitingForBus | Task::WalkingToBusstop) {
+        // (the bus comes, and they are still at their place)
+        let at_place = p.task == Task::ToBus && p.spot.is_some();
+        if p.inside.is_some()
+            || !(at_place || matches!(p.task, Task::WaitingForBus | Task::WalkingToBusstop))
+        {
             return None;
         }
         let s = self.stops.get(&p.stop?)?;

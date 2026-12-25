@@ -10,10 +10,11 @@
 //! * `WaitingForBus` (1): at a waiting place of the stop. A bus of theirs listed at the stop
 //!   - within 60 m, facing the stop's way (sub_61f238) - that still rolls faster than 2 m/s,
 //!   or stands in the stop's box, sends them to the stop's gather point (task 2).
-//! * task 2 (no name): walking to the gather point, 0.7 m short of it. When the bus stands
-//!   (under 3 m/s) in the box, a free place in it is reserved (sub_7e910c: a random free
-//!   `[passpos]`, seat or standing place - no free place, nobody gets on), the ticket is
-//!   decided (sub_5ce4e0) and they walk to the bus (3).
+//! * task 2 (no name): walking to the gather point, 0.7 m short of it - here they stay where
+//!   they wait (`set_task_bus_comes`). When the bus stands (under 3 m/s, here 0.5) in the
+//!   box, a free place in it is reserved (sub_7e910c: a random free `[passpos]`, seat or
+//!   standing place - no free place, nobody gets on), the ticket is decided (sub_5ce4e0)
+//!   and they walk to the bus (3).
 //! * `WalkingToBus` (3): to the nearest entry that is open or has a button (and sells
 //!   tickets when they buy one), 0.5 m outside the bus side until they are level with it;
 //!   a shut door is asked for (`PAX_Entry<n>_Req`) and waited at 0.7 m. In the doorway

@@ -464,6 +464,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **People at a stop no longer walk away from the bus to come back and get in**: as it rolled in,
+  everybody went to a point beside the stop's pole, wherever they waited and wherever the bus was
+  going to stand, and from 11 km/h down they walked to meet its door, which passed them. They stay
+  where they wait now, up from the bench, and walk straight to the door once it stands. Who runs
+  for the bus still runs.
 - **"Place a vehicle" no longer stays on the screen after a bus is put down at once**: the menu closed but
   its list did not, and stood over the game in the old look without the bus's picture. The same went for
   a save's name and a route number typed in.

@@ -5,6 +5,10 @@ use super::*;
 
 const SHORT_RIDE_KM: f32 = 3.0;
 
+/// The speed (m/s) below which a bus at the stop stands: a timetable bus waits for the
+/// people walking up from then on too (`pax_frame`).
+const STANDS: f64 = 0.5;
+
 pub(super) fn short_ride(dest: Option<&str>, ride_km: f32) -> bool {
     dest.is_none() && ride_km > 0.0 && ride_km < SHORT_RIDE_KM
 }
@@ -97,24 +101,7 @@ impl PeopleSim {
                     None => p.pax_state = 0.0,
                 }
             }
-            Task::ToBus => {
-                let (stop, spot) = {
-                    let p = self.pax(i).unwrap();
-                    (p.stop, p.spot)
-                };
-                if let (Some(s), Some(k)) = (stop, spot) {
-                    self.free_spot(s, k);
-                }
-                let gather = stop.and_then(|s| self.stops.get(&s)).map(|s| s.gather);
-                let p = self.pax_mut(i).unwrap();
-                p.spot = None;
-                if let Some(g) = gather {
-                    p.target = g;
-                }
-                p.target_bus = false;
-                p.st = 1;
-                p.pax_state = 1.0;
-            }
+            Task::ToBus => self.set_task_bus_comes(i),
             Task::WalkingToBus => {
                 let (stop, spot) = {
                     let p = self.pax(i).unwrap();
@@ -321,6 +308,46 @@ impl PeopleSim {
                 }
             }
             Task::Nothing => {}
+        }
+    }
+
+    /// `Task::ToBus` set up: the bus comes. Omsi.exe has everybody walk to the stop's gather
+    /// point, a metre from its pole, however far from it they wait and the bus will stand:
+    /// they walked away from the bus and came back to get in. Here they stay where they wait,
+    /// up from the bench, until it stands; only somebody running for it, or not at the stop
+    /// yet, goes to the gather point.
+    fn set_task_bus_comes(&mut self, i: usize) {
+        let Some(p) = self.pax(i) else { return };
+        let stop = p.stop.and_then(|s| self.stops.get(&s));
+        let gather = stop.map(|s| s.gather);
+        let waits_here = p.late.is_none()
+            && stop.is_some_and(|s| {
+                (p.pos - s.pos).truncate().length() < (s.length as f64).max(10.0) + 10.0
+            });
+        if !waits_here {
+            if let (Some(s), Some(k)) = (p.stop, p.spot) {
+                self.free_spot(s, k);
+            }
+        }
+        let p = self.pax_mut(i).unwrap();
+        let sat = p.pax_state == 2.0;
+        p.target_bus = false;
+        p.pax_state = 1.0;
+        p.st = 1;
+        if waits_here {
+            // (their place stays theirs: they may have to wait on. 0.7 m short of the target)
+            p.short = true;
+            p.target = p.pos;
+            if sat {
+                p.target += DVec3::new(p.yaw.sin(), p.yaw.cos(), 0.0) * 1.4;
+            } else {
+                p.st = 2;
+            }
+        } else {
+            p.spot = None;
+            if let Some(g) = gather {
+                p.target = g;
+            }
         }
     }
 
@@ -561,7 +588,10 @@ impl PeopleSim {
             Task::ToBus => {
                 let Some(stop) = p.stop else { return };
                 if let Some(bn) = bn {
-                    if bn.speed.abs() < 3.0 && self.in_stop_box(stop, bn.id) {
+                    // (Omsi.exe sends them to the doors from 3 m/s down: they met the front door
+                    // up the road and followed it back. Who runs for the bus still does)
+                    let slow = bn.speed.abs() < if p.late.is_some() { 3.0 } else { STANDS };
+                    if slow && self.in_stop_box(stop, bn.id) {
                         // A seat in a disconnected trailer needs an entry on this side
                         // too; otherwise a passenger reserves it and can never board.
                         let side = self.preferred_entry_side(stop, bn, p.pos);
