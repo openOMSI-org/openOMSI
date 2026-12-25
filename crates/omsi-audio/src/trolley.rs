@@ -217,6 +217,8 @@ impl SwitchSound {
                     range: 15.0,
                     lowpass_hz,
                     important: true,
+                    indoors: false,
+                    aboard: 0.0,
                 },
             );
         }
@@ -241,6 +243,8 @@ fn hiss_params(level: f32, inside: bool, contact: Vec3, listener: Vec3) -> Voice
         range: HISS_NEAR,
         lowpass_hz: 0.0,
         important: false,
+        indoors: false,
+        aboard: 0.0,
     }
 }
 
@@ -388,6 +392,8 @@ impl TrolleySound {
                     range,
                     lowpass_hz: heard.1,
                     important: true,
+                    indoors: false,
+                    aboard: 0.0,
                 },
             );
         };

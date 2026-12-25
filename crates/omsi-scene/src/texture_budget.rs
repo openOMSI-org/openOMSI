@@ -447,7 +447,7 @@ impl World {
             .store(bytes, std::sync::atomic::Ordering::Relaxed);
     }
 
-    pub(crate) fn video_memory_limit_bytes(&self) -> u64 {
+    pub fn video_memory_limit_bytes(&self) -> u64 {
         self.video_memory_limit
             .load(std::sync::atomic::Ordering::Relaxed)
     }

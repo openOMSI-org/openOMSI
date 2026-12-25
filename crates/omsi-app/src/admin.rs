@@ -487,6 +487,7 @@ pub(crate) fn request_teleport(app: &mut App, at: glam::DVec3, heading: f64) -> 
             ));
             return false;
         }
+        app.net.asked_move = Some(at);
         if let Some(lan) = app.net.lan.as_mut() {
             lan.command(
                 1,
@@ -501,6 +502,11 @@ pub(crate) fn request_teleport(app: &mut App, at: glam::DVec3, heading: f64) -> 
     }
     teleport(app, at, heading);
     true
+}
+
+/// Whether the host's move to `at` is the one we asked for, which it sends back in millimetres.
+fn is_asked_move(asked: &mut Option<glam::DVec3>, at: glam::DVec3) -> bool {
+    asked.take_if(|p| p.distance(at) < 0.01).is_some()
 }
 
 /// Our bus put at `at` facing `heading` (stopped), with the walker back at its wheel.
@@ -553,8 +559,13 @@ pub(crate) fn carry_out(app: &mut App, from: u32, command: Command) {
         // (host → us) put our bus there
         Command::Teleport { at, heading } => {
             teleport(app, at, heading);
-            app.service_msg = Some(("The host brought you to them".into(), 4.0));
-            app.service_event("teleport", "host", None);
+            if is_asked_move(&mut app.net.asked_move, at) {
+                app.service_msg = None;
+                app.service_event("teleport", "player", None);
+            } else {
+                app.service_msg = Some(("The host brought you to them".into(), 4.0));
+                app.service_event("teleport", "host", None);
+            }
         }
         // (host → us) the host's object editor: a map object moved, turned or deleted…
         Command::ObjectEdit {
@@ -879,5 +890,19 @@ mod traffic_order_tests {
         for bad in ["", "next", "-5", "2.5"] {
             assert_eq!(TrafficOrder::parse(bad, max), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn the_answer_to_our_own_request_is_not_the_hosts_move() {
+        let there = glam::DVec3::new(894_100.123_4, 4_195_790.567_8, 31.25);
+        let mut asked = Some(there);
+        assert!(!super::is_asked_move(
+            &mut asked,
+            there + glam::DVec3::X * 8.0
+        ));
+        let sent = format!("{:.3} {:.3} {:.3} 90", there.x, there.y, there.z);
+        let (back, _) = omsi_lan::admin::parse_self_teleport(&sent).unwrap();
+        assert!(super::is_asked_move(&mut asked, back));
+        assert!(!super::is_asked_move(&mut asked, back), "only once");
     }
 }

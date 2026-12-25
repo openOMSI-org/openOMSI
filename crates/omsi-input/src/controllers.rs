@@ -285,10 +285,12 @@ pub struct Devices {
     background: bool,
     #[cfg(windows)]
     xinput: crate::xinput::Reader,
-    /// macOS: Xbox-type controllers, which gilrs and `hid` cannot read at all (see
-    /// `mac_game_controller`).
-    #[cfg(target_os = "macos")]
-    gc: crate::mac_game_controller::GcPads,
+    /// macOS: Xbox-type controllers, which gilrs and `hid` cannot read at all; iOS: every
+    /// gamepad (see `mac_game_controller`).
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    system: crate::mac_game_controller::GcPads,
+    #[cfg(target_os = "android")]
+    system: crate::android_pads::Reader,
     /// macOS: every axis element of every wheel and joystick, as last read (see `mac_hid`)
     #[cfg(target_os = "macos")]
     hid: Option<crate::mac_hid::MacHid>,
@@ -346,8 +348,10 @@ impl Devices {
             background: false,
             #[cfg(windows)]
             xinput: crate::xinput::Reader::default(),
-            #[cfg(target_os = "macos")]
-            gc: crate::mac_game_controller::GcPads::new(),
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
+            system: crate::mac_game_controller::GcPads::new(),
+            #[cfg(target_os = "android")]
+            system: crate::android_pads::Reader::new(),
             #[cfg(target_os = "macos")]
             hid: crate::mac_hid::MacHid::new(),
             #[cfg(target_os = "macos")]
@@ -618,8 +622,14 @@ impl Devices {
         if let Some(h) = self.hid.as_mut() {
             self.hid_axes = h.read();
         }
-        #[cfg(target_os = "macos")]
-        out.extend(self.gc.poll().into_iter().map(|(n, b, d)| (n, None, b, d)));
+        #[cfg(any(target_os = "macos", target_os = "ios", target_os = "android"))]
+        for (name, place, down) in self.system.poll() {
+            let number = crate::system_pads::number(place);
+            let button = crate::system_pads::BUTTONS[place];
+            self.pad_buttons
+                .push((name.clone(), None, button, Some(number), down));
+            out.push((name, None, number, down));
+        }
         #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
         {
             let mut extra = Vec::new();
@@ -795,19 +805,10 @@ impl Devices {
         // That name is left in the list too: it fuzzy-matches this one's by `names_match`
         // - "Controller" is a substring of "Xbox Controller" - and would otherwise look
         // like this device already had a usable entry and lose it)
-        #[cfg(target_os = "macos")]
-        for (name, axes) in self.gc.connected() {
-            if !v.iter().any(|c| c.name == name) {
-                v.push(Connected {
-                    name,
-                    guid: None,
-                    hardware_id: None,
-                    axes,
-                    gamepad: true,
-                    ff: false,
-                    ff_capable: false,
-                    buttons: 0,
-                });
+        #[cfg(any(target_os = "macos", target_os = "ios", target_os = "android"))]
+        for pad in self.system.connected() {
+            if !v.iter().any(|c| c.name == pad.name) {
+                v.push(pad.into());
             }
         }
         #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
@@ -1853,6 +1854,16 @@ impl Controllers {
                     }
                 }
                 None if c.gamepad => {}
+                // (Android does not tell where a pedal rests: guessed wrong, it is full throttle)
+                None if cfg!(target_os = "android") => {
+                    if !self.announced.contains(&c.name) {
+                        self.announced.push(c.name.clone());
+                        self.notice = Some(format!(
+                            "{} is not set up: set up its wheel, pedals and buttons in the launcher (Controls → Game controllers)",
+                            c.name
+                        ));
+                    }
+                }
                 None => {
                     // a wheel, pedals or a joystick nobody has set up yet: set up by itself
                     // from its axes at rest (`auto_setup`) once it is used - a force-feedback
@@ -2079,17 +2090,17 @@ impl Controllers {
                 .get_or_insert(crate::pedal::pedal_curve(brake, self.pedal_brake));
             out.apply_default_gamepad_look(self.right_stick_look, axis(3), axis(4));
         }
-        // macOS: Xbox-type controllers, read through the GameController framework and so
-        // never gilrs's pads above - the same default layout all the same
-        #[cfg(target_os = "macos")]
-        for (name, axes) in self.devices.gc.connected() {
-            if custom_gamepad_axes(&self.cfg, None, &name)
+        // the pads read from the system and not through gilrs: the same default layout
+        #[cfg(any(target_os = "macos", target_os = "ios", target_os = "android"))]
+        for pad in self.devices.system.connected() {
+            let name = pad.name;
+            if !pad.gamepad
+                || custom_gamepad_axes(&self.cfg, None, &name)
                 || off.iter().any(|d| names_match(d, &name))
             {
                 continue;
             }
-            let axis = |k: usize| axes.iter().find(|(c, _)| *c == k).map_or(0.0, |(_, v)| *v);
-            let x = axis(0);
+            let [x, _, look_x, look_y, left, right] = pad.axes;
             let steers = stick_steers(
                 out.steering,
                 steering_set_up,
@@ -2104,14 +2115,14 @@ impl Controllers {
                 out.stick = true;
             }
             out.throttle.get_or_insert(crate::pedal::pedal_curve(
-                (axis(4) + 1.0) / 2.0,
+                (right + 1.0) / 2.0,
                 self.pedal_throttle,
             ));
             out.brake.get_or_insert(crate::pedal::pedal_curve(
-                (axis(5) + 1.0) / 2.0,
+                (left + 1.0) / 2.0,
                 self.pedal_brake,
             ));
-            out.apply_default_gamepad_look(self.right_stick_look, axis(2), axis(3));
+            out.apply_default_gamepad_look(self.right_stick_look, look_x, look_y);
         }
     }
 
@@ -2805,6 +2816,9 @@ mod unit_tests;
 
 #[cfg(test)]
 mod hot_reload_tests;
+
+#[cfg(all(test, target_os = "macos"))]
+mod system_pad_tests;
 
 #[cfg(test)]
 #[path = "controllers/focus_tests.rs"]

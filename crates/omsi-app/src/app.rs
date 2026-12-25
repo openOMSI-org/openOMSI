@@ -1209,7 +1209,7 @@ pub(crate) fn streaming(cx: StreamingCx) {
         scene,
         Some(Instant::now() + std::time::Duration::from_millis(2)),
     );
-    r.trim_targets_for_budget(scene, video_memory_limit(&cx.common.settings));
+    r.trim_targets_for_budget(scene, w.video_memory_limit_bytes());
     w.update_texture_budget(r, scene, &centers, false);
     if centers.is_empty() {
         return;

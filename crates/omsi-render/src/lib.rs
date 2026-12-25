@@ -713,8 +713,8 @@ impl Renderer {
             return full;
         }
         let snowy = pipelines::dry::snowy_frame(f.lighting, f.enhanced);
-        if let Some(d) = self.dry_shading.as_ref().filter(|_| snowy) {
-            return d.get_snowy(&self.device, full).unwrap_or(full);
+        if let Some((d, look)) = self.dry_shading.as_ref().zip(snowy) {
+            return d.get_snowy(&self.device, full, look).unwrap_or(full);
         }
         self.dry_shading
             .as_ref()

@@ -3,6 +3,9 @@ package org.openomsi.game;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.Context;
+import android.hardware.input.InputManager;
+import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.WindowManager;
 import android.graphics.Color;
@@ -50,8 +53,58 @@ public final class LauncherBridge {
 
     static native String call(String cmd, String args);
     static native byte[] bytes(String cmd, String args);
+    static native void pads(String list);
 
     private LauncherBridge() {}
+
+    /** Tell the game which gamepads are there, now and whenever that changes. */
+    static void watchPads(Activity a) {
+        final InputManager input = (InputManager) a.getSystemService(Context.INPUT_SERVICE);
+        InputManager.InputDeviceListener told = new InputManager.InputDeviceListener() {
+            @Override
+            public void onInputDeviceAdded(int id) {
+                pads(listPads(input));
+            }
+
+            @Override
+            public void onInputDeviceRemoved(int id) {
+                pads(listPads(input));
+            }
+
+            @Override
+            public void onInputDeviceChanged(int id) {
+                pads(listPads(input));
+            }
+        };
+        input.registerInputDeviceListener(told, null);
+        pads(listPads(input));
+    }
+
+    /** One gamepad a line, as `android_pads.rs` reads it. */
+    private static String listPads(InputManager input) {
+        StringBuilder out = new StringBuilder();
+        for (int id : input.getInputDeviceIds()) {
+            InputDevice d = input.getInputDevice(id);
+            // (a pad with numbered buttons only is a joystick to Android, not SOURCE_GAMEPAD)
+            if (d == null || !d.supportsSource(InputDevice.SOURCE_JOYSTICK)) {
+                continue;
+            }
+            boolean[] keys = d.hasKeys(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_2);
+            StringBuilder axes = new StringBuilder();
+            for (InputDevice.MotionRange r : d.getMotionRanges()) {
+                if (r.isFromSource(InputDevice.SOURCE_JOYSTICK)) {
+                    axes.append(axes.length() == 0 ? "" : ",").append(r.getAxis());
+                }
+            }
+            if (axes.length() == 0 || !(keys[0] || keys[1])) {
+                continue;
+            }
+            out.append(id).append('\t').append(d.getVendorId()).append('\t').append(d.getProductId()).append('\t')
+                    .append(d.supportsSource(InputDevice.SOURCE_GAMEPAD) ? 1 : 0).append('\t')
+                    .append(axes).append('\t').append(d.getName().replaceAll("[\\t\\r\\n]", " ")).append('\n');
+        }
+        return out.toString();
+    }
 
     /** Show the launcher page over the window (from the activity's onCreate). */
     @SuppressLint("SetJavaScriptEnabled")
