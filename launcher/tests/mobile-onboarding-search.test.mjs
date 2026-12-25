@@ -24,7 +24,7 @@ async function copyStep(free_bytes) {
     call: (cmd, args) => {
       calls.push([cmd, args]);
       if (cmd === 'list_dir') return new Promise((resolve, reject) => pending.push({ resolve, reject }));
-      return Promise.resolve({ saved: true, root: args.root, config: {} });
+      return Promise.resolve({ saved: true, root: args?.root, config: {} });
     },
     loadContent: () => calls.push(['loadContent']),
   };
