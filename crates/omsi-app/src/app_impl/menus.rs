@@ -132,6 +132,7 @@ impl App {
             if self.pad_while_a_key_is_asked(press) {
                 continue;
             }
+            self.shell.pointer_rests();
             let (code, shift) = match press {
                 MenuPress::Key(code) if self.pad_walks_cards(code) => continue,
                 MenuPress::Key(code) => (code, false),
@@ -1057,6 +1058,9 @@ pub(crate) const GAME_MENU: [(&str, &str); 17] = [
 ];
 
 #[cfg(test)]
+mod pad_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use clap::Parser;
@@ -1093,25 +1097,6 @@ mod tests {
             assert!(menu.contains(&("endduty", "End the tour")));
             assert!(menu.contains(&("quit", "End the session")));
         }
-    }
-
-    #[test]
-    fn a_gamepad_gives_no_key_and_only_b_cancels_the_asking() {
-        use omsi_input::pad_now::MenuPress;
-        let mut app = crate::assemble_app(Args::parse_from(["openomsi"]), Default::default());
-        app.menus.key_capture = Some((true, 0));
-        for press in [
-            MenuPress::Key(KeyCode::Enter),
-            MenuPress::Key(KeyCode::ArrowDown),
-            MenuPress::Page(true),
-            MenuPress::Leave,
-        ] {
-            assert!(app.pad_while_a_key_is_asked(press));
-            assert_eq!(app.menus.key_capture, Some((true, 0)));
-        }
-        assert!(app.pad_while_a_key_is_asked(MenuPress::Key(KeyCode::Escape)));
-        assert_eq!(app.menus.key_capture, None);
-        assert!(!app.pad_while_a_key_is_asked(MenuPress::Key(KeyCode::Enter)));
     }
 
     /// The pause key under the open game menu leaves the world standing, and closing the menu

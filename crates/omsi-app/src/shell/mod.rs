@@ -102,6 +102,8 @@ pub(crate) struct Shell {
     pub(crate) over_ui: bool,
     /// The line the keyboard chose last frame (to scroll it into view when it changes).
     pub(crate) last_sel: Option<(u64, usize)>,
+    /// Where the mouse rests while a gamepad has the menu (`pointer_rests`).
+    resting: Option<Vec2>,
     /// How many cards the pause menu's page has side by side.
     pub(crate) card_columns: usize,
     /// Where the open drop-down's field was drawn last (its list lies under it).
@@ -164,6 +166,7 @@ impl Shell {
             scale: 1.0,
             over_ui: false,
             last_sel: None,
+            resting: None,
             card_columns: 2,
             dd_anchor: None,
             opaque: false,
@@ -251,7 +254,23 @@ impl Shell {
     // --- the mouse, in physical pixels of the window --------------------------------------
 
     pub(crate) fn pointer(&mut self, x: f32, y: f32) {
+        self.resting = None;
         self.ui.input.mouse = Vec2::new(x, y) / self.scale;
+    }
+
+    /// A gamepad chooses: what lies under the resting mouse, or where a finger was last, is not
+    /// lit in its place.
+    pub(crate) fn pointer_rests(&mut self) {
+        if self.resting.is_none() && !self.ui.input.down {
+            self.resting = Some(self.ui.input.mouse);
+            self.ui.input.mouse = Vec2::splat(-1e4);
+        }
+    }
+
+    fn pointer_wakes(&mut self) {
+        if let Some(at) = self.resting.take() {
+            self.ui.input.mouse = at;
+        }
     }
 
     pub(crate) fn onto_slider(&self, start: Vec2, p: Vec2) -> Option<Vec2> {
@@ -262,6 +281,7 @@ impl Shell {
     }
 
     pub(crate) fn button(&mut self, pressed: bool) {
+        self.pointer_wakes();
         log::debug!("screens: button {pressed} at {:?}", self.ui.input.mouse);
         if pressed {
             self.ui.input.pressed = true;
@@ -274,6 +294,7 @@ impl Shell {
 
     /// The wheel, in lines (up positive).
     pub(crate) fn wheel(&mut self, lines: f32) {
+        self.pointer_wakes();
         self.ui.input.wheel.y += lines;
     }
 
