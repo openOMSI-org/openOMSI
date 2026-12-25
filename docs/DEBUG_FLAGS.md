@@ -54,7 +54,7 @@ The list is kept in `crates/omsi-cfg/src/flags.rs`. A test there fails when the 
 | `OMSI_GRAPHICS` | `vanilla`, `vanilla_plus` or `enhanced`; default: the setting | Use another renderer for this run. |
 | `OMSI_ENHANCED` | flag | Enhanced graphics for this run. |
 | `OMSI_ENHANCED_PLUS` | flag | Enhanced+ (ray traced) graphics for this run. |
-| `OMSI_BACKEND` | `vulkan`, `dx12`, `metal`, `gl`, `angle` (Windows: also `dx11`, `d3d11`); default: the setting | The graphics API tried first. The launcher and Android set it at runtime. |
+| `OMSI_BACKEND` | `vulkan`, `dx12`, `metal`, `gl`, `angle` (Windows: also `dx11`, `d3d11`), `noop`; default: the setting | The graphics API tried first; `noop` runs without any graphics and leaves the pictures empty (tests). The launcher and Android set it at runtime. |
 | `OMSI_ADAPTER` | part of a card's name, any case; default: the graphics card, then the processor's graphics | The graphics cards whose name holds this text are tried first. |
 | `OMSI_PRESENT_MODE` | `fifo`, `fifo_relaxed`, `mailbox`, `immediate` or `auto`; default `auto` | How frames reach the screen. `fifo` is vsync. A mode the screen does not support falls back to `auto`. |
 | `OMSI_FSR1` | `1`, `true` or `on`; unset: off | Experimental FSR 1 spatial upscaling (EASU + RCAS) for scaled window views. Needs a restart. |
@@ -508,6 +508,7 @@ Read only by `cargo test` and the examples, never by the game.
 | `OMSI_SUN_GLOW_SHOT` | text | Test only: a folder the sun glow tests write their pictures to (`cargo test -p omsi-render sun_glow -- --ignored`, with `OMSI_ROOT` for the stock pictures). |
 | `OMSI_TEST_CLIPS` | text | Test only: a folder of Rocketbox motion clips (`f_walk_neutral_01.fbx`, ...) for the clip test (`cargo test -p omsi-sim rocketbox_clips -- --ignored`, with `OMSI_TEST_AVATAR`). |
 | `OMSI_TEST_PACKAGE_MAP` | text | Test only: the global.cfg of a map that carries a package, for the launcher route map test (`cargo test -p omsi-launcher-model the_package_of_a_real_map_is_exported -- --ignored`). |
+| `OMSI_TEST_NEEDS_FRAME` | flag | Test only: the free content test fails where no graphics adapter can draw its picture, instead of leaving the picture out (set by the CI jobs). |
 | `OMSI_TEST_WINE_DIR` | text | Plugin demo test: folder holding omsi-plugin-host.exe for Wine. |
 | `OMSI_TEST_LEGACY_TROLLEY_DRIVE` | flag | Test only: set by the trolley test on the child process it starts to run itself with the realistic physics on. |
 | `OMSI_TEST_REUSE_RICH_SCENE_VARIANTS` | flag | Test only: share full-feature scene pipelines in the DX12 WARP pixel test; production builds ignore this flag. |

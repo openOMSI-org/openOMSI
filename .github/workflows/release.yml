@@ -413,7 +413,20 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Workspace regression tests
+        env:
+          # (Windows brings a software renderer, WARP)
+          OMSI_TEST_NEEDS_FRAME: 1
         run: cargo test --locked --workspace --no-fail-fast
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          retention-days: 14
+          # (not "windows...": the release collects those)
+          name: free-content-windows
+          path: |
+            target/tmp/free-content-*/frame.png
+            target/tmp/free-content-*/game.log
+            target/tmp/free-content-*/trace.csv
 
   macos:
     needs: version
@@ -533,11 +546,23 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - *linux-libraries
-      # (the runners have no graphics card, and one test draws a picture with the game)
+      # (the runners have no graphics card, and OMSI_TEST_NEEDS_FRAME asks for a picture)
       - name: Software Vulkan
         run: sudo apt-get install -y mesa-vulkan-drivers
       - name: Workspace regression tests
+        env:
+          OMSI_TEST_NEEDS_FRAME: 1
         run: cargo test --locked --workspace --no-fail-fast
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          retention-days: 14
+          # (not "linux...": the release collects those)
+          name: free-content-linux
+          path: |
+            target/tmp/free-content-*/frame.png
+            target/tmp/free-content-*/game.log
+            target/tmp/free-content-*/trace.csv
 
   android:
     needs: version

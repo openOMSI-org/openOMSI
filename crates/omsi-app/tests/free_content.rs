@@ -1,8 +1,10 @@
 //! The game itself on the free content of `tools/test-support/free-content`: it loads the map,
 //! drives the bus round a bend and draws a picture, on a computer without OMSI 2.
 
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, ExitStatus};
+use std::time::{Duration, Instant};
 
 fn copy_tree(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();
@@ -51,42 +53,37 @@ fn install(root: &Path) {
     }
 }
 
-#[test]
-fn the_bus_drives_the_free_map_and_a_picture_shows_it() {
-    // (kept after the run, to look at)
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("free-content");
-    let _ = std::fs::remove_dir_all(&dir);
+const LIMIT: Duration = Duration::from_secs(300);
+
+/// A line for the log of a passing test too (`println!` shows only when a test fails).
+fn say(line: &str) {
+    writeln!(std::io::stderr(), "free content: {line}").unwrap();
+}
+
+/// Drive the bus round the first bend and to a halt; how the game ended, and its log. The run's
+/// `trace.csv` and `frame.png` stay in `dir`, to look at.
+fn drive(dir: &Path, backend: Option<&str>) -> (ExitStatus, String) {
+    let _ = std::fs::remove_dir_all(dir);
     let (root, home) = (dir.join("root"), dir.join("home"));
     install(&root);
     std::fs::create_dir_all(home.join("user")).unwrap();
     // (the map in the corner would hide the bus)
     std::fs::write(home.join("user/settings.cfg"), "navigator=0\n").unwrap();
-    let (picture, trace) = (dir.join("frame.png"), dir.join("trace.csv"));
+    let log = std::fs::File::create(dir.join("game.log")).unwrap();
 
-    let out = Command::new(env!("CARGO_BIN_EXE_openomsi"))
-        .arg("--root")
+    let mut game = Command::new(env!("CARGO_BIN_EXE_openomsi"));
+    game.arg("--root")
         .arg(&root)
-        .args([
-            "--map",
-            "maps/Loop/global.cfg",
-            "--bus",
-            "Vehicles/Box/box.bus",
-        ])
-        .args([
-            "--time",
-            "12:00",
-            "--weather",
-            "Weather/Clear.owt",
-            "--no-plugins",
-            "--view",
-            "outside",
-        ])
+        .args(["--map", "maps/Loop/global.cfg"])
+        .args(["--bus", "Vehicles/Box/box.bus"])
+        .args(["--time", "12:00", "--weather", "Weather/Clear.owt"])
+        .args(["--no-plugins", "--view", "outside"])
         .args(["--drive", "24", "--size", "640x360", "--offscreen"])
-        .arg(&picture)
+        .arg(dir.join("frame.png"))
         // seconds, throttle, brake: away, rolling, and to a halt; the wheel follows the lane
         .env("OMSI_DRIVE_PROFILE", "0 0.8 0/8 0.1 0/20 0 1")
         .env("OMSI_AUTOPILOT", "30")
-        .env("OMSI_SUSP_TRACE", &trace)
+        .env("OMSI_SUSP_TRACE", dir.join("trace.csv"))
         .env("OMSI_SEED", "1")
         .env("RUST_LOG", "info")
         .env("OMSI_NO_UPDATE", "1")
@@ -95,18 +92,48 @@ fn the_bus_drives_the_free_map_and_a_picture_shows_it() {
         .env("HOME", &home)
         .env("OMSI_USER_DIR", home.join("user"))
         .env("OMSI_CONTENT", home.join("content"))
-        .output()
-        .unwrap();
-    let log = String::from_utf8_lossy(&out.stdout) + String::from_utf8_lossy(&out.stderr);
+        .stdout(log.try_clone().unwrap())
+        .stderr(log);
+    if let Some(b) = backend {
+        game.env("OMSI_BACKEND", b);
+    }
+    let started = Instant::now();
+    let mut game = game.spawn().unwrap();
+    let ended = loop {
+        if let Some(status) = game.try_wait().unwrap() {
+            break Some(status);
+        }
+        if started.elapsed() > LIMIT {
+            game.kill().unwrap();
+            game.wait().unwrap();
+            break None;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    let log = String::from_utf8_lossy(&std::fs::read(dir.join("game.log")).unwrap()).into_owned();
     println!("{log}");
-    assert!(out.status.success(), "the game ended with {}", out.status);
+    let Some(status) = ended else {
+        panic!("the game was still running after {LIMIT:?} and was stopped; its log is above");
+    };
+    say(&format!(
+        "the game ran {:.0} s",
+        started.elapsed().as_secs_f32()
+    ));
+    (status, log)
+}
+
+#[test]
+fn the_bus_drives_the_free_map_without_graphics() {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("free-content-drive");
+    let (status, log) = drive(&dir, Some("noop"));
+    assert!(status.success(), "the game ended with {status}");
     assert!(
         log.contains("2 objects") && log.contains(", 0 unresolved"),
         "the map's objects"
     );
 
     // t,x,y,z,vz,kmh,wheel,compression,rate,load,ground_z,on_ground
-    let rows: Vec<Vec<f64>> = std::fs::read_to_string(&trace)
+    let rows: Vec<Vec<f64>> = std::fs::read_to_string(dir.join("trace.csv"))
         .unwrap()
         .lines()
         .skip(1)
@@ -118,14 +145,14 @@ fn the_bus_drives_the_free_map_and_a_picture_shows_it() {
     }
     let (first, last) = (&rows[0], &rows[rows.len() - 1]);
     let fastest = rows.iter().map(|r| r[5]).fold(0.0, f64::max);
-    println!(
-        "free content: from ({:.0}, {:.0}) to ({:.0}, {:.0}), fastest {fastest:.0} km/h, {} rows on the road",
+    say(&format!(
+        "driven without graphics from ({:.0}, {:.0}) to ({:.0}, {:.0}), fastest {fastest:.0} km/h, {} rows on the road",
         first[1],
         first[2],
         last[1],
         last[2],
         rows.len()
-    );
+    ));
     assert!(
         last[2] > first[2] + 100.0 && last[1] > first[1] + 20.0,
         "round the first bend"
@@ -134,8 +161,20 @@ fn the_bus_drives_the_free_map_and_a_picture_shows_it() {
         fastest > 15.0 && last[5] < 1.0,
         "driven and braked to a halt"
     );
+}
 
-    let picture = image::open(&picture).unwrap().to_rgb8();
+#[test]
+fn a_picture_shows_the_bus_on_the_free_map() {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("free-content-frame");
+    let (status, log) = drive(&dir, None);
+    let no_adapter = log.contains("no graphics adapter that can draw the game was found");
+    if no_adapter && !omsi_cfg::flags::OMSI_TEST_NEEDS_FRAME.is_set() {
+        say("the picture was NOT drawn: this computer has no graphics adapter that can draw it");
+        return;
+    }
+    assert!(status.success(), "the game ended with {status}");
+
+    let picture = image::open(dir.join("frame.png")).unwrap().to_rgb8();
     let red = picture
         .pixels()
         .filter(|p| p[0] > 80 && p[0] > 2 * p[1] && p[0] > 2 * p[2])
@@ -144,7 +183,11 @@ fn the_bus_drives_the_free_map_and_a_picture_shows_it() {
         .pixels()
         .filter(|p| p[1] > p[0] && p[1] > p[2])
         .count();
-    println!("free content: {red} pixels of the red bus, {green} of the grass");
+    let adapter = log.lines().find_map(|l| l.split("adapter: ").nth(1));
+    say(&format!(
+        "{red} pixels of the red bus, {green} of the grass, drawn by {}",
+        adapter.unwrap_or("an unnamed adapter")
+    ));
     assert!(
         red > 1000 && green > 1000,
         "the picture shows no bus on a green ground"
