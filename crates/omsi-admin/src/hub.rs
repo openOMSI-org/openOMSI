@@ -469,6 +469,27 @@ impl Hub {
         );
     }
 
+    /// The word of a player's game on the operation `op` it was sent: the oldest one still
+    /// waiting for it (the answers come in order; a game that never answers is not waited
+    /// for longer than `STALE`). Without one, nothing is kept: a player cannot fill the log.
+    pub fn answered(&self, player: &str, target: Target, op: &str, outcome: &Outcome) {
+        let now = crate::unix_now();
+        let mut records = lock(&self.records);
+        let Some(r) = records.iter_mut().find(|r| {
+            r.op == op
+                && r.target == Some(target)
+                && r.status == Status::Pending
+                && now.saturating_sub(r.at) <= STALE.as_secs()
+        }) else {
+            return;
+        };
+        r.status = outcome.status;
+        r.message = crate::op::clean(&outcome.message, 200);
+        let detail = format!("{}: {}", r.summary, r.message);
+        drop(records);
+        self.note(player, None, op, outcome.status.name(), &detail);
+    }
+
     pub fn record(&self, id: u64) -> Option<OpRecord> {
         lock(&self.records).iter().find(|r| r.id == id).cloned()
     }

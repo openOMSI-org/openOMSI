@@ -2,6 +2,7 @@
 use super::*;
 
 pub struct World {
+    pub(super) _driven: Option<omsi_map::DrivenMap>,
     pub root: PathBuf,
     pub(super) _publisher_mounts: omsi_cfg::publisher::DependencyMounts,
     /// Cached map-scoped global texture roots for scene lookups.

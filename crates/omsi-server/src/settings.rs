@@ -199,9 +199,13 @@ pub fn check_together(text: &str) -> Result<(), String> {
         n > 0 && n < omsi_lan::admin::REMOTE_MIN_PASSWORD
     };
     if get("admin_web").eq_ignore_ascii_case("remote")
-        && ["admin_password", "moderator_password", "dispatcher_password"]
-            .iter()
-            .any(|k| short(k))
+        && [
+            "admin_password",
+            "moderator_password",
+            "dispatcher_password",
+        ]
+        .iter()
+        .any(|k| short(k))
     {
         return Err(format!(
             "admin_web: remote needs passwords of {} characters or more",

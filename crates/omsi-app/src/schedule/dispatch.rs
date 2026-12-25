@@ -111,7 +111,11 @@ impl Schedule {
         crate::view_sync::apply_traffic(traffic, view, world, renderer, scene);
         self.fleet(world, traffic, renderer, scene, day_time);
         self.tick_spawn(world, traffic, day_time, loading);
-        crate::view_sync::apply_traffic(traffic, view, world, renderer, scene);
+        if view.spread && !loading {
+            view.hold = !traffic.events.is_empty();
+        } else {
+            crate::view_sync::apply_traffic(traffic, view, world, renderer, scene);
+        }
     }
 
     /// The timetable's tick up to the vehicle sets (see [`Schedule::tick`]), without the

@@ -321,6 +321,7 @@ frame by frame.
 | `OMSI_DUMP_GROUND` | text | File: every loaded tile's final terrain and road cut as text. |
 | `OMSI_DUMP_SCENERY_TEXT` | text | Directory: write the scenery objects' text textures as drawn. |
 | `OMSI_DUMP_SCRIPTTEX` | text | Directory: write the player's bus's script (display) textures. |
+| `OMSI_DRIVE_TRACE` | text | Offscreen CSV: the driven bus at every tick, in the columns of `tools/conformance` (see [CONFORMANCE.md](CONFORMANCE.md)). |
 | `OMSI_GROUND_GAP` | text | Offscreen CSV (or -): how far every drawn tyre stands over or sinks into the ground. |
 | `OMSI_GROUND_GAP_RADIUS` | number; default `150` | With `OMSI_GROUND_GAP`: the radius in metres. |
 | `OMSI_LAN_TRACE` | text | LAN CSV file: where the host's people are drawn. |
@@ -383,7 +384,7 @@ Hooks for automated tests, map checks and offscreen pictures. Most act only in a
 | Variable | Values / default | What it does |
 | --- | --- | --- |
 | `OMSI_AUTOPILOT` | number | Offscreen: the player's bus follows the lanes at this speed in km/h (finds where it falls through or leaves the road). |
-| `OMSI_DRIVE_PROFILE` | text | Offscreen: "t throttle brake [steer]/..." piecewise constant pedals (crash/kerb tests). |
+| `OMSI_DRIVE_PROFILE` | text | Offscreen: "t throttle brake [steer [km/h]]/..." piecewise constant pedals (crash/kerb tests); with a speed the throttle holds it. |
 | `OMSI_DRIVE_V0` | number | Offscreen: the bus's speed in km/h on the first frame. |
 | `OMSI_SEED` | number; default: random | Seed of the scripts' random numbers (repeat a session). |
 | `OMSI_JOINT_ANGLE` | number | Degrees: the rear section of an articulated bus held at that angle. |

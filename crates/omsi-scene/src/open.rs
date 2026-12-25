@@ -31,6 +31,16 @@ impl<T: Clone> OnceByKey<T> {
 
 impl World {
     pub fn open(root: &Path, global_cfg: &Path, date: i32) -> Result<World> {
+        World::open_as(root, global_cfg, date, true)
+    }
+
+    /// [`World::open`] for a preview: a map being driven keeps its grid, its side of the
+    /// road and its sun.
+    pub fn open_aside(root: &Path, global_cfg: &Path, date: i32) -> Result<World> {
+        World::open_as(root, global_cfg, date, false)
+    }
+
+    fn open_as(root: &Path, global_cfg: &Path, date: i32, driven: bool) -> Result<World> {
         let publisher_mounts =
             omsi_cfg::publisher::validate_map(global_cfg.parent().unwrap_or(root))
                 .context("resolving publisher dependencies")?;
@@ -38,7 +48,8 @@ impl World {
         let mut global = GlobalCfg::load(global_cfg)
             .with_context(|| format!("loading {}", global_cfg.display()))?;
         let map_dir = global.dir().to_path_buf();
-        omsi_map::configure_grid(&global);
+        let driven = driven.then(|| omsi_map::DrivenMap::open(&global));
+        let first = driven.is_some() || omsi_map::configure_grid_aside(&global);
         // a map from OMSI 1 lists no entry points: the entry objects of its tiles are its
         // entry points, as Omsi.exe adds them when it opens a map (only then: the launcher's
         // list shows the same ones, and a map that lists its own opens no slower)
@@ -46,10 +57,12 @@ impl World {
             let added = global.add_object_entry_points();
             log::info!("entry points: {added} from the tiles' entry objects");
         }
-        omsi_sim::people::LEFT_HAND.store(
-            global.left_hand_traffic,
-            std::sync::atomic::Ordering::Relaxed,
-        );
+        if first {
+            omsi_sim::people::LEFT_HAND.store(
+                global.left_hand_traffic,
+                std::sync::atomic::Ordering::Relaxed,
+            );
+        }
         log::info!(
             "tile size {:.1} m ({})",
             omsi_map::tile_size(),
@@ -77,7 +90,9 @@ impl World {
                 place.dst.len()
             );
         }
-        omsi_sim::daylight::set_place(place);
+        if first {
+            omsi_sim::daylight::set_place(place);
+        }
         let mut signal_routes =
             omsi_cfg::CfgFile::read(&omsi_cfg::resolve_path(&map_dir, "signalroutes.cfg"))
                 .map(|f| omsi_map::ailists::parse_signalroutes(&f))
@@ -185,6 +200,7 @@ impl World {
             }
         }
         Ok(World {
+            _driven: driven,
             root: root.to_path_buf(),
             _publisher_mounts: publisher_mounts,
             publisher_texture_dirs,

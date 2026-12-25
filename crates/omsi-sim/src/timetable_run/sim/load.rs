@@ -597,13 +597,18 @@ impl ScheduleSim {
             self.night_trips_to_yesterday();
         }
         self.find_twins();
+        // (a late bus of last night's 23:57 does not use up the one of this evening)
+        let under_way = self.car_departure.values().filter(|&&i| {
+            let d = &self.departures[i];
+            d.yesterday || d.time <= TOUR_LAYOVER_MAX
+        });
         let busy: HashSet<usize> = self
             .pending
             .iter()
             .chain(self.waiting.iter())
             .chain(self.awaiting.iter())
             .chain(self.later_layover.keys())
-            .chain(self.car_departure.values())
+            .chain(under_way)
             .copied()
             .collect();
         let mut n = 0;

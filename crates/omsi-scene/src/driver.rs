@@ -52,10 +52,12 @@ mod cab_fold;
 mod car;
 pub mod character;
 mod person_frame;
+mod read_ahead;
 mod rig;
 mod types;
 mod wave;
 pub use car::{DriverCar, PartCar, SnapshotBus};
+use types::type_in;
 pub use types::{cached_type, driver_type, named_type, player_type};
 
 use rig::*;

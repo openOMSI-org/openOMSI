@@ -1,0 +1,15 @@
+[package]
+name = "openomsi-capture"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[profile.release]
+panic = "abort"
+
+# Its own workspace: a 32-bit Windows DLL, outside the game's build.
+[workspace]
