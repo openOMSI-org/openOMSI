@@ -1387,6 +1387,7 @@
 "ICAO must be exactly 4 letters": "Код ІКАО має складатися рівно з 4 літер"
 "Situation saved (quicksave): the launcher continues from it": "Ситуацію збережено (швидке збереження): лаунчер продовжить з неї"
 "A rail vehicle cannot be moved off its track": "Рейковий транспорт не можна зрушити з рейок"
+"No track near that point": "Поблизу цієї точки немає рейок"
 "Ctrl+click on the ground to move the bus there": "Ctrl+клік по землі, щоб перемістити туди автобус"
 "Refuelling: {now:.0} l": "Заправка: {now:.0} л"
 "{n} versions": "Версій: {n}"

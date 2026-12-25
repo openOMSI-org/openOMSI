@@ -1041,6 +1041,7 @@
 "ICAO must be exactly 4 letters": "รหัส ICAO ต้องมี 4 ตัวอักษรพอดี"
 "Situation saved (quicksave): the launcher continues from it": "บันทึกสถานการณ์ด่วนแล้ว: ตัวเปิดเกมจะเล่นต่อจากจุดนี้"
 "A rail vehicle cannot be moved off its track": "ย้ายยานพาหนะระบบรางออกจากรางไม่ได้"
+"No track near that point": "ไม่มีรางใกล้จุดนั้น"
 "Ctrl+click on the ground to move the bus there": "Ctrl+คลิกบนพื้นเพื่อย้ายรถบัสไปที่นั่น"
 "Refuelling: {now:.0} l": "กำลังเติมน้ำมัน: {now:.0} ลิตร"
 "{n} versions": "{n} เวอร์ชัน"

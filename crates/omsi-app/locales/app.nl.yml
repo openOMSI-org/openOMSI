@@ -1702,6 +1702,7 @@
 "ICAO must be exactly 4 letters": "De ICAO-code moet precies 4 letters hebben"
 "Situation saved (quicksave): the launcher continues from it": "Situatie opgeslagen (snel opslaan): de launcher gaat vanaf hier verder"
 "A rail vehicle cannot be moved off its track": "Een railvoertuig kan niet van zijn spoor worden gehaald"
+"No track near that point": "Geen spoor bij dat punt"
 "Ctrl+click on the ground to move the bus there": "Ctrl+klik op de grond om de bus daarheen te verplaatsen"
 "Refuelling: {now:.0} l": "Tanken: {now:.0} l"
 "{n} versions": "{n} versies"

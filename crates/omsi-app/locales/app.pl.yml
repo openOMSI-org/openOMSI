@@ -1545,6 +1545,7 @@
 "ICAO must be exactly 4 letters": "Kod ICAO musi mieć dokładnie 4 litery"
 "Situation saved (quicksave): the launcher continues from it": "Sytuacja zapisana (szybki zapis): launcher wznowi grę od tego zapisu"
 "A rail vehicle cannot be moved off its track": "Pojazdu szynowego nie można zdjąć z jego toru"
+"No track near that point": "Brak toru w pobliżu tego punktu"
 "Ctrl+click on the ground to move the bus there": "Ctrl+klik na ziemi, aby przenieść tam autobus"
 "Refuelling: {now:.0} l": "Tankowanie: {now:.0} l"
 "{n} versions": "{n} wersji"

@@ -1999,6 +1999,7 @@
 "ICAO must be exactly 4 letters": "ICAO 代码必须正好是 4 个字母"
 "Situation saved (quicksave): the launcher continues from it": "场景已保存(快速存档):启动器将从这里继续"
 "A rail vehicle cannot be moved off its track": "轨道车辆不能移出轨道"
+"No track near that point": "该点附近没有轨道"
 "Ctrl+click on the ground to move the bus there": "按住 Ctrl 点击地面,将巴士移到那里"
 "Refuelling: {now:.0} l": "加油中:{now:.0} 升"
 "{n} versions": "{n} 个版本"

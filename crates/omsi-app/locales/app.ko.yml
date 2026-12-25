@@ -1041,6 +1041,7 @@
 "ICAO must be exactly 4 letters": "ICAO 코드는 정확히 4글자여야 합니다"
 "Situation saved (quicksave): the launcher continues from it": "상황 빠른 저장 완료: 런처가 여기서부터 이어갑니다"
 "A rail vehicle cannot be moved off its track": "궤도 차량은 선로 밖으로 옮길 수 없습니다"
+"No track near that point": "그 지점 근처에 선로가 없습니다"
 "Ctrl+click on the ground to move the bus there": "땅을 Ctrl+클릭하면 버스를 그곳으로 옮깁니다"
 "Refuelling: {now:.0} l": "주유 중: {now:.0} L"
 "{n} versions": "버전 {n}개"

@@ -1346,6 +1346,7 @@
 "ICAO must be exactly 4 letters": "Kód ICAO musí mít přesně 4 písmena"
 "Situation saved (quicksave): the launcher continues from it": "Situace uložena (rychlé uložení): launcher z ní bude pokračovat"
 "A rail vehicle cannot be moved off its track": "Kolejové vozidlo nelze přesunout mimo jeho kolej"
+"No track near that point": "V blízkosti tohoto bodu není žádná kolej"
 "Ctrl+click on the ground to move the bus there": "Ctrl+klik na zem přesune tam autobus"
 "Refuelling: {now:.0} l": "Tankování: {now:.0} l"
 "{n} versions": "Verzí: {n}"

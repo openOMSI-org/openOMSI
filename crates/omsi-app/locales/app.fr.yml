@@ -2007,6 +2007,7 @@
 "ICAO must be exactly 4 letters": "Le code OACI doit faire exactement 4 lettres"
 "Situation saved (quicksave): the launcher continues from it": "Situation enregistrée (sauvegarde rapide) : le launcher reprendra à partir d'elle"
 "A rail vehicle cannot be moved off its track": "Un véhicule ferroviaire ne peut pas quitter sa voie"
+"No track near that point": "Aucune voie ferrée près de ce point"
 "Ctrl+click on the ground to move the bus there": "Ctrl+clic sur le sol pour y déplacer le bus"
 "Refuelling: {now:.0} l": "Plein en cours : {now:.0} l"
 "{n} versions": "{n} versions"
