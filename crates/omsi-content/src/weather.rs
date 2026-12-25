@@ -153,7 +153,7 @@ pub fn from_metar(station: &str, text: &str) -> Weather {
             continue;
         }
         // wind: dddff(Gff)KT / MPS
-        if (t.ends_with("KT") || t.ends_with("MPS")) && t.len() >= 7 {
+        if (t.ends_with("KT") || t.ends_with("MPS")) && t.len() >= 7 && t.is_ascii() {
             // VRB: a light wind from no one direction; a range after it (dddVddd) says
             // where it comes from, else any direction is as right as another
             variable_wind = t.starts_with("VRB");
@@ -551,6 +551,12 @@ mod metar_tests {
             "{:?}",
             open.clouds
         );
+    }
+
+    #[test]
+    fn a_wind_group_that_is_not_ascii_is_passed_over() {
+        let w = super::from_metar("EDDB", "EDDB 121150Z é€€KT 9999 12/08 Q1013");
+        assert_eq!(w.fog.0, 50_000.0, "the rest of the report is read");
     }
 
     /// A variable wind (VRB) blows from the middle of the range the report gives, which

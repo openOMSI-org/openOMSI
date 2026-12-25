@@ -590,12 +590,9 @@ impl Career {
         let hm = ((self.metres - w.metres) / 100.0).max(0.0).floor();
         d.hektom = d.hektom.round() + hm;
         // and each bus's (Omsi.exe 0x745ce0: under "manufacturer type"), the rest carried
-        for (bus, m) in &mut self.bus_metres {
-            let hm = (*m / 100.0).max(0.0).floor();
-            if hm > 0.0 {
-                d.add_bus_hektom(bus, hm as i64);
-                *m -= hm * 100.0;
-            }
+        let whole = |m: f64| (m / 100.0).max(0.0).floor();
+        for (bus, m) in self.bus_metres.iter().filter(|(_, m)| whole(*m) > 0.0) {
+            d.add_bus_hektom(bus, whole(*m) as i64);
         }
         for i in 0..4 {
             d.crashes[i] += self.crashes[i] - w.crashes[i];
@@ -613,6 +610,9 @@ impl Career {
             d.rating[slot] += (now[k] - w.counters[k]) as f64;
         }
         d.save(&path)?;
+        for (_, m) in &mut self.bus_metres {
+            *m -= whole(*m) * 100.0;
+        }
         self.written = Written {
             metres: w.metres + hm * 100.0,
             stops: self.stops,
@@ -760,6 +760,26 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_save_that_fails_keeps_the_kilometres_for_the_next() {
+        let path =
+            std::env::temp_dir().join(format!("omsi_career_failed_{}.odr", std::process::id()));
+        std::fs::write(&path, "").unwrap();
+        let mut c = Career {
+            path: Some(path.join("no-folder.odr")),
+            metres: 500.0,
+            ..Default::default()
+        };
+        c.bus_step("MAN", "NG 272", 500.0);
+        assert!(c.save().is_err());
+        std::fs::remove_file(&path).unwrap();
+        c.path = Some(path.clone());
+        c.save().unwrap();
+        let d = Driver::load(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!((d.hektom, d.per_bus), (5.0, vec![("MAN NG 272".into(), 5)]));
+    }
+
     /// A trip is rated on its own: driving from 100 at its start, comfort and ticket selling
     /// from the people's counters then; the session's driving goes on from the file's. Its
     /// end is told once, and only for the run being rated.
@@ -811,6 +831,17 @@ mod tests {
         // (the crash's weight comes from an f32 speed)
         assert!((r[0] - 90.0).abs() < 1e-6, "{r:?}");
         assert_eq!([r[1], r[2]], [75.0, 75.0]);
+    }
+
+    #[test]
+    fn five_faultless_sales_give_a_full_tickets_mark() {
+        let mut c = Career::default();
+        c.trip_driven(1);
+        (c.ticket_requests, c.ticket_points) = (5, 10);
+        assert_eq!(c.trip_ended(1).map(|r| r[2]), Some(100.0));
+        let s = crate::score::Score::of(None, c.trip_tally(1).as_ref());
+        let tickets = s.parts.iter().find(|p| p.0 == crate::score::Part::Tickets);
+        assert_eq!(tickets.unwrap().1, Some(100.0));
     }
 
     /// A trip reopened after its end was told goes on from its start, and its end is told

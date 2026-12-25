@@ -993,6 +993,15 @@ fn place_upto(
     } else {
         -1e-6
     };
+    if !s.is_finite() {
+        return Vec::new();
+    }
+    // (a damaged record that starts far before the spline: straight to where the row reaches it)
+    let before = (from - s) / interval;
+    if interval > 0.0 && before > 1e5 {
+        s += before.floor() * interval;
+        j = j.saturating_add(before as usize);
+    }
     let mut out = Vec::new();
     loop {
         if interval > 0.0 && j as f64 * interval > range + JOINT_TOLERANCE {
@@ -1618,6 +1627,18 @@ mod tests {
             repeater,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn a_row_far_before_its_spline_is_no_endless_count() {
+        let s = spline(1, 0, 2, 100.0);
+        let far = |range| row_objects(&row(1e-6, range, -1e9, None), &s, DVec2::ZERO, None).len();
+        assert_eq!(far(1e8), 0, "it ends before the spline");
+        assert!(far(1e10) > 4000, "cut short like any row too dense");
+        assert_eq!(
+            row_objects(&row(1.0, 9.0, f64::NAN, None), &s, DVec2::ZERO, None).len(),
+            0
+        );
     }
 
     #[test]

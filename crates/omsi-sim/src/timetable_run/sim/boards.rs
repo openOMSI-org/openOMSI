@@ -796,6 +796,26 @@ pub(crate) mod tests {
         );
     }
 
+    #[test]
+    fn a_trip_across_midnight_goes_on_as_yesterdays() {
+        let mut sim = schedule();
+        night_tour(&mut sim);
+        // 23:50 to 00:10, and its copy of yesterday
+        sim.times[0][0].duration = 1_200.0;
+        sim.departures[0].time = -600.0;
+        sim.departures[1].time = 85_800.0;
+        sim.departures.pop();
+        sim.night_twin = super::load::night_twins(&sim.departures);
+        sim.tour_next = vec![None; 2];
+        sim.tour_prev = vec![None; 2];
+        sim.departures[1].spawned = true;
+        sim.car_departure.insert(7, 1);
+        sim.roll_day(DAY + 10.0);
+        assert_eq!(sim.car_departure.get(&7), Some(&0));
+        assert!(sim.departures[0].spawned, "no second bus for it");
+        assert!(!sim.departures[1].spawned, "tonight's 23:50 runs again");
+    }
+
     fn no_traffic() -> crate::ai_traffic::TrafficSim {
         crate::ai_traffic::TrafficSim::assemble(
             Path::new(""),
@@ -901,6 +921,21 @@ pub(crate) mod tests {
             later.pending.is_empty(),
             "a running map does not put out a trip begun hours ago"
         );
+    }
+
+    /// At x30 a minute goes by between two looks: what leaves in it comes out all the same.
+    /// After a longer gap only the departures of the moment do.
+    #[test]
+    fn departures_between_two_looks_come_out_with_the_clock_sped_up() {
+        let (world, mut traffic) = (no_world(), no_traffic());
+        for (gap, out) in [(60.0, 1), (3_600.0, 0)] {
+            let mut sim = schedule();
+            tours(&mut sim, &[(36_000.0, "1", None)]);
+            sim.queue_due(&world, &mut traffic, 36_030.0 - gap, 2.5);
+            assert!(sim.pending.is_empty());
+            sim.queue_due(&world, &mut traffic, 36_030.0, 2.5);
+            assert_eq!(sim.pending.len(), out, "{gap} s between the looks");
+        }
     }
 
     /// Opened in the small hours, the map gets yesterday's trip still on its long way since

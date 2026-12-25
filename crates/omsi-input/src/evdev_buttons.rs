@@ -15,6 +15,8 @@ struct Device {
     node: String,
     file: File,
     buttons: usize,
+    /// Pressed now: let go when the device is unplugged.
+    held: Vec<usize>,
 }
 
 pub struct ButtonDevices {
@@ -86,6 +88,7 @@ impl ButtonDevices {
                         node,
                         file,
                         buttons,
+                        held: Vec::new(),
                     });
                 }
                 Err(e) => {
@@ -117,6 +120,10 @@ impl ButtonDevices {
                             }
                             if let Some(b) = crate::controllers::evdev_button_number(&d.name, code)
                             {
+                                d.held.retain(|h| *h != b);
+                                if value == 1 {
+                                    d.held.push(b);
+                                }
                                 out.push((d.name.clone(), b, value == 1));
                             }
                         }
@@ -135,7 +142,8 @@ impl ButtonDevices {
             }
         }
         for i in gone.into_iter().rev() {
-            self.devices.remove(i);
+            let d = self.devices.remove(i);
+            out.extend(d.held.into_iter().map(|b| (d.name.clone(), b, false)));
         }
     }
 
