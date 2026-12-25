@@ -471,3 +471,46 @@ fn an_empty_due_set_gives_way_to_the_timetable_when_a_trip_starts() {
 fn a_dedicated_session_resumes_timetable_destinations_when_a_trip_starts() {
     a_due_transition_resumes_timetable_destinations("issue-3841-transition-dedicated", true);
 }
+
+fn stand_places(h: &mut PeopleSim, id: i64, at: DVec3, enter: f32) {
+    let stop = h.stops.get_mut(&id).unwrap();
+    stop.pos = at;
+    stop.spots = (0..4)
+        .map(|k| WaitSpot {
+            pos: at + DVec3::X * k as f64,
+            face: 0.0,
+            height: 0.0,
+        })
+        .collect();
+    stop.taken = vec![false; 4];
+    (stop.enter_max, stop.enter_min) = (enter, enter);
+}
+
+fn waiting_for(h: &PeopleSim, id: i64, to: &str) -> usize {
+    h.people
+        .iter()
+        .filter(|p| matches!(&p.state, State::Pax(x) if x.stop == Some(id) && x.dest.as_deref() == Some(to)))
+        .count()
+}
+
+#[test]
+fn a_timetable_that_comes_later_gives_the_stops_their_lines() {
+    let (mut h, _) = pax_stops::brt_tests::setup("late-timetable", None);
+    h.types = vec![h.people[0].ty.clone()];
+    h.pool_types = 1;
+    h.people.clear();
+    h.map_humans_done = true;
+    let at = h.stops[&42].pos;
+    h.center = at;
+    stand_places(&mut h, 42, at, 2.0);
+    let stop = h.stops.get_mut(&42).unwrap();
+    (stop.lines, stop.dests) = Default::default();
+    let world = FlatWorld::default();
+    h.stops_tick(0.1, &world);
+    assert_eq!(waiting_for(&h, 42, "Centrum"), 0);
+
+    let targets = vec![("Centrum".into(), HashSet::from(["Centrum".into()]))];
+    h.set_stop_targets(&world, HashMap::from([(42, targets)]), HashMap::new());
+    assert_eq!(h.stops[&42].lines.len(), 1);
+    assert_eq!(waiting_for(&h, 42, "Centrum"), 2);
+}

@@ -452,6 +452,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Passengers on a tour of another day**: driving a tour on a date it does not run left every stop
   of the line empty when no tour of that day makes the same trips (Grundorf's line 76, tour 2 on a
   weekday). People now wait for it, also when another player drives it in multiplayer.
+- **A duty picked in the game without a timetable**: in a session started without the timetable, the
+  stops already loaded stayed empty for the duty chosen from the game menu. They now get its
+  passengers.
 
 ### Fixes
 
