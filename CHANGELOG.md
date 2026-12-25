@@ -421,6 +421,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   leave.
 - **AI buses no longer block their first stop for the whole layover**: a bus put out short of the
   stop comes a minute before its departure.
+- **No more mound of earth in a tunnel's entrance**: round a hole in the ground (tunnels,
+  junctions, sunken roads) the ground now comes down to the edge of the hole, as in OMSI 2, for
+  the wheels too. It stood at the hill's old height up to the edge, with a wall of earth
+  ([#4848](https://github.com/openOMSI-org/openOMSI/issues/4848)).
+- **Snow on the windscreen stays see-through with the cab or saloon lights on**: the lamps lit
+  the snow lying on the outside of a pane as a wall of the cabin, and it hid the road
+  ([#4965](https://github.com/openOMSI-org/openOMSI/issues/4965)).
 - **Passengers get off at the last stop when the duty is already on its next trip**: where the bus
   drives straight to the stand the next trip leaves from, as on circular lines, they stayed on board (#5225).
 - **Passengers no longer stand behind an open door**: on buses whose door wings share one place in the

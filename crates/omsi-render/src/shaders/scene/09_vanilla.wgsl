@@ -286,6 +286,8 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // night wall at a quarter of OMSI 2's - a texture of 0.66 under a light of 0.05 came out
     // at 2 of 255 instead of 8.)
     let classic = classic_picture();
+    // (the snow on a pane lies outside: lit as a wall of the cabin it hid the road, #4965)
+    let lamp_code = select(in.params2.z, 0.0, !PANE && is_snow_pane());
     // (the terrain's night map is its tile light map: light, not a glow - see below)
     let terrain_map = !PANE && material.params.y < 0.5
         && material.extra.x > 0.5
@@ -293,7 +295,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         && material.extra.w < 1.5;
     let terrain_night = classic && terrain_map;
     if (classic && material.params.y < 0.5) {
-        var v = clamp(material.emissive.rgb + mat_light + material.color.rgb * interior_lamps(in.world, n, in.params2.z), vec3<f32>(0.0), vec3<f32>(1.0));
+        var v = clamp(material.emissive.rgb + mat_light + material.color.rgb * interior_lamps(in.world, n, lamp_code), vec3<f32>(0.0), vec3<f32>(1.0));
         if (light_mapped) {
             let lm = srgb_encode(textureSampleBias(t_light, s_diffuse, buv, camera.lod.x).rgb) * clamp(in.params2.x, 0.0, 1.0);
             v = v + lm * (vec3<f32>(1.0) - v);
@@ -328,7 +330,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         // saloon lamps lit a cabin twice over, flat white where the map was full; and the
         // material's colour took the map down with it.)
         let lm = srgb_encode(textureSampleBias(t_light, s_diffuse, buv, camera.lod.x).rgb) * clamp(in.params2.x, 0.0, 1.0);
-        let v = clamp(material.emissive.rgb + mat_light + material.color.rgb * interior_lamps(in.world, n, in.params2.z), vec3<f32>(0.0), vec3<f32>(1.0));
+        let v = clamp(material.emissive.rgb + mat_light + material.color.rgb * interior_lamps(in.world, n, lamp_code), vec3<f32>(0.0), vec3<f32>(1.0));
         lit = srgb_decode(srgb_encode(albedo) * (v + lm * (vec3<f32>(1.0) - v)));
     } else {
         lit = srgb_decode(srgb_encode(albedo) * clamp(mat_light, vec3<f32>(0.0), vec3<f32>(1.0)));
@@ -364,7 +366,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // [interiorlight]: the saloon lamps on the meshes and passengers they illuminate (in
     // a light-mapped material's vertex light already, above)
     if (!light_mapped && !classic) {
-        lit = lit + tex.rgb * interior_lamps(in.world, n, in.params2.z);
+        lit = lit + tex.rgb * interior_lamps(in.world, n, lamp_code);
     }
     // (Vanilla+: the map's lamps light the ground, as they light the roads)
     if (!PANE && material.extra.w > 0.5 && !terrain_map) {
