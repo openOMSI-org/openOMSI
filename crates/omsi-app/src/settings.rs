@@ -1336,12 +1336,7 @@ impl Settings {
             self.shadows = false;
         }
         self.passenger_mass_from_old_file(version);
-        // Before version 7 the launcher wrote its default `sim_thread=0` for everybody.
-        self.sim_thread |= version < 7 && Self::default().sim_thread;
-        // Before version 8 it wrote its default `min_fps=0` for everybody.
-        if version < 8 && self.min_fps == 0 {
-            self.min_fps = Self::default().min_fps;
-        }
+        self.launcher_defaults_from_old_file(version);
     }
 
     /// The settings as the file holds them. The game only ever reads the file - the
@@ -1650,6 +1645,7 @@ mod others_detail_tests;
 #[cfg(test)]
 mod player_collisions_tests;
 
+mod old_files;
 #[path = "settings/passenger_mass.rs"]
 mod passenger_mass;
 
