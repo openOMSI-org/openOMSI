@@ -147,7 +147,12 @@ pub(crate) fn set_ai_environment(
         host.snow_on_road = crate::weather_setup::snow_on_road(w);
         host.standing_water = crate::weather_setup::standing_water(wetness);
     }
+    t.wet = precipitating(weather);
     t.set_script_environment(&host);
+}
+
+pub(crate) fn precipitating(weather: Option<&omsi_content::weather::Weather>) -> bool {
+    weather.is_some_and(|w| precip_of(w).1 > 0.0)
 }
 
 /// The AI's lights (and a bus's saloon lamps, which its scripts switch with them): on while
@@ -388,6 +393,7 @@ pub(crate) fn set_human_clothing_conditions(
         omsi_sim::human::ClothingConditions::new(temp, rain, winter)
     };
     h.set_clothing_conditions(conditions);
+    h.wet = precipitating(weather);
 }
 
 /// What follows the people's step `started` then (here, or on the sim thread with

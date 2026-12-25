@@ -225,6 +225,10 @@ close the game, it writes a summary: frame-time percentiles and the number of fr
 33.3, 50 and 100 ms, counted from 15 s after the map loaded. `OMSI_PROFILE_JSON=<file>` also
 writes the summary to a file.
 
+Set `OMSI_SEED=n` for runs you want to compare: it repeats the traffic and the passengers. With
+`--exit-after` or `--offscreen` the session's mood (a quieter or busier day) stays neutral. Rain and
+snow still count: 10 % fewer random cars, 10 % more people at the stops.
+
 ```bash
 OMSI_PROFILE=1 openomsi --map maps/Grundorf/global.cfg --bus Vehicles/MAN_SD200/MAN_SD80.bus --exit-after 120
 ```

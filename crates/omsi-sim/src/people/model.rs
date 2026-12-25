@@ -383,6 +383,9 @@ pub struct PeopleSim {
     pub footfalls: Vec<Footfall>,
     /// `[trafficdensity_passenger]` factor for the current hour (set by the app).
     pub density: f32,
+    pub mood: crate::day_mood::DayMood,
+    /// Rain or snow is falling (set by the app).
+    pub wet: bool,
     /// The clock's time of day in seconds (set by the app): day tickets sell by it.
     pub time_of_day: f64,
     /// How late the player's bus is on its duty (s; set by the app): over `late_tolerance`,

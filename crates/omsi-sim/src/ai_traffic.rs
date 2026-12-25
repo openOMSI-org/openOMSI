@@ -273,6 +273,9 @@ pub struct TrafficSim {
     pub player_density_curve: Vec<(f32, f32)>,
     /// The options' `[AIUnschedFactor]`: the share of the random traffic.
     pub unsched_factor: f32,
+    pub mood: crate::day_mood::DayMood,
+    /// Rain or snow is falling (set by the app).
+    pub wet: bool,
     /// The options' `[AIMaxCountScheduled]` (0 = no limit).
     pub max_scheduled: u32,
     /// Where an early timetable bus waits for its departure: the `ai_wait_timed_stops_only`

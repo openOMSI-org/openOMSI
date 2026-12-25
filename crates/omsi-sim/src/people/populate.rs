@@ -421,9 +421,8 @@ impl PeopleSim {
                     Some(d) if self.stop_targets.is_some() && !free => d.share_of(id),
                     _ => 1.0,
                 };
-                let w = (self.density.max(0.0) * mean * s.factor * served * share)
-                    .round()
-                    .max(0.0) as usize;
+                let busy = self.density.max(0.0) * self.mood.passengers(self.wet);
+                let w = (busy * mean * s.factor * served * share).round().max(0.0) as usize;
                 forced.unwrap_or(w).min(s.spots.len())
             };
             let s = self.stops.get_mut(&id).unwrap();

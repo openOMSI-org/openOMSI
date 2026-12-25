@@ -166,6 +166,8 @@ mod stuck_tests;
 #[rustfmt::skip]
 mod free_drive_tests;
 #[cfg(test)]
+mod day_mood_tests;
+#[cfg(test)]
 #[rustfmt::skip]
 mod board_when_stopped_tests;
 #[cfg(test)]
