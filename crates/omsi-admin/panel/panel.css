@@ -25,6 +25,8 @@ input, select, button { font: inherit; color: inherit; }
 input, select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
 .row input { flex: 1 1 120px; width: auto; }
+.row label { flex: 1 1 120px; }
+.row label input { width: 100%; }
 button { padding: 8px 12px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; min-height: 40px; }
 button.link { background: none; border: none; color: var(--accent); padding: 4px; min-height: 0; }
 button.danger { background: var(--danger); border-color: var(--danger); }

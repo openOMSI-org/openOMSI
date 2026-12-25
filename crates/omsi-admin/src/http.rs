@@ -17,7 +17,7 @@ use crate::audit::without_address;
 use crate::auth::{LoginError, SessionInfo};
 use crate::hub::{Actor, Hub, Origin};
 use crate::op::Op;
-use crate::perm::Role;
+use crate::perm::{Perm, Role};
 use serde_json::{Value, json};
 use std::net::{IpAddr, SocketAddr};
 use std::time::Instant;
@@ -509,6 +509,10 @@ fn get(hub: &Hub, req: &Request, s: &SessionInfo, path: &str) -> Response {
             "200 OK",
             json!({ "session": s, "server": snap.server, "age_ms": age_ms(snap.at) }),
         ),
+        "/api/admin/bans" if !s.role.allows(Perm::Moderate) => error(
+            "403 Forbidden",
+            format!("a {} may not see the bans", s.role.name()),
+        ),
         "/api/admin/bans" => json_answer(
             "200 OK",
             json!({ "bans": snap.bans, "age_ms": age_ms(snap.at) }),
@@ -528,6 +532,11 @@ fn get(hub: &Hub, req: &Request, s: &SessionInfo, path: &str) -> Response {
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(0);
             let (mut ops, mut audit) = (hub.recent(50), hub.audit_since(audit_after, 100));
+            // (a dispatcher sees what became of their own requests, not the moderation)
+            if !s.role.allows(Perm::Moderate) {
+                ops.retain(|o| o.actor == s.actor);
+                audit.clear();
+            }
             // (the admins' addresses for the admins only)
             if s.role != Role::Admin {
                 ops.iter_mut()
@@ -545,6 +554,7 @@ fn get(hub: &Hub, req: &Request, s: &SessionInfo, path: &str) -> Response {
             .parse::<u64>()
             .ok()
             .and_then(|id| hub.record(id))
+            .filter(|r| s.role.allows(Perm::Moderate) || r.actor == s.actor)
         {
             Some(mut r) => {
                 // (the admins' addresses for the admins only, as in the events)
@@ -594,6 +604,7 @@ mod tests {
                 Passwords {
                     admin: "admin secret".into(),
                     moderator: "mod secret".into(),
+                    dispatcher: "desk secret".into(),
                 },
                 AuthCfg::default(),
             ),
@@ -1307,6 +1318,69 @@ mod tests {
             R::get("/api/admin/ops/999").token(&m).send(&h, &cfg).0,
             "404 Not Found"
         );
+    }
+
+    /// A dispatcher gives duties and talks, each noted; the players, the bans and the world
+    /// are not theirs to touch.
+    #[test]
+    fn a_dispatcher_gives_a_duty_and_sends_nobody_away() {
+        let (h, cfg) = (hub(), WebCfg::default());
+        let m = login(&h, &cfg, "mod secret");
+        let d = login(&h, &cfg, "desk secret");
+        let ask = |t: &str, body: Value| R::post("/api/admin/ops", body).token(t).send(&h, &cfg);
+        let who = json!({"id": 2, "conn": 5});
+        for body in [
+            json!({"op": "kick", "target": who}),
+            json!({"op": "ban", "target": who}),
+            json!({"op": "hwban", "target": who}),
+            json!({"op": "unban", "id": "0badf00d"}),
+            json!({"op": "clock", "seconds": 30600}),
+            json!({"op": "traffic", "clear": true}),
+        ] {
+            assert_eq!(ask(&d, body.clone()).0, "403 Forbidden", "{body}");
+        }
+        assert!(h.take(10).is_empty());
+        for body in [
+            json!({"op": "duty", "target": who, "line": "12", "tour": "A", "trip": 1}),
+            json!({"op": "duty_off", "target": who}),
+            json!({"op": "tell", "target": who, "text": "Wait at the terminus"}),
+            json!({"op": "say", "text": "Line 12 is diverted"}),
+        ] {
+            assert_eq!(ask(&d, body.clone()).0, "202 Accepted", "{body}");
+        }
+        assert_eq!(h.take(10).len(), 4);
+        let audit = h.audit_since(0, 100);
+        let noted = |action: &str, result: &str| {
+            audit.iter().any(|e| {
+                e.action == action
+                    && e.result == result
+                    && e.role == Some(Role::Dispatcher)
+                    && e.target == "Pichau (#2)"
+            })
+        };
+        assert!(
+            noted("duty", "queued") && noted("kick", "refused"),
+            "{audit:?}"
+        );
+
+        assert_eq!(
+            ask(&m, json!({"op": "kick", "target": who})).0,
+            "202 Accepted"
+        );
+        let get = |t: &str, path: &str| R::get(path).token(t).send(&h, &cfg);
+        assert_eq!(get(&d, "/api/admin/players").1["total"], 3);
+        assert_eq!(get(&d, "/api/admin/bans").0, "403 Forbidden");
+        assert_eq!(get(&m, "/api/admin/bans").0, "200 OK");
+        let (_, ev) = get(&d, "/api/admin/events");
+        let ops = ev["ops"].as_array().unwrap();
+        assert_eq!(ops.len(), 4, "{ev}");
+        assert!(ops.iter().all(|o| o["op"] != "kick"));
+        assert_eq!(ev["audit"], json!([]));
+        let (_, ev) = get(&m, "/api/admin/events");
+        let kick = ev["ops"].as_array().unwrap().last().unwrap()["id"].clone();
+        let record = format!("/api/admin/ops/{kick}");
+        assert_eq!(get(&d, &record).0, "404 Not Found");
+        assert_eq!(get(&m, &record).0, "200 OK");
     }
 
     /// The admins' list needs no share_positions, gives no position or address, and searches.

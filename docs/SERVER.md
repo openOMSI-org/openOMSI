@@ -257,12 +257,13 @@ A game is told only the ones near its player. Players on an older release see th
 |---|---|---|
 | `admin_password` | empty | Password of the admin role. At least 12 characters. Empty: no admin. |
 | `moderator_password` | empty | Password of the moderator role. At least 12 characters. Empty: no moderators. One equal to `admin_password` gives the admin role. |
+| `dispatcher_password` | empty | Password of the dispatcher role, for the [web panel](#web-panel) only. At least 12 characters. Empty: no dispatchers. One equal to another role's password gives that role. |
 | `admin_web` | `local` (missing: `off`) | Who reaches the web panel: `local`, `remote` or `off` ([Web panel](#web-panel)). |
 | `admin_web_origins` | empty | Other `https://` sites whose pages may use the admin API, separated by `;`. |
 | `admin_trusted_proxies` | empty (this machine) | Proxies whose word about a request's source is believed, separated by `;`. |
 | `admin_proxy_header` | `x-forwarded-for` | The header those proxies name the client in: `x-forwarded-for` (last address), `x-real-ip` or `cf-connecting-ip`. |
 
-A shorter password lets nobody in, and the log says so. With `admin_web = remote`, both passwords need 16 characters, or the panel stays `local`.
+A shorter password lets nobody in, and the log says so. With `admin_web = remote`, every password needs 16 characters, or the panel stays `local`.
 
 ### Voice chat
 
@@ -326,11 +327,12 @@ Every bus is a list of files in `lan-store/vehicles/<fingerprint>.json`. Two ver
 
 ## Administration
 
-The server has two roles. The role comes from the password given, and the server alone decides it. Every operation is checked on the server.
+The server has three roles. The role comes from the password given, and the server alone decides it. Every operation is checked on the server.
 
 | Role | May |
 |---|---|
-| Moderator | See the server and its players. Send players away and ban them for the session (not admins). Chat, private words and notices. Duties, services, `unstick`, `goto`. Mute a player's voice. |
+| Dispatcher | In the web panel only: see the server and its players, give a duty and take it back, write to one player or to everybody. Nothing else: nobody sent away, no bans, no world. |
+| Moderator | Everything a dispatcher may. See the server and its players. Send players away and ban them for the session (not admins). Chat, private words and notices. Duties, services, `unstick`, `goto`. Mute a player's voice. |
 | Admin | Everything a moderator may, plus the world: clock, its speed, weather, traffic, passengers. `bring` and `bringall`. Bans in all your sessions, and lifting bans. |
 
 There are four ways to administer. All go through the same checks and the same audit log:
@@ -414,14 +416,18 @@ Texts are values, never commands: a line break in a reason becomes a space, and 
 `http://127.0.0.1:<web_port>/admin/` (with the final slash) on the server machine. It is part of the server: nothing to install.
 
 1. Open the address in a browser on the server machine.
-2. Log in with the admin or moderator password. It is sent to the server only and kept nowhere.
+2. Log in with the admin, moderator or dispatcher password. It is sent to the server only and kept nowhere.
 3. The session token lives in that browser tab until you close it or log out.
 
-The panel shows the server (map, players, clock and speed, weather, traffic, passenger density, people waiting, walking and riding), the players with a search (by name or `#number`), actions on the player picked (send away, ban for this run, a word, a machine ban), announcements, the world controls, and the result of each operation.
+The panel shows the server (map, players, clock and speed, weather, traffic, passenger density, people waiting, walking and riding), the players with a search (by name or `#number`), actions on the player picked (a duty, a word, send away, ban for this run, a machine ban), announcements, the world controls, and the result of each operation.
 Controls a role may not use are disabled with the reason.
+
+To give a duty, pick the player and write the line and the tour as the map's timetable names them, the trip of the tour and the stop to start from, both counted from 0. The players' list shows the duty once the player's game has taken it. When it stays away, the game could not take it, and the reason is in `server.log`.
+A dispatcher does not see the bans, and sees the results of their own requests only.
+
 It refreshes every 3 seconds while the tab is visible. It is in English and Portuguese, for desktop and phone.
 
-A login session ends after 30 minutes unused, after 12 hours, at logout or when the server stops. At most 16 run at once; a moderator's login never pushes out an admin's.
+A login session ends after 30 minutes unused, after 12 hours, at logout or when the server stops. At most 16 run at once; a login never pushes out a higher role's.
 
 #### Who can reach the panel
 
@@ -468,14 +474,14 @@ All JSON on the web port. The login token goes in `Authorization: Bearer <token>
 | `GET /api/admin/players?q=<search>` | `200 {"players", "total", "age_ms"}` |
 | `POST /api/admin/ops` (an operation) | `202 {"op"}` queued. `400` invalid, `403` not for this role, `503` too many waiting. |
 | `GET /api/admin/ops/<id>` | `200 {"op"}`. `404` no longer kept (the audit log has it). |
-| `GET /api/admin/bans` | `200 {"bans": [{"id", "name", "reason", "by", "at", "until", "scope"}], "age_ms"}`. No identifiers. |
-| `GET /api/admin/events?audit_after=<seq>` | `200 {"ops": the last 50 records, "audit": entries after seq}` |
+| `GET /api/admin/bans` | `403` for a dispatcher. `200 {"bans": [{"id", "name", "reason", "by", "at", "until", "scope"}], "age_ms"}`. No identifiers. |
+| `GET /api/admin/events?audit_after=<seq>` | `200 {"ops": the last 50 records, "audit": entries after seq}`. A dispatcher gets their own records and no audit entries. |
 
 Objects:
 
-- `session`: `{"role": "admin"|"moderator", "permissions": ["view", "moderate", "world"], "actor": "web#2 (address)", "expires_in": seconds}`.
+- `session`: `{"role": "admin"|"moderator"|"dispatcher", "permissions": ["view", "dispatch", "moderate", "world"], "actor": "web#2 (address)", "expires_in": seconds}`.
 - `server`: `{"name", "map", "version", "players", "max_players", "time": "HH:MM", "clock", "clock_speed", "real_time", "weather", "metar", "traffic", "traffic_max", "timetable", "passengers", "passenger_density", "passenger_density_max", "waiting", "walking", "aboard", "cars", "buses"}`, as published about a second ago (`age_ms`).
-- A player: `{"id", "conn", "name", "state": "joining"|"driving"|"on_foot"|"aboard", "vehicle", "line", "tour", "aboard", "online_secs", "admin"}`. No position, no address.
+- A player: `{"id", "conn", "name", "state": "joining"|"driving"|"on_foot"|"aboard", "vehicle", "line", "tour", "aboard", "online_secs", "admin"}`. No position, no address, and no delay or next stop: only the player's own game knows those.
 - An operation record: `{"id", "actor", "op", "summary", "target": {"id", "conn"} or null, "target_name", "status", "message", "at"}`.
 
 Operations for `POST /api/admin/ops`:
@@ -486,7 +492,9 @@ Operations for `POST /api/admin/ops`:
 | `{"op": "ban", "target": {…}, "reason": "…"}` (this server run) | moderator |
 | `{"op": "hwban", "target": {…}, "reason": "…", "scope": "session"\|"all", "hours": 24}` | moderator for `session`, admin for `all` |
 | `{"op": "unban", "id": "0badf00d"}` | admin |
-| `{"op": "say", "text": "…"}` / `{"op": "tell", "target": {…}, "text": "…"}` (160 characters) | moderator |
+| `{"op": "say", "text": "…"}` / `{"op": "tell", "target": {…}, "text": "…"}` (160 characters) | dispatcher |
+| `{"op": "duty", "target": {…}, "line": "12", "tour": "A", "trip": 0, "stop": 0}` (`trip` and `stop` count from 0 and default to it) | dispatcher |
+| `{"op": "duty_off", "target": {…}}` | dispatcher |
 | `{"op": "clock", "seconds": 30600}` (0 to 86400) / `{"op": "shift", "seconds": -3600}` / `{"op": "speed", "factor": 2}` (1 to 30) | admin |
 | `{"op": "weather", "next": true}` / `{"op": "weather", "file": "Weather/#CAVOK.owt"}` | admin |
 | `{"op": "traffic", "density": 40}` / `{"op": "traffic", "clear": true}` | admin |
