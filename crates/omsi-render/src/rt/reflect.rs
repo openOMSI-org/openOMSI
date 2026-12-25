@@ -141,6 +141,7 @@ impl Renderer {
     pub(crate) fn encode_rt_reflections(
         &mut self,
         encoder: &mut wgpu::CommandEncoder,
+        scene: &Scene,
         w: u32,
         h: u32,
         queries: Option<&wgpu::QuerySet>,
@@ -203,6 +204,15 @@ impl Renderer {
         let (_, rtg) = rt.refl.as_ref().unwrap();
         let raw = &rtg.raw;
         let dummy = &self.black_texture.view;
+        let lamps = |a: &Option<crate::gpu::GpuArray>| match a {
+            Some(crate::gpu::GpuArray::Buffer(b)) => Some(b.clone()),
+            _ => None,
+        };
+        let (lights, grid) = (lamps(&scene.light_buf), lamps(&scene.grid_buf));
+        let (lb, gb) = match (lights.as_ref(), grid.as_ref()) {
+            (Some(l), Some(gr)) => (l, gr),
+            _ => (&rt.no_lamps, &rt.no_lamps),
+        };
         let group = |out: &wgpu::TextureView,
                      scene: &wgpu::TextureView,
                      h12: &wgpu::TextureView,
@@ -280,23 +290,35 @@ impl Renderer {
                         binding: 16,
                         resource: wgpu::BindingResource::TextureView(meta_in),
                     },
+                    wgpu::BindGroupEntry {
+                        binding: 17,
+                        resource: lb.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 18,
+                        resource: gb.as_entire_binding(),
+                    },
                 ],
             })
         };
         // (no pass's output is among its inputs)
-        let key: RtBindKey = (
-            rt.bind_gen,
-            vec![
-                ao.depth_view.clone(),
-                gbuf[0].1.clone(),
-                gbuf[1].1.clone(),
-                raw.clone(),
-                rtg.meta.clone(),
-                rtg.a.clone(),
-                hdr.view.clone(),
-                probe.view.clone(),
-                dummy.clone(),
-            ],
+        let key = (
+            (
+                rt.bind_gen,
+                vec![
+                    ao.depth_view.clone(),
+                    gbuf[0].1.clone(),
+                    gbuf[1].1.clone(),
+                    raw.clone(),
+                    rtg.meta.clone(),
+                    rtg.a.clone(),
+                    hdr.view.clone(),
+                    probe.view.clone(),
+                    dummy.clone(),
+                ],
+            ),
+            lights.clone(),
+            grid.clone(),
         );
         if rt.refl_groups.as_ref().is_none_or(|g| g.0 != key) {
             rt.refl_groups = Some((

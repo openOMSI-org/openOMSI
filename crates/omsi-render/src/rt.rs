@@ -196,7 +196,12 @@ pub(super) struct RayTracer {
     /// lighting's and the reflections' bind groups are kept while it and their textures stay.
     bind_gen: u64,
     trace_groups: Option<(RtBindKey, [wgpu::BindGroup; 2])>,
-    refl_groups: Option<(RtBindKey, [wgpu::BindGroup; 2])>,
+    refl_groups: Option<(
+        (RtBindKey, Option<wgpu::Buffer>, Option<wgpu::Buffer>),
+        [wgpu::BindGroup; 2],
+    )>,
+    /// Dummy storage buffer for `gi_lights`/`gi_grid` when the scene has no lamp buffers.
+    no_lamps: wgpu::Buffer,
     records: Vec<Record>,
     records_buf: wgpu::Buffer,
     tex_avg: wgpu::Buffer,
@@ -488,6 +493,8 @@ impl RayTracer {
                 tex(14, filt, d2, wgpu::ShaderStages::COMPUTE),
                 storage_texture(15),
                 tex(16, unfilt, d2, vis),
+                storage_buffer(17, true, false, 64),
+                storage_buffer(18, true, false, 4),
             ],
         });
         let refl_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -594,6 +601,12 @@ impl RayTracer {
             bind_gen: 0,
             trace_groups: None,
             refl_groups: None,
+            no_lamps: device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("rt no lamps"),
+                size: 64,
+                usage: wgpu::BufferUsages::STORAGE,
+                mapped_at_creation: false,
+            }),
             records: Vec::new(),
             records_buf: Self::make_records(device, 1 << 16),
             tex_avg: Self::make_avg(device, 4096, avg_stride),
