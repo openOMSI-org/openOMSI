@@ -138,6 +138,21 @@ impl PeopleSim {
         }
     }
 
+    /// The duty goes on to trip `name` of `departure`. Where the people never saw the trip
+    /// before it end (the bus drove straight to the next trip's stand), it counts as over for
+    /// this frame, so that its riders get off, and this is true: the new trip comes next frame.
+    pub fn end_duty_trip_unseen(&mut self, name: &str, departure: f64) -> bool {
+        match &mut self.duty {
+            Some((trip, next, done @ false))
+                if *next > 0 && (trip.name != name || trip.departure != departure) =>
+            {
+                *done = true;
+                true
+            }
+            _ => false,
+        }
+    }
+
     /// The stops as the buses see them this frame (sub_61f93c / sub_61f238), and the
     /// odometers of the buses.
     pub fn register_buses(&mut self, buses: &[BusNow], dt: f32) -> HashMap<BusId, BusAtStops> {

@@ -8,6 +8,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **3D sound for headphones** (*Settings → Sound*, off at first): each sound comes from where it is,
+  behind you too - your bus's engine at the back, the car overtaking, the rear door, the bus leaving
+  the stop across the road.
+- **Buildings and echoes** (*Settings → Sound*, off at first): a building hides the sounds behind
+  it, far sounds are duller, tunnels and built-up streets echo, from recordings of real ones, and
+  the inside of your bus sounds like the long room it is.
 - **Collisions between players in multiplayer**: *Settings → Interface → Collisions with other
   players*, off at first. The buses of two players who both turned it on crash into each other with
   the push of any other collision and visible damage on both, more on the one that was run into. Only
@@ -284,6 +290,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **AI buses** pull out of bays more smoothly near junctions and merging lanes. Cars behind them
   react sooner when a bus starts moving into their lane.
+- **Ambience in a closed cab**: sounds more than 300 m away and thunder came in brighter than near
+  ones; the cab dulls them all alike.
 - **Optimise for my PC**: with V-sync on, a screen kept at 60 fps counts as on target. It could
   measure as 59.9, and the next start then lowered the view distance, the mirrors or the ray tracing
   for nothing.
@@ -349,6 +357,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   they crept up a slope, took far too long to reach their speed and to stop, and their wheels turned
   too fast on some models. The force their scripts ask for now moves the whole train, as OMSI 2 does,
   and each car's own wheel brakes count. As there, such a train feels no slope and no bend.
+- **Gamepads work on phones and tablets**: on Android, iPhone and iPad the game never saw a
+  connected gamepad. It now steers, drives and has the same buttons as on a computer, also when it
+  is connected during a drive. On a Mac an Xbox controller gets the default buttons too.
+- **Mac: the right trigger of an Xbox controller is the throttle** and the left one the brake, as on
+  every other system; they were the other way round. Triggers you set up yourself stay as they are.
 - **Two devices under one entry of `gamectrler.cfg` no longer hold a pedal down** (#4876): a wheel that
   Windows lists twice gave full throttle or brake as soon as a map was loaded. The second one now
   counts once its axis has moved.
@@ -418,7 +431,24 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   leave.
 - **AI buses no longer block their first stop for the whole layover**: a bus put out short of the
   stop comes a minute before its departure.
+- **No more mound of earth in a tunnel's entrance**: round a hole in the ground (tunnels,
+  junctions, sunken roads) the ground now comes down to the edge of the hole, as in OMSI 2, for
+  the wheels too. It stood at the hill's old height up to the edge, with a wall of earth
+  ([#4848](https://github.com/openOMSI-org/openOMSI/issues/4848)).
+- **Snow on the windscreen stays see-through with the cab or saloon lights on**: the lamps lit
+  the snow lying on the outside of a pane as a wall of the cabin, and it hid the road
+  ([#4965](https://github.com/openOMSI-org/openOMSI/issues/4965)).
+- **Passengers get off at the last stop when the duty is already on its next trip**: where the bus
+  drives straight to the stand the next trip leaves from, as on circular lines, they stayed on board (#5225).
+- **Passengers no longer stand behind an open door**: on buses whose door wings share one place in the
+  passenger cabin, they waited for the first wing even when only the second one opened (#5056).
 - **AI cars do not overtake between posts on the centre line**, where the posts have a collision box.
+- **The last car at a red light no longer backs up when it turns green**: it rolled back four metres
+  before it followed the others, so that fewer cars got through; the last one at a give-way line
+  did the same (#4075).
+- **Fewer AI buses wait at the first stop of their trip**: after you load a map or drive to another
+  part of it, a bus on its break stood there for up to half an hour even when its last trip had
+  ended at another stop. It now comes in time for its departure (#5037).
 - **Emergency vehicles get past cars that make way**: with 15 to 40 m between those cars, they
   stood behind the first one for half a minute at a time.
 - **Glow of lights on DirectX 12**: lamps hidden behind a building, a bus or a tree no longer
@@ -527,6 +557,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **A trip without a route number shows none**: the information bar, the timetable window, the
   navigator, the printed timetable, the trip report and the telemetry showed the name of the
   timetable's `.ttl` file in its place ("RB", or "Monday - Friday" on some maps).
+- **Less graphics memory on DirectX 12**: when a texture was made smaller or replaced to save memory, the
+  materials that had shared one set of bindings each got a set of their own, at 64 KB apiece. They share it
+  again (#5063).
+- **Fewer hitches when new people appear**: the pictures of the other clothes of the map's people are now
+  read in the background too, not only those of their default ones. The first person in new clothes held the
+  game up for 5 to 11 ms on a fast computer (#4968).
 - **Wipers clean snow properly**: the glass a blade has passed is clean, without stripes that never went
   away, and the blade no longer pushes a thick white bar across the windscreen (#5191).
 - **More frames in snow in Vanilla+**: while it snows on covered ground, the game draws with shaders

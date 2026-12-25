@@ -64,7 +64,8 @@ fn mirror_updates(
         *budget = 0.0;
         let least = (min_rate.min(rate) * *avg_dt - 0.05).ceil().max(1.0) as usize;
         // (rounded down: rounded up, a slow frame drew a second mirror and got slower still, #5151)
-        return (per_frame as usize).max(least).clamp(1, most);
+        // (the margin holds a count due exactly, two mirrors on Full at 30 fps)
+        return ((per_frame + 0.1) as usize).max(least).clamp(1, most);
     }
     *budget = (*budget + per_frame).min(1.0 + per_frame);
     if *budget >= 1.0 {
@@ -153,6 +154,10 @@ impl ApplicationHandler for App {
         self.gfx.loading.release_native();
         self.gfx.loading.reset_presenter();
         self.input.touch.drop_gpu();
+        // (iOS sends no loss of focus: a trigger let go of meanwhile stayed down)
+        if let Some(ctl) = self.input.controllers.as_mut() {
+            ctl.window_focus(false, self.settings.ctrl_background);
+        }
         self.input_lost();
         self.wait_in_menu();
         self.save_last_situation();
@@ -1303,6 +1308,13 @@ mod vr_mirror_tests {
         // a slow frame below one a frame: one mirror, not a burst
         let (mut budget, mut avg) = (0.0, 1.0 / 140.0);
         assert!(mirror_updates(&mut budget, &mut avg, 0.1, 75.0, 40.0, 2) <= 2);
+        // two mirrors on Full at a 30 fps limit: exactly two are due, whatever the wobble
+        let (mut budget, mut avg) = (0.0, 0.0);
+        for frame in 0..600 {
+            let dt = (1.0 + 0.02 * (frame as f32 * 1.7).sin()) / 30.0;
+            let k = mirror_updates(&mut budget, &mut avg, dt, 60.0, 16.0, 2);
+            assert_eq!(k, 2, "frame {frame}");
+        }
         assert_eq!(mirror_updates(&mut budget, &mut avg, 0.0, 0.0, 40.0, 2), 0);
     }
 

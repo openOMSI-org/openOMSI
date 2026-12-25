@@ -689,6 +689,14 @@ _version: 2
   en: "Volume"
 "Doppler effect":
   en: "Doppler effect"
+"3D sound for headphones":
+  en: "3D sound for headphones"
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output":
+  en: "On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output"
+"Buildings and echoes":
+  en: "Buildings and echoes"
+"Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo":
+  en: "Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo"
 "5.1 sound (five speakers)":
   en: "5.1 sound (five speakers)"
 "On a 5.1 system each sound comes from the speakers where it is: a door from the side it opens on, the engine from behind the cab. Two speakers only: off":
@@ -5771,6 +5779,8 @@ _version: 2
   en: "The Minimap and the city map in a light look"
 " is not set up: it steers; set up its pedals and buttons in the launcher (Controls → Game controllers)":
   en: " is not set up: it steers; set up its pedals and buttons in the launcher (Controls → Game controllers)"
+" is not set up: set up its wheel, pedals and buttons in the launcher (Controls → Game controllers)":
+  en: " is not set up: set up its wheel, pedals and buttons in the launcher (Controls → Game controllers)"
 "{device} was set up by itself ({axes}); change it in the launcher (Controls → Game controllers)":
   en: "{device} was set up by itself ({axes}); change it in the launcher (Controls → Game controllers)"
 "steering":
@@ -9814,6 +9824,18 @@ _version: 2
   en: "Nothing recorded yet"
 "The replay needs a bus with you at the wheel":
   en: "The replay needs a bus with you at the wheel"
+"Autopilot":
+  en: "Autopilot"
+"Autopilot on":
+  en: "Autopilot on"
+"Autopilot off":
+  en: "Autopilot off"
+"The autopilot needs a timetable trip":
+  en: "The autopilot needs a timetable trip"
+"The autopilot cannot find the way of this trip":
+  en: "The autopilot cannot find the way of this trip"
+"The autopilot has reached the last stop":
+  en: "The autopilot has reached the last stop"
 "Passenger compartment set to 20 °C":
   en: "Passenger compartment set to 20 °C"
 "Previous stop":

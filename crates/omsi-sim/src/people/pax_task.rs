@@ -1023,9 +1023,12 @@ impl PeopleSim {
                     pp.pt_target = target;
                     pp.st = 5;
                 }
-                pp.door = pp
-                    .pt_target
-                    .and_then(|t| exits.iter().position(|e| *e == Some(t)));
+                // (of the wings of a double door that share a point, the open one)
+                pp.door = pp.pt_target.and_then(|t| {
+                    (0..exits.len())
+                        .filter(|k| exits[*k] == Some(t))
+                        .min_by_key(|k| !open[*k])
+                });
             }
             if bn.id == BusId::Player {
                 self.stop_request = true;

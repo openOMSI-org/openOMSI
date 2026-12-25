@@ -428,8 +428,7 @@ pub(crate) fn spawn_player_prepared(
                 return Some(h as f64);
             }
         }
-        let terrain = d.ground.terrains.get(&(tx, ty))?;
-        Some(terrain.sample(lx, ly) as f64)
+        d.ground.terrain_height(x, y)
     }));
     // what the wheels stand on: the faces of the roads and surface objects themselves,
     // and the terrain where it is not cut away under them (the streamer keeps both maps to

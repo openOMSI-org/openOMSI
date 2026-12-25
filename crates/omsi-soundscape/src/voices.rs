@@ -150,6 +150,8 @@ impl Layer {
             },
             lowpass_hz: self.placing.lowpass,
             important: false,
+            indoors: false,
+            aboard: 0.0,
         }
     }
 
@@ -215,6 +217,8 @@ pub fn one_shot(
             range: placing.range.max(0.1),
             lowpass_hz: placing.lowpass,
             important: false,
+            indoors: false,
+            aboard: 0.0,
         },
     );
     true
