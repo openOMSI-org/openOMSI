@@ -425,6 +425,8 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
                         false
                     });
                 }
+                let vol = cx.common.settings.vol_passengers;
+                play_knocks(cx.people.humans.as_mut(), a, vol);
                 let inside = cx.view.cam.heard_inside;
                 let __tm = Instant::now();
                 // openOMSI's ambience; with its recordings the street's rain is its own
@@ -702,5 +704,18 @@ fn scene_light(l: &omsi_plugin::api::visuals::PluginLight) -> omsi_scene::plugin
         direction: l.direction,
         cone: l.cone,
         on_bus: l.frame == omsi_plugin::api::visuals::LightFrame::Bus,
+    }
+}
+
+/// The passengers' knocking on the shut door of the player's bus (#4986), where they stand.
+fn play_knocks(humans: Option<&mut crate::humans::Humans>, a: &omsi_audio::AudioEngine, gain: f32) {
+    for at in humans.map(|h| h.take_knocks()).unwrap_or_default() {
+        let params = omsi_audio::VoiceParams {
+            gain,
+            position: Some(at.as_vec3()),
+            range: 3.0,
+            ..Default::default()
+        };
+        a.play(omsi_audio::knock::on_door(), params);
     }
 }

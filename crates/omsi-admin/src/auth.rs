@@ -12,12 +12,12 @@ use std::collections::HashMap;
 use std::net::IpAddr;
 use std::time::{Duration, Instant};
 
-/// The passwords of `server.cfg` (empty: none). A moderator's equal to the admin's gives the
-/// admin's role.
+/// The passwords of `server.cfg` (empty: none). One set for two roles gives the higher one.
 #[derive(Clone, Default)]
 pub struct Passwords {
     pub admin: String,
     pub moderator: String,
+    pub dispatcher: String,
 }
 
 impl std::fmt::Debug for Passwords {
@@ -25,9 +25,10 @@ impl std::fmt::Debug for Passwords {
         // (never the passwords themselves)
         write!(
             f,
-            "Passwords {{ admin: {}, moderator: {} }}",
+            "Passwords {{ admin: {}, moderator: {}, dispatcher: {} }}",
             !self.admin.is_empty(),
-            !self.moderator.is_empty()
+            !self.moderator.is_empty(),
+            !self.dispatcher.is_empty()
         )
     }
 }
@@ -105,7 +106,7 @@ impl LoginError {
             }
             LoginError::Wrong => "wrong password".into(),
             LoginError::Full => {
-                "every session is taken by an admin: try again when one ends".into()
+                "every session is taken by a higher role: try again when one ends".into()
             }
         }
     }
@@ -178,10 +179,10 @@ impl Auth {
 
     /// Whether any password is set.
     pub fn enabled(&self) -> bool {
-        !self.pw.admin.is_empty() || !self.pw.moderator.is_empty()
+        !self.pw.admin.is_empty() || !self.pw.moderator.is_empty() || !self.pw.dispatcher.is_empty()
     }
 
-    /// The role a password gives (both compared, whatever matches first).
+    /// The role a password gives (all compared, whatever matches first).
     pub fn role_of(&self, password: &str) -> Option<Role> {
         if password.is_empty() {
             return None;
@@ -189,10 +190,14 @@ impl Auth {
         let given = digest(password);
         let admin = !self.pw.admin.is_empty() && same(&given, &digest(&self.pw.admin));
         let moderator = !self.pw.moderator.is_empty() && same(&given, &digest(&self.pw.moderator));
+        let dispatcher =
+            !self.pw.dispatcher.is_empty() && same(&given, &digest(&self.pw.dispatcher));
         if admin {
             Some(Role::Admin)
         } else if moderator {
             Some(Role::Moderator)
+        } else if dispatcher {
+            Some(Role::Dispatcher)
         } else {
             None
         }
@@ -307,7 +312,7 @@ impl Auth {
             let oldest = self
                 .sessions
                 .iter()
-                .filter(|(_, s)| s.role == role || role == Role::Admin)
+                .filter(|(_, s)| s.role <= role)
                 .min_by_key(|(_, s)| s.last)
                 .map(|(k, _)| *k);
             match oldest {
