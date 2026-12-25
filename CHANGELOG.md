@@ -525,6 +525,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **A trip without a route number shows none**: the information bar, the timetable window, the
   navigator, the printed timetable, the trip report and the telemetry showed the name of the
   timetable's `.ttl` file in its place ("RB", or "Monday - Friday" on some maps).
+- **Fewer hitches when new people appear**: the pictures of the other clothes of the map's people are now
+  read in the background too, not only those of their default ones. The first person in new clothes held the
+  game up for 5 to 11 ms on a fast computer (#4968).
 - **Wipers clean snow properly**: the glass a blade has passed is clean, without stripes that never went
   away, and the blade no longer pushes a thick white bar across the windscreen (#5191).
 - **More frames in snow in Vanilla+**: while it snows on covered ground, the game draws with shaders
