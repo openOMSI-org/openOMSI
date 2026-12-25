@@ -15,9 +15,8 @@ impl VehicleInstance {
         let kg: f32 = front.iter().map(|l| l.0.max(0.0)).sum();
         self.physics.mass_kg = self.ty.def.mass_kg().max(500.0) + kg;
         for (k, t) in self.trailers.iter_mut().enumerate() {
-            t.load_kg = loads
-                .get(k + 1)
-                .map_or(0.0, |l| l.iter().map(|x| x.0.max(0.0)).sum());
+            t.riders = loads.get(k + 1).cloned().unwrap_or_default();
+            t.load_kg = t.riders.iter().map(|x| x.0.max(0.0)).sum();
         }
     }
 
