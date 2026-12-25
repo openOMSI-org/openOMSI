@@ -113,7 +113,8 @@ const graphics = {
         { type: 'select', key: 'fsr_quality', label: 'FSR quality', options: [['ultra', 'Ultra Quality (77%)'], ['quality', 'Quality (67%)'], ['balanced', 'Balanced (59%)'], ['performance', 'Performance (50%)'], ['auto', 'Automatic (keeps the frame rate)'], ['custom', 'Use render scale']], when: (s) => s.upscaler === 'fsr1' },
         { type: 'slider', key: 'fsr_sharpness', label: 'FSR sharpness', help: 'RCAS sharpening strength', min: 0, max: 1, step: 0.05, def: 0.8, store: snap(0.05), format: pct, when: (s) => s.upscaler === 'fsr1' },
         { type: 'slider', key: 'dlss_sharpness', label: 'DLSS sharpness', help: 'How much the picture is sharpened after DLSS; 25 % as before', min: 0, max: 1, step: 0.05, def: 0.25, store: snap(0.05), format: pct, when: (s) => s.upscaler === 'dlss' },
-        { type: 'select', key: 'render_scale', label: 'Render scale', options: [['auto', 'Auto'], ['1', '100%'], ['0.85', '85%'], ['0.75', '75%'], ['0.67', '67%'], ['0.5', '50%']], when: (s, p) => !temporalOn(s, p) },
+        { type: 'select', key: 'render_scale', label: 'Render scale', options: [['auto', 'Auto'], ['2', '200%'], ['1.5', '150%'], ['1', '100%'], ['0.85', '85%'], ['0.75', '75%'], ['0.67', '67%'], ['0.5', '50%']], when: (s, p) => !mobile(s, p) && !temporalOn(s, p) },
+        { type: 'select', key: 'render_scale', label: 'Render scale', options: [['auto', 'Auto'], ['1', '100%'], ['0.85', '85%'], ['0.75', '75%'], ['0.67', '67%'], ['0.5', '50%']], when: (s, p) => mobile(s, p) && !temporalOn(s, p) },
         { type: 'select', key: 'anisotropy', label: 'Anisotropic', options: [['1', 'Off'], ['2', '2x'], ['4', '4x'], ['8', '8x'], ['16', '16x']] },
         // Vanilla starts as OMSI 2 draws it: sun shadows, ambient occlusion and detail grain off
         { type: 'select', key: 'shadow_size', label: 'Shadow map', options: [['256', '256'], ['512', '512'], ['1024', '1024'], ['2048', '2048'], ['4096', '4096']], when: (s) => !!s.shadows },
@@ -459,8 +460,9 @@ const gameplay = {
         { type: 'select', key: 'standing_chance', label: 'Standing passengers', options: [['0', 'Never'], ['5', '5%'], ['10', '10%'], ['25', '25%'], ['50', '50%'], ['100', 'Always']] },
         { type: 'select', key: 'passenger_animation', label: 'Passenger animations', options: [['original', 'Original OMSI'], ['enhanced', 'Natural (procedural)']] },
         // (drawn on this computer only; the avatars are downloaded once, about 310 MB)
-        { type: 'select', key: 'character_models', label: 'Character models', options: [['original', 'Original'], ['improved', 'High quality (improved)']], help: 'High quality draws the people with the Microsoft Rocketbox avatars and their living faces, on this computer only: servers and other players keep their own. They are downloaded once (about 310 MB).' },
+        { type: 'select', key: 'character_models', label: 'Character models', options: [['original', 'Original'], ['improved', 'High quality (improved)'], ['mixed', 'Mixed (original and high quality)']], help: 'High quality draws the people with the Microsoft Rocketbox avatars and their living faces, on this computer only: servers and other players keep their own. They are downloaded once (about 310 MB).' },
         { type: 'toggle', key: 'exact_fare', label: 'Passengers pay the exact fare' },
+        { type: 'toggle', key: 'pax_stand_near_stop', label: 'Passengers get up near their stop', help: 'On a long leg nobody rings and stands up more than 500 m before their stop. Off, they can do so anywhere along the way' },
         { type: 'toggle', key: 'pax_bad_driving', label: 'Passengers react to bad driving' },
         { type: 'toggle', key: 'pax_need_sign', label: 'Passengers board by the destination sign only', help: 'They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line\'s passengers while its sign is not set' },
         { type: 'toggle', key: 'pax_make_way', label: 'Riders in the aisle make way', help: 'People standing in the bus step aside for those getting off, where there is room, and go back to their place' },
@@ -621,6 +623,7 @@ const general = {
         { type: 'toggle', key: 'hardware_id', label: 'Send servers an identifier for bans', help: "Made from this computer's ID, different for each server owner, so servers cannot match you with each other. Some servers turn away players without it." },
         { type: 'toggle', key: 'player_collisions', label: 'Collisions with other players', help: 'Multiplayer: your bus and those of players who also turned this on can crash into each other, with the usual damage. Nobody can hit you in the first 10 seconds after you appear.' },
         // our bus to the servers we join (on unless turned off; protected payware never goes)
+        { type: 'toggle', key: 'lan_player_teleport', label: 'Others can move their own bus', help: 'In a LAN game you host, the other players can put their own bus elsewhere with the map or a start point. Off, only you move vehicles' },
         { type: 'toggle', key: 'share_my_bus', label: 'Share my bus with other players', help: 'Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent' },
         { type: 'custom', id: 'version' },
         // every setting at once: at the end, not the first control one sees

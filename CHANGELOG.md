@@ -37,6 +37,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the kilometres of the week and the experience. On iOS 26 you can challenge your friends to the
   most stops on time. *Profile → Game Center* shows them all; the runs you have already driven on
   the device count.
+- **Passengers get up near their stop**, as an option: on a long leg nobody rings and stands up
+  more than 500 m before their stop. Off, as before (#5120).
+- **LAN games: the host may let others move their own bus**, with the map or a start point, as
+  dedicated servers can. Off unless the host turns it on (#3412).
+- **Character models: Mixed**: half of the people drawn with the high quality avatars, half as
+  the map's own (#3510).
 - **More frames on small computers, phones and Macs**: clear bus windows, sun shadows, ambient
   occlusion, flat ground and its grain take less work, for the same picture. A MacBook Air M3 draws
   34 % more frames in Vanilla+ and 13 % more in Enhanced, a Redmi Note 15 31 % more, a slow
@@ -173,6 +179,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   background when a drive starts, so the gain can come a few seconds later. On an integrated Radeon at
   1280x720, Vanilla went from 43 to 67 fps, Vanilla+ from 27 to 34 and Enhanced from 15 to 19; on an
   RX 7900 XT, Enhanced at 1440p went from 324 to 375 fps. The picture is meant to be the same.
+- **Render scale: 150 % and 200 %** on computers, for a strong graphics card: the picture is drawn
+  larger than the window and scaled down, which smooths edges, fences and leaves. It costs about as
+  much as a screen with that many more pixels
+  ([#2779](https://github.com/openOMSI-org/openOMSI/issues/2779)).
 - **Phones: a light mode for slow chips** (*Light mode*: Auto, On, Off). On Auto, a phone that
   cannot hold its frame rate gets it from the next drive: a lower render scale, cheaper roads and
   decals, no sun shadows and a shorter view distance while driving. On a Mali-G57 phone the drive
@@ -389,6 +399,18 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Mirrors**: with mirror refresh on Full, a mirror showing another mirror keeps its full rate,
   and two mirrors in view no longer drop to a few frames a second (CW Iveco, MB O530). Mirrors no
   longer stay blurry in the cab after a look from outside or from the passenger view.
+- **AI cars use every lane before a crossing with lights**: where the map lays the lanes of an
+  approach as roads of their own, all the cars queued in one and left the other empty
+  ([#5181](https://github.com/openOMSI-org/openOMSI/issues/5181)).
+- **AI cars drive at the speed limit**: a car whose file says nothing about its driver no longer
+  leads a queue at up to 30 % under the limit.
+- **Cars enter a roundabout while a bus stands at its stop on it**, instead of waiting for it to
+  leave.
+- **AI buses no longer block their first stop for the whole layover**: a bus put out short of the
+  stop comes a minute before its departure.
+- **AI cars do not overtake between posts on the centre line**, where the posts have a collision box.
+- **Emergency vehicles get past cars that make way**: with 15 to 40 m between those cars, they
+  stood behind the first one for half a minute at a time.
 - **Glow of lights on DirectX 12**: lamps hidden behind a building, a bus or a tree no longer
   shine through it as bright dots.
 - **F3 and F4 cameras are back to how they were before 0.3.62**: the F4 view is smooth and free
@@ -447,6 +469,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Online sessions no longer depend on Cloudflare's free quick tunnels alone**: when the address of
   a host's quick tunnel does not answer, as for everybody on 15 December 2026, the game opens a
   backup tunnel at `https://p-….openomsi.net` and gives that one to the joining players.
+- **Objects laid on each other no longer change places as you move**: of two footway plates or signs
+  in one plane the one the map placed later is seen, as in OMSI 2, instead of a mix of both that
+  changed with the camera. A sticker a millimetre in front of another object's sign no longer goes
+  behind it from some 30 m away, and a low footway on a road plate no longer disappears when it is
+  seen from above ([#5019](https://github.com/openOMSI-org/openOMSI/issues/5019),
+  [#4974](https://github.com/openOMSI-org/openOMSI/issues/4974),
+  [#3385](https://github.com/openOMSI-org/openOMSI/issues/3385)).
 - **The public server list gets a server's tunnel address**: a server registered before its tunnel
   had an address, and kept being listed, or refused, at its web port
   ([#4620](https://github.com/openOMSI-org/openOMSI/issues/4620)).

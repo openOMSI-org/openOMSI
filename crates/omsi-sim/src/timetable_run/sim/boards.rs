@@ -1007,6 +1007,26 @@ pub(crate) mod tests {
         assert!(!sim.departures[1].spawned, "made ready to run again");
     }
 
+    /// A layover bus that would stand short of its first stop is put out in time to drive up
+    /// to it a minute before its departure, not half an hour early (#5037).
+    #[test]
+    fn a_layover_short_of_the_first_stop_is_put_out_in_time_to_drive_up() {
+        let mut sim = schedule();
+        let (world, mut traffic) = (no_world(), no_traffic());
+        tours(&mut sim, &[(36_000.0, "1", None), (37_800.0, "1", Some(0))]);
+        sim.departures[0].spawned = true;
+        assert_eq!(drive_up_at(37_800.0, 10.0), None, "at the stop");
+        let at = drive_up_at(37_800.0, 250.0).unwrap();
+        assert_eq!(at, 37_800.0 - 50.0 - 60.0);
+        sim.queue_due(&world, &mut traffic, 37_800.0 - 900.0, 1.0);
+        assert_eq!(sim.next_pending(), Some(1));
+        sim.put_out_later(1, at);
+        sim.queue_due(&world, &mut traffic, at - 1.0, 1.0);
+        assert!(sim.pending.is_empty(), "not before");
+        sim.queue_due(&world, &mut traffic, at + 1.0, 1.0);
+        assert_eq!(sim.next_pending(), Some(1));
+    }
+
     /// A trip that runs in from the map's edge to its first stop is not put out early on a
     /// layover at the start of its track: it comes at its departure time.
     #[test]

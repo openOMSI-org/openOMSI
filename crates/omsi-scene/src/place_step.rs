@@ -686,6 +686,7 @@ impl World {
             parked,
             editable,
             script: mut early_script,
+            layer,
         } = o;
         let script_strings: &[String] = match (&lamp, strings.as_slice()) {
             (&Some((_, _, false)), [_, rest @ ..]) => rest,
@@ -811,6 +812,10 @@ impl World {
                     ot.sco.render_type == omsi_scenery::sco::RenderType::PreSurface;
                 renderer.set_object_culling(scene, *inst, radius, detail, any_distance);
                 renderer.set_near_only(scene, *inst, near_only);
+            }
+            if layer != Default::default() {
+                let instances = [all_instances.as_slice(), lod_instances.as_slice()].concat();
+                renderer.set_object_layer(scene, &instances, layer);
             }
         }
         if ot.sco.crash_mode_pole.is_some() && !ot.sco.no_collision {

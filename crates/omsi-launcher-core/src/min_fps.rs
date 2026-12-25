@@ -167,6 +167,20 @@ mod tests {
     }
 
     #[test]
+    fn a_picture_drawn_larger_than_the_window_is_the_first_to_go() {
+        let m = crate::optimise::Machine::default();
+        for text in ["1.5", "2", "200%"] {
+            let mut file = crate::settings_from_text(Some("graphics=enhanced\n"));
+            file["render_scale"] = serde_json::json!(text);
+            let first = &ladder(&file, &m)[0];
+            assert_eq!(
+                (first.key, &first.to),
+                ("render_scale", &serde_json::json!("1"))
+            );
+        }
+    }
+
+    #[test]
     fn a_saved_percentage_never_gets_a_step_that_raises_the_resolution() {
         let m = crate::optimise::Machine::default();
         for text in ["50", "50%", "75", "0.5"] {
