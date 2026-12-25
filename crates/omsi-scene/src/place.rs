@@ -1,6 +1,7 @@
 //! Placing a staged tile: crossings warped onto the ground, final ground, objects.
 use super::*;
 use omsi_render::{LayerObject, ObjectFlats};
+use omsi_sim::world_data::TrafficArrival;
 
 impl World {
     /// The crossings of `st` warped onto the ground: object index → its own meshes.
@@ -206,7 +207,6 @@ impl World {
         } else {
             Vec::new()
         };
-        let mut parked_cars: Vec<(DVec3, f64)> = Vec::new();
         // (the options' cap as a chance per space, as Omsi.exe fills its spaces: see
         // `parked_share`)
         let parked_chance =
@@ -272,9 +272,9 @@ impl World {
             if o.parked && !held {
                 state.parked_count += 1;
             }
-            if o.parked && !held && first_load {
+            if o.parked {
                 // on the ground: the lane match of the traffic is by distance in 3D
-                parked_cars.push((pos, heading));
+                state.parked_cars.push((o.key, pos, heading));
             }
             if ot.sco.is_bus_stop {
                 state.bus_stops.push((
@@ -497,15 +497,18 @@ impl World {
         set_object_layers(&mut objects, st.origin);
         self.data
             .update(|d| Arc::make_mut(&mut d.objects).place(key, placed_at));
+        let parked = self.parked_standing(&state);
         if first_load {
             omsi_sim::traffic::mark_stop_signs(&mut lanes, &stop_signs);
             // (together: see `TrafficArrival::Tile`)
+            self.traffic_inbox.push(TrafficArrival::Tile {
+                tile: key,
+                lanes,
+                parked,
+            });
+        } else if self.parked_max > 0 {
             self.traffic_inbox
-                .push(omsi_sim::world_data::TrafficArrival::Tile {
-                    tile: key,
-                    lanes,
-                    parked: parked_cars,
-                });
+                .push(TrafficArrival::Parked { tile: key, parked });
         }
         note_place_stats(stats, &st, &res, objects.len());
         self.tile_state.lock().insert(key, state);
@@ -565,7 +568,7 @@ impl World {
                 // over under the lock, so the programs arrive in the order of their numbers)
                 let idx = numbers.len();
                 numbers.insert(o.id, idx);
-                self.traffic_inbox.push(omsi_sim::world_data::TrafficArrival::Light { index: idx, object: o.id, controller: c });
+                self.traffic_inbox.push(TrafficArrival::Light { index: idx, object: o.id, controller: c });
                 if omsi_cfg::flags::OMSI_DEBUG_TRAFFIC.is_set() {
                     log::info!("traffic light program {idx}: object {} {} at ({:.1}, {:.1}) cycle {:?} lights {}", o.id, ot.sco.path.display(), pos.x, pos.y, ot.sco.traffic_lights_group, ot.sco.traffic_lights.len());
                 }

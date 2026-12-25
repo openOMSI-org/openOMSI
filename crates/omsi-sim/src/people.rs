@@ -104,6 +104,7 @@ pub mod pax_driver;
 #[rustfmt::skip]
 pub mod runners;
 pub mod door_complaints;
+pub mod door_knock;
 pub mod doorway;
 #[rustfmt::skip]
 pub mod ticket_hook;
@@ -191,6 +192,8 @@ mod board_when_stopped_tests;
 mod boarding_queue_tests;
 #[cfg(test)]
 mod door_complaints_tests;
+#[cfg(test)]
+mod door_knock_tests;
 #[cfg(test)]
 mod mirror_tests;
 #[cfg(test)]

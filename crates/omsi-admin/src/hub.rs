@@ -527,6 +527,7 @@ impl Hub {
 fn perm_name(p: Perm) -> &'static str {
     match p {
         Perm::View => "view",
+        Perm::Dispatch => "dispatch",
         Perm::Moderate => "moderate",
         Perm::World => "world",
     }
@@ -544,6 +545,7 @@ mod tests {
                 Passwords {
                     admin: "admin-secret".into(),
                     moderator: "mod-secret".into(),
+                    dispatcher: String::new(),
                 },
                 AuthCfg::default(),
             ),

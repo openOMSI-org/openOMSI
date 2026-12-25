@@ -21,9 +21,17 @@ pub fn start_administration(cfg: &ServerCfg, path: &Path, traffic_max: usize, ve
             "server.cfg: moderator_password is the admin_password: it gives the admin's role"
         );
     }
+    if !cfg.dispatcher_password.is_empty()
+        && [&cfg.admin_password, &cfg.moderator_password].contains(&&cfg.dispatcher_password)
+    {
+        log::warn!(
+            "server.cfg: dispatcher_password is another role's password: it gives that role"
+        );
+    }
     let pw = omsi_admin::Passwords {
         admin: cfg.admin_password.clone(),
         moderator: cfg.moderator_password.clone(),
+        dispatcher: cfg.dispatcher_password.clone(),
     };
     let audit = path.parent().map(|d| d.join("admin-audit.log"));
     let hub = std::sync::Arc::new(omsi_admin::Hub::new(
@@ -44,7 +52,9 @@ pub fn start_administration(cfg: &ServerCfg, path: &Path, traffic_max: usize, ve
         proxy_header: cfg.admin_proxy_header,
         traffic_max: traffic_max,
     };
-    let has_password = !cfg.admin_password.is_empty() || !cfg.moderator_password.is_empty();
+    let has_password = !cfg.admin_password.is_empty()
+        || !cfg.moderator_password.is_empty()
+        || !cfg.dispatcher_password.is_empty();
     match (web.mode, has_password) {
         (omsi_admin::WebMode::Off, _) => {
             log::info!("server: no web administration (admin_web = off)")

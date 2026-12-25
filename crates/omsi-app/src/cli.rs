@@ -335,9 +335,9 @@ pub(crate) struct Args {
     /// automatic exposure, a glow around real highlights and the PBR Neutral tone curve).
     #[arg(long)]
     pub(crate) enhanced: bool,
-    /// Enhanced+ graphics, as the settings' `graphics=enhanced_plus`: Enhanced with
-    /// ray-traced sun shadows, ambient occlusion and reflections (where the graphics card
-    /// can trace rays).
+    /// Enhanced with Real-Time Ray Tracing, as the settings' `ray_tracing=1`: ray-traced
+    /// sun shadows, ambient occlusion and reflections (where the graphics card can trace
+    /// rays).
     #[arg(long)]
     pub(crate) enhanced_plus: bool,
     /// Skip the launcher and show the in-game start menu instead.

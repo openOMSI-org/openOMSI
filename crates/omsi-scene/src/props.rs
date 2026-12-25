@@ -169,11 +169,14 @@ impl World {
             })
             .collect();
         let mut n = 0;
+        let mut tiles = hashbrown::HashSet::new();
         for k in keys {
-            if self.depart_parked(renderer, scene, k).is_some() {
+            if let Some(p) = self.depart_parked(renderer, scene, k) {
                 n += 1;
+                tiles.insert(p.tile);
             }
         }
+        self.tell_parked(&tiles);
         n
     }
 

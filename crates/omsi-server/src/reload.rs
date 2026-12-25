@@ -150,6 +150,7 @@ pub fn restart_required(old: &ServerCfg, next: &ServerCfg) -> Vec<&'static str> 
         icon,
         admin_password,
         moderator_password,
+        dispatcher_password,
         allow_player_teleport,
         admin_web,
         admin_web_origins,

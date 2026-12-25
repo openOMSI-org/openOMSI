@@ -790,7 +790,7 @@ fn navigation_map_scoped(
     #[allow(clippy::type_complexity)]
     let parts: Vec<(
         Vec<Lane>,
-        Vec<(i64, DVec3)>,
+        Vec<(i64, DVec3, bool)>,
         Vec<(DVec3, f64, String)>,
         Vec<(Vec<DVec3>, f32)>,
         Vec<(DVec3, String)>,
@@ -873,7 +873,8 @@ fn navigation_map_scoped(
                     }
                 }
                 let Some(sco) = sco_of(&o.file) else {
-                    positions.push((o.id, DVec3::new(x, y, o.pos[2] + ground())));
+                    let at = DVec3::new(x, y, o.pos[2] + ground());
+                    positions.push((o.id, at, false));
                     continue;
                 };
                 // a name plate of another kind than the stock street sign (an add-on's own
@@ -913,7 +914,7 @@ fn navigation_map_scoped(
                         o.pos[2] + ground()
                     },
                 );
-                positions.push((o.id, pos));
+                positions.push((o.id, pos, sco.is_bus_stop));
                 if !sco.paths.is_empty() {
                     lanes.extend(object_lanes(
                         &sco,
@@ -930,7 +931,7 @@ fn navigation_map_scoped(
         })
         .collect();
     let mut lanes = Vec::new();
-    let mut positions = HashMap::new();
+    let mut positions = Vec::new();
     let mut signs = Vec::new();
     let mut roads = Vec::new();
     let mut names = Vec::new();
@@ -941,6 +942,7 @@ fn navigation_map_scoped(
         roads.extend(r);
         names.extend(n);
     }
+    let positions = places_by_id(positions);
     log::info!(
         "navigation map: {} roads without a path for cars",
         roads.len()
@@ -964,13 +966,25 @@ fn navigation_map_scoped(
     }
 }
 
+/// The objects' places (id, place, whether it is a bus stop) by id. A map put together from
+/// others can have one id twice, a tree with a bus stop's: the timetable means the stop.
+pub(crate) fn places_by_id(objects: Vec<(i64, DVec3, bool)>) -> HashMap<i64, DVec3> {
+    let (stops, others): (Vec<_>, Vec<_>) = objects.into_iter().partition(|o| o.2);
+    others
+        .into_iter()
+        .chain(stops)
+        .map(|(id, at, _)| (id, at))
+        .collect()
+}
+
 /// The whole map for the navigator (see [`World::navigation_map`]).
 pub struct NavigationMap {
     pub lanes: Vec<Lane>,
     /// Asphalt footprints used to corroborate editor-only driving paths. They are evidence
     /// for roads, not streets to draw: a paved yard or median has no road centre line.
     pub road_surfaces: Vec<(Vec<DVec3>, f32)>,
-    /// Every placed object's position by id (bus stops beyond the loaded tiles).
+    /// Every placed object's position by id (bus stops beyond the loaded tiles); of several
+    /// objects with one id the bus stop's.
     pub places: HashMap<i64, DVec3>,
     /// Street name signs: where, the object's heading and the name on it.
     pub signs: Vec<(DVec3, f64, String)>,

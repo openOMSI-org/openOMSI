@@ -53,7 +53,7 @@ The list is kept in `crates/omsi-cfg/src/flags.rs`. A test there fails when the 
 | --- | --- | --- |
 | `OMSI_GRAPHICS` | `vanilla`, `vanilla_plus` or `enhanced`; default: the setting | Use another renderer for this run. |
 | `OMSI_ENHANCED` | flag | Enhanced graphics for this run. |
-| `OMSI_ENHANCED_PLUS` | flag | Enhanced+ (ray traced) graphics for this run. |
+| `OMSI_ENHANCED_PLUS` | flag | Enhanced with Real-Time Ray Tracing for this run. |
 | `OMSI_BACKEND` | `vulkan`, `dx12`, `metal`, `gl`, `angle` (Windows: also `dx11`, `d3d11`); default: the setting | The graphics API tried first. The launcher and Android set it at runtime. |
 | `OMSI_ADAPTER` | part of a card's name, any case; default: the graphics card, then the processor's graphics | The graphics cards whose name holds this text are tried first. |
 | `OMSI_PRESENT_MODE` | `fifo`, `fifo_relaxed`, `mailbox`, `immediate` or `auto`; default `auto` | How frames reach the screen. `fifo` is vsync. A mode the screen does not support falls back to `auto`. |
@@ -100,7 +100,7 @@ Values for looking at and comparing pictures. The defaults are what the game use
 | `OMSI_TEXTURE_MEMORY` | MB; default: the setting | Texture budget. |
 | `OMSI_SIM_THREAD` | `0`/`false`/`off`/`no`, or anything else; default: the `sim_thread` setting (on; off on phones) | Run the AI traffic, people and scenery scripts on their own thread while the picture is drawn (one frame later). The offscreen run ignores it. |
 | `OMSI_FIXED_SCALE` | flag | Keep the render scale fixed (no dynamic resolution). |
-| `OMSI_FULL_GPU` | flag | Keep the requested settings on a small or shared graphics chip, and 8x MSAA with Enhanced+. |
+| `OMSI_FULL_GPU` | flag | Keep the requested settings on a small or shared graphics chip, and 8x MSAA with Real-Time Ray Tracing. |
 | `OMSI_INTEL_FULL_GPU` | flag | Keep the requested settings on an Intel Vulkan adapter. |
 | `OMSI_BASIC_PIPELINES` | flag | Use the reduced (basic) render pipelines, as after a driver failed to build the full ones. |
 | `OMSI_NO_DRY_SHADING` | flag | Draw dry weather with the full shading, the rain's and the snow's code in it (A/B). |
@@ -582,9 +582,9 @@ comparing the two.
 | `OMSI_NO_PUDDLE_VEHICLE` | flag | No vehicles in puddle reflections. |
 | `OMSI_NO_RAIN` | flag | No rainfall. |
 | `OMSI_NO_RENDER_POOL` | flag | No encoding thread pool for rendering. |
-| `OMSI_NO_RT` | flag | No ray queries (Enhanced+ draws as Enhanced). |
+| `OMSI_NO_RT` | flag | No ray queries (Real-Time Ray Tracing is left out). |
 | `OMSI_NO_RT_FRAME` | flag | Ray queries kept but nothing traced. |
-| `OMSI_NO_RT_GRADE` | flag | Enhanced+ without its colour grade. |
+| `OMSI_NO_RT_GRADE` | flag | Real-Time Ray Tracing without its colour grade. |
 | `OMSI_NO_SHADOWS` | flag | No shadows. |
 | `OMSI_NO_SMOKE` | flag | No smoke. |
 | `OMSI_NO_SNOWFALL` | flag | No snowfall. |

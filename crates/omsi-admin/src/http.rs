@@ -17,7 +17,7 @@ use crate::audit::without_address;
 use crate::auth::{LoginError, SessionInfo};
 use crate::hub::{Actor, Hub, Origin};
 use crate::op::Op;
-use crate::perm::Role;
+use crate::perm::{Perm, Role};
 use serde_json::{Value, json};
 use std::net::{IpAddr, SocketAddr};
 use std::time::Instant;
@@ -538,6 +538,10 @@ fn get(hub: &Hub, req: &Request, s: &SessionInfo, path: &str) -> Response {
             "200 OK",
             json!({ "session": s, "server": snap.server, "age_ms": age_ms(snap.at) }),
         ),
+        "/api/admin/bans" if !s.role.allows(Perm::Moderate) => error(
+            "403 Forbidden",
+            format!("a {} may not see the bans", s.role.name()),
+        ),
         "/api/admin/bans" => json_answer(
             "200 OK",
             json!({ "bans": snap.bans, "age_ms": age_ms(snap.at) }),
@@ -561,6 +565,11 @@ fn get(hub: &Hub, req: &Request, s: &SessionInfo, path: &str) -> Response {
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(0);
             let (mut ops, mut audit) = (hub.recent(50), hub.audit_since(audit_after, 100));
+            // (a dispatcher sees what became of their own requests, not the moderation)
+            if !s.role.allows(Perm::Moderate) {
+                ops.retain(|o| o.actor == s.actor);
+                audit.clear();
+            }
             // (the admins' addresses for the admins only)
             if s.role != Role::Admin {
                 ops.iter_mut()
@@ -578,6 +587,7 @@ fn get(hub: &Hub, req: &Request, s: &SessionInfo, path: &str) -> Response {
             .parse::<u64>()
             .ok()
             .and_then(|id| hub.record(id))
+            .filter(|r| s.role.allows(Perm::Moderate) || r.actor == s.actor)
         {
             Some(mut r) => {
                 // (the admins' addresses for the admins only, as in the events)
