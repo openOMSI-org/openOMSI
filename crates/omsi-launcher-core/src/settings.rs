@@ -278,7 +278,13 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
         let Some((key, x)) = line.split_once('=') else {
             continue;
         };
-        let (key, x) = (setting_key(key), x.trim());
+        // (as the game: OMSI's limit of 30 brought along from a PC is not a phone's)
+        let pc_limit = phone && key.trim().eq_ignore_ascii_case("maxfps");
+        let x = match x.trim() {
+            x if pc_limit && x.parse::<f32>().is_ok_and(|fps| fps as u32 == 30) => "60",
+            x => x,
+        };
+        let key = setting_key(key);
         match key.as_str() {
             "version" => version = x.parse::<i64>().unwrap_or(0),
             "graphics" => graphics = Some(graphics_mode(x)),
@@ -396,6 +402,15 @@ mod file_tests {
         assert!(text.contains("\nray_tracing=0\n") && text.contains("\nmax_fps=60\n"));
         assert!(!text.contains("\nrt=") && !text.contains("\nmaxfps="));
         assert!(text.contains("\nfuture=1\n"));
+    }
+
+    #[test]
+    fn a_pcs_limit_of_30_is_60_on_a_phone() {
+        let read = |text, phone| settings_from_text_on(Some(text), phone)["max_fps"].clone();
+        assert_eq!(read("maxfps=30\n", true), 60);
+        assert_eq!(read("maxfps=30\n", false), 30);
+        assert_eq!(read("maxfps=45\n", true), 45);
+        assert_eq!(read("max_fps=30\n", true), 30, "chosen on the phone");
     }
 
     #[test]

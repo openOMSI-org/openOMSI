@@ -590,12 +590,9 @@ impl Career {
         let hm = ((self.metres - w.metres) / 100.0).max(0.0).floor();
         d.hektom = d.hektom.round() + hm;
         // and each bus's (Omsi.exe 0x745ce0: under "manufacturer type"), the rest carried
-        for (bus, m) in &mut self.bus_metres {
-            let hm = (*m / 100.0).max(0.0).floor();
-            if hm > 0.0 {
-                d.add_bus_hektom(bus, hm as i64);
-                *m -= hm * 100.0;
-            }
+        let whole = |m: f64| (m / 100.0).max(0.0).floor();
+        for (bus, m) in self.bus_metres.iter().filter(|(_, m)| whole(*m) > 0.0) {
+            d.add_bus_hektom(bus, whole(*m) as i64);
         }
         for i in 0..4 {
             d.crashes[i] += self.crashes[i] - w.crashes[i];
@@ -613,6 +610,9 @@ impl Career {
             d.rating[slot] += (now[k] - w.counters[k]) as f64;
         }
         d.save(&path)?;
+        for (_, m) in &mut self.bus_metres {
+            *m -= whole(*m) * 100.0;
+        }
         self.written = Written {
             metres: w.metres + hm * 100.0,
             stops: self.stops,
@@ -758,6 +758,26 @@ mod tests {
                 ("MAN NG 272".to_string(), 3)
             ]
         );
+    }
+
+    #[test]
+    fn a_save_that_fails_keeps_the_kilometres_for_the_next() {
+        let path =
+            std::env::temp_dir().join(format!("omsi_career_failed_{}.odr", std::process::id()));
+        std::fs::write(&path, "").unwrap();
+        let mut c = Career {
+            path: Some(path.join("no-folder.odr")),
+            metres: 500.0,
+            ..Default::default()
+        };
+        c.bus_step("MAN", "NG 272", 500.0);
+        assert!(c.save().is_err());
+        std::fs::remove_file(&path).unwrap();
+        c.path = Some(path.clone());
+        c.save().unwrap();
+        let d = Driver::load(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!((d.hektom, d.per_bus), (5.0, vec![("MAN NG 272".into(), 5)]));
     }
 
     /// A trip is rated on its own: driving from 100 at its start, comfort and ticket selling
