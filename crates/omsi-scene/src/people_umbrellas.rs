@@ -55,6 +55,8 @@ pub struct Umbrella {
     cover: Cover,
     weather: Option<Weather>,
     drawn: Option<[usize; 2]>,
+    /// The cloth of `drawn`: its person may be called by another id since.
+    cloth: usize,
     shown: bool,
 }
 
@@ -165,10 +167,10 @@ impl Umbrellas {
     }
 
     /// Somebody has gone: theirs hidden (`hidden`) and kept for the next person.
-    pub fn give_back(&mut self, id: u32, u: &mut Umbrella, hidden: &mut Vec<usize>) {
+    pub fn give_back(&mut self, u: &mut Umbrella, hidden: &mut Vec<usize>) {
         if let Some(drawn) = u.drawn.take() {
             hidden.extend(drawn);
-            self.spare[umbrella::cloth(id)].push(drawn);
+            self.spare[u.cloth].push(drawn);
         }
         *u = Umbrella::default();
     }
@@ -192,7 +194,8 @@ impl Umbrellas {
             if !show {
                 return;
             }
-            let drawn = self.take(renderer, scene, umbrella::cloth(p.id));
+            u.cloth = umbrella::cloth(p.id);
+            let drawn = self.take(renderer, scene, u.cloth);
             hidden.retain(|h| !drawn.contains(h));
             u.drawn = Some(drawn);
             u.shown = false;
@@ -210,5 +213,25 @@ impl Umbrellas {
             }
             u.shown = show;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_umbrella_goes_back_among_those_of_its_cloth_whatever_its_person_is_called_now() {
+        let mut all = Umbrellas::default();
+        all.spare.resize_with(CLOTHS.len(), Vec::new);
+        let mut one = Umbrella {
+            drawn: Some([7, 8]),
+            cloth: 2,
+            ..Default::default()
+        };
+        let mut hidden = Vec::new();
+        all.give_back(&mut one, &mut hidden);
+        assert_eq!(all.spare[2], [[7, 8]]);
+        assert_eq!(hidden, [7, 8]);
     }
 }

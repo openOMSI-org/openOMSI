@@ -472,7 +472,7 @@ impl PeopleView {
     fn retire_meshes(&mut self, id: u32, tkey: usize, variant: usize) {
         let mut person = self.people.remove(&id);
         if let Some(p) = person.as_mut() {
-            self.kit.give_back(id, &mut p.worn, &mut self.hidden);
+            self.kit.give_back(&mut p.worn, &mut self.hidden);
         }
         // (an avatar's meshes go to the next person drawn with the same avatar)
         let (tkey, variant) = match person.as_ref().and_then(|p| p.avatar.as_ref()) {

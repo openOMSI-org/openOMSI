@@ -224,9 +224,9 @@ impl Kit {
         (variant, drawn)
     }
 
-    /// Person `id` has gone: their things hidden (`hidden`) and kept for the next person.
-    pub fn give_back(&mut self, id: u32, worn: &mut Worn, hidden: &mut Vec<usize>) {
-        self.umbrellas.give_back(id, &mut worn.umbrella, hidden);
+    /// Somebody has gone: their things hidden (`hidden`) and kept for the next person.
+    pub fn give_back(&mut self, worn: &mut Worn, hidden: &mut Vec<usize>) {
+        self.umbrellas.give_back(&mut worn.umbrella, hidden);
         self.phones.give_back(&mut worn.phone, hidden);
         self.shelf.give_back(&mut worn.things, hidden);
         self.put_down(worn, hidden);
