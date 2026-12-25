@@ -174,9 +174,12 @@ pub fn local_file(root: &Path, rel: &str) -> Option<PathBuf> {
         .to_ascii_lowercase()
         .replace('\\', "/")
         .find("vehicles/")?;
-    omsi_cfg::find_in_roots(&rel.replace('\\', "/")[k..])
+    let rel = &rel.replace('\\', "/")[k..];
+    omsi_cfg::find_in_roots(rel)
         .map(|(_, p)| p)
         .filter(|p| omsi_cfg::vfs::is_file(p))
+        // (a host's mod given to the AI: here it is among the buses fetched)
+        .or_else(|| crate::mods::vehicles::mounted_as(rel))
 }
 
 pub fn net_activity(a: Activity) -> NetActivity {

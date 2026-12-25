@@ -391,6 +391,10 @@ fn another_players_paints_come_with_their_bus_and_ours_stay_ours() {
     Viewer::default().fetch(&fp).unwrap();
     // the other's bus, as itself: its paint file, its skin
     let at = bus_file(&fp).unwrap();
+    // (their host gives it to the AI: the traffic's bus is this one)
+    let ai = |bus| crate::mirror::local_file(&mine_root, bus);
+    assert_eq!(ai("Vehicles\\PaintBus\\PB.bus"), Some(at.clone()));
+    assert_eq!(ai("Vehicles/PaintBus/other.bus"), None);
     let their_dir = omsi_cfg::resolve_path(at.parent().unwrap(), "Texture");
     let names = |d: &Path| {
         omsi_sim::vehicle::load_paint_schemes(d)
