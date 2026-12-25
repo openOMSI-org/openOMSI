@@ -462,5 +462,18 @@ fn a_players_blow_on_the_rear_section_dents_it_and_turns_it_about_the_joint() {
         v.thrown_by(&blow(DVec3::new(0.0, -15.0, 1.0), DVec3::Y));
         v.update(DT);
         assert!((2.0..6.0).contains(&v.physics.speed), "{}", v.physics.speed);
+
+        let mut v = bus_of(0.0, own_body);
+        v.thrown_by(&blow(DVec3::new(0.0, 4.5, 1.0), -DVec3::Y));
+        v.update(DT);
+        assert!(
+            (-6.0..-2.0).contains(&v.physics.speed),
+            "{}",
+            v.physics.speed
+        );
+        if let Some(rear) = &v.trailers[0].body {
+            let apart = rear.forward_speed() - v.physics.speed;
+            assert!(apart.abs() < 0.3, "both sections move: {apart}");
+        }
     }
 }
