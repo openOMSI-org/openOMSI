@@ -113,7 +113,8 @@ const graphics = {
         { type: 'select', key: 'fsr_quality', label: 'FSR quality', options: [['ultra', 'Ultra Quality (77%)'], ['quality', 'Quality (67%)'], ['balanced', 'Balanced (59%)'], ['performance', 'Performance (50%)'], ['auto', 'Automatic (keeps the frame rate)'], ['custom', 'Use render scale']], when: (s) => s.upscaler === 'fsr1' },
         { type: 'slider', key: 'fsr_sharpness', label: 'FSR sharpness', help: 'RCAS sharpening strength', min: 0, max: 1, step: 0.05, def: 0.8, store: snap(0.05), format: pct, when: (s) => s.upscaler === 'fsr1' },
         { type: 'slider', key: 'dlss_sharpness', label: 'DLSS sharpness', help: 'How much the picture is sharpened after DLSS; 25 % as before', min: 0, max: 1, step: 0.05, def: 0.25, store: snap(0.05), format: pct, when: (s) => s.upscaler === 'dlss' },
-        { type: 'select', key: 'render_scale', label: 'Render scale', options: [['auto', 'Auto'], ['1', '100%'], ['0.85', '85%'], ['0.75', '75%'], ['0.67', '67%'], ['0.5', '50%']], when: (s, p) => !temporalOn(s, p) },
+        { type: 'select', key: 'render_scale', label: 'Render scale', options: [['auto', 'Auto'], ['2', '200%'], ['1.5', '150%'], ['1', '100%'], ['0.85', '85%'], ['0.75', '75%'], ['0.67', '67%'], ['0.5', '50%']], when: (s, p) => !mobile(s, p) && !temporalOn(s, p) },
+        { type: 'select', key: 'render_scale', label: 'Render scale', options: [['auto', 'Auto'], ['1', '100%'], ['0.85', '85%'], ['0.75', '75%'], ['0.67', '67%'], ['0.5', '50%']], when: (s, p) => mobile(s, p) && !temporalOn(s, p) },
         { type: 'select', key: 'anisotropy', label: 'Anisotropic', options: [['1', 'Off'], ['2', '2x'], ['4', '4x'], ['8', '8x'], ['16', '16x']] },
         // Vanilla starts as OMSI 2 draws it: sun shadows, ambient occlusion and detail grain off
         { type: 'select', key: 'shadow_size', label: 'Shadow map', options: [['256', '256'], ['512', '512'], ['1024', '1024'], ['2048', '2048'], ['4096', '4096']], when: (s) => !!s.shadows },
@@ -125,6 +126,10 @@ const graphics = {
         { type: 'select', key: 'shadow_distance', label: 'Shadow distance', help: 'How far cars, trees and smaller things cast shadows: Normal 140 m, Far and Farthest up to 700 m (coarser there, and a little slower)', options: [['normal', 'Normal'], ['far', 'Far'], ['farthest', 'Farthest']], def: 'normal', when: (s) => !!s.shadows },
         { type: 'toggle', key: 'detail_textures', label: 'Detail texturing up close', when: (s) => !classic(s) },
         { type: 'toggle', key: 'ground_bump', label: 'Ground bump from texture', help: 'Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass', def: false, when: enhanced },
+        { type: 'slider', key: 'colour_grade', label: 'Colour grading', help: 'Enhanced: strength of the automatic colour filter; 0% turns it off', min: 0, max: 1, step: 0.05, def: 1, format: pct, store: snap(0.05), when: enhanced },
+        { type: 'slider', key: 'colour_saturation', label: 'Colour saturation', help: 'Enhanced: colour intensity; 100% keeps the original saturation', min: 0, max: 2, step: 0.05, def: 1, format: pct, store: snap(0.05), when: enhanced },
+        { type: 'slider', key: 'colour_contrast', label: 'Colour contrast', help: 'Enhanced: tone curve contrast; 100% keeps the original contrast', min: 0.5, max: 1.5, step: 0.05, def: 1, format: pct, store: snap(0.05), when: enhanced },
+        { type: 'slider', key: 'tone_mapping', label: 'Tone mapping', help: 'Enhanced: choose the curve used to display bright light', min: 0, max: 3, step: 1, def: 0, format: (v) => t(['Default', 'Natural', 'AgX', 'PBR Neutral'][Math.round(v)] || 'Default'), store: snap(1), when: enhanced },
         { type: 'slider', key: 'brightness', label: 'Brightness', help: 'All graphics modes: how bright the world\'s light is, whatever the map and the weather; 100 % keeps the original look', min: 0, max: 2, step: 0.05, def: 1, format: pct, store: snap(0.05) },
         { type: 'slider', key: 'night_brightness', label: 'Night brightness', min: 0, max: 3, step: 0.25, def: 0, format: (v) => (v < 0.01 ? t('Off') : `+${v.toFixed(2)}`), store: snap(0.25), when: enhanced },
         { type: 'slider', key: 'nightmap_glow', label: 'Nightmap glow', help: 'Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps', min: 0, max: 4, step: 0.25, def: 0, format: (v) => (v < 0.01 ? t('Off') : v.toFixed(2)), store: snap(0.25), when: enhanced },
@@ -329,7 +334,8 @@ const camera = {
         { type: 'section', title: 'Head tracking' },
         { type: 'toggle', key: 'head_tracking', label: 'Head tracking (native TrackIR / OpenTrack)' },
         // (a Tobii eye tracker read natively, Windows only; "Automatic" takes opentrack while it sends)
-        { type: 'select', key: 'head_tracking_source', label: 'Head tracking with', options: [['auto', 'Automatic'], ['tobii', 'Tobii eye tracker'], ['opentrack', 'opentrack (UDP 4242)']], when: (s) => s.head_tracking },
+        { type: 'select', key: 'head_tracking_source', label: 'Head tracking with', options: [['auto', 'Automatic'], ['tobii', 'Tobii eye tracker'], ['opentrack', 'opentrack (UDP)']], when: (s) => s.head_tracking },
+        { type: 'select', key: 'head_tracking_port', label: 'UDP port', help: "The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242", options: [['4242', '4242'], ['4243', '4243'], ['4244', '4244'], ['4245', '4245'], ['5000', '5000'], ['5005', '5005'], ['5550', '5550'], ['5555', '5555']], raw: true, when: (s) => s.head_tracking && s.head_tracking_source !== 'tobii' },
         { type: 'toggle', key: 'tobii_edges', label: "Look further at the screen's edges (Tobii)", when: (s) => s.head_tracking && s.head_tracking_source !== 'opentrack' },
         { type: 'slider', key: 'head_tracking_smoothing', label: 'Smoothing', help: "Steadies the view against the tracker's trembling; big turns still follow at once (0 %: it only glides between the tracker's poses). For opentrack, choose its Accela filter there", min: 0, max: 1, step: 0.05, def: 0.5, format: pct, store: snap(0.05), when: (s) => s.head_tracking && s.head_tracking_source !== 'opentrack' },
         { type: 'slider', key: 'head_tracking_dead_zone', label: 'Dead zone', help: 'Head movements smaller than this leave the view where it is, wherever you look', min: 0, max: 1, step: 0.05, def: 0.1, format: (v) => `${v.toFixed(2)}°`, store: snap(0.05), when: (s) => s.head_tracking && s.head_tracking_source !== 'opentrack' },
@@ -390,6 +396,8 @@ const sound = {
         vol('vol_announce', 'Announcements', 1),
         vol('vol_own_bus', 'Own bus', 1),
         vol('vol_radio', 'Radio', 1),
+        vol('vol_wet_road', 'Wet road noise', 1),
+        vol('vol_passengers', 'Passengers', 1),
         vol('vol_ai', 'Traffic', 1),
         vol('vol_scenery', 'Surroundings', 1),
         vol('vol_traction', 'Traction', 1),
@@ -500,6 +508,7 @@ const gameplay = {
         { type: 'toggle', key: 'ai_queue_styles', label: 'Bus drivers differ in how long they queue for a stop', help: 'Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less' },
         // (#1575: one that stands is passed either way)
         { type: 'toggle', key: 'ai_overtake_buses', label: 'AI cars overtake a slow bus', help: 'On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops' },
+        { type: 'toggle', key: 'ai_greet', label: 'AI bus drivers greet you', help: 'Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does' },
         // (off: the AI stops behind a car left standing in its lane and goes round it when it can)
         { type: 'toggle', key: 'ai_drive_through_parked', label: 'AI drives through cars parked in its lane', help: 'As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it' },
         // (#2372: a honk from behind moves them on)
@@ -579,6 +588,7 @@ const general = {
         { type: 'toggle', key: 'notes_script', label: "Notes: the bus's own messages", when: (s) => s.notes !== false },
         { type: 'toggle', key: 'notes_trip', label: 'Notes: the end of a trip', when: (s) => s.notes !== false },
         { type: 'toggle', key: 'notes_tickets', label: 'Notes: tickets and change', when: (s) => s.notes !== false },
+        { type: 'toggle', key: 'notes_change', label: 'Notes: work out the change', help: 'Show the change due in the notes; off: only the ticket asked for and the money paid', when: (s) => s.notes !== false && s.notes_tickets !== false },
         { type: 'toggle', key: 'notes_tickets_right', label: 'Notes: tickets and change on the right', help: 'Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)', when: (s) => s.notes !== false && s.notes_tickets !== false },
         { type: 'toggle', key: 'chat', label: 'Chat in online games' },
         // (on top of the interface's size; Ctrl + the wheel over it in the game)
@@ -610,6 +620,7 @@ const general = {
         { type: 'toggle', key: 'update_notify', label: 'Tell me about a new version during a session' },
         { type: 'toggle', key: 'presence', label: 'Count me in the website\'s "playing now" (anonymous)' },
         { type: 'toggle', key: 'hardware_id', label: 'Send servers an identifier for bans', help: "Made from this computer's ID, different for each server owner, so servers cannot match you with each other. Some servers turn away players without it." },
+        { type: 'toggle', key: 'player_collisions', label: 'Collisions with other players', help: 'Multiplayer: your bus and those of players who also turned this on can crash into each other, with the usual damage. Nobody can hit you in the first 10 seconds after you appear.' },
         // our bus to the servers we join (on unless turned off; protected payware never goes)
         { type: 'toggle', key: 'share_my_bus', label: 'Share my bus with other players', help: 'Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent' },
         { type: 'custom', id: 'version' },
@@ -632,6 +643,6 @@ export const SETTINGS_TABS = [graphics, driving, camera, sound, gameplay, genera
 
 /** The settings a saved graphics profile holds (`GRAPHICS_PROFILE_KEYS`). */
 export const GRAPHICS_PROFILE_KEYS = [
-  'graphics', 'msaa', 'render_scale', 'upscaler', 'upscale_quality', 'frame_generation', 'fsr_quality', 'fsr_sharpness', 'dlss_sharpness', 'anisotropy', 'shadow_size', 'ssao', 'ssao_cheap', 'shadows', 'shadow_casters', 'shadow_distance', 'detail_textures', 'ground_bump', 'brightness', 'night_brightness', 'nightmap_glow', 'led_glow', 'led_mips', 'shadow_blobs', 'lamp_shadows', 'reflections', 'road_glare', 'traffic_headlights', 'clouds', 'cloud_quality', 'street_light', 'rain_quality', 'vehicle_smoke', 'puddles', 'windy_trees', 'window_frost', 'detailed_trees', 'sun_glow', 'road_snow', 'procedural_dirt', 'ray_tracing', 'rt_gi', 'light_shadows', 'cloud_shadows', 'light_glow', 'volumetric_fog',
+  'graphics', 'msaa', 'render_scale', 'upscaler', 'upscale_quality', 'frame_generation', 'fsr_quality', 'fsr_sharpness', 'dlss_sharpness', 'anisotropy', 'shadow_size', 'ssao', 'ssao_cheap', 'shadows', 'shadow_casters', 'shadow_distance', 'detail_textures', 'ground_bump', 'colour_grade', 'colour_saturation', 'colour_contrast', 'tone_mapping', 'brightness', 'night_brightness', 'nightmap_glow', 'led_glow', 'led_mips', 'shadow_blobs', 'lamp_shadows', 'reflections', 'road_glare', 'traffic_headlights', 'clouds', 'cloud_quality', 'street_light', 'rain_quality', 'vehicle_smoke', 'puddles', 'windy_trees', 'window_frost', 'detailed_trees', 'sun_glow', 'road_snow', 'procedural_dirt', 'ray_tracing', 'rt_gi', 'light_shadows', 'cloud_shadows', 'light_glow', 'volumetric_fog',
   'vsync', 'max_fps', 'min_fps', 'view_distance', 'max_obj_dist', 'min_obj_size', 'mirror_size', 'mirror_refresh', 'mirror_quality', 'mirror_hud_every_frame', 'mirror_hud_blinkers', 'video_memory', 'texture_compression', 'gpu_texture_compression',
 ];

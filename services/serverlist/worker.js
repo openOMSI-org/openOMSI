@@ -13,7 +13,8 @@
 //   GET  /v1/servers/<id>/icon.png
 
 import { DurableObject } from "cloudflare:workers";
-import { TTL_MS, MIN_BEAT_MS, givenUp, expired, REVERIFY_MS, MAX_LISTINGS, MAX_PER_SOURCE, REGISTERS_PER_HOUR, MAX_BODY, Limiter, ListingStore, checkRegistration, checkIcon, statusProves, sourceKey, hex } from "./logic.js";
+import { connect } from "cloudflare:sockets";
+import { TTL_MS, MIN_BEAT_MS, givenUp, expired, REVERIFY_MS, MAX_LISTINGS, MAX_PER_SOURCE, REGISTERS_PER_HOUR, MAX_BODY, Limiter, ListingStore, checkRegistration, checkIcon, statusProves, sourceKey, hex, readStatus, STATUS_TIMEOUT_MS } from "./logic.js";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -23,6 +24,15 @@ const CORS = {
 
 function json(body, status = 200, extra = {}) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...CORS, ...extra } });
+}
+
+async function tunnelStatus(address) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), STATUS_TIMEOUT_MS);
+  const r = await fetch(address + "/status", { redirect: "manual", signal: ctl.signal, headers: { "User-Agent": "openOMSI-serverlist/1" } });
+  clearTimeout(timer);
+  if (r.status !== 200) throw new Error("the status page answered " + r.status);
+  return (await r.text()).slice(0, 65536);
 }
 
 const randomHex = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
@@ -81,13 +91,11 @@ export class List extends DurableObject {
   async verify(l, now) {
     l.lastTry = now;
     try {
-      const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), 5000);
-      const r = await fetch(l.address + "/status", { redirect: "manual", signal: ctl.signal, headers: { "User-Agent": "openOMSI-serverlist/1" } });
-      clearTimeout(timer);
-      if (r.status !== 200) throw new Error("the status page answered " + r.status);
-      const text = (await r.text()).slice(0, 65536);
-      if (statusProves(JSON.parse(text), l.challenge, l.name)) { l.verified = true; l.verifiedAt = now; l.tries = 0; l.error = ""; return; }
+      const text = l.address.startsWith("https:") ? await tunnelStatus(l.address) : await readStatus(connect, l.address);
+      let status;
+      // (JSON.parse's own message quotes the page, and the error goes back to whoever registered)
+      try { status = JSON.parse(text); } catch { throw new Error("the status page is not JSON"); }
+      if (statusProves(status, l.challenge, l.name)) { l.verified = true; l.verifiedAt = now; l.tries = 0; l.error = ""; return; }
       l.verified = false;
       l.error = "the status page did not show the list's challenge (is public_server = 1 and the server running with it?)";
     } catch (e) {

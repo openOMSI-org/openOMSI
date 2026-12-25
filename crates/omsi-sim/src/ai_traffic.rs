@@ -17,6 +17,8 @@ pub mod body_link;
 #[cfg(test)]
 mod body_tests;
 pub mod bus_service;
+#[cfg(test)]
+mod closing_tests;
 pub mod control;
 pub mod deadlock;
 pub mod density;
@@ -26,6 +28,8 @@ pub mod emergency;
 #[cfg(test)]
 mod emergency_tests;
 pub mod fixed_step;
+#[cfg(test)]
+mod follow_tests;
 pub mod foot_grid;
 #[cfg(test)]
 mod give_way_tests;
@@ -361,6 +365,8 @@ pub struct TrafficSim {
     pub recklessness: f32,
     /// Cars overtaking a bus on the move (`ai_overtake_buses`, off by default; #1575).
     pub overtaking: overtake::Overtaking,
+    /// The drivers of timetable buses wave to the player they meet (`ai_greet`, #1074).
+    pub drivers_greet: bool,
     /// The horns of the buses people drive, one stream for whoever answers them (the people
     /// waiting at stops, the double-parked cars; fed by the app each step), the last press
     /// the cars have heard, and the presses this step's cars hear (`fixed_step`).

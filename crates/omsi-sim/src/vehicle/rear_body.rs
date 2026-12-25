@@ -217,6 +217,39 @@ impl VehicleInstance {
         self.follow_front_off_an_obstacle(front, stood);
     }
 
+    /// A blow at `at` along `along` on the rear section (`on_rear`) or the front, the other
+    /// one behind it. False: the rear section is no body of its own.
+    pub(super) fn throw_sections(
+        &mut self,
+        on_rear: bool,
+        at: DVec3,
+        along: Vec3,
+        leaves: impl Fn(f32) -> f32,
+    ) -> bool {
+        let Some(mut rear) = self.trailers.first_mut().and_then(|part| part.body.take()) else {
+            return false;
+        };
+        let joint = self.rear_joint();
+        if let Some(front) = self.rigid.as_mut() {
+            let (front, rear) = ((front, joint.front_point), (&mut rear, joint.rear_point));
+            let (struck, other) = if on_rear {
+                (rear, front)
+            } else {
+                (front, rear)
+            };
+            crate::rigid::joined::Joined {
+                struck: struck.0,
+                struck_point: struck.1,
+                other: other.0,
+                other_point: other.1,
+                swings: on_rear,
+            }
+            .thrown(at, along, leaves);
+        }
+        self.trailers[0].body = Some(rear);
+        true
+    }
+
     /// The front pushed out of an obstacle (it stood at `stood` before): the joint closed again
     /// by the rear section alone, so what holds the front out pulls the rear section along
     /// through the joint.

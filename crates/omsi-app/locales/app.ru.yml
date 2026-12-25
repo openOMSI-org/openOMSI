@@ -1108,7 +1108,6 @@
 "Steer and control the pedals using the mouse": "Рулить и управлять педалями при помощи мыши"
 "Adjust how much the steering wheel turns based on mouse movement": "Настройте, насколько сильно поворачивается руль в зависимости от движения мыши"
 "Keyboard steering at OMSI's steady pace": "Управление рулём с клавиатуры в постоянном темпе OMSI"
-"The wheel stays where the keys left it": "Руль остаётся там, где его оставили клавиши"
 "The steering keys act slower at speed": "Клавиши руля действуют медленнее на скорости"
 "Enable force feedback for the steering wheel and vibration for controllers": "Включить силовую отдачу для руля и вибрацию для контроллеров"
 "For wheels without a saved direction": "Для рулей без сохранённого направления"
@@ -4695,6 +4694,9 @@
 "A hard blow at the front makes the steering pull to one side, turn slower and less far, and jam when it is wrecked, until the bus is repaired": "После сильного удара спереди руль тянет в сторону, он поворачивается медленнее и на меньший угол, а при полном разрушении заклинивает, пока автобус не отремонтируют"
 "Engine damage": "Повреждения двигателя"
 "A blow near the engine makes it smoke black, stumble and lose power, and give no drive once it is wrecked, until the bus is repaired": "После удара рядом с двигателем он дымит чёрным, работает с перебоями и теряет мощность, а разрушенный больше не тянет автобус, пока автобус не отремонтируют"
+"Collisions with other players": "Столкновения с другими игроками"
+"Multiplayer: your bus and those of players who also turned this on can crash into each other, with the usual damage. Nobody can hit you in the first 10 seconds after you appear.": "Сетевая игра: ваш автобус и автобусы игроков, которые тоже это включили, могут сталкиваться, с обычными повреждениями. Первые 10 секунд после появления никто не может в вас врезаться."
+"Collisions with other players are on": "Столкновения с другими игроками включены"
 "Share my bus with other players": "Делиться моим автобусом с другими игроками"
 "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent": "Игроки на сервере видят ваш автобус таким, какой он есть: его файлы отправляются на сервер, который передаёт их дальше. Автобус с защищёнными (платными) моделями или с файлом noshare от автора в папке не отправляется никогда"
 "Your bus is not sent to the other players ({why}): they see a stand-in in its place": "Ваш автобус не отправлен другим игрокам ({why}): они видят на его месте замену"
@@ -4886,6 +4888,8 @@
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Каждый водитель ждёт в очереди к загруженной остановке, сколько хватает терпения, а потом открывает двери там, где стоит автобус; опаздывающий автобус ждёт меньше"
 "AI cars overtake a slow bus": "Машины ИИ обгоняют медленный автобус"
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "На дороге с одной полосой в каждую сторону машина за медленным автобусом обгоняет его, когда встречная сторона достаточно долго свободна. Выключено: она ждёт, пока автобус остановится"
+"AI bus drivers greet you": "Водители автобусов ИИ приветствуют вас"
+"Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "Водители встречных рейсовых автобусов поднимают руку при встрече с вами; так делает не каждый водитель"
 "AI drives through cars parked in its lane": "ИИ проезжает сквозь машины, припаркованные на его полосе"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Как в OMSI 2: для карт, где машины оставлены посреди дороги и их невозможно объехать. Если выключено, ИИ останавливается за такой машиной и объезжает её"
 "Delete this map?": "Удалить эту карту?"
@@ -4916,6 +4920,26 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "Более спокойный экранный руль на скорости"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "Экранный руль и наклон телефона поворачивают автобус тем меньше, чем быстрее он едет"
+
+"Colour grading": "Цветокоррекция"
+
+"Colour saturation": "Насыщенность цветов"
+
+"Colour contrast": "Контрастность"
+
+"Tone mapping": "Тональное отображение"
+
+"Enhanced: strength of the automatic colour filter; 0% turns it off": "Enhanced: интенсивность автоматической цветокоррекции; 0% отключает её"
+
+"Enhanced: colour intensity; 100% keeps the original saturation": "Enhanced: интенсивность цветов; 100% сохраняет исходную насыщенность"
+
+"Enhanced: tone curve contrast; 100% keeps the original contrast": "Enhanced: контраст тональной кривой; 100% сохраняет исходный контраст"
+
+"Enhanced: choose the curve used to display bright light": "Enhanced: выбор кривой отображения яркого света"
+
+"AgX": "AgX"
+
+"PBR Neutral": "PBR Neutral"
 "Drag the OMSI 2 folder into {path}.": "Перетащите папку OMSI 2 в {path}."
 "Cabin temperature": "Температура в салоне"
 "Coolant temperature": "Температура охлаждающей жидкости"
@@ -5014,7 +5038,21 @@
 "Close openOMSI completely and start it again: it looks there only when it starts.": "Полностью закройте openOMSI и запустите снова: туда он смотрит только при запуске."
 "The Files app cannot be opened on this phone. Choose another way.": "На этом телефоне не удаётся открыть приложение «Файлы». Выберите другой способ."
 "Ways to copy OMSI 2 onto this device": "Способы скопировать OMSI 2 на это устройство"
+"The wheel stays where the keys or a gamepad stick left it": "Руль остаётся там, где его оставили клавиши или стик геймпада"
+"Notes: work out the change": "Подсказки: расчёт сдачи"
+"Show the change due in the notes; off: only the ticket asked for and the money paid": "Показывать сдачу в подсказках; выкл.: только заказанный билет и уплаченная сумма"
+"Wet road noise": "Шум мокрой дороги"
+"How loud the tyres' hiss on a wet road is": "Насколько громко шипят шины на мокрой дороге"
+"Steering dead zone": "Мёртвая зона руля"
+"Throttle dead zone": "Мёртвая зона газа"
+"Brake dead zone": "Мёртвая зона тормоза"
+"Clutch dead zone": "Мёртвая зона сцепления"
+"Combined pedals dead zone": "Мёртвая зона совмещённых педалей"
+"This axis's own dead zone; \"General\" follows the dead zone above": "Собственная мёртвая зона этой оси; «Общие» следуют мёртвой зоне выше"
+"UDP port": "UDP-порт"
+"The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "Порт, на который отправляет вывод opentrack «UDP over network»; меняйте, если другой программе нужен 4242"
 "Live timetable prediction": "Живой прогноз расписания"
 "Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Прогнозирует ожидаемое время прибытия на все остановки каждые 5 с (и при перестроении маршрута) по текущей скорости, ограничениям скорости, светофорам и пробкам вместо расписания карты"
 "Bus max speed limit": "Макс. ограничение скорости автобуса"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Максимальная скорость, которую автобус может развивать в живом прогнозе расписания (зависит от модели автобуса и страны); по умолчанию 80 км/ч"
+"How loud the passengers speak": "Насколько громко говорят пассажиры"

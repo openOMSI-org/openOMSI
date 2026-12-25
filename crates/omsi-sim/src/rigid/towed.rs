@@ -62,6 +62,25 @@ pub(super) trait Struck {
     fn own_frame(&self, p: DVec3) -> Vec3;
 }
 
+/// Strike `body` at the world point `at` along `n` (level), up to the speed there that `leaves`
+/// gives for its inverse mass.
+pub(super) fn throw(body: &mut impl Struck, at: DVec3, n: Vec3, leaves: impl Fn(f32) -> f32) {
+    let r = (at - body.centre()).as_vec3().with_z(0.0);
+    let k = body.inv_mass_at(r, n);
+    let p = n * ((leaves(k) - body.velocity_at(r).dot(n)).max(0.0) / k);
+    if p.is_finite() {
+        body.apply_impulse(r, p);
+    }
+}
+
+impl RigidBody {
+    /// Struck by another vehicle, see [`throw`].
+    pub fn thrown(&mut self, at: DVec3, n: Vec3, leaves: impl Fn(f32) -> f32) {
+        throw(self, at, n, leaves);
+        self.holding = false;
+    }
+}
+
 impl Struck for RigidBody {
     fn footprint(&self, bb: [f32; 6]) -> Obb {
         self.body_box(bb)
@@ -132,21 +151,7 @@ impl TowedPart {
         dt: f32,
     ) -> Vec<Impact> {
         let before = (*self, front.position, front.velocity, front.omega);
-        // (taken at the height of the front's centre of gravity, as a wall's blow is: at the
-        // joint, low down, it tipped the body)
-        let mut lever = (self.joint - front.position).as_vec3();
-        lever.z = 0.0;
-        let give = Mat2::from_cols_array_2d(&[Vec3::X, Vec3::Y].map(|e| {
-            let turn = front.orientation.inverse().mul_vec3(lever.cross(e)) / front.inertia;
-            let v = e / front.mass + front.orientation.mul_vec3(turn).cross(lever);
-            [v.x, v.y]
-        }));
-        let mut towed = Towed {
-            part: self,
-            front,
-            lever,
-            give,
-        };
+        let mut towed = self.towed(front);
         let impacts = RigidBody::answer(&mut towed, bb, spawned_inside, obstacles, skip, dt);
         if !(front.position.is_finite()
             && front.velocity.is_finite()
@@ -161,6 +166,36 @@ impl TowedPart {
             front.holding = false;
         }
         impacts
+    }
+
+    /// Struck by another vehicle, see [`throw`].
+    pub fn thrown(
+        &mut self,
+        front: &mut RigidBody,
+        at: DVec3,
+        n: Vec3,
+        leaves: impl Fn(f32) -> f32,
+    ) {
+        throw(&mut self.towed(front), at, n, leaves);
+        front.holding = false;
+    }
+
+    fn towed<'a>(&'a mut self, front: &'a mut RigidBody) -> Towed<'a> {
+        // (taken at the height of the front's centre of gravity, as a wall's blow is: at the
+        // joint, low down, it tipped the body)
+        let mut lever = (self.joint - front.position).as_vec3();
+        lever.z = 0.0;
+        let give = Mat2::from_cols_array_2d(&[Vec3::X, Vec3::Y].map(|e| {
+            let turn = front.orientation.inverse().mul_vec3(lever.cross(e)) / front.inertia;
+            let v = e / front.mass + front.orientation.mul_vec3(turn).cross(lever);
+            [v.x, v.y]
+        }));
+        Towed {
+            part: self,
+            front,
+            lever,
+            give,
+        }
     }
 }
 

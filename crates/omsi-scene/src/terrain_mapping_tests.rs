@@ -150,6 +150,7 @@ fn mapped_splines_and_objects_use_uncut_base_while_ground_keeps_paint() {
             parked: false,
             editable: false,
             script: None,
+            layer: Default::default(),
         }],
         trees: Vec::new(),
         origin: DVec3::ZERO,
@@ -296,6 +297,7 @@ fn a_maps_own_route_arrow_shows_only_with_the_route_arrows() {
             parked: false,
             editable: false,
             script: None,
+            layer: Default::default(),
         }],
         trees: Vec::new(),
         origin: DVec3::ZERO,
@@ -330,11 +332,15 @@ fn a_maps_own_route_arrow_shows_only_with_the_route_arrows() {
         shown(&scene).iter().all(|v| *v),
         "drawn once they are switched on"
     );
+    let stop = DVec3::new(5.0, 9.0, 3.0);
+    assert!(world.map_marks_stop(stop), "the map's own H stands there");
+    assert!(!world.map_marks_stop(stop + DVec3::X * 40.0));
     world.show_help_arrows(&renderer, &mut scene, false);
     assert!(
         shown(&scene).iter().all(|v| !v),
         "hidden again once they are off"
     );
+    assert!(!world.map_marks_stop(stop), "the H is hidden with them");
     world.unload_tile(&renderer, &mut scene, (0, 0), None);
     assert!(
         world.help_arrows.lock().is_empty(),

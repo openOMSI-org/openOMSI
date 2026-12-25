@@ -209,6 +209,13 @@ struct SettingsPage: View {
             SettingToggle(label: "Simulation on its own thread", key: "sim_thread")
             SettingSelect(label: "Minimum frame rate", key: "min_fps", options: Choices.minFps)
             SettingSelect(label: "Frame limit", key: "max_fps", options: phone ? [("0", "Screen refresh rate"), ("30", "30 fps"), ("45", "45 fps"), ("60", "60 fps"), ("120", "120 fps (ProMotion)")] : Choices.maxFps)
+            if enhanced {
+                SectionTitle("Colour grading").padding(.top, 8)
+                SettingSlider(label: "Colour grading", key: "colour_grade", range: 0 ... 1, step: 0.05, fallback: 1) { pct($0) }
+                SettingSlider(label: "Colour saturation", key: "colour_saturation", range: 0 ... 2, step: 0.05, fallback: 1) { pct($0) }
+                SettingSlider(label: "Colour contrast", key: "colour_contrast", range: 0.5 ... 1.5, step: 0.05, fallback: 1) { pct($0) }
+                SettingSlider(label: "Tone mapping", key: "tone_mapping", range: 0 ... 3, step: 1, fallback: 0) { ["Default", "Natural", "AgX", "PBR Neutral"][max(0, min(3, Int($0.rounded())))] }
+            }
             SectionTitle("World & memory").padding(.top, 8)
             SettingSelect(label: "View distance", key: "view_distance", options: Choices.viewDistance, heavy: { (Double($0) ?? 0) >= 2000 })
             SettingSelect(label: "Object distance", key: "max_obj_dist", options: Choices.objectDistance, heavy: { (Double($0) ?? 0) >= 1500 })
@@ -366,7 +373,8 @@ struct SettingsPage: View {
                 SectionTitle("Head tracking").padding(.top, 8)
                 SettingToggle(label: "Head tracking (native TrackIR / OpenTrack)", key: "head_tracking")
                 if store.flag("head_tracking") {
-                    SettingSelect(label: "Head tracking with", key: "head_tracking_source", options: [("auto", "Automatic"), ("opentrack", "opentrack (UDP 4242)")], fallback: "auto")
+                    SettingSelect(label: "Head tracking with", key: "head_tracking_source", options: [("auto", "Automatic"), ("opentrack", "opentrack (UDP)")], fallback: "auto")
+                    SettingSelect(label: "UDP port", key: "head_tracking_port", options: ["4242", "4243", "4244", "4245", "5000", "5005", "5550", "5555"].map { ($0, $0) }, help: "The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242", fallback: "4242")
                 }
                 SectionTitle("Rotation").padding(.top, 8)
                 trackSlider("yaw", "Yaw sensitivity (left / right)")
@@ -419,6 +427,8 @@ struct SettingsPage: View {
             volume("Announcements", "vol_announce", 1)
             volume("Own bus", "vol_own_bus", 1)
             volume("Radio", "vol_radio", 1)
+            volume("Wet road noise", "vol_wet_road", 1)
+            volume("Passengers", "vol_passengers", 1)
             volume("Traffic", "vol_ai", 1)
             volume("Surroundings", "vol_scenery", 1)
             volume("Traction", "vol_traction", 1)
@@ -524,6 +534,7 @@ struct SettingsPage: View {
             SettingToggle(label: "Timetable buses ahead of time wait only at timed stops", key: "ai_wait_timed_stops_only")
             SettingToggle(label: "Timetable buses ahead of time never wait on their way", key: "ai_never_wait_early")
             SettingToggle(label: "Bus drivers differ in how long they queue for a stop", key: "ai_queue_styles", help: "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less")
+            SettingToggle(label: "AI bus drivers greet you", key: "ai_greet", help: "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does")
             SettingToggle(label: "AI drives through cars parked in its lane", key: "ai_drive_through_parked", help: "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it")
             SettingSlider(label: "Cars double-parked with their hazards on", key: "ai_double_parking", range: 0 ... 100, step: 5, fallback: 0, help: "Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little") { $0 > 0 ? String(format: "%.0f %%", $0) : off }
         }
@@ -583,6 +594,7 @@ struct SettingsPage: View {
             SettingToggle(label: "Notes: the bus's own messages", key: "notes_script", fallback: true)
             SettingToggle(label: "Notes: the end of a trip", key: "notes_trip", fallback: true)
             SettingToggle(label: "Notes: tickets and change", key: "notes_tickets", fallback: true)
+            SettingToggle(label: "Notes: work out the change", key: "notes_change", fallback: true, help: "Show the change due in the notes; off: only the ticket asked for and the money paid")
             SettingToggle(label: "Chat in online games", key: "chat", fallback: true)
             SettingSlider(label: "Chat size", key: "chat_size", range: 0.5 ... 3, step: 0.1, fallback: 1, round: 0.1) { pct($0) }
             SettingToggle(label: "Other players' names above their buses", key: "name_tags", fallback: true)
@@ -617,6 +629,7 @@ struct SettingsPage: View {
             }
             SettingToggle(label: "Count me in the website's \"playing now\" (anonymous)", key: "presence", fallback: true)
             SettingToggle(label: "Send servers an identifier for bans", key: "hardware_id", fallback: true, help: "Made from this computer's ID, different for each server owner, so servers cannot match you with each other. Some servers turn away players without it.")
+            SettingToggle(label: "Collisions with other players", key: "player_collisions", help: "Multiplayer: your bus and those of players who also turned this on can crash into each other, with the usual damage. Nobody can hit you in the first 10 seconds after you appear.")
             SettingToggle(label: "Share my bus with other players", key: "share_my_bus", fallback: true, help: "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent")
             HStack {
                 Text("openOMSI \(store.version) (\(store.build))").font(.inter(12)).foregroundStyle(Theme.muted)
@@ -689,7 +702,12 @@ enum Choices {
     static let traffic = [("25", "25%"), ("50", "50%"), ("75", "75%"), ("100", "100%"), ("150", "150%"), ("200", "200%")]
     static let maintenance = [("0", "Infinite (no wear)"), ("1", "Very bad"), ("2", "Bad"), ("3", "Normal"), ("4", "Good")]
     static let msaa = [("1", "Off"), ("2", "2x MSAA"), ("4", "4x MSAA"), ("8", "8x MSAA")]
-    static let renderScale = [("auto", "Auto"), ("1", "100%"), ("0.85", "85%"), ("0.75", "75%"), ("0.67", "67%"), ("0.5", "50%")]
+    #if os(macOS)
+    private static let supersampling = [("2", "200%"), ("1.5", "150%")]
+    #else
+    private static let supersampling: [(String, String)] = []
+    #endif
+    static let renderScale = [("auto", "Auto")] + supersampling + [("1", "100%"), ("0.85", "85%"), ("0.75", "75%"), ("0.67", "67%"), ("0.5", "50%")]
     static let upscaleQuality = [("native", "Native"), ("quality", "Quality"), ("balanced", "Balanced"), ("performance", "Performance"), ("ultra_performance", "Ultra performance")]
 
     /// The temporal upscalers the launcher's core found (`temporal_upscalers`), as the menu names them.

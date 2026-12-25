@@ -203,6 +203,7 @@ impl Renderer {
             slot_levels,
             slot_depth_floors,
             slot_depth_caps,
+            object_step: 0,
             mesh,
             transform,
             origin,
@@ -363,6 +364,33 @@ impl Renderer {
                     .fill(crate::scene::overlay::DepthCaps::default());
                 Self::mark_changed(scene, instance);
             }
+        }
+    }
+
+    /// How a scenery object (all its `instances`) is drawn over the objects of its tile it lies
+    /// on (see `object_layers`): one step for all of it, on top of the ones between its own
+    /// surfaces and never at the cost of their order.
+    pub fn set_object_layer(&self, scene: &mut Scene, instances: &[usize], layer: ObjectLayer) {
+        let own = instances
+            .iter()
+            .filter_map(|&i| scene.instances.get(i))
+            .filter(|i| !i.surface)
+            .flat_map(|i| i.slot_levels.iter().copied())
+            .max()
+            .unwrap_or(0);
+        let step = layer
+            .step
+            .min(crate::scene::overlay::MAX_LEVEL.saturating_sub(own));
+        for &instance in instances {
+            let Some(i) = scene.instances.get_mut(instance) else {
+                continue;
+            };
+            i.object_step = step;
+            if layer.pulled && !i.surface {
+                i.decal = true;
+                i.surface_bias = true;
+            }
+            Self::mark_changed(scene, instance);
         }
     }
 

@@ -191,10 +191,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
             "Three physical screen projections; OpenXR takes priority",
         ),
     ];
-    // (the rig's own settings only while it is on)
-    if app.settings.triple.enabled {
-        display.extend(triple_rows(app));
-    }
+    extend_display_controls(app, shown("colour_grade"), &mut display);
     let display: Vec<(String, String)> = display.into_iter().chain([
         switch_row(app, "vsync", "V-sync", "Waits for the screen's refresh"),
         pick("max_fps", "Frame limit", "Frames a second at most"),
@@ -316,7 +313,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "mouse_hold", "Hold the cursor while steering", "The wheel reaches its lock past the window's edges; off: the system's crosshair, without delay, kept inside the window (Windows, Linux), as in OMSI"),
         slider_row(app, "key_pedal_speed", "Pedal keys speed", "How fast the throttle and brake keys press their pedals; slower is finer", &|v| if (v - 1.0).abs() < 0.01 { "OMSI".to_string() } else { format!("{:.0}%", v * 100.0) }),
         switch_row(app, "steering_linear", "Steering linearity (keys at OMSI's steady pace)", "Keyboard steering at OMSI's steady pace"),
-        switch_row(app, "old_steering", "Old Steering (the wheel stays, turn it back yourself)", "The wheel stays where the keys left it"),
+        switch_row(app, "old_steering", "Old Steering (the wheel stays, turn it back yourself)", "The wheel stays where the keys or a gamepad stick left it"),
         switch_row(app, "red_steer_spd", "Dynamic steering (slower keys at speed, OMSI's redSteerSpd)", "The steering keys act slower at speed"),
         switch_row(app, "ff", "Force feedback and vibration", "Enable force feedback for the steering wheel and vibration for controllers"),
         switch_row(app, "ff_invert", "Invert force feedback by default", "For wheels without a saved direction"),
@@ -352,10 +349,12 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "notes_script", "Notes: the bus's own messages", "What the bus's scripts write on the screen, the announcements among them").filter(|_| s.notes),
         switch_row(app, "notes_trip", "Notes: the end of a trip", "The trip's end and the next one").filter(|_| s.notes),
         switch_row(app, "notes_tickets", "Notes: tickets and change", "What a passenger asks for, what they paid and the change due").filter(|_| s.notes),
+        switch_row(app, "notes_change", "Notes: work out the change", "Show the change due in the notes; off: only the ticket asked for and the money paid").filter(|_| s.notes && s.notes_tickets),
         switch_row(app, "notes_tickets_right", "Notes: tickets and change on the right", "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)").filter(|_| s.notes && s.notes_tickets),
         switch_row(app, "chat", "Chat in online games", "Shows the chat of a LAN session"),
         slider_row(app, "chat_size", "Chat size", "The chat's texts on top of the interface size (also Ctrl + the mouse wheel over the chat)", &pct),
         switch_row(app, "name_tags", "Other players' names above their buses", "Shows the names of the other players"),
+        switch_row(app, "player_collisions", "Collisions with other players", "Multiplayer: your bus and those of players who also turned this on can crash into each other, with the usual damage. Nobody can hit you in the first 10 seconds after you appear."),
         switch_row(app, "share_my_bus", "Share my bus with other players", "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent"),
         Some(button("Remote cockpit", "Open", &app.remote_description(), "remote_panel")),
         Some(opens("Reset all settings...", "Everything but the language, the key bindings and the game folder goes back to how it came", "reset")),
@@ -426,6 +425,59 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
     pages
 }
 
+fn extend_display_controls(app: &App, enhanced: bool, display: &mut Vec<Option<(String, String)>>) {
+    if app.settings.triple.enabled {
+        display.extend(triple_rows(app));
+    }
+    display.extend(display_colour_rows(app, enhanced));
+}
+
+/// The post-processing controls are only relevant to the Enhanced renderer.
+fn display_colour_rows(app: &App, enhanced: bool) -> Vec<Option<(String, String)>> {
+    if !enhanced {
+        return Vec::new();
+    }
+    let pct = |v: f32| format!("{:.0} %", v * 100.0);
+    vec![
+        slider_row(
+            app,
+            "colour_grade",
+            "Colour grading",
+            "Enhanced: strength of the automatic colour filter; 0% turns it off",
+            &pct,
+        ),
+        slider_row(
+            app,
+            "colour_saturation",
+            "Colour saturation",
+            "Enhanced: colour intensity; 100% keeps the original saturation",
+            &pct,
+        ),
+        slider_row(
+            app,
+            "colour_contrast",
+            "Colour contrast",
+            "Enhanced: tone curve contrast; 100% keeps the original contrast",
+            &pct,
+        ),
+        slider_row(
+            app,
+            "tone_mapping",
+            "Tone mapping",
+            "Enhanced: choose the curve used to display bright light",
+            &|v| {
+                omsi_ui::tr(match v.round() as i32 {
+                    1 => "Natural",
+                    2 => "AgX",
+                    3 => "PBR Neutral",
+                    _ => "Default",
+                })
+                .into_owned()
+            },
+        ),
+    ]
+}
+
 /// Splice the upscaler and motion-blur rows in. (Edits confirm via the Resume popup.)
 fn add_graphics_action_rows(
     app: &App,
@@ -454,6 +506,8 @@ fn sound_rows(app: &App, file: &serde_json::Value) -> Vec<(String, String)> {
         slider_row(app, "volume", "Volume", "Set how loud the game should be", &pct),
         slider_row(app, "vol_own_bus", "Own bus", "How loud the bus you drive is: its engine, its drivetrain and its interior", &pct),
         slider_row(app, "vol_radio", "Radio", "How loud the bus radio is, whatever the own bus slider says", &pct),
+        slider_row(app, "vol_wet_road", "Wet road noise", "How loud the tyres' hiss on a wet road is", &pct),
+        slider_row(app, "vol_passengers", "Passengers", "How loud the passengers speak", &pct),
         slider_row(app, "vol_ai", "Traffic", "How loud the other vehicles are", &pct),
         switch_row(app, "ambient", "Ambience", "The place, the weather, the birds of the season and the town's life, from real recordings"),
         slider_row(app, "vol_ambient", "Ambience volume", "How loud the ambience is", &pct),
@@ -531,7 +585,7 @@ fn shown_in_mode(mode: &str, key: &str) -> bool {
         "reflections" => mode != "enhanced_plus",
         // (the road dirt is laid in every picture, Vanilla's too)
         "night_brightness" | "led_glow" | "led_mips" | "mirror_quality" | "cloud_quality"
-        | "ground_bump" | "nightmap_glow" => {
+        | "ground_bump" | "nightmap_glow" | "colour_grade" => {
             matches!(mode, "enhanced" | "enhanced_plus")
         }
         // (the ray-traced picture has its own occlusion)
@@ -764,6 +818,7 @@ fn head_tracking_rows(app: &App, pct: &dyn Fn(f32) -> String) -> Vec<Option<(Str
             .into_owned().replace("{}", &s.head_tracking_port.to_string())),
         // (a Tobii eye tracker read natively: its source, its look at the edges, its smoothing)
         pick("head_tracking_source", "Head tracking with", "Automatic: opentrack while it sends, else a Tobii eye tracker (Windows, with the Tobii Experience installed)").filter(|_| s.head_tracking),
+        pick("head_tracking_port", "UDP port", "The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242").filter(|_| s.head_tracking && s.head_tracking_source != "tobii"),
         switch_row(app, "tobii_edges", "Look further at the screen's edges (Tobii)", "A look at the left or right edge of the screen turns the view further that way").filter(|_| s.head_tracking && s.head_tracking_source != "opentrack"),
         slider_row(app, "head_tracking_smoothing", "Smoothing", "Steadies the view against the tracker's trembling; big turns still follow at once (0 %: it only glides between the tracker's poses). For opentrack, choose its Accela filter there", pct).filter(|_| s.head_tracking && s.head_tracking_source != "opentrack"),
         slider_row(app, "head_tracking_dead_zone", "Dead zone", "Head movements smaller than this leave the view where it is, wherever you look", &|v| format!("{v:.2}°")).filter(|_| s.head_tracking && s.head_tracking_source != "opentrack"),
@@ -864,6 +919,7 @@ fn traffic_rows(app: &App, file: &serde_json::Value, later: &str) -> Vec<(String
         pick("ai_traffic_18", "Traffic at 18:00", later),
         slider_row(app, "ai_reaction", "AI reaction time", "", &pct),
         slider_row(app, "ai_honk_factor", "AI horn patience", "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing", &pct),
+        switch_row(app, "ai_greet", "AI bus drivers greet you", "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does"),
         pick("ai_max_scheduled", "Timetable vehicles", later),
         pick("ai_max_parked", "Parked cars", later),
         pick("ai_max_humans", "People at once", later),

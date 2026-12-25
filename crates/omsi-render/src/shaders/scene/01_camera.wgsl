@@ -214,22 +214,26 @@ fn weather_outside_n(world: vec3<f32>, n: vec3<f32>, terrain: bool, surface: f32
             return 0.0;
         }
     }
-    if (inside_vehicle(world) < 0.5) {
+    if (camera.inside_c.w < 0.5) {
         return 1.0;
     }
     let d = world - camera.inside_a.xyz;
     let sh = camera.inside_a.w;
     let ch = camera.inside_b.x;
-    let x = d.x * ch - d.y * sh - camera.inside_c.x;
-    let y = d.x * sh + d.y * ch - camera.inside_c.y;
-    let z = d.z - camera.inside_c.z;
-    let nx = n.x * ch - n.y * sh;
-    let ny = n.x * sh + n.y * ch;
+    let p = vec3<f32>(d.x * ch - d.y * sh, d.x * sh + d.y * ch, d.z) - camera.inside_c.xyz;
     let h = camera.inside_b.yzw;
-    let skin_x = h.x - abs(x) < 0.35 && nx * sign(x) > 0.5;
-    let skin_y = h.y - abs(y) < 0.35 && ny * sign(y) > 0.5;
-    let skin_z = h.z - z < 0.35 && n.z > 0.5;
-    return select(0.0, 1.0, skin_x || skin_y || skin_z);
+    // how far past each plane of the box, and how much a face near one turns out through it
+    let over = vec3<f32>(abs(p.xy), p.z) - h;
+    let out = vec3<f32>(vec2<f32>(n.x * ch - n.y * sh, n.x * sh + n.y * ch) * sign(p.xy), n.z);
+    let turned = select(vec3<f32>(0.0), out, over > vec3<f32>(-0.35));
+    // the lining and the ceiling of a body wider or taller than its box are cabin too, or the
+    // box cut a dark band across them (#2361); its panes stay the boundary they are
+    // (0.3 m and no more: the next vehicle's side faces this one too)
+    let lining = surface < -500.0 && material.params.x < 1.5 && any(turned < vec3<f32>(-0.5));
+    if (any(over >= vec3<f32>(select(-0.03, 0.3, lining))) || p.z <= -h.z - 0.6) {
+        return 1.0;
+    }
+    return select(0.0, 1.0, any(turned > vec3<f32>(0.5)));
 }
 
 // 0 in the saloon of an articulated bus's rear section, which `weather_outside_n` knows

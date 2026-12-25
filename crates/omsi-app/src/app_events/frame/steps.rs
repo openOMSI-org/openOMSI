@@ -293,7 +293,7 @@ pub(crate) fn career_step(
     if tick {
         career.tick(dt, &p.vehicle, riders);
     }
-    if crash > 0.0 {
+    if crash > 0.0 && !p.vehicle.blameless() {
         career.crashed(crash, p.vehicle.physics.velocity_kmh() / 3.6);
     }
     crash
@@ -852,6 +852,10 @@ pub(crate) fn dress_lighting(
     }
     lighting.night_brightness = settings.night_brightness;
     lighting.brightness = settings.brightness;
+    lighting.colour_grade = settings.colour_grade;
+    lighting.colour_saturation = settings.colour_saturation;
+    lighting.colour_contrast = settings.colour_contrast;
+    lighting.tone_mapping = settings.tone_mapping;
     lighting.reflection_strength = settings.reflections;
     lighting.road_glare = settings.road_glare;
     lighting.puddles = match settings.puddles.as_str() {

@@ -59,6 +59,13 @@ impl Joined<'_> {
         impacts
     }
 
+    /// Struck by another vehicle, see [`super::towed::throw`].
+    pub fn thrown(&mut self, at: DVec3, along: Vec3, leaves: impl Fn(f32) -> f32) {
+        super::towed::throw(self, at, along, leaves);
+        self.struck.holding = false;
+        self.other.holding = false;
+    }
+
     /// The impulse the joint gives the struck section when it takes `impulse` at `offset` from
     /// its centre of gravity (the other takes its opposite), and the joint's offsets on both.
     fn through_the_joint(&self, offset: Vec3, impulse: Vec3) -> (Vec3, Vec3, Vec3) {

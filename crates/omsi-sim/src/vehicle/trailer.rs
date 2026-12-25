@@ -389,6 +389,11 @@ impl TrailerPart {
         (mass, (moi[1] * unit).max(100.0) as f64)
     }
 
+    /// Whether a blow can turn it about its joint (see `collide_parts`).
+    pub(super) fn can_be_thrown(&self) -> bool {
+        self.ty.def.bounding_box.is_some() && self.pivot.is_some_and(|p| p.is_finite())
+    }
+
     /// The heading (degrees) the part turns to this frame about its coupling `c`, given the
     /// one its wheels ask (`follow`, from the pivot drawn after the coupling) and the road's
     /// friction (`grip`; None: no tyres to speak of - the part follows its wheels, as an AI

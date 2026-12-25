@@ -392,3 +392,75 @@ fn a_wall_ahead_stops_both_sections_in_one_crash() {
     );
     assert_eq!(parts_marked(&mut v), [0]);
 }
+
+fn players_bus(at: [f64; 2], heading: f64, coming: f64) -> Obb {
+    let size = [2.5, 12.0, 3.0, 0.0, 0.0, 1.5];
+    let body = Obb::from_box(size, DVec3::new(at[0], at[1], 0.0), heading);
+    let h = heading.to_radians();
+    let velocity = glam::DVec2::new(h.sin(), h.cos()) * coming;
+    crate::vehicle::peer_box(body, velocity, 10_000.0, 7)
+}
+
+#[test]
+fn the_rear_section_alone_runs_into_another_players_bus() {
+    for own_body in [true, false] {
+        let mut v = bus_of(-3.0, own_body);
+        v.peers.boxes = vec![players_bus([0.0, -21.0], 0.0, 0.0)];
+        let mut hits = Vec::new();
+        for _ in 0..90 {
+            v.update(DT);
+            hits.extend(v.take_peer_hits());
+            let c = rear_box(&v).contact(&v.peers.boxes[0]);
+            assert!(c.is_none_or(|c| c.depth < 0.06), "{c:?}");
+        }
+        let [(7, hit)] = hits[..] else {
+            panic!("{hits:?}")
+        };
+        assert!(hit.push.y < -0.9 && (hit.point.y + 15.0).abs() < 0.3);
+        assert_eq!(v.crashes, 1);
+        let pair = crate::vehicle::crash_energy(hit.speed, v.physics.mass_kg, 10_000.0);
+        assert!((v.last_impact - 0.5 * pair.min(hit.energy)).abs() < 1.0);
+        assert_eq!(parts_marked(&mut v), [1]);
+    }
+}
+
+#[test]
+fn a_player_who_runs_into_the_rear_section_tells_of_it() {
+    for own_body in [true, false] {
+        let mut v = bus_of(0.0, own_body);
+        v.peers.boxes = vec![players_bus([7.2, -11.0], 270.0, 8.0)];
+        for _ in 0..4 {
+            v.update(DT);
+        }
+        assert!(v.crashes == 0 && v.take_peer_hits().is_empty());
+    }
+}
+
+#[test]
+fn a_players_blow_on_the_rear_section_dents_it_and_turns_it_about_the_joint() {
+    for own_body in [true, false] {
+        let blow = |point, push| crate::vehicle::Blow {
+            point,
+            push,
+            speed: 8.0,
+            before: 0.0,
+            mass: 10_000.0,
+        };
+        let mut v = bus_of(0.0, own_body);
+        let side = blow(DVec3::new(1.5, -13.0, 1.0), -DVec3::X);
+        v.dented_by(side.point, side.push, side.speed, 60_000.0);
+        v.thrown_by(&side);
+        assert_eq!(parts_marked(&mut v), [1]);
+        let start = v.trailers[0].position;
+        for _ in 0..30 {
+            v.update(DT);
+        }
+        let (rear, front) = (v.trailers[0].position.x - start.x, v.position.x);
+        assert!(rear < -0.2 && front.abs() < -0.3 * rear, "{rear} {front}");
+
+        let mut v = bus_of(0.0, own_body);
+        v.thrown_by(&blow(DVec3::new(0.0, -15.0, 1.0), DVec3::Y));
+        v.update(DT);
+        assert!((2.0..6.0).contains(&v.physics.speed), "{}", v.physics.speed);
+    }
+}

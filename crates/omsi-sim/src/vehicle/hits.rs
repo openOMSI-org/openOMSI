@@ -46,7 +46,7 @@ impl VehicleInstance {
             let solid = body.body_solid(bounding_box, 0.05);
             obstacles.extend(collision_world.obstacles_near_solid(&probe_box, Some(&solid)));
         }
-        obstacles.extend(self.dynamic_boxes.iter().copied());
+        obstacles.extend(self.dynamic_boxes.iter().chain(&self.peers.boxes).copied());
         let knocked_over =
             |index: usize| obstacles[index].id >= 0 && self.knocked.contains(&obstacles[index].id);
         let impacts = match hung_on {

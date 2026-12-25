@@ -117,7 +117,7 @@ impl Navigator {
         taken.push(Rect::new(w - 70.0 * s, 0.0, 70.0 * s, 230.0 * s));
         let stop_labels = self.city_stop_labels(f, &view, &markers, &mut taken);
         transit.sort_by(|a, b| (a.0 - f.bus).length().total_cmp(&(b.0 - f.bus).length()));
-        for (pos, heading, line) in &transit {
+        for (pos, heading, line, tram) in &transit {
             let Some(at) = view.on_screen(*pos).filter(|p| win.contains(*p)) else {
                 continue;
             };
@@ -132,6 +132,7 @@ impl Navigator {
                 at,
                 ahead - at,
                 line.as_deref(),
+                *tram,
                 s,
                 &mut taken,
                 &pal,
@@ -259,8 +260,8 @@ impl Navigator {
         p: &mut Painter,
         f: &NavFrame,
         view: &CityView,
-    ) -> Vec<(DVec3, f64, Option<String>)> {
-        let mut transit: Vec<(DVec3, f64, Option<String>)> = Vec::new();
+    ) -> Vec<(DVec3, f64, Option<String>, bool)> {
+        let mut transit: Vec<(DVec3, f64, Option<String>, bool)> = Vec::new();
         // (from far the cars are left out; the map's own timetabled trains always)
         let far = self.city.mpp > 1.6;
         if let Some(t) = f.traffic.filter(|_| self.show_ai) {
@@ -272,13 +273,13 @@ impl Navigator {
                         car_dot(p, view.rel(at), self.light);
                     }
                 } else {
-                    transit.push((at, car.vehicle.heading, line));
+                    transit.push((at, car.vehicle.heading, line, car.is_tram()));
                 }
             }
         }
         if self.show_ai && self.show_ai_all {
             for v in self.live_vehicles() {
-                transit.push((v.pos, v.heading, Some(v.line.clone())));
+                transit.push((v.pos, v.heading, Some(v.line.clone()), false));
             }
         }
         transit

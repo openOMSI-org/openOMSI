@@ -1443,7 +1443,7 @@ Weekday
 | `[trip]` | Track (empty for a bus going by its station links), terminus, line |
 | `[trainreverse]` | The train runs reversed |
 | `[station_typ2] object-id` | A stop |
-| `[station]` | Old-style stop, 8 lines: object id, track entry index, name, tile index, four numbers |
+| `[station]` | Old-style stop, 8 lines: object id, track entry index, name, tile index, four numbers. OMSI 1's files have the first two alone |
 | `[profile] name minutes` | A time profile |
 | `[profile_man_arr_time]`, `[profile_man_dep_time]`, `[profile_otherstopping]` | Profile details |
 
@@ -1454,7 +1454,7 @@ and runs on the track its `[trip]` names ("1 Klisa-Liman I" → `1_Klisa-Liman1.
 
 - `.ttr`: `[track_entry] id path-index tile-index internal-path-no length 0`. `id` is the spline
   or object id in that tile, `path-index` the `[path]` index in its `.sli`/`.sco`. The internal
-  number is OMSI's per-tile path cache.
+  number is OMSI's per-tile path cache. OMSI 1's two-line entries name no tile and are left out.
 - `.ttl`: `[userallowed]`, `[priority]`, `[newtour] number ai-group extra`,
   `[addtrip] trip profile departure-minutes`.
 - `.ocu`: `[valid]`, `[line]`, `[onlytypes]` ... `[end]`, `[types_prefered]`, `[number_tour]`.

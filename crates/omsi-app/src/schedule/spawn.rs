@@ -267,6 +267,13 @@ impl Schedule {
             if d < 25.0 {
                 start_index = ri;
                 s = (ss - 0.5).max(0.0);
+            } else if let Some(at) = omsi_sim::timetable_run::drive_up_at(departure, d)
+                .filter(|&at| !rail && day_time < at)
+            {
+                // (put out for its whole layover it drove up at once and held the stop, #5037)
+                log::debug!("trip {trip_name}: it begins {d:.0} m before its first stop, later");
+                self.sim.put_out_later(i, at);
+                return Placed::Drop;
             }
         }
         let at_pos = traffic.net.lanes[section[start_index]].at(s).0;

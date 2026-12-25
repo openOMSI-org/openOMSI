@@ -10,11 +10,8 @@ pub(super) fn timetable_rows(
     let d = duty?;
     let trip = d.trips.get(d.trip_index)?;
     let hm = |t: f64| crate::units::ClockFormat::now().time(t, false);
-    let line = if trip.line.trim().is_empty() {
-        d.line.trim()
-    } else {
-        trip.line.trim()
-    };
+    // (no route number is no route number: the duty's `.ttl` name is not one)
+    let line = trip.line.trim();
     let meta = format!(
         "{} {}  -  {} {}/{}",
         omsi_ui::tr("Tour"),
@@ -76,15 +73,9 @@ pub(super) fn timetable_rows(
     // the trip after this one
     let next = d.trips.get(d.trip_index + 1).map(|n| {
         (
-            format!(
-                "{} {}",
-                if n.line.trim().is_empty() {
-                    d.line.trim()
-                } else {
-                    n.line.trim()
-                },
-                n.terminus.trim()
-            ),
+            format!("{} {}", n.line.trim(), n.terminus.trim())
+                .trim()
+                .to_string(),
             hm(n.departure),
         )
     });

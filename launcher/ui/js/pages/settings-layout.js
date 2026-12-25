@@ -1,6 +1,6 @@
 const groups = {
   graphics: [
-    ['display', 'Display', 'fullscreen fullscreen_resolution resolution vsync max_fps min_fps graphics_api sim_thread auto_lighten software_cursor'],
+    ['display', 'Display', 'fullscreen fullscreen_resolution resolution vsync max_fps min_fps graphics_api sim_thread auto_lighten software_cursor colour_grade colour_saturation colour_contrast tone_mapping'],
     ['quality', 'Quality', 'graphics @preset msaa upscaler @nvidia_dlss_install upscale_quality fsr_quality fsr_sharpness dlss_sharpness render_scale anisotropy detail_textures ground_bump led_glow led_mips'],
     ['lighting', 'Lighting', 'ray_tracing shadow_size ssao shadows shadow_casters shadow_distance brightness night_brightness nightmap_glow shadow_blobs reflections road_glare traffic_headlights street_light light_shadows light_glow puddles'],
     ['weather', 'Weather & effects', 'clouds sun_glow cloud_quality cloud_shadows rain_quality tyre_dust driving_motion_blur* vehicle_smoke window_frost windy_trees stars_twinkle detailed_trees road_snow'],
@@ -38,7 +38,7 @@ const groups = {
   general: [
     ['appearance', 'Interface', '@theme @launcher_layout @launcher_size language machine_translation launcher_rest ui_* tooltips'],
     ['hud', 'Information on screen', 'show_fps perf_overlay bench_log info_bar notes* chat* name_tags photo_mode'],
-    ['online', 'Online', 'discord_* disable_plugins ws_host_* remote_cockpit presence hardware_id share_my_bus'],
+    ['online', 'Online', 'discord_* disable_plugins ws_host_* remote_cockpit presence hardware_id player_collisions share_my_bus'],
     ['navigator', 'Navigator', '#Navigator navigator nav_* @corner'],
     ['updates', 'Updates', 'update_* @version'],
     ['support', 'Support & reset', '#Reset #Support @reset @support'],

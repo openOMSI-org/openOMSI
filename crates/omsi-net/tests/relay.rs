@@ -5,13 +5,22 @@ use omsi_net::ws::{WsClient, WsGateway, ws_url};
 use omsi_net::{LanSession, Pose, WorldInfo};
 use omsi_relay::agent::{Agent, Local, State};
 use omsi_relay::server::{Config, Relay};
-use std::net::{SocketAddr, UdpSocket};
+use std::net::{SocketAddr, TcpListener, UdpSocket};
+use std::sync::atomic::{AtomicU16, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+/// Below the ports the system hands out itself, which something else could get first.
 fn free_port() -> u16 {
-    let s = UdpSocket::bind("127.0.0.1:0").unwrap();
-    s.local_addr().unwrap().port()
+    static NEXT: AtomicU16 = AtomicU16::new(0);
+    let first = 20000 + (std::process::id() % 1000) as u16 * 10;
+    loop {
+        let port = first + NEXT.fetch_add(1, Relaxed);
+        let at = ("127.0.0.1", port);
+        if UdpSocket::bind(at).is_ok() && TcpListener::bind(at).is_ok() {
+            return port;
+        }
+    }
 }
 
 fn joins(host: &mut LanSession, at: &str, session: u64, wait: Duration) -> bool {

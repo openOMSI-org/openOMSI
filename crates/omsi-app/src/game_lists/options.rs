@@ -120,12 +120,16 @@ pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
         "wet" => app.session.wetness,
         "cloud_cover" => crate::weather_setup::cover_of(app.session.weather.as_ref()?),
         "brightness" => s.brightness,
+        "colour_grade" => s.colour_grade,
+        "colour_saturation" => s.colour_saturation,
+        "colour_contrast" => s.colour_contrast,
+        "tone_mapping" => s.tone_mapping,
         "humidity" => custom_state(app).humidity,
         "temp" => app.session.weather.as_ref()?.temp.0,
         "wind_speed" => app.session.weather.as_ref()?.wind.1,
         "wind_dir" => app.session.weather.as_ref()?.wind.0.rem_euclid(360.0),
         _ if verb.starts_with("veh_") => return super::bus_state::now(app, verb),
-        _ => return environment::option_now_more(app, verb),
+        _ => return environment::option_now_more(app, verb, arg),
     })
 }
 
@@ -551,29 +555,6 @@ fn toggle_head_tracking_invert(
     };
     *field = on;
     Some((key, bit))
-}
-
-/// The two new graphics sliders, kept separate to avoid growing the already-long
-/// general settings handler past the size budget.
-fn set_graphics_brightness(app: &mut App, verb: &str, v: f32) -> Option<(&'static str, String)> {
-    match verb {
-        "brightness" => {
-            app.settings.brightness = v.clamp(0.0, 2.0);
-            Some(("brightness", app.settings.brightness.to_string()))
-        }
-        "road_glare" => {
-            app.settings.road_glare = v.clamp(0.0, 2.0);
-            Some(("road_glare", app.settings.road_glare.to_string()))
-        }
-        "traffic_headlights" => {
-            app.settings.traffic_headlights = v.clamp(0.0, 2.0);
-            Some((
-                "traffic_headlights",
-                app.settings.traffic_headlights.to_string(),
-            ))
-        }
-        _ => None,
-    }
 }
 
 /// The cab wheel's rotation lock to lock (`cab_wheel_rotation`): the player's bus takes it at

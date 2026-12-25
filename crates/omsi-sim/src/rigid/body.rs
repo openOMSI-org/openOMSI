@@ -290,7 +290,7 @@ impl RigidBody {
 
     /// Inverse of the effective mass the body shows along world direction `n` at world
     /// offset `r` from its centre of gravity.
-    pub(super) fn inv_mass_at(&self, r: Vec3, n: Vec3) -> f32 {
+    pub(crate) fn inv_mass_at(&self, r: Vec3, n: Vec3) -> f32 {
         let inv = self.orientation.inverse();
         let (rb, nb) = (inv.mul_vec3(r), inv.mul_vec3(n));
         let w = rb.cross(nb) / self.inertia;
@@ -305,7 +305,7 @@ impl RigidBody {
     }
 
     /// Apply the world impulse `p` at world offset `r` from the centre of gravity.
-    pub(super) fn apply_impulse(&mut self, r: Vec3, p: Vec3) {
+    pub(crate) fn apply_impulse(&mut self, r: Vec3, p: Vec3) {
         let inv = self.orientation.inverse();
         self.velocity += p / self.mass;
         self.omega += inv.mul_vec3(r).cross(inv.mul_vec3(p)) / self.inertia;

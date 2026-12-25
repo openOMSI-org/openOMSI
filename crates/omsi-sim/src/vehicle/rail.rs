@@ -85,7 +85,8 @@ impl VehicleInstance {
         Consist {
             class,
             mass,
-            driven_share: if mass > 0.0 {
+            // (the stock A3 has a motor and no axle marked as driven)
+            driven_share: if driven_weight > 0.0 {
                 driven_weight / mass
             } else {
                 1.0
@@ -114,18 +115,13 @@ impl VehicleInstance {
                 .filter_map(|t| t.run.as_deref_mut())
                 .map(|r| r.take_own_brakeforce())
                 .sum::<f32>();
+        // Omsi.exe (0x7df3a5) divides by each car's first axle, driven or not
         let radius_of = |def: &omsi_vehicle::Vehicle, or: f32| {
-            let driven = def
-                .axles
-                .iter()
-                .filter(|a| a.driven)
+            def.axles
+                .first()
                 .map(|a| a.wheel_diameter / 2.0)
-                .collect::<Vec<_>>();
-            if driven.is_empty() {
-                or
-            } else {
-                (driven.iter().sum::<f32>() / driven.len() as f32).max(0.15)
-            }
+                .filter(|r| *r > 0.0)
+                .map_or(or, |r| r.max(0.15))
         };
         let radius = radius_of(&self.ty.def, 0.45);
         // Omsi.exe runs every car on its own `M_Wheel` and `Brakeforce`: a car with its own
@@ -213,7 +209,13 @@ impl VehicleInstance {
                 powered,
             )
         };
-        let mut out = rail::step(&consist, &cond, &forces, v0, dt);
+        let mut out = if self.rail_scripted && !rail::realistic() {
+            let cars = std::iter::once(&self.ty.def).chain(self.trailers.iter().map(|t| &t.ty.def));
+            let rolling = cars.map(|d| d.rolling_resistance.max(0.0)).sum();
+            rail::dynamics::step_original(consist.mass, rolling, &forces, v0, dt)
+        } else {
+            rail::step(&consist, &cond, &forces, v0, dt)
+        };
         if let Some(peak) = self.rail_couplers(&consist, &forces, &out, v0, dt) {
             out.coupler_force = peak;
         }

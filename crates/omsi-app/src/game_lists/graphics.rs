@@ -380,6 +380,10 @@ pub(super) fn restore_runtime_graphics(
     target.night_brightness = source.night_brightness.clone();
     target.nightmap_glow = source.nightmap_glow;
     target.brightness = source.brightness;
+    target.colour_grade = source.colour_grade;
+    target.colour_saturation = source.colour_saturation;
+    target.colour_contrast = source.colour_contrast;
+    target.tone_mapping = source.tone_mapping;
     target.driving_motion_blur = source.driving_motion_blur;
     target.driving_motion_blur_intensity = source.driving_motion_blur_intensity;
     target.led_glow = source.led_glow.clone();

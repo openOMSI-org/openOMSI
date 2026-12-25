@@ -1110,7 +1110,6 @@
 "Steer and control the pedals using the mouse": "Vire e controle os pedais usando o rato"
 "Adjust how much the steering wheel turns based on mouse movement": "Ajusta quanto o volante roda com o movimento do rato"
 "Keyboard steering at OMSI's steady pace": "Direção pelo teclado ao ritmo constante do OMSI"
-"The wheel stays where the keys left it": "O volante permanece onde as teclas o deixaram"
 "The steering keys act slower at speed": "As teclas de direção atuam mais lentamente em velocidade"
 "Enable force feedback for the steering wheel and vibration for controllers": "Ativa o force feedback do volante e a vibração dos controladores"
 "For wheels without a saved direction": "Para volantes sem uma direção guardada"
@@ -4667,6 +4666,9 @@
 "A hard blow at the front makes the steering pull to one side, turn slower and less far, and jam when it is wrecked, until the bus is repaired": "Uma pancada forte à frente faz a direção puxar para um lado, virar mais devagar e menos, e bloquear quando fica destruída, até o autocarro ser reparado"
 "Engine damage": "Danos no motor"
 "A blow near the engine makes it smoke black, stumble and lose power, and give no drive once it is wrecked, until the bus is repaired": "Um embate perto do motor faz com que deite fumo preto, engasgue e perca potência, e deixe de mover o autocarro quando destruído, até o autocarro ser reparado"
+"Collisions with other players": "Colisões com outros jogadores"
+"Multiplayer: your bus and those of players who also turned this on can crash into each other, with the usual damage. Nobody can hit you in the first 10 seconds after you appear.": "Multijogador: o seu autocarro e os dos jogadores que também ativaram isto podem colidir entre si, com os danos habituais. Ninguém lhe pode bater nos primeiros 10 segundos depois de aparecer."
+"Collisions with other players are on": "As colisões com outros jogadores estão ativadas"
 "Share my bus with other players": "Partilhar o meu autocarro com outros jogadores"
 "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent": "Os jogadores no servidor veem o seu autocarro tal como é: os ficheiros dele vão para o servidor, que os passa aos outros. Um autocarro com modelos protegidos (pagos), ou cujo autor pôs um ficheiro noshare na pasta, nunca é enviado"
 "Your bus is not sent to the other players ({why}): they see a stand-in in its place": "O seu autocarro não foi enviado aos outros jogadores ({why}): veem um substituto no seu lugar"
@@ -4858,6 +4860,8 @@
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Cada motorista espera na fila de uma paragem cheia o que a paciência lhe permitir e depois abre as portas onde o autocarro está; um autocarro atrasado espera menos"
 "AI cars overtake a slow bus": "Os carros da IA ultrapassam um autocarro lento"
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "Numa estrada com uma via por sentido, um carro atrás de um autocarro lento ultrapassa-o quando o outro lado está livre durante tempo suficiente. Desligado: espera que o autocarro pare"
+"AI bus drivers greet you": "Os motoristas de autocarro da IA cumprimentam-no"
+"Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "Os motoristas dos autocarros de carreira que vêm em sentido contrário levantam a mão quando se cruzam consigo; nem todos o fazem"
 "AI drives through cars parked in its lane": "A IA passa através dos carros estacionados na sua faixa"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Como no OMSI 2: para mapas com carros deixados no meio da estrada sem forma de os contornar. Desligado, a IA para atrás desse carro e contorna-o"
 "Delete this map?": "Eliminar este mapa?"
@@ -4888,6 +4892,26 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "Volante no ecrã mais calmo em velocidade"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "O volante no ecrã e a inclinação viram menos o autocarro quanto mais depressa ele vai"
+
+"Colour grading": "Correção de cores"
+
+"Colour saturation": "Saturação das cores"
+
+"Colour contrast": "Contraste das cores"
+
+"Tone mapping": "Mapeamento de tons"
+
+"Enhanced: strength of the automatic colour filter; 0% turns it off": "Enhanced: intensidade do filtro automático de cores; 0% desativa"
+
+"Enhanced: colour intensity; 100% keeps the original saturation": "Enhanced: intensidade das cores; 100% mantém a saturação original"
+
+"Enhanced: tone curve contrast; 100% keeps the original contrast": "Enhanced: contraste da curva tonal; 100% mantém o contraste original"
+
+"Enhanced: choose the curve used to display bright light": "Enhanced: escolha a curva de exibição das luzes intensas"
+
+"AgX": "AgX"
+
+"PBR Neutral": "PBR neutro"
 "Drag the OMSI 2 folder into {path}.": "Arraste a pasta OMSI 2 para {path}."
 "Cabin temperature": "Temperatura do habitáculo"
 "Coolant temperature": "Temperatura do líquido de refrigeração"
@@ -4986,7 +5010,21 @@
 "Close openOMSI completely and start it again: it looks there only when it starts.": "Feche o openOMSI por completo e volte a abri-lo: só procura aí ao iniciar."
 "The Files app cannot be opened on this phone. Choose another way.": "Não é possível abrir a app Ficheiros neste telemóvel. Escolha outra forma."
 "Ways to copy OMSI 2 onto this device": "Formas de copiar o OMSI 2 para este dispositivo"
+"The wheel stays where the keys or a gamepad stick left it": "O volante fica onde as teclas ou o manípulo do comando o deixaram"
+"Notes: work out the change": "Notas: calcular o troco"
+"Show the change due in the notes; off: only the ticket asked for and the money paid": "Mostra o troco a devolver nas notas; desligado: apenas o bilhete pedido e o dinheiro pago"
+"Wet road noise": "Ruído de estrada molhada"
+"How loud the tyres' hiss on a wet road is": "Quão forte é o chiar dos pneus em estrada molhada"
+"Steering dead zone": "Zona morta da direção"
+"Throttle dead zone": "Zona morta do acelerador"
+"Brake dead zone": "Zona morta do travão"
+"Clutch dead zone": "Zona morta da embraiagem"
+"Combined pedals dead zone": "Zona morta dos pedais combinados"
+"This axis's own dead zone; \"General\" follows the dead zone above": "Zona morta própria deste eixo; «Geral» segue a zona morta acima"
+"UDP port": "Porta UDP"
+"The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242": "Porta para onde envia a saída «UDP over network» do opentrack; altere-a quando outro programa precisar da 4242"
 "Live timetable prediction": "Previsão de horário em tempo real"
 "Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Prevê as horas de chegada esperadas para todas as paragens a cada 5 s (e ao recalcular a rota) com base na velocidade atual, limites de velocidade, semáforos e trânsito em vez do horário do mapa"
 "Bus max speed limit": "Limite de velocidade máxima do autocarro"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Velocidade máxima que o autocarro pode atingir nas previsões de horário em tempo real (depende do modelo e do país); predefinição 80 km/h"
+"How loud the passengers speak": "Volume das vozes dos passageiros"
