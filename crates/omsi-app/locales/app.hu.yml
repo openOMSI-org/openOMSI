@@ -3750,6 +3750,10 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "Nyugodtabb képernyős kormány sebességnél"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "A képernyős kormány és a döntéses kormányzás annál kevésbé fordítja a buszt, minél gyorsabban halad"
+"Hide the touch controls while a gamepad is used": "Érintővezérlők elrejtése gamepad használata közben"
+"Touch the screen to bring them back": "Érintsd meg a képernyőt a visszahozásukhoz"
+"{button}, held down": "{button}, nyomva tartva"
+"On an automatic gearbox: R, N, D": "Automata váltónál: R, N, D"
 
 "Colour grading": "Colour grading"
 "Colour saturation": "Colour saturation"

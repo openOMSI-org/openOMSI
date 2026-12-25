@@ -3458,6 +3458,10 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "Vô lăng màn hình êm hơn khi chạy nhanh"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "Xe buýt càng chạy nhanh, vô lăng màn hình và nghiêng máy càng đánh lái ít hơn"
+"Hide the touch controls while a gamepad is used": "Ẩn các nút cảm ứng khi đang dùng tay cầm"
+"Touch the screen to bring them back": "Chạm vào màn hình để hiện lại"
+"{button}, held down": "{button}, giữ"
+"On an automatic gearbox: R, N, D": "Với hộp số tự động: R, N, D"
 
 "Colour grading": "Colour grading"
 "Colour saturation": "Colour saturation"

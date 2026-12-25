@@ -4903,6 +4903,10 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "Volante en pantalla más suave a velocidad"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "El volante en pantalla y la inclinación giran menos el autobús cuanto más rápido va"
+"Hide the touch controls while a gamepad is used": "Ocultar los controles táctiles mientras se usa un mando"
+"Touch the screen to bring them back": "Toca la pantalla para recuperarlos"
+"{button}, held down": "{button}, mantenido pulsado"
+"On an automatic gearbox: R, N, D": "Con cambio automático: R, N, D"
 
 "Colour grading": "Colour grading"
 "Colour saturation": "Colour saturation"
