@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::ui::LessonTap;
+use glam::Vec2;
 use std::borrow::Cow;
 
 impl App {

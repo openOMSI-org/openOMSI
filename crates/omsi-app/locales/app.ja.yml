@@ -3945,5 +3945,8 @@
 "On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output": "ヘッドホンでは、それぞれの音が実際の位置から聞こえます（後ろからも）。スピーカーではオフ。5.1chや7.1ch出力では効果がありません"
 "Buildings and echoes": "建物と反響"
 "Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "建物はその後ろの音をさえぎり、遠くの音はこもり、トンネルや街路では音が反響します"
+"Best mark per line and tour": "系統・行路ごとの最高点"
+"Marks of the last trips": "最近の便の評価"
+"Mark": "評価"
 "The copy takes about {size}, more with add-ons.": "コピーには約 {size} 必要です。アドオンがあるとさらに増えます。"
 "Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "OMSI 2 のための空き容量が足りません。コピーする前に、あと {size} 以上空けてください。"

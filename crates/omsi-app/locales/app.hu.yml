@@ -3893,5 +3893,8 @@
 "On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output": "Fejhallgatón minden hang onnan jön, ahol van, hátulról is. Hangszórón: ki. 5.1-es vagy 7.1-es kimenetnél nincs hatása"
 "Buildings and echoes": "Épületek és visszhang"
 "Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "Az épületek eltakarják a mögöttük lévő hangokat, a távoli hangok tompábbak, az alagutak és az utcák visszhangoznak"
+"Best mark per line and tour": "Legjobb értékelés járatonként és fordánként"
+"Marks of the last trips": "A legutóbbi menetek értékelése"
+"Mark": "Értékelés"
 "The copy takes about {size}, more with add-ons.": "A másolat kb. {size} helyet foglal, kiegészítőkkel többet."
 "Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "Nincs elég szabad hely az OMSI 2-höz. Másolás előtt szabadíts fel még legalább {size} helyet."

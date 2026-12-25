@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Passengers knock on the door**: somebody who wants to get on and stands at the shut door of your
+  bus knocks after 2 to 5 seconds, and at once when you pull away without them. How soon goes by the
+  map's ticket pack (`whinge_prop`); it is silent there with 0, or with *Passenger voices* set to
+  anything but *Greetings and tickets* (#4986).
 - **3D sound for headphones** (*Settings → Sound*, off at first): each sound comes from where it is,
   behind you too - your bus's engine at the back, the car overtaking, the rear door, the bus leaving
   the stop across the road.
@@ -35,6 +39,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   empty bus no longer means 0 %. Stops a diversion closed, or that lay before the point where you
   took the duty over, are not held against you. Leaving out much of the line, a collision or an
   injured pedestrian limits the verdict. The ratings in the driver's personnel file are unchanged.
+- **Your marks are kept**: the driver's *Profile* in the launcher lists the last trips with their
+  mark and verdict, and the best mark of each line and tour. Experience now comes from the marks: a
+  finished trip earns by its kilometres and stops, times its mark, and standing still earns nothing.
+  Runs driven before this version keep the experience they gave.
 - **Launcher: choose a bus's setvars**: *Vehicle settings & details* lists the variables the bus's
   repaints set (doors, mirrors, grilles…), each with the values they use or one you type. The bus
   preview shows the choice. On phones it is the *Setvars* row under *Drive*.
