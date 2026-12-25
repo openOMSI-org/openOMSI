@@ -105,6 +105,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Drive as an extra bus**, OMSI 2's "Driving as Amplifyer" (Options > Traffic, and the
   launcher's settings): the timetable's own bus of your tour runs as well, instead of leaving its
   place to you. Off by default; switched while driving, it counts from the next departure.
+- **The dedicated server is a program of its own**: `openomsi-server`, started and kept running by
+  `openomsi-server-launcher`. Your own start script, service or container goes on as it is:
+  `openomsi --root … --server …` in the server's package starts the new one.
 - **A server panel for everybody**: the dedicated server's panel says step by step what is missing
   before the first start, shows the join code to hand out, and has every key of `server.cfg` by
   topic with what it does, a search, and a warning beside a value that cannot be. What can change
@@ -132,13 +135,15 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   its eight neighbours are loaded, for less video memory and lighter loading. It was 1200 m;
   choose 600, 900 or 1200 m to see farther. A distance you had chosen yourself is kept.
 - **Neighbouring tiles, like OMSI 2**: the map now loads as a square of 1 to 3 neighbouring
-  tiles in each direction (9 to 49 tiles), adapting down under frame-rate or video-memory
-  pressure and back up when there is room, instead of a circle that could hold far more.
+  tiles in each direction (9 to 49 tiles), adapting down under 20 fps or with a nearly full
+  card and back up when there is room, instead of a circle that could hold far more.
   The view distance is capped at 1200 m wherever it comes from (an old larger value is read
   as 1200 m). New *Force minimum loading (9 tiles)* setting keeps only your tile and its
   eight neighbours, whatever the view distance says. At most 64 tiles are kept however many
   places they are needed in: a free camera far from the bus no longer doubles them, nor does a
-  LAN host keep 49 for every player (each still gets the nine around it).
+  LAN host keep 49 for every player (each still gets the nine around it). A row of tiles left
+  behind stays until it is a tile and a half away, so a stop or a loop along a border does not
+  load it again and again.
 - **Far scenery takes less video memory, like OMSI 2's low-res textures**: a compressed texture
   that only tiles 400 m away or more use goes on the card without the finest one or two levels
   nobody can see from there, and comes back whole as the bus nears. Only a full card

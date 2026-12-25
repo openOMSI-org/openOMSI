@@ -408,7 +408,9 @@ build). With ANGLE the log names the adapter `ANGLE (…Direct3D11…)`.
   depend on how full the card is; a full card also takes from what is 150 m away or more, and gives
   it back beside the bus or when there is room. `OMSI_NO_FAR_TEXTURES=1` turns it off.
 - **View distance**: how far round the camera tiles stay loaded: 300 m by default, the nine
-  tiles OMSI 2 starts from; 600 and 900 m are 25 tiles, 1200 m is 49.
+  tiles OMSI 2 starts from; 600 and 900 m are 25 tiles, 1200 m is 49. A tile
+  left behind stays until it is a tile and a half beyond that. While the game runs under 20 fps, or
+  the card is nearly full, a ring of tiles goes, and it comes back once there is room.
 - **Object distance** and **Small objects**: how far and how small objects are still drawn.
 
 ## Mirrors

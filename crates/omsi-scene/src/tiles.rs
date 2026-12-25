@@ -75,6 +75,28 @@ pub fn in_neighbour_square(centers: &[(i32, i32)], tx: i32, ty: i32, neighbours:
         .any(|((cx, cy), n)| (tx - cx).abs() <= *n as i32 && (ty - cy).abs() <= *n as i32)
 }
 
+/// How far beyond its square (m) a loaded tile stays: without that a stop, a loop or a road along
+/// a tile's border dropped a whole row and loaded it again at every crossing. Less of it where
+/// the least was asked for.
+fn margin(force_minimum: bool) -> f64 {
+    tile_size() * if force_minimum { 0.5 } else { 1.5 }
+}
+
+/// Is tile (tx, ty) in the square of any centre, or no more than `margin` (m) beyond it?
+fn still_near(centers: &[DVec3], tx: i32, ty: i32, neighbours: &[u8], margin: f64) -> bool {
+    let ts = tile_size();
+    let away = |at: f64, tile: i32| {
+        let edge = tile as f64 * ts;
+        (edge - at).max(at - (edge + ts))
+    };
+    centers.iter().zip(neighbours).any(|(c, n)| {
+        let (cx, cy) = tile_of(c);
+        let n = *n as i32;
+        ((tx - cx).abs() <= n && (ty - cy).abs() <= n)
+            || away(c.x, tx).max(away(c.y, ty)) <= n as f64 * ts + margin
+    })
+}
+
 /// How many tiles those squares are together.
 fn square_tiles(centers: &[(i32, i32)], neighbours: &[u8]) -> usize {
     let mut all = hashbrown::HashSet::new();
@@ -85,16 +107,22 @@ fn square_tiles(centers: &[(i32, i32)], neighbours: &[u8]) -> usize {
     all.len()
 }
 
-/// The neighbours each centre gets of `level`: one for all of them, then a ring more in turn
-/// while the tiles stay within [`MOST_TILES`]. The camera and the bus come first in `centers`,
-/// so the others, which only need the ground for the traffic round them, give way.
+/// The neighbours each centre gets of `level`: all for the first, the camera, as the player chose
+/// that; one for the others, then a ring more in turn while the tiles stay within [`MOST_TILES`].
+/// The bus comes second, so the rest, which only need the ground for the traffic round them,
+/// give way.
 fn shared_neighbours(centers: &[(i32, i32)], level: u8) -> Vec<u8> {
     let mut given = vec![1; centers.len()];
+    if let Some(first) = given.first_mut() {
+        *first = level.max(1);
+    }
     for n in 2..=level {
-        for i in 0..centers.len() {
+        for i in 1..centers.len() {
             // (centres in one tile are one: the second costs nothing)
+            let before = square_tiles(centers, &given);
             let had = std::mem::replace(&mut given[i], n);
-            if had + 1 < n || square_tiles(centers, &given) > MOST_TILES {
+            let all = square_tiles(centers, &given);
+            if had + 1 < n || (all > MOST_TILES && all > before) {
                 given[i] = had;
             }
         }
@@ -102,23 +130,30 @@ fn shared_neighbours(centers: &[(i32, i32)], level: u8) -> Vec<u8> {
     given
 }
 
+/// The frame rates under and over which the neighbour count changes. OMSI 2 has 15 and 20 for its
+/// own; a game held to 30 fps is over both of ours, and one held lower is measured by its `limit`.
+fn paces(limit: Option<f32>) -> (f32, f32) {
+    let limit = limit.unwrap_or(f32::INFINITY);
+    (20.0f32.min(limit * 0.7), 27.0f32.min(limit * 0.9))
+}
+
+/// The shortest and the longest wait (s) before a level given up comes back.
+const WAIT: (f32, f32) = (30.0, 480.0);
+
 /// One step of the dynamic neighbour count, with hysteresis: pressure (low frame rate
-/// or a nearly full card) sustained drops a level, relief sustained raises one, and a
-/// level never changes twice inside the cooldown. Returns the new level.
+/// or a nearly full card) sustained drops a level, relief sustained raises one after `wait` (s),
+/// and a level never changes twice inside the cooldown. Returns the new level.
 pub fn adapt_neighbours(
     level: u8,
     max_level: u8,
-    force_minimum: bool,
     pressure_for: f32,
     relief_for: f32,
     since_change: f32,
+    wait: f32,
 ) -> u8 {
-    if force_minimum {
-        return 1;
-    }
     if pressure_for >= 5.0 && since_change >= 15.0 && level > 1 {
         level - 1
-    } else if relief_for >= 20.0 && since_change >= 30.0 && level < max_level {
+    } else if relief_for >= 20.0 && since_change >= wait && level < max_level {
         level + 1
     } else {
         level
@@ -173,7 +208,7 @@ fn initial_stall_due(
 /// which must not lose the ground under it when the free camera flies off), like OMSI's
 /// tile streaming: the neighbouring tiles of any of them are read, tessellated and
 /// placed on a worker thread (a few at a time, nearest first), put on the GPU a little each
-/// frame, and the tiles that are no neighbours any more are taken away again, so the
+/// frame, and the tiles a margin beyond them are taken away again, so the
 /// memory a map needs is bounded by the view distance and not by the size of the map.
 pub struct Streamer {
     world: std::sync::Arc<crate::World>,
@@ -188,6 +223,11 @@ pub struct Streamer {
     /// The centres' tiles, the neighbours each gets (see `shared_neighbours`) and the level
     /// they were worked out for.
     around: (Vec<(i32, i32)>, Vec<u8>, u8),
+    /// How long the next level waits to come back (s): longer each time one had to go again.
+    wait: f32,
+    came_back: bool,
+    /// A level went just now: what lies beyond goes at once, without the margin.
+    trim: bool,
     pressure_since: Option<std::time::Instant>,
     relief_since: Option<std::time::Instant>,
     level_changed: std::time::Instant,
@@ -292,11 +332,14 @@ impl Streamer {
             neighbours: if force_minimum {
                 1
             } else {
-                neighbours_for_distance(load_radius).min(2)
+                neighbours_for_distance(load_radius)
             },
             max_neighbours: neighbours_for_distance(load_radius),
             force_minimum,
             around: Default::default(),
+            wait: WAIT.0,
+            came_back: false,
+            trim: false,
             pressure_since: None,
             relief_since: None,
             level_changed: std::time::Instant::now(),
@@ -448,11 +491,17 @@ impl Streamer {
         self.neighbours
     }
 
-    /// This frame's pressure, from the frame rate the streamer itself sees and the
-    /// share of the card in use (`None`: unknown). Sustained pressure drops the
-    /// neighbour count a level (freeing whole tiles), sustained relief raises it back
+    /// No frame rate to judge by for a while (the window is hidden, the first area just came).
+    pub fn pause_pressure(&mut self) {
+        (self.last_frame, self.frame_ema) = (None, 0.0);
+        (self.pressure_since, self.relief_since) = (None, None);
+    }
+
+    /// This frame's pressure, from the frame rate the streamer itself sees, the frame `limit`
+    /// the player set and the share of the card in use (`None`: unknown). Sustained pressure
+    /// drops the neighbour count a level (freeing whole tiles), sustained relief raises it back
     /// towards what the view distance allows; see `adapt_neighbours`.
-    pub fn note_pressure(&mut self, vram_share: Option<f32>) {
+    pub fn note_pressure(&mut self, vram_share: Option<f32>, limit: Option<f32>) {
         let now = std::time::Instant::now();
         if let Some(last) = self.last_frame {
             let dt = now.duration_since(last).as_secs_f32().clamp(0.001, 0.25);
@@ -467,15 +516,13 @@ impl Streamer {
             self.neighbours = 1;
             return;
         }
-        let fps = if self.frame_ema > 0.0 {
-            1.0 / self.frame_ema
-        } else {
-            60.0
-        };
-        // (OMSI 2 takes tiles away under 15 fps and adds them over 20 unless told otherwise; the
-        // gap is wider here, as each step is up to 24 tiles, and a game held to 30 fps is not slow)
-        let pressure = fps < 25.0 || vram_share.is_some_and(|v| v > 0.92);
-        let relief = fps > 40.0 && vram_share.is_none_or(|v| v < 0.75);
+        if self.frame_ema <= 0.0 {
+            return;
+        }
+        let fps = 1.0 / self.frame_ema;
+        let (low, back) = paces(limit);
+        let pressure = fps < low || vram_share.is_some_and(|v| v > 0.92);
+        let relief = fps > back && vram_share.is_none_or(|v| v < 0.75);
         if pressure {
             self.pressure_since.get_or_insert(now);
             self.relief_since = None;
@@ -493,10 +540,10 @@ impl Streamer {
         let level = adapt_neighbours(
             self.neighbours,
             self.max_neighbours,
-            false,
             since(self.pressure_since),
             since(self.relief_since),
             now.duration_since(self.level_changed).as_secs_f32(),
+            self.wait,
         );
         if level != self.neighbours {
             log::info!(
@@ -508,11 +555,64 @@ impl Streamer {
                     .map(|v| format!("{:.0}% full", v * 100.0))
                     .unwrap_or_else(|| "unknown".into())
             );
+            if level < self.neighbours {
+                self.trim = true;
+                if self.came_back {
+                    self.wait = (self.wait * 2.0).min(WAIT.1);
+                }
+            }
+            self.came_back = level > self.neighbours;
             self.neighbours = level;
             self.level_changed = now;
             self.pressure_since = None;
             self.relief_since = None;
         }
+    }
+
+    /// Far tiles go (never the ones on their way in), the farthest first and only as many as fit
+    /// in the `budget` (at least one a frame): a camera jump across a big map had 42 tiles taken
+    /// away in one frame of 400 ms. It is a share of its own, so that a busy upload queue cannot
+    /// hold the memory of the old area. Returns how many went, and whether object types did.
+    fn drop_far(
+        &mut self,
+        renderer: &omsi_render::Renderer,
+        scene: &mut omsi_render::Scene,
+        centers: &[DVec3],
+        budget: std::time::Duration,
+        audio: Option<&omsi_audio::AudioEngine>,
+    ) -> (usize, bool) {
+        let deadline = std::time::Instant::now() + budget;
+        let loaded = self.world.loaded_tiles();
+        if !self.stale.is_empty() {
+            let now_loaded: hashbrown::HashSet<(i32, i32)> = loaded.iter().copied().collect();
+            self.stale.retain(|k| now_loaded.contains(k));
+        }
+        let margin = if self.trim {
+            0.0
+        } else {
+            margin(self.force_minimum)
+        };
+        let mut far: Vec<(f64, (i32, i32))> = loaded
+            .into_iter()
+            .filter(|k| !self.requested.contains(k))
+            .map(|k| (Self::nearest(centers, k.0, k.1), k))
+            .filter(|(_, k)| {
+                !still_near(centers, k.0, k.1, &self.around.1, margin) || self.stale.contains(k)
+            })
+            .collect();
+        far.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let (mut gone, mut freed_types) = (0, false);
+        for (_, key) in far {
+            if gone > 0 && std::time::Instant::now() >= deadline {
+                return (gone, freed_types);
+            }
+            self.stale.remove(&key);
+            freed_types |= self.world.unload_tile(renderer, scene, key, audio);
+            self.unloaded_total += 1;
+            gone += 1;
+        }
+        self.trim = false;
+        (gone, freed_types)
     }
 
     /// One frame of streaming around `centers`: take in what the worker finished, upload and
@@ -595,7 +695,8 @@ impl Streamer {
             if initial && self.initial_upload.as_ref().map(|(k, _)| *k) != Some(key) {
                 self.initial_upload = Some((key, std::time::Instant::now()));
             }
-            if !initial && !in_neighbour_square(&self.around.0, key.0, key.1, &self.around.1) {
+            let keep = margin(self.force_minimum);
+            if !initial && !still_near(centers, key.0, key.1, &self.around.1, keep) {
                 // gone out of range while it was being prepared: what it already holds on
                 // the GPU goes back with it
                 self.requested.remove(&key);
@@ -675,44 +776,20 @@ impl Streamer {
             let (set, _) = self.initial.take().unwrap();
             self.inflight_batch = None;
             self.initial_upload = None;
+            // (the drive starts with the rest of the world on its way: no measure of it)
+            self.level_changed = std::time::Instant::now();
+            self.pause_pressure();
             log::info!(
                 "tile streaming: first area of {} tiles loaded in {:.2} s",
                 set.len(),
                 self.started.elapsed().as_secs_f64()
             );
         }
-        // Far tiles go (never the ones on their way in), the farthest first and only as many
-        // as fit in the budget (at least one a frame): a camera jump across a big map had
-        // 42 tiles taken away in one frame of 400 ms. Unloading gets its own share of the
-        // budget, so that a busy upload queue cannot hold the memory of the old area.
         if self.initial.is_none() && look {
-            let now = std::time::Instant::now();
-            let unload_deadline = now + budget / 2;
-            let loaded = self.world.loaded_tiles();
-            if !self.stale.is_empty() {
-                let now_loaded: hashbrown::HashSet<(i32, i32)> = loaded.iter().copied().collect();
-                self.stale.retain(|k| now_loaded.contains(k));
-            }
-            let mut far: Vec<(f64, (i32, i32))> = loaded
-                .into_iter()
-                .filter(|k| !self.requested.contains(k))
-                .map(|k| (Self::nearest(centers, k.0, k.1), k))
-                .filter(|(_, k)| {
-                    !in_neighbour_square(&self.around.0, k.0, k.1, &self.around.1)
-                        || self.stale.contains(k)
-                })
-                .collect();
-            far.sort_by(|a, b| b.0.total_cmp(&a.0));
-            for (_, key) in far {
-                if unloaded > 0 && std::time::Instant::now() >= unload_deadline {
-                    break;
-                }
-                self.stale.remove(&key);
-                freed_types |= self.world.unload_tile(renderer, scene, key, audio);
-                self.unloaded_total += 1;
-                unloaded += 1;
-                changed = true;
-            }
+            let (gone, freed) = self.drop_far(renderer, scene, centers, budget / 2, audio);
+            unloaded = gone;
+            changed |= gone > 0;
+            freed_types |= freed;
         }
         if freed_types {
             self.world.trim_object_types();
@@ -950,26 +1027,79 @@ mod tests {
         // the camera beside the bus, over a tile's corner
         assert_eq!(tiles(&[(0, 0), (1, 1)], 3), (62, vec![3, 3]));
         assert_eq!(tiles(&[(0, 0), (0, 0)], 1), (9, vec![1, 1]));
-        // it flew off: 98 without the limit
-        assert_eq!(tiles(&[(0, 0), (50, 0)], 3), (50, vec![2, 2]));
+        // it flew off: 98 without the limit, and the camera's are the ones seen
+        assert_eq!(tiles(&[(0, 0), (50, 0)], 3), (58, vec![3, 1]));
         // a LAN host's camera and bus, and three players elsewhere: 196 without it
         let lan = [(0, 0), (0, 0), (50, 0), (0, 50), (50, 50)];
-        assert_eq!(tiles(&lan, 3), (52, vec![2, 2, 1, 1, 1]));
+        assert_eq!(tiles(&lan, 3), (76, vec![3, 3, 1, 1, 1]));
         // the ground under each is never given up
         let many: Vec<_> = (0..9).map(|i| (i * 10, 0)).collect();
-        assert_eq!(tiles(&many, 3), (81, vec![1; 9]));
+        assert_eq!(tiles(&many, 1), (81, vec![1; 9]));
     }
 
     #[test]
-    fn neighbours_adapt_with_hysteresis_and_force_minimum_pins_nine() {
+    fn neighbours_adapt_with_hysteresis() {
         // pressure must be sustained, and a level cannot change twice in the cooldown
-        assert_eq!(adapt_neighbours(3, 3, false, 4.0, 0.0, 60.0), 3);
-        assert_eq!(adapt_neighbours(3, 3, false, 6.0, 0.0, 10.0), 3);
-        assert_eq!(adapt_neighbours(3, 3, false, 6.0, 0.0, 60.0), 2);
-        assert_eq!(adapt_neighbours(2, 3, false, 6.0, 0.0, 60.0), 1);
-        assert_eq!(adapt_neighbours(1, 3, false, 60.0, 0.0, 60.0), 1);
-        assert_eq!(adapt_neighbours(1, 3, false, 0.0, 25.0, 60.0), 2);
-        assert_eq!(adapt_neighbours(3, 3, true, 0.0, 60.0, 60.0), 1);
+        assert_eq!(adapt_neighbours(3, 3, 4.0, 0.0, 60.0, 30.0), 3);
+        assert_eq!(adapt_neighbours(3, 3, 6.0, 0.0, 10.0, 30.0), 3);
+        assert_eq!(adapt_neighbours(3, 3, 6.0, 0.0, 60.0, 30.0), 2);
+        assert_eq!(adapt_neighbours(1, 3, 60.0, 0.0, 60.0, 30.0), 1);
+        assert_eq!(adapt_neighbours(1, 3, 0.0, 25.0, 60.0, 30.0), 2);
+        assert_eq!(adapt_neighbours(1, 3, 0.0, 25.0, 60.0, 120.0), 1);
+        assert_eq!(adapt_neighbours(3, 3, 0.0, 60.0, 60.0, 30.0), 3);
+    }
+
+    #[test]
+    fn a_game_held_to_a_low_frame_rate_is_not_slow_and_gets_its_tiles_back() {
+        for limit in [
+            None,
+            Some(144.0),
+            Some(60.0),
+            Some(30.0),
+            Some(24.0),
+            Some(15.0),
+        ] {
+            let (low, back) = paces(limit);
+            let runs_at = limit.unwrap_or(30.0).min(30.0);
+            assert!(low < back && back < runs_at, "{limit:?}: {low} {back}");
+        }
+    }
+
+    /// How many tiles going through `way` loads after those of its first place, and the most
+    /// there are at once.
+    fn drive(way: &[DVec3], n: u8, margin: f64) -> (usize, usize) {
+        let mut have = hashbrown::HashSet::new();
+        let (mut loads, mut most) = (0, 0);
+        for (k, c) in way.iter().enumerate() {
+            let (cx, cy) = tile_of(c);
+            let r = n as i32;
+            for t in (cx - r..=cx + r).flat_map(|x| (cy - r..=cy + r).map(move |y| (x, y))) {
+                loads += (have.insert(t) && k > 0) as usize;
+            }
+            have.retain(|t| still_near(&[*c], t.0, t.1, &[n], margin));
+            most = most.max(have.len());
+        }
+        (loads, most)
+    }
+
+    #[test]
+    fn going_to_and_fro_over_a_border_loads_its_row_once() {
+        let way: Vec<_> = (0..40)
+            .map(|i| DVec3::new(if i % 2 == 0 { 240.0 } else { 390.0 }, 150.0, 0.0))
+            .collect();
+        for n in 1..=3u8 {
+            let row = 2 * n as usize + 1;
+            for forced in [false, true] {
+                assert_eq!(drive(&way, n, margin(forced)).0, row, "{n} neighbours");
+            }
+            // (as it was: a row at every crossing)
+            assert_eq!(drive(&way, n, -1.0).0, 39 * row, "{n} neighbours");
+        }
+        // straight on, no more than two rows behind stay
+        let on: Vec<_> = (0..400)
+            .map(|i| DVec3::new(i as f64 * 10.0, 150.0, 0.0))
+            .collect();
+        assert!(drive(&on, 1, margin(false)).1 <= 15);
     }
 
     use super::*;
