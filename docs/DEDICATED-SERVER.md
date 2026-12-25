@@ -133,6 +133,15 @@ newest), `server.2.log` and so on.
 Two keys of older `server.cfg` files do nothing here: `radius` (this server loads the
 map around the players by itself) and `ai_max_parked` (it makes no parked cars).
 
+## How much of the map has traffic
+
+With traffic or passengers on, the server reads the map round the players as they drive and
+keeps what it has read: the vehicles' routes run over it, so it does not take tiles away again. It
+stops at 512 tiles of 300 m. A player who drives on into a part that was never read finds no
+traffic and nobody at the stops there, and the server says so once a minute, in the
+terminal, the log and the panel's *Console* page. `restart` there builds the world again around the
+players, who stay connected. Without traffic there is no such limit.
+
 ## The server alone
 
 ```text

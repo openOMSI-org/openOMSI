@@ -280,8 +280,7 @@ fn service_streaming(
                 && tick % 3600 == 0
             {
                 log::warn!(
-                    "native populated tiles: retained limit of {} reached; a distant area was not loaded to protect RAM and live AI lane IDs",
-                    MAX_POPULATED_TILES
+                    "map: the {MAX_POPULATED_TILES} tiles the server keeps are all taken, so there is no traffic and nobody at the stops where a player is now: `restart` builds the world again around the players, who stay connected"
                 );
             }
             to_load
