@@ -2,19 +2,80 @@
 
 use super::*;
 
+/// Bitset of mesh range indices: stack-only `u64` for up to 64 ranges, heap-backed for larger
+/// meshes so complex mod buses and stations with > 64 sub-meshes are never silently truncated.
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub(super) enum RangeBits {
+    Small(u64),
+    Large(Vec<u64>),
+}
+
+impl RangeBits {
+    pub(super) fn empty() -> Self {
+        Self::Small(0)
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        match self {
+            Self::Small(b) => *b == 0,
+            Self::Large(v) => v.iter().all(|&w| w == 0),
+        }
+    }
+
+    pub(super) fn set(&mut self, ri: usize) {
+        if ri < 64 {
+            match self {
+                Self::Small(b) => *b |= 1u64 << ri,
+                Self::Large(v) => v[0] |= 1u64 << ri,
+            }
+            return;
+        }
+        let word = ri / 64;
+        let bit = 1u64 << (ri % 64);
+        let v = match self {
+            Self::Small(b) => {
+                let mut v = vec![0u64; word + 1];
+                v[0] = *b;
+                *self = Self::Large(v);
+                match self {
+                    Self::Large(v) => v,
+                    _ => unreachable!(),
+                }
+            }
+            Self::Large(v) => {
+                if v.len() <= word {
+                    v.resize(word + 1, 0);
+                }
+                v
+            }
+        };
+        v[word] |= bit;
+    }
+
+    pub(super) fn contains(&self, ri: usize) -> bool {
+        match self {
+            Self::Small(b) => ri < 64 && (*b & (1u64 << ri)) != 0,
+            Self::Large(v) => v
+                .get(ri / 64)
+                .is_some_and(|w| (*w & (1u64 << (ri % 64))) != 0),
+        }
+    }
+}
+
 /// The structure of a mesh's ranges in `bits`, not built yet.
 pub(super) fn new_blas(
     device: &wgpu::Device,
     m: &GpuMesh,
     mesh: MeshId,
-    bits: u64,
+    bits: &RangeBits,
     vertex_count: u32,
     frame: u64,
+    id: u64,
 ) -> BlasEntry {
     let mut sizes = Vec::new();
     let mut spans = Vec::new();
-    for (ri, (first, count, _)) in m.ranges.iter().enumerate().take(64) {
-        if bits & (1 << ri) == 0 {
+    for (ri, (first, count, _)) in m.ranges.iter().enumerate() {
+        if !bits.contains(ri) {
             continue;
         }
         let count = count / 3 * 3;
@@ -38,6 +99,7 @@ pub(super) fn new_blas(
         },
     );
     BlasEntry {
+        id,
         blas,
         sizes,
         spans,
