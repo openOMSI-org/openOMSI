@@ -74,6 +74,11 @@ fn platform_clear(class: Option<crate::rail::RailClass>) -> f64 {
     }
 }
 
+/// A script's number, 0 for one that is none: a NaN of one frame stayed in the speed for good.
+fn sound(x: f32) -> f32 {
+    if x.is_finite() { x } else { 0.0 }
+}
+
 impl VehicleInstance {
     /// The boxes a vehicle meets scenery with: its body's collision box (`bb`, its
     /// `[boundingbox]`, None without one) standing at `pos` facing `heading`. On the rails,
@@ -257,7 +262,7 @@ impl VehicleInstance {
         self.put(self.v_throttle, c.throttle);
         self.put(self.v_brake, c.brake);
         self.put(self.v_clutch, c.clutch);
-        let m_wheel = self.trolley_torque(self.get(self.v_m_wheel));
+        let m_wheel = sound(self.trolley_torque(self.get(self.v_m_wheel)));
         // (a damaged engine gives less of its drive; braking with it is left as it is)
         let m_wheel = if m_wheel > 0.0 {
             m_wheel * self.engine_torque_factor()
@@ -267,11 +272,11 @@ impl VehicleInstance {
         // each wheel: its own brake force, and its share of the vehicle's (the rolling
         // resistance's share is the physics' own)
         let n = (self.v_wheels.len() * 2).max(1) as f32;
-        let shared = self.get(self.v_brakeforce).max(0.0) / n;
+        let shared = sound(self.get(self.v_brakeforce)).max(0.0) / n;
         let brakes: Vec<f32> = self
             .v_wheels
             .iter()
-            .flat_map(|a| a.iter().map(|w| self.get(w[4]).max(0.0) + shared))
+            .flat_map(|a| a.iter().map(|w| sound(self.get(w[4])).max(0.0) + shared))
             .collect();
         // Read, the brake forces go back to 0, as Omsi.exe clears them every frame before
         // the scripts run (0x7e58d9..0x7e5930): a script sets them each frame it brakes. Kept,

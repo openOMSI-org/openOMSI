@@ -201,7 +201,8 @@ impl MeshAnimator {
         let mut m = Mat4::IDENTITY;
         for (a, origin, st) in &mut self.anims {
             let target = st.var.map(|v| vars[v as usize]).unwrap_or(0.0) * a.factor + a.offset;
-            if !st.initialized {
+            // (one NaN of a script would stay in the smoothed value for good)
+            if !st.initialized || !st.value.is_finite() {
                 st.value = target;
                 st.initialized = true;
             } else {

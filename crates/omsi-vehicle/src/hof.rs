@@ -43,6 +43,9 @@ impl Terminus {
     }
 }
 
+/// Most display strings taken for one destination or stop, whatever count the file gives.
+const MAX_STRINGS: i64 = 256;
+
 fn is_destination_image_path(s: &str) -> bool {
     let s = s.trim().to_ascii_lowercase();
     s.ends_with(".bmp") || s.ends_with(".tga") || s.ends_with(".png")
@@ -250,13 +253,13 @@ impl Hof {
                 h.string_count_terminus = f
                     .lines
                     .get(i + 1)
-                    .map(|s| omsi_cfg::parse_i64(s).max(0) as usize)
+                    .map(|s| omsi_cfg::parse_i64(s).clamp(0, MAX_STRINGS) as usize)
                     .unwrap_or(0);
             } else if w.eq_ignore_ascii_case("stringcount_busstop") {
                 h.string_count_busstop = f
                     .lines
                     .get(i + 1)
-                    .map(|s| omsi_cfg::parse_i64(s).max(0) as usize)
+                    .map(|s| omsi_cfg::parse_i64(s).clamp(0, MAX_STRINGS) as usize)
                     .unwrap_or(0);
             }
         }
@@ -812,6 +815,14 @@ mod tests {
         };
         assert_eq!(memory_only.depot_name(), "Fallback");
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_count_of_strings_beyond_reason_is_held() {
+        let text = "stringcount_terminus\n99999999999\n\n[addterminus]\n1\nZoo\nZOO\n";
+        let h = Hof::parse(&CfgFile::from_str("test.hof", text));
+        assert_eq!(h.termini[0].strings.len(), MAX_STRINGS as usize);
+        assert_eq!(h.termini[0].strings[0], "ZOO");
     }
 
     #[test]
