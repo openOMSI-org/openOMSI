@@ -91,8 +91,15 @@ impl Default for TrafficStats {
     }
 }
 
+/// Kinds counted apart; the words are the sender's, whoever that is.
+const MOST_KINDS: usize = 64;
+
 fn add(map: &mut BTreeMap<Kind, Count>, data: &[u8], bytes: usize) {
-    let c = map.entry(Kind::of(data)).or_default();
+    let mut kind = Kind::of(data);
+    if map.len() >= MOST_KINDS && !map.contains_key(&kind) {
+        kind = Kind::of(b"OTHER");
+    }
+    let c = map.entry(kind).or_default();
     c.packets += 1;
     c.bytes += bytes as u64;
 }
@@ -194,6 +201,16 @@ mod tests {
         assert_eq!(Kind::of(b"VERYLONGWORDNOTOURS|x").name(), "0x56");
         assert_eq!(Kind::of(b"info|x").name(), "0x69");
         assert_eq!(Kind::of(b"").name(), "0x00");
+    }
+
+    #[test]
+    fn a_sender_who_makes_words_up_does_not_fill_the_memory() {
+        let mut s = TrafficStats::default();
+        for i in 0..5000 {
+            s.count_received(format!("X{i}|").as_bytes(), 10);
+        }
+        assert!(s.received.len() <= MOST_KINDS + 1, "{}", s.received.len());
+        assert_eq!(TrafficStats::total(&s.received).packets, 5000);
     }
 
     #[test]
