@@ -169,12 +169,12 @@ See [Environment variables](DEBUG_FLAGS.md) for the rest.
 
 Headset-free regressions cover ray alignment, pending input, idle visibility, precise cancellation, desktop auto movement and Escape. Mod-specific scripts and live headset or multiplayer behaviour are outside those tests.
 
-### Enhanced+ eye render targets
+### Ray tracing eye render targets
 
-- With Enhanced+ (ray tracing) on, headset eyes keep HDR colour and screen masks but leave out the unused desktop ray-reflection surfaces.
+- With Real-Time Ray Tracing on, headset eyes keep HDR colour and screen masks but leave out the unused desktop ray-reflection surfaces.
 - The extra eye pipelines compile once when a VR session starts, not at desktop startup. Later VR sessions reuse them.
 - Desktop views keep their own surfaces and upgrade cached targets when needed. Rain films use the eye attachment layout even after such an upgrade.
-- Without Enhanced+, this changes neither pipelines nor rendering.
+- Without ray tracing, this changes neither pipelines nor rendering.
 
 Native GPU regressions compare both eye images at 1x/4x MSAA and check rainy same-sized desktop/eye transitions. Per-eye history and stereo preparation remain separate changes. The FSR 1 eye scale and mip-bias path is kept; a native regression covers both eyes at 75 % scale with 1x/4x MSAA.
 
