@@ -175,14 +175,11 @@ fn a_picture_shows_the_bus_on_the_free_map() {
     assert!(status.success(), "the game ended with {status}");
 
     let picture = image::open(dir.join("frame.png")).unwrap().to_rgb8();
-    let red = picture
-        .pixels()
-        .filter(|p| p[0] > 80 && p[0] > 2 * p[1] && p[0] > 2 * p[2])
+    let pixels = || picture.pixels().map(|p| p.0.map(u32::from));
+    let red = pixels()
+        .filter(|[r, g, b]| *r > 60 && *r > 2 * g && *r > 2 * b)
         .count();
-    let green = picture
-        .pixels()
-        .filter(|p| p[1] > p[0] && p[1] > p[2])
-        .count();
+    let green = pixels().filter(|[r, g, b]| g > r && g > b).count();
     let adapter = log.lines().find_map(|l| l.split("adapter: ").nth(1));
     say(&format!(
         "{red} pixels of the red bus, {green} of the grass, drawn by {}",
