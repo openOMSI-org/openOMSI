@@ -41,6 +41,23 @@ impl App {
         // the rest: `career.seconds` is zero after the first time)
         self.settle_depot_switch(true);
         self.save_last_situation();
+        self.save_progress();
+        if let (Some(id), Some(p)) = (self.args.depot.as_deref(), self.player.as_ref()) {
+            let outing = crate::depot_bus::outing_since(
+                &self.session.career,
+                &self.args,
+                &self.session.depot_base,
+            );
+            crate::depot_bus::record(&p.vehicle, id, &outing);
+        }
+        self.session.career.seconds = 0.0;
+    }
+
+    /// The personnel file and the session summary as they stand; the drive can go on after it.
+    pub(crate) fn save_progress(&mut self) {
+        if self.player.is_none() || self.session.career.seconds <= 0.0 {
+            return;
+        }
         if self.session.career.path.is_some() {
             if let Err(e) = self.session.career.save() {
                 log::warn!("writing the personnel file: {e}");
@@ -55,15 +72,6 @@ impl App {
         ) {
             log::warn!("writing the session summary: {e}");
         }
-        if let (Some(id), Some(p)) = (self.args.depot.as_deref(), self.player.as_ref()) {
-            let outing = crate::depot_bus::outing_since(
-                &self.session.career,
-                &self.args,
-                &self.session.depot_base,
-            );
-            crate::depot_bus::record(&p.vehicle, id, &outing);
-        }
-        self.session.career.seconds = 0.0;
     }
 
     pub(crate) fn quicksave_file(&self) -> Option<PathBuf> {

@@ -85,6 +85,8 @@ pub struct Career {
     /// Metres driven in each bus (manufacturer and type, as the personnel file's
     /// `[perbusinfo]` names it) that `save` has not put into the file yet.
     bus_metres: Vec<(String, f64)>,
+    /// Where `write_session` put this session: written again, it is the same file.
+    session_file: Option<PathBuf>,
 }
 
 /// A jolt as it happened (Lua plugins' `jolt` event): the smoothed accelerations along and
@@ -163,6 +165,7 @@ impl Default for Career {
             jolts: Vec::new(),
             trip: None,
             bus_metres: Vec::new(),
+            session_file: None,
         }
     }
 }
@@ -426,6 +429,8 @@ impl Career {
             other.stepped_in,
         ];
         self.trip = other.trip.take();
+        // (its seconds and tickets go on in this one's: a second file would count them twice)
+        self.session_file = other.session_file.take();
     }
 
     /// The trip run `run` ended: its driving, comfort and ticket selling (per cent, as the
@@ -662,7 +667,7 @@ impl Career {
     /// launcher adds it up into the driver's hours, experience and level (the process id
     /// keeps two games that end in the same second apart).
     pub fn write_session(
-        &self,
+        &mut self,
         map: &str,
         bus: &str,
         line: Option<&str>,
@@ -710,8 +715,10 @@ impl Career {
             "comfort": self.comfort_rating(),
             "ticketing": self.ticket_rating(),
         });
-        let path = dir.join(format!("{now}-{}.json", std::process::id()));
-        std::fs::write(&path, serde_json::to_vec_pretty(&v)?)?;
+        let path = self
+            .session_file
+            .get_or_insert_with(|| dir.join(format!("{now}-{}.json", std::process::id())));
+        omsi_cfg::write_whole(path, &serde_json::to_vec_pretty(&v)?)?;
         log::info!("session written to {}", path.display());
         Ok(())
     }
@@ -843,6 +850,51 @@ mod tests {
         assert_eq!(next.last_v, 10.0);
         assert_eq!(next.trip_ended(5).map(|r| r[0]), Some(50.0));
         assert_eq!(next.written.tickets, (10, 21.0));
+    }
+
+    /// A phone's app in the background saves the drive, which then goes on: one file, with the
+    /// last figures, even when another driver took over in between.
+    #[test]
+    fn a_session_written_again_stays_one_file() {
+        let dir = std::env::temp_dir().join(format!("omsi-sessions-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        unsafe { std::env::set_var("OMSI_USER_DIR", &dir) };
+        let mut c = Career {
+            seconds: 60.0,
+            metres: 500.0,
+            path: Some(PathBuf::from("Drivers/Anna.odr")),
+            ..Default::default()
+        };
+        c.write_session("maps/Grundorf/global.cfg", "a.bus", None, None)
+            .unwrap();
+        (c.seconds, c.metres) = (600.0, 5000.0);
+        // (the file's name holds the second it was made in)
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        c.write_session("maps/Grundorf/global.cfg", "a.bus", None, None)
+            .unwrap();
+        let only = || {
+            let files: Vec<_> = std::fs::read_dir(dir.join("sessions"))
+                .unwrap()
+                .map(|e| std::fs::read(e.unwrap().path()).unwrap())
+                .collect();
+            assert_eq!(files.len(), 1);
+            serde_json::from_slice::<serde_json::Value>(&files[0]).unwrap()
+        };
+        let v = only();
+        assert_eq!(
+            (&v["seconds"], &v["metres"]),
+            (&600.0.into(), &5000.0.into())
+        );
+        let mut next = Career {
+            seconds: c.seconds,
+            path: Some(PathBuf::from("Drivers/Ben.odr")),
+            ..Default::default()
+        };
+        next.go_on_from(&mut c);
+        next.write_session("maps/Grundorf/global.cfg", "a.bus", None, None)
+            .unwrap();
+        assert_eq!(only()["driver"], "Ben");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -411,6 +411,19 @@ fn the_milezero_slider_moves_with_the_card() {
     assert_eq!(ui.mz.volume, Some([460.0, 60.0, 560.0, 80.0]));
 }
 
+#[test]
+fn a_tap_on_the_lessons_right_half_goes_on_and_on_its_left_half_back() {
+    let mut ui = super::Ui::new().unwrap();
+    assert_eq!(ui.tutorial_tap(150.0, 60.0), None, "no lesson shown");
+    ui.tutorial_rect = Some([100.0, 50.0, 300.0, 250.0]);
+    assert_eq!(ui.tutorial_tap(110.0, 240.0), Some(false));
+    assert_eq!(ui.tutorial_tap(290.0, 60.0), Some(true));
+    assert_eq!(ui.tutorial_tap(290.0, 260.0), None, "under the card");
+    ui.shift_hitboxes(1000.0);
+    assert_eq!(ui.tutorial_tap(290.0, 60.0), None);
+    assert_eq!(ui.tutorial_tap(1290.0, 60.0), Some(true));
+}
+
 /// A kept width is the one measured, and each size and weight has its own.
 #[test]
 fn a_text_is_as_wide_the_second_time_it_is_measured() {

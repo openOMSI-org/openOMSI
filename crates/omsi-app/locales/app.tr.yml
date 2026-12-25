@@ -3900,3 +3900,5 @@
 "On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output": "Kulaklıkta her ses bulunduğu yerden gelir, arkanızdan da. Hoparlörde: kapalı. 5.1 veya 7.1 çıkışta etkisi yoktur"
 "Buildings and echoes": "Binalar ve yankılar"
 "Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "Binalar arkalarındaki sesleri keser, uzak sesler daha boğuktur, tüneller ve sokaklar yankılanır"
+"The copy takes about {size}, more with add-ons.": "Kopya yaklaşık {size} yer kaplar, eklentilerle daha fazla."
+"Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "OMSI 2 için yeterli boş alan yok. Kopyalamadan önce en az {size} daha boşaltın."

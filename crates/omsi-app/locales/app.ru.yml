@@ -5073,3 +5073,5 @@
 "On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output": "В наушниках каждый звук слышен оттуда, где он есть, и сзади тоже. Для колонок: выкл. Не действует при выводе 5.1 или 7.1"
 "Buildings and echoes": "Здания и эхо"
 "Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "Здания заслоняют звуки за ними, далёкие звуки глуше, а в туннелях и на улицах слышно эхо"
+"The copy takes about {size}, more with add-ons.": "Копия занимает около {size}, с дополнениями больше."
+"Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "Недостаточно свободного места для OMSI 2. Перед копированием освободите ещё не менее {size}."

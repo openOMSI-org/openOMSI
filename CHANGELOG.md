@@ -288,6 +288,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Phones and tablets: a drive is no longer lost when the system closes openOMSI in the background**:
+  the driver's kilometres, stops, tickets and hours are saved each time you leave the app. Coming
+  back goes on with the same drive, which still counts once.
+- **Phones and tablets: tutorials can be read by touch**: a tap on the right half of a page turns to
+  the next one, a tap on the left half goes back.
+- **Phones and tablets: the first start says how much space OMSI 2 takes**, and warns before you copy
+  it when the device has too little left.
 - **Launcher on a hard disk**: looking for the buses skips the picture and sound folders, and a
   start no longer asks thousands of repaint files one by one whether they changed (#3942).
 - **AI buses** pull out of bays more smoothly near junctions and merging lanes. Cars behind them

@@ -3887,3 +3887,5 @@
 "On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output": "हेडफ़ोन पर हर ध्वनि वहीं से आती है जहाँ वह है, आपके पीछे से भी। स्पीकर पर: बंद। 5.1 या 7.1 आउटपुट पर कोई असर नहीं"
 "Buildings and echoes": "इमारतें और गूँज"
 "Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "इमारतें अपने पीछे की ध्वनियों को दबाती हैं, दूर की ध्वनियाँ धीमी और भारी होती हैं, और सुरंगों व सड़कों में गूँज होती है"
+"The copy takes about {size}, more with add-ons.": "कॉपी लगभग {size} लेती है, ऐड-ऑन के साथ ज़्यादा।"
+"Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "OMSI 2 के लिए खाली जगह कम है। कॉपी करने से पहले कम से कम {size} और खाली करें।"

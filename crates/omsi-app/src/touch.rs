@@ -180,6 +180,8 @@ enum Role {
     /// phone (#1138).
     Navigator,
     Panel,
+    /// The tutorial's page: a tap turns it.
+    Tutorial,
     /// The editor: the control under the finger, and how far its centre is from the finger.
     Place(Option<(&'static str, Vec2)>),
 }
@@ -520,6 +522,8 @@ impl App {
             .is_some_and(|n| n.over_panel(p.x, p.y))
         {
             Role::Navigator
+        } else if self.tutorial_tap(p).is_some() {
+            Role::Tutorial
         } else if near {
             turn
         } else {
@@ -778,6 +782,10 @@ impl App {
         }
     }
 
+    fn tutorial_tap(&self, p: Vec2) -> Option<bool> {
+        self.ui.as_ref()?.tutorial_tap(p.x, p.y)
+    }
+
     fn touch_pinch(&mut self) {
         let looks: Vec<Vec2> = self
             .input
@@ -876,6 +884,12 @@ impl App {
             }
             Role::Panel => {
                 self.game_panel_click(false);
+            }
+            Role::Tutorial => {
+                let on = self.tutorial_tap(p).filter(|_| !f.moved && !cancelled);
+                if let (Some(on), Some(t)) = (on, self.menus.tutorial.as_mut()) {
+                    if on { t.next() } else { t.back() }
+                }
             }
             Role::Navigator => {
                 if f.moved {

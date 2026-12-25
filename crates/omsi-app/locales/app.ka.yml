@@ -5034,3 +5034,5 @@
 "On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output": "ყურსასმენებში ყოველი ხმა იქიდან ისმის, სადაც არის, უკნიდანაც. დინამიკებზე: გამორთული. 5.1 ან 7.1 გამოსავალზე არ მოქმედებს"
 "Buildings and echoes": "შენობები და ექო"
 "Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "შენობები ფარავს მათ უკან არსებულ ხმებს, შორეული ხმები უფრო ყრუა, გვირაბებსა და ქუჩებში კი ექო ისმის"
+"The copy takes about {size}, more with add-ons.": "ასლი დაახლოებით {size}-ს იკავებს, დამატებებით მეტს."
+"Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "OMSI 2-სთვის თავისუფალი ადგილი არ კმარა. კოპირებამდე გაათავისუფლეთ კიდევ მინიმუმ {size}."

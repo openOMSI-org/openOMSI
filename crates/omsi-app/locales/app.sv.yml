@@ -4482,3 +4482,5 @@
 "On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output": "I hörlurar kommer varje ljud därifrån det är, även bakifrån. Med högtalare: av. Ingen effekt vid 5.1- eller 7.1-utgång"
 "Buildings and echoes": "Byggnader och ekon"
 "Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "Byggnader dämpar ljuden bakom dem, avlägsna ljud är dovare, och tunnlar och gator ekar"
+"The copy takes about {size}, more with add-ons.": "Kopian tar ungefär {size}, mer med tillägg."
+"Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "Inte tillräckligt med ledigt utrymme för OMSI 2. Frigör minst {size} till innan du kopierar det."

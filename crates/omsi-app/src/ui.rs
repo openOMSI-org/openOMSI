@@ -509,6 +509,8 @@ pub struct Ui {
     pub(super) perf_bottom: Option<f32>,
     /// The MileZero card (see `mz.rs`).
     pub mz: MzState,
+    /// The tutorial page's card, for a finger to turn it.
+    tutorial_rect: Option<[f32; 4]>,
     hud: hud::Hud,
     grips: [Option<([f32; 4], f32, f32)>; 3],
     caps: [f32; 3],
@@ -540,6 +542,7 @@ impl Ui {
             .chain(self.popup_rects.iter_mut().map(|(r, _)| r))
             .chain(self.menu_pane_go.iter_mut())
             .chain(self.menu_pane_box.iter_mut())
+            .chain(self.tutorial_rect.iter_mut())
             .chain(self.grips.iter_mut().flatten().map(|g| &mut g.0))
         {
             rect[0] += x;
@@ -611,6 +614,7 @@ impl Ui {
             perf: Default::default(),
             perf_bottom: None,
             mz: Default::default(),
+            tutorial_rect: None,
             hud: hud::Hud::new(false),
             grips: [None; 3],
             caps: [f32::MAX; 3],
