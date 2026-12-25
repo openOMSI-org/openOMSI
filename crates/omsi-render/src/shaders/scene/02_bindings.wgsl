@@ -86,15 +86,18 @@ fn rt_lookup(frag: vec2<f32>, world: vec3<f32>) -> vec4<f32> {
 }
 
 // Experimental (`rt_gi`, camera.clouds.w 3): the traced global illumination at the picture's
-// size (rt_gi_denoise.wgsl `cs_gi_upsample`): rgb the light the surroundings send back
-// (irradiance, not pre-exposed), a the sky's visibility.
+// size (rt_gi_denoise.wgsl `cs_gi_upsample`, double-height texture): top half holds rgb
+// bounced irradiance and a sky visibility, bottom half holds packed L1 SH direction (l1.xyz,
+// ref_l) for normal-map shading without adding a camera texture binding.
 @group(0) @binding(22) var t_gi: texture_2d<f32>;
+var<private> gi_dir_val: vec4<f32>;
 
 // The traced global illumination at a pixel, taken where `rt_at` takes the traced lighting
 // (the texel at this surface's depth, the pixel's own or a neighbour's); a < 0 where there is
 // none for it (the surface is not in the depth prepass, or no ray stood for it): the main
 // pass then lights it as without it.
 fn gi_at(frag: vec2<f32>, world: vec3<f32>) -> vec4<f32> {
+    gi_dir_val = vec4<f32>(0.0);
     if (camera.clouds.w < 2.5) {
         return vec4<f32>(0.0, 0.0, 0.0, -1.0);
     }
@@ -127,6 +130,8 @@ fn gi_at(frag: vec2<f32>, world: vec3<f32>) -> vec4<f32> {
     if (best.x < 0) {
         return vec4<f32>(0.0, 0.0, 0.0, -1.0);
     }
+    let gi_h = i32(textureDimensions(t_gi).y >> 1u);
+    gi_dir_val = textureLoad(t_gi, best + vec2<i32>(0, gi_h), 0);
     return textureLoad(t_gi, best, 0);
 }
 
