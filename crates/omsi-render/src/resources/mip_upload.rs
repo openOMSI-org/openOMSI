@@ -25,10 +25,10 @@ impl PendingMipUpload {
         {
             return None;
         }
-        let levels = 32 - w.max(h).leading_zeros();
+        let levels = MipAverage::ByCoverage.levels(w, h);
         let bytes = texture_bytes(wgpu::TextureFormat::Rgba8UnormSrgb, w, h, levels);
         let remaining = budget.checked_sub(bytes)?;
-        let texture = upload_mip_base(device, queue, w, h, &img.rgba).ok()?;
+        let texture = upload_mip_base(device, queue, w, h, &img.rgba, levels).ok()?;
         *budget = remaining;
         Some(Self {
             device: device.clone(),
@@ -51,13 +51,13 @@ pub(super) fn upload_mip_base(
     width: u32,
     height: u32,
     rgba: &[u8],
+    mip_count: u32,
 ) -> Result<wgpu::Texture, TextureCreationError> {
     let img = RgbaRef {
         width,
         height,
         rgba,
     };
-    let mip_count = (32 - img.width.max(img.height).leading_zeros()).max(1);
     let size = wgpu::Extent3d {
         width: img.width,
         height: img.height,

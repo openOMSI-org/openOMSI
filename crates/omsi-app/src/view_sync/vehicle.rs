@@ -135,7 +135,11 @@ fn upload_script_texture(
     };
     if !st.mipmaps {
         renderer.update_texture(scene, tex, &img);
-    } else if renderer.update_texture_mips(scene, tex, &img) {
+    } else if if st.page {
+        renderer.update_page_texture(scene, tex, &img)
+    } else {
+        renderer.update_texture_mips(scene, tex, &img)
+    } {
         rebound.push(tex);
     }
     n
