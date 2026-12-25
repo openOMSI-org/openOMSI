@@ -14,6 +14,15 @@ pub struct Things {
     drawn: [Option<(Thing, usize)>; 3],
 }
 
+impl Things {
+    /// The instances drawn now and where each is in the body's frame.
+    pub(crate) fn parts(&self) -> impl Iterator<Item = (usize, Mat4)> + '_ {
+        let now = [self.held.drink, self.held.read, self.held.worn];
+        let drawn = self.drawn.iter().zip(now);
+        drawn.filter_map(|(drawn, now)| Some((drawn.as_ref()?.1, now?.1)))
+    }
+}
+
 /// The meshes and materials, made when first needed, and the instances nobody uses now, by
 /// kind.
 #[derive(Default)]

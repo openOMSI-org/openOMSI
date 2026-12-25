@@ -18,7 +18,14 @@ const BRIGHT: f32 = 0.55;
 #[derive(Default)]
 pub struct Phone {
     pub out: Option<Out>,
-    drawn: Option<(usize, bool)>,
+    pub(crate) drawn: Option<(usize, bool)>,
+}
+
+impl Phone {
+    /// The instance drawn now and where it is in the body's frame.
+    pub(crate) fn part(&self) -> Option<(usize, Mat4)> {
+        Some((self.drawn?.0, self.out?.at))
+    }
 }
 
 struct Made {

@@ -62,6 +62,27 @@ impl Worn {
         umbrella.or(self.things.held.in_hand())
     }
 
+    /// What is drawn of all of it now: each instance and where it is in the body's frame.
+    fn parts(&self) -> impl Iterator<Item = (usize, Mat4)> + '_ {
+        let pieces = self.inst.iter().enumerate().filter(|(k, _)| self.shown[*k]);
+        let pieces = pieces.filter_map(|(k, i)| Some((k, &i.as_ref()?.2)));
+        let pieces = pieces.flat_map(move |(k, drawn)| {
+            let place = self.pose.local[k];
+            let wheels = drawn.wheels.iter();
+            let turned = wheels.map(move |(axle, i)| (*i, place * self.pose.rolled.wheel(*axle)));
+            std::iter::once((drawn.body, place)).chain(turned)
+        });
+        let small = self.phone.part().into_iter().chain(self.things.parts());
+        pieces.chain(self.umbrella.parts()).chain(small)
+    }
+
+    /// The body is drawn at `at` turned by `xf` after all: what it has with it goes along.
+    pub fn follow(&self, renderer: &Renderer, scene: &mut Scene, at: glam::DVec3, xf: Mat4) {
+        for (inst, local) in self.parts() {
+            renderer.set_transform(scene, inst, at, xf * local);
+        }
+    }
+
     /// The phone, the book or the newspaper that person `id` holds in the pose `body`.
     pub fn look_at(&mut self, id: u32, ty: &HumanType, body: &Pose, bones: &[Affine3A; SLOTS]) {
         let read = things::read(id, ty, body, bones);
@@ -342,4 +363,37 @@ fn load_models(renderer: &Renderer, scene: &mut Scene, piece: Piece) -> Vec<Vari
             }
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn everything_seen_goes_with_the_body_and_nothing_hidden() {
+        let drawn = |body, wheels| Drawn { body, wheels };
+        let mut worn = Worn {
+            inst: [
+                Some((
+                    Piece::Suitcase,
+                    0,
+                    drawn(1, vec![(Vec3::X, 2), (Vec3::Y, 3)]),
+                )),
+                Some((Piece::Backpack, 0, drawn(4, Vec::new()))),
+            ],
+            shown: [true, false],
+            ..Default::default()
+        };
+        worn.pose.local = [Mat4::from_translation(Vec3::Z); 2];
+        worn.phone.drawn = Some((5, false));
+        let seen = |w: &Worn| w.parts().map(|p| p.0).collect::<Vec<_>>();
+        assert_eq!(seen(&worn), [1, 2, 3], "a phone put away is not drawn");
+        worn.phone.out = Some(phone::Out {
+            at: Mat4::IDENTITY,
+            calls: false,
+        });
+        worn.shown = [false, true];
+        assert_eq!(seen(&worn), [4, 5]);
+        assert_eq!(worn.parts().next().unwrap().1, worn.pose.local[1]);
+    }
 }

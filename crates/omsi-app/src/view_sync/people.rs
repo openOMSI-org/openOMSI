@@ -759,9 +759,11 @@ impl PeopleView {
             }
             let Some(st) = st else { continue };
             let xf = tilt * Mat4::from_rotation_z((-heading).to_radians() as f32);
+            let at = at + st.on_seat(p, xf);
             for (_, inst) in &st.meshes {
                 renderer.set_transform(scene, *inst, at, xf);
             }
+            st.worn.follow(renderer, scene, at, xf);
         }
         moved
     }
@@ -830,6 +832,21 @@ pub(crate) struct PersonView {
     made_as: (usize, usize),
     /// What they carry, as drawn.
     worn: belongings::Worn,
+}
+
+impl PersonView {
+    /// How far from their place on the seat person `p` is drawn, turned by `xf`: an avatar
+    /// at its own seat height in place of the content type's (the simulation put the feet
+    /// that far under the seat point), and `seat_shift` forward.
+    fn on_seat(&self, p: &PersonFrame, xf: Mat4) -> DVec3 {
+        let mut by = xf
+            .transform_vector3(Vec3::Y * self.seat_shift.max(0.0))
+            .as_dvec3();
+        if let (Some(a), omsi_sim::human::Activity::Sit) = (&self.avatar, p.facts.activity) {
+            by.z += (p.ty.def.seat_height - a.def.seat_height).clamp(-0.25, 0.25) as f64;
+        }
+        by
+    }
 }
 
 /// How far behind a seated person's anchor (the hip) the back may reach: what the seats of
@@ -1261,29 +1278,11 @@ impl PeopleView {
                 Place::Ground if go => st.posed_at,
                 _ => (p.position + st.glide_world, p.heading),
             };
-            // a seated avatar: its own seat height in place of the content type's (the
-            // simulation put the feet that far under the seat point)
-            if let (Some(a), omsi_sim::human::Activity::Sit) =
-                (st.avatar.as_ref(), p.facts.activity)
-            {
-                at.z += (p.ty.def.seat_height - a.def.seat_height).clamp(-0.25, 0.25) as f64;
-            }
             // a seated person's back stays clear of the seat back: whoever sits deeper
             // than the seats were made for (a long robe, hair, a leaning trunk) is
             // moved forward on the seat, eased
             let want = st.seat_want;
             st.seat_shift += (want - st.seat_shift).clamp(-0.4 * sdt, 0.4 * sdt);
-            if st.seat_shift > 0.0 {
-                let fwd = Mat4::from_rotation_z((-heading).to_radians() as f32)
-                    .transform_vector3(Vec3::new(0.0, st.seat_shift, 0.0));
-                at += (if matches!(p.place, Place::Bus(..)) {
-                    p.tilt
-                } else {
-                    Mat4::IDENTITY
-                })
-                .transform_vector3(fwd)
-                .as_dvec3();
-            }
             // (riders with the tilt of their floor)
             let tilt = if matches!(p.place, Place::Bus(..)) {
                 p.tilt
@@ -1291,6 +1290,7 @@ impl PeopleView {
                 Mat4::IDENTITY
             };
             let xf = tilt * Mat4::from_rotation_z((-heading).to_radians() as f32);
+            at += st.on_seat(p, xf);
             let lit_to = if matches!(p.place, Place::Bus(..)) {
                 p.interior
             } else {

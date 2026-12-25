@@ -82,6 +82,15 @@ impl Umbrella {
         });
     }
 
+    /// The instances drawn now and where each is in the body's frame.
+    pub(crate) fn parts(&self) -> impl Iterator<Item = (usize, Mat4)> + '_ {
+        let drawn = self.drawn.filter(|_| self.shown);
+        let local = [self.held.shaft, self.held.canopy];
+        drawn
+            .into_iter()
+            .flat_map(move |d| d.into_iter().zip(local))
+    }
+
     /// Pose person `p`'s umbrella and the arm that holds it.
     pub fn pose(
         &mut self,
