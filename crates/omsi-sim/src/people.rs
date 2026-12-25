@@ -111,6 +111,7 @@ pub(crate) mod ticket_inspection;
 // What the renderer has to follow, the money on the desk and what the people need of the map.
 #[rustfmt::skip]
 pub mod bodies;
+mod boarding_order;
 #[rustfmt::skip]
 pub mod entry_doors;
 #[rustfmt::skip]
@@ -186,6 +187,8 @@ mod free_drive_tests;
 #[cfg(test)]
 #[rustfmt::skip]
 mod board_when_stopped_tests;
+#[cfg(test)]
+mod boarding_queue_tests;
 #[cfg(test)]
 mod door_complaints_tests;
 #[cfg(test)]

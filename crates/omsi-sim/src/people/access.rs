@@ -223,6 +223,7 @@ impl PeopleSim {
             && ready
             && !self.wheelchair_on_the_way(i, bn)
             && !self.wheelchair_queued_ahead(i, bn)
+            && !(self.access_door_point_of(i, bn)).is_some_and(|p| self.leaving_by(p, bn))
     }
 
     /// Whether they may cross out of it now, by the same door and system
@@ -298,42 +299,21 @@ impl PeopleSim {
         }
     }
 
-    /// The accessible entry a wheelchair crossing is using on bus `bn`,
-    /// while it is: nobody else boards through the ramp/lift door then -
-    /// the queue waits or takes another door. Freed the moment the
-    /// crossing ends or times out (the phase leaves the waiting/crossing
-    /// states). None where that door is no entry.
+    /// The entry of bus `bn` kept for a wheelchair user now (`door_kept`): whoever comes
+    /// after them waits or takes another door. None where that door is no entry.
     pub fn access_entry_busy(&self, bn: &BusNow) -> Option<usize> {
-        let point = self.access_busy_point(bn)?;
+        let (point, _) = self.door_kept(bn)?;
         bn.cabin.entries.iter().position(|d| d.point == Some(point))
     }
 
-    /// The accessible exit a wheelchair crossing is using, likewise for
-    /// alighting: nobody else gets off through that door then. None
-    /// where the boarding door is entry-only (the stock MAN's front
-    /// lift door): no exit is kept clear for it, and in particular not
-    /// the middle ramp door.
+    /// The exit a wheelchair user is crossing by, in or out: nobody else gets off through
+    /// that door then (while one still waits outside, whoever gets off goes first). None
+    /// where the boarding door is entry-only (the stock MAN's front lift door): no exit is
+    /// kept clear for it, and in particular not the middle ramp door.
     pub fn access_exit_busy(&self, bn: &BusNow) -> Option<usize> {
-        let point = self.access_busy_point(bn)?;
+        let (point, who) = self.door_kept(bn)?;
+        self.pax(who)?.inside?;
         bn.cabin.exits.iter().position(|d| d.point == Some(point))
-    }
-
-    /// The door point a wheelchair waiting or crossing on bus `bn` is
-    /// using, while it is.
-    fn access_busy_point(&self, bn: &BusNow) -> Option<usize> {
-        self.people
-            .iter()
-            .enumerate()
-            .find_map(|(i, p)| match &p.state {
-                State::Pax(x)
-                    if p.carry == Carry::Wheelchair
-                        && (x.bus == Some(bn.id) || x.inside == Some(bn.id))
-                        && x.access_phase.wants_ramp() =>
-                {
-                    self.access_door_point_of(i, bn)
-                }
-                _ => None,
-            })
     }
 
     /// Fill passenger `i`'s waypoints from their place's `[wheelchair_path]` - door
@@ -402,6 +382,7 @@ impl PeopleSim {
         let p = self.pax_mut(i).unwrap();
         p.access_phase = AccessPhase::WaitingRampBoard;
         p.access_since = None;
+        p.access_turn = false;
         p.access_door = p.door;
         // the door they board by, kept for the ride out again
         p.access_door_point = point;
@@ -550,6 +531,7 @@ impl PeopleSim {
 pub fn access_reset(p: &mut Pax) {
     p.access_phase = AccessPhase::Idle;
     p.access_since = None;
+    p.access_turn = false;
     p.access_door = None;
     p.access_door_point = None;
     p.access_path.clear();

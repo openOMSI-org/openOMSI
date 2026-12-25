@@ -119,7 +119,13 @@ impl PeopleSim {
         let busy_door = if access_door {
             None
         } else {
-            self.access_entry_busy(bn)
+            // (who is nearer than a wheelchair user waiting outside is in before them)
+            self.access_entry_busy(bn).filter(|d| {
+                p.door != Some(*d)
+                    || !self
+                        .door_kept(bn)
+                        .is_some_and(|(_, who)| self.comes_after(who, i, bn))
+            })
         };
         let doors = self.entry_doors;
         let entry_count = bn.cabin.entries.len();

@@ -240,6 +240,9 @@ pub struct Pax {
     /// Since when (`time`) they have waited for the ramp at a stop; none while the
     /// bus is still coming in, so the wait only counts where it could be answered.
     pub access_since: Option<f64>,
+    /// They stand before the door with the ramp or lift out: it is their turn, and whoever
+    /// is farther from it waits (`boarding_order`).
+    pub access_turn: bool,
     /// The door crossed by: an entry index while boarding, an exit index while
     /// getting off (the entry index again where that door is no exit).
     pub access_door: Option<usize>,
@@ -348,6 +351,7 @@ impl Pax {
             pram_pressed: f64::NEG_INFINITY,
             access_phase: AccessPhase::Idle,
             access_since: None,
+            access_turn: false,
             access_door: None,
             access_door_point: None,
             access_path: Vec::new(),

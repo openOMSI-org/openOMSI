@@ -464,6 +464,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Whoever is nearest to the door gets in first, and nobody blocks it any more**: with a
+  wheelchair user at the stop, a bus with one front door took nobody: the door was kept for them
+  from the moment they set off, and everybody already at it stood still in their way. It is kept
+  for them once they stand before it with the ramp or lift out, and only against those farther
+  away. Whoever gets off by that door goes first, and those outside step aside for a wheelchair
+  user getting off. While the ramp or lift stays in, the others walk round them and get in.
 - **People at a stop no longer walk away from the bus to come back and get in**: as it rolled in,
   everybody went to a point beside the stop's pole, wherever they waited and wherever the bus was
   going to stand, and from 11 km/h down they walked to meet its door, which passed them. They stay

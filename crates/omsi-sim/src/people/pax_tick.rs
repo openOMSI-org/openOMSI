@@ -667,6 +667,9 @@ impl PeopleSim {
             let h = my_head.to_radians();
             DVec2::new(h.sin(), h.cos())
         };
+        let my_bus = (me.task == Task::WalkingToBus)
+            .then(|| me.bus.and_then(|b| bus_ix.get(&b)).map(|k| &buses[*k]))
+            .flatten();
         let (mut block, mut free_r, mut free_l) = (0u8, true, true);
         for j in among {
             let o = &self.people[j];
@@ -691,7 +694,11 @@ impl PeopleSim {
                 continue;
             }
             let d = o.position - my_pos;
-            if d.z >= 2.0 {
+            if d.z >= 2.0 || d.truncate().length() >= 0.6 {
+                continue;
+            }
+            // (at a door the nearer one goes first, and waits for nobody behind)
+            if my_bus.is_some_and(|bn| self.comes_after(j, i, bn)) {
                 continue;
             }
             let d2 = d.truncate();

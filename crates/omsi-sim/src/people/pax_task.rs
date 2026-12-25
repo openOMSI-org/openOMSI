@@ -1,5 +1,6 @@
 //! Passengers' tasks (sub_62e42c): setting one up and what each task does every frame.
 
+use super::boarding_order::Turn;
 use super::pax_stops::{away_from_side, away_point, entry_on_platform, scan_roll};
 use super::*;
 
@@ -929,6 +930,9 @@ impl PeopleSim {
             && stop.is_some_and(|s| self.in_stop_box(s, bn.id))
             && !bn.cabin.graph.points.is_empty();
         if ok {
+            if self.wheelchair(i) {
+                self.wheelchair_turn(i, bn);
+            }
             if p.st != 3 {
                 self.choose_entry(i, buses, bus_ix);
                 let open = if own_point.is_some() || self.wheelchair(i) {
@@ -940,13 +944,21 @@ impl PeopleSim {
                         .map(|d| bn.entry_open.get(d).copied().unwrap_or(false))
                         .unwrap_or(false)
                 };
-                // short of the door until still, open and ramp ready; and
-                // short of the ramp door while a wheelchair crossing uses it
-                let at_busy_door = !self.wheelchair(i)
-                    && self.pax(i).unwrap().door.is_some()
-                    && self.pax(i).unwrap().door == self.access_entry_busy(bn);
-                let hold = (self.wheelchair(i) && !self.access_board_ready(i, bn)) || at_busy_door;
+                // short of the door until still, open and ramp ready; and out of a
+                // wheelchair user's way when it is their turn
+                let turn = self.turn_at_door(i, bn);
+                let hold =
+                    (self.wheelchair(i) && !self.access_board_ready(i, bn)) || turn != Turn::Go;
+                let at = self.pax(i).unwrap();
+                let target = match turn {
+                    Turn::Go => self.round_the_wheelchair(i, bn, at.target),
+                    Turn::Wait => bn.to_local(at.pos).as_dvec3(),
+                    Turn::Aside(spot) => spot.as_dvec3(),
+                };
                 let pp = self.pax_mut(i).unwrap();
+                if pp.target_bus {
+                    pp.target = target;
+                }
                 pp.short = !open || hold;
                 pp.st = 1;
                 pp.pax_state = 1.0;
@@ -970,8 +982,10 @@ impl PeopleSim {
                 pp.st = 1;
                 return;
             }
-            if !self.wheelchair(i) && p.door.is_some() && p.door == self.access_entry_busy(bn) {
-                self.pax_mut(i).unwrap().short = true;
+            if self.turn_at_door(i, bn) != Turn::Go {
+                let pp = self.pax_mut(i).unwrap();
+                pp.short = true;
+                pp.st = 1;
                 return;
             }
             // in the doorway, but the plugins have not had their say about the ticket yet
@@ -1143,7 +1157,8 @@ impl PeopleSim {
         let at_busy_door = self.people[i].carry != Carry::Wheelchair
             && own_point.is_none()
             && p.door.is_some()
-            && p.door == self.access_exit_busy(bn);
+            && p.door == self.access_exit_busy(bn)
+            && !self.leaves_before(i, bn);
         let may_leave =
             door_open && system_ready && (reg.next.is_some() || p.complaint == 3) && !at_busy_door;
         self.pax_mut(i).unwrap().short = !may_leave;
@@ -1175,6 +1190,7 @@ impl PeopleSim {
                 self.pax_mut(i).unwrap().timer = 1.0;
                 let carry = self.people[i].carry;
                 let busy_door = self.access_exit_busy(bn);
+                let goes_first = self.leaves_before(i, bn);
                 let all = bn.cabin.all_points();
                 let pp = self.pax_mut(i).unwrap();
                 let here = pp.pos.as_vec3();
@@ -1191,7 +1207,7 @@ impl PeopleSim {
                 let own = (carry == Carry::Wheelchair || carry == Carry::Pram)
                     .then_some(own_point)
                     .flatten();
-                let busy_exit = if own.is_none() { busy_door } else { None };
+                let busy_exit = busy_door.filter(|_| own.is_none() && !goes_first);
                 let exits: Vec<_> = exits
                     .into_iter()
                     .enumerate()
