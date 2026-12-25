@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Passengers knock on the door**: somebody who wants to get on and stands at the shut door of your
+  bus knocks after 2 to 5 seconds, and at once when you pull away without them. How soon goes by the
+  map's ticket pack (`whinge_prop`); it is silent there with 0, or with *Passenger voices* set to
+  anything but *Greetings and tickets* (#4986).
 - **3D sound for headphones** (*Settings → Sound*, off at first): each sound comes from where it is,
   behind you too - your bus's engine at the back, the car overtaking, the rear door, the bus leaving
   the stop across the road.
