@@ -58,10 +58,12 @@ private struct Confirm<T, A: View, M: View>: ViewModifier {
     @State private var byPad = false
 
     func body(content: Content) -> some View {
-        content
+        // (read here, so that the closures below are made again with it)
+        let asked = asked
+        return content
             .onChange(of: item != nil) { _, now in
                 if let item {
-                    asked = item
+                    self.asked = item
                     #if os(iOS)
                     byPad = PadFocus.shared.inUse
                     #endif
