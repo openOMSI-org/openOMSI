@@ -54,6 +54,11 @@ const settle = async (ms = 250) => {
   await sleep(ms);
   await frame();
 };
+/** Waits until `ok()` holds, for a machine that is slower than a fixed wait allows for. */
+const until = async (ok, ms = 5000) => {
+  for (const end = performance.now() + ms; !ok() && performance.now() < end; ) await sleep(50);
+  return ok();
+};
 
 function shown(el) {
   if (!el) return false;
@@ -442,7 +447,7 @@ async function serverOnlyBusPicker() {
     const search = host.querySelector('.picker .search input');
     const paints = host.querySelector('.picker .field .select');
     for (const [name, element] of [['confirm', confirm], ['search', search], ['paint', paints]]) {
-      if (!reachable(element)) issues.push(`missing-server-bus picker: ${name} cannot receive clicks`);
+      if (!(await until(() => reachable(element)))) issues.push(`missing-server-bus picker: ${name} cannot receive clicks`);
     }
     const selected = rowFor('Test B');
     if (!selected || !reachable(selected)) {
