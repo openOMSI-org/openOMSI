@@ -137,7 +137,10 @@ impl ScheduleSim {
         self.player_tour = None;
         self.player_departure = None;
         self.purge_player_tour = false;
-        self.player_twins.clear();
+        self.find_twins();
+        // (on a day their tour does not run: the AI drives this one trip to its end)
+        let goes_on = from.filter(|&i| !self.runs(i));
+        self.off_day_driven.extend(goes_on);
         let after = from.map_or(self.last_tod, |i| self.departures[i].time);
         let mut n = 0;
         for i in mine {

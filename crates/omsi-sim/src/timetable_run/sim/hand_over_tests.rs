@@ -234,6 +234,23 @@ fn the_tours_later_trips_are_the_ais_again() {
     assert_eq!(out, [true, false, false, false]);
 }
 
+#[test]
+fn nobody_waits_for_the_later_trips_of_a_tour_that_does_not_run_today() {
+    let (mut sim, ..) = town(&Fixture::new());
+    for d in &mut sim.departures {
+        d.mask = 0;
+    }
+    sim.reserve_tour("1", "1");
+    let mut driven: Vec<_> = sim.off_day_driven.iter().copied().collect();
+    driven.sort_unstable();
+    assert_eq!(driven, [0, 1, 3]);
+    sim.give_tour_back(Some(1));
+    assert!(sim.off_day_driven.iter().eq([&1]), "the trip the AI drives");
+    sim.reserve_tour("1", "1");
+    sim.give_tour_back(None);
+    assert!(sim.off_day_driven.is_empty());
+}
+
 /// The bus is where the player left it and drives on without a jump, onto the middle of its
 /// lane, and serves the stops to come.
 #[test]
