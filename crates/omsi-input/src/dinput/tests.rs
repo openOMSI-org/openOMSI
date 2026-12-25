@@ -298,3 +298,38 @@ fn a_button_down_at_the_first_read_is_no_press() {
         ]
     );
 }
+
+#[test]
+fn a_press_shorter_than_a_frame_is_not_lost() {
+    let item = |ofs, data, sequence| DIDEVICEOBJECTDATA {
+        dwOfs: ofs,
+        dwData: data,
+        dwSequence: sequence,
+        ..Default::default()
+    };
+    let mut state = RawState::default();
+    state.buttons[2] = 0x80;
+    let data = [
+        item(0, 900, 1),
+        item(49, 0x80, 1),
+        item(50, 0, 1),
+        item(49, 0, 2),
+        item(32, 9000, 3),
+        item(32, u32::MAX, 4),
+    ];
+    let events = buffered_events("pad", GUID, &mut state, &data);
+    let moved: Vec<_> = events.iter().map(|e| (e.2, e.3)).collect();
+    let right = crate::controllers::HAT_BUTTONS + 1;
+    assert_eq!(
+        moved,
+        [
+            (2, false),
+            (1, true),
+            (1, false),
+            (right, true),
+            (right, false)
+        ],
+        "in their order, a released gear before the next one"
+    );
+    assert!(state_change_events("pad", GUID, &state, &RawState::default(), false).is_empty());
+}

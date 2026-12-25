@@ -402,7 +402,8 @@ graphics settings, not the full screen choice or the graphics API.
 
 **Settings → Driving**, column *Keyboard & mouse*. On phones *Touch controls* come first: **Door
 buttons** (Standard / Direct OMSI triggers, default Standard), **Pedal length** (80–160 %,
-default 100 %) and **Pedal rest zone** (0–40 %, default 15 %).
+default 100 %), **Pedal rest zone** (0–40 %, default 15 %) and **Hide the touch controls while a
+gamepad is used** (`touch_hide_with_pad`, default on).
 
 | Setting | What it does | Default |
 | --- | --- | --- |
@@ -440,7 +441,7 @@ Column *Game controllers*. **Set up a wheel or pedals** opens Controls → Game 
 | The arrows’ view stays (`arrow_look_stays`) | when camera switching is off: keep the view instead of returning to the road | on |
 | Keep driving in the background (`ctrl_background`) | controllers work while the window is not in front | off |
 | Gamepad type (`pad_type`) | Automatic, Xbox, PlayStation 4, PlayStation 5 | Automatic |
-| Default gamepad buttons (`pad_buttons`) | indicators, doors, views, gears, menu, pause | on |
+| Default gamepad buttons (`pad_buttons`) | indicators, doors, views, gears, horn, menu, pause | on |
 | Stick steering speed (`pad_steer_speed`) | 0.8–5 s | 2.0 s |
 | Stick steering smoothing (`pad_steer_smooth`) | Off to 300 ms | 120 ms |
 | Stick dead zone (`pad_deadzone`) | 0–40 % | 8 % |

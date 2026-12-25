@@ -4935,6 +4935,10 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "高速时屏幕方向盘更平稳"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "公交车开得越快，屏幕方向盘和倾斜转向让它转得越少"
+"Hide the touch controls while a gamepad is used": "使用手柄时隐藏触控按键"
+"Touch the screen to bring them back": "触摸屏幕即可重新显示"
+"{button}, held down": "{button}（按住）"
+"On an automatic gearbox: R, N, D": "自动变速箱：R、N、D"
 
 "Colour grading": "Colour grading"
 "Colour saturation": "Colour saturation"
