@@ -1675,6 +1675,7 @@ impl Plugins {
             api::Perm::Storage,
             api::Perm::VehicleWrite,
             api::Perm::Audio,
+            api::Perm::Duty,
         ]
         .into_iter()
         .collect()

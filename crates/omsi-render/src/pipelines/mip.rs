@@ -10,11 +10,27 @@ pub(crate) enum MipAverage {
     ByCoverage,
     /// Colour and alpha apart, as OMSI does for text and script textures.
     Independent,
+    /// Colour and alpha apart, colour as the screen encodes it: an `[htmltexture]` page's
+    /// thin dark text stays dark when it is drawn small (averaged in linear light it fades).
+    Screen,
+}
+
+impl MipAverage {
+    pub(crate) fn levels(self, width: u32, height: u32) -> u32 {
+        let full = (32 - width.max(height).leading_zeros()).max(1);
+        // The cab display samples only the original and the half-size picture.
+        if self == Self::Screen {
+            full.min(2)
+        } else {
+            full
+        }
+    }
 }
 
 pub(crate) struct Mip {
     pub pipeline: wgpu::RenderPipeline,
     pub text_pipeline: wgpu::RenderPipeline,
+    pub screen_pipeline: wgpu::RenderPipeline,
     pub layout: wgpu::BindGroupLayout,
     pub sampler: wgpu::Sampler,
 }
@@ -56,10 +72,19 @@ pub(crate) fn build(device: &wgpu::Device) -> Mip {
         &[target(wgpu::TextureFormat::Rgba8UnormSrgb, None)],
     )
     .create(device);
+    let screen_pipeline = no_vertex_pipeline(
+        "mip screen",
+        &mip_pl,
+        &mip_shader,
+        "fs_screen",
+        &[target(wgpu::TextureFormat::Rgba8UnormSrgb, None)],
+    )
+    .create(device);
     let mip_sampler = clamped_linear_sampler(device);
     Mip {
         pipeline: mip_pipeline,
         text_pipeline,
+        screen_pipeline,
         layout: mip_layout,
         sampler: mip_sampler,
     }
@@ -68,6 +93,15 @@ pub(crate) fn build(device: &wgpu::Device) -> Mip {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_pages_stop_at_half_size() {
+        assert_eq!(MipAverage::Screen.levels(800, 450), 2);
+        assert_eq!(MipAverage::Screen.levels(1, 1), 1);
+        assert_eq!(MipAverage::Screen.levels(1, 17), 2);
+        assert_eq!(MipAverage::Independent.levels(800, 450), 10);
+        assert_eq!(MipAverage::ByCoverage.levels(1, 17), 5);
+    }
 
     /// The source texels under destination texel `i` along one axis and their weights: the
     /// share of the destination texel's span each of them covers.
@@ -187,7 +221,14 @@ mod tests {
                         let a = p[3] as f32 / 255.0;
                         for c in 0..3 {
                             weighted[c] += to_linear(p[c]) * a * wx * wy;
-                            plain[c] += to_linear(p[c]) * wx * wy;
+                            // (the screen average is of the bytes as they are stored)
+                            plain[c] += wx
+                                * wy
+                                * if average == MipAverage::Screen {
+                                    p[c] as f32 / 255.0
+                                } else {
+                                    to_linear(p[c])
+                                };
                         }
                         alpha += a * wx * wy;
                     }
@@ -197,10 +238,17 @@ mod tests {
                 } else {
                     plain
                 };
+                let stored = |c: f32| {
+                    if average == MipAverage::Screen {
+                        c * 255.0
+                    } else {
+                        to_srgb(c)
+                    }
+                };
                 out.push([
-                    to_srgb(rgb[0]),
-                    to_srgb(rgb[1]),
-                    to_srgb(rgb[2]),
+                    stored(rgb[0]),
+                    stored(rgb[1]),
+                    stored(rgb[2]),
                     alpha * 255.0,
                 ]);
             }
@@ -242,7 +290,11 @@ mod tests {
                 }
             }
         }
-        for average in [MipAverage::Independent, MipAverage::ByCoverage] {
+        for average in [
+            MipAverage::Independent,
+            MipAverage::ByCoverage,
+            MipAverage::Screen,
+        ] {
             let texture = device.create_texture(&wgpu::TextureDescriptor {
                 label: None,
                 size: wgpu::Extent3d {
@@ -326,10 +378,10 @@ mod tests {
                     occlusion_query_set: None,
                     multiview_mask: None,
                 });
-                pass.set_pipeline(if average == MipAverage::Independent {
-                    &mip.text_pipeline
-                } else {
-                    &mip.pipeline
+                pass.set_pipeline(match average {
+                    MipAverage::Independent => &mip.text_pipeline,
+                    MipAverage::ByCoverage => &mip.pipeline,
+                    MipAverage::Screen => &mip.screen_pipeline,
                 });
                 pass.set_bind_group(0, &bg, &[]);
                 pass.draw(0..3, 0..1);
