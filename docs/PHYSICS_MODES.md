@@ -16,7 +16,9 @@ realistic model stays in the code for development only, behind the developer fla
 No graphics mode, preset or renderer selects a model (a test reads every graphics mode with an
 old `realistic_road_physics=1` and finds it ignored). The flag also switches the rail extras
 beyond the original (pantograph against the wire, the tram body on its springs, the AI trams'
-power curve; `rail::realistic`), which are not part of this document. The log says which model the player's bus runs and where that came from
+power curve, and for a train its scripts drive the grade, the curve's and the air's drag and the
+adhesion of its wheels, which Omsi.exe leaves out: `rail::dynamics::step_original`;
+`rail::realistic`), which are not part of this document. The log says which model the player's bus runs and where that came from
 (`physics: OMSI 2 original physics; new bodies take ...`).
 
 ## What differs between the two models
@@ -196,7 +198,9 @@ is not seen at 30 fps; the body's motion is the same.
 ## Known, not changed here
 
 * **`StreetCond` for the scripts is unchanged**: `snow_on_road` only tells the grip snow from a
-  soaked road at `StreetCond` 1; the value the vehicle scripts and sounds read is the same.
+  soaked road at `StreetCond` 1; the value the vehicle scripts read is the same. Only the sound
+  configurations hear it otherwise under snow: the liquid water on it, none at or below 0 degC
+  (`soundset::set_snowy_road`).
 * **Articulated rear sections turn about the joint as a body on their own tyres** (the player's
   bus, `vehicle/trailer.rs` `Swing`), replicating OMSI's joint between the sections: each
   section is a body on its own tyres, and each frame the

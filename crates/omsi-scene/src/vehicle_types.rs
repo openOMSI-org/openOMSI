@@ -247,6 +247,7 @@ impl FreeBuilt {
 
 #[derive(Clone)]
 pub struct FreeTex {
+    pub(super) ahead: Option<Arc<crate::vehicle_freetex::DisplayPictures>>,
     pub(super) player_textures: Arc<Mutex<hashbrown::HashSet<PathBuf>>>,
     pub(super) is_player: bool,
     /// Remote pixels override local path lookup, even before the first image arrives.
@@ -278,6 +279,7 @@ pub struct FreeTex {
     pub shared: Arc<Mutex<HashMap<PathBuf, (TextureId, usize)>>>,
     pub held: Vec<PathBuf>,
     pub wants_upgrade: Arc<Mutex<Vec<PathBuf>>>,
+    pub(super) reading: Option<crate::vehicle_freetex::Reading>,
 }
 
 impl VariantSlot {
@@ -713,6 +715,11 @@ impl VehiclePrefetch {
         } else {
             Vec::new()
         };
+        let masks = if pictures {
+            vehicle_mask_names(&self.root, vt, scheme)
+        } else {
+            Default::default()
+        };
         let texture = |(name, dirs): &(String, Vec<PathBuf>)| {
             let refs: Vec<&Path> = dirs.iter().map(|p| p.as_path()).collect();
             let Some(path) = omsi_texture::find_texture(name, &refs) else {
@@ -721,7 +728,9 @@ impl VehiclePrefetch {
             // what its alpha covers, which the upload reads to tell glass from bodywork
             // (`slot_alpha`): the whole picture decoded for it on the thread that draws was
             // most of the 0.1 to 1 s a coach's set took there
-            let _ = self.alpha_masks.get(&path);
+            if masks.contains(name) {
+                let _ = self.alpha_masks.get(&path);
+            }
             if self.on_gpu.lock().contains_key(&path)
                 || self.ready.lock().textures.contains_key(&path)
             {
@@ -861,6 +870,36 @@ pub(super) fn vehicle_texture_names(
     }
     out.sort();
     out.dedup();
+    out
+}
+
+/// The textures among `vehicle_texture_names` whose alpha `slot_alpha` looks at: those of the
+/// slots the model declares blended or cut out.
+fn vehicle_mask_names(
+    root: &Path,
+    vt: &omsi_sim::VehicleType,
+    scheme: Option<usize>,
+) -> std::collections::HashSet<String> {
+    let (subst, _scheme_dir) = match scheme {
+        Some(i) => vt.scheme_substitutions(i, omsi_texture::find_texture),
+        None => (vt.default_substitutions(root), None),
+    };
+    let mut out = std::collections::HashSet::new();
+    for vm in vt.meshes.iter().chain(&vt.lod_meshes) {
+        for (slot, m) in vm.materials.iter().enumerate() {
+            if material_alpha(&vm.materials, slot, &vm.overrides) == AlphaMode::Opaque {
+                continue;
+            }
+            let transmap = (vm.overrides.iter())
+                .filter(|o| {
+                    !o.item && omsi_sim::vehicle::override_slot(&vm.materials, o) == Some(slot)
+                })
+                .find_map(|o| o.transmap.as_deref());
+            let name = coverage_texture(transmap, &m.texture);
+            let name = (subst.get(&name.to_ascii_lowercase())).map_or(name, |t| t.as_str());
+            out.insert(name.trim().to_string());
+        }
+    }
     out
 }
 

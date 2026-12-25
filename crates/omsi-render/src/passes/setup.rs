@@ -266,7 +266,9 @@ impl Renderer {
             && scene.materials.iter().any(|m| m.uniform.params2[2] > 0.0)
             && debug_view() == 0.0
             && !env.no_puddle_reflections;
-        let reflection_frame = !enhanced && puddles_wanted && self.reflection_pass.is_some();
+        // (asked for by every classic picture, so that it is there when the rain comes)
+        let reflection_frame =
+            !enhanced && with_overlays && self.reflections().is_some() && puddles_wanted;
         let masked_frame = enhanced || reflection_frame;
         // (the classic picture with the puddles' reflections has its films drawn on its own
         // HDR target and copied from there: the window takes it straight from its present)
@@ -318,7 +320,9 @@ impl Renderer {
         );
         // (the mirrors draw no smoke, see `encode_main_late`)
         if exclude_texture.is_none() {
-            self.prepare_smoke(scene, camera.position);
+            // (the mirrors' smoke, when they have any, is this one: then none is left out)
+            let seen = eye.view_proj.filter(|_| !self.options.mirror_particles);
+            self.prepare_smoke(scene, camera.position, seen);
         }
         // ambient occlusion only for the real picture, not for the mirrors
         // Enhanced+: the window's picture traces its sun shadow and ambient occlusion (not the
@@ -361,13 +365,8 @@ impl Renderer {
         };
         // (only the bind group is made again, by `upload_draw_list`: dropping the instance
         // buffers for it wrote every instance's entries again at each render-scale step)
-        if prepass_on
-            && self.ensure_ao(
-                width,
-                height,
-                crate::lighting::bounce_wanted(ao_on, enhanced_frame, self.street_light()),
-            )
-        {
+        let bounce = crate::lighting::bounce_wanted(ao_on, enhanced_frame, self.street_light());
+        if prepass_on && self.ensure_ao(width, height, bounce, depth_wanted) {
             // a new AO texture: the camera bind group must point at it
             scene.camera_bind_group = None;
             self.targets.hdr_targets.clear();
@@ -470,6 +469,8 @@ impl Renderer {
             enhanced,
             puddles_wanted,
             reflection_frame,
+            dry: crate::pipelines::dry::dry_frame(lighting, enhanced),
+            rainy: crate::pipelines::dry::rainy_frame(lighting, enhanced),
             masked_frame,
             grid,
             lamp_shadows,
@@ -484,85 +485,25 @@ impl Renderer {
         }
     }
 
-    /// The camera's uniforms (and the light maps' place), the ray tracing's preparation,
-    /// the lamps' light on the view and the sky. Returns the view-projection matrix, the
-    /// uniform and whether the reflection probe is redrawn this frame.
-    pub(crate) fn frame_uniforms(
-        &mut self,
-        scene: &Scene,
-        f: &FrameCtx,
-        sh: &ShadowPlan,
-        clock: &mut StageClock,
-    ) -> (Mat4, CameraUniform, bool) {
-        let (camera, lighting, ro, cam_rel, aspect) =
-            (f.camera, f.lighting, f.ro, f.cam_rel, f.aspect);
-        let (enhanced, lead_view, rt_frame, ao_on, glass_on, shadows) = (
-            f.enhanced,
-            f.lead_view,
-            f.rt_frame,
-            f.ao_on,
-            f.glass_on,
-            sh.shadows,
-        );
-        let lamp_shadows = &f.lamp_shadows;
-        // The lamps' matrices: the window's frame draws the tiles and keeps what it drew them
-        // with; a mirror's picture looks the same tiles up, as it looks the sun's cascades up.
-        let lamp_mats: Vec<Mat4> = if f.with_overlays && f.projection.is_none() {
-            let m: Vec<Mat4> = (0..LAMP_SHADOWS)
-                .map(|k| {
-                    lamp_shadows
-                        .iter()
-                        .find(|l| l.slot == k)
-                        .map_or(Mat4::ZERO, |l| l.view_proj())
-                })
-                .collect();
-            self.shadows.lamp_matrices.borrow_mut().clone_from(&m);
-            m
-        } else {
-            self.shadows.lamp_matrices.borrow().clone()
-        };
-        let vp_mat = f
-            .projection
-            .map(|p| {
-                p * Mat4::look_to_rh(
-                    (camera.position - ro).as_vec3(),
-                    camera.forward(),
-                    camera.up(),
-                )
-            })
-            .unwrap_or_else(|| camera.view_proj(aspect, ro));
-        // (temporal upscaling: the projection moved by this frame's sub-pixel offset)
-        self.temporal_pending = None;
-        let vp_mat = if f.temporal_frame {
-            self.temporal_jitter(scene, f, vp_mat)
-        } else {
-            vp_mat
-        };
-        // the last frame's picture for the bounced light, found again under this frame's view
-        if lead_view {
-            let size = (f.width, f.height);
-            self.tone.bounce_reproj =
-                if crate::lighting::bounce_wanted(ao_on, enhanced, self.street_light()) {
-                    let view = Mat4::look_to_rh(cam_rel, camera.forward(), camera.up());
-                    crate::lighting::bounce_history(
-                        self.tone.bounce_prev,
-                        view,
-                        ro,
-                        size,
-                        cam_rel,
-                        camera.forward(),
-                        f.dt,
-                    )
-                } else {
-                    (Mat4::ZERO.to_cols_array_2d(), 0.0)
-                };
-            self.tone.bounce_prev = crate::lighting::bounce_wanted(
-                ao_on,
-                enhanced,
-                self.street_light(),
-            )
-            .then_some((vp_mat, ro, size, cam_rel, camera.forward()));
+    /// Write `bytes` at `at` of `buf` unless they are the last ones written there (`sent`):
+    /// each write costs wgpu a staging buffer.
+    pub(crate) fn write_changed(
+        &self,
+        buf: &wgpu::Buffer,
+        at: u64,
+        bytes: &[u8],
+        sent: &std::cell::RefCell<Vec<u8>>,
+    ) {
+        let mut sent = sent.borrow_mut();
+        if *sent != bytes {
+            self.queue.write_buffer(buf, at, bytes);
+            sent.clear();
+            sent.extend_from_slice(bytes);
         }
+    }
+
+    /// Where the tile light maps and the snow tracks lie, and the plain picture's sky.
+    fn write_place_uniforms(&self, lighting: &Lighting, ro: DVec3, enhanced: bool) {
         // where the tile light maps lie, relative to the render origin
         {
             let (lx, ly, side) = self.lights.lm_place.get();
@@ -572,8 +513,12 @@ impl Renderer {
                 side as f32,
                 if side > 0.0 { 1.0 } else { 0.0 },
             ];
-            self.queue
-                .write_buffer(&self.lights.lm_uniform, 0, bytemuck::cast_slice(&v));
+            self.write_changed(
+                &self.lights.lm_uniform,
+                0,
+                bytemuck::cast_slice(&v),
+                &self.places_sent[0],
+            );
         }
         {
             let v = &lighting.vanilla_sky;
@@ -596,8 +541,12 @@ impl Renderer {
                     .extend(crate::lighting::MOON_RADIUS)
                     .to_array(),
             };
-            self.queue
-                .write_buffer(&self.sky.vanilla_sky_buf, 0, bytemuck::bytes_of(&u));
+            self.write_changed(
+                &self.sky.vanilla_sky_buf,
+                0,
+                bytemuck::bytes_of(&u),
+                &self.places_sent[1],
+            );
         }
         // the snow track field: the render origin modulo its side (it wraps around the
         // world), and how the roads' snow stands (road_snow.wgsl)
@@ -621,10 +570,39 @@ impl Renderer {
                     0.0
                 },
             ];
-            self.queue
-                .write_buffer(&self.lights.snow_track_uniform, 0, bytemuck::cast_slice(&v));
+            self.write_changed(
+                &self.lights.snow_track_uniform,
+                0,
+                bytemuck::cast_slice(&v),
+                &self.places_sent[2],
+            );
         }
-        let cu = CameraUniform {
+    }
+
+    fn camera_uniform(
+        &self,
+        scene: &Scene,
+        f: &FrameCtx,
+        sh: &ShadowPlan,
+        vp_mat: Mat4,
+        lamp_mats: &[Mat4],
+    ) -> CameraUniform {
+        let (camera, lighting, ro, cam_rel) = (f.camera, f.lighting, f.ro, f.cam_rel);
+        let (enhanced, rt_frame, ao_on, glass_on, shadows) =
+            (f.enhanced, f.rt_frame, f.ao_on, f.glass_on, sh.shadows);
+        let lamp_shadows = &f.lamp_shadows;
+        // (the same pictures as take the window's sky, `sky_mirror_pipeline`)
+        let mirror = lighting.enhanced && !enhanced && !f.with_overlays && !f.env.no_enhanced;
+        let [sun_color, secondary, ambient, fog_color] = mirror
+            .then(|| self.mirror_light(lighting))
+            .flatten()
+            .unwrap_or([
+                lighting.sun_color,
+                lighting.secondary,
+                lighting.ambient,
+                lighting.fog_color,
+            ]);
+        CameraUniform {
             post: [
                 if enhanced { 1.0 } else { 0.0 },
                 lighting
@@ -657,17 +635,12 @@ impl Renderer {
                 .normalize()
                 .extend(lighting.sun_intensity)
                 .to_array(),
-            ambient: lighting
-                .ambient
-                .extend(lighting.snow.clamp(0.0, 1.0))
-                .to_array(),
-            fog: lighting.fog_color.extend(lighting.fog_density).to_array(),
-            sun_color: lighting
-                .sun_color
+            ambient: ambient.extend(lighting.snow.clamp(0.0, 1.0)).to_array(),
+            fog: fog_color.extend(lighting.fog_density).to_array(),
+            sun_color: sun_color
                 .extend(lighting.night_maps.unwrap_or(lighting.night))
                 .to_array(),
-            sky_color: lighting
-                .secondary
+            sky_color: secondary
                 .extend(if lighting.classic && !enhanced {
                     1.0
                 } else {
@@ -738,18 +711,22 @@ impl Renderer {
                 None => [0.0; 4],
             },
             inside_b: match lighting.inside {
-                Some((_, h, bb)) => [
-                    (h as f32).to_radians().cos(),
-                    bb[0] * 0.5,
-                    bb[1] * 0.5,
-                    bb[2] * 0.5,
-                ],
+                Some((_, h, bb)) => {
+                    let bb = lighting.inside_glass.unwrap_or(bb);
+                    [
+                        (h as f32).to_radians().cos(),
+                        bb[0] * 0.5,
+                        bb[1] * 0.5,
+                        bb[2] * 0.5,
+                    ]
+                }
                 None => [1.0, 0.0, 0.0, 0.0],
             },
             inside_c: match lighting.inside {
                 Some(v @ (_, _, bb)) => {
                     let block = !f.env.no_own_vehicle_lamp_block
                         && point_in_vehicle_box(camera.position, &v);
+                    let bb = lighting.inside_glass.unwrap_or(bb);
                     [bb[3], bb[4], bb[5], if block { 2.0 } else { 1.0 }]
                 }
                 None => [0.0; 4],
@@ -830,23 +807,90 @@ impl Renderer {
             glass: glass_uniform(lighting),
             spot: classic_spot(&scene.lights, ro),
             ground: ground_flag(lighting.enhanced, lighting.ground_bump),
+        }
+    }
+
+    /// The camera's uniforms (and the light maps' place), the ray tracing's preparation,
+    /// the lamps' light on the view and the sky. Returns the view-projection matrix, the
+    /// uniform and whether the reflection probe is redrawn this frame.
+    pub(crate) fn frame_uniforms(
+        &mut self,
+        scene: &Scene,
+        f: &FrameCtx,
+        sh: &ShadowPlan,
+        clock: &mut StageClock,
+    ) -> (Mat4, CameraUniform, bool) {
+        let (camera, lighting, ro, cam_rel, aspect) =
+            (f.camera, f.lighting, f.ro, f.cam_rel, f.aspect);
+        let (enhanced, lead_view, rt_frame, ao_on) = (f.enhanced, f.lead_view, f.rt_frame, f.ao_on);
+        let lamp_shadows = &f.lamp_shadows;
+        // The lamps' matrices: the window's frame draws the tiles and keeps what it drew them
+        // with; a mirror's picture looks the same tiles up, as it looks the sun's cascades up.
+        let lamp_mats: Vec<Mat4> = if f.with_overlays && f.projection.is_none() {
+            let m: Vec<Mat4> = (0..LAMP_SHADOWS)
+                .map(|k| {
+                    lamp_shadows
+                        .iter()
+                        .find(|l| l.slot == k)
+                        .map_or(Mat4::ZERO, |l| l.view_proj())
+                })
+                .collect();
+            self.shadows.lamp_matrices.borrow_mut().clone_from(&m);
+            m
+        } else {
+            self.shadows.lamp_matrices.borrow().clone()
         };
+        let vp_mat = f
+            .projection
+            .map(|p| {
+                p * Mat4::look_to_rh(
+                    (camera.position - ro).as_vec3(),
+                    camera.forward(),
+                    camera.up(),
+                )
+            })
+            .unwrap_or_else(|| camera.view_proj(aspect, ro));
+        // (temporal upscaling: the projection moved by this frame's sub-pixel offset)
+        self.temporal_pending = None;
+        let vp_mat = if f.temporal_frame {
+            self.temporal_jitter(scene, f, vp_mat)
+        } else {
+            vp_mat
+        };
+        // the last frame's picture for the bounced light, found again under this frame's view
+        if lead_view {
+            let size = (f.width, f.height);
+            self.tone.bounce_reproj =
+                if crate::lighting::bounce_wanted(ao_on, enhanced, self.street_light()) {
+                    let view = Mat4::look_to_rh(cam_rel, camera.forward(), camera.up());
+                    crate::lighting::bounce_history(
+                        self.tone.bounce_prev,
+                        view,
+                        ro,
+                        size,
+                        cam_rel,
+                        camera.forward(),
+                        f.dt,
+                    )
+                } else {
+                    (Mat4::ZERO.to_cols_array_2d(), 0.0)
+                };
+            self.tone.bounce_prev = crate::lighting::bounce_wanted(
+                ao_on,
+                enhanced,
+                self.street_light(),
+            )
+            .then_some((vp_mat, ro, size, cam_rel, camera.forward()));
+        }
+        self.write_place_uniforms(lighting, ro, enhanced);
+        let cu = self.camera_uniform(scene, f, sh, vp_mat, &lamp_mats);
         self.queue
             .write_buffer(&self.camera_buf, 0, bytemuck::bytes_of(&cu));
-        if let Some(m) = sh.precip {
+        if let Some(m) = sh.precip.and_then(RoofMap::drawn) {
             self.write_precip_camera(&cu, m);
         }
         if rt_frame {
-            let proj = Mat4::perspective_rh(
-                camera.fov_deg.to_radians(),
-                aspect,
-                camera.depth_far(),
-                camera.near,
-            );
-            self.prepare_ray_tracing(
-                scene, camera, lighting, vp_mat, proj, f.width, f.height, f.dt, f.grid,
-            );
-            clock.stage(self, "ray tracing", "mirror.ray tracing");
+            self.prepare_frame_rt(scene, f, vp_mat, clock);
         }
         // (a mirror takes the window's light - its own call would move the exposure on -
         // unless it comes before the window's first frame)
@@ -916,6 +960,34 @@ impl Renderer {
         let probe_redraw = whole && self.prepare_enhanced(lighting, cam_rel, ro, f.dt);
         self.vehicle_dirt_for_view(lighting, ro, whole, !enhanced, lead_view);
         (vp_mat, cu, probe_redraw)
+    }
+
+    fn prepare_frame_rt(
+        &mut self,
+        scene: &Scene,
+        f: &FrameCtx<'_>,
+        vp_mat: Mat4,
+        clock: &mut StageClock,
+    ) {
+        let proj = Mat4::perspective_rh(
+            f.camera.fov_deg.to_radians(),
+            f.aspect,
+            f.camera.depth_far(),
+            f.camera.near,
+        );
+        self.prepare_ray_tracing(
+            scene,
+            f.camera,
+            f.lighting,
+            vp_mat,
+            proj,
+            f.width,
+            f.height,
+            f.dt,
+            f.grid,
+            f.temporal_frame,
+        );
+        clock.stage(self, "ray tracing", "mirror.ray tracing");
     }
 }
 

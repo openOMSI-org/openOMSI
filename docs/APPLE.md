@@ -2,11 +2,13 @@
 
 openOMSI runs on iPhone, iPad and Mac with a launcher made for Apple's systems. This page covers getting OMSI 2 onto the device, where files go, how the launcher is laid out, and what is still missing. The developer part at the end explains how the apps are built and released.
 
+**iPhone and iPad:** [download openOMSI on the App Store](https://apps.apple.com/app/id6846588736).
+
 ## Requirements
 
 | Device | Needed |
 |---|---|
-| iPhone, iPad | iOS / iPadOS 18 or newer |
+| iPhone, iPad | iOS / iPadOS 18.0 or newer |
 | Mac | macOS 15 or newer |
 | All | A complete copy of a PC installation of OMSI 2 |
 
@@ -70,6 +72,16 @@ The Drive page has the **Map**, **Bus**, **Duty**, **Time and weather** and **On
 
 On Apple silicon Macs, the Graphics settings offer Apple MetalFX upscaling and MetalFX frame generation. See [Graphics](GRAPHICS.md).
 
+## Game Center
+
+On an iPhone or iPad signed in to Game Center, **Profile → Game Center** shows:
+
+- twelve achievements: kilometres, stops, tickets, hours and levels, a run on time and a smooth run;
+- three leaderboards: the most stops on time in one run, the kilometres of the week, and the experience;
+- from iOS 26, a challenge to your friends: the most stops on time in one run.
+
+They are brought up to date when the launcher opens and after every drive, and count every run kept on the device, by any of its drivers.
+
 ## Updates
 
 - **iPhone and iPad:** updates come through the store. The app never looks for updates itself.
@@ -78,7 +90,6 @@ On Apple silicon Macs, the Graphics settings offer Apple MetalFX upscaling and M
 
 ## Known gaps
 
-- **Mac App Store build:** it runs in the sandbox, and the game program inherits it. The OMSI 2 folder chosen in the launcher must be passed on to the game program (as a bookmark it resolves itself). This is not done yet.
 - **Mac, downloaded build:** the launcher has update settings but no update dialog yet.
 
 ## For developers
@@ -102,6 +113,8 @@ On Apple silicon Macs, the Graphics settings offer Apple MetalFX upscaling and M
 - Its texts are translated through the string catalog `apple/Resources/Localizable.xcstrings`.
 - The key bindings page (`apple/Shared/Pages/KeysPage.swift`) edits the same `keyboard.cfg` as the other launchers.
 
+- **Game Center:** `crates/omsi-launcher-core/src/achievements.rs` works out the achievements and the scores from the session files; `apple/iOS/GameCenter.swift` sends them to Game Center. What is entered in App Store Connect is in `apple/GameCenter/` (`achievements.json`, `leaderboards.json`), and `python3 apple/Tools/achievement-art.py <folder>` draws their pictures. An achievement added in the code has to be entered in App Store Connect too.
+
 ### Building
 
 Needs Xcode 26 (with the iOS platform), Rust and XcodeGen (`brew install xcodegen`).
@@ -119,9 +132,9 @@ The Xcode project builds the Rust library itself before the Swift sources, throu
 
 ### Releasing (one-time setup)
 
-1. **Apple Developer:** create the App ID `io.github.turbo-devv.openomsi` (one for iPhone, iPad and Mac). Give it the capabilities *Increased Memory Limit* and *Extended Virtual Addressing*. For LAN sessions found by broadcast, also *Multicast Networking* (Apple grants it on request).
+1. **Apple Developer:** create the App ID `io.github.turbo-devv.openomsi` (one for iPhone, iPad and Mac). Give it the capabilities *Increased Memory Limit*, *Extended Virtual Addressing* and *Game Center*. For LAN sessions found by broadcast, also *Multicast Networking* (Apple grants it on request).
 2. **App Store Connect:** create the app record (iOS and macOS), and an API key for the CI (**Users and Access → Integrations**, role App Manager).
-3. **GitHub:** add the secrets `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8_BASE64`.
-4. Run the *Apple* workflow (`.github/workflows/apple.yml`, started by hand). `platform` chooses `ios` (the .ipa, the default), `mac` (the Mac App Store package) or `all`, each platform in its own job. `upload` sends the result to App Store Connect. `notarized` also builds the notarised Mac app, kept as a file of the run. Promoting a beta starts it with `all`.
+3. **GitHub:** add the secrets `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8_BASE64`. They live in the environment `app-store`, which has no reviewers; the reviewers are on `app-store-approval`, asked once per run.
+4. Run the *Apple* workflow (`.github/workflows/apple.yml`, started by hand). `platform` chooses `ios` (the .ipa, the default), `mac` (the Mac App Store package) or `all`, each platform in its own job. `upload` sends the result to App Store Connect. `notarized` also builds the notarised Mac app, kept as a file of the run. Promoting a beta starts it with `all`. When GitHub has no free Mac, `.github/workflows/apple_retry.yml` starts the refused jobs again, without a new approval.
 
-App Store builds never look for or install updates (`updater::STORE_BUILD`); iOS builds always count as store builds. The Mac App Store game program uses `openomsi-game-AppStore.entitlements`.
+App Store builds never install updates or look for them on GitHub (`updater::STORE_BUILD`); iOS builds always count as store builds. A copy installed from the App Store asks Apple's public lookup at its start whether the store has a newer version, and then offers to open its page (`AppStoreUpdate.swift`); Apple can keep the old answer for up to a day. TestFlight and sideloaded copies do not ask. The Mac App Store game program uses `openomsi-game-AppStore.entitlements`. It inherits the launcher's sandbox, and with it the access to the OMSI 2 folder, the network and the microphone. macOS kills it at its start if that file holds any other sandbox right.

@@ -11,7 +11,15 @@ use omsi_sim::human::HumanType;
 use omsi_sim::human::avatar::AvatarInfo;
 use omsi_sim::human::clips::{Kind, Mix, Motion};
 use parking_lot::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
+
+/// "Character models: Mixed" (#3510): every other person stays the content's own.
+static MIXED: AtomicBool = AtomicBool::new(false);
+
+fn stays_original(id: u32, mixed: bool) -> bool {
+    mixed && (id as u64).wrapping_mul(0xD6E8_FEB8_6659_FD93) >> 63 == 0
+}
 
 /// Beyond this distance (m) a face is not posed (nobody sees a blink there).
 pub(super) const FACE_DISTANCE: f64 = 14.0;
@@ -22,8 +30,12 @@ pub(super) fn enabled() -> bool {
     let mode = omsi_cfg::flags::OMSI_CHARACTER_MODELS
         .live_var()
         .unwrap_or_else(|_| crate::settings::Settings::load().character_models);
-    let on =
-        mode.eq_ignore_ascii_case("improved") || mode.eq_ignore_ascii_case("high") || mode == "1";
+    let mixed = mode.eq_ignore_ascii_case("mixed");
+    MIXED.store(mixed, Ordering::Relaxed);
+    let on = mixed
+        || mode.eq_ignore_ascii_case("improved")
+        || mode.eq_ignore_ascii_case("high")
+        || mode == "1";
     if on {
         // (loaded in the background; until then the people are the content's own)
         start_loading();
@@ -233,6 +245,9 @@ impl Pool {
     /// The avatar person `id` (of the content's type `ty`) is drawn with: one of the same
     /// kind, the same for the same person.
     pub(super) fn pick(&self, id: u32, ty: &HumanType) -> Option<Arc<HumanType>> {
+        if stays_original(id, MIXED.load(Ordering::Relaxed)) {
+            return None;
+        }
         let (female, child) = (is_female(ty), is_child(ty));
         let list = [
             kind_index(female, child),
@@ -502,7 +517,7 @@ impl Warm {
 fn reserve_figure_bytes(decoded: &std::sync::atomic::AtomicUsize, bytes: usize) -> bool {
     use std::sync::atomic::Ordering;
     decoded
-        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |used| {
+        .try_update(Ordering::Relaxed, Ordering::Relaxed, |used| {
             used.checked_add(bytes)
                 .filter(|&next| next <= FIGURES_AHEAD_BYTES)
         })
@@ -551,6 +566,15 @@ fn read_figures_ahead(types: &[Arc<HumanType>], root: &std::path::Path, read: &F
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn mixed_keeps_about_half_the_people_as_they_are() {
+        let kept = (0..1000)
+            .filter(|id| super::stays_original(*id, true))
+            .count();
+        assert!((400..600).contains(&kept), "{kept}");
+        assert!((0..100).all(|id| !super::stays_original(id, false)));
+    }
+
     #[test]
     fn everyday_avatars_outweigh_uniforms() {
         assert_eq!(super::weight("Female_Adult_01"), 10);

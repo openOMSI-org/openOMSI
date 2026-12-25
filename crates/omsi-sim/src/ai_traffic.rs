@@ -17,6 +17,8 @@ pub mod body_link;
 #[cfg(test)]
 mod body_tests;
 pub mod bus_service;
+#[cfg(test)]
+mod closing_tests;
 pub mod control;
 pub mod deadlock;
 pub mod density;
@@ -26,16 +28,21 @@ pub mod emergency;
 #[cfg(test)]
 mod emergency_tests;
 pub mod fixed_step;
+#[cfg(test)]
+mod follow_tests;
 pub mod foot_grid;
 #[cfg(test)]
 mod give_way_tests;
 pub mod horn;
+pub mod horn_room;
+#[cfg(test)]
+mod horn_room_tests;
 #[cfg(test)]
 mod junction_tests;
 pub mod junctions;
 pub mod lateral;
 #[cfg(test)]
-mod lateral_tests;
+pub(crate) mod lateral_tests;
 pub mod laws;
 pub mod light_paths;
 pub mod lights;
@@ -47,13 +54,25 @@ mod manners_tests;
 pub mod mirror;
 pub mod model;
 pub mod obstacles;
+pub mod overtake;
+#[cfg(test)]
+mod overtake_tests;
 pub mod parked;
+mod pass_yield;
+#[cfg(test)]
+mod pass_yield_tests;
 pub mod planning;
+pub mod police;
+#[cfg(test)]
+mod police_tests;
 #[cfg(test)]
 mod population_tests;
 pub mod random;
 #[cfg(test)]
+mod reckless_tests;
+#[cfg(test)]
 mod request_tests;
+pub mod reversing;
 #[cfg(test)]
 mod scenario_tests;
 pub mod scenery;
@@ -62,6 +81,7 @@ pub(crate) mod service_tests;
 pub mod setup;
 #[cfg(test)]
 mod signal_tests;
+mod signals;
 pub mod stats;
 #[cfg(test)]
 mod tests;
@@ -174,6 +194,12 @@ pub struct TrafficSim {
     pub trolley_wires: Option<Arc<omsi_trolley::WireNet>>,
     /// The random cars out of range (see `DormantCar`).
     pub dormant: Vec<DormantCar>,
+    /// Seconds dormant random cars have been away from the populated area. A bounded
+    /// lifetime is applied only to those that were jammed when they went dormant.
+    pub dormant_age: HashMap<u64, f32>,
+    /// Which dormant cars were already jammed when they went out of range. Only these
+    /// cars receive the bounded dormant lifetime.
+    pub dormant_stuck: HashMap<u64, bool>,
     /// `time` when the dormant cars last moved on.
     pub dormant_time: f32,
     /// The street lanes' weights summed in lane order, for placing the map's dormant cars
@@ -192,6 +218,8 @@ pub struct TrafficSim {
     pub lights_only: bool,
     pub spawn_radius: f64,
     pub time: f32,
+    /// What `time` cannot hold of the seconds summed (see `omsi_cfg::add_seconds`).
+    time_rest: f64,
     /// Where the camera is (the window sets it before `sync`): far cars show their script
     /// textures as stand-ins.
     pub camera: Option<DVec3>,
@@ -333,6 +361,12 @@ pub struct TrafficSim {
     /// How often cars stop in the road with their hazards on (0 never, 1 the most;
     /// `double_park`).
     pub double_parking: f32,
+    /// How often random AI drivers take a reckless action (0 preserves ordinary driving).
+    pub recklessness: f32,
+    /// Cars overtaking a bus on the move (`ai_overtake_buses`, off by default; #1575).
+    pub overtaking: overtake::Overtaking,
+    /// The drivers of timetable buses wave to the player they meet (`ai_greet`, #1074).
+    pub drivers_greet: bool,
     /// The horns of the buses people drive, one stream for whoever answers them (the people
     /// waiting at stops, the double-parked cars; fed by the app each step), the last press
     /// the cars have heard, and the presses this step's cars hear (`fixed_step`).
@@ -390,6 +424,7 @@ pub struct TrafficSim {
     /// for the game to let go (see omsi-app's `Traffic::tick`).
     pub retired: Vec<u64>,
     pub accident: accident::Accidents,
+    pub police: police::Police,
     /// The cars that honked since the game last asked (`horn`): id and whether it is a heavy
     /// vehicle. The stock cars' sounds have nothing on `ev_AI_Horn`, so the game plays
     /// OMSI's own AI horn for them.
@@ -417,6 +452,8 @@ pub struct TrafficSim {
     pub frame_alpha: f32,
     /// Every car's parts as they stood before the last step, by id (see `fixed_step`).
     pub poses: fixed_step::StepPoses,
+    /// Where a replay shows the cars, by id (#902); empty: where they stand.
+    pub replayed: HashMap<u64, Vec<fixed_step::PartPose>>,
     /// The lane changes the cars' ways require and those begun this step (see
     /// `lateral::ChangeClaim`).
     pub change_claims: Vec<lateral::ChangeClaim>,

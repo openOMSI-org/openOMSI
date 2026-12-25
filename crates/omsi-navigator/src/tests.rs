@@ -694,6 +694,7 @@ fn redraw_rate_holds_steady_at_its_edges() {
     assert_eq!(run(&[144.0]), 2);
     assert_eq!(run(&[144.0, 148.0, 152.0, 147.0]), 2);
     assert_eq!(run(&[240.0]), 4);
+    assert_eq!(run(&[593.0]), 8);
     assert_eq!(run(&[25.0]), 2);
     assert_eq!(run(&[25.0, 31.0, 29.5, 31.5]), 2);
     assert_eq!(run(&[31.0, 29.0, 31.0]), 1);
@@ -918,21 +919,27 @@ fn route_arrows_stand_only_where_the_route_has_a_choice() {
     assert_eq!(at, vec![2], "{spots:?}");
 }
 
-/// The map already draws an H at a stop: adding the route's own bus-stop helper on top of it
-/// showed a doubled symbol at the stops of the player's trip (#3739).
+/// The H stands on the stop object itself, as the mapper turned it (#5149).
 #[test]
-fn route_arrows_leave_the_stops_to_the_map() {
+fn route_arrows_mark_the_next_two_stops() {
     let mut nav = Navigator::new(true, 0.85, "bottom-left");
     nav.arrows = true;
     nav.global = Some(std::sync::Arc::new(Network::default()));
     nav.route.on_route = true;
     nav.bus_at = DVec3::ZERO;
+    let at = |x: f64| DVec3::new(x, 0.0, 0.0);
     nav.stop_spots = vec![
-        (DVec3::new(10.0, 0.0, 0.0), "first".into(), 0.0, 7),
-        (DVec3::new(20.0, 0.0, 0.0), "second".into(), 0.0, 8),
+        (at(10.0), "first".into(), 0.0, 7),
+        (at(200.0), "far".into(), 0.0, 8),
+        (at(20.0), "third".into(), 0.0, 9),
     ];
-    let spots = nav.arrow_spots(None, 100.0, &|_| Some((DVec3::new(10.0, 0.0, 0.0), 0.0)));
-    assert!(spots.is_empty(), "{spots:?}");
+    let spots = nav.arrow_spots(None, 100.0, &|id| (id == 7).then_some((at(12.0), 90.0)));
+    assert_eq!(spots.len(), 1, "{spots:?}");
+    let (_, p, h, kind, name) = &spots[0];
+    assert_eq!(
+        (*p, *h, *kind, name.as_str()),
+        (at(12.0), 90.0, "busstop", "first")
+    );
 }
 
 #[test]
@@ -1100,4 +1107,30 @@ fn minimap_route_cache_accumulates_small_steps_without_rebuilding_each_frame() {
         assert!((current - cached).abs() < 3.0);
     }
     assert_eq!(rebuilds, 50);
+}
+
+#[test]
+fn the_buss_lane_is_looked_for_again_once_it_moved_or_the_streets_changed() {
+    let street = |x: f64| {
+        let points = [0.0, 50.0, 100.0].map(|y| DVec3::new(x, y, 0.0));
+        omsi_sim::traffic::LaneBuilder::polyline(points.to_vec(), LaneKind::Street, 3.5)
+    };
+    let net = |xs: &[f64]| {
+        let mut net = Network {
+            lanes: xs.iter().map(|&x| street(x)).collect(),
+            ..Default::default()
+        };
+        net.build_grid();
+        net
+    };
+    let mut n = Navigator::new(true, 0.85, "bottom-left");
+    let (two, other) = (net(&[0.0, 6.0]), net(&[60.0, 0.0]));
+    let at = |x: f64| DVec3::new(x, 40.0, 0.0);
+    assert_eq!(n.lane_here(at(2.9), 1, &two), Some(0));
+    assert_eq!(n.lane_here(at(3.2), 1, &two), Some(0));
+    assert_eq!(n.lane_here(at(3.6), 1, &two), Some(1));
+    assert_eq!(n.lane_here(at(3.6), 2, &other), Some(1));
+    assert_eq!(n.lane_here(at(3.6), 3, &two), Some(1));
+    assert_eq!(n.lane_here(at(0.0), 3, &two), Some(0));
+    assert_eq!(n.lane_here(at(0.0), 4, &other), Some(1));
 }

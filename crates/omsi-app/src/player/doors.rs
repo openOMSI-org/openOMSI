@@ -1,7 +1,5 @@
 //! The bus's doors: which keys open which leaves, and the triggers the scripts' doors answer.
 
-use super::*;
-
 pub(crate) use omsi_sim::door_keys::{door_keys, door_trigger_target, trigger_leaves};
 
 /// Which triggers of a door key's group to fire so that its leaves end up together: when
@@ -47,6 +45,55 @@ pub(crate) fn door_group_to_fire(
     {
         Some(one) => vec![one.clone()],
         None => fire,
+    }
+}
+
+/// A combined button can call the same two macros as two individual
+/// buttons. Only omit it from "all" if a trial of the preceding commands
+/// already moves every door target the combined button would move now.
+/// The separate key and the cab button must still work. In particular,
+/// dashboard options may disable one or both individual buttons.
+pub(crate) fn remove_redundant_buttons(v: &mut omsi_sim::VehicleInstance, fire: &mut Vec<String>) {
+    use omsi_script::Op;
+    for i in (1..fire.len()).rev() {
+        let p = &v.ty.program;
+        let calls = |name: &str| {
+            p.trigger(name)
+                .into_iter()
+                .flat_map(|id| &p.blocks[id as usize].ops)
+                .filter_map(|op| match op {
+                    Op::Macro(id) => Some(*id),
+                    _ => None,
+                })
+        };
+        let mut candidate = calls(&fire[i]);
+        let overlaps = candidate
+            .next()
+            .is_some_and(|first| candidate.any(|m| m != first))
+            && calls(&fire[i]).any(|m| fire[..i].iter().any(|key| calls(key).any(|n| n == m)));
+        if !overlaps {
+            continue;
+        }
+        let alone = v.trial_triggers(&[&fire[i]]);
+        let prior = v.trial_triggers(&fire[..i].iter().map(String::as_str).collect::<Vec<_>>());
+        let mut changed =
+            v.ty.program
+                .var_names
+                .iter()
+                .enumerate()
+                .filter_map(|(k, name)| {
+                    let (prefix, suffix) = name.split_at_checked("doorTarget_".len())?;
+                    (prefix.eq_ignore_ascii_case("doorTarget_")
+                        && !suffix.is_empty()
+                        && suffix.bytes().all(|b| b.is_ascii_digit())
+                        && k < alone.len().min(prior.len()).min(v.state.vars.len())
+                        && (alone[k] > 0.5) != (v.state.vars[k] > 0.5))
+                        .then_some(k)
+                })
+                .peekable();
+        if changed.peek().is_some() && changed.all(|k| (prior[k] > 0.5) == (alone[k] > 0.5)) {
+            fire.remove(i);
+        }
     }
 }
 
@@ -117,22 +164,52 @@ fn door_group_plan(v: &mut omsi_sim::VehicleInstance, group: &[String]) -> Vec<S
         .collect()
 }
 
-/// `Digit1`..`Digit9` as 1..9 (`Digit0` and the numpad digits are left for whatever
-/// `Inputs/keyboard.cfg` already puts on them).
-pub(crate) fn digit_of(code: KeyCode) -> Option<usize> {
-    Some(match code {
-        KeyCode::Digit1 => 1,
-        KeyCode::Digit2 => 2,
-        KeyCode::Digit3 => 3,
-        KeyCode::Digit4 => 4,
-        KeyCode::Digit5 => 5,
-        KeyCode::Digit6 => 6,
-        KeyCode::Digit7 => 7,
-        KeyCode::Digit8 => 8,
-        KeyCode::Digit9 => 9,
-        _ => return None,
-    })
-}
-
 // (the game's own door actions by name live with the controllers: `omsi-input`)
 pub(crate) use omsi_input::actions::door_action;
+
+#[test]
+fn all_doors_avoids_a_second_toggle_but_keeps_a_needed_button() {
+    let v = crate::schedule::tests::script_test_vehicle(
+        "{trigger:bus_doorfront2}
+(M.L.left)
+{end}
+{trigger:bus_doorfront3}
+(L.L.disabled) ! {if} (M.L.right) {endif}
+{end}
+{trigger:bus_doorfront23}
+(L.L.doorTarget_45) (L.L.doorTarget_67) ||
+{if}
+(L.L.doorTarget_45) {if} (M.L.left) {endif}
+(L.L.doorTarget_67) {if} (M.L.right) {endif}
+{else}
+(M.L.left) (M.L.right)
+{endif}
+{end}
+{macro:left}
+(L.L.doorTarget_45) ! (S.L.doorTarget_45)
+{end}
+{macro:right}
+(L.L.doorTarget_67) ! (S.L.doorTarget_67)
+{end}
+",
+        "doorTarget_45\ndoorTarget_67\ndisabled\n",
+        "",
+    );
+    let mut p = crate::spawn::test_player(v, vec![]);
+    p.door_groups = ["bus_doorfront2", "bus_doorfront3", "bus_doorfront23"]
+        .map(|s| vec![s.to_owned()])
+        .into();
+    let both = ["bus_doorfront2", "bus_doorfront3"];
+    assert_eq!(p.door_key(0), both);
+    assert_eq!(p.vehicle.var("doorTarget_45"), Some(1.));
+    assert_eq!(p.vehicle.var("doorTarget_67"), Some(1.));
+    assert_eq!(p.door_key(0), both);
+    assert_eq!(p.vehicle.var("doorTarget_45"), Some(0.));
+    assert_eq!(p.vehicle.var("doorTarget_67"), Some(0.));
+    p.vehicle.set_var("doorTarget_67", 1.);
+    assert_eq!(p.door_key(0), ["bus_doorfront3"]);
+    p.vehicle.set_var("disabled", 1.);
+    p.vehicle.set_var("doorTarget_67", 1.);
+    assert!(p.door_key(0).iter().any(|t| t == "bus_doorfront23"));
+    assert_eq!(p.vehicle.var("doorTarget_67"), Some(0.));
+}

@@ -9,6 +9,7 @@ import { SettingRow, settingRow } from './settings.js';
 import { actionText, actionNamesVersion, padActions, useActionNames, useKeyCatalog, PAD_ACTION_GROUPS } from './actions.js';
 import { SetupWizard, FeedbackTest, useMoving, Meter } from './controller-setup.js';
 import { namesMatch, sameTarget, pressFor, findConnected, findDevice } from './device-match.js';
+import { zoneOf, withZone } from './dead-zones.js';
 
 export { namesMatch, findConnected };
 
@@ -32,6 +33,27 @@ const SHAPES = [
 ];
 const CURVE = 4 | 8 | 0x10;
 const DEAD_ZONE = { type: 'slider', key: 'ctrl_deadzone', label: 'Dead zone', min: 0, max: 0.3, step: 0.01, def: 0, format: (v) => `${Math.round(v * 100)} %`, store: (v) => Math.round(v * 100) / 100 };
+// each axis's own dead zone (#1344); below nothing it follows the general one
+const zoneRow = (axis, label) => ({
+  type: 'slider',
+  key: `ctrl_deadzone_axes ${axis}`,
+  label,
+  help: 'This axis\'s own dead zone; "General" follows the dead zone above',
+  min: -0.01,
+  max: 0.3,
+  step: 0.01,
+  def: -0.01,
+  format: (v) => (v < -0.005 ? t('General') : `${Math.round(v * 100)} %`),
+  get: (s) => zoneOf(s.ctrl_deadzone_axes, axis) ?? -0.01,
+  put: (v, s) => ({ ctrl_deadzone_axes: withZone(s.ctrl_deadzone_axes, axis, v < -0.005 ? null : v) }),
+});
+const AXIS_DEAD_ZONES = [
+  zoneRow('steer', 'Steering dead zone'),
+  zoneRow('throttle', 'Throttle dead zone'),
+  zoneRow('brake', 'Brake dead zone'),
+  zoneRow('clutch', 'Clutch dead zone'),
+  zoneRow('throttlebrake', 'Combined pedals dead zone'),
+];
 const HATS = 128;
 const PAD_WORDS = new Set(['Cross', 'Circle', 'Square', 'Triangle', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right', 'Right stick click', 'View', 'Share']);
 const DIRS = ['Hat {n} up', 'Hat {n} right', 'Hat {n} down', 'Hat {n} left'];
@@ -488,7 +510,7 @@ function AxesCard({ d, live, change, gamepad, setUp }) {
           </div>`;
         })}
       </div>
-      ${!gamepad && html`<div class="stack" style="gap:2px"><${SettingRow} row=${DEAD_ZONE} /><${SettingRow} row=${settingRow('pedal_throttle')} /><${SettingRow} row=${settingRow('pedal_brake')} /></div>`}
+      ${!gamepad && html`<div class="stack" style="gap:2px"><${SettingRow} row=${DEAD_ZONE} />${AXIS_DEAD_ZONES.map((row) => html`<${SettingRow} row=${row} />`)}<${SettingRow} row=${settingRow('pedal_throttle')} /><${SettingRow} row=${settingRow('pedal_brake')} /></div>`}
     </div>
   </${Card}>`;
 }
@@ -576,16 +598,21 @@ function ByAction({ actions, by, q, setQ, fresh, capturing, latching, startCaptu
 
 const HITS = 100;
 
-function SearchHits({ q, all, row }) {
+/** The installed buses' own triggers, those of `all` and the game's actions left out. */
+function useBusActions(all) {
   const kb = S.cache?.keys;
   const [cat] = useKeyCatalog((kb?.vehicles || []).map((b) => b.action), !!S.poll?.instances?.length);
-  const [rows, setRows] = useState(HITS);
-  useEffect(() => setRows(HITS), [q]);
-  const more = useMemo(() => {
+  return useMemo(() => {
     const ours = new Set(all.map((a) => a.toLowerCase()));
     const game = new Set((kb?.game || []).map((b) => b.action.toLowerCase()));
     return (cat?.options || []).map((o) => o.action).filter((a) => !ours.has(a.toLowerCase()) && !game.has(a.toLowerCase()) && !/^(vr_|chat_)/.test(a));
   }, [cat, all.join('\n'), kb]);
+}
+
+function SearchHits({ q, all, row }) {
+  const [rows, setRows] = useState(HITS);
+  useEffect(() => setRows(HITS), [q]);
+  const more = useBusActions(all);
   const query = q.trim().toLowerCase();
   const hits = useMemo(() => {
     const find = (a) => actionText(a).toLowerCase().includes(query) || a.toLowerCase().includes(query);
@@ -610,6 +637,8 @@ function ByButton({ d, live, actions, fresh, hats: seen, change, bind, assign, u
   const bound = [...d.buttons.map(([a], i) => (a ? i : -1)), ...(d.more || []).map(([b]) => b)].filter((i) => i >= HATS);
   const hats = [...new Set([...bound.map((i) => Math.floor((i - HATS) / 4)), ...seen])].sort((a, b) => a - b);
   const options = [['', t('Nothing')], ...actions.map((a) => [a, actionText(a)]).sort((x, y) => x[1].localeCompare(y[1]))];
+  const more = useBusActions(actions);
+  const found = useMemo(() => more.map((a) => [a, actionText(a)]).sort((x, y) => x[1].localeCompare(y[1])), [more, actionNamesVersion()]);
   const opts = (a) => (options.some(([v]) => v === a) ? options : [...options, [a, actionText(a)]]);
   const ref = useRef();
   useEffect(() => {
@@ -636,18 +665,18 @@ function ByButton({ d, live, actions, fresh, hats: seen, change, bind, assign, u
       <span class=${'kbd' + (n === fresh ? ' on' : '')}>${buttonName(n)}</span>
       <div class="button-actions">
         <div class="button-action">
-          <${Select} value=${a} options=${opts(a)} raw onChange=${(v) => bind(n, v)} />
+          <${Select} value=${a} options=${opts(a)} found=${found} raw onChange=${(v) => bind(n, v)} />
           <${Button} small kind="ghost" icon="plus" title="Add another action" disabled=${!a || adding === n} onClick=${() => setAdding(n)} />
         </div>
         ${more.map(
           (x) => html`<div class="button-action">
-            <${Select} value=${x} options=${opts(x)} raw onChange=${(v) => (unbind(n, x), v && assign(n, v))} />
+            <${Select} value=${x} options=${opts(x)} found=${found} raw onChange=${(v) => (unbind(n, x), v && assign(n, v))} />
             <${Button} small kind="ghost" icon="x" title="Remove" onClick=${() => unbind(n, x)} />
           </div>`,
         )}
         ${adding === n &&
         html`<div class="button-action">
-          <${Select} value="" options=${options.slice(1)} raw placeholder="Choose…" onChange=${(v) => (setAdding(null), v && assign(n, v))} />
+          <${Select} value="" options=${options.slice(1)} found=${found} raw placeholder="Choose…" onChange=${(v) => (setAdding(null), v && assign(n, v))} />
           <${Button} small kind="ghost" icon="x" title="Cancel" onClick=${() => setAdding(null)} />
         </div>`}
         <div class="button-switches">

@@ -19,6 +19,11 @@ fn own(c: [u8; 4], themed: impl Fn(omsi_ui::theme::Palette) -> omsi_ui::Color) -
     }
 }
 
+/// The picture dimmed behind the menu.
+pub(super) const DIM: [u8; 4] = [0, 0, 0, 120];
+/// A hairline between groups (the card's border colour).
+pub(super) const HAIRLINE: [u8; 4] = [255, 255, 255, 15];
+
 /// How long a fade of the menu takes (a line lit, a switch turned over): a short moment.
 pub(super) const FADE_SECS: f32 = 0.15;
 pub(super) const BAR_SECS: f32 = 0.19;
@@ -453,7 +458,7 @@ impl Ui {
         let h = 120.0 * s;
         let x = ((f.width - w) * 0.5).round();
         let y = ((f.height - h) * 0.5).round();
-        let dim = self.text.plate(r, scene, 6);
+        let dim = self.text.solid(r, scene, DIM);
         scene.overlays.push((dim, [0.0, 0.0, f.width, f.height]));
         self.text.shadow(
             r,
@@ -570,11 +575,9 @@ impl Ui {
         let kind = f.menu_kind;
         // the picture dimmed behind the menu (the first overlay: the headset's menu takes it
         // for the backdrop)
-        let dim = self.text.plate(r, scene, 6);
-        let sep = self.text.plate(r, scene, 9);
+        let dim = self.text.solid(r, scene, DIM);
+        let sep = self.text.solid(r, scene, HAIRLINE);
         scene.overlays.push((dim, [0.0, 0.0, f.width, f.height]));
-        // key hints only where there is a keyboard
-        let keys = !f.vr && !crate::platform::touch_controls();
         // the timetable beside the list, where the window is wide enough
         // VR uses the same timetable pane and hit rectangles as the desktop:
         // hiding it also removes trip-time selection and the start-trip button.
@@ -1077,7 +1080,7 @@ impl Ui {
         items: &[(&str, &str)],
     ) {
         let s = menu_scale(f);
-        let dim = self.text.plate(r, scene, 6);
+        let dim = self.text.solid(r, scene, DIM);
         scene.overlays.push((dim, [0.0, 0.0, f.width, f.height]));
         let keys = !crate::platform::touch_controls();
         // (a phone draws to its edges, round the camera's hole in the screen: on the rail's

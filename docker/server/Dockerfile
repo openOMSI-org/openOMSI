@@ -21,7 +21,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
  && cp target/release/openomsi /out/ \
  && python3 scripts/stage-notices.py /out \
  && strip --strip-debug /out/openomsi \
- && (cp target/release/libsteam_api.so /out/ 2>/dev/null || true) \
+ && { [ "$(uname -m)" != x86_64 ] || cp assets/steam_redist/libsteam_api.so /out/; } \
  && ldd /out/openomsi
 
 FROM debian:bookworm-slim

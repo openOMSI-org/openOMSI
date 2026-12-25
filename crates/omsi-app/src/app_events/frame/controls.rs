@@ -217,6 +217,25 @@ impl App {
         (analog, actions)
     }
 
+    /// Old Steering with a gamepad: the stick turns the keys' wheel instead of placing it.
+    fn stick_turns_the_wheel(&mut self, dt: f32, analog: &mut crate::controllers::Analog) {
+        if !analog.stick || !self.settings.old_steering || self.settings.pad_steer_linear {
+            return;
+        }
+        let x = analog.steering.take().filter(|x| *x != 0.0 && !self.paused);
+        if let (Some(x), Some(p)) = (x, self.player.as_mut()) {
+            let now = &p.vehicle.physics;
+            p.axes.steering = wheel_after_stick(
+                now.controls.steering,
+                x,
+                now.velocity_kmh() as f32,
+                self.settings.pad_steer_speed,
+                dt,
+            );
+            p.axes.centering = false;
+        }
+    }
+
     /// The head turned by a stick, a gamepad's steering, and OMSI's mouse steering: the
     /// controllers' axes as the bus is to take them.
     pub(super) fn frame_mouse_drive(
@@ -243,6 +262,7 @@ impl App {
             let k = LOOK_STICK_DEG_S * dt * self.settings.look_sens;
             self.look_by(analog.look[0] * k, analog.look[1] * k);
         }
+        self.stick_turns_the_wheel(dt, &mut analog);
         // a gamepad's stick: a target the wheel turns towards at a hand's pace (from the
         // middle to the full lock in `pad_steer_speed` seconds), not the wheel's place
         // itself (#200). The target is smoothed first (`pad_steer_smooth`)
@@ -466,8 +486,11 @@ impl App {
                     self.input.pad_voice_nearby = *down;
                     return false;
                 }
-                if n == "view_zoom_hold" {
-                    self.input.pad_zoom_hold = *down;
+                if let Some(k) = ["view_zoom_in", "view_zoom_out", "view_zoom_hold"]
+                    .iter()
+                    .position(|x| *x == n)
+                {
+                    self.input.pad_zoom[k] = *down;
                     return false;
                 }
                 if gear_step(&n).is_some() {
@@ -578,13 +601,29 @@ fn gear_step(name: &str) -> Option<bool> {
     }
 }
 
+/// Where a wheel at `wheel` is `dt` later with a gamepad's stick at `x` under Old Steering: the
+/// stick turns it at a hand's pace and leaves it there when centred (#3177).
+fn wheel_after_stick(wheel: f32, x: f32, kmh: f32, to_lock_s: f32, dt: f32) -> f32 {
+    let turn = crate::controllers::gamepad_steering(x, kmh) * dt / to_lock_s.max(0.3);
+    (wheel + turn).clamp(-1.0, 1.0)
+}
+
 fn keys_steer_over_idle_stick(x: f32, keys_steering: f32) -> bool {
     x == 0.0 && keys_steering != 0.0
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{controller_notice, gear_step, keys_steer_over_idle_stick};
+    use super::{controller_notice, gear_step, keys_steer_over_idle_stick, wheel_after_stick};
+
+    #[test]
+    fn under_old_steering_a_centred_stick_leaves_the_wheel() {
+        let turned = wheel_after_stick(0.0, 1.0, 0.0, 2.0, 1.0);
+        assert!((turned - 0.5).abs() < 1e-6, "{turned}");
+        assert_eq!(wheel_after_stick(turned, 0.0, 0.0, 2.0, 1.0), turned);
+        assert!(wheel_after_stick(turned, -1.0, 0.0, 2.0, 1.0).abs() < 1e-6);
+        assert_eq!(wheel_after_stick(0.9, 1.0, 0.0, 2.0, 1.0), 1.0);
+    }
 
     #[test]
     fn controller_notices_translate_fixed_text_and_keep_device_name() {

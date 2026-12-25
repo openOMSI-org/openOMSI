@@ -55,6 +55,7 @@ impl App {
                 self.session.wetness,
             );
         }
+        crate::weather_setup::tell_sounds_of_snow(self.session.weather.as_ref());
         daylight
     }
 }
@@ -413,7 +414,7 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
                             a.play(
                                 clip,
                                 omsi_audio::mixer::VoiceParams {
-                                    gain: 1.0,
+                                    gain: cx.common.settings.vol_passengers,
                                     pitch: 1.0,
                                     looping: false,
                                     position: Some(line.position.as_vec3()),

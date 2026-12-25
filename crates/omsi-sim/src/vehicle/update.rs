@@ -86,7 +86,6 @@ impl VehicleInstance {
     pub(super) fn update_dirt(&mut self, dt: f32) {
         let rain = self.host.falling_precip().clamp(0.0, 1.0);
         let speed = (self.physics.velocity_kmh().abs() / 50.0).min(2.0);
-        // a dry duty adds a few percent, a wet one soils the bus in a couple of hours
         // a dry duty of a couple of hours shows; a wet one soils the bus in half an hour
         // Off the road the wheels throw up the ground itself: earth and grass churned up
         // under the tyres spatter the sides, dust off dry ground, mud off wet - a few minutes
@@ -273,6 +272,7 @@ impl VehicleInstance {
     /// The regular simulation step, with the physical axis that supplied this tick's steering.
     pub fn update_with_physical_wheel(&mut self, dt: f32, wheel: Option<(u64, f32)>) {
         self.host.clock.advance(dt);
+        self.peers.blameless -= dt;
         self.step_physics(dt);
         let rot = self.body_rotation();
         let (yaw, pitch, roll) = glam::Quat::from_mat4(&rot).to_euler(glam::EulerRot::ZXY);

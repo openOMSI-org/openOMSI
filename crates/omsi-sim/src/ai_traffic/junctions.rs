@@ -18,6 +18,7 @@ pub const COURTESY_WAIT: f32 = 20.0;
 pub const COURTESY_SPEED: f32 = 6.0;
 
 mod courtesy;
+mod crossings;
 use courtesy::{is_long_waiter, long_waiter_may_be_let_in, ring_queue_blocks};
 
 #[cfg(test)]
@@ -224,6 +225,7 @@ pub fn tail_bodies(
 /// (`hard`), only the rules in the way (`ruled`), the cars this one waits for that wait
 /// themselves (`soft`), why (for the debug output), where to stop, and whether anybody is
 /// near the crossing lanes at all (`contested`).
+#[derive(Default)]
 pub struct Weighing {
     hard: bool,
     ruled: bool,
@@ -277,6 +279,19 @@ pub struct WayUser {
     pub still: f32,
     /// Its script claims priority (`TrafficPriority`).
     pub prio: bool,
+}
+
+/// How far behind a car a vehicle still counts as following it (m).
+const FOLLOWS_WITHIN: f32 = 40.0;
+
+impl WayUser {
+    /// Whether it drives behind a car `s` m along `lane`: of the ways it may take from
+    /// there, one that joins the car's again further on is only a guess.
+    fn follows(&self, lane: usize, s: f32) -> bool {
+        self.lanes
+            .iter()
+            .any(|&(l, d)| l == lane && (0.0..FOLLOWS_WITHIN).contains(&(d + s)))
+    }
 }
 
 /// Seconds until a vehicle `dist` metres from a point gets its front there, from speed `v`
@@ -452,7 +467,7 @@ pub fn merging_lead(net: &Network, me: &AiState, users: &[WayUser]) -> Option<(L
             if f == from || net.crossings[from].iter().any(|c| c.other == f && c.merge) {
                 continue;
             }
-            for u in users {
+            for u in users.iter().filter(|u| !u.follows(me.lane, me.s)) {
                 let (Some(&(_, df)), true) = (
                     u.lanes.iter().find(|x| x.0 == f),
                     u.lanes.iter().any(|x| x.0 == next),
@@ -1224,430 +1239,6 @@ impl TrafficSim {
             }
         }
         found
-    }
-
-    /// The two crossing lanes' directions, priority and signs.
-    fn crossing_rank(&self, l: usize, m: usize) -> (bool, bool, bool, bool) {
-        let oncoming = crate::traffic::wrap_deg(
-            self.net.lanes[m].start_heading() - self.net.lanes[l].start_heading(),
-        )
-        .abs()
-            > 135.0;
-        let must_yield = self.net.must_yield(l, m);
-        // between equals (no sign, no turn across the other) whoever gets there first
-        // goes first (Omsi.exe: the path reserved first): the later one gives way
-        // as to the right of way (see `FIRST_COME_MARGIN`)
-        let equals = !must_yield && !self.net.must_yield(m, l);
-        // signs decide between the two (a priority road, a ring) - and so does the
-        // turn across the oncoming traffic, which gives way to it whoever decided
-        // first (Omsi.exe FUN_00716970: a vehicle turning left yields to one that does
-        // not, whatever was reserved). Decided by being first, a turn claimed from far
-        // off held the oncoming queue at its green, half the cars of that approach
-        // went through (#2431).
-        let across = if self.net.left_hand { 2 } else { 1 };
-        let signed = self.net.signed(l, m)
-            || (oncoming
-                && (self.net.lanes[l].turn == across) != (self.net.lanes[m].turn == across));
-        (oncoming, must_yield, equals, signed)
-    }
-
-    /// `junction_stop`'s look at everybody on or coming to the lanes that cross car `i`'s
-    /// way through junction `jn`, and at the people on its crossings.
-    #[allow(clippy::too_many_arguments)]
-    fn weigh_crossings(
-        &self,
-        i: usize,
-        jn: &Junction,
-        way: &[(usize, f32)],
-        on_lane: &HashMap<usize, Vec<(usize, f32, f32, bool)>>,
-        coming: &HashMap<usize, Vec<(usize, f32)>>,
-        reservations: &HashMap<usize, Vec<usize>>,
-        walkers: &HashMap<usize, Vec<f32>>,
-        committed: bool,
-        patience: f32,
-        long_waiter: bool,
-        explain: bool,
-        mut stop_at: Option<f32>,
-    ) -> Weighing {
-        let car = &self.cars[i];
-        let st = &car.state;
-        let v = st.speed;
-        let a_me = st.accel;
-        let mut hard = false;
-        // a matter of the rules (right of way, a full exit), not of someone in the way
-        let mut ruled = false;
-        let mut soft: Vec<usize> = Vec::new();
-        let mut why: Vec<String> = Vec::new();
-        let mut holds: Vec<(u64, Hold)> = Vec::new();
-        let me_id = car.id;
-        // (Omsi.exe: a vehicle whose script sets `TrafficPriority` takes a junction ahead of
-        // any reservation but one of a vehicle already on the path, FUN_00716970; here an
-        // emergency vehicle on an active drive, `emergency`)
-        let prio = |c: &AiCar| self.emergency.is_siren(c.id);
-        let me_prio = prio(car);
-        // (on the movement kept for it, it waits only for who is in the junction or has
-        // decided to go: not for those that stand for it)
-        let reserved = me_prio && self.emergency.holds_movement(me_id, jn.lanes[0].0);
-        let mut by: Option<u64> = None;
-        let mut courtesy = false;
-        let mut people = false;
-        let mut let_in = false;
-        let mut only_oncoming = true;
-        let mut oncoming_meet: Option<f32> = None;
-        let mut nearest: Option<f32> = None;
-        let mut sign_yield = false;
-        for &(l, dl) in &jn.lanes {
-            for c in &self.net.crossings[l] {
-                let point = dl + c.at;
-                let m = c.other;
-                if way.iter().any(|w| w.0 == m) {
-                    continue; // its own way
-                }
-                // Where the bodies meet (`Crossing::before`/`after`): two paths that cross at a
-                // shallow angle, or two turns bending towards each other, bring the cars
-                // together metres before their centre lines cross (two turning cars used to
-                // touch while the one that gave way still rolled towards "its" point). Paths
-                // that run into one another (a merge) are ordered at the joint itself.
-                if point + c.after < -car.tail - 0.3 {
-                    continue; // passed already
-                }
-                let (oncoming, must_yield, equals, signed) = self.crossing_rank(l, m);
-                // this car's front to the meeting place
-                let my_room = point - c.before - st.front;
-                // A driver who gives way by a sign and can still stop has not taken the way
-                // from the traffic he gives way to by deciding early: his claim stands
-                // against the others, not against them.
-                let me_yields_by_sign =
-                    signed && must_yield && !me_prio && stops_before(v, my_room);
-                // standing in the junction before a meeting place where it gives way (pulled
-                // in to turn across the oncoming traffic, held up in a queue): it gives way
-                // there as at a line
-                let waiting_inside = jn.inside && v < 0.5 && my_room > 0.0 && must_yield;
-                // (rolled over its line to stop before the meeting place, it is not decided)
-                let me_decided = (committed && !me_yields_by_sign)
-                    || (jn.inside && !waiting_inside && !me_yields_by_sign);
-                // (judged alike claimed or not: a car too fast for its line but able to stop
-                // before the meeting place claimed and gave up its claim by turns)
-                let sign_hold = me_yields_by_sign;
-                let mut hold = |hard_: bool,
-                                o: u64,
-                                kind: Hold,
-                                holds: &mut Vec<(u64, Hold)>,
-                                stop_at: &mut Option<f32>| {
-                    holds.push((o, kind));
-                    sign_yield |= sign_hold;
-                    nearest = Some(nearest.unwrap_or(f32::MAX).min(point - c.before));
-                    if !oncoming {
-                        only_oncoming = false;
-                    } else {
-                        oncoming_meet =
-                            Some(oncoming_meet.unwrap_or(f32::MAX).min(point - c.before));
-                    }
-                    if jn.inside && (hard_ || waiting_inside) {
-                        *stop_at = Some(stop_at.unwrap_or(f32::MAX).min(point - c.before));
-                    }
-                };
-                for (j, dj, is_on) in vehicles_toward(on_lane, coming, m, c.other_at) {
-                    if j == i {
-                        continue;
-                    }
-                    let o = &self.cars[j];
-                    // it waits behind this car's body: it will not come before this one moves
-                    if self.geo_prev.get(j).copied().flatten() == Some(me_id) {
-                        continue;
-                    }
-                    if dj + c.other_after < -o.tail - 0.3 {
-                        continue; // it is through
-                    }
-                    let t_clear = time_to(point + c.after + car.tail + 0.3, v, a_me)
-                        + if v < 0.5 { st.reaction } else { 0.0 };
-                    // when this car's front gets to the meeting place
-                    let t_mine =
-                        time_to(my_room, v, a_me) + if v < 0.1 { st.reaction } else { 0.0 };
-                    // A meeting place far into the junction's way (the far side of a
-                    // roundabout its path runs round to) is not weighed at the line: the car
-                    // goes in behind the traffic already on its way and gives way there if
-                    // it has to (inside the junction every meeting place counts). Weighed
-                    // at the line, an entry waited for a gap of nine seconds on a ring that
-                    // never had one, and the queue behind it stood for minutes.
-                    if !jn.inside && my_room > 25.0 {
-                        continue;
-                    }
-                    // A stalled car neither claims an imminent arrival nor accelerates
-                    // freely in the arrival prediction, even without a reservation.
-                    // (queued: right behind a car that stands - not at its own line)
-                    let queued = o.lead_info.is_some_and(|(lid, gap)| {
-                        gap < 8.0 && self.car_by_id(lid).is_some_and(|x| x.state.speed < 1.0)
-                    });
-                    let stalled = (o.stopped > 4.0 && o.state.speed < 0.1)
-                        || o.crawl >= 8.0
-                        || (o.state.speed < 1.5 && queued);
-                    let theirs = dj - c.other_before - o.state.front;
-                    // A car a red light holds short of the meeting place is not coming, claim or
-                    // no claim. A car inside a crossing object (on the stretch before a light
-                    // further in, or between two of its lights) still weighs its junction and
-                    // claims its way through it while it waits at red; counted as coming, that
-                    // claim held the cross traffic at its green until the waiting car had
-                    // stood for a few seconds, and again after every metre it crept on.
-                    let held_short = o.light_hold
-                        && o.light_at.is_some_and(|at| at <= dj - c.other_before + 0.5);
-                    // (one going into a slow queue that lets it in keeps its claim standing)
-                    let claimed = reservations
-                        .get(&m)
-                        .map(|r| r.contains(&j))
-                        .unwrap_or(false)
-                        && (!stalled || o.courtesy)
-                        && !held_short;
-                    if reserved && !is_on && !claimed {
-                        continue;
-                    }
-                    // it waits for someone else before this meeting place (a car that gives
-                    // way further on still rolls through here on its way to its line)
-                    let waits_short = o.light_hold
-                        || (o.yielding
-                            && !claimed
-                            && o.wait_at
-                                .map(|w| w - 0.6 <= dj - c.other_before)
-                                .unwrap_or(false));
-                    // (it arrives in `t_j` seconds)
-                    let t_j = crossing_arrival(&o.state, theirs, claimed, waits_short, stalled);
-                    if is_on && theirs <= 0.3 {
-                        // in the meeting place right now: unless this car is further in
-                        // already (then it is the other one that has to wait)
-                        let mine_in = -my_room;
-                        let theirs_in = -theirs;
-                        let ahead = mine_in > 0.0
-                            && (mine_in > theirs_in + 0.3
-                                || ((mine_in - theirs_in).abs() <= 0.3 && me_id > o.id));
-                        if !ahead {
-                            hard = true;
-                            by = by.or(Some(o.id));
-                            hold(true, o.id, Hold::Body, &mut holds, &mut stop_at);
-                            if explain {
-                                why.push(format!("car {} in the crossing of lanes {l}/{m}", o.id));
-                            }
-                        }
-                        continue;
-                    }
-                    let o_prio = prio(o);
-                    // (see `too_close_to_pull_out`)
-                    if jn.inside
-                        && !committed
-                        && !car.reserved.contains(&l)
-                        && !waiting_inside
-                        && (must_yield || equals)
-                        && !me_prio
-                        && !waits_short
-                        && too_close_to_pull_out(
-                            v, my_room, &o.state, o.yielding, theirs, t_j, t_clear,
-                        )
-                    {
-                        hard = true;
-                        by = by.or(Some(o.id));
-                        hold(true, o.id, Hold::Rule, &mut holds, &mut stop_at);
-                        if explain {
-                            why.push(format!("car {} with the right of way arrives at {l}/{m} in {t_j:.1} s, too close to stop for this one", o.id));
-                        }
-                        continue;
-                    }
-                    // A driver going into a slow queue that lets him in, and the driver of
-                    // that queue letting him: both judge it by `lets_in` of the queue's car.
-                    // (between equals as well: the one who waits gave way by coming later)
-                    let ring_entry = self.net.lanes[l].ring != self.net.lanes[m].ring;
-                    let other_lets_in =
-                        long_waiter_may_be_let_in(long_waiter, ring_entry, jn.inside)
-                            && (must_yield || equals)
-                            && !o_prio
-                            && lets_in(o.state.speed, o.state.decel, theirs);
-                    if other_lets_in {
-                        let_in = true;
-                        continue;
-                    }
-                    let waiter = (o.courtesy && claimed)
-                        || (o.yielding
-                            && o.state.yield_time > COURTESY_WAIT
-                            && !queued
-                            && o.wait_at.is_some_and(|w| w - o.state.front < 3.0));
-                    if waiter
-                        && !ring_entry
-                        && !must_yield
-                        && (self.net.must_yield(m, l) || equals)
-                        && !me_prio
-                        && lets_in(v, st.decel, my_room)
-                    {
-                        courtesy = true;
-                        by = by.or(Some(o.id));
-                        hold(false, o.id, Hold::Courtesy, &mut holds, &mut stop_at);
-                        if jn.inside {
-                            stop_at = Some(stop_at.unwrap_or(f32::MAX).min(point - c.before));
-                        }
-                        if explain {
-                            why.push(format!(
-                                "lets car {} in from its line at {l}/{m} (it has waited {:.0} s)",
-                                o.id, o.state.yield_time
-                            ));
-                        }
-                        continue;
-                    }
-                    // An early claim of a driver who gives way to this one by a sign does not
-                    // take the right of way while he can still stop (he judges it alike).
-                    // (with a margin: judged from its last step, a car right at the limit has
-                    // gone on by now, and both went)
-                    let they_yield_by_sign = signed
-                        && !must_yield
-                        && self.net.must_yield(m, l)
-                        && !o_prio
-                        && (theirs > firm_stop(o.state.speed) + 0.5 * o.state.speed + 2.0
-                            || (o.state.speed < STANDING && stops_before(o.state.speed, theirs)));
-                    if claimed || (is_on && o.state.speed > 0.5 && !waits_short) {
-                        if they_yield_by_sign {
-                            continue;
-                        }
-                        // Both have decided (or this one is in the junction already): the one
-                        // that gets there first goes first, a tie goes to the lower number.
-                        // Otherwise two cars standing at their lines, each with a claim,
-                        // waited for each other for good.
-                        let first = !me_decided
-                            || goes_first(
-                                (t_j, theirs, o.state.speed, o.id),
-                                (t_mine, my_room, v, me_id),
-                            );
-                        if first && t_j < t_clear * if me_decided { 1.0 } else { patience } + 1.0 {
-                            hard = true;
-                            by = by.or(Some(o.id));
-                            hold(
-                                true,
-                                o.id,
-                                if claimed && (!is_on || o.state.speed < 0.3) {
-                                    Hold::Claim
-                                } else {
-                                    Hold::Body
-                                },
-                                &mut holds,
-                                &mut stop_at,
-                            );
-                            if explain {
-                                why.push(format!("car {} ({}) arrives at {l}/{m} in {t_j:.1} s, this one in {t_mine:.1} s, clear in {t_clear:.1} s [its v {:.2} stood {:.1} crawl {:.1} yielding {} lead {:?} lane {} theirs {:.1}]", o.id, if claimed { "claimed" } else { "on it" }, o.state.speed, o.stopped, o.crawl, o.yielding, o.lead_info, o.state.lane, theirs));
-                            }
-                        }
-                        continue;
-                    }
-                    // a vehicle with priority goes before one without, whatever the lanes say;
-                    // one without gives way to it
-                    let later = equals && t_j + FIRST_COME_MARGIN < t_mine;
-                    if (me_decided && !waiting_inside)
-                        || (me_prio && !o_prio)
-                        || (!must_yield && !later && !(o_prio && !me_prio))
-                    {
-                        continue;
-                    }
-                    // An entry to a ring gives way to the ring's traffic standing close before
-                    // the meeting place as well: it does not squeeze in ahead of a ring that
-                    // queues (one standing farther back is a stalled queue it may go past),
-                    // and its long wait does not outrank a ring car briefly stopped.
-                    let ring_queue = ring_queue_blocks(
-                        self.net.lanes[m].ring,
-                        self.net.lanes[l].ring,
-                        o.state.speed,
-                        theirs,
-                        jn.inside,
-                        long_waiter,
-                    );
-                    // the gap a driver takes in the main road's traffic: the critical gap of
-                    // 5 to 7.5 s (by driver), and time enough to be through
-                    // (where the two run into one lane the other only has to be able to
-                    // follow this car in: it need not be clear of the joint first, it must be
-                    // there well ahead of the other - the gap a driver takes to turn into a
-                    // road's traffic, not the one to cross it)
-                    let gap = if c.merge {
-                        st.accept_gap.max(t_mine + 3.0)
-                    } else {
-                        (st.accept_gap + 2.0).max(t_clear + 1.0)
-                    };
-                    if ring_queue || t_j < gap * patience {
-                        if !ring_queue && (t_j == f32::MAX || o.state.speed < 0.3) {
-                            soft.push(j);
-                            hold(false, o.id, Hold::Rule, &mut Vec::new(), &mut stop_at);
-                        } else {
-                            ruled = true;
-                            by = by.or(Some(o.id));
-                            hold(false, o.id, Hold::Rule, &mut holds, &mut stop_at);
-                            if explain {
-                                why.push(format!("car {} has the right of way at {l}/{m}, arrives in {t_j:.1} s, clear in {t_clear:.1} s{}", o.id, if ring_queue { " (the ring's queue)" } else { "" }));
-                            }
-                        }
-                    }
-                }
-                // The player's bus (and a LAN player's) on that lane or coming to it, by the
-                // same rules: before, the cars saw it only as a box in their way a second and
-                // a half ahead, and pulled out of a side road in front of a bus coming along
-                // the main road, or turned across it.
-                for u in &self.way_users {
-                    let Some(&(_, dm)) = u.lanes.iter().find(|x| x.0 == m) else {
-                        continue;
-                    };
-                    let (verdict, t_j, t_clear) = way_user_verdict(
-                        st,
-                        u,
-                        dm,
-                        c,
-                        point,
-                        jn.inside && !waiting_inside,
-                        me_decided,
-                        me_prio,
-                        (must_yield, equals),
-                        patience,
-                    );
-                    // (in the way, or only having the right of way)
-                    let by_rule = match verdict {
-                        Verdict::Free => continue,
-                        Verdict::Hard => false,
-                        Verdict::Ruled => true,
-                    };
-                    *(if by_rule { &mut ruled } else { &mut hard }) = true;
-                    by = by.or(Some(super::stats::WAITS_ON_PLAYER));
-                    only_oncoming = false;
-                    if (by_rule && waiting_inside) || (!by_rule && jn.inside) {
-                        stop_at = Some(stop_at.unwrap_or(f32::MAX).min(point - c.before));
-                    }
-                    if explain {
-                        why.push(if by_rule {
-                            format!("the player's vehicle has the right of way at {l}/{m}, arrives in {t_j:.1} s, clear in {t_clear:.1} s")
-                        } else {
-                            format!("the player's vehicle in or at the crossing of lanes {l}/{m} (arrives in {t_j:.1} s, this one is clear in {t_clear:.1} s)")
-                        });
-                    }
-                }
-            }
-            // people on a zebra or a signalled crossing
-            if self.people_crossing(
-                l,
-                dl,
-                st.front,
-                walkers,
-                explain.then_some(&mut why),
-                &mut stop_at,
-            ) {
-                hard = true;
-                people = true;
-            }
-        }
-        Weighing {
-            hard,
-            ruled,
-            soft,
-            why,
-            stop_at,
-            by,
-            courtesy,
-            holds,
-            people,
-            only_oncoming,
-            oncoming_meet,
-            let_in,
-            nearest,
-            sign_yield,
-        }
     }
 
     // (the car ahead by the step's index, not a search of every car for every

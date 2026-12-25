@@ -67,6 +67,16 @@ fn index(devices: &[DeviceCfg], id: &str) -> Option<usize> {
     })
 }
 
+/// The app shortcuts a button does under their own id.
+fn shortcut_actions() -> impl Iterator<Item = &'static omsi_input::shortcuts::Shortcut> {
+    omsi_input::shortcuts::SHORTCUTS.iter().filter(|s| {
+        matches!(
+            s.id,
+            "wave" | "timetable" | "timetable_camera" | "cabin_temperature" | "flashlight"
+        ) || omsi_input::shortcuts::change_value(s.id).is_some()
+    })
+}
+
 fn event_names(app: &App, device: &DeviceCfg) -> Vec<(String, String)> {
     let names = crate::describe::names(&app.args.root, &app.settings.language);
     let mut events = names.events();
@@ -101,9 +111,11 @@ fn event_names(app: &App, device: &DeviceCfg) -> Vec<(String, String)> {
                 "view_look_up",
                 "view_look_down",
                 "view_toggle_viewpoint",
-                "view_driver",
-                "view_outside",
-                "view_passenger",
+                "view_set_driver",
+                "view_set_outside",
+                "view_set_passenger",
+                "view_zoom_in",
+                "view_zoom_out",
                 "voice_nearby",
                 "voice_radio",
                 "open_menu",
@@ -111,6 +123,7 @@ fn event_names(app: &App, device: &DeviceCfg) -> Vec<(String, String)> {
                 "get_up",
             ]
             .into_iter()
+            .chain(shortcut_actions().map(|s| s.id))
             .map(str::to_string),
         )
     {
@@ -123,6 +136,9 @@ fn event_names(app: &App, device: &DeviceCfg) -> Vec<(String, String)> {
                 "Open / close the main menu".into()
             } else if action.eq_ignore_ascii_case("radio_power") {
                 "Radio: on / off".into()
+            } else if let Some(s) = shortcut_actions().find(|s| s.id.eq_ignore_ascii_case(&action))
+            {
+                omsi_ui::tr(s.label).into_owned()
             } else {
                 names.control(&action)
             };
@@ -260,6 +276,23 @@ fn pad_kind(app: &App, connected: &[crate::controllers::Connected]) -> PadKind {
                 .find_map(|c| PadKind::detect(&c.name, c.hardware_id))
         })
         .unwrap_or(PadKind::Xbox)
+}
+
+/// An axis's own dead zone (#1344): below zero it follows the general one.
+fn zone_row(app: &App, axis: &str, name: &str) -> Option<(String, String)> {
+    crate::game_lists::slider_row(
+        app,
+        &format!("ctrl_zone {axis}"),
+        name,
+        "This axis's own dead zone; \"General\" follows the dead zone above",
+        &|v| {
+            if v < -0.005 {
+                omsi_ui::tr("General").into_owned()
+            } else {
+                format!("{:.0} %", v * 100.0)
+            }
+        },
+    )
 }
 
 /// The Gamepad page: which pad it is, how its stick steers and what its buttons do.
@@ -536,6 +569,7 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Rows {
                 out.push(("Steering".into(), HEADING.into()));
                 out.extend([
                     crate::game_lists::slider_row(app, "ctrl_deadzone", "Dead zone", "Ignore movement around the centre or at pedal rest", &|v| format!("{:.0} %", v * 100.0)),
+                    zone_row(app, "steer", "Steering dead zone"),
                     crate::game_lists::switch_row(app, "arrows_switch_cams", "Arrows switch the cameras", "With a wheel, Left/Right change the interior camera as without one, instead of turning the head"),
                     crate::game_lists::switch_row(app, "arrow_look_stays", "The arrows' view stays", "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road").filter(|_| !app.settings.arrows_switch_cams),
                     crate::game_lists::switch_row(app, "ctrl_background", "Keep driving in the background", "The wheel, the pedals and the buttons go on working while another window has the focus"),
@@ -559,6 +593,10 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Rows {
                             "Pedal response",
                             &|v| format!("x{v}"),
                         ),
+                        zone_row(app, "throttle", "Throttle dead zone"),
+                        zone_row(app, "brake", "Brake dead zone"),
+                        zone_row(app, "clutch", "Clutch dead zone"),
+                        zone_row(app, "throttlebrake", "Combined pedals dead zone"),
                     ]
                     .into_iter()
                     .flatten(),

@@ -55,7 +55,7 @@ targets:
         OTHER_SWIFT_FLAGS: -Xcc -DOPENOMSI_IOS=1
         "LIBRARY_SEARCH_PATHS[sdk=iphoneos*]": '"$(OPENOMSI_RUST_TARGET)/aarch64-apple-ios/$(OPENOMSI_RUST_PROFILE)"'
         "LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]": '"$(OPENOMSI_RUST_TARGET)/aarch64-apple-ios-sim/$(OPENOMSI_RUST_PROFILE)"'
-        OTHER_LDFLAGS: -lopenomsi_game -lc++ -liconv -framework Metal -framework QuartzCore -framework UIKit -framework CoreGraphics -framework CoreAudio -framework AudioToolbox -framework AVFoundation -framework GameController -framework CoreMotion -framework Security -framework SystemConfiguration
+        OTHER_LDFLAGS: -lopenomsi_game -lc++ -liconv -framework Metal -framework QuartzCore -framework UIKit -framework CoreGraphics -framework CoreAudio -framework AudioToolbox -framework AVFoundation -framework GameController -framework GameKit -framework CoreMotion -framework Security -framework SystemConfiguration
     preBuildScripts:
       - name: Game library (Rust)
         script: '"$SRCROOT/../scripts/build-apple.sh" rust-for-xcode'

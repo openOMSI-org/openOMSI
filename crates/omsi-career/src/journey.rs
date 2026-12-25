@@ -4,6 +4,7 @@
 //! time the bus reaches or leaves a stop, so it is there however the session ends.
 
 use crate::career::{EARLY_DEPARTURE, LATE_ARRIVAL};
+use crate::score::{Part, Score, Tally, stop_mark};
 use omsi_sim::timetable_run::{PlannedTrip, PlayerDuty};
 use std::path::{Path, PathBuf};
 
@@ -51,43 +52,52 @@ impl Row {
                 .is_some_and(|l| (l - self.plan.1).round() < EARLY_DEPARTURE);
         (late, early)
     }
+
+    /// The stop's mark in the trip's punctuality (`stop_mark`), 0 when it was not served.
+    fn mark(&self) -> f64 {
+        if !self.served() {
+            return 0.0;
+        }
+        let late = self.arrived.filter(|_| !self.first);
+        let early = self.left.filter(|_| !self.last);
+        stop_mark(
+            late.map_or(0.0, |a| a - self.plan.0),
+            early.map_or(0.0, |l| self.plan.1 - l),
+        )
+    }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct TripRating {
-    pub driving: f64,
-    pub comfort: f64,
-    pub tickets: f64,
-    pub passengers: i32,
-    pub tickets_asked: i32,
-}
-
-impl TripRating {
-    pub fn comfort_rated(&self) -> Option<f64> {
-        (self.passengers > 0).then_some(self.comfort)
-    }
-
-    pub fn tickets_rated(&self) -> Option<f64> {
-        (self.tickets_asked > 0).then_some(self.tickets)
-    }
+/// A trip's words: the title in the log, and its line and terminus apart.
+#[derive(Clone, Default)]
+struct TripName {
+    title: String,
+    line: String,
+    terminus: String,
 }
 
 /// A trip's summary as it ended (`TripSummary::text`, the panel's table): each stop served
 /// with its time planned and as driven, how far off that was and the odometer there - the
 /// first stop by its departure, the others by their arrival.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct TripSummary {
     /// "Trip 2  |  5 to Muzealna  |  08:20:00" and the log's head line.
     pub title: String,
     pub head: String,
+    pub line: String,
+    pub terminus: String,
     /// Stop, planned, actual, difference, odometer (km); blank where it was passed by.
     pub rows: Vec<[String; 6]>,
     /// Kilometres from the first stop to the last, and the stops served of all.
     pub km: Option<f64>,
     pub served: (usize, usize),
     pub on_time: usize,
+    /// The mean of the stops' marks (`Row::mark`).
+    pub punctuality: f64,
+    /// How late the bus came to the stops it served, on average (s; negative: early).
+    pub delay: Option<f64>,
     pub driven: Option<f64>,
-    pub rating: Option<TripRating>,
+    /// What was counted on the way; none for a trip the bus was not driven on.
+    pub tally: Option<Tally>,
     /// What the file is to be called (the log's own name and the trip's number).
     pub stem: String,
     pub dir: PathBuf,
@@ -156,54 +166,96 @@ impl TripSummary {
             out.push('\n');
             out.push_str(&tr("Time driven: {}").replace("{}", &hms(d)));
         }
-        if let Some(r) = self.rating {
-            let percent =
-                |p: Option<f64>| p.map(|p| format!("{p:.0} %")).unwrap_or_else(|| "-".into());
+        out.push_str("\n\n");
+        let score = self.score();
+        for (part, mark) in score.parts {
+            let mark = mark.map_or_else(|| "-".to_string(), |m| format!("{m:.0} %"));
+            out.push_str(&format!("{}: {mark}", tr(part.title())));
+            let note = self.note_in(part, &tr);
+            if !note.is_empty() {
+                out.push_str(&format!(" ({})", note.join(", ")));
+            }
             out.push('\n');
-            out.push_str(&tr(&format!(
-                "Passengers: {}, driving {:.0} %, comfort {}, ticket selling {}",
-                r.passengers,
-                r.driving,
-                percent(r.comfort_rated()),
-                percent(r.tickets_rated())
-            )));
         }
-        out.push('\n');
-        out.push_str(&tr(&format!("Rating: {} of 5", self.stars())));
+        out.push_str(&format!(
+            "{}: {:.0} / 100",
+            tr(score.grade.title()),
+            score.total
+        ));
         out.push('\n');
         out
     }
 
-    pub fn score(&self) -> f64 {
-        let mut parts = Vec::new();
-        if self.served.1 > 0 {
-            parts.push(100.0 * self.on_time as f64 / self.served.1 as f64);
-        }
-        if let Some(r) = self.rating {
-            parts.push(r.driving);
-            parts.extend(r.comfort_rated());
-            parts.extend(r.tickets_rated());
-        }
-        if parts.is_empty() {
-            return 0.0;
-        }
-        parts.iter().sum::<f64>() / parts.len() as f64
+    pub fn score(&self) -> Score {
+        let (served, all) = self.served;
+        let stops = (all > 0).then(|| (self.punctuality, served as f64 / all as f64));
+        Score::of(stops, self.tally.as_ref())
     }
 
-    pub fn stars(&self) -> u8 {
-        match self.score() {
-            s if s >= 90.0 => 5,
-            s if s >= 75.0 => 4,
-            s if s >= 60.0 => 3,
-            s if s >= 40.0 => 2,
-            _ => 1,
+    /// What `part`'s mark is made of: texts to translate, each with its figure (or none).
+    pub fn note(&self, part: Part) -> Vec<(&'static str, String)> {
+        let some = |n: i32, what| (n > 0).then(|| (what, n.to_string()));
+        let (served, all) = self.served;
+        let or_none = |found: Vec<Option<_>>, none| {
+            let mut out: Vec<_> = found.into_iter().flatten().collect();
+            if out.is_empty() {
+                out.push((none, String::new()));
+            }
+            out
+        };
+        match (part, self.tally) {
+            (Part::Punctuality, _) => {
+                let mut out = vec![("On time", format!("{}/{all}", self.on_time))];
+                out.extend(some((all - served) as i32, "Not served"));
+                out
+            }
+            (Part::Smoothness, Some(t)) if t.ridden_metres > 0.0 => or_none(
+                vec![
+                    some(t.hard_braking, "Hard braking"),
+                    some(t.hard_cornering, "Sharp bends"),
+                    some(t.hard_acceleration, "Jerky starts"),
+                ],
+                "Not one jolt",
+            ),
+            (Part::Safety, Some(t)) => or_none(
+                vec![
+                    some(t.hurt, "Pedestrians hurt"),
+                    some(t.collisions, "Collisions"),
+                    (t.door_seconds >= 1.0)
+                        .then(|| ("Doors open on the move", format!("{:.0} s", t.door_seconds))),
+                ],
+                "No incident",
+            ),
+            (Part::Passengers, Some(t)) if t.stepped_in > 0 => {
+                let happy = format!("{}/{}", t.content, t.stepped_in);
+                let mut out = vec![("Happy when boarding", happy)];
+                out.extend(some(t.upset, "Upset by the driving"));
+                out
+            }
+            (Part::Tickets, Some(t)) if t.tickets_asked > 0 => {
+                vec![("Tickets asked for", t.tickets_asked.to_string())]
+            }
+            _ => Vec::new(),
         }
+    }
+
+    /// `note` as words, `tr` translating its texts.
+    pub fn note_in(&self, part: Part, tr: impl Fn(&str) -> String) -> Vec<String> {
+        self.note(part)
+            .into_iter()
+            .map(|(what, figure)| match figure.as_str() {
+                "" => tr(what),
+                n => format!("{} {n}", tr(what)),
+            })
+            .collect()
     }
 
     pub fn mood(&self) -> Option<&'static str> {
-        let r = self.rating.filter(|r| r.passengers > 0)?;
-        Some(match (r.driving + r.comfort) / 2.0 {
-            m if m >= 90.0 => "Your passengers enjoyed the ride",
+        let marks = self.score().parts;
+        let of = |part| marks.iter().find(|p| p.0 == part).and_then(|p| p.1);
+        let people = of(Part::Passengers)?;
+        Some(match of(Part::Smoothness).unwrap_or(people).min(people) {
+            m if m >= 88.0 => "Your passengers enjoyed the ride",
             m if m >= 70.0 => "Your passengers were satisfied",
             m if m >= 50.0 => "Your passengers were not very happy",
             _ => "Your passengers were unhappy",
@@ -237,8 +289,7 @@ pub struct Journey {
     key: (String, String, usize),
     /// The lines above the trips (driver, map, bus, date; line and tour).
     head: String,
-    /// Each trip's title.
-    trips: Vec<String>,
+    trips: Vec<TripName>,
     rows: Vec<Row>,
     dir: PathBuf,
     /// The file, chosen when there is first something to write.
@@ -250,6 +301,9 @@ pub struct Journey {
     /// A saved game's log (`saved_text`) waiting for the duty it was saved on: the first
     /// `note` takes it up into the duty's own log (#4638).
     resume: Option<String>,
+    /// Where the duty was taken up (trip, stop): the stops of that trip before it were never
+    /// the driver's to serve.
+    taken_at: Option<(usize, usize)>,
 }
 
 impl Journey {
@@ -264,18 +318,18 @@ impl Journey {
         let mut trips = Vec::new();
         let mut rows = Vec::new();
         for (t, trip) in trips_planned.iter().enumerate() {
-            let line = if trip.line.trim().is_empty() {
-                key.0.trim()
-            } else {
-                trip.line.trim()
-            };
-            trips.push(format!(
-                "Trip {}  |  {} to {}  |  {}",
-                key.2 + t + 1,
-                line,
-                trip.terminus.trim(),
-                hms(trip.departure)
-            ));
+            let line = trip.line.trim();
+            let terminus = trip.terminus.trim();
+            trips.push(TripName {
+                title: format!(
+                    "Trip {}  |  {}  |  {}",
+                    key.2 + t + 1,
+                    format!("{line} to {terminus}").trim_start(),
+                    hms(trip.departure)
+                ),
+                line: line.to_string(),
+                terminus: terminus.to_string(),
+            });
             let n = trip.stops.len();
             // (the stations a depot run passes are not stops)
             for (k, s) in trip.stops.iter().enumerate().filter(|(_, s)| s.stops) {
@@ -305,6 +359,7 @@ impl Journey {
             last: None,
             still: 0.0,
             resume: None,
+            taken_at: None,
         }
     }
 
@@ -350,6 +405,7 @@ impl Journey {
             last: None,
             still: 0.0,
             resume: Some(text.to_string()),
+            taken_at: None,
         })
     }
 
@@ -391,14 +447,22 @@ impl Journey {
     }
 
     /// Trip `t` (its index in the duty's trips) has ended: its summary is made. `distance`
-    /// writes an odometer reading (km) in the player's units.
+    /// writes an odometer reading (km) in the player's units; `closed` says which of its stops
+    /// a diversion had closed.
     pub fn trip_ended(
         &mut self,
         t: usize,
-        rating: Option<TripRating>,
+        tally: Option<Tally>,
+        closed: impl Fn(usize) -> bool,
         distance: impl Fn(f64) -> String,
     ) {
-        let rows: Vec<&Row> = self.rows.iter().filter(|r| r.trip == t).collect();
+        let begun = self.taken_at.filter(|a| a.0 == t).map_or(0, |a| a.1);
+        let rows: Vec<&Row> = self
+            .rows
+            .iter()
+            .filter(|r| r.trip == t)
+            .filter(|r| r.served() || (r.stop >= begun && !closed(r.stop)))
+            .collect();
         if rows.iter().all(|r| r.arrived.is_none() && r.left.is_none()) {
             return;
         }
@@ -440,15 +504,27 @@ impl Journey {
                 self.key.2 + t + 1
             ),
         };
+        let punctuality = rows.iter().map(|r| r.mark()).sum::<f64>() / rows.len() as f64;
+        let delays: Vec<f64> = rows
+            .iter()
+            .filter(|r| !r.first)
+            .filter_map(|r| Some(r.arrived? - r.plan.0))
+            .collect();
+        let delay = (!delays.is_empty()).then(|| delays.iter().sum::<f64>() / delays.len() as f64);
+        let name = self.trips.get(t).cloned().unwrap_or_default();
         let s = TripSummary {
-            title: self.trips.get(t).cloned().unwrap_or_default(),
+            title: name.title,
             head: self.head.clone(),
+            line: name.line,
+            terminus: name.terminus,
             rows: cells,
             km,
             served: (served, rows.len()),
             on_time,
+            punctuality,
+            delay,
             driven,
-            rating,
+            tally,
             stem,
             dir: self.dir.clone(),
         };
@@ -512,7 +588,7 @@ impl Journey {
         let rule = "-".repeat(108);
         let mut out = format!("openOMSI journey log\n{}\n", self.head);
         let (mut served, mut late, mut early) = (0, 0, 0);
-        for (t, title) in self.trips.iter().enumerate() {
+        for (t, TripName { title, .. }) in self.trips.iter().enumerate() {
             let rows: Vec<&Row> = self.rows.iter().filter(|r| r.trip == t).collect();
             // (a trip is in it once the bus has reached one of its stops: a tour has dozens)
             if rows.iter().all(|r| r.arrived.is_none() && r.left.is_none()) {
@@ -659,6 +735,9 @@ pub fn note(
         *slot = Some(j);
     }
     let Some(j) = slot.as_mut() else { return };
+    if j.taken_at.is_none() && duty.placed() {
+        j.taken_at = Some((duty.trip_index, duty.next_stop));
+    }
     let left = served.is_some_and(|s| j.left(due, s));
     if left {
         j.odometer(due, odo_km);
@@ -768,6 +847,7 @@ fn times(plan: f64, real: Option<f64>) -> [String; 3] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::score::Grade;
     use omsi_sim::timetable_run::PlannedStop;
 
     /// An odometer reading as the game writes it in metric units.
@@ -803,7 +883,7 @@ mod tests {
         let trips = [trip(&[("First", 0.0), ("Last", 60.0)])];
         let mut j = Journey::new(("5".into(), "1".into(), 0), &trips, "Test", PathBuf::new());
         j.arrived((0, 1), 0.0);
-        j.trip_ended(0, None, km);
+        j.trip_ended(0, None, |_| false, km);
         let expected = j
             .last_summary()
             .expect("the completed trip is already recorded");
@@ -835,7 +915,7 @@ mod tests {
         for speed in [0.01, -0.01, 0.35, -0.35] {
             let mut j = Journey::new(("5".into(), "1".into(), 0), &trips, "Test", PathBuf::new());
             j.arrived((0, 1), 0.0);
-            j.trip_ended(0, None, km);
+            j.trip_ended(0, None, |_| false, km);
             assert!(
                 j.take_summary_when_stopped(speed, 0.0).is_none(),
                 "the doors first"
@@ -853,89 +933,67 @@ mod tests {
         let mut j = Journey::new(("5".into(), "1".into(), 0), &trips, "Test", PathBuf::new());
         j.left((0, 0), (0.0, 0.0));
         j.arrived((0, 1), 0.0);
-        j.trip_ended(
-            0,
-            Some(TripRating {
-                driving: 95.0,
-                comfort: 100.0,
-                tickets: 90.0,
-                passengers: 12,
-                tickets_asked: 8,
-            }),
-            km,
-        );
+        let tally = Tally {
+            ridden_metres: 1000.0,
+            hard_braking: 1,
+            roughness: 1.0,
+            stepped_in: 12,
+            content: 12,
+            tickets_asked: 8,
+            ticket_points: 16,
+            ..Default::default()
+        };
+        j.trip_ended(0, Some(tally), |_| false, km);
         let s = j.take_summary().expect("a summary");
         assert_eq!((s.served, s.on_time, s.driven), ((2, 2), 2, Some(60.0)));
-        assert_eq!(s.stars(), 5);
-        assert_eq!(s.mood(), Some("Your passengers enjoyed the ride"));
+        assert_eq!((s.line.as_str(), s.terminus.as_str()), ("5", "Muzealna"));
+        assert_eq!((s.punctuality, s.delay), (100.0, Some(0.0)));
+        assert_eq!(s.score().grade, Grade::OnTrack);
+        assert_eq!(s.score().weakest(), Some(Part::Smoothness));
+        assert_eq!(s.mood(), Some("Your passengers were not very happy"));
         let t = s.text();
-        assert!(
-            t.contains("On time: 2 of 2")
-                && t.contains("Time driven: 00:01:00")
-                && t.contains("Passengers: 12, driving 95 %, comfort 100 %, ticket selling 90 %")
-                && t.contains("Rating: 5 of 5"),
-            "{t}"
-        );
-
-        let rough = TripSummary {
-            on_time: 0,
-            rating: Some(TripRating {
-                driving: 30.0,
-                comfort: 40.0,
-                tickets: 100.0,
-                passengers: 5,
-                tickets_asked: 3,
-            }),
-            ..s.clone()
-        };
-        assert_eq!(rough.stars(), 2);
-        assert_eq!(rough.mood(), Some("Your passengers were unhappy"));
-        let middling = TripSummary {
-            rating: Some(TripRating {
-                driving: 70.0,
-                comfort: 50.0,
-                tickets: 100.0,
-                passengers: 5,
-                tickets_asked: 3,
-            }),
-            ..s.clone()
-        };
-        assert_eq!(middling.stars(), 4);
-        assert_eq!(middling.mood(), Some("Your passengers were not very happy"));
+        for line in [
+            "Time driven: 00:01:00",
+            "Punctuality: 100 % (On time 2/2)",
+            "Smooth driving: 64 % (Hard braking 1)",
+            "Safety: 100 % (No incident)",
+            "Passengers: 100 % (Happy when boarding 12/12)",
+            "Right on track: 91 / 100",
+        ] {
+            assert!(t.contains(line), "{line} in\n{t}");
+        }
         let nobody = TripSummary {
-            rating: Some(TripRating {
-                driving: 50.0,
-                comfort: 100.0,
-                tickets: 100.0,
-                passengers: 0,
-                tickets_asked: 0,
-            }),
+            tally: Some(Tally::default()),
             ..s.clone()
         };
         assert_eq!(nobody.mood(), None);
-        assert_eq!(
-            nobody.stars(),
-            4,
-            "comfort and tickets nobody rated do not count"
-        );
-        assert!(
-            nobody
-                .text()
-                .contains("Passengers: 0, driving 50 %, comfort -, ticket selling -"),
-            "{}",
-            nobody.text()
-        );
-        let skipped = TripSummary {
-            served: (2, 10),
-            on_time: 2,
-            rating: None,
-            ..s.clone()
-        };
-        assert_eq!(skipped.stars(), 1, "stops driven past are not on time");
-        let unrated = TripSummary { rating: None, ..s };
-        assert_eq!(unrated.stars(), 5);
-        assert_eq!(unrated.mood(), None);
-        assert!(!unrated.text().contains("Passengers:"));
+        assert!(nobody.text().contains("Passengers: -\n"));
+        let unrated = TripSummary { tally: None, ..s };
+        assert_eq!(unrated.score().total, 100.0);
+        assert!(unrated.text().contains("Safety: -\n"));
+    }
+
+    /// A stop a diversion closed is not one left out, nor are those before the one the duty
+    /// was taken up at.
+    #[test]
+    fn only_the_stops_there_were_to_serve_count() {
+        let trips = [trip(&[
+            ("A", 0.0),
+            ("B", 60.0),
+            ("C", 120.0),
+            ("D", 180.0),
+            ("E", 240.0),
+        ])];
+        let mut j = Journey::new(("5".into(), "1".into(), 0), &trips, "Test", PathBuf::new());
+        j.taken_at = Some((0, 1));
+        j.left((0, 1), (0.0, 0.0));
+        j.arrived((0, 4), 390.0);
+        j.trip_ended(0, None, |stop| stop == 2, km);
+        let s = j.take_summary().unwrap();
+        let names: Vec<&str> = s.rows.iter().map(|r| r[0].as_str()).collect();
+        assert_eq!(names, ["B", "D", "E"]);
+        assert_eq!(s.served, (2, 3));
+        assert!((s.punctuality - 50.0).abs() < 1e-9, "{}", s.punctuality);
     }
 
     #[test]
@@ -943,7 +1001,7 @@ mod tests {
         let trips = [trip(&[("First", 0.0), ("Last", 60.0)])];
         let mut j = Journey::new(("5".into(), "1".into(), 0), &trips, "Test", PathBuf::new());
         j.arrived((0, 1), 0.0);
-        j.trip_ended(0, None, km);
+        j.trip_ended(0, None, |_| false, km);
         for _ in 0..299 {
             assert!(
                 j.take_summary_when_stopped(0.0, 1.0 / 60.0).is_none(),
@@ -1046,7 +1104,7 @@ mod tests {
         j.odometer((0, 0), 1234.0);
         j.odometer((0, 1), 1235.25);
         j.odometer((0, 3), 1236.5);
-        j.trip_ended(0, None, km);
+        j.trip_ended(0, None, |_| false, km);
         let s = j.take_summary().expect("a summary");
         assert!(j.take_summary().is_none() && j.last_summary().is_some());
         assert_eq!(s.rows.len(), 4);
@@ -1127,7 +1185,7 @@ mod tests {
         let j = slot.as_mut().expect("the duty's log");
         j.arrived((0, 2), 15.0);
         j.odometer((0, 2), 13.8);
-        j.trip_ended(0, None, km);
+        j.trip_ended(0, None, |_| false, km);
         let s = j.take_summary().expect("the trip's summary");
         let status: Vec<&str> = s.rows.iter().map(|r| r[4].as_str()).collect();
         assert_eq!(status, ["On time", "On time", "On time"], "{s:?}");
@@ -1157,7 +1215,7 @@ mod tests {
             });
             let j = slot.as_mut().expect("the duty's log");
             j.arrived((0, 1), 0.0);
-            j.trip_ended(0, None, km);
+            j.trip_ended(0, None, |_| false, km);
             let s = j.take_summary().expect("the trip's summary");
             assert_eq!(s.served, (1, 2), "line {line} tour {tour}");
         }

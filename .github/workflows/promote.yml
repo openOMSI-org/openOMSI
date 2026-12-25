@@ -76,7 +76,7 @@ jobs:
           sh scripts/release-notes.sh "$VERSION" "$stable" > notes.md
           gh release edit "v$VERSION" --prerelease=false --latest --notes-file notes.md
           echo "### openOMSI $VERSION is the stable release (after $stable)" >> "$GITHUB_STEP_SUMMARY"
-      # the App Store builds carry the same version as the GitHub release (approval in the app-store environment)
+      # the App Store builds carry the same version as the GitHub release (approval in the app-store-approval environment)
       - name: Start the App Store build of v${{ inputs.version }}
         run: |
           set -- -f upload=true -f version="$VERSION"

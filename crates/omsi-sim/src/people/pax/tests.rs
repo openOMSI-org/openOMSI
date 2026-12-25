@@ -322,6 +322,7 @@ fn test_stop(name: &str, alias: &str) -> PaxStop {
         lane: None,
         was_near: false,
         near: false,
+        out_of_reach: 0.0,
         clock_ms: 0.0,
         want: 0,
         factor: 1.0,
@@ -638,6 +639,7 @@ fn stop(alias: &str) -> PaxStop {
         lane: None,
         was_near: false,
         near: false,
+        out_of_reach: 0.0,
         clock_ms: 0.0,
         want: 0,
         factor: 1.0,
@@ -772,6 +774,22 @@ fn a_timetable_stop_can_be_requested_before_its_tile_loads() {
     assert!(passenger.wants_stop_at(target, DVec3::ZERO, true));
     humans.set_player_next_stop(None);
     assert!(humans.player_next_stop.is_none());
+}
+
+#[test]
+fn a_stop_missing_from_busstops_cfg_is_requested_before_its_tile_loads() {
+    let mut humans = PeopleSim::new(Path::new("/nonexistent"), 200);
+    humans.stop_names = Some(HashMap::from([(7, "Listed".to_string())]));
+    humans.set_player_next_stop(Some((42, "Next stop", Some(DVec3::Y * 17000.0))));
+    let target = humans.player_next_stop.as_ref().unwrap();
+    let mut passenger = Pax::new(1.1, 1.0);
+    passenger.dest = Some("42".into());
+    assert!(passenger.wants_stop_at(target, DVec3::ZERO, true));
+    passenger.dest = Some("43".into());
+    assert!(!passenger.wants_stop_at(target, DVec3::ZERO, true));
+    // an AI bus brings no name of its own
+    let listed = humans.request_stop(7, None, Some(DVec3::ZERO)).unwrap();
+    assert!(listed.is_named("Listed"));
 }
 
 #[test]
@@ -996,6 +1014,7 @@ fn the_people_waiting_keep_the_floor_of_their_place() {
             id: 1,
             ty: ty.clone(),
             variant: 0,
+            base_variant: 0,
             position: DVec3::ZERO,
             heading: 0.0,
             lheading: 0.0,
@@ -1066,6 +1085,7 @@ fn a_player_standing_at_a_stop_has_the_buses_stop() {
         id: 1,
         ty: ty.clone(),
         variant: 0,
+        base_variant: 0,
         position: at,
         heading: 0.0,
         lheading: 0.0,

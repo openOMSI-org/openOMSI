@@ -58,6 +58,11 @@ impl std::ops::DerefMut for Humans {
 }
 
 impl Humans {
+    /// Apply the session's outside weather and season to pedestrian clothing.
+    pub fn set_clothing_conditions(&mut self, conditions: omsi_sim::human::ClothingConditions) {
+        self.sim.set_clothing_conditions(conditions);
+    }
+
     /// The passenger settings, handed over the same way wherever the people are made (single
     /// player, LAN, online room, offscreen) and when the options change in the game.
     /// `transfers` says whether connections are allowed in this session at all. `map` lets a
@@ -77,8 +82,12 @@ impl Humans {
             0.0
         };
         self.visual_hailing = s.passenger_hailing && enhanced;
+        self.hail_requests_only = s.passenger_hailing_requests;
         self.visual_full_bus_reaction = s.passenger_full_bus_reaction && enhanced;
         self.bad_driving = s.pax_bad_driving;
+        self.sign_only = s.pax_need_sign;
+        self.stand_near_stop = s.pax_stand_near_stop;
+        self.aisle_room = s.pax_make_way;
         self.entry_doors = EntryDoors::from_setting(&s.pax_entry_doors);
         self.no_ticket = s.pax_no_ticket;
         let late_min = map.map_or(s.pax_late_tolerance_min, |g| {
@@ -191,7 +200,11 @@ impl Humans {
     }
 
     /// The stop the player's duty is due at next (see `PeopleSim::set_player_next_stop`).
-    pub fn set_player_next_stop(&mut self, stop: Option<&crate::schedule::PlannedStop>) {
+    pub fn set_player_next_stop(&mut self, duty: Option<&crate::schedule::PlayerDuty>) {
+        use omsi_sim::timetable_run::{next_calling_stop, passes_before_calling};
+        let at = duty.map(|d| (&d.trip().stops, d.next_stop));
+        self.sim.player_passes_first = at.is_some_and(|(s, next)| passes_before_calling(s, next));
+        let stop = at.and_then(|(s, next)| s.get(next_calling_stop(s, next)));
         self.sim
             .set_player_next_stop(stop.map(|s| (s.object_id, s.name.as_str(), s.position)));
     }
@@ -238,6 +251,20 @@ impl Humans {
             }
         };
         self.sim.duty = Some((trip, next, done));
+    }
+
+    /// Where the player's trip stops whoever wants it or not (`PeopleSim::hail_requests_only`),
+    /// looked up once per trip.
+    pub fn note_duty_stops(&mut self, schedule: Option<&omsi_sim::timetable_run::ScheduleSim>) {
+        let trip = (self.sim.duty.as_ref()).filter(|_| self.sim.hail_requests_only);
+        let (Some((trip, ..)), Some(schedule)) = (trip, schedule) else {
+            return;
+        };
+        let known = self.sim.duty_stops_anyway.as_ref();
+        if known.is_none_or(|k| k.0 != trip.name || k.1 != trip.departure) {
+            let stops = schedule.stops_anyway(&trip.name, trip.departure);
+            self.sim.duty_stops_anyway = Some((trip.name.clone(), trip.departure, stops));
+        }
     }
 
     /// The footsteps taken since the last call, for the environment sounds (see

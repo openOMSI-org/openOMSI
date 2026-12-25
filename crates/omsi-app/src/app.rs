@@ -126,6 +126,7 @@ impl App {
     }
 
     pub(crate) fn resumed_impl(&mut self, event_loop: &ActiveEventLoop) {
+        omsi_audio::mixer::set_away(false);
         crate::frame_stages::log_order();
         if let Some(window) = self.window.clone() {
             if self.gfx.bootstrap.is_some() {
@@ -148,6 +149,8 @@ impl App {
                     )
                     .ok();
                     self.last = Instant::now();
+                } else if let Some(build) = self.gfx.session_build.as_mut() {
+                    build.surface_owed = true;
                 } else if let Some(ws) = self.gfx.starting.as_ref().filter(|ws| ws.start.early()) {
                     self.gfx.surface = SurfaceState::early(
                         self.gfx.instance.as_ref().expect("graphics instance"),
@@ -560,7 +563,7 @@ impl App {
         let upload = renderer.upload_speed_mb_s();
         log::info!("graphics: {upload:.0} MB/s copied towards the card");
         if upload < SLOW_UPLOAD_MB_S {
-            log::error!(
+            log::warn!(
                 "graphics: the driver copies only {upload:.0} MB/s towards the card (thousands are usual); every texture and buffer the game sends waits on it, down to a few frames a second - restarting the computer usually brings it back"
             );
             self.service_msg = Some((
@@ -770,7 +773,9 @@ impl App {
                     let textures = texture_budget(video);
                     w.set_texture_budget(textures);
                     w.set_video_memory_limit(video);
-                    w.set_texture_memory_saver(self.settings.texture_vram_saver);
+                    w.set_texture_memory_saver(effective_texture_memory_saver(
+                        self.settings.texture_vram_saver,
+                    ));
                     log::info!(
                         "texture budget: {:.0} MB, video memory: {:.0} MB (0 = the driver's budget)",
                         textures as f64 / 1e6,

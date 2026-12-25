@@ -18,14 +18,18 @@
 use crate::gamepad_profile::{self, PadKind};
 use gilrs::{Axis, EventType, Gilrs};
 use std::path::Path;
+use std::time::Instant;
 
+mod focus;
 mod held;
 use held::HeldButtons;
 mod identity;
+mod shared_entry;
 #[cfg(test)]
 pub(crate) use identity::find_device_cfg;
 pub(crate) use identity::find_device_cfg_for;
 pub use identity::{find_connected, find_connected_for};
+use shared_entry::{AxisStart, axis_started, share_an_entry};
 mod ffb;
 #[cfg(windows)]
 use ffb::VIB_SHARE;
@@ -409,23 +413,6 @@ impl Devices {
         if let Some(d) = self.di.as_ref() {
             d.refresh();
         }
-    }
-
-    /// Release foreground wheel effects when the game loses focus.
-    pub fn set_focus(&mut self, focused: bool) {
-        #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
-        if !focused {
-            self.calibration_wheel = None;
-        }
-        #[cfg(windows)]
-        {
-            self.focused = focused;
-            if let Some(d) = self.di.as_mut() {
-                d.set_focus(focused);
-            }
-        }
-        #[cfg(not(windows))]
-        let _ = focused;
     }
 
     pub fn set_background(&mut self, on: bool) {
@@ -1356,6 +1343,9 @@ fn gamepad_triggers(axes: &mut Vec<(usize, f32)>, left: f32, right: f32) {
 }
 
 pub struct Controllers {
+    /// When the window left the front in background mode, and how many of `AWAY_RETAKES`
+    /// have been done since.
+    away: Option<(Instant, usize)>,
     /// Each wheel's suspension travel, settled over a tenth of a second (see `wheel_bump`).
     settled: Vec<f32>,
     pub devices: Devices,
@@ -1415,6 +1405,8 @@ pub struct Controllers {
     /// Devices nobody set up whose X axis has left its centre: only from then on does it
     /// steer (an idle joystick beside the keyboard took the arrow keys for looking, #1476).
     moved: Vec<String>,
+    /// Axes of devices that share one entry, until each has moved (see [`AxisStart`]).
+    started: Vec<AxisStart>,
     /// A message for the screen: a wheel that is not set up.
     pub notice: Option<String>,
     /// Devices nobody set up: their axes as they lie untouched (`auto_setup`).
@@ -1486,21 +1478,6 @@ impl Controllers {
         self.devices.refresh();
     }
 
-    pub fn set_focus(&mut self, focused: bool) {
-        if self.focused == focused {
-            return;
-        }
-        self.focused = focused;
-        self.devices.set_focus(focused);
-        if !focused {
-            self.steer = None;
-            self.held.release_momentary(&mut self.actions);
-            self.raw_buttons.clear();
-            self.raw_button_guids.clear();
-            self.ff_source_logged = None;
-        }
-    }
-
     pub fn set_background(&mut self, on: bool) {
         if self.background != on {
             self.background = on;
@@ -1551,6 +1528,7 @@ impl Controllers {
 
     fn with_devices(devices: Devices, cfg: Vec<DeviceCfg>) -> Controllers {
         Controllers {
+            away: None,
             settled: Vec::new(),
             devices,
             focused: true,
@@ -1582,6 +1560,7 @@ impl Controllers {
             actions: Vec::new(),
             announced: Vec::new(),
             moved: Vec::new(),
+            started: Vec::new(),
             notice: None,
             rests: Default::default(),
             auto_saved: None,
@@ -1685,6 +1664,9 @@ impl Controllers {
             self.raw_buttons.push((name, b, down));
             self.raw_button_guids.push(guid);
         }
+        if self.away_retake_due(Instant::now()) {
+            self.devices.take_again("lost");
+        }
         if omsi_cfg::flags::OMSI_DEBUG_PAD.is_set() {
             for (name, n, down) in &self.raw_buttons {
                 log::info!(
@@ -1777,7 +1759,8 @@ impl Controllers {
             })
             .map(|(_, device)| device.name.to_ascii_lowercase())
             .collect();
-        for (cfg, c) in pads {
+        let shared = share_an_entry(&pads);
+        for (n, (cfg, c)) in pads.into_iter().enumerate() {
             if let Some((k, v)) = c.axes.iter().find(|(_, v)| v.abs() > 0.5) {
                 let key = format!("axis:{}", c.name);
                 if !self.announced.contains(&key) {
@@ -1822,6 +1805,9 @@ impl Controllers {
                                 steer = Some((c.name.clone(), position, c.ff));
                                 steer_guid = c.guid.clone();
                             }
+                            continue;
+                        }
+                        if shared[n] && !axis_started(&mut self.started, (n, k), &c, v) {
                             continue;
                         }
                         let v = if inverted { -v } else { v };
@@ -2593,17 +2579,6 @@ fn evdev_axis_code(code: u32) -> bool {
 }
 
 #[cfg(target_os = "linux")]
-fn with_declared<R>(name: &str, f: impl FnOnce(&[u32]) -> R) -> Option<R> {
-    static DECLARED: std::sync::Mutex<Vec<(String, Option<Vec<u32>>)>> =
-        std::sync::Mutex::new(Vec::new());
-    let mut cache = DECLARED.lock().unwrap_or_else(|e| e.into_inner());
-    if !cache.iter().any(|(n, _)| n == name) {
-        cache.push((name.to_string(), declared_buttons(name)));
-    }
-    cache.iter().find(|(n, _)| n == name)?.1.as_deref().map(f)
-}
-
-#[cfg(target_os = "linux")]
 fn declared_button_index(name: &str, code: u32) -> Option<usize> {
     button_slots::with_declared(name, |codes| button_index(codes, code & 0xFFFF)).flatten()
 }
@@ -2830,6 +2805,10 @@ mod unit_tests;
 
 #[cfg(test)]
 mod hot_reload_tests;
+
+#[cfg(test)]
+#[path = "controllers/focus_tests.rs"]
+mod focus_tests;
 
 #[cfg(test)]
 #[path = "controllers/dead_zone_tests.rs"]

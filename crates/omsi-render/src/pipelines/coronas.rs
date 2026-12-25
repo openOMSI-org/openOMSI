@@ -54,6 +54,7 @@ impl Coronas {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         scene: &SceneBase,
+        stand_in: &GpuTexture,
     ) -> (Coronas, GpuTexture) {
         // corona sprite: soft radial falloff
         let cs = 64u32;
@@ -73,7 +74,10 @@ impl Coronas {
                 corona_img.rgba[o..o + 4].copy_from_slice(&[v as u8, v as u8, v as u8, 255]);
             }
         }
-        let corona_texture = upload_texture(device, queue, &corona_img, false);
+        let fallback =
+            || GpuTexture::showing(stand_in.texture.clone(), stand_in.view.clone(), (1, 1));
+        let corona_texture =
+            upload_texture(device, queue, &corona_img, false).unwrap_or_else(&fallback);
         let corona_sampler = clamped_linear_sampler(device);
         let corona_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("corona"),
@@ -105,7 +109,7 @@ impl Coronas {
                 puff.rgba[o..o + 4].copy_from_slice(&[255, 255, 255, a as u8]);
             }
         }
-        let puff_texture = upload_texture(device, queue, &puff, false);
+        let puff_texture = upload_texture(device, queue, &puff, false).unwrap_or_else(fallback);
         let smoke_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("smoke"),
             layout: &scene.corona_layout,
@@ -278,8 +282,6 @@ pub(crate) struct Precip {
     /// The enhanced picture's vertex shader (with its own fragment shaders: the flakes'
     /// and the drops' shapes, the splashes, the far veil).
     vs_enhanced: &'static str,
-    /// Its quads are strips of four vertices (the rain's), not lists of six.
-    strip: bool,
 }
 
 const PREMULTIPLIED_SNOW: wgpu::BlendState = wgpu::BlendState {
@@ -307,7 +309,6 @@ impl Precip {
             ["vs_snow", "vs_snow_enhanced"],
             snow_shader_source(),
             std::mem::size_of::<SnowUniform>(),
-            false,
         )
     }
 
@@ -326,7 +327,6 @@ impl Precip {
             ["vs_rain", "vs_rain_enhanced"],
             rain_shader_source(),
             std::mem::size_of::<RainUniform>(),
-            true,
         )
     }
 
@@ -342,7 +342,6 @@ impl Precip {
         vs: [&'static str; 2],
         source: String,
         size: usize,
-        strip: bool,
     ) -> Precip {
         let shader = compile_shader(
             device,
@@ -409,7 +408,6 @@ impl Precip {
             label,
             vs: vs[0],
             vs_enhanced: vs[1],
-            strip,
         }
     }
 
@@ -438,7 +436,7 @@ impl Precip {
         };
         no_vertex_pipeline(self.label, &self.pl, &self.shader, fs, &targets)
             .vs(vs)
-            .strip(self.strip)
+            .strip()
             .depth(depth_test(wgpu::CompareFunction::GreaterEqual))
             .samples(msaa)
             .create(device)

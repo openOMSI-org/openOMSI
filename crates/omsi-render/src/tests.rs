@@ -1216,62 +1216,93 @@ fn terrain_paint_fast_path_preserves_composition() {
             near: 0.1,
             far: 100.0,
         };
-        // Compare identical scene data through the specialized and original no-write
-        // pipelines, including water's opacity and wet-ground reflection coverage.
+        // Specialized vs no-write pipelines in Enhanced, Vanilla and Vanilla+.
         for (wetness, water) in [(0.0, false), (1.0, false), (1.0, true)] {
             if water {
                 for &mat in &paint_materials {
                     scene.materials[mat].uniform.ambient[3] = 2.0;
                     renderer.queue.write_buffer(
-                        &scene.materials[mat].buf,
-                        0,
+                        &scene.materials[mat].buf.page,
+                        scene.materials[mat].buf.offset,
                         bytemuck::bytes_of(&scene.materials[mat].uniform),
                     );
                 }
             }
-            let lighting = Lighting {
-                enhanced: true,
-                shadows: false,
-                fog_density: 0.0,
-                wetness,
-                ..Default::default()
-            };
-            let actual = renderer
-                .render_to_image(&mut scene, 64, 64, &camera, &lighting)
-                .unwrap();
-            let pp = renderer.hdr_pass.as_mut().unwrap();
-            let mut saved = Vec::new();
-            for (no_pbr, dirt) in [(false, true), (true, false), (true, true)] {
-                for (cull, surface) in [(false, false), (false, true), (true, false), (true, true)]
-                {
-                    let slot = |kind| pipe_code(kind, no_pbr, dirt, cull, surface) as usize;
-                    let original = pp.pipelines[slot(PIPE_BLEND_NO_WRITE)].clone();
-                    let paint = slot(PIPE_TERRAIN_PAINT);
-                    saved.push((paint, std::mem::replace(&mut pp.pipelines[paint], original)));
+            for (picture, enhanced, classic) in [
+                ("enhanced", true, false),
+                ("vanilla", false, true),
+                ("vanilla+", false, false),
+            ] {
+                let lighting = Lighting {
+                    enhanced,
+                    classic,
+                    shadows: false,
+                    fog_density: 0.0,
+                    wetness,
+                    ..Default::default()
+                };
+                let actual = renderer
+                    .render_to_image(&mut scene, 64, 64, &camera, &lighting)
+                    .unwrap();
+                // 0 = hdr, 1 = pass, 2 = reflection; swap one at a time (used pass varies).
+                let targets: &[u8] = match (enhanced, renderer.reflection_pass.is_some()) {
+                    (true, _) => &[0],
+                    (_, true) => &[1, 2],
+                    _ => &[1],
+                };
+                fn pass(renderer: &mut Renderer, target: u8) -> &mut PassPipelines {
+                    match target {
+                        0 => renderer.hdr_pass.as_mut().unwrap(),
+                        2 => renderer.reflection_pass.as_mut().unwrap().made_mut(),
+                        _ => &mut renderer.pass,
+                    }
                 }
-            }
-            let expected = renderer
-                .render_to_image(&mut scene, 64, 64, &camera, &lighting)
-                .unwrap();
-            for (slot, pipeline) in saved {
-                renderer.hdr_pass.as_mut().unwrap().pipelines[slot] = pipeline;
-            }
-            let delta = actual
-                .iter()
-                .zip(&expected)
-                .map(|(a, b)| a.abs_diff(*b))
-                .max()
-                .unwrap();
-            assert!(
-                delta <= 2,
-                "paint composition changed by {delta}: MSAA {msaa}, wet {wetness}, water {water}"
-            );
-            let centre = &actual[(32 * 64 + 32) * 4..(32 * 64 + 32) * 4 + 3];
-            if debug_view() <= 0.5 {
-                assert!(
-                    centre[2] > centre[0] + 30 && centre[2] > centre[1] + 30,
-                    "paint hid the road: {centre:?}"
-                );
+                for &target in targets {
+                    let mut saved: Vec<(usize, wgpu::RenderPipeline)> = Vec::new();
+                    {
+                        let pp = pass(&mut renderer, target);
+                        for (no_pbr, dirt) in [(false, true), (true, false), (true, true)] {
+                            for (cull, surface) in
+                                [(false, false), (false, true), (true, false), (true, true)]
+                            {
+                                let slot =
+                                    |kind| pipe_code(kind, no_pbr, dirt, cull, surface) as usize;
+                                let original = pp.pipelines[slot(PIPE_BLEND_NO_WRITE)].clone();
+                                let paint = slot(PIPE_TERRAIN_PAINT);
+                                saved.push((
+                                    paint,
+                                    std::mem::replace(&mut pp.pipelines[paint], original),
+                                ));
+                            }
+                        }
+                    }
+                    let expected = renderer
+                        .render_to_image(&mut scene, 64, 64, &camera, &lighting)
+                        .unwrap();
+                    {
+                        let pp = pass(&mut renderer, target);
+                        for (slot, pipeline) in saved {
+                            pp.pipelines[slot] = pipeline;
+                        }
+                    }
+                    let delta = actual
+                        .iter()
+                        .zip(&expected)
+                        .map(|(a, b)| a.abs_diff(*b))
+                        .max()
+                        .unwrap();
+                    assert!(
+                        delta <= 2,
+                        "paint composition changed by {delta}: {picture} pass {target}, MSAA {msaa}, wet {wetness}, water {water}"
+                    );
+                }
+                let centre = &actual[(32 * 64 + 32) * 4..(32 * 64 + 32) * 4 + 3];
+                if debug_view() <= 0.5 {
+                    assert!(
+                        centre[2] > centre[0] + 30 && centre[2] > centre[1] + 30,
+                        "{picture}: paint hid the road: {centre:?}"
+                    );
+                }
             }
         }
     }
@@ -1488,13 +1519,10 @@ fn cached_bounds_follow_transforms_skinning_and_recycled_resources() {
     let check = |scene: &Scene, i: usize| {
         let inst = &scene.instances[i];
         let expected = InstanceBounds::new(&scene.meshes[inst.mesh], inst.transform);
-        assert_eq!(
-            Renderer::bounding_sphere(scene, inst),
-            (
-                expected.centre + (inst.origin - scene.render_origin).as_vec3(),
-                expected.radius
-            )
-        );
+        let centre = expected.centre + (inst.origin - scene.render_origin).as_vec3();
+        let sphere = Renderer::bounding_sphere(scene, inst);
+        assert_eq!(sphere, (centre, expected.radius));
+        assert_eq!(scene.view_spheres[i], sphere);
         assert_eq!(Renderer::instance_scale(scene, inst), expected.scale);
     };
     renderer.prepare(&mut scene);
@@ -1699,9 +1727,12 @@ fn presurface_reveals_excavation_before_terrain_is_drawn() {
             } else {
                 "presurface prepass batches"
             };
-            assert!(
+            // Single-sample presurface prefill is exclusive to Apple GPUs.
+            // Still check the excavation pixels on every backend below.
+            assert_eq!(
                 renderer.counts.borrow().get(key).copied().unwrap_or(0.0) > 0.0,
-                "an excavation must not disable depth prefilling for the rest of the view"
+                renderer.options.msaa > 1 || cfg!(target_vendor = "apple"),
+                "unexpected excavation prefill for {msaa}x MSAA"
             );
         }
         if enhanced {
@@ -2138,8 +2169,10 @@ fn flares_show_through_the_glass_of_the_vehicle_the_camera_is_in() {
 // (the rest of the renderer's tests, in a file of their own for the size budget)
 mod bundles;
 mod coplanar;
+mod dry_shading;
 mod fog;
 mod fsr;
+mod glare_sight;
 mod instance_layout;
 mod lamp_shadows;
 mod late_motion;
@@ -2158,8 +2191,9 @@ mod rebuild;
 mod snow_track_field;
 mod sun_glow;
 mod transparency;
+mod tree_crowns;
 mod vanilla_lighting;
-
+mod vehicle_surfaces;
 mod xr_culling;
 mod xr_diagnostics;
 mod xr_targets;

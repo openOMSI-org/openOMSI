@@ -137,6 +137,7 @@ pub(super) fn player_step(cx: PlayerStepCx, dt: f32) {
         if let Some(ss) = p.sounds.as_mut() {
             ss.set_announce_gain(cx.common.settings.vol_announce);
         }
+        omsi_audio::soundset::set_wet_road_volume(cx.common.settings.vol_wet_road);
         // (the settings' own bus volume: all of the bus's sounds, #4039)
         if let Some(ss) = p.sounds.as_mut() {
             ss.set_master(cx.common.settings.vol_own_bus);
@@ -155,7 +156,7 @@ pub(super) fn player_step(cx: PlayerStepCx, dt: f32) {
         }
         if let Some(g) = p.vehicle.trolley.as_deref_mut() {
             if let Some(n) = g.rig.take_notes().pop() {
-                *cx.ui.service_msg = Some((n, 3.0));
+                *cx.ui.service_msg = Some((omsi_ui::tr(&n).into_owned(), 3.0));
             }
         }
         crate::plugins::plugin_impacts(&p.vehicle, &mut **cx.integrations);
@@ -331,7 +332,14 @@ pub(super) fn player_to_scene(cx: PlayerToSceneCx, dt: f32) {
     cx.perf
         .profile
         .add(crate::profile_keys::ProfKey::PlayerGlass, glass);
-    crate::scene::sync_vehicle_damage(r, scene, &mut p.vehicle, &mut p.render);
+    crate::scene::sync_vehicle_damage_within(
+        r,
+        scene,
+        &mut p.vehicle,
+        &mut p.render,
+        &mut p.trailer_renders,
+        crate::scene::DAMAGE_BUDGET,
+    );
     // from the driver's seat the figure stays in the mirrors
     // (from the driver's seat only the mirrors show him - while the camera is at his eyes:
     // the photo mode keeps the driver's view while its camera flies off, and taken from

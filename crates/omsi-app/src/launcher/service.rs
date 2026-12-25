@@ -202,6 +202,10 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
                     bus: s("bus"),
                     paint: s("paint"),
                     paint_index: None,
+                    setvars: req
+                        .get("setvars")
+                        .and_then(|v| serde_json::from_value(v.clone()).ok())
+                        .unwrap_or_default(),
                     weather: s("weather"),
                     time: f("time", 540.0) as i32,
                     date: s("date"),
@@ -373,6 +377,42 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
                     )
                 });
             }
+            "app_shortcuts" => send(
+                &id,
+                json!({ "ok": true }),
+                super::key_actions::app_shortcuts(&req)
+                    .to_string()
+                    .as_bytes(),
+            ),
+            "setting_choices" => {
+                let (key, out) = (s("key"), reply.clone());
+                std::thread::spawn(move || {
+                    let list = match key.as_str() {
+                        "voice_input_device" => {
+                            let mut names = omsi_voice::capture::input_devices();
+                            names.sort();
+                            names.dedup();
+                            names.into_iter().map(|n| (n.clone(), n)).collect()
+                        }
+                        "ui_theme_pack" => {
+                            crate::themes::choices().iter().skip(1).cloned().collect()
+                        }
+                        _ => Vec::new(),
+                    };
+                    out(
+                        &id,
+                        json!({ "ok": true }),
+                        json!(list).to_string().as_bytes(),
+                    );
+                });
+            }
+            "ws_host" => {
+                let head = match omsi_plugin::ws::normalize_host(&s("text")) {
+                    Ok(host) => json!({ "ok": true, "host": host.unwrap_or_default() }),
+                    Err(e) => json!({ "ok": false, "error": e }),
+                };
+                send(&id, head, &[]);
+            }
             "quit" => break,
             other => send(
                 &id,
@@ -427,24 +467,24 @@ fn map_ground(
     light: bool,
 ) -> Vec<u8> {
     use std::sync::Arc;
-    type Read = (String, glam::DVec2, Arc<omsi_navigator::MapGround>);
+    type Read = (
+        Arc<omsi_sim::traffic::Network>,
+        Arc<omsi_navigator::MapGround>,
+    );
     static LAST: Mutex<Option<Read>> = Mutex::new(None);
-    let key = format!("{map}|{date}");
-    let read = {
+    let (origin, net, layers) = omsi_launcher_model::mapview::map_network(map, global, date);
+    let ground = {
         let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
-        match last.as_ref().filter(|r| r.0 == key) {
-            Some(r) => (r.1, r.2.clone()),
+        match last.as_ref().filter(|r| Arc::ptr_eq(&r.0, &net)) {
+            Some(r) => r.1.clone(),
             None => {
-                let (origin, net, layers) =
-                    omsi_launcher_model::mapview::map_network(map, global, date);
                 let package = global.parent().and_then(omsi_map::package::Package::open);
-                let g = Arc::new(omsi_navigator::MapGround::new(net, layers, package));
-                *last = Some((key, origin, g.clone()));
-                (origin, g)
+                let g = Arc::new(omsi_navigator::MapGround::new(net.clone(), layers, package));
+                *last = Some((net, g.clone()));
+                g
             }
         }
     };
-    let (origin, ground) = read;
     let b = ground.build(origin + at, reach, mpp, light);
     let [ground_v, _, solid, flat] = b.vertices();
     let pal = omsi_mapdraw::style::palette(light);

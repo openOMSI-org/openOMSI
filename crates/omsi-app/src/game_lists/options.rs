@@ -3,7 +3,9 @@
 use super::*;
 
 mod environment;
-use environment::{option_set_environment, set_connection_percent};
+use environment::{option_set_environment, set_announce_approach, set_connection_percent};
+mod passengers;
+use passengers::toggle_set_passengers;
 mod tag_preset;
 pub(super) use tag_preset::*;
 
@@ -38,6 +40,7 @@ pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
         "passenger_transfer_percent" => s.passenger_transfer_percent,
         "passenger_weight_kg" => s.passenger_weight_kg,
         "announce_approach_m" => s.announce_approach_m,
+        "live_prediction_max_speed_kmh" => s.live_prediction_max_speed_kmh,
         "volume" => s.volume,
         "led_glow" => s.led_glow as f32,
         "night_brightness" => s.night_brightness,
@@ -117,11 +120,16 @@ pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
         "wet" => app.session.wetness,
         "cloud_cover" => crate::weather_setup::cover_of(app.session.weather.as_ref()?),
         "brightness" => s.brightness,
+        "colour_grade" => s.colour_grade,
+        "colour_saturation" => s.colour_saturation,
+        "colour_contrast" => s.colour_contrast,
+        "tone_mapping" => s.tone_mapping,
         "humidity" => custom_state(app).humidity,
         "temp" => app.session.weather.as_ref()?.temp.0,
         "wind_speed" => app.session.weather.as_ref()?.wind.1,
         "wind_dir" => app.session.weather.as_ref()?.wind.0.rem_euclid(360.0),
-        _ => return environment::option_now_more(app, verb),
+        _ if verb.starts_with("veh_") => return super::bus_state::now(app, verb),
+        _ => return environment::option_now_more(app, verb, arg),
     })
 }
 
@@ -135,6 +143,9 @@ pub(super) fn option_set(
     if let Some(field) = verb.strip_prefix("vr_nav_") {
         app.vr_nav_set(field, v);
         return None; // Stored per bus, never in the desktop settings file.
+    }
+    if verb.starts_with("veh_") {
+        return super::bus_state::set(app, verb, v);
     }
     if verb.starts_with("tag_") {
         if !super::menu_pages::tag_axle_available(app) {
@@ -214,14 +225,8 @@ pub(super) fn option_set(
                 app.settings.passenger_weight_kg.to_string(),
             ))
         }
-        "announce_approach_m" => {
-            // (#4033: how far before the stop the approach announcement plays)
-            app.settings.announce_approach_m = v.clamp(0.0, 1000.0);
-            Some((
-                "announce_approach_m",
-                app.settings.announce_approach_m.to_string(),
-            ))
-        }
+        "announce_approach_m" => set_announce_approach(app, v),
+        "live_prediction_max_speed_kmh" => super::live_prediction::set_max_speed(app, v),
         "volume" => {
             app.settings.volume = v;
             Some(("volume", v.to_string()))
@@ -552,29 +557,6 @@ fn toggle_head_tracking_invert(
     Some((key, bit))
 }
 
-/// The two new graphics sliders, kept separate to avoid growing the already-long
-/// general settings handler past the size budget.
-fn set_graphics_brightness(app: &mut App, verb: &str, v: f32) -> Option<(&'static str, String)> {
-    match verb {
-        "brightness" => {
-            app.settings.brightness = v.clamp(0.0, 2.0);
-            Some(("brightness", app.settings.brightness.to_string()))
-        }
-        "road_glare" => {
-            app.settings.road_glare = v.clamp(0.0, 2.0);
-            Some(("road_glare", app.settings.road_glare.to_string()))
-        }
-        "traffic_headlights" => {
-            app.settings.traffic_headlights = v.clamp(0.0, 2.0);
-            Some((
-                "traffic_headlights",
-                app.settings.traffic_headlights.to_string(),
-            ))
-        }
-        _ => None,
-    }
-}
-
 /// The cab wheel's rotation lock to lock (`cab_wheel_rotation`): the player's bus takes it at
 /// once, the AI buses keep their own wheels.
 fn set_cab_wheel_rotation(app: &mut App, v: f32) -> (&'static str, String) {
@@ -600,6 +582,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
     Some(match id {
         "passenger_connections" => s.passenger_connections,
         "passenger_hailing" => s.passenger_hailing,
+        "passenger_hailing_requests" => s.passenger_hailing_requests,
         "passenger_mass" => s.passenger_mass,
         "passenger_full_bus_reaction" => s.passenger_full_bus_reaction,
         "pax_short_rides_stand" => s.pax_short_rides_stand,
@@ -644,6 +627,9 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "coll_objects" => s.collision_objects,
         "coll_vehicles" => s.collision_vehicles,
         "realistic_damage" => s.realistic_damage,
+        "damage_lamps" => s.damage_lamps,
+        "damage_steering" => s.damage_steering,
+        "damage_engine" => s.damage_engine,
         "mouse" => app.input.mouse_drive,
         "mouse_right" => s.mouse_right_off,
         "mouse_smooth" => s.mouse_smooth,
@@ -654,6 +640,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "bench_log" => s.bench_log,
         "get_up" => s.get_up,
         "trip_summary" => s.trip_summary,
+        "live_timetable_prediction" => s.live_timetable_prediction,
         "sim_thread" => s.sim_thread,
         "full_tank" => s.full_tank,
         "time_sync" => s.time_sync,
@@ -682,6 +669,8 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "nav_map_arrows" => s.nav_map_arrows,
         "exact_fare" => s.exact_fare,
         "pax_bad_driving" => s.pax_bad_driving,
+        "pax_need_sign" => s.pax_need_sign,
+        "pax_make_way" => s.pax_make_way,
         "pax_stop_numbers_exact" => s.pax_stop_numbers_exact,
         "auto_announce" => s.auto_announce,
         "announce_arrival" => s.announce_arrival,
@@ -810,12 +799,8 @@ fn toggle_set_gameplay(
             app.settings.passenger_mass = on;
             Some(("passenger_mass", bit))
         }
-        "passenger_hailing" => {
-            app.settings.passenger_hailing = on;
-            if let Some(h) = app.session.humans.as_mut() {
-                h.visual_hailing = on && app.settings.passenger_animation == "enhanced";
-            }
-            Some(("passenger_hailing", bit))
+        "passenger_hailing" | "passenger_hailing_requests" | "pax_need_sign" | "pax_make_way" => {
+            toggle_set_passengers(app, id, on, bit)
         }
         "passenger_full_bus_reaction" => {
             app.settings.passenger_full_bus_reaction = on;
@@ -907,10 +892,8 @@ fn toggle_set_gameplay(
             app.settings.collision_vehicles = on;
             Some(("collision_vehicles", bit))
         }
-        "realistic_damage" => {
-            app.settings.realistic_damage = on;
-            omsi_sim::vehicle::set_realistic_damage(on);
-            Some(("realistic_damage", bit))
+        "realistic_damage" | "damage_lamps" | "damage_steering" | "damage_engine" => {
+            Some((app.settings.set_damage(id, on), bit))
         }
         "mouse" => {
             // (as the O key does it: switched off from the menu, the brake the mouse held
@@ -950,6 +933,7 @@ fn toggle_set_gameplay(
             app.settings.trip_summary = on;
             Some(("trip_summary", bit))
         }
+        "live_timetable_prediction" => super::live_prediction::set_enabled(app, on, bit),
         // (taken at the next start: never in the middle of a session)
         "sim_thread" => {
             app.settings.sim_thread = on;

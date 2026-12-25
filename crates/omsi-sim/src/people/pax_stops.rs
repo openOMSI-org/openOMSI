@@ -84,10 +84,14 @@ impl PeopleSim {
                     None => p.bus == Some(b.id),
                 }
             })
+            // (a bus on its break comes after every other: nobody signals to it, #5006)
             .min_by(|a, b| {
-                (a.pos - self.people[i].position)
-                    .length_squared()
-                    .total_cmp(&(b.pos - self.people[i].position).length_squared())
+                let resting = |b: &BusNow| self.resting_buses.contains(&b.id);
+                resting(a).cmp(&resting(b)).then_with(|| {
+                    (a.pos - self.people[i].position)
+                        .length_squared()
+                        .total_cmp(&(b.pos - self.people[i].position).length_squared())
+                })
             })
             .map(|b| (b.id, b.speed.abs() > 0.08, b.pos))
     }
@@ -144,6 +148,9 @@ impl PeopleSim {
         let mut ids: Vec<i64> = self.stops.keys().copied().collect();
         ids.sort_unstable();
         for bn in buses {
+            if bn.speed.abs() >= 3.0 {
+                self.left_shut.remove(&bn.id);
+            }
             let km = self.odometer.entry(bn.id).or_insert(0.0);
             *km += bn.speed.abs() * dt as f64 / 1000.0;
             let mut reg = BusAtStops::default();

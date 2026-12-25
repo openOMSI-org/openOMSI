@@ -5,6 +5,7 @@
 //! puts the buses on the road with them.
 
 pub mod announce;
+pub mod auto_announce;
 pub mod departure;
 mod duty;
 mod ibis;
@@ -121,6 +122,14 @@ pub fn next_calling_stop(stops: &[PlannedStop], next: usize) -> usize {
                 next.min(stops.len().saturating_sub(1))
             }
         })
+}
+
+/// Whether the trip still passes a station without stopping (`[profile_otherstopping]` 2) before
+/// it calls again: OMSI's riders ask for their stop only once that is behind them (#5121).
+pub fn passes_before_calling(stops: &[PlannedStop], next: usize) -> bool {
+    stops
+        .get(next..next_calling_stop(stops, next))
+        .is_some_and(|between| between.iter().any(|s| !s.stops && s.position.is_some()))
 }
 
 /// Which way a trip runs through one of its stops: the direction it arrives on and the one

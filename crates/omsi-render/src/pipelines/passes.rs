@@ -2,7 +2,7 @@
 //! the target, enhanced into the high-range picture, and vanilla with reflections.
 
 use super::coronas::{ADDITIVE, ALPHA_BLEND, Coronas, Precip, SCREEN};
-use super::parallel::{Job, compile_all};
+use super::parallel::{Job, catching, compile_all, compile_later};
 use super::scene::SceneBase;
 use super::sky::SkyPipelineBase;
 use crate::*;
@@ -34,9 +34,10 @@ pub(crate) struct Passes {
     pub pass: PassPipelines,
     pub hdr_pass: Option<PassPipelines>,
     pub hdr_eye_pass: Option<PassPipelines>,
+    pub eye_pipeline_kit: Option<OwnedPassKit>,
+    pub dry_shading: Option<super::dry::DryShading>,
     pub sky_mirror_pipeline: Option<wgpu::RenderPipeline>,
-    pub reflection_pass: Option<PassPipelines>,
-    pub leave_out_enhanced: bool,
+    pub reflection_pass: Option<ReflectionPass>,
 }
 
 /// Decide before making shader modules and cloud/probe resources, not only before the
@@ -54,7 +55,7 @@ pub(crate) fn reflections_wanted(options: &RenderOptions) -> bool {
         && !sixteen_texture_units()
 }
 
-type Made = Option<wgpu::RenderPipeline>;
+pub(crate) type Made = Option<wgpu::RenderPipeline>;
 
 fn one(made: &mut impl Iterator<Item = Made>) -> wgpu::RenderPipeline {
     made.next().flatten().expect("a pipeline of the main pass")
@@ -65,7 +66,7 @@ fn one(made: &mut impl Iterator<Item = Made>) -> wgpu::RenderPipeline {
 /// The DX12 A/B can request the same sharing for its FXC/WARP pixel readback. The isolated
 /// native FXC tests still compile the rich, plain and no-dirt sources independently; avoiding
 /// their Cartesian product here keeps the renderer gate about pixels rather than WARP speed.
-fn plain_variants() -> bool {
+pub(crate) fn plain_variants() -> bool {
     #[cfg(test)]
     let reuse_rich = omsi_cfg::flags::OMSI_TEST_REUSE_RICH_SCENE_VARIANTS.is_set();
     #[cfg(not(test))]
@@ -79,7 +80,7 @@ fn plain_variants() -> bool {
 /// and the renderer fell back to 1x MSAA without snowfall: there the cut-outs keep the full one,
 /// and the other plain slots without the road dirt share the plain one with it (it aborts on
 /// them too since the bodies' drops moved behind `DIRT`).
-fn own_shader(i: usize, plain: bool, scene: &str) -> bool {
+pub(crate) fn own_shader(i: usize, plain: bool, scene: &str) -> bool {
     (SceneBase::compiled_at(i, plain)
         || (plain && scene.starts_with("fs_enhanced") && dry_glass_slot(i as u8)))
         && !(cfg!(target_vendor = "apple")
@@ -90,7 +91,7 @@ fn own_shader(i: usize, plain: bool, scene: &str) -> bool {
 
 /// The rain films' set (`film`) takes the shader with only the film's code
 /// (`FILM`); a film is never plain (`MaterialUniform::is_rich`), so it has no plain slots.
-fn take_scene(
+pub(crate) fn take_scene(
     made: &mut impl Iterator<Item = Made>,
     film: bool,
     scene: &str,
@@ -122,6 +123,9 @@ fn take(made: &mut impl Iterator<Item = Made>, scene: &str) -> PassPipelines {
             (Some(seen), Some(all)) => Some([seen, all]),
             _ => None,
         },
+        weather: Default::default(),
+        unlit: Vec::new(),
+        rain_free: false,
     }
 }
 
@@ -225,6 +229,29 @@ impl PassKit<'_> {
         )
     }
 
+    fn build_reflections(
+        &self,
+        compile: impl for<'j> FnOnce(&wgpu::Device, Vec<Job<'j, Made>>) -> Vec<Made>,
+    ) -> PassPipelines {
+        let scene = "fs_vanilla_reflections";
+        let mut jobs = Vec::new();
+        self.pass(
+            HDR_FORMAT,
+            PassShaders {
+                scene,
+                corona: "fs_main",
+                corona_blend: SCREEN,
+                smoke: "fs_smoke",
+                snow: "fs_snow",
+                rain: "fs_rain",
+                sky: "fs_main",
+            },
+            rt_gbuf(),
+            &mut jobs,
+        );
+        take(&mut compile(self.device, jobs).into_iter(), scene)
+    }
+
     pub(crate) fn build(
         &self,
         format: wgpu::TextureFormat,
@@ -233,7 +260,6 @@ impl PassKit<'_> {
     ) -> Passes {
         let leave_out_enhanced = leave_out_enhanced(options, "");
         let enhanced = !leave_out_enhanced;
-        let reflections = reflections_wanted(options);
         let mut jobs: Vec<Job<Made>> = Vec::new();
         self.pass(
             format,
@@ -271,41 +297,28 @@ impl PassKit<'_> {
                 &mut jobs,
             );
         }
-        if reflections {
-            self.pass(
-                hdr_format,
-                PassShaders {
-                    scene: "fs_vanilla_reflections",
-                    corona: "fs_main",
-                    corona_blend: SCREEN,
-                    smoke: "fs_smoke",
-                    snow: "fs_snow",
-                    rain: "fs_rain",
-                    sky: "fs_main",
-                },
-                rt_gbuf(),
-                &mut jobs,
-            );
-        }
         let mut made = compile_all(self.device, jobs).into_iter();
         let pass = take(&mut made, "fs_main");
         let sky_mirror_pipeline = enhanced.then(|| one(&mut made));
         let hdr_pass = enhanced.then(|| take(&mut made, "fs_enhanced"));
         let hdr_eye_pass = None;
-        let reflection_pass = reflections.then(|| take(&mut made, "fs_vanilla_reflections"));
+        let reflection_pass =
+            reflections_wanted(options).then(|| ReflectionPass::new(self, options.in_window));
         Passes {
             pass,
             hdr_pass,
             hdr_eye_pass,
+            eye_pipeline_kit: (enhanced && options.ray_tracing).then(|| OwnedPassKit::new(self)),
+            dry_shading: super::dry::DryShading::new(self.scene, self.msaa, format, options),
             sky_mirror_pipeline,
             reflection_pass,
-            leave_out_enhanced,
         }
     }
 }
 
 /// Cheap clones of existing resource handles; no pipeline compilation at desktop start.
-pub(crate) struct EyePipelineKit {
+#[derive(Clone)]
+pub(crate) struct OwnedPassKit {
     scene: SceneBase,
     coronas: Coronas,
     snow: Precip,
@@ -314,7 +327,7 @@ pub(crate) struct EyePipelineKit {
     msaa: u32,
 }
 
-impl EyePipelineKit {
+impl OwnedPassKit {
     pub(crate) fn new(kit: &PassKit<'_>) -> Self {
         Self {
             scene: kit.scene.clone(),
@@ -326,8 +339,8 @@ impl EyePipelineKit {
         }
     }
 
-    pub(crate) fn build(self, device: &wgpu::Device) -> (PassPipelines, [wgpu::RenderPipeline; 6]) {
-        let pass = PassKit {
+    fn on<'a>(&'a self, device: &'a wgpu::Device) -> PassKit<'a> {
+        PassKit {
             device,
             scene: &self.scene,
             coronas: &self.coronas,
@@ -336,9 +349,62 @@ impl EyePipelineKit {
             sky: &self.sky,
             msaa: self.msaa,
         }
-        .build_eye();
+    }
+
+    pub(crate) fn build_eyes(
+        self,
+        device: &wgpu::Device,
+    ) -> (PassPipelines, [wgpu::RenderPipeline; 6]) {
+        let pass = self.on(device).build_eye();
         let prefill = super::scene::eye_prepass(device, &self.scene, self.msaa);
         (pass, prefill)
+    }
+}
+
+/// The classic picture with the puddles' reflections. In a window it is made on a thread once
+/// a classic picture is drawn: Enhanced never needs it, and compiling it held up the first
+/// start by five seconds.
+pub(crate) struct ReflectionPass {
+    kit: OwnedPassKit,
+    set: super::dry::Set,
+}
+
+impl ReflectionPass {
+    fn new(kit: &PassKit<'_>, later: bool) -> Self {
+        let set = super::dry::Set::default();
+        if !later {
+            let _ = set.made.set(kit.build_reflections(compile_all));
+        }
+        Self {
+            kit: OwnedPassKit::new(kit),
+            set,
+        }
+    }
+
+    pub(crate) fn get(&self, device: &wgpu::Device) -> Option<&PassPipelines> {
+        self.set.made.get().or_else(|| {
+            self.set.get(|| {
+                let (kit, device) = (self.kit.clone(), device.clone());
+                move || {
+                    // (the helpers' errors come back in `caught`, this thread's in `made`)
+                    let (made, caught) = catching(|| {
+                        crate::gpu::optional_pipeline(&device, "the puddles' reflections", || {
+                            kit.on(&device).build_reflections(compile_later)
+                        })
+                    });
+                    if let Some(e) = caught.first() {
+                        log::warn!("renderer: the puddles' reflections left out: {e}");
+                    }
+                    made.filter(|_| caught.is_empty())
+                }
+            })
+        })
+    }
+
+    #[cfg(test)]
+    pub(crate) fn made_mut(&mut self) -> &mut PassPipelines {
+        let made = std::sync::Arc::get_mut(&mut self.set.made).expect("no thread holds it");
+        made.get_mut().expect("made without a window")
     }
 }
 

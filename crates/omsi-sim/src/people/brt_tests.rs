@@ -45,6 +45,7 @@ pub(crate) fn setup(name: &str, trailer: Option<f32>) -> (PeopleSim, BusNow) {
         id: 1,
         ty,
         variant: 0,
+        base_variant: 0,
         position: pax.pos,
         heading: 0.0,
         lheading: 0.0,
@@ -85,6 +86,7 @@ pub(crate) fn setup(name: &str, trailer: Option<f32>) -> (PeopleSim, BusNow) {
             lane: None,
             was_near: false,
             near: false,
+            out_of_reach: 0.0,
             clock_ms: 0.0,
             want: 0,
             factor: 1.0,
@@ -163,8 +165,10 @@ fn brt_rear_door_boarding_returns_to_an_open_door_when_the_nearest_stays_shut() 
     h.pax_mut(0).unwrap().pos = DVec3::new(-3.0, 4.0, 0.0);
     h.rear_door_boarding = true;
     assert_eq!(choose(&mut h, &bus), 1, "the nearest door, still shut");
-    // Half the `DOOR_GIVE_UP` wait at it, and the open door takes them back.
-    h.pax_mut(0).unwrap().door_since = Some(h.time - DOOR_GIVE_UP * 0.6);
+    h.pax_mut(0).unwrap().door_since = Some(h.time - OTHER_DOOR_AFTER * 0.9);
+    assert_eq!(choose(&mut h, &bus), 1, "it may still open on request");
+    // `OTHER_DOOR_AFTER` at it, and the open door takes them back.
+    h.pax_mut(0).unwrap().door_since = Some(h.time - OTHER_DOOR_AFTER * 1.1);
     assert_eq!(choose(&mut h, &bus), 2, "the open door, after the wait");
 
     // Multi-tick regression: walking to the open door across multiple ticks preserves
@@ -188,6 +192,39 @@ fn brt_rear_door_boarding_returns_to_an_open_door_when_the_nearest_stays_shut() 
             "stays directed to open door while walking"
         );
     }
+}
+
+/// #5190: the next in the queue does not wait at the shut door all over again.
+#[test]
+fn brt_rear_door_boarding_the_others_follow_to_the_open_door() {
+    let (mut h, mut bus) = setup("rear-boarding-follow", None);
+    bus.entry_open[2] = true;
+    h.pax_mut(0).unwrap().pos = DVec3::new(-3.0, 4.0, 0.0);
+    h.rear_door_boarding = true;
+    assert_eq!(choose(&mut h, &bus), 1, "the nearest door, still shut");
+    h.pax_mut(0).unwrap().door_since = Some(h.time - OTHER_DOOR_AFTER * 1.1);
+    assert_eq!(choose(&mut h, &bus), 2);
+    // the next one, who has not waited anywhere
+    let next = |h: &mut PeopleSim| {
+        let p = h.pax_mut(0).unwrap();
+        p.door_since = None;
+        p.door = None;
+    };
+    next(&mut h);
+    assert_eq!(choose(&mut h, &bus), 2, "follows at once");
+    bus.entry_open[1] = true;
+    next(&mut h);
+    assert_eq!(choose(&mut h, &bus), 1, "it opened after all");
+    bus.entry_open[1] = false;
+    next(&mut h);
+    assert_eq!(choose(&mut h, &bus), 1, "and is worth waiting at again");
+    // the bus leaves: its doors are tried afresh at the next stop
+    h.pax_mut(0).unwrap().door_since = Some(h.time - OTHER_DOOR_AFTER * 1.1);
+    assert_eq!(choose(&mut h, &bus), 2);
+    next(&mut h);
+    bus.speed = 8.0;
+    h.register_buses(std::slice::from_ref(&bus), 0.0);
+    assert_eq!(choose(&mut h, &bus), 1);
 }
 
 #[test]
@@ -657,4 +694,168 @@ fn only_one_of_the_waiting_group_raises_a_hand() {
     group[1].hail_bus = None;
     assert_eq!(raised(&mut group, &mut leaders), [11, 1]);
     assert!(group.iter().all(|p| p.hail_target.is_some()));
+}
+
+/// #4969: with `hail_requests_only` nobody signals where the bus stops anyway.
+#[test]
+fn people_signal_at_request_stops_only_when_so_set() {
+    let (mut h, mut bus) = setup("request-stops", None);
+    h.visual_hailing = true;
+    h.pax_mut(0).unwrap().task = Task::WaitingForBus;
+    h.pax_mut(0).unwrap().line = Some(0);
+    h.stops.get_mut(&42).unwrap().lines = vec![(
+        "Elsewhere".into(),
+        ["Elsewhere".into()].into_iter().collect(),
+    )];
+    bus.pos = DVec3::new(-4.0, -20.0, 0.0);
+    bus.speed = 4.0;
+    bus.id = BusId::Player;
+    h.seats.insert(bus.id, vec![false; bus.cabin.seats.len()]);
+    h.last_buses = Arc::new(vec![bus]);
+    h.duty = Some((
+        Arc::new(DutyTrip {
+            name: "trip".into(),
+            departure: 60.0,
+            terminus: "Elsewhere".into(),
+            public: true,
+            stops: vec![(42, "Platform".into(), true)],
+            previous_terminus: None,
+            previous_end: None,
+        }),
+        0,
+        false,
+    ));
+    let mut frame = crate::view_events::PeopleFrame::default();
+    let mut signals = |only: bool, name: &str, anyway: Vec<i64>| {
+        h.hail_requests_only = only;
+        h.duty_stops_anyway = Some((name.into(), 60.0, anyway));
+        h.list_stops_anyway(None);
+        h.snapshot_into(&mut frame);
+        assert!(frame.people[0].hail_target.is_some(), "the bus is seen");
+        frame.people[0].hail_signal_enabled
+    };
+    assert!(signals(false, "trip", vec![42]), "off: everywhere");
+    assert!(!signals(true, "trip", vec![42]), "it stops there anyway");
+    assert!(signals(true, "trip", vec![41, 43]), "a request stop");
+    assert!(signals(true, "another trip", vec![42]), "not this trip's");
+}
+
+/// #4969: that a bus comes in full is seen where it stops anyway too, with signalling on or
+/// off: `hail_requests_only` is about the raised hand alone.
+#[test]
+fn a_full_bus_is_noticed_where_it_stops_anyway() {
+    let (mut h, mut bus) = setup("full-anyway", None);
+    h.pax_mut(0).unwrap().task = Task::WaitingForBus;
+    h.pax_mut(0).unwrap().line = Some(0);
+    h.stops.get_mut(&42).unwrap().lines = vec![(
+        "Elsewhere".into(),
+        ["Elsewhere".into()].into_iter().collect(),
+    )];
+    bus.pos = DVec3::new(-4.0, -20.0, 0.0);
+    bus.speed = 4.0;
+    h.seats.insert(bus.id, vec![true; bus.cabin.seats.len()]);
+    h.stops_anyway.insert(bus.id, vec![42]);
+    h.last_buses = Arc::new(vec![bus]);
+    h.hail_requests_only = true;
+    h.visual_full_bus_reaction = true;
+    let mut frame = crate::view_events::PeopleFrame::default();
+    for hailing in [false, true] {
+        h.visual_hailing = hailing;
+        h.snapshot_into(&mut frame);
+        let p = &frame.people[0];
+        assert!(p.hail_target.is_some() && p.hail_full, "hailing {hailing}");
+        assert!(!p.hail_signal_enabled, "hailing {hailing}");
+        assert_eq!(
+            crate::human::visual_hail_action(
+                p.hail_signal_enabled,
+                p.hail_reaction_enabled,
+                p.hail_full
+            ),
+            (false, true),
+            "hailing {hailing}"
+        );
+    }
+}
+
+/// A bus on its break at the stop is not waved at; the same bus coming to board is (#5006).
+#[test]
+fn nobody_waves_at_a_bus_on_its_break() {
+    let (mut h, mut bus) = resting_setup("resting");
+    h.visual_hailing = true;
+    h.last_buses = Arc::new(vec![bus.clone()]);
+    let mut frame = crate::view_events::PeopleFrame::default();
+    let mut signals = |h: &PeopleSim| {
+        h.snapshot_into(&mut frame);
+        let p = &frame.people[0];
+        p.hail_signal_enabled.then_some(p.hail_bus).flatten()
+    };
+    assert_eq!(signals(&h), Some(bus.id));
+    h.resting_buses.insert(bus.id);
+    assert_eq!(signals(&h), None, "on its break");
+    // another bus of the line coming in behind it is waved at, though it is farther away
+    let resting = bus.clone();
+    bus.id = BusId::Ai(4);
+    bus.pos = DVec3::new(-4.0, -30.0, 0.0);
+    bus.speed = 4.0;
+    h.last_buses = Arc::new(vec![resting.clone(), bus.clone()]);
+    assert_eq!(signals(&h), Some(bus.id), "the one coming in");
+    // one who has chosen the bus and stands at its shut door does not wave either
+    let p = h.pax_mut(0).unwrap();
+    p.task = Task::ToBus;
+    p.st = 3;
+    p.bus = Some(resting.id);
+    assert_eq!(signals(&h), None);
+    h.resting_buses.clear();
+    assert_eq!(signals(&h), Some(resting.id), "the break is over");
+}
+
+/// #5006: that a bus is full is seen on its break too, with signalling on or off: the break
+/// is about the raised hand alone.
+#[test]
+fn a_full_bus_on_its_break_is_seen_to_be_full() {
+    let (mut h, bus) = resting_setup("resting-full");
+    h.visual_full_bus_reaction = true;
+    h.seats.insert(bus.id, vec![true; bus.cabin.seats.len()]);
+    h.resting_buses.insert(bus.id);
+    h.last_buses = Arc::new(vec![bus]);
+    let mut frame = crate::view_events::PeopleFrame::default();
+    for hailing in [false, true] {
+        h.visual_hailing = hailing;
+        h.snapshot_into(&mut frame);
+        let p = &frame.people[0];
+        assert!(p.hail_target.is_some() && p.hail_full, "hailing {hailing}");
+        assert!(!p.hail_signal_enabled, "hailing {hailing}");
+        assert!(p.hail_reaction_enabled, "hailing {hailing}");
+    }
+}
+
+/// #5006: the buses on their break are listed only while signalling is on; switched off, the
+/// next step empties the list.
+#[test]
+fn buses_on_their_break_are_listed_only_with_signalling_on() {
+    let (mut h, bus) = resting_setup("resting-listed");
+    h.note_rest(bus.id, || panic!("not asked with signalling off"));
+    assert!(h.resting_buses.is_empty());
+    h.visual_hailing = true;
+    h.note_rest(bus.id, || false);
+    assert!(h.resting_buses.is_empty(), "not on its break");
+    h.note_rest(bus.id, || true);
+    assert!(h.resting_buses.contains(&bus.id));
+    h.visual_hailing = false;
+    h.gather_buses(&crate::world_data::WorldData::default(), None, None);
+    assert!(h.resting_buses.is_empty(), "nothing left from before");
+}
+
+/// Person 0 waiting for a bus that stands at their stop.
+fn resting_setup(name: &str) -> (PeopleSim, BusNow) {
+    let (mut h, mut bus) = setup(name, None);
+    let p = h.pax_mut(0).unwrap();
+    p.task = Task::WaitingForBus;
+    p.line = Some(0);
+    h.stops.get_mut(&42).unwrap().lines = vec![(
+        "Elsewhere".into(),
+        ["Elsewhere".into()].into_iter().collect(),
+    )];
+    bus.pos = DVec3::new(-4.0, -5.0, 0.0);
+    (h, bus)
 }

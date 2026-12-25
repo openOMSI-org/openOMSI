@@ -28,6 +28,24 @@ impl App {
         self.has_process_permission_prompt()
             || (!self.vr_active() && self.menus.game_menu.is_some())
             || self.photo.is_some()
+            || self.trip_report_shown()
+    }
+
+    /// Physical pixels per point of these screens in a window `w` by `h`.
+    pub(crate) fn shell_scale(&self, w: f32, h: f32) -> f32 {
+        let dpi = self
+            .window
+            .as_ref()
+            .map_or(1.0, |w| w.scale_factor() as f32);
+        let scale = dpi
+            * ui::size_factor(
+                h,
+                dpi,
+                self.settings.ui_scale,
+                self.settings.ui_scale_window,
+            );
+        let touch = crate::platform::touch_controls();
+        scale * omsi_settings_ui::phone_zoom(glam::Vec2::new(w, h) / scale, touch)
     }
 
     /// The pause menu drawn with the launcher's toolkit, over the picture (nothing when it is
@@ -46,6 +64,9 @@ impl App {
                 }
                 self.close_list();
             }
+        }
+        if self.frame_trip_report(dt) {
+            return;
         }
         let Some(s) = self.gfx.surface.as_ref() else {
             self.shell.clear();
@@ -67,18 +88,7 @@ impl App {
             return;
         }
         let (w, h) = (s.config.width as f32, s.config.height as f32);
-        let dpi = self
-            .window
-            .as_ref()
-            .map(|w| w.scale_factor() as f32)
-            .unwrap_or(1.0);
-        let scale = dpi
-            * ui::size_factor(
-                h,
-                dpi,
-                self.settings.ui_scale,
-                self.settings.ui_scale_window,
-            );
+        let scale = self.shell_scale(w, h);
         self.fix_pause_focus();
         if self.menus.chooser.is_some()
             && crate::game_lists::bus_preview::is_vehicle_list(self.menus.list_kind.as_ref())
@@ -128,13 +138,20 @@ impl App {
             .admin_list
             .as_ref()
             .unwrap_or(&self.menus.vehicle_list);
-        let (kind, head, preview) = crate::game_lists::menu_extras(
+        let (kind, mut head, preview) = crate::game_lists::menu_extras(
             self.menus.list_kind.as_ref(),
             self.menus.admin_list.as_deref(),
             self.menus.chooser,
             crate::duty_book::timetable(self),
             self.clock.time,
         );
+        // (the menu covers the game's message cards: the pages of the controls and of the keys
+        // say them under their title)
+        if let (Some(ListKind::Controls | ListKind::Keyboard(_)), Some(head), Some((msg, _))) =
+            (&self.menus.list_kind, &mut head, &self.service_msg)
+        {
+            head.1.clone_from(msg);
+        }
         let remote_admin = crate::admin_panel::remote(self);
         let kind = pause_kind(self.menus.list_kind.as_ref(), kind, remote_admin);
         let badge = match self.menus.list_kind.as_ref() {
@@ -165,10 +182,12 @@ impl App {
                 top: d.top,
                 current: d.current,
             }),
-            key: format!("{:?}", self.menus.list_kind)
-                .chars()
-                .filter(|c| c.is_alphanumeric())
-                .collect(),
+            key: self
+                .menus
+                .list_kind
+                .as_ref()
+                .map(ListKind::key)
+                .unwrap_or_default(),
         });
         let view = PauseView {
             paused: self.paused,
@@ -343,6 +362,7 @@ impl App {
                     }
                     self.menu_choose(event_loop, k);
                 }
+                Action::PlaceNow(k) => crate::game_lists::place_quick::place_now(self, k),
                 Action::PauseCategory(category) => {
                     if self.menus.game_menu.is_some() {
                         if category == self.shell.pause_category
@@ -426,7 +446,6 @@ mod pause_navigation_tests {
         for kind in [
             ListKind::Liveries,
             ListKind::PlaceMaker,
-            ListKind::PlaceType("maker".into()),
             ListKind::PlaceLivery("bus".into()),
             ListKind::PlaceHof("bus".into(), "paint".into()),
         ] {

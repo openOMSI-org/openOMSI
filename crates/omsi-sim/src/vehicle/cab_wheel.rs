@@ -10,7 +10,8 @@
 #[cfg(test)]
 mod tracking_tests;
 
-use super::VehicleInstance;
+use super::{VehicleInstance, damage};
+use glam::Vec3;
 use omsi_model::{AnimKind, Animation};
 
 /// The smallest factor (magnitude) of an `anim_rot` on `Axle_Steering_*` taken for a steering
@@ -132,6 +133,47 @@ impl VehicleInstance {
             },
             found.len()
         );
+    }
+}
+
+impl VehicleInstance {
+    /// The driver's place (least, greatest corner, the vehicle's frame), which no dent
+    /// reaches into: round the steering wheel from behind the seat to the windscreen, and
+    /// the whole of every part centred in it. None without a wheel or a switch to click.
+    pub(super) fn cockpit(&self) -> Option<(Vec3, Vec3)> {
+        let ty = &self.ty;
+        let def = |i: usize| &ty.model.meshes[ty.meshes[i].def_index];
+        let middle = |(lo, hi): (Vec3, Vec3)| (lo + hi) * 0.5;
+        let wheel = (0..ty.meshes.len())
+            .find(|&i| def(i).animations.iter().any(is_cab_wheel_anim))
+            .and_then(|i| damage::posed_box(self, i))
+            .map(middle)
+            .or_else(|| {
+                // (a wheel turned by a script's own variable: where the driver's eyes have it)
+                (0..ty.meshes.len()).find(|&i| def(i).mouse_event.is_some())?;
+                let cams = &ty.def.cameras_driver;
+                let eye = cams.get(ty.def.camera_std).or(cams.first())?;
+                Some(Vec3::from(eye.pos) + Vec3::new(0.0, 0.75, -0.4))
+            })?;
+        let bb = self.damage_box();
+        let (half, mid) = (
+            Vec3::new(bb[0], bb[1], bb[2]) * 0.5 - Vec3::splat(0.02),
+            Vec3::new(bb[3], bb[4], bb[5]),
+        );
+        let lo = (wheel - Vec3::new(0.8, 1.1, 0.75)).max(mid - half);
+        let hi = (wheel + Vec3::new(0.8, 0.5, 0.95)).min(mid + half);
+        if !lo.cmplt(hi).all() {
+            return None;
+        }
+        // (a dashboard may go further ahead than that; the wipers before the glass do not count)
+        let parts = (0..ty.meshes.len())
+            .filter(|&i| !self.is_glass(i))
+            .filter_map(|i| damage::posed_box(self, i))
+            .filter(|&b| {
+                let m = middle(b);
+                m.clamp(lo, hi) == m && m.y < wheel.y + 0.4 && (b.1 - b.0).cmple(hi - lo).all()
+            });
+        Some(parts.fold((lo, hi), |z, b| (z.0.min(b.0), z.1.max(b.1))))
     }
 }
 

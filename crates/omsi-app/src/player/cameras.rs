@@ -185,19 +185,25 @@ impl Player {
     }
 
     pub(crate) fn camera(&self, view: &str, fallback: &Camera) -> Camera {
-        self.camera_look(view, fallback, (0.0, 0.0), ORBIT_DEFAULT)
+        self.camera_look(view, fallback, (0.0, 0.0), self.orbit_default())
+    }
+
+    /// How far the outside camera stands from this bus until the player zooms.
+    pub(crate) fn orbit_default(&self) -> f32 {
+        orbit_default(self.vehicle.orbit_reach() as f32)
     }
 
     /// The outside camera must not go through walls or under the road: it stands short of
     /// the first building, wall or canopy between it and the point it orbits, and above the
     /// ground (see `camera_arm`). `dt` 0 is a single picture: the arm is where it would
-    /// settle, without easing.
+    /// settle, without easing. Without `objects` only the ground stops it.
     pub(crate) fn camera_clipped(
         &mut self,
         mut cam: Camera,
         world: &scene::World,
         dist: f32,
         dt: f32,
+        objects: bool,
     ) -> Camera {
         let (at, heading, c) = self.vehicle.orbit_target();
         let centre = camera_arm::lift_pivot(world, orbit_pivot(at, heading, c));
@@ -206,10 +212,14 @@ impl Player {
         if back.length_squared() < 0.5 {
             return cam;
         }
+        let raised = camera_arm::over_ground(world, centre, back, want as f64);
+        cam.pitch -= (raised.z.asin() - back.z.asin()).to_degrees() as f32;
+        let back = raised;
         let right = cam.right().as_dvec3().normalize_or_zero();
         let up = back.cross(right).normalize_or_zero();
         let t0 = Instant::now();
-        let free = camera_arm::free_length(world, centre, back, right, up, want as f64) as f32;
+        let free =
+            camera_arm::free_length(world, centre, back, right, up, want as f64, objects) as f32;
         let len = if dt <= 0.0 {
             self.arm.reset();
             free
@@ -258,6 +268,13 @@ impl Player {
     /// high for the left mirror.
     pub(crate) fn seat_now(&self) -> Vec3 {
         seat_of_view(self.cam_choice.0, self.seat)
+    }
+
+    /// `shown`, drawn on camera `old`, as a glide to the camera taken now starts from it: the
+    /// seat `driver_world` adds differs between the two, and the eye jumped by it (#5178).
+    pub(crate) fn carry_seat(&self, shown: &mut omsi_vehicle::Camera, old: usize) {
+        let pos = Vec3::from_array(shown.pos) + seat_carried(old, self.cam_choice.0, self.seat);
+        shown.pos = pos.to_array();
     }
 
     /// The chosen driver camera's place among all of the bus's (the front's from its first,
@@ -499,76 +516,44 @@ pub(crate) fn sync_vehicle_transforms(
 ) {
     scene::sync_vehicle_materials(renderer, scene, vehicle, render);
     scene::sync_skinned(renderer, scene, vehicle, render, trailer_renders);
-    for (i, inst) in render.instances.iter().enumerate() {
-        renderer.set_transform(
-            scene,
-            *inst,
-            vehicle.position,
-            vehicle.mesh_local_transform(i),
-        );
-        let p = &vehicle.mesh_props[i];
-        let def = &vehicle.ty.model.meshes[vehicle.ty.meshes[i].def_index];
-        let vp = def.viewpoint;
+    let mut alpha = Vec::new();
+    let mut show = |scene: &mut Scene, inst: usize, p: &omsi_sim::vehicle::MeshProps, vp: i32| {
         let vp_ok = vp == 0 || (inside && vp & 2 != 0) || (!inside && vp & 1 != 0);
         // the outside of the bus seen from the cab: not in the picture, but in the mirrors,
         // which look at the bus from outside (its flanks were missing from them)
         let mirror = inside && vp & 1 != 0 && vp & 2 == 0;
-        let mut alpha = p.slot_alpha.clone();
-        for (slot, mat) in scene.instances[*inst].materials.iter().enumerate() {
-            if scene
-                .materials
-                .get(*mat)
-                .is_some_and(|m| m.alpha == omsi_render::AlphaMode::Opaque)
-            {
-                if let Some(a) = alpha.get_mut(slot) {
-                    *a = 1.0;
-                }
+        alpha.clear();
+        alpha.extend_from_slice(&p.slot_alpha);
+        for (a, mat) in alpha.iter_mut().zip(&scene.instances[inst].materials) {
+            let mat = scene.materials.get(*mat);
+            if mat.is_some_and(|m| m.alpha == omsi_render::AlphaMode::Opaque) {
+                *a = 1.0;
             }
         }
         // (a shadow blob is left out by the renderer while it draws the sun's shadows)
         renderer.set_params(
             scene,
-            *inst,
+            inst,
             &alpha,
             p.visible && (vp_ok || mirror),
             &p.slot_uv,
         );
-        renderer.set_mirror_only(scene, *inst, mirror);
-        renderer.set_slot_light(scene, *inst, &p.slot_light);
-        renderer.set_slot_night(scene, *inst, &p.slot_night);
-        renderer.set_interior(scene, *inst, p.interior);
+        renderer.set_mirror_only(scene, inst, mirror);
+        renderer.set_slot_light(scene, inst, &p.slot_light);
+        renderer.set_slot_night(scene, inst, &p.slot_night);
+        renderer.set_interior(scene, inst, p.interior);
+    };
+    for (i, inst) in render.instances.iter().enumerate() {
+        let at = vehicle.position;
+        renderer.set_transform(scene, *inst, at, vehicle.mesh_local_transform(i));
+        let vp = vehicle.ty.model.meshes[vehicle.ty.meshes[i].def_index].viewpoint;
+        show(scene, *inst, &vehicle.mesh_props[i], vp);
     }
     for (t, r) in vehicle.trailers.iter().zip(trailer_renders.iter()) {
         for (i, inst) in r.instances.iter().enumerate() {
             renderer.set_transform(scene, *inst, t.position, t.mesh_local_transform(i));
-            let p = &t.mesh_props[i];
-            let def = &t.ty.model.meshes[t.ty.meshes[i].def_index];
-            let vp = def.viewpoint;
-            let vp_ok = vp == 0 || (inside && vp & 2 != 0) || (!inside && vp & 1 != 0);
-            let mirror = inside && vp & 1 != 0 && vp & 2 == 0;
-            let mut alpha = p.slot_alpha.clone();
-            for (slot, mat) in scene.instances[*inst].materials.iter().enumerate() {
-                if scene
-                    .materials
-                    .get(*mat)
-                    .is_some_and(|m| m.alpha == omsi_render::AlphaMode::Opaque)
-                {
-                    if let Some(a) = alpha.get_mut(slot) {
-                        *a = 1.0;
-                    }
-                }
-            }
-            renderer.set_params(
-                scene,
-                *inst,
-                &alpha,
-                p.visible && (vp_ok || mirror),
-                &p.slot_uv,
-            );
-            renderer.set_mirror_only(scene, *inst, mirror);
-            renderer.set_slot_light(scene, *inst, &p.slot_light);
-            renderer.set_slot_night(scene, *inst, &p.slot_night);
-            renderer.set_interior(scene, *inst, p.interior);
+            let vp = t.ty.model.meshes[t.ty.meshes[i].def_index].viewpoint;
+            show(scene, *inst, &t.mesh_props[i], vp);
         }
     }
     let mut budget = usize::MAX;
@@ -586,6 +571,10 @@ pub(crate) fn sync_vehicle_transforms(
 /// The seat's offset for driver camera `choice` (counted from the standard camera).
 fn seat_of_view(choice: usize, seat: Vec3) -> Vec3 {
     if choice == 0 { seat } else { Vec3::ZERO }
+}
+
+fn seat_carried(old: usize, new: usize, seat: Vec3) -> Vec3 {
+    seat_of_view(old, seat) - seat_of_view(new, seat)
 }
 
 fn driver_camera_slot(std: usize, front: usize, choice: usize, total: usize) -> usize {
@@ -699,5 +688,14 @@ mod tests {
         assert_eq!(super::seat_of_view(0, seat), seat);
         assert_eq!(super::seat_of_view(1, seat), glam::Vec3::ZERO);
         assert_eq!(super::seat_of_view(10, seat), glam::Vec3::ZERO);
+    }
+
+    #[test]
+    fn a_glide_starts_where_the_eye_was() {
+        let seat = glam::Vec3::new(0.05, -0.3, 0.08);
+        for (old, new) in [(0, 1), (1, 0), (1, 2), (0, 0)] {
+            let start = super::seat_carried(old, new, seat) + super::seat_of_view(new, seat);
+            assert_eq!(start, super::seat_of_view(old, seat), "{old} to {new}");
+        }
     }
 }

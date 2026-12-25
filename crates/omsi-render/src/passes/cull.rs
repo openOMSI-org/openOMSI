@@ -150,7 +150,8 @@ impl Renderer {
         self.debug_cull_dump(scene, f, &fr);
         let fov_y = camera.fov_deg.to_radians().max(1e-3);
         let max_obj_dist = self.options.max_obj_dist;
-        let min_obj_size = lighting.min_obj_size.max(self.options.min_obj_size);
+        let own_min = self.options.min_obj_size;
+        let min_sizes = [lighting.min_obj_size.max(own_min), own_min];
         // (a copy: the culling closures run on the worker pool, the renderer is not shared)
         let shadow_blobs = self.shadow_blobs;
         // (instance, distance along the view direction, the camera is inside its bounds)
@@ -182,6 +183,32 @@ impl Renderer {
         };
         let cull_one = |i: usize, sizes: &mut Vec<([u64; 4], f32)>| -> Option<(usize, f32, bool)> {
             let inst = &scene.instances[i];
+            let (c, r) = if scene.cache_bounds {
+                scene.view_spheres[i]
+            } else {
+                Self::bounding_sphere(scene, inst)
+            };
+            let v = view.transform_point3(c);
+            let z = -v.z; // distance along the view direction
+            // camera inside the sphere: drawn whatever the frustum says, but the
+            // object's LOD still chooses (all levels of a building stood in at once)
+            let distance = v.length();
+            let inside = distance <= r;
+            if !inside && z + r < camera.near {
+                return None;
+            }
+            if mirror_leaves_out(main_view, inside, r, z) {
+                return None;
+            }
+            if !inside && (v.x.abs() > z * tan_x + r / cos_x || v.y.abs() > z * tan_y + r / cos_y) {
+                return None;
+            }
+            // (the enhanced sky is not the fog's colour below the horizon: ground
+            // left out for the fog let it show through, road-shaped holes in the
+            // terrain seen from above, so the ground is always drawn there)
+            if !inside && z - r > fog_far && !(enhanced_frame && (inst.surface || r > 100.0)) {
+                return None;
+            }
             let m = &scene.meshes[inst.mesh];
             if m.ranges.is_empty() || !inst.visible || (inst.mirror_only && main_view) {
                 return None;
@@ -196,27 +223,6 @@ impl Renderer {
             if inst.blob && !shadow_blobs {
                 return None;
             }
-            let (c, r) = Self::bounding_sphere(scene, inst);
-            let v = view.transform_point3(c);
-            let z = -v.z; // distance along the view direction
-            // camera inside the sphere: drawn whatever the frustum says, but the
-            // object's LOD still chooses (all levels of a building stood in at once)
-            let inside = v.length() <= r;
-            if !inside && z + r < camera.near {
-                return None;
-            }
-            // (the enhanced sky is not the fog's colour below the horizon: ground
-            // left out for the fog let it show through, road-shaped holes in the
-            // terrain seen from above, so the ground is always drawn there)
-            if !inside && z - r > fog_far && !(enhanced_frame && (inst.surface || r > 100.0)) {
-                return None;
-            }
-            if mirror_leaves_out(main_view, inside, r, z) {
-                return None;
-            }
-            if !inside && (v.x.abs() > z * tan_x + r / cos_x || v.y.abs() > z * tan_y + r / cos_y) {
-                return None;
-            }
             // The screen size: the diameter over the distance to the camera (not the
             // depth along the view: that is largest in the middle of the picture, so
             // a pole looked at straight on shrank below the limit and vanished while
@@ -229,11 +235,19 @@ impl Renderer {
             // stands a kilometre from its origin - ProjektKameniste's hills, a flat
             // photograph meant for afar, stood blurred across the road as one drove
             // up to it instead of giving way to the map's own hills.
+            let mut around = inside;
             let size = if inst.object_radius > 0.0 {
                 let scale = Self::instance_scale(scene, inst);
                 let radius = inst.object_radius * scale;
+                let key = [
+                    inst.origin.x.to_bits(),
+                    inst.origin.y.to_bits(),
+                    inst.origin.z.to_bits(),
+                    radius.to_bits() as u64,
+                ];
                 let ov = view.transform_point3((inst.origin - scene.render_origin).as_vec3());
                 let (od, oz) = (ov.length(), -ov.z);
+                around = od <= radius;
                 // performance_maxObjDist, by the distance and by the depth
                 let reach = if was_drawn(i) {
                     max_obj_dist * 1.05
@@ -249,23 +263,23 @@ impl Renderer {
                 // one size for the whole object, held while it moves less than
                 // 6 % (the view's jitter); every mesh and level of it computes
                 // the same key and the same size, so they decide alike
-                let key = [
-                    inst.origin.x.to_bits(),
-                    inst.origin.y.to_bits(),
-                    inst.origin.z.to_bits(),
-                    radius.to_bits() as u64,
-                ];
-                let fresh = object_screen_size(radius, od, fov_y);
-                let size = match sizes_before.get(&key) {
-                    Some(&last) if fresh > last * 0.94 && fresh < last * 1.06 => last,
-                    _ => fresh,
-                };
-                if main_view {
-                    sizes.push((key, size));
+                match sizes.last() {
+                    // (an object's meshes follow each other)
+                    Some(&(k, size)) if k == key => size,
+                    _ => {
+                        let fresh = object_screen_size(radius, od, fov_y);
+                        let size = match sizes_before.get(&key) {
+                            Some(&last) if fresh > last * 0.94 && fresh < last * 1.06 => last,
+                            _ => fresh,
+                        };
+                        if main_view {
+                            sizes.push((key, size));
+                        }
+                        size
+                    }
                 }
-                size
             } else if m.bounds_radius > 0.0 {
-                object_screen_size(r, v.length(), fov_y)
+                object_screen_size(r, distance, fov_y)
             } else {
                 f32::MAX
             };
@@ -278,6 +292,9 @@ impl Renderer {
             } else {
                 1.0
             };
+            // (a small mirror's higher limit is not for the bus it hangs on: with a large
+            // [detail_factor] the whole body went from the mirrors, #5141)
+            let min_obj_size = min_sizes[around as usize];
             if !inst.surface && size < min_obj_size * inst.detail * keep {
                 if near_dbg {
                     log::info!(
@@ -348,11 +365,13 @@ impl Renderer {
                 || v.x.abs() > z * tan_x + r / cos_x
                 || v.y.abs() > z * tan_y + r / cos_y)
         };
-        let (mut visible, mut found): (Vec<(usize, f32, bool)>, Vec<([u64; 4], f32)>) =
-            (Vec::new(), Vec::new());
+        let (mut visible, mut found): (Vec<(usize, f32, bool)>, Vec<([u64; 4], f32)>) = (
+            Vec::with_capacity(n / 6),
+            Vec::with_capacity(sizes_before.len()),
+        );
         for (v, sizes) in run_parts(f.pool(self.encoding_pool.as_ref()), parts, |p| {
-            let mut sizes = Vec::new();
-            let mut v = Vec::new();
+            let mut sizes = Vec::with_capacity(sizes_before.len() / parts);
+            let mut v = Vec::with_capacity(chunk / 6);
             let end = ((p + 1) * chunk).min(n);
             let mut b = p * chunk;
             while b < end {
@@ -434,11 +453,12 @@ impl Renderer {
             if !block_ok.is_empty() && !block_ok[i / CULL_BLOCK] {
                 continue;
             }
-            if !inst.visible || scene.meshes[inst.mesh].ranges.is_empty() {
-                continue;
-            }
-            let (c, r) = Self::bounding_sphere(scene, inst);
-            if seen(c, r) {
+            let (c, r) = if scene.cache_bounds {
+                scene.view_spheres[i]
+            } else {
+                Self::bounding_sphere(scene, inst)
+            };
+            if seen(c, r) && inst.visible && !scene.meshes[inst.mesh].ranges.is_empty() {
                 out.push(i);
             }
         }

@@ -6,7 +6,21 @@ impl App {
     /// The shortcuts that act on the player's bus at once: `change`, a coin or note to hand
     /// out (#3719); `cabin`, the passenger compartment set to 20 °C (#1266, for the OMSI 2
     /// tools that expect a key for it), its humidity kept as `set_cabin_temperature` does.
-    pub(crate) fn shortcut_services(&mut self, change: Option<f32>, cabin: bool) {
+    /// `wave`, a wave to the other drivers; `replay`, the drive shown again (#902).
+    pub(crate) fn shortcut_services(
+        &mut self,
+        change: Option<f32>,
+        cabin: bool,
+        wave: bool,
+        replay: bool,
+    ) {
+        if replay {
+            self.start_replay();
+            return;
+        }
+        if wave {
+            self.wave_to_drivers();
+        }
         let Some(p) = self.player.as_mut() else {
             return;
         };
@@ -18,6 +32,20 @@ impl App {
             let msg = omsi_ui::tr("Passenger compartment set to 20 °C").into_owned();
             self.service_msg = Some((msg, 3.0));
         }
+    }
+
+    /// The driver waves to the drivers coming the other way (#1920), and those of the
+    /// timetable buses wave back.
+    pub(crate) fn wave_to_drivers(&mut self) {
+        let Some(p) = self.player.as_mut() else {
+            return;
+        };
+        let Some(d) = p.driver.as_mut().filter(|_| self.session.on_foot.is_none()) else {
+            return;
+        };
+        d.wave(0.0);
+        let ahead = p.vehicle.body_rotation().y_axis.truncate().as_dvec3();
+        self.gfx.sim_view.traffic.waved = Some((p.vehicle.position, ahead.truncate()));
     }
 
     /// One of the depot services of the game menu: "refuel", "wash" or "repair", asked for

@@ -14,6 +14,17 @@ Everything on this page is an addition. A file that uses an openOMSI keyword sti
 OMSI 2, which skips lines it does not know. Extra values written after the ones OMSI 2 reads are
 ignored there too.
 
+- Weather-appropriate pedestrian clothing uses the human model's existing `.cti` clothing
+  variants. Prefix an item's name with `openomsi-weather:` and use `warm`, `cold`, `winter`,
+  `rain`, or the combined `warm-rain`, `cold-rain`, and `winter-rain` tags. Warm outfits are
+  selected at 15 °C or below, cold outfits at 5 °C or below, and winter outfits in the map's
+  winter season; rain tags are selected while rain is falling. Cold outfits can include the
+  model's warm footwear and headwear where its assets support them. A combined tag takes
+  priority, with the closest available outfit used as a fallback. Untagged items remain ordinary
+  random clothing variants. To reuse an existing variant, keep its texture mappings and rename its
+  CTC item, for example to `openomsi-weather:cold`; no replacement textures are required. These
+  items should provide complete clothing textures for that look.
+
 - File formats in detail: [File formats](FORMATS.md).
 - Installing mods and the content folder: [Mods](MODS.md).
 
@@ -104,6 +115,7 @@ Each keyword is described in a section below or on its own page.
 |---|---|---|
 | `PAX_Entry8_Open` … `PAX_Entry15_Open`, the same with `_Req` and for `PAX_Exit` | Doors 9 to 16 | [Doors](#passenger-doors) |
 | `PAX_Entry<n>_Busy`, `PAX_Exit<n>_Busy` | Someone stands in the doorway | [Doors](#passenger-doors) |
+| `articulation_<n>_damping` | The joint's damping, declared in a varlist and set by the script | [Articulation](FORMATS.md) |
 | `ev_Stamper<n>`, `PAX_Stamper_Used`, `PAX_Stamper<n>_Used` | A ticket was stamped at validator *n* | [Ticket validators](#ticket-validators) |
 | `(M.V.GetRadioName)`, `(M.V.GetRadioSong)` | The radio's station and song | [Bus radio display](#bus-radio-display) |
 | `Snd_Radio_Text` | Station and song text for a radio display | [Bus radio display](#bus-radio-display) |
@@ -297,19 +309,33 @@ scripts (`coll_energy`, `{trigger:collision}`) run the same way either way.
 - **Dents.** The body crumples round the blow: a rounded hollow, deepest in the middle, with
   the ripples a buckled panel shows. Every mesh the blow reaches moves by the same amount, so
   the seams between panels stay closed. Blows add up, but no panel is pushed in further than
-  `[damage_max_depth]`. The player's bus and the AI vehicles are dented alike.
+  `[damage_max_depth]`. The player's bus and the AI vehicles are dented alike. The driver's
+  place keeps its shape however often the bus crashes: a box round the steering wheel (the
+  mesh turned by `Axle_Steering_*`; without one, where the driver's camera has it), from
+  behind the seat to the windscreen, with every part whose middle is in it.
+  The body round it is never pushed further than up to that box.
 - **Scratches.** Sliding along a wall, a post or another vehicle leaves a scratch along the
   paint, as long as the slide went on: a scuffed band with bare metal and gouged paint in it.
-  It follows the curve of the body. A light knock without a slide scuffs the spot.
+  It follows the curve of the body. Each scratch also carries a dark rub mark, 20 to 40 cm
+  long, of a random size and place. A light knock without a slide leaves such a mark on the
+  spot. Wheels (meshes turned by `Wheel_Rotation_*`) take none.
 - **Glass.** A windscreen is laminated: it cracks in a web round a crushed spot and stays in
   its frame. A side or rear window is tempered: it crumbles into small cubes over the whole
   pane, and most of the time it falls out a moment later, its crumbs dropping to the road.
   openOMSI takes a pane named like a windscreen, or one facing forward at the front, for a
   windscreen, and any other pane for tempered glass.
 - **Engine.** Where the engine's place is known, a blow near it damages it. A damaged engine
-  gives less drive, misfires now and then and smokes out of the engine bay, light grey at
-  first, then thick and black. A wrecked engine gives no drive at all. Braking with the engine
-  is left as it is.
+  gives less drive, stumbles, loses its power for a second or two now and then, and smokes out of the engine bay, grey at first,
+  then thick and black, and so does its exhaust (a `[smoke]` whose rate is an `auspuff...` or
+  `exhaust...` variable). A wrecked engine gives no drive at all. Braking with the engine
+  is left as it is. Off with **Engine damage**.
+- **Lamps.** A `[light_enh_2]` lamp of the vehicle's own model that stands close to a blow
+  flickers, and goes out after a harder one; the scripts' variables stay as they are. The beam of
+  a headlamp goes out with its lamp. Lamps at the driver's place, a coupled part's, those of a
+  `[light_enh]` and light maps are left alone. Off with **Lamps that fail**.
+- **Steering.** A hard blow ahead of the front axle bends the steering: it pulls to the side that
+  was hit, turns slower and loses up to half of its lock, and jams where it stands once wrecked.
+  `[damage_stiffness]` counts here too. Off with **Steering damage**.
 
 The workshop's repair mends all of it.
 
@@ -339,7 +365,7 @@ A vehicle works without any of them. OMSI 2 skips them.
 | `[damage_engine]` + x, y, z | `.bus`, `.ovh` | Where the engine is, in the vehicle's frame (x right, y forward, z up, metres). |
 | `[damage_engine_none]` | `.bus`, `.ovh` | No engine to damage. |
 | `[damage_engine_toughness]` + a number | `.bus`, `.ovh` | `2`: the engine takes half the damage from the same blow. The default is `1`. |
-| `[damage_smoke]` + x, y, z | `.bus`, `.ovh` | Where a damaged engine's smoke leaves the body. Without it, the smoke comes out of the end of the body the engine sits near, or from under the floor. |
+| `[damage_smoke]` + x, y, z | `.bus`, `.ovh` | Where a damaged engine's smoke leaves the body. Without it, the smoke comes out of the end of the body whose third the engine is in, or from under the side. |
 
 A mesh is named by its file (`Fenster_vorne.o3d`; the folder is optional) or its
 `[mesh_ident]`. For example:
@@ -371,6 +397,10 @@ openOMSI writes them every frame.
 | `Damage_Glass` | How many panes are broken. |
 | `Damage_Misfire` | `1` while the engine misfires. |
 | `Damage_Repair` | Set it to `1` and everything is mended. It goes back to `0`. |
+
+On an articulated bus or a bus with a trailer, `Damage_Engine` is the worst engine of the whole
+train, and a value a script sets goes to the section that has that engine. `Damage_Repair` mends
+every section. `Damage_Body`, the four zones and `Damage_Glass` are those of the front section only.
 
 A script can, for example, switch on a warning lamp above `Damage_Engine` 0.5, cut the
 engine when it reaches 1, or let the driver mend the bus with a key.

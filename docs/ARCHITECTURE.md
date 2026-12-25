@@ -64,9 +64,11 @@ Files in, plain data out.
 | `omsi-audio` | The mixer (cpal), WAV, the OMSI sound-config runtime, 3D voices |
 | `omsi-soundscape` | Ambience recordings and rules, scenery sounds, the bus radio |
 | `omsi-photo` | Photo mode: the lens (depth of field, motion samples) and the darkroom |
+| `omsi-probe` | Measuring the computer (processor, memory, graphics card, screen) for the automatic setup (`openomsi --probe`) |
 | `omsi-navigator` | The route map and the full-screen city map, drawn with `omsi-ui` into a renderer texture |
 | `omsi-plugin-ui` | The Lua plugins' panels and notifications |
 | `omsi-multiplayer-ui` | The multiplayer player, world and device-ban panels |
+| `omsi-trip-ui` | The report at the end of a trip: its marks, its grade and its stops |
 | `omsi-bench` | Measuring a run: frame-time summaries (OMSI_PROFILE) and the benchmark recording (`bench_log`) |
 | `omsi-mt` | Offline machine translation of untranslated interface text (NLLB-200 through CTranslate2) |
 
@@ -173,7 +175,7 @@ two paths knowingly differ. `OMSI_FRAME_ORDER=1` logs them.
 
 ### The simulation thread
 
-With the `sim_thread` setting on (off by default, read once at start; `OMSI_SIM_THREAD=0`/`1`
+With the `sim_thread` setting on (the default on a computer, read once at start; `OMSI_SIM_THREAD=0`/`1`
 overrides it), part of the simulation runs on a thread of its own while the main thread draws and
 presents:
 

@@ -19,20 +19,27 @@ struct Packed {
     mode: [u16; 2],
 }
 
-fn half(v: [f32; 2]) -> [u16; 2] {
-    v.map(|x| half::f16::from_f32(x.clamp(-65504.0, 65504.0)).to_bits())
+/// (all six at once: `half` looks up the processor's instructions on every call)
+fn halves(v: [[f32; 2]; 3]) -> [[u16; 2]; 3] {
+    use half::slice::HalfFloatSliceExt;
+    let mut out = [half::f16::ZERO; 6];
+    out.convert_from_f32_slice(
+        &bytemuck::cast::<_, [f32; 6]>(v).map(|x| x.clamp(-65504.0, 65504.0)),
+    );
+    bytemuck::cast(out.map(half::f16::to_bits))
 }
 
 const PACK_CHUNK: usize = 16384;
 
 fn pack(v: &Vertex) -> Packed {
+    let [ext, width, mode] = halves([v.ext, v.width, v.mode]);
     Packed {
         pos: v.pos,
-        ext: half(v.ext),
-        width: half(v.width),
+        ext,
+        width,
         uv: v.uv,
         color: v.color.map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8),
-        mode: half(v.mode),
+        mode,
     }
 }
 
@@ -701,6 +708,7 @@ impl Gpu {
     /// with thousands of errors and took the frame rate down with it (#217). A failed one
     /// is None: nothing draws from it, and the next upload tries again.
     fn vertex_buffer(device: &wgpu::Device, size: u64, mapped: bool) -> Option<wgpu::Buffer> {
+        let internal = device.push_error_scope(wgpu::ErrorFilter::Internal);
         let oom = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
         let valid = device.push_error_scope(wgpu::ErrorFilter::Validation);
         let buf = device.create_buffer(&wgpu::BufferDescriptor {
@@ -711,7 +719,8 @@ impl Gpu {
         });
         let invalid = pollster::block_on(valid.pop());
         let out_of_memory = pollster::block_on(oom.pop());
-        match invalid.or(out_of_memory) {
+        let internal_err = pollster::block_on(internal.pop());
+        match invalid.or(out_of_memory).or(internal_err) {
             None => Some(buf),
             Some(e) => {
                 log::warn!("omsi-ui: a vertex buffer of {size} bytes could not be made: {e}");
@@ -727,6 +736,7 @@ impl Gpu {
         (w, h): (u32, u32),
         format: wgpu::TextureFormat,
     ) -> Option<wgpu::TextureView> {
+        let internal = device.push_error_scope(wgpu::ErrorFilter::Internal);
         let oom = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
         let valid = device.push_error_scope(wgpu::ErrorFilter::Validation);
         let t = device.create_texture(&wgpu::TextureDescriptor {
@@ -746,7 +756,8 @@ impl Gpu {
         let view = t.create_view(&Default::default());
         let invalid = pollster::block_on(valid.pop());
         let out_of_memory = pollster::block_on(oom.pop());
-        match invalid.or(out_of_memory) {
+        let internal_err = pollster::block_on(internal.pop());
+        match invalid.or(out_of_memory).or(internal_err) {
             None => {
                 self.failed_target = None;
                 Some(view)

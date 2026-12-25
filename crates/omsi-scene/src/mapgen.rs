@@ -18,7 +18,7 @@
 //! tiles' sizes and dates, so only the first visit of a map pays for the read (some seconds
 //! on a big map, on a worker thread).
 
-use glam::{DVec2, Vec2, Vec3};
+use glam::{DVec2, Vec2, Vec3, Vec4};
 use hashbrown::HashMap;
 use omsi_map::layers::{self, Building, Layers, Line};
 use omsi_map::tile_size;
@@ -27,7 +27,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
 mod street_rims;
-use street_rims::{distance_to_outside, seal_hairlines};
+mod unnamed_ground;
+use street_rims::{distance_to_outside, fill_nodes, seal_hairlines};
+use unnamed_ground::{Face, class_unnamed_ground, on_the_ground};
 
 /// What one object type contributes, in its own frame.
 #[derive(Default)]
@@ -385,6 +387,10 @@ fn class_by_color(c: Vec3) -> usize {
 }
 
 fn mean_color(texture: &str, dirs: &[&Path]) -> Option<Vec3> {
+    mean_rgba(texture, dirs).map(|c| c.truncate())
+}
+
+fn mean_rgba(texture: &str, dirs: &[&Path]) -> Option<Vec4> {
     let found = omsi_texture::find_texture(texture, dirs)?;
     let img = omsi_texture::decode_file(&found).ok()?;
     let n = (img.width * img.height) as usize;
@@ -392,13 +398,29 @@ fn mean_color(texture: &str, dirs: &[&Path]) -> Option<Vec3> {
         return None;
     }
     let step = (n / 4096).max(1);
-    let mut sum = Vec3::ZERO;
+    let mut sum = Vec4::ZERO;
     let mut k = 0.0;
     for px in img.rgba.chunks_exact(4).step_by(step) {
-        sum += Vec3::new(px[0] as f32, px[1] as f32, px[2] as f32) / 255.0;
+        sum += Vec4::new(px[0] as f32, px[1] as f32, px[2] as f32, px[3] as f32) / 255.0;
         k += 1.0;
     }
     (k > 0.0).then(|| sum / k)
+}
+
+/// Where an object's own textures are looked for.
+fn object_texture_dirs(
+    sco: &omsi_scenery::sco::SceneryObject,
+    root: &Path,
+    model_dir: &Path,
+    publisher_texture_dirs: &[PathBuf],
+) -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    if let Some(d) = sco.path.parent() {
+        dirs.push(omsi_cfg::resolve_path(d, "texture"));
+    }
+    dirs.extend(crate::terrain_paint::texture_dirs(root, model_dir));
+    crate::world::insert_publisher_texture_dirs(&mut dirs, publisher_texture_dirs, root);
+    dirs
 }
 
 /// What an object type gives the map (see the module's notes).
@@ -439,7 +461,7 @@ fn type_info(
         return Some(info);
     }
     // (every mesh of the most detailed level: the triangles with their textures)
-    let mut tris: Vec<([Vec3; 3], Option<usize>, [Vec2; 3], usize)> = Vec::new();
+    let mut tris: Vec<Face> = Vec::new();
     let mut texs: Vec<String> = Vec::new();
     for md in model.lod_meshes(0) {
         if md.mouse_event.is_some() || md.is_shadow {
@@ -499,14 +521,14 @@ fn type_info(
     }
     // the ground's faces as the model lays them, pressed flat (carriageways, pavements, kerbs,
     // islands): the faces seen from above near its foot
+    let texture_dirs = || object_texture_dirs(&sco, root, &model_dir, publisher_texture_dirs);
+    if sco.surface || sco.paths.iter().any(|p| p.kind == 0) {
+        class_unnamed_ground(&sco, &mut tris, &texs, &texture_dirs(), lo.z);
+    }
     let mut flats: Vec<([Vec2; 3], [Vec2; 3], usize)> = Vec::new();
     for (t, class, uv, slot) in &tris {
         let Some(class) = class else { continue };
-        let n = (t[1] - t[0]).cross(t[2] - t[0]);
-        if n.length_squared() < 1e-6
-            || n.z.abs() < n.length() * 0.5
-            || t.iter().any(|p| p.z > lo.z + 1.5)
-        {
+        if !on_the_ground(t, lo.z) {
             continue;
         }
         let class = if *class == layers::PAVE_ROAD && sco.paths.is_empty() {
@@ -525,13 +547,7 @@ fn type_info(
         }
     }
     if !flats.is_empty() {
-        let mut dirs: Vec<PathBuf> = Vec::new();
-        if let Some(d) = sco.path.parent() {
-            dirs.push(omsi_cfg::resolve_path(d, "texture"));
-        }
-        dirs.extend(crate::terrain_paint::texture_dirs(root, &model_dir));
-        crate::world::insert_publisher_texture_dirs(&mut dirs, publisher_texture_dirs, root);
-        info.paint = crate::road_paint::face_paint(&flats, &texs, &dirs, paints);
+        info.paint = crate::road_paint::face_paint(&flats, &texs, &texture_dirs(), paints);
     }
     if sco.surface
         || !sco.paths.is_empty()
@@ -881,8 +897,11 @@ pub(crate) fn iso_fill(
     iso: f32,
     out: &mut Vec<Vec2>,
 ) {
-    let at = |x: usize, y: usize| v[y * nx + x];
+    if nx < 2 {
+        return;
+    }
     for y in 0..ny.saturating_sub(1) {
+        let (low, high) = (&v[y * nx..(y + 1) * nx], &v[(y + 1) * nx..(y + 2) * nx]);
         let mut run: Option<usize> = None;
         let flush = |run: &mut Option<usize>, x_end: usize, out: &mut Vec<Vec2>| {
             if let Some(x0) = run.take() {
@@ -891,19 +910,21 @@ pub(crate) fn iso_fill(
                 out.extend([a, Vec2::new(b.x, a.y), b, a, b, Vec2::new(a.x, b.y)]);
             }
         };
-        for x in 0..nx.saturating_sub(1) {
-            let c = [at(x, y), at(x + 1, y), at(x + 1, y + 1), at(x, y + 1)];
-            let inside = c.map(|k| k >= iso);
-            if inside.iter().all(|i| *i) {
+        let (mut a, mut d) = (low[0] >= iso, high[0] >= iso);
+        for x in 0..nx - 1 {
+            let inside = [a, low[x + 1] >= iso, high[x + 1] >= iso, d];
+            (a, d) = (inside[1], inside[2]);
+            if inside == [true; 4] {
                 if run.is_none() {
                     run = Some(x);
                 }
                 continue;
             }
             flush(&mut run, x, out);
-            if !inside.iter().any(|i| *i) {
+            if inside == [false; 4] {
                 continue;
             }
+            let c = [low[x], low[x + 1], high[x + 1], high[x]];
             let corners = [
                 Vec2::new(0.0, 0.0),
                 Vec2::new(1.0, 0.0),
@@ -1278,28 +1299,16 @@ fn inner_streets(l: &Layers) -> Vec<Vec2> {
                                 continue;
                             }
                             let (t, is_road) = &tris[i as usize];
-                            let sg = (t[1] - t[0]).perp_dot(t[2] - t[0]).signum();
-                            let (lo, hi) = (
-                                t[0].min(t[1]).min(t[2]) - org,
-                                t[0].max(t[1]).max(t[2]) - org,
-                            );
-                            let x0 = ((lo.x / RIM_CELL).floor().max(0.0) as usize).min(n);
-                            let y0 = ((lo.y / RIM_CELL).floor().max(0.0) as usize).min(n);
-                            let x1 = ((hi.x / RIM_CELL).ceil().max(0.0) as usize).min(n - 1);
-                            let y1 = ((hi.y / RIM_CELL).ceil().max(0.0) as usize).min(n - 1);
-                            for y in y0..=y1 {
-                                for x in x0..=x1 {
-                                    let q = org + Vec2::new(x as f32, y as f32) * RIM_CELL;
-                                    let e = |u: Vec2, v: Vec2| {
-                                        (v - u).perp_dot(q - u) * sg / (v - u).length().max(1e-4)
-                                            >= -0.15
-                                    };
-                                    if e(t[0], t[1]) && e(t[1], t[2]) && e(t[2], t[0]) {
-                                        inside[y * n + x] = true;
-                                        carriageway[y * n + x] |= *is_road;
+                            fill_nodes(t, org, n, |at, row| {
+                                for (d, on) in inside[at..].iter_mut().zip(row) {
+                                    *d |= *on;
+                                }
+                                if *is_road {
+                                    for (d, on) in carriageway[at..].iter_mut().zip(row) {
+                                        *d |= *on;
                                     }
                                 }
-                            }
+                            });
                         }
                     }
                 }

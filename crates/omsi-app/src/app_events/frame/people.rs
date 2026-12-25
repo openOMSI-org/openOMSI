@@ -160,7 +160,7 @@ pub(super) fn after_humans(cx: AfterHumansCx, dt: f32) {
 crate::app::stage_ctx!(
     /// The people's part of the game.
     HumansCx {
-        reads: [view, clock, net, duty, world],
+        reads: [view, clock, net, duty, world, weather],
         writes: [people, traffic, player, gfx, ui]
     }
 );
@@ -197,6 +197,7 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
             (None, Some(b)) => b,
             (None, None) => DVec3::ZERO,
         };
+        steps::set_human_clothing_conditions(h, w, &cx.clock.clock, cx.weather.weather.as_ref());
         // (the trips due at the stops soon: once a game minute, #1415; where their buses are,
         // which takes them off the stops they have passed, every frame, #3506)
         if let (Some(s), Some(t)) = (cx.traffic.schedule.as_ref(), cx.traffic.traffic.as_ref()) {
@@ -227,6 +228,7 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
         }
         // (whom the player's bus takes on: by the duty, or in free drive by its terminus)
         h.set_duty(cx.duty.duty.as_ref());
+        h.note_duty_stops(cx.traffic.schedule.as_ref().map(|s| &s.sim));
         // (the riders leave a bus the driver has walked away from)
         h.driver_away = cx.people.on_foot.as_ref().is_some_and(|f| {
             let own = Some(crate::humans::BusId::Player);
@@ -287,13 +289,7 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
         );
         // (and the vehicles the player placed and left, with their riders)
         h.set_placed_buses(cx.player.placed.iter().map(|q| (q.uid, &q.vehicle)));
-        h.set_player_next_stop(cx.duty.duty.as_ref().and_then(|d| {
-            let stops = &d.trip().stops;
-            stops.get(omsi_sim::timetable_run::next_calling_stop(
-                stops,
-                d.next_stop,
-            ))
-        }));
+        h.set_player_next_stop(cx.duty.duty.as_ref());
         let step_dt = if *cx.clock.paused { 0.0 } else { dt };
         // (OMSI_SIM_THREAD: what the people's step made during the last picture is taken
         // now, and their next step goes there with this frame's, see `sim_thread`)

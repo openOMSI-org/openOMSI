@@ -62,13 +62,18 @@ git commit -am "Version 1.2" && git push -u origin version-1.2
 
 ### Publish a beta
 
-A push to `main` builds every platform but publishes nothing.
+A push to `main` builds and tests every platform but publishes nothing. A newer push replaces a
+build that still runs.
 
 1. Open **Actions → Release → Run workflow** on GitHub and run it from `main`
    (or `gh workflow run release.yml --ref main`).
 2. The workflow (`.github/workflows/release.yml`) works out the version with `scripts/version.sh`.
 3. It builds Windows x64 and ARM64, macOS (Apple silicon and Intel), Linux x64 and ARM64 and
    Android, and packs the dedicated server from the Linux and Windows builds.
+   When the push of that commit to `main` already built this version, its files are published
+   instead (waiting for that build if it still runs), and nothing is built twice. Commits since
+   then that only change `CHANGELOG.md` or the documentation do not matter
+   (`scripts/release/find-build.sh`).
 4. It creates the pre-release `v<version>`, tagged on that commit.
 
 The release carries:
@@ -148,7 +153,7 @@ against the public key built into the programs (`UPDATE_KEY` in
 `crates/omsi-platform/src/updater/signed.rs`). Without the secret, or with a key that does not
 match, the release job stops before anything is published.
 
-The updater installs a release newer than itself only when:
+The updater installs a release from 0.3.60 on (the first signed one) only when:
 
 1. the manifest is there and its signature holds against the built-in key;
 2. it names that version and this platform's file, with the size and SHA-256 GitHub lists;
@@ -157,9 +162,9 @@ The updater installs a release newer than itself only when:
 
 Then the files are swapped in as before (the old ones set aside, put back on any failure, the
 new program's self-test first). This holds when the GitHub API cannot be reached too: the
-manifest is then fetched from github.com by its name. Going back to an older stable release
-(when the installed one is listed as broken) may take a release made before the manifests; it
-still needs GitHub's SHA-256.
+manifest is then fetched from github.com by its name. It holds as well when going back to an
+older stable release (when the installed one is listed as broken); one made before 0.3.60 has no
+manifest and needs GitHub's SHA-256.
 
 To make a new key pair (replacing the key means a release with the new public key first,
 signed with the old one):
@@ -179,8 +184,13 @@ refused there and never offered again.
 
 ## Pull request test builds
 
-Pull requests build Windows x64, macOS (Apple silicon), Linux x64 and Android, without
-publishing. The label `ci:all-platforms` builds all seven platforms from the next push or run.
+Pull requests run the tests on Linux and Windows and build Windows x64, without publishing.
+
+- macOS (Apple silicon), Linux x64 and Android are built too when the pull request changes the
+  dependencies, the build scripts or code of one system (`target_os`, `cfg(windows)`...).
+- The label `ci:all-platforms` builds all seven platforms: add it, then push or choose
+  **Re-run all jobs** on the *Release* run.
+- Every push to `main` builds and tests all seven.
 
 - `.github/workflows/pr_builds.yml` comments on the pull request with a download link per
   platform through [nightly.link](https://nightly.link) (no GitHub account needed), and

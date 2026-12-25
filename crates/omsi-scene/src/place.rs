@@ -1,5 +1,6 @@
 //! Placing a staged tile: crossings warped onto the ground, final ground, objects.
 use super::*;
+use omsi_render::{LayerObject, ObjectFlats};
 
 impl World {
     /// The crossings of `st` warped onto the ground: object index → its own meshes.
@@ -404,12 +405,7 @@ impl World {
                     .lock()
                     .entry(key)
                     .or_default()
-                    .push(ParticleObject {
-                        map_id: o.id,
-                        pos,
-                        rot: xf,
-                        set,
-                    });
+                    .push(ParticleObject::new(o.id, pos, xf, set));
                 // (its emitters read the variables of the scripted object of the same id)
                 self.scripted
                     .lock()
@@ -495,8 +491,10 @@ impl World {
                 parked: o.parked,
                 editable: o.map_object && matches!(o.place, Placement::Ground { .. }),
                 script: None,
+                layer: Default::default(),
             });
         }
+        set_object_layers(&mut objects, st.origin);
         self.data
             .update(|d| Arc::make_mut(&mut d.objects).place(key, placed_at));
         if first_load {
@@ -518,6 +516,7 @@ impl World {
             ty,
             // (`cut_tile` makes the ground: fitted to the aligned splines, or the saved mesh)
             terrain: None,
+            steep: None,
             hole_walls: MeshData::default(),
             paint_masks: self.load_ground_paint(&st.path),
             paint: Vec::new(),
@@ -789,8 +788,6 @@ impl World {
                 self.light_maps.lock().remove(&key);
             }
         }
-        self.light_maps_generation
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         // The lamps' light takes the colour the map's light map gives the ground there: OMSI
         // lights the ground from that map only, and a map's author paints the sodium lamps'
         // orange into it, while the lamp objects' own [maplight] is often a generic white.
@@ -947,6 +944,35 @@ impl World {
         };
         let splines = batch_static_splines(splines);
         (splines, ground_splines)
+    }
+}
+
+/// Of two objects of a tile in one plane the one placed later is seen (`object_layers`).
+fn set_object_layers(objects: &mut [PlacedObject], origin: DVec3) {
+    if omsi_cfg::flags::OMSI_NO_DRAW_ORDER_DEPTH.is_set() {
+        return;
+    }
+    let warped: Vec<Option<ObjectFlats>> = objects
+        .iter()
+        .map(|o| o.warped.as_ref().map(|w| ObjectFlats::of(w.iter())))
+        .collect();
+    let list: Vec<LayerObject> = objects
+        .iter()
+        .zip(&warped)
+        .map(|(o, warped)| LayerObject {
+            flats: warped.as_ref().unwrap_or_else(|| {
+                o.ot.flats
+                    .get_or_init(|| ObjectFlats::of(o.ot.meshes.iter().map(|m| &m.0)))
+            }),
+            transform: Mat4::from_translation((o.pos - origin).as_vec3()) * o.xf,
+            phase: scenery_render_phase(o.ot.sco.render_type),
+            surface: o.ot.sco.render_type.is_ground_layer() || o.ot.sco.surface,
+            paint: o.ot.paint,
+        })
+        .collect();
+    let layers = omsi_render::object_layers(&list);
+    for (o, layer) in objects.iter_mut().zip(layers) {
+        o.layer = layer;
     }
 }
 
@@ -1495,6 +1521,7 @@ mod embedded_light_tests {
             lower_lods: Vec::new(),
             lod0_min: 0.0,
             paint_scheme_count: 0,
+            flats: Default::default(),
             dynamic_textures: Vec::new(),
             holes: Vec::new(),
             deform: None,
@@ -1783,6 +1810,7 @@ mod hidden_script_tests {
             lower_lods: Vec::new(),
             lod0_min: 0.0,
             paint_scheme_count: 0,
+            flats: Default::default(),
             dynamic_textures: Vec::new(),
             holes: Vec::new(),
             deform: None,
@@ -1895,6 +1923,7 @@ mod script_lamp_tests {
             lower_lods: Vec::new(),
             lod0_min: 0.0,
             paint_scheme_count: 0,
+            flats: Default::default(),
             dynamic_textures: Vec::new(),
             holes: Vec::new(),
             deform: None,

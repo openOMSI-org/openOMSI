@@ -68,6 +68,8 @@ final class LauncherStore {
     var platform = ""
     var inProcess = false
     var storeBuild = false
+    /// The App Store page of a newer version, until the player puts it aside.
+    var storeUpdate: URL?
     var page: Page = .drive
     /// The phone launcher's tab (drive, multiplayer, profile, mods, settings, more), the page
     /// opened from More, and the full-screen sheet open over Drive.
@@ -100,6 +102,7 @@ final class LauncherStore {
             inProcess = info["in_process"] as? Bool ?? false
             storeBuild = info["store"] as? Bool ?? false
             ready = true
+            if storeBuild { Task { if let page = await AppStoreUpdate.page() { storeUpdate = page } } }
         } catch {
             say(error.localizedDescription, error: true)
         }
@@ -116,7 +119,8 @@ final class LauncherStore {
 
     /// Looking at the launcher without a person at it (the Simulator, the CI):
     /// `OMSI_APPLE_PAGE=settings`, `games` (on a phone under
-    /// More), `tab:more`, `picker:bus`, `sheet:trip` (a phone's sheet); `OMSI_APPLE_START=<seconds>`
+    /// More), `tab:more`, `picker:bus`, `sheet:trip` (a phone's sheet), `update` (the App Store's
+    /// newer version); `OMSI_APPLE_START=<seconds>`
     /// presses Start then.
     private func debugScript() {
         let env = ProcessInfo.processInfo.environment
@@ -127,6 +131,7 @@ final class LauncherStore {
             case "tab": phoneTab = parts.count > 1 ? parts[1] : "drive"
             case "picker": picker = parts.count > 1 ? DrivePicker(rawValue: parts[1]) : nil
             case "sheet": phoneSheet = parts.count > 1 ? PhoneSheet(rawValue: parts[1]) : nil
+            case "update": storeUpdate = URL(string: "itms-apps://apps.apple.com")
             case "onboarding":
                 onboarding = true
                 onboardingStep = parts.count > 1 ? Int(parts[1]) ?? 0 : 0
@@ -263,7 +268,13 @@ final class LauncherStore {
     }
 
     func say(_ text: String, error: Bool) {
-        notice = (text, error, Date())
+        let at = Date()
+        notice = (text, error, at)
+        // nothing else redraws the message once its time is over
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(8))
+            if notice?.at == at { notice = nil }
+        }
     }
 
     func start() {
@@ -299,6 +310,11 @@ final class LauncherStore {
                 self.overviewLoading = false
             }
         }
+    }
+
+    /// The whole settings as the launcher's core has just saved them.
+    func take(settings: JSON) {
+        if case .object(let o) = settings { act("settings", ["values": o.mapValues(\.any), "replace": true]) }
     }
 
     func closeOnboarding() {

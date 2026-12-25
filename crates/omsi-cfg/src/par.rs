@@ -149,3 +149,44 @@ mod tests {
         assert!(helpers_for(1.0, 0.0005) <= rayon::current_num_threads());
     }
 }
+
+/// Tell the scheduler that the calling thread's work can wait for the frame's: macOS's
+/// "utility" quality of service, Windows' below-normal priority, a higher nice value on
+/// Linux. The thread still gets every core nobody else wants.
+pub fn lower_thread_priority() {
+    #[cfg(target_os = "macos")]
+    {
+        unsafe extern "C" {
+            fn pthread_set_qos_class_self_np(qos_class: u32, relative_priority: i32) -> i32;
+        }
+        const QOS_CLASS_UTILITY: u32 = 0x11;
+        // SAFETY: plain call on the current thread with valid constants
+        unsafe {
+            pthread_set_qos_class_self_np(QOS_CLASS_UTILITY, 0);
+        }
+    }
+    #[cfg(windows)]
+    {
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn GetCurrentThread() -> isize;
+            fn SetThreadPriority(thread: isize, priority: i32) -> i32;
+        }
+        const THREAD_PRIORITY_BELOW_NORMAL: i32 = -1;
+        // SAFETY: the pseudo handle of the current thread and a valid priority
+        unsafe {
+            SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+        }
+    }
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    {
+        unsafe extern "C" {
+            fn setpriority(which: i32, who: u32, prio: i32) -> i32;
+        }
+        // (PRIO_PROCESS with 0 names the calling thread on Linux)
+        // SAFETY: plain call with valid arguments
+        unsafe {
+            setpriority(0, 0, 5);
+        }
+    }
+}

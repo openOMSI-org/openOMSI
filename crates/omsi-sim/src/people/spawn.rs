@@ -5,6 +5,33 @@ use super::*;
 
 /// How far the player can see somebody standing (`seen`).
 const SEEN_REACH: f64 = 230.0;
+/// From this far off a new stroller may walk in even where the player looks: a person is
+/// about a hundredth of the picture's height there. On a long straight street everything
+/// ahead is in view, and with nobody let in there the pavements ahead stayed empty.
+pub(super) const STROLL_IN_VIEW: f64 = 150.0;
+
+fn select_spawn_variants(
+    variants: &[usize],
+    start_index: usize,
+    near: &[(usize, usize)],
+    type_key: usize,
+    weather_variant: Option<usize>,
+) -> (usize, usize, bool) {
+    let everyday_variant = (0..variants.len())
+        .map(|k| variants[(start_index + k) % variants.len()])
+        .find(|variant| !near.contains(&(type_key, *variant)))
+        .unwrap_or(variants[start_index]);
+    let variant = weather_variant.unwrap_or(everyday_variant);
+    (
+        variant,
+        everyday_variant,
+        !near.contains(&(type_key, variant)),
+    )
+}
+
+#[cfg(test)]
+#[path = "avatar_clothing_tests.rs"]
+mod avatar_clothing_tests;
 
 impl PeopleSim {
     /// LAN uses the room id as the shared source of randomness.  This keeps the
@@ -81,6 +108,10 @@ impl PeopleSim {
             pool_types: types.len(),
             types,
             people: Vec::new(),
+            clothing_conditions: ClothingConditions::default(),
+            clothing_wanted: None,
+            clothing_dirty: false,
+            clothing_known: false,
             rng: 0x1234_5678_9ABC_DEF1,
             next_id: 1,
             time: 0.0,
@@ -89,6 +120,7 @@ impl PeopleSim {
             cabins: HashMap::new(),
             player_cabin: None,
             player_next_stop: None,
+            player_passes_first: false,
             seats: HashMap::new(),
             stops: HashMap::new(),
             odometer: HashMap::new(),
@@ -99,7 +131,9 @@ impl PeopleSim {
             pardons: 0,
             pardon_max: 0,
             shut_doors: Default::default(),
+            missed_stop: Default::default(),
             started: false,
+            strolling: false,
             ped: None,
             bodies: BodyOps::default(),
             served_stop: None,
@@ -126,6 +160,7 @@ impl PeopleSim {
             served: 0,
             stepped_in: 0,
             content: 0,
+            upset: 0,
             ticket_requests: 0,
             ticket_points: 0,
             sale_events: Vec::new(),
@@ -171,8 +206,15 @@ impl PeopleSim {
             free_drive_fill: crate::people::free_drive::FreeDriveFill::Auto,
             transfer_percent: 0.0,
             visual_hailing: false,
+            resting_buses: HashSet::new(),
+            hail_requests_only: false,
+            stops_anyway: HashMap::new(),
+            duty_stops_anyway: None,
             visual_full_bus_reaction: false,
             bad_driving: true,
+            sign_only: false,
+            aisle_room: false,
+            asides: 0,
             entry_doors: Default::default(),
             no_ticket: false,
             fares_no_ticket: 0,
@@ -180,9 +222,11 @@ impl PeopleSim {
             board_at_standstill: false,
             boarding: "auto".into(),
             rear_door_boarding: false,
+            left_shut: HashMap::new(),
             stand_chance: 0.05,
             short_rides_stand: false,
             give_ticket: false,
+            stand_near_stop: false,
             ticket_key: "T".into(),
             eye: None,
             center: DVec3::ZERO,
@@ -374,6 +418,13 @@ impl PeopleSim {
         }
     }
 
+    /// Whether the player would notice a stroller put down at `p`: in view, and near enough
+    /// to make out. Until the first strollers are out nobody has seen the street without them.
+    pub fn stroller_noticed(&self, p: DVec3) -> bool {
+        let from = self.eye.map_or(self.center, |e| e.pos);
+        self.strolling && self.seen(p) && (p - from).length() < STROLL_IN_VIEW
+    }
+
     /// Could another LAN player see somebody standing at `p` (host)? Their view is not known
     /// here, only where they are: within the distance `seen` reaches. A dedicated server's own
     /// `seen` is its camera, where nobody plays: the people it took for the pool vanished in
@@ -543,10 +594,11 @@ impl PeopleSim {
         if !self.pool_room() {
             return None;
         }
-        self.spawn_as(world, position, heading, state, None)
+        self.spawn_dressed(world, position, heading, state, None, true)
     }
 
-    #[allow(clippy::too_many_arguments)]
+    /// In everyday clothes, whatever the weather: a player's avatar (`avatar`) keeps the
+    /// clothes its player chose and never follows the weather.
     pub fn spawn_as(
         &mut self,
         world: &dyn World,
@@ -554,6 +606,19 @@ impl PeopleSim {
         heading: f64,
         state: State,
         kind: Option<usize>,
+    ) -> Option<usize> {
+        self.spawn_dressed(world, position, heading, state, kind, false)
+    }
+
+    /// A person dressed for the weather (`weather`) or in everyday clothes only.
+    pub(crate) fn spawn_dressed(
+        &mut self,
+        world: &dyn World,
+        position: DVec3,
+        heading: f64,
+        state: State,
+        kind: Option<usize>,
+        weather: bool,
     ) -> Option<usize> {
         self.use_map_humans(world);
         if self.types.is_empty() {
@@ -577,31 +642,41 @@ impl PeopleSim {
             .filter(|q| (q.position - position).truncate().length() < 30.0)
             .map(|q| (Arc::as_ptr(&q.ty) as usize, q.variant))
             .collect();
-        let mut choice: Option<(usize, usize)> = None;
+        let mut choice: Option<(usize, usize, usize)> = None;
         for attempt in 0..10 {
             let pick = (self.rand() % self.pool_types.clamp(1, self.types.len()) as u64) as usize;
             let idx = kind.map(|k| k % self.types.len()).unwrap_or(pick);
+            let rand_v = self.rand();
             let t = &self.types[idx];
             let tk = Arc::as_ptr(t) as usize;
             // the default clothes or one of the `.cti` variants, alike likely
-            let n_var = t.variants.len() as u64 + 1;
-            let v0 = (self.rand() % n_var) as usize;
+            let variants: Vec<usize> = (0..=t.variants.len())
+                .filter(|variant| !t.is_weather_variant(*variant))
+                .collect();
+            let v0_index = (rand_v % variants.len() as u64) as usize;
+            let weather_variant = if weather {
+                t.weather_variant(self.clothing_conditions)
+            } else {
+                None
+            };
+            let (variant, base_variant, variant_free) =
+                select_spawn_variants(&variants, v0_index, &near, tk, weather_variant);
             // a clothing variant nobody near wears in this figure
-            let var = (0..n_var as usize)
-                .map(|k| (v0 + k) % n_var as usize)
-                .find(|v| !near.contains(&(tk, *v)));
+            let var = variant_free.then_some(variant);
             let figure_free = !near.iter().any(|n| n.0 == tk);
             match var {
                 Some(v) if figure_free || attempt >= 6 || kind.is_some() => {
-                    choice = Some((idx, v));
+                    choice = Some((idx, v, base_variant));
                     break;
                 }
-                Some(v) if choice.is_none() => choice = Some((idx, v)),
-                None if choice.is_none() && attempt == 9 => choice = Some((idx, v0)),
+                Some(v) if choice.is_none() => choice = Some((idx, v, base_variant)),
+                None if choice.is_none() && attempt == 9 => {
+                    choice = Some((idx, variant, base_variant))
+                }
                 _ => {}
             }
         }
-        let (idx, variant) = choice.unwrap_or((0, 0));
+        let (idx, variant, base_variant) = choice.unwrap_or((0, 0, 0));
         let ty = self.types[idx].clone();
         // walking pace 1.1 m/s +- 0.2, as Omsi.exe draws it for everybody (0x625758:
         // sub_7f08b0(0.2, 1.1)); `[walk_param]` holds the stride, not a speed
@@ -635,6 +710,7 @@ impl PeopleSim {
             id,
             ty,
             variant,
+            base_variant,
             position,
             heading,
             lheading: 0.0,
@@ -835,6 +911,10 @@ impl PeopleSim {
             if let State::Pax(x) = &self.people[i].state {
                 let (at, h, stop) = (x.pos, x.yaw.to_degrees(), x.stop);
                 self.release(i);
+                // (or the stop sends the next one under the bus every frame, #4952)
+                if let Some(s) = stop.and_then(|s| self.stops.get_mut(&s)) {
+                    s.clock_ms = 0.0;
+                }
                 let world = None::<&dyn World>;
                 let _ = world;
                 self.walk_street_plain(i, at, h, stop, &mut gone);
@@ -1155,5 +1235,30 @@ fn human_key(p: &str) -> String {
     match p.rfind("humans/") {
         Some(k) => p[k + 7..].to_string(),
         None => p,
+    }
+}
+
+#[cfg(test)]
+mod spawn_clothing_tests {
+    use super::*;
+
+    #[test]
+    fn keeps_the_selected_everyday_variant_when_no_weather_outfit_applies() {
+        let variants = [0, 1, 2];
+        let near = [(7, 0)];
+        assert_eq!(
+            select_spawn_variants(&variants, 0, &near, 7, None),
+            (1, 1, true)
+        );
+    }
+
+    #[test]
+    fn weather_outfit_keeps_its_everyday_fallback() {
+        let variants = [0, 1, 2];
+        let near = [(7, 0)];
+        assert_eq!(
+            select_spawn_variants(&variants, 0, &near, 7, Some(4)),
+            (4, 1, true)
+        );
     }
 }

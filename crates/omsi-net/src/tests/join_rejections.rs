@@ -31,6 +31,7 @@ fn ten_ports_on_one_machine_report_rejections_immediately() {
         "sent you away",
     ] {
         let mut client = portless_client();
+        client.plain = true;
         // Use an OS-assigned sender port instead of occupying a live game's port.
         client.candidates[0] = sender.local_addr().unwrap();
         assert_eq!(client.candidates.len(), usize::from(PORT_RANGE));
@@ -60,6 +61,7 @@ fn different_machines_keep_trying_after_one_rejects() {
         world("m"),
     )
     .unwrap();
+    client.plain = true;
     deliver_rejection(&mut client, &sender, "session full");
     assert!(client.host.is_none());
     assert!(client.rejected.is_none() && client.turned_away.is_none());
@@ -82,6 +84,7 @@ fn explicit_port_rejections_remain_final() {
         Duration::from_secs(10),
     )
     .unwrap();
+    client.plain = true;
     deliver_rejection(&mut client, &sender, "different LAN protocol");
     assert_eq!(client.rejected.as_deref(), Some("different LAN protocol"));
     assert_eq!(client.turned_away, client.rejected);
@@ -99,6 +102,7 @@ fn an_established_host_rejection_is_final_even_with_other_machine_candidates() {
         world("m"),
     )
     .unwrap();
+    client.plain = true;
     client.host = Some(from);
     client.welcomes = 1;
     deliver_rejection(&mut client, &sender, "sent you away");

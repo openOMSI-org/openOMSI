@@ -32,6 +32,30 @@ fn headlamp(t: vec3<f32>, dir: vec3<f32>, low: bool) -> f32 {
     return wide * up + 6.0 * hot;
 }
 
+// The stretch of `span` on which c + d * t is inside the half-space a0 + a1 * t > 0.
+fn clip_span(span: vec2<f32>, a0: f32, a1: f32) -> vec2<f32> {
+    if (abs(a1) < 1e-6) {
+        return select(vec2<f32>(1.0, 0.0), span, a0 > 0.0);
+    }
+    let t = -a0 / a1;
+    return select(vec2<f32>(span.x, min(span.y, t)), vec2<f32>(max(span.x, t), span.y), a1 > 0.0);
+}
+
+// The stretch of `span` along a ray (from `o`, the ray's start as seen from the lamp) that
+// `headlamp` can light: up to 45 degrees to either side, a low beam only under its horizon.
+fn headlamp_span(span: vec2<f32>, o: vec3<f32>, d: vec3<f32>, dir: vec3<f32>, low: bool, range: f32) -> vec2<f32> {
+    let fwd = normalize(dir.xy + vec2<f32>(1e-6, 0.0));
+    let left = vec2<f32>(fwd.x - fwd.y, fwd.x + fwd.y);
+    let right = vec2<f32>(fwd.x + fwd.y, fwd.y - fwd.x);
+    var s = clip_span(span, dot(o.xy, left), dot(d.xy, left));
+    s = clip_span(s, dot(o.xy, right), dot(d.xy, right));
+    if (low) {
+        let top = max(dir.z / max(length(dir.xy), 1e-3) + 0.013, 0.0) * range;
+        s = clip_span(s, top - o.z, -d.z);
+    }
+    return s;
+}
+
 // The same lamp's light on the surfaces it reaches (`lamp_light`): a low beam's vertical
 // profile, its strongest light just under the cut-off and falling steeply towards the
 // foreground, so that with the distance's cube the road runs from some twice the 10 m
@@ -200,6 +224,11 @@ fn lamp_airlight(c: vec3<f32>, d: vec3<f32>, start: f32, len: f32, jitter: f32, 
                         else { ta = max(ta, plane); }
                     }
                 }
+                if (l.extra.z != 0.0) {
+                    let lit = headlamp_span(vec2<f32>(ta, tb), c - l.pos.xyz, d, l.dir.xyz, l.extra.z > 0.0, range);
+                    ta = lit.x;
+                    tb = lit.y;
+                }
                 if (tb <= ta) {
                     continue;
                 }
@@ -216,9 +245,12 @@ fn lamp_airlight(c: vec3<f32>, d: vec3<f32>, start: f32, len: f32, jitter: f32, 
                     // A headlamp's narrow cutoff needs finer angular integration.
                     // At a fixed phase, 16 samples turn that cutoff into rings - too faint
                     // to see where the whole beam is (`AIRLIGHT_RINGS`).
-                    let steps = select(16u, 64u, l.extra.z != 0.0 && most >= AIRLIGHT_RINGS);
+                    // (so many over half a turn, and as close together over less)
+                    let fine = select(16.0, 64.0, l.extra.z != 0.0 && most >= AIRLIGHT_RINGS);
                     let pa = atan((ta - t0) / hh);
-                    let dphi = (atan((tb - t0) / hh) - pa) / f32(steps);
+                    let angle = atan((tb - t0) / hh) - pa;
+                    let steps = u32(clamp(ceil(fine * angle / PI), 8.0, fine));
+                    let dphi = angle / f32(steps);
                     let tile_k = beam_tile(li, l);
                     for (var q = 0u; q < steps; q = q + 1u) {
                         let tq = t0 + hh * tan(pa + (f32(q) + jitter) * dphi);
