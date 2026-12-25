@@ -102,6 +102,19 @@ pub(crate) fn outing_since(c: &crate::career::Career, args: &crate::cli::Args, b
     }
 }
 
+/// An outing that starts now.
+pub(crate) fn base_now(c: &crate::career::Career) -> depot::Outing {
+    depot::Outing {
+        metres: c.metres,
+        seconds: c.seconds,
+        stops: c.stops[0],
+        tickets: c.tickets.0,
+        takings: c.tickets.1,
+        crashes: c.crashes[0],
+        ..Default::default()
+    }
+}
+
 pub(crate) fn shift_base(base: &mut depot::Outing, old: &crate::career::Career, new: &crate::career::Career) {
     base.metres += new.metres - old.metres;
     base.seconds += new.seconds - old.seconds;
@@ -143,6 +156,8 @@ mod tests {
         let o = outing_since(&next, &args, &base);
         assert_eq!((o.metres, o.seconds, o.stops, o.tickets, o.takings, o.crashes), (6000.0, 500.0, 5, 2, 4.0, 1));
         assert_eq!(o.map, "maps/Grundorf");
+        let o = outing_since(&next, &args, &base_now(&next));
+        assert_eq!((o.metres, o.seconds, o.stops, o.tickets, o.takings, o.crashes), (0.0, 0.0, 0, 0, 0.0, 0));
     }
 
     #[test]

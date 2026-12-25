@@ -900,7 +900,7 @@ pub(crate) fn test_player(
 }
 
 #[cfg(test)]
-mod cabin_input_tests;
+pub(crate) mod cabin_input_tests;
 
 #[cfg(test)]
 mod setvar_args_tests;

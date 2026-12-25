@@ -197,6 +197,10 @@ fn give(app: &mut crate::App) -> Option<()> {
     app.session.duty = None;
     let outside = app.beside_driver_door().map(|(p, h)| (p, h, None));
     let (at, heading, inside) = was.or(beside).or(outside)?;
+    if app.session.depot_prev.is_some() {
+        app.settle_depot_switch(true);
+    }
+    app.session.depot_given = app.args.depot.clone().map(|depot| (id, depot));
     app.release_player();
     app.start_on_foot(at, heading);
     if let Some(f) = app.session.on_foot.as_mut() {

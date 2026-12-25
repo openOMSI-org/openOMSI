@@ -250,6 +250,10 @@ fn take(app: &mut crate::App, id: u64) -> anyhow::Result<()> {
         speed * 3.6
     );
     app.session.placed.push(q);
+    if let Some((_, depot)) = app.session.depot_given.take_if(|g| g.0 == id) {
+        app.record_depot_bus();
+        app.args.depot = Some(depot);
+    }
     app.take_placed(app.session.placed.len() - 1);
     let Some((line, tour, trip)) = tour else {
         app.service_msg = Some((omsi_ui::tr("You have control of the bus").into_owned(), 4.0));

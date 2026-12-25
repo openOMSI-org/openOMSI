@@ -821,7 +821,12 @@ impl App {
     /// The player's bus is the player's no more: its sounds, driver and pictures go (who is
     /// aboard is the caller's matter), and it is given back.
     pub(crate) fn release_player(&mut self) -> Option<omsi_sim::VehicleInstance> {
+        if self.session.depot_prev.is_some() {
+            self.settle_depot_switch(true);
+        }
+        self.record_depot_bus();
         let mut p = self.player.take()?;
+        self.args.depot = None;
         if self.session.on_foot.take().is_some() {
             if let Some(h) = self.session.humans.as_mut() {
                 h.avatar_remove(AVATAR_KEY);

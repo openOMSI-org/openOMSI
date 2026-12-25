@@ -91,6 +91,19 @@ impl App {
         }
     }
 
+    /// The depot bus driven, written into the depot as it is now; its next outing counts from
+    /// here.
+    pub(crate) fn record_depot_bus(&mut self) {
+        if let (Some(id), Some(p)) = (self.args.depot.as_deref(), self.player.as_ref()) {
+            let (career, base) = (&self.session.career, &self.session.depot_base);
+            let outing = crate::depot_bus::outing_since(career, &self.args, base);
+            if outing.seconds > 0.0 {
+                crate::depot_bus::record(&p.vehicle, id, &outing);
+            }
+        }
+        self.session.depot_base = crate::depot_bus::base_now(&self.session.career);
+    }
+
     pub(crate) fn repaint_driven(&mut self, scheme: Option<usize>) {
         if self.net.lan.is_some() {
             self.service_msg = Some((
@@ -214,16 +227,7 @@ impl App {
             (self.args.depot, self.args.bus) = (before.0, before.1);
             return;
         };
-        let c = &self.session.career;
-        let base = omsi_launcher_lib::depot::Outing {
-            metres: c.metres,
-            seconds: c.seconds,
-            stops: c.stops[0],
-            tickets: c.tickets.0,
-            takings: c.tickets.1,
-            crashes: c.crashes[0],
-            ..Default::default()
-        };
+        let base = crate::depot_bus::base_now(&self.session.career);
         self.session.depot_prev = Some(crate::depot_bus::DepotSwitch {
             prev: (before.0, before.1),
             old_uid,

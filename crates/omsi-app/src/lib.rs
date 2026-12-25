@@ -814,6 +814,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             career: Default::default(),
             depot_base: Default::default(),
             depot_prev: None,
+            depot_given: None,
             journey: None,
             wetness: 0.0,
             cloud_drift: [0.0; 4],

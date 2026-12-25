@@ -34,7 +34,8 @@ impl App {
         if let Some(mut p) = self.integrations.plugins.take() {
             p.finalize();
         }
-        if self.player.is_none() || self.session.career.seconds <= 0.0 {
+        // (without a bus now - the AI drives it, or it was removed - what was driven counts)
+        if self.session.career.seconds <= 0.0 {
             return;
         }
         // the situation to continue next time (OMSI writes it when a map is left; once, as
@@ -55,14 +56,7 @@ impl App {
         ) {
             log::warn!("writing the session summary: {e}");
         }
-        if let (Some(id), Some(p)) = (self.args.depot.as_deref(), self.player.as_ref()) {
-            let outing = crate::depot_bus::outing_since(
-                &self.session.career,
-                &self.args,
-                &self.session.depot_base,
-            );
-            crate::depot_bus::record(&p.vehicle, id, &outing);
-        }
+        self.record_depot_bus();
         self.session.career.seconds = 0.0;
     }
 
