@@ -614,6 +614,8 @@ pub(super) static SETTINGS: &[Setting] = &[
     ),
     switch("bench_log", false),
     switch("rear_door_boarding", false),
+    switch("lan_player_teleport", false),
+    switch("pax_stand_near_stop", false),
     switch("texture_vram_saver", false).unset(),
     switch("mirror_hud_every_frame", false),
     switch("mirror_hud_blinkers", false),
@@ -696,7 +698,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     // human posing; the original OMSI behavior remains the default
     one_of("passenger_animation", "original", &["enhanced"]),
     // the people as drawn: the content's own, or the Rocketbox avatars (this computer only)
-    one_of("character_models", "original", &["improved"]),
+    one_of("character_models", "original", &["improved", "mixed"]),
     one_of("time_format", "24h", &["12h"]),
     word("units", "metric", units),
     // a Tobii eye tracker read natively, beside opentrack (the game's menu switches these)

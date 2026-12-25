@@ -14,7 +14,7 @@ const VALUES: &str = "0 1 2 -1 0.1 0.3 1.7 3 15.5 46 100 250 1000 1e9 -1e9 nan i
     true TRUE on yes false off no none disabled auto low Medium high eco every full standard \
     enhanced enhanced_plus vanilla omsi OMSI original street all max far farthest normal player \
     compact detailed opentrack udp Tobii light dark front first_two rear as_bus always never \
-    improved advanced simple open ptt beta stable direct 12h 24h british imperial vulkan dx12 \
+    improved mixed advanced simple open ptt beta stable direct 12h 24h british imperial vulkan dx12 \
     d3d11 gl xbox ps4 PS5 ultra balanced performance custom quality native ultra_performance \
     fsr1 fsr3 DLSS metalfx default tickets fr PTB ed-d!b 1920x1080 100x100";
 
