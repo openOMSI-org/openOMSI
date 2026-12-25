@@ -314,7 +314,7 @@ final class PadFocus {
             case .a: f.does.press?()
             case .left where f.does.adjust != nil: f.does.adjust?(-1, held)
             case .right where f.does.adjust != nil: f.does.adjust?(1, held)
-            default: return move(k, from: f, all)
+            default: return move(k, from: f, all, held: held)
             }
         }
         inUse = true
@@ -349,7 +349,7 @@ final class PadFocus {
         places[depth] = m.middle
     }
 
-    private func move(_ k: Key, from f: PadMarkView, _ all: [PadMarkView], retried: Bool = false) {
+    private func move(_ k: Key, from f: PadMarkView, _ all: [PadMarkView], held: Bool, retried: Bool = false) {
         let depth = marks().depth
         let others = all.filter { $0.takes && $0 !== f }
         let s = f.scroll
@@ -361,10 +361,12 @@ final class PadFocus {
             if !retried, abs(y - s.contentOffset.y) > 1, (y > s.contentOffset.y) == (k == .down) {
                 s.setContentOffset(CGPoint(x: s.contentOffset.x, y: y), animated: false)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                    if f.window != nil { self.move(k, from: f, self.marks().all, retried: true) } else { self.settle() }
+                    if f.window != nil { self.move(k, from: f, self.marks().all, held: held, retried: true) } else { self.settle() }
                 }
                 return
             }
+            // (a held stick stops at the end of the list)
+            if held { return }
         }
         if let m = nearest(k, f, others.filter { $0.onScreen }) { show(m, depth) }
     }
