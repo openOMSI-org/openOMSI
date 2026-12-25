@@ -648,6 +648,26 @@ impl App {
             .iter()
             .find(|n| p.vehicle.ty.program.trigger(n).is_some())
         else {
+            if p.vehicle.ty.program.trigger("automatic_D").is_some() {
+                let at = selector_place(
+                    p.vehicle.var("antrieb_getr_gangvorwahl"),
+                    self.input.touch.gear,
+                );
+                let to = SELECTOR[if up {
+                    (at + 1).min(2)
+                } else {
+                    at.saturating_sub(1)
+                }];
+                let answers = p.vehicle.var("antrieb_getr_gangvorwahl").is_some();
+                self.vehicle_action(&format!("automatic_{to}"), true);
+                self.vehicle_action(&format!("automatic_{to}"), false);
+                if answers {
+                    self.input.gear_asked = Some(0.1);
+                } else {
+                    self.tell_gear(to);
+                }
+                return true;
+            }
             self.service_msg = Some(("This vehicle has no manual gearbox to shift".into(), 2.0));
             return false;
         };
@@ -905,3 +925,47 @@ mod flash_action_tests {
         assert_eq!(app.player.as_ref().unwrap().vehicle.var("beam"), Some(0.0));
     }
 }
+
+impl App {
+    fn tell_gear(&mut self, gear: &'static str) {
+        self.input.touch.gear = Some(gear);
+        self.service_msg = Some((
+            omsi_ui::i18n::tr_fill("Gear {gear}", &[("{gear}", &gear)]),
+            1.5,
+        ));
+    }
+
+    /// The gear the bus took after `shift_gear`: some refuse R and D without the brake, and a
+    /// script may need a step to answer.
+    pub(crate) fn gear_answer(&mut self, dt: f32) {
+        let Some(left) = self.input.gear_asked.map(|t| t - dt) else {
+            return;
+        };
+        self.input.gear_asked = (left > 0.0).then_some(left);
+        if left > 0.0 {
+            return;
+        }
+        let p = self.player.as_ref();
+        if let Some(at) = p.and_then(|p| p.vehicle.var("antrieb_getr_gangvorwahl")) {
+            self.tell_gear(SELECTOR[selector_place(Some(at), None)]);
+        }
+    }
+}
+
+/// An automatic's selector, as its three triggers (`automatic_R` ...) name it.
+const SELECTOR: [&str; 3] = ["R", "N", "D"];
+
+/// Where the selector stands: `antrieb_getr_gangvorwahl` (0 R, 1 N, then the forward gears and D),
+/// else the place chosen last, else N.
+fn selector_place(script: Option<f32>, chosen: Option<&str>) -> usize {
+    match script {
+        Some(v) => (v.round().max(0.0) as usize).min(2),
+        None => SELECTOR
+            .iter()
+            .position(|s| Some(*s) == chosen)
+            .unwrap_or(1),
+    }
+}
+
+#[cfg(test)]
+mod selector_tests;
