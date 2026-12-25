@@ -565,7 +565,7 @@ pub(crate) fn fit_image(img: &omsi_texture::Image, max: u32) -> Option<omsi_text
     fit_rgba(img.width, img.height, &img.rgba, img.has_alpha, max)
 }
 
-fn fit_rgba(
+pub(super) fn fit_rgba(
     width: u32,
     height: u32,
     rgba: &[u8],
@@ -923,7 +923,7 @@ impl Renderer {
         self.upload_rgba_mips_with(width, height, rgba, MipAverage::ByCoverage)
     }
 
-    fn upload_rgba_mips_with(
+    pub(super) fn upload_rgba_mips_with(
         &self,
         width: u32,
         height: u32,
@@ -1262,7 +1262,7 @@ impl Renderer {
         self.write_pixels(gt, img.width, img.height, &img.rgba);
     }
 
-    fn write_pixels(&self, gt: &GpuTexture, width: u32, height: u32, rgba: &[u8]) {
+    pub(super) fn write_pixels(&self, gt: &GpuTexture, width: u32, height: u32, rgba: &[u8]) {
         if width > gt.size.0 || height > gt.size.1 || rgba.len() < (width * height * 4) as usize {
             return;
         }
@@ -1324,77 +1324,6 @@ impl Renderer {
                 depth_or_array_layers: 1,
             },
         );
-    }
-
-    /// Replace the top pixels of a dynamic texture and rebuild its mip chain. Returns true
-    /// when the texture had to be recreated (and its materials therefore need rebinding).
-    /// This is used for OMSI script textures after `STFilter` and for text textures; their
-    /// levels average colour and alpha each on its own, as OMSI's do (`MipAverage::Independent`).
-    pub fn update_texture_mips(
-        &self,
-        scene: &mut Scene,
-        id: TextureId,
-        img: &omsi_texture::Image,
-    ) -> bool {
-        self.update_display(scene, id, (img.width, img.height), &img.rgba, true)
-    }
-
-    /// [`Self::update_texture_mips`] for an `[htmltexture]` page (`MipAverage::Screen`).
-    pub fn update_page_texture(
-        &self,
-        scene: &mut Scene,
-        id: TextureId,
-        img: &omsi_texture::Image,
-    ) -> bool {
-        let size = (img.width, img.height);
-        self.update_display_averaged(scene, id, size, &img.rgba, Some(MipAverage::Screen))
-    }
-
-    /// Borrow a display from a traffic snapshot directly until the queue has
-    /// copied its pixels. Returns true if its materials need rebinding.
-    pub fn update_display(
-        &self,
-        scene: &mut Scene,
-        id: TextureId,
-        (width, height): (u32, u32),
-        rgba: &[u8],
-        mipmaps: bool,
-    ) -> bool {
-        let average = mipmaps.then_some(MipAverage::Independent);
-        self.update_display_averaged(scene, id, (width, height), rgba, average)
-    }
-
-    /// `average` is how the smaller levels are made, `None` for a texture without them.
-    fn update_display_averaged(
-        &self,
-        scene: &mut Scene,
-        id: TextureId,
-        (width, height): (u32, u32),
-        rgba: &[u8],
-        average: Option<MipAverage>,
-    ) -> bool {
-        let mipmaps = average.is_some();
-        self.invalidate_texture_visibility(scene, id);
-        let Some(old) = scene.textures.get(id) else {
-            return false;
-        };
-        let max = self.device.limits().max_texture_dimension_2d;
-        let fitted = fit_rgba(width, height, rgba, true, max);
-        let (width, height, rgba) = fitted
-            .as_ref()
-            .map(|img| (img.width, img.height, img.rgba.as_slice()))
-            .unwrap_or((width, height, rgba));
-        let levels = (32 - width.max(height).leading_zeros()).max(1);
-        if mipmaps && (old.size != (width, height) || old.texture.mip_level_count() != levels) {
-            let average = average.unwrap_or(MipAverage::Independent);
-            scene.textures[id] = self.upload_rgba_mips_with(width, height, rgba, average);
-            return true;
-        }
-        self.write_pixels(old, width, height, rgba);
-        if let (Some(average), true) = (average, levels > 1) {
-            self.generate_mip_chain(&old.texture, levels, average);
-        }
-        false
     }
 
     /// Put `data` into texture slot `id`. A failed upgrade keeps the working picture;
