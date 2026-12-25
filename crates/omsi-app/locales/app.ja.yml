@@ -1764,7 +1764,7 @@
 "Two pedals": "ペダル2つ"
 "One pedal: up to accelerate, down to brake": "ペダル1つ：上でアクセル、下でブレーキ"
 "How often the mirrors are drawn: every frame, the street moves through them as smoothly as through the windscreen": "ミラーを描画する頻度。毎フレームにすると、ミラーに映る道路がフロントガラス越しと同じくらい滑らかに動きます"
-"In Enhanced and Enhanced+: the mirrors shaded as the picture is, with its light and its sky, instead of the plain light": "強化と強化+で、ミラーを単純な光ではなく、本画面と同じ光と空で描画します"
+"In Enhanced: the mirrors shaded as the picture is, with its light and its sky, instead of the plain light": "強化で、ミラーを単純な光ではなく、本画面と同じ光と空で描画します"
 "The mirror panels in the cab (Ctrl+M) are drawn every frame, as in ETS2, instead of taking turns with the other mirrors": "運転席のミラーパネル(Ctrl+M)を、他のミラーと交互にではなく、ETS2のように毎フレーム描画します"
 "Lower is faster: the drops on the glass painted less often, less spray and fewer streaks; Low shows OMSI 2's own rain on the glass (from the next bus loaded)": "低いほど高速: ガラスの水滴の描画頻度を下げ、しぶきや筋を減らします。「低」ではガラスに OMSI 2 本来の雨を表示します(次に読み込むバスから)"
 "Button": "ボタン"
