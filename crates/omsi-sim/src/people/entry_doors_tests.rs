@@ -445,3 +445,41 @@ fn the_open_wing_serves_for_the_shut_one_beside_it() {
         );
     }
 }
+
+/// #5056: two exits at one path point, the wings of a double door, and only the second opens.
+#[test]
+fn riders_leave_by_the_open_wing_of_a_door_whose_wings_share_a_point() {
+    let (mut h, mut bus) = bus_with_cabin_entries(
+        "exit-wings",
+        "[entry]\n0\n\n[exit]\n0\n\n[exit]\n0\n{withbutton}\n\n",
+    );
+    bus.exit_open = vec![false, true];
+    let p = h.pax_mut(0).unwrap();
+    p.task = Task::InBusToExit;
+    p.inside = Some(BusId::Player);
+    p.pos = DVec3::new(-1.1, 4.0, 0.4);
+    p.pt = Some(0);
+    p.pt_target = Some(0);
+    p.door = Some(0);
+    p.st = 7;
+    let bus_ix = [(BusId::Player, 0)].into_iter().collect();
+    let stop = BusAtStops {
+        next: Some(42),
+        ..Default::default()
+    };
+    let at_stops = [(BusId::Player, stop)].into_iter().collect();
+    let world = crate::world_data::WorldData::default();
+    // the way is found once with the timer run out, then taken
+    for _ in 0..2 {
+        h.pax_mut(0).unwrap().timer = -1.0;
+        h.task_to_exit(
+            0,
+            std::slice::from_ref(&bus),
+            &bus_ix,
+            &at_stops,
+            &world,
+            &mut Vec::new(),
+        );
+    }
+    assert!(h.pax(0).is_none_or(|p| p.inside.is_none()), "got off");
+}
