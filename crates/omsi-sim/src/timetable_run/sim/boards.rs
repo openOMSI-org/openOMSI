@@ -836,6 +836,24 @@ pub(crate) mod tests {
         assert_eq!(sim.next_pending(), Some(0));
     }
 
+    #[test]
+    fn a_bus_late_over_midnight_runs_again_in_the_evening() {
+        let mut sim = schedule();
+        tours(&mut sim, &[(86_220.0, "1", None)]);
+        sim.departures[0].mask = -1;
+        sim.departures[0].spawned = true;
+        sim.car_departure.insert(7, 0);
+        sim.begin_tick(DAY + 300.0);
+        assert_eq!(sim.car_departure.get(&7), Some(&0), "still on its way");
+        let mut traffic = no_traffic();
+        sim.queue_due(&no_world(), &mut traffic, DAY + 300.0, 2.5);
+        assert_eq!(sim.next_pending(), None);
+        sim.car_departure.remove(&7);
+        sim.begin_tick(DAY + 86_221.0);
+        sim.queue_due(&no_world(), &mut traffic, DAY + 86_221.0, 2.5);
+        assert_eq!(sim.next_pending(), Some(0));
+    }
+
     fn no_traffic() -> crate::ai_traffic::TrafficSim {
         crate::ai_traffic::TrafficSim::assemble(
             Path::new(""),

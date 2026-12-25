@@ -322,6 +322,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   read for a moment. A damaged list of mods or profiles is kept beside the new one as `.damaged`.
 - **A train or bus still on its way at midnight** no longer appears a second time at its start once
   it has left the area around you: it stood there for its departure of the next evening.
+- **A late train or bus that arrives after midnight** runs again the next evening; that departure was
+  left out for a day.
 - **Timetable with the clock sped up**: buses that leave between two looks at the timetable come out
   too; at x30 most first trips of a tour never did. A trip that starts before midnight and ends after
   it keeps its bus, and runs again the next evening.
