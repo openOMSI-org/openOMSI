@@ -38,6 +38,23 @@ impl Queue {
                 return true;
             }
         }
+        // a finger dragging sends many moves; only where it is now matters
+        if let Command::Screen {
+            touch: crate::Touch::Move,
+            ..
+        } = c
+        {
+            if let Some(
+                old @ Command::Screen {
+                    touch: crate::Touch::Move,
+                    ..
+                },
+            ) = self.commands.back_mut()
+            {
+                *old = c;
+                return true;
+            }
+        }
         if let Command::Action { name, down: false } = &c {
             let last = self
                 .commands

@@ -102,6 +102,20 @@ impl App {
                 return;
             }
         }
+        if let Command::Screen { u, v, touch } = c {
+            use omsi_sim::htmltex::PointerKind as K;
+            if let Some(p) = self.player.as_mut() {
+                if let Some(page) = p.vehicle.remote_screen().map(|s| s.script_index) {
+                    let kind = match touch {
+                        omsi_remote::Touch::Down => K::Down,
+                        omsi_remote::Touch::Move => K::Move,
+                        omsi_remote::Touch::Up => K::Up,
+                    };
+                    p.vehicle.html_pointer(page, u, v, kind);
+                }
+            }
+            return;
+        }
         let duty = self.session.duty.as_ref().map(|d| d.trip_for_ibis());
         let Some(p) = self.player.as_mut() else {
             return;
@@ -138,7 +152,7 @@ impl App {
                 p.action("blinker_off", false);
                 return;
             }
-            Command::Game(_) => return,
+            Command::Game(_) | Command::Screen { .. } => return,
         };
         if p.vehicle.host.html_requests.len() < 32 {
             p.vehicle.host.html_requests.push(request);

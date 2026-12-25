@@ -955,16 +955,15 @@ impl World {
             // the simulation drove them, here come their pictures)
             for (index, w, h, rgba) in s.pages.drain(..) {
                 if let Some((_, tex)) = v.htmls.iter().find(|(i, _)| *i == index) {
-                    renderer.update_texture(
-                        scene,
-                        *tex,
-                        &Image {
-                            width: w,
-                            height: h,
-                            rgba,
-                            has_alpha: true,
-                        },
-                    );
+                    let img = Image {
+                        width: w,
+                        height: h,
+                        rgba,
+                        has_alpha: true,
+                    };
+                    if renderer.update_page_texture(scene, *tex, &img) {
+                        renderer.rebind_textures(scene, &[*tex]);
+                    }
                 }
             }
             // [sound] of scenery objects: crossing bells, ambient loops
