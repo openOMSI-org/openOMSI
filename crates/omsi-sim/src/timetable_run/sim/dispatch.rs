@@ -41,6 +41,7 @@ impl ScheduleSim {
         self.startup.clear();
         self.later_layover.clear();
         self.tour_hold.clear();
+        self.lan_progress = Default::default();
         // Skip directly to the requested date, rather than rebuilding the timetable
         // once for every intervening day (hundreds of reassignments on year jumps).
         if day_time.is_finite() && day_time < self.day_base {
@@ -146,7 +147,7 @@ impl ScheduleSim {
     pub fn requeue_orphans(&mut self, traffic: &TrafficSim) {
         // a trip whose tour's bus has gone off the road meanwhile
         if !self.awaiting.is_empty() {
-            let orphans: Vec<usize> = self
+            let mut orphans: Vec<usize> = self
                 .awaiting
                 .iter()
                 .copied()
@@ -156,6 +157,8 @@ impl ScheduleSim {
                         .is_none()
                 })
                 .collect();
+            // (a set's order differs from run to run)
+            orphans.sort_unstable();
             for j in orphans {
                 self.awaiting.remove(&j);
                 self.pending.push_back(j);

@@ -310,6 +310,7 @@ impl std::fmt::Debug for WireNet {
 }
 
 const CELL: f64 = 32.0;
+const MAX_CELLS: i64 = 1_000_000; // (one straight piece's: more is a missing decimal point)
 /// Ends closer than this are one node (m). Map authors draw the three wires of a junction
 /// up to a metre apart; the wire's own joints are exact.
 pub const JOIN: f64 = 1.2;
@@ -945,6 +946,15 @@ impl WireNet {
         for (si, s) in self.spans.iter().enumerate() {
             for w in s.pts.windows(2) {
                 let (c0, c1) = (cell_of(w[0].min(w[1])), cell_of(w[0].max(w[1])));
+                let side = |a: i32, b: i32| i64::from(b) - i64::from(a) + 1;
+                if side(c0.0, c1.0).saturating_mul(side(c0.1, c1.1)) > MAX_CELLS {
+                    log::warn!(
+                        "trolley wires: a piece from {} to {} is left out",
+                        w[0],
+                        w[1]
+                    );
+                    continue;
+                }
                 for cx in c0.0..=c1.0 {
                     for cy in c0.1..=c1.1 {
                         let v = grid.entry((cx, cy)).or_default();

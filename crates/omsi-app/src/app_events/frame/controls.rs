@@ -543,6 +543,12 @@ impl App {
             p.axes.red_steer_spd = self.settings.red_steer_spd;
             p.axes.pedal_hold = self.settings.brake_hold;
             p.axes.pedal_speed = self.settings.key_pedal_speed;
+            // (out of the seat the triggers and pedals do not drive the bus left behind)
+            let analog = if self.session.on_foot.is_some() {
+                Default::default()
+            } else {
+                analog
+            };
             p.analog = analog;
             if !p.axes.brake_key && analog.throttle.unwrap_or(0.0).max(p.axes.throttle) > 0.05 {
                 p.axes.brake = 0.0;

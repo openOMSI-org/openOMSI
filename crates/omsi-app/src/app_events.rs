@@ -161,6 +161,7 @@ impl ApplicationHandler for App {
         self.input_lost();
         self.wait_in_menu();
         self.save_last_situation();
+        self.save_career();
         omsi_cfg::writes_done();
         omsi_platform::diagnostics::save(crate::support_bundle::diagnostics(self));
         // (a phone's app in the background is often ended without `exiting`)

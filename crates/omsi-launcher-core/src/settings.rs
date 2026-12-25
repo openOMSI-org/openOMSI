@@ -84,6 +84,27 @@ const SETTING_ALIASES: &[(&str, &str)] = &[
     ("texmemlimit", "texture_memory"),
     ("navigator_opacity", "ui_opacity"),
     ("gear_buttons_hold", "momentary_gears"),
+    ("performance_minobjsize", "min_obj_size"),
+    ("performance_maxobjdist", "max_obj_dist"),
+    ("maxfps", "max_fps"),
+    ("renderer", "graphics"),
+    ("mouseover", "tooltips"),
+    ("nametags", "name_tags"),
+    ("fps", "show_fps"),
+    ("rt", "ray_tracing"),
+    ("aipassfactor", "pax_density"),
+    ("sound_doppler", "doppler"),
+    ("performance_realreflexions", "mirror_refresh"),
+    ("wear_lifespan", "maintenance"),
+    ("aiunschedfactor", "ai_unsched_factor"),
+    ("aimaxcountscheduled", "ai_max_scheduled"),
+    ("aimaxhumans", "ai_max_humans"),
+    ("aimaxcountparked", "ai_max_parked"),
+    ("driverview_moving", "head_movement"),
+    ("real_time_sync", "time_sync"),
+    ("envmap", "reflections"),
+    ("window_size", "resolution"),
+    ("automatic_clutch", "auto_clutch"),
 ];
 
 /// Keys of before that are dropped when the file is written again: `texture_memory=` (and
@@ -260,10 +281,8 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
         let (key, x) = (setting_key(key), x.trim());
         match key.as_str() {
             "version" => version = x.parse::<i64>().unwrap_or(0),
-            "graphics" | "renderer" => graphics = Some(graphics_mode(x)),
+            "graphics" => graphics = Some(graphics_mode(x)),
             "ui_theme" => theme = Some(words::ui_theme(x)),
-            "rt" => v["ray_tracing"] = json!(words::on(x)),
-            "window_size" => v["resolution"] = json!(resolution_text(x)),
             "nav_light" => v["nav_light"] = json!(words::on(x)),
             "discord_app_id" => v["discord_app_id"] = json!(x),
             // (no number leaves it as it was)
@@ -361,7 +380,23 @@ mod colour_tests;
 
 #[cfg(test)]
 mod file_tests {
-    use super::settings_file;
+    use super::{settings_file, settings_from_text_on, settings_to_text};
+
+    #[test]
+    fn an_old_name_does_not_undo_the_players_choice() {
+        let old = "version=7\nrt=1\nmaxfps=30\nfuture=1\n";
+        let mut page = settings_from_text_on(Some(old), false);
+        assert_eq!(
+            (&page["ray_tracing"], &page["max_fps"]),
+            (&true.into(), &30.into())
+        );
+        page["ray_tracing"] = false.into();
+        page["max_fps"] = 60.into();
+        let text = settings_to_text(&page, Some(old));
+        assert!(text.contains("\nray_tracing=0\n") && text.contains("\nmax_fps=60\n"));
+        assert!(!text.contains("\nrt=") && !text.contains("\nmaxfps="));
+        assert!(text.contains("\nfuture=1\n"));
+    }
 
     #[test]
     fn only_a_missing_settings_file_counts_as_none() {

@@ -80,6 +80,9 @@ impl Renderer {
         self.pending_skin
             .borrow_mut()
             .retain(|queued| *queued != id);
+        self.pending_meshes
+            .borrow_mut()
+            .retain(|(queued, _)| *queued != id);
         Self::mesh_slot_replaced(scene, id);
     }
 

@@ -308,7 +308,25 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   old, invisible one was updated.
 - **Object editor**: saving a second time no longer moves the objects again or adds the copies twice.
 - **Damaged or unusual content**: a day name such as `piątek` in a line's `days`, a time without end, a
-  huge string count in a `.hof` and a weather report with accents no longer stop the game.
+  huge string count in a `.hof` and a weather report with accents no longer stop the game. Neither do
+  a glTF picture without a source, a TGA whose header asks for gigabytes, a row of objects that starts
+  far before its road, a very fine `[patchwork_chain]` or a trolley wire without its decimal point.
+- **Career**: the personnel file is also written at each autosave and when a phone puts the game into
+  the background, not only on a clean exit.
+- **Old setting names** (`rt=`, `maxfps=`, `renderer=`, ...) kept in `settings.cfg` no longer undo what
+  is chosen in the launcher.
+- **Radio stations, notes, servers, starred buses, views and timetables** are written whole or not at
+  all, so a full disk no longer empties them.
+- **Plates, names and lines that begin with a dash** (`-BUS-`) no longer keep the game from starting.
+- **Trains**: block signals and points wait for the last car, not only for the first. A script's
+  invalid number for one frame no longer stops a train, a tram or an animation for good.
+- **On foot**, triggers and pedals no longer drive the bus left behind. On Linux, a button held while
+  its button box is unplugged is let go.
+- **Launcher**: when the buses cannot be read, the bus list says why instead of "No bus is installed."
+  A Swedish text about H-pattern gears was wrong.
+- **Updates**: a download that failed can be tried again at once.
+- **City map**: a map driven in another chrono year no longer shows the drawing of the year before.
+- **Passengers** keep count of the way they still have to ride when the player changes buses.
 - **AI buses** pull out of bays more smoothly near junctions and merging lanes. Cars behind them
   react sooner when a bus starts moving into their lane.
 - **Ambience in a closed cab**: sounds more than 300 m away and thunder came in brighter than near
