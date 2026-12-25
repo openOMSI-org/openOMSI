@@ -125,7 +125,7 @@ pub fn save(f: &Folders) -> std::io::Result<PathBuf> {
             _ => {}
         }
     } else {
-        std::fs::write(&path, f.to_text())?;
+        crate::write_whole(&path, f.to_text().as_bytes())?;
     }
     Ok(path)
 }
@@ -162,7 +162,17 @@ pub fn cache_chosen() -> Option<PathBuf> {
     {
         return Some(PathBuf::from(d));
     }
-    configured().cache.clone()
+    configured().cache.as_deref().map(own_cache)
+}
+
+/// Our own folder inside the cache folder the player chose: the clean-up deletes the oldest
+/// files of the whole folder, and the chosen one may hold files of theirs.
+fn own_cache(chosen: &Path) -> PathBuf {
+    const OWN: &str = "openOMSI-cache";
+    if chosen.file_name().is_some_and(|n| n == OWN) {
+        return chosen.to_path_buf();
+    }
+    chosen.join(OWN)
 }
 
 /// The cache folder of the settings folder `base`: [`cache_dir`] when it is this
@@ -226,6 +236,13 @@ mod tests {
             resolve_in(Path::new("/data/s"), base),
             PathBuf::from("/data/s")
         );
+    }
+
+    #[test]
+    fn a_chosen_cache_folder_gets_a_folder_of_our_own() {
+        let own = Path::new("/home/me/Documents/openOMSI-cache");
+        assert_eq!(own_cache(Path::new("/home/me/Documents")), own);
+        assert_eq!(own_cache(own), own);
     }
 
     #[test]

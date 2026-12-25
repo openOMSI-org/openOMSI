@@ -1,6 +1,7 @@
 //! What the window's keyboard, mouse and focus events do.
 
 use super::*;
+use winit::keyboard::{Key as Logical, NamedKey};
 
 impl App {
     pub(super) fn window_resized(&mut self, size: winit::dpi::PhysicalSize<u32>) {
@@ -111,10 +112,14 @@ impl App {
                 ));
             }
         }
-        // a phone's back key is Escape (the game menu, out of the city map ...)
-        let physical = match event.physical_key {
-            PhysicalKey::Code(KeyCode::BrowserBack) => PhysicalKey::Code(KeyCode::Escape),
-            k => k,
+        // a phone's back key is Escape (the game menu, out of the city map ...); Android's has
+        // no physical code
+        let physical = match (event.physical_key, &event.logical_key) {
+            (PhysicalKey::Code(KeyCode::BrowserBack), _)
+            | (PhysicalKey::Unidentified(_), Logical::Named(NamedKey::BrowserBack)) => {
+                PhysicalKey::Code(KeyCode::Escape)
+            }
+            (k, _) => k,
         };
         if let PhysicalKey::Code(code) = physical {
             self.on_key(event_loop, code, pressed, repeat);

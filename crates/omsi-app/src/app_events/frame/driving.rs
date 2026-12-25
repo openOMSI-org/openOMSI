@@ -205,13 +205,16 @@ pub(super) fn player_step(cx: PlayerStepCx, dt: f32) {
             p.move_head_idle(dt, idle, cx.common.settings.head_idle_pace);
         }
         if let Some(w) = cx.world.world.as_ref() {
-            crate::rail_drive::frame(
+            let told = crate::rail_drive::frame(
                 p,
-                cx.traffic.traffic.as_ref().map(|t| &t.net),
+                cx.traffic.traffic.as_deref(),
                 w,
                 &mut *cx.world.scenery,
                 dt,
             );
+            if let Some(told) = told {
+                *cx.ui.service_msg = Some((told.into(), 5.0));
+            }
         }
     } else if cx.input.dragging {
         // paused / no ground: still deliver held-switch `_drag` (was unconditional before)

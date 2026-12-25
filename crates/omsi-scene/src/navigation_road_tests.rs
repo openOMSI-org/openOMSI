@@ -110,3 +110,17 @@ fn road_surface_bounds_keep_offsets_medians_and_unused_textures() {
     });
     assert!(road_sections("Custom/track.sli", &def).is_empty());
 }
+
+/// Berlin 186 is put together from several maps: 45 of its 201 stops share their id with a tree
+/// or a figure elsewhere, and the trips were drawn to those (#5001).
+#[test]
+fn a_bus_stop_keeps_its_place_when_another_object_has_its_id() {
+    let (stop, tree, bench) = (DVec3::X, DVec3::Y, DVec3::Z);
+    for objects in [
+        vec![(7, stop, true), (7, tree, false), (8, bench, false)],
+        vec![(8, bench, false), (7, tree, false), (7, stop, true)],
+    ] {
+        let places = places_by_id(objects);
+        assert_eq!((places[&7], places[&8]), (stop, bench));
+    }
+}

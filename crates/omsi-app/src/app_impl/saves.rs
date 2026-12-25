@@ -41,11 +41,7 @@ impl App {
         // the rest: `career.seconds` is zero after the first time)
         self.settle_depot_switch(true);
         self.save_last_situation();
-        if self.session.career.path.is_some() {
-            if let Err(e) = self.session.career.save() {
-                log::warn!("writing the personnel file: {e}");
-            }
-        }
+        self.save_career();
         let bus = self.args.bus.clone().unwrap_or_default();
         if let Err(e) = self.session.career.write_session(
             &self.args.map,
@@ -135,6 +131,14 @@ impl App {
                 drove: false,
             };
             self.autosave_last_situation();
+            self.save_career();
+        }
+    }
+
+    /// The personnel file so far (each save adds only what is new since the last).
+    pub(crate) fn save_career(&mut self) {
+        if let Err(e) = self.session.career.save() {
+            log::warn!("writing the personnel file: {e}");
         }
     }
 

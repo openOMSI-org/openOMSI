@@ -581,10 +581,7 @@ fn servers_path() -> PathBuf {
 
 /// The saved servers, the official one first.
 fn servers_get() -> Answer {
-    let mut list: Vec<Value> = std::fs::read_to_string(servers_path())
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or_default();
+    let mut list: Vec<Value> = core::read_json(&servers_path()).map_err(err)?;
     if !list.iter().any(|s| {
         s.get("address")
             .and_then(|a| a.as_str())
@@ -599,11 +596,8 @@ fn servers_get() -> Answer {
 }
 
 fn servers_save(list: Value) -> Answer {
-    std::fs::write(
-        servers_path(),
-        serde_json::to_vec_pretty(&list).map_err(err)?,
-    )
-    .map_err(err)?;
+    let text = serde_json::to_vec_pretty(&list).map_err(err)?;
+    omsi_cfg::write_whole(&servers_path(), &text).map_err(err)?;
     Ok(json!(true))
 }
 
@@ -669,7 +663,8 @@ fn favourites_save(list: Vec<String>) -> Answer {
         .iter()
         .map(|l| format!("{}\n", l.replace('\\', "/").to_lowercase()))
         .collect();
-    std::fs::write(core::data_dir().join("favourite-buses.txt"), text).map_err(err)?;
+    let path = core::data_dir().join("favourite-buses.txt");
+    omsi_cfg::write_whole(&path, text.as_bytes()).map_err(err)?;
     Ok(json!(true))
 }
 
@@ -680,11 +675,8 @@ fn notes_path() -> PathBuf {
 }
 
 fn notes_get() -> Answer {
-    Ok(std::fs::read_to_string(notes_path())
-        .ok()
-        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-        .filter(Value::is_object)
-        .unwrap_or_else(|| json!({})))
+    let notes: Value = core::read_json(&notes_path()).map_err(err)?;
+    Ok(if notes.is_object() { notes } else { json!({}) })
 }
 
 fn notes_save(key: String, text: String) -> Answer {
@@ -697,7 +689,8 @@ fn notes_save(key: String, text: String) -> Answer {
             o.insert(key, json!(text));
         }
     }
-    std::fs::write(notes_path(), serde_json::to_vec_pretty(&all).map_err(err)?).map_err(err)?;
+    let text = serde_json::to_vec_pretty(&all).map_err(err)?;
+    omsi_cfg::write_whole(&notes_path(), &text).map_err(err)?;
     Ok(json!(true))
 }
 
