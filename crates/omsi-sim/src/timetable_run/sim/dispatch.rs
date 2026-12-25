@@ -360,7 +360,9 @@ impl ScheduleSim {
             }
             // (its bus would wait where the previous trip set down and drive up in time, as
             // `take_trip_on` has it: put out at the first stop it held the road, #5037)
-            if let Some(at) = self.drives_up_at(k, i, world).filter(|&at| day_time < at) {
+            if let Some(at) = self.drives_up_at(k, i, world).filter(|&at| day_time < at)
+                && !self.on_rails(i, world)
+            {
                 self.later_layover.insert(i, at);
                 continue;
             }

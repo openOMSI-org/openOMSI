@@ -195,6 +195,21 @@ impl ScheduleSim {
         self.depots.values().flatten()
     }
 
+    /// Whether departure `i` is driven by a train or a tram.
+    pub(super) fn on_rails(&mut self, i: usize, world: &dyn TimetableWorld) -> bool {
+        let group = self.departures[i].ai_group.to_ascii_lowercase();
+        if self.trains.contains_key(&group) {
+            return true;
+        }
+        match self.depots.get(&group).filter(|v| !v.is_empty()) {
+            Some(depot) => depot.iter().any(|v| v.0.def.is_rail()),
+            None => {
+                let pool = self.pool(world.root(), world, &group);
+                pool.iter().any(|ty| ty.def.is_rail())
+            }
+        }
+    }
+
     /// The vehicles of the plain `[aigroup_2]` pools loaded so far.
     pub fn pooled_types(&self) -> Vec<Arc<VehicleType>> {
         self.pools.values().flatten().cloned().collect()
