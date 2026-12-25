@@ -214,17 +214,12 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
                 d.buses = s.tour_buses(Some(&t.sim), duty);
             }
         }
-        if h.stop_targets.is_none() {
-            h.stop_targets = cx.traffic.schedule.as_ref().map(|s| s.stop_targets());
-            h.stop_names = cx.traffic.schedule.as_ref().map(|s| s.stop_names());
-            h.stop_target_objects = cx
-                .traffic
-                .schedule
-                .as_ref()
-                .map(|s| s.stop_target_objects());
-            if let Some(t) = &h.stop_targets {
-                log::info!("people: {} bus stops with timetable targets", t.len());
-            }
+        if let (None, Some(s)) = (&h.stop_targets, cx.traffic.schedule.as_ref()) {
+            h.stop_names = Some(s.stop_names());
+            h.set_duty(cx.duty.duty.as_ref());
+            let targets = s.stop_targets();
+            log::info!("people: {} bus stops with timetable targets", targets.len());
+            h.set_stop_targets(&*w.data(), targets, s.stop_target_objects());
         }
         // (whom the player's bus takes on: by the duty, or in free drive by its terminus)
         h.set_duty(cx.duty.duty.as_ref());

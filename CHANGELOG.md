@@ -662,6 +662,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   seen from the side thin out little by little instead of being cut at one angle.
 - **Detailed trees no longer have a black underside**: under a high sun the lower half of a crown
   was black, cut off along a hard line.
+- **Multiplayer: moving your own bus no longer says that the host brought you to them**.
+- **Multiplayer: impossible positions from the network are refused**: a host's command to move a bus
+  or an object with a number that is none, or far outside any map, is left out, and a bus always
+  faces a heading between 0 and 360 degrees.
 - **A server without a tunnel can appear in the public server list**: the list service could not
   read the status page of a server listed by its IP address and reported that it answered 403.
   It now reads it directly. Nothing to update on the server.
@@ -700,6 +704,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   ([#3909](https://github.com/openOMSI-org/openOMSI/issues/3909)).
 - **The OMSI 2 folder chosen in setup.exe counts when its path has accents or Cyrillic letters**;
   a folder noted by an older installer is read too.
+- **A readable `game.log` with a video memory limit above the card's**: the line that says so was
+  written in every frame, 55,000 times in 17 minutes. It is now written once, when a map opens.
 - **Updates**: releases from 0.3.60 on are checked against their signed list also when going back.
 
 - **Online sessions no longer depend on Cloudflare's free quick tunnels alone**: when the address of
@@ -737,10 +743,30 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   steering wheel at full strength while it was turned, and with the steering centred every bus's
   front bumps came through at 0.55. With the realistic model's developer flag, a rear wheel's
   kerb hit no longer kicks the steering wheel either.
+- **Passengers on a tour of another day**: driving a tour on a date it does not run left every stop
+  of the line empty when no tour of that day makes the same trips (Grundorf's line 76, tour 2 on a
+  weekday). People now wait for it, also when another player drives it in multiplayer.
+- **A duty picked in the game without a timetable**: in a session started without the timetable, the
+  stops already loaded stayed empty for the duty chosen from the game menu. They now get its
+  passengers.
+- **Your own stops fill first**: with few people allowed on the map, or at bus stations where
+  neighbouring stops share their waiting places (U Ruhleben in Spandau), the other stops could take
+  everything and leave the one you drive to empty.
+- **A note when passengers are switched off**: the launcher remembers its *Passengers* switch, and
+  nothing in the game said why every stop was empty. A note now says so at the start, and game.log
+  has a line about it.
 - **A trip without a route number shows none**: the information bar, the timetable window, the
   navigator, the printed timetable, the trip report and the telemetry showed the name of the
   timetable's `.ttl` file in its place ("RB", or "Monday - Friday" on some maps).
+- **Wipers clean snow properly**: the glass a blade has passed is clean, without stripes that never went
+  away, and the blade no longer pushes a thick white bar across the windscreen (#5191).
+- **More frames in snow in Vanilla+**: while it snows on covered ground, the game draws with shaders
+  that leave out the rain's code, as Enhanced already did. The picture is the same (#4964).
+- **Mirrors on slow computers**: when the game runs slowly, it draws one mirror a frame where it rounded
+  up to two, which slowed it further. Each mirror still gets at least 8 pictures a second (#5151, #4794).
 - **F1**: switching from your seat view to a mirror or another view no longer starts with a lunge: the camera glides from where your eye was (#5178).
+- **Passengers board through the open wing of a double door**: with the other wing locked, they no longer stand in front of the shut one when it is the one they would take, by its button or by the *Entry doors* setting (#5113).
+- **Information bar**: the route shows the name of the trip's last stop instead of the depot file's name for the destination, which on some maps is a code (#5123).
 - A crash report is no longer titled after the harmless warning that a frame took long to reach the graphics card (#4765).
 - **Old Steering with a gamepad**: the stick turns the wheel, and the wheel stays where it is when the stick is let go, as it does with the keys (#3177).
 

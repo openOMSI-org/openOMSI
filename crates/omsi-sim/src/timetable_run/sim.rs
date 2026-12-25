@@ -311,6 +311,9 @@ pub struct ScheduleSim {
     /// OMSI 2's "Driving as Amplifyer": the player's bus is an extra one, and the timetable's
     /// own bus of the tour runs too ([`ScheduleSim::set_extra_bus`]).
     extra_bus: bool,
+    /// The departures players drive though their tour does not run today, with no twin: they
+    /// bring people to the stops as the day's own do.
+    off_day_driven: HashSet<usize>,
     /// A player tour was just taken over: its buses already on the road go at the next tick.
     purge_player_tour: bool,
     /// LAN play (host): how far the other players' buses have got on their tours

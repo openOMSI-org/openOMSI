@@ -46,8 +46,9 @@ pub(super) fn fair_shares(stops: &[Asks], room: usize) -> HashMap<i64, usize> {
 }
 
 impl PeopleSim {
-    /// The shares of the stops near the players now, and the order to fill them in: the
-    /// emptiest for its share first, the nearest of those.
+    /// The shares of the stops near the players now, and the order to fill them in: the next
+    /// stops of the player's trip (waiting places shared with a neighbour stop would go to
+    /// that one, #5221), then the emptiest for its share, the nearest of those.
     pub(super) fn share_stops(&self, stops: &mut [Asks]) -> HashMap<i64, usize> {
         let limit = bounded_people_limit(self.max_people);
         let used = self.pool_used();
@@ -68,9 +69,17 @@ impl PeopleSim {
             fair_shares(stops, limit.saturating_sub(others))
         };
         let filled = |s: &Asks| s.count as f64 / shares[&s.id].max(1) as f64;
+        let mut ahead: HashMap<i64, usize> = HashMap::new();
+        if let Some((trip, next, _)) = &self.duty {
+            for (k, stop) in trip.stops.iter().skip(*next).take(10).enumerate() {
+                ahead.entry(stop.0).or_insert(k);
+            }
+        }
+        let turn = |s: &Asks| ahead.get(&s.id).copied().unwrap_or(usize::MAX);
         stops.sort_by(|a, b| {
-            filled(a)
-                .total_cmp(&filled(b))
+            turn(a)
+                .cmp(&turn(b))
+                .then(filled(a).total_cmp(&filled(b)))
                 .then(a.distance.total_cmp(&b.distance))
                 .then(a.id.cmp(&b.id))
         });

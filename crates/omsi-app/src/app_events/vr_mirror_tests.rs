@@ -31,6 +31,11 @@ fn window_mirrors_take_a_steady_count() {
             assert!((per_s - rate).abs() < 2.0, "fps {fps}: {per_s} a second");
         }
     }
+    // three mirrors, 15 pictures a second of each asked for and 8 at least (#5151)
+    for (fps, want) in [(40.0, 1), (28.0, 1), (24.0, 1), (18.0, 2), (12.0, 2)] {
+        let k = mirror_updates(&mut 1.0, &mut 0.0, 1.0 / fps, 45.0, 24.0, 2);
+        assert_eq!(k, want, "{fps} fps");
+    }
     // a slow frame below one a frame: one mirror, not a burst
     let (mut budget, mut avg) = (0.0, 1.0 / 140.0);
     assert!(mirror_updates(&mut budget, &mut avg, 0.1, 75.0, 40.0, 2) <= 2);
@@ -39,10 +44,10 @@ fn window_mirrors_take_a_steady_count() {
 
 #[test]
 fn mirrors_give_way_when_the_frame_rate_collapses() {
-    // 23 fps used to draw two pictures a frame; now at most one
+    // two mirrors at 23 fps: used to be two pictures a frame, now one (11 a second of each)
     let (mut budget, mut avg) = (0.0, 0.0);
     for _ in 0..200 {
-        assert!(mirror_updates(&mut budget, &mut avg, 1.0 / 23.0, 75.0, 40.0, 2) <= 1);
+        assert!(mirror_updates(&mut budget, &mut avg, 1.0 / 23.0, 75.0, 16.0, 2) <= 1);
     }
 }
 

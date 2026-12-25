@@ -133,6 +133,89 @@ impl PeopleSim {
             .and_then(|n| self.ped.as_ref().and_then(|pn| pn.nearest(n, pos, 12.0)))
             .map(|(l, s, _)| (l, s));
         let (enter_max, enter_min) = world.stop_enter(id);
+        let (lines, dests) = self.stop_lines(world, id);
+        if debug_pax() {
+            log::info!(
+                "stop {id} '{name}' at ({:.1}, {:.1}, {:.2}) heading {heading:.0}: {} waiting places, length {length}, side {side}, destinations {dests:?}",
+                pos.x,
+                pos.y,
+                pos.z,
+                spots.len(),
+            );
+        }
+        let n = spots.len();
+        PaxStop {
+            name: name.to_string(),
+            alias: self.stop_alias(id),
+            pos,
+            heading,
+            side,
+            gather,
+            spots,
+            taken: vec![false; n],
+            enter_max,
+            enter_min,
+            length,
+            lane,
+            was_near: false,
+            near: false,
+            out_of_reach: 0.0,
+            clock_ms: 0.0,
+            want: 0,
+            factor: 1.0,
+            buses: Vec::new(),
+            dests,
+            lines,
+        }
+    }
+
+    /// What the timetable calls stop `id` - its id when the timetable does not know it, as the
+    /// targets then do.
+    fn stop_alias(&self, id: i64) -> String {
+        match &self.stop_names {
+            Some(n) => n.get(&id).cloned().unwrap_or_else(|| id.to_string()),
+            None => String::new(),
+        }
+    }
+
+    /// The timetable's targets, which came after the stops round the player were set up (a duty
+    /// picked in the game, in a session without a timetable): those stops get their lines, and
+    /// the people already waiting there somewhere to go.
+    pub fn set_stop_targets(
+        &mut self,
+        world: &dyn World,
+        targets: HashMap<i64, Vec<(String, HashSet<String>)>>,
+        objects: HashMap<i64, HashMap<String, Vec<i64>>>,
+    ) {
+        self.stop_targets = Some(targets);
+        self.stop_target_objects = Some(objects);
+        let ids: Vec<i64> = self.stops.keys().copied().collect();
+        for id in ids {
+            let (lines, dests) = self.stop_lines(world, id);
+            let alias = self.stop_alias(id);
+            let s = self.stops.get_mut(&id).unwrap();
+            (s.lines, s.dests, s.alias) = (lines, dests, alias);
+        }
+        for i in 0..self.people.len() {
+            let State::Pax(x) = &self.people[i].state else {
+                continue;
+            };
+            let (Some(id), None, None) = (x.stop, &x.dest, x.inside) else {
+                continue;
+            };
+            let (dest, line) = self.draw_dest(id);
+            if let State::Pax(x) = &mut self.people[i].state {
+                (x.dest, x.line) = (dest, line);
+            }
+        }
+    }
+
+    /// The lines of stop `id` and the weights of its destinations.
+    fn stop_lines(
+        &self,
+        world: &dyn World,
+        id: i64,
+    ) -> (Vec<(String, HashSet<String>)>, Vec<(String, f32)>) {
         // the destinations: the stops the trips from here go on to, as likely as people
         // get off there; each with the termini of the buses that go there
         let lines: Vec<(String, HashSet<String>)> = self
@@ -175,54 +258,7 @@ impl PeopleSim {
         } else {
             Vec::new()
         };
-        if debug_pax() {
-            log::info!(
-                "stop {id} '{name}' at ({:.1}, {:.1}, {:.2}) heading {heading:.0}: {} waiting places, length {length}, side {side}, {} destinations",
-                pos.x,
-                pos.y,
-                pos.z,
-                spots.len(),
-                dests.len()
-            );
-            log::info!(
-                "stop {id}: exit weights {:?}",
-                lines
-                    .iter()
-                    .zip(&weights)
-                    .map(|((n, _), w)| format!("{n}={w}"))
-                    .collect::<Vec<_>>()
-            );
-        }
-        let n = spots.len();
-        // what the timetable calls it - its id when the timetable does not know it, as the
-        // targets then do
-        let alias = match &self.stop_names {
-            Some(n) => n.get(&id).cloned().unwrap_or_else(|| id.to_string()),
-            None => String::new(),
-        };
-        PaxStop {
-            name: name.to_string(),
-            alias,
-            pos,
-            heading,
-            side,
-            gather,
-            spots,
-            taken: vec![false; n],
-            enter_max,
-            enter_min,
-            length,
-            lane,
-            was_near: false,
-            near: false,
-            out_of_reach: 0.0,
-            clock_ms: 0.0,
-            want: 0,
-            factor: 1.0,
-            buses: Vec::new(),
-            dests,
-            lines,
-        }
+        (lines, dests)
     }
 
     /// Whether the stops fill by their own numbers rather than by the timetable's trips:

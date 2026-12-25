@@ -4,6 +4,14 @@ use super::entry_doors::EntryDoors;
 use super::*;
 
 fn bus_with_cabin_entries(tag: &str, cabin_entries: &str) -> (PeopleSim, BusNow) {
+    bus_with_paths(
+        tag,
+        "[pathpnt]\n-1.1\n4\n0.4\n\n[pathpnt]\n-1.1\n0\n0.5\n\n[pathpnt]\n-1.1\n-4\n0.5\n\n[pathlink]\n0\n1\n\n[pathlink]\n1\n2\n",
+        cabin_entries,
+    )
+}
+
+fn bus_with_paths(tag: &str, paths: &str, cabin_entries: &str) -> (PeopleSim, BusNow) {
     let dir = std::env::temp_dir().join(format!("omsi-entry-doors-{tag}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(
@@ -11,11 +19,7 @@ fn bus_with_cabin_entries(tag: &str, cabin_entries: &str) -> (PeopleSim, BusNow)
         "[boundingbox]\n2.5\n12\n3\n0\n0\n1.5\n\n[passengercabin]\ncabin.cfg\n\n[paths]\npaths.cfg\n",
     )
     .unwrap();
-    std::fs::write(
-        dir.join("paths.cfg"),
-        "[pathpnt]\n-1.1\n4\n0.4\n\n[pathpnt]\n-1.1\n0\n0.5\n\n[pathpnt]\n-1.1\n-4\n0.5\n\n[pathlink]\n0\n1\n\n[pathlink]\n1\n2\n",
-    )
-    .unwrap();
+    std::fs::write(dir.join("paths.cfg"), paths).unwrap();
     std::fs::write(
         dir.join("cabin.cfg"),
         format!("{cabin_entries}[passpos]\n-0.5\n0\n0.9\n0.45\n0\n"),
@@ -629,5 +633,50 @@ fn the_stock_man_boards_by_either_front_leaf_alone() {
                 "{name}: not by the middle door"
             );
         }
+    }
+}
+
+/// #5113: one wing of the front double door locked, the other open.
+#[test]
+fn the_open_wing_serves_for_the_shut_one_beside_it() {
+    let paths = "[pathpnt]\n-1.1\n4\n0.4\n\n[pathpnt]\n-1.1\n3.3\n0.4\n\n[pathpnt]\n-1.1\n-4\n0.5\n\n[pathlink]\n0\n1\n\n[pathlink]\n1\n2\n";
+    for (tag, front) in [
+        ("plain", "[entry]\n0\n\n[entry]\n1\n{noticketsale}\n\n"),
+        (
+            "button",
+            "[entry]\n0\n{withbutton}\n\n[entry]\n1\n{noticketsale}\n\n",
+        ),
+    ] {
+        let (mut h, mut bus) = bus_with_paths(
+            &format!("wing-{tag}"),
+            paths,
+            &format!("{front}[entry]\n2\n\n[exit]\n2\n\n"),
+        );
+        h.pax_mut(0).unwrap().pos = DVec3::new(-3.0, 5.0, 0.0);
+        for doors in [EntryDoors::AsBus, EntryDoors::First, EntryDoors::FirstTwo] {
+            h.entry_doors = doors;
+            for ticket in [TICKET_NONE, TICKET_BUY] {
+                h.pax_mut(0).unwrap().ticket = ticket;
+                bus.entry_open = vec![false, true, false];
+                assert_eq!(
+                    door_chosen(&mut h, &bus),
+                    Some(1),
+                    "{tag} {doors:?} {ticket}"
+                );
+                bus.entry_open = vec![true, false, false];
+                assert_eq!(
+                    door_chosen(&mut h, &bus),
+                    Some(0),
+                    "{tag} {doors:?} {ticket}"
+                );
+            }
+        }
+        h.entry_doors = EntryDoors::First;
+        bus.entry_open = vec![false, false, true];
+        assert_eq!(
+            door_chosen(&mut h, &bus),
+            Some(0),
+            "{tag}: not the rear door"
+        );
     }
 }

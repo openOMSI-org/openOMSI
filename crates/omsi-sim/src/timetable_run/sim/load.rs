@@ -305,6 +305,7 @@ impl ScheduleSim {
             player_departure: None,
             purge_player_tour: false,
             player_twins: HashSet::new(),
+            off_day_driven: HashSet::new(),
             lan_progress: Default::default(),
             lan_tours: HashSet::new(),
             last_tod: 0.0,

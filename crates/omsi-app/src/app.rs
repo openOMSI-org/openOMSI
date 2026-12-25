@@ -1209,7 +1209,7 @@ pub(crate) fn streaming(cx: StreamingCx) {
         scene,
         Some(Instant::now() + std::time::Duration::from_millis(2)),
     );
-    r.trim_targets_for_budget(scene, video_memory_limit(&cx.common.settings));
+    r.trim_targets_for_budget(scene, w.video_memory_limit_bytes());
     w.set_camera_forward(cx.view.camera.as_ref().map(|c| {
         let yaw = (c.yaw as f64).to_radians();
         (yaw.sin(), yaw.cos())

@@ -367,7 +367,7 @@ pub fn parse_self_teleport(arg: &str) -> Option<(glam::DVec3, f64)> {
     if !values.iter().all(|v| v.is_finite()) || [x, y, z].iter().any(|v| v.abs() > 10_000_000.0) {
         return None;
     }
-    Some((glam::DVec3::new(*x, *y, *z), *heading))
+    Some((glam::DVec3::new(*x, *y, *z), heading.rem_euclid(360.0)))
 }
 
 /// A command a player sent the dedicated server (`hub`: the administration's records, see
@@ -726,5 +726,8 @@ mod self_teleport_tests {
         ] {
             assert!(parse_self_teleport(invalid).is_none(), "{invalid}");
         }
+        assert_eq!(parse_self_teleport("1 2 3 -90").unwrap().1, 270.0);
+        let (_, far) = parse_self_teleport("1 2 3 1e300").unwrap();
+        assert!((0.0..=360.0).contains(&far), "{far}");
     }
 }
