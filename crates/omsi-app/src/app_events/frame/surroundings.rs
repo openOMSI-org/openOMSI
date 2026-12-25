@@ -428,11 +428,8 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
                         false
                     });
                 }
-                play_knocks(
-                    cx.people.humans.as_mut(),
-                    a,
-                    cx.common.settings.vol_passengers,
-                );
+                let vol = cx.common.settings.vol_passengers;
+                play_knocks(cx.people.humans.as_mut(), a, vol);
                 let inside = cx.view.cam.heard_inside;
                 let __tm = Instant::now();
                 // openOMSI's ambience; with its recordings the street's rain is its own
