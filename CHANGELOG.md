@@ -282,6 +282,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Stops stand where they are on the route map**: on a map put together from others, such as Berlin
+  186, a stop could share its number with a tree elsewhere. The launcher's route map and the
+  navigator then drew it there, on the far side of the map
+  ([#5001](https://github.com/openOMSI-org/openOMSI/issues/5001)).
 - **Optimise for my PC**: with V-sync on, a screen kept at 60 fps counts as on target. It could
   measure as 59.9, and the next start then lowered the view distance, the mirrors or the ray tracing
   for nothing.
