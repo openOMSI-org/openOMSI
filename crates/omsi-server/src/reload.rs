@@ -231,6 +231,20 @@ pub fn read_checked(path: &Path, active: &ServerCfg, simulated: bool) -> Result<
     })
 }
 
+/// What an admin set stays until the file itself says something else.
+pub(crate) fn file_over_admins(
+    admin: &mut omsi_lan::admin::ServerAdmin,
+    active: &ServerCfg,
+    next: &ServerCfg,
+) {
+    if next.traffic != active.traffic {
+        admin.traffic = None;
+    }
+    if next.passenger_density != active.passenger_density {
+        admin.passenger_density = next.passenger_density;
+    }
+}
+
 /// Atomically apply the validated hot settings on the simulation thread.
 /// A lowered random-AI limit removes only excess unscheduled cars; scheduled
 /// buses keep running their current trips and obey the new cap on next spawn.
@@ -262,7 +276,13 @@ pub fn apply(
     }
     // All validation has completed, and the following operations cannot
     // fail. No listener, auth hub, asset mount or world network is replaced.
-    simulation.traffic.target = if simulated { config.traffic } else { 0 };
+    file_over_admins(admin, active, &config);
+    let cars = if simulated {
+        admin.traffic.unwrap_or(config.traffic)
+    } else {
+        0
+    };
+    simulation.traffic.target = cars;
     let speed = if config.real_time {
         1.0
     } else {
@@ -276,7 +296,6 @@ pub fn apply(
     } else {
         0.0
     };
-    admin.passenger_density = config.passenger_density;
     rules.traffic_max = if simulated {
         crate::population::MAX_EXPERIMENTAL_TRAFFIC
     } else {
@@ -293,7 +312,7 @@ pub fn apply(
         .iter()
         .filter(|car| !car.is_bus())
         .count()
-        .saturating_sub(if simulated { config.traffic } else { 0 });
+        .saturating_sub(cars);
     if excess > 0 {
         for index in (0..simulation.traffic.cars.len()).rev() {
             if excess == 0 {
@@ -359,6 +378,61 @@ mod tests {
         std::fs::remove_file(&path).unwrap();
         assert!(read_checked(&path, &old, true).is_err());
         assert!(!path.exists());
+    }
+
+    #[test]
+    fn an_admins_traffic_outlives_a_new_world_until_the_file_changes() {
+        use crate::population::MAX_EXPERIMENTAL_TRAFFIC;
+        use crate::runtime::{apply_native_admin_actions, sync_native_simulation_settings};
+        use crate::simulation::CpuSimulation;
+        use omsi_lan::admin::{ServerAdmin, ServerRules};
+        let path = std::env::temp_dir().join(format!("omsi-admins-{}.cfg", std::process::id()));
+        let sample = include_str!("../../../scripts/server-headless/server-simulation.cfg");
+        std::fs::write(&path, sample).unwrap();
+        let cfg = ServerCfg::load(&path, MAX_EXPERIMENTAL_TRAFFIC).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        let world = |cars| {
+            let random = omsi_sim::ai_traffic::setup::RandomTypes {
+                types: Vec::new(),
+                groups: Vec::new(),
+                group_curves: false,
+                group_uvg: Vec::new(),
+                uvg_defaults: Vec::new(),
+            };
+            let net = omsi_sim::traffic::Network::default();
+            let ai = crate::traffic::assemble(Path::new("."), net, random, vec![], vec![], cars);
+            let data = omsi_sim::world_data::WorldData::default();
+            let cell = std::sync::Arc::new(omsi_sim::world_data::WorldCell::new(data));
+            CpuSimulation::new(Path::new("."), cell, ai, 0)
+        };
+        let mut net =
+            crate::transport::HostTransport::bind(0, "Dedicated", Default::default(), 1).unwrap();
+        let mut admin = ServerAdmin::default();
+        let rules = ServerRules {
+            real_time: false,
+            metar: false,
+            traffic_max: MAX_EXPERIMENTAL_TRAFFIC,
+            notice_ok: &|_| true,
+        };
+        let id = omsi_lan::admin::LOCAL_ADMIN;
+        admin.admins.insert(id, omsi_admin::Role::Admin);
+        let order = "admin traffic 3";
+        let lan = net.session_mut();
+        omsi_lan::admin::server_command(lan, id, order, &mut admin, &|_| None, &rules, None);
+        let mut sim = world(cfg.traffic);
+        apply_native_admin_actions(&mut net, &mut admin, &mut sim, 0.0, 512, true, None);
+        assert_eq!(sim.traffic.target, 3);
+        let mut sim = world(cfg.traffic);
+        sync_native_simulation_settings(&mut sim, &net, &admin, &cfg, true);
+        assert_eq!(sim.traffic.target, 3, "a restart, or another date");
+        let mut next = cfg.clone();
+        next.time_speed = 2.0;
+        file_over_admins(&mut admin, &cfg, &next);
+        assert_eq!(admin.traffic, Some(3), "another line of the file");
+        next.traffic = 16;
+        file_over_admins(&mut admin, &cfg, &next);
+        sync_native_simulation_settings(&mut sim, &net, &admin, &next, true);
+        assert_eq!(sim.traffic.target, 16);
     }
 
     #[test]

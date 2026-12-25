@@ -174,6 +174,8 @@ pub struct ServerAdmin {
     /// reads it for every step's demand, so a change counts from the next step on and is
     /// never multiplied twice.
     pub passenger_density: Option<f32>,
+    /// The AI cars an admin asked for (`traffic <n>`); None: `server.cfg`'s.
+    pub traffic: Option<usize>,
     /// The challenge each asking player was given (used once).
     challenges: std::collections::HashMap<u32, String>,
     /// When wrong answers came lately: from everybody (the lock for all, when many sources

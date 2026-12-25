@@ -457,7 +457,7 @@ impl NativePublishers {
 }
 
 /// World commands run on the authoritative tick, never in the network reader.
-fn apply_native_admin_actions(
+pub(crate) fn apply_native_admin_actions(
     net: &mut HostTransport,
     admin: &mut ServerAdmin,
     sim: &mut CpuSimulation,
@@ -467,6 +467,7 @@ fn apply_native_admin_actions(
     hub: Option<&omsi_admin::Hub>,
 ) {
     if simulated {
+        let before = sim.traffic.target;
         let mut traffic = crate::commands::NativeTraffic(&mut sim.traffic);
         crate::commands::apply_world_jobs(
             net.session_mut(),
@@ -476,6 +477,9 @@ fn apply_native_admin_actions(
             traffic_max,
             hub,
         );
+        if sim.traffic.target != before {
+            admin.traffic = Some(sim.traffic.target);
+        }
     } else {
         crate::commands::apply_world_jobs(net.session_mut(), admin, None, clock, 0, hub);
     }
@@ -483,7 +487,7 @@ fn apply_native_admin_actions(
 
 /// World commands, reload and the native traffic clock must see the same
 /// values before any CPU script advances.
-fn sync_native_simulation_settings(
+pub(crate) fn sync_native_simulation_settings(
     sim: &mut CpuSimulation,
     net: &HostTransport,
     admin: &ServerAdmin,
@@ -491,6 +495,9 @@ fn sync_native_simulation_settings(
     simulated: bool,
 ) {
     sim.traffic.time_scale = net.session().clock_speed;
+    if simulated {
+        sim.traffic.target = admin.traffic.unwrap_or(cfg.traffic);
+    }
     sim.people.density = if simulated && cfg.passengers {
         admin
             .passenger_density
@@ -799,7 +806,7 @@ fn process_console_changes(
             }
             // Keep LAN publisher history: clients must receive GONE/retire
             // deltas for old CPU entities after the swap, not orphaned rows.
-            admin_state.passenger_density = next.passenger_density;
+            crate::reload::file_over_admins(admin_state, live_cfg, &next);
             let speed = if next.real_time { 1.0 } else { next.time_speed };
             net.session_mut().clock_speed = speed;
             sim.traffic.time_scale = speed;
