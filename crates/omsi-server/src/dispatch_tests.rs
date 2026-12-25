@@ -347,8 +347,8 @@ fn a_player_on_foot_is_told_of_every_car_around_the_nearest_first() {
     let mut t = town.traffic(4);
     let ty = Arc::new(VehicleType::load_ai(&town.dir, &town.dir.join("bus.bus")).unwrap());
     // (the nearest is the last of the list)
-    for i in (1..=60).rev() {
-        let y = i * 10;
+    for i in (1..=200).rev() {
+        let y = i * 3;
         let car = VehicleInstance::new(ty.clone(), VehicleHost::new(SimClock::default()));
         let (lane, s) = ((y / 300) as usize, (y % 300) as f32);
         t.place_car(
@@ -366,7 +366,7 @@ fn a_player_on_foot_is_told_of_every_car_around_the_nearest_first() {
     }
     let mut cars = crate::ai_sync::HeadlessTrafficSync::default();
     cars.update(&mut t, &town.dir);
-    let nearest = cars.table.id_of(t.cars[59].id).unwrap().raw();
+    let nearest = cars.table.id_of(t.cars[199].id).unwrap().raw();
     let pose = omsi_net::Pose {
         walker: Some(omsi_net::Walker::default()),
         ..Default::default()
@@ -374,9 +374,9 @@ fn a_player_on_foot_is_told_of_every_car_around_the_nearest_first() {
     let (mut host, mut player) = joined(&pose);
     let mut sync = crate::context_sync::HeadlessContextSync::default();
     let mut told: Vec<u32> = Vec::new();
-    for _ in 0..90 {
+    for _ in 0..400 {
         sync.tick(&mut host, &t, &cars.table, 0.1);
-        std::thread::sleep(std::time::Duration::from_millis(2));
+        std::thread::sleep(std::time::Duration::from_millis(1));
         player.tick(0.1, &pose);
         let packets = player.take_ai_contexts();
         told.extend(
@@ -387,6 +387,7 @@ fn a_player_on_foot_is_told_of_every_car_around_the_nearest_first() {
     }
     assert_eq!(told.first(), Some(&nearest));
     told.sort_unstable();
-    told.dedup();
-    assert_eq!(told.len(), 60);
+    let times: Vec<_> = told.chunk_by(|a, b| a == b).map(|c| c.len()).collect();
+    assert_eq!(times.len(), 200);
+    assert!(times.iter().all(|&n| n > 4), "the far ones too: {times:?}");
 }

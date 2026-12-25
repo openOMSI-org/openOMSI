@@ -22,6 +22,7 @@ struct SentContext {
     page: usize,
     sent: u32,
     age: f32,
+    seen: u32,
 }
 
 impl SentContext {
@@ -44,6 +45,10 @@ impl SentContext {
     }
 }
 
+/// Whether the car was told already, its turn among those like it, its id in the table, its place
+/// in the traffic.
+type Due = (bool, f64, u32, usize);
+
 #[derive(Default)]
 struct PeerContext {
     sent: HashMap<u32, SentContext>,
@@ -52,6 +57,7 @@ struct PeerContext {
 #[derive(Default)]
 pub struct HeadlessContextSync {
     elapsed: f32,
+    step: u32,
     peers: HashMap<u32, PeerContext>,
     pub sent_bytes: u64,
 }
@@ -96,38 +102,47 @@ impl HeadlessContextSync {
                 .map(|car| car.vehicle.position.truncate()),
         );
         let mut candidates = Vec::new();
+        let mut due = Vec::new();
+        self.step = self.step.wrapping_add(1);
+        let step = self.step;
         let mut bytes = 0;
         for (peer, at) in viewers {
             let view = self.peers.entry(peer).or_default();
-            let mut nearby = HashSet::new();
-            let mut sent_packets = 0;
             let mut sent_bytes = 0;
             nearby_cars.within(at.truncate(), CAR_RADIUS, &mut candidates);
-            let mut cars: Vec<_> = candidates
-                .iter()
-                .filter_map(|&index| {
-                    let car = &traffic.cars[index];
-                    let id = table.id_of(car.id)?.raw();
-                    let told = view.sent.get(&id).is_some_and(|s| s.sent >= FIRST_PAGES);
-                    let away = (car.vehicle.position - at).truncate().length_squared();
-                    Some((told, away, id, car))
-                })
-                .collect();
-            cars.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
-            for (_, _, id, car) in cars {
-                nearby.insert(id);
+            for &index in &candidates {
+                let car = &traffic.cars[index];
+                let Some(id) = table.id_of(car.id).map(|id| id.raw()) else {
+                    continue;
+                };
                 let status = view.sent.entry(id).or_default();
-                if !status.due(omsi_net::world::MOVING_EVERY, car.is_bus())
-                    || sent_packets >= MAX_CONTEXT_PACKETS_PER_FRAME
-                {
+                status.seen = step;
+                if !status.due(omsi_net::world::MOVING_EVERY, car.is_bus()) {
                     continue;
                 }
-                let Some(packet) = omsi_lan::mirror::ai_context(&car.vehicle.host).packet(
-                    omsi_net::PROTOCOL as u8,
-                    id,
-                    lan.stamp_ms(),
-                    status.page,
-                ) else {
+                // The nearest new car first; the others take turns, or a far one would never
+                // get its other pages.
+                let told = status.sent >= FIRST_PAGES;
+                let turn = if told {
+                    f64::from(-status.age)
+                } else {
+                    (car.vehicle.position - at).truncate().length_squared()
+                };
+                due.push((told, turn, id, index));
+            }
+            let order = |a: &Due, b: &Due| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1));
+            if due.len() > MAX_CONTEXT_PACKETS_PER_FRAME {
+                due.select_nth_unstable_by(MAX_CONTEXT_PACKETS_PER_FRAME, order);
+                due.truncate(MAX_CONTEXT_PACKETS_PER_FRAME);
+            }
+            due.sort_unstable_by(order);
+            for (_, _, id, index) in due.drain(..) {
+                let status = view.sent.entry(id).or_default();
+                let Some(packet) = omsi_lan::mirror::ai_context(&traffic.cars[index].vehicle.host)
+                    .packet(omsi_net::PROTOCOL as u8, id, lan.stamp_ms(), status.page)
+                else {
+                    // (values that cannot be sent: the place goes to another car meanwhile)
+                    status.age = 0.0;
                     continue;
                 };
                 if sent_bytes + packet.len() > MAX_CONTEXT_BYTES_PER_FRAME {
@@ -135,10 +150,9 @@ impl HeadlessContextSync {
                 }
                 lan.send_ai_context(peer, &packet);
                 status.mark_sent();
-                sent_packets += 1;
                 sent_bytes += packet.len();
             }
-            view.sent.retain(|id, _| nearby.contains(id));
+            view.sent.retain(|_, status| status.seen == step);
             bytes += sent_bytes;
         }
         self.sent_bytes += bytes as u64;
