@@ -533,6 +533,9 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - *linux-libraries
+      # (the runners have no graphics card, and one test draws a picture with the game)
+      - name: Software Vulkan
+        run: sudo apt-get install -y mesa-vulkan-drivers
       - name: Workspace regression tests
         run: cargo test --locked --workspace --no-fail-fast
 
