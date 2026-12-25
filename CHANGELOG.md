@@ -364,7 +364,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   measure as 59.9, and the next start then lowered the view distance, the mirrors or the ray tracing
   for nothing.
 - **Phones: the whole bus shows in the launcher**: the sign with the line or *Free drive* no longer covers
-  the lower half of the previewed bus.
+  the lower half of the previewed bus, and the buttons no longer cover its inside/outside switch.
 - **Mac, iPhone and iPad launcher**: a message such as *Your previous settings are back* leaves the
   screen after a few seconds instead of staying until something else changed.
 - **Android: *No preview of this bus***: an app closed while its bus was still being drawn, or closed
