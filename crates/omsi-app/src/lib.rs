@@ -239,8 +239,48 @@ pub(crate) fn ui_language(code: &str) {
     omsi_sim::vehicle_api::set_locale(iso);
 }
 
-/// What `openomsi --server` says now.
-const SERVER_MOVED: &str = "openomsi --server is gone: the dedicated server is openomsi-server, a program of its own. Start openomsi-server-launcher (a window, or --cli in a terminal or Docker), or openomsi-server <OMSI 2 folder> <server.cfg>. See docs/DEDICATED-SERVER.md.";
+/// What `openomsi --server` says where the server is not beside it.
+const SERVER_MOVED: &str = "The dedicated server is a program of its own now, openomsi-server, and it is not beside this one. Take the server package of this version (openOMSI-<version>-server-...), whose openomsi still starts with --root and --server, or start it with: openomsi-server-launcher --cli --root <OMSI 2 folder> --config <server.cfg>. See docs/DEDICATED-SERVER.md.";
+
+/// `openomsi --server`, as start scripts, services and containers from before have it: the
+/// server's launcher in its terminal mode, in our place. Returns how it ended.
+fn start_server(args: &Args, config: &Path) -> i32 {
+    let launcher = std::env::current_exe().ok().and_then(|exe| {
+        let name = format!("openomsi-server-launcher{}", std::env::consts::EXE_SUFFIX);
+        Some(exe.canonicalize().ok()?.parent()?.join(name))
+    });
+    let Some(launcher) = launcher.filter(|l| l.is_file()) else {
+        eprintln!("{SERVER_MOVED}");
+        return 2;
+    };
+    eprintln!(
+        "openomsi --server: starting {} (the server is a program of its own now)",
+        launcher.display()
+    );
+    let mut cmd = std::process::Command::new(&launcher);
+    if args.root != Path::new(".") || is_omsi_root(&args.root) {
+        cmd.arg("--root").arg(&args.root);
+    }
+    cmd.arg("--server").arg(config);
+    if let Some(map) = &args.server_map {
+        cmd.arg("--server-map").arg(map);
+    }
+    if args.list_maps {
+        cmd.arg("--list-maps");
+    }
+    // (a service stops the program it started: on Unix that is the launcher itself then)
+    #[cfg(unix)]
+    let ended = Err(std::os::unix::process::CommandExt::exec(&mut cmd));
+    #[cfg(not(unix))]
+    let ended = cmd.status();
+    match ended.map(|s: std::process::ExitStatus| s.code().unwrap_or(1)) {
+        Ok(code) => code,
+        Err(e) => {
+            eprintln!("could not start {}: {e}", launcher.display());
+            1
+        }
+    }
+}
 
 #[rustfmt::skip]
 const MISSING_ORIGINAL: &str = "The original OMSI 2 was not found.\n\n\
@@ -458,9 +498,8 @@ pub(crate) fn prepare(mut args: Args, bare: bool) -> Result<Option<Args>> {
     omsi_lan::mods::upload::set_sharing(settings::Settings::load().share_my_bus);
     // the dedicated server is a program of its own (`openomsi-server`, kept running by
     // `openomsi-server-launcher`); the game hosts a session from its own menu only
-    if args.server.is_some() {
-        eprintln!("{SERVER_MOVED}");
-        std::process::exit(2);
+    if let Some(config) = args.server.as_deref() {
+        std::process::exit(start_server(&args, config));
     }
     // the scripts' `random` differs from session to session (starting air pressure, part
     // lifetimes ...); OMSI_SEED=n repeats a session's numbers

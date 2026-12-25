@@ -48,17 +48,21 @@ fn main() -> Result<()> {
     }
     let Some(root) = args.next() else {
         bail!(
-            "Usage: openomsi-server <OMSI2-root> <server.cfg> [--free-roam] [--ticks N]\n(a missing server.cfg is written with its defaults)"
+            "Usage: openomsi-server <OMSI2-root> <server.cfg> [--server-map MAP] [--free-roam] [--ticks N]\n(a missing server.cfg is written with its defaults)"
         );
     };
     let config = args.next().context("missing server.cfg path")?;
     let mut free_roam = false;
     let mut simulation_asked = false;
     let mut max_ticks = None;
+    let mut map = None;
     while let Some(flag) = args.next() {
         match flag.as_str() {
             "--free-roam" | "--experimental-free-roam" if !free_roam => free_roam = true,
             "--experimental-simulation" if !simulation_asked => simulation_asked = true,
+            "--server-map" if map.is_none() => {
+                map = Some(args.next().context("--server-map requires a map")?);
+            }
             "--ticks" if max_ticks.is_none() => {
                 let ticks: u64 = args
                     .next()
@@ -119,7 +123,7 @@ fn main() -> Result<()> {
     let plan = startup::prepare(
         &config,
         &root,
-        None,
+        map,
         omsi_server::population::MAX_EXPERIMENTAL_TRAFFIC,
         omsi_server::VERSION,
         &|root, map| omsi_map::airports::nearest_airport(&root.to_string_lossy(), map),

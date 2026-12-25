@@ -4,7 +4,7 @@ A dedicated server hosts an openOMSI multiplayer session that stays on, with no 
 This page is for server owners: setup, every `server.cfg` key, administration, bans and the public server list.
 To join a server as a player, see [Playing together](MULTIPLAYER.md).
 
-The server is `openomsi-server`, a program of its own (the game's old `--server` is gone). It has no window, no sound and needs no graphics card.
+The server is `openomsi-server`, a program of its own (`openomsi --server` from before [still starts it](DEDICATED-SERVER.md#start-scripts-services-and-containers-from-before)). It has no window, no sound and needs no graphics card.
 It simulates the world, the AI traffic, the timetable's buses, trams and trains and the people exactly as a hosting player's game does, and draws nothing.
 `openomsi-server-launcher` starts it and keeps it running: see [openomsi-server and its launcher](DEDICATED-SERVER.md).
 

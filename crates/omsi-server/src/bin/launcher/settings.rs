@@ -13,6 +13,8 @@ pub struct Settings {
     pub config: PathBuf,
     pub restart: bool,
     pub max_restarts: u32,
+    /// The map of this run instead of server.cfg's (`--server-map`); not remembered.
+    pub map: Option<String>,
     pub dir: PathBuf,
 }
 
@@ -32,6 +34,7 @@ impl Settings {
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(10)
                 .clamp(1, 60),
+            map: None,
             dir: dir.to_path_buf(),
             file,
         }
@@ -71,6 +74,7 @@ impl Settings {
             exe,
             root: self.root.clone(),
             config: self.config.clone(),
+            map: self.map.clone(),
             log,
             restart: self.restart,
             max_restarts: self.max_restarts,

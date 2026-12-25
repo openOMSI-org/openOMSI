@@ -22,7 +22,8 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
  && cp target/release/openomsi-server target/release/openomsi-server-launcher /out/ \
  && python3 scripts/stage-notices.py /out \
  && strip --strip-debug /out/openomsi-server /out/openomsi-server-launcher \
- && ldd /out/openomsi-server
+ && ldd /out/openomsi-server \
+ && install -m 755 scripts/server/openomsi /out/openomsi
 
 FROM debian:bookworm-slim
 # (the programs need only the C library); certificates for the tunnel and METAR, curl for

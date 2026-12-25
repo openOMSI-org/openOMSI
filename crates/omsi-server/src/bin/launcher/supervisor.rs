@@ -32,6 +32,8 @@ pub struct Plan {
     pub exe: PathBuf,
     pub root: PathBuf,
     pub config: PathBuf,
+    /// This map instead of server.cfg's.
+    pub map: Option<String>,
     pub log: PathBuf,
     /// Start again after a crash.
     pub restart: bool,
@@ -247,6 +249,7 @@ impl Supervisor {
         let mut cmd = Command::new(&plan.exe);
         cmd.arg(&plan.root)
             .arg(&plan.config)
+            .args(plan.map.iter().flat_map(|m| ["--server-map", m]))
             .env(
                 omsi_server::SUPERVISED,
                 if plan.echo {
@@ -585,6 +588,7 @@ mod tests {
             exe,
             root: d.clone(),
             config: d.join("server.cfg"),
+            map: None,
             log: d.join("server.log"),
             restart: true,
             max_restarts: 10,

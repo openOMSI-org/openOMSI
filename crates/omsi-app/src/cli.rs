@@ -44,7 +44,7 @@ pub(crate) struct Args {
     #[arg(long)]
     pub(crate) radius: Option<i32>,
     /// How far around the camera the window keeps tiles loaded (m); `view_distance` in the
-    /// settings file, 300 m by default (nine tiles).
+    /// settings file, 1200 m by default.
     #[arg(long = "view-distance")]
     pub(crate) view_distance: Option<f64>,
     /// Load every tile of the map.
@@ -112,9 +112,13 @@ pub(crate) struct Args {
     /// takes its list from server.cfg's `vehicles` instead.
     #[arg(long)]
     pub(crate) session_buses: Option<String>,
-    /// Gone: the dedicated server is `openomsi-server` now (only read to say so).
+    /// The dedicated server is a program of its own now: this starts it, where it lies beside
+    /// the game, for start scripts from before (`--root`, `--server-map` and `--list-maps` go
+    /// with it).
     #[arg(long, hide = true)]
     pub(crate) server: Option<PathBuf>,
+    #[arg(long, hide = true)]
+    pub(crate) server_map: Option<String>,
     /// Print the installed maps (as server.cfg names them), one a line, and end.
     #[arg(long)]
     pub(crate) list_maps: bool,

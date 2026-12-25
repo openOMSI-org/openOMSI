@@ -36,6 +36,16 @@ needs fixing. `OMSI_ROOT` and `OPENOMSI_SERVER_CFG` stand for `--root` and `--co
 openomsi-server-launcher --cli --root /path/to/OMSI2 --config /path/to/server.cfg
 ```
 
+### Start scripts, services and containers from before
+
+The server was the game itself once: `openomsi --root <folder> --server <server.cfg>`. That
+command still works in the server's package and in the container: `openomsi` there starts
+`openomsi-server-launcher --cli`, which takes `--server` for `--config`, and `--server-map <map>`
+(this map instead of `server.cfg`'s) and `--list-maps` as before. Unpack the new package over the old
+one, so that `openomsi` is replaced too: the old one left there would go on running the old
+version. The game's own package has no server in it; its `openomsi --server` starts one that lies beside
+it and else says where to get it. New scripts should start the launcher.
+
 `--cli` never asks anything, and neither does a machine with no screen (Linux with no
 display, a container): the container in `docker/server` runs the launcher this way, with the
 setup in `server.cfg` and the environment.
@@ -126,7 +136,7 @@ map around the players by itself) and `ai_max_parked` (it makes no parked cars).
 ## The server alone
 
 ```text
-openomsi-server <OMSI2 folder> <server.cfg> [--free-roam] [--ticks N]
+openomsi-server <OMSI2 folder> <server.cfg> [--server-map MAP] [--free-roam] [--ticks N]
 ```
 
 `--free-roam` runs a relay with no world (for testing); `--ticks N` stops after N steps.

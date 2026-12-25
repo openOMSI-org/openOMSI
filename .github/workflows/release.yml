@@ -269,6 +269,8 @@ jobs:
           # (the app's window), with the Visual C++ runtime beside them as for the game
           New-Item -ItemType Directory -Force dist/server | Out-Null
           Copy-Item "target/$env:TARGET/release/openomsi-server.exe", "target/$env:TARGET/release/openomsi-server-launcher.exe", "launcher/src-tauri/target/$env:TARGET/release/openomsi-server-app.exe", dist/windows/vcruntime140.dll, dist/windows/vcruntime140_1.dll, dist/windows/msvcp140.dll, scripts/server/start.cmd, scripts/server/run-server.cmd, scripts/server/run-server.ps1, LICENSE dist/server/
+          # (`openomsi.exe --server`, for start scripts from before)
+          Copy-Item "target/$env:TARGET/release/openomsi-server-launcher.exe" dist/server/openomsi.exe
           Copy-Item docs/DEDICATED-SERVER.md dist/server/README.md
           Copy-Item docs/SERVER.md dist/server/SERVER.md
           python scripts/stage-notices.py dist/server

@@ -17,6 +17,10 @@
 //! openomsi-server-launcher [--cli] [--setup] [--web [--port N] [--no-browser]] [--root DIR]
 //!                          [--config FILE] [--no-restart] [--max-restarts N]
 //! ```
+//! `--server FILE`, `--server-map MAP` and `--list-maps` are what the game took while it was the
+//! server too (`openomsi --root DIR --server FILE`): own start scripts, services and containers
+//! go on with them, in the terminal mode.
+//!
 //! In the terminal mode `OMSI_ROOT` and `OPENOMSI_SERVER_CFG` stand for `--root` and
 //! `--config`.
 
@@ -45,11 +49,12 @@ struct Args {
     no_browser: bool,
     app: bool,
     web: bool,
+    map: Option<String>,
+    list_maps: bool,
 }
 
-fn parse() -> Result<Args> {
+fn parse(mut it: impl Iterator<Item = String>) -> Result<Args> {
     let mut a = Args::default();
-    let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         let mut value = |name: &str| it.next().with_context(|| format!("{name} needs a value"));
         match flag.as_str() {
@@ -57,6 +62,12 @@ fn parse() -> Result<Args> {
             "--setup" => a.setup = true,
             "--root" => a.root = Some(value("--root")?.into()),
             "--config" => a.config = Some(value("--config")?.into()),
+            "--server" => {
+                a.config = Some(value("--server")?.into());
+                a.cli = true;
+            }
+            "--server-map" => a.map = Some(value("--server-map")?),
+            "--list-maps" => a.list_maps = true,
             "--no-restart" => a.no_restart = true,
             "--max-restarts" => a.max_restarts = Some(value("--max-restarts")?.parse()?),
             "--port" => a.port = value("--port")?.parse()?,
@@ -65,7 +76,7 @@ fn parse() -> Result<Args> {
             "--web" => a.web = true,
             "--help" | "-h" => {
                 println!(
-                    "openomsi-server-launcher [--cli] [--setup] [--web [--port N] [--no-browser]] [--root DIR] [--config FILE] [--no-restart] [--max-restarts N]"
+                    "openomsi-server-launcher [--cli] [--setup] [--web [--port N] [--no-browser]] [--root DIR] [--config FILE] [--server-map MAP] [--no-restart] [--max-restarts N]\nopenomsi-server-launcher --root DIR [--config FILE] --list-maps"
                 );
                 std::process::exit(0);
             }
@@ -121,7 +132,7 @@ fn headless() -> bool {
 }
 
 fn main() -> Result<()> {
-    let args = parse()?;
+    let args = parse(std::env::args().skip(1))?;
     let exe = std::env::current_exe().context("locating the launcher")?;
     let dir = exe.parent().map(Path::to_path_buf).unwrap_or_default();
     let mut s = Settings::load(&dir);
@@ -143,6 +154,10 @@ fn main() -> Result<()> {
     {
         s.config = c;
     }
+    if args.list_maps {
+        return list_maps(&s);
+    }
+    s.map = args.map;
     if args.no_restart {
         s.restart = false;
     }
@@ -162,7 +177,7 @@ fn main() -> Result<()> {
     }
 }
 
-fn terminal(s: Settings) -> Result<()> {
+fn need_root(s: &Settings) -> Result<()> {
     if !is_omsi_root(&s.root) {
         bail!(
             "{:?} is not a complete original OMSI 2 (missing: {}): give its folder with --root (or OMSI_ROOT)",
@@ -170,6 +185,24 @@ fn terminal(s: Settings) -> Result<()> {
             missing_original(&s.root).join(", ")
         );
     }
+    Ok(())
+}
+
+/// The installed maps, one a line, for a start script; server.cfg is written when missing.
+fn list_maps(s: &Settings) -> Result<()> {
+    need_root(s)?;
+    omsi_lan::server_cfg::ServerCfg::load(
+        &s.config,
+        omsi_server::population::MAX_EXPERIMENTAL_TRAFFIC,
+    )?;
+    for map in installed_maps(&s.root) {
+        println!("{map}");
+    }
+    Ok(())
+}
+
+fn terminal(s: Settings) -> Result<()> {
+    need_root(&s)?;
     println!(
         "launcher: OMSI 2 in {}, server.cfg {}, restart after a crash: {}",
         s.root.display(),
@@ -258,5 +291,30 @@ fn open_browser(url: &str) {
     };
     if let Err(e) = result {
         println!("launcher: open {url} in a browser ({e})");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(line: &str) -> Result<Args> {
+        parse(line.split(' ').map(String::from))
+    }
+
+    #[test]
+    fn the_games_old_server_command_starts_the_server_in_the_terminal() {
+        let a = args("--root /omsi --server /server/server.cfg --server-map maps/X/global.cfg")
+            .unwrap();
+        assert!(a.cli && !a.app && !a.web && !a.list_maps);
+        assert_eq!(a.root.unwrap(), Path::new("/omsi"));
+        assert_eq!(a.config.unwrap(), Path::new("/server/server.cfg"));
+        assert_eq!(a.map.unwrap(), "maps/X/global.cfg");
+        assert!(
+            args("--root /omsi --server server.cfg --list-maps")
+                .unwrap()
+                .list_maps
+        );
+        assert!(args("--server").is_err() && args("--lan-host 1").is_err());
     }
 }
