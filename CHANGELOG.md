@@ -455,6 +455,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **A duty picked in the game without a timetable**: in a session started without the timetable, the
   stops already loaded stayed empty for the duty chosen from the game menu. They now get its
   passengers.
+- **Your own stops fill first**: with few people allowed on the map, or at bus stations where
+  neighbouring stops share their waiting places (U Ruhleben in Spandau), the other stops could take
+  everything and leave the one you drive to empty.
 
 ### Fixes
 

@@ -514,3 +514,38 @@ fn a_timetable_that_comes_later_gives_the_stops_their_lines() {
     assert_eq!(h.stops[&42].lines.len(), 1);
     assert_eq!(waiting_for(&h, 42, "Centrum"), 2);
 }
+
+#[test]
+fn the_stops_of_the_players_trip_fill_before_the_others() {
+    let (mut h, _) = pax_stops::brt_tests::setup("duty-stops-first", None);
+    h.types = vec![h.people[0].ty.clone()];
+    h.pool_types = 1;
+    h.people.clear();
+    h.map_humans_done = true;
+    h.stop_targets = None;
+    h.due_dests = None;
+    let at = h.stops[&42].pos;
+    h.center = at;
+    let (mut twin, _) = pax_stops::brt_tests::setup("duty-stops-first-7", None);
+    h.stops.insert(7, twin.stops.remove(&42).unwrap());
+    stand_places(&mut h, 42, at, 4.0);
+    stand_places(&mut h, 7, at, 4.0);
+    let trip = DutyTrip {
+        name: "t".into(),
+        departure: 0.0,
+        terminus: "Centrum".into(),
+        public: true,
+        stops: vec![(42, "Here".into(), true)],
+        previous_terminus: None,
+        previous_end: None,
+    };
+    h.duty = Some((Arc::new(trip), 0, false));
+    h.stops_tick(0.1, &FlatWorld::default());
+    let at = |id| {
+        h.people
+            .iter()
+            .filter(|p| matches!(&p.state, State::Pax(x) if x.stop == Some(id)))
+            .count()
+    };
+    assert_eq!((at(42), at(7)), (4, 0), "both use the same four places");
+}

@@ -296,6 +296,15 @@ impl PeopleSim {
         }
         let mut ids: Vec<i64> = self.stops.keys().copied().collect();
         ids.sort_unstable();
+        // (the stops the player's trip comes to next choose first: with the people used up, or
+        // the waiting places shared with a neighbour stop, the last ones stay empty)
+        if let Some((trip, next, _)) = &self.duty {
+            for (stop, ..) in trip.stops.iter().skip(*next).take(10).rev() {
+                if let Some(k) = ids.iter().position(|i| i == stop) {
+                    ids[..=k].rotate_right(1);
+                }
+            }
+        }
         let forced = omsi_cfg::flags::OMSI_PAX_WAITING.parse::<usize>();
         // the people handed over to another player's bus stop counting once it has left
         // their stop (or the session)
