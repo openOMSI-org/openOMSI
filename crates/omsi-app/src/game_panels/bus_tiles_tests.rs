@@ -23,50 +23,6 @@ fn var(app: &App, name: &str) -> f32 {
 }
 
 #[test]
-fn the_kneeling_trigger_is_the_one_that_fits_the_bus_and_its_state() {
-    let found = |names: &[&str], kneeling: Option<bool>| {
-        let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();
-        kneel(&names, kneeling).cloned()
-    };
-    let both_ways = [
-        ["cp_kneel_down_toggle", "cp_kneel_up_toggle"],
-        ["cp_kneel_down", "cp_kneel_up"],
-        ["cp_kneeling_toggleon", "cp_kneeling_toggleoff"],
-        ["cp_kneeling_down", "cp_kneeling_up"],
-        ["cp_kneeldn", "cp_kneelup"],
-        ["cluster_kneeling_down", "cluster_kneeling_up"],
-    ];
-    for [down, up] in both_ways {
-        let bus = [up, down, "cp_kneel_auto", "cp_kneel_down_toggle_off"];
-        assert_eq!(found(&bus, Some(false)).as_deref(), Some(down));
-        assert_eq!(found(&bus, Some(true)).as_deref(), Some(up));
-        assert_eq!(found(&bus, None), None, "greyed while the state is unknown");
-    }
-    let all = [
-        "cp_kneel_up_toggle",
-        "cp_kneeling_toggle",
-        "cp_kneel_down_toggle",
-    ];
-    assert_eq!(
-        found(&all, Some(false)).as_deref(),
-        Some("cp_kneel_down_toggle")
-    );
-    assert_eq!(found(&all, None).as_deref(), Some("cp_kneeling_toggle"));
-    let one = [
-        "cp_autokneel_toggle",
-        "cp_kneeling_toggle_off",
-        "cp_kneeling_toggle",
-    ];
-    assert_eq!(found(&one, None).as_deref(), Some("cp_kneeling_toggle"));
-    assert_eq!(
-        found(&["vdv_kneel_down", "vdv_kneel_down_off"], None).as_deref(),
-        Some("vdv_kneel_down")
-    );
-    assert_eq!(found(&["cp_kneel_up_toggle"], Some(false)), None);
-    assert_eq!(found(&["horn", "bus_dooraft"], None), None);
-}
-
-#[test]
 fn a_bus_that_rises_when_let_go_too_early_kneels_and_comes_up_again() {
     let mut app = app_with(
         "{trigger:cp_kneel_down_toggle}\n-1 (S.L.cp_kneel_sw) 1 (S.L.kneel_locked)\n{end}\n\

@@ -7,7 +7,7 @@ impl Player {
     /// Press the kneeling button `trigger`: one that lowers the bus stays held for a while.
     pub(crate) fn press_kneel(&mut self, trigger: String) {
         self.action(&trigger, true);
-        if trigger.contains("down") || trigger.contains("dn") || trigger.ends_with("toggleon") {
+        if omsi_sim::kneeling::lowers(&trigger) {
             self.kneel_held = Some((trigger, HELD));
         } else {
             self.action(&trigger, false);

@@ -1,75 +1,13 @@
 //! The quick menu's page of the bus's own switches: what a gamepad has no button left for.
 
 use crate::App;
+use omsi_sim::kneeling::{is_kneeling, kneel_trigger};
 use omsi_sim::startup;
 
 const WIPERS: &str = "kw_wipermode_up";
 const BATTERY: &str = "cp_batterietrennschalter_toggle";
 const HEADLIGHTS: &str = "kw_scheinwerfer_toggle";
 const HIGH_BEAM: &str = "kw_fernlicht_toggle";
-
-/// What a kneeling bus has set, whatever its scripts call it.
-const KNEELING: &[&str] = &[
-    "bremse_kneeling",
-    "vdv_kneel",
-    "ecas_kneel",
-    "kneel_allowed",
-    "kneeling",
-    "cp_kneeling_mode",
-    "podium_dashbutton_kneeling_req",
-    "buskneeling",
-];
-
-/// The trigger that kneels the bus or raises it again, whatever its scripts call it: of a
-/// button for each way the one that fits `kneeling`, none when that is not known.
-fn kneel<'a>(
-    triggers: impl IntoIterator<Item = &'a String>,
-    kneeling: Option<bool>,
-) -> Option<&'a String> {
-    let (mut down, mut up, mut both) = (Vec::new(), Vec::new(), Vec::new());
-    for t in triggers {
-        let Some((_, way)) = t.rsplit_once("kneel") else {
-            continue;
-        };
-        if t.contains("auto") || t.ends_with("_off") || t.ends_with("_drag") {
-            continue;
-        }
-        if way.contains("down") || way.contains("dn") || way.ends_with("toggleon") {
-            down.push(t);
-        } else if way.contains("up") || way.ends_with("toggleoff") {
-            up.push(t);
-        } else {
-            both.push(t);
-        }
-    }
-    let first = |names: Vec<&'a String>| {
-        names
-            .into_iter()
-            .min_by_key(|t| (!t.ends_with("toggle"), t.len(), *t))
-    };
-    let (down, up, both) = (first(down), first(up), first(both));
-    // the pair goes first: beside it, `cp_kneeling_toggle` often moves a switch no script reads
-    match (down, up, kneeling) {
-        (Some(_), Some(up), Some(true)) => Some(up),
-        (Some(down), Some(_), Some(false)) => Some(down),
-        (Some(down), None, _) => both.or(Some(down)),
-        _ => both,
-    }
-}
-
-fn kneeling(v: &omsi_sim::VehicleInstance) -> Option<bool> {
-    let mut known = KNEELING.iter().filter_map(|n| v.var(n)).peekable();
-    known.peek().is_some().then(|| known.any(|x| x > 0.5))
-}
-
-fn kneel_trigger(v: &omsi_sim::VehicleInstance) -> Option<String> {
-    const SWITCH: &str = "cp_kneeling_switch";
-    // the O530's pair is named the wrong way round, its switch goes both ways
-    if v.has_trigger(SWITCH) && v.var("kneel_locked").is_none() {
-        return Some(SWITCH.into());
-    }
-    kneel(v.ty.program.triggers.keys(), kneeling(v)).cloned()
-}
 
 /// Whether the bus has the switch of `action`, as one trigger or as steps up and down.
 fn has_switch(v: &omsi_sim::VehicleInstance, action: &str) -> bool {
@@ -107,7 +45,7 @@ pub(super) fn state(app: &App, off: &mut Vec<&'static str>, lit: &mut Vec<&'stat
         (
             "bus_kneel",
             kneel_trigger(v).is_some(),
-            kneeling(v) == Some(true) || on(&["cp_kneeling_sw"]),
+            is_kneeling(v) == Some(true) || on(&["cp_kneeling_sw"]),
         ),
         ("bus_battery", has_switch(v, BATTERY), startup::power_on(v)),
         ("bus_engine", true, startup::engine_running(v)),
