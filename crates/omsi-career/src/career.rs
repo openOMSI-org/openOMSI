@@ -90,6 +90,7 @@ pub struct Career {
     trips: Vec<(u64, serde_json::Value)>,
     /// The session's file, chosen at its first write: a later one replaces it.
     session_file: Option<PathBuf>,
+    taken_over: TakenOver,
 }
 
 /// A jolt as it happened (Lua plugins' `jolt` event): the smoothed accelerations along and
@@ -135,6 +136,16 @@ struct Written {
     counters: [i32; 4],
 }
 
+/// What the run's counters stood at when this driver took over: the driver before has it in
+/// a session of their own (`write_session`).
+#[derive(Default, Clone, Copy)]
+struct TakenOver {
+    seconds: f64,
+    tickets: (i32, f64),
+    boarded: i32,
+    served: i32,
+}
+
 impl Default for Career {
     fn default() -> Self {
         Career {
@@ -170,6 +181,7 @@ impl Default for Career {
             bus_metres: Vec::new(),
             trips: Vec::new(),
             session_file: None,
+            taken_over: TakenOver::default(),
         }
     }
 }
@@ -433,6 +445,12 @@ impl Career {
             other.stepped_in,
         ];
         self.trip = other.trip.take();
+        self.taken_over = TakenOver {
+            seconds: other.seconds,
+            tickets: other.tickets,
+            boarded: other.boarded,
+            served: other.served,
+        };
     }
 
     /// The trip run `run` ended: its driving, comfort and ticket selling (per cent, as the
@@ -739,6 +757,7 @@ impl Career {
                     .and_then(|p| p.file_stem().map(|s| s.to_string_lossy().to_string()))
             })
             .unwrap_or_else(|| "Driver".into());
+        let before = self.taken_over;
         let trips: Vec<serde_json::Value> = self
             .trips
             .iter()
@@ -756,26 +775,30 @@ impl Career {
             "bus": bus,
             "line": line,
             "tour": tour,
-            "seconds": self.seconds,
+            "seconds": self.seconds - before.seconds,
             "metres": self.metres,
             "stops": self.stops[0],
             "early": self.stops[1],
             "late": self.stops[2],
-            "tickets": self.tickets.0,
-            "cash": self.tickets.1,
+            "tickets": self.tickets.0 - before.tickets.0,
+            "cash": self.tickets.1 - before.tickets.1,
             "crashes": self.crashes[0],
             "hurt": self.crashes[1],
             "jolts": self.harsh,
-            "boarded": self.boarded,
-            "served": self.served,
+            "boarded": self.boarded - before.boarded,
+            "served": self.served - before.served,
             "driving": self.driving_rating(),
             "comfort": self.comfort_rating(),
             "ticketing": self.ticket_rating(),
             "trips": trips,
         });
-        let path = self
-            .session_file
-            .get_or_insert_with(|| dir.join(format!("{now}-{}.json", std::process::id())));
+        let path = self.session_file.get_or_insert_with(|| {
+            // (a second driver's session can begin within the second of the first one's)
+            (now..)
+                .map(|t| dir.join(format!("{t}-{}.json", std::process::id())))
+                .find(|p| !p.exists())
+                .unwrap_or_default()
+        });
         std::fs::write(&*path, serde_json::to_vec_pretty(&v)?)?;
         log::info!("session written to {}", path.display());
         Ok(())
@@ -990,6 +1013,52 @@ mod tests {
         );
         assert_eq!(trips[1]["bus"], "Vehicles/B/B.bus");
         assert_eq!(trips[1]["grade"], "Bumpy ride");
+    }
+
+    #[test]
+    fn a_change_of_driver_leaves_each_their_own_session() {
+        let dir = std::env::temp_dir().join(format!("omsi_two_drivers_{}", std::process::id()));
+        let trip = TripSummary {
+            tally: Some(Tally::default()),
+            ..Default::default()
+        };
+        let mut anna = Career {
+            path: Some("Drivers/Anna.odr".into()),
+            seconds: 600.0,
+            metres: 5000.0,
+            tickets: (4, 10.0),
+            boarded: 6,
+            served: 5,
+            ..Default::default()
+        };
+        anna.log_trip(1, "5", "1", "", &trip);
+        anna.write_session_in(&dir, "", "", None, None).unwrap();
+        let mut ben = Career {
+            path: Some("Drivers/Ben.odr".into()),
+            seconds: anna.seconds,
+            ..Default::default()
+        };
+        ben.go_on_from(&mut anna);
+        (ben.seconds, ben.metres, ben.tickets) = (900.0, 2000.0, (7, 16.0));
+        (ben.boarded, ben.served) = (8, 7);
+        ben.log_trip(2, "5", "2", "", &trip);
+        ben.write_session_in(&dir, "", "", None, None).unwrap();
+        let read = |c: &Career| -> serde_json::Value {
+            serde_json::from_slice(&std::fs::read(c.session_file.as_ref().unwrap()).unwrap())
+                .unwrap()
+        };
+        let (a, b) = (read(&anna), read(&ben));
+        std::fs::remove_dir_all(&dir).unwrap();
+        for (v, driver, tour, figures) in [
+            (&a, "Anna", "1", [600.0, 5000.0, 4.0, 10.0, 6.0, 5.0]),
+            (&b, "Ben", "2", [300.0, 2000.0, 3.0, 6.0, 2.0, 2.0]),
+        ] {
+            assert_eq!(v["driver"], driver);
+            assert_eq!(v["trips"].as_array().unwrap().len(), 1);
+            assert_eq!(v["trips"][0]["tour"], tour);
+            let keys = ["seconds", "metres", "tickets", "cash", "boarded", "served"];
+            assert_eq!(keys.map(|k| v[k].as_f64().unwrap()), figures, "{driver}");
+        }
     }
 
     /// Harsh accelerations are only registered and penalised when passengers are aboard (#3898).
