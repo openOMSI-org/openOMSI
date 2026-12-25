@@ -247,14 +247,17 @@ buttons** on (Settings → Driving, the default) the buttons do this:
 | A / Cross | open or close all doors |
 | B / Circle | cabin / outside view |
 | X / Square | next view |
-| Y / Triangle | reset the view direction |
-| LB / L1 | gear down (manual gearbox) |
-| RB / R1 | gear up (manual gearbox) |
+| Y / Triangle | reset the view direction; held down: parking brake |
+| LB / L1 | gear down; with an automatic gearbox, from D to N to R |
+| RB / R1 | gear up; with an automatic gearbox, from R to N to D |
 | D-pad left / right | left / right indicator |
 | D-pad up / down | next / previous interior camera |
 | Menu / Options | open or close the game menu |
 | View / Share | pause |
-| Right stick click | reset all view directions |
+| Left stick click | horn |
+| Right stick click | reset all view directions; held down: headlights |
+
+In the menus the D-pad and the left stick move, A chooses, B goes back, LB and RB turn the page.
 
 Change the buttons on **Controls → Game controllers**. Wheels, pedals and button boxes are set up
 there too (see [Launcher and settings](LAUNCHER.md#game-controllers)).

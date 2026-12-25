@@ -3491,6 +3491,10 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "พวงมาลัยบนจอนุ่มนวลขึ้นเมื่อขับเร็ว"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "ยิ่งรถเมล์วิ่งเร็ว พวงมาลัยบนจอและการเอียงเครื่องยิ่งเลี้ยวรถน้อยลง"
+"Hide the touch controls while a gamepad is used": "ซ่อนปุ่มควบคุมแบบสัมผัสขณะใช้เกมแพด"
+"Touch the screen to bring them back": "แตะหน้าจอเพื่อให้กลับมา"
+"{button}, held down": "{button} กดค้าง"
+"On an automatic gearbox: R, N, D": "เกียร์อัตโนมัติ: R, N, D"
 
 "Colour grading": "Colour grading"
 "Colour saturation": "Colour saturation"

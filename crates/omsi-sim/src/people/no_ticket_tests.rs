@@ -165,3 +165,32 @@ fn with_a_ticket_the_sale_still_waits_for_it() {
     assert_eq!(h.tickets_sold, 1);
     assert_eq!(h.take_sales().len(), 1, "take_sales records sold ticket");
 }
+
+/// The counters of the ticket mark after one whole sale, paid with the exact fare.
+fn marked(tag: &str, boarding: &str, no_ticket: bool) -> (u32, u32) {
+    let (mut h, bus) = at_the_desk(tag, no_ticket);
+    h.boarding = boarding.into();
+    h.exact_fare = true;
+    for _ in 0..10 {
+        step(&mut h, &bus);
+        if h.pax(0).unwrap().sub == 0 {
+            break;
+        }
+        h.pax_mut(0).unwrap().timer = 0.0;
+    }
+    assert_eq!(h.boarded, 1, "the sale went through");
+    (h.ticket_requests, h.ticket_points)
+}
+
+#[test]
+fn only_the_drivers_own_sale_is_marked_and_the_exact_fare_is_a_good_one() {
+    for (tag, no_ticket) in [("mark-ticket", false), ("mark-fare", true)] {
+        let auto = marked(&format!("{tag}-auto"), "auto", no_ticket);
+        let manual = marked(&format!("{tag}-manual"), "manual", no_ticket);
+        assert_eq!(
+            (auto, manual),
+            ((0, 0), (1, 2)),
+            "(requests, points) in auto and manual boarding, no_ticket {no_ticket}"
+        );
+    }
+}

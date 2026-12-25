@@ -131,6 +131,32 @@ pub fn step(indices: &[usize], selected: usize, forward: bool) -> Option<usize> 
     Some(indices[next])
 }
 
+/// Where a step among cards leads: to a card, or out at this end of them.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Card {
+    There(usize),
+    Past(usize),
+}
+
+/// The card one step on or back from `selected`, `columns` to a row (1: the next one beside it).
+pub fn next_card(cards: &[usize], selected: usize, columns: usize, forward: bool) -> Card {
+    let Some(at) = cards.iter().position(|c| *c == selected) else {
+        return Card::Past(selected);
+    };
+    let (columns, last) = (columns.max(1), cards.len() - 1);
+    let next = match forward {
+        true if at + columns <= last => Some(at + columns),
+        // (a shorter last row still takes a step down)
+        true if at / columns < last / columns => Some(last),
+        true => None,
+        false => at.checked_sub(columns),
+    };
+    match next {
+        Some(k) => Card::There(cards[k]),
+        None => Card::Past(cards[if forward { last } else { 0 }]),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -196,5 +222,21 @@ mod tests {
         assert_eq!(step(&focus, 5, true), Some(0));
         assert_eq!(step(&focus, 2, true), Some(0));
         assert_eq!(step(&[], 0, true), None);
+    }
+
+    #[test]
+    fn a_gamepad_walks_the_cards_as_they_lie() {
+        // 3 4
+        // 5 6
+        // 7
+        let cards = [3, 4, 5, 6, 7];
+        assert_eq!(next_card(&cards, 3, 2, true), Card::There(5));
+        assert_eq!(next_card(&cards, 6, 2, true), Card::There(7));
+        assert_eq!(next_card(&cards, 7, 2, true), Card::Past(7));
+        assert_eq!(next_card(&cards, 6, 2, false), Card::There(4));
+        assert_eq!(next_card(&cards, 4, 2, false), Card::Past(3));
+        assert_eq!(next_card(&cards, 3, 1, true), Card::There(4));
+        assert_eq!(next_card(&cards, 0, 2, true), Card::Past(0));
+        assert_eq!(next_card(&[], 0, 2, true), Card::Past(0));
     }
 }

@@ -3835,6 +3835,10 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "高速時は画面ハンドルを穏やかに"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "速く走るほど、画面のハンドルと傾き操作でバスが曲がる量が少なくなります"
+"Hide the touch controls while a gamepad is used": "ゲームパッドの使用中はタッチ操作を隠す"
+"Touch the screen to bring them back": "画面に触れると再び表示されます"
+"{button}, held down": "{button}（長押し）"
+"On an automatic gearbox: R, N, D": "オートマチック車では R、N、D"
 
 "Colour grading": "Colour grading"
 "Colour saturation": "Colour saturation"

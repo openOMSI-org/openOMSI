@@ -484,6 +484,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     one_of("touch_camera_mode", "both", &["drag", "arrows"]),
     switch("touch_camera_return", true),
     switch("touch_steer_calm", true),
+    switch("touch_hide_with_pad", true),
     switch("touch_classic_wheel", false),
     switch("touch_classic_pedals", false),
     text("touch_layout", ""),

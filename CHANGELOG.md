@@ -536,6 +536,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   bus are counted at the stop also when the host does not have that bus, a bus only takes over
   the people it brings where they want to go, and those it left behind go once it is away and
   nobody looks.
+- **Tickets mark**: a sale with no change to give now counts as a good one, so paying with the exact
+  fare no longer pulls the mark down to almost nothing. With *Pay and take the ticket*, where the
+  game sells, tickets are no longer marked at all.
 - **Launcher on a hard disk**: looking for the buses skips the picture and sound folders, and a
   start no longer asks thousands of repaint files one by one whether they changed (#3942).
 - **AI buses** pull out of bays more smoothly near junctions and merging lanes. Cars behind them
@@ -612,6 +615,19 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   is connected during a drive. On a Mac an Xbox controller gets the default buttons too.
 - **Mac: the right trigger of an Xbox controller is the throttle** and the left one the brake, as on
   every other system; they were the other way round. Triggers you set up yourself stay as they are.
+- **The game's menus can be used with a gamepad**: the D-pad and the left stick move, A chooses, B goes
+  back, LB and RB turn the page. On a phone the touch controls step aside while a gamepad is used and
+  come back when you touch the screen or the gamepad leaves (switch: Hide the touch controls while a
+  gamepad is used). Photo mode takes a gamepad on phones and on the Mac too.
+- **More on a gamepad without setting it up**: LB and RB move an automatic gearbox between R, N and D,
+  the left stick click is the horn, Y held down the parking brake and the right stick click held down
+  the headlights. What the buttons did before stays the same.
+- **Android: the Back key opens and closes the game menu**; it did nothing while driving.
+- **Linux and Mac: the D-pad of a gamepad works without setting it up**, for the indicators and the views.
+- **Two gamepads at once**: the triggers of the one you drive with count, also when another one lies
+  beside it; they were ignored when the other one was connected first.
+- **PlayStation gamepads on Windows**: the bus no longer brakes and accelerates at half when one is
+  unplugged or plugged in again, and short presses count at a low frame rate too.
 - **Two devices under one entry of `gamectrler.cfg` no longer hold a pedal down** (#4876): a wheel that
   Windows lists twice gave full throttle or brake as soon as a map was loaded. The second one now
   counts once its axis has moved.
@@ -664,6 +680,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Emergency vehicles at red lights**: at junctions whose light hangs on a stop line path of its
   own, as in Spandau, an ambulance with its siren on waited for green. It now crosses the red
   carefully, as at the other junctions.
+- **No hitch when the first passengers get on**: the sound of their steps was read from the disk
+  while the picture waited (29 ms in the log of #4964). It is read in the background now.
 - **Puddles reflect the scene again in Vanilla and Vanilla+**: since 0.3.60 the water on a wet road
   showed only a flat sky colour, without the trees, buildings and vehicles around it.
 - **Rain on the bus glass looks like rain again in Vanilla and Vanilla+**: at rain quality Medium

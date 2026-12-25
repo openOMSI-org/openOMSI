@@ -4382,6 +4382,10 @@
 "50 fps": "50 bilder/s"
 "Calmer screen wheel at speed": "Lugnare skärmratt i hög fart"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "Skärmratten och lutningsstyrningen svänger bussen mindre ju fortare den kör"
+"Hide the touch controls while a gamepad is used": "Dölj pekkontrollerna medan en handkontroll används"
+"Touch the screen to bring them back": "Rör vid skärmen för att få tillbaka dem"
+"{button}, held down": "{button}, intryckt"
+"On an automatic gearbox: R, N, D": "Med automatlåda: R, N, D"
 
 "Colour grading": "Colour grading"
 "Colour saturation": "Colour saturation"

@@ -959,6 +959,12 @@ fn touch_control_rows(app: &App, file: &serde_json::Value) -> Vec<(String, Strin
             "Calmer screen wheel at speed",
             "The screen wheel and tilt steering turn the bus less the faster it goes",
         ),
+        switch_row(
+            app,
+            "touch_hide_with_pad",
+            "Hide the touch controls while a gamepad is used",
+            "Touch the screen to bring them back",
+        ),
         slider_row(app, "touch_pedal_length", "Pedal length", "", &pct),
         slider_row(
             app,

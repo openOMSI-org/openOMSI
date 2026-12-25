@@ -227,6 +227,7 @@ const driving = {
         { type: 'toggle', key: 'touch_classic_pedals', label: 'Older screen pedals', help: 'The pedals drawn as before', when: mobile },
         { type: 'toggle', key: 'touch_on_foot_hud', label: 'Keep vehicle controls while walking', when: android },
         { type: 'toggle', key: 'touch_steer_calm', label: 'Calmer screen wheel at speed', help: 'The screen wheel and tilt steering turn the bus less the faster it goes', when: mobile },
+        { type: 'toggle', key: 'touch_hide_with_pad', label: 'Hide the touch controls while a gamepad is used', help: 'Touch the screen to bring them back', when: mobile },
         { type: 'select', key: 'touch_camera_mode', label: 'Mobile camera', options: [['both', 'Drag and arrows'], ['drag', 'Drag to turn the mobile camera'], ['arrows', 'Mobile camera arrows']], when: mobile },
         { type: 'toggle', key: 'touch_camera_return', label: 'Return camera when releasing an arrow', when: (s, p) => mobile(s, p) && s.touch_camera_mode !== 'drag' },
         { type: 'section', title: 'Keyboard & mouse', when: mobile },
