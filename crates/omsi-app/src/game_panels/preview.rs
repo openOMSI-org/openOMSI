@@ -192,6 +192,24 @@ fn preview() {
     );
 }
 
+/// The question of the AI driver's button, in English and with longer words.
+#[test]
+#[ignore]
+fn hand_over_preview() {
+    omsi_ui::i18n::set_lookup(|lang, text| {
+        crate::_rust_i18n_try_translate(lang, text).map(|value| value.into_owned())
+    });
+    for lang in ["en", "pt", "nl"] {
+        omsi_ui::i18n::set_language(lang);
+        let card = hand_over::panel(hand_over::Offer::Trip, Palette::OPENOMSI);
+        picture(
+            &format!("game-panels-ai-{lang}.png"),
+            &[(card, Some("autopilot"))],
+        );
+    }
+    omsi_ui::i18n::set_language("en");
+}
+
 #[test]
 #[ignore]
 fn multiplayer_preview() {

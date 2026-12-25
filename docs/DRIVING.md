@@ -439,6 +439,13 @@ takes the wheel again: the bus keeps its passengers, its switches and its place.
 AI bus you ride in; from the free camera, click the bus instead. On somebody else's server the
 buses are the server's, and neither is possible.
 
+**Autopilot**, in the same question while your bus is on its trip's route, is the other way: you stay in
+the driver's seat and the bus drives the trip by itself, with its own physics. Start the engine,
+put a gear in and release the parking brake first. It keeps to the route, the limits and the lights, calls at the
+stops, works the doors and waits for the passengers and the departure. While a ramp or a lift is out it
+waits until you have brought it back in. A pedal, the wheel or the same button gives you the bus back;
+at the trip's last stop it hands it back by itself. A key for it is under *Controls*, *Autopilot* (none at first).
+
 ## Navigator and city map
 
 The **navigator** sits in a corner of the screen (bottom left by default). It is a small tilted

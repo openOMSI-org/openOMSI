@@ -128,6 +128,12 @@ impl Schedule {
         self.sim.trip_route(&*world.data(), &traffic.sim, trip_name)
     }
 
+    /// The lanes a trip is driven on (see `ScheduleSim::trip_way`).
+    pub fn trip_way(&self, world: &World, traffic: &mut Traffic, trip_name: &str) -> Vec<usize> {
+        self.sim
+            .trip_way(&*world.data(), &mut traffic.sim, trip_name)
+    }
+
     /// `OMSI_CHECK_TRIPS=1`: the routes of every trip on the loaded lanes checked (see
     /// `ScheduleSim::check_routes`).
     pub fn check_routes(&self, world: &World, traffic: &mut Traffic) {

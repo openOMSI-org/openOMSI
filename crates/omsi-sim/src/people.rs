@@ -201,6 +201,7 @@ mod roll_in_tests;
 mod runner_thanks_tests;
 
 use access::*;
+pub use access_state::ramp_travel;
 use access_state::*;
 use avatar::*;
 use cabin::*;

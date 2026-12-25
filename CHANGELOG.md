@@ -82,6 +82,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   and its switches. Not on somebody else's server.
 - **A quick guide to a bus for wheelchair users**: [five steps](docs/MODDING.md#accessible-buses)
   with a ramp script and a lift script to copy.
+- **An autopilot that drives your trip while you stay at the wheel** (#5138, [**@szambonurek-88**](https://github.com/szambonurek-88)):
+  the `Alt` menu's robot now asks which you want, the AI in your place or the autopilot; the same button, a pedal
+  or the wheel ends it, and it has a key of its own (*Autopilot*, none at first). It waits at the stop while the ramp or the
+  lift is out, and says so: bringing it back in is still yours.
+- **Five small windows of the game speak your language**: giving a bus to the AI, taking one over, moving and removing
+  a vehicle and the view editor showed their titles and buttons in English in every language.
 - **The `Alt` menu has the AI driver and your driver's character**; it has three pages now.
 - **Bus stations fill up** (#4935): along a platform laid out as one row of objects, only the
   places by its first object belonged to a stop, and nobody waited at the others. A dedicated

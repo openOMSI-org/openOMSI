@@ -55,14 +55,12 @@ fn mirror_updates(
     } else {
         *avg_dt + (dt - *avg_dt) * (dt / 0.5).min(1.0)
     };
-    // Under pressure the mirrors give way instead of piling on: below 45 fps the rate
-    // scales down with the frame rate, and below 28 fps one picture a frame is enough unless
-    // `min_rate` asks for more (at a fixed 75 a second, 23 fps drew two Enhanced mirrors
-    // every frame and the acquire of the next frame paid for them).
+    // Under pressure the mirrors give way instead of piling on: below 28 fps one picture a
+    // frame is enough unless `min_rate` asks for more (at a fixed 75 a second, 23 fps drew two
+    // Enhanced mirrors every frame and the acquire of the next frame paid for them).
     let fps = if *avg_dt > 0.0 { 1.0 / *avg_dt } else { 60.0 };
     let least = (min_rate.min(rate) * *avg_dt - 0.05).ceil().max(1.0) as usize;
-    let rate = rate.max(0.0) * (fps / 45.0).clamp(0.35, 1.0);
-    let per_frame = rate * *avg_dt;
+    let per_frame = rate.max(0.0) * *avg_dt;
     if most == 0 || per_frame <= 0.0 {
         *budget = 0.0;
         return 0;
@@ -70,7 +68,12 @@ fn mirror_updates(
     if per_frame >= 1.0 || least > 1 {
         *budget = 0.0;
         // (rounded down: rounded up, a slow frame drew a second mirror and got slower still, #5151)
-        let due = if fps < 28.0 { 1 } else { per_frame as usize };
+        // (the margin holds a count due exactly, two mirrors on Full at 30 fps)
+        let due = if fps < 28.0 {
+            1
+        } else {
+            (per_frame + 0.1) as usize
+        };
         return due.max(least).clamp(1, most);
     }
     *budget = (*budget + per_frame).min(1.0 + per_frame);

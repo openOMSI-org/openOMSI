@@ -14,11 +14,11 @@ pub(crate) fn panel(name: &str, pal: Palette) -> Panel {
         236,
         pal,
         vec![
-            title("Take control of this bus?"),
+            title(&omsi_ui::tr("Take control of this bus?")),
             note(name, pal),
             grow_row(vec![
-                button("yes", "Yes", Some("check")),
-                button("no", "Cancel", Some("close")),
+                button("yes", &omsi_ui::tr("Yes"), Some("check")),
+                button("no", &omsi_ui::tr("Cancel"), Some("close")),
             ]),
         ],
     )

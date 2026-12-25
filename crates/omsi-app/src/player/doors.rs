@@ -131,6 +131,35 @@ pub(crate) fn door_trigger_open(v: &mut omsi_sim::VehicleInstance, name: &str) -
         .map(|x| x > 0.5)
 }
 
+/// Any of the doors that the key of all doors works (`Player::door_key`) is open now.
+pub(crate) fn key_doors_open(v: &mut omsi_sim::VehicleInstance) -> bool {
+    let groups = door_keys(&v.ty);
+    groups
+        .iter()
+        .filter(|g| !(g.len() == 1 && g[0] == "bus_dooraft"))
+        .flatten()
+        .any(|t| match t.split_once('|') {
+            Some((open, _)) => trigger_leaves(&v.ty.program, open)
+                .iter()
+                .any(|l| v.var(l).is_some_and(|x| x > 0.5)),
+            None => door_trigger_open(v, t) == Some(true),
+        })
+}
+
+/// Whether the door release is on, on a bus whose release (`Player::door_release`) is a
+/// switch: its scripts say so by what they do to it.
+pub(crate) fn door_release_on(v: &mut omsi_sim::VehicleInstance) -> Option<bool> {
+    const SWITCHES: [&str; 3] = ["bremse_halte_sw", "bus_stop_brake", "c2_cp_tuerfreigabe"];
+    let trigger = v.door_release_trigger()?;
+    let before = SWITCHES.map(|n| v.var_index().get(n).map(|&k| k as usize));
+    let tried = v.trial_triggers(&[trigger]);
+    before.into_iter().flatten().find_map(|k| {
+        let on = |vars: &[f32]| vars.get(k).copied().unwrap_or(0.0) > 0.5;
+        let now = on(&v.state.vars);
+        (on(&tried) != now).then_some(now)
+    })
+}
+
 /// Which triggers of a door key's group the doors' targets ask for (see
 /// `door_group_to_fire`).
 fn door_group_plan(v: &mut omsi_sim::VehicleInstance, group: &[String]) -> Vec<String> {

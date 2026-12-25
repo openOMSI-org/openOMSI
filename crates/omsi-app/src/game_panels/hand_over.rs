@@ -3,6 +3,10 @@
 //! trip's way, drives it on as a service trip - with everybody aboard, the player standing
 //! beside the driver's seat; pressed again there, the player takes the wheel back. Where no
 //! way leads on from the bus, it cannot be given away.
+//!
+//! The question also offers the autopilot (`app_impl::autopilot`) where the bus has a trip:
+//! the player stays at the wheel and the bus drives by itself. While that is on, the button
+//! turns it off.
 
 use super::{button, card, grow_row, note, title};
 use crate::humans::BusId;
@@ -19,6 +23,8 @@ pub(crate) enum Offer {
     ServiceTrip { duty: bool },
 }
 
+const STAY: &str = "Autopilot: you stay at the wheel and the bus drives itself, once the engine runs, a gear is in and the parking brake is off. A pedal or the wheel gives it back to you.";
+
 pub(crate) fn panel(offer: Offer, pal: Palette) -> Panel {
     let what = match offer {
         Offer::Trip => "The AI drives your trip on from here, with everybody aboard.",
@@ -29,22 +35,20 @@ pub(crate) fn panel(offer: Offer, pal: Palette) -> Panel {
             "There is no timetable: the AI drives the bus on as a service trip."
         }
     };
-    card(
-        Anchor::Center,
-        0.0,
-        0.0,
-        420.0,
-        236,
-        pal,
-        vec![
-            title("Give the bus to the AI?"),
-            note(&omsi_ui::tr(what), pal),
-            grow_row(vec![
-                button("yes", "Yes", Some("check")),
-                button("no", "Cancel", Some("close")),
-            ]),
-        ],
-    )
+    let mut rows = vec![
+        title(&omsi_ui::tr("Give the bus to the AI?")),
+        note(&omsi_ui::tr(what), pal),
+    ];
+    if offer == Offer::Trip {
+        rows.push(note(&omsi_ui::tr(STAY), pal));
+        let autopilot = button("autopilot", &omsi_ui::tr("Autopilot"), Some("near_me"));
+        rows.push(grow_row(vec![autopilot]));
+    }
+    rows.push(grow_row(vec![
+        button("yes", &omsi_ui::tr("Yes"), Some("check")),
+        button("no", &omsi_ui::tr("Cancel"), Some("close")),
+    ]));
+    card(Anchor::Center, 0.0, 0.0, 420.0, 236, pal, rows)
 }
 
 fn lan_client(app: &crate::App) -> bool {
@@ -64,7 +68,9 @@ fn ridden(app: &crate::App) -> Option<u64> {
 /// The line of the game menu and the tile: what it does now. None where it does nothing (a
 /// LAN client's traffic is the host's; without a bus there is none to give).
 pub(crate) fn line(app: &crate::App) -> Option<&'static str> {
-    if lan_client(app) || app.session.traffic.is_none() {
+    if app.input.autopilot.is_some() {
+        Some("Autopilot off")
+    } else if lan_client(app) || app.session.traffic.is_none() {
         None
     } else if ridden(app).is_some() {
         Some("Take the wheel from the AI")
@@ -73,14 +79,18 @@ pub(crate) fn line(app: &crate::App) -> Option<&'static str> {
     }
 }
 
-/// Whether the AI drives the bus the player is in.
+/// Whether the AI drives the bus the player is in, or the autopilot does.
 pub(crate) fn ai_drives(app: &crate::App) -> bool {
-    ridden(app).is_some()
+    ridden(app).is_some() || app.input.autopilot.is_some()
 }
 
 /// The button: the question for the bus the player is in.
 pub(crate) fn ask(app: &mut crate::App) {
     if line(app).is_none() {
+        return;
+    }
+    if app.input.autopilot.is_some() {
+        app.toggle_autopilot();
         return;
     }
     if let Some(id) = ridden(app) {
@@ -115,9 +125,17 @@ fn offer(app: &mut crate::App) -> Option<Offer> {
 }
 
 pub(crate) fn click(app: &mut crate::App, el: &str) {
-    if app.menus.game_panels.give.take().is_none() || el != "yes" {
+    if app.menus.game_panels.give.take().is_none() {
         return;
     }
+    if el == "autopilot" && app.input.autopilot.is_none() {
+        app.toggle_autopilot();
+    }
+    if el != "yes" {
+        return;
+    }
+    // (the wheel can be in one hand only)
+    app.autopilot_off();
     if give(app).is_none() {
         refuse(app);
     }

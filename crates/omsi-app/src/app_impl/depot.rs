@@ -27,17 +27,22 @@ impl App {
     /// The shortcuts that act on the player's bus at once: `change`, a coin or note to hand
     /// out (#3719); `cabin`, the passenger compartment set to 20 °C (#1266, for the OMSI 2
     /// tools that expect a key for it), its humidity kept as `set_cabin_temperature` does.
-    /// `wave`, a wave to the other drivers; `replay`, the drive shown again (#902).
+    /// `wave`, a wave to the other drivers; `replay`, the drive shown again (#902);
+    /// `autopilot`, that one on or off (#1027).
     pub(crate) fn shortcut_services(
         &mut self,
         change: Option<f32>,
         cabin: bool,
         wave: bool,
         replay: bool,
+        autopilot: bool,
     ) {
         if replay {
             self.start_replay();
             return;
+        }
+        if autopilot {
+            self.toggle_autopilot();
         }
         if wave {
             self.wave_to_drivers();

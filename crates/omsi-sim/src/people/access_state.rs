@@ -36,6 +36,22 @@ pub(super) fn access_var(v: &VehicleInstance, cabin: &Cabin, name: &str) -> Opti
     read(name)
 }
 
+/// How far `v`'s lift and ramps are out by its scripts (0: all of them put away; each 0 to 1
+/// on its way out; how far the lift is down says nothing more, and moves with the suspension).
+pub fn ramp_travel(v: &VehicleInstance) -> f32 {
+    let out = |name: &str| {
+        let p = &v.ty.program;
+        let stored = p.var(name).is_some_and(|id| p.stores(id));
+        let x = v.var(name).filter(|_| stored).unwrap_or(0.0);
+        if x.is_finite() { x.abs() } else { 0.0 }
+    };
+    ["lift_pos_x", "ramp_pos"].map(out).iter().sum::<f32>()
+        + super::access_signals::MANUAL_RAMP_POS
+            .map(out)
+            .iter()
+            .sum::<f32>()
+}
+
 /// Whether `v`'s chosen system is ready to board by: step-free always; a
 /// lift only fully out and down (or flush) by its own variables, a ramp
 /// only by the ramp signals - the stock MAN carries both, and neither

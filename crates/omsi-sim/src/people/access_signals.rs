@@ -208,7 +208,7 @@ pub fn ramp_ready_signals(var: impl Fn(&str) -> Option<f32>, side: Option<&str>)
 
 /// The manual ramps' position variables (the script writes `_pos1` and
 /// copies it to `_pos`, which the mesh follows).
-const MANUAL_RAMP_POS: [&str; 4] = [
+pub(super) const MANUAL_RAMP_POS: [&str; 4] = [
     "cp_rampa_l_pos",
     "cp_rampa_r_pos",
     "cp_rampa_l_pos1",
