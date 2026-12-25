@@ -194,6 +194,20 @@ fn riders_in_the_rear_section_sink_it_on_its_springs() {
     );
 }
 
+/// A character tool's driver with `[mass]` 75, got up from the seat: taken for 75 t he was more
+/// than the springs can carry, and the bus went through the road (#5268).
+#[test]
+fn a_driver_whose_file_gives_his_kg_leaves_the_bus_on_the_road() {
+    let kg = crate::people::load::hum_kg(75.0).unwrap();
+    let mut bus = articulated_bus(0.85);
+    bus.rigid.as_mut().unwrap().realistic = false;
+    bus.set_passenger_load(&[vec![(kg, Vec3::new(-0.6, 4.5, 1.2))]]);
+    for _ in 0..180 {
+        frame(&mut bus, 0.85, 0.0, 0.0, 0.0);
+    }
+    assert!(bus.position.z > -0.5, "the bus is at {} m", bus.position.z);
+}
+
 /// The realistic model carries the rear section's riders where they sit, as the front's body
 /// carries its own: its centre of gravity moves towards them and their inertia adds to its
 /// own. OMSI 2's model takes their weight alone, in both sections. (The rear section carried
