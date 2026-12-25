@@ -288,6 +288,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Stops stand where they are on the route map**: on a map put together from others, such as Berlin
+  186, a stop could share its number with a sign elsewhere. The launcher's route map then drew it
+  there, on the far side of the map
+  ([#5001](https://github.com/openOMSI-org/openOMSI/issues/5001)).
 - **Tickets mark**: a sale with no change to give now counts as a good one, so paying with the exact
   fare no longer pulls the mark down to almost nothing. With *Pay and take the ticket*, where the
   game sells, tickets are no longer marked at all.
