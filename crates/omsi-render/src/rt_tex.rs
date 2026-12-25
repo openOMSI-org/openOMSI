@@ -58,6 +58,10 @@ pub(super) struct TexStore {
     uv_top: u64,
     uv_free: Vec<(u64, u64)>,
     meshes: hashbrown::HashMap<MeshId, MeshUv>,
+    /// Packed atlas tile slots: texture id -> (tile slot, last frame used).
+    tiles: hashbrown::HashMap<usize, (u32, u64)>,
+    tile_top: u32,
+    tile_free: Vec<u32>,
     jobs: Vec<UvJob>,
     /// Uniforms read with dynamic offsets: the copies' jobs and the texture means' tiles.
     job_buf: wgpu::Buffer,
@@ -183,6 +187,9 @@ impl TexStore {
             uv_top: 0,
             uv_free: Vec::new(),
             meshes: hashbrown::HashMap::new(),
+            tiles: hashbrown::HashMap::new(),
+            tile_top: 0,
+            tile_free: Vec::new(),
             jobs: Vec::new(),
             job_buf: uniforms("rt texture coordinates jobs", UV_BUDGET),
             tile_buf: uniforms("rt texture tiles", AVG_BUDGET),
@@ -277,8 +284,43 @@ impl TexStore {
         Some(at as u32)
     }
 
-    /// Let the coordinates of meshes not traced for a while go.
-    pub(super) fn retain(&mut self, frame: u64) {
+    /// Mark a texture's tile slot as used on this frame so LRU eviction keeps it alive.
+    pub(super) fn touch_tile(&mut self, t: usize, frame: u64) {
+        if let Some((_, used)) = self.tiles.get_mut(&t) {
+            *used = frame;
+        }
+    }
+
+    /// Allocate or reuse packed atlas tile slots for `wanted` textures.
+    pub(super) fn alloc_tiles(&mut self, wanted: &[usize], frame: u64) -> Vec<Option<u32>> {
+        let mut slots = Vec::with_capacity(wanted.len());
+        for &t in wanted {
+            if let Some(&mut (slot, ref mut used)) = self.tiles.get_mut(&t) {
+                *used = frame;
+                slots.push(Some(slot));
+                continue;
+            }
+            let slot = self.tile_free.pop().or_else(|| {
+                if (self.tile_top as usize) < MAX_TILES {
+                    let s = self.tile_top;
+                    self.tile_top += 1;
+                    Some(s)
+                } else {
+                    None
+                }
+            });
+            if let Some(s) = slot {
+                self.tiles.insert(t, (s, frame));
+            }
+            slots.push(slot);
+        }
+        slots
+    }
+
+    /// Let the coordinates and atlas tile slots of meshes/textures not traced for a while go,
+    /// returning the texture IDs whose atlas tiles were evicted so their `tex_avg.tile` can be
+    /// cleared and re-tiled if needed again.
+    pub(super) fn retain(&mut self, frame: u64) -> Vec<usize> {
         let (free, top) = (&mut self.uv_free, &mut self.uv_top);
         self.meshes.retain(|_, e| {
             let keep = frame - e.used < 1200;
@@ -287,6 +329,17 @@ impl TexStore {
             }
             keep
         });
+        let mut evicted = Vec::new();
+        let tile_free = &mut self.tile_free;
+        self.tiles.retain(|&tex, &mut (slot, used)| {
+            let keep = frame - used < 1200;
+            if !keep {
+                tile_free.push(slot);
+                evicted.push(tex);
+            }
+            keep
+        });
+        evicted
     }
 
     /// Whether the buffer was made anew since the bind groups were (then they are made again).
@@ -360,18 +413,18 @@ impl TexStore {
         self.jobs.clear();
     }
 
-    /// The atlas tall enough for textures `wanted` (grown: the tiles made so far copied over);
+    /// The atlas tall enough for packed tile `slots` (grown: the tiles made so far copied over);
     /// true when it was made anew.
     pub(super) fn ensure_atlas(
         &mut self,
         device: &wgpu::Device,
         encoder: &mut wgpu::CommandEncoder,
-        wanted: &[usize],
+        slots: &[Option<u32>],
     ) -> bool {
-        let Some(&last) = wanted.iter().filter(|&&t| t < MAX_TILES).max() else {
+        let Some(last) = slots.iter().flatten().copied().max() else {
             return false;
         };
-        let need = ((last as u32 / PER_ROW + 1) * TILE)
+        let need = ((last / PER_ROW + 1) * TILE)
             .next_power_of_two()
             .min(ATLAS_W);
         let have = self.atlas.height();
@@ -392,20 +445,19 @@ impl TexStore {
         true
     }
 
-    /// Write the tiles' corners of textures `wanted` for the texture means (rt_avg.wgsl
+    /// Write the tiles' corners of packed `slots` for the texture means (rt_avg.wgsl
     /// `tile`: xy the corner, z 1 where the texture has a tile).
-    pub(super) fn write_tiles(&self, queue: &wgpu::Queue, wanted: &[usize]) {
-        let mut bytes = vec![0u8; wanted.len() * self.stride as usize];
-        for (k, &t) in wanted.iter().enumerate() {
-            let tile = if t < MAX_TILES {
-                [
-                    (t as u32 % PER_ROW * TILE) as f32,
-                    (t as u32 / PER_ROW * TILE) as f32,
+    pub(super) fn write_tiles(&self, queue: &wgpu::Queue, slots: &[Option<u32>]) {
+        let mut bytes = vec![0u8; slots.len() * self.stride as usize];
+        for (k, &slot) in slots.iter().enumerate() {
+            let tile = match slot {
+                Some(s) => [
+                    (s % PER_ROW * TILE) as f32,
+                    (s / PER_ROW * TILE) as f32,
                     1.0,
                     0.0,
-                ]
-            } else {
-                [0.0; 4]
+                ],
+                None => [0.0; 4],
             };
             let at = k * self.stride as usize;
             bytes[at..at + 16].copy_from_slice(bytemuck::cast_slice(&tile));
