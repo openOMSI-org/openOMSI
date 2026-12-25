@@ -520,7 +520,7 @@ impl Showroom {
         let loader = std::thread::spawn(move || {
             let r = (|| -> Result<Ready> {
                 let t0 = std::time::Instant::now();
-                let world = Arc::new(scene::World::open(&root, &map_cfg, date)?);
+                let world = Arc::new(scene::World::open_aside(&root, &map_cfg, date)?);
                 log::info!(
                     "showroom: {} opened in {:.2} s",
                     map_cfg.display(),
