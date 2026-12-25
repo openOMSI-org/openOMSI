@@ -84,7 +84,8 @@ const TEXT = {
 };
 const COMMANDS = ["help", "status", "list", "settings", "get ", "set ", "say ", "tell ", "kick ", "ban ", "unban ", "vmute ", "unstick ",
   "service repair all", "service refuel all", "service wash all", "clock 28800", "speed 1", "weather next", "traffic 30", "passengers 1",
-  "timings on", "timings report", "tps", "reload", "restart", "restart server", "update", "stop"];
+  "timings on", "timings report", "tps", "reload", "restart", "restart server",
+  "update", "update install", "update back", "stop"];
 
 const $ = id => document.getElementById(id);
 const stored = k => { try { return localStorage.getItem(k); } catch { return null; } };

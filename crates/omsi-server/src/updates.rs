@@ -1,13 +1,15 @@
 //! Explicit, local-console-only release checks for the native headless host.
 //! The graphical updater targets another ZIP. Never replace a running server,
-//! its server.cfg, OMSI content or private mod store from this module.
+//! its server.cfg, OMSI content or private mod store from this module: what it
+//! has downloaded and checked is put in place by the launcher, once the server
+//! has ended (`update install`), which can also put the version before back.
 
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::fs::{self, File};
 use std::io::{Read, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
@@ -15,6 +17,16 @@ use std::time::Duration;
 const OFFICIAL_RELEASE: &str = "https://api.github.com/repos/openOMSI-org/openOMSI/releases/latest";
 const OFFICIAL_ASSETS: &str = "https://github.com/openOMSI-org/openOMSI/releases/download/";
 const MAX_ARCHIVE_BYTES: u64 = 512 * 1024 * 1024;
+/// The folder beside the server for its updates, and what is in it: the update that is ready
+/// (file, SHA-256, version, a line each) and what the launcher is to do once the server ended.
+pub const FOLDER: &str = ".headless-updates";
+pub const READY: &str = "ready.txt";
+const TASK: &str = "task.txt";
+pub const SERVER_FILE: &str = if cfg!(windows) {
+    "openomsi-server.exe"
+} else {
+    "openomsi-server"
+};
 static BUSY: AtomicBool = AtomicBool::new(false);
 static STATUS: OnceLock<Mutex<String>> = OnceLock::new();
 
@@ -36,9 +48,68 @@ pub fn report() {
     log::info!("server update: {text}");
 }
 
+/// How far `update` goes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Goal {
+    Check,
+    Download,
+    Install,
+}
+
+/// What the launcher does with the server's files once the server has ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Task {
+    Install,
+    Back,
+}
+
+/// What the server that ran in `dir` asked for, once.
+pub fn take_task(dir: &Path) -> Option<Task> {
+    let file = dir.join(FOLDER).join(TASK);
+    let text = fs::read_to_string(&file).ok()?;
+    fs::remove_file(&file).ok()?;
+    match text.trim() {
+        "install" => Some(Task::Install),
+        "back" => Some(Task::Back),
+        _ => None,
+    }
+}
+
+/// Ask the launcher for `task`, and end for it.
+fn ask(task: Task) -> Result<()> {
+    let text = match task {
+        Task::Install => "install",
+        Task::Back => "back",
+    };
+    fs::write(folder()?.join(TASK), text).context("asking the launcher for it")?;
+    ensure!(
+        crate::console::start_again(),
+        "only openomsi-server-launcher can do it"
+    );
+    Ok(())
+}
+
+/// `update back`: the version the last update replaced.
+pub fn back() {
+    if let Err(error) = ask(Task::Back) {
+        status(format!("failed: {error:#}"));
+    }
+}
+
+/// The server's folder for its updates.
+fn folder() -> Result<PathBuf> {
+    let executable = std::env::current_exe().context("locating server binary")?;
+    let dir = executable
+        .parent()
+        .context("server binary has no parent directory")?
+        .join(FOLDER);
+    fs::create_dir_all(&dir).context("creating private update staging directory")?;
+    Ok(dir)
+}
+
 /// /update is a read-only check. /update download stages a validated ZIP.
 /// No network work runs on the authoritative simulation tick.
-pub fn start(download: bool) {
+pub fn start(goal: Goal) {
     if BUSY
         .compare_exchange(false, true, Ordering::AcqRel, Ordering::Relaxed)
         .is_err()
@@ -48,17 +119,17 @@ pub fn start(download: bool) {
     }
     status(format!(
         "{} official stable headless release (running {})",
-        if download {
-            "checking and staging"
-        } else {
+        if goal == Goal::Check {
             "checking"
+        } else {
+            "checking and staging"
         },
         current()
     ));
     let spawned = std::thread::Builder::new()
         .name("headless update check".into())
         .spawn(move || {
-            let result = check_and_stage(download);
+            let result = check_and_stage(goal);
             if let Err(error) = result {
                 status(format!("failed: {error:#}"));
             }
@@ -177,7 +248,7 @@ fn agent() -> ureq::Agent {
         .build()
 }
 
-fn check_and_stage(download: bool) -> Result<()> {
+fn check_and_stage(goal: Goal) -> Result<()> {
     ensure!(
         option_env!("OPENOMSI_VERSION").is_some(),
         "development server build: update using git and cargo, not an official release ZIP"
@@ -185,6 +256,10 @@ fn check_and_stage(download: bool) -> Result<()> {
     ensure!(
         std::env::var_os("OMSI_NO_UPDATE").is_none(),
         "updates disabled by OMSI_NO_UPDATE"
+    );
+    ensure!(
+        goal != Goal::Install || std::env::var_os(crate::SUPERVISED).is_some(),
+        "only openomsi-server-launcher installs an update: use update download, stop the server and unpack the file over it"
     );
     let response = agent()
         .get(OFFICIAL_RELEASE)
@@ -206,24 +281,27 @@ fn check_and_stage(download: bool) -> Result<()> {
         "official headless version {} available: {}",
         candidate.version, candidate.url
     ));
-    if download {
-        let file = stage(&candidate)?;
-        status(format!(
-            "verified version {} staged at {}; stop the server before replacing its executable; server.cfg was untouched",
-            candidate.version,
-            file.display()
-        ));
+    if goal == Goal::Check {
+        return Ok(());
     }
+    let file = stage(&candidate)?;
+    if goal == Goal::Install {
+        status(format!(
+            "verified version {} is ready; the server ends and starts again with it, the players have to rejoin",
+            candidate.version
+        ));
+        return ask(Task::Install);
+    }
+    status(format!(
+        "verified version {} staged at {}; `update install` puts it in place, or stop the server and unpack it over it (server.cfg stays)",
+        candidate.version,
+        file.display()
+    ));
     Ok(())
 }
 
 fn stage(candidate: &Candidate) -> Result<PathBuf> {
-    let executable = std::env::current_exe().context("locating server binary")?;
-    let dir = executable
-        .parent()
-        .context("server binary has no parent directory")?
-        .join(".headless-updates");
-    fs::create_dir_all(&dir).context("creating private update staging directory")?;
+    let dir = folder()?;
     let file = dir.join(&candidate.filename);
     let partial = dir.join(format!("{}.part", candidate.filename));
     let mut downloaded = 0u64;
@@ -273,8 +351,8 @@ fn stage(candidate: &Candidate) -> Result<PathBuf> {
             format!("{}  {}\n", candidate.sha256, candidate.filename),
         )
         .context("writing verified checksum sidecar")?;
-        let marker = dir.join("ready.txt");
-        let temporary = dir.join("ready.txt.tmp");
+        let marker = dir.join(READY);
+        let temporary = dir.join(format!("{READY}.tmp"));
         fs::write(
             &temporary,
             format!(
@@ -308,6 +386,22 @@ mod tests {
         assert_eq!(number_version("0.3.54-pr405"), None);
         assert_eq!(number_version("0.3.54-extra"), None);
         assert_eq!(number_version("../0.3.54"), None);
+    }
+
+    #[test]
+    fn a_task_for_the_launcher_is_done_once() {
+        let dir = std::env::temp_dir().join(format!("omsi-server-task-{}", std::process::id()));
+        fs::create_dir_all(dir.join(FOLDER)).unwrap();
+        for (text, task) in [
+            ("install", Some(Task::Install)),
+            ("back\n", Some(Task::Back)),
+            ("format c:", None),
+        ] {
+            fs::write(dir.join(FOLDER).join(TASK), text).unwrap();
+            assert_eq!(take_task(&dir), task);
+            assert_eq!(take_task(&dir), None);
+        }
+        fs::remove_dir_all(dir).unwrap();
     }
 
     /// The name looked for is one the release makes (it was not: no update was ever found).

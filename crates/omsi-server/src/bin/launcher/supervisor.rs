@@ -4,7 +4,8 @@
 //! It is stopped as its console's `stop` does, so that it says goodbye to its players and
 //! keeps what it keeps; only one that does not end is killed.
 
-use omsi_server::cfg_edit;
+use omsi_server::updates::{self, Task};
+use omsi_server::{RESTART_EXIT, cfg_edit};
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
@@ -20,6 +21,8 @@ const RESTART_AFTER: Duration = Duration::from_secs(5);
 /// start does not fix (a wrong folder, a broken server.cfg): the launcher stops trying.
 const QUICK_EXIT: Duration = Duration::from_secs(15);
 const QUICK_EXITS_MAX: u32 = 3;
+/// A new version that fails this soon after its first start gives way to the one before.
+const TRIAL: Duration = Duration::from_secs(120);
 /// How long a server told to stop has for it (the app waits eight seconds for us).
 const STOP_WITHIN: Duration = Duration::from_secs(6);
 
@@ -48,6 +51,8 @@ struct State {
     console: Option<ChildStdin>,
     /// A server told to stop has not ended yet: no other starts before it has.
     stopping: bool,
+    /// The version that runs was installed just now (`TRIAL`).
+    trial: bool,
     /// `server.cfg` as the running server read it.
     started_with: String,
     /// The session's join code and its address on the internet, once the server said them.
@@ -288,6 +293,13 @@ impl Supervisor {
                 st.child = Some(child);
                 st.started = Some(Instant::now());
             }
+            Err(e) if st.trial => {
+                push(
+                    st,
+                    format!("launcher: could not start the new version: {e}"),
+                );
+                self.change(st, Task::Back, false);
+            }
             Err(e) => {
                 st.want = false;
                 st.note = Some(format!("could not start {}: {e}", plan.exe.display()));
@@ -297,6 +309,32 @@ impl Supervisor {
                 );
             }
         }
+    }
+
+    /// Change the server's files while none runs, then start it (unless it was stopped since).
+    /// `asked`: at the console's word, and not because the new version did not run.
+    fn change(&self, st: &mut State, task: Task, asked: bool) {
+        st.stopping = true;
+        st.trial = false;
+        let dir = st.plan.exe.parent().unwrap_or(Path::new(".")).to_path_buf();
+        let me = self.clone();
+        std::thread::spawn(move || {
+            let done = crate::update::run(task, &dir);
+            let mut st = me.lock();
+            st.stopping = false;
+            st.trial = done.is_ok() && asked;
+            let line = match done {
+                Ok(what) => format!("launcher: update: {what}"),
+                Err(e) => format!("launcher: update: failed, the server is as it was: {e:#}"),
+            };
+            if st.plan.echo {
+                println!("{line}");
+            }
+            push(&mut st, line);
+            if st.want {
+                me.spawn(&mut st);
+            }
+        });
     }
 
     fn pump(&self, out: Box<dyn std::io::Read + Send>, log: &Mutex<LogFile>, echo: bool) {
@@ -339,12 +377,25 @@ impl Supervisor {
                     }
                     let hour = Duration::from_secs(3600);
                     st.restarts.retain(|t| t.elapsed() < hour);
+                    let new = std::mem::take(&mut st.trial) && ran < TRIAL;
                     if !st.want {
                         // (stopped from here: nothing more to do)
-                    } else if code.code() == Some(omsi_server::RESTART_EXIT) {
+                    } else if new && !code.success() && code.code() != Some(RESTART_EXIT) {
+                        push(
+                            &mut st,
+                            "launcher: the new version does not run: back to the one before".into(),
+                        );
+                        self.change(&mut st, Task::Back, false);
+                    } else if code.code() == Some(RESTART_EXIT) {
                         // (`restart server` in its console: no crash, so none is counted)
-                        push(&mut st, "launcher: starting the server again".into());
-                        self.spawn(&mut st);
+                        let dir = st.plan.exe.parent().unwrap_or(Path::new("."));
+                        if let Some(task) = updates::take_task(dir) {
+                            push(&mut st, "launcher: changing the server's version".into());
+                            self.change(&mut st, task, true);
+                        } else {
+                            push(&mut st, "launcher: starting the server again".into());
+                            self.spawn(&mut st);
+                        }
                     } else if code.success() || !st.plan.restart {
                         st.want = false;
                     } else if st.quick_exits >= QUICK_EXITS_MAX {
@@ -601,6 +652,40 @@ mod tests {
         sup.stop();
         assert!(said(&sup, "got stop"));
         assert!(sup.finished() && sup.status().join_code.is_none());
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    /// `update install` in the console: the new version runs, and one that does not run gives
+    /// way to the one before.
+    #[cfg(unix)]
+    #[test]
+    fn the_server_starts_again_as_the_version_it_asked_for() {
+        let said = |sup: &Supervisor, what: &str| sup.lines().iter().any(|l| l == what);
+        let script = |version: &str| {
+            format!(
+                "echo version {version}\nwhile read l; do [ \"$l\" = stop ] && exit 0; echo $l > .headless-updates/task.txt; exit 75; done"
+            )
+        };
+        let (d, sup) = stand_in("update", &format!("cd \"$1\"\n{}", script("one")));
+        let package = |script: &str| {
+            crate::update::tests::package(&d, &[("server.sh", &format!("#!/bin/sh\n{script}\n"))]);
+        };
+        std::fs::create_dir_all(d.join(updates::FOLDER)).unwrap();
+        sup.start();
+        until("the first version", || said(&sup, "version one"));
+        package(&format!("cd \"$1\"\n{}", script("two")));
+        sup.command("install").unwrap();
+        until("the second version", || said(&sup, "version two"));
+        // (a third one that does not run)
+        package("echo version three; exit 1");
+        sup.command("install").unwrap();
+        until("the third version", || said(&sup, "version three"));
+        until("the second one again", || {
+            sup.lines().iter().filter(|l| *l == "version two").count() == 2
+        });
+        assert!(sup.status().note.is_none(), "{:?}", sup.status().note);
+        sup.stop();
+        assert!(sup.finished());
         std::fs::remove_dir_all(d).unwrap();
     }
 }

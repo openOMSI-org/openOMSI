@@ -110,6 +110,15 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   change `server.cfg` from there, and `restart server`. The launcher now asks the server to stop
   instead of cutting it off, keeps older logs (`log_keep`, `log_max_mb`), and the AI traffic thins
   out at night as the map says (`ai_unsched_factor` works).
+- **A dedicated server updates itself when told to**: `update install` in its console fetches the new
+  version, checks it and starts the server again with it; `update back` returns to the one before, and
+  a new version that does not start does so by itself. `server.cfg` and the mods stay as they are.
+- **Trams and trains on dedicated servers**: the server runs the timetable's trams and whole trains
+  (`.zug`) as the game does, with their signals, and they turn round at the terminus. Players see every
+  car of a train, also in a game hosted by a player, where only the first ones were there. The server's
+  timetable buses begin, wait and leave like the game's, and none comes or goes before a player's eyes.
+- **A train waits for its departure after turning round**: it left the terminus at once, as its first stop
+  lay behind the car that leads it then.
 - **A dedicated server can use openOMSI's relay**: `relay = 1` in `server.cfg` (or the
   `host:port` of one's own) puts its public address there instead of on a quick tunnel, which it
   falls back to. Off unless asked for, and games hosted by a player are as before.

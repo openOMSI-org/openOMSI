@@ -24,6 +24,7 @@ mod server_api;
 mod settings;
 mod setup;
 mod supervisor;
+mod update;
 mod web;
 
 use anyhow::{Context, Result, bail};

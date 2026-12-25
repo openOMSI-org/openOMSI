@@ -5,6 +5,7 @@
 //! existing administrative command path. No extra web endpoint is opened.
 
 use crate::settings::{self, Applies};
+use crate::updates::Goal;
 use std::io::{self, BufRead};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -34,6 +35,11 @@ const HELP: &[(&str, &[(&str, &str)])] = &[
                 "update",
                 "look for a new version (update download, update status)",
             ),
+            (
+                "update install",
+                "fetch the new version and start again with it (needs the launcher)",
+            ),
+            ("update back", "return to the version before the update"),
         ],
     ),
     (
@@ -183,6 +189,8 @@ enum Builtin {
     NewStart,
     UpdateCheck,
     UpdateDownload,
+    UpdateInstall,
+    UpdateBack,
     UpdateStatus,
     TimingStart,
     TimingStop,
@@ -202,6 +210,8 @@ fn builtin(command: &str) -> Option<Builtin> {
         "restart server" => Some(Builtin::NewStart),
         "update" | "update check" => Some(Builtin::UpdateCheck),
         "update download" => Some(Builtin::UpdateDownload),
+        "update install" => Some(Builtin::UpdateInstall),
+        "update back" => Some(Builtin::UpdateBack),
         "update status" => Some(Builtin::UpdateStatus),
         "timings on" | "timings start" | "spark start" | "profile start" => {
             Some(Builtin::TimingStart)
@@ -325,9 +335,7 @@ pub fn run_builtin(
             );
         }
         Some(Builtin::NewStart) => {
-            if std::env::var_os(crate::SUPERVISED).is_some() {
-                NEW_START.store(true, Ordering::SeqCst);
-                STOP.store(true, Ordering::SeqCst);
+            if start_again() {
                 log::info!("server console: the server starts again; the players have to rejoin");
             } else {
                 log::warn!(
@@ -335,8 +343,10 @@ pub fn run_builtin(
                 );
             }
         }
-        Some(Builtin::UpdateCheck) => crate::updates::start(false),
-        Some(Builtin::UpdateDownload) => crate::updates::start(true),
+        Some(Builtin::UpdateCheck) => crate::updates::start(Goal::Check),
+        Some(Builtin::UpdateDownload) => crate::updates::start(Goal::Download),
+        Some(Builtin::UpdateInstall) => crate::updates::start(Goal::Install),
+        Some(Builtin::UpdateBack) => crate::updates::back(),
         Some(Builtin::UpdateStatus) => crate::updates::report(),
         Some(Builtin::Stop) => {
             STOP.store(true, Ordering::SeqCst);
@@ -521,6 +531,16 @@ pub fn take_restart_requested() -> bool {
     RESTART.swap(false, Ordering::SeqCst)
 }
 
+/// End the server for the launcher to start it again; false: no launcher runs it.
+pub(crate) fn start_again() -> bool {
+    let supervised = std::env::var_os(crate::SUPERVISED).is_some();
+    if supervised {
+        NEW_START.store(true, Ordering::SeqCst);
+        STOP.store(true, Ordering::SeqCst);
+    }
+    supervised
+}
+
 /// Whether the stop asked for is to be followed by a new start (`restart server`).
 pub fn new_start_requested() -> bool {
     NEW_START.load(Ordering::SeqCst)
@@ -546,6 +566,8 @@ mod tests {
         assert_eq!(builtin("update"), Some(Builtin::UpdateCheck));
         assert_eq!(builtin("update check"), Some(Builtin::UpdateCheck));
         assert_eq!(builtin("update download"), Some(Builtin::UpdateDownload));
+        assert_eq!(builtin("update install"), Some(Builtin::UpdateInstall));
+        assert_eq!(builtin("update back"), Some(Builtin::UpdateBack));
         assert_eq!(builtin("update status"), Some(Builtin::UpdateStatus));
         assert_eq!(builtin("update apply"), None);
         assert_eq!(builtin("restart server"), Some(Builtin::NewStart));

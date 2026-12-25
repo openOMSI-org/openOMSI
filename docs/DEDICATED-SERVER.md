@@ -89,6 +89,29 @@ topic and `help <word>` those that have to do with that word. For the settings:
 | `reload` | Reads a `server.cfg` changed by hand. What can change does, and the keys still waiting for a restart are named. |
 | `restart` | Builds the world again from `server.cfg`, in the background: the players stay connected and drive on, and the new world comes when it is ready. |
 | `restart server` | Stops the whole server and starts it anew: for the name, the map, the ports and the like. Only under the launcher. |
+| `update` | Says whether a newer version is out. |
+| `update install` | Fetches the newer version, checks it and starts the server again with it ([Updating](#updating)). Only under the launcher. |
+| `update back` | Starts the server again as the version before the last update; once more returns to the newer one. Only under the launcher. |
+| `update download` | Only fetches and checks it, without installing. |
+
+## Updating
+
+The server never updates by itself: an owner types `update install`, in the terminal or on the
+Console page. The server downloads the release's package for its system, compares its SHA-256 with
+the one published beside it, says goodbye to the players and ends. The launcher checks the package
+again, puts its files in place and starts the new server. The players have to rejoin, and need a
+game of a version that fits the new server.
+
+- `server.cfg`, `launcher.cfg`, the OMSI 2 folder, the mods and the logs are not touched.
+- It is the whole update or none of it: when a file cannot be replaced, the ones before it go back.
+- When the new version ends with an error within its first two minutes, the launcher returns to the
+  one before by itself and says so in the log.
+- The replaced files are kept in `.headless-updates` beside the server, for `update back`. Only the
+  last version is kept.
+- The launcher's own new version counts from its next start.
+- A server run without the launcher, or by a service of its own, is updated by hand: `update
+  download`, stop it, and unpack the package over it.
+- Versions before the one that brought these commands cannot do it: put that one in place by hand.
 
 ## Stopping and the log
 
