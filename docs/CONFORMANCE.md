@@ -27,8 +27,8 @@ python3 tools/conformance/run_openomsi.py --game target/release/openomsi --root 
 Each manoeuvre is one offscreen run with default settings, *CAVOK* weather and no traffic. The
 simulation's step is 1/60 s whatever the frame rate, and a run repeats itself: with the SD80, the
 D92 and the EN92, the traces of `accelerate`, `brake` and `coast` were identical to the last digit
-up to the tick where their pedals part. `--straight` and `--yard` (`x,y,heading`) choose the places; the defaults are on
-Berlin-Spandau, on 1 June 1992.
+up to the tick where their pedals part. `--straight` and `--yard` (`x,y,heading`) choose the places;
+the defaults are on Berlin-Spandau, on 1 June 1992.
 
 `OMSI_DRIVE_TRACE=<csv>` writes the trace, for any offscreen `--drive`.
 
@@ -40,14 +40,20 @@ On a Windows PC with OMSI 2, Steam running, and Rust with the Visual Studio C++ 
 powershell -ExecutionPolicy Bypass -File tools\conformance\capture.ps1 -Bus MAN_SD80 -Omsi "D:\SteamLibrary\steamapps\common\OMSI 2"
 ```
 
-The script has not been run on a PC yet, only against a pretended game that starts late, starts twice,
-never starts or crashes; nor has the plugin been loaded by the original. The plugin's logic is unit-tested, it type-checks for 32-bit Windows, and a trial link on a Mac exported the four
-procedures under their plain names.
+The script has not been run with the game yet: Windows PowerShell 5.1 reads it without an error, and
+it has been played through against a pretended game that starts late, starts twice, never starts or
+crashes. Nor has the plugin been loaded by the original: its logic is unit-tested, it type-checks for
+32-bit Windows, and a trial link on a Mac exported the four procedures under their plain names.
 
 It builds the plugin, puts it into the game's `plugins` folder and starts the game. When the game
 ends it moves the recordings to `%USERPROFILE%\openomsi-conformance\original\<Bus>` and takes the
-plugin out again. It gives the game ten minutes to appear, Steam's own start
-included, and takes it for ended once it has been gone for a minute. One run records one bus; `-Bus` is its `.bus` file's name without the ending.
+plugin out again. It gives the game ten minutes to appear, Steam's own start included, and takes it
+for ended once it has been gone for a minute. One run records one bus; `-Bus` is its `.bus` file's
+name without the ending.
+
+The script refuses a bus that already has recordings. To add a go later, record into another folder
+with `-Out`, then copy the new files beside the first ones under the next free numbers: they start at
+`-1` again.
 
 In the game:
 
@@ -65,8 +71,8 @@ In the game:
 6. End the game.
 
 **Ctrl+Alt+0** stops a manoeuvre. Play each one two or three times: every go is a file of its own
-(`accelerate-1.csv`, `accelerate-2.csv`...), the script takes their median and prints how far they
-spread. Delete the file of a go that went wrong before comparing. No beep at the start means the
+(`accelerate-1.csv`, `accelerate-2.csv`...), `compare.py` takes their median and prints how far they
+spread, also in percent of it. Delete the file of a go that went wrong before comparing. No beep at the start means the
 game's folder cannot be written to.
 
 ### If the bus does not move by itself
@@ -100,8 +106,9 @@ cargo test --manifest-path tools/conformance/plugin/Cargo.toml
 ```
 
 The gap is openOMSI against the original: +5 % on the braking distance means this game's bus needs
-5 % more road. Read the notes under the table first: a pedal not fully down (but see above), or wheels at another
-angle on the two sides, makes the line worthless.
+5 % more road. Read the notes under the table first: a pedal not fully down (but see above) makes the
+line worthless, and so do wheels at different angles, which are noted when the turns of a bus are more
+than 3 % apart, between the two sides or between the goes of one.
 
 Publish the table only. The recordings come from licensed content: keep them out of the repository.
 

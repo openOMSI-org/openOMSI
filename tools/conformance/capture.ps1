@@ -14,12 +14,18 @@ if (Test-Path "$Out\$Bus\*.csv") { throw "$Out\$Bus already has recordings: move
 
 $target = "i686-pc-windows-msvc"
 $build = Join-Path $env:TEMP "openomsi-capture-build"
-# (nothing to install beside the DLL: the C runtime is built in)
-$env:RUSTFLAGS = "-C target-feature=+crt-static"
 rustup target add $target
 if ($LASTEXITCODE) { throw "rustup could not add $target" }
-cargo build --release --target $target --target-dir $build --manifest-path "$PSScriptRoot\plugin\Cargo.toml"
-if ($LASTEXITCODE) { throw "the plugin did not build" }
+$flags = $env:RUSTFLAGS
+try {
+    # (nothing to install beside the DLL: the C runtime is built in)
+    $env:RUSTFLAGS = "-C target-feature=+crt-static"
+    cargo build --release --target $target --target-dir $build --manifest-path "$PSScriptRoot\plugin\Cargo.toml"
+    if ($LASTEXITCODE) { throw "the plugin did not build" }
+}
+finally {
+    $env:RUSTFLAGS = $flags
+}
 
 $recordings = "$Omsi\openomsi-capture"
 $dll = "$Omsi\plugins\openomsi-capture.dll"
