@@ -2,7 +2,8 @@ use super::*;
 
 /// #3809: without multisampling (always so with DLSS, FSR 3 and MetalFX) the prepass leaves out
 /// what a model draws after its first pane that writes depth. The rays still start from it: the
-/// seat behind the pane has its own traced sun, not that of the wall 17 m behind it.
+/// seat drawn after the pane, and seen beside it, has its own traced sun, not that of the wall
+/// 17 m behind it.
 #[test]
 #[ignore = "requires a graphics adapter with ray queries; run with --ignored on a GPU host"]
 fn rays_start_from_what_the_shared_prepass_left_out() {
@@ -59,8 +60,8 @@ fn rays_start_from_what_the_shared_prepass_left_out() {
         );
         scene.instances[i].ordered = ordered;
     };
-    // the bus: its window first, then a seat; the wall is scenery
-    add(2.0, 1.0, glass, true);
+    // the bus: a small window first, then a seat that shows all round it; the wall is scenery
+    add(2.0, 0.3, glass, true);
     add(3.0, 1.0, grey, true);
     add(20.0, 30.0, grey, false);
     let camera = Camera {
@@ -85,9 +86,10 @@ fn rays_start_from_what_the_shared_prepass_left_out() {
     let traced = r.rt.as_ref().unwrap().lighting_texture().expect("targets");
     let px = r.read_texture(traced, wgpu::TextureAspect::All).unwrap();
     let at = |x: u32, y: u32, channel: usize| half(&px[((y * w + x) as usize * 4 + channel) * 2..]);
-    let seat = at(w / 2, h / 2, 1);
+    let beside = w / 2 + 26;
+    let seat = at(beside, h / 2, 1);
     assert!((seat - 3.0).abs() < 0.1, "traced {seat} m away, not at 3 m");
-    assert!(at(w / 2, h / 2, 2) >= 0.0, "the sun was not traced there");
+    assert!(at(beside, h / 2, 2) >= 0.0, "the sun was not traced there");
     let wall = at(4, h / 2, 1);
     assert!(
         (wall - 20.0).abs() < 0.5,
