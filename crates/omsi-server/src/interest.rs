@@ -120,6 +120,7 @@ pub(crate) fn update_host_interest_with_dispatch(
     traffic.other_blinkers.clear();
     people.lan_centers.clear();
     people.remote_at.clear();
+    people.walkers_at.clear();
 
     for peer in lan.peers() {
         if !peer.has_pose || !peer.has_info {
@@ -148,6 +149,10 @@ pub(crate) fn update_host_interest_with_dispatch(
                 .insert(peer.pose.id, peer.pose.blinker);
         }
         people.lan_centers.push(position);
+        let walker = peer.pose.walker.filter(|w| !w.seated && w.aboard.is_none());
+        people
+            .walkers_at
+            .extend(walker.map(|w| (DVec3::new(w.x, w.y, w.z), f64::from(w.speed.abs()))));
     }
 
     // Process authenticated BOARD/RETURN messages before pruning a departed

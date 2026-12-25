@@ -679,6 +679,7 @@ fn service_native_admin_tick(
     sim: &mut CpuSimulation,
     clock: f64,
     rules: &ServerRules<'_>,
+    table: &omsi_net::traffic_table::TrafficTable,
     simulated: bool,
 ) {
     let positions = peer_positions(net);
@@ -700,6 +701,9 @@ fn service_native_admin_tick(
                 .stand_height(x, y, near)
                 .or_else(|| world.stand_height(x, y, near + 4.0))
                 .or_else(|| world.ground_height(x, y))
+        },
+        &mut |lan, from, text| {
+            omsi_lan::door_requests::receive(lan, &mut sim.people, Some(table), from, text)
         },
         FIXED_DT,
     );
@@ -1092,6 +1096,7 @@ fn run(
             &mut sim,
             clock,
             &rules,
+            &publishers.traffic.table,
             simulated,
         );
         let rebuilt_for = process_console_changes(

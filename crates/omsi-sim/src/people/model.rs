@@ -630,6 +630,9 @@ pub struct PeopleSim {
     /// the people handed over to it were forgotten at once and the stop filled for ever
     /// (#4515), and no stop it had served was ever told as left.
     pub remote_at: Vec<(u32, DVec3, f64)>,
+    /// A dedicated server: where the players on foot are and how fast they go (m/s). They have
+    /// no figure among the people there, as they have in a game.
+    pub walkers_at: Vec<(DVec3, f64)>,
     /// LAN play (host): the other players' buses standing at a stop, or just driven off it
     /// but not yet out of its reach (bus id, stop; see `remote_stops_left`).
     pub remote_stood: hashbrown::HashSet<(u64, i64)>,

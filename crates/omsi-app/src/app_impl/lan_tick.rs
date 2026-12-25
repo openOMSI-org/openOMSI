@@ -410,7 +410,10 @@ impl App {
     pub(crate) fn lan_command(&mut self, from: u32, text: &str) {
         use omsi_lan::commands::Command;
         if let Some(request) = text.strip_prefix("pax_request ") {
-            self.receive_passenger_door_request(from, request);
+            if let (Some(lan), Some(h)) = (self.net.lan.as_ref(), self.session.humans.as_mut()) {
+                let table = self.session.traffic.as_ref().map(|t| &t.table);
+                omsi_lan::door_requests::receive(lan, h, table, from, request);
+            }
             return;
         }
         // A player-hosted session has no roles: the host's setting alone lets others move.

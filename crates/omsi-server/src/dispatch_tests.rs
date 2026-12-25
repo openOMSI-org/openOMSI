@@ -479,6 +479,53 @@ fn a_bus_waits_until_everybody_at_its_stop_is_in() {
 }
 
 #[test]
+fn a_bus_stops_for_a_player_on_foot_and_for_one_who_asks_to_get_off() {
+    let (town, mut timetable, mut sim) = town_with_passengers();
+    let on_foot = |at: DVec3, speed: f32| omsi_net::Pose {
+        walker: Some(omsi_net::Walker {
+            x: at.x,
+            y: at.y,
+            z: at.z,
+            speed,
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let stop = DVec3::new(3.0, 100.0, 0.0);
+    let wanted = |sim: &crate::simulation::CpuSimulation| {
+        let wishes = sim.traffic.stop_wishes.as_ref().unwrap();
+        wishes.1.contains(&101)
+    };
+    let (mut host, _walks) = joined(&on_foot(stop, 1.4));
+    sim.sync_host_clients(&mut host);
+    sim.step(0.05);
+    assert!(!wanted(&sim), "they only walk past");
+    let (mut host, _stands) = joined(&on_foot(stop, 0.0));
+    sim.sync_host_clients(&mut host);
+    sim.step(0.05);
+    assert!(wanted(&sim));
+
+    while sim.people.last_buses.is_empty() {
+        second(&town, &mut timetable, &mut sim);
+        assert!(sim.traffic.day_time < NOON + 60.0);
+    }
+    let id = sim.traffic.cars[0].id;
+    let mut cars = crate::ai_sync::HeadlessTrafficSync::default();
+    cars.update(&mut sim.traffic, &town.dir);
+    let told = cars.table.id_of(id).unwrap().raw();
+    assert_ne!(u64::from(told), id);
+    let bus = &sim.people.last_buses[0];
+    let exit = bus.world(bus.cabin.exits[0].inside);
+    let (host, _rides) = joined(&on_foot(exit, 0.0));
+    let from = host.peers().next().unwrap().pose.id;
+    let request = format!("ai {told} exit 0");
+    let table = Some(&cars.table);
+    omsi_lan::door_requests::receive(&host, &mut sim.people, table, from, &request);
+    sim.step(0.05);
+    assert!(sim.traffic.stop_wishes.unwrap().0.contains(&id));
+}
+
+#[test]
 fn without_passengers_the_buses_call_at_every_stop() {
     let (_town, _timetable, mut sim) = town_with_passengers();
     sim.people.density = 0.0;

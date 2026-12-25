@@ -16,6 +16,7 @@ pub fn service_commands(
     rules: &ServerRules<'_>,
     hub: Option<&omsi_admin::Hub>,
     floor: &dyn Fn(f64, f64, f64) -> Option<f64>,
+    door_request: &mut dyn FnMut(&LanSession, u32, &str),
     dt: f32,
 ) {
     admin.prune(l);
@@ -24,6 +25,10 @@ pub fn service_commands(
     // players' games, a tool on this machine (POST /admin, checked by the gateway: an
     // admin of its own), the web panel's requests
     for (from, text) in l.take_commands() {
+        if let Some(request) = text.strip_prefix("pax_request ") {
+            door_request(l, from, request);
+            continue;
+        }
         if !omsi_lan::parked::server_command(l, from, &text) {
             omsi_lan::admin::server_command(l, from, &text, admin, positions, rules, hub);
         }

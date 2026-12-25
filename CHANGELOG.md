@@ -512,6 +512,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **A dedicated server starts with an older `server.cfg`**: without a line for `share_maps` or
   `accept_uploads` it refused to. It starts, passes nothing on, and says which line is missing.
 - **A dedicated server's updates are found**: it looked for a package no release has.
+- **Multiplayer: asking for the door of a timetable bus works for those who joined**: the host looked
+  for the bus under another number, so their request was lost.
 - **The server's launcher starts it again when the map's loader breaks off**, goes on showing the
   log after a line in another encoding, and does not leave the server running when it is closed.
 - **Frost and snow on the panes**: the frost glowed white in the dark (#4965); it is now as dark as

@@ -268,6 +268,7 @@ impl PeopleSim {
             comfort: RideComfort::default(),
             handed: Vec::new(),
             remote_at: Vec::new(),
+            walkers_at: Vec::new(),
             remote_stood: Default::default(),
             scratch: Default::default(),
             stage_stats: Default::default(),
