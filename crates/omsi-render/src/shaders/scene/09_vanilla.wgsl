@@ -482,7 +482,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         // brush mask laid down the road; `[moisture]` paint and roads keep the whole film.
         let paint_cover = select(1.0, tex.a, material.extra.x > 1.25 && mode > 1.5);
         let wet = camera.shadow.w * material.params2.z * outside * paint_cover * (1.0 - clamp(camera.ambient.w, 0.0, 1.0));
-        if (wet > 0.0) {
+        if (WET && wet > 0.0) {
             let vdir = normalize(in.world - eye);
             let facing = clamp(-dot(vdir, n), 0.0, 1.0);
             let fresnel = pow(1.0 - facing, 4.0);
