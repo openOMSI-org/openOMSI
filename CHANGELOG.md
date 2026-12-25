@@ -288,6 +288,27 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Your files stay yours**: the caches go into a folder `openOMSI-cache` inside the cache folder you
+  choose, so that cleaning them up never touches anything else there. An older cache left in that
+  folder is no longer used and can be deleted by hand. The OMSI 2 download from Steam refuses a
+  folder that has other files in it, instead of writing over a game with mods.
+- **Settings, mods and key profiles** are no longer replaced by the defaults when their file cannot be
+  read for a moment. A damaged list of mods or profiles is kept beside the new one as `.damaged`.
+- **Timetable with the clock sped up**: buses that leave between two looks at the timetable come out
+  too; at x30 most first trips of a tour never did. A trip that starts before midnight and ends after
+  it keeps its bus, and runs again the next evening.
+- **Slow computers and phones**: a game under 60 fps counts as started well. Two crashes, however long
+  after the start, could make the launcher change the version or turn the plugins off.
+- **Android**: the launcher comes back when a game could not start, instead of a black screen. On
+  phones, being turned away by a server is now noticed every time, not only the first.
+- **Scripts without end**: a Lua coroutine, a WebAssembly plugin's own events or a display's web page
+  that never finish are stopped instead of freezing the game. What plugins save in their data folder
+  is never loaded as a plugin.
+- **Display web pages**: an element made again with `innerHTML` is the one `getElementById` finds; the
+  old, invisible one was updated.
+- **Object editor**: saving a second time no longer moves the objects again or adds the copies twice.
+- **Damaged or unusual content**: a day name such as `piątek` in a line's `days`, a time without end, a
+  huge string count in a `.hof` and a weather report with accents no longer stop the game.
 - **AI buses** pull out of bays more smoothly near junctions and merging lanes. Cars behind them
   react sooner when a bus starts moving into their lane.
 - **Ambience in a closed cab**: sounds more than 300 m away and thunder came in brighter than near

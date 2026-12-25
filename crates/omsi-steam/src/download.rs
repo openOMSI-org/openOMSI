@@ -259,6 +259,37 @@ struct Task<'a> {
     chunk: &'a Chunk,
 }
 
+/// In a folder this download made: only there are files written over.
+const MARK: &str = ".openomsi-download";
+
+/// `out` is ours to write in.
+pub fn mark(out: &Path) -> Result<()> {
+    std::fs::create_dir_all(out)?;
+    std::fs::write(out.join(MARK), "")?;
+    Ok(())
+}
+
+/// Refuses a folder with files that no download of ours put there: an OMSI 2 with mods would
+/// get every file of the same name written over.
+pub fn check_target(out: &Path) -> Result<()> {
+    if out.join(MARK).is_file() {
+        return Ok(());
+    }
+    match std::fs::read_dir(out) {
+        Ok(mut files) => {
+            if files.next().is_some() {
+                bail!(
+                    "{} has files in it already: choose an empty folder for the download",
+                    out.display()
+                );
+            }
+            Ok(())
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e.into()),
+    }
+}
+
 /// Downloads the depots into `out` (the OMSI 2 folder), `threads` chunks at a time.
 pub fn download(
     cdn: &Cdn,
@@ -267,7 +298,8 @@ pub fn download(
     threads: usize,
     progress: &Progress,
 ) -> Result<Report> {
-    std::fs::create_dir_all(out)?;
+    check_target(out)?;
+    mark(out)?;
     // lay the files out: folders, and every file at its final size
     let mut tasks = Vec::new();
     let mut report = Report::default();
@@ -401,6 +433,20 @@ fn run_task(cdn: &Cdn, t: &Task) -> Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_folder_with_other_files_is_not_written_in() {
+        let d = std::env::temp_dir().join(format!("openomsi_steam_target_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        assert!(check_target(&d).is_ok(), "not there yet");
+        std::fs::create_dir_all(&d).unwrap();
+        assert!(check_target(&d).is_ok(), "empty");
+        std::fs::write(d.join("Omsi.exe"), "mine").unwrap();
+        assert!(check_target(&d).is_err());
+        mark(&d).unwrap();
+        assert!(check_target(&d).is_ok(), "a download of ours goes on");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 
     #[test]
     fn paths_stay_inside() {

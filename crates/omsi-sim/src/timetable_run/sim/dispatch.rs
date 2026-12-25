@@ -19,6 +19,10 @@ pub fn tour_entry(section: &[usize], lane: usize) -> Option<usize> {
         .position(|&l| l == lane)
 }
 
+/// Longest time between two looks for due departures that still counts as the clock running
+/// (s): at the fastest, x30, two seconds are a minute.
+const MAX_LOOK_GAP: f64 = 300.0;
+
 impl ScheduleSim {
     /// The clock was set to another time (by hand, the menu, Ctrl+Shift+Page Up/Down): every
     /// timetable bus goes, and at the next tick each trip under way at the new time is put
@@ -263,6 +267,14 @@ impl ScheduleSim {
             window
         };
         let loading = window > 60.0;
+        // (with the clock sped up more time than the window goes by between two looks; after a
+        // longer gap - the clock set, a session taken over - what left meanwhile is not put out)
+        let since = day_time - std::mem::replace(&mut self.last_queued, day_time);
+        let window = if since <= MAX_LOOK_GAP {
+            window.max(since)
+        } else {
+            window
+        };
         // At the start (and after the clock was set) every trip still under way is put out,
         // however long ago it left - yesterday's night trips before 24:00 among them, as
         // Omsi.exe's loader places each tour's bus on its last trip begun (0x73a700): only

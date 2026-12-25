@@ -13,7 +13,7 @@ pub use words::{
 };
 
 use crate::{data_dir, find_game, load_config_raw, root};
-use anyhow::Result;
+use anyhow::{Context as _, Result};
 use serde_json::{Value, json};
 use std::fmt::Write as _;
 use std::path::Path;
@@ -24,7 +24,7 @@ use table::SETTINGS;
 pub const DLSS_SHARPNESS: f64 = 0.25;
 
 pub fn get_settings() -> Result<Value> {
-    let text = std::fs::read_to_string(data_dir().join("settings.cfg")).ok();
+    let text = settings_file(&data_dir().join("settings.cfg"))?;
     let mut v = settings_from_text(text.as_deref());
     // (what the page may offer beside the upscalers that are always there; not a setting)
     let game_dir =
@@ -55,9 +55,19 @@ pub fn get_settings() -> Result<Value> {
     Ok(v)
 }
 
+/// The settings file's text, None when there is none. One that cannot be read just now is an
+/// error: taken for none, the next save put the defaults in its place.
+fn settings_file(p: &Path) -> Result<Option<String>> {
+    match std::fs::read(p) {
+        Ok(b) => Ok(Some(String::from_utf8_lossy(&b).into_owned())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e).with_context(|| format!("reading {}", p.display())),
+    }
+}
+
 pub fn save_settings(v: &Value) -> Result<()> {
     let p = data_dir().join("settings.cfg");
-    let old = std::fs::read_to_string(&p).ok();
+    let old = settings_file(&p)?;
     omsi_cfg::write_whole(&p, settings_to_text(v, old.as_deref()).as_bytes())?;
     Ok(())
 }
@@ -348,3 +358,20 @@ mod touch_tests;
 
 #[cfg(test)]
 mod colour_tests;
+
+#[cfg(test)]
+mod file_tests {
+    use super::settings_file;
+
+    #[test]
+    fn only_a_missing_settings_file_counts_as_none() {
+        let d = std::env::temp_dir().join(format!("openomsi_settings_{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("settings.cfg");
+        assert!(settings_file(&f).unwrap().is_none());
+        std::fs::write(&f, b"name=J\xfcrgen\nfov=60\n").unwrap();
+        assert!(settings_file(&f).unwrap().unwrap().contains("fov=60"));
+        assert!(settings_file(&d).is_err(), "there, but not readable");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+}

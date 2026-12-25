@@ -490,6 +490,28 @@ fn archive_roots(content: &Path) -> Vec<PathBuf> {
     v
 }
 
+/// A JSON file of the player's, its default when there is none. A damaged one is copied to
+/// `<name>.damaged` before it counts as none: the next save writes over it.
+pub(crate) fn read_json<T: Default + serde::de::DeserializeOwned>(p: &Path) -> Result<T> {
+    let bytes = match std::fs::read(p) {
+        Ok(b) => b,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(T::default()),
+        Err(e) => return Err(e).with_context(|| format!("reading {}", p.display())),
+    };
+    serde_json::from_slice(&bytes).or_else(|e| {
+        let mut name = p.file_name().unwrap_or_default().to_os_string();
+        name.push(".damaged");
+        let copy = p.with_file_name(name);
+        std::fs::write(&copy, &bytes).with_context(|| format!("writing {}", copy.display()))?;
+        log_to_file(&format!(
+            "{} is damaged ({e}), kept as {}",
+            p.display(),
+            copy.display()
+        ));
+        Ok(T::default())
+    })
+}
+
 fn load_config_raw() -> Config {
     std::fs::read_to_string(config_path())
         .ok()
