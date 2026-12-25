@@ -12,7 +12,6 @@
 //! or mod - is driven by them as it is by the keyboard.
 
 use super::*;
-use crate::ui::LessonTap;
 use omsi_ui::paint::Align;
 use omsi_ui::{Atlas, Color, Draw, Fonts, Gpu, Layer, Painter, Rect, Weight};
 use winit::event::{Touch as Finger, TouchPhase};
@@ -181,7 +180,6 @@ enum Role {
     /// phone (#1138).
     Navigator,
     Panel,
-    /// The tutorial's page: a tap turns it.
     Tutorial,
     /// The editor: the control under the finger, and how far its centre is from the finger.
     Place(Option<(&'static str, Vec2)>),
@@ -553,7 +551,7 @@ impl App {
             turn
         } else if self.game_panel_touch(p.x, p.y) {
             Role::Panel
-        } else if self.tutorial_tap(p).is_some() {
+        } else if self.lesson_tap(p).is_some() {
             Role::Tutorial
         } else if self
             .menus
@@ -820,10 +818,6 @@ impl App {
         }
     }
 
-    fn tutorial_tap(&self, p: Vec2) -> Option<LessonTap> {
-        self.ui.as_ref()?.tutorial_tap(p.x, p.y)
-    }
-
     fn touch_pinch(&mut self) {
         let looks: Vec<Vec2> = self
             .input
@@ -923,17 +917,7 @@ impl App {
             Role::Panel => {
                 self.game_panel_click(false);
             }
-            Role::Tutorial => {
-                let tap = self.tutorial_tap(p).filter(|_| !f.moved && !cancelled);
-                if let (Some(tap), Some(t)) = (tap, self.menus.tutorial.as_mut()) {
-                    match tap {
-                        LessonTap::Next => t.next(),
-                        LessonTap::Back => t.back(),
-                        LessonTap::Fold => {}
-                    }
-                    t.hidden = tap == LessonTap::Fold && !t.hidden;
-                }
-            }
+            Role::Tutorial => self.lesson_tapped(p, f.moved || cancelled),
             Role::Navigator => {
                 if f.moved {
                     self.on_cursor(p.x, p.y);

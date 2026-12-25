@@ -1,9 +1,28 @@
 //! The game menu (Esc): its lines, its keys, the mouse wheel on it and what its lines do.
 
 use super::*;
+use crate::ui::LessonTap;
 use std::borrow::Cow;
 
 impl App {
+    /// What a finger at `p` does to the tutorial's page.
+    pub(crate) fn lesson_tap(&self, p: Vec2) -> Option<LessonTap> {
+        self.ui.as_ref()?.tutorial_tap(p.x, p.y)
+    }
+
+    /// The finger on the tutorial's page left it at `p`; a drag turns nothing.
+    pub(crate) fn lesson_tapped(&mut self, p: Vec2, dragged: bool) {
+        let tap = self.lesson_tap(p).filter(|_| !dragged);
+        if let (Some(tap), Some(t)) = (tap, self.menus.tutorial.as_mut()) {
+            match tap {
+                LessonTap::Next => t.next(),
+                LessonTap::Back => t.back(),
+                LessonTap::Fold => {}
+            }
+            t.hidden = tap == LessonTap::Fold && !t.hidden;
+        }
+    }
+
     /// Open the game menu: the simulation pauses (not in a LAN session, which runs on
     /// for the other players).
     pub(crate) fn open_game_menu(&mut self) {
