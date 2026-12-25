@@ -12,6 +12,7 @@ use std::io::Write;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::time::{Duration, Instant};
 
 fn write(path: &Path, content: &str) {
@@ -63,14 +64,14 @@ fn start_fixture_with_chrono(
     simulation: bool,
     chrono: bool,
 ) -> (FixtureProcess, SocketAddr) {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
+    // (counted: on Windows two tests that start together read the same time off the clock)
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
     let root = std::env::temp_dir().join(format!(
-        "openomsi-native-udp-{}-{nanos}",
-        std::process::id()
+        "openomsi-native-udp-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Relaxed)
     ));
+    let _ = fs::remove_dir_all(&root);
     stub_original(&root);
     let map = root.join("Maps/Fixture");
     write(
