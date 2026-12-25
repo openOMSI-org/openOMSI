@@ -55,6 +55,7 @@ impl Drive {
 impl Style {
     pub(super) fn settings(self) -> Map<String, Value> {
         let relaxed = self == Style::Relaxed;
+        let omsi = self == Style::Omsi;
         let realistic = self == Style::Realistic;
         object(json!({
             "auto_shift": relaxed,
@@ -68,7 +69,13 @@ impl Style {
             "pax_late_tolerance_min": if relaxed { 15.0 } else { 5.0 },
             "nav_dynamic_arrows": relaxed,
             "passenger_mass": true,
-            "ai_varied_days": relaxed || realistic,
+            "auto_announce": relaxed,
+            "ai_overtake_buses": !omsi,
+            "ai_recklessness": if realistic { 20.0 } else { 0.0 },
+            "ai_double_parking": if realistic { 20.0 } else { 0.0 },
+            "ai_queue_styles": realistic,
+            "passenger_connections": realistic,
+            "ai_varied_days": !omsi,
         }))
     }
 }

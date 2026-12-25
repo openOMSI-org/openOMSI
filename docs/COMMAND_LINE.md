@@ -137,7 +137,7 @@ These render to a file instead of opening a window, for tests and screenshots.
 | `--click x,y[,dx,dy]` | press (and drag) the cockpit switch at that pixel, and report it | |
 | `--look yaw,pitch` | turn the head or the outside camera by these degrees | |
 | `--exit-after <seconds>` | window mode: quit after this long | |
-| `--export-glb <bus.glb>` | write the vehicle (with `--bus`, `--paint`) as glTF, and end | |
+| `--export-glb <bus.glb>` | write the vehicle (with `--bus`, `--paint`) as glTF, and end; refused for a protected (payware) vehicle | |
 
 Example:
 

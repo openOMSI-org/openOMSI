@@ -278,7 +278,7 @@ impl Renderer {
     /// Rebuild without the ray tracing after a GPU error while it was on (see `rt_error`).
     pub(crate) fn fall_back_without_ray_tracing(&mut self, scene: &mut Scene) {
         log::error!(
-            "ray tracing failed on {}; Enhanced+ draws as Enhanced from now on",
+            "ray tracing failed on {}; it is left out from now on",
             self.adapter_name
         );
         let options = RenderOptions {

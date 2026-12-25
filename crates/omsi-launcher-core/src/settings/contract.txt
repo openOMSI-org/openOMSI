@@ -23,11 +23,11 @@ version=7;enhanced=1
 version=7;enhanced=1;graphics=vanilla
   graphics=vanilla > graphics=vanilla
 version=7;renderer=enhanced+
-  enhanced=true graphics=enhanced ray_tracing=true > enhanced=1 graphics=enhanced ray_tracing=1 renderer=enhanced+
+  enhanced=true graphics=enhanced ray_tracing=true > enhanced=1 graphics=enhanced ray_tracing=1
 version=7;graphics=enhanced_plus;ray_tracing=0
   enhanced=true graphics=enhanced ray_tracing=true > enhanced=1 graphics=enhanced ray_tracing=1
 version=7;rt=1;window_size=800x600
-  ray_tracing=true resolution=800x600 > resolution=800x600 ray_tracing=1 rt=1 window_size=800x600
+  ray_tracing=true resolution=800x600 > resolution=800x600 ray_tracing=1
 version=7;af=2;ambient_occlusion=0;fractal=0;lang=fr;navigator_opacity=0.5;gear_buttons_hold=1
   anisotropy=2 detail_textures=false language=FRA momentary_gears=true ssao=false ui_opacity=0.5 > anisotropy=2 ssao=0 ui_opacity=0.5 detail_textures=0 language=FRA momentary_gears=1
 version=7;texture_memory=401;texmemlimit=300;nav_light=1;mx_graphics=1;future=a=b;no value

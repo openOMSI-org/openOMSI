@@ -23,12 +23,12 @@
   <section id="login" class="card narrow" hidden>
     <h2 data-t="login">Log in</h2>
     <form id="login-form" autocomplete="off">
-      <label><span data-t="password">Admin or moderator password</span>
+      <label><span data-t="password">Admin, moderator or dispatcher password</span>
         <input id="password" type="password" required minlength="8" autocomplete="current-password"></label>
       <button type="submit" data-t="enter">Log in</button>
       <p id="login-msg" class="msg" role="alert"></p>
     </form>
-    <p class="hint" data-t="login-hint">The password of server.cfg (admin_password or moderator_password). It is sent to this server only, and kept nowhere in this page.</p>
+    <p class="hint" data-t="login-hint">The password of server.cfg (admin_password, moderator_password or dispatcher_password). It is sent to this server only, and kept nowhere in this page.</p>
   </section>
 
   <div id="app" hidden>
@@ -46,6 +46,29 @@
         <h3 id="sel-name"></h3>
         <p class="hint" id="sel-facts"></p>
         <p class="hint" id="sel-gone" hidden data-t="sel-gone">This player is no longer on the server (or reconnected). Pick them again from the list.</p>
+        <fieldset>
+          <legend data-t="duty">Duty</legend>
+          <div class="row">
+            <label><span data-t="line">Line</span>
+              <input id="duty-line" maxlength="60" autocomplete="off"></label>
+            <label><span data-t="tour">Tour</span>
+              <input id="duty-tour" maxlength="60" autocomplete="off"></label>
+          </div>
+          <div class="row">
+            <label><span data-t="trip">Trip of the tour (0 = first)</span>
+              <input id="duty-trip" type="number" min="0" step="1" value="0" inputmode="numeric"></label>
+            <label><span data-t="stop">From stop (0 = first)</span>
+              <input id="duty-stop" type="number" min="0" step="1" value="0" inputmode="numeric"></label>
+          </div>
+          <div class="row">
+            <button type="button" id="duty-go" data-perm="dispatch" data-t="duty-go">Give the duty</button>
+            <button type="button" id="duty-off" data-perm="dispatch" data-t="duty-off">Take the duty back</button>
+          </div>
+          <p class="hint" data-t="duty-hint">Names as in the map's timetable. The players' list shows the duty once the player's game has taken it.</p>
+        </fieldset>
+        <label><span data-t="tell">A word for this player only</span>
+          <input id="tell-text" maxlength="160" autocomplete="off"></label>
+        <button type="button" id="tell" data-perm="dispatch" data-t="send">Send</button>
         <label><span data-t="reason">Reason (the player reads it)</span>
           <input id="reason" maxlength="120" autocomplete="off"></label>
         <div class="row">
@@ -59,9 +82,6 @@
           <button type="button" id="hwban-session" class="danger" data-perm="moderate" data-t="hwban-session">Ban the machine: this session</button>
           <button type="button" id="hwban-all" class="danger" data-perm="world" data-t="hwban-all">Ban the machine: all my sessions</button>
         </div>
-        <label><span data-t="tell">A word for this player only</span>
-          <input id="tell-text" maxlength="160" autocomplete="off"></label>
-        <button type="button" id="tell" data-perm="moderate" data-t="send">Send</button>
       </div>
     </section>
 
@@ -75,12 +95,12 @@
       <h2 data-t="announce">Announcement</h2>
       <label><span data-t="say">A chat line to everybody</span>
         <input id="say-text" maxlength="160" autocomplete="off"></label>
-      <button type="button" id="say" data-perm="moderate" data-t="send">Send</button>
+      <button type="button" id="say" data-perm="dispatch" data-t="send">Send</button>
     </section>
 
     <section class="card" id="world">
       <h2 data-t="world">World</h2>
-      <p class="hint" id="world-role" hidden data-t="world-role">A moderator leaves the world alone: these are for an admin.</p>
+      <p class="hint" id="world-role" hidden data-t="world-role">Your role leaves the world alone: these are for an admin.</p>
       <fieldset id="clock-set">
         <legend data-t="clock">Clock</legend>
         <p class="hint" id="clock-lock" hidden data-t="clock-lock">The clock follows the server machine's real time (real_time = 1): it cannot be moved.</p>

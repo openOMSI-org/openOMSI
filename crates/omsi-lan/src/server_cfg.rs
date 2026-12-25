@@ -43,6 +43,9 @@ pub struct ServerCfg {
     /// The same with this password gives the moderator's role: the players and the chat,
     /// not the world (empty: none; one equal to `admin_password` is the admin's).
     pub moderator_password: String,
+    /// The web panel with this password gives the dispatcher's role: duties and messages only
+    /// (empty: none).
+    pub dispatcher_password: String,
     /// Whether ordinary players may teleport their own bus via F4, minimap and entrypoints.
     /// Admins and moderators may always request self-teleports on a dedicated server.
     pub allow_player_teleport: bool,
@@ -191,6 +194,10 @@ admin_password =
 # players to their bus alone
 # (at least 12 characters; empty: no moderators)
 moderator_password =
+# the web panel (admin_web) with this password: a dispatcher, who sees the players, gives them
+# duties and talks to them, and nothing else. Not for the game's chat
+# (at least 12 characters; empty: no dispatchers)
+dispatcher_password =
 
 # Allow ordinary players to teleport their OWN bus (F4, minimap, entrypoints).
 # 0 = only authenticated moderators/admins; 1 = everyone. Never moves another player.
@@ -396,6 +403,7 @@ impl ServerCfg {
             icon,
             admin_password: admin_password(kv.get("admin_password").cloned().unwrap_or_default()),
             moderator_password: checked_password(kv.get("moderator_password").cloned().unwrap_or_default(), "moderator_password"),
+            dispatcher_password: checked_password(kv.get("dispatcher_password").cloned().unwrap_or_default(), "dispatcher_password"),
             allow_player_teleport: flag("allow_player_teleport", false),
             admin_web: web_mode(kv.get("admin_web").map(String::as_str)),
             admin_web_origins: kv.get("admin_web_origins").map(|v| v.split(';').map(|o| o.trim().trim_end_matches('/').to_string()).filter(|o| o.starts_with("https://") || o.starts_with("http://")).collect()).unwrap_or_default(),
@@ -458,7 +466,9 @@ pub fn server_speed_limit_kmh() -> u32 {
 fn web_admin_reach(cfg: &ServerCfg) -> omsi_admin::WebMode {
     let short = |p: &str| !p.is_empty() && p.chars().count() < crate::admin::REMOTE_MIN_PASSWORD;
     if cfg.admin_web == omsi_admin::WebMode::Remote
-        && (short(&cfg.admin_password) || short(&cfg.moderator_password))
+        && (short(&cfg.admin_password)
+            || short(&cfg.moderator_password)
+            || short(&cfg.dispatcher_password))
     {
         log::warn!(
             "server.cfg: admin_web = remote needs passwords of {} characters at least: the web administration stays on this machine (local)",
@@ -979,6 +989,16 @@ mod passenger_density_tests {
             "admin_web = remote\nadmin_password = sixteen chars ok\nmoderator_password = twelve chars\n",
         );
         assert_eq!(short_mod.admin_web, omsi_admin::WebMode::Local);
+        let short_desk = load(
+            "admin_web = remote\nadmin_password = sixteen chars ok\ndispatcher_password = twelve chars\n",
+        );
+        assert_eq!(
+            (
+                short_desk.dispatcher_password.as_str(),
+                short_desk.admin_web
+            ),
+            ("twelve chars", omsi_admin::WebMode::Local)
+        );
     }
 }
 

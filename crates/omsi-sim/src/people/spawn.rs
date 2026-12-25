@@ -138,6 +138,7 @@ impl PeopleSim {
             pardons: 0,
             pardon_max: 0,
             shut_doors: Default::default(),
+            door_knocks: Default::default(),
             missed_stop: Default::default(),
             started: false,
             strolling: false,

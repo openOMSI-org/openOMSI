@@ -76,6 +76,67 @@ fn every_change_is_a_known_setting_with_an_allowed_value() {
 }
 
 #[test]
+fn each_style_sets_its_own_world() {
+    use style::Style::*;
+    let default = settings_from_text(None);
+    let world = [
+        "auto_announce",
+        "ai_overtake_buses",
+        "ai_recklessness",
+        "ai_double_parking",
+        "ai_queue_styles",
+        "passenger_connections",
+        "ai_varied_days",
+    ];
+    let of = |style: style::Style| {
+        let set = style.settings();
+        world.map(|key| !same(&set[key], &default[key]))
+    };
+    assert_eq!(of(Relaxed), [true, true, false, false, false, false, true]);
+    assert_eq!(of(Omsi), [false; 7]);
+    assert_eq!(of(Realistic), [false, true, true, true, true, true, true]);
+}
+
+#[test]
+fn a_setup_without_a_style_leaves_the_world_alone() {
+    let mut now = settings_from_text(None);
+    now["ai_recklessness"] = json!(35.0);
+    now["auto_announce"] = json!(true);
+    let c = computer(3.0, 55_000.0, "discrete", 16_000);
+    let changes = plan_on(&c, &wish(Look::Balanced), &now, false).changes;
+    let style = style::Style::Realistic.settings();
+    assert!(changes.iter().all(|c| !style.contains_key(&c.key)));
+}
+
+#[test]
+fn street_light_and_lamp_shadows_come_with_the_step_the_computer_holds() {
+    let now = settings_from_text(None);
+    let lit = |speed, key: &str| {
+        let c = computer(speed, 55_000.0, "discrete", 16_000);
+        let plan = plan_on(&c, &wish(Look::Balanced), &now, false);
+        plan.changes.iter().any(|c| c.key == key)
+    };
+    for key in ["street_light", "light_shadows"] {
+        assert!(!lit(0.2, key), "{key}");
+        assert!(lit(9.1, key), "{key}");
+    }
+}
+
+#[test]
+fn only_a_new_player_without_a_duty_gets_the_bus_ready() {
+    let dir = std::env::temp_dir().join(format!("auto-setup-duty-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(duty_in(&dir, true), json!({ "autostart": true }));
+    assert_eq!(duty_in(&dir, false), json!({}));
+    for own in [json!({ "autostart": false }), json!({ "bus": "a.bus" })] {
+        write(&dir, DUTY, &own).unwrap();
+        assert_eq!(duty_in(&dir, true), own);
+        assert_eq!(duty_in(&dir, false), own);
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn both_launchers_have_a_name_for_every_change() {
     let swift = include_str!("../../../../apple/Shared/Pages/SettingsPage.swift");
     let swift = swift.split("static let rows").nth(1).unwrap();

@@ -103,6 +103,7 @@ pub mod pax_driver;
 #[rustfmt::skip]
 pub mod runners;
 pub mod door_complaints;
+pub mod door_knock;
 pub mod doorway;
 #[rustfmt::skip]
 pub mod ticket_hook;
@@ -172,6 +173,8 @@ mod day_mood_tests;
 mod board_when_stopped_tests;
 #[cfg(test)]
 mod door_complaints_tests;
+#[cfg(test)]
+mod door_knock_tests;
 #[cfg(test)]
 mod restored_riders_tests;
 #[cfg(test)]
