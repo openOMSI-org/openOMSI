@@ -541,6 +541,7 @@ impl PeopleSim {
         };
         let dummy_b: Vec<BusNow> = Vec::new();
         let dummy_ix: HashMap<BusId, usize> = HashMap::new();
+        self.wheelchair_where_served(i, id);
         self.set_task(i, Task::WalkingToBusstop, &dummy_b, &dummy_ix, world);
         if debug_pax() {
             let d = self.pax(i).and_then(|p| p.dest.clone());

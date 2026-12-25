@@ -63,6 +63,31 @@ impl PeopleSim {
         self.people[i].carry == Carry::Wheelchair
     }
 
+    /// Somebody put at stop `id` in a wheelchair is there on foot where none of the vehicles
+    /// about takes a wheelchair their way: they would wait for good.
+    pub(super) fn wheelchair_where_served(&mut self, i: usize, id: i64) {
+        if !self.wheelchair(i) || omsi_cfg::flags::OMSI_PAX_CARRY.is_set() {
+            return;
+        }
+        let Some((p, stop)) = self.pax(i).zip(self.stops.get(&id)) else {
+            return;
+        };
+        let termini = p.line.and_then(|k| stop.lines.get(k)).map(|l| &l.1);
+        let goes_there = |bn: &BusNow| {
+            // (another player's shows no destination here)
+            let remote = matches!(bn.id, BusId::Ai(b) if remote_bus_player(b).is_some());
+            let Some(termini) = termini.filter(|_| !remote) else {
+                return remote || !matches!(bn.takes, Takes::Nobody);
+            };
+            let shown = bn.terminus.as_deref();
+            shown.is_some_and(|t| fit(id, stop, p.dest.as_deref(), termini, t, &bn.takes).is_some())
+                || (bn.route.as_ref()).is_some_and(|r| r.takes_waiting_for(termini).is_some())
+        };
+        if !(self.last_buses.iter()).any(|bn| bn.cabin.accessible && goes_there(bn)) {
+            self.people[i].carry = Carry::None;
+        }
+    }
+
     /// Queue vehicle triggers for bus `bus`, for the app or the traffic to fire.
     pub(super) fn queue_triggers(&mut self, bus: BusId, triggers: &[String]) {
         for trigger in triggers {
