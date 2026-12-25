@@ -1653,13 +1653,13 @@ pub fn list_vehicles_progress(
         .collect();
     let read = |(folder, dirs): &(String, Vec<PathBuf>), key: &String| -> Vec<VehicleInfo> {
         // the stamp covers every copy of the folder and their direct entries (Model/,
-        // Texture/ ...); the paint folders the entry read are its dependencies
+        // Script/ ...); the paint folders the entry read are its dependencies
         let mut stamped: Vec<PathBuf> = dirs.clone();
         for d in dirs {
             if let Some(list) = omsi_cfg::vfs::list_dir(d) {
                 let mut subs: Vec<PathBuf> = list
                     .into_iter()
-                    .filter(|(_, is_dir)| *is_dir)
+                    .filter(|(n, is_dir)| *is_dir && !index::only_media(n))
                     .map(|(n, _)| d.join(n))
                     .collect();
                 subs.sort();
@@ -1750,7 +1750,7 @@ fn read_vehicle_folder(
                 format!("{rel}/{name}")
             };
             if is_dir {
-                if depth > 0 && !name.starts_with('.') {
+                if depth > 0 && !name.starts_with('.') && !index::only_media(&n) {
                     walk(&d.join(&n), &r, depth - 1, out);
                 }
             } else {

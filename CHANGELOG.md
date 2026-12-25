@@ -536,6 +536,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   bus are counted at the stop also when the host does not have that bus, a bus only takes over
   the people it brings where they want to go, and those it left behind go once it is away and
   nobody looks.
+- **Launcher on a hard disk**: looking for the buses skips the picture and sound folders, and a
+  start no longer asks thousands of repaint files one by one whether they changed (#3942).
 - **AI buses** pull out of bays more smoothly near junctions and merging lanes. Cars behind them
   react sooner when a bus starts moving into their lane.
 - **Ambience in a closed cab**: sounds more than 300 m away and thunder came in brighter than near
