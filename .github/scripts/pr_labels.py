@@ -33,7 +33,8 @@ KINDS = {
 }
 NEEDED = ("What changes for the player?", "How to test", "What does this change, and why?", "What could break?")
 NOTHING = re.compile(r"\W*(no|none|nothing|n/a|not applicable|not needed)\b", re.I)
-LATER = re.compile(r"\b((to|they|it) follows?|yet|not (yet )?measured|not measured yet|pending|to ?do|tbd|coming soon)\b", re.I)
+LATER = re.compile(r"\b((to|they|it) follows?|yet|pending|to ?do(?! with)|tbd|coming soon)\b", re.I)
+UNMEASURED = re.compile(r"\bnot (yet )?measured\b", re.I)
 PICTURE = re.compile(r"!\[[^\]]*\]\(|<(img|video)\b|github\.com/user-attachments/assets/|\.(png|jpe?g|gif|webp|mp4|mov|webm)\b", re.I)
 
 
@@ -90,7 +91,7 @@ def labels_for(title: str, body: str, branch: str, files: list[str], current: se
         out.add("performance table: included")
     elif types & {"type: feature", "type: performance"}:
         reason = "\n".join(line for line in performance.splitlines() if not line.strip().startswith("|") and not line.startswith("Machine, map and settings:"))
-        if not reason.strip() or (LATER.search(reason) and not is_reason(reason)):
+        if not reason.strip() or ((LATER.search(reason) or UNMEASURED.search(reason)) and not is_reason(reason)):
             out.add("performance table: missing")
 
     if any(not text.get(heading.lower()) for heading in NEEDED):
