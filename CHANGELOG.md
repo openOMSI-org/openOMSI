@@ -6,6 +6,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ## Unreleased
 
+Online play moves to **LAN protocol 21**: players and servers need this version to play together,
+so a public server and its players have to update at the same time.
+
 ### New and improved
 
 - **3D sound for headphones** (*Settings → Sound*, off at first): each sound comes from where it is,
@@ -291,8 +294,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   none of each other's sounds. The other players' buses are shown with a delay that follows the
   connection. A server runs its AI traffic and timetable buses only within 1.5 km of a player and
   no longer reads the map's pictures: on Grand Paris-Moulon it starts in about a minute instead of
-  several. Online play moves to LAN protocol 21: players and servers need this version to play
-  together.
+  several.
 
 ### Fixes
 
