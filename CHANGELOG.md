@@ -594,6 +594,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   they crept up a slope, took far too long to reach their speed and to stop, and their wheels turned
   too fast on some models. The force their scripts ask for now moves the whole train, as OMSI 2 does,
   and each car's own wheel brakes count. As there, such a train feels no slope and no bend.
+- **Gamepads work on phones and tablets**: on Android, iPhone and iPad the game never saw a
+  connected gamepad. It now steers, drives and has the same buttons as on a computer, also when it
+  is connected during a drive. On a Mac an Xbox controller gets the default buttons too.
+- **Mac: the right trigger of an Xbox controller is the throttle** and the left one the brake, as on
+  every other system; they were the other way round. Triggers you set up yourself stay as they are.
 - **Two devices under one entry of `gamectrler.cfg` no longer hold a pedal down** (#4876): a wheel that
   Windows lists twice gave full throttle or brake as soon as a map was loaded. The second one now
   counts once its axis has moved.
@@ -663,11 +668,24 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   leave.
 - **AI buses no longer block their first stop for the whole layover**: a bus put out short of the
   stop comes a minute before its departure.
+- **No more mound of earth in a tunnel's entrance**: round a hole in the ground (tunnels,
+  junctions, sunken roads) the ground now comes down to the edge of the hole, as in OMSI 2, for
+  the wheels too. It stood at the hill's old height up to the edge, with a wall of earth
+  ([#4848](https://github.com/openOMSI-org/openOMSI/issues/4848)).
+- **Snow on the windscreen stays see-through with the cab or saloon lights on**: the lamps lit
+  the snow lying on the outside of a pane as a wall of the cabin, and it hid the road
+  ([#4965](https://github.com/openOMSI-org/openOMSI/issues/4965)).
 - **Passengers get off at the last stop when the duty is already on its next trip**: where the bus
   drives straight to the stand the next trip leaves from, as on circular lines, they stayed on board (#5225).
 - **Passengers no longer stand behind an open door**: on buses whose door wings share one place in the
   passenger cabin, they waited for the first wing even when only the second one opened (#5056).
 - **AI cars do not overtake between posts on the centre line**, where the posts have a collision box.
+- **The last car at a red light no longer backs up when it turns green**: it rolled back four metres
+  before it followed the others, so that fewer cars got through; the last one at a give-way line
+  did the same (#4075).
+- **Fewer AI buses wait at the first stop of their trip**: after you load a map or drive to another
+  part of it, a bus on its break stood there for up to half an hour even when its last trip had
+  ended at another stop. It now comes in time for its departure (#5037).
 - **Emergency vehicles get past cars that make way**: with 15 to 40 m between those cars, they
   stood behind the first one for half a minute at a time.
 - **Glow of lights on DirectX 12**: lamps hidden behind a building, a bus or a tree no longer

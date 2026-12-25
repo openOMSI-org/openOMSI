@@ -223,7 +223,7 @@ impl TrafficSim {
         for k in 1..8 {
             let t = k as f64 / 8.0;
             let q = v.pos.lerp(target, t);
-            if let Some(g) = world.ground.bare_height(q.x, q.y) {
+            if let Some(g) = world.ground.terrain_height(q.x, q.y) {
                 if g > q.z + 0.5 {
                     if self.debug_population {
                         log::info!(

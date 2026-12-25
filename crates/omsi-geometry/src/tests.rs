@@ -354,13 +354,15 @@ fn declared_terrain_holes_cut_deep_ground_without_cutting_surroundings() {
         spline_hole.add_outline(&ring, 0, 0);
     }
     for hole in [&object_hole, &spline_hole] {
-        assert!(hole.cuts_anything(&|_, _| 2.0, 0.12));
         assert!(hole.cut_at(middle, middle, 2.0, 0.12));
         assert!(!hole.cut_at(side * 0.1, middle, 2.0, 0.12));
-        let mask = hole.mask_image(&|_, _| 2.0, 0.12);
-        assert_eq!(mask[hole.texel(middle, middle) * 4 + 3], 0);
-        assert_eq!(mask[hole.texel(side * 0.1, middle) * 4 + 3], 255);
     }
+    // Only the texel cut needs the mask: along an outline the ground's own faces end.
+    assert!(!spline_hole.cuts_anything(&|_, _| 2.0, 0.12));
+    assert!(object_hole.cuts_anything(&|_, _| 2.0, 0.12));
+    let mask = object_hole.mask_image(&|_, _| 2.0, 0.12);
+    assert_eq!(mask[object_hole.texel(middle, middle) * 4 + 3], 0);
+    assert_eq!(mask[object_hole.texel(side * 0.1, middle) * 4 + 3], 255);
 
     // Ordinary deep road geometry still does not request an excavation, even when
     // the optional automatic road-cut heuristic is enabled.
@@ -484,15 +486,6 @@ fn surface_raster_keeps_its_layers() {
     );
     assert!(ts.cut_at(55.0, 50.5, 40.0, 0.12));
     assert!(!ts.cut_at(55.0, 51.3, 0.0, 0.12));
-    let mask = ts.mask_image(&|_, _| 0.0, 0.12);
-    let n = ts.size;
-    let a = |x: f32, y: f32| {
-        mask[((y / tile_size() as f32 * n as f32) as usize * n
-            + (x / tile_size() as f32 * n as f32) as usize)
-            * 4
-            + 3]
-    };
-    assert!(a(55.0, 50.5) < 128 && a(55.0, 53.0) == 255);
     // only the touched blocks hold memory: a few kilobytes, not the 5 MB of a dense raster
     assert!(ts.heap_bytes().0 < 200_000, "{}", ts.heap_bytes().0);
     let _ = cell;

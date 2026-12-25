@@ -131,8 +131,7 @@ impl World {
             .paint_masks
             .iter()
             .map(|m| m.0)
-            .chain(p.paint.iter().map(|m| m.0))
-            .chain(p.wall_paint.iter().map(|m| m.0));
+            .chain(p.paint.iter().map(|m| m.0));
         for layer in layers {
             if let Some(gt) = self.global.ground_textures.get(layer) {
                 push(&gt.texture, &ground_dirs, &mut names);

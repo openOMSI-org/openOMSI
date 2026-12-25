@@ -2890,6 +2890,7 @@
 "Shows the map's own water, green land, rivers and rail under the roads of the Minimap and the city map, when the map has a package": "地图带资源包时，在小地图和城市地图的道路下面显示地图自带的水域、绿地、河流和铁路"
 "The Minimap and the city map in a light look": "小地图和城市地图用浅色样式"
 " is not set up: it steers; set up its pedals and buttons in the launcher (Controls → Game controllers)": " 还没配置：它能转向；在启动器里配置它的踏板和按钮（操控 → 游戏控制器）"
+" is not set up: set up its wheel, pedals and buttons in the launcher (Controls → Game controllers)": " 还没配置：请在启动器（控制 → 游戏手柄）里配置它的方向盘、踏板和按钮"
 "{device} was set up by itself ({axes}); change it in the launcher (Controls → Game controllers)": "{device} 已自动配置好（{axes}）；要改去启动器（操控 → 游戏控制器）"
 "steering": "转向"
 "throttle": "油门"

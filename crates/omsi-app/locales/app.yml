@@ -5833,6 +5833,8 @@ _version: 2
   en: "The Minimap and the city map in a light look"
 " is not set up: it steers; set up its pedals and buttons in the launcher (Controls → Game controllers)":
   en: " is not set up: it steers; set up its pedals and buttons in the launcher (Controls → Game controllers)"
+" is not set up: set up its wheel, pedals and buttons in the launcher (Controls → Game controllers)":
+  en: " is not set up: set up its wheel, pedals and buttons in the launcher (Controls → Game controllers)"
 "{device} was set up by itself ({axes}); change it in the launcher (Controls → Game controllers)":
   en: "{device} was set up by itself ({axes}); change it in the launcher (Controls → Game controllers)"
 "steering":

@@ -571,9 +571,12 @@ impl App {
 /// Whether the steering keys have the wheel over a gamepad's stick at `x` (its place past the
 /// dead zone): the stick at rest while the keys' own wheel (`keys_steering`) is turned.
 fn controller_notice(text: &str, tr: impl Fn(&str) -> String) -> String {
-    const UNSET: &str = " is not set up: it steers; set up its pedals and buttons in the launcher (Controls → Game controllers)";
-    if let Some(name) = text.strip_suffix(UNSET) {
-        return format!("{name}{}", tr(UNSET));
+    const STEERS: &str = " is not set up: it steers; set up its pedals and buttons in the launcher (Controls → Game controllers)";
+    const IDLE: &str = " is not set up: set up its wheel, pedals and buttons in the launcher (Controls → Game controllers)";
+    for unset in [STEERS, IDLE] {
+        if let Some(name) = text.strip_suffix(unset) {
+            return format!("{name}{}", tr(unset));
+        }
     }
     if let Some(body) =
         text.strip_suffix("); change it in the launcher (Controls → Game controllers)")
@@ -631,6 +634,9 @@ mod tests {
             " is not set up: it steers; set up its pedals and buttons in the launcher (Controls → Game controllers)" => {
                 "尚未設定".into()
             }
+            " is not set up: set up its wheel, pedals and buttons in the launcher (Controls → Game controllers)" => {
+                "請設定".into()
+            }
             "{device} was set up by itself ({axes}); change it in the launcher (Controls → Game controllers)" => {
                 "{device} 已自動完成設定（{axes}）".into()
             }
@@ -644,6 +650,13 @@ mod tests {
                 tr
             ),
             "Wheel尚未設定"
+        );
+        assert_eq!(
+            controller_notice(
+                "Wheel is not set up: set up its wheel, pedals and buttons in the launcher (Controls → Game controllers)",
+                tr
+            ),
+            "Wheel請設定"
         );
         assert_eq!(
             controller_notice(

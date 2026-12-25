@@ -189,12 +189,12 @@ fn cpu_ground_height(ground: &omsi_sim::world_data::GroundTiles, x: f64, y: f64)
     if let Some(road) = surface.and_then(|s| s.sample_road_smooth(lx, ly)) {
         return Some(f64::from(road));
     }
-    let terrain = ground.terrains.get(&key)?;
-    let height = terrain.sample(lx, ly);
-    if surface.is_some_and(|s| s.cut_at(lx, ly, height, omsi_sim::world_data::surface_flush())) {
+    let height = ground.terrain_height(x, y)?;
+    let flush = omsi_sim::world_data::surface_flush();
+    if surface.is_some_and(|s| s.cut_at(lx, ly, height as f32, flush)) {
         return None;
     }
-    Some(f64::from(height))
+    Some(height)
 }
 
 /// Attach the same road/terrain and exact wheel-contact samplers used by

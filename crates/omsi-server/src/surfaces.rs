@@ -131,6 +131,7 @@ impl HostWorld {
         let root = self.data.snapshot().map.root.clone();
         let mut rasters = HashMap::new();
         let mut scenery = crate::scenery_ground::ScenerySurfaces::new();
+        let mut hole_rims = crate::scenery_ground::HoleRims::new();
         for key in &tiles {
             if self.load_tile(*key).is_some() {
                 rasters.insert(*key, TileSurface::new(RASTER_SIZE));
@@ -209,9 +210,20 @@ impl HostWorld {
             // Static [surface] objects use only their safe first mesh. Any
             // crossing requiring a deformation mesh or terrain-hole cut is
             // explicitly left pending rather than forming false wheel ground.
-            self.install_scenery_ground(key, &tile, &mut rasters, &mut scenery, &mut report);
+            self.install_scenery_ground(
+                key,
+                &tile,
+                &mut rasters,
+                &mut hole_rims,
+                &mut scenery,
+                &mut report,
+            );
         }
-        for raster in rasters.values_mut() {
+        for (key, raster) in &mut rasters {
+            let terrain = self.data.peek().ground.terrains.get(key).cloned();
+            if let (Some(rims), Some(terrain)) = (hole_rims.get(key), terrain) {
+                crate::scenery_ground::lay_ground(raster, &terrain, rims);
+            }
             raster.finish();
         }
         self.data.update(|data| {
