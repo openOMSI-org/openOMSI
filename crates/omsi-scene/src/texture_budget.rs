@@ -570,6 +570,9 @@ mod card_pressure_tests {
     }
 }
 
+/// Scenery nearer than this (m) keeps its textures whole.
+pub(super) const NEAR: f64 = 150.0;
+
 /// Rank scenery pictures by their nearest tile while preserving shared texture users.
 pub(super) fn texture_budget_entries(
     states: &HashMap<(i32, i32), TileState>,
@@ -583,6 +586,7 @@ pub(super) fn texture_budget_entries(
     // go of what was out of view and read it back on turning round) and come back last;
     // in front, the plain distance ranks restores. Shrinking still only happens over
     // budget and restores only into room, so turning the camera cannot thrash uploads.
+    // (what is near stays near: the mirrors show it, and the camera turns at once)
     let tile_distance = |k: &(i32, i32)| -> f64 {
         centers
             .iter()
@@ -592,7 +596,7 @@ pub(super) fn texture_budget_entries(
                 let dy = (y0 - c.y).max(c.y - (y0 + ts)).max(0.0);
                 let d = (dx * dx + dy * dy).sqrt();
                 match gpu.camera_forward {
-                    Some((fx, fy)) if d > 60.0 => {
+                    Some((fx, fy)) if d >= NEAR => {
                         let (tx, ty) = (x0 + ts / 2.0 - c.x, y0 + ts / 2.0 - c.y);
                         let len = (tx * tx + ty * ty).sqrt().max(1.0);
                         if (tx * fx + ty * fy) / len < -0.35 {

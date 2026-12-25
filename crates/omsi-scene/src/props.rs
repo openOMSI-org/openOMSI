@@ -1238,7 +1238,6 @@ impl World {
         centers: &[DVec3],
         pass: BudgetPass,
     ) -> usize {
-        const NEAR: f64 = 150.0;
         const RESTORE: f64 = 400.0;
         const MIN_SIDE: u32 = 64;
         // (from `NEAR` on, 256 pixels are as sharp on a house as the full picture)
