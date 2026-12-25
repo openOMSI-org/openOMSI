@@ -164,7 +164,14 @@ impl Film {
                 // re-wiped by the next substep anyway; only the long travel below
                 // needs them along the path (the bank-of-snow hitch above).
                 if !dry {
-                    let wiped = wipe(&mut self.wet, &self.points, self.bounds, previous, current);
+                    let wiped = wipe(
+                        &mut self.wet,
+                        &self.points,
+                        self.bounds,
+                        previous,
+                        current,
+                        liquid,
+                    );
                     self.local |= wiped;
                     self.swept |= wiped;
                 }
@@ -178,7 +185,8 @@ impl Film {
                 for k in 0..steps {
                     let (from, to) = (at(k), at(k + 1));
                     if !dry {
-                        let wiped = wipe(&mut self.wet, &self.points, self.bounds, from, to);
+                        let wiped =
+                            wipe(&mut self.wet, &self.points, self.bounds, from, to, liquid);
                         self.local |= wiped;
                         self.swept |= wiped;
                     }
