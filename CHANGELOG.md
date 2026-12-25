@@ -288,6 +288,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Protected (payware) buses**: `--export-glb` no longer writes them out as a plain glTF file.
 - **Launcher on a hard disk**: looking for the buses skips the picture and sound folders, and a
   start no longer asks thousands of repaint files one by one whether they changed (#3942).
 - **AI buses** pull out of bays more smoothly near junctions and merging lanes. Cars behind them
