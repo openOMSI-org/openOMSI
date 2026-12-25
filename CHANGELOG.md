@@ -456,6 +456,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the left stick click is the horn, Y held down the parking brake and the right stick click held down
   the headlights. What the buttons did before stays the same.
 - **Android: the Back key opens and closes the game menu**; it did nothing while driving.
+- **The bus's switches on a gamepad**: hold View (Share on a PlayStation pad) and the quick menu opens
+  with wipers, hazard lights, stop brake, kneeling, tickets, battery, engine and lights. The D-pad
+  chooses, A presses, B closes, and you keep driving meanwhile. The same page is in the quick menu
+  of the keyboard and mouse, and a controller button can now be set to open it.
 - **Linux and Mac: the D-pad of a gamepad works without setting it up**, for the indicators and the views.
 - **Two gamepads at once**: the triggers of the one you drive with count, also when another one lies
   beside it; they were ignored when the other one was connected first.

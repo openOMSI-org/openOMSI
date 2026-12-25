@@ -1428,8 +1428,8 @@ pub struct Controllers {
     pub repeating: Vec<String>,
     /// The gamepads for the menus and the photo mode.
     pub pad: crate::pad_now::PadNow,
-    /// A and B answer what is on the screen, not the bus.
-    pub pad_answers: bool,
+    /// The gamepad buttons that work what is on the screen, not the bus (`pad_now::QUICK_MENU`).
+    pub pad_taken: &'static [gilrs::Button],
     pad_held: crate::pad_now::Held,
     pad_horn: bool,
     /// Devices told about in the log (and on the screen) as not set up.
@@ -1572,7 +1572,7 @@ impl Controllers {
             raw_button_guids: Vec::new(),
             repeating: Vec::new(),
             pad: Default::default(),
-            pad_answers: false,
+            pad_taken: &[],
             pad_held: Default::default(),
             pad_horn: false,
             deadzone: 0.0,
@@ -1673,7 +1673,11 @@ impl Controllers {
                 self.held
                     .while_editing(&self.cfg, guid.as_deref(), name, *n, *down, live);
             }
-            if self.editing || !self.enabled || self.off(name) {
+            if self.editing
+                || !self.enabled
+                || self.off(name)
+                || *down && self.taken(name, guid.as_deref(), *n)
+            {
                 self.held.saw(guid.as_deref(), name, *n);
                 continue;
             }

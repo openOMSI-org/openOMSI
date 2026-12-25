@@ -127,7 +127,10 @@ impl App {
                 continue;
             }
             if self.menus.game_menu.is_none() && self.menus.chooser.is_none() {
-                break;
+                if let MenuPress::Key(code) = press {
+                    crate::game_panels::quick_menu::pad(self, code);
+                }
+                continue;
             }
             if self.pad_while_a_key_is_asked(press) {
                 continue;

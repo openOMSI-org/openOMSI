@@ -253,11 +253,16 @@ buttons** on (Settings → Driving, the default) the buttons do this:
 | D-pad left / right | left / right indicator |
 | D-pad up / down | next / previous interior camera |
 | Menu / Options | open or close the game menu |
-| View / Share | pause |
+| View / Share | pause; held down: quick menu |
 | Left stick click | horn |
 | Right stick click | reset all view directions; held down: headlights |
 
 In the menus the D-pad and the left stick move, A chooses, B goes back, LB and RB turn the page.
+
+The quick menu opens on a page with the bus's switches: wipers, hazard lights, stop brake,
+kneeling, ticket, battery, engine and lights. The D-pad moves, A works the switch, B closes the
+menu. The game goes on, and the sticks, the triggers and the other buttons keep driving. What the
+bus does not have is grey.
 
 Change the buttons on **Controls → Game controllers**. Wheels, pedals and button boxes are set up
 there too (see [Launcher and settings](LAUNCHER.md#game-controllers)).
