@@ -177,6 +177,7 @@ impl PeopleSim {
             exit_busy: Vec::new(),
             footfalls: Vec::new(),
             density: 1.0,
+            varied_days: false,
             mood: crate::day_mood::DayMood::of_session(),
             wet: false,
             time_of_day: 12.0 * 3600.0,

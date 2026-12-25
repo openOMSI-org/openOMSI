@@ -4319,6 +4319,8 @@
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "På en väg med ett körfält i varje riktning kör en bil bakom en långsam buss om den när andra sidan är fri tillräckligt länge. Av: den väntar tills bussen stannar"
 "AI bus drivers greet you": "AI-bussförare hälsar på dig"
 "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "Förare av mötande tidtabellsbussar lyfter handen när ni möts; alla förare gör det inte"
+"Quiet and busy days": "Lugna och livliga dagar"
+"Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2": "Varje gång spelet startas blir det en lugnare eller livligare dag, och regn eller snö ger färre bilar och fler människor vid hållplatserna. Trafiken går aldrig över den täthet du valt. Av: som i OMSI 2"
 "AI drives through cars parked in its lane": "AI kör igenom bilar som står parkerade i dess fil"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Som i OMSI 2: för kartor med bilar som står mitt i körbanan där det inte går att köra runt. Av: AI stannar bakom en sådan bil och kör runt den"
 "Delete this map?": "Ta bort den här kartan?"

@@ -7,10 +7,12 @@ use crate::day_mood::DayMood;
 const STOPS: i64 = 20;
 
 /// How many people each stop asks for, and who waits there, in a session with `seed`.
-fn waiting(seed: Option<u64>, wet: bool) -> (Vec<usize>, Vec<(i64, u32, i64)>) {
-    let (mut h, _) = pax_stops::brt_tests::setup(&format!("mood-{seed:?}-{wet}"), None);
+fn waiting(seed: Option<u64>, varied_days: bool, wet: bool) -> (Vec<usize>, Vec<(i64, u32, i64)>) {
+    let (mut h, _) =
+        pax_stops::brt_tests::setup(&format!("mood-{seed:?}-{varied_days}-{wet}"), None);
     h.rng = spawn::session_rng(seed);
     h.mood = seed.map(DayMood::from_seed).unwrap_or_default();
+    h.varied_days = varied_days;
     h.wet = wet;
     h.types = vec![h.people[0].ty.clone()];
     h.pool_types = 1;
@@ -58,14 +60,22 @@ fn waiting(seed: Option<u64>, wet: bool) -> (Vec<usize>, Vec<(i64, u32, i64)>) {
 
 #[test]
 fn a_seed_repeats_its_passengers_and_two_seeds_differ() {
-    println!("seed  dry  rain   (people wanted at {STOPS} stops)");
+    println!("seed  off  dry  rain   (people wanted at {STOPS} stops)");
+    let sum = |w: &[usize]| w.iter().sum::<usize>();
     for seed in 1..=8 {
-        let (dry, rain) = (waiting(Some(seed), false), waiting(Some(seed), true));
-        let sum = |w: &[usize]| w.iter().sum::<usize>();
-        println!("{seed:>4}  {:>3}  {:>4}", sum(&dry.0), sum(&rain.0));
-        assert!(!dry.1.is_empty());
-        assert_eq!(dry, waiting(Some(seed), false));
-        assert_ne!(dry, waiting(Some(seed + 1), false));
+        let off = waiting(Some(seed), false, false);
+        let dry = waiting(Some(seed), true, false);
+        let rain = waiting(Some(seed), true, true);
+        println!(
+            "{seed:>4}  {:>3}  {:>3}  {:>4}",
+            sum(&off.0),
+            sum(&dry.0),
+            sum(&rain.0)
+        );
+        assert!(!off.1.is_empty());
+        assert_eq!(off, waiting(Some(seed), false, true), "rain with it off");
+        assert_eq!(dry, waiting(Some(seed), true, false));
+        assert_ne!(off, waiting(Some(seed + 1), false, false));
         assert!(sum(&rain.0) > sum(&dry.0));
     }
     assert_eq!(spawn::session_rng(None), 0x1234_5678_9ABC_DEF1);

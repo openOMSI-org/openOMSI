@@ -1,8 +1,8 @@
 //! How busy the session's day is: one draw from the session's seed that weighs on the random
-//! traffic and on the people waiting at the stops, and what rain or snow adds to it.
+//! traffic and on the people waiting at the stops, and what rain or snow adds to it. Only with
+//! the `ai_varied_days` setting.
 
 use std::ops::RangeInclusive;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Never above 1: the player's traffic setting is a ceiling the frame time counts on.
 pub const TRAFFIC_BAND: RangeInclusive<f32> = 0.8..=1.0;
@@ -10,13 +10,6 @@ pub const PASSENGER_BAND: RangeInclusive<f32> = 0.85..=1.15;
 /// While rain or snow falls: some leave the car at home, more take the bus.
 pub const WET_TRAFFIC: f32 = 0.9;
 pub const WET_PASSENGERS: f32 = 1.1;
-
-static NEUTRAL: AtomicBool = AtomicBool::new(false);
-
-/// Timed and offscreen runs keep to a mood of 1, so that two builds are compared on one day.
-pub fn keep_neutral(on: bool) {
-    NEUTRAL.store(on, Ordering::Relaxed);
-}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DayMood {
@@ -36,10 +29,7 @@ impl Default for DayMood {
 impl DayMood {
     /// The running session's; neutral without a session seed (tests, tools).
     pub fn of_session() -> Self {
-        match omsi_script::session_seed() {
-            Some(seed) if !NEUTRAL.load(Ordering::Relaxed) => Self::from_seed(seed),
-            _ => Self::default(),
-        }
+        omsi_script::session_seed().map_or_else(Self::default, Self::from_seed)
     }
 
     pub fn from_seed(seed: u64) -> Self {

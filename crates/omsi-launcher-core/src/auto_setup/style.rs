@@ -68,6 +68,7 @@ impl Style {
             "pax_late_tolerance_min": if relaxed { 15.0 } else { 5.0 },
             "nav_dynamic_arrows": relaxed,
             "passenger_mass": true,
+            "ai_varied_days": relaxed || realistic,
         }))
     }
 }

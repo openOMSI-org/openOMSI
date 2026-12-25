@@ -195,6 +195,7 @@ impl TrafficSim {
             density_curve,
             player_density_curve: Vec::new(),
             unsched_factor,
+            varied_days: false,
             mood: crate::day_mood::DayMood::of_session(),
             wet: false,
             max_scheduled,

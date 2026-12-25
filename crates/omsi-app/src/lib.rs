@@ -489,7 +489,6 @@ pub(crate) fn prepare(mut args: Args, bare: bool) -> Result<Option<(Args, Option
             (t ^ ((std::process::id() as u64) << 32)) % 1_000_000_000
         });
     omsi_script::set_session_seed(seed);
-    omsi_sim::day_mood::keep_neutral(args.offscreen.is_some() || args.exit_after.is_some());
     log::info!("script random seed {seed} (OMSI_SEED={seed} repeats it)");
     let launcher_mode = bare && !args.menu;
     if !discover_root(&mut args, find_root) && !is_omsi_root(&args.root) {

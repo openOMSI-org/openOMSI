@@ -4873,6 +4873,8 @@
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "Sur une route à une voie par sens, une voiture derrière un bus lent le double quand l'autre côté est libre assez longtemps. Désactivé : elle attend que le bus s'arrête"
 "AI bus drivers greet you": "Les chauffeurs de bus de l'IA vous saluent"
 "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "Les chauffeurs des bus de ligne qui arrivent en face lèvent la main quand vous vous croisez ; tous ne le font pas"
+"Quiet and busy days": "Jours calmes et jours chargés"
+"Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2": "À chaque lancement du jeu, la journée est plus calme ou plus chargée, et la pluie ou la neige amène moins de voitures et plus de monde aux arrêts. Le trafic ne dépasse jamais la densité choisie. Désactivé : comme dans OMSI 2"
 "AI drives through cars parked in its lane": "L'IA traverse les voitures garées sur sa voie"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Comme dans OMSI 2 : pour les cartes où des voitures restent au milieu de la chaussée sans possibilité de les contourner. Désactivé, l'IA s'arrête derrière une telle voiture et la contourne"
 "Delete this map?": "Supprimer cette carte ?"

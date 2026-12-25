@@ -421,7 +421,12 @@ impl PeopleSim {
                     Some(d) if self.stop_targets.is_some() && !free => d.share_of(id),
                     _ => 1.0,
                 };
-                let busy = self.density.max(0.0) * self.mood.passengers(self.wet);
+                let day = if self.varied_days {
+                    self.mood.passengers(self.wet)
+                } else {
+                    1.0
+                };
+                let busy = self.density.max(0.0) * day;
                 let w = (busy * mean * s.factor * served * share).round().max(0.0) as usize;
                 forced.unwrap_or(w).min(s.spots.len())
             };

@@ -122,10 +122,12 @@ impl TrafficSim {
     pub fn street_density(&self) -> f32 {
         let player_factor =
             omsi_map::global::curve_at(&self.player_density_curve, self.hour()).clamp(0.0, 3.0);
-        self.street_density_map()
-            * self.unsched_factor
-            * player_factor
-            * self.mood.traffic(self.wet)
+        let day = if self.varied_days {
+            self.mood.traffic(self.wet)
+        } else {
+            1.0
+        };
+        self.street_density_map() * self.unsched_factor * player_factor * day
     }
 
     pub fn street_density_map(&self) -> f32 {
@@ -328,6 +330,10 @@ mod tests {
         let mut seen = std::collections::BTreeSet::new();
         for seed in 1..=8 {
             sim.mood = crate::day_mood::DayMood::from_seed(seed);
+            sim.varied_days = false;
+            sim.wet = true;
+            assert_eq!(sim.street_density(), asked, "the switch is off");
+            sim.varied_days = true;
             sim.wet = false;
             let dry = sim.street_density();
             sim.wet = true;

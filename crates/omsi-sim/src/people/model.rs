@@ -383,6 +383,8 @@ pub struct PeopleSim {
     pub footfalls: Vec<Footfall>,
     /// `[trafficdensity_passenger]` factor for the current hour (set by the app).
     pub density: f32,
+    /// The `ai_varied_days` setting: `mood` and `wet` weigh on who waits at the stops.
+    pub varied_days: bool,
     pub mood: crate::day_mood::DayMood,
     /// Rain or snow is falling (set by the app).
     pub wet: bool,
