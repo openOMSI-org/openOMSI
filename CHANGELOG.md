@@ -282,6 +282,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **AI buses** pull out of bays more smoothly near junctions and merging lanes. Cars behind them
+  react sooner when a bus starts moving into their lane.
 - **Optimise for my PC**: with V-sync on, a screen kept at 60 fps counts as on target. It could
   measure as 59.9, and the next start then lowered the view distance, the mirrors or the ray tracing
   for nothing.

@@ -25,14 +25,19 @@ fn returning_into_path(
     pulling_out && progress > 0.0 && rear_gap > 0.0 && (target - mine).abs() <= width
 }
 
-#[test]
-fn a_bus_committed_to_the_lane_is_a_lead_before_the_bodies_overlap() {
-    // The following car still sees 2.93 m of lateral separation for
-    // 2.39 m of combined clearance, but the bus is returning to zero.
-    let lead = |out, moved, gap, mine| returning_into_path(out, moved, gap, 0.0, mine, 2.39);
-    assert!(lead(true, 2.09, 4.1, 0.0));
-    assert!(!lead(false, 2.09, 4.1, 0.0));
-    assert!(!lead(true, 0.0, 29.28, 0.0));
-    assert!(!lead(true, 2.09, -1.0, 0.0));
-    assert!(!lead(true, 2.09, 4.1, -3.0));
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_bus_committed_to_the_lane_is_a_lead_before_the_bodies_overlap() {
+        // The following car still sees 2.93 m of lateral separation for
+        // 2.39 m of combined clearance, but the bus is returning to zero.
+        let lead = |out, moved, gap, mine| returning_into_path(out, moved, gap, 0.0, mine, 2.39);
+        assert!(lead(true, 2.09, 4.1, 0.0));
+        assert!(!lead(false, 2.09, 4.1, 0.0));
+        assert!(!lead(true, 0.0, 29.28, 0.0));
+        assert!(!lead(true, 2.09, -1.0, 0.0));
+        assert!(!lead(true, 2.09, 4.1, -3.0));
+    }
 }
