@@ -816,6 +816,26 @@ pub(crate) mod tests {
         assert!(!sim.departures[1].spawned, "tonight's 23:50 runs again");
     }
 
+    /// A late train of 23:57 leaves the loaded tiles after midnight: it stood at its start
+    /// again at once, for the 23:57 of the evening to come.
+    #[test]
+    fn last_nights_late_bus_does_not_come_back_a_day_early() {
+        let mut sim = schedule();
+        tours(&mut sim, &[(86_220.0, "1", None)]);
+        sim.departures[0].mask = -1;
+        sim.departures[0].spawned = true;
+        sim.car_departure.insert(7, 0);
+        sim.begin_tick(DAY + 300.0);
+        let mut traffic = no_traffic();
+        traffic.removed_scheduled.push(7);
+        sim.queue_due(&no_world(), &mut traffic, DAY + 300.0, 2.5);
+        assert_eq!(sim.next_pending(), None);
+        assert!(!sim.departures[0].spawned, "it runs again in the evening");
+        sim.begin_tick(DAY + 86_221.0);
+        sim.queue_due(&no_world(), &mut traffic, DAY + 86_221.0, 2.5);
+        assert_eq!(sim.next_pending(), Some(0));
+    }
+
     fn no_traffic() -> crate::ai_traffic::TrafficSim {
         crate::ai_traffic::TrafficSim::assemble(
             Path::new(""),
