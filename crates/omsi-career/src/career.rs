@@ -10,6 +10,7 @@
 //! passengers are aboard), pedal see-saw or crash moves P a part of the way to 1 and the
 //! kilometres driven wear it down.
 
+use crate::journey::TripSummary;
 use crate::score::Tally;
 use glam::DVec3;
 use omsi_content::Driver;
@@ -85,6 +86,10 @@ pub struct Career {
     /// Metres driven in each bus (manufacturer and type, as the personnel file's
     /// `[perbusinfo]` names it) that `save` has not put into the file yet.
     bus_metres: Vec<(String, f64)>,
+    /// The trips finished, each with its run, as `write_session` writes them.
+    trips: Vec<(u64, serde_json::Value)>,
+    /// The session's file, chosen at its first write: a later one replaces it.
+    session_file: Option<PathBuf>,
 }
 
 /// A jolt as it happened (Lua plugins' `jolt` event): the smoothed accelerations along and
@@ -163,6 +168,8 @@ impl Default for Career {
             jolts: Vec::new(),
             trip: None,
             bus_metres: Vec::new(),
+            trips: Vec::new(),
+            session_file: None,
         }
     }
 }
@@ -454,6 +461,37 @@ impl Career {
         Some(t.next?.tally.since(&t.from.tally))
     }
 
+    /// Keep the marks of the trip run `run` for the session's file, once: a trip reopened and
+    /// ended again replaces its first end. None is kept of a trip the bus was not driven on.
+    pub fn log_trip(&mut self, run: u64, line: &str, tour: &str, bus: &str, trip: &TripSummary) {
+        if trip.tally.is_none() {
+            return;
+        }
+        let score = trip.score();
+        let [punctuality, smoothness, safety, passengers, tickets] = score.parts.map(|p| p.1);
+        let v = serde_json::json!({
+            "time": unix_now(),
+            "line": line,
+            "tour": tour,
+            "terminus": trip.terminus,
+            "bus": bus,
+            "metres": trip.km.unwrap_or(0.0) * 1000.0,
+            "served": trip.served.0,
+            "stops": trip.served.1,
+            "total": score.total,
+            "grade": score.grade.title(),
+            "parts": {
+                "punctuality": punctuality,
+                "smoothness": smoothness,
+                "safety": safety,
+                "passengers": passengers,
+                "tickets": tickets,
+            },
+        });
+        self.trips.retain(|(r, _)| *r != run);
+        self.trips.push((run, v));
+    }
+
     /// A timetable stop the bus arrived at `arrival` seconds after its time and left
     /// `departure` seconds after its departure (the original, both
     /// rounded to whole seconds).
@@ -630,6 +668,13 @@ impl Career {
     }
 }
 
+fn unix_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
 /// The driving penalty `p` after an event of weight `w`: that part of the way to 1.
 fn penalised(p: f64, w: f64) -> f64 {
     p + (1.0 - p) * w.clamp(0.0, 1.0)
@@ -662,7 +707,7 @@ impl Career {
     /// launcher adds it up into the driver's hours, experience and level (the process id
     /// keeps two games that end in the same second apart).
     pub fn write_session(
-        &self,
+        &mut self,
         map: &str,
         bus: &str,
         line: Option<&str>,
@@ -671,11 +716,19 @@ impl Career {
         let dir = omsi_cfg::folders::user_dir()
             .unwrap_or_default()
             .join("sessions");
-        std::fs::create_dir_all(&dir)?;
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
+        self.write_session_in(&dir, map, bus, line, tour)
+    }
+
+    fn write_session_in(
+        &mut self,
+        dir: &Path,
+        map: &str,
+        bus: &str,
+        line: Option<&str>,
+        tour: Option<&str>,
+    ) -> std::io::Result<()> {
+        std::fs::create_dir_all(dir)?;
+        let now = unix_now();
         let driver = self
             .driver
             .as_ref()
@@ -686,6 +739,15 @@ impl Career {
                     .and_then(|p| p.file_stem().map(|s| s.to_string_lossy().to_string()))
             })
             .unwrap_or_else(|| "Driver".into());
+        let trips: Vec<serde_json::Value> = self
+            .trips
+            .iter()
+            .map(|(_, t)| {
+                let mut t = t.clone();
+                t["map"] = map.into();
+                t
+            })
+            .collect();
         let v = serde_json::json!({
             "time": now,
             "driver": driver,
@@ -709,9 +771,12 @@ impl Career {
             "driving": self.driving_rating(),
             "comfort": self.comfort_rating(),
             "ticketing": self.ticket_rating(),
+            "trips": trips,
         });
-        let path = dir.join(format!("{now}-{}.json", std::process::id()));
-        std::fs::write(&path, serde_json::to_vec_pretty(&v)?)?;
+        let path = self
+            .session_file
+            .get_or_insert_with(|| dir.join(format!("{now}-{}.json", std::process::id())));
+        std::fs::write(&*path, serde_json::to_vec_pretty(&v)?)?;
         log::info!("session written to {}", path.display());
         Ok(())
     }
@@ -873,6 +938,58 @@ mod tests {
             [31, 1],
             "the personnel file's are as before"
         );
+    }
+
+    #[test]
+    fn the_session_file_keeps_each_finished_trip_once() {
+        let dir = std::env::temp_dir().join(format!("omsi_logbook_{}", std::process::id()));
+        let trip = |tally, punctuality| TripSummary {
+            terminus: "Muzealna".into(),
+            km: Some(8.0),
+            served: (10, 10),
+            punctuality,
+            tally,
+            ..Default::default()
+        };
+        let driven = Some(Tally {
+            ridden_metres: 8000.0,
+            ..Default::default()
+        });
+        let mut c = Career::default();
+        c.log_trip(1, "5", "1", "Vehicles/A/A.bus", &trip(driven, 20.0));
+        c.write_session_in(&dir, "maps/M/global.cfg", "", None, None)
+            .unwrap();
+        c.log_trip(1, "5", "1", "Vehicles/A/A.bus", &trip(driven, 100.0));
+        c.log_trip(2, "5", "1", "Vehicles/A/A.bus", &trip(None, 100.0));
+        c.log_trip(3, "7", "2", "Vehicles/B/B.bus", &trip(driven, 0.0));
+        c.write_session_in(&dir, "maps/M/global.cfg", "", None, None)
+            .unwrap();
+        let files: Vec<serde_json::Value> = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .map(|f| serde_json::from_slice(&std::fs::read(f.path()).unwrap()).unwrap())
+            .collect();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(files.len(), 1, "written twice, one file");
+        let trips = files[0]["trips"].as_array().unwrap();
+        assert_eq!(trips.len(), 2);
+        let mut first = trips[0].clone();
+        assert!(first["time"].take().as_u64().unwrap() > 0);
+        assert_eq!(
+            first,
+            serde_json::json!({
+                "time": null, "line": "5", "tour": "1", "terminus": "Muzealna",
+                "map": "maps/M/global.cfg", "bus": "Vehicles/A/A.bus",
+                "metres": 8000.0, "served": 10, "stops": 10,
+                "total": 100.0, "grade": "First class",
+                "parts": {
+                    "punctuality": 100.0, "smoothness": 100.0, "safety": 100.0,
+                    "passengers": null, "tickets": null,
+                },
+            })
+        );
+        assert_eq!(trips[1]["bus"], "Vehicles/B/B.bus");
+        assert_eq!(trips[1]["grade"], "Bumpy ride");
     }
 
     /// Harsh accelerations are only registered and penalised when passengers are aboard (#3898).

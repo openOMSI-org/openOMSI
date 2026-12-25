@@ -282,7 +282,8 @@ They come from OMSI 2's `Tutorials` folder.
 ## Profile
 
 The driver whose personnel file the game writes: hours, kilometres, punctuality, tickets,
-experience and level, and the recent runs. Create, choose or delete a driver here. The figures
+experience and level, the best mark of each line and tour, the marks of the last trips and the
+recent runs. Create, choose or delete a driver here. The figures
 come from OMSI's `.odr` personnel files and the session summaries the game writes to
 `~/.openomsi/sessions`.
 
