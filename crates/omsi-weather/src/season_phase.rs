@@ -162,14 +162,21 @@ pub fn phase_word(p: Phase) -> &'static str {
     }
 }
 
-/// The map's latitude (degrees north) from its `timezone.txt`, else Berlin's as the sun's.
-pub fn map_lat_deg(root: &Path, map: &str) -> f64 {
+/// The map's latitude (degrees north) and longitude (degrees east) from its `timezone.txt`, else Berlin's as the sun's.
+pub fn map_lat_lon_deg(root: &Path, map: &str) -> (f64, f64) {
     let cfg = omsi_cfg::resolve_path(root, map);
     cfg.parent()
         .and_then(|dir| omsi_map::TimeZone::load(&omsi_cfg::resolve_path(dir, "timezone.txt")).ok())
         .and_then(|tz| tz.lat_lon())
-        .map(|(lat, _)| lat)
-        .unwrap_or(omsi_sim::daylight::SunPlace::default().lat_deg)
+        .unwrap_or({
+            let default = omsi_sim::daylight::SunPlace::default();
+            (default.lat_deg, default.lon_deg)
+        })
+}
+
+/// The map's latitude (degrees north) from its `timezone.txt`, else Berlin's as the sun's.
+pub fn map_lat_deg(root: &Path, map: &str) -> f64 {
+    map_lat_lon_deg(root, map).0
 }
 
 /// The date of `choice` in `year` at `latitude`, or `date` itself (`(year, month, day)`)

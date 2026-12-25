@@ -52,7 +52,8 @@ fn load_map_climate(args: &Args) -> (Option<ClimateStats>, Option<[f32; 366]>) {
             log::warn!("openomsi_climate_cache.cfg: the map path has no folder, cache not written");
             return (stats, Some(cache));
         };
-        if let Err(e) = write_climate_cache(&cp, &cache, climate_cfg_timestamp) {
+        let (lat, lon) = omsi_weather::season_phase::map_lat_lon_deg(&args.root, &args.map);
+        if let Err(e) = write_climate_cache(&cp, &cache, climate_cfg_timestamp, lat, lon) {
             log::warn!("openomsi_climate_cache.cfg: cannot write the cache: {e}");
         }
         (stats, Some(cache))
@@ -69,6 +70,8 @@ fn write_climate_cache(
     cp: &Path,
     cache: &[f32; 366],
     climate_cfg_timestamp: u128,
+    lat: f64,
+    lon: f64,
 ) -> Result<(), std::io::Error> {
     let pid = std::process::id();
     let tmp = cp.with_extension(format!("cfg.{pid}.tmp"));
@@ -83,7 +86,6 @@ fn write_climate_cache(
         }
     };
     let v = omsi_weather::weather_model::WeatherModel::MODEL_VERSION;
-    let place = omsi_sim::daylight::place();
     let mut write_content = || -> Result<(), std::io::Error> {
         writeln!(f, "[model_version]").map_err(|e| {
             log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}");
@@ -98,17 +100,17 @@ fn write_climate_cache(
             log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}");
             e
         })?;
-        writeln!(f, "{}", place.lat_deg as f32).map_err(|e| {
+        writeln!(f, "{}", lat as f32).map_err(|e| {
             log::warn!(
                 "writing openomsi_climate_cache.cfg: cannot write the latitude {}: {e}",
-                place.lat_deg as f32
+                lat as f32
             );
             e
         })?;
-        writeln!(f, "{}", place.lon_deg as f32).map_err(|e| {
+        writeln!(f, "{}", lon as f32).map_err(|e| {
             log::warn!(
                 "writing openomsi_climate_cache.cfg: cannot write the longitude {}: {e}",
-                place.lon_deg as f32
+                lon as f32
             );
             e
         })?;

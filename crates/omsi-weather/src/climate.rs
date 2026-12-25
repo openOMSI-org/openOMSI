@@ -1,8 +1,8 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use omsi_cfg::{CfgFile, CfgReader};
 
-use crate::weather_model::WeatherModel;
+use crate::{season_phase::map_lat_lon_deg, weather_model::WeatherModel};
 
 /// Monthly climate statistics per location, specified in the map's `openomsi_climate.cfg`
 #[derive(Debug, Clone)]
@@ -161,9 +161,9 @@ impl ClimateStats {
                 }
             }
         }
-        let map_place = omsi_sim::daylight::place();
-        let same_place = (map_place.lat_deg - lat_in_file as f64).abs() < 1e-4
-            && (map_place.lon_deg - lon_in_file as f64).abs() < 1e-4;
+        let (lat, lon) = map_lat_lon_deg(root, map);
+        let same_place =
+            (lat - lat_in_file as f64).abs() < 1e-4 && (lon - lon_in_file as f64).abs() < 1e-4;
         if !same_place
             || timestamp_in_file != timestamp
             || version_in_file != WeatherModel::MODEL_VERSION
@@ -173,8 +173,8 @@ impl ClimateStats {
                     "openomsi_climate_cache.cfg: invalidating cache since it was taken for a different location: ({}, {}) != ({}, {})",
                     lat_in_file,
                     lon_in_file,
-                    map_place.lat_deg as f32,
-                    map_place.lon_deg as f32
+                    lat as f32,
+                    lon as f32
                 );
             }
             if timestamp_in_file != timestamp {
@@ -204,7 +204,7 @@ impl ClimateStats {
                 c.map(|a| *a)
             } else {
                 log::warn!(
-                    "openomsi_climate.cfg: some values non-finite or outside the range (-100 to 100 °C, 0 to 5000 mm)"
+                    "openomsi_climate_cache.cfg: some values non-finite or outside the range (0 to 500 mm per day)"
                 );
                 None
             }
