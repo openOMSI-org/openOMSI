@@ -576,7 +576,7 @@ mod card_pressure_tests {
 
 /// Scenery nearer than this (m) keeps its textures whole.
 pub(super) const NEAR: f64 = 150.0;
-/// Near textures sent back whole a pass; more go on in the next frame.
+/// Near textures sent back whole a pass (see `BudgetMemo::near_left`).
 pub(super) const NEAR_RESTORES: usize = 24;
 
 /// Rank scenery pictures by their nearest tile while preserving shared texture users.
@@ -795,6 +795,9 @@ pub(crate) struct BudgetMemo {
     pub(super) checked: Option<std::time::Instant>,
     /// The last pass ran out of its time: the next frame goes on with it.
     pub(super) resume: bool,
+    /// More near textures wait than one pass sends back: the next goes on once the workers
+    /// have taken those (a long queue is slow to look through).
+    pub(super) near_left: bool,
     /// Textures swapped in whose materials still bind the texture they replaced (see
     /// `World::apply_texture_upgrades`), and since when.
     pub(super) rebind: Vec<TextureId>,

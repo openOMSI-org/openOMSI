@@ -536,12 +536,18 @@ fn all_the_scenery_round_a_player_put_down_there_comes_back_in_the_next_frames()
     world.set_texture_memory_saver(false);
     let here = [DVec3::new(150.0, 150.0, 0.0)];
     world.update_texture_budget(&renderer, &mut scene, &here, true);
-    for frame in 1..=3 {
-        let queued = world.gpu.lock().wants_restore.len();
-        assert_eq!(queued, (frame * 24).min(60));
+    for queued in [24, 24, 12] {
+        // (not looked through again before the workers have taken them)
+        for _ in 0..2 {
+            assert_eq!(world.gpu.lock().wants_restore.len(), queued);
+            world.update_texture_budget(&renderer, &mut scene, &here, false);
+        }
+        let taken = std::mem::take(&mut world.gpu.lock().wants_restore);
+        world.upgrades_pending.lock().extend(taken);
         world.update_texture_budget(&renderer, &mut scene, &here, false);
     }
-    assert!(!world.budget_checked.lock().resume);
+    assert!(world.gpu.lock().wants_restore.is_empty());
+    assert!(!world.budget_checked.lock().near_left);
 }
 
 #[test]

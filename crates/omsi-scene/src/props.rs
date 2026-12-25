@@ -1254,6 +1254,9 @@ impl World {
         // (no texture budget of their own: the card's alone bounds them)
         let limit = if limit == 0 { u64::MAX / 4 } else { limit };
         let mut memo = self.budget_checked.lock();
+        if memo.near_left && self.gpu.lock().wants_restore.is_empty() {
+            (memo.near_left, memo.resume) = (false, true);
+        }
         {
             let since = memo
                 .checked
@@ -1415,7 +1418,7 @@ impl World {
             queue_near_restores(&mut gpu, &pending, &entries, NEAR, rooms, t0);
         restoring += near_restores;
         // (somebody put down among houses held back until then sees them all at once)
-        let more_near = near_restores >= NEAR_RESTORES;
+        memo.near_left = near_restores >= NEAR_RESTORES;
         let near_vehicles = if whole && (usage > limit || !gpu.vehicle_restores.is_empty()) {
             scene.textures_within(centers, NEAR)
         } else {
@@ -1614,7 +1617,7 @@ impl World {
             // (kept whole, a vehicle that came near small waits for its textures)
             shrunk.is_empty() && restoring == 0 && !(whole && !near_vehicles.is_empty()),
         );
-        memo.resume = cut_short || more_near;
+        memo.resume = cut_short;
         // (the swapped-in textures waiting for theirs go along)
         let shrunk_n = shrunk.len();
         shrunk.append(&mut memo.rebind);
@@ -1638,11 +1641,7 @@ impl World {
                 shrunk_n,
                 rebound,
                 restoring,
-                if cut_short || more_near {
-                    ", more next frame"
-                } else {
-                    ""
-                },
+                if cut_short { ", more next frame" } else { "" },
                 t0.elapsed().as_secs_f64() * 1000.0
             );
         }
