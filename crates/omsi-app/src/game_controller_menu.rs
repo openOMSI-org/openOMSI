@@ -362,11 +362,25 @@ fn gamepad_rows(app: &App, connected: &[crate::controllers::Connected]) -> Rows 
                 kind.label(b),
                 'i',
                 gamepad_profile::action_text(action),
-                "",
+                if action.starts_with("gear_") {
+                    "On an automatic gearbox: R, N, D"
+                } else {
+                    ""
+                },
                 None,
             ),
             "noop".into(),
         ));
+        if let Some(held) = gamepad_profile::held_action(b) {
+            let name = omsi_ui::i18n::tr_fill(
+                "{button}, held down",
+                &[("{button}", &omsi_ui::tr(kind.label(b)))],
+            );
+            out.push((
+                crate::game_lists::row(&name, 'i', gamepad_profile::action_text(held), "", None),
+                "noop".into(),
+            ));
+        }
     }
     out
 }

@@ -69,6 +69,9 @@ struct Registry {
     /// (`replaced`); switched-off ones stay in it and do not count.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     layers: BTreeMap<String, Vec<String>>,
+    /// The file is there but could not be read: nothing is changed or written over it.
+    #[serde(skip)]
+    unread: bool,
 }
 
 fn registry_file(content: &Path) -> PathBuf {
@@ -76,20 +79,29 @@ fn registry_file(content: &Path) -> PathBuf {
 }
 
 fn load(content: &Path) -> Registry {
-    std::fs::read(registry_file(content))
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default()
+    crate::read_json(&registry_file(content)).unwrap_or_else(|e| {
+        crate::log_to_file(&format!("mods: {e:#}"));
+        Registry {
+            unread: true,
+            ..Default::default()
+        }
+    })
+}
+
+fn check_read(r: &Registry) -> anyhow::Result<()> {
+    if r.unread {
+        anyhow::bail!("the list of mods cannot be read just now: nothing was changed");
+    }
+    Ok(())
 }
 
 fn save(content: &Path, r: &Registry) -> anyhow::Result<()> {
+    check_read(r)?;
     let f = registry_file(content);
     if let Some(d) = f.parent() {
         std::fs::create_dir_all(d)?;
     }
-    let tmp = f.with_extension("json.tmp");
-    std::fs::write(&tmp, serde_json::to_vec_pretty(r)?)?;
-    std::fs::rename(&tmp, &f)?;
+    omsi_cfg::write_whole(&f, &serde_json::to_vec_pretty(r)?)?;
     Ok(())
 }
 
@@ -456,6 +468,7 @@ fn import_records(content: &Path, r: &mut Registry) {
 
 /// The note of `id` (a mod found without one gets one now).
 fn take(content: &Path, r: &mut Registry, id: &str) -> anyhow::Result<usize> {
+    check_read(r)?;
     if let Some(k) = r.mods.iter().position(|m| m.id == id) {
         return Ok(k);
     }
@@ -877,6 +890,9 @@ fn remove_in(content: &Path, id: &str, roots: &[PathBuf]) -> anyhow::Result<Stri
     omsi_cfg::content_changed();
     Ok(m.name)
 }
+
+#[cfg(test)]
+mod unread_tests;
 
 #[cfg(test)]
 mod tests {

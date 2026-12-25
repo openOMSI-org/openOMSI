@@ -292,6 +292,48 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   186, a stop could share its number with a sign elsewhere. The launcher's route map then drew it
   there, on the far side of the map
   ([#5001](https://github.com/openOMSI-org/openOMSI/issues/5001)).
+- **Tickets mark**: a sale with no change to give now counts as a good one, so paying with the exact
+  fare no longer pulls the mark down to almost nothing. With *Pay and take the ticket*, where the
+  game sells, tickets are no longer marked at all.
+- **Your files stay yours**: the caches go into a folder `openOMSI-cache` inside the cache folder you
+  choose, so that cleaning them up never touches anything else there. An older cache left in that
+  folder is no longer used and can be deleted by hand. The OMSI 2 download from Steam refuses a
+  folder that has other files in it, instead of writing over a game with mods.
+- **Settings, mods and key profiles** are no longer replaced by the defaults when their file cannot be
+  read for a moment. A damaged list of mods or profiles is kept beside the new one as `.damaged`.
+- **Timetable with the clock sped up**: buses that leave between two looks at the timetable come out
+  too; at x30 most first trips of a tour never did. A trip that starts before midnight and ends after
+  it keeps its bus, and runs again the next evening.
+- **Slow computers and phones**: a game under 60 fps counts as started well. Two crashes, however long
+  after the start, could make the launcher change the version or turn the plugins off.
+- **Android**: the launcher comes back when a game could not start, instead of a black screen. On
+  phones, being turned away by a server is now noticed every time, not only the first.
+- **Scripts without end**: a Lua coroutine, a WebAssembly plugin's own events or a display's web page
+  that never finish are stopped instead of freezing the game. What plugins save in their data folder
+  is never loaded as a plugin.
+- **Display web pages**: an element made again with `innerHTML` is the one `getElementById` finds; the
+  old, invisible one was updated.
+- **Object editor**: saving a second time no longer moves the objects again or adds the copies twice.
+- **Damaged or unusual content**: a day name such as `piątek` in a line's `days`, a time without end, a
+  huge string count in a `.hof` and a weather report with accents no longer stop the game. Neither do
+  a glTF picture without a source, a TGA whose header asks for gigabytes, a row of objects that starts
+  far before its road, a very fine `[patchwork_chain]` or a trolley wire without its decimal point.
+- **Career**: the personnel file is also written at each autosave and when a phone puts the game into
+  the background, not only on a clean exit.
+- **Old setting names** (`rt=`, `maxfps=`, `renderer=`, ...) kept in `settings.cfg` no longer undo what
+  is chosen in the launcher.
+- **Radio stations, notes, servers, starred buses, views and timetables** are written whole or not at
+  all, so a full disk no longer empties them.
+- **Plates, names and lines that begin with a dash** (`-BUS-`) no longer keep the game from starting.
+- **Trains**: block signals and points wait for the last car, not only for the first. A script's
+  invalid number for one frame no longer stops a train, a tram or an animation for good.
+- **On foot**, triggers and pedals no longer drive the bus left behind. On Linux, a button held while
+  its button box is unplugged is let go.
+- **Launcher**: when the buses cannot be read, the bus list says why instead of "No bus is installed."
+  A Swedish text about H-pattern gears was wrong.
+- **Updates**: a download that failed can be tried again at once.
+- **City map**: a map driven in another chrono year no longer shows the drawing of the year before.
+- **Passengers** keep count of the way they still have to ride when the player changes buses.
 - **Launcher on a hard disk**: looking for the buses skips the picture and sound folders, and a
   start no longer asks thousands of repaint files one by one whether they changed (#3942).
 - **AI buses** pull out of bays more smoothly near junctions and merging lanes. Cars behind them
@@ -368,6 +410,19 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   is connected during a drive. On a Mac an Xbox controller gets the default buttons too.
 - **Mac: the right trigger of an Xbox controller is the throttle** and the left one the brake, as on
   every other system; they were the other way round. Triggers you set up yourself stay as they are.
+- **The game's menus can be used with a gamepad**: the D-pad and the left stick move, A chooses, B goes
+  back, LB and RB turn the page. On a phone the touch controls step aside while a gamepad is used and
+  come back when you touch the screen or the gamepad leaves (switch: Hide the touch controls while a
+  gamepad is used). Photo mode takes a gamepad on phones and on the Mac too.
+- **More on a gamepad without setting it up**: LB and RB move an automatic gearbox between R, N and D,
+  the left stick click is the horn, Y held down the parking brake and the right stick click held down
+  the headlights. What the buttons did before stays the same.
+- **Android: the Back key opens and closes the game menu**; it did nothing while driving.
+- **Linux and Mac: the D-pad of a gamepad works without setting it up**, for the indicators and the views.
+- **Two gamepads at once**: the triggers of the one you drive with count, also when another one lies
+  beside it; they were ignored when the other one was connected first.
+- **PlayStation gamepads on Windows**: the bus no longer brakes and accelerates at half when one is
+  unplugged or plugged in again, and short presses count at a low frame rate too.
 - **Two devices under one entry of `gamectrler.cfg` no longer hold a pedal down** (#4876): a wheel that
   Windows lists twice gave full throttle or brake as soon as a map was loaded. The second one now
   counts once its axis has moved.
