@@ -118,3 +118,7 @@ jobs:
       - name: Launcher settings startup
         if: ${{ !cancelled() }}
         run: node --experimental-vm-modules --test launcher/tests/*.test.mjs
+
+      - name: Pull request label rules
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/pr_labels_test.py
