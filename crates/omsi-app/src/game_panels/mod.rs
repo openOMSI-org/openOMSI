@@ -313,6 +313,7 @@ impl crate::App {
             }
         }
         take_control::forget_gone(self);
+        hand_over::road_ended(self);
         remove_car::forget_gone(self);
         if self.player.is_none() {
             self.menus.game_panels.give = None;

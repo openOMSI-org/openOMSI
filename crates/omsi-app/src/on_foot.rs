@@ -229,6 +229,14 @@ impl OnFoot {
         }
     }
 
+    /// The traffic's bus the player is in, standing or seated.
+    pub(crate) fn bus_aboard(&self) -> Option<u64> {
+        match self.inside.map(|i| i.0).or(self.seat.map(|s| s.0))? {
+            BusId::Ai(id) => Some(id),
+            _ => None,
+        }
+    }
+
     pub(crate) fn eye_aboard(&self) -> Option<DVec3> {
         let aboard = self.settle <= 0.0
             && self.cam == FootCam::First

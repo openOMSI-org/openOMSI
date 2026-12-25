@@ -58,9 +58,7 @@ fn lan_client(app: &crate::App) -> bool {
 
 /// The traffic's bus the player rides in, standing or seated.
 fn ridden(app: &crate::App) -> Option<u64> {
-    let f = app.session.on_foot.as_ref()?;
-    let bus = f.inside.map(|i| i.0).or(f.seat.map(|s| s.0))?;
-    let BusId::Ai(id) = bus else { return None };
+    let id = app.session.on_foot.as_ref()?.bus_aboard()?;
     let cars = &app.session.traffic.as_ref()?.cars;
     cars.iter().any(|c| c.id == id && !c.gone).then_some(id)
 }
@@ -112,13 +110,24 @@ fn carries_a_player(app: &crate::App) -> bool {
     })
 }
 
+const NO_WAY_ON: &str = "The AI cannot drive the bus on from here: put it on a street first";
+
 fn refuse(app: &mut crate::App) {
     let why = if carries_a_player(app) {
         omsi_ui::tr("Another player is riding in your bus: the AI takes it once they have got off")
     } else {
-        omsi_ui::tr("The AI cannot drive the bus on from here: put it on a street first")
+        omsi_ui::tr(NO_WAY_ON)
     };
     app.service_msg = Some((why.into_owned(), 5.0));
+}
+
+/// The bus the player rides in has come to the end of its road.
+pub(crate) fn road_ended(app: &mut crate::App) {
+    let traffic = app.session.traffic.as_mut();
+    let bus = traffic.and_then(|t| t.sim.road_ended.take());
+    if bus.is_some() && bus == ridden(app) {
+        app.service_msg = Some((omsi_ui::tr(NO_WAY_ON).into_owned(), 8.0));
+    }
 }
 
 fn offer(app: &mut crate::App) -> Option<Offer> {

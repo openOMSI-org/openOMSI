@@ -320,6 +320,60 @@ fn the_bus_given_drives_on_without_a_jump() {
     assert!(served, "it stops at the 43");
 }
 
+/// Given `s` m along the last lane, 500 m long and with no road after it, at `speed`.
+fn given_on_the_last_lane(f: &Fixture, s: f64, speed: f32) -> (TrafficSim, u64) {
+    let (_, mut t, _) = town(f);
+    let bus = at(0.0, 1000.0 + s, 0.0, speed);
+    let vehicle = crate::VehicleInstance::new(
+        f.ty.clone(),
+        crate::VehicleHost::new(crate::SimClock::default()),
+    );
+    let (lane, s) = t.lane_for_given(&bus).unwrap();
+    assert_eq!(lane, 2);
+    let (kind, ty) = (LaneKind::Street, f.ty.clone());
+    let id = t.place_car(vehicle, kind, lane, s, ty, 7, None, None, Some(speed), None);
+    t.stand_given(id, &bus, false);
+    (t, id)
+}
+
+#[test]
+fn a_given_bus_stands_at_the_end_of_its_road_while_the_player_is_in_it() {
+    let f = Fixture::new();
+    // (from 480 m on it cannot brake in time)
+    for s in [300.0, 480.0] {
+        let (mut t, id) = given_on_the_last_lane(&f, s, 13.0);
+        t.aboard = Some(id);
+        let mut told = 0;
+        for _ in 0..(150.0 / crate::ai_traffic::fixed_step::SIM_DT) as usize {
+            t.tick(crate::ai_traffic::fixed_step::SIM_DT, None);
+            told += t.road_ended.take().is_some() as u32;
+            let c = t.cars.iter().find(|c| c.id == id).expect("on the road");
+            assert!(!c.gone, "the wheel can be taken back");
+        }
+        let c = &t.cars[0];
+        assert!(c.state.speed.abs() < 0.05 && c.vehicle.position.y > 1480.0);
+        assert_eq!(told, 1, "the player is told once");
+        assert!(t.kept(0));
+
+        // the player has got off and gone: it leaves as any other
+        t.aboard = None;
+        t.tick(crate::ai_traffic::fixed_step::SIM_DT, None);
+        assert!(!t.kept(0) && t.cars[0].gone);
+    }
+}
+
+#[test]
+fn a_given_bus_let_go_by_the_timetable_stays_with_the_player() {
+    let f = Fixture::new();
+    let (mut t, id) = given_on_the_last_lane(&f, 100.0, 0.0);
+    t.aboard = Some(id);
+    t.release(0);
+    assert!(!t.cars[0].gone);
+    t.aboard = None;
+    t.release(0);
+    assert!(t.cars[0].gone);
+}
+
 /// OMSI 2's "Driving as Amplifyer": the tour the player drives stays the AI's as well.
 #[test]
 fn an_extra_bus_leaves_the_tour_to_the_ai() {

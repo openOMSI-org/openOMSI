@@ -1,7 +1,8 @@
 //! A bus the player gives to the AI: it goes on from where, and how fast, they left it.
 
 use super::BusService;
-use crate::ai_traffic::TrafficSim;
+use crate::ai_traffic::viewer::NEAR_HIDE;
+use crate::ai_traffic::{AiCar, TrafficSim};
 use crate::traffic::LaneKind;
 use glam::DVec3;
 
@@ -55,7 +56,41 @@ impl BusService {
     }
 }
 
+impl AiCar {
+    /// Its road ended sooner than it could brake: it stands there, its trip given up.
+    pub(in crate::ai_traffic) fn stand_at_road_end(&mut self, net: &crate::traffic::Network) {
+        self.state.stand_at_end(net);
+        if let Some(b) = self.bus.as_mut() {
+            b.route_open = false;
+            b.stops.clear();
+        }
+    }
+}
+
 impl TrafficSim {
+    /// Whether car `i` stays on the road whatever its way: the player gave it to the AI and
+    /// is in it or near it.
+    pub fn kept(&self, i: usize) -> bool {
+        let c = &self.cars[i];
+        let near = |d: f64| d < NEAR_HIDE;
+        c.given
+            && (self.aboard == Some(c.id) || self.nearest_eye(c.vehicle.position).is_some_and(near))
+    }
+
+    /// After car `i`'s step: a kept one never leaves, and where its road has ended the player
+    /// is told.
+    pub(in crate::ai_traffic) fn keep_given(&mut self, i: usize, dt: f32) {
+        if !self.kept(i) {
+            return;
+        }
+        let c = &mut self.cars[i];
+        c.gone = false;
+        let halted = (1.0..1.0 + dt).contains(&c.stopped);
+        if halted && c.why.0 == "end" && c.state.route.is_empty() {
+            self.road_ended = Some(c.id);
+        }
+    }
+
     /// The street a given bus without a trip goes on along: the lane (one for cars if there
     /// is one) and how far along it.
     pub fn lane_for_given(&self, bus: &Given) -> Option<(usize, f32)> {
@@ -77,6 +112,7 @@ impl TrafficSim {
         let Some(c) = self.cars.iter_mut().find(|c| c.id == id) else {
             return;
         };
+        c.given = true;
         // (what runs on rails is on its lane already, and stays on it)
         let rail = c.is_rail();
         let lateral = net

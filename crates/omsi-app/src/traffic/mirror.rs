@@ -109,6 +109,7 @@ impl Traffic {
             amber: None,
             passing: None,
             gone: false,
+            given: false,
             fresh: 0.0,
             merge_after: None,
             letting_bus: None,

@@ -247,6 +247,7 @@ impl TrafficSim {
     /// Let timetable bus `ci` go at the end of its trip: it drives on as other traffic and
     /// is taken off as soon as nobody sees it.
     pub fn release(&mut self, ci: usize) {
+        let kept = self.kept(ci);
         let net = &self.net;
         let car = &mut self.cars[ci];
         let st = &mut car.state;
@@ -258,7 +259,7 @@ impl TrafficSim {
         if let Some(b) = car.bus.as_mut() {
             b.restart(Vec::new(), false);
         }
-        car.gone = true;
+        car.gone = !kept;
         let id = car.id;
         self.berths.release_car(id);
         let car = &mut self.cars[ci];

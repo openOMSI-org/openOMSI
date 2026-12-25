@@ -332,7 +332,9 @@ impl Traffic {
                     .map(|l| l.kind == LaneKind::Street)
                     .unwrap_or(false);
             let loose = c.body.is_loose();
-            let remove = if unloaded {
+            let remove = if self.sim.kept(i) {
+                false
+            } else if unloaded {
                 true
             } else if loose || self.sim.police.on_call(c.id) {
                 false

@@ -222,6 +222,7 @@ impl TrafficSim {
                 Some(f) => frames[i] = Some(f),
                 None => remove.push(i),
             }
+            self.keep_given(i, dt);
         }
         remove.sort_unstable();
         self.sound_horns(ts.player, ts.player_standing);
@@ -722,7 +723,7 @@ impl TrafficSim {
         );
         let (stop_at, why) = self.service_and_park(i, ts, &way, kerb_swerve, park, stop_at, why);
         // Use the ordinary retirement path before any movement can be planned.
-        if self.cars[i].bus.as_ref().is_some_and(|s| s.door_failure()) {
+        if !self.kept(i) && self.cars[i].bus.as_ref().is_some_and(|s| s.door_failure()) {
             return None;
         }
         let (stop_at, why) = self.end_of_way(i, ts, &way, stop_at, why);
@@ -1327,7 +1328,7 @@ impl TrafficSim {
         mut stop_at: Option<f32>,
         mut why: (&'static str, f32),
     ) -> (Option<f32>, (&'static str, f32)) {
-        let debug = ts.debug;
+        let (debug, kept) = (ts.debug, self.kept(i));
         // the end of the way: a timetable bus at the end of its trip drives on as
         // ordinary traffic until it is out of sight; a dead end is a place to stop
         {
@@ -1338,7 +1339,7 @@ impl TrafficSim {
                 .map(|&(l, d)| (l, d + self.net.lanes[l].length()))
                 .unwrap_or((st.lane, 0.0));
             let exhausted = if st.route.is_empty() {
-                self.net.lanes[last].next.is_empty()
+                self.net.lanes[last].next.is_empty() || (kept && st.way_ends(&self.net))
             } else {
                 st.route.last() == Some(&last)
             };
@@ -1413,6 +1414,12 @@ impl TrafficSim {
                             car.id
                         );
                     }
+                } else if st.route.is_empty() && kept && !air {
+                    let at = end - 0.5;
+                    stop_at = Some(stop_at.map(|x| x.min(at)).unwrap_or(at));
+                    if at < why.1 {
+                        why = ("end", at);
+                    }
                 } else if st.route.is_empty() {
                     // a dead end (the map's edge, the end of a street spline): Omsi.exe
                     // drives on at speed and deletes the car the frame it runs out of
@@ -1442,6 +1449,7 @@ impl TrafficSim {
         merge_wait: Option<f32>,
     ) -> Option<AiFrame> {
         let (debug, dt) = (ts.debug, ts.dt);
+        let kept = self.kept(i);
         let start_reverse = self.may_start_reverse(i, ts, lead, stop_at, why);
         let lead_id = lead
             .and_then(|l| l.1)
@@ -1479,6 +1487,7 @@ impl TrafficSim {
         // (a train waits at a loop or a signal as long as it must: never taken off)
         let bus = car.is_bus();
         if !car.gone
+            && !kept
             && !car.is_rail()
             && gives_up(stood, bus, car.trip_done(), in_line, car.light_hold)
         {
@@ -1577,7 +1586,10 @@ impl TrafficSim {
                 car.why
             );
         }
-        if !car.state.drive(&self.net, dt, lead_now, stop_at) {
+        let drives = car.state.drive(&self.net, dt, lead_now, stop_at);
+        if !drives && kept {
+            car.stand_at_road_end(&self.net);
+        } else if !drives {
             if debug {
                 // (where, and the nearest lane start beyond the end: a network gap the map's
                 // paths do not close shows here)
