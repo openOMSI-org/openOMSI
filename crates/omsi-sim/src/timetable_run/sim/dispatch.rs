@@ -635,9 +635,14 @@ impl ScheduleSim {
     /// and comes at its departure time at the latest. Tried only once, a busy terminus had
     /// its buses only at their departure times (#2593).
     pub fn stand_taken(&mut self, i: usize, day_time: f64) {
+        self.put_out_later(i, day_time + STAND_RETRY);
+    }
+
+    /// Layover departure `i` is not put out before `at`.
+    pub fn put_out_later(&mut self, i: usize, at: f64) {
         self.departures[i].spawned = false;
         self.startup.remove(&i);
-        self.later_layover.insert(i, day_time + STAND_RETRY);
+        self.later_layover.insert(i, at);
     }
 
     /// Departure `i` was queued while the map loads (its bus may appear in view).

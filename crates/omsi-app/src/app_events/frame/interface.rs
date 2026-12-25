@@ -371,6 +371,7 @@ impl App {
                     .map(|(name, value)| (name.as_str(), *value)),
                 h.paid,
                 h.change_due,
+                self.settings.notes_change,
             );
             if self.settings.notes_tickets_right {
                 ticket_notes.extend(lines);
@@ -984,6 +985,7 @@ fn ticket_note_lines(
     request: Option<(&str, f32)>,
     paid: Option<(f32, f32)>,
     change_due: Option<f32>,
+    work_out: bool,
 ) -> Vec<(String, crate::ui::NoticeKind)> {
     use crate::ui::NoticeKind;
     let mut lines = Vec::new();
@@ -996,12 +998,14 @@ fn ticket_note_lines(
         lines.push((t, NoticeKind::Action));
     }
     if let Some((paid, value)) = paid {
-        lines.push((
-            format!("paid: {paid:.2}  (change {:.2})", (paid - value).max(0.0)),
-            NoticeKind::Info,
-        ));
+        let line = if work_out {
+            format!("paid: {paid:.2}  (change {:.2})", (paid - value).max(0.0))
+        } else {
+            format!("paid: {paid:.2}")
+        };
+        lines.push((line, NoticeKind::Info));
     }
-    if let Some(owed) = change_due {
+    if let Some(owed) = change_due.filter(|_| work_out) {
         let t = omsi_ui::tr("Change due: {owed:.2}").replace("{owed:.2}", &format!("{owed:.2}"));
         lines.push((t, NoticeKind::Action));
     }
@@ -1071,8 +1075,13 @@ mod tests {
     #[test]
     fn the_ticket_note_keeps_the_request_and_the_change() {
         use crate::ui::NoticeKind::*;
-        let lines =
-            super::ticket_note_lines(None, Some(("Single", 2.5)), Some((5.0, 2.5)), Some(2.5));
+        let lines = super::ticket_note_lines(
+            None,
+            Some(("Single", 2.5)),
+            Some((5.0, 2.5)),
+            Some(2.5),
+            true,
+        );
         assert_eq!(lines.len(), 3);
         assert!(lines[0].0.contains("Single") && lines[0].0.contains("2.50"));
         assert_eq!(lines[0].1, Action);
@@ -1081,8 +1090,11 @@ mod tests {
         assert!(lines[2].0.contains("2.50"));
         assert_eq!(lines[2].1, Action);
         // a hint takes the place of the request, but the money still goes on the panel
-        let hinted = super::ticket_note_lines(Some("Scan the ticket"), None, None, None);
+        // switched off: what was paid stays, what to give back is not said (#3111)
+        let own = super::ticket_note_lines(None, None, Some((5.0, 2.5)), Some(2.5), false);
+        assert_eq!(own, vec![("paid: 5.00".to_string(), Info)]);
+        let hinted = super::ticket_note_lines(Some("Scan the ticket"), None, None, None, true);
         assert_eq!(hinted, vec![("Scan the ticket".to_string(), Action)]);
-        assert!(super::ticket_note_lines(None, None, None, None).is_empty());
+        assert!(super::ticket_note_lines(None, None, None, None, true).is_empty());
     }
 }
