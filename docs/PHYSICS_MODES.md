@@ -36,7 +36,7 @@ adhesion of its wheels, which Omsi.exe leaves out: `rail::dynamics::step_origina
 | Pitch under drive and brakes | the tyres' pull times the centre of gravity's height, plus the wheel torques (lever a radius longer) | the pull times the height only | - |
 | Suspension, body damping of pitch and roll | - | - | `achse_feder`, `achse_daempfer`, `achse_maxforce` as OMSI's strut; sin(x)/x damping per OMSI frame |
 | Steering geometry | - | - | every axle aimed at the turning centre on `[rot_pnt_long]`, `[inv_min_turnradius]` the full lock |
-| Articulated rear sections | - | - | kinematic, following the joint; drive, brakes, weight and mass handed to the body along its axis (`CoupledPart`) |
+| Articulated rear sections | - | - | the player's road vehicle with one part behind it: a body of its own, held by the joint (`rigid::joint`). Otherwise following the joint, with drive, brakes, weight and mass handed to the front body (`CoupledPart`) |
 | ABS, ASR | - | - | the vehicle's own scripts (read `Wheel_RotationSpeed_*`, write brake/throttle) |
 
 What only the realistic model reads - the wind, the air's density, the road's wetness beside its
@@ -49,9 +49,7 @@ release), the drive and brake forces, the struts and the steering geometry; the 
 force, rolling-resistance scaling, air, roughness, surface grip and the drive torques' pitch are
 each the model's own.
 
-Switching the setting while driving changes the body of the player's bus at once (no jolt: a test
-holds speed and yaw rate across the switch). A `.bus` file read again keeps the model, the
-weather's grip and the tag-axle override.
+A `.bus` file read again keeps the model, the weather's grip and the tag-axle override.
 
 ## Where the numbers come from
 
@@ -201,27 +199,24 @@ is not seen at 30 fps; the body's motion is the same.
   soaked road at `StreetCond` 1; the value the vehicle scripts read is the same. Only the sound
   configurations hear it otherwise under snow: the liquid water on it, none at or below 0 degC
   (`soundset::set_snowy_road`).
-* **Articulated rear sections turn about the joint as a body on their own tyres** (the player's
-  bus, `vehicle/trailer.rs` `Swing`), replicating OMSI's joint between the sections: each
-  section is a body on its own tyres, and each frame the
-  joint takes away whatever the two bodies' speeds at the coupling point differ by, with an impulse
-  on the rear body (its speed there becomes the front's; its turning changes by the impulse's
-  moment through its inertia), and hands the front body the reaction - the impulse over the frame,
-  averaged with the last frame's, at most 100 kN a direction - as a force at its rear coupling. So the rear section follows its wheels while they hold and slides where the bend
-  and the joint ask more of them than their grip. Here the rear section keeps its coupling where
-  the front has it and turns about it: the turning its wheels ask against what its inertia
-  (`[momentofintertia]`'s yaw value plus its mass at the joint's lever) and the coupling's
-  acceleration give, the difference made up by its tyres' side force up to the road's friction
-  times the weight on its axles. On a dry road that is always enough and it follows its wheels
-  exactly as before; on ice it swings out in a quick lane change, sways back across and settles
-  behind the front again. The front section gets the reaction across the rear section's axis
-  (along it the rear section already pulls, pushes and brakes through `CoupledPart`), averaged and
-  held to 100 kN as OMSI does. Not as in OMSI: the rear section's pitch and roll are still its own
-  springs under a pose drawn from the joint, not a free body's; only the first rear part's push
-  reaches the front section (a third section pushes the second, which runs on its wheels' line);
-  AI articulated buses, with no tyre model of their own, follow their wheels as before. Checked
-  in unit tests (`vehicle/tests/articulation.rs`), not yet against an OMSI 2 recording; #4103
-  (rear swing of three-axle buses) still wants one.
+* **The player's articulated bus runs its rear section as a body of its own**
+  (`vehicle/rear_body.rs`, `rigid/joint.rs`), as OMSI 2 runs it as a vehicle of its own: its own
+  wheels, springs, tyres and riders, in both models. The joint acts on both sections at once and
+  keeps them together; a bus joint (`[coupling_front_character]` of a type other than 0) holds the
+  rear section's roll to the front's and stops at its angle limits. This holds for a road vehicle
+  with exactly one part behind it. Not as in OMSI 2, on purpose: the joint's force reaches the
+  front at once rather than a step late, and the two sections stand only once the wheels of both
+  stand. Checked in unit tests (`vehicle/tests/rear_section_*.rs`), not yet against an OMSI 2
+  recording; #4103 (rear swing of three-axle buses) still wants one.
+* **The other rear sections follow the joint.** AI articulated buses, with no tyre model of their
+  own, follow their wheels, as rail vehicles do; other players' sections stand where their game
+  puts them. A player's vehicle with two or more parts behind it turns each about its joint
+  (`vehicle/trailer.rs` `Swing`): the turning its wheels ask against its inertia and the
+  coupling's acceleration, the difference made up by its tyres' side force up to the road's
+  friction. The front section gets the reaction across the first rear part's axis (along it that
+  part pulls, pushes and brakes through `CoupledPart`), averaged and held to 100 kN as OMSI does;
+  the further parts' push does not reach it. Their pitch and roll are their own springs under a
+  pose drawn from the joint, not a free body's.
 * **ABS/ASR** are each bus's scripts (#3500); the engine only gives them the wheel speeds.
 * **The stock MAN scripts' ABS in the realistic model.** Its reference is the speed over the
   ground (`Velocity_Ground`), not one taken from the wheels: once the body drifts, a wheel
