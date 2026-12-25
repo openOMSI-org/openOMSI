@@ -1818,7 +1818,14 @@ pub fn cached_with_mounts(
     chrono_dirs: &[PathBuf],
 ) -> Layers {
     let grid = omsi_map::grid_changes();
-    let key = key_of(map_dir, tiles, tile_size());
+    let mut key = key_of(map_dir, tiles, tile_size());
+    // (a map of another year has other roads and houses)
+    if !chrono_dirs.is_empty() {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        (key, chrono_dirs).hash(&mut h);
+        key = h.finish();
+    }
     let name = map_dir
         .file_name()
         .map(|n| n.to_string_lossy().to_string())

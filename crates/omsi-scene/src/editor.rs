@@ -53,6 +53,9 @@ pub struct Editor {
     next: usize,
     /// The ground brush's radius (m; 0: the default).
     brush: f64,
+    /// Each saved tile as it was before the first save: the edits count from there, and the
+    /// saved copy, which the next save would read, has them already.
+    before: HashMap<(i32, i32), Vec<u8>>,
 }
 
 /// The ground brush's radius when none is set, and its limits (m).
@@ -499,7 +502,7 @@ impl Editor {
     /// Write every tile with edits as a copy under `content` (the map's own folder there),
     /// from the file the game reads it from. Returns the files written.
     pub fn save(
-        &self,
+        &mut self,
         world: &World,
         map_rel: &str,
         content: &Path,
@@ -571,7 +574,10 @@ impl Editor {
                     .replace("{file}", &out.display().to_string()));
                 }
             }
-            let bytes = omsi_cfg::vfs::read(&src).map_err(|e| format!("{}: {e}", src.display()))?;
+            let bytes = match self.before.get(&(tx, ty)) {
+                Some(b) => b.clone(),
+                None => omsi_cfg::vfs::read(&src).map_err(|e| format!("{}: {e}", src.display()))?,
+            };
             let (text, enc) = decode(&bytes);
             let (new_text, n) = rewrite_tile(&text, &edits);
             let (new_text, c) = add_copies(
@@ -589,7 +595,8 @@ impl Editor {
             std::fs::create_dir_all(out.parent().unwrap_or(Path::new(".")))
                 .map_err(|e| e.to_string())?;
             let data = encode(&new_text, enc);
-            std::fs::write(&out, data).map_err(|e| format!("{}: {e}", out.display()))?;
+            omsi_cfg::write_whole(&out, &data).map_err(|e| format!("{}: {e}", out.display()))?;
+            self.before.entry((tx, ty)).or_insert(bytes);
             log::info!(
                 "object editor: {} objects of tile ({tx}, {ty}) changed, written to {}",
                 n,
@@ -631,7 +638,8 @@ impl Editor {
             }
             std::fs::create_dir_all(out.parent().unwrap_or(Path::new(".")))
                 .map_err(|e| e.to_string())?;
-            std::fs::write(&out, t.to_bytes()).map_err(|e| format!("{}: {e}", out.display()))?;
+            omsi_cfg::write_whole(&out, &t.to_bytes())
+                .map_err(|e| format!("{}: {e}", out.display()))?;
             log::info!(
                 "map editor: the ground of tile ({tx}, {ty}) written to {}",
                 out.display()
