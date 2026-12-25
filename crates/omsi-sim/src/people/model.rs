@@ -293,6 +293,8 @@ pub struct PeopleSim {
     pub stops: HashMap<i64, PaxStop>,
     /// Kilometres each bus has driven (the odometer the riders read, +0x430).
     pub odometer: HashMap<BusId, f64>,
+    /// Counts up when a bus changes its id (`remap_bus`): a step owed before is out of date.
+    pub bus_numbers: u32,
     /// The `PAX_Entry<n>_Req` / `PAX_Exit<n>_Req` of each bus this frame.
     pub pax_req: HashMap<BusId, (Vec<bool>, Vec<bool>)>,
     /// Its `PAX_Entry<n>_Busy` / `PAX_Exit<n>_Busy`: somebody in that doorway.

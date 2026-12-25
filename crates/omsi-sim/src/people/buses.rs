@@ -731,6 +731,7 @@ impl PeopleSim {
 
     /// Everyone and everything that belongs to bus `from` belongs to `to` now.
     pub fn remap_bus(&mut self, from: BusId, to: BusId) {
+        self.bus_numbers = self.bus_numbers.wrapping_add(1);
         let fix = |b: &mut BusId| {
             if *b == from {
                 *b = to;

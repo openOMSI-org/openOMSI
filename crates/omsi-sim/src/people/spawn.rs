@@ -134,6 +134,7 @@ impl PeopleSim {
             seats: HashMap::new(),
             stops: HashMap::new(),
             odometer: HashMap::new(),
+            bus_numbers: 0,
             pax_req: HashMap::new(),
             pax_busy: HashMap::new(),
             pax_places: HashMap::new(),

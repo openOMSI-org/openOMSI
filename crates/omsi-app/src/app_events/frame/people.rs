@@ -317,7 +317,9 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
                 .player
                 .as_ref()
                 .map(|p| h.player_bus_view(&p.vehicle));
-            cx.traffic.pipeline.owe_people(step_dt, w.data(), bus);
+            cx.traffic
+                .pipeline
+                .owe_people(step_dt, w.data(), bus, h.bus_numbers);
         } else {
             took |= steps::tick_humans(
                 h,
