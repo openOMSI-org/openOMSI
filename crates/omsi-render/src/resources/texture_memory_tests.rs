@@ -182,6 +182,32 @@ fn snapshot_upload_reuses_a_matching_texture_and_rebinds_after_resize() {
 }
 
 #[test]
+fn materials_still_share_a_bind_group_after_their_texture_is_replaced() {
+    let renderer = renderer(true);
+    let mut scene = renderer.new_scene();
+    let id = renderer.add_texture_data(&mut scene, &picture(8, 8));
+    let mut add = |red| {
+        renderer.add_material(
+            &mut scene,
+            Some(id),
+            AlphaMode::Opaque,
+            [red, 1.0, 1.0, 1.0],
+            false,
+        )
+    };
+    let (a, b, other) = (add(1.0), add(1.0), add(0.5));
+    let old = scene.materials[a].bind_group.clone();
+    assert_eq!(scene.materials[b].bind_group, old);
+    assert_eq!(renderer.rebind_textures(&mut scene, &[id]), 3);
+    assert_ne!(scene.materials[a].bind_group, old);
+    assert_eq!(scene.materials[a].bind_group, scene.materials[b].bind_group);
+    assert_ne!(
+        scene.materials[a].bind_group,
+        scene.materials[other].bind_group
+    );
+}
+
+#[test]
 fn pending_upload_charges_all_levels_and_falls_back_on_failure() {
     let renderer = renderer(true);
     let mut img = omsi_texture::Image {
