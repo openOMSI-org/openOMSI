@@ -45,7 +45,7 @@ pub(crate) fn install() {
 pub(crate) fn showroom_options(settings: &crate::settings::Settings) -> omsi_render::RenderOptions {
     let enhanced = showroom_enhanced(settings);
     let render_scale = if settings.render_scale > 0.0 {
-        settings.render_scale
+        settings.render_scale.min(1.0)
     } else {
         1.0
     };
