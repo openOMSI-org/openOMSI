@@ -371,6 +371,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **More on a gamepad without setting it up**: LB and RB move an automatic gearbox between R, N and D,
   the left stick click is the horn, Y held down the parking brake and the right stick click held down
   the headlights. What the buttons did before stays the same.
+- **iPhone and iPad: the launcher works with a gamepad**: the D-pad or the left stick moves a ring from
+  control to control, A presses, B goes back, LB and RB change the page and Menu starts the drive.
 - **Android: the Back key opens and closes the game menu**; it did nothing while driving.
 - **Linux and Mac: the D-pad of a gamepad works without setting it up**, for the indicators and the views.
 - **Two gamepads at once**: the triggers of the one you drive with count, also when another one lies

@@ -645,7 +645,7 @@ struct SettingsPage: View {
             HStack {
                 Button { confirmReset = true } label: { Label("Reset all settings...", systemImage: "arrow.counterclockwise") }
                     .buttonStyle(.destructive)
-                    .confirmationDialog("Reset every setting?", isPresented: $confirmReset) {
+                    .confirm("Reset every setting?", isPresented: $confirmReset) {
                         Button("Reset", role: .destructive, action: resetAll)
                     } message: {
                         Text("Graphics, sound, controllers and game settings go back to how they came. The language, the drivers, the key bindings and the game folder stay.")
@@ -824,7 +824,7 @@ struct CornerRow: View {
         Button { store.set("navigator_corner", value) } label: {
             RoundedRectangle(cornerRadius: 3, style: .continuous).fill(cur == value ? Theme.accent : Theme.surface3)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain)
         .accessibilityLabel(Text(label))
         .accessibilityAddTraits(cur == value ? .isSelected : [])
         .help(Text(label))
@@ -896,7 +896,7 @@ struct GraphicsProfiles: View {
             }
         }
         .onAppear(perform: reload)
-        .confirmationDialog("Delete", isPresented: $confirmDelete) {
+        .confirm("Delete", isPresented: $confirmDelete) {
             Button("Delete", role: .destructive) { store.act("graphics_profile_delete", ["name": selected]); reload() }
         } message: {
             Text(verbatim: selected)

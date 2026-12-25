@@ -40,6 +40,10 @@ struct PhoneLauncher: View {
             }
         }
         .animation(.easeOut(duration: 0.18), value: store.phoneSheet)
+        .padTarget(PadActions(tabs: { step in
+            let i = Self.tabs.firstIndex { $0.id == store.phoneTab } ?? 0
+            store.phoneTab = Self.tabs[(i + step + Self.tabs.count) % Self.tabs.count].id
+        }))
         .onAppear {
             if !store.snapshot.root_ok {
                 store.phoneTab = "more"
@@ -72,7 +76,7 @@ struct PhoneLauncher: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.padPlain)
             }
         }
         .padding(.vertical, 6)
@@ -128,7 +132,7 @@ struct PhoneRow: View {
             .overlay(alignment: .top) { if divider { Rectangle().fill(Color.white.opacity(0.04)).frame(height: 1) } }
             .contentShape(Rectangle())
         }
-        .buttonStyle(PhonePressStyle())
+        .buttonStyle(.phonePress)
     }
 }
 
@@ -138,6 +142,16 @@ struct PhonePressStyle: ButtonStyle {
         configuration.label.background(configuration.isPressed ? Theme.surface2 : .clear)
     }
 }
+
+#if os(iOS)
+extension PrimitiveButtonStyle where Self == PadStyle<PhonePressStyle> {
+    static var phonePress: Self { PadStyle(look: PhonePressStyle()) }
+}
+#else
+extension ButtonStyle where Self == PhonePressStyle {
+    static var phonePress: Self { PhonePressStyle() }
+}
+#endif
 
 /// Two or more big choices side by side (Timetable | Free drive, the seasons).
 struct PhoneSegmented: View {
@@ -155,7 +169,7 @@ struct PhoneSegmented: View {
                         .background(on ? Theme.surface3 : .clear, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.padPlain)
             }
         }
         .padding(4)
@@ -219,7 +233,7 @@ struct PhoneDrive: View {
             .padding(.horizontal, 12).frame(height: 34)
             .background(Theme.bg.opacity(0.78), in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain)
     }
 
     private var list: some View {
@@ -307,7 +321,7 @@ struct TrailingSwitchStyle: ToggleStyle {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain)
     }
 }
 
@@ -331,7 +345,8 @@ struct PhoneStartButton: View {
             .shadow(color: .black.opacity(0.4), radius: 12, y: 8)
             .opacity(enabled ? 1 : 0.5)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain(first: true))
+        .padTarget(PadActions(start: { store.start() }))
         .disabled(!enabled)
     }
 }
@@ -373,7 +388,7 @@ struct PhoneSheetView: View {
                     Image(systemName: "chevron.left").font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.text)
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.padPlain)
                 Text(sheet.title).font(.inter(17, .semibold))
                 Spacer()
             }
@@ -384,6 +399,7 @@ struct PhoneSheetView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .background(Theme.bg.ignoresSafeArea())
+        .padLayer(1, back: close)
     }
 
     private func close() { store.phoneSheet = nil }
@@ -442,7 +458,7 @@ struct PhoneSheetView: View {
             .opacity(dim ? 0.6 : 1)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain(first: on))
         .id(on ? "on" : nil)
     }
 
@@ -477,7 +493,7 @@ struct PhoneSheetView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.padPlain(first: on))
             }
         }
     }
@@ -657,7 +673,7 @@ struct PhoneTimeSheet: View {
                 .background(Theme.surface3, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .opacity(disabled ? 0.4 : 1)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain)
         .disabled(disabled)
     }
 
@@ -685,13 +701,14 @@ struct PhoneMore: View {
                         Image(systemName: "chevron.left").font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.text)
                             .frame(width: 44, height: 44).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.padPlain)
                     Text("More").font(.inter(15)).foregroundStyle(Theme.muted)
                     Spacer()
                 }
                 .padding(.horizontal, 8)
                 PageView(page: p)
             }
+            .padTarget(PadActions(back: { store.phoneMore = nil }))
         } else {
             let running = store.snapshot.instances.filter { $0.running != false }.count
             Scroll {
