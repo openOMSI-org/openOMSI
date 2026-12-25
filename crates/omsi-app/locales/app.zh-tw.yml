@@ -2478,7 +2478,7 @@
 "One pedal: up to accelerate, down to brake": "單踏板：向上加速，向下煞車"
 "Wheel": "方向盤"
 "How often the mirrors are drawn: every frame, the street moves through them as smoothly as through the windscreen": "後視鏡的更新頻率：每幀更新時，鏡中的道路與擋風玻璃外一樣流暢"
-"In Enhanced and Enhanced+: the mirrors shaded as the picture is, with its light and its sky, instead of the plain light": "在 Enhanced 與 Enhanced+ 模式下，後視鏡使用與主畫面相同的光照與天空"
+"In Enhanced: the mirrors shaded as the picture is, with its light and its sky, instead of the plain light": "在 Enhanced 模式下，後視鏡使用與主畫面相同的光照與天空"
 "The mirror panels in the cab (Ctrl+M) are drawn every frame, as in ETS2, instead of taking turns with the other mirrors": "車內後視鏡面板（Ctrl+M）會如 ETS2 一樣每幀更新，不與其他後視鏡輪流更新"
 "Plain": "基本"
 "Lower is faster: the drops on the glass painted less often, less spray and fewer streaks; Low shows OMSI 2's own rain on the glass (from the next bus loaded)": "較低品質可提高效能：減少玻璃雨滴更新、水花與雨線；低品質會使用 OMSI 2 的玻璃雨效（下次載入巴士生效）"
