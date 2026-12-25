@@ -271,6 +271,9 @@ fn buses_inside_each_other_meet_only_once_they_were_apart() {
 #[test]
 fn a_blow_that_cannot_be_is_not_taken() {
     let (mut a, mut b) = two(20.0);
+    // (it will pass beside `a`: head-on it hits `a` while the copy lags on a busy machine)
+    b.bus.position.x = 4.0;
+    b.bus.enable_rigid_body();
     run(&mut a, &mut b, GRACE + 2.0);
     let id = *a.game.remotes.keys().next().unwrap();
     for text in [
