@@ -415,8 +415,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   ([#4952](https://github.com/openOMSI-org/openOMSI/issues/4952)).
 - **A timetable's bus or train put on the road no longer stops the picture for a moment**: its body was
   built, dressed and given its signs within one frame, and a train's cars were read from storage in it.
-  That work is now spread over a few frames, and signs and train cars are read ahead (a phone stood
-  still for up to a tenth of a second).
+  That work is now spread over a few frames, and signs, train cars and the bus's driver are read ahead
+  (a phone stood still for up to a tenth of a second).
 - **Phones and tablets: turning the wheel no longer turns the camera**: a thumb that came down just
   beside or below the wheel took the camera. That room now belongs to the wheel; a short tap there
   still presses the switch behind it.

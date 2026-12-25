@@ -18,6 +18,7 @@ use omsi_sim::VehicleType;
 use omsi_sim::traffic::TrafficLightController;
 use omsi_sim::view_events::{CarLooks, FrameSnapshot, LookLimits, PartFrame, TrafficEvent};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 pub(super) const SCRIPT_UPLOAD_BUDGET: usize = 4 << 20;
 
@@ -52,6 +53,8 @@ pub(crate) struct TrafficView {
     drivers: HashMap<u64, crate::driver::DriverFigure>,
     /// Figures let go by their bus, hidden, for the next one (their GPU meshes stay).
     driver_pool: Vec<crate::driver::DriverFigure>,
+    /// The bus whose driver is being read by a worker, and whether it is done.
+    driver_read: Option<(u64, Arc<AtomicBool>)>,
     /// The player's driver just waved, from here, driving this way (#1920).
     pub(crate) waved: Option<(glam::DVec3, glam::DVec2)>,
     /// The buses near whose driver has had the player to greet (`TrafficSim::drivers_greet`).
@@ -358,7 +361,20 @@ impl Traffic {
                             None
                         }
                     }
-                    None => crate::driver::DriverFigure::new(world, renderer, scene, &car, bus.id),
+                    None => {
+                        let read = view.driver_read.as_ref();
+                        let done = read.is_none_or(|r| r.1.load(Ordering::Acquire));
+                        if view.spread && !(done && read.is_some_and(|r| r.0 == bus.id)) {
+                            if done {
+                                view.driver_read =
+                                    crate::driver::DriverFigure::read_ahead(world, &car, bus.id)
+                                        .map(|done| (bus.id, done));
+                            }
+                            continue;
+                        }
+                        view.driver_read = None;
+                        crate::driver::DriverFigure::new(world, renderer, scene, &car, bus.id)
+                    }
                 };
                 match figure {
                     Some(f) => {
