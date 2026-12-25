@@ -21,6 +21,7 @@ pub mod headtrack;
 pub mod hpattern;
 pub mod keys;
 pub mod launcher_pads;
+pub mod pad_now;
 pub mod pedal;
 pub mod shortcuts;
 pub mod steer_curve;

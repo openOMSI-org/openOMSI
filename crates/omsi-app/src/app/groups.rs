@@ -466,6 +466,9 @@ pub(crate) struct InputState {
     /// A controller button held for looking left, right, up, down (`view_look_*`).
     pub(crate) pad_look: [bool; 4],
     pub(crate) pad_repeat: Vec<String>,
+    /// The gamepad in the menus, and what it asked of them this frame.
+    pub(crate) menu_pad: omsi_input::pad_now::MenuPad,
+    pub(crate) menu_presses: Vec<omsi_input::pad_now::MenuPress>,
     /// A controller button held for the multiplayer bus radio (`voice_radio`).
     pub(crate) pad_voice_radio: bool,
     /// The same for the nearby talk key (`voice_nearby`).

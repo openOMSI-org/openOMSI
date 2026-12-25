@@ -4903,6 +4903,10 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "უფრო მშვიდი ეკრანის საჭე სიჩქარეზე"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "რაც უფრო სწრაფად მიდის ავტობუსი, მით ნაკლებად აბრუნებს მას ეკრანის საჭე და დახრა"
+"Hide the touch controls while a gamepad is used": "შეხებით სამართავების დამალვა გეიმპადის გამოყენებისას"
+"Touch the screen to bring them back": "დასაბრუნებლად შეეხეთ ეკრანს"
+"{button}, held down": "{button}, დაჭერილი"
+"On an automatic gearbox: R, N, D": "ავტომატურ გადაცემათა კოლოფზე: R, N, D"
 
 "Colour grading": "Colour grading"
 "Colour saturation": "Colour saturation"

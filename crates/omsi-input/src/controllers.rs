@@ -16,6 +16,7 @@
 //! away rather than cut off.
 
 use crate::gamepad_profile::{self, PadKind};
+use crate::pad_now::add_axes;
 use gilrs::{Axis, EventType, Gilrs};
 use std::path::Path;
 use std::time::Instant;
@@ -24,6 +25,7 @@ mod focus;
 mod held;
 use held::HeldButtons;
 mod identity;
+mod presets;
 mod shared_entry;
 #[cfg(test)]
 pub(crate) use identity::find_device_cfg;
@@ -574,21 +576,15 @@ impl Devices {
                             axis,
                             value,
                         );
-                        let (hat, y) = (axis / 2, axis % 2 == 1);
-                        let dir = |v: i8| match (y, v) {
-                            (true, -1) => Some(0),
-                            (false, 1) => Some(1),
-                            (true, 1) => Some(2),
-                            (false, -1) => Some(3),
-                            _ => None,
-                        };
-                        if was != now {
-                            if let Some(d) = dir(was) {
-                                out.push((name.clone(), None, HAT_BUTTONS + hat * 4 + d, false));
+                        let known = axis < 2 && pad.mapping_source() != gilrs::MappingSource::None;
+                        for (d, down) in hat_tests::hat_directions(axis, was, now) {
+                            let n = HAT_BUTTONS + axis / 2 * 4 + d;
+                            if known {
+                                let button =
+                                    (name.clone(), None, hat_tests::D_PAD[d], Some(n), down);
+                                self.pad_buttons.push(button);
                             }
-                            if let Some(d) = dir(now) {
-                                out.push((name, None, HAT_BUTTONS + hat * 4 + d, true));
-                            }
+                            out.push((name.clone(), None, n, down));
                         }
                     }
                     _ => {}
@@ -1401,6 +1397,12 @@ pub struct Controllers {
     /// Key actions of buttons pressed (true) and released (false) since the last poll.
     pub actions: Vec<(String, bool)>,
     pub repeating: Vec<String>,
+    /// The gamepads for the menus and the photo mode.
+    pub pad: crate::pad_now::PadNow,
+    /// A and B answer what is on the screen, not the bus.
+    pub pad_answers: bool,
+    pad_held: crate::pad_now::Held,
+    pad_horn: bool,
     /// Devices told about in the log (and on the screen) as not set up.
     announced: Vec<String>,
     /// Devices nobody set up whose X axis has left its centre: only from then on does it
@@ -1540,6 +1542,10 @@ impl Controllers {
             raw_buttons: Vec::new(),
             raw_button_guids: Vec::new(),
             repeating: Vec::new(),
+            pad: Default::default(),
+            pad_answers: false,
+            pad_held: Default::default(),
+            pad_horn: false,
             deadzone: 0.0,
             zones: Zones::default(),
             zones_spec: String::new(),
@@ -1602,62 +1608,10 @@ impl Controllers {
         self.enabled && self.steer.is_some()
     }
 
-    /// The default buttons of a gamepad nobody set up buttons for (`gamepad_profile`): the
-    /// buttons of the pads gilrs knows a layout of, and on Windows those of a DualShock or a
-    /// DualSense, which DirectInput numbers.
-    fn preset_buttons(&mut self) {
-        #[allow(unused_mut)]
-        let mut events = std::mem::take(&mut self.devices.pad_buttons);
-        if !self.pad_presets || self.editing || !self.enabled {
-            return;
-        }
-        // (the devices are listed only when a button moved: not every frame)
-        #[cfg(windows)]
-        let pressed = !events.is_empty() || !self.raw_buttons.is_empty();
-        #[cfg(not(windows))]
-        let pressed = !events.is_empty();
-        if !pressed {
-            return;
-        }
-        let connected = self.devices.connected();
-        #[cfg(windows)]
-        for ((name, n, down), guid) in self.raw_buttons.iter().zip(&self.raw_button_guids) {
-            let conn = find_connected_for(&connected, guid.as_deref(), name);
-            let sony = conn.is_some_and(|c| c.gamepad && sony_pad(&c.name, c.hardware_id));
-            let xbox = conn
-                .is_some_and(|c| c.gamepad && xbox_direct_input_pad(c.hardware_id, c.ff_capable));
-            let btn = if sony {
-                gamepad_profile::sony_direct_input_button(*n, HAT_BUTTONS)
-            } else if xbox {
-                gamepad_profile::xbox_direct_input_button(*n, HAT_BUTTONS)
-            } else {
-                None
-            };
-            if let Some(b) = btn {
-                events.push((name.clone(), guid.clone(), b, Some(*n), *down));
-            }
-        }
-        for (name, guid, button, number, down) in events {
-            let Some(action) = gamepad_profile::default_action(button) else {
-                continue;
-            };
-            if self.off(&name)
-                || !find_connected_for(&connected, guid.as_deref(), &name)
-                    .is_some_and(|c| c.gamepad)
-            {
-                continue;
-            }
-            let entry = find_device_cfg_for(&self.cfg, guid.as_deref(), &name);
-            if !preset_applies(entry, number) {
-                continue;
-            }
-            self.actions.push((action.to_string(), down));
-        }
-    }
-
     /// Read the devices: the analog controls, and the button actions into `actions`.
     pub fn poll(&mut self) -> Analog {
         let mut out = Analog::default();
+        self.pad.begin();
         let polled = self.devices.poll_events();
         self.raw_buttons.clear();
         self.raw_button_guids.clear();
@@ -1710,6 +1664,7 @@ impl Controllers {
         };
         self.preset_buttons();
         if !self.enabled {
+            self.pad.there(false);
             return out;
         }
         // the devices set up in gamectrler.cfg first; a device the file does not know only
@@ -1724,6 +1679,7 @@ impl Controllers {
             .map(|c| (find_device_cfg_for(cfg, c.guid.as_deref(), &c.name), c))
             .collect();
         pads.sort_by_key(|(cfg, c)| (cfg.is_none(), cfg.is_none() && !c.ff_capable));
+        self.pad.there(pads.iter().any(|(_, c)| c.gamepad));
         // (the PlayStation pads nobody set up: read below, with the gamepads)
         #[cfg(windows)]
         let sony: Vec<Connected> = pads
@@ -1953,6 +1909,7 @@ impl Controllers {
         #[cfg(windows)] sony: &[Connected],
         #[cfg(windows)] xbox_di: &[Connected],
     ) {
+        let set_up = [out.throttle.is_some(), out.brake.is_some()];
         // gamepads: the left stick steers, the triggers are the pedals
         let di = self.devices.direct_input();
         #[cfg(windows)]
@@ -2015,20 +1972,20 @@ impl Controllers {
                     .button_data(gilrs::Button::LeftTrigger2)
                     .map(|d| d.value())
                     .unwrap_or(0.0);
+                let (look_x, look_y) = (pad.value(Axis::RightStickX), pad.value(Axis::RightStickY));
+                add_axes(
+                    &mut self.pad.axes,
+                    [x, pad.value(Axis::LeftStickY), look_x, look_y, lt, rt],
+                );
                 if steers {
                     out.steering = Some(stick_deadzone_with(x, self.pad_deadzone));
                     out.stick = true;
                 }
-                out.throttle
-                    .get_or_insert(crate::pedal::pedal_curve(rt, self.pedal_throttle));
-                out.brake
-                    .get_or_insert(crate::pedal::pedal_curve(lt, self.pedal_brake));
+                let throttle = crate::pedal::pedal_curve(rt, self.pedal_throttle);
+                let brake = crate::pedal::pedal_curve(lt, self.pedal_brake);
+                out.press_pedals(set_up, throttle, brake);
                 // the right stick looks round, as the truck games have it (#454)
-                out.apply_default_gamepad_look(
-                    self.right_stick_look,
-                    pad.value(Axis::RightStickX),
-                    pad.value(Axis::RightStickY),
-                );
+                out.apply_default_gamepad_look(self.right_stick_look, look_x, look_y);
             }
         }
         // Windows: a DualShock 4 or a DualSense is a DirectInput device (gilrs reads XInput
@@ -2049,18 +2006,15 @@ impl Controllers {
                 steering_set_up,
                 stick_deadzone_with(x, self.pad_deadzone),
             );
+            let (rt, lt) = ((axis(4) + 1.0) / 2.0, (axis(3) + 1.0) / 2.0);
+            add_axes(&mut self.pad.axes, [x, -axis(1), axis(2), -axis(5), lt, rt]);
             if steers {
                 out.steering = Some(stick_deadzone_with(x, self.pad_deadzone));
                 out.stick = true;
             }
-            out.throttle.get_or_insert(crate::pedal::pedal_curve(
-                (axis(4) + 1.0) / 2.0,
-                self.pedal_throttle,
-            ));
-            out.brake.get_or_insert(crate::pedal::pedal_curve(
-                (axis(3) + 1.0) / 2.0,
-                self.pedal_brake,
-            ));
+            let throttle = crate::pedal::pedal_curve(rt, self.pedal_throttle);
+            let brake = crate::pedal::pedal_curve(lt, self.pedal_brake);
+            out.press_pedals(set_up, throttle, brake);
             out.apply_default_gamepad_look(self.right_stick_look, axis(2), -axis(5));
         }
         #[cfg(windows)]
@@ -2084,10 +2038,13 @@ impl Controllers {
             let z = axis(2);
             let throttle = (-z).max(0.0);
             let brake = z.max(0.0);
-            out.throttle
-                .get_or_insert(crate::pedal::pedal_curve(throttle, self.pedal_throttle));
-            out.brake
-                .get_or_insert(crate::pedal::pedal_curve(brake, self.pedal_brake));
+            add_axes(
+                &mut self.pad.axes,
+                [x, -axis(1), axis(3), axis(4), brake, throttle],
+            );
+            let throttle = crate::pedal::pedal_curve(throttle, self.pedal_throttle);
+            let brake = crate::pedal::pedal_curve(brake, self.pedal_brake);
+            out.press_pedals(set_up, throttle, brake);
             out.apply_default_gamepad_look(self.right_stick_look, axis(3), axis(4));
         }
         // the pads read from the system and not through gilrs: the same default layout
@@ -2100,7 +2057,9 @@ impl Controllers {
             {
                 continue;
             }
-            let [x, _, look_x, look_y, left, right] = pad.axes;
+            let [x, y, look_x, look_y, left, right] = pad.axes;
+            let (lt, rt) = ((left + 1.0) / 2.0, (right + 1.0) / 2.0);
+            add_axes(&mut self.pad.axes, [x, y, look_x, look_y, lt, rt]);
             let steers = stick_steers(
                 out.steering,
                 steering_set_up,
@@ -2114,14 +2073,9 @@ impl Controllers {
                 out.steering = Some(stick_deadzone_with(x, self.pad_deadzone));
                 out.stick = true;
             }
-            out.throttle.get_or_insert(crate::pedal::pedal_curve(
-                (right + 1.0) / 2.0,
-                self.pedal_throttle,
-            ));
-            out.brake.get_or_insert(crate::pedal::pedal_curve(
-                (left + 1.0) / 2.0,
-                self.pedal_brake,
-            ));
+            let throttle = crate::pedal::pedal_curve(rt, self.pedal_throttle);
+            let brake = crate::pedal::pedal_curve(lt, self.pedal_brake);
+            out.press_pedals(set_up, throttle, brake);
             out.apply_default_gamepad_look(self.right_stick_look, look_x, look_y);
         }
     }

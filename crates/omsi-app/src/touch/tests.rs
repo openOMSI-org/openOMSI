@@ -405,3 +405,21 @@ fn the_controls_leave_the_screen_while_the_trip_report_shows() {
     app.touch_layout_in(1600.0, 720.0);
     assert!(app.input.touch.buttons.is_empty() && !app.input.touch.driving);
 }
+
+#[test]
+fn a_gamepad_puts_the_controls_away_until_a_finger_or_its_end() {
+    let mut t = driving();
+    (t.enabled, t.hidden) = (true, false);
+    t.pad(false, true);
+    assert!(!t.hidden, "a pad that only lies there changes nothing");
+    t.pad(true, true);
+    assert!(t.hidden);
+    assert!(t.back_from_pad() && !t.hidden);
+    t.pad(true, true);
+    t.pad(false, false);
+    assert!(!t.hidden, "the pad left");
+    t.hidden = true;
+    t.pad(true, true);
+    t.pad(false, false);
+    assert!(t.hidden, "the player put them away himself");
+}

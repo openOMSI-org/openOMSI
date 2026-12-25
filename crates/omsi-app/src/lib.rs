@@ -963,6 +963,8 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             clock_hold: 0.0,
             pad_look: [false; 4],
             pad_repeat: Vec::new(),
+            menu_pad: Default::default(),
+            menu_presses: Vec::new(),
             pad_voice_radio: false,
             pad_zoom: [false; 3],
             pad_voice_nearby: false,

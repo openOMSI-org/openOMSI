@@ -116,6 +116,75 @@ impl App {
         }
     }
 
+    /// What a gamepad asked of the open menu, as the keys that do the same.
+    pub(crate) fn menu_pad_presses(&mut self, event_loop: &ActiveEventLoop) {
+        use omsi_input::pad_now::MenuPress;
+        for press in std::mem::take(&mut self.input.menu_presses) {
+            if self.trip_report_shown() {
+                if let MenuPress::Key(code @ (KeyCode::Enter | KeyCode::Escape)) = press {
+                    self.game_panel_key(code, None);
+                }
+                continue;
+            }
+            if self.menus.game_menu.is_none() && self.menus.chooser.is_none() {
+                break;
+            }
+            let (code, shift) = match press {
+                MenuPress::Key(code) if self.pad_walks_cards(code) => continue,
+                MenuPress::Key(code) => (code, false),
+                MenuPress::Page(on) => (KeyCode::Tab, !on),
+                MenuPress::Leave => {
+                    self.toggle_game_menu();
+                    continue;
+                }
+            };
+            let had = shift && !self.input.keys.insert(KeyCode::ShiftLeft);
+            self.on_key(event_loop, code, true, false);
+            self.on_key(event_loop, code, false, false);
+            if shift && !had {
+                self.input.keys.remove(&KeyCode::ShiftLeft);
+            }
+        }
+    }
+
+    /// The pause menu's cards lie side by side: a gamepad moves among them as they lie, where the
+    /// keyboard's left and right turn the page.
+    fn pad_walks_cards(&mut self, code: KeyCode) -> bool {
+        let forward = match code {
+            KeyCode::ArrowDown | KeyCode::ArrowRight => true,
+            KeyCode::ArrowUp | KeyCode::ArrowLeft => false,
+            _ => return false,
+        };
+        let (Some(from), false) = (self.menus.game_menu, self.vr_active()) else {
+            return false;
+        };
+        if self.menus.chooser.is_some()
+            || self.menus.graphics_popup.is_some()
+            || self.menus.key_capture.is_some()
+            || self.shell.pause_online.management.is_some()
+            || self.shell.quick_edit
+        {
+            return false;
+        }
+        let cards = crate::shell::pause::quick_actions::indices(
+            self.shell.pause_category,
+            &self.game_menu_items(),
+            &self.settings.pause_quick_actions,
+        );
+        let columns = match code {
+            KeyCode::ArrowDown | KeyCode::ArrowUp => self.shell.card_columns,
+            _ => 1,
+        };
+        use crate::shell::pause::navigation::{Card, next_card};
+        self.menus.menu_kbd = true;
+        self.menus.menu_top = None;
+        self.menus.game_menu = Some(match next_card(&cards, from, columns, forward) {
+            Card::There(k) if !self.menu_item_off(k) => k,
+            Card::There(k) | Card::Past(k) => self.pause_menu_step(k, forward),
+        });
+        true
+    }
+
     pub(crate) fn menu_key(&mut self, event_loop: &ActiveEventLoop, code: KeyCode) {
         self.menus.menu_kbd = true;
         // The graphics popup is modal: arrows switch Apply/Cancel, Enter answers, Esc keeps editing.

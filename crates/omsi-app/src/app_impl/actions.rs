@@ -648,6 +648,25 @@ impl App {
             .iter()
             .find(|n| p.vehicle.ty.program.trigger(n).is_some())
         else {
+            if p.vehicle.ty.program.trigger("automatic_D").is_some() {
+                let at = selector_place(
+                    p.vehicle.var("antrieb_getr_gangvorwahl"),
+                    self.input.touch.gear,
+                );
+                let to = SELECTOR[if up {
+                    (at + 1).min(2)
+                } else {
+                    at.saturating_sub(1)
+                }];
+                self.input.touch.gear = Some(to);
+                self.vehicle_action(&format!("automatic_{to}"), true);
+                self.vehicle_action(&format!("automatic_{to}"), false);
+                self.service_msg = Some((
+                    omsi_ui::i18n::tr_fill("Gear {gear}", &[("{gear}", &to)]),
+                    1.5,
+                ));
+                return true;
+            }
             self.service_msg = Some(("This vehicle has no manual gearbox to shift".into(), 2.0));
             return false;
         };
@@ -903,5 +922,47 @@ mod flash_action_tests {
             .unwrap()
             .tick(1.0 / 60.0, None, true, false, 0.0, true);
         assert_eq!(app.player.as_ref().unwrap().vehicle.var("beam"), Some(0.0));
+    }
+}
+
+/// An automatic's selector, as its three triggers (`automatic_R` ...) name it.
+const SELECTOR: [&str; 3] = ["R", "N", "D"];
+
+/// Where the selector stands: `antrieb_getr_gangvorwahl` (0 R, 1 N, then the forward gears and D),
+/// else the place chosen last, else N.
+fn selector_place(script: Option<f32>, chosen: Option<&str>) -> usize {
+    match script {
+        Some(v) => (v.round().max(0.0) as usize).min(2),
+        None => SELECTOR
+            .iter()
+            .position(|s| Some(*s) == chosen)
+            .unwrap_or(1),
+    }
+}
+
+#[cfg(test)]
+mod selector_tests {
+    #[test]
+    fn the_shoulder_buttons_move_an_automatics_selector() {
+        let mut app = crate::assemble_app(
+            <crate::cli::Args as clap::Parser>::parse_from(["openomsi"]),
+            Default::default(),
+        );
+        let vehicle = crate::schedule::tests::script_test_vehicle(
+            "{trigger:automatic_R}\n0 (S.L.antrieb_getr_gangvorwahl)\n{end}\n\
+             {trigger:automatic_N}\n1 (S.L.antrieb_getr_gangvorwahl)\n{end}\n\
+             {trigger:automatic_D}\n4 (S.L.antrieb_getr_gangvorwahl)\n{end}\n",
+            "antrieb_getr_gangvorwahl\n",
+            "",
+        );
+        app.player = Some(crate::spawn::test_player(vehicle, vec![]));
+        let mut shift = |up| {
+            assert!(app.shift_gear(up));
+            let p = app.player.as_ref().unwrap();
+            p.vehicle.var("antrieb_getr_gangvorwahl").unwrap()
+        };
+        let went = [false, true, true, true, false].map(&mut shift);
+        assert_eq!(went, [0.0, 1.0, 4.0, 4.0, 1.0]);
+        assert_eq!(super::selector_place(None, Some("D")), 2);
     }
 }
