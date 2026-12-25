@@ -254,10 +254,11 @@ fn segment_box_distance(from: Vec3, to: Vec3, (lo, hi): (Vec3, Vec3)) -> f32 {
 impl VehicleInstance {
     /// Hand a contact at `point` (world) with obstacle `o` to the AI vehicle it is, if it is
     /// one (a moving obstacle numbered -2 and below): with `energy` for a crash, none for a
-    /// push (the bus leaning on the car).
+    /// push (the bus leaning on the car). `mass` (kg): what strikes it.
     pub(super) fn hand_on(
         &mut self,
         point: DVec3,
+        mass: f32,
         o: &crate::collision::Obb,
         hit: &crate::rigid::Impact,
         energy: f32,
@@ -265,13 +266,13 @@ impl VehicleInstance {
         if o.mass <= 0.0 || o.id > -2 {
             return;
         }
-        self.dynamic_impacts.push(DynamicImpact {
+        self.hand_impact(DynamicImpact {
             obstacle_id: o.id,
             point,
             push: hit.push.as_dvec3(),
             speed: hit.speed,
             energy,
-            mass: self.physics.mass_kg,
+            mass,
         });
     }
 

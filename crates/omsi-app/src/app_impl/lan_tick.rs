@@ -23,6 +23,7 @@ impl App {
                 v.stop(self.sound.audio.as_ref());
             }
             if let Some(p) = self.player.as_mut() {
+                p.vehicle.peers = Default::default();
                 for texture in &mut p.vehicle.host.script_textures {
                     texture.disable_network_snapshot();
                 }
@@ -80,6 +81,7 @@ impl App {
             walker,
             inside_of: self.net.inside_remote,
             radio_keyed,
+            collisions: self.settings.player_collisions && !self.paused,
             figure: self
                 .player
                 .as_ref()
@@ -268,6 +270,10 @@ impl App {
         for (from, text) in cmds {
             self.lan_command(from, &text);
         }
+        let players = |l: &omsi_net::LanSession| l.peers().any(|p| !omsi_net::is_parked(p.pose.id));
+        if self.net.remotes.collisions.take_began() && self.net.lan.as_ref().is_some_and(players) {
+            self.service_msg = Some(("Collisions with other players are on".into(), 4.0));
+        }
         crate::admin_panel::tick(self);
         crate::player_list::tick(self);
         self.tick_voice(dt);
@@ -349,6 +355,26 @@ impl App {
         self.service_msg = Some((reason, 4.0));
     }
 
+    /// What we allow as host, told to everyone aboard the session.
+    pub(crate) fn tell_teleport_policy(&mut self) {
+        let text = if self.settings.lan_player_teleport {
+            "tp-policy 1"
+        } else {
+            "tp-policy 0"
+        };
+        if let Some(lan) = self
+            .net
+            .lan
+            .as_mut()
+            .filter(|l| l.role == omsi_net::Role::Host)
+        {
+            let peers: Vec<u32> = lan.peers().map(|p| p.pose.id).collect();
+            for id in peers {
+                lan.command(id, text);
+            }
+        }
+    }
+
     /// A command another player's game sent ours (`LanSession::command`): read by the session
     /// (`omsi_lan::commands::Command`), carried out here.
     pub(crate) fn lan_command(&mut self, from: u32, text: &str) {
@@ -357,9 +383,9 @@ impl App {
             self.receive_passenger_door_request(from, request);
             return;
         }
-        // Player-hosted sessions have no dedicated RBAC roles or server.cfg teleport policy.
-        // Keep their historical host-only behavior instead of accepting arbitrary client moves.
-        if text.starts_with("tp-request ") {
+        // A player-hosted session has no roles: the host's setting alone lets others move.
+        if let Some(arg) = text.strip_prefix("tp-request ") {
+            let allowed = self.settings.lan_player_teleport;
             if let Some(l) = self
                 .net
                 .lan
@@ -367,13 +393,16 @@ impl App {
                 .filter(|l| l.role == omsi_net::Role::Host)
             {
                 if l.peers().any(|p| p.pose.id == from && p.has_info) {
-                    l.command(from, "admin-result 0 rejected In a LAN session only the host moves vehicles on the map");
+                    l.command(from, &teleport_answer(arg, allowed));
                 }
             }
             return;
         }
-        // Player-hosted sessions do not advertise dedicated-server capabilities.
+        // (no answer while it is off, as hosts have always done)
         if text == "tp-policy?" {
+            if self.settings.lan_player_teleport {
+                self.tell_teleport_policy();
+            }
             return;
         }
         if from == 1 && self.parked_answer(text) {
@@ -388,6 +417,14 @@ impl App {
                 };
                 return;
             }
+        }
+        if lan::collisions::on_command(
+            &mut self.net.remotes,
+            self.player.as_mut().map(|p| &mut p.vehicle),
+            from,
+            text,
+        ) {
+            return;
         }
         // a plugin's message to the same plugin here (`lan.send`)
         if self.plugin_lan_message(from, text) {
@@ -741,3 +778,29 @@ impl omsi_lan::host::LanHost for AppLanHost<'_> {
 #[cfg(test)]
 #[path = "lan_tick_tests.rs"]
 mod tests;
+
+fn teleport_answer(arg: &str, allowed: bool) -> String {
+    if !allowed {
+        return "admin-result 0 rejected In a LAN session only the host moves vehicles on the map"
+            .into();
+    }
+    match omsi_lan::admin::parse_self_teleport(arg) {
+        Some((p, h)) => format!("teleport {:.3} {:.3} {:.3} {h:.3}", p.x, p.y, p.z),
+        None => "admin-result 0 rejected Invalid teleport destination".into(),
+    }
+}
+
+#[cfg(test)]
+mod teleport_tests {
+    use super::teleport_answer;
+
+    #[test]
+    fn a_host_moves_others_only_when_it_says_so() {
+        assert!(teleport_answer("1 2 3 90", false).starts_with("admin-result 0 rejected"));
+        assert_eq!(
+            teleport_answer("1 2 3 90", true),
+            "teleport 1.000 2.000 3.000 90.000"
+        );
+        assert!(teleport_answer("1 2 3", true).starts_with("admin-result 0 rejected"));
+    }
+}

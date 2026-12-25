@@ -293,7 +293,7 @@ pub(crate) fn career_step(
     if tick {
         career.tick(dt, &p.vehicle, riders);
     }
-    if crash > 0.0 {
+    if crash > 0.0 && !p.vehicle.blameless() {
         career.crashed(crash, p.vehicle.physics.velocity_kmh() / 3.6);
     }
     crash
@@ -596,9 +596,12 @@ pub(crate) fn duty_step(
                 .and_then(|t| t.stops.get(stop))
                 .is_some_and(|s| s.closed.is_some())
         };
-        j.trip_ended(f.index, career.trip_tally(f.run), closed, |km| {
+        let done = j.trip_ended(f.index, career.trip_tally(f.run), closed, |km| {
             omsi_ui::units::Units::now().long_distance(km, 1)
         });
+        if let Some(s) = done {
+            career.log_trip(f.run, &d.line, &d.tour, &crate::game_lists::seat_key(p), s);
+        }
     }
     if let Some(events) = plugin_events {
         use omsi_plugin::InfoValue::{Num, Text};

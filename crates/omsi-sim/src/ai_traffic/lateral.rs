@@ -366,6 +366,10 @@ impl TrafficSim {
             if d > CLOSING_LOOK {
                 return None;
             }
+            // (planned for want of an open way on: it moves over where it can, #5129)
+            if !lane_open_to(&self.net.lanes[l], st) {
+                return self.open_neighbour(i, d).is_some().then_some(d);
+            }
             d += self.net.lanes[l].length();
             last = l;
         }
@@ -818,6 +822,7 @@ impl TrafficSim {
     /// long), cleared once the car stands behind what it gave up going round, back into the
     /// lane once past.
     pub(super) fn finish_pass(&mut self, i: usize) {
+        let siren = self.emergency.is_siren(self.cars[i].id);
         let car = &mut self.cars[i];
         let Some(mut p) = car.passing else { return };
         if !p.aborted
@@ -848,7 +853,10 @@ impl TrafficSim {
                 // the speed it has here and the room ahead
                 car.state.lateral_ramp = (from, 0.0, odo, p.back);
             }
-            if car.state.lateral.abs() < 0.05 {
+            // (an emergency vehicle stopped behind the next car before it is quite straight)
+            if car.state.lateral.abs() < 0.05
+                || (siren && car.stopped > 1.0 && car.state.lateral.abs() < 1.6)
+            {
                 car.passing = None;
             }
         }

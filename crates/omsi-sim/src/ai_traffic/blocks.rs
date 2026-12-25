@@ -79,15 +79,25 @@ impl TrafficSim {
         }
     }
 
-    /// The lanes a train occupies: where it is, and the lane before while its tail is still
-    /// on it.
+    /// The lanes a train occupies: where it is, and those before while its last car is still
+    /// on them.
     fn train_lanes(&self, c: &model::AiCar) -> Vec<usize> {
         let st = &c.state;
         let mut v = vec![st.lane];
-        if st.s < st.rear {
-            if let Some(prev) = self.net.prev.get(st.lane) {
-                v.extend(prev.iter().copied());
+        let mut left = st.rear.max(c.tail) - st.s;
+        let mut lane = st.lane;
+        while left > 0.0 {
+            let Some(prev) = self.net.prev.get(lane) else {
+                break;
+            };
+            v.extend(prev.iter().copied());
+            // (which way it came over points further back is not known)
+            let &[one] = prev.as_slice() else { break };
+            if v[..v.len() - 1].contains(&one) {
+                break;
             }
+            left -= self.net.lanes[one].length();
+            lane = one;
         }
         v
     }
@@ -446,6 +456,15 @@ mod tests {
         t.cars[long].state.rear = 40.0;
         assert_eq!(t.block_aspects().get(&7), Some(&0.0));
         t.cars[long].state.s = 60.0;
+        assert_eq!(t.block_aspects().get(&7), Some(&1.0));
+        // its cars reach back further than the first one does, over a whole lane too
+        t.cars[long].tail = 90.0;
+        assert_eq!(t.block_aspects().get(&7), Some(&0.0));
+        t.cars[long].state.lane = 2;
+        t.cars[long].tail = 250.0;
+        t.cars[long].state.s = 10.0;
+        assert_eq!(t.block_aspects().get(&7), Some(&0.0));
+        t.cars[long].tail = 200.0;
         assert_eq!(t.block_aspects().get(&7), Some(&1.0));
     }
 

@@ -129,7 +129,7 @@ pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
         "wind_speed" => app.session.weather.as_ref()?.wind.1,
         "wind_dir" => app.session.weather.as_ref()?.wind.0.rem_euclid(360.0),
         _ if verb.starts_with("veh_") => return super::bus_state::now(app, verb),
-        _ => return environment::option_now_more(app, verb),
+        _ => return environment::option_now_more(app, verb, arg),
     })
 }
 
@@ -718,6 +718,8 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "vr_desktop_mirror" => s.vr_desktop_mirror,
         "doppler" => s.doppler,
         "audio_surround" => s.audio_surround,
+        "audio_headphones" => s.audio_headphones,
+        "audio_acoustics" => s.audio_acoustics,
         "steering_linear" => s.steering_linear,
         "pad_steer_linear" => s.pad_steer_linear,
         "pad_buttons" => s.pad_buttons,

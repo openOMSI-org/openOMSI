@@ -33,6 +33,21 @@ pub(super) struct Struck {
     pub velocity: Vec3,
     /// From its frame to the leading body's, the train taken as straight.
     pub behind: Vec3,
+    /// What strikes a car with it (kg).
+    pub mass: f32,
+}
+
+impl Struck {
+    /// A rigid body of the train, `behind` the leading one.
+    pub fn body(body: &RigidBody, mass: f32, behind: Vec3) -> Self {
+        Struck {
+            origin: body.origin(),
+            orientation: body.orientation,
+            velocity: body.velocity,
+            behind,
+            mass,
+        }
+    }
 }
 
 impl VehicleInstance {
@@ -84,6 +99,7 @@ impl VehicleInstance {
             if hit.speed < crate::rigid::CRASH_SPEED
                 || (hit.energy < 1000.0 && !hit.broke)
                 || (o.mass > 0.0 && self.touching.contains(&o.id))
+                || self.told_by(o, hit.push.truncate(), hit.speed)
             {
                 self.on_body(part.as_deref_mut(), |v| v.scrape(hit.point, into, slide));
                 // a car the bus leans on is still pushed: handed the push with no energy,
@@ -92,32 +108,36 @@ impl VehicleInstance {
                 // first blow had set it sliding at the bus's own speed - the bus froze
                 // against it or was thrown back.
                 if hit.speed > 0.0 {
-                    self.hand_on(at, o, hit, 0.0);
+                    self.hand_on(at, body.mass, o, hit, 0.0);
                 }
                 continue;
             }
+            let taken = self.taken_of(hit.energy, o, hit.push.truncate(), hit.speed);
             self.on_body(part.as_deref_mut(), |v| {
-                v.take_hit(hit.point, into, hit.speed, hit.energy, slide)
+                v.take_hit(hit.point, into, hit.speed, taken, slide)
             });
-            self.hand_on(at, o, hit, hit.energy);
+            self.hand_on(at, body.mass, o, hit, hit.energy);
             crash.add(Impact {
                 point: hit.point + body.behind,
+                energy: taken,
                 ..*hit
             });
         }
     }
 
     /// Keep the coupled road parts out of the obstacles, behind the body `rb` as this step
-    /// left it. (A rail vehicle's cars: `scenery_boxes`.)
+    /// left it. (A rail vehicle's cars: `scenery_boxes`; a rear section that is a body of its
+    /// own, always the only part, collides as that body: `rear_body`.)
     pub(super) fn collide_parts(&mut self, rb: &mut RigidBody, dt: f32, crash: &mut Crash) {
-        if self.on_rails() || self.trailers.is_empty() {
+        let thrown = self.peers.thrown.take();
+        if self.on_rails() || self.trailers.iter().all(|part| part.body.is_some()) {
             return;
         }
         let mut parts = std::mem::take(&mut self.trailers);
         let mut lead = (rb.origin(), Mat4::from_quat(rb.orientation));
         let mut behind = Vec3::ZERO;
         let mut obstacles = Vec::new();
-        for t in &mut parts {
+        for (k, t) in parts.iter_mut().enumerate() {
             behind += t.coupling_back - t.coupling_front;
             let joint = t.coupling_point(lead.0, lead.1);
             let Some(pivot) = t.pivot.filter(|p| p.is_finite()) else {
@@ -154,13 +174,17 @@ impl VehicleInstance {
                     let solid = body.body_solid(bb, 0.05);
                     obstacles.extend(cw.obstacles_near_solid(&near, Some(&solid)));
                 }
-                let moving = self.dynamic_boxes.iter().copied();
+                let moving = self.dynamic_boxes.iter().chain(&self.peers.boxes).copied();
                 obstacles.extend(moving.filter(|o| near.overlaps_plan(o)));
                 let joint_speed = |rb: &RigidBody| {
                     let r = (joint - rb.position).as_vec3();
                     rb.velocity + rb.orientation.mul_vec3(rb.omega).cross(r)
                 };
                 let v0 = joint_speed(rb);
+                let thrown = thrown.as_ref().filter(|(part, _)| *part == k);
+                if let Some((_, blow)) = thrown {
+                    body.thrown(rb, blow.point, blow.push.as_vec3(), |m| blow.leaves(m));
+                }
                 let impacts = body.collide(
                     rb,
                     bb,
@@ -176,7 +200,11 @@ impl VehicleInstance {
                     .to_degrees()
                     - if reversed { 180.0 } else { 0.0 };
                 let turned = (turned - heading + 540.0).rem_euclid(360.0) - 180.0;
-                if turned.abs() > 1e-4 || moved != DVec3::ZERO || !impacts.is_empty() {
+                if turned.abs() > 1e-4
+                    || moved != DVec3::ZERO
+                    || !impacts.is_empty()
+                    || thrown.is_some()
+                {
                     heading += turned;
                     t.heading += turned;
                     let h = heading.to_radians();
@@ -203,6 +231,7 @@ impl VehicleInstance {
                     orientation: Quat::from_mat4(&rot),
                     velocity: rb.velocity,
                     behind,
+                    mass: self.physics.mass_kg,
                 };
                 self.take_impacts(struck, Some(t), &impacts, &obstacles, crash);
             }

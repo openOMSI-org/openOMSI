@@ -243,7 +243,7 @@ pub fn parse_clock(v: &str) -> Option<f32> {
         .get(2)
         .map(|s| s.trim().parse().ok())
         .unwrap_or(Some(0.0))?;
-    (h >= 0.0 && (0.0..60.0).contains(&m) && (0.0..60.0).contains(&s))
+    (h >= 0.0 && h.is_finite() && (0.0..60.0).contains(&m) && (0.0..60.0).contains(&s))
         .then(|| h * 3600.0 + m * 60.0 + s)
 }
 
@@ -325,6 +325,12 @@ mod tests {
         assert_eq!(parse_clock("25:00"), Some(90000.0));
         assert_eq!(parse_clock("5"), None);
         assert_eq!(parse_length("far"), None);
+    }
+
+    #[test]
+    fn a_clock_without_end_is_no_time() {
+        assert_eq!(parse_clock("inf:00"), None);
+        assert_eq!(parse_clock("25:30"), Some(91_800.0));
     }
 
     #[test]

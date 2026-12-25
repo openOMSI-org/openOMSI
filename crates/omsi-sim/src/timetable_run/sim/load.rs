@@ -293,6 +293,7 @@ impl ScheduleSim {
             running: Vec::new(),
             seen_generation: 0,
             last_retry: f64::NEG_INFINITY,
+            last_queued: f64::NEG_INFINITY,
             car_departure: HashMap::new(),
             retry_at: HashMap::new(),
             times,
@@ -304,6 +305,7 @@ impl ScheduleSim {
             player_departure: None,
             purge_player_tour: false,
             player_twins: HashSet::new(),
+            off_day_driven: HashSet::new(),
             lan_progress: Default::default(),
             lan_tours: HashSet::new(),
             last_tod: 0.0,
@@ -670,8 +672,8 @@ impl ScheduleSim {
     }
 }
 
-/// Per departure, its night twin (`ScheduleSim::night_twin`): the trip after 24:00 of a tour
-/// and the same trip of yesterday's tour, a day earlier.
+/// Per departure, its night twin (`ScheduleSim::night_twin`): a trip still on the road after
+/// 24:00 and the same trip of yesterday's tour, a day earlier.
 pub(super) fn night_twins(departures: &[Departure]) -> Vec<Option<usize>> {
     let key = |d: &Departure, time: f64| {
         (
@@ -685,7 +687,7 @@ pub(super) fn night_twins(departures: &[Departure]) -> Vec<Option<usize>> {
     let tonight: HashMap<_, usize> = departures
         .iter()
         .enumerate()
-        .filter(|(_, d)| !d.yesterday && d.time >= DAY)
+        .filter(|(_, d)| !d.yesterday)
         .map(|(i, d)| (key(d, d.time), i))
         .collect();
     let mut twin = vec![None; departures.len()];

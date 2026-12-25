@@ -226,6 +226,7 @@ impl PeopleSim {
             stand_chance: 0.05,
             short_rides_stand: false,
             give_ticket: false,
+            stand_near_stop: false,
             ticket_key: "T".into(),
             eye: None,
             center: DVec3::ZERO,
@@ -385,6 +386,7 @@ impl PeopleSim {
         self.voice_lines.push(VoiceLine {
             position: self.people[i].position + DVec3::new(0.0, 0.0, 1.6),
             speaker: self.people[i].id,
+            own_bus: self.people[i].inside(BusId::Player),
             path,
         });
     }

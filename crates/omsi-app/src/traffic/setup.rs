@@ -32,7 +32,7 @@ impl Traffic {
     /// Build the network from the lanes collected by `World::build_scene` and load the AI
     /// car types of the map's `ailists.cfg` (the `[aigroup_2]` groups that are not depots).
     pub fn new(root: &Path, world: &World, target: usize) -> Result<Traffic> {
-        let (lanes, parked_cars, lane_tiles, new_lights) = take_from_tiles(&world.traffic_inbox);
+        let (lanes, parked_cars, _, lane_tiles, new_lights) = take_from_tiles(&world.traffic_inbox);
         let mut net = Network {
             lanes,
             // (`[lht]`: priority to the left, passing on the right, keeping left)
@@ -213,7 +213,7 @@ impl Traffic {
     /// (linked into the network, whose existing indices stay valid), their parked cars
     /// (sorted onto the lanes once those are in) and the light programs of their crossings.
     pub fn add_tiles(&mut self, inbox: &Inbox<TrafficArrival>) -> usize {
-        let (new, parked_cars, tiles, new_lights) = take_from_tiles(inbox);
+        let (new, parked_cars, parked_anew, tiles, new_lights) = take_from_tiles(inbox);
         let n = new.len();
         let mut added = self.sim.net.lanes.len()..self.sim.net.lanes.len();
         if n > 0 {
@@ -232,6 +232,9 @@ impl Traffic {
         if !tiles.is_empty() {
             self.sim.lane_tiles.extend(tiles);
             self.sim.lanes_generation += 1;
+        }
+        if !parked_anew.is_empty() {
+            self.sim.forget_parked(&parked_anew);
         }
         self.sort_parked(parked_cars, added);
         // new crossings bring their light programs; the running ones keep their clocks
@@ -268,6 +271,7 @@ pub(crate) fn apply_settings(sim: &mut TrafficSim, settings: &crate::settings::S
     };
     sim.queue_styles = settings.ai_queue_styles;
     sim.overtaking.on = settings.ai_overtake_buses;
+    sim.drivers_greet = settings.ai_greet;
     sim.drive_through_parked = settings.ai_drive_through_parked;
     sim.reaction_factor = settings.ai_reaction;
     sim.honk_factor = settings.ai_honk_factor;
@@ -291,12 +295,14 @@ pub(super) fn take_from_tiles(
     Vec<omsi_sim::traffic::Lane>,
     Vec<(DVec3, f64)>,
     Vec<(i32, i32)>,
+    Vec<(i32, i32)>,
     Vec<(usize, i64, omsi_sim::traffic::TrafficLightController)>,
 ) {
     let TrafficArrivals {
         lanes: mut new,
         parked,
         tiles,
+        parked_anew,
         lights,
     } = TrafficArrivals::gather(inbox.take());
     // The tiles are read in parallel and hand in their lanes in the order they finish:
@@ -323,7 +329,7 @@ pub(super) fn take_from_tiles(
                 first(b),
             ))
     });
-    (new, parked, tiles, lights)
+    (new, parked, parked_anew, tiles, lights)
 }
 
 /// Load the AI car types of the map's `ailists.cfg` that make its random traffic.

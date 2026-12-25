@@ -1030,6 +1030,7 @@ fn wipe(
     bounds: [f32; 4],
     previous: [Vec3; 2],
     current: [Vec3; 2],
+    liquid: bool,
 ) -> bool {
     if previous[0]
         .distance_squared(current[0])
@@ -1187,7 +1188,15 @@ fn wipe(
     }
     if water > 0.0 {
         if let Some(plane) = triangles.iter().flatten().next() {
-            push_water(wet, points, bounds, previous, current, plane.normal, water);
+            push_water(
+                wet,
+                points,
+                bounds,
+                (previous, current),
+                plane.normal,
+                water,
+                liquid,
+            );
         }
     }
     water > 0.0
@@ -1222,10 +1231,10 @@ fn push_water(
     wet: &mut [f32],
     points: &[Vec3],
     bounds: [f32; 4],
-    previous: [Vec3; 2],
-    current: [Vec3; 2],
+    (previous, current): ([Vec3; 2], [Vec3; 2]),
     normal: Vec3,
     water: f32,
+    liquid: bool,
 ) {
     const WIDTH: f32 = 0.018;
     let edge = current[1] - current[0];
@@ -1273,10 +1282,15 @@ fn push_water(
                 continue;
             };
             if distance > clear && distance < WIDTH {
+                let pushed = amount * (1.0 - (distance - clear) / (WIDTH - clear));
                 // Values above one mark mobile water, even when the wiped
-                // pane carried only a few newly landed drops.
-                wet[i] = (wet[i].max(1.0) + amount * (1.0 - (distance - clear) / (WIDTH - clear)))
-                    .min(2.0);
+                // pane carried only a few newly landed drops. Snow does not run off: its bank
+                // is no thicker than an untouched pane's, and as thin as what was wiped.
+                wet[i] = if liquid {
+                    (wet[i].max(1.0) + pushed).min(2.0)
+                } else {
+                    (wet[i] + pushed).min(wet[i].max(1.0))
+                };
             }
         }
     }
@@ -1452,8 +1466,13 @@ impl SweepTriangle {
         let Some(uv) = self.coordinates(p) else {
             return 0.0;
         };
-        ((Vec3::new(uv.x, uv.y, 1.0 - uv.element_sum()) * filter + Vec3::splat(0.5)).min_element())
-            .clamp(0.0, 1.0)
+        // (a passed cell is clean: slow strokes of half-wiped cells left stripes on the glass)
+        let inside = (Vec3::new(uv.x, uv.y, 1.0 - uv.element_sum()) * filter).min_element();
+        if inside >= -0.01 {
+            1.0
+        } else {
+            (inside + 0.5).max(0.0)
+        }
     }
 
     fn crosses(&self, a: Vec3, b: Vec3) -> bool {

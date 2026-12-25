@@ -906,7 +906,7 @@ fn render_scale_auto_keeps_ordinary_windows_sharp() {
     }
     // never below half size
     assert_eq!(scene_scale_for(0.0, 16384, 16384), 0.5);
-    // what is asked for, within 0.5..1 - on a Mac or a phone a scale over the pixel
+    // what is asked for, within 0.5..2 - on a Mac or a phone a scale over the pixel
     // budget is capped like the automatic one
     let s = scene_scale_for(0.75, 3200, 1800);
     if cfg!(target_os = "macos") || cfg!(target_os = "android") {
@@ -917,7 +917,15 @@ fn render_scale_auto_keeps_ordinary_windows_sharp() {
     }
     // a small window under the budget keeps what it asked for
     assert_eq!(scene_scale_for(0.3, 1600, 900), 0.5);
-    assert_eq!(scene_scale_for(1.4, 1600, 900), 1.0);
+    assert_eq!(scene_scale_for(1.0, 1600, 900), 1.0);
+    // supersampling (#2779): within a phone's budget, as asked for on a computer
+    assert_eq!(scene_scale_for(1.5, 1280, 720), 1.5);
+    let s = scene_scale_for(3.0, 2560, 1440);
+    if cfg!(any(target_os = "android", target_os = "ios")) {
+        assert!(s < 1.0, "{s}");
+    } else {
+        assert_eq!(s, 2.0);
+    }
 }
 
 #[test]

@@ -18,6 +18,7 @@ pub fn is_game_action(name: &str) -> bool {
                 | "cabin_temperature"
                 | "headlight_flash"
                 | "cruise_control"
+                | "autopilot"
                 | "clean_screen"
                 | "get_up"
                 | "quicksave"

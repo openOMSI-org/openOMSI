@@ -796,6 +796,26 @@ pub(crate) mod tests {
         );
     }
 
+    #[test]
+    fn a_trip_across_midnight_goes_on_as_yesterdays() {
+        let mut sim = schedule();
+        night_tour(&mut sim);
+        // 23:50 to 00:10, and its copy of yesterday
+        sim.times[0][0].duration = 1_200.0;
+        sim.departures[0].time = -600.0;
+        sim.departures[1].time = 85_800.0;
+        sim.departures.pop();
+        sim.night_twin = super::load::night_twins(&sim.departures);
+        sim.tour_next = vec![None; 2];
+        sim.tour_prev = vec![None; 2];
+        sim.departures[1].spawned = true;
+        sim.car_departure.insert(7, 1);
+        sim.roll_day(DAY + 10.0);
+        assert_eq!(sim.car_departure.get(&7), Some(&0));
+        assert!(sim.departures[0].spawned, "no second bus for it");
+        assert!(!sim.departures[1].spawned, "tonight's 23:50 runs again");
+    }
+
     fn no_traffic() -> crate::ai_traffic::TrafficSim {
         crate::ai_traffic::TrafficSim::assemble(
             Path::new(""),
@@ -903,6 +923,21 @@ pub(crate) mod tests {
         );
     }
 
+    /// At x30 a minute goes by between two looks: what leaves in it comes out all the same.
+    /// After a longer gap only the departures of the moment do.
+    #[test]
+    fn departures_between_two_looks_come_out_with_the_clock_sped_up() {
+        let (world, mut traffic) = (no_world(), no_traffic());
+        for (gap, out) in [(60.0, 1), (3_600.0, 0)] {
+            let mut sim = schedule();
+            tours(&mut sim, &[(36_000.0, "1", None)]);
+            sim.queue_due(&world, &mut traffic, 36_030.0 - gap, 2.5);
+            assert!(sim.pending.is_empty());
+            sim.queue_due(&world, &mut traffic, 36_030.0, 2.5);
+            assert_eq!(sim.pending.len(), out, "{gap} s between the looks");
+        }
+    }
+
     /// Opened in the small hours, the map gets yesterday's trip still on its long way since
     /// 21:40 as well as the ones of the last minutes.
     #[test]
@@ -1005,6 +1040,65 @@ pub(crate) mod tests {
         next.day_of_year += 1;
         sim.set_day(&next);
         assert!(!sim.departures[1].spawned, "made ready to run again");
+    }
+
+    /// A layover bus that would stand short of its first stop is put out in time to drive up
+    /// to it a minute before its departure, not half an hour early (#5037).
+    #[test]
+    fn a_layover_short_of_the_first_stop_is_put_out_in_time_to_drive_up() {
+        let mut sim = schedule();
+        let (world, mut traffic) = (no_world(), no_traffic());
+        tours(&mut sim, &[(36_000.0, "1", None), (37_800.0, "1", Some(0))]);
+        sim.departures[0].spawned = true;
+        assert_eq!(drive_up_at(37_800.0, 10.0), None, "at the stop");
+        let at = drive_up_at(37_800.0, 250.0).unwrap();
+        assert_eq!(at, 37_800.0 - 50.0 - 60.0);
+        sim.queue_due(&world, &mut traffic, 37_800.0 - 900.0, 1.0);
+        assert_eq!(sim.next_pending(), Some(1));
+        sim.put_out_later(1, at);
+        sim.queue_due(&world, &mut traffic, at - 1.0, 1.0);
+        assert!(sim.pending.is_empty(), "not before");
+        sim.queue_due(&world, &mut traffic, at + 1.0, 1.0);
+        assert_eq!(sim.next_pending(), Some(1));
+    }
+
+    /// A tour's bus missing on its break comes to the first stop at once where the trip before
+    /// ended there, in time to drive up where it set down elsewhere (#5037).
+    #[test]
+    fn a_layover_after_a_trip_that_ends_elsewhere_does_not_hold_the_first_stop() {
+        // (a tram or a train takes its next trip on at once, wherever it set down; a pool not
+        // read yet is not read for this, and its vehicle comes at once)
+        for (last, pool, early) in [
+            (42, "bus", true),
+            (43, "bus", false),
+            (43, "train", true),
+            (43, "not read", true),
+        ] {
+            let mut sim = schedule();
+            let (mut world, mut traffic) = (no_world(), no_traffic());
+            let at = |x| (glam::DVec3::new(x, 0.0, 0.0), [0.0; 3]);
+            let stops = vec![(42, at(0.0)), (43, at(60.0))];
+            world.positions.place((0, 0), stops);
+            tours(&mut sim, &[(36_000.0, "1", None), (37_800.0, "1", Some(0))]);
+            sim.data.trips[0].stations = vec![42, last];
+            sim.departures[0].spawned = true;
+            let group = sim.departures[1].ai_group.to_ascii_lowercase();
+            match pool {
+                "bus" => drop(sim.pools.insert(group.clone(), Vec::new())),
+                "train" => drop(sim.trains.insert(group.clone(), vec![vec![]])),
+                _ => {}
+            }
+            sim.queue_due(&world, &mut traffic, 37_800.0 - 900.0, 1.0);
+            assert_eq!(sim.next_pending(), early.then_some(1), "{pool} to {last}");
+            assert_eq!(sim.pools.contains_key(&group), pool == "bus", "{pool}");
+            if !early {
+                // (60 m at 5 m/s, and a minute)
+                sim.queue_due(&world, &mut traffic, 37_800.0 - 73.0, 1.0);
+                assert_eq!(sim.next_pending(), None);
+                sim.queue_due(&world, &mut traffic, 37_800.0 - 71.0, 1.0);
+                assert_eq!(sim.next_pending(), Some(1));
+            }
+        }
     }
 
     /// A trip that runs in from the map's edge to its first stop is not put out early on a

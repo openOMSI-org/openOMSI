@@ -10,14 +10,13 @@ pub mod damage;
 mod ground_sound;
 mod hole_rims;
 pub use ground_sound::{GroundSound, LineKind, SoundLine, SoundSpot};
-mod terrain_portal;
-pub use terrain_portal::{Portal, hole_portal, portal_clearing, portal_is_buried, portal_outline};
+pub use hole_rims::inset_rim;
 mod terrain_flat;
 pub use terrain_flat::merge_flat_ground;
 mod terrain_slopes;
 pub use terrain_slopes::{SteepFaces, steepest_first};
-mod terrain_walls;
-pub use terrain_walls::{terrain_hole_walls, terrain_hole_walls_with_roads};
+mod terrain_rims;
+pub use terrain_rims::lay_ground_on_rims;
 mod terrain_constraints;
 mod terrain_fit;
 mod terrain_fit_surface;
@@ -349,6 +348,9 @@ fn station_cap(def: &Spline) -> usize {
     (2580 / points).saturating_sub(1).min(3870 / (6 * segments))
 }
 
+/// Stretches a patchwork is cut into at most: OMSI's own meshes end at 2580 vertices.
+const MAX_STRETCHES: f64 = 4096.0;
+
 /// The `[patchwork_chain]` of a spline: which part of the texture each stretch shows.
 struct Patchwork {
     /// The texture slot it belongs to.
@@ -384,7 +386,7 @@ fn patchwork(def: &Spline, curve: &SplineCurve, stations: &mut usize) -> Option<
     if !(seg > 0.0) {
         return None;
     }
-    let stretches = ((curve.length / seg).max(0.0).min(1e6) as usize) + 1;
+    let stretches = ((curve.length / seg).max(0.0).min(MAX_STRETCHES) as usize) + 1;
     let cap = station_cap(def);
     let mut count = (*stations).min(cap);
     let mut per = count / stretches + 1;
@@ -824,6 +826,7 @@ pub fn build_spline_terrain_profile(
 
 /// Does a closed outline cross itself? Omsi.exe cuts no hole along one that does (0x5748bc
 /// and the terrain's "Terrain hole cutting" error): a tight curve folds the inner edge over.
+/// So does one that runs back along itself, as the trough made for a tunnel's lining does.
 pub fn outline_crosses_itself(ring: &[DVec2]) -> bool {
     let n = ring.len();
     if n < 4 {
@@ -838,6 +841,10 @@ pub fn outline_crosses_itself(ring: &[DVec2]) -> bool {
     };
     for i in 0..n {
         let (a, b) = (ring[i], ring[(i + 1) % n]);
+        let (d, e) = (b - a, ring[(i + 2) % n] - b);
+        if d.dot(e) < 0.0 && d.perp_dot(e).abs() <= 1e-6 * d.length() * e.length() {
+            return true;
+        }
         for j in i + 2..n {
             if (j + 1) % n == i {
                 continue;

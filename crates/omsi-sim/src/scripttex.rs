@@ -22,6 +22,8 @@ pub struct ScriptTexture {
     /// chain, which keeps a distant matrix or IBIS screen stable instead of sampling its
     /// full-resolution pixels directly.
     pub mipmaps: bool,
+    /// An `[htmltexture]` page draws this slot: its mipmaps keep thin text dark.
+    pub page: bool,
     /// Current draw colour as set by `STSetColor` (r, g, b, a).
     pub color: [u8; 4],
     /// The size the `[scripttexture]` entry declares, which `STNewTex` comes back to
@@ -67,6 +69,7 @@ impl ScriptTexture {
             network_snapshot: false,
             released: None,
             mipmaps: false,
+            page: false,
             color: [255, 255, 255, 255],
             declared: (w, h),
             drawn_by_game: false,

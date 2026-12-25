@@ -4,7 +4,7 @@
 
 mod common;
 use common::*;
-use omsi_admin::Status;
+use omsi_admin::{Actor, Op, Origin, Role, Status, Target};
 
 /// The order's case: search `pichau`, pick the right connection, send it away - nobody else,
 /// and the admin hears what became of it.
@@ -292,4 +292,42 @@ fn each_role_does_what_it_may() {
         "admin say still here?",
     );
     assert_eq!(st, Status::Rejected, "{why}");
+}
+
+/// A duty from the web panel reaches the game of the player picked, as the game reads it; one
+/// that would be cut on its way is refused.
+#[test]
+fn a_dispatchers_duty_reaches_the_player_picked() {
+    let port = 28785;
+    let mut s = Server::new(port);
+    let mut driver = Player::join(&mut s, port, "Driver");
+    let mut other = Player::join(&mut s, port, "Other");
+    let id = driver.lan.my_id;
+    let conn = s.lan.peers().find(|p| p.pose.id == id).unwrap().conn;
+    let target = Target { id, conn };
+    let mut ask = |line: &str| {
+        let desk = Actor {
+            label: "web#1".into(),
+            role: Role::Dispatcher,
+            origin: Origin::Web,
+        };
+        let duty = Op::Duty {
+            target,
+            line: line.into(),
+            tour: "ZOB 1".into(),
+            trip: 2,
+            stop: 7,
+        };
+        let record = s.hub.submit(desk, duty).unwrap().id;
+        until(&mut s, &mut [&mut driver, &mut other], |s, ps| {
+            let status = s.hub.record(record).unwrap().status;
+            status == Status::Rejected || (status == Status::Pending && !ps[0].heard.is_empty())
+        });
+        s.hub.record(record).unwrap()
+    };
+    let long = ask(&"x".repeat(150));
+    assert_eq!(long.status, Status::Rejected, "{}", long.message);
+    assert_eq!(ask("12").status, Status::Pending);
+    assert_eq!(driver.heard, ["duty 12 ZOB%201 2 7"]);
+    assert!(other.heard.is_empty());
 }

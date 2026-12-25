@@ -842,6 +842,9 @@ pub struct Pose {
     pub sent_ms: u32,
     /// The driver is keying the map-wide bus radio (voice chat, `voice_net`).
     pub radio_keyed: bool,
+    /// Their bus may collide with other players' now (they want it and are past the grace
+    /// after a spawn); an older game never says so.
+    pub collisions: bool,
 }
 
 /// A player on foot: where, facing where, how fast, and whether sitting in some bus.
@@ -1391,6 +1394,8 @@ pub struct LanSession {
     /// turned away at the door (`REJECT`), with its message. Unlike a lost connection
     /// (`rejected` alone, the game plays on and may `/reconnect`), the game ends on it.
     pub turned_away: Option<String>,
+    /// `turned_away` was taken note of (a phone plays every session in one process).
+    pub turned_away_told: std::sync::atomic::AtomicBool,
     /// What the host said when it let us in (the latest welcome after a reconnect).
     pub welcome: Option<Welcome>,
     /// Counts the welcomes after which the connection was (re)made: the game takes the
@@ -1569,6 +1574,7 @@ impl LanSession {
             connected: role == Role::Host,
             rejected: None,
             turned_away: None,
+            turned_away_told: Default::default(),
             welcome: None,
             welcomes: 0,
             warnings: Vec::new(),

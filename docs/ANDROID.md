@@ -162,7 +162,7 @@ In photo mode the driving controls are hidden. The top left has close, the setti
 
 ### Game controllers
 
-A game controller connected by Bluetooth works as on a computer.
+A gamepad connected by Bluetooth or USB steers and drives as on a computer, with the same buttons: see [Gamepad](DRIVING.md#gamepad). Connect it before the start or during a drive. When it leaves, or the app goes to the background, throttle, brake and steering are let go. The touch controls step aside while the gamepad is used and come back at a touch of the screen, until the gamepad is used anew, or when it leaves (**Hide the touch controls while a gamepad is used**). The menus of the game can be used with the gamepad.
 
 ## Touch settings
 

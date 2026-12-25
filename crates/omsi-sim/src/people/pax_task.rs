@@ -350,6 +350,13 @@ impl PeopleSim {
         let doors = self.entry_doors;
         let entry_count = bn.cabin.entries.len();
         let group_entries = bn.cabin.in_group(bn.cabin.entry_points(), group);
+        // (a shut wing gives way to the open one beside it, #5113)
+        let other_wing = |k: usize| bn.cabin.open_wing_beside(k, &bn.entry_open);
+        let allowed = |k: usize| {
+            doors.allows(k, entry_count)
+                || (0..entry_count)
+                    .any(|j| doors.allows(j, entry_count) && other_wing(j) == Some(k))
+        };
         let has_allowed = group_entries.iter().enumerate().any(|(k, point)| {
             point.is_some()
                 && bn
@@ -357,7 +364,7 @@ impl PeopleSim {
                     .entries
                     .get(k)
                     .is_some_and(|door| entry_on_platform(side, door.side))
-                && (is_inspector || doors.allows(k, entry_count))
+                && (is_inspector || allowed(k))
         });
         let list: Vec<_> = group_entries
             .into_iter()
@@ -368,7 +375,8 @@ impl PeopleSim {
                     .entries
                     .get(k)
                     .is_some_and(|door| entry_on_platform(side, door.side))
-                    && (!is_player || is_inspector || !has_allowed || doors.allows(k, entry_count))
+                    && other_wing(k).is_none()
+                    && (!is_player || is_inspector || !has_allowed || allowed(k))
                 {
                     point
                 } else {
@@ -677,11 +685,16 @@ impl PeopleSim {
                             let arrived = reg.next == Some(stop.id)
                                 && bn.speed.abs() < 1.0
                                 && bn.exit_open.iter().any(|open| *open);
+                            let seen = if self.stand_near_stop {
+                                super::near_stop::seen_from(bn.pos, stop.pos)
+                            } else {
+                                bn.pos
+                            };
                             if arrived
                                 || self
                                     .pax_mut(i)
                                     .unwrap()
-                                    .wants_stop_at(stop, bn.pos, departing)
+                                    .wants_stop_at(stop, seen, departing)
                             {
                                 self.set_task(i, Task::InBusToExit, buses, bus_ix, world);
                             }
@@ -1010,9 +1023,12 @@ impl PeopleSim {
                     pp.pt_target = target;
                     pp.st = 5;
                 }
-                pp.door = pp
-                    .pt_target
-                    .and_then(|t| exits.iter().position(|e| *e == Some(t)));
+                // (of the wings of a double door that share a point, the open one)
+                pp.door = pp.pt_target.and_then(|t| {
+                    (0..exits.len())
+                        .filter(|k| exits[*k] == Some(t))
+                        .min_by_key(|k| !open[*k])
+                });
             }
             if bn.id == BusId::Player {
                 self.stop_request = true;

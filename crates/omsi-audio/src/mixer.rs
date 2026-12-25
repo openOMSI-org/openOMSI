@@ -10,7 +10,10 @@
 //! device's stream lives on a thread of its own (`device`).
 
 mod device;
+mod echo;
+mod hrtf;
 mod render;
+mod space;
 pub use device::set_away;
 
 use glam::Vec3;
@@ -55,6 +58,21 @@ pub struct VoiceParams {
     pub lowpass_hz: f32,
     /// OMSI's `[important]` (kept for the traces: the mixer cuts no voice).
     pub important: bool,
+    /// Heard in the cab only: the street neither echoes nor hides it.
+    pub indoors: bool,
+    /// How far the listener is inside the vehicle it belongs to (0..1).
+    pub aboard: f32,
+}
+
+impl VoiceParams {
+    /// Heard from inside the vehicle it is in too (`yes`): that echoes, and not the street.
+    pub fn in_the_cab(self, yes: bool) -> VoiceParams {
+        VoiceParams {
+            indoors: yes,
+            aboard: yes as u8 as f32,
+            ..self
+        }
+    }
 }
 
 impl Default for VoiceParams {
@@ -68,6 +86,8 @@ impl Default for VoiceParams {
             range: 5.0,
             lowpass_hz: 0.0,
             important: false,
+            indoors: false,
+            aboard: 0.0,
         }
     }
 }
@@ -85,6 +105,14 @@ pub struct Listener {
     /// The output is a 5.1 system and `[3d]` sounds are to be placed on its five speakers
     /// (#2037, the options' switch): off, everything is panned across two channels as before.
     pub surround: bool,
+    /// Two channels are headphones: `[3d]` sounds are placed around the head (see `hrtf`).
+    pub headphones: bool,
+    /// Buildings hide sounds, the air dulls far ones and the place echoes.
+    pub acoustics: bool,
+    /// How much of a tunnel's and of a built-up street's echo there is here (0..1).
+    pub echo: [f32; 2],
+    /// How open the listener's cab is to the street (1 outside).
+    pub open: f32,
 }
 
 impl Default for Listener {
@@ -97,6 +125,10 @@ impl Default for Listener {
             reverb_time: 0.0,
             reverb_mix: 0.0,
             surround: false,
+            headphones: false,
+            acoustics: false,
+            echo: [0.0; 2],
+            open: 1.0,
         }
     }
 }
@@ -111,6 +143,9 @@ const FIRST_ROOM: usize = 512;
 struct Live {
     params: VoiceParams,
     pending: Option<(u64, VoiceParams)>,
+    /// How hidden it is behind buildings, and the look that found it (see `look_around`).
+    hidden: Option<f32>,
+    looked: u64,
 }
 
 impl Live {
@@ -142,6 +177,7 @@ struct GameSide {
     in_mixer: usize,
     room: usize,
     listener: Listener,
+    looks: u64,
 }
 
 impl GameSide {
@@ -237,6 +273,7 @@ pub struct AudioEngine {
     silent: bool,
     /// The sound sets updated, sorted once a frame for `[sound_maxcount]` (see `packs`).
     packs: Mutex<crate::packs::Packs>,
+    echo: Mutex<space::EchoSource>,
 }
 
 struct DeviceState {
@@ -322,6 +359,7 @@ impl AudioEngine {
                 in_mixer: 0,
                 room: FIRST_ROOM,
                 listener: Listener::default(),
+                looks: 0,
             }),
             shared,
             mixer,
@@ -339,6 +377,7 @@ impl AudioEngine {
             capture,
             silent,
             packs: Default::default(),
+            echo: Default::default(),
         }
     }
 
@@ -597,6 +636,8 @@ impl AudioEngine {
             Live {
                 params,
                 pending: None,
+                hidden: None,
+                looked: 0,
             },
         );
         g.make_room();
@@ -700,6 +741,10 @@ impl AudioEngine {
 
     pub fn listener_position(&self) -> Vec3 {
         self.game.lock().listener.position
+    }
+
+    pub(crate) fn headphones(&self) -> bool {
+        self.game.lock().listener.headphones
     }
 
     pub fn set_listener(&self, l: Listener) {
