@@ -992,7 +992,7 @@ impl App {
         // second keep the simulation and the sound going; more is only heat
         // (OMSI_RENDER_OCCLUDED, which draws them anyway, keeps its pace)
         let max_fps = if shown_nothing {
-            if max_fps == 0 { 30 } else { max_fps.min(30) }
+            super::timing::background_limit(max_fps)
         } else {
             max_fps
         };

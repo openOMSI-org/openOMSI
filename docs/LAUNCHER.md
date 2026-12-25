@@ -368,7 +368,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | 16:9 HUD safe area (`hud_safe_area`) | desktop only: centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout | off |
 | V-sync (`vsync`) | | on |
 | Simulation on its own thread (`sim_thread`) | | on (off on phones) |
-| Frame limit (`max_fps`) | screen refresh rate, 30 to 144 fps, Unlimited | screen refresh rate |
+| Frame limit (`max_fps`) | screen refresh rate, 30 to 144 fps, Unlimited; at most 30 fps while another window has the focus | screen refresh rate |
 | Minimum frame rate (`min_fps`) | Off, 30, 45, 50, 60 fps: under it the game lowers the costly graphics step by step during the drive (mirrors, light shadows, fog, glow, street light, ambient occlusion, clouds, rain, render scale) and raises them again with room; the saved settings are not changed | Off |
 | Lighten the picture when the card is slow (`auto_lighten`) | at the smallest render scale, ambient occlusion and frame generation go off for the drive | on |
 | Draw the mouse cursor in the game (`software_cursor`) | for a G-SYNC screen that stutters when the mouse moves | off |
@@ -438,7 +438,7 @@ Column *Game controllers*. **Set up a wheel or pedals** opens Controls → Game 
 | H-pattern shifter: return to neutral (`momentary_gears`) | for a shifter with no neutral button | off |
 | Arrow keys switch the cameras with a wheel too (`arrows_switch_cams`) | off: with a wheel the arrows turn the view | off |
 | The arrows’ view stays (`arrow_look_stays`) | when camera switching is off: keep the view instead of returning to the road | on |
-| Keep driving in the background (`ctrl_background`) | controllers work while the window is not in front | off |
+| Keep driving in the background (`ctrl_background`) | controllers work and the frame rate stays full while the window is not in front | off |
 | Gamepad type (`pad_type`) | Automatic, Xbox, PlayStation 4, PlayStation 5 | Automatic |
 | Default gamepad buttons (`pad_buttons`) | indicators, doors, views, gears, menu, pause | on |
 | Stick steering speed (`pad_steer_speed`) | 0.8–5 s | 2.0 s |
