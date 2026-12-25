@@ -65,6 +65,12 @@ pub fn most_tiles(level: u8) -> usize {
     MOST_TILES.max((2 * level as usize + 2).pow(2))
 }
 
+/// The most tiles that stay with those left behind: what one centre can leave within the margin
+/// (81 at 1200 m), so that only several centres have to give some of them up.
+pub fn most_kept(level: u8) -> usize {
+    most_tiles(level).max((2 * level as usize + 3).pow(2))
+}
+
 fn tile_of(c: &DVec3) -> (i32, i32) {
     let ts = tile_size();
     ((c.x / ts).floor() as i32, (c.y / ts).floor() as i32)
@@ -99,6 +105,33 @@ fn still_near(centers: &[DVec3], tx: i32, ty: i32, neighbours: &[u8], margin: f6
         ((tx - cx).abs() <= n && (ty - cy).abs() <= n)
             || away(c.x, tx).max(away(c.y, ty)) <= n as f64 * ts + margin
     })
+}
+
+/// The `loaded` tiles that go: those farther than `margin` beyond every square, and of the ones
+/// inside it the farthest, while there are more than `most` with those `coming`. None of a square
+/// goes, so none that went is asked for again before a centre moves on.
+fn leaving(
+    centers: &[DVec3],
+    neighbours: &[u8],
+    loaded: &[(i32, i32)],
+    coming: usize,
+    margin: f64,
+    most: usize,
+) -> Vec<(i32, i32)> {
+    let at: Vec<_> = centers.iter().map(tile_of).collect();
+    let mut out: Vec<_> = loaded
+        .iter()
+        .filter(|k| !in_neighbour_square(&at, k.0, k.1, neighbours))
+        .map(|k| {
+            let near = still_near(centers, k.0, k.1, neighbours, margin);
+            (near, Streamer::nearest(centers, k.0, k.1), *k)
+        })
+        .collect();
+    out.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)).then(a.2.cmp(&b.2)));
+    let beyond = out.iter().take_while(|t| !t.0).count();
+    let over = (loaded.len() + coming).saturating_sub(most);
+    out.truncate(beyond.max(over));
+    out.into_iter().map(|t| t.2).collect()
 }
 
 /// How many tiles those squares are together.
@@ -598,13 +631,25 @@ impl Streamer {
         } else {
             margin(self.force_minimum)
         };
-        let mut far: Vec<(f64, (i32, i32))> = loaded
+        let loaded: Vec<_> = loaded
             .into_iter()
             .filter(|k| !self.requested.contains(k))
+            .collect();
+        let going: hashbrown::HashSet<(i32, i32)> = leaving(
+            centers,
+            &self.around.1,
+            &loaded,
+            self.requested.len(),
+            margin,
+            most_kept(self.neighbours),
+        )
+        .into_iter()
+        .chain(self.stale.iter().copied())
+        .collect();
+        let mut far: Vec<(f64, (i32, i32))> = loaded
+            .into_iter()
+            .filter(|k| going.contains(k))
             .map(|k| (Self::nearest(centers, k.0, k.1), k))
-            .filter(|(_, k)| {
-                !still_near(centers, k.0, k.1, &self.around.1, margin) || self.stale.contains(k)
-            })
             .collect();
         far.sort_by(|a, b| b.0.total_cmp(&a.0));
         let (mut gone, mut freed_types) = (0, false);
@@ -1088,8 +1133,8 @@ mod tests {
     }
 
     /// How many tiles going through `way` loads after those of its first place, and the most
-    /// there are at once.
-    fn drive(way: &[DVec3], n: u8, margin: f64) -> (usize, usize) {
+    /// there are at once, held to `limit`.
+    fn drive(way: &[DVec3], n: u8, margin: f64, limit: usize) -> (usize, usize) {
         let mut have = hashbrown::HashSet::new();
         let (mut loads, mut most) = (0, 0);
         for (k, c) in way.iter().enumerate() {
@@ -1098,7 +1143,10 @@ mod tests {
             for t in (cx - r..=cx + r).flat_map(|x| (cy - r..=cy + r).map(move |y| (x, y))) {
                 loads += (have.insert(t) && k > 0) as usize;
             }
-            have.retain(|t| still_near(&[*c], t.0, t.1, &[n], margin));
+            let loaded: Vec<_> = have.iter().copied().collect();
+            for t in leaving(&[*c], &[n], &loaded, 0, margin, limit) {
+                have.remove(&t);
+            }
             most = most.max(have.len());
         }
         (loads, most)
@@ -1112,16 +1160,72 @@ mod tests {
         for n in 1..=7u8 {
             let row = 2 * n as usize + 1;
             for forced in [false, true] {
-                assert_eq!(drive(&way, n, margin(forced)).0, row, "{n} neighbours");
+                let loads = drive(&way, n, margin(forced), most_kept(n)).0;
+                assert_eq!(loads, row, "{n} neighbours");
             }
             // (as it was: a row at every crossing)
-            assert_eq!(drive(&way, n, -1.0).0, 39 * row, "{n} neighbours");
+            let loads = drive(&way, n, -1.0, most_kept(n)).0;
+            assert_eq!(loads, 39 * row, "{n} neighbours");
         }
         // straight on, no more than two rows behind stay
         let on: Vec<_> = (0..400)
             .map(|i| DVec3::new(i as f64 * 10.0, 150.0, 0.0))
             .collect();
-        assert!(drive(&on, 1, margin(false)).1 <= 15);
+        assert!(drive(&on, 1, margin(false), most_kept(1)).1 <= 15);
+    }
+
+    #[test]
+    fn a_loop_round_a_terminus_keeps_the_tiles_within_the_limit() {
+        // ten times round a point, over the borders on all four sides
+        let round = |x: f64, y: f64, radius: f64| -> Vec<DVec3> {
+            (0..=600)
+                .map(|i| (i as f64 * 6.0 + 1.0).to_radians())
+                .map(|a| DVec3::new(x + radius * a.cos(), y + radius * a.sin(), 0.0))
+                .collect()
+        };
+        let (corner, tile) = (round(300.0, 300.0, 120.0), round(150.0, 150.0, 210.0));
+        for n in 1..=7u8 {
+            let side = 2 * n as usize + 1;
+            // round a corner everything the loop needs stays: one row, one column
+            let (loads, most) = drive(&corner, n, margin(false), most_kept(n));
+            assert_eq!(loads, (side + 1).pow(2) - side.pow(2), "{n} neighbours");
+            assert!(most <= most_kept(n), "{n} neighbours: {most}");
+            // and round a whole tile: a row and a column on each side, but for the corners
+            let (loads, most) = drive(&tile, n, margin(false), most_kept(n));
+            assert_eq!(loads, 4 * side, "{n} neighbours");
+            assert!(most <= most_kept(n), "{n} neighbours: {most}");
+        }
+        assert_eq!(most_kept(3), 81);
+        // (held to the 64 of the squares themselves, that loop read ten times as many)
+        assert_eq!(drive(&tile, 3, margin(false), most_tiles(3)), (287, 64));
+        assert_eq!(drive(&tile, 3, -1.0, most_tiles(3)), (520, 49));
+    }
+
+    #[test]
+    fn only_tiles_outside_every_square_give_way_the_farthest_first() {
+        let at = [DVec3::new(150.0, 150.0, 0.0)];
+        let block = |n: i32| -> Vec<(i32, i32)> {
+            (-n..=n)
+                .flat_map(|x| (-n..=n).map(move |y| (x, y)))
+                .collect()
+        };
+        let go = |loaded: &[(i32, i32)], coming, most| {
+            leaving(&at, &[3], loaded, coming, margin(false), most)
+        };
+        let loaded = block(4);
+        assert!(go(&loaded, 0, 81).is_empty());
+        let mut corners = go(&loaded, 0, 77);
+        corners.sort_unstable();
+        assert_eq!(corners, [(-4, -4), (-4, 4), (4, -4), (4, 4)]);
+        assert_eq!(go(&loaded, 0, 64).len(), 17);
+        // room is made for those on their way before they are there
+        assert_eq!(go(&loaded, 3, 64).len(), 20);
+        // the square stays, whatever the limit says
+        let left = go(&loaded, 0, 10);
+        assert_eq!(left.len(), 81 - 49);
+        assert!(left.iter().all(|t| t.0.abs() == 4 || t.1.abs() == 4));
+        // what is beyond the margin goes, limit or not
+        assert_eq!(go(&[(0, 0), (6, 0)], 0, 64), [(6, 0)]);
     }
 
     use super::*;

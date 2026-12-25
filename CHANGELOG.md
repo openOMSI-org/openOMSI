@@ -138,7 +138,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   whatever the view distance says. A free camera far from the bus no longer doubles the tiles, nor
   does a LAN host load the whole square for every player (each still gets the nine around it). A
   row of tiles left behind stays until it is a tile and a half away, so a stop or a loop along a
-  border does not load it again and again.
+  border does not load it again and again; past 81 tiles in all (121, 225 and 289 at 1500, 2000
+  and 2500 m) the farthest of those left behind go first.
 - **Far scenery takes less video memory, like OMSI 2's low-res textures**: a compressed texture
   that only tiles 400 m away or more use goes on the card without the finest one or two levels
   nobody can see from there, and comes back whole as the bus nears. Only a full card

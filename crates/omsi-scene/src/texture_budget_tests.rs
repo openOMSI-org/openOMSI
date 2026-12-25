@@ -1442,3 +1442,23 @@ fn the_chosen_view_distance_is_there_from_the_start() {
     assert_eq!(start(300.0, false), (1, 9));
     assert_eq!(start(1200.0, true), (1, 9));
 }
+
+#[test]
+fn the_tiles_kept_beyond_the_square_give_way_at_the_limit() {
+    let (_fixture, world) = Fixture::world();
+    let renderer = renderer();
+    let mut scene = renderer.new_scene();
+    // (more than one centre can leave: several did)
+    for key in (-5..=5).flat_map(|x| (-5..=5).map(move |y| (x, y))) {
+        world.tile_state.lock().entry(key).or_default();
+    }
+    let world = Arc::new(world);
+    let at = [DVec3::new(150.0, 150.0, 0.0)];
+    let mut s = tiles::Streamer::new(world.clone(), &at, 1200.0, false, || ());
+    let budget = std::time::Duration::from_secs(60);
+    s.update(&renderer, &mut scene, &at, budget, None);
+    let left = world.loaded_tiles();
+    assert_eq!(left.len(), tiles::most_kept(3));
+    let square = left.iter().filter(|t| t.0.abs() <= 3 && t.1.abs() <= 3);
+    assert_eq!(square.count(), 49);
+}
