@@ -3766,6 +3766,10 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "Klidnější volant na obrazovce při rychlosti"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "Volant na obrazovce a náklon telefonu otáčejí autobusem tím méně, čím rychleji jede"
+"Hide the touch controls while a gamepad is used": "Skrýt dotykové ovládání při používání gamepadu"
+"Touch the screen to bring them back": "Dotykem obrazovky se vrátí"
+"{button}, held down": "{button}, podržet"
+"On an automatic gearbox: R, N, D": "U automatické převodovky: R, N, D"
 
 "Colour grading": "Colour grading"
 "Colour saturation": "Colour saturation"

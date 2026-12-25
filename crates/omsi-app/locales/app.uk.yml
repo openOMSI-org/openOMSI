@@ -3849,6 +3849,10 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "Спокійніше екранне кермо на швидкості"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "Екранне кермо й нахил телефона повертають автобус тим менше, чим швидше він їде"
+"Hide the touch controls while a gamepad is used": "Ховати сенсорне керування, поки використовується геймпад"
+"Touch the screen to bring them back": "Торкніться екрана, щоб повернути його"
+"{button}, held down": "{button}, утримувати"
+"On an automatic gearbox: R, N, D": "З автоматичною коробкою: R, N, D"
 
 "Colour grading": "Colour grading"
 "Colour saturation": "Colour saturation"

@@ -3764,6 +3764,10 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "Hızda daha sakin ekran direksiyonu"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "Ekran direksiyonu ve eğme ile direksiyon, otobüs hızlandıkça onu daha az döndürür"
+"Hide the touch controls while a gamepad is used": "Oyun kumandası kullanılırken dokunmatik kontrolleri gizle"
+"Touch the screen to bring them back": "Geri getirmek için ekrana dokunun"
+"{button}, held down": "{button}, basılı tutulunca"
+"On an automatic gearbox: R, N, D": "Otomatik şanzımanda: R, N, D"
 
 "Colour grading": "Colour grading"
 "Colour saturation": "Colour saturation"

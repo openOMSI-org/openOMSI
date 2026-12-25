@@ -402,7 +402,8 @@ graphics settings, not the full screen choice or the graphics API.
 
 **Settings → Driving**, column *Keyboard & mouse*. On phones *Touch controls* come first: **Door
 buttons** (Standard / Direct OMSI triggers, default Standard), **Pedal length** (80–160 %,
-default 100 %) and **Pedal rest zone** (0–40 %, default 15 %).
+default 100 %), **Pedal rest zone** (0–40 %, default 15 %) and **Hide the touch controls while a
+gamepad is used** (`touch_hide_with_pad`, default on).
 
 | Setting | What it does | Default |
 | --- | --- | --- |
@@ -440,7 +441,7 @@ Column *Game controllers*. **Set up a wheel or pedals** opens Controls → Game 
 | The arrows’ view stays (`arrow_look_stays`) | when camera switching is off: keep the view instead of returning to the road | on |
 | Keep driving in the background (`ctrl_background`) | controllers work while the window is not in front | off |
 | Gamepad type (`pad_type`) | Automatic, Xbox, PlayStation 4, PlayStation 5 | Automatic |
-| Default gamepad buttons (`pad_buttons`) | indicators, doors, views, gears, menu, pause | on |
+| Default gamepad buttons (`pad_buttons`) | indicators, doors, views, gears, horn, menu, pause | on |
 | Stick steering speed (`pad_steer_speed`) | 0.8–5 s | 2.0 s |
 | Stick steering smoothing (`pad_steer_smooth`) | Off to 300 ms | 120 ms |
 | Stick dead zone (`pad_deadzone`) | 0–40 % | 8 % |
@@ -533,7 +534,7 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 | Traffic (`vol_ai`) | AI vehicles | 100 % |
 | Surroundings (`vol_scenery`) | scenery sounds | 100 % |
 | Doppler effect (`doppler`) | | on |
-| 3D sound for headphones (`audio_headphones`) | each `[3d]` sound comes from where it is, all round the head; not on 5.1 | off |
+| 3D sound for headphones (`audio_headphones`) | each `[3d]` sound comes from where it is, all round the head; no effect with 5.1 or 7.1 output | off |
 | Buildings and echoes (`audio_acoustics`) | buildings hide the sounds behind them, far sounds are duller, tunnels, streets and the inside of your bus echo | off |
 | Ambience (`ambient`) | places, weather, nature, town | on |
 | Ambience volume (`vol_ambient`) | | 80 % |
@@ -547,6 +548,10 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 | Nearby voice range when you host (`voice_range`) | 10–300 m | 75 m |
 | Show who is talking (`voice_talker_list`) | | on |
 | Everybody else's voice chat off (`voice_all_off`) | | off |
+
+If the sound crackles with *3D sound for headphones* or *Buildings and echoes* on, look at the sample rate
+of the sound device: at 96 kHz both cost about twice as much as at 48 kHz, at 192 kHz about four times.
+Set the device to 48 kHz in the system's sound settings, or turn the two off.
 
 The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md)). Voice chat:
 [Voice chat](VOICE.md).

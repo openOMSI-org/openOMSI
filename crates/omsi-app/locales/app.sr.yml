@@ -4905,6 +4905,10 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "Mirniji volan na ekranu pri brzini"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "Volan na ekranu i upravljanje naginjanjem okreću autobus manje što brže ide"
+"Hide the touch controls while a gamepad is used": "Сакриј контроле на додир док се користи геймпад"
+"Touch the screen to bring them back": "Додирните екран да их вратите"
+"{button}, held down": "{button}, задржано"
+"On an automatic gearbox: R, N, D": "Код аутоматског мењача: R, N, D"
 
 "Colour grading": "Colour grading"
 "Colour saturation": "Colour saturation"

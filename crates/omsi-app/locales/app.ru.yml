@@ -4935,6 +4935,10 @@
 "50 fps": "50 fps"
 "Calmer screen wheel at speed": "Более спокойный экранный руль на скорости"
 "The screen wheel and tilt steering turn the bus less the faster it goes": "Экранный руль и наклон телефона поворачивают автобус тем меньше, чем быстрее он едет"
+"Hide the touch controls while a gamepad is used": "Скрывать сенсорное управление, пока используется геймпад"
+"Touch the screen to bring them back": "Коснитесь экрана, чтобы вернуть его"
+"{button}, held down": "{button}, удерживать"
+"On an automatic gearbox: R, N, D": "С автоматической коробкой: R, N, D"
 
 "Colour grading": "Цветокоррекция"
 
