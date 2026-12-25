@@ -1027,6 +1027,31 @@ pub(crate) mod tests {
         assert_eq!(sim.next_pending(), Some(1));
     }
 
+    /// A tour's bus missing on its break comes to the first stop at once where the trip before
+    /// ended there, in time to drive up where it set down elsewhere (#5037).
+    #[test]
+    fn a_layover_after_a_trip_that_ends_elsewhere_does_not_hold_the_first_stop() {
+        for (last, early) in [(42, true), (43, false)] {
+            let mut sim = schedule();
+            let (mut world, mut traffic) = (no_world(), no_traffic());
+            let at = |x| (glam::DVec3::new(x, 0.0, 0.0), [0.0; 3]);
+            let stops = vec![(42, at(0.0)), (43, at(60.0))];
+            world.positions.place((0, 0), stops);
+            tours(&mut sim, &[(36_000.0, "1", None), (37_800.0, "1", Some(0))]);
+            sim.data.trips[0].stations = vec![42, last];
+            sim.departures[0].spawned = true;
+            sim.queue_due(&world, &mut traffic, 37_800.0 - 900.0, 1.0);
+            assert_eq!(sim.next_pending(), early.then_some(1), "ends at {last}");
+            if !early {
+                // (60 m at 5 m/s, and a minute)
+                sim.queue_due(&world, &mut traffic, 37_800.0 - 73.0, 1.0);
+                assert_eq!(sim.next_pending(), None);
+                sim.queue_due(&world, &mut traffic, 37_800.0 - 71.0, 1.0);
+                assert_eq!(sim.next_pending(), Some(1));
+            }
+        }
+    }
+
     /// A trip that runs in from the map's edge to its first stop is not put out early on a
     /// layover at the start of its track: it comes at its departure time.
     #[test]
