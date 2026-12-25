@@ -5,7 +5,7 @@ roughness, metalness and ambient occlusion maps for how a surface reflects light
 for modders who want to add these maps to buses, objects and splines.
 
 The maps are an addition. Content without them looks as it always did, and content with them
-still works in OMSI 2, which ignores the extra files. PBR maps are drawn by Vanilla+, Enhanced and Enhanced+ (see [Graphics](GRAPHICS.md)
+still works in OMSI 2, which ignores the extra files. PBR maps are drawn by Vanilla+ and Enhanced (see [Graphics](GRAPHICS.md)
 and [PBR in Vanilla+](#pbr-in-vanilla) below). Vanilla uses the legacy lighting model,
 ignoring normal, height and ORM maps and metallic/roughness lighting factors. Authored diffuse
 colour, legacy specular highlights and environment maps remain available.
@@ -18,8 +18,8 @@ suffix, as Substance, Blender, Materialize and similar tools export them.
 1. Take the texture the model uses, for example `Texture/bus.dds`.
 2. Export the maps with the same base name and a suffix from the table below, for example
    `Texture/bus_nn.png` and `Texture/bus_orm.png`.
-3. Start the game in Vanilla+, Enhanced or Enhanced+. Enhanced and Enhanced+ add their HDR sky
-   probe, soft shadows and traced reflections.
+3. Start the game in Vanilla+ or Enhanced. Enhanced adds its HDR sky probe and soft shadows, and
+   traced reflections with Real-Time Ray Tracing on.
 
 | Map | Suffixes | Values |
 |---|---|---|
@@ -48,7 +48,7 @@ suffix, as Substance, Blender, Materialize and similar tools export them.
 
 The same suffix table works on a spline's or a crossing's ground texture. For example, put
 `asphalt_nn.png` beside `asphalt.bmp` to give the road its own normal map. On terrain the map is
-read by the **Enhanced** and **Enhanced+** renderers just as on a bus: the green channel follows
+read by the **Enhanced** renderer just as on a bus: the green channel follows
 the suffix's convention (Direct3D green down, OpenGL green up), and a map whose green looks wrong
 can be renamed with `_gl` to invert it. A supplied normal or bump map always wins over generated relief.
 
@@ -127,7 +127,7 @@ the `.cfg` take precedence. The base colour factor is the `.o3d` material colour
 A material can give off light of its own, with a colour and a brightness that need not be
 those of its texture: a halogen filament, an LED, a dashboard lamp, a display. The scripts can
 switch it, dim it and change its colour, and it can fade up and down as a bulb does. OMSI 2
-skips the keywords. The **Enhanced** and **Enhanced+** renderers draw the light in HDR: it is
+skips the keywords. The **Enhanced** renderer draws the light in HDR: it is
 brighter than white where it is strong, blooms by its brightness and keeps its colour. Vanilla
 and Vanilla+ draw it too, laid on as a light map is and held at white: a strength of 1, or
 200 cd/m² and more, shows the full colour, by day as by night, without the bloom.
@@ -237,7 +237,7 @@ model of current engines:
   fine relief and polished curves do not sparkle.
 - **Colour:** textures are read as sRGB. PBR maps are read as linear data.
 
-With **Enhanced+** (ray tracing on), reflections are traced. Each noticeably reflective pixel
+In Enhanced with **Real-Time Ray Tracing** on, reflections are traced. Each noticeably reflective pixel
 sends a ray along its GGX lobe, and the rays are gathered over frames and neighbouring pixels.
 A rough surface gets a blurred reflection of the real street; glass, chrome or a wet road gets a
 sharp one, each as strong as its Fresnel term says.

@@ -128,6 +128,16 @@ fn staged(path: PathBuf, ot: Arc<ObjectType>, pose: Pose) -> StagedTile {
     }
 }
 
+fn ground_covers(p: &Prepared, x: f32, y: f32) -> bool {
+    let mesh = p.terrain.as_ref().unwrap();
+    let mut faces = omsi_geometry::DriveGrid::default();
+    for t in mesh.indices.chunks_exact(3) {
+        faces.push_ground([t[0], t[1], t[2]].map(|i| mesh.positions[i as usize]));
+    }
+    faces.build(tile_size() as f32);
+    faces.probe(x, y, f32::MAX).below.is_some()
+}
+
 #[test]
 fn aligned_ditch_preparation_keeps_a_solid_floor_without_an_alpha_hole() {
     let fixture = Fixture::new();
@@ -154,8 +164,8 @@ fn aligned_ditch_preparation_keeps_a_solid_floor_without_an_alpha_hole() {
             "an aligned ditch must not punch a raster hole in its solid backing"
         );
         assert!(
-            p.hole_walls.is_empty(),
-            "the shoulders are ground geometry, not vertical walls"
+            ground_covers(p, 44.0, 50.0),
+            "the shoulders are ground geometry"
         );
         // Inject a fitting error at the production result handler. The original
         // outline must still cut the saved ground, including a neighboring tile.
@@ -657,7 +667,6 @@ fn aligned_overhead_only_spline_keeps_saved_ground() {
     assert_eq!(actual.indices, expected.indices);
     assert_eq!(actual.normals, expected.normals);
     assert!(prepared[0].cut.is_none());
-    assert!(prepared[0].hole_walls.is_empty());
 }
 
 #[test]
@@ -674,7 +683,7 @@ fn aligned_spline_with_its_own_terrain_hole_profile_keeps_the_hole() {
     let p = &prepared[0];
     assert!(!p.splines.is_empty());
     assert!(
-        p.cut.is_some(),
+        !ground_covers(p, 40.0, 50.0) && ground_covers(p, 48.0, 50.0),
         "a [terrainholeprofile] cuts the ground away, as in Omsi.exe"
     );
 }
@@ -693,7 +702,7 @@ fn aligned_spline_drawn_with_alpha_textures_keeps_its_hole() {
     let p = &prepared[0];
     assert!(!p.splines.is_empty());
     assert!(
-        p.cut.is_some(),
+        !ground_covers(p, 40.0, 50.0) && ground_covers(p, 48.0, 50.0),
         "an aligned box cut drawn with alpha textures still cuts the ground"
     );
 }
@@ -1024,4 +1033,41 @@ fn the_outside_camera_keeps_to_its_own_side_of_a_bridge() {
             "from y {y} over {floor}: {eye}"
         );
     }
+}
+
+/// The cap of the options leaves other spaces empty when a tile comes in again: the traffic
+/// is told which cars stand there now, or it stops for one that is gone.
+#[test]
+fn the_traffic_hears_of_the_parked_cars_of_a_tile_that_comes_in_again() {
+    use omsi_sim::world_data::TrafficArrivals;
+    let fixture = Fixture::new();
+    let tile = fixture.0.join("tile_0_0.map");
+    fixture.write(
+        "global.cfg",
+        "[name]\nArtificial car park\n[map]\n0\n0\ntile_0_0.map\n",
+    );
+    let spaces: String = (1..=40)
+        .map(|i| {
+            format!(
+                "[object]\n0\nspace.sco\n{i}\n{}\n100\n0\n0\n0\n0\n0\n\n",
+                i * 5
+            )
+        })
+        .collect();
+    fixture.write("tile_0_0.map", &format!("[version]\n14\n{spaces}"));
+    fixture.write("parklist_p.txt", "car.sco\n");
+    fixture.write("space.sco", "[carpark_p]\n[mesh]\ncar.x\n");
+    fixture.write("car.sco", "[mesh]\ncar.x\n");
+    fixture.write("car.x", &strip(&[(0.0, 0.1), (4.0, 0.1)]));
+    let mut world = World::open(&fixture.0, &fixture.0.join("global.cfg"), 20261001).unwrap();
+    world.parked_max = 1000;
+    world.prepare_tiles(&[(0, 0, tile.clone())]);
+    let first = TrafficArrivals::gather(world.traffic_inbox.take()).parked;
+    assert!(first.len() > 20, "{} parked cars", first.len());
+
+    world.parked_max = first.len() as i64 + 5;
+    world.prepare_tiles(&[(0, 0, tile)]);
+    let again = TrafficArrivals::gather(world.traffic_inbox.take());
+    assert_eq!(again.parked_anew, [(0, 0)]);
+    assert_eq!(again.parked.len(), 5);
 }

@@ -565,7 +565,7 @@ pub(crate) fn fit_image(img: &omsi_texture::Image, max: u32) -> Option<omsi_text
     fit_rgba(img.width, img.height, &img.rgba, img.has_alpha, max)
 }
 
-fn fit_rgba(
+pub(super) fn fit_rgba(
     width: u32,
     height: u32,
     rgba: &[u8],
@@ -923,7 +923,7 @@ impl Renderer {
         self.upload_rgba_mips_with(width, height, rgba, MipAverage::ByCoverage)
     }
 
-    fn upload_rgba_mips_with(
+    pub(super) fn upload_rgba_mips_with(
         &self,
         width: u32,
         height: u32,
@@ -944,7 +944,8 @@ impl Renderer {
             );
             return self.stand_in();
         }
-        let made = upload_mip_base(&self.device, &self.queue, width, height, rgba);
+        let levels = average.levels(width, height);
+        let made = upload_mip_base(&self.device, &self.queue, width, height, rgba, levels);
         let texture = match made {
             Ok(texture) => texture,
             Err(TextureCreationError::OutOfMemory)
@@ -963,7 +964,7 @@ impl Renderer {
         let mip_count = texture.mip_level_count();
         let (width, height) = (texture.width(), texture.height());
         self.generate_mip_chain(&texture, mip_count, average);
-        let view = texture.create_view(&Default::default());
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         GpuTexture {
             texture,
             view,
@@ -987,10 +988,10 @@ impl Renderer {
         mip_count: u32,
         average: MipAverage,
     ) {
-        let pipeline = if average == MipAverage::Independent {
-            &self.mip_text_pipeline
-        } else {
-            &self.mip_pipeline
+        let pipeline = match average {
+            MipAverage::Independent => &self.mip_text_pipeline,
+            MipAverage::ByCoverage => &self.mip_pipeline,
+            MipAverage::Screen => &self.mip_screen_pipeline,
         };
         let mut encoder = self
             .device
@@ -1257,7 +1258,7 @@ impl Renderer {
         self.write_pixels(gt, img.width, img.height, &img.rgba);
     }
 
-    fn write_pixels(&self, gt: &GpuTexture, width: u32, height: u32, rgba: &[u8]) {
+    pub(super) fn write_pixels(&self, gt: &GpuTexture, width: u32, height: u32, rgba: &[u8]) {
         if width > gt.size.0 || height > gt.size.1 || rgba.len() < (width * height * 4) as usize {
             return;
         }
@@ -1319,52 +1320,6 @@ impl Renderer {
                 depth_or_array_layers: 1,
             },
         );
-    }
-
-    /// Replace the top pixels of a dynamic texture and rebuild its mip chain. Returns true
-    /// when the texture had to be recreated (and its materials therefore need rebinding).
-    /// This is used for OMSI script textures after `STFilter` and for text textures; their
-    /// levels average colour and alpha each on its own, as OMSI's do (`MipAverage::Independent`).
-    pub fn update_texture_mips(
-        &self,
-        scene: &mut Scene,
-        id: TextureId,
-        img: &omsi_texture::Image,
-    ) -> bool {
-        self.update_display(scene, id, (img.width, img.height), &img.rgba, true)
-    }
-
-    /// Borrow a display from a traffic snapshot directly until the queue has
-    /// copied its pixels. Returns true if its materials need rebinding.
-    pub fn update_display(
-        &self,
-        scene: &mut Scene,
-        id: TextureId,
-        (width, height): (u32, u32),
-        rgba: &[u8],
-        mipmaps: bool,
-    ) -> bool {
-        self.invalidate_texture_visibility(scene, id);
-        let Some(old) = scene.textures.get(id) else {
-            return false;
-        };
-        let max = self.device.limits().max_texture_dimension_2d;
-        let fitted = fit_rgba(width, height, rgba, true, max);
-        let (width, height, rgba) = fitted
-            .as_ref()
-            .map(|img| (img.width, img.height, img.rgba.as_slice()))
-            .unwrap_or((width, height, rgba));
-        let levels = (32 - width.max(height).leading_zeros()).max(1);
-        if mipmaps && (old.size != (width, height) || old.texture.mip_level_count() != levels) {
-            scene.textures[id] =
-                self.upload_rgba_mips_with(width, height, rgba, MipAverage::Independent);
-            return true;
-        }
-        self.write_pixels(old, width, height, rgba);
-        if mipmaps && levels > 1 {
-            self.generate_mip_chain(&old.texture, levels, MipAverage::Independent);
-        }
-        false
     }
 
     /// Put `data` into texture slot `id`. A failed upgrade keeps the working picture;
@@ -1593,6 +1548,9 @@ impl Renderer {
             }
         }
         let mut n = 0;
+        // Materials that shared a bind group share the new one too: on DirectX 12 each one
+        // takes 64 KB of the card.
+        let mut remade: HashMap<wgpu::BindGroup, wgpu::BindGroup> = HashMap::new();
         for m in scene.materials.iter_mut() {
             let uses = m
                 .textures()
@@ -1602,21 +1560,24 @@ impl Renderer {
             if !uses {
                 continue;
             }
-            m.bind_group = self.material_bind_group(
-                textures,
-                MaterialMaps {
-                    texture: m.texture,
-                    transmap: m.transmap,
-                    nightmap: m.nightmap,
-                    lightmap: m.lightmap,
-                    envmap: m.envmap,
-                    env_mask: m.env_mask,
-                    bump: m.bump,
-                    pbr: m.texture.and_then(|t| pbr_maps.get(&t)).copied(),
-                },
-                m.address,
-                &m.buf,
-            );
+            let shared = remade.entry(m.bind_group.clone()).or_insert_with(|| {
+                self.material_bind_group(
+                    textures,
+                    MaterialMaps {
+                        texture: m.texture,
+                        transmap: m.transmap,
+                        nightmap: m.nightmap,
+                        lightmap: m.lightmap,
+                        envmap: m.envmap,
+                        env_mask: m.env_mask,
+                        bump: m.bump,
+                        pbr: m.texture.and_then(|t| pbr_maps.get(&t)).copied(),
+                    },
+                    m.address,
+                    &m.buf,
+                )
+            });
+            m.bind_group = shared.clone();
             n += 1;
         }
         n

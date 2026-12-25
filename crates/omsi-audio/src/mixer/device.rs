@@ -189,6 +189,7 @@ fn open_default(
     // (the echo's delay lines for this device's format, made here: the callback allocates
     // nothing; the mixer's old ones are let go of with the stream)
     let mut spare = Reverb::ready(rate, ch);
+    let mut space = super::space::Space::ready(rate);
     let stream = dev.build_output_stream(
         cfg.config(),
         move |data: &mut [f32], info: &cpal::OutputCallbackInfo| {
@@ -200,7 +201,7 @@ fn open_default(
             // shortcut: the stream runs on in silence, pause it once a phone is there to try it
             fill(data, AWAY.load(Ordering::Relaxed), |data| {
                 cell.try_with(|m| {
-                    m.adopt_reverb(&mut spare);
+                    m.adopt(&mut spare, &mut space);
                     m.render(data)
                 })
             });

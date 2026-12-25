@@ -674,9 +674,17 @@ fn sentinel_mapgen_cache(prefix: &str) -> (PathBuf, PathBuf, PathBuf, glam::DVec
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     let mut sentinel = omsi_map::layers::Layers::default();
     sentinel.origin = glam::DVec2::new(123456.0, 654321.0);
-    std::fs::write(&path, sentinel.to_bytes(crate::mapgen::key_of(&map, &[]))).unwrap();
+    std::fs::write(
+        &path,
+        sentinel.to_bytes(crate::mapgen::key_of(&map, &[], omsi_map::tile_size())),
+    )
+    .unwrap();
     assert!(
-        omsi_map::layers::Layers::open(&path, crate::mapgen::key_of(&map, &[])).is_some(),
+        omsi_map::layers::Layers::open(
+            &path,
+            crate::mapgen::key_of(&map, &[], omsi_map::tile_size())
+        )
+        .is_some(),
         "invalid cache fixture"
     );
     (root, map, path, sentinel.origin)

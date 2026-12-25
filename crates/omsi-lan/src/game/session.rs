@@ -287,12 +287,14 @@ pub fn start(args: &LanConfig, host: &dyn LanHost) -> Option<LanSession> {
 /// A joining game the server sent or turned away: the reason, once (the game then ends and the
 /// launcher shows "Disconnected from the server" with it). None for a host, or while it may play.
 pub fn turned_away(lan: &LanSession) -> Option<String> {
-    static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     let why = lan
         .turned_away
         .clone()
         .filter(|_| lan.role == Role::Client)?;
-    if SAID.swap(true, std::sync::atomic::Ordering::SeqCst) {
+    if lan
+        .turned_away_told
+        .swap(true, std::sync::atomic::Ordering::SeqCst)
+    {
         return None;
     }
     log::warn!("{LEFT_SERVER}{why}");

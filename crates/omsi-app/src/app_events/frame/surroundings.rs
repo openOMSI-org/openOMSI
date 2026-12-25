@@ -415,19 +415,18 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
                                 clip,
                                 omsi_audio::mixer::VoiceParams {
                                     gain: cx.common.settings.vol_passengers,
-                                    pitch: 1.0,
-                                    looping: false,
                                     position: Some(line.position.as_vec3()),
-                                    doppler: true,
                                     range: 3.0,
-                                    lowpass_hz: 0.0,
-                                    important: false,
-                                },
+                                    ..Default::default()
+                                }
+                                .in_the_cab(line.own_bus && cx.view.cam.in_cab),
                             );
                         }
                         false
                     });
                 }
+                let vol = cx.common.settings.vol_passengers;
+                play_knocks(cx.people.humans.as_mut(), a, vol);
                 let inside = cx.view.cam.heard_inside;
                 let __tm = Instant::now();
                 // openOMSI's ambience; with its recordings the street's rain is its own
@@ -472,6 +471,7 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
                             people,
                             paused: *cx.clock.paused,
                             dt,
+                            acoustics: cx.common.settings.audio_acoustics,
                         },
                     );
                     s.active()
@@ -704,5 +704,18 @@ fn scene_light(l: &omsi_plugin::api::visuals::PluginLight) -> omsi_scene::plugin
         direction: l.direction,
         cone: l.cone,
         on_bus: l.frame == omsi_plugin::api::visuals::LightFrame::Bus,
+    }
+}
+
+/// The passengers' knocking on the shut door of the player's bus (#4986), where they stand.
+fn play_knocks(humans: Option<&mut crate::humans::Humans>, a: &omsi_audio::AudioEngine, gain: f32) {
+    for at in humans.map(|h| h.take_knocks()).unwrap_or_default() {
+        let params = omsi_audio::VoiceParams {
+            gain,
+            position: Some(at.as_vec3()),
+            range: 3.0,
+            ..Default::default()
+        };
+        a.play(omsi_audio::knock::on_door(), params);
     }
 }

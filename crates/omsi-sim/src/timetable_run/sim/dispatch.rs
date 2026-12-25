@@ -19,6 +19,10 @@ pub fn tour_entry(section: &[usize], lane: usize) -> Option<usize> {
         .position(|&l| l == lane)
 }
 
+/// Longest time between two looks for due departures that still counts as the clock running
+/// (s): at the fastest, x30, two seconds are a minute.
+const MAX_LOOK_GAP: f64 = 300.0;
+
 impl ScheduleSim {
     /// The clock was set to another time (by hand, the menu, Ctrl+Shift+Page Up/Down): every
     /// timetable bus goes, and at the next tick each trip under way at the new time is put
@@ -37,6 +41,7 @@ impl ScheduleSim {
         self.startup.clear();
         self.later_layover.clear();
         self.tour_hold.clear();
+        self.lan_progress = Default::default();
         // Skip directly to the requested date, rather than rebuilding the timetable
         // once for every intervening day (hundreds of reassignments on year jumps).
         if day_time.is_finite() && day_time < self.day_base {
@@ -142,7 +147,7 @@ impl ScheduleSim {
     pub fn requeue_orphans(&mut self, traffic: &TrafficSim) {
         // a trip whose tour's bus has gone off the road meanwhile
         if !self.awaiting.is_empty() {
-            let orphans: Vec<usize> = self
+            let mut orphans: Vec<usize> = self
                 .awaiting
                 .iter()
                 .copied()
@@ -152,6 +157,8 @@ impl ScheduleSim {
                         .is_none()
                 })
                 .collect();
+            // (a set's order differs from run to run)
+            orphans.sort_unstable();
             for j in orphans {
                 self.awaiting.remove(&j);
                 self.pending.push_back(j);
@@ -257,12 +264,21 @@ impl ScheduleSim {
         window: f64,
     ) -> bool {
         let tod = day_time - self.day_base;
+        self.last_tod = tod;
         let window = if std::mem::take(&mut self.restarted) {
             window.max(20.0 * 60.0)
         } else {
             window
         };
         let loading = window > 60.0;
+        // (with the clock sped up more time than the window goes by between two looks; after a
+        // longer gap - the clock set, a session taken over - what left meanwhile is not put out)
+        let since = day_time - std::mem::replace(&mut self.last_queued, day_time);
+        let window = if since <= MAX_LOOK_GAP {
+            window.max(since)
+        } else {
+            window
+        };
         // At the start (and after the clock was set) every trip still under way is put out,
         // however long ago it left - yesterday's night trips before 24:00 among them, as
         // Omsi.exe's loader places each tour's bus on its last trip begun (0x73a700): only
@@ -355,9 +371,18 @@ impl ScheduleSim {
                 continue;
             }
             let prev_running = prev_end >= day_time || self.tour_bus(k, traffic).is_some();
-            if !prev_running {
-                early.push(i);
+            if prev_running {
+                continue;
             }
+            // (its bus would wait where the previous trip set down and drive up in time, as
+            // `take_trip_on` has it: put out at the first stop it held the road, #5037)
+            if let Some(at) = self.drives_up_at(k, i, world).filter(|&at| day_time < at)
+                && !self.may_be_on_rails(i)
+            {
+                self.later_layover.insert(i, at);
+                continue;
+            }
+            early.push(i);
         }
         for i in early {
             self.departures[i].spawned = true;
@@ -422,9 +447,28 @@ impl ScheduleSim {
         loading
     }
 
+    /// When the bus of a tour's trip `k` sets off from its last stop for the first stop of its
+    /// next trip `i` (None: that one is right there).
+    fn drives_up_at(&self, k: usize, i: usize, world: &dyn TimetableWorld) -> Option<f64> {
+        let last = *trip_stations(self.trip_of(k)).last()?;
+        let first = *trip_stations(self.trip_of(i)).first()?;
+        let place = |id| Some(world.object_positions().get(&id)?.0);
+        let way = (place(last)? - place(first)?).truncate().length();
+        // (further off than `tour_way` looks, another bus comes for the trip)
+        drive_up_at(self.dep_time(i), way.min(400.0) as f32)
+    }
+
     /// The next due departure to put on the road.
     pub fn next_pending(&mut self) -> Option<usize> {
-        self.pending.pop_front()
+        while let Some(i) = self.pending.pop_front() {
+            let d = &mut self.departures[i];
+            if d.one_off || d.time <= self.last_tod + TOUR_LAYOVER_MAX {
+                return Some(i);
+            }
+            // (left over from last night: since midnight it is this evening's, not due yet)
+            d.spawned = false;
+        }
+        None
     }
 
     /// What became of due departure `i` at `day_time` (taken from `next_pending`).

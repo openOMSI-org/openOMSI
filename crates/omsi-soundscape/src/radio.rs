@@ -595,6 +595,7 @@ impl Radio {
                 doppler: false,
                 ..Default::default()
             }
+            .in_the_cab(true)
         } else {
             // heard through the bodywork from outside
             p.heard_at = None;
@@ -706,8 +707,14 @@ impl Radio {
     pub fn step_volume(&mut self, up: bool) -> String {
         self.volume = step_volume(self.volume, up);
         if let Some(path) = config_path() {
-            let text = std::fs::read_to_string(&path).unwrap_or_else(|_| default_text());
-            if let Err(e) = std::fs::write(&path, with_volume(&text, self.volume)) {
+            let text = match std::fs::read_to_string(&path) {
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(default_text()),
+                read => read,
+            };
+            let volume = self.volume;
+            if let Err(e) =
+                text.and_then(|t| omsi_cfg::write_whole(&path, with_volume(&t, volume).as_bytes()))
+            {
                 log::warn!(
                     "radio: the volume could not be kept in {}: {e}",
                     path.display()

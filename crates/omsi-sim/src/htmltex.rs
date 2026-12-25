@@ -335,6 +335,44 @@ pub struct HtmlTexture {
     /// The departures the page has seen.
     last_departures: Option<crate::vehicle_api::ApiValue>,
     started: bool,
+    /// The name a device shows the page under; only a page that asks is shown there.
+    remote: Option<String>,
+    /// The last picture of such a page, and how many there have been.
+    shown: Vec<u8>,
+    shown_seq: u64,
+}
+
+/// A vehicle's screen that the Remote cockpit may show and touch.
+pub struct RemoteScreen<'a> {
+    pub name: &'a str,
+    pub script_index: usize,
+    pub width: u32,
+    pub height: u32,
+    pub seq: u64,
+    pub rgba: &'a [u8],
+}
+
+/// `<meta name="omsi-remote" content="Name">`: the page asks to be shown on a paired device.
+fn remote_name(html: &str) -> Option<String> {
+    let mut rest = html;
+    let mut live = String::new();
+    while let Some((before, after)) = rest.split_once("<!--") {
+        live.push_str(before);
+        rest = after.split_once("-->").map_or("", |(_, r)| r);
+    }
+    live.push_str(rest);
+    live.split('<').find_map(|tag| {
+        let tag = tag.split_once('>')?.0.strip_prefix("meta")?;
+        let attr = |k: &str| {
+            let (_, v) = tag.split_once(&format!("{k}=\""))?;
+            Some(v.split_once('"')?.0.trim())
+        };
+        (attr("name")? == "omsi-remote")
+            .then(|| attr("content"))
+            .flatten()
+            .filter(|n| !n.is_empty())
+            .map(|n| n.chars().take(32).collect())
+    })
 }
 
 impl HtmlTexture {
@@ -366,6 +404,9 @@ impl HtmlTexture {
             last_env: None,
             last_departures: None,
             started: false,
+            remote: remote_name(html),
+            shown: Vec::new(),
+            shown_seq: 0,
         }
     }
 }
@@ -522,6 +563,10 @@ pub(crate) fn drive_pages(
                 t.script_index,
                 rgba.len()
             );
+            if t.remote.is_some() {
+                t.shown.clone_from(&rgba);
+                t.shown_seq += 1;
+            }
             out.frames.push((t.script_index, t.width, t.height, rgba));
         }
     }
@@ -590,6 +635,20 @@ impl VehicleInstance {
             }
         }
         true
+    }
+
+    /// The first of the vehicle's pages that asks to be shown on a paired device, once it has drawn.
+    pub fn remote_screen(&self) -> Option<RemoteScreen<'_>> {
+        self.html_textures.iter().find_map(|t| {
+            Some(RemoteScreen {
+                name: t.remote.as_deref()?,
+                script_index: t.script_index,
+                width: t.width,
+                height: t.height,
+                seq: t.shown_seq,
+                rgba: (!t.shown.is_empty()).then_some(&t.shown[..])?,
+            })
+        })
     }
 
     /// What the pages asked of the IBIS (route, line, destination) since the last call.
@@ -674,6 +733,9 @@ impl VehicleInstance {
             match self.host.script_textures.get_mut(index) {
                 Some(st) if st.width == w && st.height == h && st.rgba.len() == rgba.len() => {
                     st.rgba = rgba;
+                    // (a page's thin text shimmers on a screen drawn small without them)
+                    st.mipmaps = true;
+                    st.page = true;
                     st.dirty = true;
                 }
                 Some(st) => log::debug!(
@@ -705,6 +767,23 @@ mod page_vars_tests {
         fn take_events(&mut self) -> Vec<(String, f32)> {
             Vec::new()
         }
+    }
+
+    #[test]
+    fn only_a_page_that_asks_is_offered_to_a_device() {
+        assert_eq!(
+            remote_name(r#"<meta name="omsi-remote" content="T-MAC"><p>x</p>"#).as_deref(),
+            Some("T-MAC")
+        );
+        assert_eq!(
+            remote_name(r#"<meta name="omsi-engine" content="modern">"#),
+            None
+        );
+        assert_eq!(
+            remote_name(r#"<!-- <meta name="omsi-remote" content="x"> -->"#),
+            None
+        );
+        assert_eq!(remote_name(r#"<meta name="omsi-remote" content="">"#), None);
     }
 
     /// A page is given all variables first and then only the ones that changed (a NaN

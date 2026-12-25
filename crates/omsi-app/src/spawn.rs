@@ -428,8 +428,7 @@ pub(crate) fn spawn_player_prepared(
                 return Some(h as f64);
             }
         }
-        let terrain = d.ground.terrains.get(&(tx, ty))?;
-        Some(terrain.sample(lx, ly) as f64)
+        d.ground.terrain_height(x, y)
     }));
     // what the wheels stand on: the faces of the roads and surface objects themselves,
     // and the terrain where it is not cut away under them (the streamer keeps both maps to
@@ -786,7 +785,10 @@ fn new_player(
             .collect();
         log::info!("door keys: {}", keys.join(", "));
     }
-    let rail_placed_z = vehicle.position.z;
+    let rail_place = crate::rail_drive::Place {
+        z: vehicle.position.z,
+        moved: false,
+    };
     Player {
         uid: NEXT_UID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
         vehicle,
@@ -823,7 +825,7 @@ fn new_player(
         hand_coupled: 0,
         rail_bound,
         rail: None,
-        rail_placed_z,
+        rail_place,
         head: Vec3::ZERO,
         head_vel: Vec3::ZERO,
         head_omega: Vec3::ZERO,

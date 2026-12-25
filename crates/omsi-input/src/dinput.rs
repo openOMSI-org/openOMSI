@@ -200,47 +200,6 @@ fn state_release_events(
     out
 }
 
-/// The buttons moved between two reads of a device, then its hat switches as buttons after
-/// the 128 (up, right, down, left of each): the D-pad of a wheel rim - Moza's among others -
-/// is a hat, and could not be given a key. On a device's first read (`first`) a button
-/// found down is no press: it was down before the game started, as a latching switch left
-/// in with the bus it works saved on. Pressed then, it switched that bus off as the
-/// situation loaded and stood in against it from then on (#3861); its release still comes.
-fn state_change_events(
-    name: &str,
-    guid: &str,
-    was: &RawState,
-    now: &RawState,
-    first: bool,
-) -> Vec<(String, String, usize, bool)> {
-    let mut out = Vec::new();
-    let mut moved = |button: usize, was: bool, now: bool| {
-        if was != now && !(first && now) {
-            out.push((name.to_string(), guid.to_string(), button, now));
-        }
-    };
-    for b in 0..128 {
-        moved(b, was.buttons[b] & 0x80 != 0, now.buttons[b] & 0x80 != 0);
-    }
-    for k in 0..4 {
-        let (was, now) = (pov_dirs(was.pov[k]), pov_dirs(now.pov[k]));
-        for dir in 0..4 {
-            moved(
-                crate::controllers::HAT_BUTTONS + k * 4 + dir,
-                was[dir],
-                now[dir],
-            );
-        }
-    }
-    out
-}
-
-/// State snapshots have no chronological ordering between buttons. Release old gears
-/// before selecting new ones, even when the new gear has the lower button number.
-fn order_button_events(events: &mut [(String, String, usize, bool)]) {
-    events.sort_by_key(|(_, _, _, down)| *down);
-}
-
 fn invalidate_state(
     name: &str,
     guid: &str,
@@ -1147,7 +1106,9 @@ impl DirectInput {
             // DIPROP_SATURATION 6): some wheels' drivers set one - a PXN V99 lost 30 % of
             // its turn round the middle - and OMSI clears them as well; the settings'
             // dead zone is the only one
-            for (p_id, v) in [(5usize, 0u32), (6, 10_000)] {
+            // (a wheel with force feedback is read as it always was: no DIPROP_BUFFERSIZE, 1)
+            let buffer = (!ff_capable).then_some((1, BUFFERED as u32));
+            for (p_id, v) in [(5usize, 0u32), (6, 10_000)].into_iter().chain(buffer) {
                 let mut d = DIPROPDWORD {
                     diph: DIPROPHEADER {
                         dwSize: std::mem::size_of::<DIPROPDWORD>() as u32,
@@ -1340,17 +1301,25 @@ impl DirectInput {
             }
         }
         let mut reopen = Vec::new();
+        let queued = self.events.len();
+        let mut buffered = Vec::new();
         for d in &mut self.devices {
             if d.retry_at.is_some_and(|at| Instant::now() < at) {
                 continue;
             }
             let log_failure = d.read_failures == 0;
+            let mut data = [DIDEVICEOBJECTDATA::default(); BUFFERED];
+            let mut moved = 0;
             let read = || unsafe {
                 if let Err(error) = d.dev.Poll() {
                     if log_failure {
                         log::warn!("{}: DirectInput Poll failed ({error})", d.name);
                     }
                     return Err(error);
+                }
+                // (before the state: what comes between the two is then met again, not undone)
+                if !d.ff_capable {
+                    moved = drain(&d.dev, &mut data);
                 }
                 let mut state = RawState::default();
                 let result = d.dev.GetDeviceState(
@@ -1410,8 +1379,17 @@ impl DirectInput {
             }
             d.retry_at = None;
             d.read_failures = 0;
-            d.valid = true;
             let guid = d.guid_string();
+            // (what was buffered before the device was last taken is old)
+            if d.valid && !attempted.get() {
+                buffered.append(&mut buffered_events(
+                    &d.name,
+                    &guid,
+                    &mut d.state,
+                    &data[..moved],
+                ));
+            }
+            d.valid = true;
             let first = !self.read_once.contains(&d.guid);
             if first {
                 self.read_once.push(d.guid);
@@ -1421,7 +1399,8 @@ impl DirectInput {
             d.state = s;
         }
         self.reopen_devices(reopen);
-        order_button_events(&mut self.events);
+        order_button_events(&mut self.events[queued..]);
+        self.events.splice(queued..queued, buffered);
     }
 
     /// A hardware-timed calibration pulse; never leaves an infinite force running.
@@ -1643,6 +1622,8 @@ impl Drop for DirectInput {
     }
 }
 
+mod buffered;
 mod retake;
+use buffered::{BUFFERED, buffered_events, drain, order_button_events, state_change_events};
 #[cfg(test)]
 mod tests;

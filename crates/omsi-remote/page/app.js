@@ -187,6 +187,10 @@ const App = {
         this.sign = m.has ? `/vt/~sign.png?k=${encodeURIComponent(this.token || "")}&v=${m.v}` : null;
         for (const [node, w, kind] of this.nodes) if (w.kind === "sign") kind.update(node, w, this.state);
         break;
+      case "screen":
+        $("btn-screen").hidden = !m.has;
+        $("btn-screen").textContent = m.name || "";
+        break;
       case "layout.done":
         Editor.saved(!!m.ok);
         break;

@@ -131,6 +131,7 @@ impl PeopleSim {
             pardons: 0,
             pardon_max: 0,
             shut_doors: Default::default(),
+            door_knocks: Default::default(),
             missed_stop: Default::default(),
             started: false,
             strolling: false,
@@ -386,6 +387,7 @@ impl PeopleSim {
         self.voice_lines.push(VoiceLine {
             position: self.people[i].position + DVec3::new(0.0, 0.0, 1.6),
             speaker: self.people[i].id,
+            own_bus: self.people[i].inside(BusId::Player),
             path,
         });
     }

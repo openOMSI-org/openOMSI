@@ -189,8 +189,7 @@ impl World {
         done
     }
 
-    /// The ground of a tile: its terrain (cut under the roads and lit by its light map) and
-    /// the walls of the holes.
+    /// The ground of a tile: its terrain, cut under the roads and lit by its light map.
     #[allow(clippy::too_many_arguments)]
     fn place_ground(
         &self,
@@ -283,26 +282,8 @@ impl World {
             }
         };
         pl.terrain_mapping_mat = Some(uncut);
-        let wall_id = if p.hole_walls.indices.is_empty() {
-            None
-        } else {
-            let wall = gpu.add_mesh(renderer, scene, &p.hole_walls);
-            tg.meshes.push(wall);
-            let wi = instance!(gpu, renderer, scene, tg; renderer.add_instance(
-                scene,
-                wall,
-                p.origin,
-                Mat4::IDENTITY,
-                vec![uncut]
-            ));
-            if let Some(inst) = scene.instances.get_mut(wi) {
-                inst.render_phase = RenderPhase::Terrain;
-            }
-            Some(wall)
-        };
         pl.placed_ground = Some(PlacedGround {
             mesh: id,
-            walls: wall_id,
             light_map: lm,
         });
     }
@@ -326,16 +307,10 @@ impl World {
         // tile is the same tile mesh once more, blended in through its own mask - which
         // is how OMSI's car parks get their asphalt, its side streets their cobbles and
         // its meadows their fields.
-        let ground = p.paint.iter().map(|l| (placed.mesh, l.0, &l.1, Some(l.2)));
-        // Exposed sides keep the original brush layers. The horizontal ground's
-        // masks include the hole cut and would erase these vertical faces again.
-        let walls = placed
-            .walls
-            .into_iter()
-            .flat_map(|wall| p.wall_paint.iter().map(move |l| (wall, l.0, &l.1, None)));
-        let Some((mesh, layer, mask, painted)) = ground.chain(walls).nth(pl.next) else {
+        let Some((layer, mask, painted)) = p.paint.get(pl.next) else {
             return false;
         };
+        let layer = *layer;
         pl.next += 1;
         let Some(gt) = self.global.ground_textures.get(layer) else {
             return true;
@@ -372,7 +347,7 @@ impl World {
         tg.materials.push(m);
         let li = instance!(gpu, renderer, scene, tg; renderer.add_surface_instance(
             scene,
-            mesh,
+            placed.mesh,
             p.origin,
             Mat4::IDENTITY,
             vec![m]
@@ -381,7 +356,7 @@ impl World {
             inst.ground_layer = true;
             inst.render_phase = RenderPhase::Terrain;
         }
-        if let (Some(painted), true) = (painted, omsi_cfg::flags::OMSI_DEBUG_SURFACES.is_set()) {
+        if omsi_cfg::flags::OMSI_DEBUG_SURFACES.is_set() {
             log::info!(
                 "tile ({}, {}): ground layer {layer} '{}' painted on {:.1} % of the tile, mask {:?}",
                 p.tx,

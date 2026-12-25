@@ -303,6 +303,8 @@ pub struct PeopleSim {
     /// frame: who complains about it and when (#3462).
     pub shut_doors: super::door_complaints::ShutDoors,
     pub missed_stop: super::door_complaints::MissedStop,
+    /// Who knocks on its shut door, and when (#4986).
+    pub door_knocks: super::door_knock::DoorKnocks,
     /// The first populate put people at the stops; later stops fill on foot when in sight.
     pub started: bool,
     /// The first strollers are out; later ones come in where the player doesn't notice.
@@ -672,6 +674,8 @@ pub struct VoiceLine {
     pub position: DVec3,
     /// Who says it (the person's id): their lips move with it.
     pub speaker: u32,
+    /// They stand in the player's own bus.
+    pub own_bus: bool,
     pub path: std::path::PathBuf,
 }
 

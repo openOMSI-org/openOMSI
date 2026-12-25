@@ -252,6 +252,7 @@ struct SettingsPage: View {
                 SettingSlider(label: "Pedal rest zone (a finger at the foot presses nothing)", key: "touch_pedal_deadzone", range: 0 ... 0.4, step: 0.01, fallback: 0.15, round: 0.01) { pct($0) }
                 SettingToggle(label: "Older screen wheel", key: "touch_classic_wheel")
                 SettingToggle(label: "Older screen pedals", key: "touch_classic_pedals")
+                SettingToggle(label: "Hide the touch controls while a gamepad is used", key: "touch_hide_with_pad", fallback: true)
                 SectionTitle("Keyboard & mouse").padding(.top, 8)
             }
             SettingSelect(label: "Driving keys", key: "drive_keys", options: [("omsi", "Custom controls (Controls page)"), ("simple", "W A S D + arrows"), ("wasd", "W A S D only"), ("arrows", "Arrow keys only")], fallback: "simple")
@@ -432,6 +433,8 @@ struct SettingsPage: View {
             volume("Traffic", "vol_ai", 1)
             volume("Surroundings", "vol_scenery", 1)
             volume("Traction", "vol_traction", 1)
+            SettingToggle(label: "3D sound for headphones", key: "audio_headphones", help: "On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output")
+            SettingToggle(label: "Buildings and echoes", key: "audio_acoustics", help: "Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo")
             if !phone {
                 SettingToggle(label: "5.1 sound (five speakers)", key: "audio_surround", help: "On a 5.1 system each sound comes from the speakers where it is: a door from the side it opens on, the engine from behind the cab. Two speakers only: off")
             }
@@ -535,9 +538,11 @@ struct SettingsPage: View {
             SettingToggle(label: "Timetable buses ahead of time wait only at timed stops", key: "ai_wait_timed_stops_only")
             SettingToggle(label: "Timetable buses ahead of time never wait on their way", key: "ai_never_wait_early")
             SettingToggle(label: "Bus drivers differ in how long they queue for a stop", key: "ai_queue_styles", help: "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less")
+            SettingToggle(label: "AI cars overtake a slow bus", key: "ai_overtake_buses", help: "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops")
             SettingToggle(label: "AI bus drivers greet you", key: "ai_greet", help: "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does")
             SettingToggle(label: "AI drives through cars parked in its lane", key: "ai_drive_through_parked", help: "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it")
             SettingSlider(label: "Cars double-parked with their hazards on", key: "ai_double_parking", range: 0 ... 100, step: 5, fallback: 0, help: "Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little") { $0 > 0 ? String(format: "%.0f %%", $0) : off }
+            SettingSlider(label: "AI driver recklessness", key: "ai_recklessness", range: 0 ... 100, step: 5, fallback: 0, help: "Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded") { $0 > 0 ? String(format: "%.0f %%", $0) : off }
         }
     }
 
@@ -753,6 +758,11 @@ enum Choices {
         "auto_lighten": ("Lighten the picture when the card is slow", []), "mouse_steering": ("Steering with the mouse", []),
         "pax_need_sign": ("Passengers board by the destination sign only", []),
         "ai_max_humans": ("People at once", []),
+        "ai_double_parking": ("Cars double-parked with their hazards on", []),
+        "ai_overtake_buses": ("AI cars overtake a slow bus", []),
+        "ai_queue_styles": ("Bus drivers differ in how long they queue for a stop", []),
+        "ai_recklessness": ("AI driver recklessness", []),
+        "auto_announce": ("Arrival announcements at the stop", []),
         "auto_shift": ("Automated manual gearbox (shifts a manual gearbox for you by the engine speed)", []),
         "blinker_cancel": ("Indicators cancel themselves (as the bus's script does)", []),
         "brake_hold": ("The keyboard brake stays on until the throttle (as in OMSI)", []),
@@ -773,6 +783,7 @@ enum Choices {
         "old_steering": ("Old Steering (the wheel stays, turn it back yourself)", []),
         "pad_buttons": ("Default gamepad buttons (indicators, doors, views, gears, menu, pause)", []),
         "pad_steer_linear": ("Stick steers like a wheel (a wheel seen as a gamepad)", []),
+        "passenger_connections": ("Passenger connections between lines", []),
         "passenger_mass": ("Passengers add weight to the bus", []),
         "pax_bad_driving": ("Passengers react to bad driving", []),
         "pax_late_tolerance_min": ("Accepted lateness", []),

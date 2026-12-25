@@ -183,6 +183,7 @@ pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
         "touch_camera_arrows" => s.touch_camera_mode != "drag",
         "touch_camera_return" => s.touch_camera_return,
         "touch_steer_calm" => s.touch_steer_calm,
+        "touch_hide_with_pad" => s.touch_hide_with_pad,
         "touch_on_foot_hud" => s.touch_on_foot_hud,
         "rear_door_boarding" => s.rear_door_boarding,
         "lan_player_teleport" => s.lan_player_teleport,
@@ -209,6 +210,14 @@ pub(super) fn toggle_set_more(
     bit: String,
 ) -> Option<(&'static str, String)> {
     match id {
+        "audio_headphones" => {
+            app.settings.audio_headphones = on;
+            Some(("audio_headphones", bit))
+        }
+        "audio_acoustics" => {
+            app.settings.audio_acoustics = on;
+            Some(("audio_acoustics", bit))
+        }
         "ai_greet" => {
             app.settings.ai_greet = on;
             if let Some(t) = app.session.traffic.as_mut() {
@@ -243,6 +252,10 @@ pub(super) fn toggle_set_more(
         "touch_steer_calm" => {
             app.settings.touch_steer_calm = on;
             Some(("touch_steer_calm", bit))
+        }
+        "touch_hide_with_pad" => {
+            app.settings.touch_hide_with_pad = on;
+            Some(("touch_hide_with_pad", bit))
         }
         "touch_on_foot_hud" => {
             app.settings.touch_on_foot_hud = on;

@@ -364,18 +364,39 @@ pub fn build_fitted_terrain_mesh_with_roads(
     )
 }
 
+/// Exact height on the drawn triangles, including the last row/column. Terrain::sample
+/// keeps queries just inside the last cell; fits on a tile seam must share its vertices.
+pub(super) fn height(terrain: &Terrain, p: DVec2, side: f64) -> f64 {
+    let n = terrain.cells;
+    let f = (p / side * n as f64).clamp(DVec2::ZERO, DVec2::splat(n as f64));
+    let (i, j) = (
+        (f.x.floor() as usize).min(n - 1),
+        (f.y.floor() as usize).min(n - 1),
+    );
+    let (u, v) = (f.x - i as f64, f.y - j as f64);
+    let h00 = terrain.height_at(i, j) as f64;
+    let h10 = terrain.height_at(i + 1, j) as f64;
+    let h01 = terrain.height_at(i, j + 1) as f64;
+    let h11 = terrain.height_at(i + 1, j + 1) as f64;
+    if u >= v {
+        h00 + (h10 - h00) * u + (h11 - h10) * v
+    } else {
+        h00 + (h11 - h01) * u + (h01 - h00) * v
+    }
+}
+
 /// Saved ground height at `p` (this tile's coordinates) on this tile or a neighbor;
 /// `None` further out, where nothing is loaded.
 fn saved_ground(terrain: &Terrain, neighbors: &[(&Terrain, DVec2)], p: DVec2) -> Option<f64> {
     let side = tile_size();
     let inside = |q: DVec2| q.x >= 0.0 && q.y >= 0.0 && q.x <= side && q.y <= side;
     if inside(p) {
-        return Some(super::terrain_walls::height(terrain, p, side));
+        return Some(height(terrain, p, side));
     }
     neighbors
         .iter()
         .find(|&&(_, origin)| inside(p - origin))
-        .map(|&(t, origin)| super::terrain_walls::height(t, p - origin, side))
+        .map(|&(t, origin)| height(t, p - origin, side))
 }
 
 /// How far the saved ground may stand over a profile's rim before the spline is a cutting
@@ -383,7 +404,7 @@ fn saved_ground(terrain: &Terrain, neighbors: &[(&Terrain, DVec2)], p: DVec2) ->
 const CUTTING_DEPTH: f64 = 1.0;
 
 /// Does the saved ground stand more than `CUTTING_DEPTH` above the rim of this profile
-/// anywhere it is known? Such a spline keeps Omsi.exe's hole and soil walls instead of
+/// anywhere it is known? Such a spline keeps Omsi.exe's hole instead of
 /// pulling the hillside down to it.
 pub fn profile_in_cutting(
     profile: &SplineTerrainProfile,
@@ -431,8 +452,7 @@ fn fit_profiles(
         return Ok(build_terrain_mesh(terrain));
     }
     let terrain_at = |p: DVec2| {
-        saved_ground(terrain, neighbors, p)
-            .unwrap_or_else(|| super::terrain_walls::height(terrain, p, tile_size()))
+        saved_ground(terrain, neighbors, p).unwrap_or_else(|| height(terrain, p, tile_size()))
     };
     // Side shoulders need a full ground cell even if the lip itself is already
     // aligned: the saved hill can rise steeply immediately beside that lip.
@@ -733,7 +753,7 @@ fn fit(
     for v in cdt.vertices() {
         let p = v.position();
         let p = DVec2::new(p.x, p.y);
-        let base = super::terrain_walls::height(terrain, p, side);
+        let base = height(terrain, p, side);
         mesh.positions
             .push(p.extend(field.height(p, base, terrain_at)).as_vec3());
         mesh.uvs.push((p / side).as_vec2());
