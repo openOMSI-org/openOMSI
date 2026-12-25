@@ -1210,9 +1210,9 @@ pub(crate) fn streaming(cx: StreamingCx) {
         Some(Instant::now() + std::time::Duration::from_millis(2)),
     );
     r.trim_targets_for_budget(scene, w.video_memory_limit_bytes());
-    w.set_camera_forward(cx.view.camera.as_ref().map(|c| {
+    w.set_camera_view(cx.view.camera.as_ref().map(|c| {
         let yaw = (c.yaw as f64).to_radians();
-        (yaw.sin(), yaw.cos())
+        ((yaw.sin(), yaw.cos()), c.fov_deg)
     }));
     w.update_texture_budget(r, scene, &centers, false);
     if centers.is_empty() {

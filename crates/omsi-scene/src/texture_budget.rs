@@ -103,9 +103,12 @@ pub(super) fn queued_upgrades(wants_upgrade: &[PathBuf]) -> hashbrown::HashSet<&
 }
 
 impl World {
-    /// Where the camera looks (unit x/y), for the texture budget's ranking.
-    pub fn set_camera_forward(&self, forward: Option<(f64, f64)>) {
-        self.gpu.lock().camera_forward = forward;
+    /// Where the camera looks (unit x/y) and its field of view (degrees), for the texture
+    /// budget's ranking and the far textures.
+    pub fn set_camera_view(&self, view: Option<((f64, f64), f32)>) {
+        let mut gpu = self.gpu.lock();
+        gpu.camera_forward = view.map(|v| v.0);
+        gpu.camera_zoom = view.map_or(1.0, |v| zoom_of(v.1));
     }
 
     /// A worker can finish after the budget has changed. Keep the resident image and
@@ -608,11 +611,17 @@ pub(super) fn texture_budget_entries(
     let tile_distance = |k: &(i32, i32)| -> f64 {
         centers
             .iter()
-            .map(|c| {
+            .enumerate()
+            .map(|(i, c)| {
+                let near_by_zoom = if i == 0 {
+                    gpu.sight().brings(*c, *k)
+                } else {
+                    1.0
+                };
                 let (x0, y0) = (k.0 as f64 * ts, k.1 as f64 * ts);
                 let dx = (x0 - c.x).max(c.x - (x0 + ts)).max(0.0);
                 let dy = (y0 - c.y).max(c.y - (y0 + ts)).max(0.0);
-                let d = (dx * dx + dy * dy).sqrt();
+                let d = (dx * dx + dy * dy).sqrt() / near_by_zoom;
                 match gpu.camera_forward {
                     Some((fx, fy)) if d >= NEAR => {
                         let (tx, ty) = (x0 + ts / 2.0 - c.x, y0 + ts / 2.0 - c.y);

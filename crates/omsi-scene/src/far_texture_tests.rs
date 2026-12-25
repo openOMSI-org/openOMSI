@@ -91,6 +91,15 @@ impl Drive {
     /// The budget's look and the upgrades of a few frames, a second later, from `x`.
     fn look(&mut self, x: f64) {
         self.world.budget_checked.lock().far = FarLook::default();
+        self.look_on(x);
+    }
+
+    /// The same, where it had looked before.
+    fn look_on(&mut self, x: f64) {
+        let before = std::time::Instant::now() - std::time::Duration::from_secs(2);
+        if let Some(at) = &mut self.world.budget_checked.lock().far.at {
+            *at = before;
+        }
         let centers = [DVec3::new(x, 150.0, 0.0)];
         self.world
             .update_texture_budget(&self.renderer, &mut self.scene, &centers, true);
@@ -229,6 +238,36 @@ fn a_held_texture_nobody_claims_comes_back() {
     d.world.gpu.lock().textures.get_mut(&d.path).unwrap().far = FarHold::Held(long_ago);
     d.look(150.0);
     assert_eq!(d.side(), SIDE);
+}
+
+/// A zoom shows a house 1050 m away as from 217 m, on the side the camera looks to.
+#[test]
+fn a_zoomed_camera_sees_far_houses_whole() {
+    let mut d = Drive::new(12.0, 1050.0);
+    let east = Some(((1.0, 0.0), 60.0));
+    d.world.set_camera_view(east);
+    d.look(150.0);
+    assert_eq!(d.side(), 256);
+    d.world.set_camera_view(Some(((-1.0, 0.0), 8.0)));
+    d.look_on(150.0);
+    assert_eq!(d.side(), 256, "nobody looks there");
+    d.world.set_camera_view(Some(((1.0, 0.0), 8.0)));
+    d.look_on(150.0);
+    assert_eq!(d.side(), SIDE);
+    // it stays while the camera is held on it, and is let go of after
+    let long_ago = std::time::Instant::now()
+        .checked_sub(std::time::Duration::from_secs(21))
+        .unwrap();
+    let wait = |d: &Drive| {
+        d.world.gpu.lock().textures.get_mut(&d.path).unwrap().away = Some(long_ago);
+    };
+    wait(&d);
+    d.look(150.0);
+    assert_eq!(d.side(), SIDE);
+    d.world.set_camera_view(east);
+    wait(&d);
+    d.look(150.0);
+    assert_eq!(d.side(), 256);
 }
 
 /// Driven past and left behind: whole at first, lighter after a while, whole on the way back.

@@ -29,6 +29,68 @@ const LEAST_SIDE: u32 = 256;
 /// up until then, or something else took it over).
 const UNCLAIMED: std::time::Duration = std::time::Duration::from_secs(10);
 
+/// How many times nearer a field of view (degrees, upright) brings what is far: 1 as long as a 4K
+/// picture has no more pixels for it at [`HELD_FROM`] than the texels that stay there.
+pub(super) fn zoom_of(fov: f32) -> f64 {
+    let enough = 2160.0 / (2.0 * HELD_FROM * TEXELS_A_METRE as f64);
+    (enough / (fov as f64 / 2.0).to_radians().tan()).max(1.0)
+}
+
+/// Where the camera looks, and its [`zoom_of`].
+#[derive(Clone, Copy, Default, PartialEq)]
+pub(super) struct Sight {
+    forward: Option<(f64, f64)>,
+    zoom: f64,
+}
+
+impl Sight {
+    /// Half as wide as a picture of 21:9 shows, for each metre ahead.
+    fn spread(&self) -> f64 {
+        0.8 / self.zoom.max(1.0)
+    }
+
+    /// How many times nearer a camera at `c` sees tile `k`: its zoom, if any of it is in view.
+    pub(super) fn brings(&self, c: DVec3, k: (i32, i32)) -> f64 {
+        let (Some((fx, fy)), true) = (self.forward, self.zoom > 1.0) else {
+            return 1.0;
+        };
+        let ts = tile_size();
+        let (x, y) = ((k.0 as f64 + 0.5) * ts - c.x, (k.1 as f64 + 0.5) * ts - c.y);
+        let (ahead, aside) = (x * fx + y * fy, (x * fy - y * fx).abs());
+        if ahead > 0.0 && aside <= ts * 0.75 + ahead * self.spread() {
+            self.zoom
+        } else {
+            1.0
+        }
+    }
+
+    fn nearest(&self, centers: &[DVec3], k: (i32, i32)) -> f64 {
+        let zoomed = centers
+            .first()
+            .map(|c| tiles::Streamer::distance(*c, k.0, k.1) / self.brings(*c, k));
+        tiles::Streamer::nearest(centers, k.0, k.1).min(zoomed.unwrap_or(f64::INFINITY))
+    }
+
+    /// Much the same tiles in view as `other`, as near.
+    fn like(&self, other: &Self) -> bool {
+        let turned = match (self.forward, other.forward) {
+            (Some(a), Some(b)) => a.0 * b.0 + a.1 * b.1 < (self.spread() / 4.0).cos(),
+            _ => true,
+        };
+        self.zoom.max(other.zoom) <= 1.0
+            || (!turned && (0.9..=1.1).contains(&(self.zoom / other.zoom.max(0.1))))
+    }
+}
+
+impl GpuCache {
+    pub(super) fn sight(&self) -> Sight {
+        Sight {
+            forward: self.camera_forward,
+            zoom: self.camera_zoom,
+        }
+    }
+}
+
 /// Whether a texture went up without its finest levels because only far tiles use it.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) enum FarHold {
@@ -166,7 +228,8 @@ impl World {
         let generation = self
             .tiles_generation
             .load(std::sync::atomic::Ordering::Relaxed);
-        if centers.is_empty() || !memo.far.due(now, generation, centers) {
+        let sight = self.gpu.lock().sight();
+        if centers.is_empty() || !memo.far.due(now, generation, centers, sight) {
             return false;
         }
         let states = self.tile_state.lock();
@@ -198,7 +261,7 @@ impl World {
             }
         };
         for (key, st) in states.iter() {
-            let near = tiles::Streamer::nearest(centers, key.0, key.1) < HELD_FROM;
+            let near = sight.nearest(centers, *key) < HELD_FROM;
             for t in st.gpu.types.iter().filter_map(|t| gpu.types.get(t)) {
                 let extent = type_extent(&t.ot);
                 t.textures.iter().for_each(|p| claim(p, near, extent));
@@ -254,6 +317,7 @@ impl World {
         let states = self.tile_state.lock();
         let mut gpu = self.gpu.lock();
         let gpu = &mut *gpu;
+        let sight = gpu.sight();
         let pending = self.upgrades_pending.lock();
         // how near the nearest use of each is, and how large the largest known one
         let mut types: hashbrown::HashMap<usize, f64> = hashbrown::HashMap::new();
@@ -263,7 +327,7 @@ impl World {
             *u = (u.0.min(d), u.1.max(extent));
         };
         for (key, st) in states.iter() {
-            let d = tiles::Streamer::nearest(centers, key.0, key.1);
+            let d = sight.nearest(centers, *key);
             for t in &st.gpu.types {
                 let e = types.entry(*t).or_insert(d);
                 *e = e.min(d);
@@ -337,9 +401,10 @@ impl World {
 /// When the held textures were last looked at, and from where.
 #[derive(Default)]
 pub(super) struct FarLook {
-    at: Option<std::time::Instant>,
+    pub(super) at: Option<std::time::Instant>,
     generation: u64,
     centers: Vec<DVec3>,
+    sight: Sight,
     /// Something waits for its time, whether the bus moves or not.
     again: bool,
 }
@@ -348,7 +413,13 @@ impl FarLook {
     /// How far a center moves before the tiles' distances are looked at again.
     const MOVED: f64 = 25.0;
 
-    fn due(&mut self, now: std::time::Instant, generation: u64, centers: &[DVec3]) -> bool {
+    fn due(
+        &mut self,
+        now: std::time::Instant,
+        generation: u64,
+        centers: &[DVec3],
+        sight: Sight,
+    ) -> bool {
         if self
             .at
             .is_some_and(|t| now.duration_since(t).as_secs_f32() < 1.0)
@@ -358,6 +429,7 @@ impl FarLook {
         let same = self.at.is_some()
             && !self.again
             && self.generation == generation
+            && self.sight.like(&sight)
             && self.centers.len() == centers.len()
             && self.centers.iter().zip(centers).all(|(a, b)| {
                 a.truncate().distance_squared(b.truncate()) < Self::MOVED * Self::MOVED
@@ -366,6 +438,7 @@ impl FarLook {
             self.at = Some(now);
             self.generation = generation;
             self.centers = centers.to_vec();
+            self.sight = sight;
         }
         !same
     }

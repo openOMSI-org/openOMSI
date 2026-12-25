@@ -142,7 +142,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   and 2500 m) the farthest of those left behind go first.
 - **Far scenery takes less video memory, like OMSI 2's low-res textures**: a compressed texture
   that only tiles 400 m away or more use goes on the card without the finest one or two levels
-  nobody can see from there, and comes back whole as the bus nears. Only a full card
+  nobody can see from there, and comes back whole as the bus nears or a camera zooms in on it. Only a full card
   takes from nearer scenery, from 150 m on, and gives it back beside the bus. A texture the bus has left 500 m behind for 20 seconds loses the same levels again, as
   OMSI 2 let go of what it had not drawn for 600 pictures. Roads, ground, vehicles and large
   backdrops stay whole. The minute's status line in game.log says how many textures are held back

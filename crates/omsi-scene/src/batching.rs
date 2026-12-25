@@ -199,6 +199,8 @@ pub struct GpuCache {
     /// Where the camera looks (unit x/y), for ranking textures behind it first to
     /// shrink and last to restore; None: no direction known.
     pub(super) camera_forward: Option<(f64, f64)>,
+    /// How much nearer its field of view brings what is far, see `far_textures::zoom_of`.
+    pub(super) camera_zoom: f64,
     /// Textures that lost mip levels to the budget and are near again: read again whole.
     pub(super) wants_restore: Vec<PathBuf>,
     /// Scenery sign texts (`[texttexture]`) by what they show: (texture, material, users).
