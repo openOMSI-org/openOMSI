@@ -258,6 +258,10 @@ impl AiCar {
         is_train(&self.vehicle.ty.def)
     }
 
+    pub fn is_tram(&self) -> bool {
+        self.is_rail() && is_tram(&self.vehicle.ty.def)
+    }
+
     /// Boarding at a stop: the script is told to open the doors (`AI_Scheduled_AtStation`).
     pub fn at_station(&self) -> bool {
         self.bus.as_ref().map(|b| b.at_station()).unwrap_or(false)
@@ -389,6 +393,11 @@ pub type PlayerBox = (DVec3, f64, f32, f32, f32);
 /// the lights on its rails within its own search range (`ai_search_range`).
 pub fn is_train(def: &omsi_vehicle::Vehicle) -> bool {
     matches!(def.kind, omsi_vehicle::VehicleKind::Other(2))
+}
+
+// (`is_train` says yes to a tram with `[type]` 2: the weight tells them apart)
+pub fn is_tram(def: &omsi_vehicle::Vehicle) -> bool {
+    def.rail_mode() == Some(omsi_cfg::transport::TransportMode::Tram)
 }
 
 /// How far ahead (m) an AI vehicle's path search runs, by its `[type]`: Omsi.exe's AI
@@ -1277,5 +1286,21 @@ impl TrafficSim {
             }
         }
         id
+    }
+}
+
+#[cfg(test)]
+mod tram_tests {
+    #[test]
+    fn a_light_car_on_bogies_is_a_tram_even_with_type_2() {
+        let car = |mass| omsi_vehicle::Vehicle {
+            mass,
+            kind: omsi_vehicle::VehicleKind::Other(2),
+            boogies: Some(5.0),
+            ..Default::default()
+        };
+        assert!(super::is_train(&car(30.0)) && super::is_tram(&car(30.0)));
+        assert!(!super::is_tram(&car(70.0)));
+        assert!(!super::is_tram(&omsi_vehicle::Vehicle::default()));
     }
 }

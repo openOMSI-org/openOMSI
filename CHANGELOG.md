@@ -251,6 +251,16 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   right one, a message says so, and raising the poles picks the wire of your direction where one is
   in reach. AI trolleybuses that end up on the wire of the opposite direction stop and put their
   poles on the right one as well. Off by default; maps without the line behave as before.
+- **AI trams on the navigator**: they show there with their line, as on the city map, and both maps
+  now give a tram a red drop with a tram in it. Trains stay off the navigator.
+- **Work out the change yourself**: *Notes: work out the change* switches off the change due in the notes; the ticket asked for and the money paid stay. On by default (#3111).
+- **Wet road noise**: a volume of its own for the hiss of the tyres on a wet road, in *Sound* (#5189).
+- **AI bus drivers can greet you**: with *Gameplay → Traffic → AI bus drivers greet you*, drivers of
+  timetable buses coming the other way raise a hand to you as you meet; not every driver does. Off
+  by default (#1074).
+- **A volume for the passengers' voices**: *Sound → Passengers*, in the game and in the launcher (#4875).
+- **A dead zone per axis**: steering and each pedal of a wheel can have their own dead zone, in the game menu and the launcher (#1344).
+- **Head tracking**: the UDP port opentrack sends to can be changed, when another program needs 4242 (#5174).
 
 ### Fixes
 
@@ -457,6 +467,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   steering wheel at full strength while it was turned, and with the steering centred every bus's
   front bumps came through at 0.55. With the realistic model's developer flag, a rear wheel's
   kerb hit no longer kicks the steering wheel either.
+- **A trip without a route number shows none**: the information bar, the timetable window, the
+  navigator, the printed timetable, the trip report and the telemetry showed the name of the
+  timetable's `.ttl` file in its place ("RB", or "Monday - Friday" on some maps).
+- **F1**: switching from your seat view to a mirror or another view no longer starts with a lunge: the camera glides from where your eye was (#5178).
+- A crash report is no longer titled after the harmless warning that a frame took long to reach the graphics card (#4765).
+- **Old Steering with a gamepad**: the stick turns the wheel, and the wheel stays where it is when the stick is let go, as it does with the keys (#3177).
 
 ### Fixes
 

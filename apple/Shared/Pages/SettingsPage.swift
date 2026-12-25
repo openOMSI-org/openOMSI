@@ -373,7 +373,8 @@ struct SettingsPage: View {
                 SectionTitle("Head tracking").padding(.top, 8)
                 SettingToggle(label: "Head tracking (native TrackIR / OpenTrack)", key: "head_tracking")
                 if store.flag("head_tracking") {
-                    SettingSelect(label: "Head tracking with", key: "head_tracking_source", options: [("auto", "Automatic"), ("opentrack", "opentrack (UDP 4242)")], fallback: "auto")
+                    SettingSelect(label: "Head tracking with", key: "head_tracking_source", options: [("auto", "Automatic"), ("opentrack", "opentrack (UDP)")], fallback: "auto")
+                    SettingSelect(label: "UDP port", key: "head_tracking_port", options: ["4242", "4243", "4244", "4245", "5000", "5005", "5550", "5555"].map { ($0, $0) }, help: "The port opentrack's \"UDP over network\" output sends to; change it when another program needs 4242", fallback: "4242")
                 }
                 SectionTitle("Rotation").padding(.top, 8)
                 trackSlider("yaw", "Yaw sensitivity (left / right)")
@@ -426,6 +427,8 @@ struct SettingsPage: View {
             volume("Announcements", "vol_announce", 1)
             volume("Own bus", "vol_own_bus", 1)
             volume("Radio", "vol_radio", 1)
+            volume("Wet road noise", "vol_wet_road", 1)
+            volume("Passengers", "vol_passengers", 1)
             volume("Traffic", "vol_ai", 1)
             volume("Surroundings", "vol_scenery", 1)
             volume("Traction", "vol_traction", 1)
@@ -531,6 +534,7 @@ struct SettingsPage: View {
             SettingToggle(label: "Timetable buses ahead of time wait only at timed stops", key: "ai_wait_timed_stops_only")
             SettingToggle(label: "Timetable buses ahead of time never wait on their way", key: "ai_never_wait_early")
             SettingToggle(label: "Bus drivers differ in how long they queue for a stop", key: "ai_queue_styles", help: "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less")
+            SettingToggle(label: "AI bus drivers greet you", key: "ai_greet", help: "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does")
             SettingToggle(label: "AI drives through cars parked in its lane", key: "ai_drive_through_parked", help: "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it")
             SettingSlider(label: "Cars double-parked with their hazards on", key: "ai_double_parking", range: 0 ... 100, step: 5, fallback: 0, help: "Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little") { $0 > 0 ? String(format: "%.0f %%", $0) : off }
         }
@@ -590,6 +594,7 @@ struct SettingsPage: View {
             SettingToggle(label: "Notes: the bus's own messages", key: "notes_script", fallback: true)
             SettingToggle(label: "Notes: the end of a trip", key: "notes_trip", fallback: true)
             SettingToggle(label: "Notes: tickets and change", key: "notes_tickets", fallback: true)
+            SettingToggle(label: "Notes: work out the change", key: "notes_change", fallback: true, help: "Show the change due in the notes; off: only the ticket asked for and the money paid")
             SettingToggle(label: "Chat in online games", key: "chat", fallback: true)
             SettingSlider(label: "Chat size", key: "chat_size", range: 0.5 ... 3, step: 0.1, fallback: 1, round: 0.1) { pct($0) }
             SettingToggle(label: "Other players' names above their buses", key: "name_tags", fallback: true)

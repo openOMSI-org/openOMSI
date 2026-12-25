@@ -34,12 +34,16 @@ impl Ui {
         self.hud_card(r, scene, [x, top, x + w, top + h], hud::RADIUS * s, self.text.backdrop, s);
         // the header: the line's sign, the terminus, how late
         let cy = top + pad + 11.0 * s;
-        let sign = self.text.label_op(r, scene, &t.line, (13.0 * s).round() as u32 | BOLD, [255, 255, 255, 0], 1.0);
-        let sw = (sign.w as f32 + 10.0 * s).max(30.0 * s).round();
-        let sh = (22.0 * s).round();
-        self.text.rounded(r, scene, [x + pad, cy - sh * 0.5, x + pad + sw, cy + sh * 0.5], 4.0 * s, hud::LINE);
-        let (sx, sy) = ((x + pad + (sw - sign.w as f32) * 0.5).round(), (cy - sign.h as f32 * 0.5).round());
-        scene.overlays.push((sign.tex, [sx, sy, sx + sign.w as f32, sy + sign.h as f32]));
+        let mut tx = x + pad;
+        if !t.line.is_empty() {
+            let sign = self.text.label_op(r, scene, &t.line, (13.0 * s).round() as u32 | BOLD, [255, 255, 255, 0], 1.0);
+            let sw = (sign.w as f32 + 10.0 * s).max(30.0 * s).round();
+            let sh = (22.0 * s).round();
+            self.text.rounded(r, scene, [x + pad, cy - sh * 0.5, x + pad + sw, cy + sh * 0.5], 4.0 * s, hud::LINE);
+            let (sx, sy) = ((x + pad + (sw - sign.w as f32) * 0.5).round(), (cy - sign.h as f32 * 0.5).round());
+            scene.overlays.push((sign.tex, [sx, sy, sx + sign.w as f32, sy + sign.h as f32]));
+            tx += sw + 10.0 * s;
+        }
         let d = t.delay;
         let (dtext, dcol) = {
             let m = (d.abs() / 60.0) as i64;
@@ -51,7 +55,6 @@ impl Ui {
         let dx = (x + w - pad - 7.0 * s - dl.w as f32).round();
         self.text.rounded(r, scene, [dx - 7.0 * s, cy - dl.h as f32 * 0.5 - 2.0 * s, dx + dl.w as f32 + 7.0 * s, cy + dl.h as f32 * 0.5 + 2.0 * s], hud::RADIUS * s, self.hud.shade(self.hud.ink, 0.12, self.text.backdrop));
         scene.overlays.push((dl.tex, [dx, (cy - dl.h as f32 * 0.5).round(), dx + dl.w as f32, (cy - dl.h as f32 * 0.5).round() + dl.h as f32]));
-        let tx = x + pad + sw + 10.0 * s;
         let term = clip_to(&self.text, &t.terminus, 15.0 * s, dx - 10.0 * s - tx);
         let tl = self.text.label_op(r, scene, &term, (15.0 * s).round() as u32 | BOLD, ink_1, 1.0);
         scene.overlays.push((tl.tex, [tx.round(), (cy - tl.h as f32 * 0.5).round(), tx.round() + tl.w as f32, (cy - tl.h as f32 * 0.5).round() + tl.h as f32]));

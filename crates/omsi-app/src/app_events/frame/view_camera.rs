@@ -451,7 +451,8 @@ impl App {
             .cam_blend
             .key
             .as_ref()
-            .is_some_and(|k| k.0 == self.view && k.1.0 != p.cam_choice.0);
+            .filter(|k| k.0 == self.view && k.1.0 != p.cam_choice.0)
+            .map(|k| k.1.0);
         let target = if inside_view {
             p.driver_local(head_look)
         } else {
@@ -459,7 +460,7 @@ impl App {
         };
         let mut started = false;
         if let Some(to) = target.as_ref() {
-            if (entering || left) && self.settings.driverview_smooth {
+            if (entering || left.is_some()) && self.settings.driverview_smooth {
                 let from = if entering {
                     // (what `driver_world` adds to every frame - the head and the seat - is
                     // taken off the walker's eyes, and the zoom `finish` applies again off
@@ -474,7 +475,11 @@ impl App {
                     }
                     Some(f)
                 } else {
-                    self.cam.cam_blend.shown.clone()
+                    let mut f = self.cam.cam_blend.shown.clone();
+                    if let (Some(f), Some(old)) = (f.as_mut(), left) {
+                        p.carry_seat(f, old);
+                    }
+                    f
                 };
                 if let Some(from) = from {
                     let d = glam::Vec3::from_array(from.pos) - glam::Vec3::from_array(to.pos);
