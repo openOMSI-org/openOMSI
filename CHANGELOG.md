@@ -389,6 +389,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Your bus stays in small mirrors**: a bus whose model asks to be left out early when it is small
   (a large `[detail_factor]`) lost its whole body in mirrors that take little room on the screen,
   while its passengers stayed.
+- **Android: OpenGL starts on phones with a Mali chip**: its renderer could not be made on a
+  Mali-G52, so the drive that starts on OpenGL after one that closed by itself was back on Vulkan
+  (#5283).
 - **Paint and stickers on windows are lit at night** (Enhanced): a livery's paint over the glass was
   black in the dark beside the lit body.
 - **No dark band under the roof and along the walls inside buses** (Enhanced): where a bus's lining lies
