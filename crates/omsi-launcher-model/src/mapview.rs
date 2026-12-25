@@ -74,20 +74,20 @@ struct Roads {
     tiles: Vec<(i32, i32, PathBuf)>,
     chrono: Vec<PathBuf>,
     /// The map's own layers (ground, water, paved surfaces, houses), built on demand when requested.
-    layers: std::sync::OnceLock<Option<Arc<omsi_map::layers::Layers>>>,
+    layers: std::sync::Mutex<Option<Arc<omsi_map::layers::Layers>>>,
     /// Read on this map's grid from the first tile to the last.
     sound: bool,
 }
 
 impl Roads {
     fn layers(&self) -> Option<Arc<omsi_map::layers::Layers>> {
-        self.layers
-            .get_or_init(|| {
-                crate::host::host()
-                    .map_layers(&self.root, &self.map_dir, &self.tiles, &self.chrono)
-                    .map(Arc::new)
-            })
-            .clone()
+        let mut layers = self.layers.lock().unwrap_or_else(|e| e.into_inner());
+        if layers.is_none() {
+            *layers = crate::host::host()
+                .map_layers(&self.root, &self.map_dir, &self.tiles, &self.chrono)
+                .map(Arc::new);
+        }
+        layers.clone()
     }
 
     /// The lanes a trip's road piece runs on: the very `[path]` the timetable names, else -
@@ -641,7 +641,7 @@ fn read_map(look: &Look) -> Roads {
         map_dir,
         tiles,
         chrono,
-        layers: std::sync::OnceLock::new(),
+        layers: Default::default(),
         sound: omsi_map::grid_is_of(&global),
     }
 }

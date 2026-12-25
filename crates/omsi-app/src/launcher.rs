@@ -130,14 +130,18 @@ impl Host for AppHost {
             .map_err(|error| log::warn!("map layers publisher dependencies: {error}"))
             .ok()?;
         let global = omsi_map::GlobalCfg::load(&map_dir.join("global.cfg")).ok()?;
-        Some(crate::scene::mapgen::cached_with_mounts(
+        if !omsi_map::configure_grid_aside(&global) && !omsi_map::grid_is_of(&global) {
+            return None;
+        }
+        let layers = crate::scene::mapgen::cached_with_mounts(
             root,
             map_dir,
             &publisher_mounts,
             &global.ground_textures,
             tiles,
             chrono,
-        ))
+        );
+        omsi_map::grid_is_of(&global).then_some(layers)
     }
     fn city_map_colors(&self) -> [[f32; 4]; 4] {
         use crate::navigator::{ROAD, ROAD_CASING, ROAD_MAIN, ROUTE};
