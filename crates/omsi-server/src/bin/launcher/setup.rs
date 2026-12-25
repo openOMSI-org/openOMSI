@@ -54,8 +54,8 @@ pub fn run(mut s: Settings) -> Result<Settings> {
             missing.join(", ")
         );
     }
-    let mut text = std::fs::read_to_string(&s.config)
-        .unwrap_or_else(|_| omsi_lan::server_cfg::DEFAULT_CFG.to_string());
+    let mut text = cfg_edit::read_or(&s.config, omsi_lan::server_cfg::DEFAULT_CFG)
+        .map_err(anyhow::Error::msg)?;
     let value = |text: &str, key: &str| cfg_edit::get(text, key).unwrap_or_default();
     let maps = crate::installed_maps(&s.root);
     if maps.is_empty() {

@@ -156,10 +156,11 @@ impl Web {
 
     fn state(&self) -> Value {
         let s = self.settings();
-        let text = self.cfg_text();
+        let read = self.cfg_text();
+        let text = read.as_deref().unwrap_or_default();
         let mut cfg = serde_json::Map::new();
         for setting in settings::all() {
-            let v = setting.value_in(&text);
+            let v = setting.value_in(text);
             if setting.is_password() {
                 // (never shown: only whether one is set)
                 cfg.insert(format!("{}_set", setting.key), json!(!v.is_empty()));
@@ -171,14 +172,19 @@ impl Web {
         let waiting: Vec<Value> = self
             .sup
             .started_with()
-            .map(|old| settings::changed(&old, &text))
+            .filter(|_| read.is_ok())
+            .map(|old| settings::changed(&old, text))
             .unwrap_or_default()
             .iter()
             .filter(|c| c.applies != Applies::Live)
             .map(|c| json!({ "key": c.key, "world": c.applies == Applies::World }))
             .collect();
+        let mut status = self.sup.status().to_json();
+        if let Some(e) = s.unread.as_ref().or(read.as_ref().err()) {
+            status["note"] = json!(e);
+        }
         json!({
-            "status": self.sup.status().to_json(),
+            "status": status,
             "settings": {
                 "root": s.root.display().to_string(),
                 "config": s.config.display().to_string(),
@@ -281,9 +287,8 @@ impl Web {
     }
 
     /// `server.cfg` as it is, or as a new one would be.
-    fn cfg_text(&self) -> String {
-        std::fs::read_to_string(self.settings().config)
-            .unwrap_or_else(|_| omsi_lan::server_cfg::DEFAULT_CFG.to_string())
+    fn cfg_text(&self) -> Result<String, String> {
+        cfg_edit::read_or(&self.settings().config, omsi_lan::server_cfg::DEFAULT_CFG)
     }
 
     fn save_server_cfg(&self, body: &Value) -> Result<Value, String> {
@@ -291,7 +296,7 @@ impl Web {
         let Some(obj) = body.as_object() else {
             return Err("expected an object".into());
         };
-        let old = self.cfg_text();
+        let old = self.cfg_text()?;
         let text = with_values(&old, obj)?;
         cfg_edit::write(&s.config, &text).map_err(|e| e.to_string())?;
         let live: Vec<&str> = settings::changed(&old, &text)
@@ -319,7 +324,9 @@ impl Web {
                 .filter(|s| s.applies != Applies::Restart)
                 .map(|s| s.key.as_str())
                 .collect();
-            self.sup.took_over(&world, &self.cfg_text());
+            if let Ok(text) = self.cfg_text() {
+                self.sup.took_over(&world, &text);
+            }
         }
         Ok(json!({}))
     }
@@ -436,6 +443,29 @@ mod tests {
         );
         assert!(change(json!({ "rm": "x" })).is_err());
         assert!(change(json!({ "motd": "a\nport = 1" })).is_err());
+    }
+
+    #[test]
+    fn a_server_cfg_that_cannot_be_read_is_told_and_left_as_it_is() {
+        let dir = std::env::temp_dir().join(format!("omsi-panel-cfg-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("server.cfg");
+        let mine = b"name = Stra\xdfe\nadmin_password = a long secret\n";
+        std::fs::write(&file, mine).unwrap();
+        let web = Web {
+            sup: Supervisor::new(Default::default()),
+            settings: std::sync::Mutex::new(Settings::load(&dir)),
+            token: String::new(),
+            api: Default::default(),
+        };
+        assert!(web.save_server_cfg(&json!({ "name": "B" })).is_err());
+        assert_eq!(std::fs::read(&file).unwrap(), mine);
+        let note = web.state()["status"]["note"].to_string();
+        assert!(note.contains("cannot be read"), "{note}");
+        std::fs::write(dir.join("launcher.cfg"), mine).unwrap();
+        assert!(Settings::load(&dir).save().is_err());
+        assert_eq!(std::fs::read(dir.join("launcher.cfg")).unwrap(), mine);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     /// A second function of a name quietly takes the first one's place.

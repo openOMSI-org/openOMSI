@@ -16,14 +16,17 @@ pub struct Settings {
     /// The map of this run instead of server.cfg's (`--server-map`); not remembered.
     pub map: Option<String>,
     pub dir: PathBuf,
+    /// Why `launcher.cfg` could not be read: it is not saved over then.
+    pub unread: Option<String>,
 }
 
 impl Settings {
     /// `launcher.cfg` in `dir` (the launcher's folder), its defaults where it says nothing.
     pub fn load(dir: &Path) -> Settings {
         let file = dir.join("launcher.cfg");
-        let text = std::fs::read_to_string(&file).unwrap_or_default();
-        let get = |k: &str| cfg_edit::get(&text, k).filter(|v| !v.is_empty());
+        let read = cfg_edit::read_or(&file, "");
+        let text = read.as_deref().unwrap_or_default();
+        let get = |k: &str| cfg_edit::get(text, k).filter(|v| !v.is_empty());
         Settings {
             root: get("omsi_root").map(PathBuf::from).unwrap_or_default(),
             config: get("server_cfg")
@@ -36,14 +39,17 @@ impl Settings {
                 .clamp(1, 60),
             map: None,
             dir: dir.to_path_buf(),
+            unread: read.err(),
             file,
         }
     }
 
     pub fn save(&self) -> std::io::Result<()> {
-        let mut text = std::fs::read_to_string(&self.file).unwrap_or_else(|_| {
-            "# openOMSI server launcher: the OMSI 2 folder, the server.cfg it starts, and\n# whether a crashed server is started again.\n".into()
-        });
+        if let Some(why) = &self.unread {
+            return Err(std::io::Error::other(why.clone()));
+        }
+        let new = "# openOMSI server launcher: the OMSI 2 folder, the server.cfg it starts, and\n# whether a crashed server is started again.\n";
+        let mut text = cfg_edit::read_or(&self.file, new).map_err(std::io::Error::other)?;
         text = cfg_edit::set(&text, "omsi_root", &self.root.display().to_string());
         text = cfg_edit::set(&text, "server_cfg", &self.config.display().to_string());
         text = cfg_edit::set(&text, "restart", if self.restart { "1" } else { "0" });
@@ -52,7 +58,7 @@ impl Settings {
             "max_restarts_per_hour",
             &self.max_restarts.to_string(),
         );
-        std::fs::write(&self.file, text)
+        cfg_edit::write(&self.file, &text)
     }
 
     /// What the supervisor runs: `openomsi-server` beside the launcher (or where

@@ -142,6 +142,9 @@ fn main() -> Result<()> {
             .map(PathBuf::from)
     };
     let in_terminal = !args.app && !args.web;
+    if let Some(why) = s.unread.as_ref().filter(|_| in_terminal) {
+        bail!("{why}");
+    }
     if let Some(r) = args
         .root
         .or_else(|| in_terminal.then(|| env("OMSI_ROOT")).flatten())

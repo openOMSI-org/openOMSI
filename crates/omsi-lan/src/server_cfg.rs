@@ -339,7 +339,7 @@ impl ServerCfg {
 
     /// `traffic_max`: the most AI vehicles the game allows (`traffic` is capped there).
     pub fn load(path: &Path, traffic_max: usize) -> Result<ServerCfg> {
-        if !path.is_file() {
+        if std::fs::metadata(path).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) {
             std::fs::write(path, DEFAULT_CFG)
                 .with_context(|| format!("writing {}", path.display()))?;
             log::info!(
