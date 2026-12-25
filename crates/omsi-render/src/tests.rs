@@ -2188,6 +2188,7 @@ mod pipe_codes;
 mod prepass_reach;
 mod rain_over_screens;
 mod rebuild;
+mod rt_whole_depth;
 mod snow_track_field;
 mod sun_glow;
 mod transparency;

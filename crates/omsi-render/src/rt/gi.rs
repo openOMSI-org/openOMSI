@@ -369,12 +369,12 @@ impl Renderer {
             .as_ref()
             .filter(|_| rt.motion_on)
             .unwrap_or(&fallback_motion);
+        let depth = &rt.depth_view(ao).clone();
         let (Some(g), Some(pipes)) = (rt.gi.as_mut(), rt.gi_pipes.as_ref()) else {
             return;
         };
         g.last = rt.frame;
         let g = &*g;
-        let depth = &ao.depth_view;
         let lamps = |a: &Option<crate::gpu::GpuArray>| match a {
             Some(crate::gpu::GpuArray::Buffer(b)) => Some(b.clone()),
             _ => None,

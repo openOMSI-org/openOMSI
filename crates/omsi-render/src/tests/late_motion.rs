@@ -159,7 +159,7 @@ fn lays_through_glass_only(ray_tracing: bool) {
 }
 
 /// A half float (`Rg16Float`'s channels), little-endian.
-fn half(b: &[u8]) -> f32 {
+pub(super) fn half(b: &[u8]) -> f32 {
     let h = u16::from_le_bytes([b[0], b[1]]);
     let sign = if h & 0x8000 != 0 { -1.0 } else { 1.0 };
     let (exp, frac) = (((h >> 10) & 0x1f) as i32, (h & 0x3ff) as f32);
