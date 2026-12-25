@@ -89,14 +89,14 @@ impl Space {
         Space {
             rate,
             table: Table::ready(rate),
-            ears: (0..ALL_EARS).map(|_| Ears::new()).collect(),
+            ears: (0..ALL_EARS).map(|_| Ears::new(rate)).collect(),
             taken: [false; ALL_EARS],
             loudness: Vec::with_capacity(4096),
             bar: 0.0,
             voice: vec![0.0; LONGEST_BLOCK * 2],
             mono: vec![0.0; LONGEST_BLOCK],
             other: vec![0.0; LONGEST_BLOCK],
-            work: vec![0.0; work_len(LONGEST_BLOCK)],
+            work: vec![0.0; work_len(rate, LONGEST_BLOCK)],
             send: vec![0.0; LONGEST_BLOCK],
             echo: None,
             cabin: Echo::new([&cabin()], rate),
@@ -199,8 +199,7 @@ impl Space {
             let to = from + (s.hidden * (1.0 - inside) - from) * ease;
             s.hidden_now = Some(to);
             let gain = |h: f32| 1.0 + (HIDDEN_GAIN - 1.0) * h;
-            let hz =
-                (16_000.0 * 80.0 / distance.max(1.0)).min(OPEN_HZ * (HIDDEN_HZ / OPEN_HZ).powf(to));
+            let hz = air_hz(distance).min(OPEN_HZ * (HIDDEN_HZ / OPEN_HZ).powf(to));
             let alpha = if hz >= OPEN_HZ {
                 1.0
             } else {
@@ -310,13 +309,7 @@ impl Space {
         ];
         for (ears, dir, half) in halves {
             let Some(e) = ears else { continue };
-            self.ears[e as usize].hear(
-                &self.table,
-                dir,
-                &half[..frames],
-                out,
-                &mut self.work[..work_len(frames)],
-            );
+            self.ears[e as usize].hear(&self.table, dir, &half[..frames], out, &mut self.work);
             if !wanted && to == 0.0 {
                 self.taken[e as usize] = false;
             }
@@ -367,6 +360,13 @@ impl Space {
         );
         true
     }
+}
+
+/// What the air leaves of a sound's treble: some 5 dB per km at 4 kHz, more over the first
+/// 400 m, where the ground and all that stands on it take their share.
+fn air_hz(distance: f32) -> f32 {
+    let far = (4_800_000.0 / distance.max(1.0)).clamp(1_200.0, 3_200.0);
+    (1_280_000.0 / distance.max(1.0)).max(far)
 }
 
 /// How loud a voice with a place arrives.

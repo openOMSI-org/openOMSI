@@ -289,7 +289,6 @@ impl Traffic {
             }
             let number = c.vehicle.number();
             let mut ss = omsi_audio::SoundSet::new(audio, &cfg.chosen_for(&number), &dir);
-            ss.set_doors(&omsi_sim::people::cabin::door_points(&c.vehicle));
             ss.master = volume;
             for (i, (pc, pd)) in &parts {
                 ss.add_part(
@@ -297,6 +296,7 @@ impl Traffic {
                     omsi_audio::SoundSet::new(audio, &pc.chosen_for(&number), pd),
                 );
             }
+            ss.set_doors(&omsi_sim::people::cabin::door_points(&c.vehicle));
             self.riding_sounds = Some((id, ss));
         }
         if let Some((_, ss)) = self.riding_sounds.as_mut() {

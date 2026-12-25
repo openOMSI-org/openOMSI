@@ -16,9 +16,18 @@ fn is_door(def: &SoundEntry) -> bool {
 }
 
 impl SoundSet {
-    /// The bus's doors, in its frame. The stock MANs' door sounds have their `[3d]` point on
-    /// the bus's middle line: on headphones they come from the door instead.
-    pub fn set_doors(&mut self, doors: &[Vec3]) {
+    /// The bus's doors as each of its sections has them in its own frame, the front one first
+    /// (once its parts are there, see [`SoundSet::add_part`]). The stock MANs' door sounds have
+    /// their `[3d]` point on the bus's middle line: on headphones they come from the door
+    /// instead.
+    pub fn set_doors(&mut self, doors: &[Vec<Vec3>]) {
+        for (i, part) in &mut self.parts {
+            part.place_doors(doors.get(*i + 1).map_or(&[], |d| d.as_slice()));
+        }
+        self.place_doors(doors.first().map_or(&[], |d| d.as_slice()));
+    }
+
+    fn place_doors(&mut self, doors: &[Vec3]) {
         for s in &mut self.sounds {
             s.at_door = s
                 .def

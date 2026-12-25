@@ -2073,6 +2073,6 @@
 "In a LAN game you host, the other players can put their own bus elsewhere with the map or a start point. Off, only you move vehicles": "В LAN игра, на която сте домакин, другите играчи могат да преместят своя автобус чрез картата или начална точка. Когато е изключено, само вие местите превозни средства"
 "Mixed (original and high quality)": "Смесени (оригинални и висококачествени)"
 "3D sound for headphones": "3D звук за слушалки"
-"On headphones each sound comes from where it is, behind you too. On loudspeakers: off": "В слушалките всеки звук идва оттам, където е, включително зад вас. За високоговорители: изкл."
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output": "В слушалките всеки звук идва оттам, където е, включително зад вас. За високоговорители: изкл. Не действа при изход 5.1 или 7.1"
 "Buildings and echoes": "Сгради и ехо"
 "Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "Сградите скриват звуците зад тях, далечните звуци са по-глухи, а тунелите и улиците отекват"

@@ -74,6 +74,7 @@ pub struct Soundscape {
     pub last: String,
     /// How much of a tunnel's and a built-up street's echo there is here (0..1).
     pub echo: [f32; 2],
+    acoustics_on: bool,
     echo_given: bool,
     /// The low-pass the cab is now (0: none).
     cab: f32,
@@ -110,6 +111,7 @@ impl Soundscape {
             last: String::new(),
             echo: [0.0; 2],
             echo_given: false,
+            acoustics_on: false,
             cab: 0.0,
         }
     }
@@ -136,9 +138,13 @@ impl Soundscape {
         let placing = Placing {
             at: Some(at),
             range: reference(slot),
-            lowpass: duller(self.cab, air(at, ear)),
+            lowpass: duller(self.cab, self.air(at, ear)),
         };
         self.strokes.push((slot, placing, self.now + delay as f64));
+    }
+
+    fn air(&self, at: DVec3, ear: DVec3) -> f32 {
+        air(at, ear, self.acoustics_on)
     }
 
     /// Whether there are recordings to play (the map's own rain then gives way to ours).
@@ -209,6 +215,7 @@ impl Soundscape {
 
     /// One frame.
     pub fn update(&mut self, engine: &AudioEngine, m: Moment) {
+        self.acoustics_on = m.acoustics;
         if m.acoustics && !m.paused {
             self.acoustics(engine, &m);
         }
@@ -308,7 +315,7 @@ impl Soundscape {
             layer.placing = Placing {
                 at: Some(at),
                 range,
-                lowpass: duller(lowpass, air(at, m.ear)),
+                lowpass: duller(lowpass, air(at, m.ear, m.acoustics)),
             };
             layer.tick(engine, &pack, self.now, dt, level(key.0), r);
         }
@@ -400,7 +407,7 @@ impl Soundscape {
                 Placing {
                     at: Some(at),
                     range: reference(slot),
-                    lowpass: duller(lowpass, air(at, c.ear)),
+                    lowpass: duller(lowpass, self.air(at, c.ear)),
                 },
             ));
         }
@@ -411,7 +418,7 @@ impl Soundscape {
                     Placing {
                         at: Some(at),
                         range,
-                        lowpass: duller(lowpass, air(at, c.ear)),
+                        lowpass: duller(lowpass, self.air(at, c.ear)),
                     },
                 ));
             }
@@ -432,7 +439,7 @@ impl Soundscape {
             let placing = Placing {
                 at: Some(t.at),
                 range: t.range,
-                lowpass: duller(lowpass, air(t.at, c.ear)),
+                lowpass: duller(lowpass, self.air(t.at, c.ear)),
             };
             if t.strokes > 1 || t.slot == "church.strike" {
                 for k in 0..t.strokes {
@@ -674,10 +681,10 @@ fn duller(a: f32, b: f32) -> f32 {
 }
 
 /// The air takes the treble of a far sound (some 5 dB per km at 4 kHz): a low-pass that
-/// closes with the distance.
-fn air(at: DVec3, ear: DVec3) -> f32 {
+/// closes with the distance (with the acoustics on, the mixer's own does it).
+fn air(at: DVec3, ear: DVec3, acoustics: bool) -> f32 {
     let d = (at - ear).length() as f32;
-    if d < 300.0 {
+    if d < 300.0 || acoustics {
         0.0
     } else {
         (16_000.0 * 300.0 / d).clamp(1200.0, 16_000.0)

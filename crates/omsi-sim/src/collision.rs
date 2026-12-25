@@ -772,14 +772,14 @@ impl CollisionWorld {
             let q = a + d * (k as f64 / steps as f64);
             let cell = ((q.x / CELL).floor() as i32, (q.y / CELL).floor() as i32);
             for &i in self.grid.get(&cell).map(|v| v.as_slice()).unwrap_or(&[]) {
-                if seen.contains(&i) {
-                    continue;
-                }
-                seen.push(i);
                 let o = &self.boxes[i];
                 if o.half.x < min_half || o.half.y < min_half || o.z1 - o.z0 < min_height {
                     continue;
                 }
+                if seen.contains(&i) {
+                    continue;
+                }
+                seen.push(i);
                 let [r, f] = o.axes();
                 let local = |p: DVec3| {
                     let rel = p.truncate() - o.center;

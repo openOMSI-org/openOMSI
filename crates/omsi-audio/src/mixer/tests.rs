@@ -788,8 +788,12 @@ fn the_bus_rings_inside_only() {
 #[test]
 #[ignore]
 fn what_the_acoustics_cost() {
-    for (headphones, acoustics) in [(false, false), (false, true), (true, false), (true, true)] {
-        let e = AudioEngine::capture(48_000);
+    let ways = [(false, false), (false, true), (true, false), (true, true)];
+    for (rate, (headphones, acoustics)) in [48_000, 96_000, 192_000]
+        .into_iter()
+        .flat_map(|r| ways.map(|w| (r, w)))
+    {
+        let e = AudioEngine::capture(rate);
         let noise = |n: usize| {
             Arc::new(Clip {
                 sample_rate: 48_000,
@@ -820,7 +824,7 @@ fn what_the_acoustics_cost() {
             });
             e.look_around(|_, _| 0.3);
             let t = std::time::Instant::now();
-            e.render_capture(512);
+            e.render_capture(512 * rate as usize / 48_000);
             let t = t.elapsed().as_secs_f64();
             if b > 0 {
                 blocks.push(t);
@@ -829,7 +833,7 @@ fn what_the_acoustics_cost() {
         blocks.sort_by(f64::total_cmp);
         let at = |share: f64| blocks[(blocks.len() as f64 * share) as usize] * 1e3;
         println!(
-            "headphones {headphones}, acoustics {acoustics}: a 10.67 ms block takes {:.2} ms (99 of 100: {:.2}, worst {:.2})",
+            "{rate} Hz, headphones {headphones}, acoustics {acoustics}: a 10.67 ms block takes {:.2} ms (99 of 100: {:.2}, worst {:.2})",
             at(0.5),
             at(0.99),
             at(0.9999)

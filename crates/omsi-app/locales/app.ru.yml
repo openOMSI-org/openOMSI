@@ -5069,6 +5069,6 @@
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Максимальная скорость, которую автобус может развивать в живом прогнозе расписания (зависит от модели автобуса и страны); по умолчанию 80 км/ч"
 "How loud the passengers speak": "Насколько громко говорят пассажиры"
 "3D sound for headphones": "3D-звук для наушников"
-"On headphones each sound comes from where it is, behind you too. On loudspeakers: off": "В наушниках каждый звук слышен оттуда, где он есть, и сзади тоже. Для колонок: выкл."
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output": "В наушниках каждый звук слышен оттуда, где он есть, и сзади тоже. Для колонок: выкл. Не действует при выводе 5.1 или 7.1"
 "Buildings and echoes": "Здания и эхо"
 "Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "Здания заслоняют звуки за ними, далёкие звуки глуше, а в туннелях и на улицах слышно эхо"

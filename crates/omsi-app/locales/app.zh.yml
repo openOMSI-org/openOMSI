@@ -5062,6 +5062,6 @@
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "实时时刻表预测中巴士可达到的最高车速（取决于车型和国家/地区）；默认 80 km/h"
 "How loud the passengers speak": "乘客说话的音量"
 "3D sound for headphones": "耳机 3D 音效"
-"On headphones each sound comes from where it is, behind you too. On loudspeakers: off": "使用耳机时，每个声音都来自其实际位置，包括您的身后。使用扬声器时：关闭"
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output": "使用耳机时，每个声音都来自其实际位置，包括您的身后。使用扬声器时：关闭。使用 5.1 或 7.1 输出时无效"
 "Buildings and echoes": "建筑与回声"
 "Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "建筑会遮挡其后方的声音，远处的声音更沉闷，隧道和街道会有回声"

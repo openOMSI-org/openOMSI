@@ -295,15 +295,18 @@ pub fn train_parts(v: &VehicleInstance) -> Vec<TrainPart<'_>> {
     out
 }
 
-/// Where the doors of `v` are, just outside them, in its own frame.
-pub fn door_points(v: &VehicleInstance) -> Vec<Vec3> {
-    Cabin::load_train(&train_parts(v)).map_or_else(Vec::new, |c| {
-        c.entries
-            .iter()
-            .chain(&c.exits)
-            .map(|d| d.outside)
-            .collect()
-    })
+/// Where the doors of `v` are, just outside them, as each of its sections has them in its own
+/// frame (the front one first).
+pub fn door_points(v: &VehicleInstance) -> Vec<Vec<Vec3>> {
+    let parts = train_parts(v);
+    let Some(c) = Cabin::load_train(&parts) else {
+        return Vec::new();
+    };
+    let doors = || c.entries.iter().chain(&c.exits).map(|d| d.outside);
+    parts
+        .iter()
+        .map(|(_, offset, _, turned)| doors().map(|d| turn_point(d - *offset, *turned)).collect())
+        .collect()
 }
 
 impl Cabin {
