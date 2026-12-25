@@ -1041,6 +1041,7 @@
 "ICAO must be exactly 4 letters": "Mã ICAO phải có đúng 4 chữ cái"
 "Situation saved (quicksave): the launcher continues from it": "Đã lưu nhanh tình huống: trình khởi chạy sẽ tiếp tục từ đây"
 "A rail vehicle cannot be moved off its track": "Không thể di chuyển phương tiện đường ray ra khỏi đường ray"
+"No track near that point": "Không có đường ray gần điểm đó"
 "Ctrl+click on the ground to move the bus there": "Ctrl+nhấp lên mặt đất để đưa xe buýt tới đó"
 "Refuelling: {now:.0} l": "Đang đổ nhiên liệu: {now:.0} l"
 "{n} versions": "{n} phiên bản"

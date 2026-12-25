@@ -4057,6 +4057,8 @@ _version: 2
   en: "Situation saved (quicksave): the launcher continues from it"
 "A rail vehicle cannot be moved off its track":
   en: "A rail vehicle cannot be moved off its track"
+"No track near that point":
+  en: "No track near that point"
 "Ctrl+click on the ground to move the bus there":
   en: "Ctrl+click on the ground to move the bus there"
 "Refuelling: {now:.0} l":

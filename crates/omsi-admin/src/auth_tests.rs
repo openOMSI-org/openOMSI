@@ -5,6 +5,7 @@ fn auth() -> Auth {
         Passwords {
             admin: "admin-secret".into(),
             moderator: "mod-secret".into(),
+            dispatcher: "desk-secret".into(),
         },
         AuthCfg::default(),
     )
@@ -19,13 +20,16 @@ fn a_password_gives_its_role_and_a_token() {
     let mut a = auth();
     let now = Instant::now();
     let (t, info) = a.login("admin-secret", ip(1), now).unwrap();
-    assert_eq!((info.role, info.permissions.len()), (Role::Admin, 3));
+    assert_eq!((info.role, info.permissions.len()), (Role::Admin, 4));
     assert_eq!(t.len(), 64);
     assert_eq!(a.check(&t, now).map(|i| i.role), Some(Role::Admin));
     let (m, info) = a.login("mod-secret", ip(1), now).unwrap();
     assert_eq!(info.role, Role::Moderator);
     assert!(!info.permissions.contains(&Perm::World));
     assert_ne!(t, m);
+    let (_, info) = a.login("desk-secret", ip(1), now).unwrap();
+    assert_eq!(info.role, Role::Dispatcher);
+    assert_eq!(info.permissions, vec![Perm::View, Perm::Dispatch]);
     assert_eq!(a.login("Admin-secret", ip(1), now), Err(LoginError::Wrong));
     assert_eq!(a.login("", ip(1), now), Err(LoginError::Wrong));
     // (a token that is not one, or the password itself, is no session)
@@ -50,10 +54,11 @@ fn no_password_no_door() {
             "{:?}",
             Passwords {
                 admin: "hunter22".into(),
-                moderator: String::new()
+                moderator: String::new(),
+                dispatcher: String::new()
             }
         ),
-        "Passwords { admin: true, moderator: false }"
+        "Passwords { admin: true, moderator: false, dispatcher: false }"
     );
 }
 
@@ -88,6 +93,7 @@ fn a_session_ends_idle_old_at_logout_or_revoked() {
     a.set_passwords(Passwords {
         admin: "a new one!".into(),
         moderator: String::new(),
+        dispatcher: String::new(),
     });
     assert!(a.check(&t, t0).is_none());
     assert_eq!(a.login("admin-secret", ip(1), t0), Err(LoginError::Wrong));
@@ -246,4 +252,15 @@ fn sessions_are_few() {
     }
     assert_eq!(a.login("mod-secret", ip(2), later), Err(LoginError::Full));
     assert!(a.login("admin-secret", ip(1), later).is_ok());
+    // a moderator takes a dispatcher's place, never the other way round
+    let mut a = auth();
+    for k in 0..16u64 {
+        a.login("desk-secret", ip(1), now + Duration::from_millis(k))
+            .unwrap();
+    }
+    for k in 0..16u64 {
+        a.login("mod-secret", ip(2), later + Duration::from_millis(k))
+            .unwrap();
+    }
+    assert_eq!(a.login("desk-secret", ip(1), later), Err(LoginError::Full));
 }

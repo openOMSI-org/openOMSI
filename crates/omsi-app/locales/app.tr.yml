@@ -1344,6 +1344,7 @@
 "ICAO must be exactly 4 letters": "ICAO kodu tam olarak 4 harf olmalıdır"
 "Situation saved (quicksave): the launcher continues from it": "Durum kaydedildi (hızlı kayıt): başlatıcı buradan devam eder"
 "A rail vehicle cannot be moved off its track": "Raylı araç rayından çıkarılamaz"
+"No track near that point": "O noktanın yakınında ray yok"
 "Ctrl+click on the ground to move the bus there": "Otobüsü oraya taşımak için zemine Ctrl+tıklayın"
 "Refuelling: {now:.0} l": "Yakıt dolduruluyor: {now:.0} l"
 "{n} versions": "{n} sürüm"

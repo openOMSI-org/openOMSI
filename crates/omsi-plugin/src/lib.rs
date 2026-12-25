@@ -127,7 +127,10 @@ pub fn find_opls(dir: &Path) -> Vec<PathBuf> {
             .map(|n| n.to_string_lossy().to_uppercase())
             .unwrap_or_default()
     });
-    for p in entries.iter().filter(|p| p.is_dir()) {
+    for p in entries
+        .iter()
+        .filter(|p| p.is_dir() && !omsi_cfg::is_plugin_data(p))
+    {
         out.extend(find_opls(p));
     }
     for p in entries.iter().filter(|p| p.is_file()) {

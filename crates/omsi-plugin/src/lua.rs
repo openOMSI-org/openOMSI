@@ -142,6 +142,9 @@ pub fn find_lua(dir: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     for p in entries {
         if p.is_dir() {
+            if omsi_cfg::is_plugin_data(&p) {
+                continue;
+            }
             if let Some(main) = crate::resolve_path(&p, "main.lua").filter(|m| m.is_file()) {
                 out.push(main);
             }
@@ -603,7 +606,8 @@ impl LuaBinding {
         let overran = Rc::new(Cell::new(false));
         {
             let (deadline, overran) = (deadline.clone(), overran.clone());
-            lua.set_hook(
+            // (global: a coroutine the plugin makes is under the deadline too)
+            lua.set_global_hook(
                 HookTriggers::new().every_nth_instruction(10_000),
                 move |_, _| match deadline.get() {
                     Some(d) if Instant::now() > d => {

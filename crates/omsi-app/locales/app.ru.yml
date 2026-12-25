@@ -2006,6 +2006,7 @@
 "ICAO must be exactly 4 letters": "Код ИКАО должен состоять ровно из 4 букв"
 "Situation saved (quicksave): the launcher continues from it": "Ситуация сохранена (быстрое сохранение): лаунчер продолжит с неё"
 "A rail vehicle cannot be moved off its track": "Рельсовый транспорт нельзя сдвинуть с рельсов"
+"No track near that point": "Рядом с этой точкой нет рельсов"
 "Ctrl+click on the ground to move the bus there": "Ctrl+клик по земле, чтобы переместить туда автобус"
 "Refuelling: {now:.0} l": "Заправка: {now:.0} л"
 "{n} versions": "Версий: {n}"

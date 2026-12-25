@@ -1333,6 +1333,7 @@
 "ICAO must be exactly 4 letters": "ICAO कोड ठीक 4 अक्षरों का होना चाहिए"
 "Situation saved (quicksave): the launcher continues from it": "सिचुएशन सेव हुई (क्विकसेव): लॉन्चर यहीं से आगे बढ़ेगा"
 "A rail vehicle cannot be moved off its track": "रेल वाहन को उसकी पटरी से हटाया नहीं जा सकता"
+"No track near that point": "उस बिंदु के पास कोई पटरी नहीं"
 "Ctrl+click on the ground to move the bus there": "बस को वहाँ ले जाने के लिए ज़मीन पर Ctrl+क्लिक करें"
 "Refuelling: {now:.0} l": "ईंधन भरा जा रहा है: {now:.0} लीटर"
 "{n} versions": "{n} वर्ज़न"

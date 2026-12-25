@@ -1334,6 +1334,7 @@
 "ICAO must be exactly 4 letters": "ICAOコードは英字4文字ちょうどで入力してください"
 "Situation saved (quicksave): the launcher continues from it": "シチュエーションを保存しました(クイックセーブ): ランチャーはここから続けます"
 "A rail vehicle cannot be moved off its track": "鉄道車両は線路の外へ移動できません"
+"No track near that point": "その地点の近くに線路がありません"
 "Ctrl+click on the ground to move the bus there": "地面をCtrl+クリックするとバスをそこへ移動します"
 "Refuelling: {now:.0} l": "給油中: {now:.0} L"
 "{n} versions": "バージョン {n} 個"

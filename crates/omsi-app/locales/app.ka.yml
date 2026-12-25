@@ -2006,6 +2006,7 @@
 "ICAO must be exactly 4 letters": "ICAO უნდა იყოს ზუსტად 4 ასო"
 "Situation saved (quicksave): the launcher continues from it": "სიტუაცია შენახულია (სწრაფი შენახვა): გამშვები აქედან გააგრძელებს"
 "A rail vehicle cannot be moved off its track": "სარკინიგზო მანქანა ლიანდაგიდან ვერ გადაადგილდება"
+"No track near that point": "ამ წერტილთან ახლოს ლიანდაგი არ არის"
 "Ctrl+click on the ground to move the bus there": "Ctrl+დაწკაპუნება მიწაზე ავტობუსის იქ გადასატანად"
 "Refuelling: {now:.0} l": "საწვავის შევსება: {now:.0} l"
 "{n} versions": "{n} ვერსია"

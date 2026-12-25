@@ -2007,6 +2007,7 @@
 "ICAO must be exactly 4 letters": "El código ICAO debe tener exactamente 4 letras"
 "Situation saved (quicksave): the launcher continues from it": "Situación guardada (guardado rápido): el lanzador continuará desde ella"
 "A rail vehicle cannot be moved off its track": "Un vehículo ferroviario no puede salir de su vía"
+"No track near that point": "No hay ninguna vía cerca de ese punto"
 "Ctrl+click on the ground to move the bus there": "Ctrl+clic en el suelo para mover el autobús allí"
 "Refuelling: {now:.0} l": "Repostando: {now:.0} l"
 "{n} versions": "{n} versiones"

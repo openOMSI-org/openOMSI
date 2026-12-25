@@ -41,7 +41,8 @@ impl App {
         // the rest: `career.seconds` is zero after the first time)
         self.settle_depot_switch(true);
         self.save_last_situation();
-        self.save_progress();
+        self.save_career();
+        self.save_session();
         if let (Some(id), Some(p)) = (self.args.depot.as_deref(), self.player.as_ref()) {
             let outing = crate::depot_bus::outing_since(
                 &self.session.career,
@@ -53,15 +54,10 @@ impl App {
         self.session.career.seconds = 0.0;
     }
 
-    /// The personnel file and the session summary as they stand; the drive can go on after it.
-    pub(crate) fn save_progress(&mut self) {
+    /// The session summary so far; the drive can go on after it.
+    pub(crate) fn save_session(&mut self) {
         if self.player.is_none() || self.session.career.seconds <= 0.0 {
             return;
-        }
-        if self.session.career.path.is_some() {
-            if let Err(e) = self.session.career.save() {
-                log::warn!("writing the personnel file: {e}");
-            }
         }
         let bus = self.args.bus.clone().unwrap_or_default();
         if let Err(e) = self.session.career.write_session(
@@ -143,6 +139,14 @@ impl App {
                 drove: false,
             };
             self.autosave_last_situation();
+            self.save_career();
+        }
+    }
+
+    /// The personnel file so far (each save adds only what is new since the last).
+    pub(crate) fn save_career(&mut self) {
+        if let Err(e) = self.session.career.save() {
+            log::warn!("writing the personnel file: {e}");
         }
     }
 

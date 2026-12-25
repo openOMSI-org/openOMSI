@@ -7,10 +7,12 @@
 //! ```text
 //! cargo run -p omsi-lan --example admin_demo -- [udp port] [web port]
 //! ```
-//! Passwords: `admin secret` (admin), `mod secret` (moderator). Ctrl+C ends it.
+//! Passwords: `admin secret` (admin), `mod secret` (moderator), `desk secret` (dispatcher).
+//! Ctrl+C ends it.
 
 use omsi_admin::{Audit, Auth, AuthCfg, Hub, Outcome, Passwords, ServerState};
 use omsi_lan::admin::{Action, ServerAdmin, ServerRules, server_command};
+use omsi_lan::commands::Command;
 use omsi_net::{LanSession, Pose, WorldInfo};
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -35,6 +37,7 @@ fn main() {
             Passwords {
                 admin: "admin secret".into(),
                 moderator: "mod secret".into(),
+                dispatcher: "desk secret".into(),
             },
             AuthCfg::default(),
         ),
@@ -81,7 +84,7 @@ fn main() {
     for (n, b) in bots.iter_mut().enumerate() {
         b.hardware_id = Some(omsi_lan::bans::derive_hardware_id(&format!("demo-bot-{n}")));
     }
-    println!("panel: http://127.0.0.1:{web}/admin/  (admin secret / mod secret)");
+    println!("panel: http://127.0.0.1:{web}/admin/  (admin secret / mod secret / desk secret)");
     let rules = ServerRules {
         real_time: false,
         traffic_max: 120,
@@ -94,6 +97,7 @@ fn main() {
         String::from("Weather/#CAVOK.owt"),
         30usize,
     );
+    let mut tours = vec![String::new(); bots.len()];
     let mut last = Instant::now();
     let mut published = Instant::now() - Duration::from_secs(5);
     loop {
@@ -105,6 +109,7 @@ fn main() {
             let mut pose = Pose {
                 bus: "Vehicles/MAN_SD200/MAN_SD77.bus".into(),
                 line: "37".into(),
+                tour: tours[k].clone(),
                 x: 100.0 * k as f64,
                 flags: omsi_net::FLAG_VEHICLE,
                 ..Default::default()
@@ -120,7 +125,15 @@ fn main() {
                 };
             }
             b.tick(0.05, &pose);
-            let _ = b.take_commands();
+            for (from, text) in b.take_commands() {
+                match Command::parse(from, &text) {
+                    Some(Command::Duty(Some((line, tour, ..)))) => {
+                        tours[k] = format!("{line}/{tour}")
+                    }
+                    Some(Command::DutyOff) => tours[k].clear(),
+                    _ => {}
+                }
+            }
         }
         lan.tick(0.05, &Pose::default());
         omsi_lan::bans::sync_host(&mut lan);

@@ -2007,6 +2007,7 @@
 "ICAO must be exactly 4 letters": "ICAO mora imati tačno 4 slova"
 "Situation saved (quicksave): the launcher continues from it": "Situacija sačuvana (brzo čuvanje): pokretač nastavlja sa nje"
 "A rail vehicle cannot be moved off its track": "Šinsko vozilo se ne može pomeriti sa koloseka"
+"No track near that point": "Nema koloseka blizu te tačke"
 "Ctrl+click on the ground to move the bus there": "Ctrl+klik na tlo da premestite autobus tamo"
 "Refuelling: {now:.0} l": "Točenje goriva: {now:.0} l"
 "{n} versions": "{n} verzije"
