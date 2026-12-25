@@ -204,7 +204,9 @@ impl ScheduleSim {
         }
         match self.depots.get(&group).filter(|v| !v.is_empty()) {
             Some(depot) => depot.iter().any(|v| v.0.def.is_rail()),
-            None => (self.pools.get(&group))
+            None => self
+                .pools
+                .get(&group)
                 .is_none_or(|pool| pool.iter().any(|ty| ty.def.is_rail())),
         }
     }
