@@ -38,13 +38,23 @@ pub(super) enum Turn {
 }
 
 impl PeopleSim {
+    /// The wheelchair users, in the order of the people: a handful in the passengers' frame,
+    /// where whoever boards asks after them.
+    pub(super) fn wheelchair_users(&self) -> impl Iterator<Item = (usize, &Person)> {
+        let filed = self.scratch.chairs(self.people.len());
+        let all = 0..filed.map_or(self.people.len(), |_| 0);
+        all.chain(filed.unwrap_or(&[]).iter().map(|k| *k as usize))
+            .map(|k| (k, &self.people[k]))
+            .filter(|(_, h)| h.carry == Carry::Wheelchair)
+    }
+
     /// The path point of the ramp or lift door of `bn` that is kept for a wheelchair user
     /// now, and who: one crossing it, else the nearest one whose turn it is.
     pub(super) fn door_kept(&self, bn: &BusNow) -> Option<(usize, usize)> {
         let mut waits: Option<(f32, usize, usize)> = None;
-        for (k, h) in self.people.iter().enumerate() {
+        for (k, h) in self.wheelchair_users() {
             let State::Pax(x) = &h.state else { continue };
-            if h.carry != Carry::Wheelchair || (x.bus != Some(bn.id) && x.inside != Some(bn.id)) {
+            if x.bus != Some(bn.id) && x.inside != Some(bn.id) {
                 continue;
             }
             let boarding = x.access_phase == AccessPhase::CrossingBoard;
@@ -205,10 +215,9 @@ impl PeopleSim {
         }
         let dir = way / len;
         let across = DVec2::new(-dir.y, dir.x);
-        for (k, h) in self.people.iter().enumerate() {
+        for (k, h) in self.wheelchair_users() {
             let State::Pax(x) = &h.state else { continue };
             if k == i
-                || h.carry != Carry::Wheelchair
                 || x.bus != Some(bn.id)
                 || x.access_phase != AccessPhase::WaitingRampBoard
                 || x.st != 2

@@ -34,6 +34,8 @@ pub struct Scratch {
     /// How many people were filed in `blocker_grid` (None: not filed, outside the
     /// passengers' frame).
     blockers_filed: Option<usize>,
+    /// The wheelchair users among the people filed in `blocker_grid`.
+    chairs: Vec<u32>,
     door_at: Vec<DVec3>,
     door_aboard: HashMap<BusId, Vec<u32>>,
     door_buses: Vec<BusId>,
@@ -127,10 +129,19 @@ impl Scratch {
     /// them: who counts there may change in the frame, where they stand is what matters).
     pub fn file_blockers(&mut self, people: &[Person]) {
         reset(&mut self.blocker_grid, &mut self.blocker_cells);
+        self.chairs.clear();
         for (k, p) in people.iter().enumerate() {
             file(&mut self.blocker_grid, &mut self.blocker_cells, cell(p.position.truncate(), BLOCKER_CELL), k);
+            if p.carry == Carry::Wheelchair {
+                self.chairs.push(k as u32);
+            }
         }
         self.blockers_filed = Some(people.len());
+    }
+
+    /// The wheelchair users of the `people_len` people, None where these are not the ones filed.
+    pub fn chairs(&self, people_len: usize) -> Option<&[u32]> {
+        (self.blockers_filed == Some(people_len)).then_some(&self.chairs[..])
     }
 
     /// The passengers' frame is over: `pax_blockers` looks at everybody again.

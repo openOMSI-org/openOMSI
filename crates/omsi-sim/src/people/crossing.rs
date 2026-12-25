@@ -173,9 +173,8 @@ impl PeopleSim {
         };
         let far = |x: &Pax| bn.to_local(x.pos).truncate().distance(door.truncate());
         let mine = (far(self.pax(i).unwrap()), i);
-        self.people.iter().enumerate().any(|(k, h)| {
+        self.wheelchair_users().any(|(k, _)| {
             k != i
-                && h.carry == Carry::Wheelchair
                 && self.pax(k).is_some_and(|x| {
                     x.bus == Some(bn.id)
                         && x.inside.is_none()

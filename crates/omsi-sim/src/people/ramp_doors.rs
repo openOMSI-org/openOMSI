@@ -183,11 +183,10 @@ impl PeopleSim {
         else {
             return false;
         };
-        self.people.iter().enumerate().any(|(k, h)| {
+        self.wheelchair_users().any(|(k, _)| {
             k != i
                 && self.pax(k).is_some_and(|x| {
-                    h.carry == Carry::Wheelchair
-                        && x.inside == Some(bn.id)
+                    x.inside == Some(bn.id)
                         && matches!(
                             x.access_phase,
                             AccessPhase::CrossingBoard | AccessPhase::CrossingAlight

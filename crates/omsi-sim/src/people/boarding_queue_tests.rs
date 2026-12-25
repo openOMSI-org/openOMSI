@@ -361,6 +361,29 @@ fn a_lift_that_stays_in_holds_up_nobody_else() {
     assert!(!order.contains(&5));
 }
 
+/// The wheelchair users filed for the frame are those among everybody, and everybody is
+/// looked at once the people are not the ones filed.
+#[test]
+fn the_wheelchair_users_filed_are_all_of_them() {
+    let (mut h, _) = setup("chairs-filed", None);
+    let ty = h.people[0].ty.clone();
+    h.people = (1..=9)
+        .map(|id| super::ticket_hook_tests::boarding(&ty, id, Task::WalkingToBus))
+        .collect();
+    for k in [2, 5] {
+        h.people[k].carry = Carry::Wheelchair;
+    }
+    let found = |h: &PeopleSim| h.wheelchair_users().map(|(k, _)| k).collect::<Vec<_>>();
+    assert_eq!(found(&h), [2, 5]);
+    h.scratch.file_blockers(&h.people);
+    assert_eq!(h.scratch.chairs(9), Some(&[2, 5][..]));
+    assert_eq!(found(&h), [2, 5]);
+    h.people.swap_remove(2);
+    assert_eq!(found(&h), [5]);
+    h.scratch.drop_blockers();
+    assert_eq!(h.scratch.chairs(8), None);
+}
+
 /// A lift out at the floor, or lowered a step short of the ground, lets no wheelchair on: the
 /// one door stays free for everybody else meanwhile.
 #[test]
