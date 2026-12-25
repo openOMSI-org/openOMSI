@@ -619,6 +619,8 @@ _version: 2
   en: "Passengers pay the exact fare"
 "Passengers react to bad driving":
   en: "Passengers react to bad driving"
+"Passengers are switched off. Turn them on in the launcher, under Day & weather":
+  en: "Passengers are switched off. Turn them on in the launcher, under Day & weather"
 "Passengers board by the destination sign only":
   en: "Passengers board by the destination sign only"
 "They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set":

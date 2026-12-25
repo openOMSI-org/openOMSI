@@ -458,6 +458,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Your own stops fill first**: with few people allowed on the map, or at bus stations where
   neighbouring stops share their waiting places (U Ruhleben in Spandau), the other stops could take
   everything and leave the one you drive to empty.
+- **A note when passengers are switched off**: the launcher remembers its *Passengers* switch, and
+  nothing in the game said why every stop was empty. A note now says so at the start, and game.log
+  has a line about it.
 
 ### Fixes
 
