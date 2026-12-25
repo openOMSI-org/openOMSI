@@ -101,7 +101,12 @@ impl PeopleSim {
             RampMode::Ramp | RampMode::StepFree => self.ramp_ready_for(i, bn),
         };
         if there && out && bn.speed.abs() < ACCESS_STILL && self.access_door_open(i, bn) {
-            self.pax_mut(i).unwrap().access_turn = true;
+            // (their wait was for the ramp or lift, and it is here: the time starts over, or
+            // they gave up on their way onto it and stood there in the next one's way)
+            let now = self.time;
+            let p = self.pax_mut(i).unwrap();
+            p.access_turn = true;
+            p.access_since = p.access_since.map(|_| now);
         }
     }
 

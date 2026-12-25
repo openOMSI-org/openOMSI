@@ -409,6 +409,43 @@ fn a_lift_nobody_can_roll_onto_keeps_no_door() {
     }
 }
 
+/// The lift comes down a second before they would have given up on it: they have time to roll
+/// onto it, and do not turn round on the platform.
+#[test]
+fn nobody_gives_up_on_a_lift_that_is_down() {
+    let (mut h, mut bus) = setup("lift-just-in-time", None);
+    bus.cabin = man("lift-just-in-time", 4, 1);
+    bus.entry_open = vec![true];
+    bus.lift_at = Some(LiftAt::Moving);
+    h.people[0].carry = Carry::Wheelchair;
+    let door = bus.cabin.entries[0].inside.as_dvec3();
+    let at = DVec3::new(door.x + 2.1, door.y, 0.0);
+    let since = 101.0 - access::RAMP_WAIT_GIVE_UP;
+    let p = h.pax_mut(0).unwrap();
+    (p.pos, p.task, p.st) = (at, Task::WalkingToBus, 1);
+    p.access_phase = access::AccessPhase::WaitingRampBoard;
+    p.access_since = Some(since);
+    h.time = 100.0;
+    h.wheelchair_turn(0, &bus);
+    assert_eq!(
+        h.pax(0).unwrap().access_since,
+        Some(since),
+        "still on its way"
+    );
+    bus.lift_at = Some(LiftAt::Down);
+    h.wheelchair_turn(0, &bus);
+    let ix: HashMap<BusId, usize> = [(bus.id, 0)].into_iter().collect();
+    let world = WorldData::default();
+    let mut gives_up = |time: f64| {
+        h.time = time;
+        h.wheelchair_turn(0, &bus);
+        h.access_board_give_up(0, &bus, std::slice::from_ref(&bus), &ix, &world)
+    };
+    assert!(!gives_up(103.0));
+    // (whoever cannot get there does not keep the bus for good)
+    assert!(gives_up(101.0 + access::RAMP_WAIT_GIVE_UP));
+}
+
 /// Two at one door, shoulder to shoulder: the nearer one waits for nobody, the other for
 /// them, whichever of the two came first.
 #[test]
