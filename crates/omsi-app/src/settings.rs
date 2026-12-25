@@ -1030,8 +1030,8 @@ impl Settings {
                         0.0
                     } else {
                         match v.trim_end_matches('%').parse::<f32>() {
-                            Ok(x) if x > 1.5 => (x / 100.0).clamp(0.5, 1.0),
-                            Ok(x) if x > 0.0 => x.clamp(0.5, 1.0),
+                            Ok(x) if x > 2.0 => (x / 100.0).clamp(0.5, omsi_render::MAX_RENDER_SCALE),
+                            Ok(x) if x > 0.0 => x.clamp(0.5, omsi_render::MAX_RENDER_SCALE),
                             Ok(_) => 0.0,
                             Err(_) => s.render_scale,
                         }

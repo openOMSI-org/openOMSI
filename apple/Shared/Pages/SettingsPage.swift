@@ -704,7 +704,12 @@ enum Choices {
     static let traffic = [("25", "25%"), ("50", "50%"), ("75", "75%"), ("100", "100%"), ("150", "150%"), ("200", "200%")]
     static let maintenance = [("0", "Infinite (no wear)"), ("1", "Very bad"), ("2", "Bad"), ("3", "Normal"), ("4", "Good")]
     static let msaa = [("1", "Off"), ("2", "2x MSAA"), ("4", "4x MSAA"), ("8", "8x MSAA")]
-    static let renderScale = [("auto", "Auto"), ("1", "100%"), ("0.85", "85%"), ("0.75", "75%"), ("0.67", "67%"), ("0.5", "50%")]
+    #if os(macOS)
+    private static let supersampling = [("2", "200%"), ("1.5", "150%")]
+    #else
+    private static let supersampling: [(String, String)] = []
+    #endif
+    static let renderScale = [("auto", "Auto")] + supersampling + [("1", "100%"), ("0.85", "85%"), ("0.75", "75%"), ("0.67", "67%"), ("0.5", "50%")]
     static let upscaleQuality = [("native", "Native"), ("quality", "Quality"), ("balanced", "Balanced"), ("performance", "Performance"), ("ultra_performance", "Ultra performance")]
 
     /// The temporal upscalers the launcher's core found (`temporal_upscalers`), as the menu names them.
