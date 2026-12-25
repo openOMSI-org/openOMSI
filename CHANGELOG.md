@@ -288,6 +288,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Tickets mark**: a sale with no change to give now counts as a good one, so paying with the exact
+  fare no longer pulls the mark down to almost nothing. With *Pay and take the ticket*, where the
+  game sells, tickets are no longer marked at all.
 - **Launcher on a hard disk**: looking for the buses skips the picture and sound folders, and a
   start no longer asks thousands of repaint files one by one whether they changed (#3942).
 - **AI buses** pull out of bays more smoothly near junctions and merging lanes. Cars behind them
