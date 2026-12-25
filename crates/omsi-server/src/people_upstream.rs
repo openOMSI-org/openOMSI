@@ -81,7 +81,8 @@ fn valid_state(owner: u32, near: DVec3, state: &PersonState) -> bool {
             ..
         } => {
             bus == (world::PLAYER_BUS | owner)
-                && [x, y, z, heading]
+                && heading.is_finite()
+                && [x, y, z]
                     .iter()
                     .all(|v| v.is_finite() && v.abs() <= 100.0)
         }
@@ -317,6 +318,27 @@ mod tests {
         );
         assert!(up.visible(2, DVec3::ZERO, 48).is_empty());
         assert!(up.rejected >= 2);
+    }
+
+    #[test]
+    fn a_rider_facing_backwards_is_relayed() {
+        let rider = |x, heading| PersonState {
+            id: 7,
+            activity: Activity::Sit,
+            place: PersonPlace::Aboard {
+                bus: world::PLAYER_BUS | 1,
+                x,
+                y: 0.0,
+                z: 0.0,
+                heading,
+                seat: Some(3),
+            },
+        };
+        for heading in [0.0, 180.0, 358.6] {
+            assert!(valid_state(1, DVec3::ZERO, &rider(0.5, heading)));
+        }
+        assert!(!valid_state(1, DVec3::ZERO, &rider(0.5, f32::NAN)));
+        assert!(!valid_state(1, DVec3::ZERO, &rider(180.0, 0.0)));
     }
 
     #[test]
