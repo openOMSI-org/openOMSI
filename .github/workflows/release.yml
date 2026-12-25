@@ -283,6 +283,8 @@ jobs:
           Compress-Archive -Path dist/server/* -DestinationPath "out/openOMSI-$env:OPENOMSI_VERSION-server-windows-${{ matrix.arch }}.zip"
       - name: Installer
         shell: bash
+        env:
+          NSIS_COMPRESSOR: ${{ github.event_name == 'pull_request' && 'bzip2' || '' }}
         run: |
           export PATH="/c/Program Files (x86)/NSIS:$PATH"
           for i in 1 2 3 4 5; do
