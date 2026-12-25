@@ -874,7 +874,7 @@ table.table { width: 100%; border-collapse: collapse; }
 .preview-views button.on { background: var(--accent); color: var(--accent-text); }
 .preview-views button:disabled { opacity: 0.4; cursor: default; }
 .viewer { container-type: inline-size; }
-.m-preview .preview-views { top: auto; bottom: 192px; }
+.m-preview .preview-views { top: auto; bottom: 192px; right: auto; left: 12px; }
 @container (max-width: 640px) { .preview-views span { display: none; } }
 .star { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 4px; display: inline-flex; border-radius: 4px; }
 .star:hover { color: var(--text); background: var(--surface-3); }
