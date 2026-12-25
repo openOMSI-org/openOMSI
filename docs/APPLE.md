@@ -69,7 +69,7 @@ The Drive page has the **Map**, **Bus**, **Duty**, **Time and weather** and **On
 
 | Button | What it does |
 |---|---|
-| D-pad, left stick | move the amber ring from control to control; left and right change a slider |
+| D-pad, left stick | move a white ring from control to control; left and right change a slider |
 | A | press the control with the ring |
 | B | go back: close a sheet, leave a page of More |
 | LB / RB | previous / next page |

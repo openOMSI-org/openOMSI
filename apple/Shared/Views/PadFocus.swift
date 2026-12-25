@@ -11,6 +11,8 @@ struct PadActions {
     var tabs: ((Int) -> Void)?
     /// The one to begin with when its list opens (the present choice).
     var first = false
+    /// The card around it cuts off what stands out: the ring is drawn within the control.
+    var inside = false
 }
 
 extension EnvironmentValues {
@@ -60,9 +62,9 @@ import GameController
 /// A button the pad can press, looking as `Look` says.
 struct PadStyle<Look: ButtonStyle>: PrimitiveButtonStyle {
     var look: Look
-    var first = false
+    var inside = false
     func makeBody(configuration: Configuration) -> some View {
-        Button(configuration).buttonStyle(look).padTarget(PadActions(press: configuration.trigger, first: first))
+        Button(configuration).buttonStyle(look).padTarget(PadActions(press: configuration.trigger, inside: inside))
     }
 }
 
@@ -103,13 +105,27 @@ final class PadMarkView: UIView {
     var enabled = true
     var takes: Bool { enabled && (does.press != nil || does.adjust != nil) }
     var frameInWindow: CGRect { convert(bounds, to: nil) }
+    var middle: CGPoint { convert(CGPoint(x: bounds.midX, y: bounds.midY), to: nil) }
 
+    private let line = CALayer()
     var ring = false {
         didSet {
-            layer.borderWidth = ring ? 3 : 0
-            layer.borderColor = UIColor(Theme.accent).cgColor
-            layer.cornerRadius = min(10, bounds.height / 2)
+            if ring { layer.addSublayer(line) } else { line.removeFromSuperlayer() }
+            setNeedsLayout()
         }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard ring else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        line.frame = bounds.insetBy(dx: does.inside ? 0 : -5, dy: does.inside ? 0 : -5)
+        line.borderWidth = 3
+        // (white: the amber would not show on an amber button)
+        line.borderColor = UIColor(Theme.text).cgColor
+        line.cornerRadius = min(12, line.frame.height / 2)
+        CATransaction.commit()
     }
 
     var scroll: UIScrollView? {
@@ -236,14 +252,15 @@ final class PadFocus {
     }
 
     private func act(_ k: Key, held: Bool) {
-        let (all, _) = marks()
+        let (all, depth) = marks()
         switch k {
         case .b: all.last { $0.does.back != nil }?.does.back?()
         case .menu: all.first { $0.does.start != nil && $0.enabled }?.does.start?()
-        case .lb: all.first { $0.does.tabs != nil }?.does.tabs?(-1)
-        case .rb: all.first { $0.does.tabs != nil }?.does.tabs?(1)
+        case .lb: all.first { $0.does.tabs != nil }?.does.tabs?(-1); places = []
+        case .rb: all.first { $0.does.tabs != nil }?.does.tabs?(1); places = []
         case .a, .up, .down, .left, .right:
             guard let f = focus, f.ring, f.takes, all.contains(f) else { return settle() }
+            if places.indices.contains(depth) { places[depth] = f.middle }
             switch k {
             case .a: f.does.press?()
             case .left where f.does.adjust != nil: f.does.adjust?(-1, held)
@@ -279,9 +296,8 @@ final class PadFocus {
         m.ring = true
         inUse = true
         if let s = m.scroll { s.scrollRectToVisible(m.convert(m.bounds, to: s).insetBy(dx: -24, dy: -70), animated: true) }
-        let r = m.frameInWindow
         while places.count <= depth { places.append(.zero) }
-        places[depth] = CGPoint(x: r.midX, y: r.midY)
+        places[depth] = m.middle
     }
 
     private func move(_ k: Key, from f: PadMarkView, _ all: [PadMarkView], retried: Bool = false) {

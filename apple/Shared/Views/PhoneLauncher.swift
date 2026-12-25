@@ -145,7 +145,7 @@ struct PhonePressStyle: ButtonStyle {
 
 #if os(iOS)
 extension PrimitiveButtonStyle where Self == PadStyle<PhonePressStyle> {
-    static var phonePress: Self { PadStyle(look: PhonePressStyle()) }
+    static var phonePress: Self { PadStyle(look: PhonePressStyle(), inside: true) }
 }
 #else
 extension ButtonStyle where Self == PhonePressStyle {
