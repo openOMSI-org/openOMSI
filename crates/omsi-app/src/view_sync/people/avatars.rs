@@ -464,6 +464,16 @@ impl Warm {
         false
     }
 
+    /// Let go of the pictures read ahead that somebody drawn meanwhile brought onto the card.
+    pub(super) fn drop_uploaded(
+        &self,
+        on_card: &hashbrown::HashMap<std::path::PathBuf, Option<omsi_render::TextureId>>,
+    ) {
+        if let Some(f) = &self.figures {
+            f.out.lock().retain(|(path, _)| !on_card.contains_key(path));
+        }
+    }
+
     /// Have the pictures of the map's own figures (their default clothes first) decoded ahead,
     /// up to `FIGURES_AHEAD_BYTES`: the first person of a figure otherwise read and decoded
     /// them on the frame - a busy stop with a big pack of figures stalled for up to half a
@@ -547,6 +557,9 @@ fn read_figures_ahead(types: &[Arc<HumanType>], root: &std::path::Path, read: &F
             let others: Vec<usize> = list.iter().map(|t| t.variants.len()).collect();
             for (variant, i) in clothes_in_turn(&others) {
                 let t = &list[i];
+                if t.is_weather_variant(variant) {
+                    continue;
+                }
                 let dirs = t.texture_dirs(&root);
                 for m in t.meshes.iter().flat_map(|hm| hm.materials.iter()) {
                     if halt.load(Ordering::Relaxed)
