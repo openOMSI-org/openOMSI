@@ -417,6 +417,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **AI buses no longer block their first stop for the whole layover**: a bus put out short of the
   stop comes a minute before its departure.
 - **AI cars do not overtake between posts on the centre line**, where the posts have a collision box.
+- **The last car at a red light no longer backs up when it turns green**: it rolled back four metres
+  before it followed the others, so that fewer cars got through; the last one at a give-way line
+  did the same (#4075).
+- **Fewer AI buses wait at the first stop of their trip**: after you load a map or drive to another
+  part of it, a bus on its break stood there for up to half an hour even when its last trip had
+  ended at another stop. It now comes in time for its departure (#5037).
 - **Emergency vehicles get past cars that make way**: with 15 to 40 m between those cars, they
   stood behind the first one for half a minute at a time.
 - **Glow of lights on DirectX 12**: lamps hidden behind a building, a bus or a tree no longer
