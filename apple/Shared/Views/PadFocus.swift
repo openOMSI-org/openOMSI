@@ -205,9 +205,8 @@ final class PadFocus {
 
     func start() {
         for n in [Notification.Name.GCControllerDidConnect, .GCControllerDidDisconnect] {
-            NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { n in
-                let gone = n.name == .GCControllerDidDisconnect ? n.object as? GCController : nil
-                MainActor.assumeIsolated { PadFocus.shared.listen(gone: gone) }
+            NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { PadFocus.shared.listen() }
             }
         }
         let touch = TouchWatch()
@@ -222,11 +221,10 @@ final class PadFocus {
         focus?.ring = false
     }
 
-    /// (`on`: the launcher is on the screen; the game reads the pads itself.
-    /// `gone`: the pad just switched off, which the system's list can still hold)
-    func listen(_ on: Bool? = nil, gone: GCController? = nil) {
+    /// (`on`: the launcher is on the screen; the game reads the pads itself)
+    func listen(_ on: Bool? = nil) {
         if let on { active = on }
-        let pads = GCController.controllers().filter { $0 !== gone }.compactMap(\.extendedGamepad)
+        let pads = GCController.controllers().compactMap(\.extendedGamepad)
         connected = !pads.isEmpty
         if !connected { inUse = false; focus = nil }
         again?.invalidate()
