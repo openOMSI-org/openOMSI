@@ -295,3 +295,27 @@ fn a_texture_the_bus_left_behind_is_let_go_of_and_comes_back() {
     d.look(900.0);
     assert_eq!(d.side(), SIDE);
 }
+
+/// Held back textures are most of a map's: the budget's whole look at them all once a second
+/// took 6 ms of a frame for nothing.
+#[test]
+fn a_held_texture_is_no_work_for_the_budget_until_it_is_due() {
+    let mut d = Drive::new(12.0, 1050.0);
+    let work =
+        |d: &Drive| texture_budget_snapshot(&d.world.gpu.lock(), std::time::Instant::now(), None).1;
+    d.look(150.0);
+    assert!(!work(&d));
+    // a tile farther off uses the same house: the nearest one says when it is due
+    let house = d.world.tile_state.lock()[&(4, 0)].gpu.types.clone();
+    for x in [-9, 9, 12] {
+        let mut tiles = d.world.tile_state.lock();
+        tiles.entry((x, 0)).or_default().gpu.types = house.clone();
+    }
+    let centers = [DVec3::new(900.0, 150.0, 0.0)];
+    d.world.budget_checked.lock().far = FarLook::default();
+    d.world
+        .tend_far_textures(&d.renderer, &mut d.scene, &centers);
+    assert!(work(&d));
+    d.look(900.0);
+    assert_eq!(d.side(), SIDE);
+}

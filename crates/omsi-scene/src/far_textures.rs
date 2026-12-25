@@ -211,18 +211,19 @@ impl World {
         u.far = Some(far);
     }
 
-    /// Bring back what is due and let go of what was left behind.
-    pub(super) fn tend_far_textures(&self, r: &Renderer, scene: &mut Scene, centers: &[DVec3]) {
-        if self.release_far_textures(scene, centers) {
-            let waiting = self.discard_far_textures(r, scene, centers);
-            self.budget_checked.lock().far.again |= waiting;
-        }
-    }
-
-    /// The held textures something near uses now, or something too large for what they have
-    /// left, are due (see [`FarHold`]). At most once a second, and not again while the tiles
-    /// and the centers stay the same. Whether it was time to look.
-    fn release_far_textures(&self, scene: &Scene, centers: &[DVec3]) -> bool {
+    /// Bring back what is due and let go of what was left behind: at most once a second, and not
+    /// again while the tiles and the centers stay the same.
+    ///
+    /// A held texture something near uses now, or something too large for what it has left, is
+    /// due (see [`FarHold`]). The other way round, a whole one that only tiles far behind (or
+    /// beside) the bus still use loses the levels it would have gone up without, copied on the
+    /// card. It is held from then on, and due again as any other.
+    pub(super) fn tend_far_textures(
+        &self,
+        renderer: &Renderer,
+        scene: &mut Scene,
+        centers: &[DVec3],
+    ) {
         let mut memo = self.budget_checked.lock();
         let now = std::time::Instant::now();
         let generation = self
@@ -230,101 +231,26 @@ impl World {
             .load(std::sync::atomic::Ordering::Relaxed);
         let sight = self.gpu.lock().sight();
         if centers.is_empty() || !memo.far.due(now, generation, centers, sight) {
-            return false;
+            return;
         }
-        let states = self.tile_state.lock();
-        let mut gpu = self.gpu.lock();
-        let mut claimed: hashbrown::HashMap<PathBuf, bool> = gpu
-            .textures
-            .iter()
-            .filter(|(_, e)| matches!(e.far, FarHold::Held(_)))
-            .map(|(p, _)| (p.clone(), false))
-            .collect();
-        memo.far.again = false;
-        if claimed.is_empty() {
-            return true;
-        }
-        let mut due: Vec<PathBuf> = Vec::new();
-        // (a texture is claimed by whatever uses it, and due with the first use that asks)
-        let mut claim = |p: &PathBuf, near: bool, extent: f32| {
-            let Some(seen) = claimed.get_mut(p) else {
-                return;
-            };
-            *seen = true;
-            let fine = gpu
-                .textures
-                .get(p)
-                .and_then(|e| scene.texture_size_of(e.id))
-                .is_some_and(|(w, h)| fine_enough(w.min(h), extent));
-            if near || !fine {
-                due.push(p.clone());
-            }
-        };
-        for (key, st) in states.iter() {
-            let near = sight.nearest(centers, *key) < HELD_FROM;
-            for t in st.gpu.types.iter().filter_map(|t| gpu.types.get(t)) {
-                let extent = type_extent(&t.ot);
-                t.textures.iter().for_each(|p| claim(p, near, extent));
-            }
-            for s in st
-                .gpu
-                .spline_types
-                .iter()
-                .filter_map(|s| gpu.splines.get(s))
-            {
-                s.textures.iter().for_each(|p| claim(p, true, 0.0));
-            }
-            for t in st.gpu.trees.iter().filter_map(|t| gpu.trees.get(t)) {
-                t.texture.iter().for_each(|p| claim(p, near, 0.0));
-            }
-            for p in &st.gpu.shared_textures {
-                claim(p, near, 0.0);
-            }
-        }
-        for (p, seen) in &claimed {
-            if let (false, Some(FarHold::Held(since))) = (*seen, gpu.textures.get(p).map(|e| e.far))
-            {
-                if now.duration_since(since) >= UNCLAIMED {
-                    due.push(p.clone());
-                } else {
-                    memo.far.again = true;
-                }
-            }
-        }
-        // (the budget looks again at once, though nothing it goes by has changed)
-        memo.idle &= due.is_empty();
-        for p in due {
-            if let Some(e) = gpu.textures.get_mut(&p) {
-                e.far = FarHold::Due;
-            }
-        }
-        true
-    }
-
-    /// The other way round: a whole texture that only tiles far behind (or beside) the bus
-    /// still use loses the levels it would have gone up without, copied on the card. It is
-    /// held from then on, and due again as any other. Whether some wait for their time.
-    fn discard_far_textures(
-        &self,
-        renderer: &Renderer,
-        scene: &mut Scene,
-        centers: &[DVec3],
-    ) -> bool {
-        if self.texture_budget_bytes() == 0 || omsi_cfg::flags::OMSI_NO_FAR_TEXTURES.is_set() {
-            return false;
-        }
-        let now = std::time::Instant::now();
+        let lets_go =
+            self.texture_budget_bytes() != 0 && !omsi_cfg::flags::OMSI_NO_FAR_TEXTURES.is_set();
         let states = self.tile_state.lock();
         let mut gpu = self.gpu.lock();
         let gpu = &mut *gpu;
-        let sight = gpu.sight();
         let pending = self.upgrades_pending.lock();
-        // how near the nearest use of each is, and how large the largest known one
+        // (each type and tree once, not once a tile: their textures' names are slow to look up)
         let mut types: hashbrown::HashMap<usize, f64> = hashbrown::HashMap::new();
-        let mut uses: hashbrown::HashMap<&PathBuf, (f64, f32)> = hashbrown::HashMap::new();
-        let mut used = |p, d: f64, extent: f32| {
-            let u = uses.entry(p).or_insert((d, extent));
-            *u = (u.0.min(d), u.1.max(extent));
+        let mut trees: hashbrown::HashMap<&str, f64> = hashbrown::HashMap::new();
+        let mut uses: hashbrown::HashMap<TextureId, Use> =
+            hashbrown::HashMap::with_capacity(gpu.textures.len());
+        let mut used = |p: &PathBuf, d: f64, extent: f32, tree: bool| {
+            let Some(e) = gpu.textures.get(p) else {
+                return;
+            };
+            let u = uses.entry(e.id).or_insert(Use { d, extent, tree });
+            (u.d, u.extent) = (u.d.min(d), u.extent.max(extent));
+            u.tree |= tree;
         };
         for (key, st) in states.iter() {
             let d = sight.nearest(centers, *key);
@@ -332,21 +258,29 @@ impl World {
                 let e = types.entry(*t).or_insert(d);
                 *e = e.min(d);
             }
+            for t in &st.gpu.trees {
+                let e = trees.entry(t).or_insert(d);
+                *e = e.min(d);
+            }
             // (how large is the types' to say)
-            st.gpu.shared_textures.iter().for_each(|p| used(p, d, 0.0));
+            for p in &st.gpu.shared_textures {
+                used(p, d, 0.0, false);
+            }
         }
         for (t, d) in &types {
             if let Some(t) = gpu.types.get(t) {
                 let extent = type_extent(&t.ot);
-                t.textures.iter().for_each(|p| used(p, *d, extent));
+                t.textures.iter().for_each(|p| used(p, *d, extent, false));
             }
         }
-        // roads reach from here to the horizon, and a tree's size is not known here
-        for p in gpu.splines.values().flat_map(|s| &s.textures) {
-            used(p, 0.0, f32::INFINITY);
+        for (t, d) in &trees {
+            if let Some(p) = gpu.trees.get(*t).and_then(|t| t.texture.as_ref()) {
+                used(p, *d, 0.0, true);
+            }
         }
-        for p in gpu.trees.values().filter_map(|t| t.texture.as_ref()) {
-            used(p, 0.0, f32::INFINITY);
+        // roads reach from here to the horizon
+        for p in gpu.splines.values().flat_map(|s| &s.textures) {
+            used(p, 0.0, f32::INFINITY, false);
         }
         let ground = gpu.ground.as_ref();
         let ground = [
@@ -355,12 +289,33 @@ impl World {
         ];
         let mut drops = renderer.begin_level_drops();
         let mut lighter: Vec<TextureId> = Vec::new();
-        let mut waiting = false;
+        let (mut waiting, mut due) = (false, false);
         for (p, e) in &mut gpu.textures {
-            let levels = match uses.get(p) {
-                Some((d, extent))
-                    if *d >= DISCARD_FROM
-                        && *extent > 0.0
+            let u = uses.get(&e.id);
+            if let FarHold::Held(since) = e.far {
+                let comes_back = match u {
+                    Some(u) => {
+                        u.d < HELD_FROM
+                            || !scene
+                                .texture_size_of(e.id)
+                                .is_some_and(|(w, h)| fine_enough(w.min(h), u.extent))
+                    }
+                    None => now.duration_since(since) >= UNCLAIMED,
+                };
+                if comes_back {
+                    e.far = FarHold::Due;
+                }
+                due |= comes_back;
+                waiting |= u.is_none() && !comes_back;
+                continue;
+            }
+            let levels = match u {
+                Some(u)
+                    if lets_go
+                        && u.d >= DISCARD_FROM
+                        && u.extent > 0.0
+                        // (how large a tree is is not known here)
+                        && !u.tree
                         && e.far == FarHold::No
                         && e.dropped == 0
                         && !ground.contains(&Some(e.id))
@@ -368,7 +323,7 @@ impl World {
                         && self.freetex_reloads.snapshot(e.id).is_none() =>
                 {
                     renderer.texture_levels(scene, e.id).map_or(0, |(w, h, n)| {
-                        unseen_of(e.format, (w, h), n as usize, *extent)
+                        unseen_of(e.format, (w, h), n as usize, u.extent)
                     })
                 }
                 _ => 0,
@@ -390,12 +345,22 @@ impl World {
                 lighter.push(e.id);
             }
         }
+        memo.far.again = waiting;
+        // (the budget looks again at once, though nothing it goes by has changed)
+        memo.idle &= !due;
         renderer.finish_level_drops(drops);
         if !lighter.is_empty() {
             renderer.rebind_textures(scene, &lighter);
         }
-        waiting
     }
+}
+
+/// How near (m) the nearest use of a texture is, how large the largest known one, and whether a
+/// tree is among them.
+struct Use {
+    d: f64,
+    extent: f32,
+    tree: bool,
 }
 
 /// When the held textures were last looked at, and from where.

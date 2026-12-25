@@ -1553,18 +1553,19 @@ impl World {
                 if (*d > RESTORE && !whole) || restoring >= 16 {
                     break;
                 }
-                if pending.contains(p) || gpu.wants_restore.contains(p) {
+                // (one held back for its distance has nothing to come back for until it is due)
+                let whole_or_held =
+                    |e: &TexEntry| e.dropped == 0 || matches!(e.far, FarHold::Held(_));
+                if gpu.textures.get(p).is_none_or(whole_or_held)
+                    || pending.contains(p)
+                    || gpu.wants_restore.contains(p)
+                {
                     continue;
                 }
                 let Some(e) = gpu.textures.get_mut(p) else {
                     continue;
                 };
-                // (one held back for its distance has nothing to come back for until it is due)
-                if e.dropped == 0
-                    || matches!(e.far, FarHold::Held(_))
-                    || e.tries.parked()
-                    || e.retry_after.is_some_and(|t| t > t0)
-                {
+                if e.tries.parked() || e.retry_after.is_some_and(|t| t > t0) {
                     continue;
                 }
                 let needed = texture_restore_cost(e);

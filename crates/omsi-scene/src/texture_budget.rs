@@ -225,16 +225,13 @@ pub(super) fn texture_restore_cost(e: &TexEntry) -> u64 {
 }
 
 pub(super) fn reserved_restore_bytes(gpu: &GpuCache, pending: &hashbrown::HashSet<PathBuf>) -> u64 {
-    gpu.textures
-        .iter()
-        .filter(|(p, _)| pending.contains(*p) || gpu.wants_restore.contains(*p))
-        .map(|(_, e)| texture_restore_cost(e))
-        .chain(
-            gpu.vehicle_restores
-                .iter()
-                .filter(|(p, _)| pending.contains(*p) || gpu.wants_restore.contains(*p))
-                .map(|(_, e)| e.bytes),
-        )
+    // (by the few on their way, not each texture against the queue: names compare slowly)
+    let coming: hashbrown::HashSet<&PathBuf> = pending.iter().chain(&gpu.wants_restore).collect();
+    let scenery = coming.iter().filter_map(|p| gpu.textures.get(*p));
+    let vehicles = coming.iter().filter_map(|p| gpu.vehicle_restores.get(*p));
+    scenery
+        .map(texture_restore_cost)
+        .chain(vehicles.map(|e| e.bytes))
         .fold(0u64, u64::saturating_add)
 }
 
@@ -727,7 +724,8 @@ pub(super) fn texture_budget_snapshot(
                 .is_some_and(|t| t <= t0 && last.is_none_or(|c| t > c));
             (
                 b + e.bytes,
-                d || e.dropped > 0,
+                // (one held back for its distance has nothing to come back for until it is due)
+                d || (e.dropped > 0 && !matches!(e.far, FarHold::Held(_))),
                 r || due,
                 p || e.tries.parked(),
             )
