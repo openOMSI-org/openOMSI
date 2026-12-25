@@ -584,7 +584,7 @@ mod tests {
     #[test]
     fn a_wheel_is_listed_and_drives_nothing_by_itself() {
         let g29 = "4\t1133\t49743\t0\t0,1,11,14,15,16\tDriving Force Racing Wheel";
-        let mut p = pads(g29);
+        let p = pads(g29);
         assert!(p.pads[0].wheel, "known by its ids (046d:c24f)");
         // another maker's: the pedals rest at 1, and Android has them at 0 until they move
         let mut p = pads(&g29.replace("1133\t49743", "1\t2").replace("Wheel", "Set"));
