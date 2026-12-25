@@ -225,6 +225,20 @@ pub fn simulated_roam(
     run(root, plan, max_ticks, true)
 }
 
+/// The tiles around the players, and the `initial` ones.
+pub(crate) fn tiles_in_use(
+    lan: &omsi_net::LanSession,
+    global: &omsi_map::GlobalCfg,
+    initial: &[(i32, i32)],
+) -> Vec<(i32, i32)> {
+    let centers: Vec<(f64, f64)> = lan
+        .peers()
+        .filter(|peer| peer.has_pose && peer.has_info)
+        .filter_map(|peer| crate::interest::client_position(&peer.pose).map(|p| (p.x, p.y)))
+        .collect();
+    interest_tiles(global, initial, &centers, STREAM_TILE_LIMIT)
+}
+
 /// Streaming is deliberately free-roam only. Replacing a populated lane
 /// network would invalidate AI routes and pedestrian lane indices.
 #[allow(clippy::too_many_arguments)]
@@ -263,13 +277,7 @@ fn service_streaming(
         }
     }
     if !*busy && tick % STREAM_REFRESH_TICKS == 0 {
-        let centers: Vec<(f64, f64)> = net
-            .session()
-            .peers()
-            .filter(|peer| peer.has_pose && peer.has_info)
-            .filter_map(|peer| crate::interest::client_position(&peer.pose).map(|p| (p.x, p.y)))
-            .collect();
-        let desired = interest_tiles(global, initial, &centers, STREAM_TILE_LIMIT);
+        let desired = tiles_in_use(net.session(), global, initial);
         let current: BTreeSet<_> = active_keys.iter().copied().collect();
         let next: BTreeSet<_> = desired.iter().copied().collect();
         let needed = if populated {
@@ -712,7 +720,6 @@ fn install_cpu_world(
     sim: &mut CpuSimulation,
     schedule: &mut Option<CpuTimetable>,
     streamer: &mut Option<StreamWorker>,
-    keys: &mut Vec<(i32, i32)>,
     active_keys: &mut Vec<(i32, i32)>,
     stream_global: &mut omsi_map::global::GlobalCfg,
     stream_busy: &mut bool,
@@ -723,8 +730,7 @@ fn install_cpu_world(
     next.number_on_from(sim);
     *sim = next;
     *schedule = prepared.timetable;
-    *keys = prepared.keys;
-    *active_keys = keys.clone();
+    *active_keys = prepared.keys;
     *stream_global = prepared.global;
     *stream_busy = false;
     *population = CpuTrafficPopulation::default();
@@ -749,7 +755,7 @@ fn process_console_changes(
     rules: &mut ServerRules<'_>,
     admin_state: &mut ServerAdmin,
     streamer: &mut Option<StreamWorker>,
-    keys: &mut Vec<(i32, i32)>,
+    keys: &[(i32, i32)],
     active_keys: &mut Vec<(i32, i32)>,
     stream_global: &mut omsi_map::global::GlobalCfg,
     stream_busy: &mut bool,
@@ -771,6 +777,8 @@ fn process_console_changes(
             schedule,
             rules,
             admin_state,
+            stream_global,
+            keys,
             rebuild,
         );
         return None;
@@ -782,7 +790,6 @@ fn process_console_changes(
                 sim,
                 schedule,
                 streamer,
-                keys,
                 active_keys,
                 stream_global,
                 stream_busy,
@@ -1052,7 +1059,6 @@ fn run(
         StreamWorker::start(map).context("starting CPU tile stream worker")?
     });
     let mut stream_busy = false;
-    let mut keys = keys;
     let mut active_keys = keys.clone();
     let mut clock = initial_time;
     let mut last_authoritative = initial_time;
@@ -1094,7 +1100,7 @@ fn run(
             &mut rules,
             &mut admin_state,
             &mut streamer,
-            &mut keys,
+            &keys,
             &mut active_keys,
             &mut stream_global,
             &mut stream_busy,
@@ -1127,7 +1133,6 @@ fn run(
                 &mut sim,
                 &mut schedule,
                 &mut streamer,
-                &mut keys,
                 &mut active_keys,
                 &mut stream_global,
                 &mut stream_busy,

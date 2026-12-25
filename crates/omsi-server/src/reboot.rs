@@ -71,11 +71,18 @@ impl Rebuild {
         self.0.is_some()
     }
 
-    /// Begin one, for the moment `clock` tells.
-    pub fn start(&mut self, root: &Path, cfg: ServerCfg, clock: SimClock, simulated: bool) {
+    /// Begin one, for the moment `clock` tells, with the `tiles` in use now.
+    pub fn start(
+        &mut self,
+        root: &Path,
+        cfg: ServerCfg,
+        clock: SimClock,
+        simulated: bool,
+        tiles: Vec<(i32, i32)>,
+    ) {
         let root = root.to_path_buf();
         self.start_with(cfg, clock.date_code(), move |cfg| {
-            prepare(&root, cfg, &clock, simulated)
+            prepare_with_active(&root, cfg, &clock, simulated, &tiles)
         });
     }
 
@@ -124,6 +131,8 @@ pub(crate) fn ask_console_changes(
     schedule: &mut Option<CpuTimetable>,
     rules: &mut ServerRules<'_>,
     admin_state: &mut ServerAdmin,
+    global: &GlobalCfg,
+    initial: &[(i32, i32)],
     rebuild: &mut crate::reboot::Rebuild,
 ) {
     if console::take_reload_requested() {
@@ -153,7 +162,8 @@ pub(crate) fn ask_console_changes(
             }
             log::info!("server console: building the world again; the players drive on meanwhile");
             let now = calendar.at(clock + admin_state.shift).clone();
-            rebuild.start(root, next, now, simulated);
+            let tiles = crate::runtime::tiles_in_use(net.session(), global, initial);
+            rebuild.start(root, next, now, simulated, tiles);
         }
         Err(error) => {
             log::warn!("server console: /restart refused; live world unchanged: {error:#}");
@@ -161,18 +171,7 @@ pub(crate) fn ask_console_changes(
     }
 }
 
-/// Build the candidate completely before modifying any live simulation state.
-/// Failed loads leave the old map, gateway, ports and existing LAN identity intact.
-pub fn prepare(
-    root: &Path,
-    cfg: &ServerCfg,
-    clock: &SimClock,
-    simulated: bool,
-) -> Result<Prepared> {
-    prepare_with_active(root, cfg, clock, simulated, &[])
-}
-
-/// A Chrono transition must not forget the remote drivers' already streamed
+/// A Chrono transition or a restart must not forget the remote drivers' already streamed
 /// neighborhoods. Keep their active tiles first, followed by the normal
 /// entrypoint selection, with the same bounded CPU tile budget.
 fn selected_tiles(
@@ -198,6 +197,8 @@ fn selected_tiles(
     selected
 }
 
+/// Build the candidate completely before modifying any live simulation state.
+/// Failed loads leave the old map, gateway, ports and existing LAN identity intact.
 pub(crate) fn prepare_with_active(
     root: &Path,
     cfg: &ServerCfg,
@@ -282,6 +283,34 @@ mod tests {
             retained.iter().copied().collect::<HashSet<_>>().len()
         );
         assert!(retained.len() <= MAX_POPULATED_TILES);
+    }
+
+    #[test]
+    fn a_restart_keeps_the_tiles_the_players_are_on() {
+        use omsi_map::global::MapTileRef;
+        let mut global = GlobalCfg::default();
+        global.tiles = (0..220)
+            .map(|x| MapTileRef {
+                x,
+                y: 0,
+                ..Default::default()
+            })
+            .collect();
+        let (host, _player) = crate::dispatch_tests::joined(&omsi_net::Pose {
+            bus: "Vehicles/Bus.bus".into(),
+            flags: omsi_net::FLAG_VEHICLE,
+            x: 200.5 * omsi_map::tile_size(),
+            y: 10.0,
+            ..Default::default()
+        });
+        let index = omsi_world::map_index::MapIndex::default();
+        let initial = initial_tiles(&global, &index, INITIAL_TILE_LIMIT);
+        let tiles = crate::runtime::tiles_in_use(&host, &global, &initial);
+        let kept = selected_tiles(&global, &index, &tiles);
+        for x in [199, 200, 201] {
+            assert!(kept.contains(&(x, 0)), "{x}");
+        }
+        assert!(initial.iter().all(|k| kept.contains(k)));
     }
 
     /// The world is built beside the server's steps, and one that fails (or breaks off)
