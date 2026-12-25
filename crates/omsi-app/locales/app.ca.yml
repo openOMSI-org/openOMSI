@@ -4725,3 +4725,7 @@
 "Bus max speed limit": "Límit de velocitat màxima del bus"
 "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Velocitat màxima que pot assolir l'autobús en les prediccions d'horari en directe (depèn del model de bus i del país); per defecte 80 km/h"
 "How loud the passengers speak": "Volum de les veus dels passatgers"
+"3D sound for headphones": "So 3D per a auriculars"
+"On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output": "Amb auriculars cada so ve d'on és, també de darrere. Amb altaveus: desactivat. Sense efecte amb sortida 5.1 o 7.1"
+"Buildings and echoes": "Edificis i ressons"
+"Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo": "Els edificis tapen els sons que tenen darrere, els sons llunyans són més apagats, i els túnels i els carrers ressonen"

@@ -258,6 +258,13 @@ impl DriveGrid {
         self.push_kind(p, false);
     }
 
+    /// Add a triangle of the ground, however steep: it carries as the terrain does.
+    pub fn push_ground(&mut self, p: [Vec3; 3]) {
+        self.tris.push(p);
+        self.ridge.push(false);
+        self.bump_of.push(NO_BUMP);
+    }
+
     /// Add a triangle, a wall top or not.
     pub fn push_kind(&mut self, p: [Vec3; 3], ridge: bool) -> bool {
         let nrm = (p[1] - p[0]).cross(p[2] - p[0]);
