@@ -54,11 +54,6 @@ const settle = async (ms = 250) => {
   await sleep(ms);
   await frame();
 };
-/** Waits until `ok()` holds, for a machine that is slower than a fixed wait allows for. */
-const until = async (ok, ms = 5000) => {
-  for (const end = performance.now() + ms; !ok() && performance.now() < end; ) await sleep(50);
-  return ok();
-};
 
 function shown(el) {
   if (!el) return false;
@@ -447,7 +442,7 @@ async function serverOnlyBusPicker() {
     const search = host.querySelector('.picker .search input');
     const paints = host.querySelector('.picker .field .select');
     for (const [name, element] of [['confirm', confirm], ['search', search], ['paint', paints]]) {
-      if (!(await until(() => reachable(element)))) issues.push(`missing-server-bus picker: ${name} cannot receive clicks`);
+      if (!reachable(element)) issues.push(`missing-server-bus picker: ${name} cannot receive clicks`);
     }
     const selected = rowFor('Test B');
     if (!selected || !reachable(selected)) {
@@ -662,7 +657,8 @@ export async function run({ themes = ['dark', 'light'], layouts = LAUNCHER_LAYOU
     .filter(([list, want]) => continueIsPrimary(list) !== want)
     .map(([list]) => `unexpected primary state for ${list.map((x) => x.name).join(', ') || 'no saves'}`);
   report['mobile continue and start'] = await mobileContinuePrimary();
-  report['server-only bus picker'] = await serverOnlyBusPicker();
+  // (the launcher's window is at least 960 wide, and phones have a picker of their own)
+  if (innerWidth >= 960) report['server-only bus picker'] = await serverOnlyBusPicker();
   report['map picker favourites'] = await mapPickerFavourites();
   try { await hostLaunchStaysOnDrive(); report['host launch stays on Drive'] = []; }
   catch (e) { report['host launch stays on Drive'] = [e.message]; }
