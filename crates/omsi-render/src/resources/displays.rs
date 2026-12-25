@@ -64,7 +64,7 @@ impl Renderer {
             .as_ref()
             .map(|img| (img.width, img.height, img.rgba.as_slice()))
             .unwrap_or((width, height, rgba));
-        let levels = (32 - width.max(height).leading_zeros()).max(1);
+        let levels = average.map_or(1, |mode| mode.levels(width, height));
         if mipmaps && (old.size != (width, height) || old.texture.mip_level_count() != levels) {
             let average = average.unwrap_or(MipAverage::Independent);
             scene.textures[id] = self.upload_rgba_mips_with(width, height, rgba, average);

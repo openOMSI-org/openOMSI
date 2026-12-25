@@ -944,7 +944,8 @@ impl Renderer {
             );
             return self.stand_in();
         }
-        let made = upload_mip_base(&self.device, &self.queue, width, height, rgba);
+        let levels = average.levels(width, height);
+        let made = upload_mip_base(&self.device, &self.queue, width, height, rgba, levels);
         let texture = match made {
             Ok(texture) => texture,
             Err(TextureCreationError::OutOfMemory)
@@ -963,12 +964,7 @@ impl Renderer {
         let mip_count = texture.mip_level_count();
         let (width, height) = (texture.width(), texture.height());
         self.generate_mip_chain(&texture, mip_count, average);
-        // (a page is read from its full or half size only: further down, its text is gone
-        // long before the screen is too small to show it)
-        let view = texture.create_view(&wgpu::TextureViewDescriptor {
-            mip_level_count: (average == MipAverage::Screen).then(|| mip_count.min(2)),
-            ..Default::default()
-        });
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         GpuTexture {
             texture,
             view,

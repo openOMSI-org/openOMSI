@@ -15,6 +15,18 @@ pub(crate) enum MipAverage {
     Screen,
 }
 
+impl MipAverage {
+    pub(crate) fn levels(self, width: u32, height: u32) -> u32 {
+        let full = (32 - width.max(height).leading_zeros()).max(1);
+        // The cab display samples only the original and the half-size picture.
+        if self == Self::Screen {
+            full.min(2)
+        } else {
+            full
+        }
+    }
+}
+
 pub(crate) struct Mip {
     pub pipeline: wgpu::RenderPipeline,
     pub text_pipeline: wgpu::RenderPipeline,
@@ -81,6 +93,15 @@ pub(crate) fn build(device: &wgpu::Device) -> Mip {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_pages_stop_at_half_size() {
+        assert_eq!(MipAverage::Screen.levels(800, 450), 2);
+        assert_eq!(MipAverage::Screen.levels(1, 1), 1);
+        assert_eq!(MipAverage::Screen.levels(1, 17), 2);
+        assert_eq!(MipAverage::Independent.levels(800, 450), 10);
+        assert_eq!(MipAverage::ByCoverage.levels(1, 17), 5);
+    }
 
     /// The source texels under destination texel `i` along one axis and their weights: the
     /// share of the destination texel's span each of them covers.
