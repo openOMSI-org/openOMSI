@@ -15,6 +15,7 @@ pub mod commands;
 pub mod config;
 pub mod coupled;
 pub mod crew;
+pub mod duties;
 pub mod game;
 pub mod gateway;
 pub mod handover;

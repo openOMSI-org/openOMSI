@@ -260,7 +260,7 @@ impl App {
             self.session.humans.as_mut(),
             self.session.schedule.as_mut(),
         ) {
-            super::lan_duties::lan_tour_progress(lan, &mut h.sim, &mut s.sim);
+            omsi_lan::duties::progress(lan, &mut h.sim, &mut s.sim);
         }
         let apply_ms = phase.elapsed().as_secs_f64() * 1000.0;
         let phase = std::time::Instant::now();

@@ -2,9 +2,11 @@
 //! bus service), its buses, trams, trains and aircraft put out and taken off by `dispatch`.
 
 use crate::dispatch::{self, Yard};
+use omsi_net::LanSession;
 use omsi_sim::SimClock;
 use omsi_sim::ai_traffic::TrafficSim;
 use omsi_sim::ai_traffic::control::Removal;
+use omsi_sim::people::PeopleSim;
 use omsi_sim::timetable_run::{Placed, ScheduleSim, TransitJob};
 use omsi_sim::world_data::{WorldCell, WorldData};
 use std::path::Path;
@@ -93,6 +95,12 @@ impl CpuTimetable {
         self.sim.restart_clock(day_time, removed);
         self.starting = true;
         self.elapsed = 0.0;
+    }
+
+    /// The tours the players drive leave the timetable, as with a game that hosts.
+    pub(crate) fn follow_players(&mut self, lan: &LanSession, people: &mut PeopleSim) {
+        self.sim.set_lan_tours(omsi_lan::duties::tours(lan));
+        omsi_lan::duties::progress(lan, people, &mut self.sim);
     }
 
     pub fn tick(

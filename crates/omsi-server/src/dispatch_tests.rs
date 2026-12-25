@@ -301,3 +301,41 @@ fn nothing_comes_or_goes_before_a_players_eyes() {
     t.lan_eyes = vec![Viewer::lan_player(at + DVec3::new(30.0, 0.0, 0.0), 180.0)];
     assert!(!crate::dispatch::unseen(&t, &data, at, 6.0));
 }
+
+/// A player joined to a host of their own, telling `pose`.
+pub(crate) fn joined(pose: &omsi_net::Pose) -> (omsi_net::LanSession, omsi_net::LanSession) {
+    use omsi_net::{LanSession, Pose, WorldInfo};
+    let mut host = LanSession::host(0, "Dedicated", WorldInfo::default(), true).unwrap();
+    let port = host.local_addr().unwrap().port();
+    let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+    let mut player = LanSession::join_addr(vec![addr], None, "a", WorldInfo::default()).unwrap();
+    for _ in 0..180 {
+        host.tick(0.06, &Pose::default());
+        player.tick(0.06, pose);
+        if host.peers().any(|p| p.has_pose && p.has_info) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert!(host.peers().any(|p| p.has_pose && p.has_info));
+    (host, player)
+}
+
+#[test]
+fn a_tour_a_player_takes_has_no_bus_of_the_timetable_beside_it() {
+    let town = Town::new(LaneKind::Street, &buses());
+    let mut timetable = town.timetable(ModeSet::of(TransportMode::Bus));
+    let mut t = town.traffic(4);
+    town.run(&mut timetable, &mut t, 30.0);
+    assert_eq!(t.cars.len(), 1, "the departure of 12:00 is out");
+    let (host, _player) = joined(&omsi_net::Pose {
+        bus: "Vehicles/Bus.bus".into(),
+        flags: omsi_net::FLAG_VEHICLE,
+        tour: "7/1".into(),
+        ..Default::default()
+    });
+    let mut people = omsi_sim::people::PeopleSim::new(&town.dir, 0);
+    timetable.follow_players(&host, &mut people);
+    town.run(&mut timetable, &mut t, 60.0);
+    assert!(t.cars.is_empty(), "the tour is the player's now");
+}

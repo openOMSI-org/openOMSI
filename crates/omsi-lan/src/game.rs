@@ -1897,13 +1897,7 @@ pub fn tick_send(
     collisions::tell_hits(lan, game, player.as_deref_mut(), dt);
     if lan.role == Role::Host {
         crate::bans::sync_host(lan);
-        // the tours the others drive are theirs, not the timetable's
-        let tours: hashbrown::HashSet<(String, String)> = lan
-            .peers()
-            .filter_map(|p| p.pose.tour.split_once('/'))
-            .map(|(l, t)| (l.trim().to_lowercase(), t.trim().to_lowercase()))
-            .filter(|(l, t)| !l.is_empty() && !t.is_empty())
-            .collect();
+        let tours = crate::duties::tours(lan);
         if tours != game.tours {
             game.tours = tours.clone();
             updates.push(WorldUpdate::Tours(tours));

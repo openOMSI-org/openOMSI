@@ -1192,6 +1192,7 @@ fn run(
         if let Some(ref mut timetable) = schedule {
             if n % 60 == 0 || clock_jump.is_some() {
                 profile(&mut profiler, "timetable", || {
+                    timetable.follow_players(net.session(), &mut sim.people);
                     timetable.tick(&sim.world, &mut sim.traffic, &sim_clock, 1.0)
                 });
             }
