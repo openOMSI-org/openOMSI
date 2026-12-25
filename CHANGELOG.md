@@ -525,6 +525,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **A trip without a route number shows none**: the information bar, the timetable window, the
   navigator, the printed timetable, the trip report and the telemetry showed the name of the
   timetable's `.ttl` file in its place ("RB", or "Monday - Friday" on some maps).
+- **Less graphics memory on DirectX 12**: when a texture was made smaller or replaced to save memory, the
+  materials that had shared one set of bindings each got a set of their own, at 64 KB apiece. They share it
+  again (#5063).
 - **Fewer hitches when new people appear**: the pictures of the other clothes of the map's people are now
   read in the background too, not only those of their default ones. The first person in new clothes held the
   game up for 5 to 11 ms on a fast computer (#4968).
