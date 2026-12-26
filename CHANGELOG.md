@@ -8,6 +8,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **A setup assistant for the first start** on Windows, Linux and Mac: OMSI 2 is found by itself (or
+  chosen, dropped on the window, or downloaded from your Steam account), three questions set the
+  game up for your computer, and one button starts the first drive or the first tutorial. Players who
+  have driven already do not see it; *Setup → Start the setup assistant* opens it at any time.
+- **The OMSI 2 folder is easier to choose** on Windows, Linux and Android: the folder around it (a
+  Steam library's `common`) or one inside it (`maps`) is understood too.
 - **Passengers knock on the door**: somebody who wants to get on and stands at the shut door of your
   bus knocks after 2 to 5 seconds, and at once when you pull away without them. How soon goes by the
   map's ticket pack (`whinge_prop`); it is silent there with 0, or with *Passenger voices* set to

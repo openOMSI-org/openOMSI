@@ -612,6 +612,45 @@ async function autoSetup() {
   return out;
 }
 
+/** The first start on a computer: without OMSI 2 nothing goes on, with it every step to the first drive. */
+async function firstStart() {
+  const out = [];
+  const saved = { boot: S.boot, settings: S.settings, page: S.page };
+  const button = (name) => [...document.querySelectorAll('.fs button')].find((b) => label(b) === name);
+  const fits = (what) => {
+    const foot = document.querySelector('.fs-foot')?.getBoundingClientRect();
+    const body = document.querySelector('.fs-body');
+    if (!foot || foot.bottom > innerHeight + 1 || foot.right > innerWidth + 1) out.push(`${what}: the buttons are off the screen`);
+    if (body && body.scrollWidth > body.clientWidth + 1) out.push(`${what}: scrolls sideways`);
+  };
+  try {
+    set({ onboarding: true, boot: { ...S.boot, root: null } });
+    await settle(400);
+    if (!button('Next')?.disabled) out.push('goes on without OMSI 2');
+    if (document.querySelectorAll('.fs-way').length !== 3) out.push('not three ways to OMSI 2');
+    fits('no OMSI 2');
+    set({ boot: saved.boot });
+    await settle(400);
+    for (const step of ['OMSI 2', 'graphics', 'controls', 'driving']) {
+      fits(step);
+      const next = button('Next');
+      if (!next || next.disabled) return [...out, `${step}: no way on`];
+      next.click();
+      await settle(200);
+    }
+    fits('start');
+    if (button('Start driving')?.disabled !== false) out.push('the first drive cannot start');
+    button('See the launcher first')?.click();
+    await settle(300);
+    if (S.onboarding || document.querySelector('.fs') || S.page !== 'home') out.push('does not end on the Home page');
+    if (S.settings.min_fps !== 45) out.push('the settings were not taken');
+  } finally {
+    set({ ...saved, onboarding: false });
+    await settle(200);
+  }
+  return out;
+}
+
 export async function run({ themes = ['dark', 'light'], layouts = LAUNCHER_LAYOUTS.map(([id]) => id), check = ['options', 'use'] } = {}) {
   const report = {};
   const clock = S.settings?.time_format;
@@ -645,6 +684,7 @@ export async function run({ themes = ['dark', 'light'], layouts = LAUNCHER_LAYOU
   }
   report['duplicate tour numbers'] = await duplicateTourNumbers();
   report['set up my game'] = await autoSetup();
+  report['first start'] = await firstStart();
   report['duty date'] = await dateOutsideTheMapsYears();
   report['transport modes'] = transportModes();
   const primaryCases = [

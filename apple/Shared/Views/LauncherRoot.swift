@@ -31,14 +31,16 @@ struct LauncherRoot: View {
             }
         }
         .animation(.easeOut(duration: 0.15), value: store.starting)
-        #if os(iOS)
         .overlay {
             if store.onboarding {
+                #if os(iOS)
                 Onboarding().transition(.opacity)
+                #else
+                FirstStart().transition(.opacity)
+                #endif
             }
         }
         .animation(.easeOut(duration: 0.25), value: store.onboarding)
-        #endif
         .sheet(item: Bindable(store).picker) { p in
             Group {
                 switch p {
