@@ -619,6 +619,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Online play through an internet address loses fewer messages on Windows**: a message that came at
+  the wrong moment could be lost, for the host and for the players. On every system, the goodbye of a
+  player who leaves also reaches the host when it is a moment late, so their bus does not stay behind.
 - **Buses without a depot file no longer get the test track's**: on every other map too, such a bus in
   the traffic showed *Service trip*, the sign of *openOMSI Test Track*, and your own started with that
   depot. Now only a map that names the depot gives it to a bus by itself; it stays in the list to choose.
