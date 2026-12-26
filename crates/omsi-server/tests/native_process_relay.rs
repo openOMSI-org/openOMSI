@@ -408,6 +408,30 @@ fn native_restart_rebuilds_the_cpu_world_without_disconnecting_lan_clients() {
     beta.leave();
 }
 
+/// Through the server's own loop: nothing in it may take a game's command away unread.
+#[test]
+fn a_dedicated_server_receives_what_a_game_sends() {
+    let (mut server, addr) = start_fixture_mode(2, true);
+    let mut game = LanSession::join_addr(vec![addr], None, "alpha", WorldInfo::default()).unwrap();
+    let started = Instant::now();
+    let mut asked = 0;
+    let mut answer = None;
+    while answer.is_none() && started.elapsed() < Duration::from_secs(20) {
+        assert!(server.process.try_wait().unwrap().is_none());
+        game.tick(0.05, &Pose::default());
+        // (once a second: a datagram may be lost)
+        if game.connected && started.elapsed().as_secs() >= asked {
+            game.command(1, "speed-limit?");
+            asked = started.elapsed().as_secs() + 1;
+        }
+        let heard = game.take_commands().into_iter().map(|(_, text)| text);
+        answer = heard.into_iter().find(|t| t.starts_with("speed-limit "));
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(game.connected, "the game never got in");
+    assert_eq!(answer.as_deref(), Some("speed-limit 0"));
+}
+
 #[test]
 fn native_binary_relays_two_clients_without_a_host_vehicle() {
     let (mut server, addr) = start_fixture(2);
