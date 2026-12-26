@@ -59,6 +59,10 @@ pub(crate) fn update_sketch(app: &mut App) {
         return;
     };
     let Some((trip, stops)) = chosen_trip(app) else {
+        // (nothing to show, for example a tour without stops: not the former one's route)
+        if let Some(page) = app.menus.duty_page.as_mut() {
+            page.sketch = None;
+        }
         return;
     };
     if page.sketch.as_ref().is_some_and(|s| s.0 == trip) {
