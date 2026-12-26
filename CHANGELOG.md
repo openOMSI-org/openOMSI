@@ -24,6 +24,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   High instead of Medium, or ray tracing with *Beautiful*. A computer that already holds High without
   it keeps the full picture. DLSS, FSR 4 or FSR 1 chosen by you stays, and nothing changes before
   you agree.
+- **A finer sky in Enhanced graphics, at a lower cost**: fair weathers have a blue sky again instead
+  of a grey one, clouds have crisp, billowing edges and take the colours of the sunset, wisps of
+  high cloud cross the sky, the dots in overcast skies are gone, and the Milky Way shows on dark
+  nights. The clouds take less of the graphics card's time than before. The air over the scenery is
+  clearer too where a weather's visibility is between 500 m and 8 km: up to about 2.5 times less haze.
+- **A finer sky in Vanilla and Vanilla+ too**: with OMSI 2's own sky and cloud pictures, clouds are
+  white in the sun instead of dark grey, frayed at their edges and pink at sunset, and clear nights
+  have stars.
 - **An empty map for trying vehicles out**: *openOMSI Test Area* is always in the list of maps. Flat
   ground, 18 km from edge to edge, without roads, traffic, passengers or a timetable (#712).
 - **A setup assistant for the first start** on Windows, Linux and Mac: OMSI 2 is found by itself (or

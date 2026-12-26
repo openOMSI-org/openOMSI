@@ -957,7 +957,10 @@ impl SkyState {
         let lut_scale = lut.iter().map(|l| l.max_element()).fold(1e-6f32, f32::max);
         let lut_out = lut
             .iter()
-            .map(|l| [l.x / lut_scale, l.y / lut_scale, l.z / lut_scale, 1.0])
+            .map(|l| {
+                let l = azure(*l) / lut_scale;
+                [l.x, l.y, l.z, 1.0]
+            })
             .collect();
         // the light the eye adapts to: a low sun still falls fully on the walls that face it,
         // which a horizontal surface alone does not tell (a sunlit facade at seven in the
@@ -994,6 +997,13 @@ impl SkyState {
             deck_tau: tau * oc,
         }
     }
+}
+
+/// The sky's blue as the eye sees it: three wavelengths leave it a shade violet, a clear sky's
+/// measured colour (about x 0.25, y 0.255) has more green in it.
+fn azure(l: Vec3) -> Vec3 {
+    let blue = (l.z - l.x.max(l.y)).max(0.0);
+    l + Vec3::new(0.02, 0.16, 0.0) * blue
 }
 
 /// The SH of a uniformly bright lower hemisphere (the ground).
@@ -1315,6 +1325,15 @@ mod tests {
             red(&low_humid),
             red(&low_clean)
         );
+    }
+
+    #[test]
+    fn azure_turns_a_violet_blue_and_leaves_the_rest() {
+        let sky = azure(Vec3::new(0.25, 0.43, 1.0));
+        assert!((0.5..0.55).contains(&sky.y) && sky.z == 1.0, "{sky:?}");
+        for c in [Vec3::ONE, Vec3::new(1.0, 0.6, 0.3), Vec3::ZERO] {
+            assert_eq!(azure(c), c);
+        }
     }
 
     #[test]
