@@ -210,6 +210,13 @@ struct SelectField: View {
         .menuStyle(.button)
         .menuIndicator(.hidden)
         .buttonStyle(.plain)
+        .padTarget(PadActions(press: { choose() }))
+    }
+
+    private func choose() {
+        #if os(iOS)
+        PadFocus.shared.choose(options, selection, onChange)
+        #endif
     }
 }
 
@@ -252,7 +259,7 @@ struct SwitchToggleStyle: ToggleStyle {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain)
     }
 }
 
@@ -338,6 +345,11 @@ struct SliderField: View {
             }
         }
         .padding(.vertical, 4)
+        .padTarget(PadActions(adjust: { sign, held in
+            // (held: the whole range in some three seconds)
+            let by = held ? max(step, ((range.upperBound - range.lowerBound) / 30 / step).rounded() * step) : step
+            commit(min(range.upperBound, max(range.lowerBound, value + sign * by)))
+        }))
     }
 }
 
@@ -433,7 +445,7 @@ struct SearchField: View {
                 .autocorrectionDisabled()
                 #endif
             if !text.isEmpty {
-                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.muted) }.buttonStyle(.plain)
+                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.muted) }.buttonStyle(.padPlain)
             }
         }
         .padding(.horizontal, 11)
@@ -470,7 +482,7 @@ struct Segmented: View {
                         .background(on ? Theme.surface4 : .clear, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.padPlain)
             }
         }
         .padding(3)
@@ -498,7 +510,7 @@ struct UnderlineTabs: View {
                         .fixedSize()
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.padPlain)
                 }
             }
         }
@@ -546,7 +558,7 @@ struct ListItem<Trailing: View>: View {
             .background(selected ? Theme.accentSoft : .clear, in: RoundedRectangle(cornerRadius: Theme.radiusSm, style: .continuous))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain)
     }
 }
 
