@@ -340,7 +340,11 @@ impl Pipelines {
                                 blend: (kind == PIPE_BLEND || kind == PIPE_BLEND_NO_WRITE).then_some(wgpu::BlendState::ALPHA_BLENDING),
                                 write_mask: wgpu::ColorWrites::ALL,
                             })],
-                            compilation_options: Default::default(),
+                            // (no dirt or snow on the body: a puddle's blurred picture hardly shows them)
+                            compilation_options: wgpu::PipelineCompilationOptions {
+                                constants: &[("DIRT", 0.0)],
+                                ..Default::default()
+                            },
                         }),
                         multiview_mask: None,
                         cache: crate::pipeline_cache::get(device).as_ref(),
