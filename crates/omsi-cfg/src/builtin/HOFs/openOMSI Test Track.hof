@@ -1,0 +1,683 @@
+	########################
+		HOF
+	########################
+
+	Created with openMapper 0.3.15
+
+[name]
+openOMSI Test Track
+
+[servicetrip]
+Service trip
+
+[global_strings]
+4
+
+
+
+
+
+stringcount_terminus
+8
+
+stringcount_busstop
+4
+
+[addterminus_allexit]
+0
+Blank
+
+
+
+
+
+
+
+
+................
+
+[addterminus_allexit]
+1
+Service trip
+SERVICE TRIP
+
+  SERVICE TRIP
+  SERVICE TRIP
+
+Service trip
+
+
+................
+
+[addterminus_allexit]
+2
+Special trip
+SPECIAL TRIP
+
+  SPECIAL TRIP
+  SPECIAL TRIP
+
+Special trip
+
+
+................
+
+[addterminus]
+3
+Arrivals
+ARRIVALS
+
+    ARRIVALS
+    ARRIVALS
+
+Arrivals
+
+
+................
+
+[addterminus]
+4
+Training Centre
+TRAINING CENTRE
+
+TRAINING CENTRE
+TRAINING CENTRE
+
+Training Centre
+
+
+................
+
+[addterminus_allexit]
+90
+openOMSI
+OPENOMSI
+
+    OPENOMSI
+    OPENOMSI
+
+openOMSI
+
+
+................
+
+[addterminus_allexit]
+91
+Not in service
+NOT IN SERVICE
+
+ NOT IN SERVICE
+ NOT IN SERVICE
+
+Not in service
+
+
+................
+
+[addterminus_allexit]
+92
+Driver training
+DRIVER TRAINING
+
+DRIVER TRAINING
+DRIVER TRAINING
+
+Driver training
+
+
+................
+
+[addterminus_allexit]
+93
+Test drive
+TEST DRIVE
+
+   TEST DRIVE
+   TEST DRIVE
+
+Test drive
+
+
+................
+
+[addterminus_allexit]
+94
+Private hire
+PRIVATE HIRE
+
+  PRIVATE HIRE
+  PRIVATE HIRE
+
+Private hire
+
+
+................
+
+[addterminus_allexit]
+95
+Out of order
+OUT OF ORDER
+
+  OUT OF ORDER
+  OUT OF ORDER
+
+Out of order
+
+
+................
+
+[addterminus_allexit]
+96
+Free ride
+FREE RIDE
+
+   FREE RIDE
+   FREE RIDE
+
+Free ride
+
+
+................
+
+[addterminus_allexit]
+97
+Happy holidays
+HAPPY HOLIDAYS
+
+ HAPPY HOLIDAYS
+ HAPPY HOLIDAYS
+
+Happy holidays
+
+
+................
+
+[addterminus_allexit]
+98
+Race day
+RACE DAY
+
+    RACE DAY
+    RACE DAY
+
+Race day
+
+
+................
+
+[addbusstop]
+Training Centre
+TRAINING CENTRE
+Training Centre
+
+Training Centre
+................
+
+[addbusstop]
+Main Straight
+MAIN STRAIGHT
+Main Straight
+
+Main Straight
+................
+
+[addbusstop]
+Forest
+FOREST
+Forest
+
+Forest
+................
+
+[addbusstop]
+Market Square
+MARKET SQUARE
+Market Square
+
+Market Square
+................
+
+[addbusstop]
+High Street
+HIGH STREET
+High Street
+
+High Street
+................
+
+[addbusstop]
+Garden Road
+GARDEN ROAD
+Garden Road
+
+Garden Road
+................
+
+[addbusstop]
+Arrivals
+ARRIVALS
+Arrivals
+
+Arrivals
+................
+
+[addbusstop]
+Hill Start
+HILL START
+Hill Start
+
+Hill Start
+................
+
+[addbusstop]
+Hilltop
+HILLTOP
+Hilltop
+
+Hilltop
+................
+
+[addbusstop]
+Speed Table
+SPEED TABLE
+Speed Table
+
+Speed Table
+................
+
+[addbusstop]
+Weavers Lane
+WEAVERS LANE
+Weavers Lane
+
+Weavers Lane
+................
+
+[addbusstop]
+Old Square
+OLD SQUARE
+Old Square
+
+Old Square
+................
+
+[addbusstop]
+City Park
+CITY PARK
+City Park
+
+City Park
+................
+
+[addbusstop]
+Central Station
+CENTRAL STATION
+Central Station
+
+Central Station
+................
+
+[addbusstop]
+Glass Quarter
+GLASS QUARTER
+Glass Quarter
+
+Glass Quarter
+................
+
+[infosystem_trip]
+12101
+TRAINING CENTRE-ARRIVALS
+3
+121
+
+[infosystem_busstop_list]
+7
+Training Centre
+Main Straight
+Forest
+Market Square
+High Street
+Garden Road
+Arrivals
+
+[infosystem_trip]
+12102
+ARRIVALS-TRAINING CENTRE
+4
+121
+
+[infosystem_busstop_list]
+2
+Arrivals
+Training Centre
+
+[infosystem_trip]
+12201
+TRAINING CENTRE-ARRIVALS
+3
+122
+
+[infosystem_busstop_list]
+7
+Training Centre
+Main Straight
+Hill Start
+Hilltop
+Market Square
+High Street
+Arrivals
+
+[infosystem_trip]
+12202
+ARRIVALS-TRAINING CENTRE
+4
+122
+
+[infosystem_busstop_list]
+2
+Arrivals
+Training Centre
+
+[infosystem_trip]
+12301
+TRAINING CENTRE-ARRIVALS
+3
+123
+
+[infosystem_busstop_list]
+8
+Training Centre
+Main Straight
+Speed Table
+Hill Start
+Hilltop
+Market Square
+High Street
+Arrivals
+
+[infosystem_trip]
+12302
+ARRIVALS-TRAINING CENTRE
+4
+123
+
+[infosystem_busstop_list]
+2
+Arrivals
+Training Centre
+
+[infosystem_trip]
+15101
+TRAINING CENTRE-ARRIVALS
+3
+151
+
+[infosystem_busstop_list]
+7
+Training Centre
+Main Straight
+Forest
+Market Square
+High Street
+Garden Road
+Arrivals
+
+[infosystem_trip]
+15102
+ARRIVALS-TRAINING CENTRE
+4
+151
+
+[infosystem_busstop_list]
+2
+Arrivals
+Training Centre
+
+[infosystem_trip]
+15201
+TRAINING CENTRE-ARRIVALS
+3
+152
+
+[infosystem_busstop_list]
+8
+Training Centre
+Main Straight
+Hill Start
+Hilltop
+Market Square
+High Street
+Garden Road
+Arrivals
+
+[infosystem_trip]
+15202
+ARRIVALS-TRAINING CENTRE
+4
+152
+
+[infosystem_busstop_list]
+2
+Arrivals
+Training Centre
+
+[infosystem_trip]
+15301
+TRAINING CENTRE-ARRIVALS
+3
+153
+
+[infosystem_busstop_list]
+8
+Training Centre
+Main Straight
+Speed Table
+Hill Start
+Hilltop
+Market Square
+High Street
+Arrivals
+
+[infosystem_trip]
+15302
+ARRIVALS-TRAINING CENTRE
+4
+153
+
+[infosystem_busstop_list]
+2
+Arrivals
+Training Centre
+
+[infosystem_trip]
+18101
+TRAINING CENTRE-ARRIVALS
+3
+181
+
+[infosystem_busstop_list]
+7
+Training Centre
+Main Straight
+Forest
+Market Square
+High Street
+Garden Road
+Arrivals
+
+[infosystem_trip]
+18102
+ARRIVALS-TRAINING CENTRE
+4
+181
+
+[infosystem_busstop_list]
+2
+Arrivals
+Training Centre
+
+[infosystem_trip]
+18201
+TRAINING CENTRE-ARRIVALS
+3
+182
+
+[infosystem_busstop_list]
+8
+Training Centre
+Main Straight
+Hill Start
+Hilltop
+Market Square
+High Street
+Garden Road
+Arrivals
+
+[infosystem_trip]
+18202
+ARRIVALS-TRAINING CENTRE
+4
+182
+
+[infosystem_busstop_list]
+2
+Arrivals
+Training Centre
+
+[infosystem_trip]
+18301
+TRAINING CENTRE-ARRIVALS
+3
+183
+
+[infosystem_busstop_list]
+8
+Training Centre
+Main Straight
+Speed Table
+Hill Start
+Hilltop
+Market Square
+High Street
+Arrivals
+
+[infosystem_trip]
+18302
+ARRIVALS-TRAINING CENTRE
+4
+183
+
+[infosystem_busstop_list]
+2
+Arrivals
+Training Centre
+
+[infosystem_trip]
+12401
+TRAINING CENTRE-ARRIVALS
+3
+124
+
+[infosystem_busstop_list]
+7
+Training Centre
+Main Straight
+Forest
+Market Square
+Weavers Lane
+Old Square
+Arrivals
+
+[infosystem_trip]
+12402
+ARRIVALS-TRAINING CENTRE
+4
+124
+
+[infosystem_busstop_list]
+2
+Arrivals
+Training Centre
+
+[infosystem_trip]
+15401
+TRAINING CENTRE-ARRIVALS
+3
+154
+
+[infosystem_busstop_list]
+7
+Training Centre
+Main Straight
+Forest
+Market Square
+Weavers Lane
+Old Square
+Arrivals
+
+[infosystem_trip]
+15402
+ARRIVALS-TRAINING CENTRE
+4
+154
+
+[infosystem_busstop_list]
+2
+Arrivals
+Training Centre
+
+[infosystem_trip]
+18401
+TRAINING CENTRE-ARRIVALS
+3
+184
+
+[infosystem_busstop_list]
+7
+Training Centre
+Main Straight
+Forest
+Market Square
+Weavers Lane
+Old Square
+Arrivals
+
+[infosystem_trip]
+18402
+ARRIVALS-TRAINING CENTRE
+4
+184
+
+[infosystem_busstop_list]
+2
+Arrivals
+Training Centre
+
+[infosystem_trip]
+10001
+TRAINING CENTRE-ARRIVALS
+3
+100
+
+[infosystem_busstop_list]
+8
+Training Centre
+City Park
+Central Station
+Glass Quarter
+Market Square
+High Street
+Garden Road
+Arrivals
+
+[infosystem_trip]
+10002
+ARRIVALS-TRAINING CENTRE
+4
+100
+
+[infosystem_busstop_list]
+2
+Arrivals
+Training Centre

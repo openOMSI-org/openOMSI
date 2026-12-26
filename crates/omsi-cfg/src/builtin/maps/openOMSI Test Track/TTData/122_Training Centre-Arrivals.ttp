@@ -1,0 +1,44 @@
+----------------------
+Time Table Trip File
+----------------------
+
+Created with openMapper 0.3.15
+
+[trip]
+
+Arrivals
+122
+
+.........................
+        Stations
+.........................
+
+[station_typ2]
+8825
+
+[station_typ2]
+8826
+
+[station_typ2]
+8828
+
+[station_typ2]
+8829
+
+[station_typ2]
+8830
+
+[station_typ2]
+8831
+
+[station_typ2]
+8832
+
+
+.........................
+        Profiles
+.........................
+
+[profile]
+standard
+11.000

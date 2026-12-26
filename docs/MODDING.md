@@ -155,6 +155,46 @@ For a two-channel normal map (BC5, ATI2), the z component is rebuilt from x and 
 Normal, roughness, metalness and occlusion maps placed beside a texture are picked up
 automatically. See [PBR materials](PBR.md).
 
+## Liveries
+
+Repaints (`.cti` files in the model's `[CTC]` folder) work as in OMSI 2. openOMSI adds three things.
+OMSI 2 passes over the items it does not know, so give such a livery a name of its own.
+
+**Only the new paint.** Name the picture after the texture it is laid over, with `.paint.png` behind
+it: `EN92_1.tga.paint.png` for `EN92_1.tga`. The game takes the texture the player has and paints its
+bodywork; lamps, windows, seams, dirt and reflections stay. You share nothing of the original.
+
+| Alpha of the paint | What it covers |
+|---|---|
+| 0 | Nothing |
+| 128 | The bodywork: everything in the texture's most common colour, light or shaded |
+| 255 | Everything, for letters over a seam or to hide an old logo |
+
+The finished picture has the paint's size, so a 2048 px paint on a 1024 px texture has sharp letters.
+The original texture is looked for in the `.cti`'s folder and in those above it.
+
+**Any texture.** The second line of an `[item]` may be the file name of a texture of the model instead
+of a `[CTCTexture]` slot, for a rim, a seat or the dots of a display.
+
+**A page for the display.** `\S:n` as the slot gives script texture n (counted from 0) an
+[HTML page](HTMLTEXTURE.md), which is shown in place of what the bus's scripts draw there. `\S:n` as
+the *picture* of an item shows script texture n itself, so the page's colours are seen and not only
+its shape:
+
+```text
+[item]
+My livery
+\S:1
+display.html
+
+[item]
+My livery
+vmatrix_voll.bmp
+\S:1
+```
+
+*openOMSI Test Bus* uses all three; its files are in `crates/omsi-cfg/src/builtin/Vehicles`.
+
 ## Models
 
 ### Model formats

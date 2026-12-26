@@ -56,6 +56,31 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   have driven already do not see it; *Setup → Start the setup assistant* opens it at any time.
 - **The OMSI 2 folder is easier to choose** on Windows, Linux and Android: the folder around it (a
   Steam library's `common`) or one inside it (`maps`) is understood too.
+- **A test track with a training yard and a city**: *openOMSI Test Track* is always in the list of
+  maps. A circuit with a long straight, speed bumps, a hairpin, cobbles and other rough surfaces, hill
+  starts at 6, 10 and 12 %, S-bends, a narrow lane and a roundabout. In the yard: bay and parallel
+  parking, a reversing dock, a slalom, narrow gates and the 12.5 m turning circle, each with a board
+  that explains it, and a lane round road works. Around it an old town with ten tight cobbled corners,
+  a business district of glass towers, a shopping centre, houses, a park, works and farms: about 570
+  buildings, lit at night, avenues with trees, cycle tracks, pavements and benches, five junctions with
+  traffic lights, a railway with two level crossings, a lake, speed limits, guard rails and road works. Thirteen
+  lines, by the length of your bus and by how hard it should be: 121 to 124 for 10 to 12 m and double
+  deckers, 151 to 154 for 15 m, 181 to 184 for 18 m; the last figure is easy, medium, hard or old town.
+  Line 100 is a calm tour of the city centre.
+- **An openOMSI livery for the buses of OMSI 2**: *openOMSI Test Bus*, white and graphite, for every
+  MAN SD200, SD202, NL202 and NG272, and for the Citaro Facelift mods (`GPM_MB_Citaro_Facelift` and
+  the 12 m `MB_O530_Facelift`) of players who have them. On the NL202 and NG272 the display becomes a
+  colour LED panel: the line in orange, the destination in white, then the openOMSI logo and a running
+  text. Without a line it shows the logo, or one of nine signs with their own pictures: not in service,
+  driver training, test drive, private hire, out of order, free ride, happy holidays, race day and the
+  logo alone. A sheet in the cab lists the IBIS codes of the test track's lines and signs. All buses
+  of the test track's traffic wear the livery, those of other maps do not.
+- **Liveries for mod makers**: a repaint can hold only the new paint (`body.tga.paint.png`), which the
+  game lays over the bodywork of the texture the player has; name any texture of the model, not only its
+  `[CTCTexture]` slots; and bring an HTML page for the bus's display. See
+  [docs/MODDING.md](docs/MODDING.md#liveries).
+- **Navigator: a street's name ends where the next street's sign stands**: the first name found was
+  carried on through long bends over streets that have a sign of their own.
 - **An update no longer leaves a slow game slow**: on computers, *Minimum frame rate* is now 30 fps,
   also for everybody who played before. When a drive falls under it, the game lowers the costly
   graphics for that drive, says so, and raises them again when there is room. It keeps only what
