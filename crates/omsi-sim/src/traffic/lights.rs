@@ -12,6 +12,13 @@ pub struct Asker {
 }
 
 impl Asker {
+    /// A player's vehicle on no trip.
+    pub const PLAYER: Asker = Asker {
+        bus: true,
+        player: true,
+        late: None,
+    };
+
     /// Vehicle `v`: a bus by its `[ai_veh_type]` or by what it does (`bus`), a player's or
     /// not, on the trip its scripts are told of.
     pub fn of(v: &crate::VehicleInstance, bus: bool, player: bool) -> Asker {

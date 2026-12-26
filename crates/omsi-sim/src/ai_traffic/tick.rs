@@ -482,28 +482,20 @@ impl TrafficSim {
         // the player's bus and the other players' vehicles ask too: a depot gate (Spandau's
         // `Omnibushof_S_1`, the exit arm on light 1) opens only for whoever asks, and the
         // player driving out of the depot at the start of a duty found it shut
-        let askers: Vec<PlayerBox> = player
+        // (of another player's vehicle no trip is known here)
+        let askers: Vec<(PlayerBox, u8, Asker)> = player
             .iter()
-            .copied()
-            .chain(self.others.iter().map(|(_, b)| *b))
+            .map(|p| (*p, self.player_blinker, own))
+            .chain(self.others.iter().map(|(id, b)| {
+                let blinker = self.other_blinkers.get(id).copied().unwrap_or(0);
+                (*b, blinker, Asker::PLAYER)
+            }))
             .collect();
-        // (of another player's vehicle only that much is known: it is on no trip here)
-        let guest = Asker {
-            bus: true,
-            player: true,
-            late: None,
-        };
-        let mine = player.iter().count();
-        let who_is = |k: usize| if k < mine { own } else { guest };
-        indicating.extend(player.iter().map(|p| (*p, self.player_blinker, own)));
-        indicating.extend(self.others.iter().map(|(id, b)| {
-            let blinker = self.other_blinkers.get(id).copied().unwrap_or(0);
-            (*b, blinker, guest)
-        }));
+        indicating.extend(askers.iter().copied());
         for (b, blinker, who) in &indicating {
             self.request_indicated(b, *blinker, who);
         }
-        for (k, &(pos, heading, ..)) in askers.iter().enumerate() {
+        for &((pos, heading, ..), _, who) in &askers {
             // (off the lanes - a depot yard, a car park - a gate's lane that starts just
             // ahead, the way the bus is facing, is asked all the same: standing a few metres
             // beside every lane there, the bus never opened the barrier in front of it.
@@ -539,24 +531,14 @@ impl TrafficSim {
                     && (p0.z - pos.z).abs() < 4.0
                 {
                     if let Some(c) = self.lights.get_mut(ci) {
-                        c.ask(li, &who_is(k));
+                        c.ask(li, &who);
                     }
                 }
             }
         }
         // the lights ahead within their approach distance, asked as the indicator says
         // (`indicated_requests`, #2532)
-        let blinkers: Vec<u8> = player
-            .iter()
-            .map(|_| self.player_blinker)
-            .chain(
-                self.others
-                    .iter()
-                    .map(|(id, _)| self.other_blinkers.get(id).copied().unwrap_or(0)),
-            )
-            .collect();
-        let askers = askers.into_iter().zip(blinkers).enumerate();
-        for (k, ((pos, heading, half_len, _, speed), blinker)) in askers {
+        for ((pos, heading, half_len, _, speed), blinker, who) in askers {
             let mut near: Vec<(usize, usize, i32, f32)> = Vec::new();
             for (l, d) in
                 self.lanes_ahead_of(pos, heading, reach.min(crate::traffic::PLAYER_SEARCH_RANGE))
@@ -573,7 +555,7 @@ impl TrafficSim {
             }
             for (ci, li) in light_paths::indicated_requests(&near, blinker) {
                 if let Some(c) = self.lights.get_mut(ci) {
-                    c.ask(li, &who_is(k));
+                    c.ask(li, &who);
                 }
             }
         }
