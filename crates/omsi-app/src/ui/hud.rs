@@ -183,7 +183,10 @@ impl Ui {
     ) {
         // (one put lower by the player moves up as it grows)
         let top = if f.places[k].is_some() { 0.0 } else { rect[1] };
-        let grown = [rect[0], top, rect[2], top + rect[3] - rect[1]];
+        // (the classic stop list loses rows before it shrinks: its head and three of them)
+        let list = k == 1 && !self.hud.glass;
+        let least = if list { 200.0 * s } else { f32::MAX };
+        let grown = [rect[0], top, rect[2], top + (rect[3] - rect[1]).min(least)];
         let room = [0.0, 0.0, f.width, f.height - 8.0 * s];
         let cap = if k == 0 || f.places[k].is_some() {
             fit_cap(used, grown, room)
