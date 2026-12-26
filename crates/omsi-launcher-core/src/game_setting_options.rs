@@ -34,6 +34,12 @@ const HEAD_TRACKING_PORTS: [&str; 8] = [
     "4242", "4243", "4244", "4245", "5000", "5005", "5550", "5555",
 ];
 
+const PERF_OVERLAY_OPTIONS: &[(&str, &str)] = &[
+    ("off", "Off"),
+    ("compact", "Compact"),
+    ("detailed", "Detailed"),
+];
+
 const AUTOSAVE_OPTIONS: [(&str, &str); 6] = [
     ("off", "Off"),
     ("1", "Every minute"),
@@ -272,11 +278,7 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
         ],
         "hud_style" => vec![("glass", "Thin glass"), ("classic", "Classic")],
         "info_bar_detail" => vec![("simple", "Simple"), ("detailed", "Detailed")],
-        "perf_overlay" => vec![
-            ("off", "Off"),
-            ("compact", "Compact"),
-            ("detailed", "Detailed"),
-        ],
+        "perf_overlay" => PERF_OVERLAY_OPTIONS.to_vec(),
         "autosave" => AUTOSAVE_OPTIONS.to_vec(),
         "maintenance" => MAINTENANCE_OPTIONS.to_vec(),
         "ai_unsched_factor" => vec![
