@@ -1679,6 +1679,8 @@
 "Light map": "Bản đồ sáng"
 "3D buildings on the map": "Tòa nhà 3D trên bản đồ"
 "The houses stand in 3D with their shadows on the Minimap, and the city map tilts into 3D when zoomed in": "Nhà hiện 3D kèm bóng trên bản đồ nhỏ, và bản đồ thành phố nghiêng sang 3D khi phóng to"
+"Bus badge instead of the arrow": "Nhãn xe buýt thay cho mũi tên"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "Trên bản đồ nhỏ và bản đồ thành phố, xe của bạn là một nhãn ghi biển số, hoặc tuyến nếu không có biển, và những người chơi khác có tên của họ"
 "Navigator as a widget": "Dẫn đường dạng widget"
 "Drag the Minimap anywhere and change its size at its bottom right corner": "Kéo bản đồ nhỏ đến bất kỳ đâu và đổi kích thước ở góc dưới bên phải"
 "Navigator size": "Kích thước dẫn đường"

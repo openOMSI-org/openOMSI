@@ -1679,6 +1679,8 @@
 "Light map": "แผนที่สีอ่อน"
 "3D buildings on the map": "อาคาร 3 มิติบนแผนที่"
 "The houses stand in 3D with their shadows on the Minimap, and the city map tilts into 3D when zoomed in": "บ้านแสดงเป็น 3 มิติพร้อมเงาบนมินิแมป และแผนที่เมืองจะเอียงเป็น 3 มิติเมื่อซูมเข้า"
+"Bus badge instead of the arrow": "ป้ายรถบัสแทนลูกศร"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "บนมินิแมปและแผนที่เมือง รถบัสของคุณเป็นป้ายที่มีเลขทะเบียน หรือสายรถหากไม่มีทะเบียน และผู้เล่นอื่นแสดงด้วยชื่อ"
 "Navigator as a widget": "เนวิเกเตอร์เป็นวิดเจ็ต"
 "Drag the Minimap anywhere and change its size at its bottom right corner": "ลากมินิแมปไปที่ใดก็ได้และปรับขนาดที่มุมขวาล่าง"
 "Navigator size": "ขนาดเนวิเกเตอร์"

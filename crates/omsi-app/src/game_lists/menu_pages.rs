@@ -84,7 +84,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "nav_ai_all", "Every timetable bus of the map", "On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses").filter(|_| s.nav_ai),
         switch_row(app, "nav_surface", "Map surface under the roads", "Shows the map's ground, water, woods, houses and paved surfaces on the Minimap and the city map (and the map's package, when it has one)"),
         switch_row(app, "nav_classic_2d", "Classic 2D navigator", "A lightweight top-down route map with streets and vehicles, without detailed surfaces, buildings or shadows"),
-        switch_row(app, "nav_3d", "3D buildings on the map", "The houses stand in 3D with their shadows on the Minimap, and the city map tilts into 3D when zoomed in"),
+        switch_row(app, "nav_badge", "Bus badge instead of the arrow", "On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names"), switch_row(app, "nav_3d", "3D buildings on the map", "The houses stand in 3D with their shadows on the Minimap, and the city map tilts into 3D when zoomed in"),
         switch_row(app, "nav_widget", "Navigator as a widget", "Drag the Minimap anywhere and change its size at its bottom right corner"),
         switch_row(app, "nav_dynamic_arrows", "Dynamic route arrows", "Shows OMSI 2's route arrows over the road"),
         switch_row(app, "nav_map_arrows", "Map-placed route arrows", ""),

@@ -514,6 +514,10 @@ impl App {
                     ground.as_ref().is_some_and(|d| d.has_ground(p.x, p.y))
                 });
             }
+            // (a walker with no duty is what the map follows, no bus: the arrow)
+            nav.badge = p
+                .filter(|_| self.settings.nav_badge && (!walking || self.session.duty.is_some()))
+                .map(|p| super::map_badge(p, line.as_deref()));
             let (outside_temp, inside_temp) = match p {
                 Some(p) => vehicle_temperatures(p),
                 None => {

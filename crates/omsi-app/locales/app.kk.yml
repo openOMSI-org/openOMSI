@@ -1970,6 +1970,8 @@
 "Light map": "Ашық карта"
 "3D buildings on the map": "Картадағы 3D ғимараттар"
 "The houses stand in 3D with their shadows on the Minimap, and the city map tilts into 3D when zoomed in": "Шағын картада үйлер көлеңкесімен 3D түрде тұрады, ал қала картасы жақындатқанда 3D-ге еңкейеді"
+"Bus badge instead of the arrow": "Көрсеткі орнына автобус белгісі"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "Шағын картада және қала картасында автобусыңыз нөмірі жазылған белгі, нөмірі болмаса желісі, ал басқа ойыншылар аттарымен көрсетіледі"
 "Navigator as a widget": "Навигатор виджет ретінде"
 "Drag the Minimap anywhere and change its size at its bottom right corner": "Шағын картаны кез келген жерге сүйреп, өлшемін оң жақ төменгі бұрышынан өзгертіңіз"
 "Navigator size": "Навигатор өлшемі"

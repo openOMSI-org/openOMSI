@@ -2339,6 +2339,8 @@
 "Light map": "Lichte kaart"
 "3D buildings on the map": "3D-gebouwen op de kaart"
 "The houses stand in 3D with their shadows on the Minimap, and the city map tilts into 3D when zoomed in": "De huizen staan in 3D met hun schaduwen op de minikaart, en de stadskaart kantelt naar 3D bij inzoomen"
+"Bus badge instead of the arrow": "Buslabel in plaats van de pijl"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "Op de minimap en de stadskaart is je bus een label met zijn kenteken, of zijn lijn als hij er geen heeft, en de andere spelers met hun naam"
 "Navigator as a widget": "Navigator als widget"
 "Drag the Minimap anywhere and change its size at its bottom right corner": "Sleep de minikaart overal heen en wijzig de grootte bij de rechteronderhoek"
 "Navigator size": "Grootte van de navigator"

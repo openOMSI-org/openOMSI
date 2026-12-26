@@ -1981,6 +1981,8 @@
 "Light map": "Açık harita"
 "3D buildings on the map": "Haritada 3B binalar"
 "The houses stand in 3D with their shadows on the Minimap, and the city map tilts into 3D when zoomed in": "Mini haritada evler gölgeleriyle 3B olarak durur, şehir haritası yakınlaştırınca 3B'ye eğilir"
+"Bus badge instead of the arrow": "Ok yerine otobüs etiketi"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "Mini haritada ve şehir haritasında otobüsünüz plakasını, plakası yoksa hattını gösteren bir etikettir; diğer oyuncular da adlarıyla gösterilir"
 "Navigator as a widget": "Pencere öğesi olarak navigatör"
 "Drag the Minimap anywhere and change its size at its bottom right corner": "Mini haritayı istediğiniz yere sürükleyin ve sağ alt köşesinden boyutunu değiştirin"
 "Navigator size": "Navigatör boyutu"

@@ -2833,6 +2833,8 @@
 "Light map": "Carte claire"
 "3D buildings on the map": "Bâtiments en 3D sur la carte"
 "The houses stand in 3D with their shadows on the Minimap, and the city map tilts into 3D when zoomed in": "Les maisons se dressent en 3D avec leurs ombres sur la mini-carte, et le plan de la ville s'incline en 3D en zoomant"
+"Bus badge instead of the arrow": "Étiquette du bus au lieu de la flèche"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "Sur la mini-carte et le plan de la ville, votre bus est une étiquette avec sa plaque, ou sa ligne s'il n'en a pas, et les autres joueurs avec leur nom"
 "Navigator as a widget": "Navigateur en widget"
 "Drag the Minimap anywhere and change its size at its bottom right corner": "Faites glisser la mini-carte n'importe où et changez sa taille par son coin inférieur droit"
 "Navigator size": "Taille du navigateur"

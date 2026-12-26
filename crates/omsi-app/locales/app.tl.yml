@@ -1678,6 +1678,8 @@
 "Light map": "Maliwanag na mapa"
 "3D buildings on the map": "3D na mga gusali sa mapa"
 "The houses stand in 3D with their shadows on the Minimap, and the city map tilts into 3D when zoomed in": "Ang mga bahay ay naka-3D kasama ang anino sa minimap, at tumatagilid sa 3D ang mapa ng lungsod kapag nag-zoom in"
+"Bus badge instead of the arrow": "Badge ng bus sa halip na arrow"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "Sa minimap at mapa ng lungsod, ang bus mo ay badge na may plaka nito, o linya kung walang plaka, at ang ibang manlalaro ay may pangalan nila"
 "Navigator as a widget": "Navigator bilang widget"
 "Drag the Minimap anywhere and change its size at its bottom right corner": "I-drag ang minimap kahit saan at baguhin ang laki sa kanang ibabang sulok"
 "Navigator size": "Laki ng navigator"

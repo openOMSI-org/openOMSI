@@ -1014,6 +1014,9 @@ impl Navigator {
                 continue;
             };
             let a = (angle_diff(view.heading, pl.heading) as f32).to_radians();
+            if self.player_badge(ui, pl, p, a, s, &mut taken) {
+                continue;
+            }
             puck(ui, p, a, 7.5 * s, PLAYER);
             let px = 9.5 * s;
             let name = self.fonts.fit(&pl.name, px, Weight::Bold, 90.0 * s);
@@ -1058,7 +1061,7 @@ impl Navigator {
         }
         if let Some(bp) = view.on_screen(f.bus) {
             let a = (angle_diff(view.heading, f.heading) as f32).to_radians();
-            puck(ui, bp, a, 10.0 * s, style::LIGHT.route);
+            self.own_mark(ui, bp, a, s, style::LIGHT.route);
         }
     }
 

@@ -2834,6 +2834,8 @@
 "Light map": "Mapa claro"
 "3D buildings on the map": "Edifícios 3D no mapa"
 "The houses stand in 3D with their shadows on the Minimap, and the city map tilts into 3D when zoomed in": "As casas aparecem em 3D com as suas sombras no minimapa, e o mapa da cidade inclina em 3D ao aproximar"
+"Bus badge instead of the arrow": "Etiqueta do ônibus em vez da seta"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "No minimapa e no mapa da cidade seu ônibus é uma etiqueta com a placa, ou a linha se não tiver, e os outros jogadores com seus nomes"
 "Navigator as a widget": "Navegador como widget"
 "Drag the Minimap anywhere and change its size at its bottom right corner": "Arraste o minimapa para qualquer lugar e mude o tamanho pelo canto inferior direito"
 "Navigator size": "Tamanho do navegador"

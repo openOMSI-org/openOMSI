@@ -1970,6 +1970,8 @@
 "Light map": "हल्का मैप"
 "3D buildings on the map": "मैप पर 3D इमारतें"
 "The houses stand in 3D with their shadows on the Minimap, and the city map tilts into 3D when zoomed in": "मिनीमैप पर घर अपनी छाया के साथ 3D में दिखते हैं, और ज़ूम करने पर शहर का मैप 3D में झुक जाता है"
+"Bus badge instead of the arrow": "तीर की जगह बस का बैज"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "मिनीमैप और शहर के मैप पर आपकी बस नंबर प्लेट वाला बैज है, प्लेट न हो तो लाइन वाला, और बाकी खिलाड़ी अपने नाम के साथ"
 "Navigator as a widget": "विजेट के रूप में नेविगेटर"
 "Drag the Minimap anywhere and change its size at its bottom right corner": "मिनीमैप को कहीं भी खींचें और नीचे दाएँ कोने से उसका आकार बदलें"
 "Navigator size": "नेविगेटर का आकार"

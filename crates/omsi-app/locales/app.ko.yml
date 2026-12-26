@@ -1679,6 +1679,8 @@
 "Light map": "밝은 지도"
 "3D buildings on the map": "지도에 3D 건물"
 "The houses stand in 3D with their shadows on the Minimap, and the city map tilts into 3D when zoomed in": "미니맵에서 건물이 그림자와 함께 3D로 보이고, 확대하면 도시 지도가 3D로 기울어집니다"
+"Bus badge instead of the arrow": "화살표 대신 버스 배지"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "미니맵과 도시 지도에서 내 버스를 번호판(없으면 노선) 배지로, 다른 플레이어를 이름 배지로 표시합니다"
 "Navigator as a widget": "위젯으로 내비게이터"
 "Drag the Minimap anywhere and change its size at its bottom right corner": "미니맵을 원하는 곳으로 끌고 오른쪽 아래 모서리로 크기를 바꿉니다"
 "Navigator size": "내비게이터 크기"

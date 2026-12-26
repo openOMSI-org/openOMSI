@@ -436,13 +436,11 @@ impl Navigator {
             let Some(p) = view.on_screen(pl.position).filter(|p| win.contains(*p)) else {
                 continue;
             };
-            puck(
-                ui,
-                p,
-                ((pl.heading as f64).to_radians() - phi) as f32,
-                8.5 * s,
-                PLAYER,
-            );
+            let a = ((pl.heading as f64).to_radians() - phi) as f32;
+            if self.player_badge(ui, pl, p, a, 1.1 * s, taken) {
+                continue;
+            }
+            puck(ui, p, a, 8.5 * s, PLAYER);
             let px = 11.0 * s;
             let name = self.fonts.fit(&pl.name, px, Weight::Bold, 140.0 * s);
             let tw = self.fonts.width(&name, px, Weight::Bold) + 12.0 * s;
@@ -464,13 +462,8 @@ impl Navigator {
             );
         }
         if let Some(bp) = view.on_screen(f.bus) {
-            puck(
-                ui,
-                bp,
-                ((f.heading as f64).to_radians() - phi) as f32,
-                10.0 * s,
-                pal.route,
-            );
+            let a = ((f.heading as f64).to_radians() - phi) as f32;
+            self.own_mark(ui, bp, a, s, pal.route);
         }
     }
 

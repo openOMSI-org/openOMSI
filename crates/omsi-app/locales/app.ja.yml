@@ -1971,6 +1971,8 @@
 "Light map": "明るい地図"
 "3D buildings on the map": "地図上の3D建物"
 "The houses stand in 3D with their shadows on the Minimap, and the city map tilts into 3D when zoomed in": "ミニマップで建物が影付きの3Dで表示され、市街地図は拡大すると3Dに傾きます"
+"Bus badge instead of the arrow": "矢印の代わりにバスのバッジ"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "ミニマップと市街地図で、自分のバスをナンバープレート（なければ系統）のバッジで、他のプレイヤーを名前のバッジで表示します"
 "Navigator as a widget": "ウィジェットとしてのナビ"
 "Drag the Minimap anywhere and change its size at its bottom right corner": "ミニマップを好きな場所へドラッグし、右下の角でサイズを変えられます"
 "Navigator size": "ナビのサイズ"

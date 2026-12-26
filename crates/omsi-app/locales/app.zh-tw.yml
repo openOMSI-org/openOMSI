@@ -2832,6 +2832,8 @@
 "Light map": "淺色地圖"
 "3D buildings on the map": "地圖上的 3D 建築"
 "The houses stand in 3D with their shadows on the Minimap, and the city map tilts into 3D when zoomed in": "小地圖上的房屋以帶陰影的 3D 顯示,放大時城市地圖會傾斜為 3D"
+"Bus badge instead of the arrow": "以巴士標籤取代箭頭"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "在小地圖和城市地圖上，你的巴士顯示為帶車牌的標籤，沒有車牌時顯示路線，其他玩家則顯示名字"
 "Navigator as a widget": "導航作為小工具"
 "Drag the Minimap anywhere and change its size at its bottom right corner": "可將小地圖拖到任意位置,並拖動右下角調整大小"
 "Navigator size": "導航大小"

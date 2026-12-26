@@ -1971,6 +1971,8 @@
 "Light map": "Világos térkép"
 "3D buildings on the map": "3D épületek a térképen"
 "The houses stand in 3D with their shadows on the Minimap, and the city map tilts into 3D when zoomed in": "A házak 3D-ben, árnyékkal állnak a minitérképen, a várostérkép pedig ráközelítéskor 3D-be dől"
+"Bus badge instead of the arrow": "Buszjelvény a nyíl helyett"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "A minitérképen és a várostérképen a buszod egy címke a rendszámával, vagy ha nincs, a vonalával, a többi játékos pedig a nevével"
 "Navigator as a widget": "Navigátor widgetként"
 "Drag the Minimap anywhere and change its size at its bottom right corner": "Húzd a minitérképet bárhová, és a jobb alsó sarkánál méretezd át"
 "Navigator size": "Navigátor mérete"

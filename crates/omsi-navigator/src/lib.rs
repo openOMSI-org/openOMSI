@@ -492,6 +492,8 @@ pub struct Navigator {
     pub show_3d: bool,
     /// Simpler top-down 2D map style, independent of the 3D buildings toggle.
     pub classic_2d: bool,
+    /// What the bus's badge says, drawn in place of its arrow (the `nav_badge` setting, #5110).
+    pub badge: Option<String>,
     /// The navigator is a widget: dragged anywhere and resized by its corner (`nav_widget`).
     pub widget: bool,
     /// The thin glass look (`hud_style`): texts on the map instead of cards, the grip only
@@ -710,6 +712,7 @@ impl Navigator {
             layers_rx: None,
             show_3d: true,
             classic_2d: false,
+            badge: None,
             widget: true,
             glass: false,
             hovered: false,
@@ -1434,6 +1437,7 @@ mod screen;
 pub use screen::Screen;
 mod duty;
 pub use duty::duty_parts;
+mod badge;
 mod build;
 mod follow;
 mod live;
